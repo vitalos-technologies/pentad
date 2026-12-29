@@ -1,5 +1,4 @@
 // The Phase 1 gate checks: what makes each pass, and that nothing missing ever passes.
-import { Buffer } from 'node:buffer';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,9 +10,7 @@ import { CHECKS as CODE, fromTap, problemsIn } from '../gate_worker_tests.mjs';
 
 const root = path.join(import.meta.dirname, '..', '..');
 const LIMITS = { GATE_UNIVERSE_US: '2', GATE_UNIVERSE_GLOBAL: '1', GATE_UNIVERSE_CRYPTO: '1', GATE_HISTORY_COVERAGE_MIN_PCT: '75', GATE_DROPPED_CALLS_MAX: '0', GATE_TECHNICALS_COVERAGE_MIN_PCT: '75', GATE_REPLAY_MIN_SESSIONS: '3' };
-const KEY = 'reports/replay/replay-2026-12-28T213000.json';
-const REPORT = { sessions: 3, line: [{}, {}, {}], bookProblems: [], result: { valueCents: '123456789' } };
-const files = (report = REPORT) => async key => (key === KEY && report !== null ? Buffer.from(typeof report === 'string' ? report : JSON.stringify(report)) : null);
+const REPLAYED = 'report: reports/replay/replay-2026-12-28T213000.json; sessions: 3';
 const NAMES = [['AAA', 'us', 'NYSE', null], ['BBB', 'us', 'NASDAQ', null], ['CCC', 'global', 'NYSE', null], ['BTC/USD', 'crypto', 'CRYPTO', '0.01']];
 
 /** A database as a good evening leaves it: four names, the last without its 200 days. */
@@ -31,10 +28,10 @@ function world() {
     INSERT INTO run_events (id, run_id, status, created_at) VALUES ('e1', 'daily-a-2026-12-28', 'running', 'x'), ('e2', 'daily-a-2026-12-28', 'complete', 'x');`);
   for (const [symbol] of NAMES) db.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, created_at) VALUES (?, 'daily-a-2026-12-28', ?, 'technicals', ?, 'x', 'x')").run(symbol, symbol, symbol === 'BTC/USD' ? 'none' : '=');
   for (const p of ['alpaca', 'finnhub', 'sec', 'coingecko']) db.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) VALUES (?, ?, 'x', 'x', 200, 1, '2026-12-28T21:20:00.000Z')").run(p, p);
-  db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, ok, items, dropped, note, created_at) VALUES ('replay', 'replay', 'replay', 'x', 1, 4, 0, ?, 'x')").run(`report: ${KEY}; left out: A: no prices`);
+  db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, ok, items, dropped, note, created_at) VALUES ('replay', 'replay', 'replay', 'x', 1, 4, 0, ?, 'x')").run(`${REPLAYED}; left out: A: no prices`);
   return db;
 }
-const check = async (name, change = '', limits = LIMITS, file = files()) => { const db = world(); if (change) db.exec(change); return (await CHECKS[name](async sql => db.prepare(sql).all(), limits, file)).problems; };
+const check = async (name, change = '', limits = LIMITS) => { const db = world(); if (change) db.exec(change); return (await CHECKS[name](async sql => db.prepare(sql).all(), limits)).problems; };
 
 test('a good evening passes them all', async () => { for (const name of Object.keys(CHECKS)) assert.deepEqual(await check(name), [], name); });
 
@@ -46,7 +43,7 @@ test('the checks send single SELECTs to the preview database and nothing else', 
   for (const name of Object.keys(CHECKS)) {
     const db = world(), sent = [];
     const cf = { request: async (method, to, { sql }) => { sent.push([method, to]); assert.match(sql, /^SELECT [^;]*$/, name); return [{ results: db.prepare(sql).all() }]; } };
-    assert.deepEqual((await CHECKS[name](reader(cf, 'id'), LIMITS, files())).problems, [], name);
+    assert.deepEqual((await CHECKS[name](reader(cf, 'id'), LIMITS)).problems, [], name);
     assert.ok(sent.length && sent.every(([method, to]) => method === 'POST' && to === 'd1/database/id/query'), name);
   }
   const nothing = { request: async () => assert.fail('it was sent') };
@@ -121,19 +118,18 @@ test('a gate check that proves "never" passes for a limit of zero only, and one 
   assert.equal(CODE['money-paths'].zero, 'GATE_DUPLICATE_ORDERS_MAX');
 });
 
+const later = (ok, note) => `INSERT INTO job_runs (id, run_id, step, started_at, ok, note, created_at) VALUES ('later', 'later', 'replay', 'x', ${ok}, '${note}', 'x')`;
 const REPLAY = [
   [/no replay has run yet/, 'DROP TRIGGER job_runs_no_delete; DELETE FROM job_runs'],
-  [/did not come to a good end/, "INSERT INTO job_runs (id, run_id, step, started_at, ok, note, created_at) VALUES ('later', 'later', 'replay', 'x', 0, 'the books do not balance on 3 counts', 'x')"],
-  [/did not come to a good end/, "INSERT INTO job_runs (id, run_id, step, started_at, ok, note, created_at) VALUES ('later', 'later', 'replay', 'x', 1, 'report: ../../d1/database', 'x')"],
-  [/no report in R2/, '', null], [/cannot be read/, '', '{"sessions": 3'], [/not in the shape/, '', 'null'], [/not in the shape/, '', { ...REPORT, sessions: '3' }], [/not in the shape/, '', { ...REPORT, sessions: 300 }], [/not in the shape/, '', { ...REPORT, bookProblems: undefined }],
-  [/shorter than the gate asks for/, '', { ...REPORT, sessions: 2, line: [{}, {}] }], [/do not balance on every day/, '', { ...REPORT, bookProblems: ['2026-12-28: cash is 123456789, the trades give 1'] }],
+  [/its books do not balance/, later(0, 'the books do not balance on 33 counts: see reports/replay/x.json')], [/did not come to a good end/, later(0, REPLAYED)], [/did not come to a good end/, later(1, 'report: reports/replay/replay-2026-12-28T213000.json')], [/did not come to a good end/, later(1, '')],
+  [/shorter than the gate asks for/, later(1, REPLAYED.replace(': 3', ': 2'))], [/too little of the universe/, later(1, `${REPLAYED}; left out: the report is not usable: only 77% of the universe could be judged`)],
 ];
-for (const [says, change, report] of REPLAY) test(`replay-balance: ${says.source}, and no figure of the report is said`, async () => {
-  const said = (await check('replay-balance', change, LIMITS, files(report))).join();
+for (const [says, change] of REPLAY) test(`replay-balance: ${says.source}, and no figure is said`, async () => {
+  const said = (await check('replay-balance', change)).join();
   assert.match(said, says);
-  assert.doesNotMatch(said, /\d{2}/);
+  assert.doesNotMatch(said, /\d/);
 });
 test('replay-balance says that it passed and nothing else', async () => {
   const db = world();
-  assert.deepEqual(await CHECKS['replay-balance'](async sql => db.prepare(sql).all(), LIMITS, files()), { problems: [], said: 'passed' });
+  assert.deepEqual(await CHECKS['replay-balance'](async sql => db.prepare(sql).all(), LIMITS), { problems: [], said: 'passed' });
 });

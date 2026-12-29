@@ -56,7 +56,8 @@ never starts by itself, and it needs live data with 470 sessions of prices.
    London (`pentad-replay` in production). Any other id is refused, so there is one replay at a time.
 2. Its `job_runs` row, step `replay`, says whether it worked and where the report is: `reports/replay/` in R2. The report holds
    results, so it stays there: never into an issue, a log or this repository (ADR-013).
-3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays. The gate of Phase 2 reads the newest one.
+3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays. The gate of Phase 2
+   reads the newest replay's row, and never the report.
 
 ## Put the previous version back
 
