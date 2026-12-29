@@ -187,7 +187,7 @@ export async function startNight(env: Env, scheduledMs: number): Promise<Started
 export async function startSaturday(env: Env, scheduledMs: number): Promise<Started> {
   const [universe, report] = await Promise.allSettled([
     startUniverse(env, scheduledMs),
-    env.DATA_SOURCE === 'live' && env.RAW ? writeWeekly({ DB: env.DB, RAW: env.RAW }, london(scheduledMs - 86_400_000).date, () => new Date().toISOString()) : null,
+    env.DATA_SOURCE === 'live' ? writeWeekly({ DB: env.DB, RAW: env.RAW }, london(scheduledMs - 86_400_000).date, () => new Date().toISOString()) : null,
   ]);
   if (universe.status === 'rejected') throw universe.reason;
   if (report.status === 'rejected') throw report.reason;
