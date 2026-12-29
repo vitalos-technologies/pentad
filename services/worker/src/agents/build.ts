@@ -133,11 +133,15 @@ export function fundamentalsSheet(n: NameRows, asOf: string, lastRun: string, co
 export const sentimentSheet = (n: NameRows, asOf: string): FactSheet =>
   sheet(n, asOf, newsItems(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS).slice(0, SENTIMENT_NEWS)));
 
+export async function hashOf(value: unknown): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** Two sheets that say the same thing have the same hash. `as_of` is left out, or no sheet would ever be reused (ENG-033). */
 export async function sheetHash(s: FactSheet): Promise<string> {
   const { symbol, name, asset_class, items } = s;
   // Every key is written in one order, whatever order the item was built in.
   const plain = items.map(i => Object.entries(i).sort(([a], [b]) => (a < b ? -1 : 1)));
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([symbol, name, asset_class, plain])));
-  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  return hashOf([symbol, name, asset_class, plain]);
 }

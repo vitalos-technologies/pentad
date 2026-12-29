@@ -213,6 +213,7 @@ const sided = (d: Direction): boolean => d === 'up' || d === 'down';
  *   31%" or "did not rise 31%". A level with no direction ("$1.24 billion") takes one only from beside it: from a supported
  *   figure in the same clause ("rose 31% to $1.24 billion"), or from its own field on the sheet.
  * - an amount below zero has its minus sign, or "negative" or "loss of" right before it.
+ * - a figure the item itself takes from the news is still said to come from there.
  * - with `newsNeedsSource`, a figure that only the news has is said to come from there.
  */
 export function unsupported(claims: readonly Figure[], sources: readonly Source[], newsNeedsSource: boolean): Figure[] {
@@ -221,11 +222,12 @@ export function unsupported(claims: readonly Figure[], sources: readonly Source[
     const clause = measures(c.clauseText);
     return shares(clause, s.subject) || ((s.isNews || !shares(clause, known)) && shares(measures(c.sentence), s.subject));
   };
+  const credited = (c: Figure, on: Figure): boolean => !ATTRIBUTED.test(on.sentence) || ATTRIBUTED.test(c.sentence);
   const usable = (c: Figure): Source[] => sources.filter(s => (!s.isNews || !newsNeedsSource || ATTRIBUTED.test(c.sentence)) && about(c, s));
   const passed = claims.filter(c => c.direction !== 'mixed' && (
-    usable(c).some(s => s.values.some(v => v.figures.some(on => sameValue(c, on) && on.direction === c.direction && (c.direction !== null || !c.moved || on.moved))))
+    usable(c).some(s => s.values.some(v => v.figures.some(on => credited(c, on) && sameValue(c, on) && on.direction === c.direction && (c.direction !== null || !c.moved || on.moved))))
     || (c.next !== '' && sources.some(s => s.labels.some(l => l.figures.some(on => on.next === c.next && c.key === on.key))))));
-  const beside = (c: Figure): boolean => sided(c.direction) && usable(c).some(s => s.values.some(v => v.figures.some(on => sameValue(c, on) && on.direction === null) && (
+  const beside = (c: Figure): boolean => sided(c.direction) && usable(c).some(s => s.values.some(v => v.figures.some(on => credited(c, on) && sameValue(c, on) && on.direction === null) && (
     passed.some(p => p.clause === c.clause && p.direction === c.direction)
     || (v.figures.some(f => f.direction === c.direction) && !v.figures.some(f => sided(f.direction) && f.direction !== c.direction)))));
   return claims.filter(c => !passed.includes(c) && !beside(c));

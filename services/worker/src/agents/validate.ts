@@ -33,7 +33,7 @@ export function parseBannedWords(yaml: string): Pick<TextRules, 'banned' | 'allo
   return { banned: lists.banned, allowedPhrases: lists.allowed_phrases ?? [] };
 }
 
-type Failure = { reason: RejectReason; detail: string } | null;
+export type Failure = { reason: RejectReason; detail: string } | null;
 const fail = (reason: RejectReason, detail = ''): { ok: false; reason: RejectReason; detail: string } => ({ ok: false, reason, detail: detail.slice(0, 80) });
 
 /** Capitals that are not tickers. A universe symbol is still refused, whatever is listed here. */
@@ -135,7 +135,7 @@ function figuresAndDates(text: string, sheet: FactSheet, cited: readonly SheetIt
   const dates: DateMention[] = scanAll([sheet.as_of, ...sheet.items.flatMap(i => [...allText(i), isNews(i) ? i.published : i.date])]).flatMap(s => s.dates);
   for (const d of said.dates) if (!dates.some(on => sameDate(d, on))) return { reason: 'date not on the sheet', detail: d.text };
 
-  const sources = cited.map((i): Source => ({ values: scanAll(free(i)), labels: scanAll(context(i)), subject: measures(isNews(i) ? free(i).join(' ') : i.label), isNews: isNews(i) }));
+  const sources = cited.map((i): Source => ({ values: scanAll(free(i)), labels: scanAll(context(i)), subject: measures(isNews(i) || i.kind === 'check' ? free(i).join(' ') : i.label), isNews: isNews(i) }));
   const [bad] = unsupported(said.figures, sources, newsNeedsSource);
   if (bad) return { reason: 'figure not on the sheet', detail: bad.text };
   for (const w of said.words) {
@@ -162,7 +162,7 @@ export function checkText(text: string, sheet: FactSheet, cited: readonly SheetI
     ?? otherTicker(text, sheet, cited.flatMap(allText).join(' \n '), rules) ?? figuresAndDates(own, sheet, cited, newsNeedsSource);
 }
 
-function parse<T>(raw: string, schema: z.ZodType<T>): Validated<T> {
+export function parseAnswer<T>(raw: string, schema: z.ZodType<T>): Validated<T> {
   let json: unknown;
   try { json = JSON.parse(raw); } catch { return fail('not valid JSON'); }
   const got = schema.safeParse(json);
@@ -182,14 +182,14 @@ function check(texts: readonly string[], ids: readonly string[], sheet: FactShee
 }
 
 export function validateFundamentals(raw: string, sheet: FactSheet, rules: TextRules): Validated<FundamentalsAnswer> {
-  const got = parse(raw, FundamentalsAnswer);
+  const got = parseAnswer(raw, FundamentalsAnswer);
   if (!got.ok) return got;
   const failure = check([got.answer.summary, got.answer.short_reason], got.answer.cited, sheet, rules, { newsNeedsSource: true });
   return failure ? fail(failure.reason, failure.detail) : got;
 }
 
 export function validateSentiment(raw: string, sheet: FactSheet, rules: TextRules): Validated<SentimentAnswer> {
-  const got = parse(raw, SentimentAnswer);
+  const got = parseAnswer(raw, SentimentAnswer);
   if (!got.ok) return got;
   const { labels, cited, bull_case, bear_case } = got.answer;
   // One label for each item: a repeated or missing one would move the bullish share.
