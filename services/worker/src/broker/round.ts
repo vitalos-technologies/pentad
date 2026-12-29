@@ -18,8 +18,8 @@ const iso = (ms: number): string => new Date(ms).toISOString();
 
 /** Every minute. Only the first read is made when there is nothing to do. */
 export async function minute(desk: Desk, accountId: string): Promise<'nothing to do' | 'another is at work' | 'good' | 'failed'> {
-  const last = await lastRound(desk.db, accountId);
-  if (!last.openSince && !last.note?.held_since && !isRoundDue(last, desk.now())) return 'nothing to do';
+  const last = await lastRound(desk.db, accountId, desk.now());
+  if (!last.openSince && !last.note?.held_since && !last.takenOffSince && !isRoundDue(last, desk.now())) return 'nothing to do';
   const startedAt = iso(utcMillis(desk.now()));
   const claimed = await desk.db.prepare(`INSERT INTO broker_rounds (account_id, started_at) VALUES (?1, ?2)
     ON CONFLICT (account_id) DO UPDATE SET started_at = ?2, ended_at = NULL WHERE ended_at IS NOT NULL OR started_at <= ?3`)
@@ -59,9 +59,9 @@ function until(broker: Broker, inTime: () => boolean): Broker {
  * database only. True when the Owner had to be told; one stretch without a good round is told once.
  */
 export async function lookIn(db: D1Database, accountId: string, now: string): Promise<boolean> {
-  const last = await lastRound(db, accountId), late = utcMillis(now) - LATE_MS;
+  const last = await lastRound(db, accountId, now), late = utcMillis(now) - LATE_MS;
   // Something that began to need watching a moment ago has not been left alone for ten minutes yet.
-  const since = [last.openSince, last.note?.held_since ?? null].filter(at => at !== null).map(utcMillis);
+  const since = [last.openSince, last.takenOffSince, last.note?.held_since ?? null].filter(at => at !== null).map(utcMillis);
   const goodAt = await db.prepare('SELECT good_at FROM broker_rounds WHERE account_id = ?').bind(accountId).first<string>('good_at');
   // With cash alone nothing is urgent, but an account that could not be compared for an hour is told as well.
   const unread = !last.ok && goodAt !== null && utcMillis(now) - utcMillis(goodAt) >= UNREAD_MS;
