@@ -21,10 +21,14 @@ import { makeEnv } from './helpers.ts';
 const DB = bindings.DB;
 /** Journal rows cannot be removed, so each test runs under an account of its own. */
 let account = 0;
+/** A test that runs out of time goes on by itself. It starts no step and no evening once the next test has begun, and that one waits for the step under way. */
+const underWay = new Set<Promise<unknown>>();
+const tracked = async <T>(work: Promise<T>): Promise<T> => { underWay.add(work); try { return await work; } finally { underWay.delete(work); } };
 const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events'];
 beforeEach(async () => {
-  await DB.batch(TABLES.map(t => DB.prepare(`DELETE FROM ${t}`)));
   account++;
+  await Promise.allSettled(underWay);
+  await DB.batch(TABLES.map(t => DB.prepare(`DELETE FROM ${t}`)));
   await DB.prepare('INSERT INTO accounts (id, owner_email, created_at) VALUES (?, ?, ?)').bind(`acc${account}`, 'owner@example.invalid', '2026-01-01T00:00:00.000Z').run();
   const member = (symbol: string, cls: string): D1PreparedStatement => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES (?, 'v1', ?, ?, ?, ?, 1, '1', '2026-01-01')").bind(`m-${symbol}`, symbol, `${symbol} Inc`, cls, cls === 'crypto' ? 'crypto' : 'us');
   await DB.batch([member('AAA', 'us_equity'), member('BBB', 'us_equity'), member('BTC/USD', 'crypto')]);
@@ -64,9 +68,10 @@ const evening = async (londonDate: string, w: World = {}, more: Partial<DailyDep
   const clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
   const names: string[] = [], slept: string[] = [], asked: Ran['asked'] = [];
   const fake = fakeProviders(world(w, () => now));
-  const kept = new Map<string, unknown>();
+  const kept = new Map<string, unknown>(), mine = account;
+  const inTime = (): void => { if (mine !== account) throw new Error('this test is over'); };
   let steps: Steps = {
-    do: async (name, work) => { expect(kept.has(name), `two steps are called ${name}`).toBe(false); names.push(name); const got = structuredClone(await work()); expect(JSON.stringify(got ?? null).length).toBeLessThan(500_000); kept.set(name, got); now += 1000; return got; },
+    do: async (name, work) => { inTime(); expect(kept.has(name), `two steps are called ${name}`).toBe(false); names.push(name); const got = structuredClone(await tracked(work())); expect(JSON.stringify(got ?? null).length).toBeLessThan(500_000); kept.set(name, got); now += 1000; return got; },
     // As Cloudflare does: a sleep that is not ahead is an error.
     sleep: async (name, ms) => { if (!(ms > 0)) throw new Error("You can't sleep until a time in the past"); now += ms; slept.push(`${name} ${new Date(now).toISOString()}`); },
   };
@@ -75,6 +80,7 @@ const evening = async (londonDate: string, w: World = {}, more: Partial<DailyDep
   const { runId, status } = await dailyRun({ env: makeEnv(), londonDate, positions: async () => [], options: { clock, random: () => 0, transport: r => { asked.push({ url: new URL(r.url), at: now }); return fake(r); } }, ...more, steps, thinking: more.thinking ?? [{ name: 'technicals', work: async r => { run = r; return { items: 1, dropped: 0, costMicroUsd: 7, note: null }; } }] });
   const rows = (await DB.prepare('SELECT step, ok, dropped, note FROM job_runs WHERE run_id = ? ORDER BY rowid').bind(runId).all<{ step: string; ok: number; dropped: number; note: string | null }>()).results;
   const events = (await DB.prepare('SELECT status FROM run_events WHERE run_id = ? ORDER BY rowid').bind(runId).all<{ status: string }>()).results.map(e => e.status);
+  inTime(); // nor another evening
   return { status, names, slept, asked, run, events, jobs: Object.fromEntries(rows.map(({ step, ...r }) => [step, r])) };
 };
 const closes = async (symbol: string, from: string, to: string): Promise<string[]> => (await barsAsOf(DB, [symbol], from, to, '2027-12-31T00:00:00Z')).map(b => `${b.sessionDate} ${b.close}`);
@@ -322,14 +328,13 @@ test('an order alone shows that there was a broker', async () => {
   await DB.prepare("INSERT INTO orders (id, account_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, created_at) VALUES (?1, ?2, ?1, 'fake', 'paper', 'AAA', 'sell', 'external', 'market', 'day', '1', 'x')").bind(`had-${account}`, `acc${account}`).run();
   expect((await evening('2026-12-28', {}, noBroker)).status).toBe('degraded');
 });
-test('how many were reviewed: never "complete" or "all" when it was fewer', async () => {
-  const only = (work: (r: Run) => Promise<void>): Partial<DailyDeps> => ({ thinking: [{ name: 'research', work: async r => { await work(r); return fine; } }] });
-  await evening('2026-12-28', {}, only(r => verdicts(r, ['AAA', 'BBB'])));
-  await evening('2026-12-29', {}, only(async r => { await verdicts(r, ['AAA']); await verdicts(r, ['BBB', 'BTC/USD'], 'No data'); }));
-  await evening('2026-12-30', {}, only(async r => {
-    await verdicts(r, ['AAA', 'BBB', 'BTC/USD']);
-  }));
-  expect((await without()).map(t => (t as string[]).slice(1))).toEqual([['Daily run finished', '2 of 3 assets reviewed'], ['Daily run finished', '1 of 3 assets reviewed'], ['Research complete', 'All 3 assets reviewed']]);
+test.each<[string, string[], string[], string, string]>([
+  ['one name without its checks', ['AAA', 'BBB'], [], 'Daily run finished', '2 of 3 assets reviewed'],
+  ['two with nothing to go by', ['AAA'], ['BBB', 'BTC/USD'], 'Daily run finished', '1 of 3 assets reviewed'],
+  ['every name', ['AAA', 'BBB', 'BTC/USD'], [], 'Research complete', 'All 3 assets reviewed'],
+])('how many were reviewed, never "complete" or "all" when it was fewer: %s', async (_, good, empty, title, body) => {
+  await evening('2026-12-28', {}, { thinking: [{ name: 'research', work: async r => { if (good.length) await verdicts(r, good); if (empty.length) await verdicts(r, empty, 'No data'); return fine; } }] });
+  expect((await without()).map(t => (t as string[]).slice(1))).toEqual([[title, body]]);
 });
 test('a verdict carried over because the market is closed is no review of today', async () => {
   await evening('2026-12-28', {}, { thinking: [{ name: 'research', work: async r => {
