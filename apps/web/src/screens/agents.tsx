@@ -46,7 +46,9 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
     setAsked({ busy: true, problem: null });
     const got = await phone.join();
     setAsked({ busy: false, problem: typeof got === 'string' ? got : null });
-    if (typeof got !== 'string') await push.change('/api/push/subscribe', got ? { body: got } : {});
+    if (typeof got === 'string') return;
+    const sent = await push.change('/api/push/subscribe', got ? { body: got } : {});
+    if (got) phone.settle(got, sent.ok);
   };
   const alertsOff = (): void => { setAsked({ busy: false, problem: null }); void push.change('/api/push/subscribe', { method: 'DELETE' }); };
   const alertsBusy = push.busy || asked.busy || offline;

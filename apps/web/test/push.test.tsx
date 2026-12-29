@@ -7,13 +7,14 @@ import { App } from '../src/app.tsx';
 
 const KEY = `B${'A'.repeat(86)}`, OTHER = `B${'B'.repeat(86)}`;
 const bytes = (key: string): ArrayBuffer => Uint8Array.from(atob(key), c => c.charCodeAt(0)).buffer;
+const ENDPOINT = 'https://push.example.invalid/1';
 const keys = { p256dh: `B${'C'.repeat(86)}`, auth: 'D'.repeat(22) };
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 
 let steps: string[], sent: { path: string; method: string; body: unknown }[], allowed: NotificationPermission, held: { key: string } | null;
 /** A phone with a service worker. `steps` is what was asked of it, in order. */
 const phone = (): void => {
-  const subscription = (key: string): object => ({ options: { applicationServerKey: bytes(key) }, unsubscribe: async () => { steps.push('unsubscribe'); held = null; return true; }, toJSON: () => ({ endpoint: 'https://push.example.invalid/1', expirationTime: null, keys }) });
+  const subscription = (key: string): object => ({ options: { applicationServerKey: bytes(key) }, unsubscribe: async () => { steps.push('unsubscribe'); held = null; return true; }, endpoint: ENDPOINT, toJSON: () => ({ endpoint: ENDPOINT, expirationTime: null, keys }) });
   const registration = { pushManager: {
     getSubscription: async () => (held ? subscription(held.key) : null),
     subscribe: async (o: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => { steps.push(`subscribe ${o.userVisibleOnly}`); held = { key: btoa(String.fromCharCode(...o.applicationServerKey)).replace('=', '') }; return subscription(held.key); },
@@ -85,6 +86,47 @@ test('a phone that agreed with an older key is told, and agrees again with the n
   await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull());
   expect(steps).toEqual(['ask', 'unsubscribe', 'subscribe true']);
   expect([held?.key, sent.length]).toEqual([KEY, 1]);
+});
+
+test('only the Worker\'s yes makes a phone one that gets them: when storing it fails, it says so, and still does the next time', async () => {
+  phone();
+  let up = false;
+  const start = (): void => open('/agents', { '/api/agents': agents(true) }, KEY, () => (up ? answer({ ...demo.demoPush('paper', true), sample: false }) : answer({ error: { code: 'x', message: 'Something went wrong.' } }, 500)));
+  const row = (): Promise<HTMLElement> => screen.findByRole('button', { name: 'Turn on here' });
+  start();
+  fireEvent.click(await row());
+  await screen.findByText('Something went wrong.');
+  expect([held?.key, await row()].every(Boolean)).toBe(true); // the browser agreed, the row stays
+  cleanup(); start();
+  up = true;
+  fireEvent.click(await row());
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull());
+  cleanup(); start();
+  await toggle();
+  await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/api/push/key')).toBe(true));
+  await new Promise(done => { setTimeout(done, 20); });
+  expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull();
+  // A tap that fails later does not make a phone that is stored look lost.
+  up = false;
+  cleanup(); start();
+  fireEvent.click(await toggle());
+  await screen.findByText('Something went wrong.');
+  expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull();
+});
+
+test('a key that could not be read is not called a key that does not exist, and the next tap has a new one', async () => {
+  phone();
+  let up = false;
+  open('/agents', { '/api/agents': agents(false) });
+  const real_ = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => (url === '/api/push/key' && !up ? answer({ error: { code: 'x', message: 'x' } }, 500) : real_(url, init)));
+  const t = await toggle();
+  fireEvent.click(t);
+  await screen.findByText('Notifications could not be checked. Try again.');
+  expect([steps, sent]).toEqual([[], []]);
+  up = true;
+  await vi.waitFor(() => { fireEvent.click(t); expect(t.getAttribute('aria-checked')).toBe('true'); });
+  expect(steps[0]).toBe('ask');
 });
 
 test('on the sample nothing is asked of the phone', async () => {
