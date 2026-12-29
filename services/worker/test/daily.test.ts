@@ -14,17 +14,23 @@ import { onSchedule, startDaily } from '../src/run/workflow.ts';
 import { fromNewYork } from '../src/providers/zones.ts';
 import { addBars, barsAsOf } from '../src/storage/bars.ts';
 import { listedEventsAsOf } from '../src/storage/events.ts';
+import type { Sealed } from '../src/storage/manifest.ts';
 import { newsAsOf } from '../src/storage/news.ts';
 import { splitsAsOf } from '../src/storage/splits.ts';
-import { makeEnv } from './helpers.ts';
+import { makeEnv, noSeals } from './helpers.ts';
 
 const DB = bindings.DB;
 /** Journal rows cannot be removed, so each test runs under an account of its own. */
 let account = 0;
+/** A test that runs out of time goes on by itself. It starts no step and no evening once the next test has begun, and that one waits for the step under way. */
+const underWay = new Set<Promise<unknown>>();
+const tracked = async <T>(work: Promise<T>): Promise<T> => { underWay.add(work); try { return await work; } finally { underWay.delete(work); } };
 const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events'];
 beforeEach(async () => {
-  await DB.batch(TABLES.map(t => DB.prepare(`DELETE FROM ${t}`)));
   account++;
+  await Promise.allSettled(underWay);
+  await noSeals(DB);
+  await DB.batch(TABLES.map(t => DB.prepare(`DELETE FROM ${t}`)));
   await DB.prepare('INSERT INTO accounts (id, owner_email, created_at) VALUES (?, ?, ?)').bind(`acc${account}`, 'owner@example.invalid', '2026-01-01T00:00:00.000Z').run();
   const member = (symbol: string, cls: string): D1PreparedStatement => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES (?, 'v1', ?, ?, ?, ?, 1, '1', '2026-01-01')").bind(`m-${symbol}`, symbol, `${symbol} Inc`, cls, cls === 'crypto' ? 'crypto' : 'us');
   await DB.batch([member('AAA', 'us_equity'), member('BBB', 'us_equity'), member('BTC/USD', 'crypto')]);
@@ -64,9 +70,10 @@ const evening = async (londonDate: string, w: World = {}, more: Partial<DailyDep
   const clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
   const names: string[] = [], slept: string[] = [], asked: Ran['asked'] = [];
   const fake = fakeProviders(world(w, () => now));
-  const kept = new Map<string, unknown>();
+  const kept = new Map<string, unknown>(), mine = account;
+  const inTime = (): void => { if (mine !== account) throw new Error('this test is over'); };
   let steps: Steps = {
-    do: async (name, work) => { expect(kept.has(name), `two steps are called ${name}`).toBe(false); names.push(name); const got = structuredClone(await work()); expect(JSON.stringify(got ?? null).length).toBeLessThan(500_000); kept.set(name, got); now += 1000; return got; },
+    do: async (name, work) => { inTime(); expect(kept.has(name), `two steps are called ${name}`).toBe(false); names.push(name); const got = structuredClone(await tracked(work())); expect(JSON.stringify(got ?? null).length).toBeLessThan(500_000); kept.set(name, got); now += 1000; return got; },
     // As Cloudflare does: a sleep that is not ahead is an error.
     sleep: async (name, ms) => { if (!(ms > 0)) throw new Error("You can't sleep until a time in the past"); now += ms; slept.push(`${name} ${new Date(now).toISOString()}`); },
   };
@@ -75,6 +82,7 @@ const evening = async (londonDate: string, w: World = {}, more: Partial<DailyDep
   const { runId, status } = await dailyRun({ env: makeEnv(), londonDate, positions: async () => [], options: { clock, random: () => 0, transport: r => { asked.push({ url: new URL(r.url), at: now }); return fake(r); } }, ...more, steps, thinking: more.thinking ?? [{ name: 'technicals', work: async r => { run = r; return { items: 1, dropped: 0, costMicroUsd: 7, note: null }; } }] });
   const rows = (await DB.prepare('SELECT step, ok, dropped, note FROM job_runs WHERE run_id = ? ORDER BY rowid').bind(runId).all<{ step: string; ok: number; dropped: number; note: string | null }>()).results;
   const events = (await DB.prepare('SELECT status FROM run_events WHERE run_id = ? ORDER BY rowid').bind(runId).all<{ status: string }>()).results.map(e => e.status);
+  inTime(); // nor another evening
   return { status, names, slept, asked, run, events, jobs: Object.fromEntries(rows.map(({ step, ...r }) => [step, r])) };
 };
 const closes = async (symbol: string, from: string, to: string): Promise<string[]> => (await barsAsOf(DB, [symbol], from, to, '2027-12-31T00:00:00Z')).map(b => `${b.sessionDate} ${b.close}`);
@@ -297,7 +305,7 @@ test('the Owner is told once how the evening ended, in the same batch as its end
   expect(kept).toEqual(['finish']);
   expect(await told()).toEqual([['research_complete', 'Research complete', 'All 3 assets reviewed', `/runs/daily-acc${account}-2026-12-28`]]);
   await evening('2026-12-29', {}, { thinking: [{ name: 'research 1', work: async () => ({ ...fine, whole: false }) }, { name: 'research 2', work: async () => { throw new Error('x'); } }, { name: 'publish', work: async () => fine }] });
-  expect((await told())[1]).toEqual(['run_problem', 'Daily run incomplete', '0 of 3 assets reviewed. Not whole: research.', `/runs/daily-acc${account}-2026-12-29`]);
+  expect((await told())[1]).toEqual(['run_problem', 'Daily run incomplete', '0 of 3 assets reviewed. Not whole: research', `/runs/daily-acc${account}-2026-12-29`]);
 });
 // ---- what the run goes without until somebody sets it up ----
 const without = async (): Promise<unknown[]> => (await DB.prepare("SELECT kind, title, body FROM notifications WHERE account_id = ? AND kind IN ('research_complete', 'run_problem', 'run_goes_without') AND body NOT LIKE 'There was no run%' ORDER BY created_at, rowid").bind(`acc${account}`).all()).results.map(r => Object.values(r).slice(r.kind === 'run_goes_without' ? 1 : 0));
@@ -315,21 +323,20 @@ test('never a broker is a state: the run is whole, every evening has its word, a
 test('once there was a broker, none is a fault, told every evening until it is back', async () => {
   await evening('2026-12-28', {}, { thinking: [review] });
   for (const d of ['2026-12-29', '2026-12-30']) expect((await evening(d, {}, { ...noBroker, thinking: [review] })).jobs.positions).toEqual({ ok: 0, dropped: 0, note: 'the broker was connected before and is not now' });
-  const fault = ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: what is held at the broker.'];
+  const fault = ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: what is held at the broker'];
   expect(await without()).toEqual([COMPLETE, fault, fault]);
 });
 test('an order alone shows that there was a broker', async () => {
   await DB.prepare("INSERT INTO orders (id, account_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, created_at) VALUES (?1, ?2, ?1, 'fake', 'paper', 'AAA', 'sell', 'external', 'market', 'day', '1', 'x')").bind(`had-${account}`, `acc${account}`).run();
   expect((await evening('2026-12-28', {}, noBroker)).status).toBe('degraded');
 });
-test('how many were reviewed: never "complete" or "all" when it was fewer', async () => {
-  const only = (work: (r: Run) => Promise<void>): Partial<DailyDeps> => ({ thinking: [{ name: 'research', work: async r => { await work(r); return fine; } }] });
-  await evening('2026-12-28', {}, only(r => verdicts(r, ['AAA', 'BBB'])));
-  await evening('2026-12-29', {}, only(async r => { await verdicts(r, ['AAA']); await verdicts(r, ['BBB', 'BTC/USD'], 'No data'); }));
-  await evening('2026-12-30', {}, only(async r => {
-    await verdicts(r, ['AAA', 'BBB', 'BTC/USD']);
-  }));
-  expect((await without()).map(t => (t as string[]).slice(1))).toEqual([['Daily run finished', '2 of 3 assets reviewed'], ['Daily run finished', '1 of 3 assets reviewed'], ['Research complete', 'All 3 assets reviewed']]);
+test.each<[string, string[], string[], string, string]>([
+  ['one name without its checks', ['AAA', 'BBB'], [], 'Daily run finished', '2 of 3 assets reviewed'],
+  ['two with nothing to go by', ['AAA'], ['BBB', 'BTC/USD'], 'Daily run finished', '1 of 3 assets reviewed'],
+  ['every name', ['AAA', 'BBB', 'BTC/USD'], [], 'Research complete', 'All 3 assets reviewed'],
+])('how many were reviewed, never "complete" or "all" when it was fewer: %s', async (_, good, empty, title, body) => {
+  await evening('2026-12-28', {}, { thinking: [{ name: 'research', work: async r => { if (good.length) await verdicts(r, good); if (empty.length) await verdicts(r, empty, 'No data'); return fine; } }] });
+  expect((await without()).map(t => (t as string[]).slice(1))).toEqual([[title, body]]);
 });
 test('a verdict carried over because the market is closed is no review of today', async () => {
   await evening('2026-12-28', {}, { thinking: [{ name: 'research', work: async r => {
@@ -338,6 +345,16 @@ test('a verdict carried over because the market is closed is no review of today'
     await verdicts(r, ['AAA', 'BBB']); return fine;
   } }] });
   expect(((await without())[0] as string[])[2]).toBe('1 of 3 assets reviewed');
+});
+test('the journal is sealed after the end, however the run ended; what does not fit is told, and changes nothing about the run', async () => {
+  const seals: string[] = [], fits = { seal: async (d: string): Promise<Sealed> => { seals.push(`${d} ${(await DB.prepare('SELECT status FROM run_events WHERE run_id = ? ORDER BY rowid DESC LIMIT 1').bind(`daily-acc${account}-${d}`).first<string>('status'))!}`); return { state: 'sealed', rows: 7 }; } };
+  expect((await evening('2026-12-28', {}, fits)).jobs.journal).toEqual({ ok: 1, dropped: 0, note: null });
+  await evening('2026-12-29', {}, { ...fits, wrap: s => ({ ...s, do: (name, work) => (name === 'collected' ? Promise.reject(new RangeError('x')) : s.do(name, work)) }) });
+  expect(seals).toEqual(['2026-12-28 complete', '2026-12-29 failed']);
+  const got = await evening('2026-12-30', {}, { seal: async () => ({ state: 'broken', faults: [{ date: '2026-12-29', table: 'calls', what: 'a row was changed', id: 'run:NOVA' }] }) });
+  expect([got.status, got.jobs.journal]).toEqual(['complete', { ok: 0, dropped: 1, note: 'does not fit: 2026-12-29 calls: a row was changed' }]);
+  expect((await DB.prepare("SELECT title FROM notifications WHERE account_id = ? AND kind = 'journal_broken'").bind(`acc${account}`).all()).results).toEqual([{ title: 'The journal does not add up' }]);
+  expect((await evening('2026-12-31', {}, { seal: async () => { throw new Error('R2 is down'); } })).jobs.journal).toMatchObject({ ok: 0, note: 'gave up after its retries (Error)' });
 });
 test('a second cause is told with the first; a new fault is told the same evening, every time', async () => {
   const step = (over: object): Partial<DailyDeps> => ({ ...noBroker, thinking: [review, { name: 'manager', work: async () => ({ ...fine, ...over }) }] });
@@ -348,7 +365,7 @@ test('a second cause is told with the first; a new fault is told the same evenin
   const finished = ['run_problem', 'Daily run finished', '3 of 3 assets reviewed'];
   expect(await without()).toEqual([COMPLETE, NO_BROKER, finished, [NO_BROKER[0], 'The broker is not connected. The manager is not asked.'], finished]);
   for (const d of ['2026-12-31', '2027-01-04']) await evening(d, {}, step({ whole: false }));
-  const fault = ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: manager.'];
+  const fault = ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: manager'];
   expect((await without()).slice(5)).toEqual([fault, NO_BROKER, fault]);
 });
 test('a provider without its key is told once by name, and what fails for that alone is no new fault', async () => {
@@ -358,7 +375,7 @@ test('a provider without its key is told once by name, and what fails for that a
   expect(got.asked.some(a => a.url.hostname.endsWith('sec.gov'))).toBe(false);
   await keyless('2026-12-29'); await keyless('2026-12-30', { 'finnhub.earnings_calendar': () => new Response('', { status: 403 }) });
   const finished = ['run_problem', 'Daily run finished', '3 of 3 assets reviewed'];
-  expect(await without()).toEqual([finished, ['What the daily run goes without', 'SEC is not asked: it has no contact address from us.'], finished, ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: events.']]);
+  expect(await without()).toEqual([finished, ['What the daily run goes without', 'SEC is not asked: it has no contact address from us.'], finished, ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: events']]);
 });
 test('a run ends once: one that still goes when the next one starts was written down as failed, and stays so', async () => {
   const id = `daily-acc${account}-2026-12-28`;
@@ -446,6 +463,20 @@ test("a coin's bar from a day that was still running is replaced, and is not tak
   expect(await closes('BTC/USD', '2026-12-27', '2026-12-29')).toEqual(['2026-12-27 100', '2026-12-28 95', '2026-12-29 100']);
 });
 
+test("a manifest that was put back on record is in the step's note", async () => {
+  const note = async (d: string, got: Sealed): Promise<unknown> => (await evening(d, {}, { seal: async () => got })).jobs.journal!.note;
+  expect(await note('2026-12-28', { state: 'sealed', rows: 1, putBack: ['2026-12-26', '2026-12-27'] })).toBe('put back on record: the manifest of 2026-12-26, 2026-12-27');
+  expect(await note('2026-12-29', { state: 'already today', putBack: ['2026-12-29'] })).toBe('there is a manifest of today: these rows are in the next one; put back on record: the manifest of 2026-12-29');
+});
+test('an evening that could not be sealed is told; the word names the seal of the evening before', async () => {
+  const seals = async (): Promise<unknown[]> => (await DB.prepare("SELECT title FROM notifications WHERE account_id = ? AND kind = 'journal_broken'").bind(`acc${account}`).all()).results.map(r => r.title);
+  await evening('2026-12-28', {}, { thinking: [review], seal: async () => { throw new Error('no R2'); } });
+  expect(await seals()).toEqual(['The journal was not sealed']);
+  await DB.prepare("INSERT INTO journal_manifests (london_date, row_count, manifest_hash, prev_hash, r2_key, created_at) VALUES ('2026-12-28', 1, '3fa92c01ab34ffff', NULL, 'k', 'x')").run();
+  await evening('2026-12-29', {}, { thinking: [review], seal: async () => ({ state: 'sealed', rows: 1 }) });
+  expect(await seals()).toHaveLength(1);
+  expect((await told()).map(t => (t as string[])[2])).toEqual(['All 3 assets reviewed', 'All 3 assets reviewed. Journal seal of 28 Dec: 3fa92c01ab34']);
+});
 test('the US market is closed: coins only, the shares keep their last bar, and the run says so', async () => {
   const got = await evening('2026-12-27');
   expect(got.run).toMatchObject({ usSession: null, coinSession: '2026-12-26' });
@@ -453,6 +484,7 @@ test('the US market is closed: coins only, the shares keep their last bar, and t
   expect(got.jobs.calendar!.note).toBe('the US market is closed today');
   expect((await DB.prepare('SELECT us_session_date FROM runs WHERE id = ?').bind(`daily-acc${account}-2026-12-27`).first())).toEqual({ us_session_date: null });
   expect(got.status).toBe('complete');
+  expect((await told()).at(-1)).toEqual(['research_complete', 'Daily run finished', '0 of 3 assets reviewed. The US market was closed today', `/runs/daily-acc${account}-2026-12-27`]);
 });
 
 test('a day missing in the middle is on record', async () => {
