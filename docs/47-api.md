@@ -19,7 +19,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 
 | Route | Screen | Returns |
 | --- | --- | --- |
-| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success |
+| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders |
 | `GET /api/today` | 01 | portfolio value and returns, equity series, last run summary, waiting proposals summary, pinned names with signals, price, change, call |
 | `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |

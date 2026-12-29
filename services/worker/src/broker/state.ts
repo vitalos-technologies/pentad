@@ -5,8 +5,11 @@ import { ONE } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { TradingRules } from '@pentad/core/rules';
 import { CENT, costCents, isLeftover } from '@pentad/core/sizing';
-import { isOpen, type Broker, type BrokerAccount, type BrokerAsset, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
+import { isOpen, type Broker, type BrokerAccount, type BrokerActivity, type BrokerAsset, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
+import { isProtectiveStop } from '../pipeline/state.ts';
 import { BIG_MOVE_BPS } from '../run/history.ts';
+import { membersOfVersion } from '../storage/members.ts';
+import { versionOn } from '../storage/universe.ts';
 import { ENDED, isLive, loadOrders, type JournalOrder } from './ledger.ts';
 
 export interface Quote { price: bigint; at: string }
@@ -14,7 +17,7 @@ export interface Quote { price: bigint; at: string }
 export interface Prices { latest(symbols: readonly string[]): Promise<ReadonlyMap<string, Quote>> }
 
 /** A share split by its ex-date. `factor` is the shares held after for each one before: 2 for a 2-for-1 split. */
-export interface Split { exDate: string; factor: number }
+export interface Split { exDate: string; factor: number; /** As the provider names it: `stock_dividend`, `forward_split` and so on. */ kind: string }
 /** The price provider's own list of splits, those that are announced included, and when it was read. Null when it could not be. */
 /** `since` is the day a holding was bought, so that none of its splits is missed. */
 export interface Splits { of(symbol: string, since?: string): Promise<{ readAt: string; splits: readonly Split[] } | null> }
@@ -60,6 +63,10 @@ export interface GateState {
   approvedBuyIdsToday: string[] | null;
   /** Names Pentad bought that trade now with no stop or sale working, and buys that filled in part and are still open. No new buy while there is one. */
   withoutStop: string[] | null;
+  /** Orders, trades and transfers made outside Pentad that the Owner has not answered for. No new buy while there is one. */
+  unanswered: number | null;
+  /** Held or on order under a name that was never in the universe: it may be one Pentad is about to buy, written another way. No new buy while there is one. */
+  strangers: string[] | null;
 }
 
 /** `except` is the proposal that is being checked: its own approval and order do not stand in its way. */
@@ -86,11 +93,13 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
     for (const o of openOrders) if (o.side === 'buy') reservedCents += o.limitPrice === null ? account.cashCents : costCents(o.qty - o.filledQty, o.limitPrice);
     for (const o of journal.orders) if (o.side === 'buy' && !listed.has(o.clientOrderId)) reservedCents += o.maxCostCents ?? account.cashCents;
   }
+  const strangers = positions && openOrders && await orNull(neverMembers(db, now, [...positions.filter(p => p.qty !== 0n), ...openOrders.filter(o => !isProtectiveStop(o))].map(o => o.symbol)));
+  const unanswered = await orNull(countUnanswered(db, accountId));
   const withoutStop = positions && allOpen && await orNull(namesWithoutStop(desk, accountId, positions, allOpen, clock, quotes));
   return {
     mode: account && isSafe(account) ? account.mode : null, canTrade: account && account.canTrade, clock, cashCents: account && account.cashCents, reservedCents, positions, openOrders, busySymbols, stopSymbols,
     portfolioValueCents: account && positions && quotes && portfolioValue(account, positions, quotes, clock, now), previousCloseValueCents: loss?.closeValueCents ?? null, netFlowsCents: loss?.netFlowsCents ?? null,
-    buysStopped, killSwitchOn, approvedBuyIdsToday, withoutStop,
+    buysStopped, killSwitchOn, approvedBuyIdsToday, withoutStop, unanswered, strangers,
   };
 }
 
@@ -161,6 +170,11 @@ export const isCrumb = (qty: bigint, theirs: bigint | null, ours: bigint | null,
 
 /** How old our own quote may be when it says that a holding is a crumb. */
 const CRUMB_QUOTE_MS = 60 * 60_000;
+/** Our own quote, when it may still say what a coin's holding is worth. */
+export function ourPrice(quote: Quote | null, now: string): bigint | null {
+  const age = quote ? utcMillis(now) - utcMillis(quote.at) : -1;
+  return quote && age >= 0 && age <= CRUMB_QUOTE_MS ? quote.price : null;
+}
 /**
  * Whether a holding without a stop must get one: every one but a coin's crumb (RSK-030). Ask only when no stop of its own is
  * open: an old stop left beside a crumb could sell what is bought next. It always takes two prices of today, the broker's and
@@ -168,8 +182,7 @@ const CRUMB_QUOTE_MS = 60 * 60_000;
  */
 export function needsStop(p: BrokerPosition, by: { quote: Quote | null; now: string; asset: Pick<BrokerAsset, 'minQty'> | null; paid: bigint | null }): boolean {
   if (p.assetClass !== 'crypto') return p.qty > 0n;
-  const age = by.quote ? utcMillis(by.now) - utcMillis(by.quote.at) : -1;
-  const ours = by.quote && age >= 0 && age <= CRUMB_QUOTE_MS ? by.quote.price : null;
+  const ours = ourPrice(by.quote, by.now);
   return p.qty > 0n && !isCrumb(p.qty, p.price, ours, by.paid, leastOfCoin(by.asset, ours));
 }
 
@@ -197,6 +210,20 @@ async function namesWithoutStop(desk: Desk, accountId: string, positions: readon
   return names;
 }
 
+async function neverMembers(db: D1Database, now: string, symbols: readonly string[]): Promise<string[]> {
+  if (!symbols.length) return [];
+  const version = await versionOn(db, londonDate(now));
+  if (version === null) throw new Error('there is no universe');
+  const known = new Set((await membersOfVersion(db, version, symbols)).map(m => m.symbol));
+  return [...new Set(symbols)].filter(s => !known.has(s)).sort();
+}
+
+/** Of an outside event `x`: the Owner is asked about it and has not answered. */
+export const UNANSWERED = `x.kind IN ('order', 'trade', 'transfer', 'other')
+    AND NOT EXISTS (SELECT 1 FROM owner_actions a WHERE a.subject_kind = 'external_event' AND a.subject_id = x.id)`;
+const countUnanswered = async (db: D1Database, accountId: string): Promise<number> => (await db.prepare(`
+  SELECT COUNT(*) AS n FROM external_events x WHERE x.account_id = ? AND ${UNANSWERED}`).bind(accountId).first<number>('n'))!;
+
 /** Off until it is first turned on. */
 export const isSwitchOn = async (db: D1Database, accountId: string): Promise<boolean> =>
   (await db.prepare('SELECT state FROM v_switch_state WHERE account_id = ?').bind(accountId).first<string>('state')) === 'on';
@@ -222,15 +249,28 @@ async function buysApprovedToday(db: D1Database, accountId: string, now: string)
   return [...new Set([...counts, ...sent.filter(r => londonDate(r.at) === londonDate(now))].map(r => r.id))];
 }
 
+/** How late the broker may list something, and so how far back it is read again. */
+export const LATE_MS = 3 * 86_400_000;
+/** The activities with a day and no time that were listed when Pentad first looked, so what the account started with holds them already. */
+export async function listedAtStart(db: D1Database, accountId: string): Promise<Set<string>> {
+  const note = await db.prepare('SELECT note FROM job_runs WHERE id = ?').bind(`start-${accountId}`).first<string>('note');
+  return new Set(note === null ? [] : JSON.parse(note) as string[]);
+}
+
 /** The value at the close the daily loss is measured from, and the money paid in and out since. */
 export async function sinceLastClose(desk: Desk, accountId: string, now: string): Promise<{ closeValueCents: bigint; netFlowsCents: bigint }> {
-  const { results } = await desk.db.prepare("SELECT taken_at AS at, value_cents AS cents FROM equity_snapshots WHERE account_id = ? AND reason = 'close' ORDER BY taken_at DESC LIMIT 10")
-    .bind(accountId).all<{ at: string; cents: number }>();
+  const { results } = await desk.db.prepare("SELECT taken_at AS at, value_cents AS cents, created_at AS written FROM equity_snapshots WHERE account_id = ? AND reason = 'close' ORDER BY taken_at DESC LIMIT 10")
+    .bind(accountId).all<{ at: string; cents: number; written: string }>();
   // Core picks the close. Handing it each row's place instead of its value tells which row it picked.
   const place = previousCloseValue(results.map((r, i) => ({ closedAt: r.at, valueCents: BigInt(i) })), now);
   if (place === null) throw new Error('no US close before today');
   const close = results[Number(place)]!;
-  const flows = once(await desk.broker.activities(close.at), a => a.id).filter(a => (a.kind === 'deposit' || a.kind === 'withdrawal') && utcMillis(a.at) > utcMillis(close.at));
+  const moved = once(await desk.broker.activities(new Date(utcMillis(close.at) - LATE_MS).toISOString()), a => a.id).filter(a => a.kind === 'deposit' || a.kind === 'withdrawal');
+  // One with a day and no time is in the close's value when Pentad had seen it by then: at the start, or in a round before the value was taken.
+  const seen = new Map((await desk.db.prepare("SELECT id, created_at AS at FROM external_events WHERE account_id = ? AND kind = 'transfer'").bind(accountId).all<{ id: string; at: string }>()).results.map(r => [r.id, r.at]));
+  const atStart = moved.some(a => a.dated) ? await listedAtStart(desk.db, accountId) : new Set();
+  const inClose = (a: BrokerActivity): boolean => (a.dated ? atStart.has(a.id) || (seen.get(`${accountId}:activity-${a.id}`) ?? '9') <= close.written : utcMillis(a.at) <= utcMillis(close.at));
+  const flows = moved.filter(a => !inClose(a));
   if (flows.some(a => a.amountCents === null)) throw new Error('a deposit or withdrawal has no amount');
   return { closeValueCents: BigInt(close.cents), netFlowsCents: flows.reduce((sum, a) => sum + a.amountCents!, 0n) };
 }

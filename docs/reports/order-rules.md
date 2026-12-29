@@ -40,6 +40,7 @@ where nothing is named, the Broker session chose it. Nothing here has been tried
 | A confirmed order that turns out never to have reached Alpaca: the Owner is told, and only his tap sends it again | about a minute after | he believes it is on its way |
 | No stop-loss is placed for a share, and none is acted on, while a split may be under way (see below) | the number of shares changed without a reason on either list, a split is listed and the shares have not followed, or the price is more than a quarter below the last close (Security) | a stop at the price from before a split would sell everything |
 | A stop-loss that rests at Alpaca is checked against the list of splits again | the last 15 minutes before each opening (Security) | a split may be listed after the stop was placed |
+| The round that watches orders runs, one at a time; when none has gone well for a while, the Owner is told | every minute; 10 minutes (Planner) | a silent failure is the worst one |
 | Pentad's own check of the price against the stop-loss, for when no stop is resting at Alpaca, does nothing without a fresh price | 15 minutes | it could only guess |
 | The account is compared with Pentad's records | every 15 minutes in US market hours; every hour outside them while a coin is held | already decided |
 | A difference that nothing explains is looked at again, and the second time all trading stops | 1 minute later | the first may be a fill that is still being written down |
@@ -95,4 +96,6 @@ turns a block into a pass, so it needs his own word. Stop-losses are not affecte
 Alpaca's smallest order for coins; that a stop holds its shares back from a sale; that no stop is taken while the buy is
 open; that a stop works on part of a share (two pages of Alpaca's documentation disagree); that the same order sent twice is
 refused; whether closing a whole coin
-position leaves a rest; and what happens to a resting stop on the morning of a split.
+position leaves a rest; what happens to a resting stop on the morning of a split (Alpaca's page
+on orders says that `replaced` can also come from a corporate action); and that a stop changed in Alpaca's app comes back as a
+new order whose `replaces` names ours, also after a second change.
