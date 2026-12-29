@@ -6,6 +6,7 @@ import { everyMinute } from '../src/broker/cron.ts';
 import { turnOn } from '../src/broker/switch.ts';
 import type { Env } from '../src/env.ts';
 import { notNormal, readSignals, stands, watchTheWatchdog, watchdog } from '../src/ops/watchdog.ts';
+import worker from '../src/index.ts';
 import { runIdOf } from '../src/run/end.ts';
 import { all } from './broker/bench.ts';
 import { ask, makeEnv, serveKeys, noExports } from './helpers.ts';
@@ -230,4 +231,19 @@ test('a fault in the newest export is bad until a look finds none; so are two we
   await check('01-21', 0); expect(await looked('01-21T04:00:00.000Z')).toBe('bad');
   await check('01-22', 1); expect(await looked('01-22T04:00:00.000Z')).toBe('ok');
   expect([await looked('02-06T03:21:00.000Z'), await looked('02-06T03:22:00.000Z')]).toEqual(['ok', 'bad']);
+});
+
+test('OPS-001: the two timers themselves: the five-minute one looks, and the every-minute one tells when that has stopped', async () => {
+  serveKeys(); // nothing outside is asked
+  const e = live(), cron = (name: string, time: string): Promise<unknown> => worker.scheduled({ cron: name, scheduledTime: Date.parse(day(`01-05T${time}.000Z`)), noRetry: () => undefined }, e).then(() => null, () => null);
+  const late = async (): Promise<number> => (await told()).filter(t => t.startsWith('Pentad is not watching itself')).length;
+  await cron('*/5 * * * *', '10:00:00');
+  expect((await stands(db)).watchedAt).toBe(day('01-05T10:00:00.000Z'));
+  await cron('* * * * *', '10:15:00');
+  expect(await late()).toBe(0);
+  await cron('* * * * *', '10:16:00');
+  expect(await late()).toBe(1);
+  await cron('*/5 * * * *', '10:20:00'); // it works again
+  await cron('* * * * *', '10:21:00');
+  expect(await late()).toBe(1);
 });
