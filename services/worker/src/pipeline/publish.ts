@@ -2,21 +2,19 @@
 // ENG-073, RSK-002, RSK-010, RSK-040). Everything is read and worked out first and written in one database batch, so a run
 // publishes whole or not at all, and once. Nothing here places an order: a proposal waits for the Owner.
 import config from '../../../../config/trading.json';
-import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
+import { formatDecimal } from '@pentad/core/decimal';
 import { opensCall, type Action } from '@pentad/core/grading';
-import type { AssetClass } from '@pentad/core/indicators';
 import { applyDecisions, type ManagerCall, type ManagerDecision } from '@pentad/core/manager';
 import { precheck, type PrecheckInput } from '@pentad/core/prechecks';
 import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
 import { tradingRules } from '@pentad/core/rules';
 import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } from '@pentad/core/sizing';
 import type { BrokerAsset, BrokerPosition } from '../broker/broker.ts';
-import { VERSION, journalJson as json, journalVersion, newId } from '../broker/ledger.ts';
+import { VERSION, journalJson as json, journalVersion, newId, paidFor } from '../broker/ledger.ts';
 import { readGateStateAgain, type Desk, type GateState } from '../broker/state.ts';
-import { barsAsOf } from '../storage/bars.ts';
-import { isWholeDay } from './bars.ts';
+import { latestPrice } from './bars.ts';
 import { membersOf, type Run, type StepResult } from './run.ts';
-import { heldSymbols } from './state.ts';
+import { heldSymbols, positionSymbols } from './state.ts';
 
 const RULES = tradingRules(config);
 
@@ -72,7 +70,7 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
   // Without the positions nobody can say what is held, and a guess would be stored for good.
   if (!state.positions) throw new Error('the positions could not be read');
   const positions = new Map(state.positions.map(p => [p.symbol, p]));
-  const held = heldSymbols(state.positions);
+  const held = await heldSymbols(db, run, state.positions, RULES.sizing.minOrderValueCents.crypto);
 
   // Judged on what is held now, not on what the manager was shown: a stop may have sold a name since.
   const shown = (await db.prepare('SELECT symbol, eligible FROM candidates WHERE run_id = ? AND shortlisted = 1 ORDER BY symbol').bind(run.runId).all<{ symbol: string; eligible: number }>()).results;
@@ -86,6 +84,7 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
     const call = calls.find(c => c.symbol === symbol);
     if (call) call.note = "asked to sell, but the manager's reason failed its check";
   }
+  for (const call of calls) if (call.action === 'sell' && !call.held && positions.get(call.symbol)?.qty) call.note = 'what is held is less than the smallest order: it cannot be sold';
   rejected.push(...refused, ...(answer?.decisions.filter(d => failed.has(d.symbol)) ?? []).map(d => ({ symbol: d.symbol, action: d.action, reason: 'more than one decision for this name' })));
 
   const last = new Map((await db.prepare('SELECT symbol, action FROM calls AS c WHERE account_id = ?1 AND rowid = (SELECT MAX(rowid) FROM calls WHERE account_id = ?1 AND symbol = c.symbol)').bind(run.accountId).all<{ symbol: string; action: Action }>())
@@ -93,7 +92,7 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
 
   // A holding or an open order under a name Pentad cannot place may be one it is about to buy, written another way: a
   // second full position. No buys until it is gone.
-  const strange = (await membersOf(db, run, [...new Set([...held, ...state.busySymbols ?? []])])).outside;
+  const strange = (await membersOf(db, run, [...new Set([...positionSymbols(state.positions), ...state.busySymbols ?? []])])).outside;
   const stop = noBuys !== null ? `Buying is off. ${noBuys}` : strange.length ? `Held or on order under a name Pentad does not know: ${strange.join(', ')}.` : null;
 
   const proposals: Proposal[] = [];
@@ -125,7 +124,7 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
         value ->> 'maxCostCents', value ->> 'referencePrice', value ->> 'status', ?6, ?5 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), run.accountId, now, desk.tradingMode),
     // The limits and the portfolio of the day, so that the decision can always be explained (RSK-040).
     db.prepare(`INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at)
-      SELECT (value ->> 'id') || ':proposed', value ->> 'id', 'proposed', value ->> 'passed', value -> 'checks', ?4, ?5, ?6 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), json(RULES.limits), json({ ...state, busySymbols: state.busySymbols && [...state.busySymbols] }), now),
+      SELECT (value ->> 'id') || ':proposed', value ->> 'id', 'proposed', value ->> 'passed', value -> 'checks', ?4, ?5, ?6 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), json(RULES.limits), json({ ...state, busySymbols: state.busySymbols && [...state.busySymbols], stopSymbols: state.stopSymbols && [...state.stopSymbols] }), now),
     db.prepare(`INSERT INTO calls (id, run_id, account_id, symbol, action, weight_bps, reason, cited, held, opened, note, created_at)
       SELECT ?1 || ':' || (value ->> 'symbol'), ?1, ?4, value ->> 'symbol', value ->> 'action', value ->> 'weightBps', value ->> 'reason', value -> 'cited', value ->> 'held', value ->> 'opened', value ->> 'note', ?5 FROM json_each(?3) WHERE ${mine}`)
       .bind(run.runId, attempt, json(calls.map(c => ({ ...c, weightBps: c.weightBps === null ? null : Number(c.weightBps), opened: opensCall(last.get(c.symbol) ?? null, c.action) }))), run.accountId, now),
@@ -147,8 +146,10 @@ async function propose(desk: Desk, run: Run, call: ManagerCall, position: Broker
   const type = orderTerms(call.action === 'buy' ? 'buy' : 'sell', assetClass).type;
 
   const common = {
-    stage: 'propose', assetClass, inUniverse: true, tradable: state.canTrade === null ? null : asset.tradable && state.canTrade, fractionable: asset.fractionable, lastTradePrice: null, priceSteps, qtyStep, heldQty,
-    minOrderValueCents: RULES.sizing.minOrderValueCents[assetClass], availableCashCents: state.cashCents === null || state.reservedCents === null ? null : state.cashCents - state.reservedCents, hasOpenOrder: state.busySymbols && state.busySymbols.has(symbol),
+    stage: 'propose', assetClass, inUniverse: true, tradable: state.canTrade === null ? null : asset.tradable && state.canTrade, fractionable: asset.fractionable, lastTradePrice: null, priceSteps, qtyStep, heldQty, paidPrice: heldQty > 0n ? await paidFor(desk.db, run.accountId, symbol) : null,
+    minOrderValueCents: RULES.sizing.minOrderValueCents[assetClass], availableCashCents: state.cashCents === null || state.reservedCents === null ? null : state.cashCents - state.reservedCents, 
+    // An old stop still open could sell what a buy brings in.
+    hasOpenOrder: state.busySymbols && state.stopSymbols && (state.busySymbols.has(symbol) || (call.action === 'buy' && state.stopSymbols.has(symbol))),
     accountMode: state.mode, tradingMode: desk.tradingMode,
   } as const satisfies Partial<PrecheckInput>;
   const gate = {
@@ -186,18 +187,4 @@ async function propose(desk: Desk, run: Run, call: ManagerCall, position: Broker
     { ...gate, side: 'buy', qty: plan.qty, limitPrice: plan.limitPrice, referencePrice: price, stopPrice: plan.stopPrice },
     { side: 'buy', weightBps: Number(call.weightBps), notionalCents: Number(plan.notionalCents), qty: formatDecimal(plan.qty), limitPrice: formatDecimal(plan.limitPrice), stopPrice: formatDecimal(plan.stopPrice), maxCostCents: Number(plan.maxCostCents), referencePrice: formatDecimal(price) },
   );
-}
-
-/** A share's close for today's session; a coin's price in the UTC day still running. Null when there is none: not fresh. */
-async function latestPrice(db: D1Database, run: Run, symbol: string, assetClass: AssetClass): Promise<bigint | null> {
-  const day = assetClass === 'crypto' ? run.asOf.slice(0, 10) : run.usSession;
-  if (!day) return null;
-  const [bar] = await barsAsOf(db, [symbol], day, day, run.asOf);
-  try {
-    // A share's bar from before the close is not today's close. A coin trades on, and its running day is what is wanted.
-    const price = bar && (assetClass === 'crypto' || isWholeDay(bar)) ? parseDecimal(bar.close) : 0n;
-    return price > 0n ? price : null;
-  } catch {
-    return null;
-  }
 }

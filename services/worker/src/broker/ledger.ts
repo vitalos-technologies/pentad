@@ -139,6 +139,10 @@ export async function loadOrders(db: D1Database, where: string, ...values: (stri
   }));
 }
 
+/** What the account's last buy of a name paid on average. Null when Pentad did not buy it. */
+export const paidFor = async (db: D1Database, accountId: string, symbol: string): Promise<bigint | null> =>
+  (await loadOrders(db, "o.account_id = ? AND o.symbol = ? AND o.purpose = 'entry'", accountId, symbol)).filter(o => o.filledQty > 0n).at(-1)?.avgFillPrice ?? null;
+
 export type Row = { id: string } & Record<string, string | number | null>;
 
 export const insertIf = (db: D1Database, table: string, row: Row, condition: string, ...values: (string | number)[]): D1PreparedStatement =>

@@ -61,7 +61,7 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
   }
   const facts = await gather(desk, positions);
   for (const position of positions) {
-    if (!needsStop(position) || position.assetClass === 'other') continue;
+    if (position.qty <= 0n || position.assetClass === 'other') continue;
     try {
       const why = await protect(desk, accountId, position, facts, round);
       if (why === null || why === PLACED) result.kept++;
@@ -111,7 +111,7 @@ async function gather(desk: Desk, positions: readonly BrokerPosition[]): Promise
     let timer: ReturnType<typeof setTimeout> | undefined;
     try { return await Promise.race([work(), new Promise<null>(give => { timer = setTimeout(() => { give(null); }, most); })]); } catch { return null; } finally { clearTimeout(timer); }
   };
-  const names = positions.filter(p => needsStop(p) && p.assetClass !== 'other').map(p => p.symbol);
+  const names = positions.filter(p => p.qty > 0n && p.assetClass !== 'other').map(p => p.symbol);
   let left = PROVIDER_MS;
   return {
     quotes: names.length ? await inTime(() => desk.prices.latest(names), PROVIDER_MS) : null,
@@ -141,6 +141,8 @@ const SENTENCES: Readonly<Record<string, string>> = {
   [PART_OPEN]: 'Part of the buy is still open.', [TOO_SMALL]: 'The holding is too small for Alpaca to take one.',
 };
 const MOST_REPLACED = 2;
+/** Notes on the newest stop: from here on what is left is a crumb, and from here on it is one no more. The time between counts as if a stop worked. */
+const CRUMB = 'too little is left to need a stop', GREW = 'enough is held again to need a stop';
 /** Why Pentad itself ends a stop. Anything else that closes one is the broker's doing. */
 const OURS = { gone: 'nothing is held any more', fell: 'the price fell through its limit', changed: 'its size or price had changed', sale: 'making way for a sale', terms: CHANGED } as const;
 
@@ -160,7 +162,14 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   if (isBrokerOpen(bought.status)) return PART_OPEN;
 
   const coin = held.assetClass === 'crypto';
-  const asset = coin ? await desk.broker.asset(held.symbol) : null;
+  const asset = coin ? await desk.broker.asset(held.symbol).catch(() => null) : null;
+  const last = facts.quotes?.get(held.symbol) ?? null;
+  if (coin && !sales.some(o => o.purpose === 'stop' && !ENDED.includes(o.status))) {
+    const crumb = !needsStop(held, { quote: last, now: desk.now(), asset, paid: bought.avgFillPrice });
+    if (await markCrumb(desk, entry.id, sales, crumb) && !crumb) return protect(desk, accountId, held, facts, round); // the journal moved
+    if (crumb) return null;
+  }
+
   if (coin && (!asset?.qtyStep || !asset.priceStep)) return 'its steps are not known';
   const steps = coin ? singleStep(asset!.priceStep!) : desk.rules.sizing.sharePriceSteps;
   const qty = coin ? sellQty(held.qty, 'crypto', asset!.qtyStep!) : held.qty;
@@ -169,7 +178,6 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   const stops = sales.filter(o => o.purpose === 'stop');
   const clock = coin ? null : await desk.broker.clock();
   const trading = clock === null || clock.isOpen;
-  const last = facts.quotes?.get(held.symbol);
   // A share's price from before today's opening may be from before a split.
   const from = clock ? utcMillis(fromNewYork(clock.nextClose.slice(0, 10), '09:30')) : 0;
   const price = trading && last && utcMillis(last.at) >= from && utcMillis(desk.now()) - utcMillis(last.at) <= FRESH_MS ? last.price : null;
@@ -345,6 +353,15 @@ async function mark(desk: Desk, stop: JournalOrder, note: typeof SEEN | typeof L
   await writeOrderEvent(desk.db, stop.seen, { id: newId(now), order_id: stop.id, status: stop.status, note, created_at: now });
 }
 
+/** Writes down that what is held became a crumb, or a holding again. Only a change is written. True when it was. */
+async function markCrumb(desk: Desk, entryId: string, sales: readonly JournalOrder[], crumb: boolean): Promise<boolean> {
+  const last = await desk.db.prepare('SELECT o.id, e.note FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.parent_order_id = ? AND e.note IN (?, ?) ORDER BY e.rowid DESC LIMIT 1').bind(entryId, CRUMB, GREW).first<{ id: string; note: string }>();
+  const stop = crumb ? sales.filter(o => o.purpose === 'stop').at(-1) : sales.find(o => o.id === last?.id);
+  if (!stop || crumb === (last?.note === CRUMB)) return false;
+  const now = desk.now();
+  return writeOrderEvent(desk.db, stop.seen, { id: newId(now), order_id: stop.id, status: stop.status, note: crumb ? CRUMB : GREW, created_at: now });
+}
+
 /** One stop's event, oldest first. */
 export interface StopEvent { stop: string; status: JournalOrderStatus; note: string | null; at: string }
 /**
@@ -357,15 +374,16 @@ export function minutesWithout(events: readonly StopEvent[], now: number, opened
   const works: { stop: string; from: number; to: number; open: boolean }[] = [];
   for (const e of events) {
     const at = utcMillis(e.at), last = works.at(-1), open = last?.open && last.stop === e.stop ? last : null;
-    if (e.note === SEEN && !open) works.push({ stop: e.stop, from: at, to: now, open: true });
+    if ((e.note === SEEN || e.note === CRUMB) && !open) works.push({ stop: e.stop, from: at, to: now, open: true });
+    else if (e.note === CRUMB) continue;
     // It was there in the round before this one, and nobody knows for how long after.
-    else if (open && (e.note === LOST || ENDED.includes(e.status))) { open.to = Math.max(open.from, at - ROUND_MS); open.open = false; }
+    else if (open && (e.note === LOST || e.note === GREW || ENDED.includes(e.status))) { open.to = Math.max(open.from, at - ROUND_MS); open.open = false; }
   }
   const held = works.filter(w => w.to - w.from >= NO_STOP_MS).at(-1);
   const start = Math.max(held ? held.to : Math.min(from, ...events.slice(0, 1).map(e => utcMillis(e.at))), opened);
   const worked = works.reduce((sum, w) => sum + Math.max(0, w.to - Math.max(w.from, start)), 0);
   const after = held ? events.filter(e => utcMillis(e.at) > held.to) : events;
-  const ours: readonly (string | null)[] = [...Object.values(OURS), SPLIT, REPLACED];
+  const ours: readonly (string | null)[] = [...Object.values(OURS), SPLIT, REPLACED, CRUMB, GREW];
   return { ms: Math.max(0, now - start - worked), last: held ? `${held.stop}:${held.from}` : null, dropped: new Set(after.filter(e => e.status === 'rejected' || e.note === LOST || (e.status === 'cancelled' && !ours.includes(e.note))).map(e => e.stop)).size, lost: after.filter(e => e.note === LOST && utcMillis(e.at) >= opened).map(e => e.at) };
 }
 

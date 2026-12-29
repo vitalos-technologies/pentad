@@ -207,3 +207,26 @@ test('cash alone, and a comparison that fails for an hour: the Owner is told the
   expect(await look(b)).toBe(true);
   expect(await told(b)).toBe(1);
 }, 30_000);
+
+test('a coin\'s crumb is no holding: the round sleeps beside it, and wakes for it while our own price is missing', async () => {
+  const b = await started({ prices: { 'COIN/USD': [{ at: '2026-12-29T21:40:00Z', price: d('183.5') }] } }), id = pid();
+  b.desk.prices = quoted(d('183.5'), () => b.clock.now);
+  const shown = await b.propose(id, { symbol: 'COIN/USD', qty: '0.1', limit: '185.34', stop: '168.82', reference: '183.5' });
+  await approve(b.desk, id);
+  expect(await confirm(b.desk, id, shown)).toMatchObject({ outcome: 'accepted' });
+  later(b, 1);
+  expect(await run(b)).toBe('good');
+  b.broker.outside({ kind: 'fee', symbol: 'COIN/USD', side: null, qty: d('-0.09'), price: null, amountCents: null }); // $1.84 is left
+  for (let i = 0; i < 3; i++) { later(b, 1); await run(b); }
+  await reconcile(b.desk, b.account);
+  expect(await b.broker.openOrders()).toEqual([]);
+  later(b, 1);
+  expect(await run(b)).toBe('nothing to do');
+  later(b, 300);
+  expect([await run(b), await look(b)]).toEqual(['nothing to do', false]);
+
+  b.desk.prices = { latest: () => Promise.reject(new Error('down')) };
+  await reconcile(b.desk, b.account);
+  later(b, 1);
+  expect(await run(b)).not.toBe('nothing to do');
+});
