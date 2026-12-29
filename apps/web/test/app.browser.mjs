@@ -99,7 +99,7 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   const raw = t => Buffer.from(t, 'base64url'), sha = b => createHash('sha256').update(b).digest();
   const keys = new Map(), confirmed = [];
   let asked, order;
-  const state = () => ({ ...head, passkeys: [...keys].map(([id, k]) => ({ id, name: k.name, created_at: head.as_of })), ever: keys.size > 0, notices: [] });
+  const state = () => ({ ...head, passkeys: [...keys].map(([id, k]) => ({ id, name: k.name, created_at: head.as_of })), ever: keys.size > 0, notices: [], code: true, reset: null });
   const signed = (type, challenge, { client_data, authenticator_data }) => {
     const said = JSON.parse(raw(client_data)), data = raw(authenticator_data);
     assert.deepEqual([said.type, said.challenge, said.origin, said.crossOrigin ?? false], [type, challenge, base, false]);
@@ -120,8 +120,9 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
       assert.equal(key.length, 77);
       assert.equal(key.subarray(0, 10).toString('hex'), 'a5010203262001215820');
       keys.set(made.id, { name: made.name, key: createPublicKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', x: key.subarray(10, 42).toString('base64url'), y: key.subarray(45).toString('base64url') } }) });
-      return json(state());
+      return json({ ...state(), new_code: 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23' });
     }
+    if (pathname === '/api/passkeys/code/confirm') return json(state());
     if (pathname === '/api/passkeys') return json(state());
     if (pathname.endsWith('/challenge')) return json({ ...head, challenge: (order = randomBytes(32).toString('base64url')), rp_id, passkey_ids: [...keys.keys()], expires_at: head.as_of });
     if (pathname.endsWith('/confirm')) {
@@ -138,6 +139,8 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   await page.goto(`${base}/agents`);
   await tap('Set up');
   await tap('Set up a passkey');
+  await page.getByRole('textbox', { name: 'Type the code back' }).fill('abcd');
+  await tap('I have it on paper');
   await tap('Add another passkey');
   await page.getByText('Nothing was added. This device already has a passkey for Pentad.').waitFor();
 

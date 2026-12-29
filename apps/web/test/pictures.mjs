@@ -63,6 +63,18 @@ const TAPS = {
       await p.getByRole('button', { name: 'Resume', exact: true }).click();
       await p.getByText(/^Use your passkey/).waitFor();
     },
+    'passkey-reset': withKeys({ reset: { asked_at: at(-1), opens_at: at(23), closes_at: at(47) } }, p => p.getByText('A passkey reset is running.').waitFor()),
+    'passkey-reset-open': withKeys({ passkeys: [], reset: { asked_at: at(-25), opens_at: at(-1), closes_at: at(23) } }, showKeys),
+    'passkey-lost': withKeys({}, async p => { await showKeys(p); await p.getByRole('button', { name: 'Lost every device?' }).click(); }),
+    'no-recovery-code': withKeys({ code: false }, p => p.getByText('You have no recovery code.').waitFor()),
+    'recovery-code': withKeys({}, async p => {
+      await p.evaluate(() => { const b = new Uint8Array([1]).buffer; navigator.credentials.get = async () => ({ rawId: b, response: { clientDataJSON: b, authenticatorData: b, signature: b } }); });
+      await p.route('**/api/passkeys/code/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: 'localhost', passkey_ids: [] })));
+      await p.route('**/api/passkeys/code', r => r.fulfill(json(200, { new_code: 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23' })));
+      await showKeys(p);
+      await p.getByRole('button', { name: 'New recovery code' }).click();
+      await p.getByText('Type the code back').or(p.getByRole('textbox', { name: 'Type the code back' })).first().waitFor();
+    }),
     'passkey-added': withKeys(NEWS, p => p.getByText(/^A passkey was added/).waitFor()),
     'ask-stop': p => p.getByRole('button', { name: 'Stop all trading' }).click(),
     'stop-not-confirmed': async p => { await p.route('**/switch', r => r.abort()); await p.getByRole('button', { name: 'Stop all trading' }).click(); await p.getByRole('button', { name: 'Stop trading' }).click(); await p.getByText('confirm it. Tap again.').waitFor(); },

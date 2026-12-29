@@ -55,6 +55,7 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | Stop all trading | "Stop all trading?" | "Open orders are cancelled and nothing new is sent. Stop-losses stay in place. Nothing is sold." | "Stop trading" (coral), "Keep trading" |
 | Resume trading | "Resume trading?" | "Pentad can propose and send paper orders again." | "Resume", "Stay stopped" |
 | Cancel order | "Cancel this paper order?" | "Buy NOVA, 9.895 shares at $414.00." | "Cancel order" (coral), "Keep order" |
+| Cancel a passkey reset | "Cancel the passkey reset?" | "Your passkeys and your recovery code stay as they are. Starting a reset again takes another 24 hours." | "Cancel reset" (coral), "Go back" |
 | Skip proposal | none: Skip acts at once and offers "Undo" for 5 seconds | | |
 
 ## Passkeys (ADR-018)
@@ -71,6 +72,11 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | Agents, adding another | "First, a passkey you already have.", then "Now make the new one." |
 | Agents, none left | "You have no passkey left. Signing in alone cannot make a new one." |
 | Removing | "Remove "Phone"?", "It can no longer confirm an order." and, for the last one, "It is your last passkey: without one, no order is confirmed and trading is not resumed." |
+| A new recovery code | "Your recovery code", the code, "Write it on paper, away from your devices. It is shown only now." and "Type the code back" with "I have it on paper"; then "Your new recovery code works. Any code you had before does not." |
+| The code did not arrive | "The recovery code did not arrive. Make a new one." |
+| No code typed back yet, on every screen | "You have no recovery code. Without one, losing every device locks you out. Make one in Agents, under Passkeys." |
+| "Lost every device?" | "Type your recovery code to start a reset. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app." and "Start the reset" |
+| A reset, on every screen | "A passkey reset is running. From 30 Dec, 09:00 UK a new passkey can be made with the recovery code. Your passkeys work as before. If you did not start it, cancel it." and "Cancel reset", which asks once more |
 | Added or removed, on every screen for 7 days | the Worker's own sentence and its time; it cannot be put away |
 | Sample data | orders ask for no passkey, and none can be made: nothing would keep it |
 

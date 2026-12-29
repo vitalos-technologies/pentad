@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
-import { ConfirmSent, NewPasskey, SwitchChange, type Agents, type ConfirmResult, type OrderChallenge, type OrderStatus, type PasskeyChallenge, type Passkeys, type ProposalDetail, type Switched } from '@pentad/shared/schemas';
+import { ConfirmSent, NewPasskey, SwitchChange, type Agents, type ConfirmResult, type NewCode, type OrderChallenge, type OrderStatus, type PasskeyChallenge, type Passkeys, type ProposalDetail, type Switched } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 import { letGo } from '../src/passkey.ts';
 
@@ -13,7 +13,9 @@ const FIGURES = { qty: '9.895', limit_price: '414.00', stop_price: '379.60', max
 const ID = 'cGhvbmUta2V5'; // "phone-key"
 const head = { as_of: '2026-12-29T09:00:00Z', mode: 'paper', sample: false } as const;
 const one = { id: ID, name: 'Phone', created_at: '2026-12-29T08:00:00Z' };
-const KEYS: Passkeys = { ...head, passkeys: [one], ever: true, notices: [] };
+const KEYS: Passkeys = { ...head, passkeys: [one], ever: true, notices: [], code: true, reset: null };
+const CODE = 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23';
+const added = (new_code: string | null = CODE): NewCode => ({ ...KEYS, new_code });
 let asked = 0;
 const challenge = (): OrderChallenge => ({ ...head, challenge: btoa(`order-${asked++}`).replaceAll('=', ''), rp_id: 'localhost', passkey_ids: [ID], expires_at: '2026-12-29T09:05:00Z' });
 
@@ -190,11 +192,11 @@ const adding = (prove: PasskeyChallenge['prove']): PasskeyChallenge => ({ ...hea
 const manage = async (): Promise<void> => { fireEvent.click(await screen.findByRole('button', { name: /^(\d set up|Set up|None left)$/ })); };
 
 test('the first passkey: made on this device, with the phone\'s own check, one kind of key, and nothing that names the maker', async () => {
-  open('/agents', s => (s.path.endsWith('/challenge') ? answer(adding(null)) : answer(KEYS)), { ...KEYS, passkeys: [], ever: false });
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(adding(null)) : answer(added())), { ...KEYS, passkeys: [], ever: false });
   await manage();
   await tap('Set up a passkey');
   await waitFor(() => expect(sent).toHaveLength(2));
-  expect([sent[1]!.path, sent[1]!.body]).toEqual(['/api/passkeys', { name: 'Computer', id: 'bmV3LWtleQ', client_data: 'bWFkZQ', authenticator_data: 'YXV0aDI', proof: null }]);
+  expect([sent[1]!.path, sent[1]!.body]).toEqual(['/api/passkeys', { name: 'Computer', id: 'bmV3LWtleQ', client_data: 'bWFkZQ', authenticator_data: 'YXV0aDI', proof: null, code: null }]);
   NewPasskey.parse(sent[1]!.body);
   expect(get).not.toHaveBeenCalled();
   expect(create.mock.calls[0]![0].publicKey).toMatchObject({ rp: { id: 'localhost', name: 'Pentad' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], attestation: 'none', authenticatorSelection: { userVerification: 'required', residentKey: 'required' } });
@@ -202,7 +204,7 @@ test('the first passkey: made on this device, with the phone\'s own check, one k
 
 test('another passkey: first the old one, with its own challenge, then the new one; a step done is not asked for again', async () => {
   create.mockImplementationOnce(() => no('NotAllowedError'));
-  open('/agents', s => (s.path.endsWith('/challenge') ? answer(adding({ challenge: 'cHJvdmU', passkey_ids: [ID] })) : answer(KEYS)));
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(adding({ challenge: 'cHJvdmU', passkey_ids: [ID] })) : answer(added())));
   await manage();
   fireEvent.change(screen.getByRole('textbox', { name: 'Name of this device' }), { target: { value: '  Kitchen tablet ' } });
   await tap('Add another passkey');
@@ -242,6 +244,69 @@ test('what happened to the passkeys in the last 7 days is on every screen, and c
     expect(within(said.closest('section')!).queryByRole('button')).toBeNull();
     document.body.innerHTML = '';
   }
+});
+
+const type = (label: string, value: string): void => { fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } }); };
+const hours = (h: number): string => new Date(Date.now() + h * 3_600_000).toISOString();
+
+test('a new passkey brings a recovery code: shown once, kept nowhere, and typed back before it counts', async () => {
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(adding(null)) : answer(s.path === '/api/passkeys' ? added() : KEYS)), { ...KEYS, passkeys: [], ever: false, code: false });
+  await manage();
+  await tap('Set up a passkey');
+  await screen.findByText(CODE);
+  expect(Object.keys(localStorage).map(k => localStorage.getItem(k)).join()).not.toContain(CODE);
+  type('Type the code back', ' abcd efgh jkmn pqrs tvwx yz01 23 ');
+  await tap('I have it on paper');
+  await screen.findByText('Your new recovery code works. Any code you had before does not.');
+  expect(screen.queryByText(CODE)).toBeNull();
+  expect(sent.at(-1)).toMatchObject({ path: '/api/passkeys/code/confirm', body: { code: 'abcd efgh jkmn pqrs tvwx yz01 23' } });
+});
+
+test('a new code without a new passkey takes a proof; one that did not arrive says so', async () => {
+  let n = 0;
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(challenge()) : answer(added(n++ ? CODE : null))));
+  await manage();
+  await tap('New recovery code');
+  await screen.findByText('The recovery code did not arrive. Make a new one.');
+  await tap('New recovery code');
+  await screen.findByText(CODE);
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/passkeys/code/challenge', {}], ['/api/passkeys/code', { proof: PROOF }], ['/api/passkeys/code/challenge', {}], ['/api/passkeys/code', { proof: PROOF }]]);
+});
+
+test('no code typed back yet: every screen says that there is none', async () => {
+  open(review, order, { ...KEYS, code: false });
+  await screen.findByText('You have no recovery code.');
+});
+
+test('a reset starts with the code; while it is open the code makes one passkey, though the lost one is still in the list', async () => {
+  open('/agents', () => refuse('wrong_code', 'That is not your recovery code.', 422));
+  await manage();
+  await tap('Lost every device?');
+  type('Recovery code', 'WRONG');
+  await tap('Start the reset');
+  await screen.findByText('That is not your recovery code.');
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/passkeys/reset', { code: 'WRONG' }]]);
+  document.body.innerHTML = '';
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(adding(null)) : answer(added())), { ...KEYS, reset: { asked_at: hours(-25), opens_at: hours(-1), closes_at: hours(23) } });
+  await manage();
+  type('Recovery code, if you have no other passkey', CODE);
+  await tap('Add another passkey');
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect([sent[0]!.body, sent[1]!.body]).toEqual([{ with: 'code' }, expect.objectContaining({ proof: null, code: CODE })]);
+  expect(get).not.toHaveBeenCalled();
+});
+
+test('a reset is on every screen, with a Cancel that needs no passkey and no code', async () => {
+  const keys: Passkeys = { ...KEYS, reset: { asked_at: hours(-1), opens_at: hours(23), closes_at: hours(47) } };
+  for (const path of [review, '/agents', '/nowhere', '/menu']) {
+    open(path, () => answer(KEYS), keys);
+    await screen.findByText('A passkey reset is running.');
+    if (path !== '/menu') document.body.innerHTML = '';
+  }
+  await tap('Cancel reset');
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel reset' }));
+  await waitFor(() => expect(sent.map(s => [s.method, s.path])).toEqual([['DELETE', '/api/passkeys/reset']]));
+  expect(get).not.toHaveBeenCalled();
 });
 
 test('an order the broker never got: Review order offers it again when the Owner comes back, and Order status leads there', async () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ConfirmBody, ConfirmResult, ConfirmSent, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
+import type { ConfirmBody, ConfirmResult, ConfirmSent, NewCode, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
 import { useChange } from './change.ts';
 
 const bytes = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
@@ -30,7 +30,7 @@ const prove = (rpId: string, { challenge, passkey_ids }: Pick<OrderChallenge, 'c
 });
 
 /** `residentKey` makes it one that Google and Apple copy to a new phone (ADR-018, section 3). */
-const make = (a: PasskeyChallenge): Promise<Asked<Omit<NewPasskey, 'name' | 'proof'>>> => ask(async signal => {
+const make = (a: PasskeyChallenge): Promise<Asked<Omit<NewPasskey, 'name' | 'proof' | 'code'>>> => ask(async signal => {
   const c = (await navigator.credentials.create({ signal, publicKey: {
     challenge: bytes(a.challenge), rp: { id: a.rp_id, name: 'Pentad' }, user: { id: bytes(a.user_id), name: 'Pentad', displayName: 'Pentad' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
     authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' }, attestation: 'none', excludeCredentials: allowed(a.existing_ids),
@@ -124,24 +124,37 @@ export function useResume(sample: boolean, send: (body: SwitchChange) => Promise
   return { resume, ...proving };
 }
 
-interface Adding { add: (name: string) => Promise<void>; busy: boolean; touching: 'old' | 'new' | null; problem: string | null }
+/** A new recovery code without a new passkey: the proof, then the code, which is shown once. After no answer another tap takes a new touch and brings another code. */
+export function useNewCode(done: (a: NewCode) => void): Omit<Proving, 'get'> & { ask: () => Promise<void> } {
+  const { get, ...proving } = useProof('/api/passkeys/code', 'No new code was made.');
+  const { change, busy, problem } = useChange(done);
+  const ask = useCallback(async (): Promise<void> => {
+    const got = await get({});
+    if (!got) return;
+    letGo('/api/passkeys/code');
+    await change('/api/passkeys/code', { body: got });
+  }, [get, change]);
+  return { ...proving, ask, busy: proving.busy || busy, problem: proving.problem ?? problem };
+}
 
-/** Makes a passkey: the proof from one the Owner has, where the Worker asks for it, then the new one. A step already done is not asked for again. */
-export function useAdd(done: () => void): Adding {
+interface Adding { add: (name: string, code: string | null) => Promise<void>; busy: boolean; touching: 'old' | 'new' | null; problem: string | null }
+
+/** Makes a passkey: the proof from one the Owner has, where the Worker asks for it, then the new one. With the recovery code, while a reset is open, no old one is asked for. A step already done is not asked for again. */
+export function useAdd(done: (a: NewCode) => void): Adding {
   const asking = useChange(ignore), saving = useChange(done);
   const [touching, setTouching] = useState<'old' | 'new' | null>(null);
   const [untouched, setUntouched] = useState<string | null>(null);
-  const so = useRef<{ ask: PasskeyChallenge; at: number; proof: Proof | null; body: NewPasskey | null } | null>(null);
+  const so = useRef<{ code: string | null; ask: PasskeyChallenge; at: number; proof: Proof | null; body: NewPasskey | null } | null>(null);
   const here = useHere();
   const { change: challenge, clear: clearAsking } = asking, { change: save, clear: clearSaving } = saving;
-  const add = useCallback(async (name: string): Promise<void> => {
+  const add = useCallback(async (name: string, code: string | null): Promise<void> => {
     if (already()) return;
     clearAsking(); clearSaving(); setUntouched(null);
-    if (so.current && !so.current.body && Date.now() - so.current.at > FRESH_MS) so.current = null;
+    if (so.current && !so.current.body && (so.current.code !== code || Date.now() - so.current.at > FRESH_MS)) so.current = null;
     if (!so.current) {
-      const a = await challenge('/api/passkeys/challenge');
+      const a = await challenge('/api/passkeys/challenge', { body: { with: code ? 'code' : 'passkey' } });
       if (!a.ok) return;
-      so.current = { ask: a.data as PasskeyChallenge, at: Date.now(), proof: null, body: null };
+      so.current = { code, ask: a.data as PasskeyChallenge, at: Date.now(), proof: null, body: null };
     }
     const now = so.current;
     if (!here()) return;
@@ -158,7 +171,7 @@ export function useAdd(done: () => void): Adding {
       const made = await make(now.ask);
       setTouching(null);
       if (!made.ok) { setUntouched(`Nothing was added. ${made.message}`); return; }
-      now.body = { name, ...made.value, proof: now.proof };
+      now.body = { name, ...made.value, proof: now.proof, code };
     }
     const sent = await save('/api/passkeys', { body: now.body });
     if (sent.ok || !sent.unsure) so.current = null;
