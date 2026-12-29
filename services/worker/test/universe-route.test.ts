@@ -58,7 +58,7 @@ test('the screen gets what is decided: how many, who comes in, who goes out with
     name, built_on: TODAY, first: false, counts: { us: 2, global: 0, crypto: 1 },
     comes_in: [{ symbol: 'DDD', name: 'DDD Inc' }, { symbol: 'BTC/USD', name: 'BTC/USD Inc' }],
     goes_out: [{ symbol: 'CCC', name: 'CCC Inc', held: true }, { symbol: 'BBB', name: 'BBB Inc', held: false }],
-    left_out: [{ reason: 'no address at SEC', symbols: ['EEE'] }], can_use: true, building: false, builds_left: 3,
+    left_out: [{ reason: 'no address at SEC', symbols: ['EEE'] }], can_use: true,
   });
 });
 
@@ -132,7 +132,7 @@ test('a run that has begun keeps the list it began with', async () => {
 test('"build it again" takes nothing from the request, three times a day, a failed one counted, and never two at once', async () => {
   const name = await kept(['AAA', 'DDD'], await inForce('AAA', 'BBB'));
   const first = await send('build', { londonDate: '2020-01-01', letIn: name });
-  expect([first.status, WaitingList.parse(await first.json()).waiting]).toMatchObject([200, { building: true, builds_left: 2 }]);
+  expect([first.status, WaitingList.parse(await first.json())]).toMatchObject([200, { building: true, builds_left: 2 }]);
   expect(made).toEqual([{ id: `universe-asked-${TODAY}-1`, params: { londonDate: TODAY }, status: 'running' }]);
   for (const path of ['build', 'let-in']) expect(await code(await send(path, { name }))).toEqual([409, 'building']);
   made[0]!.status = 'errored';
@@ -141,7 +141,7 @@ test('"build it again" takes nothing from the request, three times a day, a fail
   made[1]!.status = 'complete';
   vi.spyOn(console, 'error').mockImplementation(() => {});
   refuses = true; expect((await send('build')).status).toBe(500); refuses = false;
-  expect([await code(await send('build')), made.length, (await look())!.builds_left]).toEqual([[409, 'no_builds_left'], 2, 0]);
+  expect([await code(await send('build')), made.length, (await whole()).builds_left]).toEqual([[409, 'no_builds_left'], 2, 0]);
   expect((await done()).map(a => a.action)).toEqual(['universe_build', 'universe_build', 'universe_build']);
   expect(await names()).toEqual(['AAA', 'BBB']);
 });
@@ -181,7 +181,7 @@ test('the three builds of a day fit into the part of SEC\'s day that is theirs, 
 test("the month's own build counts as running too", async () => {
   await kept(['AAA', 'DDD'], await inForce('AAA', 'BBB'));
   made = [{ id: `universe-${TODAY}`, params: {}, status: 'queued' }];
-  expect((await look())!.building).toBe(true);
+  expect((await whole()).building).toBe(true);
   expect(await code(await send('build'))).toEqual([409, 'building']);
 });
 
@@ -217,8 +217,8 @@ test('with no list at all the first can be asked for, and what came of the last 
   expect(await state()).toEqual([true, false, 3, null]);
   expect((await send('build')).status).toBe(200);
   expect(await state()).toEqual([true, true, 2, null]);
-  await ends(1, 'complete', false, 'refused: not enough names for: us; the one in force stays; 3 of 34 coins had a usual day', `${DAY}T12:05:00.000Z`);
-  expect(await state()).toEqual([true, false, 2, 'The last build gave no list: not enough names for: us.']);
+  await ends(1, 'complete', false, 'refused: too few US companies; the one in force stays; 3 of 34 coins had a usual day', `${DAY}T12:05:00.000Z`);
+  expect(await state()).toEqual([true, false, 2, 'The last build gave no list: too few US companies.']);
   vi.setSystemTime(Date.parse(`${DAY}T12:10:00Z`));
   await send('build');
   expect(await state()).toEqual([true, true, 1, null]); // a new one runs

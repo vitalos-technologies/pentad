@@ -334,6 +334,8 @@ test('a share outside the evening with a price alert gets its splits, and nothin
   expect([down.status, down.jobs['price changes']!.ok, down.jobs['splits for alerts']]).toMatchObject(['complete', 1, { ok: 0, note: 'splits not read whole for LEFT' }]);
   const got = await evening('2026-12-29', { over: splitOf('LEFT', '2026-12-30') });
   expect([got.status, lists(got).filter(s => s !== 'SPY')]).toEqual(['complete', ['AAA,BBB', 'LEFT']]);
+  // Months ahead: heard of on the evening after it, a split would come too late for the alert.
+  expect(got.asked.find(a => a.url.searchParams.get('symbols') === 'LEFT')!.url.searchParams.get('end')! >= '2027-03-29').toBe(true);
   expect((await splitsAsOf(DB, ['LEFT'], '2027-12-31T00:00:00Z')).map(s => [s.symbol, s.exDate, s.newRate, s.oldRate])).toEqual([['LEFT', '2026-12-30', '2', '1']]);
   expect(await closes('LEFT', '2026-01-01', '2026-12-31')).toEqual([]);
 });

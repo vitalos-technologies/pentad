@@ -82,7 +82,7 @@ async function show(c: Ctx, account: string, now: string, day: string): Promise<
   return answer(c, now, { ...all, waiting: {
     name, built_on: waiting.londonDate, first: waiting.replaces === null, counts: { us: of('us'), global: of('global'), crypto: of('crypto') },
     ...await changeOf(c, account, waiting, day), left_out: missed(waiting.dropped ?? []),
-    can_use: !tooOld(name, day), building, builds_left,
+    can_use: !tooOld(name, day),
   } });
 }
 /** Sample data has no list of its own, so nothing here does anything on it. */

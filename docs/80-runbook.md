@@ -66,10 +66,10 @@ The first day, with its times, what good looks like at each step and the way bac
 1. Finnhub and CoinGecko are switched off until their written answers are there (ADR-019, `docs/reports/provider-terms.md`): live data may start
    without them. Question 4 there, to Alpaca, is decided.
 2. `GET /api/health` of production shows every provider key and `SEC_CONTACT_EMAIL` as present.
-3. Change `DATA_SOURCE` to `live` for `production` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else. Not for preview: it may
-   not hold Alpaca's and Anthropic's keys (ADR-013), so live data there would be nearly empty.
-4. As soon as that deploy is green, before anything else: the Owner opens the app, makes the two passkeys and writes the recovery
-   code on paper (ADR-018). It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
+3. Change `DATA_SOURCE` to `live` for `production` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else, merged only when the Owner is there with the phone. Not for preview: it may
+   not hold Alpaca's and Anthropic's keys (`services/worker/src/env.ts`), so live data there would be nearly empty.
+4. As soon as that deploy is green and **live version** has said "ours", before anything else: the Owner opens the app, makes the two passkeys and writes the
+   recovery code on paper (ADR-018). Exactly those two are listed then. If none is made within 30 minutes, or one is there that the Owner did not make, go back to `demo`. It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
    first one needs no other passkey, only the sign-in.
 5. The list of names is built by the next Saturday cron (06:30 UTC), because there is none yet, or at once from the app (Agents) or by hand, and waits to be read:
    "Let a list of names in". Without a list the evening run stops and says so.

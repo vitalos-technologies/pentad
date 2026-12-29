@@ -31,6 +31,8 @@ export type Built =
   /** Nothing was changed: the universe in force stays, and the Owner is asked. */
   | { outcome: 'refused'; /** Good in itself, and kept under this name until a person has read it. `first`: there is no list in force yet. */ waits?: { name: string; members: number; first: boolean }; reason: string; changedPct: number; dropped: Dropped[]; unread: string[]; unpriced: string[]; coinDays: CoinDays | null };
 
+/** The groups in words for the Owner, who reads why a build gave no list. */
+const GROUPS = { us: 'US companies', global: 'companies from elsewhere', crypto: 'coins' };
 const PROFILES_A_STEP = 30, UNREAD_MAX_PCT = 3, FIRST = 10;
 const DAY = 86_400_000;
 /** What one build asks SEC for: its list of companies, and a record for each share of the pool. */
@@ -185,7 +187,7 @@ export async function buildUniverse({ db, sources, step, londonDate, now, keep, 
     const moved = current.length && rankedBy(current[0]!.version) !== rankBy ? [] : shares.members.flatMap(({ symbol, country }): Moved[] => { const from = was.get(symbol); return from && country && from !== country ? [{ symbol, from, to: country }] : []; });
     const changedPct = changePct(current.map(m => m.symbol), members.map(m => m.symbol));
     const short = (['us', 'global', 'crypto'] as const).filter(g => members.filter(m => m.group === g).length < size[g]);
-    if (short.length) return { outcome: 'refused', reason: `not enough names for: ${short.join(', ')}`, changedPct, dropped, unread, unpriced, coinDays };
+    if (short.length) return { outcome: 'refused', reason: `too few ${short.map(g => GROUPS[g]).join(' and ')}`, changedPct, dropped, unread, unpriced, coinDays };
     const inForce = current[0]?.version ?? null, tooMuch = changedPct > REBUILD_MAX_CHANGE_PCT, may = mayWait(inForce, rankBy);
     if (inForce === null || tooMuch) {
       const waits = may && { name: await keep({ londonDate, rankBy, replaces: inForce, members, dropped }), members: members.length, first: inForce === null };
