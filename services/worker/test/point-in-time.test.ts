@@ -80,6 +80,16 @@ test('the Discover screen of a moment has no price that came later', async () =>
   expect(JSON.stringify((await discover.discoverAsOf(DB, 'a', 'today', AS_OF))!.names)).not.toContain('"9"');
 });
 
+/** Tested by itself, because it answers with the credit and not with rows. */
+test("CoinGecko's credit of a moment knows nothing of figures that came later", async () => {
+  await DB.prepare('DELETE FROM coin_stats').run();
+  const [now, late] = both({ symbol: 'BTC/USD', marketCapUsd: 1, supply: '1', change7d: null, change30d: null }, { marketCapUsd: 9 }), credit = (): Promise<unknown> => company.coinCredit({ DB, DATA_SOURCE: 'recorded' }, ['BTC/USD'], AS_OF);
+  await company.addCoinFigures(DB, [late!]);
+  expect(await credit()).toBeNull();
+  await company.addCoinFigures(DB, [now!]);
+  expect(await credit()).toMatchObject({ text: 'Powered by CoinGecko API' });
+});
+
 /** These take a universe version or a day, which says as well what was known. */
 const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'hadUniverse', 'countOf'];
 /** These want the newest on purpose. Nothing that feeds a fact sheet, a check, a proposal, a grade, the line or the replay may be here. */
@@ -111,7 +121,7 @@ test('every reader of provider data takes a moment and is tested above, or is on
   const files = import.meta.glob<string>('../src/storage/*.ts', { query: '?raw', import: 'default', eager: true });
   // The export copies whole tables, and the journal's own files read the journal.
   const found = Object.entries(files).filter(([name]) => !/\/(?:export|manifest|journal)\.ts$/.test(name)).flatMap(([, code]) => readersIn(code));
-  const known = [...Object.keys(READERS), 'discoverAsOf', ...PINNED, ...Object.keys(NEWEST), ...WRITERS];
+  const known = [...Object.keys(READERS), 'discoverAsOf', 'coinCredit', ...PINNED, ...Object.keys(NEWEST), ...WRITERS];
   expect(found.filter(name => !known.includes(name))).toEqual([]);
   expect(known.filter(name => !found.includes(name))).toEqual([]);
 });
