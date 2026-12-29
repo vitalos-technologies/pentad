@@ -73,4 +73,4 @@ which only the Owner's Cloudflare account can open.
 
 ## 4. Drills (Phase 8 gate)
 
-- **OPS-030** · P8 · Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, run in preview, and their results are written to `docs/reports/drills.md`.
+- **OPS-030** · P8 · Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, and their results are written to `docs/reports/drills.md`. The three that need nobody run in CI, in Cloudflare's test runtime with a pretend broker: preview's sample data starts no run and stores no stop. The restore is done by hand, on preview.

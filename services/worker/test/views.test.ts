@@ -271,6 +271,26 @@ test('RSK-003: past the code: a yes to an order takes a used proof for that very
   expect(await yes('y1')).toBe(true);
 });
 
+test('DBS-005: a run: the event written last, whatever its time; it began with its first event; one without events has no row', async () => {
+  const at = (id: string, run: string, status: string, minute: number): Promise<boolean> => appendOnce(env.DB, 'run_events', { id, run_id: run, status, note: id, created_at: T(minute) });
+  const now = (run: string): Promise<unknown> => env.DB.prepare('SELECT status, note, started, since FROM v_run_status WHERE run_id = ?').bind(run).first();
+  expect(await now('view-1')).toBeNull();
+  await at('vr1', 'view-1', 'scheduled', 1);
+  await at('vr2', 'view-1', 'running', 2);
+  expect(await now('view-1')).toEqual({ status: 'running', note: 'vr2', started: T(1), since: T(2) });
+  await at('vr3', 'view-1', 'complete', 0); // written later, with an earlier time
+  expect(await now('view-1')).toEqual({ status: 'complete', note: 'vr3', started: T(0), since: T(0) });
+  await at('vr4', 'view-2', 'running', 3);
+  expect(await now('view-1')).toMatchObject({ status: 'complete' });
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM v_run_status WHERE run_id LIKE 'view-%'").first('n')).toBe(2); // one row a run
+});
+
+test('DBS-005: only what writes the events of a run, and what seals them, reads them itself', () => {
+  const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
+  expect(Object.keys(files).length).toBeGreaterThan(50);
+  expect(Object.entries(files).filter(([, code]) => /\b(?:FROM|JOIN)\s+run_events\b/.test(code)).map(([name]) => name.replace('../src/', '')).sort()).toEqual(['run/end.ts', 'storage/manifest.ts']);
+});
+
 test('the switch is read for each account by itself, and an account that never used it has no row', async () => {
   await turn('v1', 'x', 'on', 1);
   await proof('x', { purpose: 'resume', subject: 'v1' });

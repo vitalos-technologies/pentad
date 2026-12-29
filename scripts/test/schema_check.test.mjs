@@ -19,6 +19,9 @@ const spawnCheck = extra => {
 };
 const check = extra => spawnCheck({ '9999_extra.sql': extra });
 test('the schema as it is passes', () => assert.equal(check('').status, 0));
+test('a journal table may gain a column that is empty in its old rows, and an ordinary one any (DBS-006)', () => {
+  assert.equal(check("-- The code before: it does not write the new columns, and each may be empty.\nALTER TABLE runs ADD COLUMN extra TEXT; ALTER TABLE calls ADD COLUMN extra TEXT DEFAULT NULL; ALTER TABLE reminders ADD COLUMN extra INTEGER NOT NULL DEFAULT 0;").stderr.replace(/^.*(?:ExperimentalWarning|trace-warnings).*\n?/gm, ''), '');
+});
 for (const [what, sql, says] of [
   ['a new table without triggers', 'CREATE TABLE extra (id TEXT PRIMARY KEY, note TEXT);', /extra: UPDATE of note was allowed/],
   ['one journal table swapped for another', 'DROP TABLE fills; CREATE TABLE fills2 (id TEXT PRIMARY KEY);', /journal table fills is gone/],
@@ -35,6 +38,9 @@ for (const [what, sql, says] of [
   ['news removed behind a guard that is put back', "DROP TRIGGER news_items_no_delete; DELETE FROM news_items; CREATE TRIGGER news_items_no_delete BEFORE DELETE ON news_items BEGIN SELECT RAISE(ABORT, 'provider data is kept: news_items'); END;", /changed or lost journal rows in news_items/],
   ['the end of a universe set by a migration', "UPDATE universe_members SET valid_to = '2027-01-01' WHERE valid_to IS NULL;", /has UPDATE on the journal table universe_members/],
   ['a universe that can end twice', 'DROP TRIGGER universe_members_ends_once;', /universe_members: a second end was allowed/],
+  ['a column of the journal with a default', "ALTER TABLE runs ADD COLUMN extra TEXT DEFAULT 'x';", /adds the column extra to the journal table runs/],
+  ['a column of the journal that is never empty', "ALTER TABLE fills ADD COLUMN extra INTEGER NOT NULL DEFAULT 0;", /adds the column extra to the journal table fills/],
+  ['a column of the journal worked out from others', 'ALTER TABLE calls ADD COLUMN extra TEXT GENERATED ALWAYS AS (symbol) VIRTUAL;', /adds the column extra to the journal table calls/],
   ['an update trigger that watches one column', "DROP TRIGGER runs_no_update; CREATE TRIGGER runs_no_update BEFORE UPDATE OF id ON runs BEGIN SELECT RAISE(ABORT, 'journal is immutable: runs'); END;", /runs: UPDATE of kind was allowed/],
 ]) test(`caught: ${what}`, () => { const { status, stderr } = check(sql); assert.equal(status, 1); assert.match(stderr, says); });
 

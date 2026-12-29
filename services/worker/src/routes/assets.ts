@@ -17,6 +17,7 @@ import { coinCredit } from '../storage/company.ts';
 import { anyName, nameRow, type NameRow } from '../storage/names.ts';
 import { LATEST, WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
 import { signalsOf, verdictReads, verdictsOf } from './verdicts.ts';
+import { splitsAsOf } from '../storage/splits.ts';
 import { newestOf, quoteOf, type Close } from './quotes.ts';
 
 type C<P extends string> = Context<{ Bindings: Env }, P>;
@@ -64,13 +65,13 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
     ...verdictReads(db, account, symbol),
   ];
   const reads = db.batch([nameRow(db, symbol), anyName(db), ...mine]);
-  const [[row, any, pin, call, waiting, chased, made, asked], history, newest, credit] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol), coinCredit(c.env, [symbol], now)]);
+  const [[row, any, pin, call, waiting, chased, made, asked], history, newest, splits, credit] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol), splitsAsOf(db, [symbol], now), coinCredit(c.env, [symbol], now)]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const last = call?.results[0] as { action: Action; run: string } | undefined, p = waiting?.results[0] as Waiting | undefined;
   const { run, research } = verdictsOf(made?.results ?? [], asked?.results ?? [], now), from = within(history.days, '3M');
   return c.json({
-    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.get(symbol)), credit,
+    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.get(symbol), splits), credit,
     pinned: (pin?.results.length ?? 0) > 0, call: last?.action ?? null,
     series: { prices: history.days.slice(from).map(b => b.close), average: history.average.slice(from) },
     // Only a call of the same evening can agree with these checks.
@@ -88,12 +89,12 @@ export async function bars(c: C<'/api/assets/:symbol/bars'>): Promise<Response> 
   if (DATA_SOURCE === 'demo') { const found = demoBars(mode, symbol, range.data); return found ? c.json(found) : notCovered(c); }
   const now = new Date().toISOString();
   const reads = db.batch([nameRow(db, symbol), anyName(db)]);
-  const [[row, any], history, newest] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol)]);
+  const [[row, any], history, newest, splits] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol), splitsAsOf(db, [symbol], now)]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const t = technicals(history.closes, WEEK_CLOSES[symbol.includes('/') ? 'crypto' : 'us_equity']), from = within(history.days, range.data);
   return c.json({
-    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.get(symbol)), range: range.data,
+    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.get(symbol), splits), range: range.data,
     bars: history.days.slice(from).map(b => ({ at: `${b.sessionDate}T12:00:00.000Z`, open: b.open, high: b.high, low: b.low, close: b.close, volume: Number(b.volume) })), average: history.average.slice(from),
     trend: t.aboveBps === undefined ? null : { result: t.signal === '+' ? 'pass' : t.signal === '-' ? 'fail' : 'mixed', above_bps: Number(t.aboveBps), rising_weeks: t.risingWeeks ?? 0 },
   } satisfies Bars);
