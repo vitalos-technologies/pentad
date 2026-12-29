@@ -86,7 +86,7 @@ and shows in the Daily run's notes.
 
 ## 4. Stops
 
-- **RSK-030** · P5 · Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute of the fill being seen; a position without a resting stop for more than 10 minutes during market hours raises an alert and turns on the kill switch.
+- **RSK-030** · P5 · Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute of the fill being seen; a position without a resting stop for more than 10 minutes during market hours raises an alert and turns on the kill switch. A coin's leftover (section 2, `isLeftover` in `packages/core/src/sizing.ts`, valued at a fresh price) is the one exception: no order that small can rest at the broker, so it needs no stop and turns nothing on. Without a fresh price it is a position like any other.
 - **RSK-031** · P5 · Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session; a software check on each price poll sells at market if the price is at or below the stop and no stop order is working.
 - **RSK-032** · P5 · A stop is never moved down. Version one does not trail stops.
 - **RSK-033** · P5 · After a share split or a symbol change, the resting stop is cancelled and re-placed at the adjusted price and quantity, and the journal records both.
