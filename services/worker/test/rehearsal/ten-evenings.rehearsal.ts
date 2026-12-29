@@ -177,6 +177,13 @@ const SCRIPT: [at: string, what: string, act: () => Promise<void> | void][] = [
   ['2026-12-31T21:50', 'NOVA is to be sold after New Year', async () => { await take('NOVA', 'waiting'); }],
 ];
 
+/** What has to become of every order but the stops that only rested. The three of Christmas Eve wait through a closed Friday and a weekend. */
+const BECAME = [
+  '2026-12-23 entry NOVA: filled 9.652 of 9.652', '2026-12-23 entry PART: cancelled 30 of 79.617', '2026-12-23 entry COIN/USD: filled 21.561 of 21.561', '2026-12-23 stop COIN/USD: filled 21.561 of 21.561',
+  '2026-12-24 entry SPLT: filled 19.9 of 19.9', '2026-12-24 entry DIVI: filled 39.801 of 39.801', '2026-12-24 entry LEFT: filled 49.752 of 49.752',
+  '2026-12-29 entry FALL: filled 66.187 of 66.187', '2026-12-30 stop FALL: filled 66.187 of 66.187', '2026-12-30 exit NOVA: cancelled 0 of 9.652', '2026-12-31 exit NOVA: filled 9.652 of 9.652',
+];
+
 // ---------- the pretend broker's own books, read past every fault ----------
 let positions: { symbol: string; qty: bigint }[] = [], resting: { symbol: string; side: string; qty: bigint; filledQty: bigint; stopPrice: bigint | null; type: string }[] = [];
 const heldNow = (symbol: string): bigint => positions.find(p => p.symbol === symbol)?.qty ?? 0n;
@@ -298,6 +305,8 @@ test('two practice evenings, ten with the pretend broker, and the days between t
   if (!row.includes('4 of 10 evenings in a row have published; the evening of 2026-12-28 ')) fault(`the gate on the ten evenings: ${row}`);
   if (heldNow('NOVA') !== 0n) fault('NOVA was to be sold at the first opening of the year and is still held');
   const orders = await all<{ symbol: string; side: string; purpose: string; qty: string; status: string; filled: string | null; note: string | null; at: string }>('SELECT o.symbol, o.side, o.purpose, o.qty, s.status, s.filled_qty AS filled, s.note, o.created_at AS at FROM orders o JOIN v_order_status s ON s.order_id = o.id ORDER BY o.rowid');
+  const became = orders.filter(o => o.purpose !== 'stop' || o.status === 'filled').map(o => `${o.at.slice(0, 10)} ${o.purpose} ${o.symbol}: ${o.status} ${o.filled ?? '0'} of ${o.qty}`);
+  if (became.join('\n') !== BECAME.join('\n')) fault(`the orders became:\n${became.join('\n')}\nand not:\n${BECAME.join('\n')}`);
   const notices = await all<{ at: string; title: string; body: string }>('SELECT created_at AS at, title, body FROM notifications ORDER BY rowid');
   console.log(['STORY', ...story, '', 'ORDERS', ...orders.map(o => `${o.at.slice(0, 16)} ${o.purpose} ${o.side} ${o.symbol} ${o.qty}: ${o.status} ${o.filled ?? ''} ${o.note ?? ''}`), '', 'HELD', ...positions.map(p => `${p.symbol} ${formatDecimal(p.qty)}`), '', 'NOTICES', ...notices.map(n => `${n.at.slice(0, 16)} ${n.title}: ${n.body}`), '', `LOG (${logged.length})`, ...logged.slice(0, 60), '', `FAULTS (${faults.length})`, ...faults].join('\n'));
   expect(faults).toEqual([]);
