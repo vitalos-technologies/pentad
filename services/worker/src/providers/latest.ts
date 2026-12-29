@@ -15,7 +15,10 @@ export class LatestPrices {
   readonly #now: Clock['now'];
   readonly #known = new Map<string, { readAt: number; price: LatestPrice | null }>();
 
-  /** `client` makes a new one for each round, so that a provider that was down is asked again the next minute. */
+  /**
+   * `client` makes a new one for each round, so that a provider that was down is asked again the next minute. A round that runs
+   * every minute gives it a limit: `() => new ProviderClient(env, { patienceMs: 20_000 })`.
+   */
   constructor(client: () => ProviderClient, now: Clock['now'] = () => Date.now()) {
     this.#client = client;
     this.#now = now;
@@ -27,15 +30,16 @@ export class LatestPrices {
     const names = [...new Set(symbols)].sort();
     const ask = names.filter(s => now - (this.#known.get(s)?.readAt ?? -Infinity) >= KEEP_MS);
     const client = this.#client();
-    for (const coins of [false, true]) {
+    // Side by side: shares that do not answer must not use up the coins' time.
+    await Promise.all([false, true].map(async coins => {
       const group = ask.filter(s => s.includes('/') === coins);
-      if (!group.length) continue;
+      if (!group.length) return;
       const got = await client.get(coins ? 'alpaca.coin_snapshots' : 'alpaca.stock_snapshots', { symbols: group.join(','), ...(coins ? {} : { feed: 'iex' }) });
       for (const s of group) this.#known.delete(s); // an old price is never given again because the new call failed
-      if (!got.ok || !isObject(got.json)) continue;
+      if (!got.ok || !isObject(got.json)) return;
       const all = coins ? got.json.snapshots : got.json;
       for (const s of group) this.#known.set(s, { readAt: now, price: isObject(all) ? newest(all[s], Date.parse(got.fetchedAt)) : null });
-    }
+    }));
     return new Map(names.flatMap(s => { const price = this.#known.get(s)?.price; return price ? [[s, price] as const] : []; }));
   }
 }

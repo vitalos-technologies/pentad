@@ -8,6 +8,7 @@ import { Icon } from '../components/icon.tsx';
 import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Heading, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { go, Link } from '../router.tsx';
+import { assetPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
 import { account, nameLink, what } from '../words.ts';
 
@@ -37,7 +38,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       <div className="why">
         {WHY.map(([agent, to]) => {
           const line = <><AgentIcon agent={agent} size={22} /><span>{p.why[agent] ?? 'No verdict'}</span></>;
-          return to ? <Link key={agent} className="why-row" to={to === 'chart' ? `/asset/${p.symbol}/chart` : to}>{line}</Link> : <div key={agent} className="why-row">{line}</div>;
+          return to ? <Link key={agent} className="why-row" to={to === 'chart' ? assetPath(p.symbol, '/chart') : to}>{line}</Link> : <div key={agent} className="why-row">{line}</div>;
         })}
       </div>
       <ChecksHeading checks={p.checks} icon />

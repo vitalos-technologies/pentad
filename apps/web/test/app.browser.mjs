@@ -51,6 +51,36 @@ test('opens with no connection and says so', async () => {
   await context.close();
 });
 
+test('the buttons work against the real Worker: approve, confirm, cancel, stop and resume, a reminder, an alert, the watchlist', async () => {
+  const { context, page, seen } = await open(390, SCREENS.find(s => s.id === '15-proposals'));
+  const tap = name => page.getByRole('button', { name, exact: true }).click();
+  await tap('Approve paper trade');
+  await page.getByText('5 of 5 risk checks passed').waitFor();
+  await tap('Confirm paper order');
+  await page.getByText('0 of 9.895').waitFor();
+  await tap('Cancel paper order');
+  await tap('Cancel order');
+  await page.getByText(/^Cancelled in the sample/).waitFor();
+  await page.goto(`${app.base}/agents`);
+  await tap('Stop all trading');
+  await tap('Stop trading');
+  await page.getByRole('heading', { name: 'Trading is stopped' }).waitFor();
+  await tap('Resume trading');
+  await tap('Resume');
+  await page.getByRole('button', { name: 'Stop all trading' }).waitFor();
+  await page.goto(`${app.base}/calendar`);
+  await tap('Remind me: US inflation');
+  await page.getByText('2 reminders set').waitFor();
+  await page.goto(`${app.base}/asset/NOVA/alert`);
+  await tap('Create alert');
+  await page.getByRole('heading', { name: 'Notifications' }).waitFor();
+  await page.goto(`${app.base}/watchlist`);
+  await tap('Save watchlist');
+  await page.getByText('Portfolio value').waitFor();
+  assert.deepEqual(seen, { errors: [], outside: [] });
+  await context.close();
+});
+
 for (const s of SCREENS) test(`${s.id}: no error, no request to anyone else, and it fits from 360 to 800 px with nothing cut off`, async () => {
   const { context, page, seen } = await open(390, s);
   for (const width of [360, 390, 430, 800]) {

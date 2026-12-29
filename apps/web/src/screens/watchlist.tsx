@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Watchlist as Data } from '@pentad/shared/schemas';
 import { useChange } from '../change.ts';
 import { Action } from '../components/action.tsx';
@@ -6,17 +6,30 @@ import { Icon } from '../components/icon.tsx';
 import { Chevron, Heading, Logo, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { go, Link } from '../router.tsx';
+import { namePath } from '../routes.ts';
 
 type Pin = Data['items'][number];
-/** Changes not saved yet. Kept here so that they survive a visit to Discover to choose a name. */
-let unsaved: Pin[] | null = null;
-const keep = (items: Pin[] | null): void => { unsaved = items; };
+/** What the Owner changed and has not saved: his list, and the names that were saved when he changed it. */
+interface Edits { items: Pin[]; base: readonly string[] }
+/** Kept here so that it survives a visit to Discover to choose a name. */
+let unsaved: Edits | null = null;
+const names = (items: readonly Pin[]): string[] => items.map(i => i.symbol);
+
+/** The changes on top of the newest saved list: a name taken off or added elsewhere since, on Discover or another device, is off or on here too. */
+const shown = (edits: Edits | null, data: Data): Pin[] => {
+  if (!edits) return data.items;
+  const saved = new Set(names(data.items)), before = new Set(edits.base);
+  const kept = edits.items.filter(i => saved.has(i.symbol) || !before.has(i.symbol));
+  return [...kept, ...data.items.filter(i => !before.has(i.symbol) && !kept.some(k => k.symbol === i.symbol))].slice(0, data.slots);
+};
+/** Changes that change nothing are none. */
+const edited = (items: Pin[], data: Data): Edits | null => (names(items).join() === names(data.items).join() ? null : { items, base: names(data.items) });
 
 const COUNTS = ['none', 'one', 'two', 'three', 'four', 'five'];
 
 /** What the address asks for: `?swap=NOVA&add=LUMA` puts LUMA in NOVA's place, `?add=LUMA` takes a free slot if there is one. */
 function start(data: Data): { items: Pin[]; adding: Pin | null } {
-  const items = unsaved ?? data.items;
+  const items = shown(unsaved, data);
   const { adding } = data;
   if (!adding || items.some(i => i.symbol === adding.symbol)) return { items, adding: null };
   const swap = new URLSearchParams(window.location.search).get('swap');
@@ -26,13 +39,15 @@ function start(data: Data): { items: Pin[]; adding: Pin | null } {
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [first] = useState(() => start(data));
-  const [items, setItems] = useState(first.items);
+  const [edits, setEdits] = useState(() => edited(first.items, data));
+  useEffect(() => { unsaved = edits; }, [edits]);
+  const items = shown(edits, data);
   const [adding, setAdding] = useState(first.adding);
   const [reorder, setReorder] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const dragged = useRef<string | null>(null);
-  const { change, busy, problem } = useChange(useCallback(() => { keep(null); go('/'); }, []));
-  const set = (next: Pin[]): void => { keep(next); setItems(next); };
+  const { change, busy, problem } = useChange(useCallback(() => { unsaved = null; go('/'); }, []));
+  const set = (next: Pin[]): void => setEdits(edited(next, data));
   const move = (from: number, to: number): void => {
     if (to < 0 || to >= items.length || from === to) return;
     const next = [...items];
@@ -46,8 +61,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
     move(items.findIndex(i => i.symbol === dragged.current), Math.min(items.length - 1, Math.max(0, Math.floor(((e.clientY - top) / height) * rows))));
   };
   const byKey = (e: KeyboardEvent, k: number): void => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); move(k, k + (e.key === 'ArrowUp' ? -1 : 1)); } };
-  const swap = (k: number): void => { if (adding) { set(items.map((i, n) => (n === k ? adding : i))); setAdding(null); } else { keep(items); go(`/discover?swap=${items[k]!.symbol}`); } };
-  const changed = items.map(i => i.symbol).join() !== data.items.map(i => i.symbol).join();
+  const swap = (k: number): void => { if (adding) { set(items.map((i, n) => (n === k ? adding : i))); setAdding(null); } else go(`/discover?swap=${encodeURIComponent(items[k]!.symbol)}`); };
+  const changed = edited(items, data) !== null;
   const free = Math.max(0, data.slots - items.length);
   return (
     <>
@@ -59,7 +74,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           <li key={it.symbol} className="row swap">
             <button type="button" className="grip" aria-label={`Move ${it.symbol}, ${k + 1} of ${items.length}`} onKeyDown={e => byKey(e, k)} onPointerDown={e => { dragged.current = it.symbol; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={drag} onPointerUp={() => { dragged.current = null; }} onPointerCancel={() => { dragged.current = null; }}><Icon name="grip-vertical" /></button>
             <Logo symbol={it.symbol} mark={it.logo} size={33} />
-            <Link className="row-main" to={it.held ? `/portfolio/${it.symbol}` : `/asset/${it.symbol}`}><div className="tk">{it.symbol}</div><div className="sub">{it.sub}</div></Link>
+            <Link className="row-main" to={namePath(it)}><div className="tk">{it.symbol}</div><div className="sub">{it.sub}</div></Link>
             {reorder ? <span className="moves"><button type="button" className="swap-btn" aria-label={`${it.symbol} up`} disabled={k === 0} onClick={() => move(k, k - 1)}><Icon name="chevron-down" size={16} weight={2.4} /></button><button type="button" className="swap-btn" aria-label={`${it.symbol} down`} disabled={k === items.length - 1} onClick={() => move(k, k + 1)}><Icon name="chevron-down" size={16} weight={2.4} /></button></span>
               : <button type="button" className="swap-btn" aria-label={adding ? `Replace ${it.symbol} with ${adding.symbol}` : `Swap ${it.symbol}`} onClick={() => swap(k)}><Icon name="arrow-left-right" size={16} weight={2.2} />Swap</button>}
           </li>
@@ -69,7 +84,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Link className="card linkrow" to="/discover"><Tile icon="search" size={36} /><b>Discover assets</b><Chevron /></Link>
       <p className="note"><Icon name="info" /><span>Swaps apply at the next run. Your open positions stay in your portfolio.</span></p>
       {changed && <p className="foot" role="status">Not saved yet.</p>}
-      <Action look="primary" busy={busy} offline={offline} problem={problem} onClick={() => void change('/api/watchlist', { method: 'PUT', body: { symbols: items.map(i => i.symbol) } })}>Save watchlist</Action>
+      <Action look="primary" busy={busy} offline={offline} problem={problem} onClick={() => void change('/api/watchlist', { method: 'PUT', body: { symbols: names(items) } })}>Save watchlist</Action>
     </>
   );
 };

@@ -21,7 +21,7 @@ const fact = (fact_key: string, value: string, over: Partial<FactRow> = {}): Fac
 });
 const yearBefore = { period_start: '2025-07-01', period_end: '2025-09-30', filed_at: '2025-11-05' };
 const news = (headline: string, published_at: string, over: Partial<NewsRow> = {}): NewsRow => ({
-  provider: 'alpaca', provider_id: headline, kind: 'news', headline, summary: 'A summary.', source: 'Benzinga', published_at, headline_key: headline.toLowerCase(), fetched_at: FETCHED, ...over,
+  provider: 'alpaca', provider_id: headline, kind: 'news', headline, summary: 'A summary.', source: 'Benzinga', published_at, fetched_at: FETCHED, ...over,
 });
 const rows = (over: Partial<NameRows> = {}): NameRows => ({
   symbol: 'NOVA', name: 'Novaline Systems', name_source: 'finnhub', asset_class: 'us_equity', news: [], facts: [], filings: [], earnings: [], surprises: [], recs: [], coin: [], ...over,
@@ -155,9 +155,8 @@ test('counted headlines never become analysts told as fact', () => {
 test.each(['Amazon.com, Inc.', 'AT&T Inc.', 'Moody\u2019s Corporation', 'Nestl\u00e9 S.A.', '3M Company', 'Yum! Brands', 'C3.ai, Inc.', 'Coca-Cola Co (The)'])('the name %s gets a sheet', name => {
   expect(build({ name }).name).toBe(name);
 });
-test.each(['Novaline t.me/pump', 'Novaline pump.zip', 'https://novaline.example', 'www.novaline.example', '<b>Novaline</b>', 'Nova\u200bline', 'Novaline [link]', 'N\u043evaline', '', 'N'.repeat(81)])('the name %s gets none', name => {
-  expect(() => build({ name })).toThrow('could hold a link or markup');
-  expect(() => sentimentSheet(rows({ name }), AS_OF, ALL)).toThrow('could hold a link or markup');
+test.each(['Novaline t.me/pump', 'Novaline pump.zip', 'https://novaline.example', 'www.novaline.example', '<b>Novaline</b>', 'Nova\u200bline', 'Novaline [link]', 'N\u043evaline', '', 'N'.repeat(81), 'Novaline A/S', `The ${'Very '.repeat(16)}Long Name Company`])('the name %s stays off the sheet, and the ticker stands in', name => {
+  expect([build({ name }).name, sentimentSheet(rows({ name }), AS_OF, ALL).name, sentimentSheet(rows({ name, symbol: 'ORBT/USD' }), AS_OF, ALL).name]).toEqual(['NOVA', 'NOVA', 'ORBT']);
 });
 
 test('coins', () => {
@@ -193,10 +192,17 @@ describe('news', () => {
     for (const s of [sentimentSheet(rows({ news: [...copies, real] }), AS_OF, ALL), build({ news: [...copies, real] })]) {
       expect(s.items.map(i => 'headline' in i && i.headline)).toEqual(['Novaline orders are set to soar this year (0)', 'Regulator opens a probe into Novaline']);
     }
-    // Two banks doing the same thing are one story here, and still two in the count of headlines.
+    // Two banks doing the same thing are two stories.
     const banks = build({ news: ['Alphabank', 'Betabank'].map((b, i) => news(`${b} keeps its rating and raises Novaline price target`, at(i + 1))) });
-    expect(banks.items.map(i => i.id)).toEqual(['A1', 'N1']);
+    expect(banks.items.map(i => i.id)).toEqual(['A1', 'N1', 'N2']);
     expect(values(banks)).toEqual({ 'Headlines saying a price target was raised in the last 30 days': '2' });
+  });
+  test('only words that change nothing make a copy; a figure, a sign or a "not" keeps both', () => {
+    const both = (a: string, b: string): number => sentimentSheet(rows({ news: [news(a, at(1)), news(b, at(2))] }), AS_OF, ALL).items.length;
+    const real = 'Novaline says profit rose 40% after the update';
+    for (const copy of ['Novaline profit rose 40% after update', 'The Novaline says a profit rose 40%, after update.', '\u201cNovaline\u201d says: profit rose 40% after the update (7)']) expect([copy, both(copy, real)]).toEqual([copy, 1]);
+    for (const other of ['Novaline says profit rose 4% after the update', 'Novaline says profit rose 4.0% after the update', 'Novaline says profit fell 40% after the update', 'Novaline says profit not rose 40% after the update', 'Novaline says profit rose $40 after the update', 'Novaline says profit rose +40% after the update', 'Profit says Novaline rose 40% after the update']) expect([other, both(other, real)]).toEqual([other, 2]);
+    expect([both('Sales +4%', 'Sales -4%'), both('Sales up 1.2%', 'Sales up 12%'), both('Alphabank sues Betabank', 'Betabank sues Alphabank'), both('Update', 'The update')]).toEqual([2, 2, 2, 2]);
   });
   test('an outlet that calls itself one of our sources is left out', () => {
     const from = (source: string | null, provider = 'alpaca'): number => sentimentSheet(rows({ news: [news('Story', at(1), { source, provider })] }), AS_OF, ALL).items.length;
@@ -223,7 +229,7 @@ test('nothing that comes from Finnhub is on a sheet, until its approval is given
     earnings: [{ event_date: '2027-01-27', eps_actual: null, fetched_at: FETCHED }], surprises: [{ period_end: '2026-09-30', eps_estimate: '7.77', eps_actual: '8.88', fetched_at: FETCHED }],
     recs: [{ period: '2026-12-01', strong_buy: 717, buy: 1, hold: 1, sell: 1, strong_sell: 1, fetched_at: FETCHED }],
     news: [
-      news('Same story here', '2026-12-28T13:00:00Z', { provider: 'finnhub', source: 'Wire', summary: 'MARKSUMMARY', headline_key: 'same' }), news('Same story here', at, { headline_key: 'same', summary: 'In their words.' }),
+      news('Same story here', '2026-12-28T13:00:00Z', { provider: 'finnhub', source: 'Wire', summary: 'MARKSUMMARY' }), news('Same story here', at, { summary: 'In their words.' }),
       news('MARKSTORY raises price target', at, { provider: 'finnhub', source: 'Wire' }),
     ],
   });
