@@ -18,7 +18,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | First list | Research | "The first list of names is ready to read", how many names, who was left out and why, the list's own name, and that no daily run starts before it is let in by hand | Agents |
 | List not renewed | Research | "The list of names was not renewed", why, and that the old list goes on | Agents |
 | Backup | Research | "The backup has a fault", "The check of it found that the newest backup may not be complete. Pentad itself goes on as before." | Agents |
-| Price alert | Alerts | "NOVA crossed $410", "Price alert triggered" | Asset detail |
+| Price alert | Alerts | "NOVA crossed $410", "Price alert triggered"; or, when the share has split, "NOVA split 4 for 1", "Your alert at $410.00 has ended. Set a new one." | Asset detail, or the name's alerts |
 | Reminder | Alerts | "Meridian Cloud: Q4 earnings", "Today, 21:15 UK" | Calendar |
 | Safety | Trades | "Trading stopped", the cause | Agents |
 | Device | Trades | "A device was added", "iPhone. It gets your notifications now. Not you? See the devices at the end of Notifications."; the same when one was removed. To every other device, as a safety notice | Notifications |
@@ -70,5 +70,8 @@ Every fifth minute, before the sending. Shares are looked at on weekdays from 09
   side of its target. A price that is no newer than the last look counts for nothing, so a holiday fires nothing.
 - A crossing within the hour, or the day, of the last notice is not told, and is not told later either: the next one is.
 - With "Push notification" off, the notice is in the app only.
-- A reminder looks its event up again when its time comes. When the calendar no longer shows it on that day, the notice says that
-  the date has moved. One that is more than 12 hours late says nothing.
+- A split since the last look ends the alert, whichever side its target is on: a share is worth another price now. The notice says so once.
+- A name that has left the list keeps its alerts. They still tell, and its Price alert screen shows them to be removed; a new one is refused.
+- An alert that is removed while its price is being asked for tells nothing.
+- A reminder looks its event up again when its time comes. When a newer answer names another day, the notice says that
+  the date has moved. When nothing newer has been heard, it says that the date could not be confirmed. One that is more than 12 hours late says nothing.

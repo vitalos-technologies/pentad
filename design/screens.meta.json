@@ -124,7 +124,7 @@
         ["Note and button", "the alert only notifies; Create alert saves and opens Notifications"]
       ],
       "empty": "A target on the wrong side of the last price for its direction is refused: \"NOVA is already above $410.00.\"",
-      "live_data": "Existing alerts for the name are listed above the form with a remove control." },
+      "live_data": "Existing alerts for the name are listed above the form with a remove control. For a name that has left the list, or has no price now, they stand alone, with a line that says why no new one can be set." },
     { "id": "12-notifications", "name": "Notifications", "route": "/notifications", "req": "APP-113", "api": "GET /api/notifications", "tab": "Today",
       "purpose": "Everything Pentad told the Owner, newest first.",
       "blocks": [

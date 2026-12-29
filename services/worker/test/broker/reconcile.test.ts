@@ -68,6 +68,22 @@ test('a deposit, a dividend, a coin\'s fee and a split are written down and expl
   expect(await state(b)).toBeUndefined();
 });
 
+test('a trade in Alpaca\'s own app, listed as Alpaca does without what it moved in cash: asked about, and the account agrees, a coin\'s fee to come included', async () => {
+  for (const side of ['buy', 'sell'] as const) {
+    const b = await started(), sign = side === 'buy' ? -1n : 1n;
+    at(b, '2026-12-29T21:46:30Z');
+    if (side === 'sell') b.broker.outside({ kind: 'fill', symbol: 'WHOL', side: 'buy', qty: d('5'), price: d('10'), amountCents: -5_000n });
+    b.broker.outside({ kind: 'fill', symbol: 'WHOL', side, qty: d('3'), price: d('10.005'), amountCents: sign * 3_002n });
+    if (side === 'buy') b.broker.outside({ kind: 'fill', symbol: 'COIN/USD', side, qty: d('2'), price: d('183.5'), amountCents: -36_700n });
+    const list = b.broker.activities.bind(b.broker), positions = b.broker.positions.bind(b.broker);
+    b.broker.activities = async from => (await list(from)).map(a => ({ ...a, amountCents: null }));
+    b.broker.positions = async () => (await positions()).map(p => (p.symbol === 'COIN/USD' ? { ...p, qty: p.qty - d('0.005') } : p)); // the fee is taken at once and listed at the end of the day
+    expect([await round(b), await round(b), await round(b)], side).toEqual([[], [], []]);
+    expect(await state(b)).toBeUndefined();
+    expect((await openQuestions(b.desk.db, b.account)).map(q => [q.symbol, q.amount_cents]).sort()).toEqual(side === 'buy' ? [['COIN/USD', -36_700], ['WHOL', -3_002]] : [['WHOL', -5_000], ['WHOL', 3_002]]);
+  }
+});
+
 test('a trade and an order made elsewhere: asked about once, buying waits, and the answer decides', async () => {
   for (const mine of [true, false]) {
     const b = await started();
