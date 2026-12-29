@@ -52,8 +52,9 @@ const NEGATIVE = /\b(?:negative|minus|loss|losses|deficit)(?: (?:of|at|was|is|we
 const BREAK = /[.;:!?()](?!\d)|,(?!\d)| - |\b(?:and|but|or|while|whereas|although|though|despite|as|after|before|with|when|because|since|even|amid|versus|against|which)\b/gi;
 const QUALIFIER = /\b(over|under|above|below|nearly|almost|about|around|roughly|approximately|some|(?:more|less|fewer|greater|higher|lower) than|at least|at most|up to|as much as|as many as|close to|just|only)(?: an?)?\s*$/i;
 
-const SCALE = '(?:[ -]?(hundred|thousand|million|billion|trillion|mn|bn|tn|[kmbt])(?![A-Za-z]))?';
-const UNIT = '(?: ?(%)|[ -]?(percentage points?|basis points?|per ?cent|pct|points?|pts|pp|bps|times|x|dollars?|euros?|pounds?)(?![A-Za-z]))?';
+const SCALE_WORDS = 'hundred|thousand|million|billion|trillion|mn|bn|tn|[kmbt]', UNIT_WORDS = 'percentage points?|basis points?|per ?cent|pct|points?|pts|pp|bps|times|x|dollars?|euros?|pounds?';
+const SCALE = `(?:[ -]?(${SCALE_WORDS})(?![A-Za-z]))?`;
+const UNIT = `(?: ?(%)|[ -]?(${UNIT_WORDS})(?![A-Za-z]))?`;
 const UNITS: [RegExp, string][] = [
   [/^(%|per ?cent|pct)$/, '%'], [/^(percentage points?|points?|pts|pp)$/, 'pts'], [/^(basis points?|bps)$/, 'bps'],
   [/^(times|x)$/, 'x'], [/^dollars?$/, '$'], [/^euros?$/, '€'], [/^pounds?$/, '£'],
@@ -177,6 +178,14 @@ const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
  */
 export const isName = (written: string): boolean => /^(?:\d{1,2}-[KQF]|[A-Z][A-Z0-9]*(?:-\d+)?)$/.test(written) && /\d/.test(written)
   && !/(?:\d(?:M|MN|BN|K|T|TN)|\d\dB)$/.test(written) && !/^(?:X|US|RS)\d/.test(written) && !(/^[A-Z]{3,}\d/.test(written) && CURRENCIES.has(written.slice(0, 3)));
+
+/** What makes the number before it an amount: a scale, a unit or a sign, however much space there is between. */
+const AMOUNT_AFTER = new RegExp(`^(?:[\\p{L}\\p{N}\\p{Pd}\\u2212]|[.,]\\d|\\s*[%\u2030\u2031\\p{Sc}]|\\s*\\p{Pd}?\\s*(?:${SCALE_WORDS}|${UNIT_WORDS}|cents?|fold|(?:per|a|each) share)(?![A-Za-z]))`, 'iu');
+const AMOUNT_BEFORE = /(?:[\p{L}\p{N}\p{Pd}.,]|[\p{Sc}+\u2212]\s*|(?<![A-Za-z])x\s*)$/iu;
+const isCode = (word: string | undefined): boolean => word !== undefined && CURRENCIES.has(word);
+/** Whether a listed name ("iPhone 17") stands between `before` and `after` as a name: nothing beside it makes its number an amount. */
+export const standsAsName = (before: string, after: string): boolean => !AMOUNT_BEFORE.test(before) && !AMOUNT_AFTER.test(after)
+  && !isCode(/([A-Z]{3})\s*$/.exec(before)?.[1]) && !isCode(/^\s*([A-Z]{3})(?![A-Za-z])/.exec(after)?.[1]);
 
 /** True when `claim` says nothing the other date does not. */
 export function sameDate(claim: DateMention, on: DateMention): boolean {

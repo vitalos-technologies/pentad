@@ -51,6 +51,12 @@ test('the first tag with a figure for the period is used; an old tag is passed o
   expect([got.bad, got.complete, client.drops]).toEqual([4, true, []]); // not a number, and three whose filing date cannot be
 });
 
+test('figures given only in a unit we do not use are left out and counted', async () => {
+  const { client } = using(concept({ 'us-gaap/Revenues': { shares: [figure(PERIOD, 5)] }, 'us-gaap/GrossProfit': { USD: [figure(PERIOD, 3)] } }));
+  const got = await new SecFacts(client).facts('AAA', CIK, PERIOD);
+  expect([got.rows.map(f => f.key), got.bad, got.complete]).toEqual([['gross_profit'], 1, true]);
+});
+
 test('a foreign filer is read from the IFRS tags, in its own currency, with its period and filing date', async () => {
   const { client } = using(concept({ 'ifrs-full/Revenue': { EUR: [figure('2025-12-31', 100, { start: '2025-01-01', fp: 'FY', form: '20-F', filed: '2026-03-01' })] }, 'ifrs-full/DilutedEarningsLossPerShare': { 'EUR/shares': [figure('2025-12-31', 1.23, { start: '2025-01-01' })] } }));
   const got = await new SecFacts(client).facts('AAA', CIK, '2025-12-31');

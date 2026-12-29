@@ -9,7 +9,10 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-/** A re-run keeps the times of the jobs it did not run again, so each attempt is measured by itself; the longest counts. */
+/** The jobs an attempt ran itself. GitHub lists those it did not run again as its own as well, with their old times. */
+export const ownJobs = (jobs, attemptStarted) => jobs.filter(j => Date.parse(j.started_at) >= Date.parse(attemptStarted));
+
+/** Each attempt is measured by itself, and the longest counts: running the last job again does not make a slow run fast. */
 export const longestAttempt = jobs => {
   const done = jobs.filter(j => j.status === 'completed' && j.conclusion !== 'skipped');
   return Math.max(...[...new Set(done.map(j => j.run_attempt))].map(n => wallSeconds(done.filter(j => j.run_attempt === n))), done.length ? 0 : wallSeconds([]));
@@ -50,11 +53,17 @@ const main = async () => {
     if (!runs.length) { console.error('no green CI run for this commit yet'); process.exit(1); }
     id = runs[0].id;
   }
-  const { jobs } = await api(`actions/runs/${id}/jobs?per_page=100`);
+  // The list of a run holds its newest attempt alone.
+  const { run_attempt: last } = await api(`actions/runs/${id}`);
+  const jobs = (await Promise.all(Array.from({ length: last }, async (_, k) => {
+    const attempt = `actions/runs/${id}/attempts/${k + 1}`;
+    const [{ run_started_at: started }, { jobs: listed }] = await Promise.all([api(attempt), api(`${attempt}/jobs?per_page=100`)]);
+    return ownJobs(listed, started);
+  }))).flat();
   const took = longestAttempt(jobs);
-  for (const j of jobs) if (j.completed_at && j.conclusion !== 'skipped') console.log(`${String((Date.parse(j.completed_at) - Date.parse(j.started_at)) / 1000).padStart(5)} s  ${j.name}`);
+  for (const j of jobs) if (j.completed_at && j.conclusion !== 'skipped') console.log(`${String((Date.parse(j.completed_at) - Date.parse(j.started_at)) / 1000).padStart(5)} s  ${j.name}${last > 1 ? `, attempt ${j.run_attempt}` : ''}`);
   const { checks, deploy, steps } = halves(jobs);
-  if (deploy !== null) console.log(`the checks took ${checks} s; building and deploying took ${deploy} s${steps.map(([name, s]) => `, ${name} ${s} s of it`).join('')}`);
+  if (deploy !== null) console.log(`${checks === null ? '' : `the checks took ${checks} s; `}building and deploying took ${deploy} s${steps.map(([name, s]) => `, ${name} ${s} s of it`).join('')}`);
   console.log(`${took} s from first start to last end; the budget is ${limit} s`);
   process.exit(took <= limit ? 0 : 1);
 };
