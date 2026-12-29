@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:07Z
+updated: 2026-12-29T07:15Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15
 ---
 
@@ -37,3 +37,4 @@ pt06 Data: Phase 1
 - 2026-12-29 07:00Z: Pull request 24 updated after the checks. The universe build and the evening run's collect steps are built and tested locally on fakes; the Workflow is not wired to its cron yet
 - 2026-12-29 07:02Z: Pull request 24 merged; the universe build goes up next
 - 2026-12-29 07:07Z: Pull request 29 merged; the evening run and its crons go up next
+- 2026-12-29 07:15Z: Provider terms read and written up; review fixes for the evening run and the gate checks wait for pull request 30
