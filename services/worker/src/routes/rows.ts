@@ -38,15 +38,15 @@ export const firstPin = (db: D1Database, account: string): D1PreparedStatement =
 export interface RunHead { id: string; status: RunStatus; note: string | null; startedAt: string; finishedAt: string | null; coinsOnly: boolean; total: number; done: number }
 interface HeadRow { id: string; status: RunStatus; note: string | null; since: string; started: string; opened: number; session: string | null; total: number; done: number }
 /**
- * One evening run, or the newest. A run is known by its events: one that could not start has no row of its own. A name counts
+ * One evening run, or the newest. A run is known by its events, and its id ends with its day: one that could not start has no row of its own. A name counts
  * as researched when all three checks were made in this run; one carried over from an earlier day does not.
  */
 export const runHead = (db: D1Database, account: string, id: string | null): D1PreparedStatement => db.prepare(
-  `SELECT e.run_id AS id, e.status, e.note, e.created_at AS since, (SELECT MIN(f.created_at) FROM run_events f WHERE f.run_id = e.run_id) AS started, r.id IS NOT NULL AS opened, r.us_session_date AS session,
+  `SELECT e.run_id AS id, e.status, e.note, e.since, e.started, r.id IS NOT NULL AS opened, r.us_session_date AS session,
      ${countOf('r.universe_version')} AS total,
      (SELECT COUNT(*) FROM (SELECT v.symbol FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = e.run_id GROUP BY v.symbol HAVING COUNT(*) = 3 AND SUM(v.reused_from IS NOT NULL AND c.reject_reason IS NOT NULL) = 0)) AS done
-   FROM run_events e LEFT JOIN runs r ON r.id = e.run_id
-   WHERE substr(e.run_id, 1, length(?1)) = ?1 AND (?2 IS NULL OR e.run_id = ?2) ORDER BY e.rowid DESC LIMIT 1`,
+   FROM v_run_status e LEFT JOIN runs r ON r.id = e.run_id
+   WHERE substr(e.run_id, 1, length(?1)) = ?1 AND (?2 IS NULL OR e.run_id = ?2) ORDER BY e.run_id DESC LIMIT 1`,
 ).bind(`daily-${account}-`, id);
 export const headOf = (row: unknown): RunHead | null => {
   const r = row as HeadRow | undefined;

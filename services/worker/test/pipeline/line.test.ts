@@ -47,6 +47,9 @@ test('a split changes neither line, listed late or not, and each correction is a
   await close('2027-01-08', 1000, s, 10, 50);
   await lineStep(env, on('2027-01-08'));
   expect(await corrections()).toHaveLength(1); // the same correction again is the same row
+  // JRN-004: it names the account's own close that it corrects, and that row is as it was.
+  expect((await db.prepare('SELECT c.corrects, e.session_date AS day, e.value_cents AS value FROM value_corrections c LEFT JOIN equity_snapshots e ON e.id = c.corrects WHERE c.account_id = ?').bind(account).all()).results)
+    .toEqual([{ corrects: `${account}:2027-01-06`, day: '2027-01-06', value: 150_000 }]);
 });
 
 test('dividends in dollars count, another currency and a spin-off are marked, and what the account pays is not counted twice', async () => {

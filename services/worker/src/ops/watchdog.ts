@@ -48,13 +48,12 @@ async function run({ db, accountId, now }: Look): Promise<Stand> {
   const date = time >= startedBy ? today : dayBefore(today);
   if (!await hadUniverse(db, date)) return { state: 'off' };
   const id = runIdOf(accountId, date);
-  const { results } = await db.prepare('SELECT status FROM run_events WHERE run_id = ?').bind(id).all<{ status: string }>();
-  if (!results.length) {
+  const status = await db.prepare('SELECT status FROM v_run_status WHERE run_id = ?').bind(id).first<string>('status');
+  if (status === null) {
     if (date === today) await tellMissed(db, date, `It had not started by ${startedBy} UK.`, now);
     return { state: 'bad' };
   }
-  const end = results.find(r => r.status !== 'running')?.status;
-  if (end) return { state: end === 'failed' ? 'bad' : 'ok' };
+  if (status !== 'running') return { state: status === 'failed' ? 'bad' : 'ok' };
   if (date === today && time < endedBy) return { state: 'ok' };
   await notify(db, { accountId, kind: 'run_problem', category: 'research', title: 'Daily run incomplete', body: `It had not finished by ${endedBy} UK.`, link: `/runs/${id}`, dedupeKey: `run:${id}:late` }, now);
   return { state: 'bad' };
@@ -62,7 +61,7 @@ async function run({ db, accountId, now }: Look): Promise<Stand> {
 
 /** The last runs that ended, newest first. */
 const ended = async (db: D1Database, accountId: string, n: number): Promise<{ id: string; at: string; began: string }[]> =>
-  (await db.prepare(`SELECT r.id, e.created_at AS at, r.created_at AS began FROM runs r JOIN run_events e ON e.run_id = r.id AND e.status <> 'running'
+  (await db.prepare(`SELECT r.id, s.since AS at, r.created_at AS began FROM runs r JOIN v_run_status s ON s.run_id = r.id AND s.status <> 'running'
     WHERE r.account_id = ? AND r.kind = 'daily' ORDER BY r.london_date DESC LIMIT ?`).bind(accountId, n).all<{ id: string; at: string; began: string }>()).results;
 
 /** Worked out once for each run that ended, and kept until the next one has. */

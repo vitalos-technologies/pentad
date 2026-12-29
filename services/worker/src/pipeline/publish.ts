@@ -5,7 +5,7 @@ import config from '../../../../config/trading.json';
 import { formatDecimal } from '@pentad/core/decimal';
 import { opensCall, type Action } from '@pentad/core/grading';
 import { applyDecisions, type ManagerCall, type ManagerDecision } from '@pentad/core/manager';
-import { precheck, type PrecheckInput } from '@pentad/core/prechecks';
+import { precheck, type PrecheckInput, type PrecheckReview } from '@pentad/core/prechecks';
 import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
 import { tradingRules } from '@pentad/core/rules';
 import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } from '@pentad/core/sizing';
@@ -45,7 +45,7 @@ type Published = StepResult & { whole: boolean };
 interface Proposal {
   id: string; symbol: string; side: 'buy' | 'sell'; weightBps: number | null; notionalCents: number | null; qty: string; orderType: string;
   limitPrice: string | null; stopPrice: string | null; maxCostCents: number | null; referencePrice: string; status: 'awaiting_approval' | 'blocked';
-  passed: number; checks: RiskReview['checks'];
+  passed: number; checks: RiskReview['checks']; prechecks: PrecheckReview['checks'];
   /** What the Owner has to know before approving, beside the checks. */
   reasons?: string[];
 }
@@ -142,9 +142,9 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
     db.prepare(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, notional_cents, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at)
       SELECT value ->> 'id', ?1, ?4, ?1 || ':' || (value ->> 'symbol'), value ->> 'symbol', value ->> 'side', value ->> 'weightBps', value ->> 'notionalCents', value ->> 'qty', value ->> 'orderType', value ->> 'limitPrice', value ->> 'stopPrice',
         value ->> 'maxCostCents', value ->> 'referencePrice', value ->> 'status', ?6, ?5 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), run.accountId, now, desk.tradingMode),
-    // The limits and the portfolio of the day, so that the decision can always be explained (RSK-040).
+    // The limits, the portfolio and the pre-checks' outcome of the day, so that the decision can always be explained (RSK-010, RSK-040).
     db.prepare(`INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at)
-      SELECT (value ->> 'id') || ':proposed', value ->> 'id', 'proposed', value ->> 'passed', value -> 'checks', ?4, IIF(value -> 'reasons' IS NULL, ?5, json_set(?5, '$.reasons', json(value -> 'reasons'))), ?6 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), json(RULES.limits), json({ ...state, busySymbols: state.busySymbols && [...state.busySymbols], stopSymbols: state.stopSymbols && [...state.stopSymbols] }), now),
+      SELECT (value ->> 'id') || ':proposed', value ->> 'id', 'proposed', value ->> 'passed', value -> 'checks', ?4, json_set(IIF(value -> 'reasons' IS NULL, ?5, json_set(?5, '$.reasons', json(value -> 'reasons'))), '$.prechecks_result', json(value -> 'prechecks')), ?6 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), json(RULES.limits), json({ ...state, busySymbols: state.busySymbols && [...state.busySymbols], stopSymbols: state.stopSymbols && [...state.stopSymbols] }), now),
     db.prepare(`INSERT INTO calls (id, run_id, account_id, symbol, action, weight_bps, reason, cited, held, opened, note, created_at)
       SELECT ?1 || ':' || (value ->> 'symbol'), ?1, ?4, value ->> 'symbol', value ->> 'action', value ->> 'weightBps', value ->> 'reason', value -> 'cited', value ->> 'held', value ->> 'opened', value ->> 'note', ?5 FROM json_each(?3) WHERE ${mine}`)
       .bind(run.runId, attempt, json(calls.map(c => ({ ...c, weightBps: c.weightBps === null ? null : Number(c.weightBps), opened: opensCall(last.get(c.symbol) ?? null, c.action) }))), run.accountId, now),
@@ -180,11 +180,11 @@ async function propose(desk: Desk, run: Run, call: ManagerCall, position: Broker
     buysStopped: state.buysStopped, approvedBuyIdsToday: state.approvedBuyIdsToday, killSwitchOn: state.killSwitchOn, priceSteps,
     brokerCanRestStop: true, // shares: a stop placed each session; coins: a stop-limit (docs/45-broker-spec.md section 2)
   } as const satisfies Partial<RiskInput>;
-  const finish = (pre: PrecheckInput, risk: RiskInput, row: Omit<Proposal, 'id' | 'symbol' | 'orderType' | 'status' | 'passed' | 'checks'>): Proposal | { refused: string } => {
+  const finish = (pre: PrecheckInput, risk: RiskInput, row: Omit<Proposal, 'id' | 'symbol' | 'orderType' | 'status' | 'passed' | 'checks' | 'prechecks'>): Proposal | { refused: string } => {
     const checked = precheck(pre, RULES.limitSanityBps);
     if (!checked.ok) return { refused: checked.reasons.join(' ') };
     const review = reviewRisk(risk, RULES.limits);
-    return { id, symbol, orderType: type, ...row, status: review.ok ? 'awaiting_approval' : 'blocked', passed: review.passed, checks: review.checks };
+    return { id, symbol, orderType: type, ...row, status: review.ok ? 'awaiting_approval' : 'blocked', passed: review.passed, checks: review.checks, prechecks: checked.checks };
   };
 
   if (call.action === 'sell') {

@@ -496,7 +496,7 @@ export async function sendWaiting(desk: Desk, accountId: string): Promise<void> 
       continue; // tried again every minute until it passes, the session ends or the Owner cancels it
     }
     const written = await writeDecision(desk.db, version, [
-      ['risk_reviews', { id: newId(now), proposal_id: p.id, stage: 'confirmed', passed: checked.risk.passed, checks_json: JSON.stringify(checked.risk.checks), limits_json: journalJson(desk.rules.limits), portfolio_json: journalJson(checked.inputs), created_at: now }],
+      ['risk_reviews', { id: newId(now), proposal_id: p.id, stage: 'confirmed', passed: checked.risk.passed, checks_json: JSON.stringify(checked.risk.checks), limits_json: journalJson(desk.rules.limits), portfolio_json: journalJson({ ...checked.inputs, prechecks_result: checked.prechecks.checks, reasons: checked.reasons }), created_at: now }],
       ['order_events', { id: newId(now), order_id: sale.id, status: 'created', created_at: now }],
     ]);
     if (written) await sendSale(desk, (await loadOrders(desk.db, 'o.id = ?', sale.id))[0]!, checked, 'waiting');

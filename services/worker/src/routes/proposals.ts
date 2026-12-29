@@ -46,7 +46,7 @@ export const canSendAgain = async (db: D1Database, order: JournalOrder | undefin
   order?.status === 'not_sent' && proposal === 'confirmed' && !old && !(await isCancelWanted(db, order.id));
 
 /** The newest evening run that finished. */
-const LATEST = "(SELECT e.run_id FROM run_events e JOIN runs r ON r.id = e.run_id WHERE r.account_id = ?1 AND r.kind = 'daily' AND e.status IN ('complete', 'degraded') ORDER BY e.rowid DESC LIMIT 1)";
+const LATEST = "(SELECT s.run_id FROM v_run_status s JOIN runs r ON r.id = s.run_id WHERE r.account_id = ?1 AND r.kind = 'daily' AND s.status IN ('complete', 'degraded') ORDER BY r.london_date DESC LIMIT 1)";
 
 type C = Context<App>;
 type DeskFor = (env: Env) => Desk | null;

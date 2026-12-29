@@ -71,6 +71,9 @@ test('the mockup\'s evening: buy NOVA at 4%, hold MERI (screens 14, 15, 17)', as
   expect((JSON.parse(r!.checks_json as string) as { value: string }[]).map(c => c.value)).toEqual(['4% of 10%', '\u22128%', '1 of 3', '0.2% of 2%', 'Off']);
   expect(JSON.parse(r!.limits_json as string)).toEqual({ maxPositionBps: '1000', stopLossBps: '800', maxNewTradesPerDay: 3, dailyLossLimitBps: '200' });
   expect(JSON.parse(r!.portfolio_json as string)).toMatchObject({ portfolioValueCents: '10242000', cashCents: '8444220' });
+  // RSK-010: what the pre-checks said is kept when they all pass, too.
+  const pre = (JSON.parse(r!.portfolio_json as string) as { prechecks_result: { key: string; ok: boolean }[] }).prechecks_result;
+  expect([pre.length, pre.filter(c => !c.ok)]).toEqual([13, []]);
   expect(await all('SELECT symbol, action, weight_bps, reason, cited, held, opened, note FROM calls WHERE run_id = ? ORDER BY symbol', run.runId)).toEqual([
     { symbol: 'MERI', action: 'hold', weight_bps: null, reason: 'Reason for MERI.', cited: '["MERI.T"]', held: 1, opened: 1, note: null },
     { symbol: 'NOVA', action: 'buy', weight_bps: 400, reason: 'Reason for NOVA.', cited: '["NOVA.T"]', held: 0, opened: 1, note: null },

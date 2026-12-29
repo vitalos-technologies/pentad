@@ -86,7 +86,7 @@ export async function weeklyReport(db: D1Database, accountId: string, to: string
 
 /** Every London day since the start is a scheduled run. One is a result when it is complete, or degraded and published. */
 async function runsOf(db: D1Database, accountId: string, from: string, to: string): Promise<{ day: string; status: string; result: boolean }[]> {
-  const { results } = await db.prepare(`SELECT r.london_date AS day, (SELECT e.status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) AS status, EXISTS (SELECT 1 FROM publications p WHERE p.id = r.id) AS published
+  const { results } = await db.prepare(`SELECT r.london_date AS day, (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) AS status, EXISTS (SELECT 1 FROM publications p WHERE p.id = r.id) AS published
     FROM runs r WHERE r.account_id = ? AND r.kind = 'daily' AND r.london_date BETWEEN ? AND ?`).bind(accountId, from, to).all<{ day: string; status: string | null; published: number }>();
   const found = new Map(results.map(r => [r.day, r])), days: { day: string; status: string; result: boolean }[] = [];
   for (let day = from; day <= to; day = daysAfter(day, 1)) {
