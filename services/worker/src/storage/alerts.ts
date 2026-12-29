@@ -62,7 +62,7 @@ export async function addAlert(db: D1Database, accountId: string, a: Omit<Alert,
 
 /** The alert it was, or null when there is none. */
 export async function removeAlert(db: D1Database, accountId: string, id: string, now: string): Promise<Alert | null> {
-  const [removed] = await db.batch<Row>([db.prepare(`UPDATE price_alerts SET status = 'removed' WHERE id = ? AND account_id = ? AND status = 'active' RETURNING ${COLUMNS}`).bind(id, accountId), ownerDidIfChanged(db, accountId, 'alert_removed', { kind: 'alert', id }, {}, now, 'changes() > 0')]);
+  const [removed] = await db.batch<Row>([db.prepare(`UPDATE price_alerts SET status = 'removed' WHERE id = ? AND account_id = ? AND status = 'active' RETURNING ${COLUMNS}`).bind(id, accountId), ownerDidIfChanged(db, accountId, 'alert_removed', { kind: 'alert', id }, {}, now)]);
   const row = removed?.results[0];
   return row ? alertOf(row) : null;
 }
