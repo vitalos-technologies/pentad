@@ -44,7 +44,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | Route | Does | Gate |
 | --- | --- | --- |
 | `POST /api/proposals/:id/approve` | runs the risk gate; returns the order preview, with status `failed_recheck` when a check now fails | RSK-003 |
-| `POST /api/proposals/:id/confirm` | runs the gate again; sends the order once; returns its id, or none and the checks when one now fails | RSK-003, BRK-010 |
+| `POST /api/proposals/:id/confirm` | takes the quantity, limit, stop and maximum cost that were on the screen and refuses if they are not the proposal's; runs the gate again; sends the order once; returns its id, or none and the checks when one now fails | RSK-003, BRK-010 |
 | `POST /api/proposals/:id/skip` | records the skip | none |
 | `POST /api/orders/:id/cancel` | asks the broker to cancel; returns the final state | BRK-022 |
 | `PUT /api/watchlist` | saves order and members | at most `WATCHLIST_SLOTS`, universe members only |

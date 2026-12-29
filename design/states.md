@@ -10,7 +10,7 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 | Loading | skeleton blocks in the final layout; no spinner over the whole screen | none |
 | Empty | one line where the content would be | per screen, in `design/screens/NN-name.md` |
 | Error | only the block that failed; the rest stays usable | "Could not load. Try again." |
-| Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day) and, on a disabled action, "Needs a connection." |
+| Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day) and, on a disabled action, "Needs a connection." A saved answer older than 24 hours is deleted: "Offline. Nothing saved in the last day." |
 
 When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. Until a
 later phase builds a screen, its address shows its name and "This screen is not built yet."; an address that belongs to
@@ -37,7 +37,8 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | blocked | Proposals list, Notifications | "Blocked" and the failed check |
 | skipped | Order history is not affected; Scorecard | "Skipped by you" |
 | expired | Proposals | "Expired: a newer run replaced it" |
-| failed re-check | Review order | the failed check, then "Nothing was sent." |
+| failed re-check | Proposals, Review order | the failed check, then "Nothing was sent."; it still waits on Proposals and can be approved again |
+| approval run out (10 minutes) | Review order | "Review it again: an approval lasts 10 minutes." |
 | queued | Order status, history | "Queued" |
 | partly filled | Order status | "3.200 of 9.895 filled" |
 | filled | Order status, history | "Filled" |

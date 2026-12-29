@@ -3,6 +3,7 @@ import alpaca from '../../../../design/reference/icons/alpaca.svg?raw';
 import arrowRight from '../../../../design/reference/icons/arrow-right.svg?raw';
 import bell from '../../../../design/reference/icons/bell.svg?raw';
 import bellPlus from '../../../../design/reference/icons/bell-plus.svg?raw';
+import briefcase from '../../../../design/reference/icons/briefcase.svg?raw';
 import briefcaseBusiness from '../../../../design/reference/icons/briefcase-business.svg?raw';
 import calendarDays from '../../../../design/reference/icons/calendar-days.svg?raw';
 import chat from '../../../../design/reference/icons/chat.svg?raw';
@@ -38,7 +39,7 @@ import trendingUp from '../../../../design/reference/icons/trending-up.svg?raw';
 import wallet from '../../../../design/reference/icons/wallet.svg?raw';
 
 const FILES = {
-  agents, alpaca, 'arrow-right': arrowRight, bell, 'bell-plus': bellPlus, 'briefcase-business': briefcaseBusiness,
+  agents, alpaca, 'arrow-right': arrowRight, bell, 'bell-plus': bellPlus, briefcase, 'briefcase-business': briefcaseBusiness,
   'calendar-days': calendarDays, chat, check, 'chevron-left': chevronLeft, 'chevron-right': chevronRight, circle, 'circle-check': circleCheck,
   'circle-x': circleX, clock, compass, dna, download, eye, 'file-text': fileText, home, info, kite, lock, logo, newspaper, nova, octagon,
   planet, search, 'settings-2': settings2, 'shield-check': shieldCheck, 'shield-x': shieldX, smartphone, 'square-check': squareCheck, star,

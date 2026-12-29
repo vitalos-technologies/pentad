@@ -51,11 +51,13 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '15-proposals', path: '/proposals', api: '/api/proposals', answer: proposals, figure: '$414.00', states: {
     empty: { ...proposals, waiting: [], blocked: [orbt.proposal] } satisfies Proposals,
     stopped: { ...proposals, waiting: [], switch_on: true } satisfies Proposals,
+    'failed-recheck': { ...proposals, waiting: [{ ...proposals.waiting[0]!, status: 'failed_recheck', checks: proposals.waiting[0]!.checks.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, value: '2.1% of 2%', title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c)) }] } satisfies Proposals,
     several: { ...proposals, waiting: [proposals.waiting[0]!, { ...orbt.proposal, status: 'awaiting_approval', weight_bps: 400, notional_cents: 409_680, qty: '70.784', max_cost_cents: 409_627, checks: nova.proposal.checks, why: nova.proposal.why }] } satisfies Proposals,
   } },
   { id: '16-risk-review', path: '/proposals/prop_demo_orbt/risk', api: '/api/proposals/prop_demo_orbt', answer: orbt, figure: 'Position too large', states: {} },
   { id: '17-review-order', path: '/proposals/prop_demo_nova/review', api: '/api/proposals/prop_demo_nova', answer: nova, figure: '$4,096.53', states: {
     'market-open': { ...nova, market: 'open' } satisfies ProposalDetail,
+    'review-again': { ...nova, proposal: { ...nova.proposal, status: 'awaiting_approval' } } satisfies ProposalDetail,
     expired: { ...nova, proposal: { ...nova.proposal, status: 'expired' } } satisfies ProposalDetail,
   } },
   { id: '18-order-status', path: '/orders/demo', api: '/api/orders/demo', answer: order, figure: '0 of 9.895', states: {

@@ -1,6 +1,6 @@
 // Screens 13 and 15 to 19: what each tap sends, how often, and what the Owner is told (APP-114, 115, 117 to 123).
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import type { Agents, Check, Confirmed, OrderStatus, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
@@ -30,7 +30,6 @@ const tap = (name: string): void => { fireEvent.click(button(name)); };
 const href = (name: string | RegExp): string | null => screen.getAllByRole('link', { name })[0]!.getAttribute('href');
 const at = (): string => window.location.pathname;
 const failing = (checks: readonly Check[]): Check[] => checks.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c));
-afterEach(() => vi.useRealTimers());
 
 test('Proposals: every tap goes where the mockup goes', async () => {
   open('/proposals');
@@ -51,6 +50,7 @@ test('Approve sends one approval with a key, then opens Review order; Confirm se
   await screen.findByText('0 of 9.895');
   expect(at()).toBe('/orders/demo');
   expect(sent.map(s => s.path)).toEqual(['/api/proposals/prop_demo_nova/approve', '/api/proposals/prop_demo_nova/confirm']);
+  expect(sent[1]!.body).toEqual({ qty: '9.895', limit_price: '414.00', stop_loss: '379.60', max_cost_cents: 409_653 }); // what the screen showed
   for (const s of sent) expect(s.key).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
   expect(sent[0]!.key).not.toBe(sent[1]!.key);
 });
@@ -97,7 +97,7 @@ test('signed out in the middle: says nothing was sent', async () => {
 
 test('Review order: only an approved proposal whose checks all pass can be confirmed', async () => {
   const nova = demo.demoProposal('paper', 'prop_demo_nova')!;
-  for (const [status, words] of [['awaiting_approval', 'Approve this proposal first.'], ['expired', 'Expired: a newer run replaced it'], ['skipped', 'Skipped by you'], ['confirmed', 'This order was already sent. It is in Order history.'], ['closed', 'This proposal is closed.'], ['blocked', 'Blocked by the risk gate. Nothing was sent.']] as const) {
+  for (const [status, words] of [['awaiting_approval', 'Review it again: an approval lasts 10 minutes.'], ['expired', 'Expired: a newer run replaced it'], ['skipped', 'Skipped by you'], ['confirmed', 'This order was already sent. It is in Order history.'], ['closed', 'This proposal is closed.'], ['blocked', 'Blocked by the risk gate. Nothing was sent.']] as const) {
     open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...nova, proposal: { ...nova.proposal, status } } satisfies ProposalDetail });
     await screen.findByText(words);
     expect(screen.queryByRole('button', { name: 'Confirm paper order' }), status).toBeNull();
@@ -168,6 +168,14 @@ test('Proposals: nothing waiting, one blocked, and trading stopped', async () =>
   expect(screen.queryByRole('button', { name: 'Approve paper trade' })).toBeNull();
 });
 
+test('Proposals: one whose re-check failed says why and can be approved again', async () => {
+  const all = demo.demoProposals('paper');
+  open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, status: 'failed_recheck', checks: failing(all.waiting[0]!.checks) }] } satisfies Proposals });
+  await screen.findByText('Daily loss limit reached');
+  expect(screen.getByText('4 of 5 passed')).toBeTruthy();
+  expect(button('Approve paper trade').disabled).toBe(false);
+});
+
 test('with no connection nothing can be sent, and the screen says why', async () => {
   for (const [path, api, body, names] of [
     ['/proposals', '/api/proposals', demo.demoProposals('paper'), ['Approve paper trade', 'Skip']],
@@ -175,7 +183,7 @@ test('with no connection nothing can be sent, and the screen says why', async ()
     ['/orders/demo', '/api/orders/demo', demo.demoOrder('paper', 'demo'), ['Cancel paper order']],
     ['/agents', '/api/agents', demo.demoAgents('paper'), ['Stop all trading']],
   ] as const) {
-    localStorage.setItem(`pentad:saved:${api}`, JSON.stringify({ at: '2026-07-01T20:42:00Z', data: body }));
+    localStorage.setItem(`pentad:saved:${api}`, JSON.stringify({ at: new Date().toISOString(), data: body }));
     vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
     window.history.replaceState(null, '', path);
     render(<App />);

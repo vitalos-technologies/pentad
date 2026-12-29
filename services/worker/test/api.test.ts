@@ -68,8 +68,10 @@ const CHANGES = [
   ['POST', '/api/proposals/prop_demo_nova/approve', ProposalDetail], ['POST', '/api/proposals/prop_demo_nova/confirm', Confirmed], ['POST', '/api/proposals/prop_demo_nova/skip', Skipped],
   ['POST', '/api/orders/demo/cancel', OrderStatus], ['POST', '/api/switch', Switched], ['POST', '/api/push/subscribe', PushState], ['DELETE', '/api/push/subscribe', PushState],
 ] as const;
+/** What Review order shows for the two sample proposals. */
+const ORDERS_SHOWN = { nova: { qty: '9.895', limit_price: '414.00', stop_loss: '379.60', max_cost_cents: 409_653 }, orbt: { qty: '212.379', limit_price: '57.87', stop_loss: '52.72', max_cost_cents: 1_229_037 } };
 let n = 0;
-const change1 = (method: string, path: string, DATA_SOURCE: Env['DATA_SOURCE'] = 'demo', body = '{"on":true}'): Promise<Response> =>
+const change1 = (method: string, path: string, DATA_SOURCE: Env['DATA_SOURCE'] = 'demo', body = path.endsWith('/confirm') ? JSON.stringify(ORDERS_SHOWN[path.includes('orbt') ? 'orbt' : 'nova']) : '{"on":true}'): Promise<Response> =>
   ask(path, { method, body, headers: { 'Idempotency-Key': `change-${n++}-xxxxxxxxxxxx` }, env: makeEnv({ DATA_SOURCE }) });
 
 test('on the sample data every change answers in its shape, and the journal stays empty', async () => {
@@ -88,6 +90,14 @@ test('a change about nothing is 404, one that makes no sense is 400, and a block
   for (const path of ['/api/proposals/none/approve', '/api/proposals/none/confirm', '/api/proposals/none/skip', '/api/orders/none/cancel']) expect((await change1('POST', path)).status, path).toBe(404);
   for (const body of ['', '{}', '{"on":"yes"}', '{"on":true,"more":1}']) expect((await change1('POST', '/api/switch', 'demo', body)).status, body).toBe(400);
   expect(Confirmed.parse(await (await change1('POST', '/api/proposals/prop_demo_orbt/confirm')).json()).order_id).toBeNull();
+});
+
+test('confirm refuses an order that is not the one proposed', async () => {
+  for (const change of [{ qty: '98.95' }, { limit_price: '415.00' }, { limit_price: null }, { stop_loss: '1.00' }, { max_cost_cents: 409_654 }]) {
+    const res = await change1('POST', '/api/proposals/prop_demo_nova/confirm', 'demo', JSON.stringify({ ...ORDERS_SHOWN.nova, ...change }));
+    expect([res.status, ErrorBody.parse(await res.json()).error.code], JSON.stringify(change)).toEqual([422, 'order_differs']);
+  }
+  for (const body of ['', '{}', JSON.stringify({ ...ORDERS_SHOWN.nova, extra: 1 })]) expect((await change1('POST', '/api/proposals/prop_demo_nova/confirm', 'demo', body)).status, body).toBe(400);
 });
 
 test('the order screens are the mockup, and their figures agree with each other', async () => {

@@ -2,7 +2,7 @@
 // other DATA_SOURCE each one refuses, until the Broker seat's own route takes its place (docs/47-api.md section 3).
 import { Hono, type Context } from 'hono';
 import { demoCancel, demoConfirm, demoProposal, demoPush, demoSkip, demoSwitch, type Mode } from '@pentad/shared/demo';
-import { SwitchChange } from '@pentad/shared/schemas';
+import { ConfirmChange, SwitchChange } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { fail } from '../respond.ts';
 
@@ -17,7 +17,16 @@ const about = (answer: (mode: Mode, id: string) => object | null) => (c: C): Res
 
 export const demoChanges = new Hono<{ Bindings: Env }>()
   .post('/proposals/:id/approve', about(demoProposal))
-  .post('/proposals/:id/confirm', about(demoConfirm))
+  .post('/proposals/:id/confirm', async c => {
+    const body = ConfirmChange.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return fail(c, 400, 'bad_change', 'That change was not understood. Nothing was changed.');
+    const p = demoProposal(c.env.TRADING_MODE, c.req.param('id'))?.proposal;
+    const b = body.data;
+    if (c.env.DATA_SOURCE === 'demo' && p && (b.qty !== p.qty || b.limit_price !== p.limit_price || b.stop_loss !== p.stop_loss || b.max_cost_cents !== p.max_cost_cents)) {
+      return fail(c, 422, 'order_differs', 'The order on your screen is not the one proposed. Nothing was sent.');
+    }
+    return about(demoConfirm)(c);
+  })
   .post('/proposals/:id/skip', about(demoSkip))
   .post('/orders/:id/cancel', about(demoCancel))
   .post('/switch', async c => {

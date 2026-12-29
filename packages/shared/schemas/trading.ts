@@ -26,7 +26,7 @@ export type Proposal = z.infer<typeof Proposal>;
 export const Proposals = z.strictObject({
   ...envelope,
   switch_on: z.boolean(),
-  /** Strongest first. */
+  /** Strongest first: `awaiting_approval`, `approved` but not confirmed, and `failed_recheck`, which may be approved again. */
   waiting: z.array(Proposal),
   /** Blocked by the risk gate in the latest run. */
   blocked: z.array(Proposal),
@@ -43,6 +43,10 @@ export const ProposalDetail = z.strictObject({
   cash_before_cents: cents, cash_after_cents: cents.nullable(),
 });
 export type ProposalDetail = z.infer<typeof ProposalDetail>;
+
+/** The body of `confirm`: the order as it was on the screen. The Worker refuses when it is not the proposal's (null where the screen showed none). */
+export const ConfirmChange = z.strictObject({ qty: decimal, limit_price: decimal.nullable(), stop_loss: decimal.nullable(), max_cost_cents: cents.nullable() });
+export type ConfirmChange = z.infer<typeof ConfirmChange>;
 
 /** The answer to `confirm`. No order id means the last pass of the gate failed: `checks` says where, and nothing was sent. */
 export const Confirmed = z.strictObject({ ...envelope, order_id: z.string().nullable(), checks: z.array(Check).length(5) });

@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react';
-import type { Check, Confirmed, ProposalDetail as Data, Proposal } from '@pentad/shared/schemas';
+import type { Check, ConfirmChange, Confirmed, ProposalDetail as Data, Proposal } from '@pentad/shared/schemas';
 import { money, price } from '@pentad/core/format';
 import { useChange } from '../change.ts';
 import { Action } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
-import { Checks, Heading, KeyValues, Logo, passed } from '../components/parts.tsx';
+import { Checks, Chevron, Heading, KeyValues, Logo, passed } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { go, Link } from '../router.tsx';
 import { account, nameLink, SIDES, TYPES, what } from '../words.ts';
@@ -14,7 +14,7 @@ const FORCE = { day: 'Day', gtc: 'Until cancelled' } as const;
 
 /** Why there is nothing to confirm, for every state but `approved`. */
 const NOT_NOW: Record<Exclude<Proposal['status'], 'approved'>, string> = {
-  awaiting_approval: 'Approve this proposal first.', blocked: 'Blocked by the risk gate. Nothing was sent.', skipped: 'Skipped by you', expired: 'Expired: a newer run replaced it',
+  awaiting_approval: 'Review it again: an approval lasts 10 minutes.', blocked: 'Blocked by the risk gate. Nothing was sent.', skipped: 'Skipped by you', expired: 'Expired: a newer run replaced it',
   confirmed: 'This order was already sent. It is in Order history.', failed_recheck: 'Nothing was sent.', closed: 'This proposal is closed.',
 };
 
@@ -23,6 +23,7 @@ const Failed = ({ checks }: { checks: readonly Check[] }) => (
     {checks.filter(c => !c.ok).map(c => <p key={c.key} className="plain c-coral"><b>{c.title ?? c.label}</b>{c.text && ` ${c.text}`}</p>)}
     <p className="strongline">Nothing was sent.</p>
     <Checks checks={checks} />
+    <Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link>
   </div>
 );
 
@@ -33,6 +34,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const buy = p.side === 'buy';
   const checks = refused ?? p.checks;
   const failed = checks.some(c => !c.ok);
+  const shown: ConfirmChange = { qty: p.qty, limit_price: p.limit_price, stop_loss: p.stop_loss, max_cost_cents: p.max_cost_cents };
   const value = buy ? p.max_cost_cents : p.notional_cents;
   return (
     <>
@@ -46,11 +48,11 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         ['Order type', `${TYPES[p.order_type]} ${SIDES[p.side].toLowerCase()}`], ['Limit price', p.limit_price === null ? 'None' : price(p.limit_price)],
         ['Stop-loss', p.stop_loss === null ? 'None' : price(p.stop_loss)], ['Time in force', FORCE[p.time_in_force]], ['Account', account(mode)],
       ]} />
-      {failed ? <Failed checks={checks} /> : p.status !== 'approved' ? <p className="strongline">{NOT_NOW[p.status]}</p> : (
+      {failed ? <Failed checks={checks} /> : p.status !== 'approved' ? <><p className="strongline">{NOT_NOW[p.status]}</p><Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link></> : (
         <>
           <Link className="note passline" to="/agents"><Icon name="shield-check" size={22} /><b>{passed(checks).replace('passed', 'risk checks passed')}</b></Link>
           <p className="note small"><Icon name="clock" size={16} /><span>{market === 'closed' ? 'Queues for the next US session. A fill is not guaranteed.' : 'A fill is not guaranteed.'}</span></p>
-          <Action look="primary" busy={busy} offline={offline} problem={problem} onClick={() => void change(`/api/proposals/${p.id}/confirm`)}>{mode === 'paper' ? 'Confirm paper order' : 'Confirm order'}</Action>
+          <Action look="primary" busy={busy} offline={offline} problem={problem} onClick={() => void change(`/api/proposals/${p.id}/confirm`, { body: shown })}>{mode === 'paper' ? 'Confirm paper order' : 'Confirm order'}</Action>
           <p className="foot">{mode === 'paper' ? 'No real money moves.' : 'This uses real money.'}</p>
         </>
       )}

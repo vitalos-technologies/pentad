@@ -36,6 +36,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       </div>
       <ChecksHeading checks={p.checks} icon />
       <Checks checks={p.checks} />
+      {p.checks.filter(c => !c.ok).map(c => <p key={c.key} className="plain c-coral"><b>{c.title ?? c.label}</b>{c.text && ` ${c.text}`}</p>)}
       <p className="note lockline"><Icon name="lock" size={16} /><span>Agents cannot override these checks.</span></p>
       <div className="btn-row approve">
         <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(`/api/proposals/${p.id}/approve`)}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>

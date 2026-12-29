@@ -8,7 +8,7 @@ import { SCREENS } from './screens.ts';
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 const open = (path: string): void => { window.history.replaceState(null, '', path); render(<App />); };
 const text = (): string => document.body.textContent;
-const save = (key: string, body: unknown): void => localStorage.setItem(`pentad:saved:${key}`, JSON.stringify({ at: '2026-07-01T20:42:00Z', data: body }));
+const save = (key: string, body: unknown, hours = 1): void => localStorage.setItem(`pentad:saved:${key}`, JSON.stringify({ at: new Date(Date.now() - hours * 3_600_000).toISOString(), data: body }));
 
 describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) => {
   const serve = (change: object = {}): void => { vi.mocked(fetch).mockImplementation(async url => { expect(url).toBe(api); return answer({ ...body, ...change }); }); };
@@ -61,11 +61,21 @@ describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) 
     await screen.findAllByText(figure);
   });
   test('offline: the saved figures, with the UK date and time they were saved', async () => {
-    save(api, body);
+    vi.useFakeTimers({ now: new Date('2026-07-02T19:42:00Z'), toFake: ['Date'] });
+    save(api, body, 23);
     vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
     open(path);
-    await screen.findByText(/^Offline\. Saved 1 Jul( 2026)?, 21:42\.$/);
+    await screen.findByText('Offline. Saved 1 Jul, 21:42.');
     expect(screen.getAllByText(figure).length).toBeGreaterThan(0);
+  });
+  test('offline after more than a day: the old figures are deleted, not shown', async () => {
+    save(api, body, 25);
+    vi.stubGlobal('navigator', { onLine: false });
+    vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+    open(path);
+    await screen.findByText('Offline. Nothing saved in the last day.');
+    expect(screen.queryByText(figure)).toBeNull();
+    expect(localStorage.getItem(`pentad:saved:${api}`)).toBeNull();
   });
   test('offline with nothing saved is an error, not an empty screen', async () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
@@ -92,7 +102,7 @@ describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) 
 
 test('an answer this version cannot draw, saved by an older one, is an error and not a blank screen', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  localStorage.setItem('pentad:saved:/api/today', JSON.stringify({ at: '2026-07-01T20:42:00Z', data: { mode: 'paper', old: true } }));
+  localStorage.setItem('pentad:saved:/api/today', JSON.stringify({ at: new Date().toISOString(), data: { mode: 'paper', old: true } }));
   vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
   open('/');
   await screen.findByText('Could not load. Try again.');

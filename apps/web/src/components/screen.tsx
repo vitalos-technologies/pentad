@@ -39,6 +39,7 @@ export function Screen<T extends Answer>({ id, path, back, title, loading, witho
         </>
       )}
       {loaded.state === 'error' && <><Failed retry={retry} />{without}</>}
+      {loaded.state === 'offline' && <><Failed retry={retry} text="Offline. Nothing saved in the last day." />{without}</>}
       {loaded.state === 'missing' && <p className="plain" role="alert">{missing}</p>}
       {loaded.state === 'signed-out' && <div className="notice" role="alert"><p>You are signed out.</p><button type="button" className="btn primary" onClick={reload}>Sign in</button></div>}
     </Frame>
@@ -56,8 +57,8 @@ class Guard extends Component<{ retry: () => void; children: ReactNode }, { brok
   }
 }
 
-export const Failed = ({ retry }: { retry: () => void }) => (
-  <div className="notice" role="alert"><p>Could not load. Try again.</p><button type="button" className="btn outline" onClick={retry}>Try again</button></div>
+export const Failed = ({ retry, text = 'Could not load. Try again.' }: { retry: () => void; text?: string }) => (
+  <div className="notice" role="alert"><p>{text}</p><button type="button" className="btn outline" onClick={retry}>Try again</button></div>
 );
 
 /** The blocks to come, as `[height, gap above, look]`, so nothing moves when the data arrives. */

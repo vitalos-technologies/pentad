@@ -64,7 +64,7 @@ export const RangeTabs = <R extends string>({ ranges, value, onChange }: { range
 /** The five agents' icons and colours, the same everywhere. */
 export const AGENTS = {
   fundamentals: { name: 'Fundamentals', icon: 'file-text', colour: 'c-purple' }, sentiment: { name: 'Sentiment', icon: 'chat', colour: 'c-cyan' },
-  technicals: { name: 'Technicals', icon: 'trending-up', colour: 'c-amber' }, manager: { name: 'Portfolio manager', icon: 'briefcase-business', colour: 'c-lime' },
+  technicals: { name: 'Technicals', icon: 'trending-up', colour: 'c-amber' }, manager: { name: 'Portfolio manager', icon: 'briefcase', colour: 'c-lime' },
   risk: { name: 'Risk gate', icon: 'shield-check', colour: 'c-mint' },
 } as const satisfies Record<string, { name: string; icon: IconName; colour: string }>;
 export type Agent = keyof typeof AGENTS;
