@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allCode, packageScripts, readGate } from '../gates/repo.mjs';
 import { evidenceIn, plainRun, specProblems, thresholdProblems } from '../gates/rules.mjs';
+import { missingCommands, there } from './commands_in.mjs';
 import { collect, render, keptTicks, badTicks, walk } from './gen_completion.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -95,7 +96,10 @@ notes.push(`${refs} path references checked, ${future.size} declared as "built l
 // 7. Every path declared as "built later" really is absent (otherwise the declaration is stale).
 for (const p of future) if (exists(p.replace(/\/$/, ''))) fail(`scripts/future_paths.txt lists ${p}, which now exists: remove the line`);
 
-// 8. The fixture is self-consistent with the mockup's sums.
+// 8. Every command that a page for a bad day tells somebody to run is there.
+for (const p of ['docs/80-runbook.md', 'docs/reports/restore-drill.md', 'docs/reports/drills.md', 'KICKOFF.md']) for (const m of missingCommands(read(p), there(root))) fail(`${p}: there is no ${m}`);
+
+// 9. The fixture is self-consistent with the mockup's sums.
 try {
   const d = JSON.parse(read('packages/shared/fixtures/demo.json'));
   const cents = v => Math.round(v * 100);

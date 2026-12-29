@@ -90,6 +90,7 @@ companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/te
 | Item | Estimate | Hard stop |
 | --- | --- | --- |
 | Cloudflare Workers Paid | already paid, $5 a month; this workload sits inside the included amounts | an account spending alert at $10; any add-on is reported first |
+| Cloudflare Workflows, billed since 10 August 2026 ([pricing](https://developers.cloudflare.com/workflows/reference/pricing/)) | $0: at most about 6,000 steps a month of the 500,000 included, a sleep counted and a retry not. The state of an instance is kept 7 days after it ends, Cloudflare's own default, and counts until then; 1 GB is included | beyond that $0.80 for 100,000 steps and $0.20 a GB each month |
 | Claude API | about $0.20 a run day, about $6 a month | `AI_DAILY_BUDGET_USD` = $1.00: the run stops calling the model at the cap |
 | Anthropic key | | a monthly limit on the key itself, set by the Owner at day 0 (suggested $40) |
 | Data providers | $0 | paid plans are proposals, never automatic |
