@@ -47,12 +47,17 @@ Token expiration: **Custom**, tomorrow. Review, Create, copy it into GitHub stra
 
 | Scope | Permission | Level | For |
 | --- | --- | --- | --- |
-| Specified Workers: `pentad` and `pentad-preview` | Individual Workers | Editor | replacing the code of these two Workers and no others |
+| Specified Workers: `pentad` and `pentad-preview` | Individual Workers | Editor | replacing the code of these two Workers and no others, with their timers and Workflows |
 | Specified Access Service Tokens: `pentad-health` and `pentad-preview-health` | Individual Access Service Token | Admin | a fresh pass for each health check |
 | Entire Account | Workers | Metadata Read-only | the Workers' address |
 | Entire Account | D1 | Edit | database changes; Cloudflare cannot limit this to one database |
 | Entire Account | Access: Apps and Policies | Read | refusing to deploy unless the sign-in is in place |
 | Entire Account | Access: Service Tokens | Read | finding the two passes; it shows no secret |
+
+Cloudflare's documentation says this token may set the Workers' timers (crons) and update their Workflows. It does not say
+plainly whether it may make a Workflow that is not there yet. If the first deploy that brings one is refused for its
+permission, that is why, and nothing is broken: tell the build. The way out is **Workers**, Editor, on the Entire Account
+in place of the first line; it reaches every Worker in the account, so only if it is needed.
 
 Token expiration: 1 year. It cannot make or delete a Worker, open a bucket, or change who may sign in.
 
