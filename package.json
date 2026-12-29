@@ -40,7 +40,7 @@
     "gate:eligibility": "node scripts/not_built.mjs gate:eligibility 4",
     "gate:journal-verify": "node scripts/verify_journal.mjs preview",
     "gate:manager-sheet": "node scripts/gate_worker_tests.mjs manager-sheet",
-    "gate:dry-runs": "node scripts/not_built.mjs gate:dry-runs 4",
+    "gate:dry-runs": "node scripts/gate_data.mjs dry-runs",
     "gate:money-paths": "node scripts/not_built.mjs gate:money-paths 5",
     "gate:order-call-sites": "node scripts/not_built.mjs gate:order-call-sites 5",
     "gate:reconcile": "node scripts/not_built.mjs gate:reconcile 5",

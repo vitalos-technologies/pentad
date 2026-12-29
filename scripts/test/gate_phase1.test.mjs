@@ -5,12 +5,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { CHECKS, reader } from '../gate_data.mjs';
+import { breaches } from '../breaches.mjs';
 import { CHECKS as CODE, problemsIn } from '../gate_worker_tests.mjs';
 
 const root = path.join(import.meta.dirname, '..', '..');
-const LIMITS = { GATE_UNIVERSE_US: '2', GATE_UNIVERSE_GLOBAL: '1', GATE_UNIVERSE_CRYPTO: '1', GATE_HISTORY_COVERAGE_MIN_PCT: '75', GATE_DROPPED_CALLS_MAX: '0', GATE_TECHNICALS_COVERAGE_MIN_PCT: '75' };
+const LIMITS = { GATE_UNIVERSE_US: '2', GATE_UNIVERSE_GLOBAL: '1', GATE_UNIVERSE_CRYPTO: '1', GATE_HISTORY_COVERAGE_MIN_PCT: '75', GATE_DROPPED_CALLS_MAX: '0', GATE_TECHNICALS_COVERAGE_MIN_PCT: '75', GATE_CLEAN_DRY_RUNS: '1', GATE_RULE_BREACHES_MAX: '0' };
 const NAMES = [['AAA', 'us', 'NYSE', null], ['BBB', 'us', 'NASDAQ', null], ['CCC', 'global', 'NYSE', null], ['BTC/USD', 'crypto', 'CRYPTO', '0.01']];
 
+const published = (db, day, note = '1 waiting for approval; 0 blocked') => db.prepare("INSERT INTO publications (id, account_id, london_date, attempt, note, created_at) VALUES (?, 'a', ?, 'x', ?, 'x')").run(`daily-a-${day}`, day, note);
 /** A database as a good evening leaves it: four names, the last without its 200 days. */
 function world() {
   const db = new DatabaseSync(':memory:');
@@ -25,6 +27,7 @@ function world() {
   db.exec(`INSERT INTO runs (id, account_id, london_date, us_session_date, universe_version, rules_hash, prompt_version, created_at) VALUES ('daily-a-2026-12-28', 'a', '2026-12-28', '2026-12-28', 'v', 'h', 'p', 'x');
     INSERT INTO run_events (id, run_id, status, created_at) VALUES ('e1', 'daily-a-2026-12-28', 'running', 'x'), ('e2', 'daily-a-2026-12-28', 'complete', 'x');`);
   for (const [symbol] of NAMES) db.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, created_at) VALUES (?, 'daily-a-2026-12-28', ?, 'technicals', ?, 'x', 'x')").run(symbol, symbol, symbol === 'BTC/USD' ? 'none' : '=');
+  published(db, '2026-12-28');
   for (const p of ['alpaca', 'finnhub', 'sec', 'coingecko']) db.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) VALUES (?, ?, 'x', 'x', 200, 1, '2026-12-28T21:20:00.000Z')").run(p, p);
   return db;
 }
@@ -93,6 +96,56 @@ for (const [change, says] of [
   ["DELETE FROM bars_daily WHERE symbol = 'BTC/USD' AND session_date < (SELECT MAX(session_date) FROM bars_daily WHERE symbol = 'BTC/USD')", /no name of crypto/],
   ['UPDATE universe_members SET sector = NULL', /no sector/],
 ]) test(`discover: ${says.source}`, async () => assert.match((await check('discover', change)).join(), says));
+
+// The mockup's NOVA: 9.895 at no more than $414.00 in a portfolio of $102,420.00, with its stop 8% below $412.60.
+const CHECKS_OK = JSON.stringify(['position_limit', 'stop_loss', 'new_trades', 'daily_loss', 'kill_switch'].map(key => ({ key, ok: true })));
+const LIMITS_JSON = { maxPositionBps: '1000', stopLossBps: '800', maxNewTradesPerDay: 3, dailyLossLimitBps: '200' }, WAS = { portfolioValueCents: '10242000', killSwitchOn: false, buysStopped: false, positions: [{ symbol: 'MERI', qty: '40000000000' }] };
+const NOVA = { symbol: 'NOVA', side: 'buy', qty: '9.895', limit_price: '414', stop_price: '379.6', reference_price: '412.6', status: 'awaiting_approval', eligible: 1, checks: CHECKS_OK, limits: JSON.stringify(LIMITS_JSON), portfolio: JSON.stringify(WAS) };
+const config = JSON.parse(fs.readFileSync(path.join(root, 'config/trading.json'), 'utf8')), was = over => ({ portfolio: JSON.stringify({ ...WAS, ...over }) });
+test('a proposal within the rules breaks none, on both sides of each limit', () => {
+  for (const over of [{}, { qty: '24.739' }, { side: 'sell', symbol: 'MERI', limit_price: null, stop_price: null, eligible: 0, ...was({ buysStopped: true }) }, { stop_price: '375.5' }]) assert.deepEqual(breaches({ ...NOVA, ...over }, config), [], JSON.stringify(over));
+  assert.deepEqual(breaches({ ...NOVA, status: 'blocked', qty: '100', checks: CHECKS_OK.replace('true', 'false') }, config), []); // blocked is what the gate is for
+  for (const [over, says] of [
+    [{ checks: null }, /no risk review/], [{ checks: CHECKS_OK.replace('true', 'false') }, /although a check failed/], [{ checks: '[]' }, /although a check failed/], [{ qty: '24.74' }, /above the position limit/],
+    [{ ...was({ positions: [{ symbol: 'NOVA', qty: '20000000000' }] }) }, /above the position limit/], [was({ portfolioValueCents: null }), /cannot be measured/], [{ limit_price: null }, /cannot be measured/],
+    [{ stop_price: null }, /no stop-loss/], [{ stop_price: '412.6' }, /no stop-loss/], [{ stop_price: '375' }, /no stop-loss/], [{ eligible: 0 }, /not eligible/], [{ eligible: null }, /not eligible/],
+    [was({ killSwitchOn: null }), /trading was stopped/], [was({ buysStopped: true }), /loss day/], [{ side: 'sell' }, /not held/], [{ limits: JSON.stringify({ ...LIMITS_JSON, maxPositionBps: '1100' }) }, /looser limits/], [{ limits: '{}' }, /looser limits/],
+  ]) { const found = breaches({ ...NOVA, ...over }, config); assert.equal(found.length, 1, `${says}: ${found}`); assert.match(found[0], says); }
+});
+
+/** Evenings in a row up to 28 December, the newest first in `notes`; null published nothing. */
+function evenings(notes, last = 'complete') {
+  const db = world();
+  notes.forEach((note, k) => {
+    const day = new Date(Date.parse('2026-12-27') - k * 86_400_000).toISOString().slice(0, 10), id = `daily-a-${day}`;
+    db.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES (?, 'a', ?, 'v', 'h', 'p', 'x')").run(id, day);
+    db.prepare("INSERT INTO run_events (id, run_id, status, created_at) VALUES (?, ?, ?, 'x')").run(`${id}:e`, id, k === notes.length - 1 ? last : 'complete');
+    if (note !== null) published(db, day, note);
+  });
+  return db;
+}
+const dryRuns = async (db, want = '3') => (await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: want })).problems;
+test('dry runs: the newest evenings in a row, each published on an answer; anything else is waiting and says what is missing', async () => {
+  assert.deepEqual(await dryRuns(evenings(['ok', 'ok'])), []);
+  assert.deepEqual(await dryRuns(evenings(['ok', 'ok', null])), []); // an older one does not count
+  assert.deepEqual(await dryRuns(evenings(['ok'])), ['waiting: 2 of 3 evenings in a row have published']);
+  assert.match((await dryRuns(evenings(['ok', null]))).join(), /^waiting: 2 of 3 .*; the evening of 2026-12-26 published nothing/);
+  assert.match((await dryRuns(evenings(['ok', 'ok'], 'failed'))).join(), /^waiting: 2 of 3 .*; the evening of 2026-12-26 did not finish/);
+  assert.match((await dryRuns(evenings(['0 waiting; no answer from the manager', 'ok']))).join(), /^waiting: 1 of 3 .*had no answer/);
+  assert.match((await dryRuns(evenings(['0 waiting; the account could not be read whole', 'ok']))).join(), /^waiting: 1 of 3 .*could not read the account/);
+  const tonight = evenings(['ok', 'ok']);
+  tonight.exec("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES ('daily-a-2026-12-29', 'a', '2026-12-29', 'v', 'h', 'p', 'x'); INSERT INTO run_events (id, run_id, status, created_at) VALUES ('t', 'daily-a-2026-12-29', 'running', 'x')");
+  assert.deepEqual(await dryRuns(tonight), []); // tonight's is not over
+});
+test('dry runs: one broken rule fails, in a fixed sentence without a figure or a name', async () => {
+  const db = evenings(['ok', 'ok']);
+  db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, reference_price, initial_status, mode, created_at) VALUES ('p', 'daily-a-2026-12-28', 'a', 'c', 'NOVA', 'buy', '9.895', 'limit', '414', '379.6', '412.6', 'awaiting_approval', 'paper', 'x')").run();
+  assert.deepEqual(await dryRuns(db), ['a proposal has no risk review']);
+  db.prepare("INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at) VALUES ('r', 'p', 'proposed', 5, ?, ?, ?, 'x')").run(CHECKS_OK, NOVA.limits, NOVA.portfolio);
+  assert.deepEqual(await dryRuns(db), ['a buy was proposed of a name that was not eligible']);
+  db.exec("INSERT INTO candidates (id, run_id, symbol, agree, eligible, score, shortlisted, created_at) VALUES ('k', 'daily-a-2026-12-28', 'NOVA', 3, 1, 1, 1, 'x')");
+  assert.deepEqual(await dryRuns(db), []);
+});
 
 test('a named test that failed, was skipped or is not there fails the gate', () => {
   const report = (...tests) => ({ success: tests.every(t => t.status !== 'failed'), testResults: [{ assertionResults: tests }] });

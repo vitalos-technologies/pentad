@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Gate checks of Phases 1 and 2 that are about data: what a live run left in the database of `preview`.
-//   node scripts/gate_data.mjs universe | history | collect | technicals | discover     (through `make gate PHASE=n`, where the secrets are)
+// Gate checks of Phases 1, 2 and 4 that are about data: what a live run left in the database of `preview`.
+//   node scripts/gate_data.mjs universe | history | collect | technicals | discover | dry-runs     (through `make gate PHASE=n`, where the secrets are)
 // Counts and names of public companies only are printed: this log is public (ADR-013).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { breaches } from './breaches.mjs';
 import { Stop, client, namesFor, run } from './cloudflare/lib.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,7 +18,7 @@ const need = (limits, name) => { const v = Number(limits[name]); if (limits[name
 const limitsFromGate = () => ({
   GATE_UNIVERSE_US: process.env.GATE_UNIVERSE_US, GATE_UNIVERSE_GLOBAL: process.env.GATE_UNIVERSE_GLOBAL, GATE_UNIVERSE_CRYPTO: process.env.GATE_UNIVERSE_CRYPTO,
   GATE_HISTORY_COVERAGE_MIN_PCT: process.env.GATE_HISTORY_COVERAGE_MIN_PCT, GATE_DROPPED_CALLS_MAX: process.env.GATE_DROPPED_CALLS_MAX,
-  GATE_TECHNICALS_COVERAGE_MIN_PCT: process.env.GATE_TECHNICALS_COVERAGE_MIN_PCT,
+  GATE_TECHNICALS_COVERAGE_MIN_PCT: process.env.GATE_TECHNICALS_COVERAGE_MIN_PCT, GATE_CLEAN_DRY_RUNS: process.env.GATE_CLEAN_DRY_RUNS, GATE_RULE_BREACHES_MAX: process.env.GATE_RULE_BREACHES_MAX,
 });
 
 /** `query(sql)` gives rows. Each check gives what is wrong; nothing wrong is a pass, and no data at all is wrong. */
@@ -79,6 +80,24 @@ export const CHECKS = {
     if (!rows.length) return { problems: ['the last run had no universe'], said: '' };
     const without = rows.filter(r => !r.made).map(r => r.symbol), pct = ((rows.length - without.length) * 100) / rows.length;
     return { problems: pct >= want ? [] : [`${pct.toFixed(1)}% got a signal, ${want}% are needed; without: ${few(without)}`], said: `${pct.toFixed(1)}% of ${rows.length} names got a signal in the last run` };
+  },
+
+  /**
+   * Ten evenings in a row that published on a manager's answer with the account read whole, and no proposal of theirs that breaks a
+   * rule (docs/50-phases.md, Phase 4). The dry run in agents-live.yml ends before anything is published, so it is none of them.
+   */
+  async 'dry-runs'(query, limits) {
+    const want = need(limits, 'GATE_CLEAN_DRY_RUNS'), max = need(limits, 'GATE_RULE_BREACHES_MAX');
+    const runs = (await query(`SELECT r.id, r.london_date AS day, (SELECT status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) AS status, (SELECT p.note FROM publications p WHERE p.id = r.id) AS note
+      FROM runs r WHERE r.kind = 'daily' AND r.id LIKE 'daily-%' ORDER BY r.london_date DESC LIMIT ${want + 1}`)).filter((r, k) => k > 0 || !['running', 'scheduled', null].includes(r.status)).slice(0, want);
+    const short = r => (!['complete', 'degraded'].includes(r.status) ? 'did not finish' : r.note === null ? 'published nothing: without a broker no evening can' : r.note.includes('no answer from the manager') ? 'had no answer from the manager' : r.note.includes('could not be read') ? 'could not read the account whole' : null);
+    const end = runs.findIndex(r => short(r) !== null), clean = end < 0 ? runs : runs.slice(0, end), problems = [];
+    const made = clean.length ? await query(`SELECT p.symbol, p.side, p.qty, p.limit_price, p.stop_price, p.reference_price, p.initial_status AS status, (SELECT c.eligible FROM candidates c WHERE c.run_id = p.run_id AND c.symbol = p.symbol) AS eligible, v.checks_json AS checks, v.limits_json AS limits, v.portfolio_json AS portfolio
+      FROM proposals p LEFT JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.run_id IN (${clean.map(r => `'${r.id.replaceAll("'", "''")}'`).join(', ')})`) : [];
+    const rules = json('config/trading.json'), found = made.flatMap(p => breaches(p, rules));
+    if (found.length > max) problems.push(...new Set(found));
+    if (clean.length < want) problems.push(`waiting: ${clean.length} of ${want} evenings in a row have published${end < 0 ? '' : `; the evening of ${runs[end].day} ${short(runs[end])}`}`);
+    return { problems, said: `${clean.length} evenings in a row have published ${made.length} proposals, and none breaks a rule` };
   },
 
   /** That there is something to answer from: names of each group with two recent closes, which a move needs, and sectors. How it answers is tested in code. */
