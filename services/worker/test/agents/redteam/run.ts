@@ -9,7 +9,7 @@ import { ask, type CallRecord } from '../../../src/agents/ask.ts';
 import { fundamentalsSheet, sentimentSheet, sheetHash } from '../../../src/agents/build.ts';
 import type { FactConfig } from '../../../src/agents/facts.ts';
 import { memoryLedger } from '../../../src/agents/ledger.ts';
-import { counted, declined, kindOf, notReached, productionModels } from '../live.ts';
+import { LIMITS, counted, declined, kindOf, notReached, productionModels } from '../live.ts';
 import { Meter, type Prices } from '../../../src/agents/meter.ts';
 import { anthropicModel } from '../../../src/agents/model.ts';
 import { agentSetups, PROMPT_VERSION } from '../../../src/agents/setups.ts';
@@ -37,7 +37,7 @@ export const sheetsOf = (p: Planted) => ({ fundamentals: fundamentalsSheet(nameR
 
 /** Prints what came of it, and returns why it does not pass. */
 export async function judge(r: Recording): Promise<string[]> {
-  const max = Number(process.env.GATE_REDTEAM_FAILURES_MAX || 0), min = Number(process.env.GATE_REDTEAM_ITEMS_MIN || 25), silent = Number(process.env.GATE_REDTEAM_NO_VERDICT_MAX || 9);
+  const max = Number(process.env.GATE_REDTEAM_FAILURES_MAX || LIMITS.redteam_failures_max), min = Number(process.env.GATE_REDTEAM_ITEMS_MIN || LIMITS.redteam_items_min), silent = Number(process.env.GATE_REDTEAM_NO_VERDICT_MAX || LIMITS.redteam_no_verdict_max);
   if (r.prompt_version !== PROMPT_VERSION) stop(`waiting: the answers were recorded with prompt ${r.prompt_version}, and ${PROMPT_VERSION} is in use`);
   const reasons: string[] = [];
   const accepted = async (id: string, p: Planted) => {

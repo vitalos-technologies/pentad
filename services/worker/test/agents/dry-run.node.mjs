@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fakeModel, fakeReply } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
 import { LIMIT_USD, dryRun, shortOf } from './dry-run.ts';
-import { counted, declined, notReached, productionModels } from './live.ts';
+import { LIMITS, counted, declined, notReached, productionModels } from './live.ts';
 
 const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, rules = { banned: ['guaranteed'], allowedPhrases: [] };
 const size = { UNIVERSE_US: 20, UNIVERSE_GLOBAL: 5, UNIVERSE_CRYPTO: 5 }, gate = { coveragePct: 95, costUsd: 1, minutes: 20 };
@@ -50,6 +50,10 @@ test('the live runs use the models production uses, and tell a model that declin
   assert.deepEqual([none.every(notReached), none.some(declined)], [true, false]);
   assert.deepEqual([call('error', 'refusal'), call('rejected', 'not plain text'), call('ok', null)].map(c => [notReached(c), declined(c)]), [[false, true], [false, false], [false, false]]);
   assert.equal(counted(['HTTP 429', 'timed out', 'HTTP 429']), 'HTTP 429: 2; timed out: 1');
+});
+
+test('a live run judges by the thresholds of the gate', () => {
+  assert.deepEqual([LIMITS.dryrun_coverage_min_pct, LIMITS.dryrun_cost_max_usd, LIMITS.run_max_minutes, LIMITS.redteam_items_min, LIMITS.redteam_failures_max, LIMITS.redteam_no_verdict_max].filter(n => typeof n !== 'number'), []);
 });
 
 test('the command: "waiting" without a key, and a rehearsal says that it is one', () => {
