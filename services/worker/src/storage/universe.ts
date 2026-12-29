@@ -24,7 +24,7 @@ export async function openMembers(db: D1Database): Promise<OpenMember[]> {
  * Closes the version in force and opens this one, both or neither. Doing it again changes nothing. A day before the one in
  * force is refused: its rows would end before they began, and a replay would read a past that never was.
  */
-export async function saveUniverse(db: D1Database, londonDate: string, members: readonly Member[], now: string, rankBy: RankBy = 'market_value', firstPins: { accountId: string; slots: number } | null = null): Promise<{ version: string; added: number }> {
+export async function saveUniverse(db: D1Database, londonDate: string, members: readonly Member[], now: string, rankBy: RankBy = 'market_value', firstPins: { accountId: string; slots: number } | null = null, /** Only while this version, or none, is in force. Asked in the batch itself. */ onlyAfter?: string | null): Promise<{ version: string; added: number }> {
   if (!members.length) throw new Error('an empty universe is never saved');
   const version = await versionOf(londonDate, members, rankBy);
   const newest = await db.prepare('SELECT MAX(valid_from) AS at FROM universe_members WHERE valid_to IS NULL').first<string>('at');
@@ -37,10 +37,10 @@ export async function saveUniverse(db: D1Database, londonDate: string, members: 
   const results = await db.batch([
     ...(firstPins ? [db.prepare(`INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) SELECT ?1, j.key + 1, j.value, ?3 FROM json_each(?2) j
       WHERE NOT EXISTS (SELECT 1 FROM universe_members) AND NOT EXISTS (SELECT 1 FROM watchlist_items WHERE account_id = ?1)`).bind(firstPins.accountId, JSON.stringify(pins), now)] : []),
-    db.prepare(`UPDATE universe_members SET valid_to = ?1 WHERE valid_to IS NULL AND universe_version <> ?2 AND ${notLater('?1')}`).bind(londonDate, version),
+    db.prepare(`UPDATE universe_members SET valid_to = ?1 WHERE valid_to IS NULL AND universe_version <> ?2 AND ${notLater('?1')} AND (?3 = 0 OR (SELECT MAX(universe_version) FROM universe_members WHERE valid_to IS NULL) IS ?4)`).bind(londonDate, version, onlyAfter === undefined ? 0 : 1, onlyAfter ?? null),
     db.prepare(`INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, country, exchange, market_cap_usd, rank, qty_step, price_step, name_source, fractionable, valid_from)
       SELECT j.value ->> 'id', ?2, j.value ->> 'symbol', j.value ->> 'name', j.value ->> 'assetClass', j.value ->> 'group', j.value ->> 'sector', j.value ->> 'country', j.value ->> 'exchange', j.value ->> 'marketCapUsd', j.value ->> 'rank', j.value ->> 'qtyStep', j.value ->> 'priceStep', j.value ->> 'nameSource', 1, ?3
-      FROM json_each(?1) j WHERE NOT EXISTS (SELECT 1 FROM universe_members WHERE universe_version = ?2 AND valid_to IS NULL) AND ${notLater('?3')}`).bind(JSON.stringify(rows), version, londonDate),
+      FROM json_each(?1) j WHERE NOT EXISTS (SELECT 1 FROM universe_members WHERE valid_to IS NULL) AND ${notLater('?3')}`).bind(JSON.stringify(rows), version, londonDate),
   ]);
   return { version, added: results.at(-1)?.meta.changes ?? 0 };
 }

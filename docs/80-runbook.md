@@ -163,8 +163,10 @@ The issue "Needs you: open Pentad and look at Agents" is public, so it does not 
    failed says why. Start it again by hand with the parameter `{"londonDate": "<today>"}`. The copies before it stay.
 3. The app does not open, or says that a setting is missing: GitHub, Actions, **ci**, Run workflow, branch `main`. If it ends red, its
    log names what is missing ("Give Pentad a new key").
-4. Agents shows nothing: then the deploy token ends within thirty days. Cloudflare, Manage account, Account API tokens shows the day. Make a new one
-   (`KICKOFF.md`, step 9), save it as `CLOUDFLARE_API_TOKEN` in the `pentad` environment, and delete the old one.
+4. Agents shows nothing: then it is the deploy token. It ends within thirty days, or Cloudflare no longer takes it. Cloudflare, Manage
+   account, Account API tokens shows which. **If it is gone and nobody here deleted it, do "A Cloudflare token leaked or is suspected" first.**
+   Otherwise, in this order: make a new one (`KICKOFF.md`, step 9); save it as `CLOUDFLARE_API_TOKEN` in the `pentad` environment; run
+   **check-deploy-token**, then **ci**, until both are green; and only then delete the old one.
 5. Close the issue. If it is still so a day later, a new one comes.
 
 ## Check that the journal adds up
@@ -412,11 +414,11 @@ column says so, by a needs-you issue that names no figure and no finding.
 
 | Chore | How | Needs the Owner when |
 | --- | --- | --- |
-| The universe rebuild of the first Saturday | read the notice and the difference it names | more than 20% changed ("Let a rebuild through") |
+| The universe rebuild of the first Saturday | read the notice and the difference it names | more than 20% changed ("Let a list of names in") |
 | Models | the ids in `.env.example` are still offered, the prices in `config/ai-prices.json` still hold | a price rose so far that the day's limit is not enough |
 | Key age | the deploy token is watched every hour. The other keys: GitHub, Settings, Environments, `pentad` shows when each was last changed | a key is a year old ("Give Pentad a new key") |
 | Dependencies | `pnpm outdated -r`, one small pull request; a hole is told to the Planner and never written here | never |
-| Central-bank dates | in December, next year's from the Federal Reserve's published calendar into `config/economic-events.json`; the report says when they are missing | never |
+| Central-bank dates | against the page named in `config/economic-events.json`: next year's in December, and whether one of this year's has moved; the report says when they are missing | never |
 | Spending | the weekly reports' lines against `docs/60-capacity-and-budgets.md` | a trigger there has fired |
 
 ## Where things are
