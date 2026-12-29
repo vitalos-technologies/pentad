@@ -43,16 +43,20 @@ never starts by itself, and it needs live data with 470 sessions of prices.
 
 When a deploy went through and the app is wrong. This puts the code back and nothing else: the database keeps its data and
 its newer shape, which the code before it can still use (OPS-012). If orders are at risk, stop everything first.
-That holds only while each migration leaves room for the code before it. From the first deploy on, a rule that refuses rows
-written the old way comes one release after the code that writes them the new way. Migration 0007, from before it, does not
-keep to this: the code before it cannot publish proposals.
+That holds only while each migration leaves room for the code before it. From the first deploy on, `make schema-check` refuses
+one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it.
 
 **First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
 pull request while the Owner does step 1; until it is merged, nobody merges anything else.
 
-1. **At once, by the Owner:** Cloudflare dashboard, Workers & Pages, `pentad`, Deployments, the three dots beside the version
-   before, **Rollback**. Then open the app and check `GET /api/health`: `build` is the older commit. Cloudflare does not say
-   whether timers, Workflows and secrets go back too, so look at the Worker's Settings.
+1. **At once:** GitHub, Actions, **rollback**, Run workflow, `production`. Or in one command:
+   `gh workflow run rollback.yml -f target=production`. It puts the newest other commit back, then checks the sign-in and the
+   health. Then open the app. It goes back once: a second run stops, because it would bring the fault back.
+   - It stops when a secret has changed since that version. Going back would bring the old secret back, so do step 2 instead.
+     **Never use `wrangler rollback` in a script:** with nobody there to ask, it says yes to exactly that.
+   - Without GitHub: Cloudflare dashboard, Workers & Pages, `pentad`, Deployments, the three dots beside the version before,
+     **Rollback**. If it names secrets that have changed, stop there.
+   - Cloudflare does not say whether timers and Workflows go back too, so look at the Worker's Settings.
 2. **For good:** a pull request that takes the change out, through every check, with `.github/deploy-expected` back to `on`.
 
 The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays

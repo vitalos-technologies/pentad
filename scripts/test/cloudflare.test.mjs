@@ -15,6 +15,7 @@ import { check } from '../cloudflare/check_deploy_token.mjs';
 import { COPIED, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
 import { objects, signed } from '../cloudflare/r2.mjs';
 import { leak, untilAccessAnswers } from '../gate_access.mjs';
+import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
 import { healthProblems } from '../gate_health.mjs';
 
@@ -650,4 +651,44 @@ test('a request to R2 is signed as AWS documents it, and an error never holds th
   assert.match(authorization, /SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41$/);
   const store = await objects({ cf: client(ENV, fakeCloudflare().fetcher), account: ACCOUNT, token: 't', fetcher: async url => { throw new Error(url); } });
   await assert.rejects(store.there('b', 'k'), e => e.message === 'R2 could not be reached for HEAD b/k: no answer');
+});
+
+const A = 'a'.repeat(40), B = 'b'.repeat(40), C = 'c'.repeat(40);
+/** A Worker's deployments, newest first: the commit each one runs, or null where there is none. */
+const deployed = (builds, { refuse, message, split } = {}) => {
+  const sent = [];
+  const answer = (result, status = 200, code) => new Response(JSON.stringify({ success: status < 300, result, errors: code ? [{ code, message: 'names a secret' }] : [] }), { status });
+  const fetcher = async (url, { method, body }) => {
+    const p = url.split('/workers/scripts/')[1];
+    if (method === 'POST') { sent.push([p, JSON.parse(body)]); return refuse ? answer(null, 400, refuse) : answer({ id: 'new' }); }
+    if (p.endsWith('/deployments')) return answer({ deployments: builds.map((_, k) => ({ id: `d${k}`, versions: split === k ? [{ version_id: `v${k}`, percentage: 50 }, { version_id: 'x', percentage: 50 }] : [{ version_id: `v${k}`, percentage: 100 }], annotations: k ? {} : { 'workers/message': message } })) });
+    const build = builds[Number(p.split('/versions/v')[1])];
+    return answer({ resources: { bindings: [{ name: 'DB', type: 'd1' }, ...(build ? [{ name: 'BUILD', type: 'plain_text', text: build }] : [])] } });
+  };
+  return { cf: client(ENV, fetcher), sent };
+};
+test('going back puts the newest other commit in place, and a new secret of the same code is not another commit', async () => {
+  for (const [builds, id] of [[[B, A], 'v1'], [[C, B, A], 'v1'], [[B, B, null, A], 'v3']]) {
+    const { cf, sent } = deployed(builds);
+    const { build, instead } = await rollback(cf, 'production');
+    assert.deepEqual([build, instead], [builds[Number(id[1])], builds[0]]);
+    assert.deepEqual(sent, [['pentad/deployments', { strategy: 'percentage', versions: [{ version_id: id, percentage: 100 }], annotations: { 'workers/message': 'Back to the version before' } }]]);
+  }
+  const { cf, sent } = deployed([B, A]);
+  await rollback(cf, 'preview');
+  assert.equal(sent[0][0], 'pentad-preview/deployments');
+});
+test('going back changes nothing when it is not sure, and never brings an old secret back', async () => {
+  for (const [builds, setup, says] of [
+    [[], {}, /never deployed/], [[A], {}, /no version before/], [[A, A], {}, /no version before/], [[A, null], {}, /no version before/], [[null, A], {}, /which commit/],
+    [[B, A], { split: 0 }, /more than one version at once/], [[A, B, A], { message: 'Back to the version before' }, /already went back once/],
+  ]) {
+    const { cf, sent } = deployed(builds, setup);
+    await assert.rejects(rollback(cf, 'production'), says);
+    assert.deepEqual(sent, []);
+  }
+  const { cf, sent } = deployed([B, A], { refuse: 10220 });
+  await assert.rejects(rollback(cf, 'production'), e => /a secret of pentad has changed/.test(e.message) && !e.message.includes('names a secret'));
+  assert.equal(sent.length, 1); // asked once, and never again with force
+  await assert.rejects(rollback(deployed([B, A], { refuse: 10000 }).cf, 'production'), /HTTP 400, code 10000/);
 });

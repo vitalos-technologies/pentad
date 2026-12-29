@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { journalChanges } from './migration_rules.mjs';
+import { FIRST_DEPLOY, breaksTheCodeBefore, journalChanges } from './migration_rules.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
@@ -32,6 +32,8 @@ const fails = [];
     const sql = fs.readFileSync(path.join(dir, f), 'utf8');
     const guards = old.prepare("SELECT name, tbl_name FROM sqlite_master WHERE type = 'trigger'").all().filter(t => isJournal(t.tbl_name)).map(t => t.name);
     for (const what of journalChanges(sql, journal(), guards)) fails.push(`${f}: ${what}`);
+    const there = old.prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')").all().map(r => r.name);
+    if (Number.parseInt(f, 10) > FIRST_DEPLOY) for (const what of breaksTheCodeBefore(sql, there)) fails.push(`${f}: ${what}. The code before it still has to run (OPS-012)`);
     old.exec('PRAGMA ignore_check_constraints = ON');
     const before = journal().map(t => {
       const cols = old.prepare(`PRAGMA table_info(${t})`).all();
