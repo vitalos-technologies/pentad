@@ -91,7 +91,7 @@ block the list.
 
 - [x] ENG-010 The watchlist is an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members (`docs/30-engine-spec.md`) | run 52571945063
 - [ ] ENG-011 A swap or reorder is saved at once and applies from the next run (`docs/30-engine-spec.md`)
-- [ ] ENG-012 On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001) (`docs/30-engine-spec.md`)
+- [x] ENG-012 On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001) (`docs/30-engine-spec.md`) | run 52615099895
 - [x] ENG-013 Discover's data is computed by code after each run (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-020 Technicals is computed for every universe member in every run by `packages/core/indicators`, with the three numbers... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-021 The sentence shown to the Owner is built by code from the numbers ("12% above the 200-day average, which has risen... (`docs/30-engine-spec.md`) | run 52571945063
@@ -127,7 +127,7 @@ block the list.
 - [ ] ARC-005 Research steps work through names in batches sized so one step stays under 40 outbound requests and 20 seconds of C... (`docs/20-architecture.md`)
 - [x] DAT-024 One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise... (`docs/40-data-spec.md`) | run 52606569586
 - [x] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`) | run 52545232637
-- [ ] DAT-051 If enabled, code picks up to 20 posts per priority name (pinned names and open positions) (`docs/40-data-spec.md`)
+- [ ] DAT-051 Off by decision (ADR-008) (`docs/40-data-spec.md`)
 - [x] ENG-030 For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_o... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-031 Fundamentals judges company figures and filings, or a coin's figures, and never news (ADR-021) (`docs/30-engine-spec.md`) | run 52606569586
 - [x] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`) | run 52527305429
@@ -272,10 +272,10 @@ block the list.
 - [ ] ALR-003 A push shows the title and body above and nothing else (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-004 A push never carries an action that trades (`docs/62-alerts-and-notifications.md`) | run 52545829291
 - [ ] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`)
-- [ ] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`)
+- [x] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`) | run 52615099895
 - [ ] ALR-007 Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-008 A subscription that the push service reports as gone is removed (`docs/62-alerts-and-notifications.md`)
-- [ ] ALR-009 Safety notifications (kill switch on, reconciliation difference, position without a stop) are sent even when "Propo... (`docs/62-alerts-and-notifications.md`)
+- [ ] ALR-009 Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position w... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-010 The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears th... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291
@@ -283,11 +283,11 @@ block the list.
 - [x] APP-109 Calendar shows a week strip and the earnings and economic events of each day in UK time, with a bell that sets or c... (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-112 Price alert lets the Owner choose rises above or falls below, a target, a frequency and push delivery (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-113 Notifications lists Today and Earlier, filters by All, Trades, Research and Alerts, marks all read, and each row op... (`docs/10-product-spec.md`) | run 52619008044
-- [ ] CMP-005 News is shown as headline, short summary and a link to the source, with the source credited (`docs/90-compliance.md`)
+- [ ] CMP-005 News is shown as headline and a link to the source, with the source credited (`docs/90-compliance.md`)
 - [ ] DAT-023 Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache (`docs/40-data-spec.md`)
-- [ ] DAT-025 Only the headline, a summary of at most 300 characters and the link are stored and shown (`docs/40-data-spec.md`)
+- [ ] DAT-025 Of a story's text only the headline and a summary of at most 300 characters are stored, with its link, source and p... (`docs/40-data-spec.md`)
 - [ ] DAT-042 FRED release dates for the releases in `config/economic-events.json` are fetched weekly (`docs/40-data-spec.md`)
-- [ ] SEC-008 The image proxy fetches only from an allowlist of provider image hosts, enforces type and size, and strips everythi... (`docs/85-security.md`)
+- [x] SEC-008 The image proxy fetches only from an allowlist of provider image hosts, enforces type and size, and strips everythi... (`docs/85-security.md`) | run 52615099895
 
 ## Phase 8: Ops (17)
 

@@ -179,8 +179,8 @@ test.each([['412.6', '0.01', '0.1'], ['84.2', '0.01', '0.01'], ['5', '0.01', '0.
 
 test('the form starts a little above the price; the newest price is used, and the last close when there is none', async () => {
   await name('AAA', 'Alpha Inc.'); await close('AAA', '412.6');
-  expect(await readAlerts(DB, account, 'AAA', none, NOW)).toMatchObject({ name: 'Alpha Inc.', price: '412.6', price_step: '0.1', series: ['412.6'], suggested: { direction: 'above', target: '420.9', frequency: 'once', push: true }, alerts: [] });
-  expect(await readAlerts(DB, account, 'AAA', async () => ({ price: 400_000_000_000n, at: NOW }), NOW)).toMatchObject({ price: '400' });
+  expect(await readAlerts(DB, account, 'AAA', none, NOW)).toMatchObject({ name: 'Alpha Inc.', covered: true, form: { price: '412.6', price_step: '0.1', series: ['412.6'], suggested: { direction: 'above', target: '420.9', frequency: 'once', push: true } }, alerts: [] });
+  expect(await readAlerts(DB, account, 'AAA', async () => ({ price: 400_000_000_000n, at: NOW }), NOW)).toMatchObject({ form: { price: '400' } });
   expect(await readAlerts(DB, account, 'ZZZ', none, NOW)).toBeNull();
 });
 
@@ -199,6 +199,20 @@ test('an alert is made, listed and removed; one that has passed already is refus
   expect((await send('/api/alerts', 'POST', { ...want, target: '-1' })).status).toBe(400);
   expect(AlertSaved.parse(await (await send(`/api/alerts/${alert.id}`, 'DELETE')).json()).alert.id).toBe(alert.id);
   expect((await send(`/api/alerts/${alert.id}`, 'DELETE')).status).toBe(404);
+});
+
+test('a name that has left the list keeps its alerts: they are shown and can be removed, and no new one can be set; so it is without a price', async () => {
+  await name('AAA', 'Alpha Inc.'); await close('AAA', '412.6'); await name('NEW', 'New Inc.');
+  const alert = (id: string, symbol: string, who = account): Promise<unknown> => DB.prepare("INSERT INTO price_alerts (id, account_id, symbol, direction, target, frequency, push, created_at) VALUES (?, ?, ?, 'above', '500', 'always', 1, 'x')").bind(id, who, symbol).run();
+  await alert('left', 'AAA'); await alert('new', 'NEW'); await alert('theirs', 'AAA', 'somebody');
+  await DB.prepare("UPDATE universe_members SET valid_to = '2026-12-20' WHERE symbol = 'AAA'").run();
+  const read = async (symbol: string): Promise<unknown> => { const a = Alerts.parse(await (await ask(`/api/alerts?symbol=${symbol}`, { env })).json()); return [a.covered, a.form, a.alerts.map(x => x.id)]; };
+  expect([await read('AAA'), await read('NEW')]).toEqual([[false, null, ['left']], [true, null, ['new']]]);
+  expect((await send('/api/alerts', 'POST', { symbol: 'AAA', direction: 'above', target: '600', frequency: 'once', push: false })).status).toBe(422);
+  expect((await send('/api/alerts/theirs', 'DELETE')).status).toBe(404); // another account's
+  expect((await send('/api/alerts/left', 'DELETE')).status).toBe(200);
+  expect((await ask('/api/alerts?symbol=AAA', { env })).status).toBe(404); // nothing left to show
+  expect(await DB.prepare("SELECT status FROM price_alerts WHERE id = 'theirs'").first('status')).toBe('active');
 });
 
 test('JRN-005: each change that went well is in the journal with what was asked, and a refused one is not', async () => {

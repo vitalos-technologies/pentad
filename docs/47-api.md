@@ -34,7 +34,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/alerts?symbol=` | 11 | alerts for a name |
 | `GET /api/notifications?filter=` | 12 | today and earlier, unread |
 | `GET /api/agents` | 13 | agents, which sources they have, broker state, limits, device state, switch state |
-| `GET /api/universe/waiting` | 13 | the newest list of names that waits for the Owner's word, or null: how many names, who comes in, who goes out with the held first, who was left out and why, whether it can still be used, whether a build is running, builds left today |
+| `GET /api/universe/waiting` | 13 | the newest list of names that waits for the Owner's word, or null: how many names, who comes in, who goes out with the held first, who was left out and why, whether it can still be used, whether a build is running, builds left today. Also when none waits: the list in force with how many names came in and went out, and why the last build the Owner asked for gave no list |
 | `GET /api/passkeys` | every screen | passkeys by name and date, whether there has ever been one, what happened to them in the last 7 days, whether there is a recovery code, a reset that is running, and whether any passkey counts after a restore (ADR-018) |
 | `GET /api/runs/latest`, `GET /api/runs/:id` | 14 | run state, counts, timeline, result, next run |
 | `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks |

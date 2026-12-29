@@ -122,6 +122,8 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | cancelled | Order status, history | "Cancelled" |
 | not filled by the close | Order status | "Not filled: the limit was not reached today" |
 | an hour after the close, Alpaca still has a share order open | Notifications | "NOVA order is still open": "Its day is over, but Alpaca has not closed it. Cancel it in Alpaca's own app." |
+| the account may sell short or borrow now | Notifications | "A setting at Alpaca has changed": "The account may sell short or borrow now, so buying waits. Stop-losses and sales go on. Change it back in Alpaca's own app." |
+| Alpaca has blocked the account | Notifications | "Alpaca has blocked the account": "No order goes out, not even a stop-loss. Look in Alpaca's own app." |
 | rejected | Order status | "Rejected by Alpaca" and Alpaca's reason |
 | the broker never got it | Order status, Review order | "Alpaca did not get this order." and "Send it again", which opens Review order to confirm once more |
 | cancel too late | Order status | "Too late: already filled" |
@@ -247,6 +249,24 @@ did not match Alpaca") and "Resume trading". When a difference with Alpaca stopp
 
 Proposals: "Trading is stopped. Proposals resume
 when you turn it back on." Review order and Confirm are unavailable.
+
+## A new list of names waits (ENG-006)
+
+Agents: a card above the list of agents, only while a list waits, and never on the sample. It is not drawn in the mockup.
+
+| State | What it says |
+| --- | --- |
+| a list waits | "A list of names is ready", how many from where and when it was built, "9 names come in, 9 names go out.", who goes "Out:" and who comes "In:", "Until you use it, the old list stays in force.", "Use this list" and "Build it again" |
+| a held name goes out | in amber: "You hold MERI, which goes out. It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it." |
+| "Who was left out, and why" | one tap opens it: "No address at SEC: QRS, TUV" |
+| "Use this list" | asks once more with the same figures and the held names: "Use this list?", "Not now". No passkey |
+| used | "The new list is in force." |
+| the first list | "Until you use it, Pentad has no names to research."; all names are one tap away |
+| it has waited more than three days | "This list has waited more than three days, so it is too old to use. Build it again." |
+| a new one is being built | "A new list is being built. It shows here when it is ready." and "Look again" |
+| no build is left | "All three builds of today are used." |
+| the Worker refuses | its own sentence, and the list is read again |
+| it cannot be read | "Whether a new list of names waits for you could not be read." The rest of the screen stays |
 
 ## Buys stopped after a loss day (ADR-016)
 

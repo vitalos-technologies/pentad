@@ -106,10 +106,11 @@ export function demoAlerts(mode: Mode, symbol: string): Alerts | null {
   const d = demo.alert_draft;
   const { price } = quote(symbol);
   return {
-    ...envelope(mode), ...named(symbol), name: assetOf(symbol).name, price, price_step: Number(price) >= 100 ? '0.10' : '0.01',
-    series: charts.alert_NOVA.map(v => scaled(symbol, v)),
-    suggested: { direction: 'above', target: scaled(symbol, d.target), frequency: 'once', push: d.push },
-    alerts: [],
+    ...envelope(mode), ...named(symbol), name: assetOf(symbol).name, covered: true, alerts: [],
+    form: {
+      price, price_step: Number(price) >= 100 ? '0.10' : '0.01', series: charts.alert_NOVA.map(v => scaled(symbol, v)),
+      suggested: { direction: 'above', target: scaled(symbol, d.target), frequency: 'once', push: d.push },
+    },
   };
 }
 export const demoSaveAlert = (mode: Mode, alert: Omit<Alert, 'id'>): AlertSaved | null => (known(alert.symbol) ? { ...envelope(mode), alert: { id: 'demo-alert', ...alert } } : null);

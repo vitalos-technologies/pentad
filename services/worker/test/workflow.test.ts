@@ -1,7 +1,7 @@
 // ARC-001 to 003, ENG-005: the two Workflows in Cloudflare's own runtime, and the crons that start them. There is no key here, so
 // every provider is refused before any call: the run must still reach its end and say what was missing.
 import { introspectWorkflowInstance } from 'cloudflare:test';
-import { env as bindings } from 'cloudflare:workers';
+import { env as bindings, type WorkflowStep } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import wranglerText from '../wrangler.jsonc?raw';
 import { PROMPT_VERSION } from '../src/agents/setups.ts';
@@ -14,7 +14,7 @@ import type { Asset, Stored } from '../src/providers/types.ts';
 import worker from '../src/index.ts';
 import { onD1, onR2, verifyJournal } from '../src/storage/manifest.ts';
 import { weekEndBefore } from '../src/pipeline/weekly.ts';
-import { onSchedule, startUniverse } from '../src/run/workflow.ts';
+import { counted, onSchedule, startUniverse } from '../src/run/workflow.ts';
 import { london } from '../src/run/schedule.ts';
 import { makeEnv } from './helpers.ts';
 
@@ -29,6 +29,24 @@ beforeEach(async () => {
   await DB.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES (?, 'owner@example.invalid', '2026-01-01T00:00:00.000Z')").bind(account()).run();
 });
 const member = (): Promise<unknown> => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('m', 'v1', 'AAA', 'Alpha', 'us_equity', 'us', 1, '1', '2026-01-01')").run();
+
+test('OPS-041: steps and sleeps count, and the count itself; a second try does not, and a run that fails is counted too', async () => {
+  const slept: string[] = [];
+  const engine = {
+    do: async (_: string, __: unknown, work: (c: { attempt: number }) => Promise<unknown>) => { try { return await work({ attempt: 1 }); } catch { return work({ attempt: 2 }); } }, // tries once more
+    sleep: (name: string) => { slept.push(name); return Promise.resolve(); },
+  } as unknown as WorkflowStep;
+  const count = (id: string): Promise<number | null> => DB.prepare("SELECT items FROM job_runs WHERE step = 'workflow steps' AND run_id = ?").bind(id).first<number>('items');
+  let tries = 0;
+  expect(await counted({ DB }, engine, 'count-1', async steps => {
+    await steps.do('one', () => (++tries === 1 ? Promise.reject(new Error('once')) : Promise.resolve()));
+    await steps.sleep('wait', 1000); await steps.sleep('wait again', 1000);
+    return 'done';
+  })).toBe('done');
+  expect([tries, slept, await count('count-1')]).toEqual([2, ['wait', 'wait again'], 4]);
+  await expect(counted({ DB }, engine, 'count-2', async steps => { await steps.sleep('wait', 1000); throw new Error('stopped'); })).rejects.toThrow('stopped');
+  expect(await count('count-2')).toBe(2);
+});
 
 test('the evening run goes to its end in the real runtime, degraded, with a row for each step', async () => {
   await member();
@@ -131,7 +149,7 @@ test('a renewed list says who changed country; one that would replace too many n
     // The very first list waits for a person, who is told who is not in it.
     expect(await build('renewed-0', yesterday)).toEqual({ outcome: 'refused' });
     expect(await row('renewed-0')).toMatchObject({ ok: 0, note: expect.stringMatching(/^150 names, not in force: the first list waits until it has been read; /) as string });
-    expect(await DB.prepare("SELECT title, body FROM notifications WHERE kind = 'universe_first' AND account_id = ?").bind(account()).first()).toEqual({ title: 'The first list of names is ready to read', body: expect.stringMatching(/^150 names\. 1 was left out\. Not a common share: ETN\. No daily run starts before this list, \d{4}-\d\d-\d\d-[0-9a-f]{16}, is let in by hand\.$/) as string });
+    expect(await DB.prepare("SELECT title, body FROM notifications WHERE kind = 'universe_first' AND account_id = ?").bind(account()).first()).toEqual({ title: 'The first list of names is ready to read', body: expect.stringMatching(/^150 names\. 1 was left out\. Not a common share: ETN\. No daily run starts before you use this list, on Agents\.$/) as string });
     expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members').first('n')).toBe(0);
   } catch (error) { for (const s of spies) s.mockRestore(); throw error; }
   // The list in force: the 100 largest American companies, 30 others and 20 coins, as the figures above rank them.
@@ -143,7 +161,7 @@ test('a renewed list says who changed country; one that would replace too many n
     expect(await build('renewed-1', yesterday)).toEqual({ outcome: 'refused' });
     const refused = await row('renewed-1') as { ok: number; note: string }, why = /^refused: (it would replace \d+% of the names, because they are ranked in another way now); the one in force stays; it waits as (\S+); \d+ of 34 coins had a usual day$/.exec(refused.note)?.slice(1);
     expect([refused.ok, why]).toEqual([0, [expect.any(String), expect.any(String)]]);
-    expect((await DB.prepare("SELECT body FROM notifications WHERE kind = 'universe_refused' AND account_id = ?").bind(account()).all()).results).toEqual([{ body: `Building a new list was stopped: ${why![0]!}. The new list waits as ${why![1]!}. Pentad goes on with the list it has.` }]);
+    expect((await DB.prepare("SELECT body FROM notifications WHERE kind = 'universe_refused' AND account_id = ?").bind(account()).all()).results).toEqual([{ body: `Building a new list was stopped: ${why![0]!}. The new list waits for you on Agents. Pentad goes on with the list it has.` }]);
     expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL AND universe_version = ?').bind('v1').first('n')).toBe(150);
     // The change of the ranking is let through by hand, and by nothing else.
     expect(await build('renewed-2', yesterday, why![1])).toEqual({ outcome: 'saved' });

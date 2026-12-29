@@ -3,7 +3,8 @@
 // rules those of packages/core), and every one named here must have run and passed. A test that was renamed, removed or skipped fails the
 // gate; it never passes by being absent.
 //   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | source-wording |
-//     discover | risk | eligibility | money-paths | order-call-sites | kill-switch | replay-no-lookahead | missed-run | image-proxy | drill-kill-switch
+//     discover | risk | eligibility | money-paths | order-call-sites | kill-switch | replay-no-lookahead | missed-run | image-proxy | alerts |
+//     notification-dedupe | push-content | drill-kill-switch
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,6 +28,21 @@ export const CHECKS = {
   'payload-guard': {
     files: ['test/payload.test.ts', 'test/providers.test.ts'],
     must: ['8388608 bytes: stored whole and handed back', '8388609 bytes: stored whole, never handed back', 'an answer over 8 MB is kept and never parsed'],
+  },
+  alerts: {
+    files: ['test/push.test.ts'],
+    must: ['an alert fires when the price goes over its target, not for lying beyond it, and "once" is once', '"always" is at most once an hour, and "daily" once a London day', 'a share is looked at in US market hours only, on New York\u2019s clock, winter and summer',
+      'no price, an old price or two looks at once never fire twice or by mistake, and a failed call is written down', 'an alert without a push is shown in the app only; one with is sent in the same minute'],
+  },
+  'notification-dedupe': {
+    zero: 'GATE_DUPLICATES_MAX', replays: 'GATE_DUPLICATE_REPLAYS',
+    files: ['test/phone-lines.test.ts', 'test/push.test.ts'],
+    must: ['a notice is written in two places, each with the key of its event; what is sent is read from there, but for the last word to a removed device',
+      'one event told again and again, as often as the gate asks, is one notice: a price alert, a reminder, and each way to write one', 'a notice goes once to every device there was when it came, with its title, its body, its place and nothing else'],
+  },
+  'push-content': {
+    files: ['test/phone-lines.test.ts', 'test/push.test.ts'],
+    must: ['a notice goes once to every device there was when it came, with its title, its body, its place and nothing else', 'no words of a notice are built from anything named after a balance, an account number, an address or a secret', 'the phone shows a message without a button'],
   },
   'image-proxy': {
     files: ['test/pictures.test.ts', 'test/notices.test.ts', 'test/providers.test.ts'],
@@ -145,7 +161,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const name = process.argv[2], check = CHECKS[name];
   if (!check) { console.error(`usage: gate_worker_tests.mjs ${Object.keys(CHECKS).join(' | ')}`); process.exit(2); }
   const problems = [];
-  const LIMITS = { GATE_RISK_CASES_MIN: process.env.GATE_RISK_CASES_MIN, GATE_DUPLICATE_ORDERS_MAX: process.env.GATE_DUPLICATE_ORDERS_MAX, GATE_MISSED_RUN_ALERT_MINUTES: process.env.GATE_MISSED_RUN_ALERT_MINUTES };
+  const LIMITS = { GATE_RISK_CASES_MIN: process.env.GATE_RISK_CASES_MIN, GATE_DUPLICATE_ORDERS_MAX: process.env.GATE_DUPLICATE_ORDERS_MAX, GATE_MISSED_RUN_ALERT_MINUTES: process.env.GATE_MISSED_RUN_ALERT_MINUTES,
+    GATE_DUPLICATES_MAX: process.env.GATE_DUPLICATES_MAX, GATE_DUPLICATE_REPLAYS: process.env.GATE_DUPLICATE_REPLAYS };
   if (name === 'payload-guard') {
     const { MAX_PARSED_BYTES } = await import(pathToFileURL(path.join(root, 'services/worker/src/storage/payload.ts')).href);
     const limit = Number(process.env.GATE_PAYLOAD_MAX_MB);
@@ -165,6 +182,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // The drill runs inside Cloudflare's runtime, where no setting of ours arrives, so it reads the gate's file itself.
     const { missed_run_alert_minutes: read } = readGate(path.join(root, 'gates/phase-8.yaml')).thresholds;
     if (LIMITS[check.minutes] !== String(read)) problems.push(`${check.minutes} is ${LIMITS[check.minutes] ?? 'not set: run it through make gate'}, and the drill allows ${read} minutes`);
+  }
+  if (check.replays) {
+    const { duplicate_replays: read } = readGate(path.join(root, 'gates/phase-7.yaml')).thresholds;
+    if (LIMITS[check.replays] !== String(read)) problems.push(`${check.replays} is ${LIMITS[check.replays] ?? 'not set: run it through make gate'}, and the test replays ${read} times`);
   }
   if (check.files) run('services/worker', check);
   if (check.core) {
