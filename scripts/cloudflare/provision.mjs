@@ -43,7 +43,7 @@ async function lookFirst({ connect, env }) {
   if (env.HEALTH_TOKEN_APPROVED !== 'true') missing.push('the Owner\'s yes to the health check\'s service token (ADR-014): tick the box when starting this');
   if (!env.OWNER_EMAIL) missing.push('OWNER_EMAIL is not set (KICKOFF.md section 1, step 5)');
   let cf;
-  try { cf = connect(); } catch (e) { if (!(e instanceof Stop)) throw e; missing.push(e.message.replace(/^waiting: /, '')); }
+  try { cf = connect(env); } catch (e) { if (!(e instanceof Stop)) throw e; missing.push(e.message.replace(/^waiting: /, '')); }
   const seen = {};
   if (cf) {
     const look = async p => {
@@ -80,7 +80,18 @@ async function lookFirst({ connect, env }) {
   return { cf, org: seen['access/organizations'], pin: seen['access/identity_providers'].find(p => p.type === 'onetimepin') };
 }
 
-export async function provision({ connect, env, putSecrets }) {
+/** The secrets without the blanks a paste can leave around them. Only blanks is nothing. The log says which, never what. */
+function trimmed(env) {
+  const names = [...COPIED, 'CLOUDFLARE_PROVISION_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'].filter(n => env[n] && env[n] !== env[n].trim());
+  const clean = { ...env, ...Object.fromEntries(names.map(n => [n, env[n].trim()])) };
+  // GitHub hides what was saved, blanks and all; without them it is another text.
+  for (const n of names) hide(clean[n]);
+  if (names.length) say(`Blanks around these were left out: ${names.join(', ')}`);
+  return clean;
+}
+
+export async function provision({ connect, env: given, putSecrets }) {
+  const env = trimmed(given);
   for (const n of COPIED) hide(env[n]);
   const { cf, org, pin } = await lookFirst({ connect, env });
   hide(org.auth_domain);
@@ -140,7 +151,7 @@ export async function provision({ connect, env, putSecrets }) {
     const secrets = { ACCESS_TEAM_DOMAIN: org.auth_domain, ACCESS_AUD: main.aud, ACCESS_HEALTH_AUD: health.aud, ...(token && { ACCESS_HEALTH_CLIENT_ID: token.client_id }) };
     for (const n of COPIED) if (env[n] && (target === 'production' || !PRODUCTION_ONLY.includes(n))) secrets[n] = env[n];
     hide(main.aud, health.aud);
-    putSecrets(target, secrets);
+    putSecrets(target, secrets, env);
     say(`set      ${Object.keys(secrets).length} Worker secrets: ${Object.keys(secrets).join(', ')}`);
   }
   if (missing.length) say(`\n::warning::waiting for Actions secrets: ${missing.join(', ')}. Add them, then run this again.`);
@@ -149,11 +160,11 @@ export async function provision({ connect, env, putSecrets }) {
 }
 
 /** Hands the values to Wrangler on its standard input, so they are never on a command line or on disk. */
-function putSecrets(target, secrets) {
-  const { status, stderr } = spawnSync('pnpm', ['exec', 'wrangler', 'secret', 'bulk', '--env', target], { cwd: path.join(root, 'services/worker'), env: { ...process.env, CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_PROVISION_TOKEN }, input: JSON.stringify(secrets), encoding: 'utf8' });
+function putSecrets(target, secrets, env) {
+  const { status, stderr } = spawnSync('pnpm', ['exec', 'wrangler', 'secret', 'bulk', '--env', target], { cwd: path.join(root, 'services/worker'), env: { ...env, CLOUDFLARE_API_TOKEN: env.CLOUDFLARE_PROVISION_TOKEN }, input: JSON.stringify(secrets), encoding: 'utf8' });
   if (status !== 0) throw new Error(`wrangler could not set the secrets for ${target}: ${(stderr.match(/code: \d+/) ?? ['no code'])[0]}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await run(() => provision({ connect: () => client(process.env, fetch, 'CLOUDFLARE_PROVISION_TOKEN'), env: process.env, putSecrets }));
+  await run(() => provision({ connect: env => client(env, fetch, 'CLOUDFLARE_PROVISION_TOKEN'), env: process.env, putSecrets }));
 }

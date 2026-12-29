@@ -167,7 +167,8 @@ export function accessProblems(apps, worker, host, { pass = true, pin } = {}) {
 /** Runs a script's main function: a Stop is a plain message, anything else is redacted. Never a stack with values in it. */
 export async function run(main) {
   try { await main(); } catch (e) {
-    console.error(redact(e instanceof Stop ? e.message : `failed: ${e.message}`));
+    // On the same output as the lines before it, or a log can show it above them.
+    console.log(redact(e instanceof Stop ? e.message : `failed: ${e.message}`));
     process.exit(1);
   }
 }
