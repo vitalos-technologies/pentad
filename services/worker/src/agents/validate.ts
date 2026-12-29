@@ -1,7 +1,8 @@
 // The validators (docs/31-agents.md section 5). Pure: text in, verdict out. A failure drops the whole answer; nothing here
 // repairs, trims or explains anything back to the model (AGT-023).
 import type { z } from 'zod';
-import { ATTRIBUTED, isName, measures, sameDate, scan, sentences, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
+import names from '../../../../config/product-names.json' with { type: 'json' };
+import { ATTRIBUTED, isName, measures, sameDate, scan, sentences, standsAsName, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
 import { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
 import { FROM_HEADLINES, type FactSheet, type SheetItem } from './sheet.ts';
 
@@ -181,6 +182,13 @@ function analystClaims(text: string, name: string, cited: readonly SheetItem[], 
   return null;
 }
 
+const NAMES = names.map(n => new RegExp(escape(n), 'g'));
+/** Leaves out the names in config/product-names.json that a cited item has in the same letters: "GLP-1" is no figure. */
+const withoutNames = (text: string, cited: readonly string[]): string => NAMES.reduce((left, name) => {
+  const cut = (from: string): string => from.replace(name, (n: string, at: number) => (standsAsName(from.slice(0, at), from.slice(at + n.length)) ? 'It' : n));
+  return cited.some(c => cut(c) !== c) ? cut(left) : left;
+}, text);
+
 export interface TextOptions {
   /** The manager's own reasons may start with "Hold" or "Buy". */
   manager?: boolean;
@@ -194,6 +202,7 @@ export function checkText(text: string, sheet: FactSheet, cited: readonly SheetI
   // "3M", "Capital One" and "Amazon.com" are names, not figures or links.
   let own = text;
   for (const n of [sheet.name, sheet.name.replace(CORPORATE, ''), sheet.symbol]) own = own.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'gu'), 'It');
+  own = withoutNames(own, cited.flatMap(allText));
   return plainText(own) ?? bannedWord(text, rules) ?? controlWord(text) ?? instruction(text, manager)
     ?? otherTicker(text, sheet, cited.flatMap(allText).join(' \n '), rules) ?? figuresAndDates(own, sheet, cited, newsNeedsSource) ?? analystClaims(own, sheet.name, cited, newsNeedsSource);
 }

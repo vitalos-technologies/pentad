@@ -90,7 +90,8 @@ function readConcept(json: unknown, about: Pick<Fact, 'symbol' | 'key' | 'taxono
   if (!isObject(json) || !isObject(json.units)) return { rows: [], bad: 1 };
   const unit = unitOf(json.units, wanted);
   const items = unit === null ? undefined : json.units[unit];
-  if (unit === null || !Array.isArray(items)) return { rows: [], bad: 0 };
+  // Figures only in a unit we do not use: left out, and counted (DAT-007).
+  if (unit === null || !Array.isArray(items)) return { rows: [], bad: Object.keys(json.units).length ? 1 : 0 };
   const { rows, bad } = rowsOf(items, item => {
     const f = object(item);
     const periodStart = f.start === undefined ? null : date(f.start), periodEnd = date(f.end);
