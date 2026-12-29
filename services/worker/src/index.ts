@@ -72,7 +72,7 @@ app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio(deskFor));
 app.get('/api/positions/:symbol', position(deskFor));
 app.get('/api/agents', agents);
-app.get('/api/passkeys', passkeys);
+app.route('/api/passkeys', passkeys);
 app.get('/api/proposals', proposals(deskFor));
 app.get('/api/proposals/:id', proposal(deskFor));
 app.get('/api/orders', orders);
@@ -110,7 +110,7 @@ app.onError((error, c) => {
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
-export { BuildUniverse, DailyRun, Replay } from './run/workflow.ts';
+export { BuildUniverse, DailyRun, ExportDatabase, Replay } from './run/workflow.ts';
 
 export default {
   fetch: app.fetch,

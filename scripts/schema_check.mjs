@@ -21,6 +21,8 @@ const db = new DatabaseSync(':memory:');
 const files = fs.readdirSync(dir).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
 if (!files.length) { console.error('no migrations found'); process.exit(1); }
 const fails = [];
+/** A passkey that was removed proves nothing (migration 0012), so the rows that say so go in after the ones that use it. */
+const removalsLast = (a, b) => (a === 'passkey_removals') - (b === 'passkey_removals');
 
 // Each migration by itself, on a database that already holds a row in every journal table and in every provider table that has
 // its guards by then (from 0011 on). A universe's last day is set by the app, never by a migration.
@@ -28,7 +30,7 @@ const fails = [];
   const old = new DatabaseSync(':memory:');
   const guarded = t => old.prepare("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(`${t}_no_delete`) !== undefined;
   const isJournal = t => (PROVIDER.includes(t) ? guarded(t) : !ORDINARY.includes(t) && !t.startsWith('sqlite_'));
-  const journal = () => old.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name).filter(isJournal);
+  const journal = () => old.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name).filter(isJournal).sort(removalsLast);
   files.forEach((f, k) => {
     const sql = fs.readFileSync(path.join(dir, f), 'utf8');
     const guards = old.prepare("SELECT name, tbl_name FROM sqlite_master WHERE type = 'trigger'").all().filter(t => isJournal(t.tbl_name)).map(t => t.name);
@@ -37,7 +39,7 @@ const fails = [];
     old.exec('PRAGMA ignore_check_constraints = ON');
     const before = journal().map(t => {
       const cols = old.prepare(`PRAGMA table_info(${t})`).all();
-      try { old.prepare(`INSERT INTO ${t} VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => (/INT/i.test(c.type) ? k : c.name === 'qty' ? String(k + 1) : `before ${f}`))); } catch (e) { fails.push(`${t}: could not hold a row before ${f} (${e.message})`); }
+      try { old.prepare(`INSERT INTO ${t} VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => (/INT/i.test(c.type) ? k : t === 'passkeys' && c.name === 'via' ? null : c.name === 'qty' ? String(k + 1) : `before ${f}`))); } catch (e) { fails.push(`${t}: could not hold a row before ${f} (${e.message})`); }
       const read = `SELECT rowid AS row, ${cols.map(c => c.name).join(', ')} FROM ${t} ORDER BY rowid`;
       return { t, read, rows: old.prepare(read).all().map(r => JSON.stringify(r)) };
     });
@@ -64,11 +66,24 @@ const refused = (t, what, sql, ...values) => refusedFor(IMMUTABLE, t, what, sql,
 const refusedFor = (reason, t, what, sql, ...values) => {
   try { db.prepare(sql).run(...values); fails.push(`${t}: ${what} was allowed`); } catch (e) { if (!reason.test(e.message)) fails.push(`${t}: ${what} failed for the wrong reason (${e.message})`); }
 };
-for (const t of JOURNAL) {
+// A passkey needs a proof for adding one, and a proof needs a passkey and a question (migration 0012): one set for each row below.
+db.exec('PRAGMA ignore_check_constraints = ON');
+const proof = (id, account, purpose, subject = null, generation = 1) => {
+  db.prepare("INSERT INTO passkeys (id, account_id, host, public_key, name, generation, created_at) VALUES (?, ?, ?, 'k', 'n', ?, 't')").run(`key-${id}`, account, account, generation);
+  db.prepare("INSERT INTO passkey_challenges (id, account_id, purpose, subject_id, mode, host, generation, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'z', 't')").run(id, account, purpose, subject, account, account, generation);
+  db.prepare("INSERT INTO passkey_uses (id, challenge_id, passkey_id, sign_count, created_at) VALUES (?, ?, ?, 0, ?)").run(`use-${id}`, id, `key-${id}`, account);
+};
+for (const tag of [1, 2, 5]) proof(`add${tag}`, `v${tag}`, 'add', null, tag);
+db.prepare("INSERT INTO passkey_challenges (id, account_id, purpose, mode, host, generation, expires_at, created_at) VALUES ('v5', 'v5', 'x', 'v5', 'v5', 5, 'z', 't')").run();
+// A reset needs a code that was typed back; the first two rows of each table do that for the first two resets.
+db.exec("INSERT INTO passkey_codes (id, account_id, code_hash, generation, created_at) VALUES ('c5', 'v5', 'h5', 5, 't')");
+db.exec("INSERT INTO passkey_codes_typed (id, code_id, created_at) VALUES ('t5', 'c5', 't')");
+db.exec('PRAGMA ignore_check_constraints = OFF');
+for (const t of JOURNAL.toSorted(removalsLast)) {
   const cols = db.prepare(`PRAGMA table_info(${t})`).all();
   const names = cols.map(c => c.name);
   // A quantity has to be one, here as above (migration 0008).
-  const row = tag => cols.map(c => (/INT/i.test(c.type) ? tag : c.name === 'qty' ? String(tag) : `v${tag}`));
+  const row = tag => cols.map(c => (/INT/i.test(c.type) ? tag : t === 'passkeys' && c.name === 'via' ? `add${tag}` : t === 'passkey_uses' && c.name === 'passkey_id' ? `key-add${tag}` : t === 'passkey_resets' && c.name === 'code_id' && tag === 5 ? 'c5' : c.name === 'qty' ? String(tag) : `v${tag}`));
   const insert = (verb, extra = []) => `${verb} INTO ${t} (${[...extra, ...names].join(', ')}) VALUES (${[...extra, ...names].map(() => '?').join(', ')})`;
   // Any value is accepted here: this is about the triggers.
   db.exec('PRAGMA ignore_check_constraints = ON');
@@ -102,10 +117,12 @@ for (const t of JOURNAL) {
     const second = (from, value) => row(7).map((v, k) => (names[k] === column ? value : own.has(names[k]) ? v : from[k]));
     db.exec('SAVEPOINT partial');
     // Orders and confirmations need a proposal the Owner said yes to (migration 0004).
-    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at) VALUES ('v6', 'r', 'v6', 'c', 'v6', 'buy', '6', 'limit', 'v6', 'v6', 6, '1', 'awaiting_approval', 'v6', 't')`);
+    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at) VALUES ('v6', 'r', 'v6', 'c', 'v6', 'buy', '6', 'v6', 'v6', 'v6', 6, '1', 'awaiting_approval', 'v6', 't')`);
     // The newest event has to be an approval (migration 0007).
     db.exec("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('approved', 'v6', 'approved', 't')");
-    if (t !== 'proposal_events') db.exec("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('yes', 'v6', 'confirmed', 't')");
+    // And the yes a passkey's proof for it (migration 0012).
+    proof('six', 'v6', 'confirm', 'v6');
+    if (t !== 'proposal_events') db.exec("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('yes', 'v6', 'confirmed', 'v6')");
     const old = first(values[0]);
     db.prepare(insert('INSERT')).run(...old);
     for (const value of values) for (const verb of ['INSERT OR REPLACE', 'REPLACE']) refusedFor(value === values[0] ? IMMUTABLE : /journal is immutable|order refused/, t, `${verb} on ${key.join(' and ')} with ${column} ${value}`, insert(verb), ...second(old, value));
@@ -159,7 +176,8 @@ refusedFor(/paper or live/, 'proposals', 'one without a mode', proposal('NULL'))
 
 // The first passkey needs no proof, and there is one first (ADR-018), also after it was removed.
 const passkey = (id, account, via, generation = 1) => `INSERT INTO passkeys (id, account_id, host, public_key, name, via, generation, created_at) VALUES ('${id}', '${account}', 'h', 'k', 'n', ${via}, ${generation}, 't')`;
-try { for (const sql of [passkey('one', 'a', 'NULL'), passkey('two', 'a', "'c'"), passkey('other', 'b', 'NULL')]) db.exec(sql); } catch (e) { fails.push(`passkeys: a passkey that is allowed was refused (${e.message})`); }
+const given = ["INSERT INTO passkey_challenges (id, account_id, purpose, mode, host, generation, expires_at, created_at) VALUES ('c', 'a', 'add', 'paper', 'h', 1, 'u', 's')", "INSERT INTO passkey_uses (id, challenge_id, passkey_id, sign_count, created_at) VALUES ('u', 'c', 'one', 0, 't')"];
+try { for (const sql of [passkey('one', 'a', 'NULL'), ...given, passkey('two', 'a', "'c'"), passkey('other', 'b', 'NULL')]) db.exec(sql); } catch (e) { fails.push(`passkeys: a passkey that is allowed was refused (${e.message})`); }
 db.exec("INSERT INTO passkey_removals (id, passkey_id, created_at) VALUES ('r', 'other', 't')");
 for (const account of ['a', 'b']) refusedFor(/has had one/, 'passkeys', 'a second first one', passkey('three', account, 'NULL'));
 for (const bad of ['0', '-1', '1.5', "'x'"]) refusedFor(/CHECK constraint/, 'passkeys', `generation ${bad}`, passkey('five', 'c', 'NULL', bad));

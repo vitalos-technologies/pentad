@@ -149,6 +149,7 @@ export const SCREENS: readonly ScreenCase[] = [
     empty: { ...orders, orders: [] } satisfies Orders,
     stopped: { ...orders, switch_on: true } satisfies Orders,
     'part-filled': { ...orders, orders: [partFilled.order, { ...orders.orders[0]!, id: 'c', status: 'cancelling' }, ...orders.orders.slice(1)] } satisfies Orders,
+    outside: { ...orders, orders: [{ ...orders.orders[0]!, id: 'x', symbol: 'KITE', logo: orders.orders[1]!.logo, qty: '20', filled_qty: '20', order_type: null, status: 'filled', amount_cents: 47_500, outside: true, held: false }, ...orders.orders] } satisfies Orders,
     question: { ...orders, questions: [{ id: 'q1', kind: 'order', symbol: 'KITE', amount_cents: 47_500, at: '2026-12-28T18:05:00Z', text: 'An order to buy 20 shares of KITE for about $475.00 was placed in Alpaca\'s own app.' }] } satisfies Orders,
   } },
   { id: '20-scorecard', path: '/scorecard', api: '/api/scorecard?range=all', answer: scorecard, figure: '24 of 42 calls correct', states: {
