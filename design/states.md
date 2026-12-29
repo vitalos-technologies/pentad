@@ -152,6 +152,7 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | a confirmed sale fails a check at the opening | "NOVA sale is waiting" | the failed check, then "Pentad tries again until the market closes. The stop-loss stays." |
 | it could not leave by that session's close | "NOVA sale was not sent" | "It could not be sent before the market closed. The stop-loss stays. To sell, wait for the next proposal or use Alpaca's app." |
 | the stop-loss could not be moved out of the way | "NOVA sale was not sent" | "Its stop-loss could not be moved out of the way. Open the order to send it again." |
+| an order filled at Alpaca, and its fills have not been listed for 10 minutes | "NOVA filled, but not listed" | "The order has filled at Alpaca, but its fills cannot be read. Pentad keeps trying. Look at it in Alpaca's own app." |
 | Alpaca never got a confirmed order | "NOVA sale was not sent", "NOVA buy was not sent" | "Alpaca did not get it. Open the order to send it again." |
 
 The day in the first title is the weekday, not "tomorrow": the notice may be read after midnight. "The stop-loss stays" is

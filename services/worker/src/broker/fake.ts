@@ -3,7 +3,7 @@
 import { ONE } from '@pentad/core/decimal';
 import type { AssetClass } from '@pentad/core/indicators';
 import { CENT, costCents, isOnPriceStep, singleStep, type PriceSteps } from '@pentad/core/sizing';
-import {
+import { REPLACED,
   BrokerError, assertSendable, isOpen, orderForm,
   type Broker, type BrokerAccount, type BrokerActivity, type BrokerAsset, type BrokerClock, type BrokerOrder, type BrokerPosition, type OrderRequest,
 } from './broker.ts';
@@ -71,11 +71,18 @@ export class FakeBroker implements Broker {
   /** This order fills no further than `qty` until it is told otherwise. */
   fillAtMost(clientOrderId: string, qty: bigint): void { this.#fillLimits.set(clientOrderId, qty); }
 
-  /** Something done to the account that no order explains, or an order made in the broker's own app. `listed: false` leaves it out of the activities. */
-  outside(what: Pick<BrokerActivity, 'kind' | 'symbol' | 'side' | 'qty' | 'price' | 'amountCents'>, listed = true): void {
+  /** Something done to the account that no order explains, or an order made in the broker's own app. `listed: false` leaves it out of the activities, and `day` lists it under that day alone. */
+  outside(what: Pick<BrokerActivity, 'kind' | 'symbol' | 'side' | 'qty' | 'price' | 'amountCents'>, listed = true, day: string | null = null): void {
     this.#cash += what.amountCents ?? 0n;
     if (what.symbol !== null && what.qty !== null) this.#holdings.set(what.symbol, (this.#holdings.get(what.symbol) ?? 0n) + (what.side === 'sell' ? -what.qty : what.qty));
-    if (listed) this.#activities.push({ ...what, id: `${this.#market.name ?? 'fake'}-outside-${this.#activities.length + 1}`, at: this.#now(), brokerOrderId: null });
+    if (listed) this.#activities.push({ ...what, id: `${this.#market.name ?? 'fake'}-outside-${this.#activities.length + 1}`, at: day === null ? this.#now() : `${day}T00:00:00Z`, ...(day === null ? {} : { dated: true }), brokerOrderId: null });
+  }
+
+  /** An open order changed in the broker's own app: it ends, and another one with an id of its own takes its place. */
+  changeInApp(clientOrderId: string, terms: Partial<Pick<BrokerOrder, 'qty' | 'stopPrice' | 'limitPrice' | 'type'>>): void {
+    const old = this.#orders.find(o => o.clientOrderId === clientOrderId && isOpen(o.status))!, n = this.#orders.length + 1;
+    this.#orders.push({ ...old, ...terms, brokerOrderId: `${this.#market.name ?? 'fake'}-order-${n}`, clientOrderId: `app-${this.#market.name ?? 'fake'}-${n}`, replaces: old.brokerOrderId });
+    Object.assign(old, { status: 'cancelled', reason: REPLACED });
   }
 
   account(): Promise<BrokerAccount> {
@@ -120,6 +127,13 @@ export class FakeBroker implements Broker {
     });
   }
 
+  getOrderById(brokerOrderId: string): Promise<BrokerOrder | null> {
+    return this.#answer('getOrderById', () => {
+      const order = this.#orders.find(o => o.brokerOrderId === brokerOrderId);
+      return order ? show(order) : null;
+    });
+  }
+
   openOrders(): Promise<BrokerOrder[]> { return this.#list('openOrders', () => this.#orders.filter(o => isOpen(o.status)).map(show)); }
 
   async cancelOrder(brokerOrderId: string): Promise<void> {
@@ -133,7 +147,7 @@ export class FakeBroker implements Broker {
     if (fault === 'lost_answer') throw new BrokerError('no_answer', 'no answer');
   }
 
-  activities(from: string): Promise<BrokerActivity[]> { return this.#list('activities', () => this.#activities.filter(a => ms(a.at) >= ms(from)).map(a => ({ ...a }))); }
+  activities(from: string): Promise<BrokerActivity[]> { return this.#list('activities', () => this.#activities.filter(a => (a.dated ? a.at.slice(0, 10) >= from.slice(0, 10) : ms(a.at) >= ms(from))).map(a => ({ ...a }))); }
 
   /** Brings the books up to now, then applies the faults that are the same for every call. */
   async #begin(call: keyof Broker): Promise<Fault | null> {
@@ -253,5 +267,5 @@ export class FakeBroker implements Broker {
 /** A copy without the fake's own notes, so a caller cannot change the books. */
 const show = (o: Held): BrokerOrder => ({
   brokerOrderId: o.brokerOrderId, clientOrderId: o.clientOrderId, symbol: o.symbol, side: o.side, type: o.type, timeInForce: o.timeInForce, qty: o.qty,
-  limitPrice: o.limitPrice, stopPrice: o.stopPrice, status: o.status, filledQty: o.filledQty, avgFillPrice: o.avgFillPrice, submittedAt: o.submittedAt, reason: o.reason,
+  limitPrice: o.limitPrice, stopPrice: o.stopPrice, status: o.status, filledQty: o.filledQty, avgFillPrice: o.avgFillPrice, submittedAt: o.submittedAt, reason: o.reason, replaces: o.replaces ?? null,
 });

@@ -52,9 +52,11 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
   };
   const riskReview = reviewRisk(risk, rules.limits), precheckReview = precheck(prechecks, rules.limitSanityBps);
   const bare = p.side === 'sell' ? [] : state.withoutStop === null ? ['Whether every holding has a stop-loss could not be read.'] : state.withoutStop.map(symbol => `${symbol} has no working stop-loss, so buying waits.`);
+  const open = p.side === 'sell' || state.unanswered === 0 ? [] : ['Something was done in the account outside Pentad. Say whether it was you; buying waits.'];
+  const strange = p.side === 'sell' ? [] : state.strangers === null ? ['Whether everything held is a name Pentad knows could not be read.'] : state.strangers.map(symbol => `${symbol} is held or on order and Pentad does not know it, so buying waits.`);
   const split = p.side === 'sell' || p.assetClass !== 'us_equity' ? null : await splitSoon(desk.splits, p.symbol, p.sessionDate ?? p.createdAt.slice(0, 10), desk.now());
   const mode = p.mode === desk.tradingMode ? [] : [p.mode === null ? 'This proposal is from an older version. Skip it; the next run makes a new one.' : 'This proposal was not made for the account in use.'];
-  const reasons = [...precheckReview.reasons, ...mode, ...bare, ...(split === null ? [] : [split])];
+  const reasons = [...precheckReview.reasons, ...mode, ...bare, ...open, ...strange, ...(split === null ? [] : [split])];
   return { risk: riskReview, prechecks: precheckReview, reasons, ok: riskReview.ok && reasons.length === 0, availableCashCents, clock, inputs: { risk, prechecks } };
 }
 
