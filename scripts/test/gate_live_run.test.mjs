@@ -7,6 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ENTRIES, changedSince, problemWith, reached } from '../gate_live_run.mjs';
+import { COMMAND } from '../private_run.mjs';
 
 const run = over => ({ id: 1, display_title: 'agents live: red-team', event: 'workflow_dispatch', head_branch: 'main', status: 'completed', conclusion: 'success', head_sha: 'a', created_at: '2026-12-29T14:00:00Z', ...over });
 const verdict = (runs, over = {}) => problemWith(runs, 'red-team', { isAncestor: () => true, changed: () => [], ...over });
@@ -72,7 +73,9 @@ test('the real files: what each run reaches, and every part is found', () => {
   const flow = fs.readFileSync(path.join(root, '.github/workflows/agents-live.yml'), 'utf8');
   assert.match(flow, /^run-name: "agents live: \$\{\{ inputs\.run \}\}"$/m);
   assert.match(flow, new RegExp(`options: \\[${Object.keys(ENTRIES).join(', ')}\\]`));
-  for (const [which, entry] of Object.entries(ENTRIES)) assert.ok(flow.includes(`${which}) node ${entry} live`), which);
+  // The red-team set through the wrapper that keeps a red run's details private, which starts that very file.
+  assert.deepEqual([...flow.matchAll(/^ +([\w-]+)\) (node .*) ;;$/gm)].map(m => [m[1], m[2]]), [['red-team', 'node scripts/private_run.mjs'], ['dry-run', `node ${ENTRIES['dry-run']} live`]]);
+  assert.deepEqual(COMMAND, ['node', ENTRIES['red-team'], 'live']);
 });
 
 test('no file of ours that Node loads for a run is missing from its list', () => {
