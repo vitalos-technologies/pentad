@@ -4,11 +4,12 @@ const none = (table: string, column: string): string => `NOT EXISTS (SELECT 1 FR
 const RUN = none('runs', 'run_id'), empty = (...columns: string[]): string => columns.map(c => `COALESCE(t.${c}, '') = ''`).join(' OR ');
 
 export const WITHOUT_CAUSE: Record<string, string> = {
-  // The versions themselves.
-  runs: empty('universe_version', 'rules_hash', 'prompt_version'), agent_calls: `${RUN} OR ${empty('model', 'prompt_version', 'sheet_hash')}`, trial_segments: `t.baseline_json NOT LIKE '%"rules":%' OR ${empty('reason')}`,
+  // The versions themselves. Where nobody was asked there is no sheet, and the reason stands in words.
+  runs: empty('universe_version', 'rules_hash', 'prompt_version'), agent_calls: `${RUN} OR ${empty('model', 'prompt_version')} OR (t.sheet_hash = '' AND COALESCE(t.reject_reason, '') = '')`, trial_segments: `t.baseline_json NOT LIKE '%"rules":%' OR ${empty('reason')}`,
   // Of a run. A day whose run could not start has its word under the run's own id, and no more than that; a round over the orders is no run and has its name.
+  // "No data" is code's own word when there is nothing to ask about.
   run_events: `${RUN} AND NOT (t.run_id LIKE 'daily-%' AND t.status = 'failed')`, job_runs: "t.run_id IS NULL AND t.step NOT IN ('round', 'reconcile', 'start')",
-  fact_sheets: RUN, verdicts: `${RUN} OR (t.check_name <> 'technicals' AND ${none('agent_calls', 'agent_call_id')})`, candidates: RUN, calls: RUN, rejected_actions: RUN, value_corrections: RUN, proposals: `${RUN} OR ${none('calls', 'call_id')}`,
+  fact_sheets: RUN, verdicts: `${RUN} OR (t.check_name <> 'technicals' AND NOT (t.agent_call_id IS NULL AND t.label = 'No data') AND ${none('agent_calls', 'agent_call_id')})`, candidates: RUN, calls: RUN, rejected_actions: RUN, value_corrections: RUN, proposals: `${RUN} OR ${none('calls', 'call_id')}`,
   publications: none('runs', 'id'), value_lines: none('runs', 'id'),
   // Of a proposal, an order or a call.
   proposal_events: none('proposals', 'proposal_id'), risk_reviews: none('proposals', 'proposal_id'), order_events: none('orders', 'order_id'), fills: none('orders', 'order_id'),
