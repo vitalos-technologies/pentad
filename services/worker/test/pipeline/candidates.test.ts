@@ -13,7 +13,7 @@ const name = async (symbol: string, given: { assetClass?: 'us_equity' | 'crypto'
   const { assetClass = 'us_equity', last = 100, session = assetClass === 'crypto' ? '2026-12-27' : '2026-12-28' } = given;
   await env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES (?1, 'v1', ?1, ?1, ?2, ?3, 1, '0.001', '2026-01-01')")
     .bind(symbol, assetClass, assetClass === 'crypto' ? 'crypto' : 'us').run();
-  await env.DB.batch(Array.from({ length: 7 }, (_, k) => env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, date(?2, '-' || ?3 || ' days'), ?4, ?4, ?4, ?4, '1', 'sip', '2026-12-28T21:16:00.000Z')")
+  await env.DB.batch(Array.from({ length: 7 }, (_, k) => env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, date(?2, '-' || ?3 || ' days'), ?4, ?4, ?4, ?4, '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), '2026-12-28T21:16:00.000Z')")
     .bind(symbol, session, k, String(k === 0 ? last : 100))));
 };
 const verdicts = async (run: Run, symbol: string, signals: string, { score = 7, bullish = 62, above = '12' } = {}): Promise<void> => {

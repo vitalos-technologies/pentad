@@ -565,6 +565,34 @@ test('Stop all trading is there when the Agents answer fails, and Resume never i
   expect(screen.queryByText(/resume/i)).toBeNull();
 });
 
+const outside = (): Orders => ({ ...demo.demoOrders('paper'), questions: [{ id: 'q1', kind: 'order', symbol: 'KITE', amount_cents: 47_500, at: '2026-12-28T18:05:00Z', text: 'An order to buy 20 shares of KITE was placed in Alpaca\'s own app.' }] });
+const told = (mine: boolean): object => ({ ...demo.demoSwitch('paper', !mine), done: undefined, id: 'q1', mine });
+
+test('Was this you: Yes is sent at once and says so', async () => {
+  open('/orders', { '/api/orders': outside() }, () => answer(told(true)));
+  await screen.findByText(/^An order to buy 20 shares of KITE/);
+  tap('Yes, it was me');
+  await screen.findByText('Thank you.');
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/outside/q1/answer', { mine: true }]]);
+});
+
+test('Was this you: No asks once more, then says trading is stopped only from the answer', async () => {
+  let finish: (r: Response) => void = () => {};
+  open('/orders', { '/api/orders': outside() }, () => new Promise<Response>(r => { finish = r; }));
+  await screen.findByText(/^An order to buy 20 shares of KITE/);
+  tap('No');
+  tap('Go back');
+  expect(sent).toEqual([]);
+  tap('No');
+  tap('Not me: stop trading');
+  expect(screen.queryByText(/Trading is stopped/)).toBeNull();
+  expect(button('No').disabled).toBe(false); // a second tap goes at once
+  await act(async () => finish(answer(told(false))));
+  await screen.findByText('Trading is stopped.');
+  expect(href('Open Agents')).toBe('/agents');
+  expect(sent.map(s => s.body)).toEqual([{ mine: false }]);
+});
+
 test('Order history: search, filters, days, taps and the export', async () => {
   open('/orders');
   await screen.findByText('$5,400.00');
