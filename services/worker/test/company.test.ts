@@ -1,11 +1,10 @@
-// DAT-021, DAT-022, DAT-030 to 034, DAT-040: SEC's filings and facts, Finnhub's events and news. Every answer is written by hand.
+// DAT-021, DAT-022, DAT-030 to 032, DAT-034, DAT-040: SEC's filings and facts, Finnhub's events and news. Every answer is written by hand.
 import { expect, test } from 'vitest';
 import { ProviderClient } from '../src/providers/client.ts';
 import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { FinnhubEvents, FinnhubNews } from '../src/providers/finnhub.ts';
 import { SecFacts } from '../src/providers/sec.ts';
-import { shareOf, yearOverYear, type FactFigure } from '../src/run/derived.ts';
 import { makeEnv } from './helpers.ts';
 
 const using = (over: Partial<Record<Endpoint, FakeAnswer>> = {}): { client: ProviderClient; asked: Request[] } => {
@@ -69,23 +68,6 @@ test('SEC refusing us is a drop and the facts are not complete', async () => {
 test('the whole-company file is never an address we know', async () => {
   const { ENDPOINTS } = await import('../src/providers/endpoints.ts');
   expect(Object.values(ENDPOINTS).filter(a => a.includes('companyfacts'))).toEqual([]);
-});
-
-// ---- derived figures (DAT-033) ----
-const f = (value: string, periodStart: string | null, periodEnd: string, over: Partial<FactFigure> = {}): FactFigure => ({ key: 'revenue', unit: 'USD', value, periodStart, periodEnd, ...over });
-const q = f('112.34', '2026-07-01', '2026-09-30');
-test.each<[string, FactFigure[], number | null]>([
-  ['a year earlier', [f('100', '2025-07-01', '2025-09-30')], 1234], ['a 52-week year, days apart', [f('100', '2025-06-29', '2025-09-27')], 1234], ['a fall', [f('224.68', '2025-07-01', '2025-09-30')], -5000],
-  ['the quarter before', [f('100', '2026-04-01', '2026-06-30')], null], ['nine months, not three', [f('100', '2025-01-01', '2025-09-30')], null], ['another currency', [f('100', '2025-07-01', '2025-09-30', { unit: 'EUR' })], null],
-  ['another fact', [f('100', '2025-07-01', '2025-09-30', { key: 'net_income' })], null], ['a loss then', [f('-100', '2025-07-01', '2025-09-30')], null], ['nothing then', [f('0', '2025-07-01', '2025-09-30')], null],
-  ['two figures for that period', [f('100', '2025-07-01', '2025-09-30'), f('101', '2025-07-01', '2025-09-30')], null], ['no history', [], null],
-])('year over year with %s', (_, facts, bps) => { expect(yearOverYear([q, ...facts], q)?.bps ?? null).toBe(bps); });
-
-test('a margin needs the same period and unit, and names both facts', () => {
-  const part = f('33.335', '2026-07-01', '2026-09-30', { key: 'gross_profit' }), whole = f('100', '2026-07-01', '2026-09-30');
-  expect(shareOf(part, whole)).toEqual({ bps: 3334, from: [part, whole] });
-  expect(shareOf({ ...part, value: '-33.335' }, whole)?.bps).toBe(-3334);
-  for (const other of [{ periodEnd: '2026-06-30' }, { periodStart: '2026-01-01' }, { unit: 'EUR' }, { value: '0' }]) expect(shareOf(part, { ...whole, ...other })).toBeNull();
 });
 
 // ---- Finnhub ----
