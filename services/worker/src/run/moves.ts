@@ -1,5 +1,6 @@
 // Big moves that still stand in the stored prices (docs/40-data-spec.md, DAT-013). When a split is put right the past is adjusted
 // and the move is gone; what is left is a real crash, or a split nobody has listed.
+import { ukLongDay } from '@pentad/core/format';
 import { barsAsOf, finalAt } from '../storage/bars.ts';
 import { bigMoves, type Move } from './history.ts';
 
@@ -15,3 +16,6 @@ export async function unexplainedMoves(db: D1Database, symbols: readonly string[
   for (const day of days) for (const move of bigMoves(bars, day)) found.set(move.symbol, move);
   return found;
 }
+
+/** Beside a sale proposed for such a share (DAT-013). */
+export const saleWarning = ({ symbol, day, pct }: Move): string => `${symbol} ${pct < 0 ? 'fell' : 'rose'} ${Math.abs(pct)}% on ${ukLongDay(day)}, and no listed split explains it. Check whether it was a split before you approve.`;

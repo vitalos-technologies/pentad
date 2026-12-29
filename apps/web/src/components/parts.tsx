@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { COINGECKO } from '@pentad/shared/credits';
 import type { Check, Today } from '@pentad/shared/schemas';
 import { Link } from '../router.tsx';
 import { Icon, isIcon, type IconName } from './icon.tsx';
@@ -104,3 +105,9 @@ export const Chips = <C extends string>({ label, chips, value, onChange, icons }
 
 /** The colour of a name's ticker in a line of text. */
 export const nameTone = (symbol: string): string => { const v = /--(\w+)/.exec(pairFor(symbol).background)![1]!; return `c-${v}`; };
+
+/**
+ * CoinGecko's terms ask for its name wherever its figures show (DAT-043), and what an agent writes of a coin may hold one. So at the
+ * foot of a screen that names a coin. A share needs none, and the sample's coin has no real figures.
+ */
+export const CoinCredit = ({ names }: { names: readonly string[] }) => (names.some(n => n.includes('/')) ? <p className="foot"><a className="credit" href={COINGECKO.url} target="_blank" rel="noopener noreferrer">{COINGECKO.text}</a></p> : null);

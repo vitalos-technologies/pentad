@@ -21,12 +21,13 @@ const phase = (r: Data['reset']): 'none' | 'waiting' | 'open' => (!r || Date.now
 export function PasskeyNews() {
   const read = useContext(PasskeysRead);
   const [asking, ask] = useState(false);
+  const shown = useCode() !== null;
   const close = useCallback(() => ask(false), []);
   const { change, busy, problem } = useChange(refresh);
   if (read.state === 'loading' || read.state === 'signed-out') return null;
   if (read.state !== 'ready') return <section className="keynews" aria-label="Passkeys"><p>Passkeys could not be checked.</p></section>;
   const { reset, notices, ever, code } = read.data;
-  const at = phase(reset), none = read.data.standing === 'ok' && read.data.passkeys.length > 0 && ever && !code;
+  const at = phase(reset), none = read.data.standing === 'ok' && read.data.passkeys.length > 0 && ever && !code && !shown; // the new one stands on the screen, to be typed back
   if (at === 'none' && !none && !notices.length) return null;
   return (
     <section className="keynews" aria-label="Passkeys">
@@ -38,7 +39,7 @@ export function PasskeyNews() {
         </>
       )}
       {none && <p><b>You have no recovery code.</b> Without one, losing every device locks you out. Make one in Agents, under Passkeys.</p>}
-      {notices.map(n => <p key={n.id}>{`${n.text} ${when(n.at)}.`}</p>)}
+      {notices.map(n => <p key={n.id}>{`${n.text} ${ukWhen(n.at, new Date().toISOString())} UK.`}</p>)}
     </section>
   );
 }
