@@ -1,4 +1,5 @@
 // Alpaca: prices, the market calendar, changes to past prices, and news (DAT-010 to 013, DAT-015, DAT-020).
+import { ONE, parseDecimal } from '@pentad/core/decimal';
 import type { CallOptions, ProviderClient } from './client.ts';
 import type { Endpoint, Params } from './endpoints.ts';
 import { BadRow, clip, date, decimal, isObject, link, list, object, orNull, plain, properName, rowsOf, text, time } from './check.ts';
@@ -130,7 +131,16 @@ export class AlpacaPrices implements Prices {
         if (!kind || !Array.isArray(items)) { all.bad++; continue; }
         const { rows, bad } = rowsOf(items, item => {
           const a = object(item);
-          return { symbol: text(a[kind.symbol], 20), kind: kind.type, exDate: date(a[kind.day]), factor: kind.factor ? kind.factor.map(f => Number(decimal(a[f], 'above zero'))).reduce((top, bottom) => top / bottom) : null };
+          const [top, bottom = '1'] = (kind.factor ?? []).map(f => decimal(a[f], 'above zero'));
+          if (kind.type === 'stock_dividend') {
+            // 1.05 for 5% more shares. `additional_rate` is the 0.05, and the two are easily mixed up.
+            const more = parseDecimal(top!) - ONE;
+            if (more <= 0n || (a.additional_rate !== undefined && a.additional_rate !== null && parseDecimal(decimal(a.additional_rate, 'above zero')) !== more)) throw new BadRow('not the shares held after');
+          }
+          return {
+            symbol: text(a[kind.symbol], 20), kind: kind.type, exDate: date(a[kind.day]),
+            factor: top === undefined ? null : Number(top) / Number(bottom), rates: top === undefined ? null : [top, bottom] as const,
+          };
         });
         all.rows.push(...rows.filter(r => asked.has(r.symbol))); // the other side of a spin-off is not ours
         all.bad += bad;

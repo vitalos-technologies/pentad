@@ -10,7 +10,8 @@ export interface Split { exDate: string; factor: number }
 export interface SplitList { /** Just before Alpaca was asked, so never later than its answer. A kept copy keeps its own. */ readAt: string; splits: readonly Split[] }
 
 const KEEP_MS = 60_000, DAY = 86_400_000;
-const KINDS = ['forward_split', 'reverse_split', 'unit_split'];
+/** What changes the number of shares held. A stock dividend does it as a split does, by a few percent. */
+export const SPLIT_KINDS = ['forward_split', 'reverse_split', 'unit_split', 'stock_dividend'];
 
 export class ListedSplits {
   readonly #client: () => ProviderClient;
@@ -33,9 +34,9 @@ export class ListedSplits {
     const from = since !== undefined && since < day(-30) ? since : day(-30), key = `${symbol} ${from}`, known = this.#known.get(key);
     if (known && now - Date.parse(known.readAt) < KEEP_MS) return known;
     this.#known.delete(key);
-    const got = await new AlpacaPrices(this.#client()).changes([symbol], from, day(120), KINDS, { onlyWithin: allowances.alpaca.splits_per_day });
+    const got = await new AlpacaPrices(this.#client()).changes([symbol], from, day(120), SPLIT_KINDS, { onlyWithin: allowances.alpaca.splits_per_day });
     if (!got.complete || got.bad > 0) return null;
-    const splits = got.rows.flatMap(({ kind, exDate, factor }) => (KINDS.includes(kind) && factor !== null ? [{ exDate, factor }] : []));
+    const splits = got.rows.flatMap(({ kind, exDate, factor }) => (SPLIT_KINDS.includes(kind) && factor !== null ? [{ exDate, factor }] : []));
     const list = { readAt: new Date(now).toISOString(), splits };
     this.#known.set(key, list);
     return list;
