@@ -170,3 +170,11 @@ test('a stored close with a holding that has no price stops no line', async () =
   await lineStep(env, on('2027-01-05'));
   expect((await values()).map(v => v[0])).toEqual([200_000, 200_000]);
 });
+
+test('a trade at the very second of the close is charged on that day, and on no other', async () => {
+  const s = `${account}A`;
+  await close('2027-01-04', 1000); await close('2027-01-05', 500, s, 5, 100); await close('2027-01-06', 500, s, 5, 100);
+  await outside('buy', 'trade', s, -50_000, { change: '5000000000', price: '100000000000' }, '2027-01-05T21:01:00Z');
+  expect((await lineStep(env, on('2027-01-06'))).note).toBeNull();
+  expect((await latestLine(db, account))!.points.map(p => p.cost_cents)).toEqual([0, 25, 0]);
+});
