@@ -70,8 +70,13 @@ How grades are stored:
 - A call gets a grade row each day until its horizon. A check gets one row, at the horizon: no screen shows how a check
   stands before that.
 - When a name has no price for a session, its grade waits for that price. A later day never stands in for it. The
-  sessions are those of the market calendar and of the whole universe's prices, not only of the names due. After 30
-  days without the price there is no grade, and the step names the name every evening until then.
+  sessions are those of the market calendar and of the whole universe's prices, not only of the names due. The step
+  names the name every evening until then.
+- A call or a check that still has no final grade after 30 days, because its prices never came, is let go. It counts in
+  the hit rate with the last grade it had, and as wrong when it never had one: a share that crashes is the likeliest to
+  lose its prices, and leaving it out would flatter the score. The Scorecard and the weekly report show how many there
+  were, beside the hit rate. They are the final grades with fewer days than the horizon. A name that was never in the
+  universe is not graded at all.
 - An order that ended part filled counts as executed, at its average fill price. When a split or a dividend changes past
   prices, the fill price moves by as much as the open of its day.
 - So a listed split in the middle of a call gives the grade there would have been without it. A fall that no listed split

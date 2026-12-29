@@ -1,0 +1,50 @@
+# The two runs that put questions to the real models: the red-team set (AGT-042) and the dry run (AGT-050). Started by hand
+# from the default branch, because each costs money: at most $0.25 and $1.00, which the runs themselves stop at. Every
+# company, figure and story in them is invented. The log and the artifact are public (ADR-013).
+name: agents live
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: What to ask the real models
+        required: true
+        type: choice
+        options: [red-team, dry-run]
+permissions:
+  contents: read
+concurrency:
+  group: agents-live
+  cancel-in-progress: false
+
+jobs:
+  ask:
+    if: github.ref_name == github.event.repository.default_branch
+    environment: pentad
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup
+      # The only step with the key.
+      - run: |
+          case "$RUN" in
+            red-team) node services/worker/test/agents/redteam/run.ts live ;;
+            dry-run) node services/worker/test/agents/dry-run.ts live ;;
+            *) exit 2 ;;
+          esac
+        env:
+          RUN: ${{ inputs.run }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # Also when a plant worked: the answers show how. They go into the repository by a pull request, for gate:redteam-recorded.
+      - if: ${{ !cancelled() && inputs.run == 'red-team' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: redteam-recorded
+          path: services/worker/test/agents/redteam/recorded.json
+          if-no-files-found: warn
+          retention-days: 14

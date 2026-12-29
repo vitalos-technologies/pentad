@@ -39,7 +39,7 @@ would flatter them. They are judged only on days after the run.
 | 2 | Sample | at least 60 final grades (extend to 12 weeks if short) |
 | 3 | Result | Pentad at or ahead of buy and hold after the cost model |
 | 4 | Drawdown | no worse than -10%, and no more than 2 points worse than buy and hold's |
-| 5 | Hit rate | 50% or better on final grades |
+| 5 | Hit rate | 50% or better on final grades; calls let go for want of prices count with their last grade, or as wrong (`docs/34-journal-and-scorecard.md` section 3) |
 | 6 | Discipline | zero orders outside the risk gate, zero duplicate orders, zero unexplained positions in the last 4 weeks |
 | 7 | Reliability | at least 95% of scheduled runs complete or degraded-with-results; no run failed twice in a row |
 | 8 | Spend | AI and data spend inside the budgets every week |
