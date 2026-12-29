@@ -34,9 +34,12 @@ where nothing is named, the Broker session chose it. Nothing here has been tried
 | While a holding that is trading has no working stop-loss, nothing new can be bought | at once (Planner) | mend first, then buy |
 | After that long without one, all trading stops. Short gaps add up; a stop-loss that has worked for ten minutes on end sets the sum back to zero | 10 minutes (already in the risk gate); adding up (Planner) | Alpaca may drop each stop-loss a moment after taking it |
 | A stop-loss counts as working only while Alpaca shows it as open, on the terms it was sent with and for all that is held | read every minute (Checker, Security) | an order can be changed at Alpaca |
+| A stop-loss of Pentad's own that was changed at Alpaca is cancelled and placed right at once; after that the Owner is told to cancel it himself | twice (Planner) | it does not protect as it should |
+| A share with a listed split is not bought | when it is within nine days, which always hold five sessions (Planner) | see below |
 | The same stop-loss that Alpaca turns down is sent again | after 1, 2 and 4 minutes, then every 5 | a readable journal, and still soon |
 | A confirmed order that turns out never to have reached Alpaca: the Owner is told, and only his tap sends it again | about a minute after | he believes it is on its way |
-| No stop-loss is placed for a share, and none is acted on, while a split may be under way (see below) | the number of shares changed without a reason on either list, or the price is more than a quarter below the last close (Security) | a stop at the price from before a split would sell everything |
+| No stop-loss is placed for a share, and none is acted on, while a split may be under way (see below) | the number of shares changed without a reason on either list, a split is listed and the shares have not followed, or the price is more than a quarter below the last close (Security) | a stop at the price from before a split would sell everything |
+| A stop-loss that rests at Alpaca is checked against the list of splits again | the last 15 minutes before each opening (Security) | a split may be listed after the stop was placed |
 | Pentad's own check of the price against the stop-loss, for when no stop is resting at Alpaca, does nothing without a fresh price | 15 minutes | it could only guess |
 | The account is compared with Pentad's records | every 15 minutes in US market hours; every hour outside them while a coin is held | already decided |
 | A difference that nothing explains is looked at again, and the second time all trading stops | 1 minute later | the first may be a fill that is still being written down |
@@ -56,6 +59,18 @@ crash of more than a quarter overnight looks the same until the list of splits h
   unprotected until the list can be read or the Owner sells in Alpaca's own app. That is the price of the rule.
 - **The list knows a split and the shares have not followed yet.** The same: a message at once, a stop to all trading after
   10 minutes, and the right stop-loss as soon as the number of shares fits.
+
+- **The number of shares has changed and no list says why.** Nothing is ever sold on a guess, also when the list is empty: a
+  message at once, and a stop to all trading after 10 minutes.
+
+**What Alpaca's documentation says** (read on 29 December 2026). In a forward split, sell stops that are good until
+cancelled are adjusted; in a reverse split such orders are cancelled; "other orders will not be adjusted". Pentad's stop-losses
+for shares are day orders, which the page does not name, so they are taken to be "other". It does not say when the number of
+shares changes or when the split is listed. The page on paper trading does not mention splits at all. Posts by Alpaca's
+staff on its forum, known here only from a search result because the pages could not be opened, say that **paper accounts do
+not process splits**, and that in real accounts it often takes a business day. If so, a split in the paper account ends in
+a stop to all trading that only the Owner can clear, by selling the holding in Alpaca's own app, and the paper result shows
+a loss that never happened.
 
 Three things the rule cannot do. A small split, such as 5-for-4 or 4-for-3, cannot be told from a bad day by its price; only the lists
 and the number of shares show it. If a split is on no list the evening before, the stop-loss resting at Alpaca still has the old
