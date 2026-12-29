@@ -7,7 +7,7 @@ import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { ProviderReference, inDollars } from '../src/providers/reference.ts';
 import type { Bar, PriceChange } from '../src/providers/types.ts';
-import { gaps, historiesDue, utcDays } from '../src/run/history.ts';
+import { gaps, historiesDue, notAdjusted, utcDays } from '../src/run/history.ts';
 import { changePct, isExcludedKind, listedName, selectCoins, selectShares, type Candidate, type CoinCandidate } from '../src/run/universe.ts';
 import { makeEnv } from './helpers.ts';
 
@@ -126,7 +126,7 @@ test('how much a rebuild changes', () => {
 
 // ---- history ----
 const held = (symbol: string, sessionDate: string, close: string, fetchedAt = '2026-12-24T21:30:00.000Z', source = 'sip'): Bar & { fetchedAt: string } => ({ symbol, sessionDate, open: close, high: close, low: close, close, volume: '1', source: source as Bar['source'], fetchedAt });
-const dividend = (symbol: string, exDate: string): PriceChange => ({ symbol, kind: 'cash_dividend', exDate });
+const dividend = (symbol: string, exDate: string): PriceChange => ({ symbol, kind: 'cash_dividend', exDate, factor: null });
 const SESSION = '2026-12-28';
 
 test('a name with nothing stored needs its history', () => { expect(historiesDue(['B', 'A'], [held('A', '2026-12-24', '10')], [], [], SESSION)).toEqual(['B']); });
@@ -142,6 +142,16 @@ test('a past close that changed needs the history, whatever the list of changes 
   expect(historiesDue(['A'], stored, [held('A', '2026-12-24', '10')], [], SESSION)).toEqual([]);
   expect(historiesDue(['A'], stored, [held('A', '2026-12-24', '9.95')], [], SESSION)).toEqual(['A']);
   expect(historiesDue(['A'], stored, [held('A', '2026-12-24', '9.95', undefined, 'iex')], [], SESSION)).toEqual([]);
+});
+
+test.each<[string, number | null, string[], boolean]>([
+  ['2-for-1, not adjusted', 2, ['100', '51'], true], ['2-for-1, adjusted', 2, ['50', '51'], false], ['2-for-1, adjusted, on a very bad day', 2, ['50', '36'], false],
+  ['1-for-50, not adjusted', 1 / 50, ['1', '49'], true], ['1-for-50, adjusted', 1 / 50, ['50', '49'], false], ['5% in shares: too small to tell', 1.05, ['100', '95'], false],
+  ['a dividend has no ratio', null, ['100', '50'], false], ['nothing before the ex-date', 2, ['', '50'], false],
+])('%s', (_, factor, [before, after], jump) => {
+  const bars = [...(before ? [held('A', '2026-12-24', before)] : []), held('A', '2026-12-28', after!), held('A', '2026-12-29', after!)];
+  expect(notAdjusted(bars, [{ symbol: 'A', kind: 'forward_split', exDate: '2026-12-28', factor }], '2026-12-29')).toEqual(jump ? ['A'] : []);
+  expect(notAdjusted(bars, [{ symbol: 'A', kind: 'forward_split', exDate: '2026-12-30', factor }], '2026-12-29')).toEqual([]); // still to come
 });
 
 test('a missing day in the middle or at the end is a gap; before the first bar is not', () => {
