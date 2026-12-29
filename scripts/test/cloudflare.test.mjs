@@ -396,7 +396,7 @@ test('a policy someone widened by hand is put back', async () => {
 });
 
 const HOST = 'pentad.someone.workers.dev';
-const unknown = async () => { throw Object.assign(new Error('x'), { code: 'ENOTFOUND' }); }; // no test asks for a name
+const unknown = async () => { throw Object.assign(new Error('x'), { code: 'ENOTFOUND' }); }, known = async () => ({ address: '192.0.2.1' }); // no test asks for a name
 const owner = { decision: 'allow', include: [{ email: { email: 'o' } }] };
 const token = { decision: 'non_identity', include: [{ service_token: { token_id: 't' } }] };
 const good = () => [
@@ -540,7 +540,7 @@ test('a deploy is prepared only past both locks, and Cloudflare is not asked bef
   fake.rows['d1/database'].forEach(d => { d.uuid = `uuid-${d.name}`; });
   fake.log.length = 0;
   const now = 'a'.repeat(40);
-  const ok = { line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher), lookup: unknown };
+  const ok = { line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher), lookup: known };
   for (const bad of [{ line: 'off' }, { newest: () => 'b'.repeat(40) }]) await assert.rejects(prepare('preview', { ...ok, ...bad }), /not deployed/);
   await assert.rejects(prepare('production', { ...ok, line: 'preview' }), /does not allow it here/);
   assert.deepEqual(fake.log, []);
@@ -560,7 +560,7 @@ const checkToken = async (setup, renew = true) => {
   const printed = [], real = console.log;
   console.log = t => printed.push(t);
   let error = null;
-  try { await check(client(ENV, fake.fetcher), { renew, lookup: unknown }); } catch (e) { error = e.message; } finally { console.log = real; }
+  try { await check(client(ENV, fake.fetcher), { renew, lookup: known }); } catch (e) { error = e.message; } finally { console.log = real; }
   return { error, printed: printed.join('\n'), log: fake.log, rows: fake.rows };
 };
 test('a deploy token that can do its work passes, and only our own two health tokens are renewed', async () => {
@@ -827,21 +827,22 @@ test('an own address counts once its name is known, and Access has to cover it b
   const uris = name => fake.rows['access/apps'].find(a => a.name === name).destinations.map(d => d.uri);
   assert.deepEqual([uris('pentad'), uris('pentad health')], [[HOST, `*-${HOST}`, 'pentad.vitalos.co.uk'], [`${HOST}/api/health`, 'pentad.vitalos.co.uk/api/health']]);
   assert.ok(!uris('pentad-preview').join().includes('vitalos'));
-  const cf = client(ENV, fake.fetcher), known = async () => ({ address: '192.0.2.1' }), closed = readConfig();
-  closed.env.production.workers_dev = false;
+  const cf = client(ENV, fake.fetcher), closed = readConfig(), open = readConfig();
+  assert.equal(closed.env.production.workers_dev, false);
+  open.env.production.workers_dev = true;
   const used = async (target, over) => (await addresses(cf, target, over)).used;
-  assert.deepEqual(await used('production', { lookup: unknown }), [HOST]);
-  assert.deepEqual(await used('production', { lookup: known }), [HOST, OWN.pentad]);
+  assert.deepEqual(await used('production', { lookup: unknown, config: open }), [HOST]);
+  assert.deepEqual(await used('production', { lookup: known, config: open }), [HOST, OWN.pentad]);
   assert.deepEqual(await used('production', { lookup: known, config: closed }), [OWN.pentad]);
   assert.deepEqual(await used('preview', { lookup: async () => assert.fail('preview has none') }), ['pentad-preview.someone.workers.dev']);
   await assert.rejects(used('production', { lookup: unknown, config: closed }), /pentad has no address/);
   await assert.rejects(used('production', { lookup: async () => { throw Object.assign(new Error('busy'), { code: 'EAI_AGAIN' }); } }), /could not tell whether/);
 
-  // As the account stands today, from before the own address: a deploy goes on until the name is known, and not a moment longer.
+  // An account from before the own address: a deploy goes on until the name is known, and not a moment longer.
   for (const a of fake.rows['access/apps']) a.destinations = a.destinations.filter(d => !d.uri.startsWith(OWN.pentad));
   fake.rows['d1/database'].forEach(d => { d.uuid = 'u'; });
   const now = 'a'.repeat(40), ok = { line: 'on', building: now, newest: () => now, connect: () => cf };
-  await prepare('production', { ...ok, lookup: unknown });
+  await prepare('production', { ...ok, lookup: unknown, config: open });
   await assert.rejects(prepare('production', { ...ok, lookup: known }), /does not cover exactly its addresses/);
   await go(fake); // and provision puts that right on the applications that are there
   await prepare('production', { ...ok, lookup: known });
