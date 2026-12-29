@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { ErrorBody, Health, Today } from '@pentad/shared/schemas';
+import { ErrorBody, Health, Menu, Portfolio, Position, Today } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, type Env } from '../src/env.ts';
 import { idempotent } from '../src/idempotency.ts';
 import worker, { app } from '../src/index.ts';
@@ -10,12 +10,17 @@ import { RULES } from '../../../scripts/secret_rules.mjs';
 
 beforeEach(() => { vi.restoreAllMocks(); serveKeys(); });
 
-const READS = { '/api/health': Health, '/api/today': Today };
+/** Every read: its route, an address that has an answer, and the shape of that answer. */
+const ROUTES = [
+  ['/api/health', '/api/health', Health], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu],
+  ['/api/portfolio', '/api/portfolio', Portfolio], ['/api/positions/:symbol', '/api/positions/MERI?range=1M', Position],
+] as const;
+const READS = ROUTES.map(([, path]) => path);
 
 test('API-004: every read has a schema here, and its answer matches it', async () => {
   const routes = app.routes.filter(r => r.method === 'GET' && r.path.startsWith('/api/')).map(r => r.path);
-  expect(routes.sort()).toEqual(Object.keys(READS).sort());
-  for (const [path, schema] of Object.entries(READS)) {
+  expect(routes.sort()).toEqual(ROUTES.map(([route]) => route).sort());
+  for (const [, path, schema] of ROUTES) {
     const body = schema.parse(await (await ask(path)).json());
     expect(body.mode).toBe('paper'); // API-003
     expect(Date.parse(body.as_of)).toBeGreaterThan(0);
@@ -34,9 +39,29 @@ test('Today is the mockup, in cents and basis points', async () => {
   ]);
 });
 
-test('with no real data yet, Today says so and never shows the sample', async () => {
-  for (const DATA_SOURCE of ['live', 'recorded'] as const) {
-    const res = await ask('/api/today', { env: makeEnv({ DATA_SOURCE }) });
+test('Portfolio and Position are the mockup, and the figures agree with each other', async () => {
+  const p = Portfolio.parse(await (await ask('/api/portfolio')).json());
+  expect([p.value_cents, p.invested_cents, p.cash_cents]).toEqual([10_242_000, 1_797_780, 8_444_220]);
+  expect(p.invested_cents + p.cash_cents).toBe(p.value_cents);
+  expect(p.holdings.reduce((sum, h) => sum + h.value_cents, 0)).toBe(p.invested_cents);
+  expect(p.mix).toEqual([{ symbol: 'MERI', pct: 44 }, { symbol: 'ORBT', pct: 32 }, { symbol: 'HELX', pct: 24 }]);
+  for (const h of p.holdings) {
+    const one = Position.parse(await (await ask(`/api/positions/${h.symbol}`)).json());
+    expect([one.value_cents, one.return_bps, one.series.range, one.series.prices.at(-1)]).toEqual([h.value_cents, h.return_bps, 'All', one.last_price]);
+  }
+});
+
+test('Position: a name that is not held is 404, and a range that does not exist is 400', async () => {
+  for (const [path, status] of [['/api/positions/NOVA', 404], ['/api/positions/nothing', 404], ['/api/positions/MERI?range=5Y', 400]] as const) {
+    const res = await ask(path);
+    expect(res.status).toBe(status);
+    ErrorBody.parse(await res.json());
+  }
+});
+
+test('with no real data yet, every screen says so and never shows the sample', async () => {
+  for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const path of READS.slice(1)) {
+    const res = await ask(path, { env: makeEnv({ DATA_SOURCE }) });
     expect(res.status).toBe(503);
     expect(ErrorBody.parse(await res.json()).error.code).toBe('no_data_yet');
   }
@@ -48,7 +73,7 @@ test('API-002: a read changes nothing', async () => {
     return Promise.all(results.map(async r => [r.name, await bindings.DB.prepare(`SELECT COUNT(*) AS n FROM "${r.name}"`).first('n')]));
   };
   const before = await count();
-  for (const path of Object.keys(READS)) await ask(path);
+  for (const path of READS) await ask(path);
   expect(await count()).toEqual(before);
 });
 
@@ -111,7 +136,7 @@ test('SEC-003, SEC-013: no answer or log holds a secret or anything shaped like 
   const env = makeEnv();
   const broken = makeEnv({ ASSETS: { fetch: () => { throw new Error(`failed with ${env.ANTHROPIC_API_KEY}`); } } as unknown as Fetcher });
   const texts = [];
-  for (const path of [...Object.keys(READS), '/', '/api/nothing']) for (const jwt of [undefined, null]) for (const e of [env, broken]) {
+  for (const path of [...READS, '/', '/api/nothing']) for (const jwt of [undefined, null]) for (const e of [env, broken]) {
     const res = await ask(path, { env: e, ...(jwt === null && { jwt }) });
     texts.push(await res.text(), JSON.stringify([...res.headers]));
   }
