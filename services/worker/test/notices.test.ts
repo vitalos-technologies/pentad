@@ -215,6 +215,16 @@ test('JRN-005: each change that went well is in the journal with what was asked,
   ]);
 });
 
+test('JRN-005: a reminder set and removed and a list read are in the journal, and what changed nothing is not', async () => {
+  await name('AAA', 'Alpha'); await earnings('AAA', '2099-01-12', 'amc', '2026-12-29T21:30:00.000Z'); await tell('unread-1', 'order_filled');
+  const from = (await DB.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM owner_actions').first<number>('n'))!, id = 'earnings:AAA:2099-01-12';
+  for (const method of ['POST', 'DELETE', 'DELETE']) expect((await send(`/api/reminders/${id}`, method)).status, method).toBe(200);
+  for (const time of [1, 2]) expect((await send('/api/notifications/read', 'POST')).status, String(time)).toBe(200);
+  expect((await DB.prepare('SELECT action, subject_kind AS kind, subject_id AS id FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all()).results).toEqual([
+    { action: 'reminder_set', kind: 'event', id }, { action: 'reminder_removed', kind: 'event', id }, { action: 'all_read', kind: 'notifications', id: null },
+  ]);
+});
+
 test('fifty alerts are enough', async () => {
   await name('AAA', 'Alpha Inc.'); await close('AAA', '10');
   const add = (k: number): ReturnType<typeof addAlert> => addAlert(DB, account, { symbol: 'AAA', direction: 'above', target: '11', frequency: 'once', push: true }, `many-${k}`, none, NOW);
