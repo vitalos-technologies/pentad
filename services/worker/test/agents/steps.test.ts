@@ -23,17 +23,17 @@ test('there are steps for the largest universe the settings allow, each with its
 
 test('names that no step reached are counted in the result, and the run is not whole', async () => {
   const run = await names('sa', BATCH + 2), steps = researchSteps(makeEnv({ DATA_SOURCE: 'recorded' }));
-  await steps[0]!.work(run, []);
-  expect(await steps.at(-2)!.work(run, [])).toMatchObject({ items: 2 * BATCH, dropped: 0 });
-  expect(await steps.at(-1)!.work(run, [])).toMatchObject({ items: 2 * BATCH, dropped: 4, note: `${2 * BATCH} of ${2 * BATCH + 4} researched; 2 names were not reached`, whole: false });
-  await steps.at(-2)!.work(run, []);
-  expect(await steps.at(-1)!.work(run, [])).toMatchObject({ items: 2 * BATCH + 4, dropped: 0, whole: true });
+  await steps[0]!.work(run, [], new Map());
+  expect(await steps.at(-2)!.work(run, [], new Map())).toMatchObject({ items: 2 * BATCH, dropped: 0 });
+  expect(await steps.at(-1)!.work(run, [], new Map())).toMatchObject({ items: 2 * BATCH, dropped: 4, note: `${2 * BATCH} of ${2 * BATCH + 4} researched; 2 names were not reached`, whole: false });
+  await steps.at(-2)!.work(run, [], new Map());
+  expect(await steps.at(-1)!.work(run, [], new Map())).toMatchObject({ items: 2 * BATCH + 4, dropped: 0, whole: true });
 });
 
 test('live data without a key: one step that says so, and no verdict', async () => {
   const run = await names('sb', 3), steps = researchSteps(makeEnv({ DATA_SOURCE: 'live', ANTHROPIC_API_KEY: '' }));
   expect(steps.map(s => s.name)).toEqual(['sheets', 'research']);
-  await steps[0]!.work(run, []);
-  expect(await steps[1]!.work(run, [])).toEqual({ items: 0, dropped: 3, costMicroUsd: 0, note: 'nobody was asked: there is no key for the model', whole: false });
+  await steps[0]!.work(run, [], new Map());
+  expect(await steps[1]!.work(run, [], new Map())).toEqual({ items: 0, dropped: 3, costMicroUsd: 0, note: 'nobody was asked: there is no key for the model', whole: false });
   expect(await env.DB.prepare("SELECT (SELECT COUNT(*) FROM verdicts WHERE run_id = 'sb') + (SELECT COUNT(*) FROM agent_calls WHERE run_id = 'sb') AS n").first('n')).toBe(0);
 });

@@ -98,7 +98,7 @@ export function validateManager(raw: string, sheet: ManagerSheet, rules: TextRul
 /** `answer` is null when there was no usable one: every held name then holds, nothing is bought, and the run is not whole. */
 export interface ManagerResult extends StepResult { answer: ManagerDecisions | null; whole: boolean }
 
-export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, run: Run, broker: Pick<Broker, 'account' | 'positions'>, deps: ResearchDeps): Promise<ManagerResult> {
+export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, run: Run, broker: Pick<Broker, 'account' | 'positions'>, getDeps: () => ResearchDeps): Promise<ManagerResult> {
   const db = env.DB, base = `${run.runId}:manager`, folder = `sheets/${run.londonDate}/${run.runId}/manager`;
   const result = (answer: ManagerDecisions | null, costMicroUsd: number, note: string | null): ManagerResult => ({
     answer, items: answer?.decisions.length ?? 0, dropped: answer?.refused.length ?? 0, costMicroUsd, note, whole: answer !== null,
@@ -141,6 +141,7 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, 
   await env.RAW.put(key, JSON.stringify(sheet), { httpMetadata: { contentType: 'application/json' } });
   await appendOnce(db, 'fact_sheets', { id: `${base}:${hash.slice(0, 12)}`, run_id: run.runId, symbol: '*', agent: 'manager', as_of: run.asOf, sheet_hash: hash, item_count: sheet.names.length, r2_key: key, created_at: new Date().toISOString() });
 
+  const deps = getDeps();
   const members = await db.prepare('SELECT DISTINCT symbol FROM candidates WHERE run_id = ?').bind(run.runId).all<{ symbol: string }>();
   const rules: TextRules = { ...deps.rules, tickers: new Set(members.results.map(m => m.symbol)) };
   const meter = new Meter(trading.budgets.AI_DAILY_BUDGET_USD, d1Ledger(db, run.londonDate), prices);

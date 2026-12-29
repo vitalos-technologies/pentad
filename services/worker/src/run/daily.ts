@@ -32,8 +32,19 @@ export interface DailyDeps {
   /** What is held at the broker. Null, or no source at all, means not known, which is never the same as none. */
   positions?: () => Promise<Held[] | null>;
   /** What comes after the collect steps, in order. `held` is empty when the positions are not known: the run is degraded then. */
-  thinking?: { name: string; work: (run: Run, held: string[]) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }[];
+  thinking?: ThinkingStep[];
   promptVersion?: string;
+}
+
+export interface ThinkingStep {
+  name: string;
+  /** `before` holds what earlier steps handed on, by name. A step that failed is not in it. */
+  work: (run: Run, held: string[], before: ReadonlyMap<string, unknown>) => Promise<StepResult & {
+    /** False when the run is degraded because of this step. */
+    whole?: boolean;
+    /** For the steps after it. Plain data: the Workflow keeps it, so a restart hands on the same. */
+    value?: unknown;
+  }>;
 }
 
 export interface Held { symbol: string; assetClass: AssetClass }
@@ -196,7 +207,11 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
 
     // From here on nothing is fetched. Every later step reads what was there at this moment and nothing after it.
     const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
-    for (const { name, work } of thinking) await stage(name, async () => { const { items, dropped, costMicroUsd, note, whole = true } = await work(run, heldNames); return { value: whole, items, dropped, note, costMicroUsd }; }, o => o.value);
+    const before = new Map<string, unknown>();
+    for (const { name, work } of thinking) {
+      const got = await stage(name, async () => { const { whole = true, value, ...row } = await work(run, heldNames, before); return { ...row, value: { whole, value } }; }, o => o.value.whole);
+      if (got) before.set(name, got.value);
+    }
 
     const status = problems.length ? 'degraded' : 'complete';
     await steps.do('finish', async () => {
