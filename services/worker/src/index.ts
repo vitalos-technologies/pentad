@@ -4,10 +4,14 @@ import { callerOf } from './access.ts';
 import { configProblems, type App } from './env.ts';
 import { idempotent, stopsTrading } from './idempotency.ts';
 import { fail } from './respond.ts';
+import { agents } from './routes/agents.ts';
+import { demoChanges } from './routes/demo-changes.ts';
 import { health } from './routes/health.ts';
 import { menu } from './routes/menu.ts';
+import { exportOrders, order, orders } from './routes/orders.ts';
 import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
+import { proposal, proposals } from './routes/proposals.ts';
 import { today } from './routes/today.ts';
 
 /** SEC-007: this site only. No inline script or style, nothing from anywhere else, and nobody may frame it. */
@@ -51,6 +55,13 @@ app.get('/api/today', today);
 app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio);
 app.get('/api/positions/:symbol', position);
+app.get('/api/agents', agents);
+app.get('/api/proposals', proposals);
+app.get('/api/proposals/:id', proposal);
+app.get('/api/orders', orders);
+app.get('/api/orders/export.csv', exportOrders);
+app.get('/api/orders/:id', order);
+app.route('/api', demoChanges);
 app.all('/api/*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 
 app.get('*', async c => {

@@ -9,7 +9,7 @@ branch: claude/pt03-engine
 title: pt03 Engine: rules of Phases 2 and 4
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T06:27Z
+updated: 2026-12-29T06:36Z
 prs: https://github.com/vitalos-technologies/pentad/pull/1 https://github.com/vitalos-technologies/pentad/pull/2
 ---
 
@@ -36,3 +36,4 @@ pt03 Engine: rules of Phases 2 and 4
 - 2026-12-29 05:59Z: Loss-day rule (ADR-016) drafted; must not merge before the Owner's own word
 - 2026-12-29 06:21Z: PRs 3, 5 and 7 merged; the loss-day rule (approved by the Owner) and the replay go up next
 - 2026-12-29 06:27Z: All packages/core areas merged or in review; started the Worker's evening-run steps (services/worker/src/pipeline)
+- 2026-12-29 06:36Z: Replay's coin look-ahead fixed (#11); pipeline: Technicals step up (#17), candidates step written

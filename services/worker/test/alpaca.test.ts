@@ -271,19 +271,13 @@ test('two different bars for one day in one answer: the second cannot be kept, a
   expect(await addHistory(DB, [bar('10', T(10)), bar('11', T(10))])).toEqual({ added: 1, lost: 1 });
 });
 
-test('a corrected story is a version of its own; until the table allows that, it is counted as lost and never silently', async () => {
+test('a corrected story is a version of its own, and the first one is read until the correction came', async () => {
   await addNews(DB, [story({ headline: 'Profit doubled' })]);
   const got = await addNews(DB, [story({ headline: 'Profit halved', updatedAt: T(11), fetchedAt: T(12), symbols: ['AAA'] })]);
   const read = async (hour: number): Promise<string[]> => (await newsAsOf(DB, ['AAA', 'BBB'], T(0), T(hour))).map(n => `${n.symbol} ${n.headline}`);
   expect(await read(11)).toEqual(['AAA Profit doubled', 'BBB Profit doubled']);
-  // Migration 0004 puts fetched_at into the key. From then on the first half of this is what must hold.
-  const table = await DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'news_items'").first<string>('sql');
-  if (/UNIQUE\s*\(provider,\s*provider_id,\s*fetched_at\)/.test(table!)) {
-    expect(got).toEqual({ added: 1, lost: 0 });
-    expect(await read(12)).toEqual(['AAA Profit halved']);
-  } else {
-    expect(got).toEqual({ added: 0, lost: 1 });
-  }
+  expect(got).toEqual({ added: 1, lost: 0 });
+  expect(await read(12)).toEqual(['AAA Profit halved']);
 });
 
 test('characters nobody sees are taken out, and a cut never leaves half a character', () => {
