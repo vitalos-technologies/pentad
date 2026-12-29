@@ -211,6 +211,14 @@ test('with ten devices, eight of them silent, three calls wait at most, a silent
   expect(called.slice(0, 2).sort()).toEqual([LAPTOP, PHONE].sort());
   expect(silent.map(d => called.filter(c => c === d).length)).toEqual(silent.map(() => 1));
 });
+test('a full round is shared out evenly, whichever device was heard last', async () => {
+  const then = (m: number): string => at(m, '2026-12-23T12:00:00.000Z');
+  for (const d of [PHONE, LAPTOP]) await device(d, { at: then(-600) });
+  await DB.prepare('UPDATE push_subscriptions SET last_ok_at = ? WHERE id = ?').bind(then(-1), PHONE).run();
+  await DB.batch(Array.from({ length: 45 }, (_, k) => DB.prepare("INSERT INTO notifications (id, account_id, kind, category, title, body, link, dedupe_key, created_at) VALUES (?1, ?2, 'order_filled', 'trades', ?1, 'A body.', '/orders', ?1, ?3)").bind(`even-${k}`, account, then(0))));
+  const s = service(); await sendPushes(env, then(1), s.transport);
+  expect([PHONE, LAPTOP].map(d => s.sent.filter(x => x[0] === d).length)).toEqual([20, 20]);
+});
 test('the cron of every minute sends, also when there is no broker', async () => {
   await device(PHONE); await tell('safety', 'Trading stopped', new Date(Date.now() - 1000).toISOString());
   const called: string[] = [];

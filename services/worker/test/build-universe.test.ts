@@ -287,6 +287,20 @@ test('one record in fifty without its industry is counted and stays, in "Other"'
   expect(await build(traded({}, many), '2026-12-29', undefined, three, byTrade)).toMatchObject({ outcome: 'saved', unread: [seed.stocks[0]] });
   expect(await DB.prepare('SELECT sector FROM universe_members WHERE symbol = ?').bind(seed.stocks[0]!).first('sector')).toBe('Other');
 });
+test('only the first ten of a group stop a rebuild: the eleventh without a price or an address is left out and named', async () => {
+  const many = { ...Object.fromEntries(seed.stocks.slice(0, 14).map((s, k) => [s, ['CA', 'CA', '7372', 100 + k, 1000 - k]])), SAP: RECORDS.SAP! } as typeof RECORDS, sizes = { us: 12, global: 1, crypto: 2 };
+  const make = (over: Record<string, (typeof RECORDS)[string]>): Promise<Built> => build(traded({}, { ...many, ...over }), '2026-12-29', undefined, sizes, { ...byTrade, unreadMaxPct: 50 });
+  expect(await make({})).toMatchObject({ outcome: 'saved', members: 15 });
+  const [tenth, eleventh] = [seed.stocks[9]!, seed.stocks[10]!], lost = (s: string): Record<string, (typeof RECORDS)[string]> => ({ [s]: ['', '', '7372', many[s]![3], many[s]![4]] });
+  expect(await make(lost(tenth))).toMatchObject({ outcome: 'refused', reason: `no company record for ${tenth}, among the first 10 of the list` });
+  expect(await make(lost(eleventh))).toMatchObject({ outcome: 'saved', unread: [eleventh] });
+});
+test('a coin that is listed and hardly traded has no usual day and does not count as one', async () => {
+  const all = traded(), assets = all['alpaca.assets']!;
+  const more = { ...all, 'alpaca.assets': async (url: URL) => { const got = await (await assets(url)).json<{ symbol: string }[]>(); return Response.json(url.searchParams.get('asset_class') === 'crypto' ? [...got, { ...got[0]!, symbol: 'SOL/USD', name: 'SOL/USD' }] : got); } } as Over;
+  expect(seed.coins).toContain('SOL/USD');
+  expect(await build(more, '2026-12-29', undefined, three, byTrade)).toMatchObject({ outcome: 'saved', coinDays: { usual: 2, of: seed.coins.length } });
+});
 test('a record we could not ask for stops the build; it never drops the company', async () => {
   await expect(build(traded({ 'sec.submissions': () => new Response('', { status: 503 }) }), '2026-12-29', undefined, three, byTrade)).rejects.toThrow('company records could not be read');
   await expect(build(traded({ 'sec.tickers': () => new Response('', { status: 503 }) }), '2026-12-29', undefined, three, byTrade)).rejects.toThrow("SEC's list of companies could not be read");
