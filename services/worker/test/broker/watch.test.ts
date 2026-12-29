@@ -271,6 +271,15 @@ test('an open buy is cancelled on a loss day and when the switch goes on', async
   }
 });
 
+test('RSK-025: on a loss day the open buy of a coin is cancelled as well', async () => {
+  const b = await bench('2026-12-29T23:05:00Z', { prices: { 'COIN/USD': [{ at: '2026-12-29T23:00:00Z', price: d('186') }] } }), { order } = await ordered(b, COIN);
+  await tick(b.desk, b.account);
+  expect((await states(order)).at(-1)).toBe('accepted:0');
+  await b.lossDay('2026-12-29');
+  await tick(b.desk, b.account);
+  expect([(await states(order)).at(-1), await notices(b)]).toMatchObject(['cancelled:0', [{ body: 'Cancelled: the daily loss limit was reached' }]]);
+});
+
 test('the loss check: just under the limit, a deposit is no gain, and no answer is not a pass', async () => {
   const dayOf = async (cashCents: bigint, happen: (b: Bench) => void = () => {}): Promise<[boolean, number]> => {
     const b = await bench(EVENING, { cashCents });

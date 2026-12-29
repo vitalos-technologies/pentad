@@ -15,7 +15,7 @@ Pentad runs unattended. This page is how it notices trouble, tells the Owner, an
 | Providers | a provider failing for two runs | line in the weekly report; needs-you issue after three |
 | Spend | AI cap reached; Cloudflare alert | line on the Daily run; needs-you issue if repeated |
 | Journal | manifest chain does not verify | safety push, kill switch on |
-| Backups | no export for 36 hours | needs-you issue |
+| Backups | no export for 36 hours, the last weekly look at one found a fault, or no such look for 15 days | needs-you issue |
 
 How it stands: `services/worker/src/ops/watchdog.ts` looks at every row on the five-minute cron, and at the whole
 journal once a night at 03:20 UTC. The every-minute cron looks whether the watchdog itself still runs. What stops trading does so
@@ -37,7 +37,7 @@ notices the day when nothing runs there. It reads production's `/api/health` and
 - the app gives no report for three minutes, or says that a setting is wrong;
 - the watchdog has not looked for an hour;
 - two evenings in a row had no run that ended with a result;
-- the comparison with the broker is bad, or there was no export for 36 hours;
+- the comparison with the broker is bad, or the backups are: no export for 36 hours, a fault found in the newest, or two weekly looks missed;
 - a provider or the AI budget is still bad a day after it turned bad, which is its third evening;
 - the deploy token ends within thirty days;
 - the look itself could not be made three times in a row, for example because that token is gone.
@@ -58,7 +58,10 @@ which only the Owner's Cloudflare account can open.
 
 ## 2. Backups and recovery
 
-- **OPS-010** · P8 · D1 is exported to R2 daily; the Phase 8 gate restores the latest export into a scratch database and verifies row counts and the journal chain.
+- **OPS-010** · P8 · D1 is exported to R2 daily; the Worker checks the newest export once a week; CI builds an export of every table up again at each change; and before the Phase 8 gate a person builds the real file up once, with its row counts and the journal chain (`docs/reports/restore-drill.md`, part A). The gate asks for the weekly check and for that line.
+  On Sundays, and every night after a fault until it holds again, the night's export job also looks at the file it has just made: whether it is whole, holds as many rows of each table as it
+  says, and has the last ten evenings' journal rows as their manifests name them. `/api/health` shows the result (`export_check`), and
+  the Owner is told of a fault. That look builds no database, so it does not stand in for the restore of the gate: `docs/80-runbook.md`.
 - **OPS-011** · P8 · The recovery order is documented and drilled: turn the kill switch on, restore the database, reconcile with the broker (the broker is the truth for positions and cash), verify the journal, turn the switch off.
 - **OPS-012** · P8 · A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code still runs (add before use, remove after).
 

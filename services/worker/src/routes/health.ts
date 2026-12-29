@@ -5,6 +5,7 @@ import { configProblems, secretNamesFor, type Env } from '../env.ts';
 import { stands, type Stands } from '../ops/watchdog.ts';
 import { SWITCHED_OFF } from '../providers/client.ts';
 import { lastEvenings, type Evening } from '../run/end.ts';
+import { lastExportCheck } from '../run/record.ts';
 import { unheardSince } from '../storage/push.ts';
 
 const PROVIDERS = ['alpaca', 'anthropic', 'coingecko', 'finnhub', 'fred', 'sec'];
@@ -20,13 +21,15 @@ export const healthWith = (check: Check) => async (c: Context<{ Bindings: Env }>
   for (const [name, set] of Object.entries(secrets)) if (!set && !NOT_NEEDED.has(name)) problems.push(`secret ${name} is missing`);
 
   const now = new Date().toISOString(), warnings: string[] = [];
+  let migration: string | null = null, lastRound: string | null = null, watched: Stands = { signals: {}, watchedAt: null, journal: null, lock: null }, exported: Health['export_check'] = null;
   let evenings: Evening[] = [];
-  let migration: string | null = null, lastRound: string | null = null, watched: Stands = { signals: {}, watchedAt: null, journal: null, lock: null };
   const providers: Record<string, string | null> = Object.fromEntries(PROVIDERS.map(p => [p, null]));
   try {
     migration = await env.DB.prepare('SELECT MAX(name) AS name FROM d1_migrations').first<string>('name');
     lastRound = await env.DB.prepare('SELECT MAX(good_at) AS at FROM broker_rounds').first<string>('at');
     watched = await stands(env.DB);
+    const looked = await lastExportCheck(env.DB);
+    exported = looked && { at: looked.at, ok: looked.ok };
     evenings = await lastEvenings(env.DB, 10);
     const unheard = await unheardSince(env.DB, now);
     if (unheard) warnings.push(`a safety notice of ${unheard} has reached no phone`);
@@ -46,7 +49,7 @@ export const healthWith = (check: Check) => async (c: Context<{ Bindings: Env }>
     as_of: now, mode: env.TRADING_MODE, sample: env.DATA_SOURCE === 'demo',
     ok: problems.length === 0 && migration !== null,
     build: env.BUILD, app_env: env.APP_ENV, data_source: env.DATA_SOURCE, broker: env.BROKER,
-    migration, secrets, providers, last_round_at: lastRound, broker_account: account, signals: watched.signals, watched_at: watched.watchedAt, journal: watched.journal, lock: watched.lock, evenings, warnings, problems,
+    migration, secrets, providers, last_round_at: lastRound, broker_account: account, signals: watched.signals, watched_at: watched.watchedAt, journal: watched.journal, lock: watched.lock, export_check: exported, evenings, warnings, problems,
   };
   return c.json(body, body.ok ? 200 : 503);
 };
