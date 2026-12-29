@@ -30,7 +30,7 @@ A provider named in `switched_off` in `config/providers.json` is not asked at al
 DAT-043 wait for as long as theirs is there. An evening without it is complete when nothing else is missing.
 
 - **DAT-005** · P1 · When a provider is down, the run continues with what it has: names without a fresh price are `stale` and cannot be bought; names without fresh news or facts carry forward; the Daily run screen lists what was missing.
-- **DAT-006** · P1 · Provider keys are Worker secrets; a key is never logged, never stored in D1 or R2, and never sent to the app.
+- **DAT-006** · P1 · Provider keys are Worker secrets; a key is never logged, never stored in D1 or R2, and never sent to the app. Nothing but a GET ever leaves for a data provider, and the one place that sends holds it: Alpaca's paper key gives prices and could place orders too.
 - **DAT-007** · P1 · Every parsed value is validated (type, range, unit, date) before storage; a row that fails is kept in R2 only and counted.
 
 ## 3. Alpaca market data

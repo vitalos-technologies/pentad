@@ -42,6 +42,8 @@ export interface GradingRules { bandBps: Record<AssetClass, bigint>; horizonSess
 export interface TradingRules {
   limits: RiskLimits;
   limitSanityBps: bigint;
+  /** SPLIT_PRICE_WIDTH_PCT: how near a price must lie to a listed split's price, or to the old one, to tell them apart (RSK-033). */
+  splitPriceWidthBps: bigint;
   sizing: SizingRules;
   signals: SignalRules;
   candidates: CandidateRules;
@@ -80,6 +82,7 @@ export function tradingRules(config: unknown): TradingRules {
       dailyLossLimitBps: percentToBps(risk.DAILY_LOSS_LIMIT_PCT),
     },
     limitSanityBps: percentToBps(risk.LIMIT_SANITY_PCT),
+    splitPriceWidthBps: percentToBps(part(config, 'splits').SPLIT_PRICE_WIDTH_PCT),
     sizing: {
       defaultWeightBps: percentToBps(sizing.DEFAULT_POSITION_PCT),
       minWeightBps: percentToBps(sizing.MIN_POSITION_PCT),
