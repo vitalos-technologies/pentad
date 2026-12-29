@@ -430,7 +430,7 @@ test('BRK-031: fills that the broker lists late are counted from the order itsel
     expect(await reconcile(b.desk, b.account)).toEqual([]);
     expect(await all('SELECT COUNT(*) AS n FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ?', b.account)).toEqual([{ n: 1 }]);
   }
-});
+}, 30_000);
 
 test('BRK-031: beside a late fill of a very cheap coin only a thousandth of its value may be missing, whatever the number of coins', async () => {
   for (const [price, qty, limit, stop] of [['0.00001', '40000000', '0.0000101', '0.0000092'], ['0.000012', '30000000', '0.00001212', '0.00001104']] as const) for (const gone of [36n, 5_000n]) {

@@ -155,7 +155,7 @@ test('a Resume whose proof runs out while it is being checked ends nothing', asy
   vi.useFakeTimers({ toFake: ['Date'], now: start });
   try {
     const ends = Switched.parse((await send('/switch', { state: 'on' }))[1]).switch.event!, proof = await own.sign(OrderChallenge.parse((await send('/switch/challenge', { ends }))[1]).challenge);
-    vi.spyOn(raw, 'get').mockImplementation((async (key: string) => { const object = await get(key); vi.setSystemTime(start + 5 * 60_000 + 1); return object; }) as typeof raw.get);
+    vi.spyOn(raw, 'get').mockImplementation((async (key: string) => { const object = await get(key); vi.setSystemTime(start + 5 * 60_000 + 1); return object; }));
     expect(code(await send('/switch', { state: 'off', ends, proof }))).toEqual([409, 'proof_needed']);
     expect((await switchState(db, b.account)).on).toBe(true);
   } finally { vi.useRealTimers(); }
