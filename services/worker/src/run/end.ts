@@ -59,9 +59,9 @@ async function newestSeal(db: D1Database): Promise<string> {
   return last ? `. Journal seal of ${ukDay(`${last.day}T12:00:00Z`)}: ${last.hash.slice(0, 12)}` : '';
 }
 
-/** Whether this account ever had a broker: an order, or a run that read what is held. */
+/** Whether this account ever had a broker: an order, a run that read what is held, or what the account was worth, which a broker's first round writes down. */
 export const hadBroker = async (db: D1Database, accountId: string, runs: string): Promise<boolean> =>
-  (await db.prepare("SELECT EXISTS (SELECT 1 FROM orders WHERE account_id = ?1) OR EXISTS (SELECT 1 FROM job_runs WHERE run_id >= ?2 AND run_id < ?2 || '~' AND step = 'positions' AND ok = 1 AND note IS NULL) AS had").bind(accountId, runs).first<number>('had')) === 1;
+  (await db.prepare("SELECT EXISTS (SELECT 1 FROM orders WHERE account_id = ?1) OR EXISTS (SELECT 1 FROM equity_snapshots WHERE account_id = ?1) OR EXISTS (SELECT 1 FROM job_runs WHERE run_id >= ?2 AND run_id < ?2 || '~' AND step = 'positions' AND ok = 1 AND note IS NULL) AS had").bind(accountId, runs).first<number>('had')) === 1;
 
 /** Tells once of a day whose run did not start. Its record stays open: a run that is started by hand after it ends as it ends. */
 export async function tellMissed(db: D1Database, londonDate: string, body: string, at: string): Promise<void> {

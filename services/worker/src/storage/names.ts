@@ -13,7 +13,3 @@ export async function coveredOf(db: D1Database, symbols: readonly string[]): Pro
   const { results } = await db.prepare('SELECT DISTINCT symbol FROM universe_members WHERE valid_to IS NULL AND symbol IN (SELECT value FROM json_each(?))').bind(JSON.stringify(symbols)).all<{ symbol: string }>();
   return new Set(results.map(r => r.symbol));
 }
-
-/** How a name that is in force trades, as Alpaca listed it when the list was built. Null for one that is not in it. */
-export const tradingTerms = (db: D1Database, symbol: string): Promise<{ assetClass: 'us_equity' | 'crypto'; fractionable: number; qtyStep: string; priceStep: string | null } | null> =>
-  db.prepare('SELECT asset_class AS assetClass, fractionable, qty_step AS qtyStep, price_step AS priceStep FROM universe_members WHERE symbol = ? AND valid_to IS NULL ORDER BY rowid DESC LIMIT 1').bind(symbol).first();
