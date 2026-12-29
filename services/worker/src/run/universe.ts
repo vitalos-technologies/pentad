@@ -2,7 +2,7 @@
 // the members and everyone left out, with the reason, go out.
 import { properName } from '../providers/check.ts';
 
-/** What the largest is: a company's market value, or the dollars traded in it in the last 30 days (ADR-019). */
+/** What the largest is: a company's market value, or the dollars traded in it on a usual day (ADR-019). */
 export type RankBy = 'market_value' | 'dollars_traded';
 
 export interface Candidate {
@@ -14,7 +14,7 @@ export interface Candidate {
   fractionable: boolean;
   /** Null when the company's profile could not be had. */
   company: { name: string | null; country: string; sector: string; marketCapUsd: number | null; /** SEC's id: the same for all share classes of one company. */ companyId?: string } | null;
-  /** Dollars traded in the last 30 days: decides between two share classes of one company, and the rank when that is what ranks. */
+  /** Dollars traded on a usual day: decides between two share classes of one company, and the rank when that is what ranks. */
   dollarVolume: number;
 }
 /** A company Alpaca's list gave no plain name for, and what is shown in its place. The company stays. */
@@ -54,7 +54,7 @@ export function selectShares(candidates: readonly Candidate[], sizes: { us: numb
     if (isExcludedKind(c.assetName)) { no('not a common share'); continue; }
     if (!c.company) { no('no company profile'); continue; }
     const size = rankBy === 'market_value' ? c.company.marketCapUsd : c.dollarVolume || null;
-    if (size === null) { no(rankBy === 'market_value' ? 'market value not known in dollars' : 'not traded in the last 30 days'); continue; }
+    if (size === null) { no(rankBy === 'market_value' ? 'market value not known in dollars' : 'not traded on most of the last 30 days'); continue; }
     // Alpaca's name first: Finnhub's data is not to reach the model, and a name is on every sheet.
     const listed = listedName(c.assetName), name = listed ?? c.company.name ?? c.symbol;
     const nameSource: NameSource = listed ? 'alpaca' : c.company.name ? 'finnhub' : 'symbol';
@@ -84,7 +84,7 @@ export function selectCoins(candidates: readonly CoinCandidate[], size: number, 
     const reason = excluded.includes(c.symbol) || /\bwrapped\b|\bstaked\b|\b(usd|dollar) coin\b|stablecoin/i.test(c.name) ? 'a stablecoin or a wrapped coin'
       : !c.symbol.endsWith('/USD') ? 'not traded against the dollar'
       : !c.tradable ? 'not tradable'
-      : size === null ? (rankBy === 'market_value' ? 'market value not known' : 'not traded in the last 30 days')
+      : size === null ? (rankBy === 'market_value' ? 'market value not known' : 'not traded on most of the last 30 days')
       : !c.priced ? 'no current price history' : null;
     if (reason) dropped.push({ symbol: c.symbol, reason });
     else kept.push({ size: size!, member: { symbol: c.symbol, name: c.name, group: 'crypto', sector: 'Crypto', country: null, exchange: 'CRYPTO', marketCapUsd: c.marketCapUsd, qtyStep: c.qtyStep, priceStep: c.priceStep, nameSource: c.name === c.symbol.slice(0, c.symbol.indexOf('/')) ? 'symbol' : 'alpaca' } });

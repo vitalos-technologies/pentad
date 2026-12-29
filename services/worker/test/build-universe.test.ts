@@ -172,7 +172,7 @@ const traded = (over: Over = {}, records = RECORDS): Over => market({
     return Response.json({ sic: r[2], addresses: { business: { stateOrCountry: r[0], stateOrCountryDescription: r[1] } }, filings: { recent: {} } });
   },
   'alpaca.stock_bars': () => Response.json({ bars: Object.fromEntries(Object.entries(records).map(([s, r]) => [s, [{ t: '2026-12-24T05:00:00Z', o: 1, h: 1, l: 1, c: 1, v: r[4] }, { t: '2026-12-28T05:00:00Z', o: 1, h: 1, l: 1, c: 1, v: r[4] }]])), next_page_token: null }),
-  // On the last day more of Bitcoin is traded; over the thirty days more of Ether.
+  // On the last day more of Bitcoin is traded; on a usual day of the thirty more of Ether.
   'alpaca.coin_bars': () => Response.json({ bars: { 'BTC/USD': [{ t: '2026-12-28T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 10 }], 'ETH/USD': [{ t: '2026-12-20T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 9 }, { t: '2026-12-28T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 9 }] }, next_page_token: null }),
   'finnhub.profile': () => { throw new Error('Finnhub is switched off'); }, 'coingecko.markets': () => { throw new Error('CoinGecko is switched off'); }, 'coingecko.rates': () => { throw new Error('CoinGecko is switched off'); },
   ...over,
@@ -206,7 +206,7 @@ test('a name that was not traded, or that SEC has no record or no address of, is
   const all = traded({}, records), tickers = all['sec.tickers']!;
   const got = await build({ ...all, 'sec.tickers': async url => Response.json(Object.fromEntries(Object.entries(await (await tickers(url)).json<Record<string, { ticker: string }>>()).filter(([, t]) => t.ticker !== 'SAP'))) }, '2026-12-29', undefined, { us: 2, global: 1, crypto: 2 }, { ...byTrade, unreadMaxPct: 50 });
   expect(got).toMatchObject({ outcome: 'saved', unread: ['AAPL', 'SAP'] });
-  expect(Object.fromEntries(got.dropped.map(d => [d.symbol, d.reason]))).toMatchObject({ JPM: 'not traded in the last 30 days', AAPL: 'no company profile', SAP: 'no company profile' });
+  expect(Object.fromEntries(got.dropped.map(d => [d.symbol, d.reason]))).toMatchObject({ JPM: 'not traded on most of the last 30 days', AAPL: 'no company profile', SAP: 'no company profile' });
 });
 test('SEC gives a foreign address in one of two ways, and both are read', async () => {
   // The two kinds as pt04 found them in real records: the older fields, or the newer ones with the older empty.
@@ -216,22 +216,28 @@ test('SEC gives a foreign address in one of two ways, and both are read', async 
   expect([await seen(older), await seen(newer), await seen({ ...newer, stateOrCountry: null, stateOrCountryDescription: null })]).toEqual(['Netherlands', 'Taiwan', 'Taiwan']);
   expect([await seen({ stateOrCountry: 'CA', stateOrCountryDescription: 'CA', country: null }), await seen({ ...newer, country: 'United States', countryCode: 'X1' }), await seen({ ...newer, country: null })]).toEqual(['US', 'US', undefined]);
 });
-test('a company that may belong in the list and has no address stops the build, however few there are', async () => {
-  const records = { ...RECORDS, MSFT: ['', '', '7372', 12, 300] } as typeof RECORDS;
-  expect(await build(traded({}, records), '2026-12-29', undefined, three, { ...byTrade, unreadMaxPct: 50 })).toMatchObject({ outcome: 'refused', reason: "SEC's record of a company that may belong in the list could not be read: MSFT" });
-  expect(await rows()).toEqual([]);
-});
 test('companies without a price are counted, and too many of them stop the build', async () => {
   const all = traded(), bars = all['alpaca.stock_bars']!;
   const without = { ...all, 'alpaca.stock_bars': async (url: URL) => { const got = await (await bars(url)).json<{ bars: Record<string, unknown> }>(); delete got.bars.MSFT; return Response.json(got); } } as Over;
-  expect(await build(without, '2026-12-29', undefined, { us: 2, global: 1, crypto: 2 }, byTrade)).toMatchObject({ outcome: 'refused', reason: '1 of 7 companies had no price in 30 days', unpriced: ['MSFT'] });
+  expect(await build(without, '2026-12-29', undefined, { us: 2, global: 1, crypto: 2 }, byTrade)).toMatchObject({ outcome: 'refused', reason: '1 of 7 companies had no usual price in the last 30 days', unpriced: ['MSFT'] });
   expect(await build(without, '2026-12-29', undefined, { us: 2, global: 1, crypto: 2 }, { ...byTrade, unreadMaxPct: 50 })).toMatchObject({ outcome: 'saved', unpriced: ['MSFT'] });
 });
-test('one very large day is not a usual one, and the day of the build itself is not asked for', async () => {
-  const asked: URL[] = [], all = traded(), day = (d: string, v: number): object => ({ t: `${d}T05:00:00Z`, o: 1, h: 1, l: 1, c: 1, v });
-  const over = { ...all, 'alpaca.stock_bars': (url: URL) => { asked.push(url); return Response.json({ next_page_token: null, bars: Object.fromEntries(Object.keys(RECORDS).map(s => [s, s === 'AAPL' ? [day('2026-11-30', 500)] : [day('2026-12-23', 300), day('2026-12-24', 300), day('2026-12-28', s === 'MSFT' ? 301 : 300)]])) }); } } as Over;
-  await build(over, '2026-12-29', undefined, three, byTrade);
-  expect((await rows()).filter(r => r.grp === 'us').map(r => r.symbol)).toEqual(['MSFT', 'GOOGL', 'JPM']);
+test('when one of the first ten in force has no price the rebuild stops, however few there are', async () => {
+  await build(traded(), '2026-12-29', undefined, three, byTrade);
+  const all = traded(), bars = all['alpaca.stock_bars']!;
+  const without = (symbol: string): Over => ({ ...all, 'alpaca.stock_bars': async url => { const got = await (await bars(url)).json<{ bars: Record<string, unknown> }>(); return Response.json({ ...got, bars: Object.fromEntries(Object.entries(got.bars).filter(([s]) => s !== symbol)) }); } });
+  const more = { ...byTrade, unreadMaxPct: 50 };
+  expect(await build(without('MSFT'), '2026-12-29', undefined, three, more)).toMatchObject({ outcome: 'refused', reason: 'no price for MSFT, among the first 10 of the list' });
+  expect(await build({ ...all, 'alpaca.coin_bars': () => Response.json({ bars: { 'ETH/USD': [{ t: '2026-12-28T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 9 }] }, next_page_token: null }) }, '2026-12-29', undefined, { ...three, crypto: 1 }, more)).toMatchObject({ outcome: 'refused', reason: 'no price for BTC/USD, among the first 10 of the list' });
+  expect(await build(without('SAP'), '2026-12-29', undefined, three, more)).toMatchObject({ outcome: 'saved', unpriced: ['SAP'] }); // it is not in the list
+});
+test('a usual day is the middle one: a huge day puts nobody first, few days are not enough, and the day of the build is not asked for', async () => {
+  const asked: URL[] = [], all = traded(), week = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28'];
+  const traded5: Record<string, number[]> = { MSFT: [30, 30, 31, 32, 32], JPM: [1, 1, 20, 9000, 9000], GOOGL: [10, 10, 25, 26, 26], AAPL: [99_999] };
+  const over = { ...all, 'alpaca.stock_bars': (url: URL) => { asked.push(url); return Response.json({ next_page_token: null, bars: Object.fromEntries(Object.keys(RECORDS).map(s => [s, (traded5[s] ?? [5, 5, 5, 5, 5]).map((v, k) => ({ t: `${week[k]!}T05:00:00Z`, o: 1, h: 1, l: 1, c: 1, v }))])) }); } } as Over;
+  const got = await build(over, '2026-12-29', undefined, three, { ...byTrade, unreadMaxPct: 50 });
+  expect((await rows()).filter(r => r.grp === 'us').map(r => r.symbol)).toEqual(['MSFT', 'GOOGL', 'JPM']); // by the sum or the average JPM is first
+  expect(got.unpriced).toEqual(['AAPL']);
   expect([...new Set(asked.map(u => `${u.searchParams.get('start')} ${u.searchParams.get('end')}`))]).toEqual(['2026-11-29 2026-12-28']);
 });
 test('a build stops when SEC\u2019s records can no longer be read, whichever part has changed, and says how many', async () => {

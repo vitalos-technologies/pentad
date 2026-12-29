@@ -10,14 +10,15 @@ values and the currency rates from CoinGecko. Without them there is no universe,
 
 - `switched_off` in `config/providers.json` names the providers that are not asked at all, with a key or without one. A missing
   key alone switches nothing off: that stays a fault.
-- `RANK_BY` in `config/trading.json` says what ranks the names. `dollars_traded` is close times volume, added up over
-  the last 30 days, from Alpaca, for shares and coins alike. `market_value` is the rule of ENG-001.
+- `RANK_BY` in `config/trading.json` says what ranks the names. `dollars_traded` is close times volume on a usual day:
+  the median over the market's days in the last 30, from Alpaca, for shares and coins alike. It is the median and not the average,
+  because one huge day must not put a name first. `market_value` is the rule of ENG-001.
 - The pool stays the Owner's list in `config/universe.seed.json`. The country and the sector come from SEC's record of the
   company: its business address, and its industry code grouped as in `config/sectors.json`. The market value is left empty.
 - The build counts the companies whose record gives no address or no industry, in its `job_runs` row. Above 3 in 100 it stops with
   that as its reason, and the list in force stays: a format that changed must not empty the list quietly.
-  The same goes for companies without a price in 30 days. It also stops when a company it can't place in a group is traded enough to
-  belong in one. The row names all of them, and those Alpaca doesn't list.
+  The same goes for companies without a price on most of the last 30 days. Fewer are left out, and the row names each of them,
+  and those Alpaca doesn't list. When one of the first ten of a group in force has no price, it stops as well.
 - Two share classes are one company when SEC gives them one id (ENG-002).
 - A version made this way ends in `-traded`, so every run, row and export that names it says how it was ranked. Discover says it
   in words, and CoinGecko is not credited for a list it did not rank.
