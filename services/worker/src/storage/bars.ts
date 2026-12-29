@@ -25,6 +25,7 @@ export interface StoredBar { symbol: string; sessionDate: string; open: string; 
 
 /**
  * Each session's newest bar among those fetched at or before `asOf`, from `from` to `to`, by symbol and then by day.
+ * A coin's bar for the day still running can be among them: ask with `to` at the last complete UTC day.
  * A name's 500 sessions are about 100 KB, so ask for the names in groups.
  */
 export async function barsAsOf(db: D1Database, symbols: readonly string[], from: string, to: string, asOf: string): Promise<StoredBar[]> {

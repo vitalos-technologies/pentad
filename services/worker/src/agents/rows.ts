@@ -2,8 +2,8 @@
 import type { AssetClass } from '@pentad/core/indicators';
 import { instant } from '../storage/asof.ts';
 import { newsAsOf } from '../storage/news.ts';
-import type { CoinRow, EarningsRow, FilingRow, NameRows, RecsRow } from './build.ts';
-import type { FactRow } from './facts.ts';
+import { coinFiguresAsOf, factsAsOf, filingsAsOf, nextEarningsAsOf, recommendationsAsOf } from '../storage/company.ts';
+import type { NameRows } from './build.ts';
 
 export interface ResearchName { symbol: string; name: string; assetClass: AssetClass; marketCapUsd: number | null }
 
@@ -20,21 +20,27 @@ const DAY = 86_400_000;
 const before = (asOf: string, days: number): string => new Date(Date.parse(asOf) - days * DAY).toISOString();
 
 export async function rowsAsOf(db: D1Database, names: readonly ResearchName[], asOf: string): Promise<NameRows[]> {
-  const at = instant(asOf), symbols = JSON.stringify(names.map(n => n.symbol));
-  const read = async <T>(sql: string, ...more: string[]): Promise<(T & { symbol: string })[]> =>
-    (await db.prepare(sql).bind(symbols, at, ...more).all<T & { symbol: string }>()).results;
-  const known = 'symbol IN (SELECT value FROM json_each(?1)) AND fetched_at <= ?2';
-  const [news, facts, filings, earnings, recs, coin] = await Promise.all([
-    newsAsOf(db, names.map(n => n.symbol), before(at, 30), at),
-    read<FactRow>(`SELECT symbol, fact_key, unit, value, period_start, period_end, form, filed_at, fetched_at FROM company_facts WHERE ${known} AND period_end >= ?3`, before(at, 1100).slice(0, 10)),
-    read<FilingRow>(`SELECT symbol, form, filed_at, title, accession, fetched_at FROM sec_filings WHERE ${known} AND fetched_at >= ?3`, before(at, 8)),
-    read<EarningsRow>(`SELECT symbol, event_date, eps_estimate, eps_actual, fetched_at FROM earnings_events WHERE ${known} AND event_date >= ?3`, before(at, 460).slice(0, 10)),
-    read<RecsRow>(`SELECT symbol, period, strong_buy, buy, hold, sell, strong_sell, fetched_at FROM analyst_recs WHERE ${known} AND period >= ?3`, before(at, 100).slice(0, 10)),
-    read<CoinRow>(`SELECT symbol, market_cap_usd, circulating_supply, change_7d_pct, change_30d_pct, fetched_at FROM coin_stats WHERE ${known} AND fetched_at >= ?3`, before(at, 3)),
+  const at = instant(asOf), symbols = names.map(n => n.symbol);
+  const [news, facts, filings, earnings, recs, coins] = await Promise.all([
+    newsAsOf(db, symbols, before(at, 30), at), Promise.all(names.map(n => (n.assetClass === 'crypto' ? Promise.resolve([]) : factsAsOf(db, n.symbol, at)))), filingsAsOf(db, symbols, before(at, 14), at),
+    nextEarningsAsOf(db, symbols, at.slice(0, 10), at), recommendationsAsOf(db, symbols, at), coinFiguresAsOf(db, symbols, at),
   ]);
   const of = <T extends { symbol: string }>(rows: readonly T[], symbol: string): T[] => rows.filter(r => r.symbol === symbol);
-  return names.map(n => ({
-    symbol: n.symbol, name: n.name, asset_class: n.assetClass, facts: of(facts, n.symbol), filings: of(filings, n.symbol), earnings: of(earnings, n.symbol), recs: of(recs, n.symbol), coin: of(coin, n.symbol),
-    news: of(news, n.symbol).map(r => ({ provider: r.provider, kind: r.kind, headline: r.headline, summary: r.summary, source: r.source, published_at: r.publishedAt, headline_key: r.headlineKey, fetched_at: r.fetchedAt })),
-  }));
+  return names.map(({ symbol, name, assetClass }, i) => {
+    const known = facts[i]!, reported = known.filter(f => f.key === 'eps_reported');
+    return {
+      symbol, name, asset_class: assetClass,
+      facts: known.filter(f => f.taxonomy !== 'finnhub').map(f => ({ fact_key: f.key, unit: f.unit, value: f.value, period_start: f.periodStart, period_end: f.periodEnd, form: f.form, filed_at: f.filedAt, fetched_at: f.fetchedAt })),
+      surprises: reported.map(r => {
+        const expected = known.find(f => f.key === 'eps_expected' && f.periodEnd === r.periodEnd && f.unit === r.unit);
+        return { period_end: r.periodEnd, eps_actual: r.value, eps_estimate: expected?.value ?? null, fetched_at: r.fetchedAt };
+      }),
+      filings: of(filings, symbol).map(f => ({ form: f.form, filed_at: f.filedAt, title: null, accession: f.accession, fetched_at: f.fetchedAt })),
+      earnings: of(earnings, symbol).map(e => ({ event_date: e.date, eps_actual: e.epsActual, fetched_at: e.fetchedAt })),
+      recs: of(recs, symbol).map(r => ({ period: r.period, strong_buy: r.strongBuy, buy: r.buy, hold: r.hold, sell: r.sell, strong_sell: r.strongSell, fetched_at: r.fetchedAt })),
+      coin: of(coins, symbol).map(c => ({ market_cap_usd: c.marketCapUsd, circulating_supply: c.supply, change_7d_pct: c.change7d, change_30d_pct: c.change30d, fetched_at: c.fetchedAt })),
+      // `newsAsOf` gives the newest version of each story, so its row id stands for the story.
+      news: of(news, symbol).map(n => ({ provider: n.provider, provider_id: n.id, kind: n.kind, headline: n.headline, summary: n.summary, source: n.source, published_at: n.publishedAt, headline_key: n.headlineKey, fetched_at: n.fetchedAt })),
+    };
+  });
 }

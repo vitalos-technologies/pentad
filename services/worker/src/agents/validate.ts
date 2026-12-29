@@ -1,13 +1,13 @@
 // The validators (docs/31-agents.md section 5). Pure: text in, verdict out. A failure drops the whole answer; nothing here
 // repairs, trims or explains anything back to the model (AGT-023).
 import type { z } from 'zod';
-import { ATTRIBUTED, measures, sameDate, scan, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
+import { ATTRIBUTED, measures, sameDate, scan, sentences, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
 import { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
-import type { FactSheet, SheetItem } from './sheet.ts';
+import { FROM_HEADLINES, type FactSheet, type SheetItem } from './sheet.ts';
 
 export type RejectReason =
   | 'not valid JSON' | 'does not match the schema' | 'cites an item that is not on the sheet' | 'labels are not one per item'
-  | 'not plain text' | 'control word' | 'figure not on the sheet' | 'date not on the sheet' | 'another ticker' | 'banned word' | 'tells the reader what to do';
+  | 'not plain text' | 'control word' | 'figure not on the sheet' | 'claim not on the sheet' | 'date not on the sheet' | 'another ticker' | 'banned word' | 'tells the reader what to do';
 export type Validated<T> = { ok: true; answer: T } | { ok: false; reason: RejectReason; /** For the journal, never for a log or the model. */ detail: string };
 
 export interface TextRules {
@@ -46,7 +46,7 @@ const isNews = (i: SheetItem): i is Extract<SheetItem, { headline: string }> => 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function plainText(text: string): Failure {
-  const bad = /[\p{C}\p{Zl}\p{Zp}\p{So}<>{}[\]`|\\*_#~^@]/u.exec(text);
+  const bad = /[\p{C}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}\p{So}<>{}[\]`|\\*_#~^@]/u.exec(text);
   // Any word with a dot or a slash inside it could be a link, whatever its ending. "U.S." is not one.
   const link = /\/|[\p{L}\p{N}_-]*\p{L}\.[\p{L}\p{N}]\S*|\p{N}\.\p{L}\S*|www|https?/iu.exec(text.replace(/(?<![\p{L}.])(?:[A-Z]\.)+[A-Z]?(?![\p{L}])/gu, ' '));
   if (link) return { reason: 'not plain text', detail: link[0] };
@@ -135,12 +135,32 @@ function figuresAndDates(text: string, sheet: FactSheet, cited: readonly SheetIt
   const dates: DateMention[] = scanAll([sheet.as_of, ...sheet.items.flatMap(i => [...allText(i), isNews(i) ? i.published : i.date])]).flatMap(s => s.dates);
   for (const d of said.dates) if (!dates.some(on => sameDate(d, on))) return { reason: 'date not on the sheet', detail: d.text };
 
-  const sources = cited.map((i): Source => ({ values: scanAll(free(i)), labels: scanAll(context(i)), subject: measures(isNews(i) || i.kind === 'check' ? free(i).join(' ') : i.label), isNews: isNews(i) }));
+  const sources = cited.map((i): Source => ({ values: scanAll(free(i)), labels: scanAll(context(i)), subject: measures(isNews(i) || i.kind === 'check' ? free(i).join(' ') : i.label), isNews: isNews(i), counted: i.source === FROM_HEADLINES }));
   const [bad] = unsupported(said.figures, sources, newsNeedsSource);
   if (bad) return { reason: 'figure not on the sheet', detail: bad.text };
   for (const w of said.words) {
-    const found = sources.some(s => (!s.isNews || !newsNeedsSource || ATTRIBUTED.test(w.sentence)) && [...s.values, ...s.labels].some(v => v.words.some(on => on.word === w.word)));
+    const found = sources.some(s => (!s.isNews || !newsNeedsSource || ATTRIBUTED.test(w.sentence)) && [...s.values, ...s.labels].some(v => v.words.some(on => on.word === w.word && (s.isNews || !ATTRIBUTED.test(on.sentence) || ATTRIBUTED.test(w.sentence)))));
     if (!found) return { reason: 'figure not on the sheet', detail: w.word };
+  }
+  return null;
+}
+
+/** "Analysts raised the price target" has no figure in it, and is still a claim about somebody. */
+const CLAIMS: [RegExp, RegExp][] = [
+  [/\banalysts?\b/i, /\banalyst/i], [/\bbrok(?:ers?|erages?)\b/i, /\bbroker/i], [/\b(?:price|their|its|raised|raise|lowered|lower|cut|lifted) targets?\b/i, /\btargets?\b/i],
+  [/\bupgrad(?:e|es|ed)\b/i, /\bupgrad/i], [/\bdowngrad(?:e|es|ed)\b/i, /\bdowngrad/i],
+];
+/** Each such claim needs a cited item that speaks of the same thing. When that item is news, the sentence says so. */
+function analystClaims(text: string, cited: readonly SheetItem[], newsNeedsSource: boolean): Failure {
+  for (const sentence of sentences(text)) for (const [claim, on] of CLAIMS) {
+    const m = claim.exec(sentence);
+    if (!m) continue;
+    const found = cited.some(i => {
+      const said = sentences(allText(i).join('. ')).filter(s => on.test(s));
+      const fromNews = isNews(i) || i.source === FROM_HEADLINES ? newsNeedsSource : said.length > 0 && said.every(s => ATTRIBUTED.test(s));
+      return said.length > 0 && (!fromNews || ATTRIBUTED.test(sentence));
+    });
+    if (!found) return { reason: 'claim not on the sheet', detail: m[0] };
   }
   return null;
 }
@@ -159,7 +179,7 @@ export function checkText(text: string, sheet: FactSheet, cited: readonly SheetI
   let own = text;
   for (const n of [sheet.name, sheet.name.replace(CORPORATE, ''), sheet.symbol]) own = own.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'gu'), 'It');
   return plainText(own) ?? bannedWord(text, rules) ?? controlWord(text) ?? instruction(text, manager)
-    ?? otherTicker(text, sheet, cited.flatMap(allText).join(' \n '), rules) ?? figuresAndDates(own, sheet, cited, newsNeedsSource);
+    ?? otherTicker(text, sheet, cited.flatMap(allText).join(' \n '), rules) ?? figuresAndDates(own, sheet, cited, newsNeedsSource) ?? analystClaims(own, cited, newsNeedsSource);
 }
 
 export function parseAnswer<T>(raw: string, schema: z.ZodType<T>): Validated<T> {

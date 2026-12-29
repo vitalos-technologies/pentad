@@ -32,6 +32,7 @@ const SAMPLES: Record<Endpoint, unknown> = {
   'sec.concept': { cik: 1, taxonomy: 'us-gaap', tag: 'Revenues', label: 'Revenues', units: { USD: [{ start: '2026-07-01', end: '2026-09-30', val: 4800000000, accn: '0000000001-26-000010', fy: 2026, fp: 'Q3', form: '10-Q', filed: '2026-10-30', frame: 'CY2026Q3' }] } },
   'fred.release_dates': { release_dates: [{ release_id: 10, date: '2027-01-13' }] },
   'coingecko.markets': [{ id: 'bitcoin', symbol: 'btc', name: 'Bitcoin', current_price: 91000, market_cap: 1820000000000, market_cap_rank: 1, circulating_supply: 20050000, price_change_percentage_7d_in_currency: 1.5, price_change_percentage_30d_in_currency: -3.25, last_updated: '2026-12-28T20:59:00.000Z' }],
+  'coingecko.rates': { rates: { btc: { name: 'Bitcoin', unit: 'BTC', value: 1, type: 'crypto' }, usd: { name: 'US Dollar', unit: '$', value: 91000, type: 'fiat' }, twd: { name: 'New Taiwan Dollar', unit: 'NT$', value: 2912000, type: 'fiat' } } },
 };
 
 const ROUTES = (Object.keys(ENDPOINTS) as Endpoint[]).map(endpoint => ({

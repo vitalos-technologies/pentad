@@ -6,21 +6,17 @@
 // It is gitignored, so no id is ever committed (ADR-013).
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { deployExpected } from '../lanes.mjs';
 import { Stop, accessProblems, assertMayDeploy, client, hide, hostFor, namesFor, readConfig, root, run } from './lib.mjs';
 
-await run(async () => {
-  const target = process.argv[2];
-  assertMayDeploy({
-    expected: deployExpected(fs.readFileSync(path.join(root, '.github/deploy-expected'), 'utf8')),
-    building: process.env.BUILD_SHA,
-    // The newest commit on main now, and not when this run began: an older run must not put older code back.
-    newest: () => execFileSync('git', ['ls-remote', 'origin', 'refs/heads/main'], { cwd: root, encoding: 'utf8' }).split('\t')[0],
-  });
+/** Returns the config to deploy, or throws a Stop. The two locks come first, before Cloudflare is asked for anything. */
+export async function prepare(target, { line, building, newest, connect }) {
+  assertMayDeploy({ expected: deployExpected(line), building, newest });
   const config = readConfig();
   const names = namesFor(target, config);
-  const cf = client();
+  const cf = connect();
   const host = await hostFor(cf, names.worker);
   const problems = accessProblems(await cf.list('access/apps'), names.worker, host);
   if (problems.length) throw new Stop(`not deployed: ${problems.join('; ')}. Run the provision workflow first.`);
@@ -30,7 +26,19 @@ await run(async () => {
   hide(database.uuid);
   const env = config.env[target];
   env.d1_databases[0].database_id = database.uuid;
-  env.vars.BUILD = process.env.BUILD_SHA || 'unknown';
+  env.vars.BUILD = building;
+  return config;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
+  const target = process.argv[2];
+  const config = await prepare(target, {
+    line: fs.readFileSync(path.join(root, '.github/deploy-expected'), 'utf8'),
+    building: process.env.BUILD_SHA,
+    // The newest commit on main now, and not when this run began: an older run must not put older code back.
+    newest: () => execFileSync('git', ['ls-remote', 'origin', 'refs/heads/main'], { cwd: root, encoding: 'utf8' }).split('\t')[0],
+    connect: client,
+  });
   fs.writeFileSync(path.join(root, 'services/worker/wrangler.deploy.json'), JSON.stringify(config, null, 2));
-  console.log(`Access covers ${names.worker}; config written for ${target}`);
+  console.log(`Access covers it; config written for ${target}`);
 });

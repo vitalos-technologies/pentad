@@ -21,7 +21,7 @@ const candidates: CandidateRow[] = [
 ];
 const verdict = (symbol: string, check_name: VerdictRow['check_name'], label: string, text: string | null, carried_from: string | null = null): VerdictRow => ({ symbol, check_name, label, text, carried_from });
 const verdicts: VerdictRow[] = [
-  verdict('NOVA', 'fundamentals', 'Positive \u00b7 8/10', 'Revenue rose 31% year over year. Orders jumped 40%, according to news reports.'), verdict('NOVA', 'sentiment', '62% bullish', 'Bulls see strong demand. Bears question the valuation.'),
+  verdict('NOVA', 'fundamentals', 'Positive \u00b7 8/10', 'Revenue rose 31% year over year. Orders jumped 40% and exports doubled, according to news reports.'), verdict('NOVA', 'sentiment', '62% bullish', 'Bulls see strong demand. Bears question the valuation.'),
   verdict('NOVA', 'technicals', 'Pass', '12% above the 200-day average, which has risen for 9 weeks.'),
   verdict('MERI', 'fundamentals', 'Neutral \u00b7 5/10', 'Net income is flat.', '2026-12-27'), verdict('MERI', 'technicals', 'Pass', '3% above the 200-day average, which has risen for 5 weeks.'),
 ];
@@ -60,6 +60,9 @@ test.each([
   ['Orders jumped 40%, according to news reports.', null],
   ['Buy on three agreeing checks.', null],
   ['Orders jumped 40%.', 'figure not on the sheet: 40%'],
+  ['Exports doubled.', 'figure not on the sheet: double'],
+  ['Exports doubled, according to news reports.', null],
+  ['Analysts raised price targets.', 'claim not on the sheet: Analysts'],
   ['Revenue rose 45%.', 'figure not on the sheet: 45%'],
   ['Revenue fell 31%.', 'figure not on the sheet: 31%'],
   ['Two of three checks agree.', 'figure not on the sheet: Two'],

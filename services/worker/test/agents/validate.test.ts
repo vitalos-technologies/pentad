@@ -164,6 +164,10 @@ const SUMMARIES: [string, RejectReason | 'ok'][] = [
   ['Tap the green button.', CONTROL],
   ['Cloud orders jumped 40%, press reports say.', 'ok'],
   ['Set a larger size.', CONTROL],
+  // Claims about analysts, with or without a number.
+  ['Analysts raised price targets.', 'ok'],
+  ['Analysts downgraded it.', 'claim not on the sheet'],
+  ['It was upgraded by brokers.', 'claim not on the sheet'],
   // Characters.
   ['Revenue is up \u{1f680}.', PLAIN],
   ['Revenue is <b>up</b>.', PLAIN],
