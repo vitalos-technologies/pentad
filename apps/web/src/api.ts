@@ -1,46 +1,59 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ukWhen } from '@pentad/core/format';
 
+export type Mode = 'paper' | 'live';
 export type Loaded<T> =
   | { state: 'loading' }
-  /** `savedAt` is set when there was no connection and this is the last answer the phone kept. */
-  | { state: 'ready'; data: T; savedAt: string | null }
+  /** `saved` says when, if there was no connection and this is the last answer the phone kept: "28 Dec, 21:42". */
+  | { state: 'ready'; data: T; saved: string | null }
   | { state: 'error' }
+  /** The API has nothing at this address, so trying again would not help. */
+  | { state: 'missing' }
   | { state: 'signed-out' };
 
-const slot = (path: string): string => `pentad:saved:${path}`;
+const SAVED = 'pentad:saved:';
+const MODE = 'pentad:mode';
+const slot = (path: string): string => SAVED + path;
 const save = (path: string, data: unknown): void => {
   try { localStorage.setItem(slot(path), JSON.stringify({ at: new Date().toISOString(), data })); } catch { /* storage is full or off: only offline use is lost */ }
 };
-/** Signed out: the figures leave the phone too. */
-const forget = (path: string): void => { try { localStorage.removeItem(slot(path)); } catch { /* nothing could have been saved */ } };
+/** Signed out: every screen's figures leave the phone too. */
+const forget = (): void => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(SAVED)) localStorage.removeItem(k); } catch { /* nothing could have been saved */ } };
 const saved = <T,>(path: string): { at: string; data: T } | null => {
   try { return JSON.parse(localStorage.getItem(slot(path)) ?? 'null') as { at: string; data: T } | null; } catch { return null; }
 };
 
-export async function read<T>(path: string): Promise<Loaded<T>> {
+/** The mode in the last answer from the Worker, for the header while a screen loads or fails. Null before the first one. */
+export const lastMode = (): Mode | null => {
+  try { const m = localStorage.getItem(MODE); return m === 'paper' || m === 'live' ? m : null; } catch { return null; }
+};
+
+export async function read<T extends { mode: Mode }>(path: string): Promise<Loaded<T>> {
   let res: Response;
   try {
     // An expired sign-in is answered with a redirect to Cloudflare Access, which a page cannot follow in the background.
     res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json' } });
   } catch {
     const last = saved<T>(path);
-    return last ? { state: 'ready', data: last.data, savedAt: last.at } : { state: 'error' };
+    return last ? { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()) } : { state: 'error' };
   }
   if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
-    forget(path);
+    forget();
     return { state: 'signed-out' };
   }
+  if (res.status === 404) return { state: 'missing' };
   if (!res.ok) return { state: 'error' };
   try {
     const data = (await res.json()) as T;
     save(path, data);
-    return { state: 'ready', data, savedAt: null };
+    try { localStorage.setItem(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
+    return { state: 'ready', data, saved: null };
   } catch {
     return { state: 'error' };
   }
 }
 
-export function useApi<T>(path: string): [Loaded<T>, retry: () => void] {
+export function useApi<T extends { mode: Mode }>(path: string): [Loaded<T>, retry: () => void] {
   const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
   const [tries, setTries] = useState(0);
   useEffect(() => {

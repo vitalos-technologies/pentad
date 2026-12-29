@@ -22,7 +22,7 @@ export interface ClosesAsOf {
 }
 
 /** UTC text to milliseconds. Text with no Z is refused: it would be read in the machine's own time zone. */
-function utcMillis(text: string): number {
+export function utcMillis(text: string): number {
   const ms = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(text) ? Date.parse(text) : NaN;
   if (Number.isNaN(ms)) throw new RangeError(`not a UTC time: ${JSON.stringify(text)}`);
   return ms;

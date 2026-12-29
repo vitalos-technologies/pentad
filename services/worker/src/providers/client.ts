@@ -1,0 +1,181 @@
+// The one way out to a data provider (DAT-001, DAT-002, DAT-004). Each call waits for its place in the budget, is tried
+// again when the provider is busy or broken, and is stored as it came. A call given up on is a drop, never a throw and
+// never silent. Keys go into the request and nowhere else.
+import allowances from '../../../../config/providers.json';
+import type { Env } from '../env.ts';
+import { ulid } from '../storage/ids.ts';
+import { storePayload } from '../storage/payload.ts';
+import { addRawFetch, usageOf } from '../storage/raw.ts';
+import { Budget, realClock, type Clock } from './budget.ts';
+import { addressOf, credentialsFor, providerOf, type Credentials, type Endpoint, type Params, type Provider } from './endpoints.ts';
+
+export type DropReason =
+  | 'no_key' // a setting this provider needs is missing
+  | 'allowance' // today's calls are used up
+  | 'down' // earlier calls in this step already failed: not tried
+  | 'failing' // busy, broken or silent on every try
+  | 'refused' // an answer that trying again will not change
+  | 'too_large' // stored, but over the size that is ever parsed (ARC-006)
+  | 'unreadable'; // stored, but not JSON
+
+/** A call given up on. The step that made it writes this to job_runs. */
+export interface Drop { provider: Provider; endpoint: Endpoint; reason: DropReason; status: number; tries: number }
+
+export type Answer =
+  | { ok: true; json: unknown; rawId: string; fetchedAt: string }
+  | { ok: false; drop: Drop };
+
+export type Transport = (request: Request) => Promise<Response>;
+
+const TRIES = 4;
+const TIMEOUT_MS = 20_000;
+/** The longest a provider may ask us to wait. Beyond it the call is given up. */
+const MAX_WAIT_MS = 60_000;
+/** After this many calls in a row have failed, the provider is taken as down for the rest of the step. */
+const DOWN_AFTER = 3;
+
+export interface ClientOptions { transport?: Transport; clock?: Clock; random?: () => number }
+
+/** One per Workflow step or cron. */
+export class ProviderClient {
+  readonly drops: Drop[] = [];
+  readonly #env: Env;
+  readonly #transport: Transport;
+  readonly #clock: Clock;
+  readonly #random: () => number;
+  readonly #budgets = new Map<Provider, Promise<Budget>>();
+  readonly #failed = new Map<Provider, number>();
+
+  constructor(env: Env, { transport = request => fetch(request), clock = realClock, random = Math.random }: ClientOptions = {}) {
+    this.#env = env;
+    this.#transport = transport;
+    this.#clock = clock;
+    this.#random = random;
+  }
+
+  async get(endpoint: Endpoint, params: Params = {}): Promise<Answer> {
+    const provider = providerOf(endpoint);
+    const url = addressOf(endpoint, params);
+    const giveUp = (reason: DropReason, status = 0, tries = 0): Answer => {
+      const drop: Drop = { provider, endpoint, reason, status, tries };
+      this.drops.push(drop);
+      return { ok: false, drop };
+    };
+
+    const credentials = credentialsFor(provider, this.#env);
+    if (!credentials) return giveUp('no_key');
+    const paramsHash = await hashOf(params);
+    const budget = await this.#budgetOf(provider);
+
+    let status = 0;
+    for (let tries = 1; tries <= TRIES; tries++) {
+      if ((this.#failed.get(provider) ?? 0) >= DOWN_AFTER) return giveUp('down', status, tries - 1);
+      if (!(await budget.take())) return giveUp('allowance', status, tries - 1);
+
+      const got = await this.#once(provider, endpoint, url, credentials, paramsHash);
+      status = got.status;
+      if (got.status >= 200 && got.status < 300 && got.payload) {
+        this.#failed.set(provider, 0);
+        if (!got.payload.parsed) return giveUp('too_large', status, tries);
+        try {
+          return { ok: true, json: JSON.parse(got.payload.text) as unknown, rawId: got.rawId, fetchedAt: got.fetchedAt };
+        } catch {
+          return giveUp('unreadable', status, tries);
+        }
+      }
+      if (status !== 0 && status !== 429 && status < 500) {
+        this.#failed.set(provider, 0);
+        return giveUp('refused', status, tries);
+      }
+      if (tries === TRIES) break;
+      // 1, 2, 4 seconds, each cut by up to half at random, or what the provider asked for when that is longer.
+      const wait = Math.max(1000 * 2 ** (tries - 1) * (1 - this.#random() / 2), got.retryAfterMs);
+      if (wait > MAX_WAIT_MS) { this.#fail(provider); return giveUp('failing', status, tries); }
+      await this.#clock.sleep(wait);
+    }
+    this.#fail(provider);
+    return giveUp('failing', status, TRIES);
+  }
+
+  #fail(provider: Provider): void {
+    this.#failed.set(provider, (this.#failed.get(provider) ?? 0) + 1);
+  }
+
+  #budgetOf(provider: Provider): Promise<Budget> {
+    let budget = this.#budgets.get(provider);
+    if (!budget) {
+      budget = usageOf(this.#env.DB, provider, this.#clock.now()).then(used => new Budget(allowances[provider], used, this.#clock));
+      this.#budgets.set(provider, budget);
+    }
+    return budget;
+  }
+
+  /** One request, with its row in raw_fetches whatever happened. Only our own storage failing throws. */
+  async #once(provider: Provider, endpoint: Endpoint, url: URL, credentials: Credentials, paramsHash: string): Promise<{ status: number; payload: Awaited<ReturnType<typeof storePayload>> | null; rawId: string; fetchedAt: string; retryAfterMs: number }> {
+    const address = new URL(url);
+    for (const [name, value] of Object.entries(credentials.query ?? {})) address.searchParams.set(name, value);
+    // Redirects are not followed: the headers hold a key, and it goes only to the address in our list.
+    const request = new Request(address, { headers: { accept: 'application/json', ...credentials.headers }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+
+    const rawId = ulid(this.#clock.now());
+    const key = `raw/${provider}/${new Date(this.#clock.now()).toISOString().slice(0, 10).replaceAll('-', '/')}/${rawId}.json.gz`;
+    let response: Response | null = null;
+    try {
+      response = await this.#transport(request);
+    } catch {
+      // The error is not logged: its message can hold the address, and FRED's address holds its key.
+    }
+
+    let payload: Awaited<ReturnType<typeof storePayload>> | null = null;
+    let status = response?.status ?? 0;
+    if (response?.body) {
+      const watched = watch(response.body as ReadableStream<Uint8Array>);
+      try {
+        payload = await storePayload(this.#env.RAW, key, watched.body);
+      } catch (error) {
+        if (!watched.broke()) throw error;
+        status = 0; // the answer was cut off half way: as good as none
+      }
+    }
+    const fetchedAt = new Date(this.#clock.now()).toISOString();
+    await addRawFetch(this.#env.DB, { id: rawId, provider, endpoint, paramsHash, status, bytes: payload?.bytes ?? 0, r2Key: payload ? key : null, fetchedAt });
+    return { status, payload, rawId, fetchedAt, retryAfterMs: retryAfter(response, this.#clock.now()) };
+  }
+}
+
+/** The same stream, and whether it was the stream itself that broke. */
+function watch(body: ReadableStream<Uint8Array>): { body: ReadableStream<Uint8Array>; broke: () => boolean } {
+  const reader = body.getReader();
+  let broke = false;
+  return {
+    broke: () => broke,
+    body: new ReadableStream<Uint8Array>({
+      async pull(c) {
+        try {
+          const { done, value } = await reader.read();
+          if (done) c.close(); else c.enqueue(value);
+        } catch (error) {
+          broke = true;
+          c.error(error);
+        }
+      },
+      cancel: reason => reader.cancel(reason),
+    }),
+  };
+}
+
+/** How long the provider asked us to wait: Retry-After in seconds or as a date, or Alpaca's reset time. 0 when it did not say. */
+function retryAfter(response: Response | null, now: number): number {
+  if (response?.status !== 429 && response?.status !== 503) return 0;
+  const after = response.headers.get('retry-after');
+  if (after) return Math.max(0, /^\d+$/.test(after) ? Number(after) * 1000 : (Date.parse(after) || now) - now);
+  const reset = Number(response.headers.get('x-ratelimit-reset') ?? 0);
+  return reset > 0 ? Math.max(0, reset * 1000 - now) : 0;
+}
+
+/** The same parameters in any order give the same hash. A key is never among them. */
+export async function hashOf(params: Params): Promise<string> {
+  const text = JSON.stringify(Object.entries(params).sort(([a], [b]) => (a < b ? -1 : 1)));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}

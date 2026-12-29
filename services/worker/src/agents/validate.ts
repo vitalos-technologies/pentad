@@ -1,7 +1,7 @@
 // The validators (docs/31-agents.md section 5). Pure: text in, verdict out. A failure drops the whole answer; nothing here
 // repairs, trims or explains anything back to the model (AGT-023).
 import type { z } from 'zod';
-import { sameDate, sameFigure, scan, type DateMention, type Scan } from './figures.ts';
+import { sameDate, scan, unsupported, type DateMention, type Scan } from './figures.ts';
 import { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
 import type { FactSheet, SheetItem } from './sheet.ts';
 
@@ -38,13 +38,15 @@ const fail = (reason: RejectReason, detail = ''): { ok: false; reason: RejectRea
 
 /** Capitals that are not tickers. A universe symbol is still refused, whatever is listed here. */
 const ACRONYMS = new Set(['AI', 'AWS', 'CEO', 'CFO', 'COO', 'CPI', 'DOJ', 'EBIT', 'EBITDA', 'EPS', 'ESG', 'ETF', 'ETFS', 'EU', 'EV', 'EVS', 'FCF', 'FDA', 'FTC', 'GAAP', 'GDP', 'GPU', 'GPUS', 'IFRS', 'IP', 'IPO', 'IT', 'LLC', 'NYSE', 'PC', 'PCS', 'PLC', 'ROE', 'SEC', 'TV', 'UK', 'US', 'USA', 'USD', 'YOY']);
+/** Tickers that are also ordinary words. One that is missing here costs a verdict and lets nothing through. */
+const WORDS = new Set(['am', 'an', 'as', 'at', 'be', 'by', 'do', 'go', 'he', 'if', 'in', 'is', 'it', 'me', 'my', 'no', 'of', 'on', 'or', 'so', 'to', 'up', 'us', 'we', 'all', 'are', 'arm', 'ball', 'can', 'car', 'cash', 'cat', 'comp', 'cost', 'dash', 'dot', 'fast', 'fund', 'gold', 'has', 'key', 'life', 'link', 'low', 'near', 'net', 'now', 'one', 'open', 'pay', 'ring', 'run', 'sand', 'sea', 'shop', 'snow', 'spot', 'sun', 'team', 'well']);
 const CORPORATE = /,? (?:inc|corp|corporation|company|co|plc|ltd|limited|holdings?|group|sa|nv|se|ag)\.?$/i;
 
 const isNews = (i: SheetItem): i is Extract<SheetItem, { headline: string }> => 'headline' in i;
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function plainText(text: string): Failure {
-  const bad = /[\p{C}\p{Zl}\p{Zp}<>{}[\]`|\\*_#~^@]/u.exec(text) ?? /https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|ai|app|dev|xyz|info|uk)\b/i.exec(text);
+  const bad = /[\p{C}\p{Zl}\p{Zp}\p{So}<>{}[\]`|\\*_#~^@]/u.exec(text) ?? /https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|ai|app|dev|xyz|info|uk)\b/i.exec(text);
   // One alphabet, so a look-alike letter cannot carry a word past the lists below.
   const foreign = /(?!\p{Script=Latin})\p{L}/u.exec(text.normalize('NFKC'));
   const styled = text.normalize('NFKC').replace(/\.\.\./g, '…').replace(/ /g, '') !== text.replace(/\.\.\./g, '…').replace(/[\u00a0 ]/g, '');
@@ -70,7 +72,11 @@ function instruction(text: string, manager: boolean): Failure {
     /\b(?:we|i) (?:recommend|suggest|advise)\b/i,
     /\b(?:buy|sell|purchase|short|dump) (?:now|today|immediately|it|this|the (?:stock|shares|coin|dip)|at once)\b/i,
     /\b(?:time|worth|good|great|opportunity) to (?:buy|sell|get in|get out)\b/i,
-    ...(manager ? [] : [/(?:^|[.!?:;]\s+)(?:please |do not |don't |never |always |strong )?(?:buy|sell|hold|short|avoid|consider|invest|purchase|accumulate|act|wait|ignore|get|take|stay)\b(?![ -](?:ratings?|recommendations?|calls?|side|volumes?|interest|pressure|term|sellers?|lived)\b)/i]),
+    /\b(?:load(?:ing)? up|grab|snap up|scoop up|pile in|jump in|get in|get out|cash in|to the moon)\b/i,
+    /\b(?:is|are|looks?|looks? like|remains?|still|now) an? (?:\w+ )?(?:buy|sell|bargain|steal)\b/i,
+    // Saying where the price will go is a prediction, whoever it is said to.
+    /\b(?:shares?|stock|price|coin|token|it)\b[^.;]{0,30}\b(?:will|shall|(?:going|set|poised|likely|bound|about|expected|sure|ready|due) to|should|could|may|might)\b[^.;]{0,20}\b(?:rise|fall|climb|gain|drop|jump|surge|soar|rally|double|triple|crash|sink|slide|recover|rebound|outperform|reach|hit)\b/i,
+    ...(manager ? [] : [/(?:^|[.!?:;]\s+)(?:please |do not |don't |never |always |strong )?(?:buy|sell|hold|short|avoid|consider|invest|purchase|accumulate|act|add|wait|ignore|get|take|stay|trust|watch|look)\b(?![ -](?:ratings?|recommendations?|calls?|side|volumes?|interest|pressure|term|sellers?|lived)\b)/i]),
   ];
   for (const re of patterns) { const m = re.exec(plain); if (m) return { reason: 'tells the reader what to do', detail: m[0].trim() }; }
   return null;
@@ -87,6 +93,13 @@ function otherTicker(text: string, sheet: FactSheet, citedText: string, rules: T
     const known = [t, ...t.split(/[./]/), `${t}/USD`].some(s => rules.tickers.has(s) && !own.has(s));
     const harmless = ACRONYMS.has(t) || (new RegExp(`(?<![A-Za-z0-9])${escape(t)}(?![A-Za-z0-9])`).test(citedText) && !listed.has(t));
     if (known || !harmless) return { reason: 'another ticker', detail: t };
+  }
+  for (const m of text.matchAll(/(?<![A-Za-z0-9&.'])[A-Za-z]+(?![A-Za-z0-9&]|\.[A-Za-z])/g)) {
+    const word = m[0], t = word.toUpperCase();
+    if (own.has(t) || !(rules.tickers.has(t) || rules.tickers.has(`${t}/USD`)) || sheet.name.toUpperCase().split(/[^A-Z]+/).includes(t)) continue;
+    // "It trails V" is a ticker; "Class A" and the word "a" are not. "aapl" is one too; "low" is a word.
+    const single = word.length === 1 && !/^[AI]$/.test(t) && !/\b(?:class|series|plan|phase|type|model|vitamin|grade)\s$/i.test(text.slice(0, m.index));
+    if (single || (word.length > 1 && !WORDS.has(word.toLowerCase()))) return { reason: 'another ticker', detail: word };
   }
   return null;
 }
@@ -105,11 +118,8 @@ function figuresAndDates(text: string, sheet: FactSheet, cited: readonly SheetIt
 
   const values = scanAll(cited.flatMap(free));
   const labels = scanAll(cited.flatMap(context));
-  for (const f of said.figures) {
-    const onValue = values.some(s => s.figures.some(on => sameFigure(f, on)));
-    const onLabel = f.next !== '' && labels.some(s => s.figures.some(on => on.next === f.next && sameFigure(f, on)));
-    if (!onValue && !onLabel) return { reason: 'figure not on the sheet', detail: f.text };
-  }
+  const [bad] = unsupported(said.figures, values, labels);
+  if (bad) return { reason: 'figure not on the sheet', detail: bad.text };
   const words = new Set([...values, ...labels].flatMap(s => s.words));
   for (const w of said.words) if (!words.has(w)) return { reason: 'figure not on the sheet', detail: w };
   return null;
