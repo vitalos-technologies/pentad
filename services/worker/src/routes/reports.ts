@@ -1,17 +1,11 @@
 import type { Context } from 'hono';
-import { demoCalendar, demoNews, demoNotifications, demoScorecard } from '@pentad/shared/demo';
-import { Day, NewsTab, ScoreRange } from '@pentad/shared/schemas';
+import { demoCalendar, demoNews, demoNotifications } from '@pentad/shared/demo';
+import { Day, NewsTab } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { fail, noDataYet } from '../respond.ts';
 
 type C = Context<{ Bindings: Env }>;
 
-/** Screen 20. */
-export function scorecard(c: C): Response {
-  const range = ScoreRange.safeParse(c.req.query('range') ?? 'all');
-  if (!range.success) return fail(c, 400, 'bad_range', 'There is no such range.');
-  return c.env.DATA_SOURCE === 'demo' ? c.json(demoScorecard(c.env.TRADING_MODE, range.data)) : noDataYet(c);
-}
 /** Screen 07. */
 export function news(c: C): Response {
   const tab = NewsTab.safeParse(c.req.query('tab') ?? 'watchlist');

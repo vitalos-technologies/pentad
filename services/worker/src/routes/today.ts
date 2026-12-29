@@ -4,7 +4,9 @@ import type { Today } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { WAITING, type ProposalStatus } from '../broker/ledger.ts';
 import { HELD, WAITS, accountOf, headOf, lastCloses, lastValue, named, runHead, statusNow, stillOpen, type Mark } from './rows.ts';
+import { latestLine } from '../pipeline/line.ts';
 import { nameOf } from '../storage/members.ts';
+import { returnsOf } from './scorecard.ts';
 
 /** Yesterday's proposals end when a run is published, so what is left here is the latest run's. */
 interface Waiting { side: 'buy' | 'sell'; symbol: string; weight: number | null; status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string }
@@ -13,7 +15,7 @@ interface Pin { symbol: string; name: string | null; held: number; call: 'buy' |
 /** The newest signal of one check for a pinned name. */
 const signal = (check: string): string => `(SELECT v.signal FROM verdicts v JOIN runs r ON r.id = v.run_id AND r.account_id = ?1 WHERE v.symbol = w.symbol AND v.check_name = '${check}' ORDER BY v.created_at DESC, v.rowid DESC LIMIT 1)`;
 
-/** Screen 01. Three trips to the database: the account, everything about it, and the closes of the pinned names. */
+/** Screen 01. Four trips to the database: the account, everything about it, the closes of the pinned names, and the value line. */
 export async function today(c: Context<{ Bindings: Env }>): Promise<Response> {
   const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env;
   if (DATA_SOURCE === 'demo') return c.json(demoToday(mode));
@@ -27,11 +29,11 @@ export async function today(c: Context<{ Bindings: Env }>): Promise<Response> {
   ]);
   const pins = (pinned?.results ?? []) as unknown as Pin[], head = headOf(run?.results[0]);
   const waiting = ((first?.results ?? []) as unknown as Waiting[]).filter(p => WAITING.includes(statusNow(p, now))), [top] = waiting;
-  const quotes = await lastCloses(db, pins.map(p => p.symbol), now);
+  const [quotes, stored] = await Promise.all([lastCloses(db, pins.map(p => p.symbol), now), account === null ? null : latestLine(db, account)]), line = returnsOf(stored?.points ?? []);
   return c.json({
     as_of: now, mode, sample: false,
-    // The return, buy and hold and the line come with the Scorecard's corrected curve (SCR-004): raw figures would be wrong after a split.
-    portfolio: { value_cents: (value?.results[0] as { value: number } | undefined)?.value ?? null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] },
+    // The value is the newest snapshot; the return and both lines are what the evening worked out (SCR-002).
+    portfolio: { value_cents: (value?.results[0] as { value: number } | undefined)?.value ?? null, since_start_bps: line.sinceStartBps, benchmark_bps: line.benchmarkBps }, equity: { pentad_cents: line.pentad, benchmark_cents: line.benchmark },
     run: head && { status: head.status, done: head.done, total: head.total, finished_at: head.finishedAt },
     proposals: { waiting: waiting.length, first: top ? { side: top.side, symbol: top.symbol, weight_bps: top.weight } : null },
     watchlist: pins.map(p => ({ ...named(p.symbol, p.name), held: p.held === 1, signals: { F: p.f ?? 'none', S: p.s ?? 'none', T: p.t ?? 'none' }, price: quotes.get(p.symbol)?.price ?? null, change_bps: quotes.get(p.symbol)?.changeBps ?? null, call: p.call })),
