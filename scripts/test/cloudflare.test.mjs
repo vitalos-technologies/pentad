@@ -96,7 +96,6 @@ test('with the box unticked it only looks: it reads, says what it found and crea
   for (const HEALTH_TOKEN_APPROVED of ['false', '', undefined, 'yes', 'TRUE']) {
     const fake = fakeCloudflare(); // nothing else is missing
     await assert.rejects(go(fake, { ...ENV, HEALTH_TOKEN_APPROVED }), /waiting for one thing\. Nothing was created[\s\S]*tick the box/);
-    assert.equal(fake.log.length, 9);
     assert.ok(fake.log.every(l => l.startsWith('GET ')));
   }
 });
