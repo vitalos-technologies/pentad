@@ -59,7 +59,7 @@ for a tested one nor stand in its way. Aims: quick set under 1 minute, an ordina
 ## 3. What a gate adds over CI
 
 The design match holds in two ways: 95% of the mockup's texts are in their place over all screens, and no screen by itself
-has more than one out of place. On 29 Dec 2026 every screen meets that. The floor may be tightened, never loosened.
+has more than one out of place. A text with a figure in it may never be missing. On 29 Dec 2026 every screen meets that. The floor may be tightened, never loosened.
 
 Gates run CI's checks plus the phase's proofs: dry runs, the broker probe, drills, cost and time measurements, the
 design match over all 20 screens. Thresholds are in `gates/phase-N.yaml`.
