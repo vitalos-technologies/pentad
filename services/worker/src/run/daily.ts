@@ -18,6 +18,7 @@ import { backupNews, calendar, coinDays, coinPrices, events, facts, filings, fin
 import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
+import { logError, nameOf } from '../log.ts';
 
 /** What the run needs of a Workflow: a step's result is kept, so a later failure never repeats it. */
 export interface Steps {
@@ -109,7 +110,8 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     } catch (error) {
       incomplete = true;
       // The kind of error only: a message can hold data (SEC-013).
-      const kind = error instanceof Error ? error.name : 'unknown';
+      const kind = nameOf(error);
+      logError('run', error, { run: runId, step: name });
       const keyless = await steps.do(`${name}: failed`, async () => {
         await recordJob(db, { id: `${runId}:${name}:failed`, runId, step: name, startedAt: at(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `gave up after its retries (${kind})` });
         const drops = (await db.prepare('SELECT note FROM job_runs WHERE run_id = ? AND step = ?').bind(runId, `${name}: dropped`).all<{ note: string }>()).results;
@@ -126,7 +128,8 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     return { runId, status };
   } catch (error) {
     // Whatever got past the stages: the run must not look as if it were still going on.
-    const kind = error instanceof Error ? error.name : 'unknown';
+    const kind = nameOf(error);
+    logError('run', error, { run: runId, step: 'broke off' });
     await steps.do('broke off', async () => {
       await recordJob(db, { id: `${runId}:broke-off`, runId, step: 'run', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `broke off (${kind})` });
       await end(db, accountId, runId, 'failed', `broke off (${kind})`, 'It stopped before its end.', at());

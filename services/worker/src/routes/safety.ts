@@ -9,6 +9,7 @@ import { switchState, turnOn } from '../broker/switch.ts';
 import type { App, Env } from '../env.ts';
 import { fail } from '../respond.ts';
 import { ensureAccount } from '../storage/account.ts';
+import { logFault } from '../log.ts';
 
 type Ctx = Context<App>;
 const envelope = (c: Ctx): { as_of: string; mode: 'paper' | 'live'; sample: boolean } => ({ as_of: new Date().toISOString(), mode: c.env.TRADING_MODE, sample: c.env.DATA_SOURCE === 'demo' });
@@ -20,7 +21,7 @@ export function safety(deskFor: (env: Env) => Desk | null): Hono<App> {
   /** The cancels start at once. If they do not get through, the minute's round goes on with them. */
   const cancelNow = (c: Ctx, id: string): void => {
     const desk = deskFor(c.env);
-    if (desk) c.executionCtx.waitUntil(tick(desk, id).catch(() => { console.error(JSON.stringify({ at: 'switch', error: 'the first cancels did not get through' })); }));
+    if (desk) c.executionCtx.waitUntil(tick(desk, id).catch(() => { logFault('switch', 'the first cancels did not get through'); }));
   };
 
   routes.post('/switch', async (c, next) => {

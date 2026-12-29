@@ -4,6 +4,7 @@
 import type { MiddlewareHandler } from 'hono';
 import type { App } from './env.ts';
 import { fail } from './respond.ts';
+import { logError } from './log.ts';
 
 const KEY = /^[A-Za-z0-9_-]{16,128}$/;
 const PER_MINUTE = 10;
@@ -62,6 +63,6 @@ export const idempotent: MiddlewareHandler<App> = async (c, next) => {
   try {
     await c.env.DB.prepare('UPDATE idempotency_keys SET status = ?, response = ? WHERE key = ?').bind(c.res.status, await c.res.clone().text(), key).run();
   } catch (error) {
-    console.error(JSON.stringify({ at: 'idempotency', error: error instanceof Error ? error.name : 'unknown' }));
+    logError('idempotency', error);
   }
 };

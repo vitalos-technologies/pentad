@@ -6,6 +6,7 @@ import { idempotent, stopsTrading } from './idempotency.ts';
 import { EVERY_FIVE, EVERY_MINUTE, everyMinute } from './broker/cron.ts';
 import { watchTheWatchdog, watchdog } from './ops/watchdog.ts';
 import { deskFor } from './broker/desk.ts';
+import { logError, nameOf } from './log.ts';
 import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
 import { demoChanges } from './routes/demo-changes.ts';
@@ -106,8 +107,7 @@ app.get('*', async c => {
 app.all('*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 
 app.onError((error, c) => {
-  // The name only: a message can quote data or a key (SEC-013).
-  console.error(JSON.stringify({ at: 'request', path: c.req.path, error: error.name }));
+  logError('request', error, { path: c.req.path });
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
@@ -122,10 +122,17 @@ async function both(...work: Promise<unknown>[]): Promise<void> {
 export default {
   fetch: app.fetch,
   async scheduled(event, env) {
-    const now = new Date(event.scheduledTime).toISOString();
-    // Side by side, so that a round that fails or hangs never keeps the other look from being made.
-    if (event.cron === EVERY_MINUTE) await both(everyMinute(env, deskFor()), watchTheWatchdog(env.DB, now));
-    else if (event.cron === EVERY_FIVE) await watchdog(env, now);
-    else await onSchedule(event.cron, event.scheduledTime, env);
+    try {
+      const now = new Date(event.scheduledTime).toISOString();
+      // Side by side, so that a round that fails or hangs never keeps the other look from being made.
+      if (event.cron === EVERY_MINUTE) await both(everyMinute(env, deskFor()), watchTheWatchdog(env.DB, now));
+      else if (event.cron === EVERY_FIVE) await watchdog(env, now);
+      else await onSchedule(event.cron, event.scheduledTime, env);
+    } catch (error) {
+      logError('cron', error, { cron: event.cron });
+      // It has to be thrown, or the cron counts as done. Cloudflare writes down what is thrown, so it says no more than the line above.
+      // eslint-disable-next-line preserve-caught-error -- as its cause, the first error would be written down with its message
+      throw new Error(`the cron ${event.cron} failed: ${nameOf(error)}`);
+    }
   },
 } satisfies ExportedHandler<Env>;

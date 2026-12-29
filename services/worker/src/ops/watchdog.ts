@@ -16,6 +16,7 @@ import { recordJob } from '../run/record.ts';
 import { notify } from '../storage/notify.ts';
 import { silentProviders } from '../storage/raw.ts';
 import { hadUniverse } from '../storage/universe.ts';
+import { logError } from '../log.ts';
 
 /** `off`: there is nothing to watch yet. `unknown`: it could not be looked at. */
 export type State = 'ok' | 'bad' | 'off' | 'unknown';
@@ -136,7 +137,7 @@ export async function watchdog(env: Env, now: string): Promise<void> {
     try {
       return [name, await LOOKS[name](look)];
     } catch (error) {
-      console.error(JSON.stringify({ at: 'watchdog', signal: name, error: error instanceof Error ? error.name : 'unknown' }));
+      logError('watchdog', error, { signal: name });
       return [name, { state: 'unknown', about: look.before.get(name)?.about ?? null }];
     }
   }));

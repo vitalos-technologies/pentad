@@ -2,6 +2,7 @@
 // then on the gate blocks, and `watch` cancels every open order that is not a protective stop until each one is closed.
 import { expireProposals, journalJson, newId, writeIf } from './ledger.ts';
 import { notify } from './notify.ts';
+import { logError } from '../log.ts';
 
 /** The words the app shows a sentence for. */
 export type SwitchCause = 'owner' | 'reconciliation' | 'broker' | 'overspend' | 'no_stop' | 'journal';
@@ -24,7 +25,7 @@ export async function turnOn(db: D1Database, accountId: string, cause: SwitchCau
     const waiting = await expireProposals(db, accountId, now, { note: 'trading was stopped' });
     if (waiting.length) await db.batch(waiting);
   } catch (error) {
-    console.error(JSON.stringify({ at: 'switch', error: error instanceof Error ? error.name : 'unknown' }));
+    logError('switch', error);
   }
   return written;
 }
