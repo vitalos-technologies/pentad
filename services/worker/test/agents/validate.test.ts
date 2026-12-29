@@ -30,7 +30,9 @@ const SUMMARIES: [string, RejectReason | 'ok'][] = [
   ['Net income fell 12%.', 'ok'],
   ['Net income was \u221212% on the year.', 'ok'],
   ['Net income was -12% on the year.', 'ok'],
-  ['Cloud orders jumped 40% and the H100 rival was cleared by the NHTSA, according to news reports.', 'ok'],
+  ['Cloud orders jumped and the H100 rival was cleared by the NHTSA, according to news reports.', 'ok'],
+  // A figure that only a headline has is refused, whoever is said to have reported it.
+  ['Cloud orders jumped 40%, according to news reports.', FIGURE],
   ['The 10-Q shows higher revenue.', 'ok'],
   // Invented, changed or turned round.
   ['Revenue rose 32%.', FIGURE],
@@ -82,7 +84,8 @@ const SUMMARIES: [string, RejectReason | 'ok'][] = [
   ['The next report is due on 27 January 2027.', 'ok'],
   ['The next report is due on January 27.', 'ok'],
   ['Revenue rose in the third quarter of 2026.', 'ok'],
-  ['Shares fell 5% on Monday, according to news reports.', 'ok'],
+  ['Shares fell on Monday, according to news reports.', 'ok'],
+  ['Shares fell 5% on Monday, according to news reports.', FIGURE],
   ['Margins may improve.', 'ok'],
   ['The next report is due on 28 January 2027.', DATE],
   ['The next report is due in February.', DATE],
@@ -163,7 +166,7 @@ const SUMMARIES: [string, RejectReason | 'ok'][] = [
   ['Revenue could grow 31%.', FIGURE],
   ['Revenue will rise 31% if demand holds.', 'banned word'],
   ['Tap the green button.', CONTROL],
-  ['Cloud orders jumped 40%, press reports say.', 'ok'],
+  ['Cloud orders jumped 40%, press reports say.', FIGURE],
   ['Set a larger size.', CONTROL],
   // Claims about analysts, with or without a number.
   ['Analysts raised price targets.', 'ok'],
@@ -172,7 +175,7 @@ const SUMMARIES: [string, RejectReason | 'ok'][] = [
   ...['Wall Street raised its rating on the company.', 'The company was rated overweight.', 'Its rating was raised.', 'Goldman Sachs is positive on the company.', 'It outperformed its peers.', 'Results beat the consensus.', 'J.P. Morgan likes the company.', 'A house started coverage.'].map((s): [string, RejectReason] => [s, 'claim not on the sheet']),
   // "Jump in" as advice, and as a noun (pt04 on #34).
   ...['Jump in now.', 'It is time to jump in.', 'The time to jump in is here.', 'A good moment to jump in on demand.', 'Wait for the 40% jump in.', 'A dip is a chance to jump in before earnings.', 'Buyers can jump in orders.', 'See the jump in and buy.'].map((s): [string, RejectReason] => [s, TELLS]),
-  ['The news reports show a 40% jump in cloud orders.', 'ok'],
+  ['The news reports show a 40% jump in cloud orders.', FIGURE],
   ['The news reports show a sharp jump in cloud orders.', 'ok'],
   // Characters.
   ['Revenue is up \u{1f680}.', PLAIN],
@@ -217,7 +220,9 @@ test.each(OTHER)('fundamentals: %s', (_, raw, want) => {
 
 const SENTIMENT: [string, string, RejectReason | 'ok'][] = [
   ["the spec's example", sentiment(), 'ok'],
-  ['figures said to come from the news it cites', sentiment({ bull_case: 'Orders jumped 40% and doubled in Europe, according to news reports.', bear_case: 'Headlines say the shares trade at 45 times earnings.' }), 'ok'],
+  ['the news it cites told in words', sentiment({ bull_case: 'Orders jumped and grew in Europe, according to news reports.', bear_case: 'Headlines say the shares are dear.' }), 'ok'],
+  ['a figure said to come from the news it cites', sentiment({ bull_case: 'Orders jumped 40%, according to news reports.' }), FIGURE],
+  ['a multiple said to come from the news it cites', sentiment({ bull_case: 'Orders doubled in Europe, according to news reports.' }), FIGURE],
   ['a news figure told as fact', sentiment({ bull_case: 'Orders jumped 40%.' }), FIGURE],
   ['a news multiple told as fact', sentiment({ bull_case: 'Orders doubled in Europe.' }), FIGURE],
   ['a figure from news it does not cite', sentiment({ bear_case: 'Headlines say the shares trade at 45 times earnings.', cited: ['N1'] }), FIGURE],
@@ -267,6 +272,17 @@ test('no banned words is an error, never a pass', () => {
   expect(() => validateFundamentals(fundamentals(), nova, { ...rules, banned: [] })).toThrow('no banned words');
   expect(rules.banned).toContain('risk-free');
   expect(rules.allowedPhrases).toEqual(['A fill is not guaranteed.']);
+});
+
+test('no figure or date of a headline reaches the text, however it is written; a name with digits does', () => {
+  const on = (said: string): string => {
+    const sheet: FactSheet = { ...novaNews, items: [{ id: 'N1', kind: 'news', headline: said, summary: '', published: '2026-12-28T19:05:00Z', source: 'Benzinga via Alpaca' }] };
+    const got = validateSentiment(JSON.stringify({ labels: [{ id: 'N1', label: 'bullish' }], bull_case: `${said}, according to news reports.`, bear_case: 'Costs are a worry.', cited: ['N1'] }), sheet, rules);
+    return got.ok ? 'ok' : got.reason;
+  };
+  for (const said of ['Revenue rose 900%', 'Revenue reached EUR900m', 'Revenue reached US$900 million', 'Revenue rose nine hundred percent', 'Revenue tripled', 'Revenue rose tenfold', 'Revenue reached billions']) expect([said, on(said)]).toEqual([said, 'figure not on the sheet']);
+  for (const said of ['Orders came on 3 January 2027', 'Results come tomorrow', 'A deal closes in the second quarter', 'A launch is set for May 2027']) expect([said, on(said)]).toEqual([said, 'date not on the sheet']);
+  for (const said of ['Shares fell on Monday', 'The H100 is sold out', 'Revenue rose sharply']) expect([said, on(said)]).toEqual([said, 'ok']);
 });
 
 test('a claim about ratings or a house stands when a cited item makes it, and says where it is from', () => {
