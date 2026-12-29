@@ -124,20 +124,21 @@ export function correctedLine(input: LineInput): Line {
         const s = of(symbol), due = (x: { symbol: string; exDate: string }): boolean => x.symbol === symbol && x.exDate > since.date && x.exDate <= close.date;
         const splits = input.splits.filter(due), events = input.events.filter(due), fills = input.fills.filter(f => f.symbol === symbol && inside(f.at)).sort((a, b) => (a.at < b.at ? -1 : 1));
         const days = [...new Set([...splits.map(x => x.exDate), ...events.map(x => x.exDate), ...fills.map(f => dayOf(f.at))])].sort();
-        // What the account holds at the end tells what it did with the splits. The first way that ends there is taken: that it did
-        // nothing, that it carried them out, that it followed late. A rest of less than a share may have been paid out in cash: then
-        // the way that leaves the smallest rest is taken.
+        // What the account holds at the end tells what it did with the splits, and the list of splits says that there was one, never
+        // the number alone. The way that ends nearest to it is taken, and the first of equals: that it did nothing, carried them out
+        // or followed late. It explains the day when it ends there, or less than a share away, which may have been paid out in
+        // cash. Otherwise, or when two that end alike are worth different things, the day is marked.
         const came = payments.reduce((sum, p) => (p.shares?.symbol === symbol ? sum + p.shares.qty : sum), 0n), now = held.get(symbol)?.qty ?? 0n;
         const places = splits.length || s.extra !== 0n || s.sold !== 0n ? [null, ...days.keys(), days.length] : [null];
         const ways: Way[] = [false, true].flatMap(whole => places.flatMap(follows => (whole && follows === null ? [] : splits.length ? [false, true] : [false]).map(carried => ({ carried, follows, whole }))));
         const told = ways.map(way => ({ ...way, t: goThrough(s, { days, fills, splits, events }, way, close.date) }));
         const gap = (t: Told): bigint => now - t.raw - came;
         const isFee = (t: Told): boolean => symbol.includes('/') && gap(t) < 0n && -gap(t) <= s.feeLeft + feeOf(t.bought);
-        const right = told.find(w => gap(w.t) === 0n) 
-          ?? told.filter(w => (w.carried || w.follows !== null) && apart(gap(w.t), 0n) < ONE).reduce<(typeof told)[number] | undefined>((best, w) => (best && apart(gap(best.t), 0n) <= apart(gap(w.t), 0n) ? best : w), undefined);
-        const { t } = right ?? told[0]!;
+        const off = (w: { t: Told }): bigint => apart(gap(w.t), 0n), right = told.filter(w => off(w) === 0n || (off(w) < ONE && (w.carried || w.t.rows.some(r => r.kind === 'split_followed'))));
+        const among = right.length ? right : told, least = among.reduce((min, w) => (off(w) < min ? off(w) : min), off(among[0]!)), nearest = among.filter(w => off(w) === least), { t } = nearest[0]!;
+        const alike = nearest.every(w => w.t.extra === t.extra && apart(w.t.cash, t.cash) <= 1n);
         corrections.push(...t.rows.map(row => ({ date: close.date, symbol, ...row })));
-        if (!right && !isFee(t)) mark(symbol, 'not_explained', close.date);
+        if (!alike || (right.length === 0 && !isFee(t))) mark(symbol, 'not_explained', close.date);
         cash += t.cash;
         s.feeLeft = feeOf(t.bought); // it can be taken after this close, and not after the next one
         s.raw = now; s.extra = t.extra; s.owedCents = t.owedCents; s.sold = t.sold; s.soldCents = t.soldCents;

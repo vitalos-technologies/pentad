@@ -204,3 +204,20 @@ test('a holding without a price at one close does not stop the line: the last pr
   assert.deepEqual(line([close(0, '10', '100'), close(1, '10', '50'), none(close(2, '10', '50'))], { splits: [split(1)] }).values, FLAT.slice(0, 3));
   assert.deepEqual(line([none(close(0, '10', '100')), none(close(1, '10', '50'))], { splits: [split(1)] }).rows.map(r => r[1]), ['split', 'not_explained']);
 });
+
+test('an account that shows an odd number after a listed split is marked, and the missing shares are not counted on top of it', () => {
+  // 2 for 1 on 10 shares. 19 and 22 are nearest to a split carried out; 9 is nearest to one left out, so 10 are missing beside it.
+  for (const [shows, worth] of [['19', 195_000n], ['22', 210_000n], ['9', 195_000n]] as const) {
+    const out = line([close(0, '10', '100'), close(1, shows, '50')], { splits: [split(1)] });
+    assert.deepEqual([out.values[1], out.rows.filter(r => r[1] === 'not_explained').length], [worth, 1], shows);
+  }
+});
+
+test('two explanations as near as each other mark the day, and a small change that no split explains is not taken for a rest', () => {
+  // 1 share, 2 for 1, half of it sold: 1.5 left if the split came first, 1 if it came after. 1.25 is as far from both.
+  const between = line([close(0, '1', '90'), close(2, '1.25', '45')], { splits: [split(1)], fills: [fill(2, 'sell', '0.5', '45')] });
+  assert.deepEqual(between.rows.filter(r => r[1] === 'not_explained').length, 1);
+  // All sold after a split that was left out, and some days later a fifth of a share is there.
+  const later = line([close(0, '10', '100'), close(1, '10', '50'), close(2, '0', '0'), close(3, '0.2', '50')], { splits: [split(1)], fills: [fill(2, 'sell', '10', '50')] });
+  assert.deepEqual(later.rows.filter(r => r[0] === DAYS[3]).map(r => r[1]), ['not_explained']);
+});
