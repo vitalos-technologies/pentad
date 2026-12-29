@@ -5,7 +5,7 @@ import { parseDecimal as d } from '@pentad/core/decimal';
 import { closesOf } from '../../src/pipeline/bars.ts';
 import { membersOf, type Run } from '../../src/pipeline/run.ts';
 import { technicalsStep } from '../../src/pipeline/technicals.ts';
-import { membersOn } from '../../src/storage/members.ts';
+import { membersOfVersion } from '../../src/storage/members.ts';
 
 const RUN: Run = { runId: 'run1', accountId: 'a', londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1' };
 let runs = 0;
@@ -152,7 +152,7 @@ test('a name is read as it was in that version, once, whatever was built later',
     env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, market_cap_usd, rank, qty_step, price_step, valid_from) VALUES (?1, ?3, ?2, ?2 || ' ' || ?3, 'crypto', 'crypto', ?4, 1, ?5, '0.01', '2026-03-01')").bind(id, symbol, version, cap, step).run();
   // Every version on one day, and v2 put back after v3: its first rows are what a run on it read.
   await add('10', 'X', 'v0', 50, '9'); await add('9', 'X', 'v1', 100, '1'); await add('8', 'Y', 'v1', null, '5'); await add('7', 'Z', 'v2', 1, '1'); await add('6', 'X', 'v3', 300, '0.1'); await add('5', 'Z', 'v2', 2, '1');
-  const of = async (version: string, named: string[] = []) => (await membersOn(env.DB, version, named)).map(m => [m.name, m.marketCapUsd, m.qtyStep, m.priceStep]);
+  const of = async (version: string, named: string[] = []) => (await membersOfVersion(env.DB, version, named)).map(m => [m.name, m.marketCapUsd, m.qtyStep, m.priceStep]);
   const x1 = ['X v1', 100, '1', '0.01'], x3 = ['X v3', 300, '0.1', '0.01'], y1 = ['Y v1', null, '5', '0.01'], z2 = ['Z v2', 1, '1', '0.01'];
   expect(await of('v1')).toEqual([x1, y1]);
   expect(await of('v2')).toEqual([z2]);

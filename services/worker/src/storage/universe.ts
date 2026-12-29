@@ -1,4 +1,4 @@
-// Writing the universe (ENG-004). membersOn in storage/members.ts reads it. A version is a set of rows; the next version closes
+// Writing the universe (ENG-004). membersOfVersion in storage/members.ts reads it. A version is a set of rows; the next version closes
 // them, which is the only change a row ever sees: valid_to goes from empty to a date.
 import type { Member } from '../run/universe.ts';
 import { instant } from './asof.ts';
