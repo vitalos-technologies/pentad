@@ -98,6 +98,17 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
     buysStopped, killSwitchOn, approvedBuyIdsToday, withoutStop, unanswered, strangers,
   };
 }
+
+const READS = 3;
+/**
+ * The same for the evening run, which comes once a day: when something could not be read it looks again, twice at most, before
+ * a broken line may cost the evening. What is still not known after that is null, and blocks.
+ */
+export async function readGateStateAgain(desk: Desk, accountId: string): Promise<GateState> {
+  let state = await readGateState(desk, accountId);
+  for (let k = 1; k < READS && Object.values(state).includes(null); k++) state = await readGateState(desk, accountId);
+  return state;
+}
 const isSafe = (a: BrokerAccount): boolean => a.noShorting && a.marginMultiplier === ONE;
 
 /** While a name trades, a price older than this is not fresh. */

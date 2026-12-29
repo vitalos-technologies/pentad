@@ -3,7 +3,7 @@ import { londonDate } from '@pentad/core/days';
 import { formatDecimal } from '@pentad/core/decimal';
 import { reviewRisk } from '@pentad/core/risk';
 import type { Broker, BrokerAccount, BrokerPosition } from './broker.ts';
-import { once, readGateState, type Desk } from './state.ts';
+import { once, readGateStateAgain, type Desk } from './state.ts';
 import { expireProposals, newId, writeIf, type Row } from './ledger.ts';
 import { notify } from './notify.ts';
 
@@ -39,7 +39,7 @@ export async function takeSnapshot(desk: Desk, accountId: string, id: string, re
  */
 export async function lossCheck(desk: Desk, accountId: string): Promise<boolean> {
   const now = desk.now();
-  const { portfolioValueCents: value, previousCloseValueCents: baseline, netFlowsCents: flows } = await readGateState(desk, accountId);
+  const { portfolioValueCents: value, previousCloseValueCents: baseline, netFlowsCents: flows } = await readGateStateAgain(desk, accountId);
   if (value === null || baseline === null || flows === null) return false;
   // The gate's own check, asked on its own. The other checks have nothing to go on and are not read.
   const { ok, value: shown } = reviewRisk({
