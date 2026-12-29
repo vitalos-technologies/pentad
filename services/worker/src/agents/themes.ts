@@ -53,7 +53,7 @@ const DEMANDED = 'strong|robust|solid|record|new|cloud|software|hardware|ai|chip
 const PROBED = "an?|the|its|new|formal|federal|state|criminal|civil|safety|chip|antitrust|competition|tax|accounting|fraud|bribery|privacy|data|patent|securities|class[- ]action|product|consumer|market|\\$?\\d[\\d,.]*|million|billion|eu|us|uk";
 const OWN = "(?:(?:its|the|full-year|full|year|annual|yearly|quarterly|fiscal|first|second|third|fourth|quarter|half|q[1-4]|h[12]|fy ?\\d{2,4}|20\\d\\d|revenue|sales|profit|earnings|eps|adjusted|financial|long-term|core|own|organic|margin) )*";
 /** What may follow the part that was read. Anything that is not here could make it another story, so then the headline says nothing. */
-const N = '\\$?\\d[\\d,]*(?:\\.\\d+)?', AMOUNT = `(?: by)? ${N} ?(?:%|percent|points?|million|billion)|(?: to)? ${N}(?: from ${N})?| from ${N} to ${N}`;
+const N = '\\$?\\d[\\d,]*(?:\\.\\d+)?', AMOUNT = `(?: by)? ${N} ?(?:%|percent|points?|million|billion)|(?: to)? (?!20\\d\\d(?:$| ))${N}(?: from ${N})?| from ${N} to ${N}`;
 const TIME = '(?: (?:in|for|on))?(?: the)?(?: (?:first|second|third|fourth|full|fiscal|current|this|next|early|late|holiday))*(?: (?:quarter|half|year|month|week|q[1-4]|h[12]|spring|summer|autumn|winter|january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|today))(?: 20\\d\\d)?|(?: (?:in|for))? 20\\d\\d';
 const PLACE = ' in (?:the )?(?:us|usa|uk|eu|europe|asia|china|india|japan|germany|france|africa|north america|latin america|middle east)';
 const RATING = '(?:a |an )?(?:strong )?(?:buy|sell|hold|neutral|overweight|underweight|equal[- ]?weight|outperform|underperform|(?:market|sector|peer) (?:perform|outperform|underperform)|accumulate|reduce|positive|negative|in[- ]line)(?: rating)?';
@@ -148,8 +148,9 @@ function turnedRound(text: string, key: ThemeKey): boolean {
 function harmless(tail: string, key: ThemeKey, years: readonly string[]): boolean {
   if (key === 'probe_or_lawsuit' && /^ (?:in|over) (?:[\w'-]+ ){0,4}(?:probe|investigation|case)$/i.test(tail)) return true; // "charged in a safety probe" names one thing twice
   const ends = [TIME, ...(key === 'change_at_the_top' ? [] : [AMOUNT]), ...(PLACED.has(key) ? [PLACE] : [])].join('|');
-  const m = new RegExp(`^(?:${ends})*(${RATERS.has(key) ? '(?: (?:at|by) .{2,40}?)?' : ''})(?:${ends})*${key === 'change_at_the_top' ? '' : BECAUSE}$`, 'i').exec(tail);
-  if (!m || (m[1] && !rates(m[1].replace(/^ (?:at|by) /i, '')))) return false;
+  // Each part a few times at most, and no two that can read the same words: a text of any kind is then read in one go.
+  const m = new RegExp(`^(?:${ends}){0,3}(?:( (?:at|by) .{2,40}?)(?:${ends}){0,3})?${key === 'change_at_the_top' ? '' : BECAUSE}$`, 'i').exec(tail);
+  if (!m || (m[1] && !RATERS.has(key)) || (m[1] && !rates(m[1].replace(/^ (?:at|by) /i, '')))) return false;
   // Nothing about another year, no fall by a minus, and no change of nothing.
   return (tail.match(YEARS) ?? []).every(y => years.includes(y)) && !/[-\u2212\u2013] ?\$?\d/.test(tail) && !/(?:^|[ $])0+(?:\.0+)?(?: ?%| percent|$)/.test(tail);
 }
