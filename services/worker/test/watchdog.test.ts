@@ -188,6 +188,38 @@ test('no export that can be restored for 36 hours is bad; before the first one t
   expect(await told()).not.toContainEqual(expect.stringMatching(/copy|export/i));
 });
 
+test('an order the broker has not said a word about for five minutes is told once: a share in market hours, a coin always', async () => {
+  const mine = `orders-${year}`, at = (time: string): string => day(`01-05T${time}.000Z`), about = (id: string): string => `${mine}-${id}`;
+  await db.prepare('UPDATE accounts SET id = ?').bind(mine).run();
+  const order = async (id: string, symbol: string, status: string | null): Promise<void> => {
+    await put('orders', { id: about(id), account_id: mine, client_order_id: about(id), broker: 'fake', mode: 'paper', symbol, side: 'sell', purpose: 'external', order_type: 'market', time_in_force: 'day', qty: '1', created_at: at('15:00:00') });
+    if (status) await put('order_events', { id: `${about(id)}-e`, order_id: about(id), status, created_at: at('15:00:00') });
+  };
+  const market = (open: boolean, time: string): Promise<unknown> => put('job_runs', { id: about(`round-${time}`), run_id: null, step: 'reconcile', agent: mine, started_at: at(time), finished_at: at(time), ok: 1, note: JSON.stringify({ open }), created_at: at(time) });
+  const silent = async (): Promise<string[]> => (await told()).filter(x => x.startsWith('No answer')); // the round over the orders rings by itself
+  await market(true, '15:00:00');
+  await order('share', 'NOVA', 'created');
+  await order('heard', 'WHOL', 'accepted'); // it said something
+  await look(at('15:04:59'));
+  expect([await state('orders'), await silent()]).toEqual(['ok', []]);
+  await look(at('15:05:00'));
+  expect(await state('orders')).toBe('bad');
+  await look(at('15:10:00'));
+  const words = (symbol: string): string => `No answer about your ${symbol} order: Alpaca has not answered for 5 minutes. Look in Alpaca's own app before you order it again.`;
+  expect([await state('orders'), await silent()]).toEqual(['bad', [words('NOVA')]]);
+  await market(false, '15:11:00');
+  await look(at('15:11:30'));
+  expect(await state('orders')).toBe('ok'); // the market is shut
+  // A coin's market never shuts; one that was never heard of, and one that is not known, count alike.
+  await order('coin', 'COIN/USD', null);
+  await order('lost', 'BASE/USD', 'unknown');
+  await look(at('15:16:00'));
+  expect([await state('orders'), (await silent()).slice(1).sort()]).toEqual(['bad', [words('BASE/USD'), words('COIN/USD')]]);
+  for (const id of ['share', 'coin', 'lost']) await put('order_events', { id: `${about(id)}-end`, order_id: about(id), status: 'filled', created_at: at('15:17:00') });
+  await look(at('15:21:00'));
+  expect([await state('orders'), (await silent()).length]).toEqual(['ok', 3]);
+});
+
 test('a fault in the newest export is bad until a look finds none; so are two weekly looks that did not come', async () => {
   await member('2030-01-01');
   await db.prepare('UPDATE accounts SET created_at = ?').bind(day('01-05T00:00:00.000Z')).run();

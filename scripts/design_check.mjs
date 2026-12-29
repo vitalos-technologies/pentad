@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global clearTimeout, requestAnimationFrame */
 // Design check (ADR-010): are the words on each screen where the Owner's mockup has them?
 // Compares text positions at a 390 px wide viewport with design/mockups/measurements/anchors.json (measured from the
 // mockup images). Run against the design reference (default) or the app in demo mode:
@@ -60,6 +61,19 @@ const COLLECT = () => {
   return out;
 };
 
+/** The screen stands, no part of it is loading, and no font is on its way, twice in a row a moment apart: an answer can bring a part that asks for its own. */
+const FINISHED = async () => {
+  const done = () => document.querySelector('[data-screen]') !== null && document.querySelector('[aria-busy=true]') === null && document.fonts.status === 'loaded' && document.readyState === 'complete';
+  const drawn = () => new Promise(ok => { requestAnimationFrame(() => requestAnimationFrame(ok)); });
+  await drawn(); // a font is asked for only when its first word is drawn
+  if (!done()) return false;
+  await new Promise(ok => { setTimeout(ok, 100); });
+  await drawn();
+  return done();
+};
+/** How long one screen may take. A quiet network says nothing by itself: on a busy machine the page has not asked for its answer yet. */
+const LIMIT_MS = 30_000;
+
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROME_PATH || undefined, args: ['--no-sandbox', '--allow-file-access-from-files'] });
 let total = 0, passed = 0, worst = 0;
 const lines = [], rows = [];
@@ -69,18 +83,25 @@ const measured = [];
 const queue = screens.map(([id, spec], k) => ({ id, spec, k }));
 await Promise.all(Array.from({ length: 4 }, async () => { for (let next; (next = queue.shift());) measured[next.k] = await measure(next); }));
 
+/** The texts of one screen and where they stand, or null when it did not finish loading in time. */
 async function measure({ id, spec }) {
   const page = await browser.newPage({ viewport: { width: 390, height: spec.frame[1] } });
   const url = base ? base.replace(/\/$/, '') + ROUTES[id] : pathToFileURL(path.join(root, 'design/reference/screens', id + '.html')).href;
-  await page.goto(url, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(400);
-  const dom = await page.evaluate(COLLECT);
-  await page.close();
-  return dom;
+  const look = async () => {
+    await page.goto(url, { waitUntil: 'networkidle', timeout: LIMIT_MS });
+    // Asked again and again from here: the page's own waitForFunction takes the promise of an answer for a yes.
+    while (!await page.evaluate(FINISHED)) await new Promise(ok => { setTimeout(ok, 100); });
+    return page.evaluate(COLLECT);
+  };
+  // Closing the page at the limit ends whatever is still being asked of it.
+  let closed = null;
+  const close = () => (closed ??= page.close()), timer = setTimeout(close, LIMIT_MS);
+  try { return await look(); } catch (e) { if (closed || e.name === 'TimeoutError') return null; throw e; } finally { clearTimeout(timer); await close(); }
 }
 
 for (const [k, [id, spec]] of screens.entries()) {
   const dom = measured[k];
+  if (dom === null) { rows.push({ id, ok: 0, total: spec.anchors.length, unfinished: LIMIT_MS / 1000 }); lines.push(`FAIL  ${id}  did not finish loading`); continue; }
   let ok = 0;
   const misses = [], gone = [];
   for (const a of spec.anchors) {

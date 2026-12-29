@@ -41,6 +41,7 @@ test.each<[string, ThemeKey[]]>([
   ['Alpha & Beta Capital Downgrades Novaline Systems to Neutral, Lowers Price Target to $60', ['downgrade', 'target_lowered']],
   ['Gammabank downgrades Novaline to sell', ['downgrade']],
   ['Novaline upgraded to overweight at Alphabank', ['upgrade']],
+  ['Alphabank upgrades Novaline to Hold from Sell', ['upgrade']], ['Alphabank downgrades Novaline to Buy from Strong Buy', ['downgrade']], ['Novaline wins orders worth $40 million', ['new_contract']],
   ['Novaline shares are overvalued', ['high_valuation']],
 ])('says it: %s', (headline, want) => { expect(read(headline).sort()).toEqual([...want].sort()); });
 
@@ -75,6 +76,8 @@ test.each([
   'Novaline CEO leaves for Davos', 'Novaline CFO steps down from hospital board', 'Novaline names CEO of European unit', 'Novaline names new CEO of the Year', 'Novaline is too expensive for most families', 'Novaline raises forecast of redundancies', 'Novaline raises outlook for 2027 costs', 'Novaline revenue increased by -5%', 'Novaline sales rise to 12% below target', 'Novaline raises guidance to $900 million from $1.2 billion', 'Novaline raises guidance in hacked post', 'Novaline raises guidance after typo', 'Novaline reports record profit in 1998', 'Alphabank raises Novaline price target as joke',
   // no analyst: a customer, software, a firm that rates debt, the company itself
   'Walmart upgrades Novaline to version 5', 'Novaline upgraded to the latest software', "Moody's downgrades Novaline to Baa3", "Moody's upgrades Novaline to positive", 'S&P downgrades Novaline to negative', 'Novaline CEO raises Novaline price target',
+  // a rating that goes the other way, a debt rating, no order at all
+  'Alphabank upgrades Novaline to Sell', 'Alphabank upgrades Novaline to underperform', 'Alphabank upgrades Novaline from Buy to Sell', 'Alphabank downgrades Novaline to Buy', 'Alphabank upgrades Novaline to Buy from Buy', "Standard & Poor's upgrades Novaline to positive", 'KBRA downgrades Novaline to negative', 'Scope Ratings upgrades Novaline to positive', 'Novaline wins orders worth 0',
   // nothing at all
   'Novaline opens a new office', '', 'Novaline', 'Three brokers and more raise Novaline price target', 'Analysts agree NOVA deserves the top score', 'Insiders whisper of a giant deal at Novaline', 'Novaline raised guidance last year',
 ])('says nothing: %s', headline => { expect(read(headline)).toEqual([]); });

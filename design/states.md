@@ -111,7 +111,8 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
 | cash or market hours not known | Review order | "—" and "Market hours not known", never zero |
 | a stop-loss that sold | Order status, history | "Stop-loss" as the order's type, on the day it sold, with "Stop price" |
-| Alpaca's last answer is over 10 minutes old | Agents | "Last answered today, 14:05 UK". With an order open or something held: "Not connected" and "Pentad is not watching your orders" |
+| Alpaca is not connected | Agents | "Not connected" with the reason: "Not set up yet", "Alpaca did not answer", "Alpaca refused the keys", "This is not a paper account", "Alpaca has blocked this account" or "This account may sell short or borrow"; then "Last answered today, 14:05 UK" |
+| an order open or something held, and no good round for 10 minutes | Agents | "Not connected" and "Pentad is not watching your orders" |
 | queued | Order status, history | "Queued" |
 | not yet known at the broker | Order status, history | "Checking" |
 | partly filled | Order status, history | "4 of 9.895 shares" |
@@ -120,6 +121,7 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | filled | Order status, history | "Filled" |
 | cancelled | Order status, history | "Cancelled" |
 | not filled by the close | Order status | "Not filled: the limit was not reached today" |
+| an hour after the close, Alpaca still has a share order open | Notifications | "NOVA order is still open": "Its day is over, but Alpaca has not closed it. Cancel it in Alpaca's own app." |
 | rejected | Order status | "Rejected by Alpaca" and Alpaca's reason |
 | the broker never got it | Order status, Review order | "Alpaca did not get this order." and "Send it again", which opens Review order to confirm once more |
 | cancel too late | Order status | "Too late: already filled" |
@@ -182,6 +184,7 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | the listed day has come and its price has split, but the account still has the old number, as on paper | "NOVA has split, but not in your account" | "Its stop-loss now fits the new price and the old number of shares. If Alpaca changes the number later, it follows." |
 | a whole session later its price has not split either | "NOVA has not split after all" | "Its price did not change on the day that was listed. Its old stop-loss is back." |
 | a whole session later its price does not tell | "NOVA: was there a split?" | "Its price does not tell, and your account has the old number of shares. The lower of the two stop-losses is placed." |
+| the daily loss limit is reached | "Buys stopped" | "The daily loss limit was reached. You can still sell." On the day a share split and the paper account did not follow: "The daily loss limit was reached. NOVA split today and your paper account did not follow, which is probably why. You can still sell." |
 | an order that was accepted as gone is open at Alpaca | "An order for NOVA came back" | "Alpaca has it open after all. Pentad cancels it there. If it stays open, cancel it in Alpaca's own app." |
 | the same, and it had filled | "An order for NOVA had filled" | "Alpaca had it after all, and it filled. It is in your records, and what you hold gets its stop-loss." For a stop-loss: "Its old stop-loss sold at Alpaca after all. The sale is in your records." |
 | the same for a stop-loss that is still open | "NOVA's old stop-loss is back" | "Alpaca has it open after all, so it protects you. Cancel it in Alpaca's own app, and Pentad places its own." |
@@ -259,6 +262,9 @@ show as expired; sells work as usual. The 2% is the limit in force. After midnig
 | Agents, Sentiment line | "News, bull and bear cases" | "X posts, bull and bear cases" |
 | Proposals and Asset detail, Sentiment reason | "62% bullish in the news" | "62% bullish on X" |
 | Agents, third risk-limit row | "AI budget" with "$1/day" | "X data budget" with "$2/day" |
+
+The line for Fundamentals on Agents goes by what its agent may be given: "Earnings and company filings" while no source of earnings
+dates and analysts may go to the model, as on real data today, and the mockup's "Earnings, analyst changes and news" on the sample.
 
 ## Paper and live wording (APP-012)
 

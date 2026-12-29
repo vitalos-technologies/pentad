@@ -19,7 +19,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 
 | Route | Screen | Returns |
 | --- | --- | --- |
-| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how each watched thing stands (`docs/70-ops-monitoring.md`), the last look at the whole journal in counts, last night's try at the lock on its files, how the last ten evenings' runs ended, and what the last seven days took (OPS-041). The scripts that read it print into a public log, so they print named fields and never this last one |
+| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how the broker's account stands in one word (BRK-003), how each watched thing stands (`docs/70-ops-monitoring.md`), the last look at the whole journal in counts, last night's try at the lock on its files, how the last ten evenings' runs ended, and what the last seven days took (OPS-041). The scripts that read it print into a public log, so they print named fields and never this last one |
 | `GET /api/today` | 01 | portfolio value and returns, equity series, last run summary, waiting proposals summary, pinned names with signals, price, change, call |
 | `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
@@ -27,12 +27,13 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/discover?period=` | 05 | sectors, movers and every name with its pin state; the app searches and filters them |
 | `GET /api/watchlist?add=` | 06 | slots, pinned names, and the name about to take a slot |
 | `GET /api/news?tab=` | 07 | feature item, latest items, saved state |
+| `GET /api/pictures/:id` | 07 | one story's picture, by the story's id: only from the news provider's picture host, at most 2 MB, only what is an image by its own first bytes; 404 otherwise |
 | `GET /api/calendar?week=` | 08 | week strip, events by day, reminders |
 | `GET /api/assets/:symbol` | 09 | price, series with average, three verdicts, agreement, waiting proposal, and `waiting`: "Rose too fast: waiting" when the chase guard alone kept it from being bought (ENG-042) |
 | `GET /api/assets/:symbol/bars?range=` | 10 | candles, average, volume, trend check |
 | `GET /api/alerts?symbol=` | 11 | alerts for a name |
 | `GET /api/notifications?filter=` | 12 | today and earlier, unread |
-| `GET /api/agents` | 13 | agents, broker state, limits, device state, switch state |
+| `GET /api/agents` | 13 | agents, which sources they have, broker state, limits, device state, switch state |
 | `GET /api/passkeys` | every screen | passkeys by name and date, whether there has ever been one, what happened to them in the last 7 days, whether there is a recovery code, a reset that is running, and whether any passkey counts after a restore (ADR-018) |
 | `GET /api/runs/latest`, `GET /api/runs/:id` | 14 | run state, counts, timeline, result, next run |
 | `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks |

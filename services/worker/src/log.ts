@@ -3,8 +3,8 @@
 // rule `no-console` holds that nothing else in the Worker writes a line.
 
 /** `run` and `step`: which run, and where in it. The rest says what it was about, by id or by name. */
-export interface About { run?: string; step?: string; order?: string; symbol?: string; part?: string; signal?: string; path?: string; cron?: string; note?: string; ms?: number; sql?: string }
-const FIELDS = ['run', 'step', 'order', 'symbol', 'part', 'signal', 'path', 'cron', 'note', 'ms', 'sql'] as const satisfies readonly (keyof About)[];
+export interface About { run?: string; step?: string; order?: string; symbol?: string; part?: string; signal?: string; path?: string; cron?: string; note?: string; ms?: number; sql?: string; /** What a broker answered: the HTTP status, and its own number for what is wrong. */ answer?: number; code?: number | undefined }
+const FIELDS = ['run', 'step', 'order', 'symbol', 'part', 'signal', 'path', 'cron', 'note', 'ms', 'sql', 'answer', 'code'] as const satisfies readonly (keyof About)[];
 
 const LONGEST = 160, LEFT_OUT = '(left out)';
 /** Too long in one piece to be an id of ours, or an address: a key, a token or somebody's data that has no place here. */

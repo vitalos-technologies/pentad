@@ -663,12 +663,13 @@ test('Order history opened from a position shows that name, and an order from Al
 test('Agents: every tap goes where the mockup goes, and the wording follows the source', async () => {
   open('/agents');
   await screen.findByText('$2/day');
+  expect(screen.getByText('Earnings, analyst changes and news')).toBeTruthy(); // the sample keeps the mockup's words
   expect(['Fundamentals', 'Sentiment', 'Technicals', 'Portfolio manager', 'Risk gate', 'Alpaca'].map(n => href(new RegExp(n)))).toEqual(['/news', '/runs/latest', '/asset/NOVA/chart', '/proposals', '/proposals/prop_demo_orbt/risk', '/portfolio']);
   document.body.innerHTML = '';
   const a = demo.demoAgents('paper');
-  open('/agents', { '/api/agents': { ...a, x_on: false, limits: { ...a.limits, daily_budget_cents: 100 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
+  open('/agents', { '/api/agents': { ...a, x_on: false, filings_only: true, limits: { ...a.limits, daily_budget_cents: 100 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
   await screen.findByText('News, bull and bear cases');
-  for (const t of ['AI budget', '$1/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
+  for (const t of ['Earnings and company filings', 'AI budget', '$1/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/\bX\b/);
   expect([href(/Technicals/), href(/Risk gate/)]).toEqual(['/discover', '/proposals']);
   screen.getByRole('button', { name: 'Try again' });
@@ -719,6 +720,17 @@ test('Proposal alerts: the switch shows what was stored, not what was tapped', a
   fireEvent.click(toggle);
   await vi.waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
   expect(sent.map(s => s.method)).toEqual(['DELETE', 'DELETE']);
+});
+
+test('Agents: one line says what is not normal, and there is none when all is well (OPS-002)', async () => {
+  const a = demo.demoAgents('paper'), line = (): string[] => screen.queryAllByRole('status').map(e => e.textContent).filter(x => x.startsWith('Not normal'));
+  open('/agents', { '/api/agents': { ...a, not_normal: ['orders', 'backups', 'watchdog'] } satisfies Agents });
+  await screen.findByText('X data budget');
+  expect(line()).toEqual(['Not normal: an order without an answer, the daily copy of the database, Pentad is not watching itself.']);
+  document.body.innerHTML = '';
+  open('/agents', { '/api/agents': { ...a, not_normal: [] } satisfies Agents });
+  await screen.findByText('X data budget');
+  expect(line()).toEqual([]);
 });
 
 test('Agents: buys stopped after a loss day says why and until when, with no button', async () => {
@@ -798,4 +810,19 @@ test('Order history: a trade made outside Pentad is marked, and opens its positi
   expect(await screen.findAllByText('9.895 shares · Outside Pentad')).toHaveLength(3);
   expect(href(/Buy WHOL/)).toBe('/portfolio/WHOL');
   for (const name of [/Buy GONE/, /Sell SOLD/]) expect(screen.queryByRole('link', { name })).toBeNull();
+});
+
+test('Agents: "Home screen" says "Installed" when the app was opened from there, and otherwise how to put it there on an iPhone and on Android (ALR-011)', async () => {
+  const agents = { ...demo.demoAgents('paper'), device: { installed: null, proposal_alerts: false } } satisfies Agents; // the Worker cannot know it
+  const row = (): string => screen.getByText('Home screen').parentElement!.textContent;
+  for (const standalone of [true, false]) {
+    document.body.innerHTML = '';
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: standalone && q === '(display-mode: standalone)' }));
+    open('/agents', { '/api/agents': agents });
+    await screen.findByText('Home screen');
+    expect(row()).toContain(standalone ? 'Installed' : 'How to install');
+    expect(row()).not.toContain(standalone ? 'How to install' : 'Installed');
+  }
+  tap('How to install');
+  screen.getByText('On an iPhone: Share, then Add to Home Screen. On Android: the browser menu, then Install app.');
 });

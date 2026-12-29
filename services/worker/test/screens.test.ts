@@ -1,9 +1,11 @@
 // Today, Menu, Agents and Daily run from the database: first with nothing in it, then with a day's rows. Names are invented.
 import { env as bindings } from 'cloudflare:workers';
+import { Hono } from 'hono';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { Agents, Menu, Run, Today } from '@pentad/shared/schemas';
 import trading from '../../../config/trading.json';
-import type { Env } from '../src/env.ts';
+import type { App, Env } from '../src/env.ts';
+import { agentsWith } from '../src/routes/agents.ts';
 import { nextRunAt } from '../src/routes/rows.ts';
 import { addBars } from '../src/storage/bars.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
@@ -47,7 +49,7 @@ test.each([['no account yet', false], ['an account and nothing else', true]])('t
   expect(await today()).toMatchObject({ sample: false, mode: 'paper', portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, proposals: { waiting: 0, first: null }, watchlist: [] });
   expect(await menu()).toMatchObject({ sample: false, value_cents: null, unread: 0, run_status: null, live_locked: true, alerts_symbol: null });
   expect(await agents()).toMatchObject({
-    sample: false, run_time: '21:15', x_on: false, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, live_locked: true, limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 100 },
+    sample: false, run_time: '21:15', x_on: false, filings_only: true, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, live_locked: true, limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 100 },
     device: { installed: null, proposal_alerts: false }, switch: { on: false, event: null }, buys_stopped: null, chart_symbol: null, blocked_id: null,
   });
   expect(await run()).toMatchObject({ sample: false, run: null });
@@ -156,18 +158,20 @@ test('Agents: the switch, a loss day, the blocked proposal, alerts and the broke
   await proposal(id, 'ORBT', { initial_status: 'blocked' }); await pin('NOVA', 1);
   await add('push_subscriptions', { id: me, account_id: me, endpoint: me, p256dh: 'x', auth: 'x', created_at: 'x' });
   const round = (started_at: string, ended_at: string | null, good_at: string | null): Promise<unknown> => DB.prepare('INSERT OR REPLACE INTO broker_rounds VALUES (?, ?, ?, ?)').bind(me, started_at, ended_at, good_at).run();
-  const broker = async (): Promise<unknown> => (await agents({ BROKER: 'alpaca' })).broker;
-  expect(await broker()).toEqual({ set_up: true, connected: false, reason: 'Alpaca has not been asked yet', answered_at: null });
-  const at = (clock: string): string => `2026-12-29T${clock}:00.000Z`; // now is 09:00
-  await round(at('08:58'), at('08:59'), at('08:59'));
-  expect(await agents({ BROKER: 'alpaca' })).toMatchObject({ broker: { connected: true, reason: null }, switch: { on: true, event: `${me}1`, cause: 'owner', at: '2026-12-28T21:50:00Z' }, buys_stopped: '2026-12-28', blocked_id: `${id}:ORBT:p`, chart_symbol: 'NOVA', device: { proposal_alerts: true } });
-  await round(at('08:59'), null, at('08:58')); expect(await broker()).toMatchObject({ connected: true }); // one is going on now
-  await round(at('08:59'), at('08:59'), at('08:58')); expect(await broker()).toEqual({ set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: at('08:58') });
-  // The crons have stopped. With nothing to watch an old answer is no fault, and it says how old it is.
-  await round(at('08:40'), at('08:41'), at('08:41')); expect(await broker()).toEqual({ set_up: true, connected: true, reason: null, answered_at: at('08:41') });
+  let stands: 'ok' | 'no_answer' = 'ok';
+  const at = (clock: string): string => `2026-12-29T${clock}:00.000Z`, app = new Hono<App>().get('/a', agentsWith(async () => ({ at: at('09:00'), stands }))); // now is 09:00
+  const broker = async (): Promise<unknown> => Agents.parse(await (await app.request('/a', {}, makeEnv({ DATA_SOURCE: 'live', BROKER: 'alpaca' }))).json()).broker;
+  expect(await agents()).toMatchObject({ switch: { on: true, event: `${me}1`, cause: 'owner', at: '2026-12-28T21:50:00Z' }, buys_stopped: '2026-12-28', blocked_id: `${id}:ORBT:p`, chart_symbol: 'NOVA', device: { proposal_alerts: true } });
+  // The account has just answered. With nothing to watch, a round that is old, went wrong or never ran is no fault.
+  const good = { set_up: true, connected: true, reason: null, answered_at: at('09:00') };
+  expect(await broker()).toEqual(good);
+  await round(at('08:59'), at('08:59'), at('08:41')); expect(await broker()).toEqual(good);
+  // With something held somebody has to be watching, whatever the account answers.
   await snapshot('held', 1, '2026-12-28T21:05:00Z', ['NOVA']);
   expect(await broker()).toEqual({ set_up: true, connected: false, reason: 'Pentad is not watching your orders', answered_at: at('08:41') });
-  await round(at('08:50'), at('08:50'), at('08:50')); expect(await broker()).toMatchObject({ connected: true });
+  await round(at('08:59'), null, null); expect(await broker()).toEqual({ set_up: true, connected: false, reason: 'Pentad is not watching your orders', answered_at: null });
+  await round(at('08:50'), at('08:50'), at('08:50')); expect(await broker()).toEqual(good);
+  stands = 'no_answer'; expect(await broker()).toEqual({ set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: at('08:50') });
   await add('switch_events', { id: `${me}2`, account_id: me, state: 'on', cause: 'something new', created_at: '2026-12-28T21:55:00Z' });
   expect((await agents()).switch).toEqual({ on: true, event: `${me}2`, cause: null, at: '2026-12-28T21:55:00Z' }); // the newest stop is the one that Resume ends
 });

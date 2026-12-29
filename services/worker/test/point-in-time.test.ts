@@ -96,6 +96,7 @@ const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'tradingTerms',
 const SCREENS = ['readNews', 'readCalendar', 'setReminder', 'tellReminders'];
 /** These want the newest on purpose. Nothing that feeds a fact sheet, a check, a proposal, a grade, the line or the replay may be here. */
 const NEWEST: Record<string, string> = {
+  pictureOf: 'the address of one story\'s picture, by the id of that version of it',
   openMembers: 'the monthly build compares its result with the list in force; the Saturday cron asks whether there is one',
   companyIds: 'collecting: which company a ticker is, to ask SEC about it. An id never changes what a fact says',
   callsTo: 'the budgeter: calls made to a provider so far',
