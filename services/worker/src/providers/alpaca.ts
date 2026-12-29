@@ -1,5 +1,5 @@
 // Alpaca: prices, the market calendar, changes to past prices, and news (DAT-010 to 013, DAT-015, DAT-020).
-import type { ProviderClient } from './client.ts';
+import type { CallOptions, ProviderClient } from './client.ts';
 import type { Endpoint, Params } from './endpoints.ts';
 import { BadRow, clip, date, decimal, isObject, link, list, object, orNull, plain, properName, rowsOf, text, time } from './check.ts';
 import type { Asset, Assets, Bar, Bars, Batch, News, NewsItem, PriceChange, Prices, Session, Stored } from './types.ts';
@@ -13,11 +13,11 @@ interface Page<T> { rows: T[]; bad: number; whole: boolean }
 const NOTHING = { rows: [], bad: 1, whole: false };
 
 /** Every page of an answer. `complete` is false when a page could not be had: what came before it still counts. */
-async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Params, read: (json: Record<string, unknown>) => Page<T>): Promise<Batch<T>> {
+async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Params, read: (json: Record<string, unknown>) => Page<T>, options: CallOptions = {}): Promise<Batch<T>> {
   const all: Batch<T> = { rows: [], bad: 0, complete: true };
   let token: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const got = await client.get(endpoint, token ? { ...params, page_token: token } : params);
+    const got = await client.get(endpoint, token ? { ...params, page_token: token } : params, options);
     if (!got.ok) return { ...all, complete: false };
     if (!isObject(got.json)) return { ...all, bad: all.bad + 1, complete: false };
     const { rows, bad, whole } = read(got.json);
@@ -119,11 +119,10 @@ export class AlpacaPrices implements Prices {
    * Alpaca's `start` and `end` go by process_date, which for a dividend is its payment day, weeks after the ex-date that
    * moves the price. Ask for a wide window and act on `exDate`.
    */
-  async changes(symbols: readonly string[], start: string, end: string): Promise<Batch<PriceChange>> {
+  async changes(symbols: readonly string[], start: string, end: string, kinds: readonly string[] = Object.values(CHANGES).map(c => c.type), options: CallOptions = {}): Promise<Batch<PriceChange>> {
     if (!symbols.length) return { rows: [], bad: 0, complete: true };
     const asked = new Set(symbols);
-    const types = Object.values(CHANGES).map(c => c.type).join(',');
-    return pages(this.#client, 'alpaca.corporate_actions', { symbols: symbols.join(','), types, start, end, limit: '1000' }, json => {
+    return pages(this.#client, 'alpaca.corporate_actions', { symbols: symbols.join(','), types: kinds.join(','), start, end, limit: '1000' }, json => {
       const all: Page<PriceChange> = { rows: [], bad: 0, whole: true };
       if (!isObject(json.corporate_actions)) return NOTHING;
       for (const [group, items] of Object.entries(json.corporate_actions)) {
@@ -137,7 +136,7 @@ export class AlpacaPrices implements Prices {
         all.bad += bad;
       }
       return all;
-    });
+    }, options);
   }
 }
 
