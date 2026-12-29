@@ -59,6 +59,14 @@ test('a dropped research verdict keeps a name out', async () => {
   expect((await rows(run)).A).toMatchObject({ agree: 2, eligible: 0, ineligible_reason: 'No verdict' });
 });
 
+test('a coin known only by last night\'s half day cannot be bought', async () => {
+  const run = fresh();
+  await name('C/USD', { assetClass: 'crypto' }); await verdicts(run, 'C/USD', '+ + +');
+  await env.DB.prepare("UPDATE bars_daily SET close = '5000', fetched_at = '2026-12-27T21:16:00.000Z' WHERE symbol = 'C/USD' AND session_date = '2026-12-27'").run();
+  await candidatesStep(env, run, broker());
+  expect((await rows(run))['C/USD']).toMatchObject({ eligible: 0, ineligible_reason: 'No fresh price' });
+});
+
 test('a verdict carried forward keeps a name out; one reused because nothing changed does not', async () => {
   const run = fresh();
   for (const [symbol, reason] of [['CARRIED', 'carried forward: the budget is used up'], ['REUSED', null]] as const) {
@@ -90,7 +98,7 @@ test('pinned names are always shown; the top twelve and no more', async () => {
 test('any position is a holding, however small', async () => {
   const run = fresh();
   await name('DUST'); await verdicts(run, 'DUST', '+ + +');
-  await candidatesStep(env, run, { ...broker(), positions: async () => [{ symbol: 'DUST', assetClass: 'us_equity', qty: 1n, price: 1n, valueCents: 0n } as BrokerPosition] });
+  await candidatesStep(env, run, { ...broker(), positions: async () => [{ symbol: 'DUST', assetClass: 'us_equity', qty: 1n, price: 1n, valueCents: 0n }] });
   expect((await rows(run)).DUST).toMatchObject({ eligible: 0, ineligible_reason: 'Already held' });
 });
 

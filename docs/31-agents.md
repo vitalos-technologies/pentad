@@ -50,6 +50,17 @@ second wall against anything planted in a news story.
 - **AGT-011** · P3 · Values are formatted by code exactly as the Owner would read them ("+31%", "$1.24 billion"), so the validator can match them character for character.
 - **AGT-012** · P3 · A sheet with no items produces no call: the check reads "No data" and counts as `=`.
 
+How the builder fills it (`services/worker/src/agents/build.ts`):
+
+- Periods are written as dates ("quarter to 30 September 2026"), because a company's Q3 is often not the calendar's.
+- A fact is the newest filed for its period, from the last two years. A derived figure names both facts' periods and filings.
+- Analyst actions are counted from headlines, so the label says "Headlines saying a price target was raised in the last
+  30 days", not how many analysts did. An answer must say such a count comes from headlines.
+- News is the newest 20 items of 3 days for Sentiment and the newest 8 of 7 days for Fundamentals, one per headline.
+  SEC filings are listed as filings, not as news. A corrected story takes the place of the first version. A story whose
+  outlet calls itself one of our own sources is left out.
+- The hash covers everything but `as_of`, so a sheet that says the same thing on the next day is reused (ENG-033).
+
 ## 4. Answers (what the model returns)
 
 Fundamentals:
@@ -94,6 +105,10 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
 - Direction must be shown, not just left uncontradicted. "+31%" supports "rose 31%" and "+31%"; it does not support
   "fell 31%", "moved 31%" or "did not rise 31%". An amount with no direction of its own takes one only from beside it, as in
   "rose 31% to $1.24 billion".
+- An amount below zero has its minus sign, or "negative", "minus" or "loss of" right before it. "Lower costs lifted net
+  income to $310 million" is refused when it was -$310 million.
+- "Could", "may" or "expected" in the clause makes it a guess, and "to" or "from" before an amount makes it a move: neither
+  is supported by a bare figure.
 - A figure must stand beside its own measure: a word of the cited item's label ("revenue", "margin") is in the same clause,
   or in the same sentence when the clause names no measure. "Net income rose 31%" is refused when only revenue did.
 - In a Fundamentals answer, a figure that only a news item has must be said to come from the news ("according to news
