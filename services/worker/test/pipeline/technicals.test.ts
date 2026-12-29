@@ -67,13 +67,13 @@ test('nothing dated or fetched after the run is read (CLAUDE.md section 5)', asy
   const strip = (v: Record<string, unknown> | undefined) => ({ ...v, id: 0, run_id: 0, created_at: 0 });
   expect(strip((await verdicts(planted)).UP)).toEqual(strip((await verdicts(clean)).UP));
   // The correction is read once it has arrived.
-  const next = await closesOf(env.DB, ['UP'], '2026-12-28', '2026-12-29T21:20:00.000Z');
+  const next = await closesOf(env.DB, ['UP'], 'us_equity', '2026-12-28', '2026-12-29T21:20:00.000Z');
   expect((next.get('UP') as { closes: bigint[] }).closes.filter(c => c === 1_000_000_000n)).toHaveLength(2);
 });
 
 test('an as_of written without milliseconds reads the same rows', async () => {
   await bar('A', '2026-12-28', '5', '2026-12-28T21:20:00.000Z');
-  for (const asOf of ['2026-12-28T21:20:00Z', '2026-12-28T21:20:00.000Z']) expect(await closesOf(env.DB, ['A'], '2026-12-28', asOf)).toEqual(new Map([['A', { closes: [5_000_000_000n], lastSession: '2026-12-28', stale: false }]]));
+  for (const asOf of ['2026-12-28T21:20:00Z', '2026-12-28T21:20:00.000Z']) expect(await closesOf(env.DB, ['A'], 'us_equity', '2026-12-28', asOf)).toEqual(new Map([['A', { closes: [5_000_000_000n], lastSession: '2026-12-28', stale: false }]]));
 });
 
 test('a coin reads to the last completed UTC day, in weeks of seven', async () => {
@@ -83,6 +83,19 @@ test('a coin reads to the last completed UTC day, in weeks of seven', async () =
   expect((await technicalsStep(env, run, [])).note).toBeNull();
   // 259 closes: eight whole weeks fit behind the 200.
   expect((await verdicts(run))['BTC/USD']).toMatchObject({ signal: '+', rising_weeks: 8, avg_200d: '115.85' });
+});
+
+test('a coin\'s bar stored while its day was running is no close: without tonight\'s fetch the name is stale', async () => {
+  await member('C/USD', 'crypto');
+  await bars('C/USD', '2026-12-26', 250, 10_000, 0);
+  const run = fresh();
+  await bar('C/USD', '2026-12-27', '5000', '2026-12-27T21:16:00.000Z'); // last night's half day; tonight's fetch failed
+  expect((await technicalsStep(env, run, [])).note).toBe('no bar for this session: C/USD');
+  expect((await verdicts(run))['C/USD']).toMatchObject({ signal: '=', above_200d_pct: '0', avg_200d: '100' });
+  // Either side of midnight.
+  const seen = async (fetchedAt: string) => { await bar('C/USD', '2026-12-27', '120', fetchedAt); return (await closesOf(env.DB, ['C/USD'], 'crypto', '2026-12-27', RUN.asOf)).get('C/USD'); };
+  expect(await seen('2026-12-27T23:59:59.999Z')).toMatchObject({ lastSession: '2026-12-26', stale: true });
+  expect(await seen('2026-12-28T00:00:00.000Z')).toMatchObject({ lastSession: '2026-12-27', stale: false });
 });
 
 test('a stale name is reported; on a day the US market is closed, a share is not', async () => {
@@ -117,6 +130,6 @@ test('the universe as it was that day, and a held name that has left it', async 
 test('more names than one query takes', async () => {
   const names = Array.from({ length: 60 }, (_, k) => `N${String(k).padStart(2, '0')}`);
   await env.DB.batch(names.map((n, k) => env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, '2026-12-28', ?2, ?2, ?2, ?2, '1', 'sip', '2026-12-28T21:16:00.000Z')").bind(n, String(k + 1))));
-  const got = await closesOf(env.DB, names, '2026-12-28', RUN.asOf);
+  const got = await closesOf(env.DB, names, 'us_equity', '2026-12-28', RUN.asOf);
   expect([...got].map(([n, c]) => [n, (c as { closes: bigint[] }).closes[0]])).toEqual(names.map((n, k) => [n, BigInt(k + 1) * 1_000_000_000n]));
 });
