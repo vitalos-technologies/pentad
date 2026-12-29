@@ -42,7 +42,7 @@ const fakeCloudflare = (setup = {}) => {
 const go = async (fake, env = ENV) => {
   const set = {}, printed = [], real = console.log;
   console.log = t => printed.push(t);
-  try { return { ...(await provision({ connect: () => client(env, fake.fetcher), env, putSecrets: (t, s) => { fake.log.push(`secrets ${t}`); set[t] = s; } })), set, printed: printed.join('\n') }; } finally { console.log = real; }
+  try { return { ...(await provision({ connect: e => client(e, fake.fetcher), env, putSecrets: (t, s) => { fake.log.push(`secrets ${t}`); set[t] = s; } })), set, printed: printed.join('\n') }; } finally { console.log = real; }
 };
 
 test('creates everything once, and nothing the second time', async () => {
@@ -240,6 +240,23 @@ test('missing provider keys are named, and the rest is still set', async () => {
   const { missing, set } = await go(fakeCloudflare(), { ...ENV, FRED_API_KEY: '' });
   assert.deepEqual(missing, ['FRED_API_KEY']);
   assert.ok(!('FRED_API_KEY' in set.preview) && 'ALPACA_KEY_ID' in set.production);
+});
+
+test('blanks around a secret are left out before it is hidden, used or handed on, and only its name is told', async () => {
+  const was = process.env.GITHUB_ACTIONS;
+  process.env.GITHUB_ACTIONS = 'true';
+  try {
+    const { set, printed, missing } = await go(fakeCloudflare(), { ...ENV, FRED_API_KEY: ' fred-trimmed', OWNER_EMAIL: `${ENV.OWNER_EMAIL}\n`, FINNHUB_API_KEY: ' \n', CLOUDFLARE_ACCOUNT_ID: `${ACCOUNT} ` });
+    assert.equal(set.production.FRED_API_KEY, 'fred-trimmed');
+    assert.equal(set.production.OWNER_EMAIL, ENV.OWNER_EMAIL);
+    assert.deepEqual(missing, ['FINNHUB_API_KEY']);
+    const lines = printed.split('\n');
+    assert.ok(lines.includes('Blanks around these were left out: OWNER_EMAIL, FINNHUB_API_KEY, FRED_API_KEY, CLOUDFLARE_ACCOUNT_ID'));
+    assert.ok(lines.includes('::add-mask::fred-trimmed'));
+    assert.ok(!lines.filter(l => !l.startsWith('::add-mask::')).join().includes('fred-trimmed'));
+  } finally { if (was === undefined) delete process.env.GITHUB_ACTIONS; else process.env.GITHUB_ACTIONS = was; }
+  await assert.rejects(go(fakeCloudflare(), { ...ENV, OWNER_EMAIL: '  ' }), /OWNER_EMAIL is not set/);
+  await assert.rejects(go(fakeCloudflare(), { ...ENV, CLOUDFLARE_API_TOKEN: '' }), /CLOUDFLARE_API_TOKEN not set/);
 });
 
 test('a policy someone widened by hand is put back', async () => {
