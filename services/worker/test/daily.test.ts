@@ -4,7 +4,7 @@ import { beforeEach, expect, test } from 'vitest';
 import type { Env } from '../src/env.ts';
 import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
-import { mergeStories, pricesReadyAt } from '../src/run/collect.ts';
+import { mergeStories, pricesReadyAt, sweepToday } from '../src/run/collect.ts';
 import { candidatesStep } from '../src/pipeline/candidates.ts';
 import type { Run } from '../src/pipeline/run.ts';
 import { dailyRun, type DailyDeps, type Steps } from '../src/run/daily.ts';
@@ -639,4 +639,99 @@ test('a day has one run however often it is started, and none on sample data', a
   expect(await startDaily(makeEnv({ DAILY_RUN }), at)).toBe('off');
   const broken = { create: async () => { throw new Error('down'); }, get: async () => { throw new Error('none'); } } as unknown as NonNullable<Env['DAILY_RUN']>;
   await expect(startDaily(makeEnv({ DATA_SOURCE: 'live', DAILY_RUN: broken }), at)).rejects.toThrow('down');
+});
+
+// ---- the figures in the requirements' own words ----
+const starts = (r: Ran, path: string, coin = false): string[] => r.asked.filter(a => a.url.pathname === path && a.url.searchParams.get('symbols')!.includes('/') === coin).map(a => a.url.searchParams.get('start')!.slice(0, 10)).sort();
+test('the first history is 500 sessions of a share and 700 days of a coin', async () => {
+  const got = await evening('2026-12-28', { from: '2024-01-01' });
+  const sessions = days('2024-01-01', '2026-12-28').filter(isSession);
+  expect(starts(got, '/v2/stocks/bars')[0]).toBe(sessions.at(-500));
+  expect((await closes('AAA', '2024-01-01', '2026-12-28')).length).toBe(500);
+  expect(starts(got, '/v1beta3/crypto/us/bars', true)[0]).toBe(days('2024-01-01', '2026-12-27').at(-700));
+  expect((await closes('BTC/USD', '2024-01-01', '2026-12-27')).length).toBe(700);
+});
+test('the prices end 16 minutes ago; when the plan refuses the full feed, the other one is used after 20 minutes', async () => {
+  const bars = world({}, () => 0)['alpaca.stock_bars']!;
+  await evening('2026-12-28');
+  const got = await evening('2026-12-29', { over: { 'alpaca.stock_bars': url => (url.searchParams.get('feed') === 'sip' ? new Response('', { status: 403 }) : bars(url)) } });
+  const asked = got.asked.filter(a => a.url.pathname === '/v2/stocks/bars');
+  expect(new Set(asked.filter(a => a.url.searchParams.get('feed') === 'sip').map(a => a.at - Date.parse(a.url.searchParams.get('end')!)))).toEqual(new Set([16 * 60_000]));
+  const other = asked.find(a => a.url.searchParams.get('feed') === 'iex')!;
+  expect(other.at - asked[0]!.at).toBeGreaterThanOrEqual(20 * 60_000);
+  expect((await barsAsOf(DB, ['AAA'], '2026-12-29', '2026-12-29', '2027-01-01T00:00:00Z')).map(b => b.source)).toEqual(['iex']);
+});
+test('a stored row points back to the answer it came from, and that to the file', async () => {
+  await evening('2026-12-28', { over: {
+    'alpaca.news': () => Response.json({ next_page_token: null, news: [{ id: 7, headline: 'AAA opens a site', summary: 'It opened.', author: 'A Writer', source: 'benzinga', created_at: '2026-12-28T12:00:00Z', updated_at: '2026-12-28T12:30:00Z', symbols: ['AAA'], url: 'https://news.example/7', images: [{ size: 'thumb', url: 'https://news.example/7.jpg' }] }] }),
+  } });
+  for (const [table, endpoint] of [['bars_daily', 'alpaca.stock_bars'], ['news_items', 'alpaca.news'], ['coin_stats', 'coingecko.markets']] as const) {
+    const raw = await DB.prepare(`SELECT r.provider, r.endpoint, r.params_hash AS hash, r.status, r.r2_key AS key FROM ${table} t JOIN raw_fetches r ON r.id = t.raw_id ORDER BY r.endpoint DESC LIMIT 1`).first<{ provider: string; endpoint: string; hash: string; status: number; key: string }>();
+    expect([`${raw!.provider}.${raw!.endpoint.replace(/^.*\./, '')}`, raw!.status], table).toEqual([endpoint, 200]);
+    expect(raw!.hash).toMatch(/^[0-9a-f]{16,}$/);
+    expect(await bindings.RAW.head(raw!.key), table).not.toBeNull();
+  }
+  expect(await DB.prepare("SELECT provider_id, headline, summary, author, source, url, image_url, published_at FROM news_items WHERE provider = 'alpaca'").first()).toEqual({ provider_id: '7', headline: 'AAA opens a site', summary: 'It opened.', author: 'A Writer', source: 'benzinga', url: 'https://news.example/7', image_url: 'https://news.example/7.jpg', published_at: '2026-12-28T12:00:00.000Z' });
+});
+test('a name with a story two days ago is not asked about elsewhere; one whose last was four days ago is, for three days', async () => {
+  const story = (id: number, symbol: string, at: string): object => ({ id, headline: `${symbol} opens a site`, summary: '', author: '', source: 'benzinga', created_at: at, updated_at: at, symbols: [symbol], url: `https://news.example/${id}`, images: [] });
+  const got = await evening('2026-12-28', { over: { 'alpaca.news': () => Response.json({ next_page_token: null, news: [story(1, 'AAA', '2026-12-26T21:30:00Z'), story(2, 'BBB', '2026-12-24T21:00:00Z')] }) } });
+  const asked = got.asked.filter(a => a.url.pathname.endsWith('/company-news'));
+  expect(asked.map(a => [a.url.searchParams.get('symbol'), a.url.searchParams.get('from'), a.url.searchParams.get('to')])).toEqual([['BBB', '2026-12-25', '2026-12-28']]);
+});
+const filed = (forms: string[]): Over => ({
+  'sec.submissions': url => Response.json({ filings: { recent: url.pathname.includes('0000000001') ? { form: forms, accessionNumber: forms.map((_, k) => `0000000001-26-0000${10 + k}`), acceptanceDateTime: forms.map((_, k) => `2026-12-28T1${k}:05:00.000Z`), reportDate: forms.map(() => '2026-09-30'), primaryDocument: forms.map(() => 'a.htm'), primaryDocDescription: forms } : { form: [] } } }),
+});
+test('each of the six forms becomes a news item with its form as the kind and a link', async () => {
+  const forms = ['8-K', '10-Q', '10-K', '6-K', '20-F', '40-F'];
+  await evening('2026-12-28', { over: filed([...forms, 'S-1']) });
+  const items = await newsAsOf(DB, ['AAA'], '2026-12-28T00:00:00Z', '2026-12-29T00:00:00Z');
+  expect(items.map(n => n.kind).sort()).toEqual([...forms].sort());
+  expect(items.every(n => /^https:\/\/www\.sec\.gov\/Archives\//.test(n.url))).toBe(true);
+});
+test.each([['10-K', true], ['10-Q', true], ['20-F', true], ['40-F', true], ['8-K', false], ['6-K', false]])('a new %s asks for the company\'s facts: %s', async (form, asks) => {
+  const got = await evening('2026-12-28', { over: filed([form]) });
+  expect(got.names.includes('facts of AAA')).toBe(asks);
+  expect(got.asked.some(a => a.url.pathname.includes('companyfacts'))).toBe(false); // never the whole company's file
+});
+test("SEC's list of companies is read again on the first of the month, and on no other day once every id is known", async () => {
+  const of = (cik: string): object => ({ form: ['8-K'], accessionNumber: [`${cik}-26-000010`], acceptanceDateTime: ['2026-12-28T10:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['8-K'] });
+  const over: Over = { 'sec.submissions': url => Response.json({ filings: { recent: of(/\d{10}/.exec(url.pathname)![0]) } }) };
+  const lists = async (d: string): Promise<number> => (await evening(d, { over })).asked.filter(a => a.url.pathname.includes('company_tickers')).length;
+  expect([await lists('2026-12-31'), await lists('2027-01-01'), await lists('2027-01-02')]).toEqual([1, 1, 0]);
+});
+test('earnings dates are asked for the next 30 days in one call, and coin figures once', async () => {
+  const got = await evening('2026-12-28');
+  const calls = got.asked.filter(a => a.url.pathname.endsWith('/calendar/earnings'));
+  expect(calls.map(a => a.url.searchParams.get('to'))).toEqual(['2027-01-27']);
+  expect(got.asked.filter(a => a.url.hostname.includes('coingecko'))).toHaveLength(1);
+});
+test('every name gets its weekly look once in seven days, and one that has just reported at once', async () => {
+  const names = Array.from({ length: 20 }, (_, k) => `N${k}`), week = days('2027-01-04', '2027-01-10');
+  const on = (d: string): Promise<string[]> => sweepToday({ db: DB, client: null as never, now: () => Date.parse(`${d}T21:30:00Z`) }, names, d);
+  const all = (await Promise.all(week.map(on))).flat();
+  expect(all.sort()).toEqual([...names].sort());
+  const other = 'N3', quiet = (await Promise.all(week.map(async d => [d, (await on(d)).includes(other)] as const))).find(([, has]) => !has)![0];
+  await DB.prepare("INSERT INTO earnings_events (id, symbol, event_date, hour, raw_id, fetched_at) VALUES ('e', ?, ?, 'amc', 'r', ?)").bind(other, quiet, `${quiet}T20:00:00.000Z`).run();
+  expect(await on(quiet)).toContain(other);
+});
+test("a step's row holds when it began and ended, how many, and what it cost", async () => {
+  const got = await evening('2026-12-28', {}, { thinking: [{ name: 'technicals', work: async () => ({ items: 3, dropped: 2, costMicroUsd: 7, note: 'two had no price' }) }] });
+  const row = await DB.prepare("SELECT started_at, finished_at, ok, items, dropped, cost_micro_usd, note FROM job_runs WHERE run_id = ? AND step = 'technicals'").bind(`daily-acc${account}-2026-12-28`).first<{ started_at: string; finished_at: string }>();
+  expect(row).toMatchObject({ ok: 1, items: 3, dropped: 2, cost_micro_usd: 7, note: 'two had no price' });
+  expect(row!.started_at <= row!.finished_at && Date.parse(row!.started_at) >= got.asked.at(-1)!.at).toBe(true);
+});
+test('a run that was cut off goes on where it stopped: what is done is not done again, and it is one run', async () => {
+  const kept = new Map<string, unknown>(), again: string[] = [];
+  let stuck = (): void => undefined;
+  const reached = new Promise<void>(done => { stuck = done; });
+  // The machine goes away in the middle of "news": that step never answers.
+  void evening('2026-12-28', {}, { wrap: s => ({ ...s, do: async (name, work) => { if (name === 'news') { stuck(); return new Promise(() => undefined); } const v = await s.do(name, work); kept.set(name, v); return v; } }) });
+  await reached;
+  const got = await evening('2026-12-28', {}, { wrap: s => ({ ...s, do: async <T>(name: string, work: () => Promise<T>) => { if (kept.has(name)) return kept.get(name) as T; again.push(name); return s.do(name, work); } }) });
+  expect(again[0]).toBe('news');
+  expect(got.asked.some(a => /\/(calendar|bars)$/.test(a.url.pathname) && a.url.hostname === 'data.alpaca.markets' && a.url.pathname.includes('stocks'))).toBe(false);
+  expect([got.status, got.events]).toEqual(['complete', ['running', 'complete']]);
+  expect(await DB.prepare('SELECT COUNT(*) AS n FROM runs WHERE account_id = ?').bind(`acc${account}`).first('n')).toBe(1);
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM (SELECT step FROM job_runs WHERE run_id = ? GROUP BY step HAVING COUNT(*) > 1)").bind(`daily-acc${account}-2026-12-28`).first('n')).toBe(0);
 });

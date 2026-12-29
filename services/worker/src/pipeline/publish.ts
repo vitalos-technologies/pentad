@@ -32,6 +32,13 @@ export interface PublishInput {
 
 /** How often it starts over when the journal moves while it works. After that the step fails, and is tried again later. */
 const TRIES = 5;
+/** In the note of a run that was published although something about the account was not known. Such a run is not whole. */
+export const UNREAD = 'the account could not be read whole';
+
+/** An account that is not safe to trade has no mode, which was read and does not change by waiting. Publish makes no use of the other two. */
+const NOT_ASKED = ['mode', 'clock', 'withoutStop'];
+
+type Published = StepResult & { whole: boolean };
 
 interface Proposal {
   id: string; symbol: string; side: 'buy' | 'sell'; weightBps: number | null; notionalCents: number | null; qty: string; orderType: string;
@@ -43,16 +50,16 @@ interface Proposal {
  * Reads the account, decides, and writes only if nothing in the journal changed in between: a switch turned on, an order
  * that filled or a tap of the Owner's starts it over, as at approve and confirm. `read` is handed in only by tests.
  */
-export async function publishStep(desk: Desk, run: Run, input: PublishInput, read = (): Promise<GateState> => readGateStateAgain(desk, run.accountId)): Promise<StepResult> {
+export async function publishStep(desk: Desk, run: Run, input: PublishInput, read = (): Promise<GateState> => readGateStateAgain(desk, run.accountId)): Promise<Published> {
   for (let i = 0; i < TRIES; i++) {
     const done = await published(desk.db, run);
     if (done) return done;
     const version = await journalVersion(desk.db); // read first: whatever is read after it is at least this new
     const state = await read();
     // The evening is published once. A broker away for a minute must not cost it its proposals.
-    const unread = Object.entries(state).filter(([what, value]) => value === null && what !== 'mode').map(([what]) => what);
+    const unread = Object.entries(state).filter(([what, value]) => value === null && !NOT_ASKED.includes(what)).map(([what]) => what);
     if (unread.length && await input.mayTryLater?.()) throw new Error(`could not be read: ${unread.join(', ')}`);
-    await publish(desk, run, input, state, await input.whyNoBuys(), version);
+    await publish(desk, run, input, state, unread.length > 0, await input.whyNoBuys(), version);
   }
   const done = await published(desk.db, run);
   if (done) return done;
@@ -60,18 +67,18 @@ export async function publishStep(desk: Desk, run: Run, input: PublishInput, rea
 }
 
 /** What the run published, or that a newer run came first: this one is then too old to say anything. Null when it is still to do. */
-async function published(db: D1Database, run: Run): Promise<StepResult | null> {
+async function published(db: D1Database, run: Run): Promise<Published | null> {
   const note = await db.prepare('SELECT note FROM publications WHERE id = ?').bind(run.runId).first<string>('note');
   if (note === null) {
     const newer = await db.prepare(NEWER).bind(run.accountId, run.londonDate).first();
-    return newer ? { items: 0, dropped: 0, costMicroUsd: 0, note: 'a newer run is already published: nothing was' } : null;
+    return newer ? { items: 0, dropped: 0, costMicroUsd: 0, note: 'a newer run is already published: nothing was', whole: true } : null;
   }
   const made = await db.prepare(`SELECT (SELECT COUNT(*) FROM calls WHERE run_id = ?1) AS calls, (SELECT COUNT(*) FROM rejected_actions WHERE run_id = ?1) AS refused`).bind(run.runId).first<{ calls: number; refused: number }>();
-  return { items: made!.calls, dropped: made!.refused, costMicroUsd: 0, note };
+  return { items: made!.calls, dropped: made!.refused, costMicroUsd: 0, note, whole: !note.includes(UNREAD) };
 }
 const NEWER = 'SELECT 1 FROM publications WHERE account_id = ?1 AND london_date > ?2';
 
-async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: GateState, noBuys: string | null, version: string): Promise<void> {
+async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: GateState, unread: boolean, noBuys: string | null, version: string): Promise<void> {
   const { db } = desk;
   // Without the positions nobody can say what is held, and a guess would be stored for good.
   if (!state.positions) throw new Error('the positions could not be read');
@@ -114,6 +121,7 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
   const note = [
     `${count('awaiting_approval')} waiting for approval`, `${count('blocked')} blocked`, ...(answer || list.length === 0 ? [] : ['no answer from the manager']), ...(stop === null ? [] : [`no buys: ${stop}`]),
     ...(state.killSwitchOn === false ? [] : [state.killSwitchOn ? 'trading is stopped: no proposals' : 'the kill switch could not be read: no proposals']),
+    ...(unread ? [UNREAD] : []),
   ].join('; ');
 
   const now = desk.now(), attempt = newId(now);

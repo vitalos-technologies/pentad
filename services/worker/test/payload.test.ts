@@ -10,6 +10,10 @@ const byteAt = (k: number): number => {
   x = Math.imul(x ^ (x >>> 12), 0x297a2d39);
   return 33 + (((x ^ (x >>> 15)) >>> 0) % 89);
 };
+/** Made once: byte by byte it takes most of the time these tests have. */
+const ALL = new Uint8Array(2 * MAX_PARSED_BYTES + 1);
+for (let k = 0; k < ALL.length; k++) ALL[k] = byteAt(k);
+const hash = async (b: Uint8Array): Promise<string> => new Uint8Array(await crypto.subtle.digest('SHA-256', b)).join();
 /** `size` bytes, each telling its position, in chunks that never line up with a part. */
 const stream = (size: number, chunk = 700_001): ReadableStream<Uint8Array> => {
   let at = 0;
@@ -17,7 +21,7 @@ const stream = (size: number, chunk = 700_001): ReadableStream<Uint8Array> => {
     pull(c) {
       if (at >= size) { c.close(); return; }
       const n = Math.min(chunk, size - at);
-      c.enqueue(Uint8Array.from({ length: n }, (_, k) => byteAt(at + k)));
+      c.enqueue(ALL.slice(at, at + n));
       at += n;
     },
   });
@@ -25,7 +29,7 @@ const stream = (size: number, chunk = 700_001): ReadableStream<Uint8Array> => {
 const stored = async (key: string, size: number): Promise<void> => {
   const bytes = new Uint8Array(await new Response((await env.RAW.get(key))!.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   expect(bytes.length).toBe(size);
-  expect(bytes.findIndex((b, k) => b !== byteAt(k))).toBe(-1);
+  expect(await hash(bytes)).toBe(await hash(ALL.subarray(0, size)));
 };
 
 test.each([0, 1, MAX_PARSED_BYTES - 1, MAX_PARSED_BYTES])('%i bytes: stored whole and handed back', async size => {

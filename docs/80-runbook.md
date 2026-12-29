@@ -11,6 +11,19 @@ Every step that changes anything in production is one the Owner asked for or one
 3. To sell something anyway, use Alpaca's own app. Pentad will record it as "Outside Pentad".
 4. Turning it back on is the Owner's tap on the Agents screen.
 
+## The first day on preview
+
+What only the real thing can show, looked at after the first deploy to preview and before production. Nothing else is merged meanwhile.
+
+1. The deploy's own checks are green: nothing answers without a sign-in, `/api/health` has every secret and every migration.
+2. The Owner opens preview on the phone and signs in with the code. Today, Proposals, Portfolio and Agents show the sample.
+3. The Owner opens `/asset/BTC%2FUSD` there, straight from the address bar, and reloads it. It must say "Pentad does not cover this
+   name.", because the sample has no coin. "There is no screen at this address." means that the slash in a coin's name does not
+   get through Cloudflare unchanged: then nothing about a coin works, and the build has to find another sign for it first.
+4. `node scripts/gate_ci_time.mjs` on that commit says how long the deploy took, part by part.
+
+A notification cannot be tried yet: see "Going live with the data", step 5.
+
 ## Going live with the data
 
 A step of its own, on the Owner's word, after a first deploy has worked. Until then every environment is on `demo`: the
