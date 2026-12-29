@@ -19,7 +19,7 @@ const history = (symbol: string, days: readonly string[], phase: number, fetched
     return { date, o: open.toFixed(2), c: close.toFixed(2), h: (Math.max(open, close) + 0.5).toFixed(2), l: (Math.min(open, close) - 0.5).toFixed(2) };
   });
   return env.DB.prepare(`INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at)
-    SELECT ?1, value ->> 'date', value ->> 'o', value ->> 'h', value ->> 'l', value ->> 'c', '1', 'sip', ?3 FROM json_each(?2)`).bind(symbol, JSON.stringify(rows), fetchedAt).run();
+    SELECT ?1, value ->> 'date', value ->> 'o', value ->> 'h', value ->> 'l', value ->> 'c', '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), ?3 FROM json_each(?2)`).bind(symbol, JSON.stringify(rows), fetchedAt).run();
 };
 interface Report { sessions: number; from: string; to: string; result: { trades: number }; bookProblems: string[]; leftOut: string[]; notes: string[]; line: { valueCents: string }[]; stopWaits: unknown[] }
 const report = async (key: string): Promise<Report> => (await env.RAW.get(key))!.json();
@@ -52,7 +52,7 @@ test('a coin\'s half day is not replayed as a whole one', async () => {
   await member('AAA'); await member('C/USD', { assetClass: 'crypto', qty: '0.0001', price: '0.01' });
   await history('AAA', SESSIONS, 0); await history('C/USD', DAYS.slice(0, -1), 40);
   const before = await report((await replayStep(env, request('whole'))).key);
-  await env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES ('C/USD', '2026-12-28', '9', '9', '9', '9', '1', 'x', '2026-12-28T21:16:00.000Z')").run();
+  await env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES ('C/USD', '2026-12-28', '9', '9', '9', '9', '1', 'alpaca_us', '2026-12-28T21:16:00.000Z')").run();
   expect(await report((await replayStep(env, request('half'))).key)).toEqual(before);
 });
 

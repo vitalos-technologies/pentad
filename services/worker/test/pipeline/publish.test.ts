@@ -13,7 +13,7 @@ let runs = 0;
 /** A run of its own for each test, and an account of its own, because the journal cannot be emptied. */
 const fresh = (change: Partial<Run> = {}): Run => { runs++; return { runId: `p${runs}`, accountId: `acc${runs}`, londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1', ...change }; };
 const price = (symbol: string, date: string, close: string): Promise<unknown> =>
-  env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, ?2, ?3, ?3, ?3, ?3, '1', 'sip', '2026-12-28T21:16:00.000Z')").bind(symbol, date, close).run();
+  env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, ?2, ?3, ?3, ?3, ?3, '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), '2026-12-28T21:16:00.000Z')").bind(symbol, date, close).run();
 const candidates = (run: Run, ...rows: [symbol: string, eligible: boolean][]): Promise<unknown> =>
   env.DB.batch(rows.map(([s, ok]) => env.DB.prepare("INSERT INTO candidates (id, run_id, symbol, agree, eligible, score, shortlisted, created_at) VALUES (?1 || ':' || ?2, ?1, ?2, 3, ?3, 1, 1, 't')").bind(run.runId, s, ok ? 1 : 0)));
 
