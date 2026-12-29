@@ -8,9 +8,11 @@ import { lookIn } from '../broker/round.ts';
 import { lastRound } from '../broker/reconcile.ts';
 import { switchState, turnOn } from '../broker/switch.ts';
 import type { Env } from '../env.ts';
+import { tryLock } from './lock.ts';
 import { runIdOf, tellMissed } from '../run/end.ts';
 import { london } from '../run/schedule.ts';
 import { UNNAMED, UNSEALED, onD1, onR2, verifyJournal } from '../storage/manifest.ts';
+import { recordJob } from '../run/record.ts';
 import { notify } from '../storage/notify.ts';
 import { silentProviders } from '../storage/raw.ts';
 import { hadUniverse } from '../storage/universe.ts';
@@ -24,11 +26,13 @@ const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const STARTED_BY = 10, ENDED_BY = 60, SILENT_MS = 5 * MINUTE, WATCH_LATE_MS = 15 * MINUTE;
 /** The look at the whole journal comes once a day, so a second one that is missed shows. */
 const JOURNAL_LATE_MS = 26 * HOUR;
+/** So many nights without a clear answer are told as well. */
+const UNCLEAR_NIGHTS = 3;
 /** So long without its seal, an evening was not just interrupted. */
 const OPEN_DAYS = 3;
 
-/** Rows of `signals` that are no signal: the watchdog's own mark, and the last look at the whole journal. */
-const MARK = 'watchdog', CHECK = 'journal_check';
+/** Rows of `signals` that are no signal: the watchdog's own mark, the last look at the whole journal, and the last try of its lock. */
+const MARK = 'watchdog', CHECK = 'journal_check', LOCK = 'journal_lock';
 
 /** A clock time in London so many minutes after the run's start. */
 const after = (minutes: number): string => {
@@ -108,7 +112,7 @@ async function reconciliation({ db, accountId }: Look): Promise<Stand> {
 /** What the nightly look at the whole journal found, under a name of its own, and whether that look came at all. */
 async function journal({ db, now }: Look): Promise<Stand> {
   const last = await db.prepare(`SELECT state, checked_at AS at FROM signals WHERE name = '${CHECK}'`).first<{ state: State; at: string }>();
-  if (last?.state === 'bad') return { state: 'bad' };
+  if (last?.state === 'bad' || await db.prepare(`SELECT state FROM signals WHERE name = '${LOCK}'`).first<string>('state') === 'bad') return { state: 'bad' };
   const since = last?.at ?? await db.prepare('SELECT MIN(created_at) AS at FROM journal_manifests').first<string>('at');
   if (since === null) return { state: 'off' };
   return { state: utcMillis(now) - utcMillis(since) > JOURNAL_LATE_MS ? 'unknown' : last ? 'ok' : 'off' };
@@ -171,6 +175,21 @@ export async function checkJournal(env: Env, now: string): Promise<Journal | nul
   const found: Journal = { at: now, manifests, rows, faults: faults.length };
   await keep(env.DB, CHECK, { state: faults.length ? 'bad' : 'ok', about: JSON.stringify(found) }, now).run();
   return found;
+}
+
+/** Once a night, on sample data too: whether the lock on the journal's files holds against this very Worker (./lock.ts). */
+export async function checkLock(env: Env, now: string): Promise<boolean | null> {
+  const { DB: db } = env, date = london(utcMillis(now)).date;
+  const about = await db.prepare(`SELECT about FROM signals WHERE name = '${LOCK}'`).first<string>('about'), last = about ? JSON.parse(about) as { made: boolean; unclear: number } : { made: false, unclear: 0 };
+  const { holds, why } = await tryLock(env, last.made), unclear = holds === null ? last.unclear + 1 : 0;
+  // A file that is gone is made again the next night.
+  await keep(db, LOCK, { state: holds === null ? 'unknown' : holds ? 'ok' : 'bad', about: JSON.stringify({ made: holds === true || (holds === null && last.made), unclear }) }, now).run();
+  await recordJob(db, { id: `journal-lock-${date}`, runId: `journal-lock-${date}`, step: 'journal lock', startedAt: now, finishedAt: now, ok: holds === true, items: 0, dropped: 0, costMicroUsd: 0, note: why });
+  const accountId = await theAccount(db);
+  if (accountId === null || env.APP_ENV === 'local' || holds === true || (holds === null && unclear < UNCLEAR_NIGHTS)) return holds;
+  await notify(db, { accountId, kind: 'safety', category: 'trades', link: '/agents', dedupeKey: `journal-lock:${date}`, title: holds === null ? "The lock on Pentad's records could not be checked" : "The lock on Pentad's records does not hold",
+    body: holds === null ? `For ${unclear} nights it was not clear whether it holds. The records themselves are checked as always. Trading goes on.` : 'Their files in Cloudflare could be changed or deleted. The records themselves are checked as always. Trading goes on.' }, now);
+  return holds;
 }
 
 /** What is not as it should be, for the Agents screen's one line: bad, or not to be looked at. "watchdog": the look itself is late. */

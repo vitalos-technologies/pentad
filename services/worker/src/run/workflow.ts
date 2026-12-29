@@ -19,7 +19,7 @@ import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { decidingSteps, heldAt } from './deciding.ts';
-import { checkJournal } from '../ops/watchdog.ts';
+import { checkJournal, checkLock } from '../ops/watchdog.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
 import { recordJob } from './record.ts';
@@ -133,16 +133,17 @@ export async function startUniverse(env: Env, scheduledMs: number): Promise<Star
   return startOnce(env.BUILD_UNIVERSE, `universe-${londonDate}`, londonDate);
 }
 
-/** In the night: was there a run last evening at all, and does the journal still add up from its first day (OPS-001)? */
-export async function checkLastEvening(env: Env, scheduledMs: number): Promise<Started> {
-  if (env.DATA_SOURCE !== 'live') return 'off';
-  const now = new Date(scheduledMs).toISOString();
-  const [, journal] = await Promise.allSettled([tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now), checkJournal(env, now)]);
+/** In the night: was there a run last evening at all, does the journal still add up from its first day, and does its lock hold (OPS-001)? */
+export async function checkNight(env: Env, scheduledMs: number): Promise<Started> {
+  const now = new Date(scheduledMs).toISOString(), live = env.DATA_SOURCE === 'live';
+  // The lock is tried after the look, so that nothing here can change what the look sees.
+  const journal = async (): Promise<void> => { try { if (live) await checkJournal(env, now); } finally { await checkLock(env, now); } };
+  const failed = (await Promise.allSettled([live ? tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now) : null, journal()])).find(r => r.status === 'rejected');
   // It is looked at again tomorrow, and the watchdog shows that it did not come.
-  if (journal.status === 'rejected') throw journal.reason;
-  return 'not now';
+  if (failed) throw failed.reason;
+  return live ? 'not now' : 'off';
 }
 
 const SATURDAY = '30 6 * * 6', NIGHT = '20 3 * * *';
 export const onSchedule = (cron: string, scheduledMs: number, env: Env): Promise<Started> =>
-  (cron === SATURDAY ? startUniverse(env, scheduledMs) : cron === NIGHT ? checkLastEvening(env, scheduledMs) : startDaily(env, scheduledMs));
+  (cron === SATURDAY ? startUniverse(env, scheduledMs) : cron === NIGHT ? checkNight(env, scheduledMs) : startDaily(env, scheduledMs));
