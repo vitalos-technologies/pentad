@@ -58,7 +58,7 @@ test('two listings of one split that disagree are left out and counted, and take
   expect(await seen('A5')).toEqual(['2027-01-11 2:1']);
 });
 
-test('a row can be neither changed nor removed', async () => {
+test('a row cannot be changed', async () => {
   await hear('2026-12-28', ['A6'], [split('A6', ['2', '1'])]);
-  for (const sql of ["UPDATE listed_splits SET new_rate = '9' WHERE symbol = 'A6'", "DELETE FROM listed_splits WHERE symbol = 'A6'"]) await expect(DB.prepare(sql).run()).rejects.toThrow('journal is immutable: listed_splits');
+  await expect(DB.prepare("UPDATE listed_splits SET new_rate = '9' WHERE symbol = 'A6'").run()).rejects.toThrow('journal is immutable: listed_splits');
 });

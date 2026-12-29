@@ -1,7 +1,7 @@
 // News: each version of an item is a row of its own, read as of a moment (DAT-003, DAT-020, DBS-003).
 import type { NewsItem, Stored } from '../providers/types.ts';
 import { instant } from './asof.ts';
-import { countLost, noteSlow, writeRows, type Written } from './write.ts';
+import { countLost, distinct, noteSlow, writeRows, type Written } from './write.ts';
 
 /** The headline without capitals, punctuation or spacing: the same story from two sources gives the same key (DAT-021). */
 export const headlineKey = (headline: string): string => headline.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -16,10 +16,11 @@ async function versionId(n: NewsItem): Promise<string> {
 export async function addNews(db: D1Database, items: readonly (NewsItem & Stored)[]): Promise<Written> {
   const rows = await Promise.all(items.map(async n => ({ ...n, id: await versionId(n), headlineKey: headlineKey(n.headline) })));
   const added = await writeRows(db, `INSERT OR IGNORE INTO news_items (id, provider, provider_id, kind, headline, summary, source, author, url, image_url, published_at, headline_key, raw_id, fetched_at)
-    SELECT j.value ->> 'id', j.value ->> 'provider', j.value ->> 'providerId', j.value ->> 'kind', j.value ->> 'headline', j.value ->> 'summary', j.value ->> 'source', j.value ->> 'author', j.value ->> 'url', j.value ->> 'imageUrl', j.value ->> 'publishedAt', j.value ->> 'headlineKey', j.value ->> 'rawId', j.value ->> 'fetchedAt' FROM json_each(?1) j`, rows);
+    SELECT j.value ->> 'id', j.value ->> 'provider', j.value ->> 'providerId', j.value ->> 'kind', j.value ->> 'headline', j.value ->> 'summary', j.value ->> 'source', j.value ->> 'author', j.value ->> 'url', j.value ->> 'imageUrl', j.value ->> 'publishedAt', j.value ->> 'headlineKey', j.value ->> 'rawId', j.value ->> 'fetchedAt' FROM json_each(?1) j
+    WHERE NOT EXISTS (SELECT 1 FROM news_items k WHERE k.id = j.value ->> 'id' OR (k.provider = j.value ->> 'provider' AND k.provider_id = j.value ->> 'providerId' AND k.fetched_at = j.value ->> 'fetchedAt'))`, distinct(distinct(rows, n => n.id), n => JSON.stringify([n.provider, n.providerId, n.fetchedAt])));
   // After the items: a step cut off in between runs again and adds the names then. An item without its names is never read.
-  await writeRows(db, `INSERT OR IGNORE INTO news_symbols (news_id, symbol) SELECT j.value ->> 'id', s.value FROM json_each(?1) j, json_each(j.value, '$.symbols') s
-    WHERE EXISTS (SELECT 1 FROM news_items n WHERE n.id = j.value ->> 'id')`, rows);
+  await writeRows(db, `INSERT OR IGNORE INTO news_symbols (news_id, symbol) SELECT DISTINCT j.value ->> 'id', s.value FROM json_each(?1) j, json_each(j.value, '$.symbols') s
+    WHERE EXISTS (SELECT 1 FROM news_items n WHERE n.id = j.value ->> 'id') AND NOT EXISTS (SELECT 1 FROM news_symbols k WHERE k.news_id = j.value ->> 'id' AND k.symbol = s.value)`, rows);
   return { added, lost: await countLost(db, "SELECT COUNT(*) AS n FROM json_each(?1) j WHERE NOT EXISTS (SELECT 1 FROM news_items n WHERE n.id = j.value ->> 'id')", rows) };
 }
 

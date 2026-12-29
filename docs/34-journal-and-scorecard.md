@@ -28,6 +28,23 @@ updated cell.
 - **SCR-001** · P4 · An equity snapshot is taken after every US close and after every fill; the benchmark basket is fixed on the trial's first day and stored.
 - **SCR-002** · P6 · "Since start" is (value now / starting value - 1); "Ahead of buy and hold" is Pentad's percentage minus the benchmark's, in points, to two decimals.
 - **SCR-003** · P6 · Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range.
+- **SCR-004** · P6 · A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper account carried it out.
+
+Splits. A paper account may leave a holding as it was when the share splits, which would show a loss that never happened.
+This rule is fixed before the paper trial starts (ADR-009):
+
+- When a listed split explains the change, Pentad's line, its drawdown and buy and hold all use the number of shares and
+  the prices as the split makes them. The broker's raw figures stay in the journal beside it.
+- Each correction is a journal row of its own (JRN-004) with the split's date, its factor and its source, and the weekly
+  report lists them.
+- A split that is not on the provider's list is never corrected by guess. That day is marked "not explained", and its
+  figures stay as they are.
+- A stock dividend is corrected by the same rule as a split.
+- Cash dividends count everywhere: grades and buy and hold use prices adjusted for them, and a dividend on a holding that
+  the paper account did not pay is added to Pentad's line as a correction, so both lines are measured alike.
+  Dividends count before tax, on both lines alike.
+- A merger or a spin-off is not corrected. The name is marked "not comparable" from that day, and the weekly report counts
+  and names such cases.
 
 ## 3. Grading calls
 
@@ -47,6 +64,19 @@ when the action for a name changes (or the name appears for the first time); rep
 
 Before the first session after the call has closed, the grade is "Open". Until the horizon, the Scorecard's recent
 calls show the grade so far ("Right · fell 5.4%"). The hit rate counts final grades only.
+
+How grades are stored:
+
+- A call gets a grade row each day until its horizon. A check gets one row, at the horizon: no screen shows how a check
+  stands before that.
+- When a name has no price for a session, its grade waits for that price. A later day never stands in for it. The
+  sessions are those of the market calendar and of the whole universe's prices, not only of the names due. After 30
+  days without the price there is no grade, and the step names the name every evening until then.
+- An order that ended part filled counts as executed, at its average fill price. When a split or a dividend changes past
+  prices, the fill price moves by as much as the open of its day.
+- So a listed split in the middle of a call gives the grade there would have been without it. A fall that no listed split
+  explains is graded as the fall it looks like, and is never corrected by guess.
+- On a day the US market is closed a share's checks are those of the session before, and are not graded again.
 
 - **SCR-010** · P4 · Grading is a pure function in `packages/core/grading` with tests that reproduce the mockup's three rows (Open; Sell graded Right on a 5.4% fall; Hold graded Wrong on a 2.0% rise).
 - **SCR-011** · P4 · Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every name, and "Check accuracy" is the share of final grades that were right.

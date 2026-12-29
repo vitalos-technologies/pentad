@@ -49,7 +49,7 @@ export async function bench(start = EVENING, over: Partial<FakeMarket> = {}, mem
     const maxCostCents = buy ? (p.maxCostCents ?? Number(costCents(d(qty), d(limit)))) : null;
     await insert('proposals', {
       id, run_id: run, account_id: account, call_id: `call-${id}`, symbol: p.symbol ?? 'NOVA', side: p.side ?? 'buy', weight_bps: 400, qty, order_type: buy ? 'limit' : 'market',
-      limit_price: buy ? limit : null, stop_price: buy ? stop : null, max_cost_cents: maxCostCents, reference_price: p.reference ?? '412.6', initial_status: p.status ?? 'awaiting_approval', created_at: p.madeAt ?? '2026-12-29T21:42:00Z',
+      limit_price: buy ? limit : null, stop_price: buy ? stop : null, max_cost_cents: maxCostCents, reference_price: p.reference ?? '412.6', initial_status: p.status ?? 'awaiting_approval', mode: 'paper', created_at: p.madeAt ?? '2026-12-29T21:42:00Z',
     });
     return { qty: d(qty), limitPrice: buy ? d(limit) : null, stopPrice: buy ? d(stop) : null, maxCostCents: maxCostCents === null ? null : BigInt(maxCostCents) };
   };

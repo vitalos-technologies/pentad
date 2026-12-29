@@ -3,6 +3,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { expect, test } from 'vitest';
 import * as bars from '../src/storage/bars.ts';
+import * as events from '../src/storage/events.ts';
 import * as company from '../src/storage/company.ts';
 import * as news from '../src/storage/news.ts';
 import * as splits from '../src/storage/splits.ts';
@@ -20,6 +21,10 @@ const READERS: Record<string, { plant: () => Promise<unknown>; read: () => Promi
   shareDaysAsOf: {
     plant: async () => { await DB.prepare('DELETE FROM bars_daily').run(); for (const b of both({ symbol: 'AAA', sessionDate: '2026-12-28', open: '1', high: '1', low: '1', close: '1', volume: '1', source: 'sip' as const }, { sessionDate: '2026-12-29' })) await bars.addBars(DB, [b]); },
     read: async () => [{ ...await bars.shareDaysAsOf(DB, AS_OF), fetchedAt: AS_OF }], sees: { first: '2026-12-28', last: '2026-12-28' }, // two days, not rows
+  },
+  listedEventsAsOf: {
+    plant: async () => { for (const e of both({ id: 'e1', symbol: 'AAA', kind: 'cash_dividend', exDate: '2027-01-11', factor: null, amount: '0.25' }, { amount: '9' })) await events.addEvents(DB, ['AAA'], { rows: [e], bad: 0, complete: true }, '2026-12-29', e.fetchedAt); },
+    read: () => events.listedEventsAsOf(DB, ['AAA'], AS_OF), sees: { amount: '0.25' },
   },
   splitsAsOf: {
     plant: async () => { for (const s of both({ symbol: 'AAA', kind: 'forward_split', exDate: '2027-01-11', factor: 2, rates: ['2', '1'] as [string, string] }, { rates: ['9', '1'] })) await splits.addSplits(DB, ['AAA'], { rows: [s], bad: 0, complete: true }, '2026-12-29', s.fetchedAt); },
@@ -60,6 +65,6 @@ test.each(Object.keys(READERS))('%s never shows what came later', async name => 
 });
 
 test('every reader that takes a moment is in the list above', () => {
-  const all = Object.keys({ ...bars, ...company, ...news, ...splits }).filter(name => name.endsWith('AsOf'));
+  const all = Object.keys({ ...bars, ...company, ...news, ...splits, ...events }).filter(name => name.endsWith('AsOf'));
   expect(all.sort()).toEqual(Object.keys(READERS).sort());
 });

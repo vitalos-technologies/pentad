@@ -38,7 +38,7 @@ export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, unive
   const members = await membersOfVersion(env.DB, universeVersion, []);
   if (!members.length) throw new Error(`there is no universe ${universeVersion}`);
   const ready: ReplayMember[] = [];
-  const dropped: string[] = [];
+  const dropped: { name: string; why: string }[] = [];
   for (let k = 0; k < members.length; k += NAMES_A_QUERY) {
     const group = members.slice(k, k + NAMES_A_QUERY);
     const rows = new Map<string, StoredBar[]>(group.map(m => [m.symbol, []]));
@@ -49,22 +49,24 @@ export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, unive
         // The share rule would turn the stop of a cheap coin into zero, so a coin with no step of its own is left out.
         if (coin && m.priceStep === null) throw new Error('no price step');
         const bars = rows.get(m.symbol)!.filter(b => isWholeDay(b)).map(b => ({ date: b.sessionDate, open: parseDecimal(b.open), high: parseDecimal(b.high), low: parseDecimal(b.low), close: parseDecimal(b.close) }));
+        if (!bars.length) throw new Error('no prices');
         ready.push({ symbol: m.symbol, assetClass: m.assetClass, qtyStep: parseDecimal(m.qtyStep), priceSteps: coin ? singleStep(parseDecimal(m.priceStep!)) : RULES.sizing.sharePriceSteps, bars });
       } catch (error) {
-        dropped.push(`${m.symbol}: ${error instanceof Error ? error.message : 'unreadable'}`);
+        dropped.push({ name: m.symbol, why: error instanceof Error ? error.message : 'unreadable' });
       }
     }
   }
 
   const smallest = RULES.sizing.minOrderValueCents;
   const report = make({
-    members: ready, sessions, from, rules: RULES, startingCashCents: BigInt(config.trial.STARTING_CASH_USD) * 100n,
+    members: ready, leftOut: dropped.map(d => d.name), sessions, from, rules: RULES, startingCashCents: BigInt(config.trial.STARTING_CASH_USD) * 100n,
     // The replay has one smallest order for all: the larger, which is the strict side.
     minOrderValueCents: smallest.crypto > smallest.us_equity ? smallest.crypto : smallest.us_equity,
   });
+  const lines = dropped.map(d => `${d.name}: ${d.why}`);
   const key = `reports/replay/${id}.json`;
-  await env.RAW.put(key, JSON.stringify({ asOf, universeVersion, leftOut: dropped, ...report }, (_, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)), { httpMetadata: { contentType: 'application/json' } });
+  await env.RAW.put(key, JSON.stringify({ asOf, universeVersion, leftOut: lines, ...report }, (_, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)), { httpMetadata: { contentType: 'application/json' } });
   // Kept first, so that what went wrong can be read; then an error, because no figure from these books may be used.
   if (report.bookProblems.length) throw new Error(`the replay's books do not balance on ${report.bookProblems.length} counts: see ${key}`);
-  return { items: ready.length, dropped: dropped.length, costMicroUsd: 0, note: dropped.join('; ') || null, sessions: report.sessions, key };
+  return { items: ready.length, dropped: dropped.length, costMicroUsd: 0, note: [...(report.coverage.usable ? [] : [`the report is not usable: only ${report.coverage.judgedPct}% of the universe could be judged`]), ...lines].join('; ') || null, sessions: report.sessions, key };
 }
