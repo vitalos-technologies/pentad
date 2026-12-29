@@ -14,7 +14,7 @@ export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
   let migration: string | null = null;
   const providers: Record<string, string | null> = Object.fromEntries(PROVIDERS.map(p => [p, null]));
   try {
-    migration = await env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1').first<string>('name');
+    migration = await env.DB.prepare('SELECT MAX(name) AS name FROM d1_migrations').first<string>('name');
     const { results } = await env.DB.prepare(
       "SELECT provider, MAX(fetched_at) AS at FROM raw_fetches WHERE status BETWEEN 200 AND 299 GROUP BY provider UNION ALL SELECT 'anthropic', MAX(created_at) FROM agent_calls WHERE outcome = 'ok'",
     ).all<{ provider: string; at: string | null }>();

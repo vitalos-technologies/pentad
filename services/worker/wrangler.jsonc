@@ -23,7 +23,8 @@
   // clocks: the handler starts the run on the one that reads 21:15 there. Nothing starts unless DATA_SOURCE is live.
   "workflows": [
     { "binding": "DAILY_RUN", "name": "pentad-local-daily-run", "class_name": "DailyRun" },
-    { "binding": "BUILD_UNIVERSE", "name": "pentad-local-build-universe", "class_name": "BuildUniverse" }
+    { "binding": "BUILD_UNIVERSE", "name": "pentad-local-build-universe", "class_name": "BuildUniverse" },
+    { "binding": "REPLAY", "name": "pentad-local-replay", "class_name": "Replay" }
   ],
   "triggers": { "crons": ["15 20 * * *", "15 21 * * *", "30 6 * * 6"] },
   "env": {
@@ -35,7 +36,8 @@
       "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-preview" }],
       "workflows": [
         { "binding": "DAILY_RUN", "name": "pentad-preview-daily-run", "class_name": "DailyRun" },
-        { "binding": "BUILD_UNIVERSE", "name": "pentad-preview-build-universe", "class_name": "BuildUniverse" }
+        { "binding": "BUILD_UNIVERSE", "name": "pentad-preview-build-universe", "class_name": "BuildUniverse" },
+        { "binding": "REPLAY", "name": "pentad-preview-replay", "class_name": "Replay" }
       ]
     },
     "production": {
@@ -48,7 +50,8 @@
       "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-prod" }],
       "workflows": [
         { "binding": "DAILY_RUN", "name": "pentad-daily-run", "class_name": "DailyRun" },
-        { "binding": "BUILD_UNIVERSE", "name": "pentad-build-universe", "class_name": "BuildUniverse" }
+        { "binding": "BUILD_UNIVERSE", "name": "pentad-build-universe", "class_name": "BuildUniverse" },
+        { "binding": "REPLAY", "name": "pentad-replay", "class_name": "Replay" }
       ]
     }
   }

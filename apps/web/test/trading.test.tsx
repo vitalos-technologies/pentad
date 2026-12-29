@@ -52,7 +52,7 @@ test('Approve sends one approval with a key, then opens Review order; Confirm se
   await screen.findByText('0 of 9.895');
   expect(at()).toBe('/orders/demo');
   expect(sent.map(s => s.path)).toEqual(['/api/proposals/prop_demo_nova/approve', '/api/proposals/prop_demo_nova/confirm']);
-  expect(sent[1]!.body).toEqual({ qty: '9.895', limit_price: '414.00', stop_price: '379.60', max_cost_cents: 409_653 }); // what the screen showed
+  expect(sent[1]!.body).toEqual({ qty: '9.895', limit_price: '414.00', stop_price: '379.60', max_cost_cents: 409_653, proof: null }); // what the screen showed; the sample asks for no passkey
   for (const s of sent) expect(s.key).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
   expect(sent[0]!.key).not.toBe(sent[1]!.key);
 });
@@ -298,7 +298,7 @@ test('an unanswered Confirm keeps its key when the app is put away and brought b
   await screen.findByText(/^No answer came back/);
   const first = vi.mocked(fetch).getMockImplementation()!;
   let read = 0;
-  vi.mocked(fetch).mockImplementation(async (url, init) => { if (init?.method) return first(url, init); read++; return answer({ ...(url === '/api/orders/demo' ? demo.demoOrder('paper', 'demo') : demo.demoProposal('paper', 'prop_demo_nova')), as_of: '2026-12-28T21:55:00Z' }); });
+  vi.mocked(fetch).mockImplementation(async (url, init) => { if (init?.method) return first(url, init); if (url !== '/api/passkeys') read++; return answer({ ...(url === '/api/orders/demo' ? demo.demoOrder('paper', 'demo') : demo.demoProposal('paper', 'prop_demo_nova')), as_of: '2026-12-28T21:55:00Z' }); });
   await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
   await vi.waitFor(() => expect(read).toBe(1));
   tap('Confirm paper order');
@@ -400,6 +400,64 @@ test('Stop, its answer lost; Resume; Stop again: the last Stop really stops', as
   await screen.findByRole('heading', { name: 'Trading is stopped' });
   expect(on).toBe(true);
   expect(new Set(sent.map(s => s.key)).size).toBe(3);
+});
+
+test('Proposal alerts on, its answer lost; off; on again: the last one is really stored', async () => {
+  let on = false, lose = true;
+  const worker = keyed(s => { on = s.method === 'POST'; return demo.demoPush('paper', on); });
+  const off = demo.demoAgents('paper');
+  open('/agents', { '/api/agents': { ...off, device: { ...off.device, proposal_alerts: false } } satisfies Agents }, s => { const r = worker(s); if (lose) { lose = false; throw new TypeError('lost'); } return r; });
+  const toggle = await screen.findByRole('switch', { name: 'Proposal alerts' });
+  fireEvent.click(toggle);
+  await screen.findByText(/^No answer came back/);
+  // A fresh read shows that it was stored after all.
+  const change = vi.mocked(fetch).getMockImplementation()!;
+  let reads = 0;
+  vi.mocked(fetch).mockImplementation(async (url, init) => (init?.method ? change(url, init) : answer({ ...off, as_of: `2026-12-28T21:5${reads++}:00Z`, device: { ...off.device, proposal_alerts: on } })));
+  act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  const shows = (state: 'true' | 'false'): Promise<void> => vi.waitFor(() => { expect(toggle.getAttribute('aria-checked')).toBe(state); });
+  await shows('true');
+  fireEvent.click(toggle);
+  await shows('false');
+  await vi.waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(toggle);
+  await shows('true');
+  expect(on).toBe(true);
+  expect(sent.map(s => s.method)).toEqual(['POST', 'DELETE', 'POST']);
+  expect(sent[2]!.key).not.toBe(sent[0]!.key);
+});
+
+test('Resume that came after a newer Stop: trading is still stopped, and the next Resume names that stop', async () => {
+  const stopped = demo.demoSwitch('paper', true);
+  const a = demo.demoAgents('paper');
+  open('/agents', { '/api/agents': { ...a, switch: { ...stopped.switch, event: 'stop_1' } } satisfies Agents }, () => answer({ ...stopped, done: false, switch: { ...stopped.switch, event: 'stop_2' } }));
+  await screen.findByRole('heading', { name: 'Trading is stopped' });
+  tap('Resume trading'); tap('Resume');
+  await screen.findByText('There is a newer stop, so trading is still stopped.');
+  expect(screen.getByRole('heading', { name: 'Trading is stopped' })).toBeTruthy();
+  tap('Resume trading'); tap('Resume');
+  await vi.waitFor(() => expect(sent.map(s => s.body)).toEqual([{ state: 'off', ends: 'stop_1', proof: null }, { state: 'off', ends: 'stop_2', proof: null }]));
+});
+
+test('an answer that starts and then hangs is no answer after 15 seconds', async () => {
+  open('/proposals/prop_demo_nova/review', {}, () => new Response(new ReadableStream({ start: c => c.enqueue(new TextEncoder().encode('{"half":')) })));
+  await screen.findByText('$80,345.67');
+  vi.useFakeTimers();
+  tap('Confirm paper order');
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  expect(screen.getByText(/^No answer came back/)).toBeTruthy();
+  expect(button('Confirm paper order').disabled).toBe(false);
+});
+
+test.each(['/', '/menu', '/proposals', '/agents'])('a Worker set up wrongly says why on %s, and trading can still be stopped, once', async path => {
+  open(path, {}, () => answer(demo.demoSwitch('paper', true)));
+  const change = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => (init?.method ? change(url, init) : answer({ error: { code: 'not_configured', message: 'Pentad is not set up correctly: BROKER is not one of fake, alpaca.' } }, 503)));
+  act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  await screen.findByText('Pentad is not set up correctly: BROKER is not one of fake, alpaca.');
+  expect(screen.getAllByRole('button', { name: 'Stop all trading' })).toHaveLength(1);
+  tap('Stop all trading'); tap('Stop trading');
+  await screen.findByText('Trading is stopped');
 });
 
 test('Stop that hangs: a second Stop goes at once, and only the last tap\'s answer counts', async () => {
@@ -507,6 +565,37 @@ test('Stop all trading is there when the Agents answer fails, and Resume never i
   expect(screen.queryByText(/resume/i)).toBeNull();
 });
 
+const outside = (): Orders => ({ ...demo.demoOrders('paper'), questions: [{ id: 'q1', kind: 'order', symbol: 'KITE', amount_cents: 47_500, at: '2026-12-28T18:05:00Z', text: 'An order to buy 20 shares of KITE was placed in Alpaca\'s own app.' }] });
+const told = (mine: boolean): object => ({ ...demo.demoSwitch('paper', !mine), done: undefined, id: 'q1', mine });
+
+test('Was this you: Yes is sent at once and says so', async () => {
+  open('/orders', { '/api/orders': outside() }, () => answer(told(true)));
+  await screen.findByText(/^An order to buy 20 shares of KITE/);
+  tap('Yes, it was me');
+  await screen.findByText('Thank you.');
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/outside/q1/answer', { mine: true }]]);
+});
+
+test('Was this you: No asks once more, then says trading is stopped only from the answer', async () => {
+  let finish: (r: Response) => void = () => {};
+  const list = outside();
+  open('/orders', { '/api/orders': list }, () => new Promise<Response>(r => { finish = r; }));
+  await screen.findByText(/^An order to buy 20 shares of KITE/);
+  tap('No');
+  tap('Go back');
+  expect(sent).toEqual([]);
+  tap('No');
+  tap('Not me: stop trading');
+  expect(screen.queryByText(/Trading is stopped/)).toBeNull();
+  expect(button('No').disabled).toBe(false); // a second tap goes at once
+  Object.assign(list, { questions: [], switch_on: true }); // answered, it leaves the list
+  await act(async () => finish(answer(told(false))));
+  await vi.waitFor(() => expect(screen.queryByText('Was this you?')).toBeNull());
+  expect(screen.getAllByText('Trading is stopped.')).toHaveLength(1);
+  expect(href('Open Agents')).toBe('/agents');
+  expect(sent.map(s => s.body)).toEqual([{ mine: false }]);
+});
+
 test('Order history: search, filters, days, taps and the export', async () => {
   open('/orders');
   await screen.findByText('$5,400.00');
@@ -563,7 +652,7 @@ test('Stop all trading asks first; the switch then shows it is on, and how to tu
   tap('Resume trading');
   tap('Resume');
   await screen.findByRole('button', { name: 'Stop all trading' });
-  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/switch', { state: 'on' }], ['/api/switch', { state: 'off' }]]);
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/switch', { state: 'on' }], ['/api/switch', { state: 'off', ends: 'stop_demo', proof: null }]]);
 });
 
 test('Stop all trading that did not get through says so and keeps the button', async () => {

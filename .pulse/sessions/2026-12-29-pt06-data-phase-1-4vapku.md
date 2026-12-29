@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:19Z
+updated: 2026-12-29T08:17Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15 https://github.com/vitalos-technologies/pentad/pull/30
 ---
 
@@ -18,6 +18,12 @@ pt06 Data: Phase 1
 
 ## Next
 - The six gate checks of Phase 1, the provider-down drills among them, and the provider terms report
+- The six Phase 1 gate checks, on pt02's gate changes once they are merged
+- Discover from stored prices, then the replay started by hand
+- Store the listed splits (migration 0009), then the replay started by hand
+- The replay started by hand
+- Migration 0011: listed dividends, spin-offs and mergers
+- Count one whole evening's calls per provider over 150 names
 
 ## Needs Temitope
 
@@ -39,3 +45,12 @@ pt06 Data: Phase 1
 - 2026-12-29 07:07Z: Pull request 29 merged; the evening run and its crons go up next
 - 2026-12-29 07:15Z: Provider terms read and written up; review fixes for the evening run and the gate checks wait for pull request 30
 - 2026-12-29 07:19Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/30
+- 2026-12-29 07:25Z: Migration 0006 (where a name came from), the guard for a share that moves by more than a third in a day, the gate checks and the terms report wait for pull request 30
+- 2026-12-29 07:27Z: Pull request 30 merged; name source, the guard for big moves and the terms go up next
+- 2026-12-29 07:35Z: Name source and the big-move guard merged (#39); next pull request: latest prices and a notice for a big move
+- 2026-12-29 07:45Z: Latest prices and the big-move notice merged (#42); next: the list of splits and a time limit for the broker's rounds
+- 2026-12-29 07:49Z: The list of splits and the time limit merged (#49); next pull request: the six Phase 1 gate checks
+- 2026-12-29 07:56Z: The six Phase 1 gate checks merged (#52); next pull request: Discover from stored prices
+- 2026-12-29 08:00Z: Discover from stored prices merged (#54); next pull request: the listed splits (migration 0009)
+- 2026-12-29 08:09Z: Migration 0009, the listed splits, merged (#58); next pull request: the replay started by hand
+- 2026-12-29 08:17Z: The replay started by hand merged (#62); next pull request: migration 0011, listed dividends and mergers, and a guard on all provider data

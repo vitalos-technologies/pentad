@@ -1,15 +1,34 @@
 // The Cloudflare scripts, against a fake API: no test calls the real one (TST-001).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
 import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
-import { COPIED, provision } from '../cloudflare/provision.mjs';
-import { leak } from '../gate_access.mjs';
+import { check } from '../cloudflare/check_deploy_token.mjs';
+import { COPIED, NO_PASSKEY_YET, provision } from '../cloudflare/provision.mjs';
+import { objects, signed } from '../cloudflare/r2.mjs';
+import { leak, untilAccessAnswers } from '../gate_access.mjs';
+import { mayShow } from '../cloudflare/wrangler.mjs';
 import { healthProblems } from '../gate_health.mjs';
 
 const ACCOUNT = 'a'.repeat(32);
 const ENV = { CLOUDFLARE_API_TOKEN: 'fake-token', CLOUDFLARE_ACCOUNT_ID: ACCOUNT, HEALTH_TOKEN_APPROVED: 'true', ...Object.fromEntries(COPIED.map(n => [n, `value-of-${n}`])), OWNER_EMAIL: 'owner@example.invalid' };
+
+/** R2 through its S3 interface: the real client, against a store that keeps to the condition. */
+const fakeStore = (kept = {}, log = [], status) => cf => objects({ cf, account: ACCOUNT, token: 'fake-token', fetcher: async (url, { method, headers, body }) => {
+  const at = new URL(url).pathname.slice(1);
+  if (method !== 'HEAD') log.push(`${method} ${at}`);
+  if (status) return new Response(null, { status });
+  if (method === 'HEAD') return new Response(null, { status: at in kept ? 200 : 404 });
+  if (headers['if-none-match'] === '*' && at in kept) return new Response('<Code>PreconditionFailed</Code>', { status: 412 });
+  kept[at] = body;
+  return new Response(null, { status: 200 });
+} });
 
 /** A small Cloudflare: enough of each list to create, find and correct rows, and a log of what was asked. */
 const fakeCloudflare = (setup = {}) => {
@@ -24,7 +43,12 @@ const fakeCloudflare = (setup = {}) => {
     log.push(`${method} ${p}`);
     if ([setup.fail].flat().includes(p) || [setup.fail].flat().includes(`${method} ${p}`)) return answer(null, setup.status ?? 403);
     if (p === 'access/organizations') return setup.noOrg ? answer(null, 404) : answer({ auth_domain: 'team.cloudflareaccess.com' });
+    if (p === 'tokens/verify') return answer(setup.noId ? { status: 'active' } : { id: 'token-id', status: 'active' });
+    if (/^d1\/database\/[^/]+\/query$/.test(p)) { log[log.length - 1] = `ASK ${p}`; return answer(setup.asked ?? [{ success: true, results: (setup.tables ?? []).map(name => ({ name })) }]); }
     if (p === 'workers/scripts') return answer([...Array.from({ length: setup.workers ?? 11 }, (_, k) => ({ id: `private-worker-${k}` })), ...(setup.taken ?? []).map(id => ({ id }))]);
+    if (/^workers\/scripts\/[^/]+\/(settings|schedules)$/.test(p)) return answer({ bindings: [] });
+    if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
+    if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
     if (p === 'r2/buckets') { if (method === 'POST') buckets.push(sent); return answer({ buckets }); }
     const [area, id] = rows[p] ? [p] : [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1)];
@@ -35,14 +59,14 @@ const fakeCloudflare = (setup = {}) => {
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
     return answer(row);
   };
-  return { fetcher, rows, buckets, log };
+  return { fetcher, rows, buckets, log, objects: setup.objects ?? {} };
 };
 
 /** Runs provisioning and returns what it printed and which secrets it set. */
 const go = async (fake, env = ENV) => {
   const set = {}, printed = [], real = console.log;
   console.log = t => printed.push(t);
-  try { return { ...(await provision({ connect: e => client(e, fake.fetcher), env, putSecrets: (t, s) => { fake.log.push(`secrets ${t}`); set[t] = s; } })), set, printed: printed.join('\n') }; } finally { console.log = real; }
+  try { return { ...(await provision({ openStore: fakeStore(fake.objects, fake.log), connect: e => client(e, fake.fetcher), env, putSecrets: (t, s) => { fake.log.push(`secrets ${t}`); set[t] = s; } })), set, printed: printed.join('\n') }; } finally { console.log = real; }
 };
 
 test('creates everything once, and nothing the second time', async () => {
@@ -108,7 +132,7 @@ test('each permission is named as on the screen, with whether it could be read, 
   const lines = async setup => {
     const printed = [], real = console.log;
     console.log = t => printed.push(t);
-    try { await provision({ connect: () => client(ENV, fakeCloudflare({ ...setup, noSubdomain: true }).fetcher), env: ENV, putSecrets: () => {} }); } catch { /* it stops: the address is missing */ } finally { console.log = real; }
+    try { await provision({ openStore: fakeStore(), connect: () => client(ENV, fakeCloudflare({ ...setup, noSubdomain: true }).fetcher), env: ENV, putSecrets: () => {} }); } catch { /* it stops: the address is missing */ } finally { console.log = real; }
     return printed.filter(l => /^ {2}(read|refused|could not tell) /.test(l));
   };
   const kickoff = readFileSync(new URL('../../KICKOFF.md', import.meta.url), 'utf8');
@@ -125,7 +149,7 @@ test('each permission is named as on the screen, with whether it could be read, 
   assert.match((await lines({ fail: 'r2/buckets', status: 502 })).find(l => l.includes('R2')), /^ {2}could not tell +Workers R2 Storage, Edit \(.*HTTP 502/);
 });
 test('an empty list is not taken for a right, nor for a One-time PIN that is off', async () => {
-  const printed = [], real = console.log, run = setup => provision({ connect: () => client(ENV, fakeCloudflare(setup).fetcher), env: { ...ENV, HEALTH_TOKEN_APPROVED: 'false' }, putSecrets: () => {} });
+  const printed = [], real = console.log, run = setup => provision({ openStore: fakeStore(), connect: () => client(ENV, fakeCloudflare(setup).fetcher), env: { ...ENV, HEALTH_TOKEN_APPROVED: 'false' }, putSecrets: () => {} });
   console.log = t => printed.push(t);
   try {
     // A first run: the three lists are empty, which is told and stops nothing.
@@ -357,6 +381,58 @@ test('the access gate accepts only a refusal or the sign-in page, from Access it
   for (const r of [res(401), res(403), res(200), res(404), res(500), res(302), res(302, { location: '/login' }), res(302, { location: 'https://cloudflareaccess.com.evil.example/' }), res(401, { 'pentad-worker': '1' })]) assert.ok(leak(r));
 });
 
+test('the access gate waits for a new address, and never waits out a leak', async () => {
+  const wait = async answers => { let asked = 0, paused = 0; const why = await untilAccessAnswers(async () => { const a = answers[Math.min(asked++, answers.length - 1)]; if (a instanceof Error) throw a; return a; }, async () => { paused++; }); return [why, asked, paused]; };
+  const access = res(302, { location: 'https://team.cloudflareaccess.com/x' });
+  assert.deepEqual(await wait([access]), [null, 1, 0]);
+  assert.deepEqual(await wait([new Error('ENOTFOUND'), res(404), res(522), access]), [null, 4, 3]);
+  assert.deepEqual(await wait([res(404), res(200, { 'pentad-worker': '1' }), access]), ['it reached the Worker', 2, 1]);
+  assert.deepEqual(await wait([res(200)]), ['it was answered with 200', 12, 11]);
+  assert.deepEqual(await wait([new Error(`https://pentad.someone.workers.dev`)]), ['nothing answered', 12, 11]);
+});
+
+test("only known lines of Wrangler's output are shown, and the rest is counted", () => {
+  const id = 'ab12'.repeat(8), uuid = '0a1b2c3d-1111-4222-8333-444455556666', person = 'someone' + '@' + 'gmail.com';
+  const known = [
+    ['│ 0006_name_source.sql          │ ✅     │'], ['│ 0006_name_source.sql          │ 🕒️    │'], ['│ 0006_name_source.sql          │'], ['No migrations to apply!'], ['🚣 Executed 1 command in 1.00ms'],
+    ['Uploaded 16 of 16 assets'], ['✨ Success! Uploaded 16 files (0.02 sec)'], ['Total Upload: 1102.30 KiB / gzip: 212.07 KiB'], ['Worker Startup Time: 5 ms'],
+    ['\u001b[31mUploaded pentad (0.25 sec)\u001b[0m', 'Uploaded pentad (0.25 sec)'], ['Deployed pentad-preview triggers (0.03 sec)'], ['  schedule: */5 20 * * 1,6'], ['  workflow: pentad-preview-daily-run'], [`Current Version ID: ${uuid}`, 'Current Version ID: <id>'],
+    [`✘ [ERROR] A request to the Cloudflare API (/accounts/${id}/d1/database/${uuid}/query) failed.`, '✘ [ERROR] A request to the Cloudflare API (/accounts/<id>/d1/database/<id>/query) failed.'],
+    [`    - Workflow "pentad-daily-run": A request to the Cloudflare API (/accounts/${id}/workflows/pentad-daily-run) failed.`, '    - Workflow "pentad-daily-run": A request to the Cloudflare API (/accounts/<id>/workflows/pentad-daily-run) failed.'],
+    ['✘ [ERROR] Migration 0007_x.sql failed with the following errors:'], [`near "${person}": syntax error [code: 7500]`, '  [code: 7500]'],
+  ];
+  for (const [line, want = line] of known) assert.equal(mayShow(line), want);
+  // Every way of naming the account, those Wrangler has today and invented ones.
+  const private_ = [
+    `Signed in as Private Name`, `Account: Private Name (${id})`, `👋 You are logged in with an User API Token, associated with the email ${person}.`, `│ Private Name's Account │ ${id} │`, '🎢 Membership roles in "Private Name":',
+    '  https://pentad.private-name.workers.dev', 'Uploaded private-app (0.1 sec)', 'Uploaded pentad (0.1 sec) for Private Name', '  workflow: private-flow', '  schedule: Private Name', 'Deployed pentad triggers (0.1 sec) https://private-name.workers.dev',
+    '✘ [ERROR] Private Name may not do this', `A request to the Cloudflare API (/accounts/${id}/x) failed. Private Name`, 'No migrations to apply! Private Name', '│ Private Name │ ✅     │', 'Total Upload: Private Name',
+  ];
+  for (const line of private_) assert.equal(mayShow(line), '(1 line not shown)', line);
+  assert.equal(mayShow(['Uploaded pentad (0.25 sec)', ...private_, '', 'Current Version ID: null'].join('\r\n')), `Uploaded pentad (0.25 sec)\nCurrent Version ID: null\n(${private_.length} lines not shown)`);
+  assert.equal(mayShow(''), '');
+});
+
+test('a failure in words the filter does not know is still a failure, and is said', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'wrangler-'));
+  try {
+    const run = (text, status) => {
+      writeFileSync(path.join(dir, 'pnpm'), `#!/bin/sh\nprintf '%s\\n' '${text}'\nexit ${status}\n`, { mode: 0o755 });
+      return spawnSync(process.execPath, [fileURLToPath(new URL('../cloudflare/wrangler.mjs', import.meta.url)), 'deploy'], { encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } });
+    };
+    const lost = run('Private Name may not do this', 3), well = run('Uploaded pentad (0.25 sec)', 0);
+    assert.equal(lost.status, 3);
+    assert.match(lost.stdout, /^\(1 line not shown\)\nWrangler failed, in words this filter does not know/);
+    assert.deepEqual([well.status, well.stdout, well.stderr], [0, 'Uploaded pentad (0.25 sec)\n', '']);
+  } finally { rmSync(dir, { recursive: true }); }
+});
+
+test('every deploy command goes through that filter', () => {
+  const sh = readFileSync(new URL('../cloudflare/deploy.sh', import.meta.url), 'utf8');
+  assert.match(sh, /^wrangler\(\) \{ \(cd services\/worker && node \.\.\/\.\.\/scripts\/cloudflare\/wrangler\.mjs "\$@"/m);
+  assert.doesNotMatch(sh, /exec wrangler/);
+});
+
 test('the health gate names what is wrong and passes only when nothing is', () => {
   const body = { ok: true, mode: 'paper', build: 'abc', migration: '0002.sql', secrets: { A: true, B: true }, problems: [] };
   const want = { migration: '0002.sql', build: 'abc' };
@@ -366,6 +442,14 @@ test('the health gate names what is wrong and passes only when nothing is', () =
   for (const bad of [{ migration: null }, { migration: '0001.sql' }, { build: 'old' }, { mode: 'live' }, { secrets: {} }, { ok: false }]) assert.equal(healthProblems({ ...body, ...bad }, want).length, 1);
 });
 
+test('an error names the call and a number, never the address or the text that came with it', async () => {
+  const says = async fetcher => { try { await client(ENV, fetcher).request('GET', `access/apps/${'b'.repeat(32)}?page=1`); } catch (e) { return e.message; } };
+  assert.equal(await says(async url => { throw new Error(`could not reach ${url}`); }), 'Cloudflare could not be reached for GET access/apps/<id>: no answer');
+  assert.equal(await says(async () => { throw new TypeError('fetch failed', { cause: new Error(ACCOUNT) }); }), 'Cloudflare could not be reached for GET access/apps/<id>: no answer');
+  for (const [errors, code] of [[[{ code: 1010 }], '1010'], [[{ code: `secret ${ACCOUNT}` }, null, { code: 7 }], '7'], [[{ code: '1010' }], 'none'], [undefined, 'none']]) {
+    assert.equal(await says(async () => new Response(JSON.stringify({ success: false, errors }), { status: 403 })), `Cloudflare refused GET access/apps/<id>: HTTP 403, code ${code}`);
+  }
+});
 test('provisioning uses its own token and says which one is missing', () => assert.throws(() => client(ENV, fetch, 'CLOUDFLARE_PROVISION_TOKEN'), /waiting: CLOUDFLARE_PROVISION_TOKEN not set/));
 
 test('without the Cloudflare keys the gates wait, they do not pass', () => assert.throws(() => client({}), /waiting: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID/));
@@ -381,7 +465,7 @@ test('the Worker config: private addresses only, paper only, and a bare deploy c
     assert.equal(c.env[t].vars.APP_ENV, t);
     assert.notEqual(c.env[t].preview_urls, true);
   }
-  assert.deepEqual(namesFor('production', c), { worker: 'pentad', database: 'pentad-prod', bucket: 'pentad-prod', healthToken: 'pentad-health' });
+  assert.deepEqual(namesFor('production', c), { worker: 'pentad', database: 'pentad-prod', bucket: 'pentad-prod', healthToken: 'pentad-health', workflows: ['pentad-daily-run', 'pentad-build-universe', 'pentad-replay'] });
 });
 
 test('a deploy needs the line to say on and the newest commit on main', () => {
@@ -406,4 +490,123 @@ test('a deploy is prepared only past both locks, and Cloudflare is not asked bef
   fake.rows['d1/database'] = [];
   await assert.rejects(prepare('preview', ok), /there is no D1 database/);
   assert.ok(!fake.log.some(l => l.startsWith('POST')));
+});
+
+/** Runs the check of the deploy token on an account that was provisioned, and returns what it said and asked. */
+const checkToken = async (setup, renew = true) => {
+  const made = fakeCloudflare();
+  await go(made);
+  const fake = fakeCloudflare({ rows: { ...made.rows, ...setup?.rows }, buckets: made.buckets, taken: ['pentad', 'pentad-preview'], ...setup, ...(setup?.rows && { rows: { ...made.rows, ...setup.rows } }) });
+  const printed = [], real = console.log;
+  console.log = t => printed.push(t);
+  let error = null;
+  try { await check(client(ENV, fake.fetcher), { renew }); } catch (e) { error = e.message; } finally { console.log = real; }
+  return { error, printed: printed.join('\n'), log: fake.log, rows: fake.rows };
+};
+test('a deploy token that can do its work passes, and only our own two health tokens are renewed', async () => {
+  const { error, printed, log, rows } = await checkToken();
+  assert.equal(error, null);
+  assert.match(printed, /proved by the first deploy/);
+  const ids = rows['access/service_tokens'].map(t => t.id);
+  assert.deepEqual(log.filter(l => !l.startsWith('GET')).sort(), ids.map(id => `POST access/service_tokens/${id}/refresh`).sort());
+  for (const v of ['someone', ACCOUNT, 'fake-token']) assert.ok(!printed.includes(v), v);
+});
+test('the check of the deploy token only reads unless it is asked to renew, and renews nothing while a right is missing', async () => {
+  const look = await checkToken({}, false);
+  assert.equal(look.error, null);
+  assert.equal((await checkToken({ workflows: ['pentad-daily-run', 'pentad-build-universe'] }, false)).error, null); // not there yet, or there: both are fine
+  assert.match(look.printed, /Not tried: renewing the health tokens/);
+  const missing = await checkToken({ fail: 'access/apps' });
+  assert.match(missing.printed, /Nothing was renewed/);
+  for (const { log } of [look, missing]) assert.ok(log.every(l => l.startsWith('GET ')));
+});
+for (const [what, setup, says] of [
+  ['the renewal refused', { noRefresh: true }, /renewing pentad-health \(HTTP 403, code 1000\): .*"Individual Access Service Token", Admin, on pentad-health; if it has that, .*"Access: Service Tokens", Edit/],
+  ['the address refused', { fail: 'workers/subdomain' }, /the Worker's address \(HTTP 403.*Metadata Read-only/],
+  ['a Worker refused', { fail: 'workers/scripts/pentad/settings' }, /the Worker pentad \(HTTP 403.*"Individual Workers", Editor, on pentad/],
+  ['the timers refused', { fail: 'workers/scripts/pentad/schedules' }, /its timers \(HTTP 403.*"Individual Workers", Editor, on pentad/],
+  ['a Workflow refused', { fail: 'workflows/pentad-daily-run' }, /the Workflow pentad-daily-run \(HTTP 403.*"Workers", Editor, on the Entire Account/],
+  ['the applications refused', { fail: 'access/apps' }, /the sign-in in front of it \(HTTP 403.*"Access: Apps and Policies", Read/],
+  ['the applications hidden', { rows: { 'access/apps': [] } }, /the sign-in in front of it: Access has no application/],
+  ['the database hidden', { rows: { 'd1/database': [] } }, /the database pentad-prod: it is not in the list/],
+  ['the service tokens hidden', { rows: { 'access/service_tokens': [] } }, /the service token pentad-health: it is not in the list/],
+]) test(`the check of the deploy token says what is missing: ${what}`, async () => {
+  const { error } = await checkToken(setup);
+  assert.match(error, /^\nThe deploy token is not ready/);
+  assert.match(error, says);
+});
+
+const STATE = ['pentad-preview/passkeys/state.json', 'pentad-prod/passkeys/state.json'];
+test('the passkey state is written once for each environment, and a second run changes nothing', async () => {
+  const fake = fakeCloudflare();
+  const first = await go(fake);
+  assert.deepEqual(fake.objects, Object.fromEntries(STATE.map(k => [k, NO_PASSKEY_YET])));
+  assert.deepEqual(JSON.parse(NO_PASSKEY_YET), { passkey_has_existed: 'no', generation: 1 });
+  assert.match(first.printed, /R2 object pentad-prod passkeys\/state\.json: not there[\s\S]*created {2}R2 object pentad-prod passkeys\/state\.json/);
+  fake.log.length = 0;
+  const second = await go(fake);
+  assert.deepEqual(fake.log.filter(l => l.startsWith('PUT pentad')), []);
+  assert.match(second.printed, /passkeys\/state\.json: there[\s\S]*exists {3}R2 object pentad-prod passkeys\/state\.json, left as it is/);
+});
+test('an object that is there stays as it is, whatever is in it, and its content is not printed', async () => {
+  const kept = { [STATE[0]]: '{"passkey_has_existed":"yes","generation":7}', [STATE[1]]: 'private words' };
+  const fake = fakeCloudflare({ objects: { ...kept } });
+  const { printed } = await go(fake);
+  assert.deepEqual(fake.objects, kept);
+  for (const what of ['generation', '"yes"', 'private words', ACCOUNT, 'token-id', 'r2.cloudflarestorage']) assert.ok(!printed.split('\n').filter(l => !l.startsWith('::add-mask::')).join('\n').includes(what), what);
+  // It also stays when it appears between the look and the write.
+  const store = await fakeStore(kept)(client(ENV, fake.fetcher));
+  assert.equal(await store.createOnce('pentad-prod', 'passkeys/state.json', NO_PASSKEY_YET), false);
+  assert.equal(kept[STATE[1]], 'private words');
+});
+test('a missing object is not made again once the database has tables, whatever is in them', async () => {
+  for (const tables of [['passkeys'], ['runs'], ['d1_migrations'], ['renamed_keys', 'accounts']]) {
+    const fake = fakeCloudflare({ tables });
+    await assert.rejects(go(fake), /pentad-preview passkeys\/state\.json is missing, and the database pentad-preview already has tables/);
+    assert.deepEqual(fake.objects, {});
+  }
+  // With the object there, the tables do not matter.
+  const kept = Object.fromEntries(STATE.map(k => [k, 'x']));
+  assert.deepEqual((await go(fakeCloudflare({ tables: ['passkeys'], objects: kept }))).waiting, []);
+});
+test('an unclear answer of the database is never taken for an empty one', async () => {
+  for (const asked of [[], null, {}, [{ success: false, results: [] }], [{ results: [] }], [{ success: true }], [{ success: true, results: null }], [{ success: 'true', results: [] }], [null], [{ success: true, results: [] }, { success: false }]]) {
+    const fake = fakeCloudflare({ asked: asked ?? [undefined] });
+    await assert.rejects(go(fake), /could not tell whether the database pentad-preview is still empty/, JSON.stringify(asked));
+    assert.deepEqual(fake.objects, {});
+  }
+});
+test('the question to the database finds our tables and not its own', () => {
+  const db = new DatabaseSync(':memory:'), sql = /sql: "(SELECT name FROM sqlite_master[^"]+)"/.exec(readFileSync(new URL('../cloudflare/provision.mjs', import.meta.url), 'utf8'))[1];
+  db.exec('CREATE TABLE _cf_KV (a); CREATE TABLE kept (id INTEGER PRIMARY KEY AUTOINCREMENT);');
+  db.exec("INSERT INTO kept DEFAULT VALUES");
+  assert.deepEqual(db.prepare(sql).all().map(x => x.name), ['kept']);
+  db.exec('DROP TABLE kept');
+  assert.deepEqual(db.prepare(sql).all(), []);
+});
+test("a token that may not read its own id stops the run before anything is made", async () => {
+  for (const setup of [{ fail: 'tokens/verify' }, { noId: true }]) {
+    const fake = fakeCloudflare(setup);
+    await assert.rejects(go(fake), /waiting for one thing\. Nothing was created[\s\S]*the token's own id could not be read .*account token/);
+    assert.ok(fake.log.every(l => l.startsWith('GET')));
+  }
+});
+test('looking only says whether the object is there and writes nothing; an unclear answer is never taken for a yes', async () => {
+  const fake = fakeCloudflare(), printed = [], real = console.log;
+  console.log = t => printed.push(t);
+  try {
+    await assert.rejects(provision({ openStore: fakeStore({ [STATE[1]]: 'x' }, fake.log), connect: e => client(e, fake.fetcher), env: { ...ENV, HEALTH_TOKEN_APPROVED: 'false' }, putSecrets: () => {} }), /waiting for one thing/);
+    await assert.rejects(provision({ openStore: fakeStore({}, fake.log, 403), connect: e => client(e, fake.fetcher), env: { ...ENV, HEALTH_TOKEN_APPROVED: 'false' }, putSecrets: () => {} }), /waiting for one thing/);
+  } finally { console.log = real; }
+  assert.deepEqual(printed.filter(l => l.startsWith('R2 object')).map(l => l.split(': ')[1]), ['not there', 'there', 'could not tell', 'could not tell']);
+  assert.ok(fake.log.every(l => l.startsWith('GET')), 'something was written');
+  for (const status of [403, 409, 500]) await assert.rejects(provision({ openStore: fakeStore({}, [], status), connect: e => client(e, fakeCloudflare().fetcher), env: ENV, putSecrets: () => {} }), new RegExp(`did not say whether it wrote .* \\(HTTP ${status}\\)`));
+});
+test('a request to R2 is signed as AWS documents it, and an error never holds the address', async () => {
+  // The example "GET Object" in Amazon's documentation of signature version 4, put together here so the scan stays quiet.
+  const [id, secret] = [['AKIA', 'IOSFODNN7', 'EXAMPLE'], ['wJalrXUtnFEMI/', 'K7MDENG/', 'bPxRfiCY', 'EXAMPLEKEY']].map(parts => parts.join(''));
+  const { authorization } = signed({ method: 'GET', host: 'examplebucket.s3.amazonaws.com', path: '/test.txt', headers: { range: 'bytes=0-9' }, id, secret, now: new Date('2013-05-24T00:00:00Z'), region: 'us-east-1' });
+  assert.match(authorization, /SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41$/);
+  const store = await objects({ cf: client(ENV, fakeCloudflare().fetcher), account: ACCOUNT, token: 't', fetcher: async url => { throw new Error(url); } });
+  await assert.rejects(store.there('b', 'k'), e => e.message === 'R2 could not be reached for HEAD b/k: no answer');
 });

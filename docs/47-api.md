@@ -13,6 +13,8 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 - **API-005** · P5 · Changing routes are rate limited (10 a minute) and logged to `owner_actions`.
 - **API-006** · P6 · With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup.
 
+A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/asset/BTC%2FUSD` in the app and in the `link` of a notification.
+
 ## 2. Reads
 
 | Route | Screen | Returns |
@@ -22,8 +24,8 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
 | `GET /api/positions/:symbol?range=` | 04 | position, series, details, manager view |
-| `GET /api/discover?q=&group=&period=` | 05 | sectors, movers, search results, pin state, slots in use |
-| `GET /api/watchlist` | 06 | slots, pinned names |
+| `GET /api/discover?period=` | 05 | sectors, movers and every name with its pin state; the app searches and filters them |
+| `GET /api/watchlist?add=` | 06 | slots, pinned names, and the name about to take a slot |
 | `GET /api/news?tab=` | 07 | feature item, latest items, saved state |
 | `GET /api/calendar?week=` | 08 | week strip, events by day, reminders |
 | `GET /api/assets/:symbol` | 09 | price, series with average, three verdicts, agreement, waiting proposal |
@@ -31,11 +33,12 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | `GET /api/alerts?symbol=` | 11 | alerts for a name |
 | `GET /api/notifications?filter=` | 12 | today and earlier, unread |
 | `GET /api/agents` | 13 | agents, broker state, limits, device state, switch state |
+| `GET /api/passkeys` | every screen | passkeys by name and date, whether there has ever been one, what happened to them in the last 7 days, whether there is a recovery code, a reset that is running, and whether any passkey counts after a restore (ADR-018) |
 | `GET /api/runs/latest`, `GET /api/runs/:id` | 14 | run state, counts, timeline, result, next run |
 | `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks |
 | `GET /api/proposals/:id` | 16, 17 | one proposal with its latest risk review and order preview |
 | `GET /api/orders/:id` | 18 | order, timeline |
-| `GET /api/orders` | 19 | every order, newest first; the app groups them by day, searches and filters |
+| `GET /api/orders` | 19 | whether trading is stopped, the open questions about things done outside Pentad, and every order, newest first; the app groups them by day, searches and filters |
 | `GET /api/orders/export.csv` | 19 | activity as CSV |
 | `GET /api/scorecard?range=` | 20 | series, stats, accuracy, recent calls |
 
@@ -44,16 +47,24 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | Route | Does | Gate |
 | --- | --- | --- |
 | `POST /api/proposals/:id/approve` | runs the risk gate; says whether it is approved, for 10 minutes, and which checks failed; sends nothing | RSK-003 |
-| `POST /api/proposals/:id/confirm` | takes the quantity, limit, stop and maximum cost that were on the screen and refuses if they are not the proposal's; runs the gate again; sends the order once; says what happened (`outcome`, `message`), the order's id if there is one, and any failed check | RSK-003, BRK-010 |
+| `POST /api/proposals/:id/challenge` | takes the figures on the screen; returns the question for the passkey to sign, for this order only, for 5 minutes | ADR-018 |
+| `POST /api/proposals/:id/confirm` | takes the quantity, limit, stop and maximum cost that were on the screen and the passkey's `proof`, and refuses if the figures are not the proposal's (`screen_differs`), if a send would need a fresh proof (`proof_needed`) or if the proof is wrong (401 `proof_wrong`, which is not a sign-out); runs the gate again; sends the order once; says what happened (`outcome`, `message`), the order's id if there is one, and any failed check | RSK-003, BRK-010 |
 | `POST /api/proposals/:id/skip` | records the skip | none |
 | `POST /api/orders/:id/cancel` | asks the broker to cancel; returns the final state | BRK-022 |
 | `PUT /api/watchlist` | saves order and members | at most `WATCHLIST_SLOTS`, universe members only |
 | `POST /api/alerts`, `DELETE /api/alerts/:id` | creates or removes a price alert | none |
-| `POST /api/reminders`, `DELETE /api/reminders/:id` | sets or clears a reminder | none |
+| `POST /api/reminders/:id`, `DELETE /api/reminders/:id` | sets or clears the reminder for a calendar event, by the event's id | none |
 | `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
 | `POST /api/notifications/read` | marks read | none |
 | `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |
-| `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off" }` resumes it | off needs the Owner's confirm (RSK-023) |
+| `POST /api/outside/:id/answer` | `{ "mine": true }` explains something done outside Pentad; `{ "mine": false }` stops all trading | none |
+| `POST /api/passkeys/challenge` | returns what making a passkey needs, and the question for an old one to sign unless this is the first, or `with` is `code` while a reset is open | ADR-018 |
+| `POST /api/passkeys`, `DELETE /api/passkeys/:id` | stores a new passkey and returns a new recovery code, this once (`new_code`); removes one, without a proof | ADR-018 |
+| `POST /api/passkeys/code/challenge`, `POST /api/passkeys/code` | a new recovery code without a new passkey, with a proof. No answer with a code in it is stored for a repeat | ADR-018 |
+| `POST /api/passkeys/code/confirm` | takes the new code typed back; only then it replaces the old one | ADR-018 |
+| `POST /api/passkeys/reset`, `DELETE /api/passkeys/reset` | starts a reset with the recovery code (422 `wrong_code`); cancels it, without a proof or a code | ADR-018 |
+| `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off", "ends": "<event id>", "proof": … }` resumes it if that is still the newest stop | off needs the Owner's confirm (RSK-023) and a passkey (ADR-018); on never does |
+| `POST /api/switch/challenge` | takes `{ "ends": "<event id>" }`; returns the question for the passkey to sign, for ending that stop only | ADR-018 |
 
 Confirm carries the figures the Owner saw. When one differs from the stored proposal, nothing is sent. The order is always
 made from the stored proposal, never from the request. Its answer says `sent`, `blocked`, `rejected`, `not_sent` (the

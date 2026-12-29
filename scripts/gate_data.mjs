@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// Gate checks of Phase 1 that are about data: what a live run left in the database of `preview`.
+//   node scripts/gate_data.mjs universe | history | collect        (through `make gate PHASE=1`, where the secrets are)
+// Counts and names of public companies only are printed: this log is public (ADR-013).
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Stop, client, namesFor, run } from './cloudflare/lib.mjs';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const json = f => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
+const OPEN = 'valid_to IS NULL';
+const few = names => (names.length > 10 ? `${names.slice(0, 10).join(', ')} and ${names.length - 10} more` : names.join(', '));
+const need = (limits, name) => { const v = Number(limits[name]); if (limits[name] === undefined || !Number.isFinite(v)) throw new Stop(`${name} is not set: run it through make gate`); return v; };
+
+/** Read by their full names, so that the pack check can see that each threshold is used (gates/rules.mjs). */
+const limitsFromGate = () => ({
+  GATE_UNIVERSE_US: process.env.GATE_UNIVERSE_US, GATE_UNIVERSE_GLOBAL: process.env.GATE_UNIVERSE_GLOBAL, GATE_UNIVERSE_CRYPTO: process.env.GATE_UNIVERSE_CRYPTO,
+  GATE_HISTORY_COVERAGE_MIN_PCT: process.env.GATE_HISTORY_COVERAGE_MIN_PCT, GATE_DROPPED_CALLS_MAX: process.env.GATE_DROPPED_CALLS_MAX,
+});
+
+/** `query(sql)` gives rows. Each check gives what is wrong; nothing wrong is a pass, and no data at all is wrong. */
+export const CHECKS = {
+  async universe(query, limits) {
+    const members = await query(`SELECT symbol, name, grp, exchange, sector, price_step FROM universe_members WHERE ${OPEN}`);
+    const problems = [];
+    for (const [grp, key] of [['us', 'GATE_UNIVERSE_US'], ['global', 'GATE_UNIVERSE_GLOBAL'], ['crypto', 'GATE_UNIVERSE_CRYPTO']]) {
+      const n = members.filter(m => m.grp === grp).length, want = need(limits, key);
+      if (n !== want) problems.push(`${grp} has ${n} names, not ${want}`);
+    }
+    const list = (what, bad) => { const names = members.filter(bad).map(m => m.symbol); if (names.length) problems.push(`${what}: ${few(names)}`); };
+    const excluded = new Set(json('config/universe.seed.json').exclude_always);
+    list('an excluded coin', m => excluded.has(m.symbol));
+    list('not on NYSE or Nasdaq', m => m.grp !== 'crypto' && !['NYSE', 'NASDAQ'].includes(m.exchange));
+    list('without a sector', m => !m.sector);
+    list('a coin without its price step', m => m.grp === 'crypto' && !m.price_step);
+    list('there twice', m => members.filter(o => o.symbol === m.symbol).length > 1);
+    return { problems, said: `${members.length} names` };
+  },
+
+  async history(query, limits) {
+    const window = json('config/trading.json').signals.TECHNICALS_WINDOW, want = need(limits, 'GATE_HISTORY_COVERAGE_MIN_PCT');
+    const rows = await query(`SELECT m.symbol, (SELECT COUNT(DISTINCT b.session_date) FROM bars_daily b WHERE b.symbol = m.symbol) AS days FROM universe_members m WHERE m.${OPEN}`);
+    if (!rows.length) return { problems: ['there is no universe'], said: '' };
+    const short = rows.filter(r => r.days < window).map(r => r.symbol), pct = ((rows.length - short.length) * 100) / rows.length;
+    return { problems: pct >= want ? [] : [`${pct.toFixed(1)}% have ${window} days, ${want}% are needed; short: ${few(short)}`], said: `${pct.toFixed(1)}% of ${rows.length} names have ${window} days` };
+  },
+
+  async collect(query, limits) {
+    const max = need(limits, 'GATE_DROPPED_CALLS_MAX');
+    const [last] = await query("SELECT r.id, r.us_session_date AS session, (SELECT status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) AS status FROM runs r WHERE r.kind = 'daily' AND r.id LIKE 'daily-%' ORDER BY r.london_date DESC LIMIT 1");
+    if (!last) return { problems: ['no evening run yet'], said: '' };
+    const problems = [];
+    if (!last.session) problems.push('the last run was on a day the US market was closed: run it on a trading day');
+    if (last.status !== 'complete') problems.push(`the last run is ${last.status ?? 'unknown'}, not complete`);
+    const [{ dropped }] = await query(`SELECT COALESCE(SUM(dropped), 0) AS dropped FROM job_runs WHERE run_id = '${last.id.replaceAll("'", "''")}' AND step LIKE '%: dropped'`);
+    if (dropped > max) problems.push(`${dropped} calls were dropped, ${max} are allowed`);
+    const allowed = json('config/providers.json');
+    const day = await query('SELECT provider, substr(fetched_at, 1, 10) AS at, COUNT(*) AS n FROM raw_fetches GROUP BY 1, 2');
+    const minute = await query('SELECT provider, substr(fetched_at, 1, 16) AS at, COUNT(*) AS n FROM raw_fetches GROUP BY 1, 2');
+    for (const [rows, key, what] of [[day, 'per_day', 'day'], [minute, 'provider_per_minute', 'minute']]) for (const { provider, at, n } of rows) {
+      const limit = allowed[provider]?.[key];
+      if (limit === undefined || n > limit) problems.push(`${provider}: ${n} calls in the ${what} ${at}, ${limit ?? 'no'} allowed`);
+    }
+    const seen = new Set(day.map(r => r.provider));
+    for (const p of ['alpaca', 'finnhub', 'sec', 'coingecko']) if (!seen.has(p)) problems.push(`${p} was never asked`);
+    return { problems, said: `the last run is complete, ${dropped} calls dropped` };
+  },
+};
+
+/** The only way a statement leaves this file. One SELECT at a time: the token it goes with could write as well. */
+export const reader = (cf, databaseId) => async sql => {
+  if (typeof sql !== 'string' || !/^SELECT\s[^;]*$/.test(sql)) throw new Stop('a gate check only reads: one SELECT and nothing else');
+  return (await cf.request('POST', `d1/database/${databaseId}/query`, { sql }))[0].results;
+};
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
+  const check = CHECKS[process.argv[2]];
+  if (!check) throw new Stop(`usage: gate_data.mjs ${Object.keys(CHECKS).join(' | ')}`);
+  const cf = client(), { database } = namesFor('preview');
+  const found = (await cf.list('d1/database')).find(d => d.name === database);
+  if (!found) throw new Stop(`there is no database called ${database}. Run the provision workflow first.`);
+  const { problems, said } = await check(reader(cf, found.uuid), limitsFromGate());
+  if (problems.length) throw new Stop(problems.join('\n'));
+  console.log(`${process.argv[2]}: ${said}`);
+});

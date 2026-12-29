@@ -5,7 +5,8 @@ import { check } from '../../src/broker/check.ts';
 import { portfolioValue } from '../../src/broker/state.ts';
 import { loadOrders, loadProposal, writeOrderEvent } from '../../src/broker/ledger.ts';
 import { clearOrder, sendOrder } from '../../src/broker/send.ts';
-import { EVENING, all, bench, pid, quoted, type Bench } from './bench.ts';
+import { tick } from '../../src/broker/watch.ts';
+import { EVENING, all, bench, db, pid, quoted, type Bench } from './bench.ts';
 import { d } from './market.ts';
 
 const orders = (b: Bench): Promise<unknown[]> => all('SELECT client_order_id FROM orders WHERE account_id = ?', b.account);
@@ -120,7 +121,7 @@ const LATER: [string, string[], (b: Bench) => Promise<unknown>][] = [
   ['the broker does not say what was paid in', ['daily_loss'], async b => b.broker.misbehave('activities', 'lost_answer')],
   ['the broker does not know the name', ['stop_loss', 'tradable', 'fractionable'], async b => b.broker.misbehave('asset', 'lost_answer')],
   ['the broker gives no clock', ['fresh_price'], async b => b.broker.misbehave('clock', 'lost_answer')],
-  ['an order for the name was made in the broker\'s own app', ['open_order'], b => b.broker.placeOrder({ clientOrderId: 'theirs', symbol: 'NOVA', assetClass: 'us_equity', qty: d('1'), purpose: 'entry', limitPrice: d('300') })],
+  ['an order for the name was made in the broker\'s own app', ['open_order'], b => b.broker.placeOrder({ clientOrderId: 'theirs', symbol: 'NOVA', assetClass: 'us_equity', qty: d('1'), purpose: 'entry', limitPrice: d('300'), maxCostCents: 100_000n })],
 ];
 test.each(LATER)('RSK-003: approved, and then %s: nothing is sent', async (_, keys, happen) => {
   const b = await bench(), id = pid();
@@ -135,13 +136,21 @@ test.each(LATER)('RSK-003: approved, and then %s: nothing is sent', async (_, ke
   expect(await confirm(b.desk, id, shown)).toEqual({ refused: 'not_approved' }); // it takes a new approval
 });
 
-test('a name that has left the universe is not bought, and one that joined later was not in it yet', async () => {
-  for (const [from, to, is] of [['2026-12-01', null, true], ['2026-12-01', '2026-12-29', false], ['2026-12-01', '2026-12-30', true], ['2027-01-02', null, false]] as const) {
-    const symbol = `M${pid().replace(/\W/g, '')}`, b = await bench(EVENING, { assets: [{ symbol, assetClass: 'us_equity', tradable: true, fractionable: true, qtyStep: null, priceStep: null, minQty: null }], prices: { [symbol]: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }] } }, { from, to });
+test('a name that has left the universe is not bought but still known, and one that joined later was not in it yet', async () => {
+  const symbol = `M${pid().replace(/\W/g, '')}`;
+  const over = { assets: [{ symbol, assetClass: 'us_equity', tradable: true, fractionable: true, qtyStep: null, priceStep: null, minQty: null }], prices: { [symbol]: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }] } } as const;
+  // `next` is the day a version without the name replaces the one with it.
+  for (const [from, next, bought, known] of [['2026-12-01', null, true, true], ['2026-12-01', '2026-12-29', false, true], ['2026-12-01', '2026-12-30', true, true], ['2027-01-02', null, false, false]] as const) {
+    await db.prepare('DELETE FROM universe_members').run();
+    const b = await bench(EVENING, over, { from, to: next });
+    if (next) await db.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('other', 'v2', 'OTHER', 'OTHER', 'us_equity', 'us', 1, '0.001', ?)").bind(next).run();
     const id = pid();
     await b.propose(id, { symbol });
-    expect(failed(await approve(b.desk, id)).includes('universe'), `${from} ${to}`).toBe(!is);
+    // A holding of it can be sold only while its class is known.
+    expect(await loadProposal(db, id, EVENING, '21:15'), `${from} ${next}`).toMatchObject({ inUniverseNow: bought, assetClass: known ? 'us_equity' : null });
+    expect(failed(await approve(b.desk, id)).includes('universe'), `${from} ${next}`).toBe(!bought);
   }
+  await db.prepare('DELETE FROM universe_members').run(); // the next bench builds its own
 });
 
 test('the portfolio\'s value is worked out here, and is unknown when a holding, its price or the broker\'s own figure does not fit', () => {
@@ -322,6 +331,20 @@ test('the switch goes on after the decision is written: the order is not sent', 
   expect(await orderEvents(id)).toEqual(['created', 'not_sent']);
 });
 
+test('the switch cannot be read right before the send: that counts as on, and nothing leaves', async () => {
+  const b = await bench(), id = pid();
+  const shown = await approved(b, id), db = b.desk.db, place = vi.spyOn(b.broker, 'placeOrder');
+  let decided = false;
+  b.desk.db = new Proxy(db, { get: (target, key) => {
+    const value: unknown = Reflect.get(target, key);
+    if (key === 'batch') return async (s: D1PreparedStatement[]) => { const r = await target.batch(s); decided ||= s.length > 3; return r; };
+    if (key === 'prepare') return (sql: string) => { if (decided && sql.includes('v_switch_state')) throw new Error('the database did not answer'); return target.prepare(sql); };
+    return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+  } });
+  expect(await confirm(b.desk, id, shown)).toMatchObject({ outcome: 'not_sent' });
+  expect([decided, place.mock.calls]).toEqual([true, []]);
+});
+
 test('a buy that was lost in the evening and is sent the next day is one of that day\'s trades as well', async () => {
   const symbols = ['AAA', 'BBB', 'CCC', 'DDD'];
   const b = await bench('2026-12-29T23:50:00Z', {
@@ -418,8 +441,7 @@ test('a sell: the whole holding at market, also on a loss day', async () => {
   const b = await bench(), buy = pid(), sell = pid();
   await confirm(b.desk, buy, await approved(b, buy));
   b.clock.now = '2026-12-30T15:00:00Z';
-  await b.broker.positions();
-  await b.desk.db.prepare("INSERT INTO order_events (id, order_id, status, filled_qty, created_at) SELECT ?, id, 'filled', '9.895', ? FROM orders WHERE proposal_id = ?").bind(pid(), b.clock.now, buy).run();
+  await tick(b.desk, b.account);
   await b.lossDay('2026-12-30');
   b.desk.prices = quoted(d('413'), '2026-12-30T14:59:00Z');
   const part = pid();
@@ -447,6 +469,42 @@ test('SEC-005: an order leaves from one place, and only confirm leads there', ()
   const calls = (pattern: RegExp): string[] => Object.entries(files).flatMap(([file, code]) => Array.from(code.matchAll(pattern), () => file.replace('../../src/', '')));
   expect(Object.keys(files).length).toBeGreaterThan(10);
   expect(calls(/\bplaceOrder\s*\(/g).sort()).toEqual(['broker/broker.ts', 'broker/fake.ts', 'broker/send.ts']); // the interface, the fake itself, the one caller
-  expect(calls(/\bsendOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts']);
-  expect(calls(/\bclearOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts']);
+  // A buy: only `confirm`. A sale: `confirm`, or the same confirmed sale once the name trades. A stop: the keeper, for a new stop and for one to be sent again.
+  expect(calls(/\bsendOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts', 'broker/stops.ts', 'broker/stops.ts', 'broker/stops.ts']);
+  expect(calls(/\bclearOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts', 'broker/stops.ts']);
+  expect(calls(/\bclearStop\s*\(/g).sort()).toEqual(['broker/send.ts', 'broker/stops.ts', 'broker/stops.ts']);
+  expect(calls(/purpose: 'entry', limitPrice/g)).toEqual(['broker/send.ts']);
+});
+
+test('RSK-033: no share is bought with a split listed in the next nine days, or while the list cannot be read; a coin and a sale are not asked about', async () => {
+  const say = async (splits: { exDate: string; factor: number }[] | null, over: Parameters<Bench['propose']>[1] = {}): Promise<string[]> => {
+    const b = await bench(), id = pid();
+    b.desk.splits = { of: async () => splits && { readAt: b.clock.now, splits } };
+    await b.propose(id, over);
+    const answer = await approve(b.desk, id);
+    return 'refused' in answer ? [answer.refused] : answer.checked.reasons;
+  };
+  expect(await say([])).toEqual([]);
+  expect(await say([{ exDate: '2027-01-08', factor: 2 }, { exDate: '2027-01-05', factor: 2 }])).toEqual(['NOVA splits on 5 Jan 2027.']);
+  expect(await say([{ exDate: '2027-01-07', factor: 2 }])).toEqual(['NOVA splits on 7 Jan 2027.']);
+  expect(await say([{ exDate: '2027-01-08', factor: 2 }, { exDate: '2026-12-28', factor: 2 }])).toEqual([]); // later, and before the proposal
+  expect(await say(null)).toEqual(['Whether a split is coming could not be read.']);
+  expect((await say(null, { side: 'sell' })).join()).not.toContain('split');
+  expect((await say(null, { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' })).join()).not.toContain('split');
+});
+
+test('a proposal made for the other kind of account is never approved', async () => {
+  const b = await bench(), id = pid();
+  await b.propose(id);
+  b.desk.tradingMode = 'live';
+  expect(await approve(b.desk, id)).toMatchObject({ checked: { ok: false, reasons: expect.arrayContaining(['This proposal was not made for the account in use.']) } });
+  // One from before migration 0007 has no mode. The database takes no new one like it, so it is read that way here.
+  const old = await bench(), its = pid();
+  await old.propose(its);
+  old.desk.db = new Proxy(old.desk.db, { get: (db, key) => {
+    if (key === 'prepare') return (sql: string) => db.prepare(sql.replace('p.mode, p.created_at', 'NULL AS mode, p.created_at'));
+    const value: unknown = Reflect.get(db, key);
+    return typeof value === 'function' ? (value.bind(db) as unknown) : value;
+  } });
+  expect(await approve(old.desk, its)).toMatchObject({ checked: { ok: false, reasons: ['This proposal is from an older version. Skip it; the next run makes a new one.'] } });
 });

@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:04Z
+updated: 2026-12-29T13:11Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -30,8 +30,24 @@ pt07 Agents: Phase 3
 - 2026-12-29 06:28Z: PR 2: fact sheet builders, analyst-action counter, text cleaning
 - 2026-12-29 06:31Z: PR 3: model client on the official SDK, cost meter, retries, fake model
 - 2026-12-29 06:34Z: PR 13: fixed pt04's P1 (direction must be shown) and four P2s
+- 2026-12-29 06:35Z: PR 4: prompts v1, pinned by hash and held to docs/31
 - 2026-12-29 06:37Z: PR 13: pt09's points (links, lures, control words, news figures) and the rule that a figure stands beside its own measure
+- 2026-12-29 06:41Z: PR 5: red-team set of 37 plants, judge, live and recorded runners (waiting for a key)
 - 2026-12-29 06:46Z: PR 13 merged. PR 2 (sheets) carries pt04's leftover P2s: minus amounts, moves and guesses
 - 2026-12-29 06:51Z: PR 23: pt09's points: corrected stories, counted headlines, posing outlets, one cleaner with pt06
+- 2026-12-29 06:54Z: PR 5: copies count once, outlet places, 42 plants incl. nine reworded; the limit is written down
 - 2026-12-29 06:57Z: PR 23 merged. PR 3 (client, meter, fake) opens with pt04's four small P2s
+- 2026-12-29 07:00Z: PR 28 (client, meter, fake) is open and green; PRs 4 to 7 are built locally and go up one at a time
 - 2026-12-29 07:04Z: PR 28: pt09's points: the cap is held in the database (migration 0005), unusable counts, fixed API address
+- 2026-12-29 07:11Z: PR 28 merged; PR 4 (prompts v1) opens
+- 2026-12-29 07:16Z: PR 34: the prompts treat news as claims (pt09)
+- 2026-12-29 07:18Z: PR 5: 45 plants and 4 ordinary stories; PR 6 will keep Finnhub data off every sheet
+- 2026-12-29 07:23Z: PR 34: pt04's three mismatches between prompts and validators
+- 2026-12-29 07:42Z: PR 4 (prompts) merged; PR 5 (red-team set) goes up; the live run waits for the Anthropic key
+- 2026-12-29 07:52Z: PR 5: a story and its opposite both stay on the sheet; ratings and banks need a source
+- 2026-12-29 07:59Z: PR 5 merged; PR 6 goes up: research and its place in the evening run
+- 2026-12-29 08:03Z: PR 6: the same headline is a copy for 24 hours only
+- 2026-12-29 08:18Z: PR 6 merged; PR 7 goes up: the manager, not wired yet, and pt04's two points on research
+- 2026-12-29 12:45Z: the wiring from the verdicts to a proposal is built and cut-tested locally; waits for PR 7 (#69)
+- 2026-12-29 12:50Z: PR 7 merged; the wiring goes up
+- 2026-12-29 13:11Z: the wiring (#72) merged; 21 lines of COMPLETION.md ticked, each with its test

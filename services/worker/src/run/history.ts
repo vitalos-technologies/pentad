@@ -56,6 +56,32 @@ export function notAdjusted(bars: readonly Pick<Held, 'symbol' | 'sessionDate' |
   return [...found].sort();
 }
 
+/**
+ * A share's price that moved by more than this since the session before is not believed by itself: a quarter, so that a 3-for-2
+ * split (a fall of a third) is caught. The smallest splits, 5-for-4 and 4-for-3, look like a bad day and are not told apart.
+ */
+export const BIG_MOVE_BPS = 2500;
+/** `pct` is whole percent, below zero for a fall. */
+export interface Move { symbol: string; day: string; pct: number }
+/**
+ * Shares whose close today is more than BIG_MOVE_BPS away from the close before. It may be a split the provider has not listed or
+ * not adjusted for, and a holding that only looks halved could be sold for it. A real crash waits one evening too: the day
+ * after, the move lies in the past and is stored like any other.
+ */
+export function bigMoves(bars: readonly Pick<Held, 'symbol' | 'sessionDate' | 'close'>[], session: string): Move[] {
+  const found: Move[] = [];
+  for (const [symbol, own] of bySymbol(bars)) {
+    const today = own.find(b => b.sessionDate === session);
+    const before = own.filter(b => b.sessionDate < session).reduce<(typeof own)[number] | null>((last, b) => (last && last.sessionDate > b.sessionDate ? last : b), null);
+    const move = today && before ? Number(today.close) / Number(before.close) - 1 : 0;
+    if (Math.abs(move) * 10_000 > BIG_MOVE_BPS) found.push({ symbol, day: session, pct: Math.round(move * 100) });
+  }
+  return found.sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
+}
+
+/** What the Owner reads about it, that evening and beside a sale the evening after. */
+export const moveSentence = ({ symbol, pct }: Pick<Move, 'symbol' | 'pct'>): string => `${symbol} moved ${Math.abs(pct)}% in a day and no listed split explains it.`;
+
 /** Every UTC day from `from` to `to`: a coin's calendar. */
 export function utcDays(from: string, to: string): string[] {
   const days: string[] = [];

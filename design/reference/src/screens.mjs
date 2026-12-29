@@ -146,7 +146,7 @@ ${title('Calendar')}
 <div class="card month"><b>${D.calendar.month_label} ${icon('chevron-down', 18, { sw: 2.4 })}</b><span class="mbtn">${icon('chevron-left', 18, { sw: 2.4 })}</span><span class="mbtn">${icon('chevron-right', 18, { sw: 2.4 })}</span></div>
 <div class="week">${D.calendar.week.map(d => `<div class="day${d.selected ? ' on' : ''}"><span>${d.dow}</span><b>${d.day}</b>${d.dot ? '<i></i>' : ''}</div>`).join('')}</div>
 ${chips(['All events', 'Earnings', 'Economy'], 'All events')}
-${D.calendar.days.map(day => `
+${D.calendar.days.slice(0, 2).map(day => `
 ${h2(day.label, day === D.calendar.days[0] ? '<span class="muted">UK time</span>' : '')}
 <div class="card events">${day.events.map(e => `
   <div class="ev-row"><b class="ev-time">${e.time}</b>${e.symbol ? logo(e.symbol, 30) : `<span class="ev-globe">${icon('globe', 26, { sw: 1.7 })}</span>`}<div class="row-main"><div class="ev-title">${e.title}</div><div class="sub">${e.note}</div></div><span class="${e.reminder ? 'c-lime' : ''}">${icon('bell', 22, { fill: e.reminder })}</span></div>`).join('')}

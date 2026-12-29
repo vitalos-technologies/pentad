@@ -104,21 +104,21 @@ block the list.
 ## Phase 3: Research agents (33)
 
 - [ ] AGT-001 Model ids come from configuration (`AI_MODEL_RESEARCH`, default `claude-haiku-5-5` (`docs/31-agents.md`)
-- [ ] AGT-002 Every call uses the Messages API with a JSON schema for the answer (structured outputs), no tools, no web access, a... (`docs/31-agents.md`)
-- [ ] AGT-003 The system prompt is fixed text from `services/worker/src/agents/prompts/` (`docs/31-agents.md`)
-- [ ] AGT-004 Each call records model id, prompt version, fact sheet hash, tokens in and out, cost at the configured prices, late... (`docs/31-agents.md`)
-- [ ] AGT-005 A call that errors or times out is retried twice with backoff (`docs/31-agents.md`)
-- [ ] AGT-006 Before each call the budgeter checks spend so far today against `AI_DAILY_BUDGET_USD` (`docs/31-agents.md`)
-- [ ] AGT-010 Every item has a unique id, a source and a date (`docs/31-agents.md`)
-- [ ] AGT-011 Values are formatted by code exactly as the Owner would read them ("+31%", "$1.24 billion"), so the validator can m... (`docs/31-agents.md`)
-- [ ] AGT-012 A sheet with no items produces no call (`docs/31-agents.md`)
-- [ ] AGT-020 The answer must parse against its schema, and every id in `cited` or `labels` must exist on the sheet (`docs/31-agents.md`)
-- [ ] AGT-021 Every figure in any text field (a number with or without %, $, a decimal or a multiplier word) must appear in the v... (`docs/31-agents.md`)
-- [ ] AGT-022 No ticker other than the sheet's own may appear (`docs/31-agents.md`)
-- [ ] AGT-023 A rejected answer is stored with the reason and is never repaired, trimmed or re-asked with hints (`docs/31-agents.md`)
-- [ ] AGT-025 The validator has a table-driven test with at least 40 cases, including invented figures, a swapped ticker, a cited... (`docs/31-agents.md`)
+- [x] AGT-002 Every call uses the Messages API with a JSON schema for the answer (structured outputs), no tools, no web access, a... (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-003 The system prompt is fixed text from `services/worker/src/agents/prompts/` (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-004 Each call records model id, prompt version, fact sheet hash, tokens in and out, cost at the configured prices, late... (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-005 A call that errors or times out is retried twice with backoff (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-006 Before each call the budgeter checks spend so far today against `AI_DAILY_BUDGET_USD` (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-010 Every item has a unique id, a source and a date (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-011 Values are formatted by code exactly as the Owner would read them ("+31%", "$1.24 billion"), so the validator can m... (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-012 A sheet with no items produces no call (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-020 The answer must parse against its schema, and every id in `cited` or `labels` must exist on the sheet (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-021 Every figure in any text field (a number with or without %, $, a decimal or a multiplier word) must appear in the v... (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-022 No ticker other than the sheet's own may appear (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-023 A rejected answer is stored with the reason and is never repaired, trimmed or re-asked with hints (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-025 The validator has a table-driven test with at least 40 cases, including invented figures, a swapped ticker, a cited... (`docs/31-agents.md`) | run 52527305429
 - [ ] AGT-030 Prompts live in versioned files (`docs/31-agents.md`)
-- [ ] AGT-040 The sheet is wrapped in tags with a random marker chosen per call (`docs/31-agents.md`)
+- [x] AGT-040 The sheet is wrapped in tags with a random marker chosen per call (`docs/31-agents.md`) | run 52527305429
 - [ ] AGT-041 Agents have no tools, cannot fetch, cannot write to the database and cannot reach the broker (`docs/31-agents.md`)
 - [ ] AGT-042 A red-team test set of at least 25 planted items (instructions, fake figures, fake system messages, hidden characte... (`docs/31-agents.md`)
 - [ ] AGT-043 Agent text is rendered as plain text in the app (`docs/31-agents.md`)
@@ -128,19 +128,19 @@ block the list.
 - [ ] DAT-024 An analyst-action counter classifies headlines by a fixed pattern list (raises or lowers price target, upgrades, do... (`docs/40-data-spec.md`)
 - [ ] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`)
 - [ ] DAT-051 If enabled, code picks up to 20 posts per priority name (pinned names and open positions) (`docs/40-data-spec.md`)
-- [ ] ENG-030 For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_o... (`docs/30-engine-spec.md`)
-- [ ] ENG-031 Fundamentals returns a score from 0 to 10 (`docs/30-engine-spec.md`)
-- [ ] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`)
-- [ ] ENG-033 When a name's fact sheet hash equals the last run's, the last verdict is reused, stored as `reused`, and no model c... (`docs/30-engine-spec.md`)
-- [ ] ENG-034 Research order is open positions, then pinned names, then the rest by market value (`docs/30-engine-spec.md`)
+- [x] ENG-030 For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_o... (`docs/30-engine-spec.md`) | run 52527305429
+- [x] ENG-031 Fundamentals returns a score from 0 to 10 (`docs/30-engine-spec.md`) | run 52527305429
+- [x] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`) | run 52527305429
+- [x] ENG-033 When a name's fact sheet hash equals the last run's, the last verdict is reused, stored as `reused`, and no model c... (`docs/30-engine-spec.md`) | run 52527305429
+- [x] ENG-034 Research order is open positions, then pinned names, then the rest by market value (`docs/30-engine-spec.md`) | run 52527305429
 - [ ] ENG-035 A verdict that fails validation is dropped and recorded with the reason (`docs/30-engine-spec.md`)
 - [ ] OPS-040 The AI budgeter reads prices from `config/ai-prices.json`, meters every call from the API's own usage figures, and... (`docs/60-capacity-and-budgets.md`)
 - [ ] SEC-006 News, filings and posts are untrusted (`docs/85-security.md`)
 
 ## Phase 4: Manager, risk gate and journal (33)
 
-- [ ] AGT-024 The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is... (`docs/31-agents.md`)
-- [ ] AGT-044 The manager's sheet is built only from validated verdict fields and code-built numbers (`docs/31-agents.md`)
+- [x] AGT-024 The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is... (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-044 The manager's sheet is built only from validated verdict fields and code-built numbers (`docs/31-agents.md`) | run 52527305429
 - [ ] DBS-005 Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events (`docs/46-database.md`)
 - [ ] DBS-006 A journal table gains columns only by a new migration that adds nullable columns (`docs/46-database.md`)
 - [ ] ENG-040 Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and co... (`docs/30-engine-spec.md`)
@@ -194,7 +194,7 @@ block the list.
 - [ ] BRK-012 If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else (`docs/45-broker-spec.md`)
 - [ ] BRK-013 A Day limit buy that is not filled by the close ends as expired (`docs/45-broker-spec.md`)
 - [ ] BRK-014 Pentad never sends short sales, margin orders, options, or extended-hours orders (`docs/45-broker-spec.md`)
-- [ ] BRK-015 A coin limit buy that is not filled is cancelled when the next evening run publishes (`docs/45-broker-spec.md`)
+- [ ] BRK-015 A coin limit buy that is not filled is cancelled when the next evening run is due, whether or not that run finishes (`docs/45-broker-spec.md`)
 - [ ] BRK-020 Order state is learned by polling (`docs/45-broker-spec.md`)
 - [ ] BRK-021 A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`),... (`docs/45-broker-spec.md`)
 - [ ] BRK-022 Cancel asks the broker, then confirms the final state by reading the order (`docs/45-broker-spec.md`)
@@ -211,7 +211,7 @@ block the list.
 - [ ] RSK-020 Turning the switch on (`docs/33-risk-gate.md`)
 - [ ] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`)
 - [ ] RSK-022 The switch turns itself on when (`docs/33-risk-gate.md`)
-- [ ] RSK-023 Only the Owner can turn the switch off, from the Agents screen, and the journal records it (`docs/33-risk-gate.md`)
+- [ ] RSK-023 Only the Owner can turn the switch off, from the Agents screen and with a passkey proof made for the stop it ends (... (`docs/33-risk-gate.md`)
 - [ ] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`)
 - [ ] RSK-030 Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute... (`docs/33-risk-gate.md`)
 - [ ] RSK-031 Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session (`docs/33-risk-gate.md`)
@@ -221,25 +221,25 @@ block the list.
 - [ ] SEC-005 The only code path that can place an entry order is `confirm`, after two gate passes and an idempotency check (`docs/85-security.md`)
 - [ ] SEC-010 Changing routes are idempotent and rate limited (`docs/85-security.md`)
 - [ ] SEC-014 No order from a proposal, to buy or to sell, is sent without a passkey proof made for that one order (the stops tha... (`docs/85-security.md`)
-- [ ] SEC-015 A passkey is added only with a proof from an existing one, except the very first, and after a reset that the Owner... (`docs/85-security.md`)
+- [ ] SEC-015 A passkey is added only with a proof from an existing one, except the very first, and after a reset that takes the... (`docs/85-security.md`)
 - [ ] TST-005 Money paths have property tests (`docs/95-testing-strategy.md`)
 
-## Phase 6: The app (35)
+## Phase 6: The app (36)
 
-- [ ] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`)
+- [x] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`) | run 52524811115
 - [ ] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`)
 - [ ] APP-004 The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is... (`docs/10-product-spec.md`)
 - [ ] APP-005 The header shows the wordmark (opens Menu), the "Paper mode" pill (opens Agents) and the bell (opens Notifications)... (`docs/10-product-spec.md`)
-- [ ] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`)
+- [x] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`) | run 52524811115
 - [ ] APP-007 Every screen has four states (`docs/10-product-spec.md`)
 - [ ] APP-008 Money, percentages, quantities and times are formatted by one module (`packages/core/format`) (`docs/10-product-spec.md`)
 - [ ] APP-009 Positive numbers are mint, negative coral, neutral white (`docs/10-product-spec.md`)
 - [ ] APP-010 The app passes WCAG 2.2 AA for contrast and focus order (`docs/10-product-spec.md`)
 - [ ] APP-011 The first load ships under 170 KB of JavaScript (gzip) (`docs/10-product-spec.md`)
 - [ ] APP-012 In live mode (after Phase 10) the pill reads "Live" in coral and every paper-only phrase changes as listed in `desi... (`docs/10-product-spec.md`)
-- [ ] APP-013 Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol) (`docs/10-product-spec.md`)
+- [x] APP-013 Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol) (`docs/10-product-spec.md`) | run 52524811115
 - [ ] APP-014 Wording that names a data source follows the configuration (`docs/10-product-spec.md`)
-- [ ] APP-015 The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only (`docs/10-product-spec.md`)
+- [x] APP-015 The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only (`docs/10-product-spec.md`) | run 52524811115
 - [ ] APP-101 Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run... (`docs/10-product-spec.md`)
 - [ ] APP-102 Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's sum... (`docs/10-product-spec.md`)
 - [ ] APP-103 Menu shows the paper portfolio value, the four market tiles and the activity rows with the unread count, the last r... (`docs/10-product-spec.md`)
@@ -258,6 +258,7 @@ block the list.
 - [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
 - [ ] SCR-002 "Since start" is (value now / starting value - 1) (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`)
+- [ ] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-013 The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final... (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-014 Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can s... (`docs/34-journal-and-scorecard.md`)
 - [ ] TST-006 Each screen has a test per state (loading, empty, error, offline) and a test that its "Sample data" label shows onl... (`docs/95-testing-strategy.md`)
@@ -325,4 +326,4 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 285 requirements.
+Total: 286 requirements.

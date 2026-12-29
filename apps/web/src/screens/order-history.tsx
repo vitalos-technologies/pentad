@@ -1,10 +1,14 @@
-import { useState } from 'react';
-import type { Order, Orders as Data } from '@pentad/shared/schemas';
-import { money, ukDay } from '@pentad/core/format';
+import { useCallback, useState } from 'react';
+import type { Order, Orders as Data, OutsideAnswered, Question } from '@pentad/shared/schemas';
+import { money, ukDay, ukWhen } from '@pentad/core/format';
+import { refresh } from '../api.ts';
+import { useSwitch } from '../change.ts';
+import { Confirm, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Chevron, Chips, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
+import { positionPath } from '../routes.ts';
 import { ORDER_STATES, TYPES, what } from '../words.ts';
 
 const STATES = { All: null, Pending: ['checking', 'queued', 'partly_filled'], Filled: ['filled'], Cancelled: ['cancelled', 'expired', 'rejected'] } as const satisfies Record<string, readonly Order['status'][] | null>;
@@ -13,7 +17,7 @@ const SIDES = { 'Buys and sells': null, Buys: 'buy', Sells: 'sell' } as const;
 const DATES = { 'Any date': null, '7 days': 7, '30 days': 30 } as const;
 
 /** A filled buy of a name still held opens its position; every other order opens its own status (design/navigation.md). */
-const open = (o: Order): string => (o.status === 'filled' && o.side === 'buy' && o.held ? `/portfolio/${o.symbol}` : `/orders/${o.id}`);
+const open = (o: Order): string => (o.status === 'filled' && o.side === 'buy' && o.held ? positionPath(o.symbol) : `/orders/${o.id}`);
 
 const Row = ({ o }: { o: Order }) => {
   const [label, look] = ORDER_STATES[o.status];
@@ -26,7 +30,32 @@ const Row = ({ o }: { o: Order }) => {
   );
 };
 
-const Ready = ({ data }: { data: Data }) => {
+const NOT_ME = { title: 'Stop all trading?', body: 'If this was not you, someone else may be in your Alpaca account. Pentad cancels open orders and sends nothing new. Stop-losses stay in place.', yes: 'Not me: stop trading', no: 'Go back', danger: true };
+const nothing = (): void => { /* the read below says what is still open */ };
+
+const Stopped = () => <p className="strongline" role="status">Trading is stopped. <Link className="c-lime" to="/agents">Open Agents</Link></p>;
+
+/** Buying waits for this answer. "No" stops all trading, so like the switch every tap goes at once, and it asks once more. */
+const Asked = ({ q, asOf, stopped, offline }: { q: Question; asOf: string; stopped: boolean; offline: boolean }) => {
+  const [asking, ask] = useState(false);
+  const [answered, setAnswered] = useState<OutsideAnswered | null>(null);
+  const { change, busy, problem } = useSwitch(useCallback((a: OutsideAnswered) => { setAnswered(a); refresh(); }, []), nothing);
+  const say = (mine: boolean): void => void change(`/api/outside/${q.id}/answer`, { body: { mine } });
+  return (
+    <section className="card wide question" aria-label="Was this you?">
+      <h2>Was this you?</h2>
+      <p className="plain">{q.text}</p>
+      <p className="sub">{`${ukWhen(q.at, asOf)} UK · Outside Pentad. Buying waits for your answer.`}</p>
+      {answered ? (answered.switch.on ? !stopped && <Stopped /> : <p className="strongline" role="status">Thank you.</p>) : (
+        <div className="btn-row"><button type="button" className="btn outline" disabled={busy || offline} onClick={() => say(true)}>Yes, it was me</button><button type="button" className="btn danger" disabled={offline} onClick={() => ask(true)}>No</button></div>
+      )}
+      <Reason offline={offline} problem={problem} />
+      {asking && <Confirm ask={NOT_ME} onNo={() => ask(false)} onYes={() => { ask(false); say(false); }} />}
+    </section>
+  );
+};
+
+const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [q, search] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
   const [state, showState] = useState<State>('All');
   const [more, showMore] = useState(false);
@@ -42,6 +71,9 @@ const Ready = ({ data }: { data: Data }) => {
   }
   return (
     <>
+      {/* From the read, so that it stays when the answered question has left the list, until trading is on again. */}
+      {data.switch_on && <Stopped />}
+      {data.questions.map(q => <Asked key={q.id} q={q} asOf={data.as_of} stopped={data.switch_on} offline={offline} />)}
       <div className="field slim">
         <Icon name="search" size={22} /><input type="search" value={q} onChange={e => search(e.target.value)} placeholder="Search by ticker" aria-label="Search by ticker" autoComplete="off" autoCapitalize="characters" /><i className="vr" />
         <button type="button" aria-expanded={more} aria-label="Date and side" onClick={() => showMore(!more)}><Icon name="settings-2" size={22} /></button>
@@ -57,6 +89,6 @@ const Ready = ({ data }: { data: Data }) => {
 
 export const OrderHistory = () => (
   <Screen<Data> id="19-order-history" path="/api/orders" back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Order history' }} loading={<Skeleton blocks={[[38, 8], [32, 12], [79, 14, 'wide'], [129, 14, 'wide'], [129, 14, 'wide'], [42, 14, 'wide']]} />}>
-    {data => <Ready data={data} />}
+    {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

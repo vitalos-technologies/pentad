@@ -135,6 +135,28 @@ test('a calendar with a bad day in it is not complete', async () => {
 });
 
 // ---- changes to past prices (DAT-013) ----
+test.each<[string, object, readonly [string, string] | null]>([
+  ['5% more', { rate: 1.05, additional_rate: 0.05 }, ['1.05', '1']], ['a third more', { rate: 1.333333, additional_rate: 0.333333 }, ['1.333333', '1']], ['no second figure', { rate: 1.05 }, ['1.05', '1']], ['an empty one', { rate: 1.05, additional_rate: null }, ['1.05', '1']],
+  ['the additional shares in place of all', { rate: 0.05 }, null], ['no change', { rate: 1 }, null], ['two that disagree', { rate: 1.05, additional_rate: 1.05 }, null], ['a second one that is no figure', { rate: 1.05, additional_rate: 'x' }, null], ['no rate', { additional_rate: 0.05 }, null],
+])('a stock dividend with %s', async (_, figures, rates) => {
+  const { client } = using({ 'alpaca.corporate_actions': () => Response.json({ next_page_token: null, corporate_actions: { stock_dividends: [{ symbol: 'AAA', ex_date: '2026-12-23', ...figures }] } }) });
+  const got = await new AlpacaPrices(client).changes(['AAA'], '2026-11-29', '2027-03-29');
+  expect([got.rows.map(r => r.rates), got.bad]).toEqual(rates ? [[rates], 0] : [[], 1]);
+});
+test('a dividend gives its amount and currency, and one that cannot be read has none and is still a change', async () => {
+  const item = { id: 'e1', symbol: 'AAA', ex_date: '2026-12-28', rate: 0.125 };
+  const { client } = using({ 'alpaca.corporate_actions': () => Response.json({ next_page_token: null, corporate_actions: { cash_dividends: [item, { ...item, currency: '' }, { ...item, currency: 'CAD' }, { ...item, currency: 'usd' }, { ...item, rate: 0 }, { ...item, id: undefined }] } }) });
+  const got = await new AlpacaPrices(client).changes(['AAA'], '2026-11-29', '2027-03-29');
+  expect([got.rows.map(r => [r.id, r.amount, r.currency]), got.bad]).toEqual([[['e1', '0.125', null], ['e1', '0.125', null], ['e1', '0.125', 'CAD'], ['e1', null, null], ['e1', null, null], [null, '0.125', null]], 0]);
+});
+test('a merger is told for the name that goes, not for the one that buys it', async () => {
+  const item = { id: 'm1', acquiree_symbol: 'AAA', acquirer_symbol: 'BBB', effective_date: '2027-01-20', process_date: '2027-01-20' };
+  const { client, asked } = using({ 'alpaca.corporate_actions': () => Response.json({ next_page_token: null, corporate_actions: { cash_mergers: [{ ...item, rate: 5.37 }], stock_mergers: [{ ...item, acquirer_rate: 0.9, acquiree_rate: 1 }], stock_and_cash_mergers: [item, { ...item, acquiree_symbol: 'ZZZ', acquirer_symbol: 'AAA' }] } }) });
+  const got = await new AlpacaPrices(client).changes(['AAA', 'BBB'], '2026-11-29', '2027-03-29');
+  expect(got.rows.map(r => [r.symbol, r.kind, r.exDate, r.amount, r.factor])).toEqual(['cash_merger', 'stock_merger', 'stock_and_cash_merger'].map(k => ['AAA', k, '2027-01-20', null, null]));
+  expect(asked[0]!.searchParams.get('types')).toContain('cash_merger,stock_merger,stock_and_cash_merger');
+});
+
 test('each kind of change gives its name and the day its price moved, which for a dividend is not the day it is processed', async () => {
   const { client, asked } = using({ 'alpaca.corporate_actions': () => Response.json({ next_page_token: null, corporate_actions: {
     cash_dividends: [{ symbol: 'AAA', ex_date: '2026-12-28', process_date: '2027-01-12' }],
@@ -147,8 +169,9 @@ test('each kind of change gives its name and the day its price moved, which for 
   const got = await new AlpacaPrices(client).changes(['AAA'], '2026-11-29', '2027-03-29');
   expect(got.rows.map(r => [r.symbol, r.kind, r.exDate])).toEqual([['AAA', 'cash_dividend', '2026-12-28'], ['AAA', 'reverse_split', '2026-12-27'], ['AAA', 'spin_off', '2026-12-26'], ['AAA', 'name_change', '2026-12-25'], ['AAA', 'unit_split', '2026-12-24'], ['AAA', 'stock_dividend', '2026-12-23']]);
   expect(got.rows.map(r => r.factor)).toEqual([null, 0.02, null, null, 1, 1.05]);
+  expect(got.rows.map(r => r.rates)).toEqual([null, ['1', '50'], null, null, ['1', '1'], ['1.05', '1']]);
   expect(got.bad).toBe(2);
-  expect(query(asked[0]!)).toMatchObject({ start: '2026-11-29', end: '2027-03-29', types: 'forward_split,reverse_split,unit_split,cash_dividend,stock_dividend,spin_off,name_change' });
+  expect(query(asked[0]!)).toMatchObject({ start: '2026-11-29', end: '2027-03-29', types: 'forward_split,reverse_split,unit_split,cash_dividend,stock_dividend,spin_off,cash_merger,stock_merger,stock_and_cash_merger,name_change' });
 });
 
 // ---- storing bars (DAT-003) ----
@@ -252,6 +275,11 @@ test('a picture that is not https is left off, and the item stays', async () => 
 });
 
 const story = (over: Partial<NewsItem & Stored> = {}): NewsItem & Stored => ({ provider: 'alpaca', providerId: '1', kind: 'news', headline: 'A headline', summary: null, source: 'benzinga', author: null, url: 'https://news.example/1', imageUrl: null, publishedAt: T(9), updatedAt: T(9), symbols: ['AAA', 'BBB'], rawId: 'raw', fetchedAt: T(10), ...over });
+test('one item twice in one answer, and one name twice in an item, are stored once', async () => {
+  expect(await addNews(DB, [story({ symbols: ['AAA', 'AAA'] }), story({ symbols: ['AAA', 'AAA'] }), story({ providerId: '2' })])).toEqual({ added: 2, lost: 0 });
+  expect(await addNews(DB, [story({ headline: 'Another version, fetched in the same moment' })])).toEqual({ added: 0, lost: 1 });
+  expect([await count('news_items'), await count('news_symbols')]).toEqual([2, 3]);
+});
 test('news is stored once however often it is fetched, and read by name as of a moment', async () => {
   expect(await addNews(DB, [story()])).toEqual({ added: 1, lost: 0 });
   expect(await addNews(DB, [story({ fetchedAt: T(11) })])).toEqual({ added: 0, lost: 0 });
@@ -315,9 +343,14 @@ test('checks', () => {
 // ---- reading only as of a moment (DBS-003) ----
 test('no code outside storage/ selects from the provider tables', () => {
   const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
-  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats';
+  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|listed_splits|listed_events';
   const found = Object.entries(files).filter(([, code]) => new RegExp(`\\b(FROM|JOIN)\\s+(${tables})\\b`).test(code)).map(([name]) => name.replace('../src/', ''));
   // The health check shows each provider's last answer: it is about now, and no run reads it.
   expect(found.filter(f => !f.startsWith('storage/'))).toEqual(['routes/health.ts']);
   expect(found).toContain('storage/bars.ts'); // the search does find things
+  // Test databases have no guard against DELETE (setup.ts), so a DELETE in the product would pass here and fail live. A table whose
+  // name is put in by code counts as well.
+  const changes = (code: string): string[] => [...code.matchAll(new RegExp(`\\b(DELETE\\s+FROM|UPDATE(?:\\s+OR\\s+\\w+)?|(?<!OR\\s)REPLACE\\s+INTO|INSERT\\s+OR\\s+REPLACE\\s+INTO)\\s+(?:(?:${tables})\\b|\\$\\{)[^\\n]{0,24}`, 'gi'))].map(m => m[0].trim());
+  expect(Object.entries(files).flatMap(([name, code]) => changes(code).map(what => `${name.replace('../src/', '')}: ${what}`))).toEqual(['storage/universe.ts: UPDATE universe_members SET valid_to = ?1 WHERE']);
+  for (const planted of ["db.prepare('DELETE FROM bars_daily WHERE 1')", '`DELETE FROM ${table}`', '"update news_items set url = 1"', "'INSERT OR REPLACE INTO coin_stats'"]) expect(changes(planted), planted).toHaveLength(1);
 });

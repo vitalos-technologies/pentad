@@ -12,9 +12,8 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 | Error | only the block that failed; the rest stays usable | "Could not load. Try again." |
 | Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day) and, on a disabled action, "Needs a connection." A saved answer older than 24 hours is deleted: "Offline. Nothing saved in the last day." |
 
-When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. Until a
-later phase builds a screen, its address shows its name and "This screen is not built yet."; an address that belongs to
-no screen shows "There is no screen at this address."
+When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. An address
+that belongs to no screen shows "There is no screen at this address."
 
 ## Run states (Today, Menu, Daily run)
 
@@ -46,6 +45,7 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | cancelled | Order status, history | "Cancelled" |
 | not filled by the close | Order status | "Not filled: the limit was not reached today" |
 | rejected | Order status | "Rejected by Alpaca" and Alpaca's reason |
+| the broker never got it | Order status, Review order | "Alpaca did not get this order." and "Send it again", which opens Review order to confirm once more |
 | cancel too late | Order status | "Too late: already filled" |
 
 ## Confirmations (the only dialogs)
@@ -55,7 +55,71 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | Stop all trading | "Stop all trading?" | "Open orders are cancelled and nothing new is sent. Stop-losses stay in place. Nothing is sold." | "Stop trading" (coral), "Keep trading" |
 | Resume trading | "Resume trading?" | "Pentad can propose and send paper orders again." | "Resume", "Stay stopped" |
 | Cancel order | "Cancel this paper order?" | "Buy NOVA, 9.895 shares at $414.00." | "Cancel order" (coral), "Keep order" |
+| Cancel a passkey reset | "Cancel the passkey reset?" | "Your passkeys and your recovery code stay as they are. Starting a reset again takes another 24 hours." | "Cancel reset" (coral), "Go back" |
 | Skip proposal | none: Skip acts at once and offers "Undo" for 5 seconds | | |
+
+## Passkeys (ADR-018)
+
+The mockup has none of this. On Agents, "Passkeys" is a row under everything the mockup shows, so nothing in it moves. It
+opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a passkey" or "Add another passkey".
+
+| Case | Wording |
+| --- | --- |
+| Review order, while the phone asks | "Use your passkey. Nothing is sent until you do." |
+| Agents, Resume, while the phone asks | "Use your passkey. Trading stays stopped until you do." A failed one says "Trading is still stopped." in place of "Nothing was sent." |
+| cancelled, too late, or none on this device | "Nothing was sent. The passkey check was cancelled, took too long, or found no passkey on this device. Tap again to go on." The browser gives one reason for all three |
+| Confirm was answered, but with no order and not "blocked" | "Check Order history: it may have been sent." and "Open Order history" |
+| the list of passkeys cannot be read, on every screen | "Passkeys could not be checked." |
+| no passkey set up | the Worker's message and "Set up a passkey", which opens Agents |
+| Agents, adding another | "First, a passkey you already have.", then "Now make the new one." |
+| Agents, none left | "You have no passkey left. Signing in alone cannot make a new one." |
+| Agents, after a restored backup | the row says "None counts"; opened: "Pentad came back from a backup, so no passkey and no recovery code from before counts any more. Stop works, and so do your stop-losses at Alpaca. The way back is in the runbook, under "No passkey left, and no recovery code", and takes a day. When you have the new recovery code from it, start the reset here." |
+| Agents, when it cannot be read which passkeys count | "Cannot check"; opened: "Pentad cannot check your passkeys now, so none counts: no order can be confirmed and trading cannot be resumed. Stop works, and so do your stop-losses at Alpaca. Try again later." |
+| Removing | "Remove "Phone"?", "It can no longer confirm an order." and, for the last one, "It is your last passkey: without one, no order is confirmed and trading is not resumed." |
+| A new recovery code | "Your recovery code", the code, "Write it on paper, away from your devices. It is shown only now." and "Type the code back" with "I have it on paper"; then "Your new recovery code works. Any code you had before does not." That sentence comes only from an answer that says so; otherwise "Pentad could not confirm the new code. Keep any old paper and tap again." The code cannot be selected, and is covered while the app is away |
+| The code did not arrive | "The recovery code did not arrive. If the new passkey is in the list, make a new code." |
+| No code typed back yet, on every screen | "You have no recovery code. Without one, losing every device locks you out. Make one in Agents, under Passkeys." |
+| "Lost every device?" | "Type your recovery code to start a reset. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app." and "Start the reset" |
+| A reset, on every screen | "A passkey reset is running. From 30 Dec, 09:00 UK a new passkey can be made with the recovery code. Your passkeys work as before. If you did not start it, cancel it." and "Cancel reset", which asks once more |
+| Added or removed, on every screen for 7 days | the Worker's own sentence and its time; it cannot be put away |
+| Sample data | orders ask for no passkey, and none can be made: nothing would keep it |
+
+## Something done outside Pentad
+
+At the top of Order history, for each thing done in the Alpaca account that Pentad did not do: "Was this you?", one sentence
+of what happened, "Outside Pentad. Buying waits for your answer.", and "Yes, it was me" and "No". No asks once more, as it stops
+all trading: "Not me: stop trading" and "Go back". While trading is stopped, for whatever cause, the screen says "Trading is stopped." with "Open Agents".
+
+## Notices about orders and stop-losses
+
+What the phone's lock screen shows, where anybody can read it: the name and what happened, never an amount, a price or a
+number of shares. The title is at most 40 characters and the body at most 140, so that nothing is cut off. Each body says what
+happened, then what Pentad does or what the Owner can do. NOVA stands for any name. Each opens the screen in
+`docs/62-alerts-and-notifications.md`.
+
+| Case | Title | Body |
+| --- | --- | --- |
+| a share that is held splits at the next session | "NOVA splits on Tuesday" | "Its price and number of shares change. Pentad places a new stop-loss once Alpaca shows the new shares." |
+| Alpaca turned the stop-loss down twice | "NOVA has no stop-loss" | "Alpaca turned it down twice. Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
+| a holding without a working stop-loss, for another reason | "NOVA has no stop-loss" | the reason from the next table, then "Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
+| the stop-loss was changed at Alpaca: it does not cover the holding, or has another price | "Check NOVA's stop-loss" | "It was changed at Alpaca. Cancel it in Alpaca's app and Pentad places a new one." |
+| Alpaca's list of orders cannot be read, from the second minute in a row; once for the account, not for each name | "Stop-losses could not be checked" | "Alpaca is not answering. Your stop-losses may still be in place. After 10 minutes of trading like this, all trading stops." |
+| a confirmed sale fails a check at the opening | "NOVA sale is waiting" | the failed check, then "Pentad tries again until the market closes. The stop-loss stays." |
+| it could not leave by that session's close | "NOVA sale was not sent" | "It could not be sent before the market closed. The stop-loss stays. To sell, wait for the next proposal or use Alpaca's app." |
+| the stop-loss could not be moved out of the way | "NOVA sale was not sent" | "Its stop-loss could not be moved out of the way. Open the order to send it again." |
+| Alpaca never got a confirmed order | "NOVA sale was not sent", "NOVA buy was not sent" | "Alpaca did not get it. Open the order to send it again." |
+
+The day in the first title is the weekday, not "tomorrow": the notice may be read after midnight. "The stop-loss stays" is
+said only when one is resting.
+
+| Why there is no working stop-loss | Sentence |
+| --- | --- |
+| a split may be under way | "A split may be under way, so the right price is not known." |
+| Alpaca does not show the stop, or did not keep it | "Alpaca does not show it as open." |
+| Alpaca did not answer, or the stop did not reach it | "Alpaca has not answered." |
+| part of the buy is still open | "Part of the buy is still open." |
+| the holding is too small for one | "The holding is too small for Alpaca to take one." |
+| anything else | "It could not be checked." |
 
 ## A change without an answer
 
@@ -64,6 +128,8 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | approve, confirm, skip or cancel: no answer in 15 seconds | "No answer came back. Try again: the same tap is never done twice." |
 | stop or resume: no answer | "We couldn't confirm it. Tap again." The button works while an earlier tap is still running |
 | too many in a minute | "Too many changes in a minute. Nothing was changed. Wait a moment, then tap again." |
+| Resume, but there is a newer stop | "There is a newer stop, so trading is still stopped." |
+| the Worker is set up wrongly (`not_configured`), on any screen | the Worker's own message, "Try again" and "Stop all trading" |
 | sent from another address | "Pentad did not accept this from here. Nothing was changed. Open the app at its own address and try again." |
 
 "Trading is stopped" is shown only from an answer or a read that carries the state, never from the tap.

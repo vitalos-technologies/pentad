@@ -16,14 +16,47 @@ Every step that changes anything in production is one the Owner asked for or one
 A step of its own, on the Owner's word, after a first deploy has worked. Until then every environment is on `demo`: the
 crons are registered and start nothing. This is about data only; `BROKER` and `TRADING_MODE` stay as they are.
 
-1. `GET /api/health` shows every provider key and `SEC_CONTACT_EMAIL` as present.
-2. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
-3. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
+1. Finnhub's written answer first (`docs/reports/provider-terms.md` section 1): may its data be used this way, and may it
+   be sent to the Claude API? Until it is there, this step waits, and Finnhub's data stays out of what the model reads.
+   The same page has a question to Alpaca (4) and one to CoinGecko (5): their answers come before this step too.
+2. `GET /api/health` shows every provider key and `SEC_CONTACT_EMAIL` as present.
+3. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
+4. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
    out and why. Without a universe the evening run stops and says so.
-4. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
-5. Then the same change for `production`.
+5. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
+6. Then the same change for `production`.
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
+
+## Replay the stored history
+
+A replay tests the rules on the prices we hold. It costs no model call and one call to Alpaca, for the market's calendar. It
+never starts by itself, and it needs live data with 470 sessions of prices.
+
+1. `cd services/worker`, then `npx wrangler workflows trigger pentad-preview-replay --id replay-2027-01-04`, with today's date in
+   London (`pentad-replay` in production). Any other id is refused, so there is one replay at a time.
+2. Its `job_runs` row, step `replay`, says whether it worked and where the report is: `reports/replay/` in R2. The report holds
+   results, so it stays there: never into an issue, a log or this repository (ADR-013).
+3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays.
+
+## Put the previous version back
+
+When a deploy went through and the app is wrong. This puts the code back and nothing else: the database keeps its data and
+its newer shape, which the code before it can still use (OPS-012). If orders are at risk, stop everything first.
+That holds only while each migration leaves room for the code before it. From the first deploy on, a rule that refuses rows
+written the old way comes one release after the code that writes them the new way. Migration 0007, from before it, does not
+keep to this: the code before it cannot publish proposals.
+
+**First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
+pull request while the Owner does step 1; until it is merged, nobody merges anything else.
+
+1. **At once, by the Owner:** Cloudflare dashboard, Workers & Pages, `pentad`, Deployments, the three dots beside the version
+   before, **Rollback**. Then open the app and check `GET /api/health`: `build` is the older commit. Cloudflare does not say
+   whether timers, Workflows and secrets go back too, so look at the Worker's Settings.
+2. **For good:** a pull request that takes the change out, through every check, with `.github/deploy-expected` back to `on`.
+
+The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
+in front of it, and on `demo` data nothing runs.
 
 ## The daily run did not happen
 
@@ -56,9 +89,22 @@ Do these from another device, in this order. The first two matter most: the sign
 4. Sign in on another device and turn on "Stop all trading". Check Order history, and Alpaca's own activity page, for
    anything you did not do.
 5. If Alpaca, Cloudflare or GitHub was signed in on the phone, sign out its sessions and change its password too.
-6. Remove the phone's passkey, and cancel any passkey reset you did not start (ADR-018, once passkeys are built). Then add
-   the new phone's from a device that still has one. With none left, start the reset; it takes a day.
+6. Remove the phone's passkey and every other one you did not make, and cancel any passkey reset you did not start
+   (ADR-018, once passkeys are built). Then, from a device that still has a passkey, add the new phone's, or ask for a new
+   recovery code if there is no new phone yet. Either way write the new code down and throw the old paper away. With no
+   passkey left, start the reset with the recovery code on paper; it takes a day.
 7. Turn the switch off when everything is accounted for.
+
+## No passkey left, and no recovery code
+
+Only the Owner does this, by hand, once passkeys are built (ADR-018, section 3). No agent and no script does it for you.
+
+1. Secure the email account and end the sessions first ("The phone is lost or stolen", steps 2 and 3).
+2. Cloudflare dashboard, Storage & databases, D1, `pentad-prod`, Console. Add the hash of a new recovery code, with the
+   generation that `passkeys/state.json` in the R2 bucket `pentad-prod` shows, with the one statement that this page will
+   show here. pt08 writes it together with the code, and tries it on preview.
+3. In Pentad, start the reset with that code. The 24 hours and the notices are the same as for any reset.
+4. Afterwards make two passkeys, on two devices, and write the newest recovery code on paper.
 
 ## The Alpaca key leaked or is suspected
 
@@ -111,8 +157,28 @@ in chat, and no value goes into an issue (issues are public, ADR-013).
 
 1. Kill switch on.
 2. `pnpm ops restore --from <r2 key> --to <scratch db>`; verify row counts and `pnpm ops verify-journal`.
-3. Point production at the restored database only on the Owner's word (it replaces data).
-4. Reconcile with Alpaca, then switch off.
+3. **Before production uses it:** the Owner raises the passkey generation by one, by hand: Cloudflare dashboard, R2,
+   `pentad-prod`, `passkeys/state.json`, download, change only the number, upload under the same name (ADR-018, section 2,
+   once passkeys are built). The same goes for D1's own Time Travel. Never lower it, and never delete the object;
+   if it is gone, see "The passkey state is gone" below.
+4. Point production at the restored database only on the Owner's word (it replaces data).
+5. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
+   all the time, and so do the stops at Alpaca.
+6. Reconcile with Alpaca, then switch off, which needs the new passkey.
+
+## The passkey state is gone
+
+`passkeys/state.json` is missing from `pentad-prod` or `pentad-preview`, or **provision** stops and says so. Nothing can be
+confirmed until it is back; Stop, and the stops at Alpaca, work all the time.
+
+1. Find out who or what removed it: Cloudflare's audit log. If you cannot explain it, treat it as "A Cloudflare token
+   leaked or is suspected" first.
+2. The Owner puts it back by hand: Cloudflare dashboard, R2, the bucket, folder `passkeys`, upload `state.json` with
+   `"passkey_has_existed": "yes"` and a `generation` one higher than the highest in the database's passkey tables. No
+   passkey and no code counts then: do "No passkey left, and no recovery code" above. Never put "no" or a lower number.
+
+**provision** makes the object only beside a database that is still empty. So for a new environment: **provision** first,
+then the first deploy, which applies the migrations.
 
 ## Change a limit or a rule
 

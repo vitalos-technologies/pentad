@@ -7,17 +7,20 @@ import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { mergeStories, pricesReadyAt } from '../src/run/collect.ts';
 import type { Run } from '../src/pipeline/run.ts';
 import { dailyRun, type DailyDeps, type Steps } from '../src/run/daily.ts';
+import { unexplainedMoves } from '../src/run/moves.ts';
 import { london, mayRunFor, runDate } from '../src/run/schedule.ts';
 import { startDaily } from '../src/run/workflow.ts';
 import { fromNewYork } from '../src/providers/zones.ts';
 import { addBars, barsAsOf } from '../src/storage/bars.ts';
+import { listedEventsAsOf } from '../src/storage/events.ts';
 import { newsAsOf } from '../src/storage/news.ts';
+import { splitsAsOf } from '../src/storage/splits.ts';
 import { makeEnv } from './helpers.ts';
 
 const DB = bindings.DB;
 /** Journal rows cannot be removed, so each test runs under an account of its own. */
 let account = 0;
-const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts'];
+const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events'];
 beforeEach(async () => {
   await DB.batch(TABLES.map(t => DB.prepare(`DELETE FROM ${t}`)));
   account++;
@@ -195,6 +198,44 @@ test('a split the provider has not put into its past prices yet: no price that e
   expect(new Set((await closes('AAA', '2026-10-01', '2026-12-30')).map(c => c.split(' ')[1]))).toEqual(new Set(['50']));
 });
 
+test('a share that halves with no listed reason has no price that evening; the evening after, a real crash is stored as it was', async () => {
+  await evening('2026-12-28');
+  const crash = (s: string, d: string): number => (s === 'AAA' && d >= '2026-12-29' ? 50 : s === 'BTC/USD' && d >= '2026-12-28' ? 40 : 100);
+  const got = await evening('2026-12-29', { price: crash });
+  expect(got.status).toBe('degraded');
+  expect(got.jobs['prices 1']).toMatchObject({ ok: 0, note: 'moved by more than a quarter in a day and no listed split explains it, so no price tonight: AAA (-50%)' });
+  expect(got.asked.some(a => a.url.searchParams.get('feed') === 'iex')).toBe(false);
+  expect(await closes('AAA', '2026-12-28', '2026-12-29')).toEqual(['2026-12-28 100']);
+  expect(await closes('BTC/USD', '2026-12-28', '2026-12-28')).toEqual(['2026-12-28 40']); // a coin can do that
+  const told = async (): Promise<unknown[]> => (await DB.prepare("SELECT title, body, link FROM notifications WHERE kind = 'big_move' AND account_id = ?").bind(`acc${account}`).all()).results;
+  expect(await told()).toEqual([{ title: 'AAA has no price tonight', body: 'AAA moved 50% in a day and no listed split explains it. It has no price tonight.', link: '/asset/AAA' }]);
+  expect(await DB.prepare("SELECT note FROM run_events WHERE run_id = ? AND status = 'degraded'").bind(`daily-acc${account}-2026-12-29`).first('note')).toMatch(/^no price after a big move: AAA \(-50%\); not whole: prices 1/);
+  const seen = async (r: Ran): Promise<unknown[]> => [...await unexplainedMoves(DB, ['AAA', 'BBB', 'BTC/USD'], r.run!.usSession!, r.run!.asOf)];
+  expect(await seen(got)).toEqual([]); // that evening the price is not stored, so there is nothing to sell on
+  const after = await evening('2026-12-30', { price: crash });
+  expect(after.status).toBe('complete');
+  expect(await seen(after)).toEqual([['AAA', { symbol: 'AAA', day: '2026-12-29', pct: -50 }]]);
+  expect(await told()).toHaveLength(1);
+  expect(await closes('AAA', '2026-12-28', '2026-12-30')).toEqual(['2026-12-28 100', '2026-12-29 50', '2026-12-30 50']);
+});
+
+test('a split put right late: the move is gone from the stored prices, and with it the warning', async () => {
+  await evening('2026-12-28');
+  await evening('2026-12-29', { price: (s, d) => (s === 'AAA' && d >= '2026-12-29' ? 50 : 100) });
+  const after = await evening('2026-12-30', { price: s => (s === 'AAA' ? 50 : 100) });
+  expect((await unexplainedMoves(DB, ['AAA'], '2026-12-30', after.run!.asOf)).size).toBe(0);
+});
+
+test('one exchange alone cannot bring in such a price either, nor can a history fetched on that day', async () => {
+  await evening('2026-12-28');
+  const price = (s: string, d: string): number => (d >= '2026-12-29' && s !== 'BTC/USD' ? 50 : 100);
+  const dividend: Over = { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { cash_dividends: [{ symbol: 'BBB', ex_date: '2026-12-29', process_date: '2027-01-14' }] }, next_page_token: null }) };
+  const got = await evening('2026-12-29', { price, over: dividend, has: (s, d, feed) => !(s === 'AAA' && d === '2026-12-29' && feed === 'sip') });
+  expect(got.asked.some(a => a.url.searchParams.get('feed') === 'iex')).toBe(true);
+  expect([await closes('AAA', '2026-12-29', '2026-12-29'), await closes('BBB', '2026-12-29', '2026-12-29')]).toEqual([[], []]);
+  expect(got.jobs['history of shares 1']!.note).toMatch(/moved by more than a quarter.*BBB/);
+});
+
 test('a history that came only in part is not stored, and one exchange gives no price to a name whose history failed', async () => {
   await evening('2026-12-28');
   const price = (s: string): number => (s === 'AAA' ? 50 : 100);
@@ -225,6 +266,22 @@ test('a dividend on its ex-date fetches the history again, once', async () => {
   const dividend: World = { over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { cash_dividends: [{ symbol: 'BBB', ex_date: '2026-12-29', process_date: '2027-01-14' }] }, next_page_token: null }) } };
   expect((await evening('2026-12-29', dividend)).names).toContain('history of shares 1');
   expect((await evening('2026-12-30', dividend)).names).not.toContain('history of shares 1');
+});
+
+test('a listed split is stored the evening it is heard of, and is gone the evening it is off the list', async () => {
+  const listed = (on: boolean): World => ({ over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: on ? { forward_splits: [{ symbol: 'BBB', new_rate: 3, old_rate: 2, ex_date: '2027-01-11', process_date: '2027-01-11' }] } : {}, next_page_token: null }) } });
+  const known = async (): Promise<unknown[]> => (await splitsAsOf(DB, ['AAA', 'BBB'], '2027-12-31T00:00:00Z')).map(s => [s.symbol, s.exDate, s.newRate, s.oldRate]);
+  const got = await evening('2026-12-28', listed(true));
+  expect([got.status, await known()]).toEqual(['complete', [['BBB', '2027-01-11', '3', '2']]]);
+  await evening('2026-12-29', listed(false));
+  expect(await known()).toEqual([]);
+});
+
+test('a dividend and a merger are stored with the evening, and one that cannot be read is counted', async () => {
+  const more: World = { over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { cash_dividends: [{ id: 'd1', symbol: 'BBB', ex_date: '2027-01-11', process_date: '2027-01-29', rate: 0.25 }, { symbol: 'BBB', ex_date: '2027-01-12', process_date: '2027-01-29', rate: 0.5 }], cash_mergers: [{ id: 'm1', acquiree_symbol: 'AAA', effective_date: '2027-01-20', process_date: '2027-01-20', rate: 5 }] }, next_page_token: null }) } };
+  const got = await evening('2026-12-28', more);
+  expect(got.jobs['price changes']).toMatchObject({ dropped: 1, note: 'dividends or mergers not clear: 1; history to fetch again: AAA, BBB' });
+  expect((await listedEventsAsOf(DB, ['AAA', 'BBB'], '2027-12-31T00:00:00Z')).map(e => [e.symbol, e.kind, e.exDate, e.amount])).toEqual([['AAA', 'cash_merger', '2027-01-20', null], ['BBB', 'cash_dividend', '2027-01-11', '0.25']]);
 });
 
 test("a coin's bar from a day that was still running is replaced, and is not taken for a changed past", async () => {
@@ -297,6 +354,11 @@ test('a step that breaks for good: its row says so without the message, and the 
   expect(got.status).toBe('degraded');
   expect(got.jobs.technicals).toMatchObject({ ok: 0, note: 'gave up after its retries (TypeError)' });
   expect(got.jobs.candidates).toMatchObject({ ok: 1 });
+});
+
+test('a step that says it is not whole degrades the run, and its own note stays', async () => {
+  const got = await evening('2026-12-28', {}, { thinking: [{ name: 'research', work: async () => ({ items: 0, dropped: 3, costMicroUsd: 0, note: 'nobody was asked', whole: false }) }] });
+  expect([got.status, got.jobs.research]).toEqual(['degraded', { ok: 0, dropped: 3, note: 'nobody was asked' }]);
 });
 
 test('every step can run twice: the rows are the same', async () => {

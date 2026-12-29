@@ -6,7 +6,8 @@ export type Loaded<T> =
   | { state: 'loading' }
   /** `saved` says when, if there was no connection and this is the last answer the phone kept: "28 Dec, 21:42". */
   | { state: 'ready'; data: T; saved: string | null }
-  | { state: 'error' }
+  /** `message` is the Worker's own, when it is set up wrongly: trying again does not help, and the Owner should know why. */
+  | { state: 'error'; message: string | null }
   /** No connection, and nothing from the last day to show. */
   | { state: 'offline' }
   /** The API has nothing at this address, so trying again would not help. */
@@ -48,21 +49,25 @@ export async function read<T extends { mode: Mode }>(path: string): Promise<Load
     res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json' } });
   } catch {
     const last = saved<T>(path);
-    return last ? { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()) } : { state: navigator.onLine ? 'error' : 'offline' };
+    if (last) return { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()) };
+    return navigator.onLine ? { state: 'error', message: null } : { state: 'offline' };
   }
   if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
     forget();
     return { state: 'signed-out' };
   }
   if (res.status === 404) return { state: 'missing' };
-  if (!res.ok) return { state: 'error' };
+  if (!res.ok) {
+    const said = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+    return { state: 'error', message: said?.error?.code === 'not_configured' ? (said.error.message ?? null) : null };
+  }
   try {
     const data = (await res.json()) as T;
     save(path, data);
     try { localStorage.setItem(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
     return { state: 'ready', data, saved: null };
   } catch {
-    return { state: 'error' };
+    return { state: 'error', message: null };
   }
 }
 
@@ -70,14 +75,15 @@ const readers = new Set<() => void>();
 /** Asks again for everything on the screen, after a change that another screen's answer depends on. */
 export const refresh = (): void => { for (const r of readers) r(); };
 
-export function useApi<T extends { mode: Mode }>(path: string): [Loaded<T>, retry: () => void] {
+/** A new `along` asks again and keeps what is there until the new answer comes. */
+export function useApi<T extends { mode: Mode }>(path: string, along?: string): [Loaded<T>, retry: () => void] {
   const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let current = true;
     void read<T>(path).then(l => { if (current) set(l); });
     return () => { current = false; };
-  }, [path, tries]);
+  }, [path, tries, along]);
   // An app brought back from the background shows what is true now, not what was true when it was put away.
   useEffect(() => {
     const again = (): void => setTries(n => n + 1);

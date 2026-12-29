@@ -1,8 +1,8 @@
 {
-  "_about": "What the budgeter allows each provider (DAT-004). Every figure sits below the provider's own limit in docs/40-data-spec.md section 9, so the app and the broker calls keep room. per_day is a UTC day. Where a provider publishes no daily limit, per_day is our own stop against a runaway loop.",
-  "alpaca": { "min_gap_ms": 100, "per_minute": 150, "per_day": 5000 },
-  "finnhub": { "min_gap_ms": 100, "per_minute": 50, "per_day": 5000 },
-  "sec": { "min_gap_ms": 150, "per_minute": 400, "per_day": 5000 },
+  "_about": "What the budgeter allows each provider (DAT-004). Every figure sits below the provider's own limit in docs/40-data-spec.md section 9, so the app and the broker calls keep room. per_day is a UTC day. Where a provider publishes no daily limit, per_day is our own stop against a runaway loop. splits_per_day is what the stop rule may use of alpaca's day to ask for one share's splits, so that it never uses up the evening run's calls. provider_per_minute is the provider's own published limit, which the Phase 1 gate checks against; FRED's joins with its first use in Phase 7.",
+  "alpaca": { "min_gap_ms": 100, "per_minute": 150, "per_day": 5000, "provider_per_minute": 200, "splits_per_day": 1000 },
+  "finnhub": { "min_gap_ms": 100, "per_minute": 50, "per_day": 5000, "provider_per_minute": 60 },
+  "sec": { "min_gap_ms": 150, "per_minute": 400, "per_day": 5000, "provider_per_minute": 600 },
   "fred": { "min_gap_ms": 500, "per_minute": 60, "per_day": 500 },
-  "coingecko": { "min_gap_ms": 1000, "per_minute": 25, "per_day": 300 }
+  "coingecko": { "min_gap_ms": 1000, "per_minute": 25, "per_day": 300, "provider_per_minute": 100 }
 }

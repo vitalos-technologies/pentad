@@ -41,6 +41,8 @@ export const ProposalDetail = z.strictObject({
   /** `always` for a coin. */
   market: z.enum(['open', 'closed', 'always']),
   cash_before_cents: cents, cash_after_cents: cents.nullable(),
+  /** Confirmed, but the broker never got its one order: until the next evening run it can be confirmed again. */
+  unsent: z.boolean(),
 });
 export type ProposalDetail = z.infer<typeof ProposalDetail>;
 
@@ -58,8 +60,11 @@ export const Order = z.strictObject({
 });
 export type Order = z.infer<typeof Order>;
 
-/** Screen 19, newest first. */
-export const Orders = z.strictObject({ ...envelope, orders: z.array(Order) });
+/** Something done in the Alpaca account outside Pentad, not yet explained by the Owner (BRK-032). `text` is one sentence written by code. */
+export const Question = z.strictObject({ id: z.string(), kind: z.enum(['order', 'trade', 'transfer', 'other']), symbol: z.string().nullable(), amount_cents: cents.nullable(), at: time, text: z.string() });
+export type Question = z.infer<typeof Question>;
+/** Screen 19, both newest first. */
+export const Orders = z.strictObject({ ...envelope, switch_on: z.boolean(), questions: z.array(Question), orders: z.array(Order) });
 export type Orders = z.infer<typeof Orders>;
 
 /** Screen 18. */
@@ -70,6 +75,8 @@ export const OrderStatus = z.strictObject({
   /** The stop-loss resting for a filled buy. */
   stop_resting: decimal.nullable(),
   can_cancel: z.boolean(),
+  /** The proposal to confirm again, when the broker never got this order and it can still be sent. */
+  unsent_proposal: z.string().nullable(),
   /** Why the broker rejected it. */
   reason: z.string().nullable(),
   timeline: z.array(z.strictObject({
@@ -83,7 +90,8 @@ export const OrderStatus = z.strictObject({
 });
 export type OrderStatus = z.infer<typeof OrderStatus>;
 
-const switchState = z.strictObject({ on: z.boolean(), cause: z.enum(['owner', 'daily_loss', 'reconciliation', 'broker', 'overspend', 'no_stop']).nullable(), at: time.nullable() });
+/** `event` is the stop in force, null while trading is on. A day of losses is not among the causes: it stops buys only (ADR-016). */
+const switchState = z.strictObject({ on: z.boolean(), event: z.string().nullable(), cause: z.enum(['owner', 'reconciliation', 'broker', 'overspend', 'no_stop']).nullable(), at: time.nullable() });
 
 /** Screen 13. */
 export const Agents = z.strictObject({
@@ -103,9 +111,13 @@ export const Agents = z.strictObject({
 });
 export type Agents = z.infer<typeof Agents>;
 
-/** The answer to `POST /api/switch`. */
-export const Switched = z.strictObject({ ...envelope, switch: switchState });
+/** The answer to `POST /api/switch`. `done` is false when an "off" came too late, because there is a newer stop. */
+export const Switched = z.strictObject({ ...envelope, done: z.boolean(), switch: switchState });
 export type Switched = z.infer<typeof Switched>;
+
+/** The answer to `POST /api/outside/:id/answer`. "No" has stopped all trading, and `switch` says so. */
+export const OutsideAnswered = z.strictObject({ ...envelope, id: z.string(), mine: z.boolean(), switch: switchState });
+export type OutsideAnswered = z.infer<typeof OutsideAnswered>;
 
 /** The answer to `POST` and `DELETE /api/push/subscribe`. */
 export const PushState = z.strictObject({ ...envelope, proposal_alerts: z.boolean() });

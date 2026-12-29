@@ -1,13 +1,32 @@
-// The universe as it was on a day (ENG-004, DBS-003).
+// The universe as a run saw it (ENG-004, DBS-003).
 import type { AssetClass } from '@pentad/core/indicators';
 
-export interface Member { symbol: string; assetClass: AssetClass }
+export interface Member {
+  symbol: string;
+  /** The company's or coin's name, for the fact sheet and the screens. */
+  name: string;
+  /** Who gave the name. Null on rows from before this was kept. */
+  nameSource: 'alpaca' | 'finnhub' | 'symbol' | null;
+  assetClass: AssetClass;
+  /** At the last rebuild, in whole dollars. Null when no source gave one. */
+  marketCapUsd: number | null;
+  /** Decimal text. A null price step means the share rule in config/trading.json. */
+  qtyStep: string;
+  priceStep: string | null;
+}
 
-/** The members on a London date, and any of `alsoNamed` that were ever members. By symbol, each once. */
-export async function membersOn(db: D1Database, londonDate: string, alsoNamed: readonly string[]): Promise<Member[]> {
+/**
+ * The members of one version, and any of `alsoNamed` that were members before it, with the last row they had. By symbol,
+ * each once. A run keeps its version, so a second build on the same day changes nothing that the run reads again.
+ */
+export async function membersOfVersion(db: D1Database, version: string, alsoNamed: readonly string[]): Promise<Member[]> {
   const { results } = await db.prepare(
-    `SELECT symbol, asset_class AS assetClass FROM universe_members WHERE valid_from <= ?1 AND (valid_to IS NULL OR valid_to > ?1)
-     UNION SELECT symbol, asset_class FROM universe_members WHERE valid_from <= ?1 AND symbol IN (SELECT value FROM json_each(?2)) ORDER BY symbol`,
-  ).bind(londonDate, JSON.stringify(alsoNamed)).all<Member>();
+    `WITH opened AS (SELECT MIN(rowid) AS first FROM universe_members WHERE universe_version = ?1)
+     SELECT symbol, name, nameSource, assetClass, marketCapUsd, qtyStep, priceStep FROM (
+       SELECT symbol, name, name_source AS nameSource, asset_class AS assetClass, market_cap_usd AS marketCapUsd, qty_step AS qtyStep, price_step AS priceStep,
+         ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY universe_version = ?1 DESC, IIF(universe_version = ?1, -m.rowid, m.rowid) DESC) AS pick
+       FROM universe_members m, opened WHERE universe_version = ?1 OR (m.rowid < opened.first AND symbol IN (SELECT value FROM json_each(?2))))
+     WHERE pick = 1 ORDER BY symbol`,
+  ).bind(version, JSON.stringify(alsoNamed)).all<Member>();
   return results;
 }

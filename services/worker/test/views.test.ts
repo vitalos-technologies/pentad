@@ -9,7 +9,7 @@ const event = (table: string, id: string, owner: string, status: string, minute:
   appendOnce(env.DB, table, { id, [table === 'order_events' ? 'order_id' : 'proposal_id']: owner, status, created_at: T(minute) });
 
 const propose = (id: string, over: Partial<{ account_id: string; symbol: string; initial_status: string; side: string; qty: string }> = {}): Promise<boolean> =>
-  appendOnce(env.DB, 'proposals', { id, run_id: 'r', account_id: 'a', call_id: 'c', symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', created_at: T(0), ...over });
+  appendOnce(env.DB, 'proposals', { id, run_id: 'r', account_id: 'a', call_id: 'c', symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: T(0), ...over });
 
 test('a proposal: its first status, then the event written last; an end stands, and only `closed` follows it', async () => {
   await propose('p1');
@@ -34,7 +34,7 @@ test('a proposal ends once: confirmed, skipped and expired shut each other out',
   expect(await event('proposal_events', 'e1', 'p9', 'skipped', 3)).toBe(false);
 });
 
-const approved = async (id: string, over: Parameters<typeof propose>[1] = {}): Promise<void> => { await propose(id, over); await event('proposal_events', `yes-${id}`, id, 'confirmed', 1); };
+const approved = async (id: string, over: Parameters<typeof propose>[1] = {}): Promise<void> => { await propose(id, over); await event('proposal_events', `ok-${id}`, id, 'approved', 1); await event('proposal_events', `yes-${id}`, id, 'confirmed', 1); };
 const order = (id: string, purpose: string, proposal_id: string | null, over: { account_id?: string; symbol?: string; side?: string; qty?: string } = {}): Promise<boolean> =>
   appendOnce(env.DB, 'orders', { id, account_id: 'a', proposal_id, client_order_id: `c-${id}`, broker: 'fake', mode: 'paper', symbol: 'NOVA', side: purpose === 'entry' ? 'buy' : 'sell', purpose, order_type: 'limit', time_in_force: 'day', qty: '1', created_at: T(0), ...over });
 
@@ -77,11 +77,13 @@ test('RSK-002: the side fits the purpose and the proposal; an order from Alpaca\
   expect([await order('r1', 'entry', 'to-buy'), await order('r2', 'exit', 'to-sell'), await order('r3', 'stop', 'to-buy'), await order('r4', 'external', null, { side: 'buy' }), await order('r5', 'external', null)]).toEqual([true, true, true, true, true]);
 });
 
-test('RSK-002: an order is for no more than was proposed, compared as numbers', async () => {
-  for (const [n, proposed, asked, fits] of [[1, '9.895', '9.895', true], [2, '9.895', '9.896', false], [3, '9.895', '10', false], [4, '10', '9.895', true], [5, '100', '20', true], [6, '20', '100', false]] as const) {
+test('RSK-002: an order is for exactly the quantity that was proposed, to the letter', async () => {
+  for (const [n, proposed, asked, fits] of [[1, '9.895', '9.895', true], [2, '9.895', '9.896', false], [3, '9.895', '10', false], [4, '10', '9.895', false], [5, '100', '20', false], [6, '20', '100', false], [7, '9.895', '9.8950', false], [8, '10', '1e1', false], [9, '5', '-5', false], [10, '10', 'abc', false], [11, '10', '10.0', false]] as const) {
     await approved(`q${n}`, { qty: proposed });
     const sent = order(`q-${n}`, 'entry', `q${n}`, { qty: asked });
-    if (fits) expect(await sent, asked).toBe(true); else await expect(sent, asked).rejects.toThrow(REFUSED);
+    if (fits) expect(await sent, asked).toBe(true);
+    // What is no quantity at all is refused by migration 0008 too, and SQLite does not promise which of the two speaks.
+    else await expect(sent, asked).rejects.toThrow(['1e1', '-5', 'abc'].includes(asked) ? /order refused|quantity refused: orders/ : 'order refused');
   }
 });
 
@@ -120,12 +122,11 @@ test('RSK-002: a proposal that is blocked, closed or missing cannot be confirmed
 test('a yes and its order go in together, in one batch; without the yes the whole batch is refused', async () => {
   const yes = (id: string): D1PreparedStatement => env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?, ?, 'confirmed', ?)").bind(`yes-${id}`, id, T(1));
   const buy = (id: string): D1PreparedStatement => env.DB.prepare("INSERT INTO orders (id, account_id, proposal_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, created_at) VALUES (?1, 'a', ?1, ?1, 'fake', 'paper', 'NOVA', 'buy', 'entry', 'limit', 'day', '1', ?2)").bind(id, T(1));
-  await propose('both');
-  await propose('backwards');
+  for (const id of ['both', 'backwards']) { await propose(id); await event('proposal_events', `ok-${id}`, id, 'approved', 1); }
   await env.DB.batch([yes('both'), buy('both')]);
   expect(await env.DB.prepare("SELECT status FROM v_proposal_status WHERE proposal_id = 'both'").first('status')).toBe('confirmed');
   await expect(env.DB.batch([buy('backwards'), yes('backwards')])).rejects.toThrow(REFUSED);
-  expect(await env.DB.prepare("SELECT status FROM v_proposal_status WHERE proposal_id = 'backwards'").first('status')).toBe('awaiting_approval');
+  expect(await env.DB.prepare("SELECT status FROM v_proposal_status WHERE proposal_id = 'backwards'").first('status')).toBe('approved');
 });
 
 test('an order has no status until the broker is heard from; then the event written last, and an end stands', async () => {
@@ -141,8 +142,52 @@ test('an order has no status until the broker is heard from; then the event writ
   expect(await status()).toBe('filled');
 });
 
+test('RSK-002: past the code: an order on any other terms than its proposal\'s is refused', async () => {
+  const terms = { qty: '9.895', limit_price: '414', stop_price: '379.6', max_cost_cents: 409_653, mode: 'paper' };
+  const others = [{ limit_price: '415' }, { limit_price: '414.0' }, { limit_price: null }, { stop_price: '1' }, { stop_price: null }, { max_cost_cents: 409_654 }, { max_cost_cents: null }, { mode: 'live' }];
+  const sent = (id: string, over: object): Promise<boolean> => order(id, 'entry', 'terms', { ...terms, ...over });
+  await approved('terms', terms);
+  for (const over of others) await expect(sent(`t-${JSON.stringify(over)}`, over), JSON.stringify(over)).rejects.toThrow('order refused: not on the terms of its proposal');
+  expect(await sent('t-right', {})).toBe(true);
+});
+
+test('RSK-002: past the code: a proposal nobody approved, or whose approval is not the last word, cannot be confirmed', async () => {
+  await propose('n1');
+  await expect(event('proposal_events', 'n1-yes', 'n1', 'confirmed', 1)).rejects.toThrow(NO_YES);
+  await event('proposal_events', 'n1-ok', 'n1', 'approved', 1);
+  await event('proposal_events', 'n1-back', 'n1', 'awaiting_approval', 2);
+  await expect(event('proposal_events', 'n1-yes', 'n1', 'confirmed', 3)).rejects.toThrow(NO_YES);
+});
+
+/** The rows a passkey's proof leaves behind. */
+const proof = async (id: string, over: Partial<{ purpose: string; account_id: string; subject_id: string; terms_hash: string | null }>): Promise<void> => {
+  await appendOnce(env.DB, 'passkey_challenges', { id, account_id: 'x', purpose: 'resume', subject_id: null, terms_hash: null, mode: 'paper', host: 'h', generation: 1, expires_at: T(9), created_at: T(1), ...over });
+  await appendOnce(env.DB, 'passkey_uses', { id: `use-${id}`, challenge_id: id, passkey_id: 'k', sign_count: 0, created_at: T(1) });
+};
+const turn = (id: string, account_id: string, state: string, minute: number): Promise<boolean> => appendOnce(env.DB, 'switch_events', { id, account_id, state, cause: 'owner', created_at: T(minute) });
+
+test('RSK-023: past the code: trading resumes only with a used proof for the stop in force', async () => {
+  const NO = 'resume refused';
+  await expect(turn('r0', 'r', 'off', 1)).rejects.toThrow(NO);
+  await turn('r1', 'r', 'on', 1);
+  await expect(turn('r2', 'r', 'off', 2)).rejects.toThrow(NO);
+  await proof('order-proof', { purpose: 'confirm', account_id: 'r', subject_id: 'r1', terms_hash: 'h' });
+  await proof('other-account', { account_id: 'q', subject_id: 'r1' });
+  await appendOnce(env.DB, 'passkey_challenges', { id: 'not-used', account_id: 'r', purpose: 'resume', subject_id: 'r1', terms_hash: null, mode: 'paper', host: 'h', generation: 1, expires_at: T(9), created_at: T(1) });
+  await expect(turn('r2', 'r', 'off', 2)).rejects.toThrow(NO);
+  await proof('old-stop', { account_id: 'r', subject_id: 'r1' });
+  await turn('r3', 'r', 'on', 3); // a newer stop
+  await expect(turn('r4', 'r', 'off', 4)).rejects.toThrow(NO);
+  await proof('this-stop', { account_id: 'r', subject_id: 'r3' });
+  expect(await turn('r5', 'r', 'off', 5)).toBe(true);
+  await expect(turn('r6', 'r', 'off', 6)).rejects.toThrow(NO); // once: the newest event is no stop any more
+});
+
 test('the switch is read for each account by itself, and an account that never used it has no row', async () => {
-  for (const [id, account_id, state, minute] of [['v1', 'x', 'on', 1], ['v2', 'x', 'off', 2], ['v3', 'y', 'on', 1]] as const) await appendOnce(env.DB, 'switch_events', { id, account_id, state, cause: 'owner', created_at: T(minute) });
+  await turn('v1', 'x', 'on', 1);
+  await proof('v', { subject_id: 'v1' });
+  await turn('v2', 'x', 'off', 2);
+  await turn('v3', 'y', 'on', 1);
   const { results } = await env.DB.prepare("SELECT account_id, state FROM v_switch_state WHERE account_id IN ('x', 'y', 'z') ORDER BY account_id").all();
   expect(results).toEqual([{ account_id: 'x', state: 'off' }, { account_id: 'y', state: 'on' }]);
 });

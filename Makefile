@@ -1,6 +1,6 @@
 # Pentad. `make help` lists the targets. Targets marked (now) work on a fresh clone with Node 22 and no install; the
 # rest need `make setup` once.
-.PHONY: help setup dev seed-local test test-core test-scripts test-worker test-web test-web-unit test-browser audit lint lint-copy lint-secrets pack-check gen-completion schema-check design-build design-check e2e gate
+.PHONY: help setup dev seed-local test test-core test-scripts test-worker test-web test-web-unit test-browser audit lint lint-coverage lint-eslint lint-types lint-copy lint-secrets pack-check gen-completion schema-check design-build design-check design-reference design-app e2e gate
 
 help:
 	@echo "no install: pack-check  test-core  test-scripts  schema-check  lint-copy  lint-secrets  design-build  gen-completion"
@@ -39,12 +39,24 @@ design-build: ## (now) rebuild design/reference and design/tokens.css
 	node design/reference/build.mjs
 
 design-check: ## text positions against the mockup: the reference's 20 screens, then the app's own (named in apps/web/package.json)
+	@$(MAKE) --no-print-directory -j2 --output-sync=target design-reference design-app
+
+design-reference:
 	node scripts/design_check.mjs
+
+design-app:
 	pnpm --filter @pentad/web run test:design
 
 lint: ## eslint and tsc across the workspaces
+	@$(MAKE) --no-print-directory -j3 --output-sync=target lint-coverage lint-eslint lint-types
+
+lint-coverage:
 	node scripts/lint_coverage.mjs
+
+lint-eslint:
 	pnpm exec eslint .
+
+lint-types:
 	pnpm -r --if-present run typecheck
 
 lint-secrets: ## (now) key-shaped strings in the working tree and in the whole history

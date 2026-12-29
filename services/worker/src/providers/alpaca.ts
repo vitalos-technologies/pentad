@@ -1,5 +1,6 @@
 // Alpaca: prices, the market calendar, changes to past prices, and news (DAT-010 to 013, DAT-015, DAT-020).
-import type { ProviderClient } from './client.ts';
+import { ONE, parseDecimal } from '@pentad/core/decimal';
+import type { CallOptions, ProviderClient } from './client.ts';
 import type { Endpoint, Params } from './endpoints.ts';
 import { BadRow, clip, date, decimal, isObject, link, list, object, orNull, plain, properName, rowsOf, text, time } from './check.ts';
 import type { Asset, Assets, Bar, Bars, Batch, News, NewsItem, PriceChange, Prices, Session, Stored } from './types.ts';
@@ -13,11 +14,11 @@ interface Page<T> { rows: T[]; bad: number; whole: boolean }
 const NOTHING = { rows: [], bad: 1, whole: false };
 
 /** Every page of an answer. `complete` is false when a page could not be had: what came before it still counts. */
-async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Params, read: (json: Record<string, unknown>) => Page<T>): Promise<Batch<T>> {
+async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Params, read: (json: Record<string, unknown>) => Page<T>, options: CallOptions = {}): Promise<Batch<T>> {
   const all: Batch<T> = { rows: [], bad: 0, complete: true };
   let token: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const got = await client.get(endpoint, token ? { ...params, page_token: token } : params);
+    const got = await client.get(endpoint, token ? { ...params, page_token: token } : params, options);
     if (!got.ok) return { ...all, complete: false };
     if (!isObject(got.json)) return { ...all, bad: all.bad + 1, complete: false };
     const { rows, bad, whole } = read(got.json);
@@ -74,8 +75,20 @@ const CHANGES: Record<string, { type: string; symbol: string; day: string; facto
   cash_dividends: { type: 'cash_dividend', symbol: 'symbol', day: 'ex_date' },
   stock_dividends: { type: 'stock_dividend', symbol: 'symbol', day: 'ex_date', factor: ['rate'] },
   spin_offs: { type: 'spin_off', symbol: 'source_symbol', day: 'ex_date' },
+  // The name that goes: its holders get money or other shares for it.
+  cash_mergers: { type: 'cash_merger', symbol: 'acquiree_symbol', day: 'effective_date' },
+  stock_mergers: { type: 'stock_merger', symbol: 'acquiree_symbol', day: 'effective_date' },
+  stock_and_cash_mergers: { type: 'stock_and_cash_merger', symbol: 'acquiree_symbol', day: 'effective_date' },
   name_changes: { type: 'name_change', symbol: 'new_symbol', day: 'process_date' },
 };
+
+const NO_CASH = { amount: null, currency: null };
+/** A dividend's money for each share. One that cannot be read has no amount, and still counts as a change to the past prices. */
+function cash(a: Record<string, unknown>): { amount: string; currency: string | null } {
+  const given = a.currency ?? '';
+  if (given !== '' && (typeof given !== 'string' || !/^[A-Z]{3}$/.test(given))) throw new BadRow('not a currency'); // never taken for dollars
+  return { amount: decimal(a.rate, 'above zero'), currency: given || null };
+}
 
 export class AlpacaPrices implements Prices {
   readonly #client: ProviderClient;
@@ -119,11 +132,10 @@ export class AlpacaPrices implements Prices {
    * Alpaca's `start` and `end` go by process_date, which for a dividend is its payment day, weeks after the ex-date that
    * moves the price. Ask for a wide window and act on `exDate`.
    */
-  async changes(symbols: readonly string[], start: string, end: string): Promise<Batch<PriceChange>> {
+  async changes(symbols: readonly string[], start: string, end: string, kinds: readonly string[] = Object.values(CHANGES).map(c => c.type), options: CallOptions = {}): Promise<Batch<PriceChange>> {
     if (!symbols.length) return { rows: [], bad: 0, complete: true };
     const asked = new Set(symbols);
-    const types = Object.values(CHANGES).map(c => c.type).join(',');
-    return pages(this.#client, 'alpaca.corporate_actions', { symbols: symbols.join(','), types, start, end, limit: '1000' }, json => {
+    return pages(this.#client, 'alpaca.corporate_actions', { symbols: symbols.join(','), types: kinds.join(','), start, end, limit: '1000' }, json => {
       const all: Page<PriceChange> = { rows: [], bad: 0, whole: true };
       if (!isObject(json.corporate_actions)) return NOTHING;
       for (const [group, items] of Object.entries(json.corporate_actions)) {
@@ -131,13 +143,23 @@ export class AlpacaPrices implements Prices {
         if (!kind || !Array.isArray(items)) { all.bad++; continue; }
         const { rows, bad } = rowsOf(items, item => {
           const a = object(item);
-          return { symbol: text(a[kind.symbol], 20), kind: kind.type, exDate: date(a[kind.day]), factor: kind.factor ? kind.factor.map(f => Number(decimal(a[f], 'above zero'))).reduce((top, bottom) => top / bottom) : null };
+          const [top, bottom = '1'] = (kind.factor ?? []).map(f => decimal(a[f], 'above zero'));
+          if (kind.type === 'stock_dividend') {
+            // 1.05 for 5% more shares. `additional_rate` is the 0.05, and the two are easily mixed up.
+            const more = parseDecimal(top!) - ONE;
+            if (more <= 0n || (a.additional_rate !== undefined && a.additional_rate !== null && parseDecimal(decimal(a.additional_rate, 'above zero')) !== more)) throw new BadRow('not the shares held after');
+          }
+          return {
+            symbol: text(a[kind.symbol], 20), kind: kind.type, exDate: date(a[kind.day]),
+            factor: top === undefined ? null : Number(top) / Number(bottom), rates: top === undefined ? null : [top, bottom] as const,
+            id: orNull(() => text(a.id, 64)), ...(kind.type === 'cash_dividend' ? orNull(() => cash(a)) ?? NO_CASH : NO_CASH),
+          };
         });
         all.rows.push(...rows.filter(r => asked.has(r.symbol))); // the other side of a spin-off is not ours
         all.bad += bad;
       }
       return all;
-    });
+    }, options);
   }
 }
 

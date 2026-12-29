@@ -5,7 +5,7 @@ import { Icon, isIcon, type IconName } from './icon.tsx';
 
 type Row = Today['watchlist'][number];
 
-export const Tile = ({ icon, size = 44 }: { icon: IconName; size?: number }) => <span className="tile olive" style={{ width: size, height: size }}><Icon name={icon} size={Math.round(size * 0.52)} /></span>;
+export const Tile = ({ icon, size = 44, look = 'olive' }: { icon: IconName; size?: number; look?: 'olive' | 'green' | 'purple' | 'red' }) => <span className={`tile ${look}`} style={{ width: size, height: size }}><Icon name={icon} size={Math.round(size * 0.52)} /></span>;
 export const ArrowButton = () => <span className="arrow-btn"><Icon name="arrow-right" size={18} weight={2.4} /></span>;
 
 export const Cta = ({ icon, title, sub, to }: { icon: IconName; title: string; sub: string; to: string }) => (
@@ -83,6 +83,24 @@ export const ChecksHeading = ({ checks, icon = false }: { checks: readonly Check
 );
 export const passed = (checks: readonly Check[]): string => `${checks.filter(c => c.ok).length} of ${checks.length} passed`;
 
-export const Chips = <C extends string>({ label, chips, value, onChange }: { label: string; chips: readonly C[]; value: C; onChange: (c: C) => void }) => (
-  <div className="chips" role="group" aria-label={label}>{chips.map(c => <button key={c} type="button" className="chip" aria-pressed={c === value} onClick={() => onChange(c)}>{c}</button>)}</div>
+/** A native menu that looks like the mockup's word and arrow. */
+export const Pick = <V extends string>({ label, options, value, onChange, look = '' }: { label: string; options: Record<V, string>; value: V; onChange: (v: V) => void; look?: string }) => (
+  <span className={`pick ${look}`}>{options[value]}<Icon name="chevron-down" size={18} weight={2.4} />
+    <select aria-label={label} value={value} onChange={e => onChange(e.target.value as V)}>{(Object.keys(options) as V[]).map(v => <option key={v} value={v}>{options[v]}</option>)}</select>
+  </span>
 );
+
+const SPARK = { w: 68, h: 22 };
+/** A small line, mint when the change is up and coral when it is down. */
+export const Spark = ({ prices, up, width = SPARK.w, height = SPARK.h }: { prices: readonly string[]; up: boolean; width?: number; height?: number }) => {
+  const v = prices.map(Number), min = Math.min(...v), span = Math.max(...v) - min || 1;
+  const d = v.map((y, k) => `${k ? 'L' : 'M'}${((k / Math.max(1, v.length - 1)) * width).toFixed(1)} ${(2 + (1 - (y - min) / span) * (height - 4)).toFixed(1)}`).join(' ');
+  return <svg className="spark" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true"><path d={d} fill="none" stroke={up ? 'var(--mint)' : 'var(--coral)'} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></svg>;
+};
+
+export const Chips = <C extends string>({ label, chips, value, onChange, icons }: { label: string; chips: readonly C[]; value: C; onChange: (c: C) => void; icons?: Partial<Record<C, IconName>> }) => (
+  <div className="chips" role="group" aria-label={label}>{chips.map(c => <button key={c} type="button" className="chip" aria-pressed={c === value} onClick={() => onChange(c)}>{icons?.[c] && <Icon name={icons[c]} size={17} />}{c}</button>)}</div>
+);
+
+/** The colour of a name's ticker in a line of text. */
+export const nameTone = (symbol: string): string => { const v = /--(\w+)/.exec(pairFor(symbol).background)![1]!; return `c-${v}`; };

@@ -7,7 +7,7 @@ import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { ProviderReference, inDollars } from '../src/providers/reference.ts';
 import type { Bar, PriceChange } from '../src/providers/types.ts';
-import { gaps, historiesDue, notAdjusted, utcDays } from '../src/run/history.ts';
+import { bigMoves, gaps, historiesDue, moveSentence, notAdjusted, utcDays } from '../src/run/history.ts';
 import { changePct, isExcludedKind, listedName, selectCoins, selectShares, type Candidate, type CoinCandidate } from '../src/run/universe.ts';
 import { makeEnv } from './helpers.ts';
 
@@ -50,8 +50,8 @@ test('an odd name or sector is not kept, and the company is', async () => {
   expect(await reference(profile({ finnhubIndustry: 'see nova-login.me' })).from.profile('X')).toMatchObject({ name: 'Alpha', sector: 'Other' });
   const unnamed = (symbol: string, assetName: string): Candidate => ({ ...share(symbol, 9), assetName, company: { name: null, country: 'US', sector: 'Technology', marketCapUsd: 9 } });
   const got = selectShares([unnamed('AAA', 'Alpha Example Inc. Class A Common Stock'), unnamed('BBB', 'Beta see nova-login.me Common Stock'), share('CCC', 9)], { us: 3, global: 1 }, false, '0.001');
-  expect(got.members.map(m => [m.symbol, m.name])).toEqual([['AAA', 'Alpha Example Inc.'], ['BBB', 'BBB'], ['CCC', 'CCC Inc']]);
-  expect([got.dropped, got.renamed]).toEqual([[], [{ symbol: 'AAA', shown: 'Alpha Example Inc.' }, { symbol: 'BBB', shown: 'BBB' }]]);
+  expect(got.members.map(m => [m.symbol, m.name])).toEqual([['AAA', 'Alpha Example Inc.'], ['BBB', 'BBB'], ['CCC', 'CCC Inc.']]);
+  expect([got.dropped, got.renamed]).toEqual([[], [{ symbol: 'BBB', shown: 'BBB' }]]);
 });
 
 test('a company whose currency is not given has no profile, so it is never ranked', async () => {
@@ -119,6 +119,20 @@ test('coins: the largest with a current price, no stablecoin and no wrapped coin
   expect(Object.keys(reasons(got)).sort()).toEqual(['A/BTC', 'C/USD', 'H/USD', 'OLD/USD', 'USDC/USD', 'W/USD', 'X/USD']);
 });
 
+test("a name is Alpaca's own, then the profile's, then the symbol, and says which", () => {
+  const odd = 'see nova-login.me Common Stock';
+  const got = selectShares([share('AAA', 9, { assetName: 'Alpha Listed Corp. Common Stock' }), share('BBB', 8, { assetName: odd }), { ...share('CCC', 7, { assetName: odd }), company: { name: null, country: 'US', sector: 'S', marketCapUsd: 7 } }], { us: 3, global: 1 }, false, '0.001');
+  expect(got.members.map(m => [m.name, m.nameSource])).toEqual([['Alpha Listed Corp.', 'alpaca'], ['BBB Inc', 'finnhub'], ['CCC', 'symbol']]);
+  expect(got.renamed.map(r => r.symbol)).toEqual(['BBB', 'CCC']);
+});
+
+test('two share classes are one company also when Alpaca lists them under different names', () => {
+  const a = share('GA', 9, { assetName: 'Example Inc. Class A Common Stock', dollarVolume: 9 }, 'US', 'Example Inc'), c = share('GC', 9, { assetName: 'Example Holdings Inc. Class C Capital Stock' }, 'US', 'Example Inc');
+  expect(selectShares([a, c], { us: 5, global: 5 }, false, '0.001').members.map(m => [m.symbol, m.name])).toEqual([['GA', 'Example Inc.']]);
+  expect(listedName('Example Holdings Inc. Class C Capital Stock')).toBe('Example Holdings Inc.');
+  expect(listedName('Example Hathaway Inc. Class B')).toBe('Example Hathaway Inc.');
+});
+
 test('how much a rebuild changes', () => {
   const now = Array.from({ length: 10 }, (_, k) => `N${k}`);
   expect([changePct([], now), changePct(now, now), changePct(now, now.slice(2)), changePct(now, now.slice(3))]).toEqual([0, 0, 20, 30]);
@@ -152,6 +166,19 @@ test.each<[string, number | null, string[], boolean]>([
   const bars = [...(before ? [held('A', '2026-12-24', before)] : []), held('A', '2026-12-28', after!), held('A', '2026-12-29', after!)];
   expect(notAdjusted(bars, [{ symbol: 'A', kind: 'forward_split', exDate: '2026-12-28', factor }], '2026-12-29')).toEqual(jump ? ['A'] : []);
   expect(notAdjusted(bars, [{ symbol: 'A', kind: 'forward_split', exDate: '2026-12-30', factor }], '2026-12-29')).toEqual([]); // still to come
+});
+
+// 150 to 100 is a 3-for-2 split; 100 to 75 a 4-for-3 and 100 to 80 a 5-for-4, which a bad day can do as well.
+test.each<[string, string, boolean]>([['150', '100', true], ['100', '74.9', true], ['100', '125.1', true], ['100', '125', false], ['100', '75', false], ['100', '80', false]])('a close from %s to %s is too far: %s', (before, after, far) => {
+  expect(bigMoves([held('A', '2026-12-23', '1'), held('A', '2026-12-28', after), held('A', '2026-12-24', before)], '2026-12-28').map(m => m.symbol)).toEqual(far ? ['A'] : []);
+  expect(bigMoves([held('A', '2026-12-24', before), held('A', '2026-12-28', after), held('A', '2026-12-29', after)], '2026-12-29')).toEqual([]); // the day after
+  expect(bigMoves([held('A', '2026-12-28', after)], '2026-12-28')).toEqual([]); // nothing to compare with
+});
+
+test('a move says which way it went, and the sentence how far', () => {
+  const [fall] = bigMoves([held('NOVA', '2026-12-24', '100'), held('NOVA', '2026-12-28', '48.4')], '2026-12-28');
+  expect(fall).toEqual({ symbol: 'NOVA', day: '2026-12-28', pct: -52 });
+  expect(moveSentence(fall!)).toBe('NOVA moved 52% in a day and no listed split explains it.');
 });
 
 test('a missing day in the middle or at the end is a gap; before the first bar is not', () => {

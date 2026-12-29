@@ -34,6 +34,9 @@ for (const [what, comments, code] of [
   ['a reply already dealt with', [asked, comment(2, 'done'), comment(3, `thanks ${MARK}`)], 0],
   ["a stranger's marker does not hide the reply", [asked, comment(2, 'done'), comment(3, `x ${MARK}`, 'NONE')], 10],
   ["a contributor's marker does not either", [asked, comment(2, 'done'), comment(3, `x ${MARK}`, 'CONTRIBUTOR')], 10],
+  ['what a session wrote from the same account, marked or not, is not one', [asked, comment(2, 'go', 'OWNER', { performed_via_github_app: { slug: 'claude' } })], 0],
+  ['the same words by his own hand are', [asked, comment(2, 'go', 'OWNER', { performed_via_github_app: null })], 10],
+  ['a marked comment by a session still closes the reply before it', [asked, comment(2, 'done'), comment(3, `thanks ${MARK}`, 'OWNER', { performed_via_github_app: { slug: 'claude' } })], 0],
   ["a stranger's reply is not one", [asked, comment(2, 'done', 'NONE')], 0],
   ['a reply past the first hundred comments', [asked, ...Array.from({ length: 100 }, (_, k) => comment(1, `noise ${k}`, 'NONE')), comment(9, 'done')], 10],
 ]) test(`inbox: ${what}`, () => {
@@ -43,6 +46,15 @@ for (const [what, comments, code] of [
 
 for (const fail of ['labels=needs-you', '/comments']) test(`inbox: a failure reading ${fail} is an error, never "nothing pending"`, () => {
   assert.ok(![0, 10].includes(run('inbox.sh', [], [asked], { fail }).status));
+});
+test('a reply written through an app is not counted, and that is said, without its words', () => {
+  const app = { performed_via_github_app: { slug: 'claude' } }, through = comment(2, 'yes, the private thing', 'OWNER', app);
+  const { status, stdout, stderr } = run('inbox.sh', [], [asked, through]);
+  assert.deepEqual([status, stdout], [0, 'waiting  #7  Needs you: a key\n']);
+  assert.equal(stderr, "#7: comment 2 on this issue was written through an app, so it does not count as the Owner's reply. If it is his, ask him to type it on github.com himself\n");
+  // Nothing is said of an agent's marked comment, of a stranger's, or once an agent has answered.
+  for (const more of [[comment(2, `x ${MARK}`, 'OWNER', app)], [comment(2, 'yes', 'NONE', app)], [through, comment(3, `please type it ${MARK}`, 'OWNER', app)]]) assert.equal(run('inbox.sh', [], [asked, ...more]).stderr, '');
+  assert.match(run('wait_for_reply.sh', ['7'], [asked, through, comment(3, 'done')]).stdout, /comment id, author, time: 3\t/);
 });
 test('waiting: a failure stops with an error, and a reply is printed', () => {
   assert.ok(![0, null].includes(run('wait_for_reply.sh', ['7'], [asked], { fail: 'comments' }).status));

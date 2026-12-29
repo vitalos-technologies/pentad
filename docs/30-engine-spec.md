@@ -67,7 +67,16 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 - `agree` = how many of the three signals are `+` ("3 of 3 agree").
 - A name is **eligible to buy** when: at least two signals are `+`; none is `-`; it has a Technicals signal; its price
   is fresh; it is tradable; it is not already held; no order for it is open; none of its verdicts was carried forward from
-  an earlier day (a verdict reused because its fact sheet did not change counts in full).
+  an earlier day (a verdict reused because its fact sheet did not change counts in full). A Fundamentals or Sentiment
+  verdict counts as today's only when it is linked to a call of this run, for this name and this check, whose outcome is
+  `ok`, or `reused` with no reason beside it. "No data" (AGT-012) needs no call: it is always `=`, never a reason to buy.
+  Anything else is from an earlier day.
+- A price is the day's close only when it was stored after the day ended: 16:00 in New York for a share, the end of the
+  UTC day for a coin.
+- A holding that was never in the universe (bought in the broker's own app, BRK-032) is noted and not researched, and
+  counts by its value in the limits; the run goes on. While there is such a holding, or an open order for such a name other
+  than a protective stop, nothing is bought: it may be a name Pentad knows, written another way. Sales go on. A name that
+  was in the universe and has left it is known, and stops nothing.
 - Candidate score (higher first; ties by symbol): `100 x (pluses - minuses) + 3 x fundamentals score + (bullish share
   - 50) / 5 + min(above_pct, 25) / 5`. It is stored as a whole number of thousandths of a point, which is exact.
 
@@ -119,6 +128,10 @@ published). The Daily run screen shows the state, the five agent steps with thei
 ## 9. Replay (walk-forward, code-only)
 
 - **ENG-080** · P2 · `replay` runs the code-only rules (Technicals, sizing, risk gate, stops, a fill model) day by day over stored history, reading only data dated before each simulated day, and writes a report to R2, never to this public repository (ADR-013).
+  The report opens with what it had prices for: the share of the universe that could be judged, the names that never
+  could, and each holding that was without a price, with the number of sessions. A holding whose prices stop keeps its
+  last one, so the books balance and only this tells. Below 95%, the history gate's floor, the report says that no figure
+  in it may be used. It also says that it is a replay of the past and not what is going to happen.
 - **ENG-081** · P2 · A test plants a future-dated row and proves the replay does not read it.
 - **ENG-082** · P4 · The Phase 4 replay report states plainly that the AI agents are not replayed on history (a model may already know what happened next), so their worth is measured only on fresh paper days (`docs/55-evaluation-protocol.md`).
 
@@ -138,6 +151,7 @@ published). The Daily run screen shows the state, the five agent steps with thei
 | `DAILY_LOSS_LIMIT_PCT` | 2 | risk gate: daily loss |
 | `LIMIT_BUFFER_BPS` | 35 | shares: limit price above the last close |
 | `COIN_LIMIT_BUFFER_BPS` | 100 | coins: limit price above the reference price |
+| `MIN_ORDER_VALUE_USD` | 1 shares, 10 coins | the smallest order the broker takes (to be confirmed in Phase 5) |
 | `CHASE_GUARD_PCT` | 15 shares, 25 coins | no buy after a rise this large in 5 sessions |
 | `APPROVAL_MODE` | manual | every order needs the Owner's tap |
 | `AI_DAILY_BUDGET_USD` | 1.00 | hard cap on model spend per run day |
