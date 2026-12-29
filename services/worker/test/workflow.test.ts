@@ -23,7 +23,7 @@ let k = 0;
 const account = (): string => `wf${k}`;
 beforeEach(async () => {
   k++;
-  await DB.batch(['universe_members', 'accounts', 'bars_daily'].map(t => DB.prepare(`DELETE FROM ${t}`)));
+  await DB.batch(['universe_members', 'accounts', 'bars_daily', 'notifications'].map(t => DB.prepare(`DELETE FROM ${t}`)));
   await DB.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES (?, 'owner@example.invalid', '2026-01-01T00:00:00.000Z')").bind(account()).run();
 });
 const member = (): Promise<unknown> => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('m', 'v1', 'AAA', 'Alpha', 'us_equity', 'us', 1, '1', '2026-01-01')").run();
