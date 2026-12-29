@@ -50,9 +50,11 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
     empty: { ...today, run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } } satisfies Today,
     'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
-    running: { ...today, run: { status: 'running', done: 64, total: 150, finished_at: null } } satisfies Today,
-    incomplete: { ...today, run: { status: 'degraded', done: 141, total: 150, finished_at: today.as_of } } satisfies Today,
-    failed: { ...today, run: { status: 'failed', done: 0, total: 150, finished_at: null } } satisfies Today,
+    running: { ...today, run: { status: 'running', done: 64, total: 150, finished_at: null, practice: false } } satisfies Today,
+    incomplete: { ...today, run: { status: 'degraded', done: 141, total: 150, finished_at: today.as_of, practice: false } } satisfies Today,
+    failed: { ...today, run: { status: 'failed', done: 0, total: 150, finished_at: null, practice: false } } satisfies Today,
+    // The evenings before a broker is connected (ADR-020).
+    practice: { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null }, watchlist: today.watchlist.map(w => ({ ...w, held: false })) } satisfies Today,
   } },
   { id: '02-menu', path: '/menu', api: '/api/menu', answer: menu, figure: '$102,420.00', states: {
     empty: { ...menu, unread: 0, run_status: null, alerts_symbol: null } satisfies Menu,
