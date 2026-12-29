@@ -74,6 +74,8 @@ for (const t of JOURNAL) {
   db.exec('PRAGMA ignore_check_constraints = ON');
   try { db.prepare(insert('INSERT')).run(...row(1)); db.prepare(insert('INSERT')).run(...row(2)); } catch (e) { fails.push(`${t}: could not insert two different rows (${e.message})`); continue; }
   const before = JSON.stringify(db.prepare(`SELECT * FROM ${t}`).all());
+  // A publication is of a run that exists (migration 0014), so that only the clash can be what refuses these.
+  if (t === 'publications') for (const tag of [3, 4, 5]) db.exec(`INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES ('v${tag}', 'v${tag}', 'v${tag}', 'v', 'h', 'p', 't')`);
 
   for (const c of names) refused(t, `UPDATE of ${c}`, `UPDATE ${t} SET ${c} = ${c}`);
   refused(t, 'DELETE', `DELETE FROM ${t}`);
