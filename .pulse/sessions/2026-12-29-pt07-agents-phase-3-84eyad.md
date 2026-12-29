@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T12:45Z
+updated: 2026-12-29T12:50Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -49,3 +49,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 08:03Z: PR 6: the same headline is a copy for 24 hours only
 - 2026-12-29 08:18Z: PR 6 merged; PR 7 goes up: the manager, not wired yet, and pt04's two points on research
 - 2026-12-29 12:45Z: the wiring from the verdicts to a proposal is built and cut-tested locally; waits for PR 7 (#69)
+- 2026-12-29 12:50Z: PR 7 merged; the wiring goes up
