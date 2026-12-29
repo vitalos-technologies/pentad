@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import type { Health } from '@pentad/shared/schemas';
 import { configProblems, secretNamesFor, type Env } from '../env.ts';
+import { stands, type Stands } from '../ops/watchdog.ts';
 
 const PROVIDERS = ['alpaca', 'anthropic', 'coingecko', 'finnhub', 'fred', 'sec'];
 
@@ -11,11 +12,12 @@ export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
   const secrets = Object.fromEntries(secretNamesFor(env).map(n => [n, Boolean(env[n])]));
   for (const [name, set] of Object.entries(secrets)) if (!set) problems.push(`secret ${name} is missing`);
 
-  let migration: string | null = null, lastRound: string | null = null;
+  let migration: string | null = null, lastRound: string | null = null, watched: Stands = { signals: {}, watchedAt: null, journal: null };
   const providers: Record<string, string | null> = Object.fromEntries(PROVIDERS.map(p => [p, null]));
   try {
     migration = await env.DB.prepare('SELECT MAX(name) AS name FROM d1_migrations').first<string>('name');
     lastRound = await env.DB.prepare('SELECT MAX(good_at) AS at FROM broker_rounds').first<string>('at');
+    watched = await stands(env.DB);
     const { results } = await env.DB.prepare(
       "SELECT provider, MAX(fetched_at) AS at FROM raw_fetches WHERE status BETWEEN 200 AND 299 GROUP BY provider UNION ALL SELECT 'anthropic', MAX(created_at) FROM agent_calls WHERE outcome = 'ok'",
     ).all<{ provider: string; at: string | null }>();
@@ -28,7 +30,7 @@ export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
     as_of: new Date().toISOString(), mode: env.TRADING_MODE, sample: env.DATA_SOURCE === 'demo',
     ok: problems.length === 0 && migration !== null,
     build: env.BUILD, app_env: env.APP_ENV, data_source: env.DATA_SOURCE, broker: env.BROKER,
-    migration, secrets, providers, last_round_at: lastRound, problems,
+    migration, secrets, providers, last_round_at: lastRound, signals: watched.signals, watched_at: watched.watchedAt, journal: watched.journal, problems,
   };
   return c.json(body, body.ok ? 200 : 503);
 }

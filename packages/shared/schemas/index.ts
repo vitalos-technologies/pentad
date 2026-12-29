@@ -3,6 +3,7 @@
 // Money is integer cents, percentages are basis points, prices are decimal text, times are UTC ISO 8601.
 import { z } from 'zod';
 import { Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time } from './common.ts';
+import { WATCHED } from './watched.ts';
 
 export { Call, ChartRange, Check, Signal } from './common.ts';
 export * from './changes.ts';
@@ -10,6 +11,7 @@ export * from './markets.ts';
 export * from './passkeys.ts';
 export * from './reports.ts';
 export * from './trading.ts';
+export * from './watched.ts';
 
 export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string(), message: z.string() }), mode: mode.optional() });
 export type ErrorBody = z.infer<typeof ErrorBody>;
@@ -92,6 +94,11 @@ export const Health = z.strictObject({
   providers: z.record(z.string(), time.nullable()),
   /** When the round over the orders last went well, or null when it never has: before a broker is connected (docs/45-broker-spec.md section 3). */
   last_round_at: time.nullable(),
+  /** How each thing that is watched stands and since when, by the last look (OPS-002). Empty before the first one, and on sample data but for the round. */
+  signals: z.partialRecord(z.enum(WATCHED), z.strictObject({ state: z.enum(['ok', 'bad', 'off', 'unknown']), since: time })),
+  /** The last look itself, and the last one at the whole journal: counts only. */
+  watched_at: time.nullable(),
+  journal: z.strictObject({ at: time, manifests: z.int(), rows: z.int(), faults: z.int() }).nullable(),
   problems: z.array(z.string()),
 });
 export type Health = z.infer<typeof Health>;

@@ -2,11 +2,12 @@
 // Schema check (DBS-001, DBS-002, JRN-001): the migrations apply to an empty SQLite database, and every journal
 // table rejects UPDATE, DELETE and REPLACE. Rows written before a migration are still there, unchanged, after it, and no
 // migration takes a journal guard away or changes journal rows. Uses Node's built-in SQLite (Node 22.13 or later). No dependencies.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { BEFORE_FIRST_DEPLOY, breaksTheCodeBefore, journalChanges, shapeOf } from './migration_rules.mjs';
+import { BEFORE_FIRST_DEPLOY, breaksTheCodeBefore, grownSinceDeploy, journalChanges, shapeOf } from './migration_rules.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
@@ -15,12 +16,18 @@ const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrati
 const { tables: MANIFESTED, manifests } = JSON.parse(fs.readFileSync(path.join(root, 'config/journal-tables.json'), 'utf8'));
 const KNOWN_JOURNAL = [...MANIFESTED, manifests];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats'];
-const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'idempotency_keys', 'ai_spend', 'broker_rounds'];
+const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'idempotency_keys', 'ai_spend', 'broker_rounds', 'signals'];
 
 const db = new DatabaseSync(':memory:');
 const files = fs.readdirSync(dir).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
 if (!files.length) { console.error('no migrations found'); process.exit(1); }
 const fails = [];
+// Asked of this repository alone, not of a folder of migrations that a test hands over.
+if (!process.argv[2]) {
+  const grown = grownSinceDeploy(BEFORE_FIRST_DEPLOY, (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+  if (grown === null && process.env.GITHUB_ACTIONS) fails.push('the history is not all here, so it cannot be told whether the list of spared migrations has grown');
+  for (const f of grown ?? []) fails.push(`${f} was put on the list of spared migrations after the first deploy (scripts/migration_rules.mjs)`);
+}
 
 // Each migration by itself, on a database that already holds a row in every journal table and in every provider table that has
 // its guards by then (from 0011 on). A universe's last day is set by the app, never by a migration.

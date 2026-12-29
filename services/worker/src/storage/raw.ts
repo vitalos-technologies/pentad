@@ -36,3 +36,7 @@ export async function usageOf(db: D1Database, provider: string, now: number): Pr
   ]);
   return { today: count?.results[0]?.n ?? 0, lastMinute: (recent?.results ?? []).map(r => Date.parse(r.at)) };
 }
+
+/** The providers that were asked in this time and never once answered well. */
+export const silentProviders = async (db: D1Database, from: string, to: string): Promise<string[]> =>
+  (await db.prepare('SELECT provider FROM raw_fetches WHERE fetched_at BETWEEN ? AND ? GROUP BY provider HAVING SUM(status BETWEEN 200 AND 299) = 0').bind(from, to).all<{ provider: string }>()).results.map(r => r.provider);
