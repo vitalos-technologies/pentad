@@ -12,7 +12,7 @@ const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrati
 // triggers fails.
 const KNOWN_JOURNAL = ['runs', 'run_events', 'job_runs', 'fact_sheets', 'agent_calls', 'verdicts', 'candidates', 'calls', 'rejected_actions', 'proposals', 'proposal_events', 'risk_reviews', 'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'trial_segments', 'grades', 'switch_events', 'loss_days', 'journal_manifests'];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats'];
-const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'idempotency_keys'];
+const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'idempotency_keys', 'ai_spend'];
 
 const db = new DatabaseSync(':memory:');
 const files = fs.readdirSync(dir).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
@@ -79,6 +79,12 @@ for (const t of JOURNAL) {
 // A table that is not in the journal list must still be changeable (the triggers are not too broad).
 db.exec("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES ('a', 1, 'AAA', 't')");
 try { db.exec("UPDATE watchlist_items SET symbol = 'BBB' WHERE slot = 1"); db.exec('DELETE FROM watchlist_items'); } catch (e) { fails.push(`watchlist_items should be changeable (${e.message})`); }
+
+// What a call cost is written once (AGT-006), and never as less than nothing or as anything but a whole number.
+db.exec("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES ('a', 'd', 'm', 5, 't')");
+for (const bad of ['-1', '0.5', "'x'"]) refusedFor(/CHECK constraint/, 'ai_spend', `a cost of ${bad}`, `UPDATE ai_spend SET settled_micro = ${bad}`);
+try { db.exec('UPDATE ai_spend SET settled_micro = 3'); } catch (e) { fails.push(`ai_spend should be settled once (${e.message})`); }
+for (const again of ['4', 'NULL']) refusedFor(/settled once/, 'ai_spend', 'a second settling', `UPDATE ai_spend SET settled_micro = ${again}`);
 
 if (fails.length) { console.error(`schema check FAILED (${fails.length}):`); for (const f of fails) console.error('  - ' + f); process.exit(1); }
 console.log(`schema check passed: ${files.length} migration(s), ${tables.length} tables, ${JOURNAL.length} journal tables immutable`);

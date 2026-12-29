@@ -1,6 +1,6 @@
 // Who is asking (API-001, SEC-001, ADR-014). Cloudflare Access stands in front of the Worker; this checks its signed
 // token again, on every request, static files included. Anything missing, unset or unverifiable means no.
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import type { Env } from './env.ts';
 
 const TEAM = /^[a-z0-9-]+\.cloudflareaccess\.com$/;
@@ -16,15 +16,21 @@ const same = (a: unknown, b: string): boolean => typeof a === 'string' && a.trim
 /** `wrangler dev` on this machine has no Access in front of it. A deployed Worker is never asked for by these names. */
 const isLocal = (url: URL, env: Env): boolean => env.APP_ENV === 'local' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 
-export async function isAllowed(request: Request, env: Env): Promise<boolean> {
+/**
+ * Who asked. `tokenIssuedAt` is when Access signed this token. It is NOT proof of a recent sign-in, and no route may use
+ * it as one: while the Owner's Cloudflare session lasts, Access signs a new token without asking him for a code.
+ */
+export type Caller = { kind: 'owner'; tokenIssuedAt: Date } | { kind: 'health' };
+
+export async function callerOf(request: Request, env: Env): Promise<Caller | null> {
   const url = new URL(request.url);
-  if (isLocal(url, env)) return true;
+  if (isLocal(url, env)) return { kind: 'owner', tokenIssuedAt: new Date() };
 
   const { ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud, ACCESS_HEALTH_AUD: healthAud, ACCESS_HEALTH_CLIENT_ID: healthClient, OWNER_EMAIL: owner } = env;
   const token = request.headers.get('cf-access-jwt-assertion');
-  if (!team || !TEAM.test(team) || !aud || !owner || !token) return false;
+  if (!team || !TEAM.test(team) || !aud || !owner || !token) return null;
 
-  const verified = async (audience: string): Promise<Record<string, unknown> | null> => {
+  const verified = async (audience: string): Promise<JWTPayload | null> => {
     try {
       const { payload } = await jwtVerify(token, keysFor(team), { issuer: `https://${team}`, audience, algorithms: ['RS256'], requiredClaims: ['exp', 'iat'] });
       return payload.type === 'app' ? payload : null;
@@ -33,10 +39,14 @@ export async function isAllowed(request: Request, env: Env): Promise<boolean> {
     }
   };
 
+  // `iat` is there: the check above requires it.
+  const asOwner = (p: JWTPayload): Caller | null => (same(p.email, owner) ? { kind: 'owner', tokenIssuedAt: new Date(p.iat! * 1000) } : null);
+
   const main = await verified(aud);
-  if (main) return same(main.email, owner);
-  if (request.method !== 'GET' || url.pathname !== '/api/health' || !healthAud) return false;
+  if (main) return asOwner(main);
+  if (request.method !== 'GET' || url.pathname !== '/api/health' || !healthAud) return null;
   const health = await verified(healthAud);
-  if (!health) return false;
-  return same(health.email, owner) || (health.email === undefined && Boolean(healthClient) && health.common_name === healthClient);
+  if (!health) return null;
+  if (health.email !== undefined) return asOwner(health);
+  return healthClient && health.common_name === healthClient ? { kind: 'health' } : null;
 }
