@@ -33,7 +33,7 @@ export interface NameRows {
 }
 
 const HEADLINE = 160, SUMMARY = 300;
-const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30, OUTLET_PLACES = 3;
+const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30, OUTLET_PLACES = 3, SAME_REPORT_DAYS = 45;
 const DAY = 86_400_000;
 const VIA: Record<string, string> = { alpaca: 'Alpaca', finnhub: 'Finnhub' };
 
@@ -125,9 +125,10 @@ function earningsItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
   const rows = newestFirst(known(n.earnings, asOf));
   const today = asOf.slice(0, 10);
   const items: Omit<FactItem, 'id'>[] = [];
-  // The newest fetch wins when a company moves its date; from one fetch, the nearest date.
+  // Rows are stored when they change, so the newest one wins when a company moves its date. A date well before it is
+  // another quarter's and comes first.
   const ahead = rows.filter(r => r.eps_actual === null && r.event_date >= today);
-  const next = ahead.filter(r => r.fetched_at === ahead[0]!.fetched_at).sort((a, b) => (a.event_date < b.event_date ? -1 : 1))[0];
+  const next = [...ahead].sort((a, b) => (a.event_date < b.event_date ? -1 : 1)).find(r => r.event_date === ahead[0]!.event_date || Date.parse(ahead[0]!.event_date) - Date.parse(r.event_date) > SAME_REPORT_DAYS * DAY);
   if (next) {
     // Dated when it was first seen, so a daily refetch of the same date leaves the sheet, and its hash, alone.
     const since = ahead.filter(r => r.event_date === next.event_date).at(-1)!;
