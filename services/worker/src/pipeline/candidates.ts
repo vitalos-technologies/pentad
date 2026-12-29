@@ -5,15 +5,13 @@ import { roseTooFast, shortlist, assess, type NameState } from '@pentad/core/can
 import { parseDecimal } from '@pentad/core/decimal';
 import { tradingRules } from '@pentad/core/rules';
 import type { Signal } from '@pentad/core/technicals';
-import type { Broker, BrokerOrder } from '../broker/broker.ts';
+import type { Broker } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
 import { closesOf } from './bars.ts';
+import { isProtectiveStop } from './state.ts';
 import { membersOf, sessionOf, type Run, type StepResult } from './run.ts';
 
 const RULES = tradingRules(config);
-
-/** A resting stop protects a position. Any other open order, one Pentad did not make included, keeps a name from a buy. */
-const isStop = (o: BrokerOrder): boolean => o.side === 'sell' && (o.type === 'stop' || o.type === 'stop_limit');
 
 interface VerdictRow { symbol: string; check_name: 'fundamentals' | 'sentiment' | 'technicals'; signal: Signal; score: number | null; bullish_pct: number | null; above_200d_pct: string | null }
 
@@ -29,7 +27,7 @@ const stored = async (db: D1Database, run: Run): Promise<boolean> => (await db.p
 
 async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<void> {
   const held = new Set((await broker.positions()).filter(p => p.qty !== 0n).map(p => p.symbol));
-  const waiting = new Set((await broker.openOrders()).filter(o => !isStop(o)).map(o => o.symbol));
+  const waiting = new Set((await broker.openOrders()).filter(o => !isProtectiveStop(o)).map(o => o.symbol));
   const pinned = new Set((await db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ?').bind(run.accountId).all<{ symbol: string }>()).results.map(r => r.symbol));
   const verdicts = new Map((await db.prepare('SELECT symbol, check_name, signal, score, bullish_pct, above_200d_pct FROM verdicts WHERE run_id = ?').bind(run.runId).all<VerdictRow>())
     .results.map(v => [`${v.symbol} ${v.check_name}`, v]));
