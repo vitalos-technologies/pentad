@@ -25,7 +25,8 @@ interface Stand { state: State; about?: string | null }
 interface Look { db: D1Database; accountId: string; now: string; before: ReadonlyMap<string, { state: State; about: string | null }> }
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
-const STARTED_BY = 10, ENDED_BY = 60, SILENT_MS = 5 * MINUTE, WATCH_LATE_MS = 15 * MINUTE;
+const STARTED_BY = 10, SILENT_MS = 5 * MINUTE, WATCH_LATE_MS = 15 * MINUTE;
+export const ENDED_BY = 60;
 /** The look at the whole journal comes once a day, so a second one that is missed shows. */
 const JOURNAL_LATE_MS = 26 * HOUR;
 /** One export a day, so this long without one is more than a night that was missed by an hour. */
@@ -41,7 +42,7 @@ const OPEN_DAYS = 3;
 const MARK = 'watchdog', CHECK = 'journal_check', LOCK = 'journal_lock';
 
 /** A clock time in London so many minutes after the run's start. */
-const after = (minutes: number): string => {
+export const after = (minutes: number): string => {
   const [h, m] = trading.run.RUN_TIME_LONDON.split(':').map(Number) as [number, number], at = h * 60 + m + minutes;
   return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
 };

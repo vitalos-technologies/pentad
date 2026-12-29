@@ -219,6 +219,9 @@ test('the first list stays out of force until it is let in by hand, and says who
   expect(first).toMatchObject({ outcome: 'refused', waits: { members: 6, first: true }, reason: 'the first list waits until it has been read' });
   expect(await rows()).toEqual([]);
   const said = leftOut(first.dropped.filter(d => d.reason !== NOT_LISTED));
+  // The kept list holds them too: the screen reads it from there, and would otherwise say that nobody was left out.
+  const list = first.outcome === 'refused' && await (await RAW.get(`lists/${first.waits!.name}.json`))!.json<{ dropped: typeof first.dropped }>();
+  expect(list && list.dropped).toEqual(first.dropped);
   expect(said).toEqual({ count: 1, words: 'no company record: SAP' }); // not GOOGL, below the largest, nor its second share class
   expect(await build(traded({}, records), '2026-12-29', undefined, three, { ...more, letIn: true })).toMatchObject({ outcome: 'saved', members: 6 });
   expect(await build(traded({}, records), '2026-12-29', undefined, three, { ...more, letIn: false })).toMatchObject({ outcome: 'saved' }); // the ones after it come by themselves
@@ -257,7 +260,7 @@ test('exactly the list that was read comes into force, whatever a later build wo
   const done = await enter(name, '2026-12-31');
   expect(done).toMatchObject({ outcome: 'saved', members: 6 });
   expect((await rows()).map(r => [r.symbol, r.valid_from])).toEqual(['MSFT', 'JPM', 'AAPL', 'TSM', 'ETH/USD', 'BTC/USD'].map(s => [s, '2026-12-31']));
-  expect(await enter(name, '2026-12-31')).toEqual(done);
+  expect(await enter(name, '2026-12-31')).toEqual({ ...done, added: 0 });
   expect(await rows()).toHaveLength(6);
   expect(await enter(other)).toEqual({ outcome: 'refused', reason: 'another list has come into force since: build again and read it' });
 });
