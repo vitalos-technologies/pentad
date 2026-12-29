@@ -11,7 +11,7 @@ import { keepWaiting, letIn } from '../src/run/let-in.ts';
 import { NOT_LISTED, buildUniverse, leftOut, type BuildDeps, type Built, type Do } from '../src/run/build-universe.ts';
 import seed from '../../../config/universe.seed.json';
 import trading from '../../../config/trading.json';
-import { rankedBy } from '../src/storage/universe.ts';
+import { rankedBy, saveUniverse } from '../src/storage/universe.ts';
 import { makeEnv } from './helpers.ts';
 
 const DB = bindings.DB, RAW = bindings.RAW;
@@ -260,10 +260,26 @@ test('exactly the list that was read comes into force, whatever a later build wo
   expect(await rows()).toHaveLength(6);
   expect(await enter(other)).toEqual({ outcome: 'refused', reason: 'another list has come into force since: build again and read it' });
 });
+test('of two words for two lists at the same moment one comes in, and the other is refused', async () => {
+  const one = await wait(), two = await wait(traded({}, { ...RECORDS, JPM: ['NY', 'NY', '6021', 13, 999] }));
+  const got = await Promise.all([enter(one), enter(two)]);
+  expect(got.map(g => g.outcome).sort()).toEqual(['refused', 'saved']);
+  const saved = got.find(g => g.outcome === 'saved') as { version: string };
+  expect((await rows()).map(r => [r.universe_version, r.valid_to])).toEqual(Array.from({ length: 6 }, () => [saved.version, null]));
+});
+test('a list that would replace another than the one it was made after changes nothing, asked in the batch itself', async () => {
+  await build(traded(), '2026-12-29', undefined, three, byTrade);
+  const before = await rows(), member = { symbol: 'ZZZ', name: 'Z', group: 'us' as const, sector: 'Other', country: 'US', exchange: 'NYSE', marketCapUsd: null, rank: 1, qtyStep: '1', priceStep: null, nameSource: 'alpaca' as const };
+  for (const after of [null, 'another']) await saveUniverse(DB, '2026-12-30', [member], '2026-12-30T00:00:00.000Z', 'dollars_traded', null, after);
+  expect(await rows()).toEqual(before);
+  await saveUniverse(DB, '2026-12-30', [member], '2026-12-30T00:00:00.000Z', 'dollars_traded', null, before[0]!.universe_version as string);
+  expect((await rows()).filter(r => r.valid_to === null).map(r => r.symbol)).toEqual(['ZZZ']);
+});
 test('a list that is not there, was changed, or is older than three days does not come in', async () => {
   const name = await wait(), key = `lists/${name}.json`, text = await (await RAW.get(key))!.text(), no = (reason: string): object => ({ outcome: 'refused', reason: `${reason}: build again and read it` });
   for (const bad of ['2026-12-29-0000000000000000', '../journal/x', '', name.slice(0, -1)]) expect(await enter(bad)).toEqual(no('there is no list of that name'));
   await RAW.put(key, text.replace('MSFT', 'EVIL')); expect(await enter(name)).toEqual(no('the list is not what it was when it was read'));
+  for (const broken of ['', text.slice(0, 200), 'no list']) { await RAW.put(key, broken); expect(await enter(name)).toEqual(no('the list is not what it was when it was read')); }
   await RAW.put(key, text); expect(await enter(name, '2027-01-02')).toEqual(no('the list is older than 3 days'));
   expect(await rows()).toEqual([]);
   expect((await enter(name, '2027-01-01')).outcome).toBe('saved');

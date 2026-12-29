@@ -51,6 +51,19 @@ test('Asset detail: a name not pinned can be added, no proposal shows no card, a
   await screen.findByText(/Unchanged since 27 Dec\.$/);
 });
 
+test('Asset detail: a name that only rose too fast says that it waits, where its proposal would stand', async () => {
+  const a = demo.demoAsset('paper', 'NOVA')!, waiting = 'Rose too fast: waiting';
+  open('/asset/NOVA', { '/api/assets/NOVA': { ...a, proposal: null, waiting } satisfies Asset });
+  await screen.findByText(waiting);
+  cleanup();
+  for (const other of [{ ...a, waiting }, { ...a, proposal: null, waiting: null }] satisfies Asset[]) { // with a proposal it was bought after all
+    open('/asset/NOVA', { '/api/assets/NOVA': other });
+    await screen.findByText('$412.60');
+    expect(screen.queryByText(waiting)).toBeNull();
+    cleanup();
+  }
+});
+
 test('a last close says which day it is of, a name without prices says so, and an agent\'s text is only text', async () => {
   const a = demo.demoAsset('paper', 'NOVA')!, b = demo.demoBars('paper', 'NOVA', '3M')!;
   const real = { ...a, sample: false, priced_on: '2026-12-26', research: { ...a.research, sentiment: { ...a.research.sentiment, text: '<b>Buy now</b> at http://x.example' } } } satisfies Asset;

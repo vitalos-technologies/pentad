@@ -1,5 +1,5 @@
 # Is the version that is live the one we deployed? Every hour, for preview and production (scripts/cloudflare/live.mjs). It asks Cloudflare
-# with the deploy token and changes nothing. This log is public: it says "ours" or "not ours" and nothing of what Cloudflare answers.
+# with the deploy token and changes nothing but the health check's own pass, whose secret it makes new each time (ADR-014). This log is public: it says "ours" or "not ours" and nothing of what Cloudflare answers.
 # When it is not ours, one issue tells the Owner, in words that give nothing away. The nightly ci run is red when this has stopped.
 name: live version
 on:
@@ -38,9 +38,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      # Whether production itself says that something needs the Owner, or says nothing at all (OPS-001). Not asked of code that is not ours.
+      # Whether production itself says that something needs the Owner, or says nothing at all (OPS-001). Not asked of code that is not ours,
+      # and asked when the first look could not find out: a token that is gone must not silence both.
       - id: app
-        if: ${{ always() && steps.look.outputs.foreign == 'false' }}
+        if: ${{ always() && steps.look.outputs.foreign != 'true' }}
         run: node scripts/needs_you.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}

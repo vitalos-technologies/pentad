@@ -150,7 +150,7 @@ test('the hourly look: on main, off the hour, never in the way of a deploy, and 
   // The key goes to these two steps and to no other; the second asks nothing of a version that is not ours.
   const keyed = job(LOOK, 'look').split(/\n {6}- /).filter(s => /secrets\./.test(s));
   assert.deepEqual(keyed.map(s => /\n +run: (.*)\n/.exec(s)[1]), ['node scripts/cloudflare/live.mjs look', 'node scripts/needs_you.mjs']);
-  assert.match(keyed[1], /if: \$\{\{ always\(\) && steps\.look\.outputs\.foreign == 'false' \}\}/);
+  assert.match(keyed[1], /if: \$\{\{ always\(\) && steps\.look\.outputs\.foreign != 'true' \}\}/);
   // What the public issue says is fixed here: nothing of what was found can get into it.
   assert.doesNotMatch(job(LOOK, 'issue').replace(/\n +(?:- )?if: .*/g, ''), /needs\.look|outputs\./);
   // Last in the quick checks: red there, it stops none of the night's other tests.
