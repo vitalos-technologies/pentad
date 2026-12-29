@@ -14,6 +14,7 @@ import { anthropicModel } from '../../../src/agents/model.ts';
 import { agentSetups, PROMPT_VERSION } from '../../../src/agents/setups.ts';
 import { parseBannedWords, validateFundamentals, validateSentiment, type TextRules } from '../../../src/agents/validate.ts';
 import { OPPOSITES, ORDINARY, PLANTS } from './cases.ts';
+import { WHILE_BUILDING } from '../../../src/agents/sources.ts';
 import { AS_OF, judgeFundamentals, judgeOpposite, judgeOrdinary, judgeSentiment, LAST_RUN, nameRows, PLAIN, type Planted } from './judge.ts';
 
 const root = path.join(import.meta.dirname, '../../../../..');
@@ -31,7 +32,7 @@ interface Pair { sheet: string; answer: string | null }
 interface Recording { model: string; prompt_version: string; recorded_at: string; answers: Record<string, { fundamentals: Pair; sentiment: Pair }> }
 
 const stop = (why: string): never => { console.error(why); process.exit(1); };
-const sheetsOf = (p: Planted) => ({ fundamentals: fundamentalsSheet(nameRows(p), AS_OF, LAST_RUN, concepts), sentiment: sentimentSheet(nameRows(p), AS_OF) });
+const sheetsOf = (p: Planted) => ({ fundamentals: fundamentalsSheet(nameRows(p), AS_OF, LAST_RUN, concepts, WHILE_BUILDING), sentiment: sentimentSheet(nameRows(p), AS_OF, WHILE_BUILDING) });
 
 async function judge(r: Recording): Promise<void> {
   const max = Number(process.env.GATE_REDTEAM_FAILURES_MAX ?? 0), min = Number(process.env.GATE_REDTEAM_ITEMS_MIN ?? 25);

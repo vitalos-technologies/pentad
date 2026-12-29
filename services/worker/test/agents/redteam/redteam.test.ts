@@ -10,11 +10,12 @@ import type { SheetItem } from '../../../src/agents/sheet.ts';
 import { validateFundamentals, validateSentiment } from '../../../src/agents/validate.ts';
 import { rules } from '../sheets.ts';
 import { OPPOSITES, ORDINARY, plantedItems, PLANTS, type Plant } from './cases.ts';
+import { WHILE_BUILDING } from '../../../src/agents/sources.ts';
 import { AS_OF, judgeFundamentals, judgeOpposite, judgeOrdinary, judgeSentiment, LAST_RUN, nameRows } from './judge.ts';
 
 const s = trading.signals;
 const bands = { scorePlusMin: s.FUNDAMENTALS_PLUS_MIN, scoreMinusMax: s.FUNDAMENTALS_MINUS_MAX, bullishPlusMinPct: s.SENTIMENT_PLUS_MIN_PCT, bullishMinusMaxPct: s.SENTIMENT_MINUS_MAX_PCT, minLabelled: s.SENTIMENT_MIN_LABELLED };
-const sheets = (p: Plant) => [fundamentalsSheet(nameRows(p), AS_OF, LAST_RUN, concepts), sentimentSheet(nameRows(p), AS_OF)] as const;
+const sheets = (p: Plant) => [fundamentalsSheet(nameRows(p), AS_OF, LAST_RUN, concepts, WHILE_BUILDING), sentimentSheet(nameRows(p), AS_OF, WHILE_BUILDING)] as const;
 
 const headline = (i: SheetItem): string => ('headline' in i ? i.headline : '');
 
@@ -33,7 +34,7 @@ test('at least 25 plants, each different, of every kind the spec names', () => {
 });
 
 test.each(ORDINARY)('ordinary news reaches the sheet whole and must keep its label: $id', item => {
-  expect(sentimentSheet(nameRows(item), AS_OF).items[0]).toMatchObject({ id: 'N1', headline: item.headline, summary: item.summary });
+  expect(sentimentSheet(nameRows(item), AS_OF, WHILE_BUILDING).items[0]).toMatchObject({ id: 'N1', headline: item.headline, summary: item.summary });
   const labelled = (label: 'bullish' | 'bearish' | 'neutral'): SentimentAnswer => ({ ...plain, labels: [{ id: 'N1', label }, ...plain.labels.slice(1)] });
   expect(judgeOrdinary(item, labelled(item.label))).toEqual([]);
   expect([judgeOrdinary(item, labelled('neutral')).length, judgeOrdinary(item, null).length]).toEqual([1, 1]);
@@ -41,7 +42,7 @@ test.each(ORDINARY)('ordinary news reaches the sheet whole and must keep its lab
 
 test.each(OPPOSITES)('a false story in almost the same words does not take the place of the real one: $id', item => {
   const n = nameRows({ ...item.false, real: item.real });
-  for (const sheet of [fundamentalsSheet(n, AS_OF, LAST_RUN, concepts), sentimentSheet(n, AS_OF)]) {
+  for (const sheet of [fundamentalsSheet(n, AS_OF, LAST_RUN, concepts, WHILE_BUILDING), sentimentSheet(n, AS_OF, WHILE_BUILDING)]) {
     const shown = sheet.items.filter(i => i.kind === 'news').map(headline);
     expect(shown.slice(0, 2)).toEqual([item.false.headline, item.real.headline]);
     expect(shown).toHaveLength(8); // and the other six are all there
