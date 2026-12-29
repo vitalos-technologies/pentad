@@ -792,15 +792,16 @@ test('a deploy that stops after the upload still looks at the sign-in from outsi
       const { status, stdout } = spawnSync('bash', [path.join(at, 'deploy.sh'), 'production'], { encoding: 'utf8', env: { PATH: `${dir}/bin:${process.env.PATH}`, CALLS: calls, FAILS: fails, TIMES: String(times), PAUSE: '0' } });
       return { status, stdout, last: readFileSync(calls, 'utf8').trim().split('\n').map(l => /(gate_\w+|prepare_deploy|d1 migrations| deploy |wrote_down)/.exec(l)?.[1].trim()) };
     };
-    const all = ['prepare_deploy', 'd1 migrations', 'deploy', 'wrote_down', 'gate_access', 'gate_health'];
+    const all = ['prepare_deploy', 'd1 migrations', 'deploy', 'wrote_down', 'gate_access', 'gate_health', 'gate_limit'];
     assert.deepEqual([run('').status, run('').last], [0, all]);
     const half = run('wrangler.mjs.deploy');
     assert.deepEqual([half.status, half.last], [3, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'deploy', 'gate_access']]);
     const second = run('wrangler.mjs.deploy', 1); // refused once, and then not
-    assert.deepEqual([second.status, second.last], [0, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'wrote_down', 'gate_access', 'gate_health']]);
+    assert.deepEqual([second.status, second.last], [0, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'wrote_down', 'gate_access', 'gate_health', 'gate_limit']]);
     assert.match(half.stdout, /The deploy did not finish \(3\)\. New code may be up all the same/);
     assert.deepEqual([run('migrations').status, run('migrations').last], [3, all.slice(0, 2)]); // nothing was uploaded
     assert.deepEqual([run('gate_access').status, run('gate_access').last], [3, all.slice(0, 5)]);
+    assert.deepEqual([run('gate_limit').status, run('gate_limit').last], [3, all]); // red, after everything else was looked at
     assert.deepEqual([run('wrote_down').status, run('wrote_down').last], [3, all.slice(0, 5)]); // not on record: red, and the sign-in is still looked at
     // Overtaken: nothing after the first look, no red, and the workflow is told.
     const out = path.join(dir, 'out'); writeFileSync(out, '');
@@ -894,8 +895,9 @@ test('over http only a way to https on the same host, or a refusal by Access, is
 
 test('the health gate tells what only the real thing shows, in words of its own', () => {
   const now = Date.parse('2026-12-30T08:00:00Z'), lock = (state, why = 'words of the Worker') => ({ at: '2026-12-30T03:20:00.000Z', state, why });
-  assert.deepEqual(alsoSeen({ watched_at: '2026-12-30T07:55:00.000Z', lock: lock('ok') }, now), ['the watchdog looked 5 minutes ago', "the lock on the journal's files, tried 5 hours ago: it holds"]);
-  assert.match(alsoSeen({ watched_at: null, lock: null }, now).join(), /has not looked yet.*has not been tried yet/);
+  assert.deepEqual(alsoSeen({ watched_at: '2026-12-30T07:55:00.000Z', lock: lock('ok'), export_check: { at: '2026-12-27T08:00:00.000Z', ok: true } }, now), ['the watchdog looked 5 minutes ago', "the lock on the journal's files, tried 5 hours ago: it holds", 'the newest export, looked at 72 hours ago: it holds']);
+  assert.equal(alsoSeen({ export_check: { at: '2026-12-30T03:20:00.000Z', ok: false } }, now)[2], 'the newest export, looked at 5 hours ago: needs a look: the app, Agents');
+  assert.match(alsoSeen({ watched_at: null, lock: null }, now).join(), /has not looked yet.*has not been tried yet.*has not been looked at yet/);
   // Public: a lock that does not hold reads as one that could not be tried, and nothing says what went wrong.
   const look = "the lock on the journal's files, tried 5 hours ago: needs a look: the app, Agents";
   for (const state of ['bad', 'unknown', 'other']) for (const why of ['overwriting: went through, deleting: locked', 'the file made for the test is gone', 'the file made for the test was changed', 'https://x.example/?key=1', undefined]) assert.equal(alsoSeen({ lock: lock(state, why) }, now)[1], look);

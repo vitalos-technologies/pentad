@@ -123,6 +123,12 @@ test('Market news: taps, lists and ages', async () => {
   await screen.findByText('Meridian adds two cloud regions');
   expect([href(/as revenue climbs/), href(/Used by Fundamentals/), href(/Meridian adds/), href(/Market calendar/)]).toEqual(['/asset/NOVA', '/runs/latest', '/portfolio/MERI', '/calendar']);
   expect(link(/Meridian adds/).textContent).toContain('MERI · 3h');
+  // Every story, the first and the latest, has its name, its age and a picture (APP-108).
+  const stories = [...document.querySelectorAll('.feature, .latest > *')];
+  expect(stories).toHaveLength(1 + demo.demoNews('paper', 'watchlist').latest.length);
+  for (const s of stories) { expect(s.textContent).toMatch(/^[\s\S]*[A-Z]{3,5}\s*·[\s\S]*\d+[mhd]/); expect(s.querySelector('.picture')).not.toBeNull(); }
+  tap('Markets');
+  await vi.waitFor(() => expect(asked.at(-1)).toBe('/api/news?tab=markets'));
   tap('Saved');
   await screen.findByText('Nothing saved yet. The bookmark on a story keeps it here.');
   expect(asked.at(-1)).toBe('/api/news?tab=saved');
@@ -216,9 +222,13 @@ test('Notifications: each row opens what it is about, grouped by London day, and
   expect([/Proposal ready/, /Research complete/, /NOVA crossed/, /KITE order filled/, /ORBT proposal blocked/, 'Alert settings'].map(href)).toEqual(['/proposals', '/runs/latest', '/asset/NOVA', '/orders', '/proposals/prop_demo_orbt/risk', '/agents']);
   has('Today', 'Earlier', '19:16', '23 Dec', 'Buy NOVA · 4% of portfolio');
   expect(screen.getAllByRole('img', { name: 'Unread' })).toHaveLength(2);
-  tap('Alerts');
-  expect([...document.querySelectorAll('.nt-title')].map(e => e.textContent)).toEqual(['NOVA crossed $410']);
+  for (const [chip, titles] of [['Trades', ['Proposal ready', 'KITE order filled', 'ORBT proposal blocked']], ['Research', ['Research complete']], ['Alerts', ['NOVA crossed $410']]] as const) {
+    tap(chip);
+    expect([...document.querySelectorAll('.nt-title')].map(e => e.textContent), chip).toEqual(titles);
+  }
   expect(screen.queryByText('Earlier')).toBeNull();
+  tap('All');
+  expect(document.querySelectorAll('.nt-title')).toHaveLength(5);
 });
 
 test('Notifications: a day is London\'s, not UTC\'s', async () => {

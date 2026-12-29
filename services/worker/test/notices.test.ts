@@ -58,6 +58,12 @@ test('the kind comes from the headline; a filing is a filing; the source is cred
   expect(JSON.stringify(all)).not.toMatch(/Its summary|pictures\.example|A Writer/);
 });
 
+test('a picture is named by its story and only when it is on the news provider\u2019s own host', async () => {
+  await name('AAA', 'Alpha Inc.'); await pin('AAA');
+  await addNews(DB, [story('1', { imageUrl: 'https://cdn.benzinga.com/a.jpg' }), story('2'), story('3', { imageUrl: null })]);
+  const { feature, latest } = await readNews({ DB, RAW }, account, 'markets', NOW), all = [feature!, ...latest];
+  expect(all.map(i => [i.headline, i.image])).toEqual([['Story 3', null], ['Story 2', null], ['Story 1', `/api/pictures/${all[2]!.id}`]]);
+});
 test('a story of an outlet that calls itself one of our sources, or us, is not shown, on no tab', async () => {
   await name('AAA', 'Alpha Inc.'); await pin('AAA');
   await addNews(DB, [story('1', { source: 'Pentad' }), story('2', { source: 'SEC' }), story('3', { source: 'Alpaca Headlines' }), story('4')]);

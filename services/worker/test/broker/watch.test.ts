@@ -9,6 +9,7 @@ import { expireProposals } from '../../src/broker/ledger.ts';
 import { timeline } from '../../src/broker/timeline.ts';
 import { readGateState } from '../../src/broker/state.ts';
 import { lossCheck } from '../../src/broker/value.ts';
+import { minute } from '../../src/broker/round.ts';
 import { cancel, tick } from '../../src/broker/watch.ts';
 import { orderChanges } from '../../src/routes/order-changes.ts';
 import { EVENING, MORNING, all, bench, pid, quoted, type Bench, type Proposed, confirm } from './bench.ts';
@@ -237,6 +238,83 @@ test('BRK-015: a coin buy that has not filled is cancelled when the next evening
   expect([(await states(order)).at(-1), await closed(id), await notices(b)]).toMatchObject(['cancelled:0', [{ note: 'not filled' }], [{ body: 'The limit was not reached' }]]);
 });
 
+/** Round by round, as the cron does it, at these times. */
+const rounds = async (b: Bench, ...times: string[]): Promise<void> => { for (const at of times) for (let i = 0; i < 2; i++) { b.clock.now = at; expect(await minute(b.desk, b.account), at).toMatch(/good|nothing to do/); } };
+/** A holiday and a weekend, then a half day. */
+const BREAK: Partial<FakeMarket> = {
+  sessions: [{ open: '2026-12-31T14:30:00Z', close: '2026-12-31T21:00:00Z' }, { open: '2027-01-04T14:30:00Z', close: '2027-01-04T18:00:00Z' }, { open: '2027-01-05T14:30:00Z', close: '2027-01-05T21:00:00Z' }],
+  prices: { NOVA: [{ at: '2026-12-31T20:59:00Z', price: d('412.6') }], 'COIN/USD': [{ at: '2026-12-31T21:44:00Z', price: d('183.5') }] },
+};
+const EVE = '2026-12-31T21:50:00Z', madeAt = '2026-12-31T21:16:00Z';
+/** New Year's Eve, a Thursday: no session before Monday. */
+const beforeTheBreak = async (over: Partial<FakeMarket> = {}): Promise<Bench> => {
+  const b = await bench(EVE, { ...BREAK, ...over });
+  b.desk.prices = { latest: async names => new Map(names.map(s => [s, { price: s === 'NOVA' ? d('412.6') : d('183.5'), at: s === 'NOVA' ? '2026-12-31T20:59:00Z' : b.clock.now }])) };
+  await b.insert('equity_snapshots', { id: `eve-${b.account}`, account_id: b.account, taken_at: '2026-12-31T21:00:00Z', session_date: '2026-12-31', reason: 'close', value_cents: 10_000_000, cash_cents: 10_000_000, invested_cents: 0, positions_json: '[]', created_at: '2026-12-31T21:00:30Z' });
+  return b;
+};
+const RUNS = ['2027-01-01T21:15:00Z', '2027-01-02T21:15:00Z', '2027-01-03T21:15:00Z'];
+
+test('BRK-013: a share buy confirmed before a holiday and a weekend waits for the next session, through every evening run, and keeps its cash and its name', async () => {
+  const b = await beforeTheBreak({ prices: { ...BREAK.prices, NOVA: [{ at: '2026-12-31T20:59:00Z', price: d('412.6') }, { at: '2027-01-04T14:30:00Z', price: d('413') }] } }), { id, order } = await ordered(b, { madeAt });
+  // No round took tonight's close, so the evening run did, after the order was sent: that is not the close of the order's session.
+  await b.insert('equity_snapshots', { id: `${b.account}:close:2026-12-31`, account_id: b.account, taken_at: '2026-12-31T21:55:00Z', session_date: '2026-12-31', reason: 'close', value_cents: 10_000_000, cash_cents: 10_000_000, invested_cents: 0, positions_json: '[]', created_at: '2026-12-31T21:55:00Z' });
+  for (const at of RUNS) {
+    await rounds(b, at);
+    expect([(await states(order)).at(-1), await closed(id), await notices(b)], at).toEqual(['accepted:0', [], []]);
+    expect(await readGateState(b.desk, b.account), at).toMatchObject({ busySymbols: new Set(['NOVA']), reservedCents: 409_653n });
+  }
+  await rounds(b, '2027-01-04T14:30:00Z');
+  expect([(await states(order)).at(-1), await notices(b), (await b.broker.openOrders()).map(o => o.type)]).toMatchObject(['filled:9.895', [{ title: 'NOVA order filled' }], ['stop']]);
+});
+
+test('BRK-013: not reached, it ends at the close of its session, an early one here, and the Owner reads why', async () => {
+  const b = await beforeTheBreak({ prices: { NOVA: [{ at: '2026-12-31T20:59:00Z', price: d('412.6') }, { at: '2027-01-04T14:30:00Z', price: d('430') }] } }), { id, order } = await ordered(b, { madeAt });
+  await rounds(b, ...RUNS, '2027-01-04T14:30:00Z', '2027-01-04T17:59:00Z');
+  expect([(await states(order)).at(-1), await notices(b)]).toEqual(['accepted:0', []]);
+  await rounds(b, '2027-01-04T18:00:00Z');
+  expect([await states(order), await closed(id), await notices(b)]).toMatchObject([['created', 'accepted:0', 'expired:0'], [{ note: 'not filled' }], [{ title: 'NOVA order not filled', body: 'The limit was not reached' }]]);
+});
+
+test('BRK-015: a coin buy of the same evening ends at the next one, and a share buy that never reached the broker does too', async () => {
+  const b = await beforeTheBreak({ prices: { ...BREAK.prices, 'COIN/USD': [{ at: '2026-12-31T21:44:00Z', price: d('186') }] } }), coin = await ordered(b, { ...COIN, madeAt });
+  b.broker.misbehave('placeOrder', 'lost_request');
+  const share = await ordered(b, { madeAt });
+  await rounds(b, '2026-12-31T21:52:00Z', '2027-01-01T21:14:00Z');
+  expect([(await states(coin.order)).at(-1), (await states(share.order)).at(-1)]).toEqual(['accepted:0', 'not_sent']);
+  await rounds(b, RUNS[0]!);
+  expect([(await states(coin.order)).at(-1), (await states(share.order)).at(-1)]).toEqual(['cancelled:0', 'cancelled:0']);
+  expect((await notices(b)).slice(1)).toMatchObject([{ title: 'COIN/USD order not filled', body: 'The limit was not reached' }, { title: 'NOVA order not filled', body: 'Cancelled: not sent in time' }]);
+  expect(await readGateState(b.desk, b.account)).toMatchObject({ busySymbols: new Set(), reservedCents: 0n });
+});
+
+test('BRK-013: a share order that Alpaca still has open an hour after the close is cancelled, and the Owner is told once if it stays', async () => {
+  for (const stays of [false, true]) {
+    const b = await beforeTheBreak(), { order } = await ordered(b, { madeAt }), get = b.broker.getOrder.bind(b.broker);
+    let gone = false;
+    const shown = (await get(((await b.broker.openOrders())[0]!).clientOrderId))!;
+    b.broker.getOrder = async id => (id === shown.clientOrderId ? { ...shown, status: gone ? 'cancelled' : 'accepted' } : get(id));
+    b.broker.openOrders = () => Promise.resolve(gone ? [] : [shown]);
+    const cancels = vi.spyOn(b.broker, 'cancelOrder').mockImplementation(() => { gone = !stays; return Promise.resolve(); });
+    await rounds(b, '2027-01-04T14:30:00Z', '2027-01-04T18:00:00Z', '2027-01-04T18:59:00Z');
+    expect([cancels.mock.calls.length, await notices(b)], String(stays)).toEqual([0, []]);
+    await rounds(b, '2027-01-04T19:00:00Z', '2027-01-04T19:01:00Z');
+    expect([(await states(order)).at(-1), await notices(b)], String(stays)).toMatchObject(stays
+      ? ['accepted:0', [{ title: 'NOVA order is still open', body: "Its day is over, but Alpaca has not closed it. Cancel it in Alpaca's own app.", link: `/orders/${order}` }]]
+      : ['cancelled:0', [{ title: 'NOVA order not filled', body: 'The limit was not reached' }]]);
+  }
+});
+
+test('RSK-033: a loss on the day a share split and the paper account did not follow: the limit holds as ever, and the notice says why', async () => {
+  for (const [day, body] of [['2026-12-29', 'The daily loss limit was reached. NOVA split today and your paper account did not follow, which is probably why. You can still sell.'], ['2026-12-28', 'The daily loss limit was reached. You can still sell.']] as const) {
+    const b = await bench(EVENING, { cashCents: 9_800_000n });
+    await b.insert('notifications', { id: pid(), account_id: b.account, kind: 'safety', category: 'trades', title: 'x', body: 'x', symbol: 'NOVA', link: '/portfolio', dedupe_key: `${b.account}:split-price:NOVA:${day}`, created_at: EVENING });
+    expect(await lossCheck(b.desk, b.account)).toBe(true);
+    expect((await notices(b)).at(-1), day).toMatchObject({ title: 'Buys stopped', body });
+    expect(await all('SELECT value_cents FROM loss_days WHERE account_id = ?', b.account)).toEqual([{ value_cents: 9_800_000 }]);
+  }
+});
+
 test('a loss of 2%: written down once, open buys cancelled, waiting buys expired, sells left alone, the switch still off', async () => {
   const b = await bench(EVENING, { cashCents: 9_800_000n }); // 100,000.00 at the last close: exactly 2%
   await b.insert('proposal_events', { id: pid(), proposal_id: 'none', status: 'approved', created_at: EVENING });
@@ -248,7 +326,7 @@ test('a loss of 2%: written down once, open buys cancelled, waiting buys expired
   expect(await lossCheck(b.desk, b.account)).toBe(true);
   expect(await all('SELECT london_date, baseline_cents, net_flows_cents, value_cents FROM loss_days WHERE account_id = ?', b.account)).toEqual([{ london_date: '2026-12-29', baseline_cents: 10_000_000, net_flows_cents: 0, value_cents: 9_800_000 }]);
   expect(await all("SELECT proposal_id, note FROM proposal_events WHERE status = 'expired' AND proposal_id IN (?, ?)", buy, sell)).toEqual([{ proposal_id: buy, note: 'the daily loss limit was reached' }]);
-  expect(await notices(b)).toMatchObject([{ title: 'Buys stopped' }]);
+  expect(await notices(b)).toMatchObject([{ title: 'Buys stopped', body: 'The daily loss limit was reached. You can still sell.' }]);
   expect(await all('SELECT 1 FROM switch_events WHERE account_id = ?', b.account)).toEqual([]);
 });
 

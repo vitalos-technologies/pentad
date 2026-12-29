@@ -101,6 +101,8 @@ export const Health = z.strictObject({
   providers: z.record(z.string(), time.nullable()),
   /** When the round over the orders last went well, or null when it never has: before a broker is connected (docs/45-broker-spec.md section 3). */
   last_round_at: time.nullable(),
+  /** How the broker's account answers now, never a figure of it (BRK-003). `wrong_kind`: not the kind that `mode` says. Null while no broker is connected. */
+  broker_account: z.enum(['ok', 'wrong_kind', 'keys_refused', 'blocked', 'not_safe', 'no_answer']).nullable(),
   /** How each thing that is watched stands and since when, by the last look (OPS-002). Empty before the first one, and on sample data but for the round. */
   signals: z.partialRecord(z.enum(WATCHED), z.strictObject({ state: z.enum(['ok', 'bad', 'off', 'unknown']), since: time })),
   /** The last look itself, and the last one at the whole journal: counts only. */
@@ -108,6 +110,8 @@ export const Health = z.strictObject({
   journal: z.strictObject({ at: time, manifests: z.int(), rows: z.int(), faults: z.int() }).nullable(),
   /** Last night's try at the lock on the journal's files in R2, and what came of it in words of our own. */
   lock: z.strictObject({ at: time, state: z.enum(['ok', 'bad', 'unknown']), why: z.string() }).nullable(),
+  /** The last weekly look at the newest export: whether it is whole and its journal rows fit their manifests (OPS-010). */
+  export_check: z.strictObject({ at: time, ok: z.boolean() }).nullable(),
   /** The last ten evenings that had a run, newest first: when it began, when it ended or null, and how (OPS-030). */
   evenings: z.array(z.strictObject({ date: z.iso.date(), began: time, ended: time.nullable(), status: z.enum(['running', 'complete', 'degraded', 'failed']) })),
   /** What the Owner should know and no deploy waits for: a safety notice that has reached no phone (ALR-009). */
