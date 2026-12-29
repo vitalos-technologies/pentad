@@ -7,7 +7,7 @@ import { Confirm, Reason, onEnter } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Chevron, Chips, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { Link } from '../router.tsx';
+import { Link, useKept } from '../router.tsx';
 import { apiPath, orderPath, positionPath } from '../routes.ts';
 import { isPart, orderQty, orderState, TYPES, what } from '../words.ts';
 
@@ -59,11 +59,11 @@ const Asked = ({ q, asOf, stopped, offline }: { q: Question; asOf: string; stopp
 };
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const [q, search] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
-  const [state, showState] = useState<State>('All');
-  const [more, showMore] = useState(false);
-  const [side, showSide] = useState<keyof typeof SIDES>('Buys and sells');
-  const [dates, showDates] = useState<keyof typeof DATES>('Any date');
+  const [q, search] = useKept('q', new URLSearchParams(window.location.search).get('q') ?? '');
+  const [state, showState] = useKept<State>('state', 'All');
+  const [more, showMore] = useKept('more', false);
+  const [side, showSide] = useKept<keyof typeof SIDES>('side', 'Buys and sells');
+  const [dates, showDates] = useKept<keyof typeof DATES>('dates', 'Any date');
   const since = DATES[dates] === null ? 0 : Date.parse(data.as_of) - DATES[dates] * 86_400_000;
   const days = new Map<string, Order[]>();
   for (const o of data.orders) {

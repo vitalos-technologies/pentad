@@ -1,4 +1,4 @@
-/* global Event, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
+/* global Event, history, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import nodeTest, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -239,6 +239,50 @@ test("the keyboard's own key: it closes over a search, and under a passkey's nam
   await name.press('Enter');
   await page.getByText('Asked.').waitFor();
   assert.deepEqual(asked, ['POST']);
+  await context.close();
+});
+
+test('what was searched and chosen is there when he comes back, and a screen opened anew begins as it is drawn', async () => {
+  const { context, page, see, path } = await inHand(), box = page.getByRole('searchbox'), on = name => page.getByRole('button', { name, exact: true }).and(page.locator('[aria-pressed=true]')).waitFor();
+  await page.goto(`${app.base}/discover`);
+  await box.fill('nov');
+  await page.getByRole('button', { name: 'US stocks', exact: true }).click();
+  await page.locator('a[href="/asset/NOVA"]').first().click();
+  await see('Research');
+  await page.goBack();
+  await on('US stocks');
+  assert.deepEqual([await box.inputValue(), await page.locator('a[href^="/asset/"]').count()], ['nov', 1]);
+  await page.reload();
+  await on('US stocks');
+  await page.goto(`${app.base}/orders`);
+  await box.fill('NOVA');
+  await page.getByRole('button', { name: 'Pending', exact: true }).click();
+  await page.locator('a[href^="/orders/"]').first().click();
+  await page.locator('a.back').waitFor();
+  await page.goBack();
+  await on('Pending');
+  assert.deepEqual([await path(), await box.inputValue()], ['/orders', 'NOVA']);
+  await page.goto(`${app.base}/news`);
+  await page.getByRole('button', { name: 'Markets', exact: true }).click();
+  await on('Markets');
+  await page.locator('a[href="/calendar"]').click();
+  await see('Calendar');
+  await page.locator('a.back').click(); // the way back at the top is the same step
+  await on('Markets');
+  // By a link it is another visit.
+  await page.locator('.nav a').first().click();
+  await see('$102,420');
+  await page.goto(`${app.base}/orders`);
+  await on('All');
+  assert.equal(await box.inputValue(), '');
+  await context.close();
+});
+
+test('the eye that hides the amounts has its whole 44 by 44 px under the thumb', async () => {
+  const { context, page } = await inHand();
+  await page.goto(app.base);
+  const eye = page.getByRole('button', { name: 'Hide amounts' });
+  assert.deepEqual(await eye.evaluate(e => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [[0, -21], [0, 21], [-21, 0], [21, 0]].map(([a, b]) => e.contains(document.elementFromPoint(x + a, y + b))); }), [true, true, true, true]);
   await context.close();
 });
 
@@ -605,7 +649,9 @@ for (const s of SCREENS) test(`no dead control: every button of ${s.id} does som
   let body = null;
   await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
   // Everything the page asks for by itself has come and is drawn, so that what happens next is the button's doing.
+  // Opened anew: the same address again would keep what the button before had chosen.
   const start = async () => {
+    await page.evaluate(() => history.replaceState(null, ''));
     await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/passkeys')), page.goto(app.base + s.path)]);
     await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
     await page.evaluate(() => new Promise(done => { setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 30); }));

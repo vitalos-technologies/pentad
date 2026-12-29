@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { Calendar as Data, CalendarEvent } from '@pentad/shared/schemas';
 import { ukClock, ukDay, ukLongDay } from '@pentad/core/format';
 import { Reason } from '../components/action.tsx';
@@ -6,7 +5,7 @@ import { Icon } from '../components/icon.tsx';
 import { ArrowButton, Chips, Heading, Logo, Pick, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useMarks } from '../marks.ts';
-import { Link } from '../router.tsx';
+import { Link, useKept } from '../router.tsx';
 import { apiPath, namePath } from '../routes.ts';
 
 const FILTERS = { 'All events': null, Earnings: 'earnings', Economy: 'economy' } as const;
@@ -30,8 +29,8 @@ const Event = ({ e, on, turn, off }: { e: CalendarEvent; on: boolean; turn: () =
 };
 
 const Ready = ({ data, offline, onWeek }: { data: Data; offline: boolean; onWeek: (day: string) => void }) => {
-  const [chosen, choose] = useState<string | null>(null);
-  const [filter, showFilter] = useState<keyof typeof FILTERS>('All events');
+  const [chosen, choose] = useKept<string | null>('day', null);
+  const [filter, showFilter] = useKept<keyof typeof FILTERS>('filter', 'All events');
   const marks = useMarks(data.as_of, id => apiPath('reminders', id));
   const days = data.days.map(d => ({ ...d, events: d.events.filter(e => !FILTERS[filter] || e.kind === FILTERS[filter]) }));
   const day = days.some(d => d.date === chosen) ? chosen! : data.selected;
@@ -66,7 +65,7 @@ const Ready = ({ data, offline, onWeek }: { data: Data; offline: boolean; onWeek
 };
 
 export const Calendar = () => {
-  const [week, show] = useState<string | null>(null);
+  const [week, show] = useKept<string | null>('week', null);
   return (
     <Screen<Data> id="08-calendar" path={`/api/calendar${week ? `?week=${week}` : ''}`} back={{ label: 'Market news', to: '/news' }} title={{ text: 'Calendar' }} loading={<Skeleton blocks={[[34, 8], [44, 9], [32, 12], [22, 13], [137, 7], [22, 13], [92, 7], [57, 16]]} />}
       without={week && <button type="button" className="btn outline block" onClick={() => show(null)}>This week</button>}>

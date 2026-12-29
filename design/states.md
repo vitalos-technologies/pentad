@@ -30,6 +30,12 @@ switch stays off and the reason stands under it: notifications are off for Penta
 an iPhone: add Pentad to the Home Screen first), or "Pentad cannot send notifications yet." When alerts are on and this phone does
 not get them, the row below says "This phone does not get them yet." with "Turn on here". None of this shows on the sample.
 
+## Coming back to a screen
+
+A search, a filter, a tab, a range and the chosen day are still there when the Owner comes back to a screen with the phone's back or
+the back link, or loads it again. Opened anew, by a link or the bottom bar, a screen begins as it is drawn. They are kept in the
+app's window only.
+
 ## Run states (Today, Menu, Daily run)
 
 | State | Today's run row | Daily run card | Menu |

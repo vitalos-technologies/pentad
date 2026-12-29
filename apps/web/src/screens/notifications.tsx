@@ -8,7 +8,7 @@ import { Devices } from '../components/devices.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { Chips, Heading, LinkRow, Logo, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { Link } from '../router.tsx';
+import { Link, useKept } from '../router.tsx';
 
 const FILTERS = { All: null, Trades: 'trades', Research: 'research', Alerts: 'alerts' } as const;
 const TILES: Record<Notification['kind'], readonly [IconName, 'olive' | 'green' | 'purple' | 'red']> = {
@@ -26,7 +26,7 @@ const Row = ({ n, when, unread }: { n: Notification; when: string; unread: boole
 );
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const [filter, show] = useState<keyof typeof FILTERS>('All');
+  const [filter, show] = useKept<keyof typeof FILTERS>('filter', 'All');
   const [readAt, setRead] = useState<string | null>(null);
   const { change, busy, problem } = useChange(useCallback(() => { setRead(data.as_of); refresh(); }, [data.as_of]));
   const allRead = readAt === data.as_of;
