@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:11Z
+updated: 2026-12-29T07:16Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -37,3 +37,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 06:57Z: PR 23 merged. PR 3 (client, meter, fake) opens with pt04's four small P2s
 - 2026-12-29 07:04Z: PR 28: pt09's points: the cap is held in the database (migration 0005), unusable counts, fixed API address
 - 2026-12-29 07:11Z: PR 28 merged; PR 4 (prompts v1) opens
+- 2026-12-29 07:16Z: PR 34: the prompts treat news as claims (pt09)
