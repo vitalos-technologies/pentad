@@ -74,3 +74,8 @@ test('with half of Alpaca\u2019s day or a third of its minute used, by any call,
   await DB.prepare("DELETE FROM raw_fetches WHERE id = 'u0'").run();
   expect([await screen(), asked.length]).toEqual(['110', 1]);
 });
+test('nobody is asked about a name Pentad does not cover', async () => {
+  const asked = alpaca(110);
+  for (const path of ['/api/assets/NOPE', '/api/assets/NOPE/bars']) expect((await ask(path, { env })).status).toBe(404);
+  expect(asked).toEqual([]);
+});

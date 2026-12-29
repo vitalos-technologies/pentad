@@ -46,6 +46,9 @@ async function historyOf(db: D1Database, symbol: string, now: string): Promise<H
   };
 }
 
+/** Alpaca is asked only for a name Pentad covers: `reads` finds it first. */
+const newestIfCovered = async (c: C<string>, reads: Promise<D1Result[]>, symbol: string): ReturnType<typeof newestOf> => newestOf(c.env, (await reads)[0]?.results.length ? [symbol] : []);
+
 interface Waiting { side: 'buy' | 'sell'; weight: number | null; status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string }
 
 /** Screen 09. */
@@ -60,7 +63,8 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
     db.prepare(`SELECT ineligible_reason AS reason FROM candidates WHERE symbol = ?2 AND ineligible_reason = ?3 AND run_id = ${LATEST}`).bind(account, symbol, ROSE_TOO_FAST),
     ...verdictReads(db, account, symbol),
   ];
-  const [[row, any, pin, call, waiting, chased, made, asked], history, newest, credit] = await Promise.all([db.batch([nameRow(db, symbol), anyName(db), ...mine]), historyOf(db, symbol, now), newestOf(c.env, [symbol]), coinCredit(c.env, [symbol], now)]);
+  const reads = db.batch([nameRow(db, symbol), anyName(db), ...mine]);
+  const [[row, any, pin, call, waiting, chased, made, asked], history, newest, credit] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol), coinCredit(c.env, [symbol], now)]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const last = call?.results[0] as { action: Action; run: string } | undefined, p = waiting?.results[0] as Waiting | undefined;
@@ -83,7 +87,8 @@ export async function bars(c: C<'/api/assets/:symbol/bars'>): Promise<Response> 
   const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, symbol = c.req.param('symbol');
   if (DATA_SOURCE === 'demo') { const found = demoBars(mode, symbol, range.data); return found ? c.json(found) : notCovered(c); }
   const now = new Date().toISOString();
-  const [[row, any], history, newest] = await Promise.all([db.batch([nameRow(db, symbol), anyName(db)]), historyOf(db, symbol, now), newestOf(c.env, [symbol])]);
+  const reads = db.batch([nameRow(db, symbol), anyName(db)]);
+  const [[row, any], history, newest] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol)]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const t = technicals(history.closes, WEEK_CLOSES[symbol.includes('/') ? 'crypto' : 'us_equity']), from = within(history.days, range.data);

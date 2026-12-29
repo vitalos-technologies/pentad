@@ -22,16 +22,17 @@ export function healthProblems(body, { migration, build }) {
 }
 
 /**
- * What only the real thing can show, told and not judged: whether the five-minute cron runs, and that last night's try at the lock was
- * made. This log is public (ADR-013), so anything but "it holds" reads the same here, with R2's number for an answer nobody knows. The
+ * What only the real thing can show, told and not judged: whether the five-minute cron runs, that last night's try at the lock was made,
+ * and the weekly look at the newest export. This log is public (ADR-013), so anything but "it holds" reads the same here, with R2's number for an answer nobody knows. The
  * Owner has the real words in the app and on the phone.
  */
 export function alsoSeen(body, now) {
   const ago = at => { const m = Math.round((now - Date.parse(at)) / 60_000); return m < 120 ? `${m} minutes ago` : `${Math.round(m / 60)} hours ago`; };
-  const { watched_at: watched, lock } = body, numbers = [...new Set(String(lock?.why ?? '').match(/\(\d{4,6}\)/g))].join(' ');
+  const { watched_at: watched, lock, export_check: copy } = body, numbers = [...new Set(String(lock?.why ?? '').match(/\(\d{4,6}\)/g))].join(' ');
   return [
     watched ? `the watchdog looked ${ago(watched)}` : 'the watchdog has not looked yet',
     lock ? `the lock on the journal's files, tried ${ago(lock.at)}: ${lock.state === 'ok' ? 'it holds' : `needs a look: the app, Agents${numbers && ` ${numbers}`}`}` : "the lock on the journal's files has not been tried yet: the night has not come",
+    copy ? `the newest export, looked at ${ago(copy.at)}: ${copy.ok === true ? 'it holds' : 'needs a look: the app, Agents'}` : 'the newest export has not been looked at yet: the night has not come',
   ];
 }
 
