@@ -1,0 +1,56 @@
+// Every value here is made up and put together at run time, so that this file does not trip the scan itself.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { givesAway } from '../secret_rules.mjs';
+
+const forty = 'aB3dE5'.repeat(7).slice(0, 40), short = 'aB3dE5fG7hJ9kL', at = '@';
+for (const line of [
+  `ALPACA_SECRET_KEY=${forty}`, `ALPACA_SECRET_KEY="${forty}"`, `"ALPACA_SECRET_KEY": "${forty}"`, `{ "apiKey" : '${short}' }`,
+  `const alpacaSecret = '${short}';`, `let finnhub_token: string = "${short}"`, `export CLOUDFLARE_API_TOKEN=${forty}`, `password: "${short}"`,
+  `sk-ant-${forty}`, `cfast_${forty}aB3dE5fG`, `Authorization: Bearer ${forty}`, `PK${'A1'.repeat(9)}`,
+  `write to someone${at}gmail.com`, `OWNER_EMAIL=first.last${at}company.co.uk`,
+]) test(`caught: ${line.slice(0, 26)}...`, () => assert.ok(givesAway(line)));
+
+for (const line of [
+  'ALPACA_SECRET_KEY=                    # paper key', 'ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}', "secrets: ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY']",
+  'const token = request.headers.get("cf-access-jwt-assertion");', 'secret: "your-key-goes-here"', `owner${at}example.invalid`, `noreply${at}anthropic.com`, `git${at}github.com:acme/app.git`, `actions/checkout${at}v7.0.1`,
+]) test(`left alone: ${line.slice(0, 40)}`, () => assert.equal(givesAway(line), null));
+
+/** Scans a new repository that holds `files`, after `change` has had its way with it. */
+const scan = (files, change = () => {}) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'secrets-'));
+  const git = (...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', `user.email=t${at}example.invalid`, '-c', 'commit.gpgsign=false', ...args]);
+  const write = f => { for (const [name, text] of Object.entries(f)) fs.writeFileSync(path.join(dir, name), text); };
+  try {
+    git('init', '-q');
+    write(files);
+    git('add', '-A'); git('commit', '-qm', 'one');
+    change({ dir, git, write });
+    const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '../lint_secrets.mjs');
+    return spawnSync(process.execPath, [script, dir], { encoding: 'utf8' });
+  } finally { fs.rmSync(dir, { recursive: true }); }
+};
+const LINE = `ALPACA_SECRET_KEY=${forty}\n`;
+test('an ignored .env.local may hold secrets', () => assert.equal(scan({ '.gitignore': '.env.*\n', '.env.local': LINE }).status, 0));
+test('the same file, not ignored, fails', () => assert.equal(scan({ 'a.txt': 'x' }, ({ write }) => write({ '.env.local': LINE })).status, 1));
+test('a file not yet added is scanned', () => assert.equal(scan({ 'a.txt': 'x' }, ({ write }) => write({ 'b.txt': LINE })).status, 1));
+test('a secret removed later is still found, and its value is not printed', () => {
+  const { status, stderr } = scan({ 'a.txt': LINE }, ({ write, git }) => { write({ 'a.txt': 'x' }); git('commit', '-qam', 'two'); });
+  assert.equal(status, 1);
+  assert.match(stderr, /commit \w+, a\.txt/);
+  assert.ok(!stderr.includes(forty));
+});
+test('a secret that only ever lived in a merge is found', () => {
+  const { status } = scan({ 'a.txt': 'x' }, ({ write, git }) => {
+    git('checkout', '-qb', 'side'); write({ 'b.txt': 'b' }); git('add', '-A'); git('commit', '-qm', 'side');
+    git('checkout', '-q', '-'); write({ 'c.txt': 'c' }); git('add', '-A'); git('commit', '-qm', 'main');
+    git('merge', '-q', '--no-commit', 'side'); write({ 'a.txt': LINE }); git('add', '-A'); git('commit', '-qm', 'merge');
+    write({ 'a.txt': 'x' }); git('commit', '-qam', 'gone');
+  });
+  assert.equal(status, 1);
+});

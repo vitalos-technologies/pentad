@@ -1,0 +1,39 @@
+import agents from '../../../../design/reference/icons/agents.svg?raw';
+import arrowRight from '../../../../design/reference/icons/arrow-right.svg?raw';
+import bell from '../../../../design/reference/icons/bell.svg?raw';
+import chevronLeft from '../../../../design/reference/icons/chevron-left.svg?raw';
+import circleCheck from '../../../../design/reference/icons/circle-check.svg?raw';
+import circleX from '../../../../design/reference/icons/circle-x.svg?raw';
+import clock from '../../../../design/reference/icons/clock.svg?raw';
+import dna from '../../../../design/reference/icons/dna.svg?raw';
+import eye from '../../../../design/reference/icons/eye.svg?raw';
+import fileText from '../../../../design/reference/icons/file-text.svg?raw';
+import home from '../../../../design/reference/icons/home.svg?raw';
+import info from '../../../../design/reference/icons/info.svg?raw';
+import kite from '../../../../design/reference/icons/kite.svg?raw';
+import logo from '../../../../design/reference/icons/logo.svg?raw';
+import nova from '../../../../design/reference/icons/nova.svg?raw';
+import planet from '../../../../design/reference/icons/planet.svg?raw';
+import settings2 from '../../../../design/reference/icons/settings-2.svg?raw';
+import squareCheck from '../../../../design/reference/icons/square-check.svg?raw';
+import trendingUp from '../../../../design/reference/icons/trending-up.svg?raw';
+
+const FILES = {
+  agents, 'arrow-right': arrowRight, bell, 'chevron-left': chevronLeft, 'circle-check': circleCheck, 'circle-x': circleX, clock, dna, eye,
+  'file-text': fileText, home, info, kite, logo, nova, planet, 'settings-2': settings2, 'square-check': squareCheck, 'trending-up': trendingUp,
+};
+export type IconName = keyof typeof FILES;
+export const isIcon = (name: string): name is IconName => name in FILES;
+
+const parse = (raw: string): { inner: string; box: string; solid: boolean } => ({
+  inner: /<svg[^>]*>([\s\S]*)<\/svg>/.exec(raw.replace(/<!--[\s\S]*?-->/g, ''))![1]!.trim(),
+  box: /viewBox="([^"]+)"/.exec(raw)?.[1] ?? '0 0 24 24',
+  solid: raw.includes('data-solid'),
+});
+
+/** An icon from design/reference/icons, in the current text colour. The markup is this repository's own files. */
+export function Icon({ name, size = 20, weight = 2 }: { name: IconName; size?: number; weight?: number }) {
+  const { inner, box, solid } = parse(FILES[name]);
+  const paint = solid ? { fill: 'currentColor', stroke: 'none' } : { fill: 'none', stroke: 'currentColor', strokeWidth: weight, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+  return <svg className="ic" width={size} height={size} viewBox={box} aria-hidden="true" {...paint} dangerouslySetInnerHTML={{ __html: inner }} />;
+}

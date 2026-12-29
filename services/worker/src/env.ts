@@ -1,0 +1,58 @@
+// Every value the Worker is given, in one place (ARC-007). Checked on every request, after the sign-in check.
+
+export interface Env {
+  APP_ENV: 'local' | 'preview' | 'production';
+  DATA_SOURCE: 'demo' | 'recorded' | 'live';
+  BROKER: 'fake' | 'alpaca';
+  TRADING_MODE: 'paper' | 'live';
+  /** The commit this was built from. */
+  BUILD: string;
+  LIVE_UNLOCK?: string;
+
+  DB: D1Database;
+  RAW: R2Bucket;
+  ASSETS: Fetcher;
+
+  OWNER_EMAIL?: string;
+  SEC_CONTACT_EMAIL?: string;
+  ACCESS_TEAM_DOMAIN?: string;
+  /** The audience of the Access application that covers everything. */
+  ACCESS_AUD?: string;
+  /** The audience of the Access application that covers /api/health alone, and the one service token it lets in (ADR-014). */
+  ACCESS_HEALTH_AUD?: string;
+  ACCESS_HEALTH_CLIENT_ID?: string;
+  ANTHROPIC_API_KEY?: string;
+  ALPACA_KEY_ID?: string;
+  ALPACA_SECRET_KEY?: string;
+  FINNHUB_API_KEY?: string;
+  FRED_API_KEY?: string;
+  COINGECKO_API_KEY?: string;
+}
+
+export const SECRET_NAMES = [
+  'OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACCESS_HEALTH_AUD', 'ACCESS_HEALTH_CLIENT_ID',
+  'ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY',
+] as const satisfies readonly (keyof Env)[];
+
+/** The SHA-256 of the Owner's unlock value, committed in Phase 10 (ADR-006). While it is null, live is always refused. */
+const LIVE_UNLOCK_SHA256: string | null = null;
+
+const ALLOWED = {
+  APP_ENV: ['local', 'preview', 'production'],
+  DATA_SOURCE: ['demo', 'recorded', 'live'],
+  BROKER: ['fake', 'alpaca'],
+  TRADING_MODE: ['paper', 'live'],
+} as const;
+
+const sha256 = async (text: string): Promise<string> =>
+  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join('');
+
+/** What makes these settings unusable, by name and never by value. Anything here stops every route but the health check. */
+export async function configProblems(env: Env, unlock: string | null = LIVE_UNLOCK_SHA256): Promise<string[]> {
+  const problems: string[] = [];
+  for (const [name, values] of Object.entries(ALLOWED)) {
+    if (!(values as readonly string[]).includes(env[name as keyof typeof ALLOWED])) problems.push(`${name} is not one of ${values.join(', ')}`);
+  }
+  if (env.TRADING_MODE === 'live' && (unlock === null || !env.LIVE_UNLOCK || (await sha256(env.LIVE_UNLOCK)) !== unlock)) problems.push('TRADING_MODE is live without the unlock');
+  return problems;
+}

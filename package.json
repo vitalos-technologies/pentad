@@ -4,20 +4,22 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Pentad: five agents, all the major names, one owner. Build pack and monorepo root.",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.19"
+  },
   "scripts": {
     "pack:check": "node scripts/pack_check.mjs",
     "gen:completion": "node scripts/gen_completion.mjs",
-    "test:core": "node --test \"packages/core/test/*.test.ts\"",
+    "test:core": "node scripts/test_core.mjs",
     "schema:check": "node scripts/schema_check.mjs",
     "lint:copy": "node scripts/lint_copy.mjs",
     "design:build": "node design/reference/build.mjs",
     "design:check": "node scripts/design_check.mjs",
     "gate": "node gates/gate.mjs",
-    "gate:health": "node scripts/not_built.mjs gate:health 0",
-    "gate:access": "node scripts/not_built.mjs gate:access 0",
-    "gate:design": "node scripts/design_check.mjs",
-    "gate:ci-time": "node scripts/not_built.mjs gate:ci-time 0",
+    "gate:health": "node scripts/gate_health.mjs",
+    "gate:access": "node scripts/gate_access.mjs",
+    "gate:design": "node scripts/gate_design.mjs",
+    "gate:ci-time": "node scripts/gate_ci_time.mjs",
     "gate:universe": "node scripts/not_built.mjs gate:universe 1",
     "gate:history": "node scripts/not_built.mjs gate:history 1",
     "gate:collect": "node scripts/not_built.mjs gate:collect 1",
@@ -64,6 +66,17 @@
     "gate:weekly-report": "node scripts/not_built.mjs gate:weekly-report 9",
     "gate:go-live-conditions": "node scripts/not_built.mjs gate:go-live-conditions 10",
     "gate:live-still-off": "node scripts/not_built.mjs gate:live-still-off 10",
-    "gate:live-caps": "node scripts/not_built.mjs gate:live-caps 10"
+    "gate:live-caps": "node scripts/not_built.mjs gate:live-caps 10",
+    "test:scripts": "node --test \"scripts/test/*.test.mjs\""
+  },
+  "packageManager": "pnpm@10.28.0",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "playwright": "1.63.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0"
   }
 }

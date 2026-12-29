@@ -1,0 +1,186 @@
+import { env as bindings } from 'cloudflare:workers';
+import { Hono } from 'hono';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { ErrorBody, Health, Today } from '@pentad/shared/schemas';
+import { configProblems, SECRET_NAMES, type Env } from '../src/env.ts';
+import { idempotent } from '../src/idempotency.ts';
+import worker, { app } from '../src/index.ts';
+import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { RULES } from '../../../scripts/secret_rules.mjs';
+
+beforeEach(() => { vi.restoreAllMocks(); serveKeys(); });
+
+const READS = { '/api/health': Health, '/api/today': Today };
+
+test('API-004: every read has a schema here, and its answer matches it', async () => {
+  const routes = app.routes.filter(r => r.method === 'GET' && r.path.startsWith('/api/')).map(r => r.path);
+  expect(routes.sort()).toEqual(Object.keys(READS).sort());
+  for (const [path, schema] of Object.entries(READS)) {
+    const body = schema.parse(await (await ask(path)).json());
+    expect(body.mode).toBe('paper'); // API-003
+    expect(Date.parse(body.as_of)).toBeGreaterThan(0);
+  }
+});
+
+test('Today is the mockup, in cents and basis points', async () => {
+  const body = Today.parse(await (await ask('/api/today')).json());
+  expect(body.sample).toBe(true);
+  expect(body.portfolio).toEqual({ value_cents: 10_242_000, since_start_bps: 242, benchmark_bps: 110 });
+  expect(body.equity.pentad_cents.at(-1)).toBe(10_242_000);
+  expect(body.equity.benchmark_cents).toHaveLength(body.equity.pentad_cents.length);
+  expect(body.proposals).toEqual({ waiting: 1, first: { side: 'buy', symbol: 'NOVA', weight_bps: 400 } });
+  expect(body.watchlist.map(w => [w.symbol, w.price, w.change_bps, w.call])).toEqual([
+    ['NOVA', '412.60', 180, 'buy'], ['MERI', '196.02', 90, 'hold'], ['ORBT', '57.30', 40, 'hold'], ['HELX', '88.14', -60, 'hold'], ['KITE', '23.75', -290, 'sell'],
+  ]);
+});
+
+test('with no real data yet, Today says so and never shows the sample', async () => {
+  for (const DATA_SOURCE of ['live', 'recorded'] as const) {
+    const res = await ask('/api/today', { env: makeEnv({ DATA_SOURCE }) });
+    expect(res.status).toBe(503);
+    expect(ErrorBody.parse(await res.json()).error.code).toBe('no_data_yet');
+  }
+});
+
+test('API-002: a read changes nothing', async () => {
+  const count = async (): Promise<unknown> => {
+    const { results } = await bindings.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'").all<{ name: string }>();
+    return Promise.all(results.map(async r => [r.name, await bindings.DB.prepare(`SELECT COUNT(*) AS n FROM "${r.name}"`).first('n')]));
+  };
+  const before = await count();
+  for (const path of Object.keys(READS)) await ask(path);
+  expect(await count()).toEqual(before);
+});
+
+const KEY = 'k'.repeat(20);
+const change = (key: string | null, body = '{"a":1}'): RequestInit => ({ method: 'POST', body, headers: key ? { 'Idempotency-Key': key } : {} });
+
+test('API-002: a change without a key is refused', async () => {
+  for (const key of [null, 'short', 'has a space in it 1234']) {
+    const res = await ask('/api/today', change(key));
+    expect(res.status).toBe(400);
+    expect(ErrorBody.parse(await res.json()).error.code).toBe('no_idempotency_key');
+  }
+});
+
+/** A route that counts how often it really ran: Phase 0 has no changing route of its own. */
+const counting = (): { app: { fetch: typeof worker.fetch }; ran: () => number } => {
+  let n = 0;
+  const probe = new Hono<{ Bindings: Env }>();
+  probe.use('/api/*', idempotent);
+  probe.post('/api/probe', async c => { n++; await new Promise(r => setTimeout(r, 5)); return c.json({ n }, 201); });
+  return { app: probe, ran: () => n };
+};
+
+test('API-002: repeating a key returns the first answer, and two at once run once', async () => {
+  const { app: probe, ran } = counting();
+  const [a, b] = await Promise.all([ask('/api/probe', { ...change(KEY), app: probe }), ask('/api/probe', { ...change(KEY), app: probe })]);
+  expect([a.status, b.status].sort()).toEqual([201, 409]);
+  const again = await ask('/api/probe', { ...change(KEY), app: probe });
+  expect([again.status, await again.json()]).toEqual([201, { n: 1 }]);
+  expect(ran()).toBe(1);
+  expect((await ask('/api/probe', { ...change(KEY, '{"a":2}'), app: probe })).status).toBe(422);
+  expect((await ask('/api/probe', { ...change('z'.repeat(20)), app: probe })).status).toBe(201);
+  expect(ran()).toBe(2);
+});
+
+test('API-002: a change whose answer cannot be kept still gives it, and is never made twice', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { app: probe, ran } = counting();
+  const real = makeEnv();
+  const DB = { prepare: (sql: string) => { if (sql.startsWith('UPDATE')) throw new Error('down'); return real.DB.prepare(sql); } } as unknown as D1Database;
+  expect((await ask('/api/probe', { ...change('u'.repeat(20)), app: probe, env: makeEnv({ DB }) })).status).toBe(201);
+  expect((await ask('/api/probe', { ...change('u'.repeat(20)), app: probe })).status).toBe(409);
+  expect(ran()).toBe(1);
+});
+
+test('CMP-001: there is no way to add a second person', async () => {
+  const words = /sign-?up|register|invite|share|account|user|member|login/i;
+  expect(app.routes.filter(r => words.test(r.path))).toEqual([]);
+  const accounts = (): Promise<unknown> => bindings.DB.prepare('SELECT COUNT(*) AS n FROM accounts').first('n');
+  const before = await accounts();
+  for (const [n, path] of ['/api/accounts', '/api/users', '/api/signup', '/api/invite', '/api/share'].entries()) {
+    const res = await ask(path, { method: 'POST', body: '{"email":"other@example.invalid"}', headers: { 'Idempotency-Key': `second-person-${n}-xxxx` } });
+    expect(res.status).toBe(404);
+  }
+  expect(await accounts()).toBe(before);
+});
+
+test('SEC-003, SEC-013: no answer or log holds a secret or anything shaped like one', async () => {
+  const logs = (['log', 'warn', 'error'] as const).map(k => vi.spyOn(console, k).mockImplementation(() => {}));
+  const env = makeEnv();
+  const broken = makeEnv({ ASSETS: { fetch: () => { throw new Error(`failed with ${env.ANTHROPIC_API_KEY}`); } } as unknown as Fetcher });
+  const texts = [];
+  for (const path of [...Object.keys(READS), '/', '/api/nothing']) for (const jwt of [undefined, null]) for (const e of [env, broken]) {
+    const res = await ask(path, { env: e, ...(jwt === null && { jwt }) });
+    texts.push(await res.text(), JSON.stringify([...res.headers]));
+  }
+  texts.push(JSON.stringify(logs.flatMap(l => l.mock.calls)));
+  expect(texts.join('\n')).toContain('went wrong');
+  for (const text of texts) {
+    for (const name of SECRET_NAMES) expect(text).not.toContain(env[name]);
+    for (const [kind, rule] of RULES) expect(rule.test(text), kind).toBe(false);
+  }
+});
+
+test('SEC-007: a strict policy on every answer, refusals and failures included', async () => {
+  for (const res of [await ask('/'), await ask('/api/today'), await ask('/', { jwt: null }), await ask('/api/nothing')]) {
+    const csp = res.headers.get('content-security-policy')!;
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).not.toMatch(/unsafe|http|\*|data:/);
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('pentad-worker')).toBe('1');
+  }
+});
+
+test('API answers are never cached; built files are', async () => {
+  expect((await ask('/api/today')).headers.get('cache-control')).toBe('no-store');
+  expect((await ask('/', { jwt: null })).headers.get('cache-control')).toBe('no-store');
+  expect((await ask('/assets/app-1.js')).headers.get('cache-control')).toContain('immutable');
+});
+
+test('FND-005, ARC-007: health names what is missing, never a value', async () => {
+  const well = Health.parse(await (await ask('/api/health')).json());
+  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0002_idempotency_keys.sql', problems: [] });
+  const res = await ask('/api/health', { env: { ...makeEnv(), FRED_API_KEY: undefined } as unknown as Env });
+  const ill = Health.parse(await res.json());
+  expect([res.status, ill.ok, ill.secrets.FRED_API_KEY, ill.problems]).toEqual([503, false, false, ['secret FRED_API_KEY is missing']]);
+});
+
+test('FND-005: health shows a provider\'s last success and ignores its failures', async () => {
+  const add = (id: string, status: number, at: string): Promise<unknown> => bindings.DB.prepare("INSERT INTO raw_fetches VALUES (?, 'alpaca', '/bars', 'h', ?, 1, NULL, ?)").bind(id, status, at).run();
+  await add('1', 200, '2026-12-01T00:00:00Z');
+  await add('2', 500, '2026-12-02T00:00:00Z');
+  const { providers } = Health.parse(await (await ask('/api/health')).json());
+  expect(providers).toMatchObject({ alpaca: '2026-12-01T00:00:00Z', fred: null, anthropic: null });
+});
+
+test('health still answers when the database does not', async () => {
+  const DB = { prepare: () => { throw new Error('down'); } } as unknown as D1Database;
+  const body = Health.parse(await (await ask('/api/health', { env: makeEnv({ DB }) })).json());
+  expect([body.ok, body.migration, body.problems]).toEqual([false, null, ['the database did not answer']]);
+});
+
+test('ARC-009: live trading is refused at start-up, with or without a made-up unlock', async () => {
+  for (const LIVE_UNLOCK of [undefined, '', 'open sesame']) {
+    const env = { ...makeEnv({ TRADING_MODE: 'live' }), LIVE_UNLOCK } as Env;
+    for (const path of ['/', '/api/today']) expect((await ask(path, { env })).status).toBe(503);
+    expect(Health.parse(await (await ask('/api/health', { env })).json()).problems).toContain('TRADING_MODE is live without the unlock');
+  }
+  const unlock = '41ef4bb0b23661e66301aac36066912dac037827b4ae63a7b1165a5aa93ed4eb'; // SHA-256 of "open sesame"
+  expect(await configProblems({ ...makeEnv({ TRADING_MODE: 'live' }), LIVE_UNLOCK: 'open sesame' }, unlock)).toEqual([]);
+  expect(await configProblems({ ...makeEnv({ TRADING_MODE: 'live' }), LIVE_UNLOCK: 'open sesame!' }, unlock)).toHaveLength(1);
+});
+
+test('ARC-007, ARC-008: a setting outside its list stops the app and is named', async () => {
+  for (const [name, value] of Object.entries({ DATA_SOURCE: 'demoo', BROKER: '', TRADING_MODE: 'LIVE', APP_ENV: 'prod' })) {
+    const res = await ask('/api/today', { env: { ...makeEnv(), [name]: value } });
+    expect(res.status).toBe(503);
+    expect(ErrorBody.parse(await res.json()).error.message).toContain(name);
+  }
+});
+
+test('TST-001: a test that calls the network fails', async () => {
+  vi.restoreAllMocks();
+  expect((await fetch('https://example.com/')).status).toBe(599);
+});

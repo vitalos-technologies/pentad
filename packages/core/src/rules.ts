@@ -29,13 +29,18 @@ export interface SizingRules {
 
 export interface TradingRules { limits: RiskLimits; limitSanityBps: bigint; sizing: SizingRules }
 
-export function tradingRules(config: any): TradingRules {
-  const risk = config?.risk ?? {};
-  const sizing = config?.sizing ?? {};
+/** Parsed JSON: any part may be missing or of the wrong kind, and every value is checked before it is used. */
+type Unchecked = Partial<Record<string, unknown>>;
+
+export function tradingRules(config: unknown): TradingRules {
+  const given = (config ?? {}) as { risk?: Unchecked | null; sizing?: Unchecked | null };
+  const risk = given.risk ?? {};
+  const sizing = given.sizing ?? {};
+  const priceStep = sizing.PRICE_STEP as Unchecked | null | undefined;
   const maxNew = risk.MAX_NEW_TRADES_PER_DAY;
-  if (!Number.isInteger(maxNew) || maxNew < 0) throw new RangeError('MAX_NEW_TRADES_PER_DAY must be a whole number');
+  if (typeof maxNew !== 'number' || !Number.isInteger(maxNew) || maxNew < 0) throw new RangeError('MAX_NEW_TRADES_PER_DAY must be a whole number');
   const buffer = sizing.LIMIT_BUFFER_BPS;
-  if (!Number.isInteger(buffer) || buffer < 0) throw new RangeError('LIMIT_BUFFER_BPS must be a whole number');
+  if (typeof buffer !== 'number' || !Number.isInteger(buffer) || buffer < 0) throw new RangeError('LIMIT_BUFFER_BPS must be a whole number');
   return {
     limits: {
       maxPositionBps: percentToBps(risk.MAX_POSITION_PCT),
@@ -50,9 +55,9 @@ export function tradingRules(config: any): TradingRules {
       maxWeightBps: percentToBps(sizing.MAX_PROPOSED_POSITION_PCT),
       limitBufferBps: BigInt(buffer),
       sharePriceSteps: {
-        high: units(sizing.PRICE_STEP?.at_or_above, 'PRICE_STEP.at_or_above'),
-        low: units(sizing.PRICE_STEP?.below, 'PRICE_STEP.below'),
-        threshold: units(sizing.PRICE_STEP?.threshold_usd, 'PRICE_STEP.threshold_usd'),
+        high: units(priceStep?.at_or_above, 'PRICE_STEP.at_or_above'),
+        low: units(priceStep?.below, 'PRICE_STEP.below'),
+        threshold: units(priceStep?.threshold_usd, 'PRICE_STEP.threshold_usd'),
       },
       shareQtyStep: units(sizing.QTY_STEP_SHARES, 'QTY_STEP_SHARES'),
     },

@@ -2,3 +2,7 @@ packages:
   - "apps/*"
   - "services/*"
   - "packages/*"
+# Their install scripts only re-check a binary that already arrives as a package; nothing needs to run at install time.
+ignoredBuiltDependencies:
+  - esbuild
+  - workerd

@@ -3,8 +3,6 @@
 # already exists (so this list cannot go stale). One path per line.
 
 # Phase 0
-apps/web/src
-packages/shared/schemas
 docs/reports/progress-archive.md
 packages/core/format
 
