@@ -22,7 +22,7 @@ Pentad is kept inside the simplest position: a personal tool the Owner uses on h
 - **CMP-002** · P6 · No screen, notification or agent text promises a result; the banned-words lint covers app copy and agent output, and the allowed phrases are only those listed in `scripts/banned_words.yaml`.
 - **CMP-003** · P6 · While trading is paper, every screen shows the Paper mode pill and every order surface says "Alpaca paper" and "No real money moves", as the mockup does.
 - **CMP-004** · P6 · Sample data is always labelled "Sample data" and can never be mixed with real data on one screen.
-- **CMP-005** · P7 · News is shown as headline, short summary and a link to the source, with the source credited; no article is reproduced.
+- **CMP-005** · P7 · News is shown as headline and a link to the source, with the source credited; no summary, because the mockup has none, and no article is reproduced.
 - **CMP-006** · P1 · Each provider's terms for personal use are noted in `docs/reports/provider-terms.md` in Phase 1, with anything that would not cover a product with other users flagged for the solicitor.
 - **CMP-007** · P10 · The live-readiness report reminds the Owner that taxes on gains, Alpaca's account terms for UK residents and the suitability of the risk are his to check, and that Pentad does none of it for him.
 - **CMP-008** · P6 · The logo and name are the Owner's; no third-party logo or trademark is shown in the app (asset logos are drawn initials).
