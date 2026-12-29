@@ -11,6 +11,7 @@ sample data, where no evening's run starts and the switch stores nothing.
 | A provider is down, each in turn | Alpaca, Finnhub, SEC and CoinGecko each answer nothing but errors for a whole evening, and so does the model. The run goes on, says what is missing and ends as degraded | `pnpm run gate:provider-down` | passes, 29 Dec 2026 |
 | Restore, every table | An export with a row in every table the migrations make is built up again, rows and guards | `node --test scripts/test/restore_export.test.mjs`, in CI at every change | passes, 29 Dec 2026 |
 | Restore, the real file | The newest export is built up again, compared and used | by hand: `docs/reports/restore-drill.md` | **waiting: not run yet** |
+| The version before, put back (OPS-012) | One command on preview, for real: the commit before is live again, the sign-in and the health are checked, the hourly look knows the version, and a second time is refused | `gh workflow run rollback.yml -f target=preview` | passes, 29 Dec 2026: back in 15 seconds, on a database that already had a newer migration (run 52595789359); "ours" (52596143264); the second refused (52596146658) |
 
 To see that they can fail, the code was broken on purpose and put back: a watchdog that says nothing; and for the switch, cancels that never
 leave, proposals that stay, a check that lets orders through, a stop that is cancelled too, and a switch that stays on after Resume.
