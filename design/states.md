@@ -10,7 +10,7 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 | Loading | skeleton blocks in the final layout; no spinner over the whole screen | none |
 | Empty | one line where the content would be | per screen, in `design/screens/NN-name.md` |
 | Error | only the block that failed; the rest stays usable | "Could not load. Try again." |
-| Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day) and, on a disabled action, "Needs a connection." |
+| Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day) and, on a disabled action, "Needs a connection." A saved answer older than 24 hours is deleted: "Offline. Nothing saved in the last day." |
 
 When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. Until a
 later phase builds a screen, its address shows its name and "This screen is not built yet."; an address that belongs to
@@ -37,8 +37,10 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | blocked | Proposals list, Notifications | "Blocked" and the failed check |
 | skipped | Order history is not affected; Scorecard | "Skipped by you" |
 | expired | Proposals | "Expired: a newer run replaced it" |
-| failed re-check | Review order | the failed check, then "Nothing was sent." |
+| failed re-check | Proposals, Review order | the failed check, then "Nothing was sent."; it still waits on Proposals and can be approved again |
+| approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
 | queued | Order status, history | "Queued" |
+| not yet known at the broker | Order status, history | "Checking" |
 | partly filled | Order status | "3.200 of 9.895 filled" |
 | filled | Order status, history | "Filled" |
 | cancelled | Order status, history | "Cancelled" |
@@ -55,7 +57,20 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | Cancel order | "Cancel this paper order?" | "Buy NOVA, 9.895 shares at $414.00." | "Cancel order" (coral), "Keep order" |
 | Skip proposal | none: Skip acts at once and offers "Undo" for 5 seconds | | |
 
+## A change without an answer
+
+| Case | Wording |
+| --- | --- |
+| approve, confirm, skip or cancel: no answer in 15 seconds | "No answer came back. Try again: the same tap is never done twice." |
+| stop or resume: no answer | "We couldn't confirm it. Tap again." The button works while an earlier tap is still running |
+| too many in a minute | "Too many changes in a minute. Nothing was changed. Wait a moment, then tap again." |
+| sent from another address | "Pentad did not accept this from here. Nothing was changed. Open the app at its own address and try again." |
+
+"Trading is stopped" is shown only from an answer or a read that carries the state, never from the tap.
+
 ## Kill switch on
+
+When the Agents screen's answer does not come, "Stop all trading" stays, and "Resume trading" is never offered there.
 
 Agents: a card above the list, "Trading is stopped", with the cause ("You stopped it at 21:50", "A position
 did not match Alpaca") and "Resume trading". Proposals: "Trading is stopped. Proposals resume
@@ -92,8 +107,8 @@ show as expired; sells work as usual. The 2% is the limit in force. After midnig
 
 ## Hidden amounts
 
-The eye on Today hides the Owner's money on this device, on every screen: amounts read "••••"; percentages and market
-prices stay. The choice is remembered on the device only.
+The eye on Today hides the Owner's money on this device, on every screen: amounts read "••••"; what an
+order costs, percentages and market prices stay. The choice is remembered on the device only.
 
 ## Numbers and dates (APP-008)
 

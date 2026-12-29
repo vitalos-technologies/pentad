@@ -4,6 +4,7 @@ import type { Env } from '../env.ts';
 
 export type Provider = 'alpaca' | 'finnhub' | 'sec' | 'fred' | 'coingecko';
 
+// Phase 10: assets and calendar are read from the paper host. Live keys do not work there, so both change with the switch.
 /** `{name}` is filled from the call's parameters; every other parameter goes in the query. */
 export const ENDPOINTS = {
   'alpaca.assets': 'https://paper-api.alpaca.markets/v2/assets',
@@ -22,6 +23,7 @@ export const ENDPOINTS = {
   'sec.concept': 'https://data.sec.gov/api/xbrl/companyconcept/CIK{cik}/{taxonomy}/{tag}.json',
   'fred.release_dates': 'https://api.stlouisfed.org/fred/release/dates',
   'coingecko.markets': 'https://api.coingecko.com/api/v3/coins/markets',
+  'coingecko.rates': 'https://api.coingecko.com/api/v3/exchange_rates',
 } as const satisfies Record<`${Provider}.${string}`, string>;
 
 export type Endpoint = keyof typeof ENDPOINTS;

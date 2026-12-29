@@ -2,7 +2,7 @@
 // returned, passed or not, so the outcome can be stored. A missing or invalid input fails its check and never throws.
 import { ONE } from './decimal.ts';
 import type { AssetClass } from './indicators.ts';
-import { costCents, isOnPriceStep, type PriceSteps, type Side } from './sizing.ts';
+import { costCents, isOnPriceStep, sellQty, type PriceSteps, type Side } from './sizing.ts';
 
 /** Anything the caller could not find out is null, never a guess. */
 export interface PrecheckInput {
@@ -74,9 +74,10 @@ export function precheck(i: PrecheckInput, limitSanityBps: bigint): PrecheckRevi
   add('maximum_cost', sell || (cost !== null && i.maxCostCents === cost), 'The maximum cost shown is not what the quantity and price give.');
   add('cash', sell || (cost !== null && typeof i.availableCashCents === 'bigint' && cost <= i.availableCashCents), 'Not enough cash for the maximum cost.');
   add('open_order', i.hasOpenOrder === false, 'An order for this name is already open.');
-  // A sell is the whole position, exactly (ENG-054), so its quantity need not be on the step.
   if (sell) {
-    add('holding', isPositive(i.heldQty) && i.qty === i.heldQty, 'A sell must be for the whole position held.');
+    // The whole position (ENG-054): a share exactly, so it need not be on the step; a coin down to its own step.
+    const whole = !isPositive(i.heldQty) ? null : i.assetClass !== 'crypto' ? i.heldQty : isPositive(i.qtyStep) ? sellQty(i.heldQty, 'crypto', i.qtyStep) : null;
+    add('holding', whole !== null && i.qty === whole, 'A sell must be for the whole position held.');
     add('quantity_step', isPositive(i.qty), 'The quantity is not above zero.');
   } else {
     add('holding', i.heldQty === 0n, 'This name is already held.');

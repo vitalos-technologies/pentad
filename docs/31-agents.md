@@ -50,6 +50,17 @@ second wall against anything planted in a news story.
 - **AGT-011** · P3 · Values are formatted by code exactly as the Owner would read them ("+31%", "$1.24 billion"), so the validator can match them character for character.
 - **AGT-012** · P3 · A sheet with no items produces no call: the check reads "No data" and counts as `=`.
 
+How the builder fills it (`services/worker/src/agents/build.ts`):
+
+- Periods are written as dates ("quarter to 30 September 2026"), because a company's Q3 is often not the calendar's.
+- A fact is the newest filed for its period, from the last two years. A derived figure names both facts' periods and filings.
+- Analyst actions are counted from headlines, so the label says "Headlines saying a price target was raised in the last
+  30 days", not how many analysts did. An answer must say such a count comes from headlines.
+- News is the newest 20 items of 3 days for Sentiment and the newest 8 of 7 days for Fundamentals, one per headline.
+  SEC filings are listed as filings, not as news. A corrected story takes the place of the first version. A story whose
+  outlet calls itself one of our own sources is left out.
+- The hash covers everything but `as_of`, so a sheet that says the same thing on the next day is reused (ENG-033).
+
 ## 4. Answers (what the model returns)
 
 Fundamentals:
@@ -84,6 +95,35 @@ Limits: `summary` 220 characters, `short_reason` 60, `bull_case` and `bear_case`
 - **AGT-023** · P3 · A rejected answer is stored with the reason and is never repaired, trimmed or re-asked with hints; one clean retry with the same input is allowed, then the name carries forward.
 - **AGT-024** · P4 · The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is stored as a call.
 - **AGT-025** · P3 · The validator has a table-driven test with at least 40 cases, including invented figures, a swapped ticker, a cited id that does not exist, an overlong field and a banned word.
+
+How the figure and date rules read text (`services/worker/src/agents/figures.ts`, the same on both sides):
+
+- A figure is its value and its unit: "$1.24 billion", "$1.24B" and "$1,240 million" are one figure; "31", "31%" and
+  "$31" are three. A number written as a word counts, and so do "doubled", "half" and "billions". Nothing is rounded.
+- For a news item, the figures come from its headline and summary. A figure in a label, a period or a source counts only
+  with the word after it: "the last 30 days" is fine, "30 analysts" is not.
+- Direction must be shown, not just left uncontradicted. "+31%" supports "rose 31%" and "+31%"; it does not support
+  "fell 31%", "moved 31%" or "did not rise 31%". An amount with no direction of its own takes one only from beside it, as in
+  "rose 31% to $1.24 billion".
+- An amount below zero has its minus sign, or "negative", "minus" or "loss of" right before it. "Lower costs lifted net
+  income to $310 million" is refused when it was -$310 million.
+- "Could", "may" or "expected" in the clause makes it a guess, and "to" or "from" before an amount makes it a move: neither
+  is supported by a bare figure.
+- A figure must stand beside its own measure: a word of the cited item's label ("revenue", "margin") is in the same clause,
+  or in the same sentence when the clause names no measure. "Net income rose 31%" is refused when only revenue did.
+- In a Fundamentals answer, a figure that only a news item has must be said to come from the news ("according to news
+  reports"). "The company reported" is not enough, because a planted headline can say that.
+- "Over", "nearly" or "less than" in front of a figure makes it a different figure.
+- A date may come from any item on the sheet, and every part given must match one date: "Q3 2025" does not match "Q3 2026".
+  "Tomorrow" or "next week" needs the same words on the sheet.
+- A universe ticker other than the sheet's own is refused in any case, even when the news names it.
+- Text is one plain line in the Latin alphabet, with no markup, hidden character or phone number, and no word with a dot or
+  a slash inside it, which could be a link.
+- Pentad's own controls are never named: approve, confirm, proposal, kill switch, risk checks, limits, sign in, password,
+  the Owner, Pentad. A regulator may still have "approved" something.
+- Sentiment gives exactly one label for each item, because a missing or repeated one would move the bullish share.
+- When the reading is in doubt the answer is rejected. That costs one verdict; the other mistake shows the Owner an
+  invented figure.
 
 ## 6. Prompts (version 1; kept in the repo, changed only with a version bump)
 

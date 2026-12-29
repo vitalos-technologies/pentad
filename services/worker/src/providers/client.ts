@@ -6,13 +6,13 @@ import type { Env } from '../env.ts';
 import { ulid } from '../storage/ids.ts';
 import { storePayload } from '../storage/payload.ts';
 import { addRawFetch, usageOf } from '../storage/raw.ts';
-import { Budget, realClock, type Clock } from './budget.ts';
+import { Budget, MAX_HOLD_MS, realClock, type Clock } from './budget.ts';
 import { addressOf, credentialsFor, providerOf, type Credentials, type Endpoint, type Params, type Provider } from './endpoints.ts';
 
 export type DropReason =
   | 'no_key' // a setting this provider needs is missing
   | 'allowance' // today's calls are used up
-  | 'down' // earlier calls in this step already failed: not tried
+  | 'down' // earlier calls in this step already failed, or the provider asked for a long wait: not tried
   | 'failing' // busy, broken or silent on every try
   | 'refused' // an answer that trying again will not change
   | 'too_large' // stored, but over the size that is ever parsed (ARC-006)
@@ -29,8 +29,6 @@ export type Transport = (request: Request) => Promise<Response>;
 
 const TRIES = 4;
 const TIMEOUT_MS = 20_000;
-/** The longest a provider may ask us to wait. Beyond it the call is given up. */
-const MAX_WAIT_MS = 60_000;
 /** After this many calls in a row have failed, the provider is taken as down for the rest of the step. */
 const DOWN_AFTER = 3;
 
@@ -46,19 +44,22 @@ export class ProviderClient {
   readonly #budgets = new Map<Provider, Promise<Budget>>();
   readonly #failed = new Map<Provider, number>();
 
-  constructor(env: Env, { transport = request => fetch(request), clock = realClock, random = Math.random }: ClientOptions = {}) {
+  constructor(env: Env, { transport, clock = realClock, random = Math.random }: ClientOptions = {}) {
     this.#env = env;
-    this.#transport = transport;
+    // Only a live Pentad reaches a real provider. Anywhere else an answer has to be handed in, or this is a mistake.
+    if (!transport && env.DATA_SOURCE !== 'live') throw new Error('no real provider is called unless DATA_SOURCE is live');
+    this.#transport = transport ?? (request => fetch(request));
     this.#clock = clock;
     this.#random = random;
   }
 
-  async get(endpoint: Endpoint, params: Params = {}): Promise<Answer> {
+  /** With `mayBeMissing`, a 404 is an answer ("there is none") and not a drop: SEC gives one for a tag a company never used. */
+  async get(endpoint: Endpoint, params: Params = {}, { mayBeMissing = false } = {}): Promise<Answer> {
     const provider = providerOf(endpoint);
     const url = addressOf(endpoint, params);
     const giveUp = (reason: DropReason, status = 0, tries = 0): Answer => {
       const drop: Drop = { provider, endpoint, reason, status, tries };
-      this.drops.push(drop);
+      if (!(mayBeMissing && status === 404)) this.drops.push(drop);
       return { ok: false, drop };
     };
 
@@ -67,15 +68,17 @@ export class ProviderClient {
     const paramsHash = await hashOf(params);
     const budget = await this.#budgetOf(provider);
 
-    let status = 0;
+    let status = 0, used = 0;
     for (let tries = 1; tries <= TRIES; tries++) {
       if ((this.#failed.get(provider) ?? 0) >= DOWN_AFTER) return giveUp('down', status, tries - 1);
-      if (!(await budget.take())) return giveUp('allowance', status, tries - 1);
+      const turn = await budget.take();
+      if (turn !== 'go') return giveUp(turn === 'held' ? 'down' : 'allowance', status, tries - 1);
 
-      const got = await this.#once(provider, endpoint, url, credentials, paramsHash);
+      const got = await this.#once(provider, endpoint, url, credentials, paramsHash, budget);
       status = got.status;
-      if (got.status >= 200 && got.status < 300 && got.payload) {
+      if (got.status >= 200 && got.status < 300) {
         this.#failed.set(provider, 0);
+        if (!got.payload) return giveUp('unreadable', status, tries);
         if (!got.payload.parsed) return giveUp('too_large', status, tries);
         try {
           return { ok: true, json: JSON.parse(got.payload.text) as unknown, rawId: got.rawId, fetchedAt: got.fetchedAt };
@@ -84,17 +87,19 @@ export class ProviderClient {
         }
       }
       if (status !== 0 && status !== 429 && status < 500) {
-        this.#failed.set(provider, 0);
+        // A refused key will be refused again: this step makes no more calls to the provider.
+        this.#failed.set(provider, status === 401 || status === 403 ? DOWN_AFTER : 0);
         return giveUp('refused', status, tries);
       }
+      used = tries;
       if (tries === TRIES) break;
       // 1, 2, 4 seconds, each cut by up to half at random, or what the provider asked for when that is longer.
-      const wait = Math.max(1000 * 2 ** (tries - 1) * (1 - this.#random() / 2), got.retryAfterMs);
-      if (wait > MAX_WAIT_MS) { this.#fail(provider); return giveUp('failing', status, tries); }
-      await this.#clock.sleep(wait);
+      const backoff = 1000 * 2 ** (tries - 1) * (1 - this.#random() / 2);
+      if (got.retryAfterMs > MAX_HOLD_MS) break;
+      if (got.retryAfterMs < backoff) await this.#clock.sleep(backoff); // otherwise the budget does the waiting
     }
     this.#fail(provider);
-    return giveUp('failing', status, TRIES);
+    return giveUp('failing', status, used);
   }
 
   #fail(provider: Provider): void {
@@ -111,7 +116,7 @@ export class ProviderClient {
   }
 
   /** One request, with its row in raw_fetches whatever happened. Only our own storage failing throws. */
-  async #once(provider: Provider, endpoint: Endpoint, url: URL, credentials: Credentials, paramsHash: string): Promise<{ status: number; payload: Awaited<ReturnType<typeof storePayload>> | null; rawId: string; fetchedAt: string; retryAfterMs: number }> {
+  async #once(provider: Provider, endpoint: Endpoint, url: URL, credentials: Credentials, paramsHash: string, budget: Budget): Promise<{ status: number; payload: Awaited<ReturnType<typeof storePayload>> | null; rawId: string; fetchedAt: string; retryAfterMs: number }> {
     const address = new URL(url);
     for (const [name, value] of Object.entries(credentials.query ?? {})) address.searchParams.set(name, value);
     // Redirects are not followed: the headers hold a key, and it goes only to the address in our list.
@@ -126,20 +131,30 @@ export class ProviderClient {
       // The error is not logged: its message can hold the address, and FRED's address holds its key.
     }
 
+    // At once, before the answer is stored: other calls to this provider may be waiting for their turn already.
+    const retryAfterMs = retryAfter(response, this.#clock.now());
+    if (retryAfterMs) budget.hold(retryAfterMs);
+
     let payload: Awaited<ReturnType<typeof storePayload>> | null = null;
     let status = response?.status ?? 0;
-    if (response?.body) {
+    // Only a good answer is kept: an error page can repeat the address it was asked at, and FRED's holds the key.
+    if (response?.ok === false) await response.body?.cancel().catch(() => undefined);
+    else if (response?.body) {
       const watched = watch(response.body as ReadableStream<Uint8Array>);
       try {
         payload = await storePayload(this.#env.RAW, key, watched.body);
       } catch (error) {
-        if (!watched.broke()) throw error;
+        if (!watched.broke()) {
+          // Our own storage failed. The provider was still called, so the call still counts; then the step runs again.
+          await addRawFetch(this.#env.DB, { id: rawId, provider, endpoint, paramsHash, status, bytes: 0, r2Key: null, fetchedAt: new Date(this.#clock.now()).toISOString() });
+          throw error;
+        }
         status = 0; // the answer was cut off half way: as good as none
       }
     }
     const fetchedAt = new Date(this.#clock.now()).toISOString();
     await addRawFetch(this.#env.DB, { id: rawId, provider, endpoint, paramsHash, status, bytes: payload?.bytes ?? 0, r2Key: payload ? key : null, fetchedAt });
-    return { status, payload, rawId, fetchedAt, retryAfterMs: retryAfter(response, this.#clock.now()) };
+    return { status, payload, rawId, fetchedAt, retryAfterMs };
   }
 }
 

@@ -5,17 +5,23 @@
 /** Where a row came from: its raw file and when that arrived. */
 export interface Stored { rawId: string; fetchedAt: string }
 
-/** Rows that passed the checks, and how many did not (DAT-007). The ones that did not stay in their raw file only. */
-export interface Batch<T> { rows: (T & Stored)[]; bad: number }
+/**
+ * Rows that passed the checks, and how many did not (DAT-007). The ones that did not stay in their raw file only.
+ * `complete` is false when part of the answer could not be had.
+ */
+export interface Batch<T> { rows: (T & Stored)[]; bad: number; complete: boolean }
 
 export interface Bar { symbol: string; sessionDate: string; open: string; high: string; low: string; close: string; volume: string; source: 'sip' | 'iex' | 'alpaca_us' }
 export interface Session { date: string; opensAt: string; closesAt: string }
 /** Something that changes a name's past prices. */
 export interface PriceChange { symbol: string; kind: string; exDate: string }
+/** `missing` are the names asked for that no usable bar came for. */
+export type Bars = Batch<Bar> & { missing: string[] };
 export interface Prices {
   /** `end` is a time, so the last 15 minutes can be left out. */
-  shares(symbols: readonly string[], start: string, end: string, feed: 'sip' | 'iex'): Promise<Batch<Bar>>;
-  coins(symbols: readonly string[], start: string, end: string): Promise<Batch<Bar>>;
+  shares(symbols: readonly string[], start: string, end: string, feed: 'sip' | 'iex'): Promise<Bars>;
+  /** The bar of the day still running comes too when `end` reaches into it. */
+  coins(symbols: readonly string[], start: string, end: string): Promise<Bars>;
   sessions(start: string, end: string): Promise<Batch<Session>>;
   changes(symbols: readonly string[], start: string, end: string): Promise<Batch<PriceChange>>;
 }
@@ -23,6 +29,8 @@ export interface Prices {
 export interface NewsItem {
   provider: string; providerId: string; kind: string; headline: string; summary: string | null; source: string | null; author: string | null;
   url: string; imageUrl: string | null; publishedAt: string; symbols: string[];
+  /** When the provider last changed it, if it says. */
+  updatedAt: string | null;
 }
 export interface News { since(symbols: readonly string[], start: string, end: string): Promise<Batch<NewsItem>> }
 
@@ -33,12 +41,28 @@ export interface Fact {
 }
 export interface Facts {
   filings(symbol: string, cik: string): Promise<Batch<Filing>>;
-  facts(symbol: string, cik: string): Promise<Batch<Fact>>;
+  /** The facts of the report for `period`. `complete` is false when a call failed; a fact the company does not report is just not there. */
+  facts(symbol: string, cik: string, period: string): Promise<Batch<Fact>>;
 }
 
 export interface Earnings { symbol: string; date: string; hour: string | null; epsEstimate: string | null; epsActual: string | null; revenueEstimate: string | null; revenueActual: string | null }
 export interface Recommendations { symbol: string; period: string; strongBuy: number; buy: number; hold: number; sell: number; strongSell: number }
+export interface Surprise { symbol: string; period: string; epsActual: string; epsEstimate: string | null }
 export interface Events {
-  earnings(start: string, end: string): Promise<Batch<Earnings>>;
+  /** The whole market's dates come in one answer; only `symbols` are given back. */
+  earnings(symbols: readonly string[], start: string, end: string): Promise<Batch<Earnings>>;
+  /** What was reported against what was expected, for the last quarters. */
+  surprises(symbol: string): Promise<Batch<Surprise>>;
   recommendations(symbol: string): Promise<Batch<Recommendations>>;
+}
+
+/** `name` is null when what came is not plainly a name. */
+export interface Profile { symbol: string; name: string | null; country: string; sector: string; currency: string; /** In `currency`, whole units. */ marketCap: bigint }
+export interface CoinFigures { symbol: string; marketCapUsd: number; supply: string; change7d: string | null; change30d: string | null }
+/** What the universe is ranked and grouped by (ENG-001, ENG-007). */
+export interface Reference {
+  profile(symbol: string): Promise<(Profile & Stored) | null>;
+  coins(symbols: readonly string[]): Promise<Batch<CoinFigures>>;
+  /** How many of each currency one dollar buys, by its code in capitals. */
+  perDollar(): Promise<Map<string, number> | null>;
 }
