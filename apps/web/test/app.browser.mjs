@@ -149,9 +149,11 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     const [, byHand, hash] = /^code: ([0-9A-Z-]+) \s*hash: ([0-9a-f]{64})$/.exec(printed.text());
     assert.equal(createHash('sha256').update(byHand.replaceAll('-', '')).digest('hex'), hash);
     for (const sql of lines('sql').trim().split('\n')) assert.equal((await real.db.prepare(sql.trim().replaceAll('HASH', hash).replaceAll('GENERATION', '1')).run()).meta.changes, 1);
+    await button('Lost every device?').click();
     await page.getByLabel('Recovery code', { exact: true }).fill(byHand);
     await button('Start the reset').click();
     await says(/^A passkey reset is running\./);
+    await real.db.prepare('DELETE FROM idempotency_keys').run();
 
     // A difference with Alpaca stops trading: two rounds found that a cent and a share are off. It is accepted with the passkey, and Resume is a touch of its own.
     const plant = (table, row) => real.db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).bind(...Object.values(row)).run();
