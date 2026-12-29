@@ -12,6 +12,7 @@
     { "name": "journal: UPDATE and DELETE rejected on every journal table", "run": "make schema-check" },
     { "name": "journal: the daily manifest chain verifies", "run": "pnpm run gate:journal-verify" },
     { "name": "no raw provider text can reach the manager's sheet", "run": "pnpm run gate:manager-sheet" },
+    { "name": "the dress rehearsal: two practice evenings and ten with the pretend broker, on invented data", "run": "pnpm run gate:rehearsal" },
     { "name": "consecutive dry runs publish without a rule breach", "run": "pnpm run gate:dry-runs", "reads": ["clean_dry_runs", "rule_breaches_max"] },
     { "name": "the Phase 4 report is written", "evidence": "phase-4-report" }
   ]
