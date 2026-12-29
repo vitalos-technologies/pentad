@@ -2,7 +2,7 @@
 // repairs, trims or explains anything back to the model (AGT-023).
 import type { z } from 'zod';
 import names from '../../../../config/product-names.json' with { type: 'json' };
-import { ATTRIBUTED, isName, measures, sameDate, scan, sentences, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
+import { ATTRIBUTED, isName, measures, sameDate, scan, sentences, standsAsName, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
 import { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
 import { FROM_HEADLINES, type FactSheet, type SheetItem } from './sheet.ts';
 
@@ -182,10 +182,12 @@ function analystClaims(text: string, name: string, cited: readonly SheetItem[], 
   return null;
 }
 
-/** A sign, a currency, a unit or decimals beside it make it a figure and no name. */
-const NAMES = names.map(n => new RegExp(`(?<![\\p{L}\\p{N}$£€¥+.,-])${escape(n)}(?![\\p{L}\\p{N}-]| ?%|[.,]\\d)`, 'gu'));
+const NAMES = names.map(n => new RegExp(escape(n), 'g'));
 /** Leaves out the names in config/product-names.json that a cited item has in the same letters: "GLP-1" is no figure. */
-const withoutNames = (text: string, cited: readonly string[]): string => NAMES.reduce((left, name) => (cited.some(c => c.search(name) >= 0) ? left.replace(name, 'It') : left), text);
+const withoutNames = (text: string, cited: readonly string[]): string => NAMES.reduce((left, name) => {
+  const cut = (from: string): string => from.replace(name, (n: string, at: number) => (standsAsName(from.slice(0, at), from.slice(at + n.length)) ? 'It' : n));
+  return cited.some(c => cut(c) !== c) ? cut(left) : left;
+}, text);
 
 export interface TextOptions {
   /** The manager's own reasons may start with "Hold" or "Buy". */
