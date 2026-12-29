@@ -14,6 +14,7 @@ export interface Run {
   usSession: string | null;
   /** The last UTC day complete at `asOf`: a coin's session. */
   coinSession: string;
+  /** From `versionOn`, once when the run starts. */
   universeVersion: string;
 }
 
@@ -31,12 +32,13 @@ export const sessionOf = (run: Run, assetClass: AssetClass): string =>
   assetClass === 'crypto' ? run.coinSession : run.usSession ?? run.londonDate;
 
 /**
- * The universe as it was on the run's London date, and `held` names that have since left it: those stay researched until
+ * The universe in the run's own version, and `held` names that have since left it: those stay researched until
  * the position is closed (ENG-004, ENG-005). By symbol. `outside` are held names that were never in it, bought in the
- * broker's own app: they are not researched and not bought, and still count by their value in the limits (BRK-032).
+ * broker's own app: they are not researched, they count by their value in the limits, and nothing is bought while they are there (BRK-032).
  */
 export async function membersOf(db: D1Database, run: Run, held: readonly string[]): Promise<{ members: Member[]; outside: string[] }> {
-  const members = await membersOn(db, run.londonDate, held);
+  const members = await membersOn(db, run.universeVersion, held);
+  if (!members.length) throw new Error(`there is no universe ${run.universeVersion}`); // never a run on nobody
   const known = new Set(members.map(m => m.symbol));
   return { members, outside: held.filter(symbol => !known.has(symbol)).sort() };
 }

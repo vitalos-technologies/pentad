@@ -29,7 +29,7 @@ const asset = (over: Record<string, Partial<BrokerAsset> | null> = {}): PublishI
   asset: async symbol => (over[symbol] === null ? null : { symbol, assetClass: 'us_equity', tradable: true, fractionable: true, qtyStep: null, priceStep: null, minQty: null, ...over[symbol] }),
 });
 const say = (symbol: string, action: ManagerDecision['action'], weight_pct?: number): ManagerDecision => ({ symbol, action, reason: `Reason for ${symbol}.`, cited: [`${symbol}.T`], ...(weight_pct ? { weight_pct } : {}) });
-const input = (decisions: ManagerDecision[] | null, state: Partial<GateState> = {}, assets = asset()): PublishInput => ({ decisions, state: { ...STATE, ...state }, broker: assets });
+const input = (decisions: ManagerDecision[] | null, state: Partial<GateState> = {}, assets = asset()): PublishInput => ({ answer: decisions && { decisions, refused: [] }, state: { ...STATE, ...state }, broker: assets });
 const all = async (sql: string, ...values: string[]): Promise<Record<string, unknown>[]> => (await env.DB.prepare(sql).bind(...values).all()).results;
 const proposals = (run: Run) => all('SELECT * FROM proposals WHERE run_id = ? ORDER BY symbol', run.runId);
 const refusals = async (run: Run) => Object.fromEntries((await all('SELECT symbol, reason FROM rejected_actions WHERE run_id = ?', run.runId)).map(r => [r.symbol, r.reason]));
@@ -37,7 +37,7 @@ const refusals = async (run: Run) => Object.fromEntries((await all('SELECT symbo
 beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM bars_daily'), env.DB.prepare('DELETE FROM universe_members'),
-    env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) SELECT value, 'v1', value, value, 'us_equity', 'us', 1, '0.001', '2026-01-01' FROM json_each('[\"KNOWN\",\"OPEN\"]')"),
+    env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) SELECT value, 'v1', value, value, 'us_equity', 'us', 1, '0.001', '2026-01-01' FROM json_each('[\"KNOWN\",\"OPEN\",\"MERI\",\"DUST/USD\",\"S\",\"C/USD\"]')"),
   ]);
 });
 
@@ -103,15 +103,15 @@ test('a pre-check failure never becomes a proposal', async () => {
   expect(await refusals(short)).toEqual({ CASH: 'Not enough cash for the maximum cost.' });
 });
 
-test('an open order for a name Pentad does not know stops the buys, and not the sales', async () => {
+test('an order or a holding under a name Pentad does not know stops the buys, and not the sales', async () => {
   await price('A', '2026-12-28', '50'); await price('MERI', '2026-12-28', '196.02');
   const order = (symbol: string, side: 'buy' | 'sell', type: string) => ({ symbol, side, type }) as BrokerOrder;
-  for (const [orders, buys] of [[[order('BTCUSD', 'buy', 'limit')], 0], [[order('BTCUSD', 'sell', 'market')], 0], [[order('GHOST', 'sell', 'stop')], 1], [[order('KNOWN', 'buy', 'limit')], 1]] as const) {
+  for (const [orders, buys, more] of [[[order('BTCUSD', 'buy', 'limit')], 0], [[order('BTCUSD', 'sell', 'market')], 0], [[order('GHOST', 'sell', 'stop')], 1], [[order('KNOWN', 'buy', 'limit')], 1], [[], 0, position('BTCUSD', '0.5', '90000', 4_500_000n, 'crypto')], [[], 1, position('KNOWN', '1', '50', 5000n)]] as [BrokerOrder[], number, BrokerPosition?][]) {
     const one = fresh();
     await candidates(one, ['A', true], ['MERI', false]);
-    await publishStep(env, one, input([say('A', 'buy'), say('MERI', 'sell')], { openOrders: [...orders] }));
+    await publishStep(env, one, input([say('A', 'buy'), say('MERI', 'sell')], { openOrders: orders, positions: [MERI, ...(more ? [more] : [])] }));
     expect((await proposals(one)).map(p => p.symbol)).toEqual(buys ? ['A', 'MERI'] : ['MERI']);
-    expect(await refusals(one)).toEqual(buys ? {} : { A: 'An order is open for a name Pentad does not know: BTCUSD.' });
+    expect(await refusals(one)).toEqual(buys ? {} : { A: 'Held or on order under a name Pentad does not know: BTCUSD.' });
   }
 });
 
@@ -174,6 +174,24 @@ test('no answer from the manager: every held name holds, nothing is bought', asy
   await candidates(run, ['MERI', false], ['NOVA', true]);
   expect((await publishStep(env, run, input(null))).note).toBe('0 waiting for approval; 0 blocked; no answer from the manager');
   expect(await all('SELECT symbol, action FROM calls WHERE run_id = ?', run.runId)).toEqual([{ symbol: 'MERI', action: 'hold' }]);
+});
+
+test('a sale whose reason failed its check is a Hold that says so', async () => {
+  const run = fresh();
+  await candidates(run, ['MERI', false], ['NOVA', true], ['X', true]);
+  const refused = [{ symbol: 'MERI', action: 'sell', reason: 'a figure is not in its sheet' }, { symbol: 'NOVA', action: 'buy', reason: 'banned words' }, { symbol: 'X', action: 'sell', reason: 'banned words' }];
+  expect(await publishStep(env, run, { ...input([]), answer: { decisions: [], refused } })).toMatchObject({ items: 1, dropped: 3 });
+  expect(await all('SELECT symbol, action, note FROM calls WHERE run_id = ?', run.runId)).toEqual([{ symbol: 'MERI', action: 'hold', note: "asked to sell, but the manager's reason failed its check" }]);
+  expect(await refusals(run)).toEqual({ MERI: 'a figure is not in its sheet', NOVA: 'banned words', X: 'banned words' });
+  const twice = fresh(); // one that failed and one that did not: decided twice
+  await candidates(twice, ['MERI', false]);
+  await publishStep(env, twice, { ...input([]), answer: { decisions: [say('MERI', 'sell')], refused: refused.slice(0, 1) } });
+  expect(await proposals(twice)).toEqual([]);
+  expect((await all('SELECT reason FROM rejected_actions WHERE run_id = ? ORDER BY reason', twice.runId)).map(r => r.reason)).toEqual(['a figure is not in its sheet', 'more than one decision for this name']);
+  const bought = fresh(); // a held name whose refused decision was no sale
+  await candidates(bought, ['MERI', false]);
+  await publishStep(env, bought, { ...input([]), answer: { decisions: [], refused: [{ symbol: 'MERI', action: 'hold', reason: 'banned words' }] } });
+  expect(await all('SELECT note FROM calls WHERE run_id = ?', bought.runId)).toEqual([{ note: 'no decision: held by default' }]);
 });
 
 test('with the switch on, or unknown, calls are kept and nothing is proposed (ENG-073)', async () => {

@@ -100,11 +100,24 @@ test.each(['fundamentals', 'sentiment'])('a %s verdict counts for a buy only whe
   expect(r.CARRIED!.agree).toBe(3); // it still counts for a hold or a sell
 });
 
+test('"No data" needs no call, and only as an equals sign (AGT-012)', async () => {
+  const run = fresh();
+  for (const [symbol, signal, label, callId] of [['NODATA', '=', 'No data', null], ['PLUS', '+', 'No data', null], ['OTHER', '=', 'Not enough news', null], ['LINKED', '=', 'No data', 'gone']] as const) {
+    await name(symbol);
+    await linked(run, symbol, 'fundamentals', {}); await linked(run, symbol, 'technicals', null);
+    await env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, agent_call_id, created_at) VALUES (?, ?, ?, 'sentiment', ?, ?, ?, 't')").bind(`${run.runId}:${symbol}:s`, run.runId, symbol, signal, label, callId).run();
+  }
+  await candidatesStep(env, run, broker());
+  const r = await rows(run);
+  const old = 'A check is from an earlier day';
+  expect(Object.fromEntries(Object.entries(r).map(([s, x]) => [s, x.ineligible_reason]))).toEqual({ NODATA: null, PLUS: old, OTHER: old, LINKED: old });
+});
+
 test('what the broker holds or has on order that is not in the universe is noted, and the run goes on', async () => {
   const run = fresh();
   await name('A'); await verdicts(run, 'A', '+ + +');
   const b = broker({ held: ['GHOST'], orders: [{ symbol: 'BTCUSD', side: 'buy', type: 'limit' }, { symbol: 'GHOST', side: 'sell', type: 'stop' }] });
-  expect(await candidatesStep(env, run, b)).toEqual({ items: 1, dropped: 0, costMicroUsd: 0, note: '1 eligible to buy, 1 shown to the manager; held but never in the universe: GHOST; an open order for an unknown name, so no buys: BTCUSD' });
+  expect(await candidatesStep(env, run, b)).toEqual({ items: 1, dropped: 0, costMicroUsd: 0, note: '1 eligible to buy, 1 shown to the manager; held or on order under a name that was never in the universe, so no buys: BTCUSD, GHOST' });
 });
 
 test('pinned names are always shown; the top twelve and no more', async () => {

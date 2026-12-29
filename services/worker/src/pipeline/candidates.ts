@@ -18,8 +18,9 @@ interface VerdictRow { symbol: string; check_name: 'fundamentals' | 'sentiment' 
 /**
  * A verdict of the AI agents counts for a new buy only when its call proves that it is today's: a call of this run, for this
  * name and this check, that was answered, or reused because nothing changed. Anything else is from an earlier day.
+ * One needs no call: "No data", which is always '=' and so never a reason to buy (AGT-012).
  */
-const TODAYS = `COALESCE(c.run_id = v.run_id AND c.symbol = v.symbol AND c.agent = v.check_name AND (c.outcome = 'ok' OR (c.outcome = 'reused' AND c.reject_reason IS NULL)), 0)`
+const TODAYS = `((v.agent_call_id IS NULL AND v.signal = '=' AND v.label = 'No data') OR COALESCE(c.run_id = v.run_id AND c.symbol = v.symbol AND c.agent = v.check_name AND (c.outcome = 'ok' OR (c.outcome = 'reused' AND c.reject_reason IS NULL)), 0))`
 
 export async function candidatesStep(env: Pick<Env, 'DB'>, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<StepResult> {
   const db = env.DB;
@@ -40,8 +41,8 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
     .results.map(v => [`${v.symbol} ${v.check_name}`, v]));
 
   const names: NameState[] = [];
-  const { members, outside } = await membersOf(db, run, [...held]);
-  const strange = (await membersOf(db, run, [...waiting])).outside;
+  const { members } = await membersOf(db, run, [...held]);
+  const strange = (await membersOf(db, run, [...new Set([...held, ...waiting])])).outside; // publish refuses the buys
   for (const assetClass of ['us_equity', 'crypto'] as const) {
     const closes = await closesOf(db, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), assetClass, sessionOf(run, assetClass), run.asOf);
     for (const [symbol, found] of closes) {
@@ -83,5 +84,5 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
      SELECT ?1 || ':' || (value ->> 'symbol'), ?1, value ->> 'symbol', value ->> 'agree', value ->> 'eligible', value ->> 'ineligibleReason', value ->> 'score', value ->> 'shown', ?3
      FROM json_each(?2) WHERE NOT EXISTS (SELECT 1 FROM candidates WHERE run_id = ?1)`,
   ).bind(run.runId, JSON.stringify(rows), new Date().toISOString()).run();
-  return [...(outside.length ? [`held but never in the universe: ${outside.join(', ')}`] : []), ...(strange.length ? [`an open order for an unknown name, so no buys: ${strange.join(', ')}`] : [])];
+  return strange.length ? [`held or on order under a name that was never in the universe, so no buys: ${strange.join(', ')}`] : [];
 }
