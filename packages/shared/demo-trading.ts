@@ -32,7 +32,7 @@ export function demoProposal(mode: Mode, id: string): ProposalDetail | null {
   const p = proposal(id);
   if (!p) return null;
   const waiting = p.status === 'awaiting_approval';
-  const before = cents(demo.portfolio.cash);
+  const before: number = cents(demo.portfolio.cash);
   return {
     ...envelope(mode), proposal: { ...p, status: waiting ? 'approved' : p.status },
     position_limit_bps: 1000, market: p.unit === 'units' ? 'always' : 'closed', cash_before_cents: before, cash_after_cents: before - p.max_cost_cents!, unsent: false,
@@ -86,7 +86,7 @@ export function demoOrder(mode: Mode, id: string): OrderStatus | null {
   return {
     ...envelope(mode), order, filled_qty: filled ? order.qty : '0',
     limit_price: queued ? demo.order_status.limit_price.toFixed(2) : order.order_type === 'limit' && holding ? holding.avg_cost.toFixed(2) : null,
-    cash_reserved_cents: queued ? cents(demo.order_status.cash_reserved) : 0, stop_resting: filled && holding ? holding.stop_loss.toFixed(2) : null, can_cancel: queued, unsent_proposal: null, reason: null,
+    stop_price: null, cash_reserved_cents: queued ? cents(demo.order_status.cash_reserved) : 0, stop_resting: filled && holding ? holding.stop_loss.toFixed(2) : null, can_cancel: queued, unsent_proposal: null, reason: null,
     timeline: queued ? [...start, step('waiting_open', null, 'waiting', at(29, '14:30')), step('awaiting_fill', null, 'todo')] : [...start, step(filled ? 'filled' : 'cancelled', order.created_at)],
   };
 }

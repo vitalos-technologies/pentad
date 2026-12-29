@@ -38,16 +38,19 @@ export const ProposalDetail = z.strictObject({
   ...envelope,
   proposal: Proposal,
   position_limit_bps: bps,
-  /** `always` for a coin. */
-  market: z.enum(['open', 'closed', 'always']),
-  cash_before_cents: cents, cash_after_cents: cents.nullable(),
+  /** `always` for a coin. Null: the broker did not say. */
+  market: z.enum(['open', 'closed', 'always']).nullable(),
+  /** What is free to spend. Null: not known, or nothing left to confirm. */
+  cash_before_cents: cents.nullable(), cash_after_cents: cents.nullable(),
   /** Confirmed, but the broker never got its one order: until the next evening run it can be confirmed again. */
   unsent: z.boolean(),
 });
 export type ProposalDetail = z.infer<typeof ProposalDetail>;
 
 export const Order = z.strictObject({
-  id: z.string(), ...named, side, order_type: orderType, ...quantity,
+  id: z.string(), ...named, side,
+  /** `stop`: a stop-loss that has sold. */
+  order_type: z.enum([...orderType.options, 'stop']), ...quantity,
   /** `checking`: written down, but not yet known at the broker. */
   status: z.enum(['checking', 'queued', 'partly_filled', 'filled', 'cancelled', 'expired', 'rejected']),
   /** What it cost or brought in, or the most it can cost while it is open. Null when nothing was bought or sold. */
@@ -71,7 +74,11 @@ export type Orders = z.infer<typeof Orders>;
 export const OrderStatus = z.strictObject({
   ...envelope,
   order: Order,
-  filled_qty: decimal, limit_price: decimal.nullable(), cash_reserved_cents: cents,
+  filled_qty: decimal, limit_price: decimal.nullable(),
+  /** Of a stop-loss that has sold. */
+  stop_price: decimal.nullable(),
+  /** Null: not known. */
+  cash_reserved_cents: cents.nullable(),
   /** The stop-loss resting for a filled buy. */
   stop_resting: decimal.nullable(),
   can_cancel: z.boolean(),

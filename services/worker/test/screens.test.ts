@@ -1,6 +1,6 @@
 // Today, Menu, Agents and Daily run from the database: first with nothing in it, then with a day's rows. Names are invented.
 import { env as bindings } from 'cloudflare:workers';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { Agents, Menu, Run, Today } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
 import { nextRunAt } from '../src/routes/rows.ts';
@@ -11,9 +11,11 @@ const DB = bindings.DB;
 let n = 0, me = '';
 /** The journal cannot be emptied, so each test has an account of its own, and only that one is there. */
 beforeEach(async () => {
+  vi.useFakeTimers({ now: new Date('2026-12-29T09:00:00Z'), toFake: ['Date'] }); // the morning after: a proposal of the evening before still stands
   vi.restoreAllMocks(); serveKeys(); me = `s${++n}`;
   await DB.batch(['accounts', 'bars_daily', 'universe_members', 'watchlist_items', 'notifications', 'push_subscriptions', 'broker_rounds'].map(t => DB.prepare(`DELETE FROM ${t}`)));
 });
+afterAll(() => { vi.useRealTimers(); });
 const account = (id = me): Promise<unknown> => add('accounts', { id, owner_email: `${id}@example.invalid`, created_at: '2026-12-01T00:00:00Z' });
 const add = (table: string, row: Record<string, string | number | null>): Promise<unknown> => DB.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
 const get = async (path: string, over: Partial<Env> = {}): Promise<Response> => ask(path, { env: makeEnv({ DATA_SOURCE: 'live', ...over }) });

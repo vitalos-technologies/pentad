@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
-import type { Agents, CancelResult, Check, ConfirmResult, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
+import type { Agents, CancelResult, Check, ConfirmResult, OrderStatus, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
@@ -123,6 +123,23 @@ test('Review order: a coin says Limit and has no queue note; a sale has no stop 
   await screen.findByText('Market sell');
   expect(screen.queryByText('Maximum cost')).toBeNull();
   expect(screen.getByText('9.895 shares at the market price')).toBeTruthy();
+});
+
+test('Review order: cash and market hours that are not known are said to be, and are never zero', async () => {
+  const nova = demo.demoProposal('paper', 'prop_demo_nova')!;
+  open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...nova, market: null, cash_before_cents: null, cash_after_cents: null } satisfies ProposalDetail });
+  await screen.findByText('Market hours not known');
+  expect(screen.getAllByText('—')).toHaveLength(2);
+  expect(screen.queryByText(/\$0/)).toBeNull();
+  screen.getByText('A fill is not guaranteed.');
+});
+
+test('Order status of a stop-loss that sold: its stop price, and nothing to cancel', async () => {
+  const o = demo.demoOrder('paper', 'demo')!;
+  open('/orders/stop', { '/api/orders/stop': { ...o, order: { ...o.order, id: 'stop', side: 'sell', order_type: 'stop', status: 'filled' }, limit_price: null, stop_price: '380', cash_reserved_cents: 0, can_cancel: false } satisfies OrderStatus });
+  await screen.findByText('Stop price');
+  screen.getByText('$380.00'); screen.getByText('Stop-loss order · Alpaca paper');
+  expect(screen.queryByRole('button', { name: /Cancel/ })).toBeNull();
 });
 
 test('Skip goes to Today, can be undone, and is sent only when the 5 seconds end', async () => {

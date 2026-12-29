@@ -2,12 +2,12 @@ import type { Context } from 'hono';
 import { demoToday } from '@pentad/shared/demo';
 import type { Today } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
-import { HELD, accountOf, headOf, lastCloses, lastValue, named, runHead, type Mark } from './rows.ts';
+import { WAITING, type ProposalStatus } from '../broker/ledger.ts';
+import { HELD, WAITS, accountOf, headOf, lastCloses, lastValue, named, runHead, statusNow, type Mark } from './rows.ts';
 import { nameOf } from '../storage/members.ts';
 
 /** Yesterday's proposals end when a run is published, so what is left here is the latest run's. */
-const WAITING = "('awaiting_approval', 'approved', 'failed_recheck')";
-interface Waiting { side: 'buy' | 'sell'; symbol: string; weight: number | null; waiting: number }
+interface Waiting { side: 'buy' | 'sell'; symbol: string; weight: number | null; status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string }
 interface Pin { symbol: string; name: string | null; held: number; call: 'buy' | 'hold' | 'sell' | null; f: Mark | null; s: Mark | null; t: Mark | null }
 
 /** The newest signal of one check for a pinned name. */
@@ -20,19 +20,20 @@ export async function today(c: Context<{ Bindings: Env }>): Promise<Response> {
   const now = new Date().toISOString(), account = await accountOf(db);
   const [value, run, first, pinned] = account === null ? [] : await db.batch([
     lastValue(db, account), runHead(db, account, null),
-    db.prepare(`SELECT p.side, p.symbol, p.weight_bps AS weight, COUNT(*) OVER () AS waiting FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
-      WHERE p.account_id = ?1 AND p.mode = ?2 AND s.status IN ${WAITING} ORDER BY k.score DESC, p.weight_bps DESC, p.symbol LIMIT 1`).bind(account, mode),
+    db.prepare(`SELECT p.side, p.symbol, p.weight_bps AS weight, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
+      WHERE p.account_id = ?1 AND p.mode = ?2 AND s.status IN ${WAITS} ORDER BY k.score DESC, p.weight_bps DESC, p.symbol`).bind(account, mode),
     db.prepare(`SELECT w.symbol, ${nameOf('w.symbol')} AS name, w.symbol IN ${HELD} AS held, (SELECT c.action FROM calls c WHERE c.account_id = ?1 AND c.symbol = w.symbol ORDER BY c.created_at DESC, c.rowid DESC LIMIT 1) AS call,
       ${signal('fundamentals')} AS f, ${signal('sentiment')} AS s, ${signal('technicals')} AS t FROM watchlist_items w WHERE w.account_id = ?1 ORDER BY w.slot`).bind(account),
   ]);
-  const pins = (pinned?.results ?? []) as unknown as Pin[], head = headOf(run?.results[0]), top = first?.results[0] as Waiting | undefined;
+  const pins = (pinned?.results ?? []) as unknown as Pin[], head = headOf(run?.results[0]);
+  const waiting = ((first?.results ?? []) as unknown as Waiting[]).filter(p => WAITING.includes(statusNow(p, now))), [top] = waiting;
   const quotes = await lastCloses(db, pins.map(p => p.symbol), now);
   return c.json({
     as_of: now, mode, sample: false,
     // The return, buy and hold and the line come with the Scorecard's corrected curve (SCR-004): raw figures would be wrong after a split.
     portfolio: { value_cents: (value?.results[0] as { value: number } | undefined)?.value ?? null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] },
     run: head && { status: head.status, done: head.done, total: head.total, finished_at: head.finishedAt },
-    proposals: { waiting: top?.waiting ?? 0, first: top ? { side: top.side, symbol: top.symbol, weight_bps: top.weight } : null },
+    proposals: { waiting: waiting.length, first: top ? { side: top.side, symbol: top.symbol, weight_bps: top.weight } : null },
     watchlist: pins.map(p => ({ ...named(p.symbol, p.name), held: p.held === 1, signals: { F: p.f ?? 'none', S: p.s ?? 'none', T: p.t ?? 'none' }, price: quotes.get(p.symbol)?.price ?? null, change_bps: quotes.get(p.symbol)?.changeBps ?? null, call: p.call })),
   } satisfies Today);
 }

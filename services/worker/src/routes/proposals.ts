@@ -1,14 +1,80 @@
+// Proposals and what became of them: screens 15, 16 and 17, from the journal. Only Review order asks the broker, once, for
+// the cash and the market's hours; what it does not answer is null.
 import type { Context } from 'hono';
+import { orderTerms } from '@pentad/core/sizing';
 import { demoProposal, demoProposals } from '@pentad/shared/demo';
-import type { Env } from '../env.ts';
-import { fail, noDataYet } from '../respond.ts';
+import type { Check, Proposal, ProposalDetail, Proposals } from '@pentad/shared/schemas';
+import { WAITING, loadOrders, type JournalOrder, type ProposalStatus } from '../broker/ledger.ts';
+import { isSwitchOn, readGateState, type Desk } from '../broker/state.ts';
+import { isCancelWanted } from '../broker/watch.ts';
+import type { App, Env } from '../env.ts';
+import { fail } from '../respond.ts';
+import { nameOf } from '../storage/members.ts';
+import { WAITS, accountOf, named, statusNow } from './rows.ts';
 
-/** Screen 15. */
-export const proposals = (c: Context<{ Bindings: Env }>): Response => (c.env.DATA_SOURCE === 'demo' ? c.json(demoProposals(c.env.TRADING_MODE)) : noDataYet(c));
-
-/** Screens 16 and 17. */
-export function proposal(c: Context<{ Bindings: Env }, '/api/proposals/:id'>): Response {
-  if (c.env.DATA_SOURCE !== 'demo') return noDataYet(c);
-  const found = demoProposal(c.env.TRADING_MODE, c.req.param('id'));
-  return found ? c.json(found) : fail(c, 404, 'not_found', 'There is no such proposal.');
+interface Row {
+  id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; notional: number | null; qty: string; type: 'limit' | 'market';
+  limit_price: string | null; stop_price: string | null; cost: number | null; initial: ProposalStatus; status: ProposalStatus; since: string; madeAt: string;
+  checks: string; limits: string; f: string | null; s: string | null; t: string | null;
 }
+/** One line of each check: the short reason, or what the check wrote when it had none. */
+const why = (check: string, orElse: 'label' | 'text'): string => `(SELECT COALESCE(v.short_reason, v.${orElse}) FROM verdicts v WHERE v.run_id = p.run_id AND v.symbol = p.symbol AND v.check_name = '${check}')`;
+/** Strongest first. `where` is written here in code; the account is ?1 and the mode ?2. */
+const select = (db: D1Database, where: string, ...values: string[]): D1PreparedStatement => db.prepare(`
+  SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, p.notional_cents AS notional, p.qty, p.order_type AS type, p.limit_price, p.stop_price, p.max_cost_cents AS cost,
+    p.initial_status AS initial, s.status, s.since, p.created_at AS madeAt, r.checks_json AS checks, r.limits_json AS limits,
+    ${why('fundamentals', 'label')} AS f, ${why('sentiment', 'label')} AS s, ${why('technicals', 'text')} AS t
+  FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id
+    JOIN risk_reviews r ON r.rowid = (SELECT MAX(x.rowid) FROM risk_reviews x WHERE x.proposal_id = p.id)
+    LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
+  WHERE p.account_id = ?1 AND p.mode = ?2 AND ${where} ORDER BY k.score DESC, p.weight_bps DESC, p.symbol`).bind(...values);
+
+const isCoin = (symbol: string): boolean => symbol.includes('/');
+const limitsOf = (r: Row): { maxPositionBps: string; stopLossBps: string } => JSON.parse(r.limits) as { maxPositionBps: string; stopLossBps: string };
+const shape = (r: Row, now: string): Proposal => ({
+  id: r.id, ...named(r.symbol, r.name), name: r.name ?? r.symbol, side: r.side, status: statusNow(r, now), created_at: r.madeAt,
+  unit: isCoin(r.symbol) ? 'units' : 'shares', qty: r.qty, weight_bps: r.weight, notional_cents: r.notional, order_type: r.type, limit_price: r.limit_price,
+  time_in_force: orderTerms(r.side, isCoin(r.symbol) ? 'crypto' : 'us_equity').timeInForce,
+  stop_loss: r.stop_price, stop_below_bps: r.stop_price === null ? null : Number(limitsOf(r).stopLossBps), max_cost_cents: r.cost,
+  why: { fundamentals: r.f, sentiment: r.s, technicals: r.t }, checks: JSON.parse(r.checks) as Check[],
+});
+
+/** An order the broker says it never got may go again, while its proposal stands and the Owner has not cancelled it (decide.ts holds the same). */
+export const canSendAgain = async (db: D1Database, order: JournalOrder | undefined, proposal: ProposalStatus, old: boolean): Promise<boolean> =>
+  order?.status === 'not_sent' && proposal === 'confirmed' && !old && !(await isCancelWanted(db, order.id));
+
+type C = Context<App>;
+type DeskFor = (env: Env) => Desk | null;
+
+/** Screen 15. Three trips to the database, none to the broker. */
+export const proposals = (deskFor: DeskFor) => async (c: C): Promise<Response> => {
+  const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env;
+  if (DATA_SOURCE === 'demo') return c.json(demoProposals(mode));
+  const now = deskFor(c.env)?.now() ?? new Date().toISOString(), account = await accountOf(db);
+  const [rows, stopped] = account === null ? [[], false] : await Promise.all([
+    select(db, `(s.status IN ${WAITS} OR (p.initial_status = 'blocked' AND p.run_id = (SELECT e.run_id FROM run_events e JOIN runs r ON r.id = e.run_id WHERE r.account_id = ?1 AND r.kind = 'daily' AND e.status IN ('complete', 'degraded') ORDER BY e.rowid DESC LIMIT 1)))`, account, mode).all<Row>().then(r => r.results),
+    isSwitchOn(db, account),
+  ]);
+  const all = rows.map(r => shape(r, now));
+  return c.json({ as_of: now, mode, sample: false, switch_on: stopped, waiting: all.filter(p => WAITING.includes(p.status)), blocked: all.filter(p => p.status === 'blocked') } satisfies Proposals);
+};
+
+/** Screens 16 and 17. The broker is asked only while there is something to confirm. */
+export const proposal = (deskFor: DeskFor) => async (c: C): Promise<Response> => {
+  const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, id = c.req.param('id')!;
+  const missing = (): Response => fail(c, 404, 'not_found', 'There is no such proposal.');
+  if (DATA_SOURCE === 'demo') { const found = demoProposal(mode, id); return found ? c.json(found) : missing(); }
+  const desk = deskFor(c.env), now = desk?.now() ?? new Date().toISOString(), account = await accountOf(db);
+  const row = account === null ? null : await select(db, 'p.id = ?3', account, mode, id).first<Row>();
+  if (!row) return missing();
+  const p = shape(row, now);
+  const old = statusNow({ ...row, status: 'awaiting_approval' }, now) === 'expired';
+  const unsent = p.status === 'confirmed' && await canSendAgain(db, (await loadOrders(db, "o.proposal_id = ? AND o.purpose IN ('entry', 'exit')", id))[0], p.status, old);
+  const state = desk && (unsent || WAITING.includes(p.status)) ? await readGateState(desk, account!, id) : null;
+  const cash = !state || state.cashCents === null || state.reservedCents === null ? null : Number(state.cashCents - state.reservedCents);
+  return c.json({
+    as_of: now, mode, sample: false, proposal: p, position_limit_bps: Number(limitsOf(row).maxPositionBps),
+    market: isCoin(p.symbol) ? 'always' : state?.clock ? (state.clock.isOpen ? 'open' : 'closed') : null,
+    cash_before_cents: cash, cash_after_cents: cash === null || p.max_cost_cents === null ? null : cash - p.max_cost_cents, unsent,
+  } satisfies ProposalDetail);
+};

@@ -42,6 +42,8 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | expired | Proposals | "Expired: a newer run replaced it" |
 | failed re-check | Proposals, Review order | the failed check, then "Nothing was sent."; it still waits on Proposals and can be approved again |
 | approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
+| cash or market hours not known | Review order | "—" and "Market hours not known", never zero |
+| a stop-loss that sold | Order status, history | "Stop-loss" as the order's type, on the day it sold, with "Stop price" |
 | queued | Order status, history | "Queued" |
 | not yet known at the broker | Order status, history | "Checking" |
 | partly filled | Order status | "3.200 of 9.895 filled" |
