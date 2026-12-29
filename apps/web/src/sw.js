@@ -43,7 +43,8 @@ self.addEventListener('notificationclick', e => {
   const to = inside(e.notification.data?.link);
   e.waitUntil((async () => {
     const [open] = await self.clients.matchAll({ type: 'window' });
-    if (open) try { await open.focus(); if (await open.navigate(to)) return; } catch { /* that window cannot be moved: a new one can */ }
+    // Wherever the window goes, being refused the front must not keep it from the right screen.
+    if (open) try { await open.focus().catch(() => {}); if (await open.navigate(to)) return; } catch { /* that window cannot be moved: a new one can */ }
     await self.clients.openWindow(to);
   })());
 });

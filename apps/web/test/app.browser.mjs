@@ -2,6 +2,7 @@
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { Buffer } from 'node:buffer';
 import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
@@ -90,6 +91,31 @@ test('a push shows its title and text and nothing else, a repeat takes its place
   await page.waitForURL(`${app.base}/`);
   assert.deepEqual(seen.outside, []);
   await context.close();
+});
+
+test('with an expired sign-in, a tapped notification leads through the sign-in to its own screen', async () => {
+  let signedIn = true;
+  const listen = async answer => { const s = createServer((q, r) => void answer(q, r)); await new Promise(ok => { s.listen(0, '127.0.0.1', ok); }); return [s, `http://127.0.0.1:${s.address().port}`]; };
+  // Stands where Cloudflare Access does: another site, which sends the browser back to the address it came from.
+  const [login, there] = await listen((q, r) => { signedIn = true; r.setHeader('content-type', 'text/html'); r.end(`<a href="${new URL(q.url, 'http://x').searchParams.get('back')}">Enter the code</a>`); });
+  const [front, base] = await listen(async (q, r) => {
+    if (!signedIn) { r.writeHead(302, { location: `${there}/?back=${encodeURIComponent(base + q.url)}` }); r.end(); return; }
+    const res = await fetch(app.base + q.url);
+    r.writeHead(res.status, { 'content-type': res.headers.get('content-type') ?? 'text/plain' });
+    r.end(Buffer.from(await res.arrayBuffer()));
+  });
+  const context = await browser.newContext();
+  try {
+    await context.grantPermissions(['notifications']);
+    const page = await context.newPage();
+    await page.goto(`${base}/menu`);
+    await page.evaluate(async () => { await (await navigator.serviceWorker.ready).showNotification('KITE order filled', { tag: 'n1', data: { link: '/orders/demo' } }); });
+    signedIn = false;
+    await context.serviceWorkers()[0].evaluate(async () => { const [n] = await self.registration.getNotifications(); self.dispatchEvent(new self.NotificationEvent('notificationclick', { notification: n })); });
+    await page.getByRole('link', { name: 'Enter the code' }).click();
+    await page.waitForURL(`${base}/orders/demo`);
+    await page.getByText('0 of 9.895').waitFor();
+  } finally { await context.close(); for (const s of [login, front]) { s.closeAllConnections(); s.close(); } }
 });
 
 test('the buttons work against the real Worker: approve, confirm, cancel, stop and resume, a reminder, an alert, the watchlist', async () => {
