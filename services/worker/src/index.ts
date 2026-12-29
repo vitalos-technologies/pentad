@@ -1,34 +1,65 @@
-// Pentad Worker: placeholder entry point. Phase 0 replaces this with the Hono app, the scheduled handler and the
-// DailyRun Workflow class (docs/20-architecture.md). It exists so the layout, the bindings and the health shape are
-// fixed before any code is written.
+// Pentad's Worker: the sign-in check, the API and the app's files (docs/20-architecture.md, docs/47-api.md).
+import { Hono } from 'hono';
+import { isAllowed } from './access.ts';
+import { configProblems, type Env } from './env.ts';
+import { idempotent } from './idempotency.ts';
+import { fail } from './respond.ts';
+import { health } from './routes/health.ts';
+import { today } from './routes/today.ts';
 
-export interface Env {
-  APP_ENV: 'local' | 'preview' | 'production';
-  DATA_SOURCE: 'demo' | 'recorded' | 'live';
-  BROKER: 'fake' | 'alpaca';
-  TRADING_MODE: 'paper' | 'live';
-  LIVE_UNLOCK?: string;
-  // Bindings (types come from @cloudflare/workers-types in Phase 0): DB (D1), RAW (R2), DAILY_RUN (Workflow), ASSETS.
-  // Secrets, present by name only in any output: ALPACA_KEY_ID, ALPACA_SECRET_KEY, ANTHROPIC_API_KEY, FINNHUB_API_KEY,
-  // FRED_API_KEY, COINGECKO_API_KEY, VAPID_PRIVATE_KEY, ACCESS_AUD, ACCESS_TEAM_DOMAIN, OWNER_EMAIL, SEC_CONTACT_EMAIL.
-  [key: string]: unknown;
-}
-
-const SECRET_NAMES = ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'ANTHROPIC_API_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY', 'ACCESS_AUD', 'ACCESS_TEAM_DOMAIN', 'OWNER_EMAIL', 'SEC_CONTACT_EMAIL'];
-
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    if (url.pathname === '/api/health') {
-      // FND-005: presence by name, never a value.
-      const secrets = Object.fromEntries(SECRET_NAMES.map(n => [n, typeof env[n] === 'string' && (env[n] as string).length > 0]));
-      const live = env.TRADING_MODE === 'live';
-      return Response.json({
-        ok: !live || Boolean(env.LIVE_UNLOCK), // ARC-009: live is refused without the Owner's unlock
-        app_env: env.APP_ENV, data_source: env.DATA_SOURCE, broker: env.BROKER, mode: env.TRADING_MODE,
-        secrets, note: 'placeholder Worker: Phase 0 replaces this',
-      });
-    }
-    return new Response('Not found', { status: 404 });
-  },
+/** SEC-007: this site only. No inline script or style, nothing from anywhere else, and nobody may frame it. */
+const HEADERS = {
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'strict-transport-security': 'max-age=31536000',
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'cross-origin-opener-policy': 'same-origin',
+  'cross-origin-resource-policy': 'same-origin',
+  'x-robots-tag': 'noindex',
+  // Says the Worker answered, so the access gate can tell its refusals from Cloudflare Access's own.
+  'pentad-worker': '1',
 };
+
+export const app = new Hono<{ Bindings: Env }>();
+
+app.use('*', async (c, next) => {
+  // Before anything else, for every method and path: no verified sign-in, no answer.
+  if (await isAllowed(c.req.raw, c.env)) await next();
+  else c.res = fail(c, 401, 'signed_out', 'Sign in to use Pentad.');
+  const res = new Response(c.res.body, c.res);
+  for (const [name, value] of Object.entries(HEADERS)) res.headers.set(name, value);
+  if (!res.headers.has('cache-control') || c.req.path.startsWith('/api/')) res.headers.set('cache-control', 'no-store');
+  c.res = res;
+});
+
+app.get('/api/health', health);
+app.use('*', async (c, next) => {
+  const problems = await configProblems(c.env);
+  if (problems.length) return fail(c, 503, 'not_configured', `Pentad is not set up correctly: ${problems.join('; ')}.`);
+  await next();
+});
+app.use('/api/*', idempotent);
+app.get('/api/today', today);
+app.all('/api/*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
+
+app.get('*', async c => {
+  const res = await c.env.ASSETS.fetch(c.req.raw);
+  // Built files carry a hash of their content in their name, so a phone may keep them for good.
+  if (res.ok && c.req.path.startsWith('/assets/') && !res.headers.get('content-type')?.startsWith('text/html')) {
+    const kept = new Response(res.body, res);
+    kept.headers.set('cache-control', 'private, max-age=31536000, immutable');
+    return kept;
+  }
+  return res;
+});
+app.all('*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
+
+app.onError((error, c) => {
+  // The name only: a message can quote data or a key (SEC-013).
+  console.error(JSON.stringify({ at: 'request', path: c.req.path, error: error.name }));
+  return fail(c, 500, 'failed', 'Something went wrong. Nothing was changed.');
+});
+
+export default app;

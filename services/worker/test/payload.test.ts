@@ -1,0 +1,40 @@
+// ARC-006: up to 8 MB is read and may be parsed; one byte more goes to R2 in parts and is never handed back.
+import { env } from 'cloudflare:workers';
+import { expect, test } from 'vitest';
+import { MAX_PARSED_BYTES, storePayload } from '../src/storage/payload.ts';
+
+/** `size` bytes, each telling its position, in chunks that never line up with a part. */
+const stream = (size: number, chunk = 700_001): ReadableStream<Uint8Array> => {
+  let at = 0;
+  return new ReadableStream({
+    pull(c) {
+      if (at >= size) { c.close(); return; }
+      const n = Math.min(chunk, size - at);
+      c.enqueue(Uint8Array.from({ length: n }, (_, k) => 33 + ((at + k) % 89)));
+      at += n;
+    },
+  });
+};
+const stored = async (key: string, size: number): Promise<void> => {
+  const bytes = new Uint8Array(await (await env.RAW.get(key))!.arrayBuffer());
+  expect(bytes.length).toBe(size);
+  expect(bytes.findIndex((b, k) => b !== 33 + (k % 89))).toBe(-1);
+};
+
+test.each([0, 1, MAX_PARSED_BYTES - 1, MAX_PARSED_BYTES])('%i bytes: stored whole and handed back', async size => {
+  const got = await storePayload(env.RAW, `small-${size}`, stream(size));
+  expect([got.parsed, got.bytes, got.parsed && got.text.length]).toEqual([true, size, size]);
+  await stored(`small-${size}`, size);
+});
+
+test.each([MAX_PARSED_BYTES + 1, 2 * MAX_PARSED_BYTES, 2 * MAX_PARSED_BYTES + 1])('%i bytes: stored whole, never handed back', async size => {
+  expect(await storePayload(env.RAW, `large-${size}`, stream(size))).toEqual({ parsed: false, bytes: size });
+  await stored(`large-${size}`, size);
+});
+
+test('a stream that breaks half way leaves nothing behind', async () => {
+  let sent = 0;
+  const broken = new ReadableStream<Uint8Array>({ pull(c) { if ((sent += 1_000_000) > 12_000_000) c.error(new Error('cut off')); else c.enqueue(new Uint8Array(1_000_000)); } });
+  await expect(storePayload(env.RAW, 'broken', broken)).rejects.toThrow('cut off');
+  expect(await env.RAW.head('broken')).toBeNull();
+});

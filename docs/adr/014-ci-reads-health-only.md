@@ -1,0 +1,26 @@
+# ADR-014: CI may read the health check, and nothing else
+
+Status: accepted, 29 Dec 2026 (the build agent; the Owner may reverse it).
+
+**Context.** SEC-001 lets one email in. The gates must also read `/api/health` on the deployed Worker, from a GitHub
+runner that has no email and cannot type a one-time code. Making the route public would tell anyone which keys are
+set. Letting a machine into the whole app would put a second key on the Owner's portfolio.
+
+**Decision.** Each environment has two Access applications, made by the `provision` workflow:
+
+| Application | Covers | Lets in |
+| --- | --- | --- |
+| `pentad`, `pentad-preview` | the Worker's address and any preview address of it | the Owner's email |
+| the same name with `health` | the path `/api/health`, exactly | the Owner's email, and one Access service token |
+
+- The two have different audience tags. The Worker accepts the service token's sign-in only for `GET /api/health`, only
+  with the health application's audience, and only from that one token. It refuses it everywhere else, even if Access
+  were set up wrongly.
+- The service token's secret is not stored anywhere. `gate:health` asks Cloudflare for a fresh one each time, which
+  cancels the one before it, and uses it inside one process.
+- The health answer holds no value, only names, dates and a build id.
+- A deploy is refused unless Cloudflare itself reports exactly these applications and policies.
+
+**Consequences.** "One email" still holds for people and for every screen and figure. The Cloudflare token in Actions
+secrets needs `Access: Service Tokens Edit` as well. Two health checks of one environment at the same moment can cancel
+each other's secret; deploys of one environment run one at a time, so in practice they do not meet.
