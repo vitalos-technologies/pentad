@@ -12,7 +12,7 @@ import { money, signedPct, weightPct, mixPercents, pointsAhead } from '../src/fo
 const LIMITS = { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n };
 
 /** An order that costs exactly this many cents. */
-const costing = (cents: bigint) => ({ qty: cents * CENT, priceCap: ONE });
+const costing = (cents: bigint) => ({ qty: cents * CENT, limitPrice: ONE });
 /** What every risk case below shares: a clean day, with NOVA's prices from screen 17. */
 const CLEAN: RiskInput = {
   side: 'buy', proposalId: 'p1', heldValueCents: 0n, ...costing(100n), portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n,
@@ -38,7 +38,7 @@ test('the stops after a fill reproduce the three positions (screen 04)', () => {
 });
 
 test('risk gate reproduces the five checks on Proposals (screen 15)', () => {
-  const r = reviewRisk({ ...CLEAN, qty: usd('9.895'), priceCap: usd('414.00'), portfolioValueCents: 10_242_000n, previousCloseValueCents: 10_262_525n }, LIMITS);
+  const r = reviewRisk({ ...CLEAN, qty: usd('9.895'), limitPrice: usd('414.00'), portfolioValueCents: 10_242_000n, previousCloseValueCents: 10_262_525n }, LIMITS);
   assert.equal(r.ok, true);
   assert.deepEqual(r.checks.map(c => c.value), ['4% of 10%', '\u22128%', '1 of 3', '0.2% of 2%', 'Off']);
 });

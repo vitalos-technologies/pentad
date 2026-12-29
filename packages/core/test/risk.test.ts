@@ -8,14 +8,14 @@ import { CENT, SHARE_PRICE_STEPS, singleStep, stopPrice } from '../src/sizing.ts
 
 const LIMITS: RiskLimits = { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n };
 /** An order that costs exactly this many cents: that many hundredths of a unit, at $1 each. */
-const costing = (cents: bigint) => ({ qty: cents * CENT, priceCap: ONE });
+const costing = (cents: bigint) => ({ qty: cents * CENT, limitPrice: ONE });
 // A $100,000 portfolio, a $4,000 buy of a $50 share with its stop at $46.
 const BUY: RiskInput = {
   side: 'buy', proposalId: 'p1', heldValueCents: 0n, ...costing(400_000n), portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n,
   netFlowsCents: 0n, referencePrice: usd('50'), stopPrice: usd('46'), priceSteps: SHARE_PRICE_STEPS, brokerCanRestStop: true,
   approvedBuyIdsToday: [], killSwitchOn: false,
 };
-const SELL: RiskInput = { ...BUY, side: 'sell', heldValueCents: 400_000n, qty: null, priceCap: null, referencePrice: null, stopPrice: null, priceSteps: null, brokerCanRestStop: null };
+const SELL: RiskInput = { ...BUY, side: 'sell', heldValueCents: 400_000n, qty: null, limitPrice: null, referencePrice: null, stopPrice: null, priceSteps: null, brokerCanRestStop: null };
 
 type Bad = { [K in keyof RiskInput]?: unknown } & { /** Not an input: the gate must ignore it. */ maxCostCents?: bigint };
 type Case = [name: string, base: RiskInput, change: Bad, fails: CheckKey | null, value?: string];
@@ -38,10 +38,10 @@ const CASES: Case[] = [
   ['a negative quantity', BUY, { qty: -ONE }, 'position_limit', 'Unknown'],
   ['no quantity', BUY, { qty: null }, 'position_limit', 'Unknown'],
   ['a quantity that is a plain number', BUY, { qty: 4000 }, 'position_limit', 'Unknown'],
-  ['a price cap of zero', BUY, { priceCap: 0n }, 'position_limit', 'Unknown'],
-  ['a negative price cap', BUY, { priceCap: -ONE }, 'position_limit', 'Unknown'],
-  ['no price cap', BUY, { priceCap: null }, 'position_limit', 'Unknown'],
-  ['ten times the quantity, whatever cost is stated beside it', BUY, { qty: usd('98.95'), priceCap: usd('414'), portfolioValueCents: 10_242_000n, maxCostCents: 409_653n }, 'position_limit', 'Failed'],
+  ['a limit price of zero', BUY, { limitPrice: 0n }, 'position_limit', 'Unknown'],
+  ['a negative limit price', BUY, { limitPrice: -ONE }, 'position_limit', 'Unknown'],
+  ['no limit price', BUY, { limitPrice: null }, 'position_limit', 'Unknown'],
+  ['ten times the quantity, whatever cost is stated beside it', BUY, { qty: usd('98.95'), limitPrice: usd('414'), portfolioValueCents: 10_242_000n, maxCostCents: 409_653n }, 'position_limit', 'Failed'],
   ['a negative held value', BUY, { heldValueCents: -1n }, 'position_limit'],
   ['no held value', BUY, { heldValueCents: null }, 'position_limit'],
   ['a sell of a holding grown past the limit', SELL, { heldValueCents: 2_000_000n }, null, '0% of 10%'],
