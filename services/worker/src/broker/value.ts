@@ -1,0 +1,56 @@
+// What the account is worth, the snapshots of it, and the daily loss (SCR-001, RSK-025).
+import { londonDate } from '@pentad/core/days';
+import { formatDecimal } from '@pentad/core/decimal';
+import { reviewRisk } from '@pentad/core/risk';
+import type { Broker, BrokerAccount, BrokerPosition } from './broker.ts';
+import { once, readGateState, type Desk } from './state.ts';
+import { expireProposals, newId, writeIf } from './ledger.ts';
+import { notify } from './notify.ts';
+
+/** An error when any of it is not known. */
+export async function readValue(broker: Broker): Promise<{ account: BrokerAccount; positions: BrokerPosition[]; valueCents: bigint }> {
+  const [account, all] = await Promise.all([broker.account(), broker.positions()]);
+  const positions = once(all, p => p.symbol);
+  let valueCents = account.cashCents;
+  for (const p of positions) {
+    if (p.valueCents === null) throw new Error('a holding has no price');
+    valueCents += p.valueCents;
+  }
+  return { account, positions, valueCents };
+}
+
+/** `id` is fixed by what the snapshot is of, so a step that runs again takes no second one. */
+export async function takeSnapshot(desk: Desk, accountId: string, id: string, reason: 'start' | 'fill' | 'close', takenAt: string, sessionDate: string | null): Promise<void> {
+  const { account, positions, valueCents } = await readValue(desk.broker);
+  await writeIf(desk.db, 'equity_snapshots', {
+    id, account_id: accountId, taken_at: takenAt, session_date: sessionDate, reason, value_cents: Number(valueCents), cash_cents: Number(account.cashCents), invested_cents: Number(valueCents - account.cashCents),
+    positions_json: JSON.stringify(positions.map(p => ({ symbol: p.symbol, qty: formatDecimal(p.qty), price: p.price === null ? null : formatDecimal(p.price), value_cents: Number(p.valueCents) }))), created_at: desk.now(),
+  }, 'NOT EXISTS (SELECT 1 FROM equity_snapshots WHERE id = ?)', id);
+}
+
+/**
+ * RSK-025: measures the day's loss, and when the limit is reached writes the day down once and expires waiting buys. From
+ * then on `watch` cancels every open buy. False when the loss could not be measured: the evening run then says so, and
+ * buys that are stopped stay stopped.
+ */
+export async function lossCheck(desk: Desk, accountId: string): Promise<boolean> {
+  const now = desk.now();
+  const { portfolioValueCents: value, previousCloseValueCents: baseline, netFlowsCents: flows } = await readGateState(desk, accountId);
+  if (value === null || baseline === null || flows === null) return false;
+  // The gate's own check, asked on its own. The other checks have nothing to go on and are not read.
+  const { ok, value: shown } = reviewRisk({
+    side: 'buy', proposalId: '', heldQty: null, qty: null, limitPrice: null, referencePrice: null, stopPrice: null, priceSteps: null, brokerCanRestStop: null,
+    approvedBuyIdsToday: null, killSwitchOn: null, buysStopped: false, portfolioValueCents: value, previousCloseValueCents: baseline, netFlowsCents: flows,
+  }, desk.rules.limits).checks.find(c => c.key === 'daily_loss')!;
+  if (ok) return true;
+  if (shown === 'Unknown') return false;
+
+  const day = londonDate(now);
+  await writeIf(desk.db, 'loss_days', {
+    id: newId(now), account_id: accountId, london_date: day, breached_at: now, baseline_cents: Number(baseline), net_flows_cents: Number(flows), value_cents: Number(value),
+  }, 'NOT EXISTS (SELECT 1 FROM loss_days WHERE account_id = ? AND london_date = ?)', accountId, day);
+  const expired = await expireProposals(desk.db, accountId, now, { side: 'buy', note: 'the daily loss limit was reached' });
+  if (expired.length) await desk.db.batch(expired);
+  await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: 'Buys stopped', body: 'The daily loss limit was reached. You can still sell.', symbol: null, link: '/agents', key: `loss-day:${day}` }, now);
+  return true;
+}
