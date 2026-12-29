@@ -1,22 +1,28 @@
 import type { ReactNode } from 'react';
+import type { Mode } from '../api.ts';
 import { Link } from '../router.tsx';
 import type { Tab } from '../routes.ts';
 import { Icon, type IconName } from './icon.tsx';
 
-const PaperPill = () => <Link className="paper" to="/agents"><i />Paper mode</Link>;
+/** `null` while the first answer is on its way; `unknown` when none came. */
+export type ShownMode = Mode | 'unknown' | null;
+const MODES = { paper: 'Paper mode', live: 'Live', unknown: 'Mode unknown' } as const;
+const ModePill = ({ mode }: { mode: ShownMode }) => (
+  <Link className={`paper ${mode ?? 'waiting'}`} to="/agents" {...(!mode && { 'aria-label': 'Agents' })}><i />{mode && MODES[mode]}</Link>
+);
 
-export const TabHeader = () => (
+export const TabHeader = ({ mode }: { mode: ShownMode }) => (
   <header className="hdr tab">
     <Link className="brand" to="/menu" aria-label="Open menu"><Icon name="logo" size={30} /><span className="wordmark">Pentad</span></Link>
-    <PaperPill />
+    <ModePill mode={mode} />
     <Link className="bell" to="/notifications" aria-label="Notifications"><Icon name="bell" size={24} /></Link>
   </header>
 );
 
-export const BackHeader = ({ label, to }: { label: string; to: string }) => (
+export const BackHeader = ({ label, to, mode }: { label: string; to: string; mode: ShownMode }) => (
   <header className="hdr sub">
     <Link className="back" to={to}><Icon name="chevron-left" weight={2.4} /><span>{label}</span></Link>
-    <PaperPill />
+    <ModePill mode={mode} />
   </header>
 );
 

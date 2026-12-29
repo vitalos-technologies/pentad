@@ -26,8 +26,9 @@ export function seedSql(target) {
       positions_json: JSON.stringify(p.holdings.map(h => ({ symbol: h.symbol, qty: String(h.qty), value_cents: cents(h.value) }))), created_at: at,
     }],
   ];
-  // INSERT OR IGNORE and fixed ids: journal tables cannot be updated or cleared, so a second run must add nothing.
-  return rows.map(([table, row]) => `INSERT OR IGNORE INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.values(row).map(quote).join(', ')});`).join('\n') + '\n';
+  // Fixed ids, and each row only when it is not there: the journal refuses a row that clashes, even to ignore it.
+  const id = ([table, row]) => (table === 'watchlist_items' ? ['account_id', 'slot'] : ['id']).map(k => `${k} = ${quote(row[k])}`).join(' AND ');
+  return rows.map(r => `INSERT INTO ${r[0]} (${Object.keys(r[1]).join(', ')}) SELECT ${Object.values(r[1]).map(quote).join(', ')} WHERE NOT EXISTS (SELECT 1 FROM ${r[0]} WHERE ${id(r)});`).join('\n') + '\n';
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.stdout.write(seedSql(process.argv[2]));

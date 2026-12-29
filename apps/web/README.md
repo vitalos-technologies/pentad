@@ -1,6 +1,6 @@
 # @pentad/web
 
-The app: its shell and the Today screen so far. `make dev` runs it with the sample data. What it must be:
+The app: its shell and screens 01 to 04 so far. `make dev` runs it with the sample data. What it must be:
 
 - Vite + React + TypeScript, built to static files that the Worker serves.
 - Styles: port `design/reference/styles.css` and `design/tokens.css` as they are, then split by component. No utility
@@ -14,3 +14,6 @@ The app: its shell and the Today screen so far. `make dev` runs it with the samp
 
 The measure of done for a screen: `make design-check` puts its text within 6 px of the mockup, its four states are
 tested, and every tap in `design/navigation.md` works.
+
+`src/components/screen.tsx` draws a screen in every state it can be in. `test/screens.ts` lists each screen with its sample
+answer and its own states; the state tests and the pictures (`pnpm run pictures <folder> [screen number ...]`) both read it.
