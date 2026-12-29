@@ -34,7 +34,8 @@ Definitions:
   works the stop out again from it and blocks when the order's stop differs.
 - New trades: the order being checked counts once, also at confirm, when it is already an approved buy.
 - A sell skips checks 2, 3 and 4 (shown as "n/a"): a loss day stops buying, never getting out (ADR-016). Check 1 uses the weight after the sale, which is zero (ENG-054), so
-  a holding that has grown past the limit can be sold.
+  a holding that has grown past the limit can be sold. It needs a known quantity held, above zero, and not the portfolio's
+  value: one holding without a fresh price must not keep every other from being sold. A buy needs the value.
 - A missing or invalid input fails the check that needs it, shown as "Unknown". That includes the kill switch's state.
 
 - **RSK-001** · P4 · The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results; it has a table-driven test with at least 60 cases including each boundary value on both sides.
