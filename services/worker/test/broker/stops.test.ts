@@ -2,10 +2,11 @@
 import { expect, test, vi } from 'vitest';
 import { approve, confirm } from '../../src/broker/decide.ts';
 import type { FakeMarket } from '../../src/broker/fake.ts';
-import { keepStops, settlePartFilledBuys } from '../../src/broker/stops.ts';
+import { paidFor } from '../../src/broker/ledger.ts';
+import { keepStops, minutesWithout, settlePartFilledBuys, type StopEvent } from '../../src/broker/stops.ts';
 import { needsStop, readGateState } from '../../src/broker/state.ts';
 import { cancel, tick, watch } from '../../src/broker/watch.ts';
-import { MORNING, all, bench, pid, quoted, type Bench, type Proposed } from './bench.ts';
+import { MORNING, all, bench, db, pid, quoted, type Bench, type Proposed } from './bench.ts';
 import { d } from './market.ts';
 
 const COIN = { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' };
@@ -512,24 +513,76 @@ test('an old stop beside a crumb still counts, until it is gone', async () => {
   expect((await readGateState(b.desk, b.account)).withoutStop).toEqual(['COIN/USD']);
 });
 
-test('RSK-030: a few minutes without a price of ours, or in which nothing can be read, do not stop trading over a crumb; ten do', async () => {
-  const b = await rest('0.0539'), { prices, broker } = b.desk;
+test('RSK-030: an outage does not make a holding of a crumb until our last quote is an hour old; ten minutes after that trading stops', async () => {
+  const b = await rest('0.0539'), { prices, broker } = b.desk, down = { latest: async (): Promise<never> => { throw new Error('x'); } };
   await wait(b, 20);
-  b.desk.prices = { latest: async () => { throw new Error('x'); } };
-  await wait(b, 1);
+  b.desk.prices = down;
+  await wait(b, 12);
   b.desk.prices = prices;
   await wait(b, 1);
   const asset = broker.asset.bind(broker);
-  broker.asset = async () => { throw new Error('x'); }; // its smallest order is not known, so for this minute it is a holding
-  await wait(b, 1);
+  broker.asset = async () => { throw new Error('x'); };
+  await wait(b, 12);
   broker.asset = asset;
-  await wait(b, 11);
+  await wait(b, 1);
   expect([await isStopped(b), await b.broker.openOrders()]).toEqual([undefined, []]);
-  b.desk.prices = { latest: async () => { throw new Error('x'); } };
-  await wait(b, 8);
+  expect((await titles(b)).filter(t => t.includes('stop'))).toEqual([]);
+  const { at } = (await prices.latest(['COIN/USD'])).get('COIN/USD')!, hour = Date.parse(at) + 60 * 60_000 - Date.parse(b.clock.now);
+  expect(hour).toBeLessThan(60 * 60_000); // the hour is the quote's own, and not that of the round that read it
+  b.desk.prices = down;
+  await wait(b, hour / 60_000);
+  expect((await titles(b)).filter(t => t.includes('stop'))).toEqual([]);
+  await wait(b, 1);
+  expect((await titles(b)).filter(t => t.includes('stop'))).toEqual(['COIN/USD has no stop-loss']);
+  await wait(b, 7);
   expect(await isStopped(b)).toBeUndefined();
   await wait(b, 4);
   expect(await isStopped(b)).toMatchObject({ state: 'on' });
+});
+
+test('RSK-030: the coin\'s smallest quantity stands in for no longer than the quote it was read with, also while prices come', async () => {
+  const b = await rest('0.0539');
+  await wait(b, 2);
+  const { at } = (await b.desk.prices.latest(['COIN/USD'])).get('COIN/USD')!;
+  b.broker.asset = async () => { throw new Error('x'); };
+  await wait(b, (Date.parse(at) + 60 * 60_000 - Date.parse(b.clock.now)) / 60_000);
+  expect((await titles(b)).filter(t => t.includes('stop'))).toEqual([]);
+  await wait(b, 1);
+  expect((await titles(b)).filter(t => t.includes('stop'))).toEqual(['COIN/USD has no stop-loss']);
+});
+
+test('RSK-030: time as a crumb counts as protected, and ends when it has grown, whatever the state of the stop that carries the note', () => {
+  const min = 60_000, event = (k: number, note: string): StopEvent => ({ stop: 's', status: 'accepted', note, at: new Date(k * min).toISOString() });
+  const notes = [event(0, 'too little is left to need a stop'), event(5, 'enough is held again to need a stop')];
+  expect(minutesWithout(notes.slice(0, 1), 12 * min, 0, 0).ms).toBe(0);
+  expect(minutesWithout(notes, 12 * min, 0, 0).ms).toBe(8 * min); // protected to the round before it had grown
+});
+
+test('what was paid is the price of the last buy, and not of the first, nor of a sale', async () => {
+  const b = await bench(NIGHT, flat([], [{ at: NIGHT, price: d('183.5') }, { at: '2026-12-29T23:09:00Z', price: d('190') }, { at: '2026-12-29T23:14:00Z', price: d('174') }]));
+  const paid = (): Promise<bigint | null> => paidFor(db, b.account, 'COIN/USD');
+  await order(b, COIN);
+  await wait(b, 1);
+  expect(await paid()).toBe(d('183.5'));
+  b.broker.outside({ kind: 'fill', symbol: 'COIN/USD', side: 'sell', price: d('183.5'), amountCents: 0n, qty: d('1.96') });
+  await wait(b, 5);
+  await order(b, { ...COIN, limit: '191.9', reference: '190', stop: '174.8' });
+  await wait(b, 1);
+  expect(await paid()).toBe(d('190'));
+  await wait(b, 5); // its stop sells at 174
+  expect(await b.broker.positions()).toEqual([]);
+  expect(await all("SELECT avg_fill_price AS at FROM v_order_status s JOIN orders o ON o.id = s.order_id WHERE o.account_id = ? AND o.purpose = 'stop' AND s.status = 'filled'", b.account)).toEqual([{ at: '174' }]);
+  expect(await paid()).toBe(d('190'));
+});
+
+test('RSK-030: what was read before never hides a holding: the broker\'s price of today, what was paid and the quantity still decide', async () => {
+  const b = await rest('0.0539');
+  await wait(b, 2);
+  b.desk.prices = { latest: async () => { throw new Error('x'); } };
+  const positions = b.broker.positions.bind(b.broker);
+  b.broker.positions = async () => (await positions()).map(p => ({ ...p, price: d('200') })); // $10.78 at the broker
+  await wait(b, 1);
+  expect((await titles(b)).filter(t => t.includes('stop'))).toEqual(['COIN/USD has no stop-loss']);
 });
 
 test('RSK-030: minutes as a crumb are not minutes without a stop: a crumb that grows starts its own ten minutes', async () => {
