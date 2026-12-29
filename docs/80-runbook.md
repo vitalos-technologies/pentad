@@ -23,8 +23,10 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
 3. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
 4. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
    out and why. Without a universe the evening run stops and says so.
-5. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
-6. Then the same change for `production`.
+5. On the phone, open preview, turn "Proposal alerts" on, and wait for the evening's "Research complete": it is the first real
+   notification there can be, because on sample data none is asked for and none is sent.
+6. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
+7. Then the same change for `production`.
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 
@@ -45,7 +47,8 @@ When a deploy went through and the app is wrong. This puts the code back and the
 such as the names of the models. The database keeps its data and its newer shape, which the code before it can still
 use (OPS-012). If orders are at risk, stop everything first.
 That holds only while each migration leaves room for the code before it. From the first deploy on, `make schema-check` refuses
-one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it.
+one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it. The migrations of the first deploy are spared by
+name in `scripts/migration_rules.mjs`. After that deploy the list never grows.
 
 **First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
 pull request while the Owner does step 1; until it is merged, nobody merges anything else.
