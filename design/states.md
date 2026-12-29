@@ -229,7 +229,11 @@ did not match Alpaca") and "Resume trading". When a difference with Alpaca stopp
 | accepted | "Accepted. You can resume trading now." Trading stays stopped until then. |
 | the figures moved meanwhile | "The figures have changed. Look at them again. Nothing was accepted.", with the new ones |
 | the last comparison did not finish, is older than two minutes, or was the first to find it | no such button; "These figures are not fresh, or not settled yet, so nothing can be accepted now. Try again in a minute." and "Look again" |
-| nothing differs any more | "Nothing is left that does not match." and when they were last compared |
+| an order that Pentad has open and Alpaca does not list | "NOVA: Alpaca does not list an order that Pentad has open." While it may still fill: "The order may still fill, or have filled. Pentad keeps asking.", and no button |
+| the same, once Alpaca has said twice that it has no such order | what accepting does, and "Take it off Pentad's records"; beside figures it goes with "Accept Alpaca's figures" |
+| an order that has ended in Pentad's records and is open at Alpaca | "NOVA: Alpaca has an order open that has ended in Pentad's records.", "Pentad cancels a buy or a sale at Alpaca by itself. If it stays, cancel it in Alpaca's own app. Nothing can be accepted until then.", and no button |
+| the Worker says that the last comparison found nothing | "Nothing is left that does not match." and when they were last compared |
+| nothing is listed, and the Worker does not say so, as just after accepting | when they were last compared, "Pentad compares again within a minute." and "Look again" |
 | it cannot be read | "This could not be read. Trading stays stopped until you resume it." and "Look again" |
 
 Proposals: "Trading is stopped. Proposals resume
