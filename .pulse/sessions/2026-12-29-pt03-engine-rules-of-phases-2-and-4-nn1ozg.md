@@ -9,7 +9,7 @@ branch: claude/pt03-engine
 title: pt03 Engine: rules of Phases 2 and 4
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T05:58Z
+updated: 2026-12-29T06:21Z
 prs: https://github.com/vitalos-technologies/pentad/pull/1 https://github.com/vitalos-technologies/pentad/pull/2
 ---
 
@@ -17,7 +17,7 @@ prs: https://github.com/vitalos-technologies/pentad/pull/1 https://github.com/vi
 pt03 Engine: rules of Phases 2 and 4
 
 ## Next
-- Grading (PR 4), then the replay (PR 5)
+- Replay pull request; then finish format.ts and answer review findings
 
 ## Needs Temitope
 
@@ -33,3 +33,5 @@ pt03 Engine: rules of Phases 2 and 4
 - 2026-12-29 05:54Z: PR 2: the gate and pre-checks work an order's cost out themselves; stricter daily loss; coin price cap
 - 2026-12-29 05:55Z: PR 3 written: signals, candidates, shortlist, manager checks, Discover maths
 - 2026-12-29 05:58Z: PR 2 merged; coin buys become limit orders (ADR-015)
+- 2026-12-29 05:59Z: Loss-day rule (ADR-016) drafted; must not merge before the Owner's own word
+- 2026-12-29 06:21Z: PRs 3, 5 and 7 merged; the loss-day rule (approved by the Owner) and the replay go up next
