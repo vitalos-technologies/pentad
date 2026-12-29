@@ -141,7 +141,7 @@ const NAMES_A_QUERY = 50;
  * A name that had no price on the first day is left out, and the others share its part. A coin's price comes with the evening after,
  * so on the first evening nobody is left out yet: what was bought at that close is worth what it cost.
  */
-async function buyAndHold(db: D1Database, run: Run, members: readonly string[], cashCents: bigint, dates: readonly string[]): Promise<{ values: bigint[] | null; leftOut: string[] }> {
+export async function buyAndHold(db: D1Database, run: Run, members: readonly string[], cashCents: bigint, dates: readonly string[]): Promise<{ values: bigint[] | null; leftOut: string[] }> {
   const closes = new Map<string, Map<string, bigint>>(dates.map(d => [d, new Map()]));
   for (let k = 0; k < members.length; k += NAMES_A_QUERY) {
     const names = members.slice(k, k + NAMES_A_QUERY), last = new Map<string, bigint>();

@@ -167,7 +167,7 @@ test('a practice Buy and then a real one: the real call is opened and graded, th
 
 test('the report for the Owner has every proposal with its checks and what the price did after, what was dropped, the cost and what was missing', async () => {
   const report = async (day: string): Promise<string> => (await (await bindings.RAW.get(`reports/practice/${day}.md`))!.text());
-  expect(await evening()).toMatchObject({ report: { note: 'report: reports/practice/2026-12-29.md' } });
+  expect(await evening()).toMatchObject({ report: { note: 'report: reports/practice/2026-12-29.md; reports/phase-4/2026-12-29.md' } });
   expect(await report(DAY)).toContain('What the price did after: no close since');
   await b.insert('agent_calls', { id: `x-${me}`, run_id: run.runId, symbol: 'NOVA', agent: 'sentiment', model: 'm', prompt_version: 'v1', sheet_hash: 'h', outcome: 'rejected', reject_reason: 'figure not in the facts: 27', cost_micro_usd: 1500, created_at: NOW });
   await b.insert('job_runs', { id: `n-${me}`, run_id: run.runId, step: 'news', started_at: NOW, ok: 0, note: 'a feed\nwas silent', created_at: NOW });
@@ -182,6 +182,47 @@ test('the report for the Owner has every proposal with its checks and what the p
   for (const part of ['no account behind it', 'Proposals below: 1. Different names among them: 1.', '### 2026-12-29: Buy NOVA, would have waited for approval', '+5.00% by 2026-12-31; lowest close since -5.00%', 'Fundamentals Good, Sentiment Good, Technicals Good',
     'sentiment: figure not in the facts: 1', 'news: a feed was silent', '| 2026-12-31 | was still running when this was written |', `All evenings together cost $${(cost!.micro / 1_000_000).toFixed(4)}.`]) expect(text).toContain(part);
   expect(text.match(/^- (Passed|Failed): /gm)).toHaveLength(5);
+});
+
+test('the Phase 4 report: written whole after each evening, with what the limits said, each agent\'s cost, what would have been held, the replay beside other limits, and a place for the build', async () => {
+  const report = async (day: string): Promise<string> => (await (await bindings.RAW.get(`reports/phase-4/${day}.md`))!.text());
+  await evening();
+  const first = await report(DAY);
+  for (const part of ['Evenings before this one: 0.', 'Proposals: 1. The limits passed 1 and blocked 0.', 'cannot be said yet: none has had a session after it', 'without any AI: not run yet', 'No replay has been run yet.', '_To be written by hand before this is sent._', 'Nothing was blocked.']) expect(first).toContain(part);
+
+  // Two sessions later: NOVA opened inside its limit and closed 5% up, and so did the fund.
+  for (const [day, close] of [['2026-12-30', '420'], ['2026-12-31', '441']] as const) for (const symbol of ['NOVA', 'SPY']) await b.insert('bars_daily', { symbol, session_date: day, open: '420', high: '441', low: '420', close, volume: '1', price_source: 'sip', fetched_at: `${day}T21:21:00.000Z` });
+  await b.insert('bars_daily', { symbol: 'SPY', session_date: DAY, open: '420', high: '420', low: '420', close: '420', volume: '1', price_source: 'sip', fetched_at: '2026-12-29T21:21:00.000Z' });
+  await b.insert('agent_calls', { id: `y-${me}`, run_id: run.runId, symbol: 'NOVA', agent: 'sentiment', model: 'm', prompt_version: 'v1', sheet_hash: 'h', outcome: 'rejected', reject_reason: 'x', cost_micro_usd: 1500, created_at: NOW });
+  const call = (await all<{ id: string }>('SELECT id FROM calls WHERE account_id = ?', me))[0]!.id;
+  await b.insert('proposals', { id: `no-${me}`, run_id: run.runId, account_id: me, call_id: call, symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', limit_price: '421', stop_price: '386', max_cost_cents: 42100, reference_price: '420', initial_status: 'blocked', mode: 'dry', created_at: NOW });
+  const failed = [{ key: 'daily_loss', label: 'Daily loss', ok: false, value: 'x', title: 'Daily loss not known', text: 'y' }];
+  await b.insert('risk_reviews', { id: `no-${me}:r`, proposal_id: `no-${me}`, stage: 'proposed', passed: 0, checks_json: JSON.stringify(failed), limits_json: '{}', portfolio_json: '{"reasons":["The price is too old."]}', created_at: NOW });
+  const row = (setting: number, current: boolean) => ({ setting, current, sinceStartBps: String(setting), maxDrawdownBps: '-900', trades: 40, stopsHit: 7, buysStoppedDays: 3 });
+  await bindings.RAW.put('reports/replay/r1.json', JSON.stringify({
+    from: '2025-12-01', to: '2026-12-28', sessions: 270, coverage: { judgedPct: 98, usable: true }, result: { sinceStartBps: '1234', maxDrawdownBps: '-800' }, benchmark: { sinceStartBps: '1500', maxDrawdownBps: '-950' },
+    dailyLossLimits: [row(200, true), row(300, false), row(400, false)], stopLosses: [row(800, true)], stopWaits: [row(0, true)], notes: ['The AI agents are not replayed.'],
+  }));
+  // An older replay, and a newer one that failed: neither is told.
+  await bindings.RAW.put('reports/replay/r0.json', '{"from":"the older one"}');
+  await b.insert('job_runs', { id: `replay-old-${me}`, run_id: 'replay', step: 'replay', started_at: NOW, ok: 1, note: 'report: reports/replay/r0.json; sessions: 270', created_at: NOW });
+  await b.insert('job_runs', { id: `replay-${me}`, run_id: 'replay', step: 'replay', started_at: NOW, ok: 1, note: 'report: reports/replay/r1.json; sessions: 270', created_at: NOW });
+  await b.insert('job_runs', { id: `replay-failed-${me}`, run_id: 'replay', step: 'replay', started_at: NOW, ok: 0, note: 'report: reports/replay/r0.json', created_at: NOW });
+  // A close that came after the evening's own moment is not in its report.
+  await b.insert('bars_daily', { symbol: 'NOVA', session_date: '2026-12-31', open: '9', high: '9', low: '9', close: '9', volume: '1', price_source: 'sip', fetched_at: '2026-12-31T21:50:00.000Z' });
+  run = await begin('2026-12-31', '2026-12-30');
+  vi.setSystemTime(new Date('2026-12-31T21:42:00Z'));
+  expect(await evening()).toMatchObject({ report: { items: 2 } });
+  const text = await report('2026-12-31'), [p] = await all<{ qty: string }>("SELECT qty FROM proposals WHERE account_id = ? AND initial_status <> 'blocked'", me);
+  // By hand: bought at $420.00 at the opening of the 30th and worth $441.00 on the 31st, less 5 basis points of what it cost, rounded up.
+  const qty = Number(p!.qty), cost = Math.ceil(qty * 42_000 - 1e-6), worth = 10_000_000 - cost - Math.ceil((cost * 5) / 10_000) + Math.round(qty * 44_100);
+  const shown = `$${(worth / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+  for (const part of ['The limits passed 1 and blocked 1.', '- Daily loss not known: 1', '- The price is too old: 1', `Starting with $100,000.00 at the close of 2026-12-29: ${shown} at the close of 2026-12-31, +0.20%, after $2.00 for the cost of trading. 4% of the money was in names at the end`, 'In SPY: +5.00%',
+    '| 2026-12-29 | NOVA | still held | $420.00 | $441.00 |', '| sentiment | ', '| 2% (the rule today) | +2.00% | -9.00% | 40 | 7 | 3 |', '| 3% | +3.00% |', '| 4% | +4.00% |',
+    'Result +12.34% with a largest fall of -8.00%; buy and hold +15.00% with -9.50%.', '- The AI agents are not replayed.', '### The proposals', '#### 2026-12-29: Buy NOVA', '- Failed before that: The price is too old.']) expect(text).toContain(part);
+  expect(text).not.toMatch(/undefined|null|NaN|\[object/);
+  expect(text.match(/^\| 2026-12-29 \| NOVA \|/gm)).toHaveLength(1); // the blocked one was never bought
+  expect([...text.matchAll(/^## (.*)$/gm)].map(m => m[1])).toEqual(['In short', 'What the Owner should know before a yes', 'What the limits said', 'What each agent cost', 'If every proposal that passed had been bought', 'The replay of the past', 'The practice evenings, up to 2026-12-31']);
 });
 
 test.each([['a split is near', [{ exDate: '2026-12-30', factor: 2, kind: 'forward_split' }]], ['the list of splits could not be read', null]] as const)('no buy when %s, as on a real evening', async (_, splits) => {

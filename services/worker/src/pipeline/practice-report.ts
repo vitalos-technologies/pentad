@@ -4,23 +4,22 @@
 import { parseDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
 import type { CheckResult } from '@pentad/core/risk';
-import type { Env } from '../env.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import { addDays } from '../run/collect.ts';
 import { isWholeDay } from './bars.ts';
-import type { Run, StepResult } from './run.ts';
+import type { Run } from './run.ts';
 
 interface Evening { id: string; day: string; session: string | null; status: string | null; note: string | null; calls: number; cost: number }
-interface Made { id: string; run: string; symbol: string; side: string; weight: number | null; qty: string; limit: string | null; stop: string | null; price: string; status: string; reason: string; checks: string; f: string | null; s: string | null; t: string | null }
+interface Made { id: string; run: string; symbol: string; side: string; weight: number | null; qty: string; limit: string | null; stop: string | null; price: string; status: string; reason: string; checks: string; reasons: string | null; f: string | null; s: string | null; t: string | null }
 interface Counted { run: string; what: string; n: number }
 interface Refused { run: string; symbol: string; action: string; reason: string }
 interface Missing { run: string; step: string; note: string | null }
 
 const NAMES_A_QUERY = 50;
-const percent = (bps: bigint | null): string => (bps === null ? 'not known' : `${bps < 0n ? '-' : '+'}${(Number(bps < 0n ? -bps : bps) / 100).toFixed(2)}%`);
-const some = <T>(all: readonly T[], line: (x: T) => string, none: string): string[] => (all.length ? all.map(x => `- ${line(x)}`) : [none]);
+export const percent = (bps: bigint | null): string => (bps === null ? 'not known' : `${bps < 0n ? '-' : '+'}${(Number(bps < 0n ? -bps : bps) / 100).toFixed(2)}%`);
+export const some = <T>(all: readonly T[], line: (x: T) => string, none: string): string[] => (all.length ? all.map(x => `- ${line(x)}`) : [none]);
 /** One row of a table: a bar or a line break in a text would end its cell. */
-const cells = (...all: (string | number)[]): string => `| ${all.map(c => String(c).replace(/\s+/g, ' ').replaceAll('|', '/')).join(' | ')} |`;
+export const cells = (...all: (string | number)[]): string => `| ${all.map(c => String(c).replace(/\s+/g, ' ').replaceAll('|', '/')).join(' | ')} |`;
 
 /** The close the proposal was made from, and those after it, all as adjusted now: a split in between changes nothing. */
 async function pricesAfter(db: D1Database, run: Run, evenings: ReadonlyMap<string, Evening>, made: readonly Made[]): Promise<Map<string, string>> {
@@ -43,7 +42,7 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
   const [e, p, d, r, m] = await db.batch([
     db.prepare(`SELECT r.id, r.london_date AS day, r.us_session_date AS session, (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) AS status, (SELECT b.note FROM publications b WHERE b.id = r.id) AS note,
       (SELECT COUNT(*) FROM agent_calls a WHERE a.run_id = r.id AND a.cost_micro_usd > 0) AS calls, (SELECT COALESCE(SUM(a.cost_micro_usd), 0) FROM agent_calls a WHERE a.run_id = r.id) AS cost FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' ORDER BY r.london_date`).bind(run.accountId),
-    db.prepare(`SELECT p.id, p.run_id AS run, p.symbol, p.side, p.weight_bps AS weight, p.qty, p.limit_price AS "limit", p.stop_price AS stop, p.reference_price AS price, p.initial_status AS status, c.reason, v.checks_json AS checks,
+    db.prepare(`SELECT p.id, p.run_id AS run, p.symbol, p.side, p.weight_bps AS weight, p.qty, p.limit_price AS "limit", p.stop_price AS stop, p.reference_price AS price, p.initial_status AS status, c.reason, v.checks_json AS checks, v.portfolio_json -> 'reasons' AS reasons,
       ${(['fundamentals', 'sentiment', 'technicals'] as const).map(k => `(SELECT x.label FROM verdicts x WHERE x.run_id = p.run_id AND x.symbol = p.symbol AND x.check_name = '${k}') AS ${k[0]}`).join(', ')}
       FROM proposals p JOIN calls c ON c.id = p.call_id JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.account_id = ?1 AND p.mode = 'dry' ORDER BY p.created_at, p.rowid`).bind(run.accountId),
     db.prepare(`SELECT run_id AS run, agent || ': ' || COALESCE(CASE WHEN instr(reject_reason, ': ') > 0 THEN substr(reject_reason, 1, instr(reject_reason, ': ') - 1) ELSE reject_reason END, 'no reason kept') AS what, COUNT(*) AS n FROM agent_calls WHERE outcome = 'rejected' AND ${mine} GROUP BY 1, 2 ORDER BY 1, 3 DESC, 2`).bind(run.accountId),
@@ -66,16 +65,10 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
       `- ${x.qty} at ${x.limit === null ? 'the market price' : `$${x.limit} or less`}${x.weight === null ? '' : `, ${x.weight / 100}% of the account`}${x.stop === null ? '' : `, stop $${x.stop}`}; last close $${x.price}`,
       `- What the price did after: ${after.get(x.id)!}`,
       `- Research: Fundamentals ${x.f ?? 'none'}, Sentiment ${x.s ?? 'none'}, Technicals ${x.t ?? 'none'}`, `- The manager: ${x.reason.replace(/\s+/g, ' ')}`,
-      ...(JSON.parse(x.checks) as CheckResult[]).map(c => `- ${c.ok ? 'Passed' : 'Failed'}: ${c.label}, ${c.value}`), '',
+      ...(JSON.parse(x.checks) as CheckResult[]).map(c => `- ${c.ok ? 'Passed' : 'Failed'}: ${c.label}, ${c.value}`), ...(x.reasons === null ? [] : JSON.parse(x.reasons) as string[]).map(w => `- Failed before that: ${w}`), '',
     ]),
     '## What was dropped', '', 'An answer of the AI that does not hold against its own facts is dropped and never mended.', '',
     ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(dropped, x.id), c => `${c.what}: ${c.n}`, 'No answer was dropped.'), ...of(refused, x.id).map(a => `- ${a.action} ${a.symbol} became no proposal: ${a.reason.replace(/\s+/g, ' ')}`), '']),
     '## What was missing', '', ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(missing, x.id), j => `${j.step}: ${(j.note ?? 'no reason kept').replace(/\s+/g, ' ')}`, 'Nothing.'), '']),
   ].join('\n');
-}
-
-export async function practiceReportStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Promise<StepResult> {
-  const key = `reports/practice/${run.londonDate}.md`;
-  await env.RAW.put(key, await practiceReport(env.DB, run), { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } });
-  return { items: 1, dropped: 0, costMicroUsd: 0, note: `report: ${key}` };
 }

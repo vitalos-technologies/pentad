@@ -74,8 +74,11 @@ account: $100,000 in cash and nothing held (`services/worker/src/run/dry-run.ts`
 manager's answer with every proposal within the rules, the number of new trades a day among them; ten days in a row are needed
 (`gate:dry-runs`), and the first can be one of them. An evening that never began breaks the row. If none of the ten proposed
 anything, no rule was tried and the gate goes on waiting. Their proposals carry the mode "dry": the screens leave them out, and none can be confirmed or ordered. Each evening
-writes their part of the Phase 4 report anew, `reports/practice/<date>.md` in R2 (ADR-013: never here): every proposal so far with
-its checks and what the price did after, what was dropped, the cost and what was missing. The dry
+writes the Phase 4 report anew, `reports/phase-4/<date>.md` in R2 (ADR-013: never here): how the evenings ended, what the limits
+said, what each agent cost, what the proposals that passed would have come to against buy and hold, and the newest replay in words,
+with the daily loss limit at 2%, 3% and 4% side by side. In it, and by itself as `reports/practice/<date>.md`, is every proposal so far with
+its checks and what the price did after, what was dropped, the cost and what was missing. A place is left for what the build wants
+the Owner to know before a yes, which is written by hand. For the replay's part, run one first (`docs/80-runbook.md`). The dry
 run of Phase 3 stops at the manager's answer and is none of them.
 
 **Stop.** Open `Needs you: Phase 4 report, go or no-go`. Carry on with Phases 5 and 6 against the fake broker while
