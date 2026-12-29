@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T16:39Z
+updated: 2026-12-29T18:42Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -57,3 +57,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 14:05Z: Agents: a figure or date that only a headline has is refused in code; the X-off gate runs for the Worker and all twenty screens.
 - 2026-12-29 14:21Z: Asset detail, Advanced chart, Watchlist with saving, Portfolio and Position show stored data; nothing unknown is shown as zero.
 - 2026-12-29 16:39Z: Practice evenings before a broker (ADR-020), gate:dry-runs and the Owner's report on them: built, pull request going up
+- 2026-12-29 18:42Z: ADR-021: the model picks and code writes; pull request up
