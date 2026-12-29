@@ -68,7 +68,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `POST /api/passkeys/reset`, `DELETE /api/passkeys/reset` | starts a reset with the recovery code (422 `wrong_code`); cancels it, without a proof or a code | ADR-018 |
 | `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off", "ends": "<event id>", "proof": … }` resumes it if that is still the newest stop | off needs the Owner's confirm (RSK-023) and a passkey (ADR-018); on never does |
 | `POST /api/switch/challenge` | takes `{ "ends": "<event id>" }`; returns the question for the passkey to sign, for ending that stop only | ADR-018 |
-| `GET /api/differences`, `POST /api/differences/challenge`, `POST /api/differences/accept` | what Alpaca has and Pentad's records do not explain; the question for the passkey about exactly those figures; takes them over with its proof. Trading stays stopped. 409 `not_now` when they are not fresh, 409 `figures_moved` when they are others by now | ADR-018, BRK-034 |
+| `GET /api/differences`, `POST /api/differences/challenge`, `POST /api/differences/accept` | what Alpaca has and Pentad's records do not explain, the orders that Pentad has open and Alpaca does not list, and `settled` when the last comparison found nothing; the question for the passkey about exactly those figures and orders; takes them over with its proof. Trading stays stopped. 409 `not_now` when they are not fresh, 409 `figures_moved` when they are others by now | ADR-018, BRK-034 |
 
 Confirm carries the figures the Owner saw. When one differs from the stored proposal, nothing is sent. The order is always
 made from the stored proposal, never from the request. Its answer says `sent`, `blocked`, `rejected`, `not_sent` (the

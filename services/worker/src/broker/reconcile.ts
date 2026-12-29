@@ -2,7 +2,7 @@
 // written down as an outside event. What nothing explains in two rounds running stops trading.
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
-import type { Difference } from '@pentad/shared/schemas';
+import type { Difference, MissingOrder } from '@pentad/shared/schemas';
 import type { BrokerActivity } from './broker.ts';
 import { ENDED, LOST, SEEN, UNLISTED, insertIf, journalJson, loadOrders, newId, writeIf, type JournalOrder } from './ledger.ts';
 import { notify } from './notify.ts';
@@ -20,7 +20,9 @@ const COIN_FEE_BPS = 25n;
 /** What a round found, kept in its job row for the next one. */
 export interface Note { open: boolean; next_open: string; next_close: string; /** Since when something is held that needs a stop. */ held_since: string | null; coins: boolean; differences: string[]; /** Finished rounds in a row that found any difference. */ rounds: number; account: Compared }
 /** What the Owner may accept (accept.ts): the figures as they were compared, when, and the newest outside event by then. `whole` is false in the first round that finds any of it, and while an order of Pentad's own may be part of it. */
-interface Compared { at: string; figures: Difference[]; whole: boolean; events: number }
+interface Compared { at: string; figures: Difference[]; orders: Missing[]; whole: boolean; events: number }
+/** Open in the journal and not on the broker's list. `gone`: the broker says it has no such order. `seen` is the newest word on it in the journal. */
+export interface Missing extends MissingOrder { gone: boolean; seen: number }
 /** What differs, without by how much. */
 const nameOf = (difference: string): string => difference.split(':')[0]!;
 /** The last round, and what the journal says needs watching: since when an order is open, and when one last changed. */
@@ -70,7 +72,7 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
     return null;
   }
   const twice = new Set(last.note?.differences.map(nameOf)), names = differences.map(nameOf), rounds = differences.length ? (last.note?.rounds ?? 0) + 1 : 0;
-  await write(differences.length === 0, { open: clock.isOpen, next_open: clock.nextOpen, next_close: clock.nextClose, held_since: held ? last.note?.held_since ?? startedAt : null, coins, differences, rounds, account: { ...account, whole: account.whole && names.every(n => twice.has(n)), at: desk.now() } });
+  await write(differences.length === 0, { open: clock.isOpen, next_open: clock.nextOpen, next_close: clock.nextClose, held_since: held ? last.note?.held_since ?? startedAt : null, coins, differences, rounds, account: { ...account, whole: account.whole && names.every(n => twice.has(n)) && account.orders.every(o => o.gone && last.note?.account.orders.some(b => b.id === o.id && b.gone)), at: desk.now() } });
   // The same thing differs in two finished rounds running, by whatever amount, or something or other in three: nothing that was on its way explains that.
   const still = rounds >= 3 ? names : names.filter(n => twice.has(n));
   if (still.length) await turnOn(desk.db, accountId, 'reconciliation', `The account does not match Pentad's records: ${still.join(', ')}.`, desk.now());
@@ -96,10 +98,12 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
   // Orders the broker has not answered for. One of them, or one that cannot be read now, may have filled without Pentad knowing.
   const unheard = new Set(mine.filter(o => ['created', 'unknown', 'not_sent'].includes(o.status)).map(o => o.symbol));
   let unsure = unheard.size > 0;
+  const gone = new Set<string>();
   for (const order of mine.filter(o => o.status === 'accepted' || o.status === 'partially_filled' || o.status === 'other')) {
     // One that cannot be read does not keep the account from being compared.
-    const found = await broker.getOrder(order.clientOrderId).catch(() => null), { results: written } = await db.prepare('SELECT qty, amount_cents AS cents FROM fills WHERE order_id = ?').bind(order.id).all<{ qty: string; cents: number }>();
-    unsure ||= found === null;
+    const found = await broker.getOrder(order.clientOrderId).catch(() => undefined), { results: written } = await db.prepare('SELECT qty, amount_cents AS cents FROM fills WHERE order_id = ?').bind(order.id).all<{ qty: string; cents: number }>();
+    if (found === null) gone.add(order.id);
+    unsure ||= found === undefined || (found === null && order.status === 'other');
     const qty = (found?.filledQty ?? 0n) - written.reduce((sum, f) => sum + parseDecimal(f.qty), 0n);
     if (qty <= 0n) continue;
     if (found!.avgFillPrice === null) throw new Error('an order has filled at a price nobody knows');
@@ -150,13 +154,14 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
     if (gap !== 0n && !isFee(symbol, gap)) { differences.push(`${symbol}:${formatDecimal(gap)}`); figures.push({ kind: 'holding', symbol, alpaca_qty: formatDecimal(real.get(symbol) ?? 0n), pentad_qty: formatDecimal(held.get(symbol) ?? 0n) }); }
   }
   const listed = new Set([...openOrders.map(o => o.clientOrderId), ...late.map(l => l.order.clientOrderId)]);
-  for (const o of mine) if (!ENDED.includes(o.status) && (o.status === 'accepted' || o.status === 'partially_filled') && !listed.has(o.clientOrderId)) differences.push(`order for ${o.symbol}:${o.id}`);
+  const missing = mine.filter(o => (o.status === 'accepted' || o.status === 'partially_filled') && !listed.has(o.clientOrderId)).map(o => ({ id: o.id, symbol: o.symbol, gone: gone.has(o.id), seen: o.seen }));
+  for (const o of missing) differences.push(`order for ${o.symbol}:${o.id}`);
   // A coin's crumb is no holding: it needs no stop, so it does not keep the round going every minute (RSK-030), only every hour, because it may grow. What cannot be told to be one is.
   const coins = positions.filter(p => p.assetClass === 'crypto' && p.qty > 0n), quotes = coins.length ? await orNull(desk.prices.latest(coins.map(p => p.symbol))) : null;
   const holdings = await Promise.all(coins.map(async p => needsStop(p, {
     quote: quotes?.get(p.symbol) ?? null, now: desk.now(), asset: await orNull(broker.asset(p.symbol)), paid: mine.filter(o => o.symbol === p.symbol && o.purpose === 'entry' && o.filledQty > 0n).at(-1)?.avgFillPrice ?? null,
   }))), someCoin = holdings.includes(true);
-  return { differences, held: someCoin || positions.some(p => p.assetClass !== 'crypto' && p.qty > 0n), coins: coins.length > 0, account: { figures, whole: !unsure && late.length === 0 && figures.length === differences.length, events: newest } };
+  return { differences, held: someCoin || positions.some(p => p.assetClass !== 'crypto' && p.qty > 0n), coins: coins.length > 0, account: { figures, orders: missing, whole: !unsure && late.length === 0, events: newest } };
 }
 
 /**

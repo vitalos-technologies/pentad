@@ -158,7 +158,7 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     // A difference with Alpaca stops trading: two rounds found that a cent and a share are off. It is accepted with the passkey, and Resume is a touch of its own.
     const plant = (table, row) => real.db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).bind(...Object.values(row)).run();
     const figures = [{ kind: 'cash', alpaca_cents: 9_999_999, pentad_cents: 10_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '0' }], differences = ['cash: off', 'NOVA: off'];
-    const compared = (id, at) => plant('job_runs', { id, step: 'reconcile', agent: 'acc', started_at: at, finished_at: at, ok: 0, created_at: at, note: JSON.stringify({ open: false, next_open: at, next_close: at, held_since: null, coins: false, differences, rounds: 2, account: { at, figures, whole: true, events: 0 } }) });
+    const compared = (id, at) => plant('job_runs', { id, step: 'reconcile', agent: 'acc', started_at: at, finished_at: at, ok: 0, created_at: at, note: JSON.stringify({ open: false, next_open: at, next_close: at, held_since: null, coins: false, differences, rounds: 2, account: { at, figures, orders: [], whole: true, events: 0 } }) });
     await compared('old', new Date(Date.now() - 180_000).toISOString());
     await plant('switch_events', { id: 'stop-apart', account_id: 'acc', state: 'on', cause: 'reconciliation', created_at: new Date().toISOString() });
     await page.reload();

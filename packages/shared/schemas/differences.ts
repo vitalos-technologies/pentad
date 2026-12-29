@@ -12,19 +12,30 @@ export const Difference = z.discriminatedUnion('kind', [
 ]);
 export type Difference = z.infer<typeof Difference>;
 
-/** `GET /api/differences`, and the answer after they were accepted: then the list is empty. */
+/** An order that Pentad has as open and Alpaca does not list. */
+export const MissingOrder = z.strictObject({ id: z.string(), symbol: z.string() });
+export type MissingOrder = z.infer<typeof MissingOrder>;
+/** What the Owner accepts at once. */
+export interface Apart { differences: Difference[]; orders: MissingOrder[] }
+
+/** `GET /api/differences`, and the answer after they were accepted: then both lists are empty. */
 export const Differences = z.strictObject({
   ...envelope,
   /** When the last comparison that finished was made. Null before the first. */
   compared_at: time.nullable(),
   differences: z.array(Difference),
-  /** Only while the last comparison went through and is less than two minutes old: otherwise the button is not there. */
+  orders: z.array(MissingOrder),
+  /** The last comparison finished well and found nothing. Two empty lists alone do not say that: they may only just have been accepted. */
+  settled: z.boolean(),
+  /** Only while the last comparison went through and is less than two minutes old, and Alpaca has said twice that it has none of `orders`: otherwise the button is not there. */
   can_accept: z.boolean(),
 });
 export type Differences = z.infer<typeof Differences>;
 
 /** The body of `POST /api/differences/challenge`: exactly what the screen shows. It answers as for an order (`OrderChallenge`), 409 `figures_moved` when they are no longer these, and 409 `not_now` when `can_accept` is false. */
-export const AcceptAsked = z.strictObject({ differences: z.array(Difference).min(1) });
+const shown = { differences: z.array(Difference), orders: z.array(MissingOrder).default([]) };
+const some = (a: Apart): boolean => a.differences.length + a.orders.length > 0;
+export const AcceptAsked = z.strictObject(shown).refine(some);
 /** The body of `POST /api/differences/accept`. Trading stays stopped until the Owner resumes it. */
-export const AcceptSent = AcceptAsked.extend({ proof: Proof.nullable().default(null) });
-export type AcceptSent = z.infer<typeof AcceptSent>;
+export const AcceptSent = z.strictObject({ ...shown, proof: Proof.nullable().default(null) }).refine(some);
+export type AcceptSent = z.input<typeof AcceptSent>;
