@@ -35,7 +35,7 @@ export function journalChanges(sql, tables, guards) {
   return problems;
 }
 
-/** In the first deploy, so no code ran before them. This list never grows once that has happened. */
+/** In the first deploy, so no code ran before them. AFTER THAT DEPLOY THIS LIST NEVER GROWS: a file added to it would skip the rule. */
 export const BEFORE_FIRST_DEPLOY = [
   '0001_init.sql', '0002_idempotency_keys.sql', '0003_journal_guard.sql', '0004_loss_days_views_news.sql', '0005_ai_spend.sql', '0006_name_source.sql', '0007_passkeys_rounds.sql',
   '0008_quantity_above_zero.sql', '0009_listed_splits.sql', '0010_publications.sql', '0011_events_and_guards.sql', '0014_value_lines.sql', '0015_indexes.sql',

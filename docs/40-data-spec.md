@@ -41,7 +41,7 @@ The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered
 
 ## 4. News
 
-- **DAT-020** · P1 · Alpaca News is fetched since the last run for all members in batches of symbols; each version of an item is stored with id, headline, summary, author, source, time, symbols, URL and image URLs.
+- **DAT-020** · P1 · Alpaca News is fetched since the last run for all members in batches of symbols; each version of an item is stored with id, headline, summary, author, source, time, symbols, URL and one image URL.
 - **DAT-021** · P1 · For a member with no Alpaca item in 3 days, Finnhub company news is fetched for those days; items are de-duplicated by URL and by normalised headline.
 - **DAT-022** · P1 · New SEC filings of types 8-K, 10-Q, 10-K, 6-K, 20-F and 40-F become news items with the form type as the kind and a link to the filing.
 - **DAT-023** · P7 · Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache; an item without a picture uses the drawn placeholder; the source is credited on the item.

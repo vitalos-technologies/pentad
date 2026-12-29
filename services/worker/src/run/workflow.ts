@@ -21,7 +21,7 @@ import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { decidingSteps, heldAt } from './deciding.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
-import { recordJob } from './record.ts';
+import { recordDrops, recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 
@@ -59,7 +59,13 @@ export class DailyRun extends WorkflowEntrypoint<Env, Day> {
 export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
     const { londonDate } = event.payload;
-    const inStep = doIn(step), id = `universe-${londonDate}`;
+    const plain = doIn(step), id = `universe-${londonDate}`;
+    const made: ProviderClient[] = [];
+    /** Every call a step gave up on is on record, also when the step then failed (DAT-004). */
+    const inStep = <T>(name: string, work: () => Promise<T>): Promise<T> => plain(name, async () => {
+      const before = made.length;
+      try { return await work(); } finally { await recordDrops(this.env.DB, id, name, made.slice(before).flatMap(c => c.drops), at()); }
+    });
     const at = (): string => new Date().toISOString();
     if (!(await inStep('day', () => Promise.resolve(mayRunFor(londonDate, Date.now()))))) return { outcome: 'refused day' };
     const startedAt = await inStep('start', () => Promise.resolve(at()));
@@ -67,6 +73,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
       recordJob(this.env.DB, { id, runId: id, step: 'universe', startedAt, finishedAt: at(), ok, items, dropped, costMicroUsd: 0, note });
     const sources = (): ReturnType<Parameters<typeof buildUniverse>[0]['sources']> => {
       const client = new ProviderClient(this.env);
+      made.push(client);
       return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), prices: new AlpacaPrices(client), drops: client.drops };
     };
     /** The Owner hears of it in the app: a public issue is not the place (ADR-013). */
