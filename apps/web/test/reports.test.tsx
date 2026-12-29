@@ -93,6 +93,30 @@ test('Scorecard: behind is said as plainly as ahead, and a few calls prove nothi
   await screen.findByText('The paper trial has not started.');
 });
 
+test('Scorecard: what needs a word about the line is said once under it, and what is not known is not zero', async () => {
+  const s = demo.demoScorecard('paper', 'all');
+  const show = (change: Partial<Scorecard>): void => open('/scorecard', { '/api/scorecard': { ...s, ...change } satisfies Scorecard });
+  const notes = /Paid in or out|Not explained|Cannot be compared|goes without|dividends|without a final grade/;
+  show({});
+  await screen.findByText('Check accuracy');
+  expect(screen.queryByText(notes)).toBeNull();
+  cleanup();
+  show({
+    marks: [{ date: '2026-12-02', at: 1, symbol: 'USD', kind: 'paid_in' }, { date: '2026-12-09', at: 2, symbol: 'KITE', kind: 'not_explained' }, { date: '2026-12-10', at: 3, symbol: 'KITE', kind: 'not_explained' }, { date: '2026-12-15', at: 4, symbol: 'HELX', kind: 'not_comparable' }],
+    left_out: ['LUMA'], dividends_added_cents: 2_050, calls: { right: 5, total: 10, let_go: 3 },
+  });
+  await screen.findByText('Check accuracy');
+  expect(screen.getAllByText(notes).map(e => e.textContent)).toEqual([
+    'Paid in or out on 2 Dec: neither a gain nor a loss.', 'Not explained: KITE on 9 Dec. The figures stay as they are.', 'Cannot be compared: HELX since 15 Dec.', 'Buy & hold goes without LUMA: no price on the first day.',
+    'Pentad includes $20.50 of dividends that Alpaca has not paid. Alpaca\'s own figure leaves them out.', '3 without a final grade',
+  ]);
+  cleanup();
+  show({ pentad_bps: null, benchmark_bps: null, max_drawdown_bps: null, equity: { pentad_cents: [], benchmark_cents: [] } });
+  await screen.findByText('No line yet: it starts with the second US close.');
+  has('Pentad —', 'Buy & hold —', 'Against buy & hold');
+  expect(document.body.textContent).not.toContain('0.00');
+});
+
 test('Market news: taps, lists and ages', async () => {
   open('/news');
   await screen.findByText('Meridian adds two cloud regions');

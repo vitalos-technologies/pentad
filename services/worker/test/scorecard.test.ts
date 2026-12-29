@@ -21,7 +21,7 @@ const card = async (range = 'all'): Promise<Scorecard> => Scorecard.parse(await 
 const begin = (startedOn: string, reason = 'the paper trial'): Promise<boolean> => startSegment(DB, { accountId: me, startedOn, startingCashCents: 10_000_000n, members: ['A'], baseline: {}, reason });
 const point = (date: string, value: number, benchmark: number | null, raw = value): StoredLine['points'][number] => ({ date, value_cents: value, raw_cents: raw, benchmark_cents: benchmark });
 const store = (day: string, line: Partial<StoredLine> & Pick<StoredLine, 'points'>): Promise<unknown> => {
-  const whole: StoredLine = { startedOn: line.points[0]!.date, marks: [], left_out: [], ...line };
+  const whole: StoredLine = { startedOn: line.points[0]!.date, marks: [], left_out: [], dividends_added_cents: 0, ...line };
   return add('value_lines', { id: `daily-${me}-${day}`, account_id: me, london_date: day, started_on: whole.startedOn, line_json: JSON.stringify(whole), created_at: `${day}T21:45:00Z` });
 };
 const call = (day: string, symbol: string, action = 'buy', opened = 1, who = me): Promise<unknown> => add('calls', { id: `daily-${who}-${day}:${symbol}`, run_id: `daily-${who}-${day}`, account_id: who, symbol, action, reason: 'r', held: 0, opened, created_at: `${day}T21:40:00Z` });
@@ -41,11 +41,11 @@ test('before a trial: it says so, and nothing is known and nothing is zero; Toda
 
 test('SCR-002, SCR-003: both returns, the fall and the line, over all of it and over 30 days, by the last close and not by today', async () => {
   await account(); await begin('2026-12-28');
-  await store('2027-02-09', { left_out: ['LUMA'], marks: [{ date: '2027-01-04', symbol: 'USD', kind: 'paid_in' }, { date: '2027-02-02', symbol: 'KITE', kind: 'not_explained' }], points: [
+  await store('2027-02-09', { left_out: ['LUMA'], dividends_added_cents: 2_000, marks: [{ date: '2027-01-04', symbol: 'USD', kind: 'paid_in' }, { date: '2027-02-02', symbol: 'KITE', kind: 'not_explained' }], points: [
     point('2026-12-28', 10_000_000, 10_000_000), point('2027-01-04', 10_500_000, 10_100_000, 15_500_000), point('2027-01-09', 9_975_000, 10_050_000), point('2027-01-10', 10_000_000, 10_100_000), point('2027-02-02', 10_100_000, 10_000_000), point('2027-02-09', 10_242_000, 10_110_000),
   ] });
   const all = await card();
-  expect(all).toMatchObject({ trial: { week: 7, min_weeks: 8, max_weeks: 12, note: null }, pentad_bps: 242, benchmark_bps: 110, max_drawdown_bps: -500, left_out: ['LUMA'], marks: [{ date: '2027-01-04', at: 1, symbol: 'USD', kind: 'paid_in' }, { date: '2027-02-02', at: 4 }] });
+  expect(all).toMatchObject({ trial: { week: 7, min_weeks: 8, max_weeks: 12, note: null }, pentad_bps: 242, benchmark_bps: 110, max_drawdown_bps: -500, left_out: ['LUMA'], dividends_added_cents: 2_000, marks: [{ date: '2027-01-04', at: 1, symbol: 'USD', kind: 'paid_in' }, { date: '2027-02-02', at: 4 }] });
   expect(all.equity.pentad_cents).toEqual([10_000_000, 10_500_000, 9_975_000, 10_000_000, 10_100_000, 10_242_000]); // what was paid in is no gain
   const month = await card('30');
   expect(month.equity).toEqual({ pentad_cents: [10_000_000, 10_100_000, 10_242_000], benchmark_cents: [10_100_000, 10_000_000, 10_110_000] });

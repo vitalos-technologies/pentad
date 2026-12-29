@@ -42,6 +42,8 @@ export const Scorecard = z.strictObject({
   marks: z.array(z.strictObject({ date, at: z.int().min(0), symbol: z.string(), kind: z.enum(['paid_in', 'paid_out', 'not_explained', 'not_comparable']) })),
   /** Names that buy and hold goes without, because they had no price on the first day. */
   left_out: z.array(z.string()),
+  /** Dividends in Pentad's line that the account has not paid, since the segment began. Alpaca's own figure is without them. */
+  dividends_added_cents: cents.min(0),
   max_drawdown_bps: bps.max(0).nullable(),
   /** Final grades only. `let_go`: those among them whose prices never came, graded as they last stood or as wrong. */
   calls: z.strictObject({ right: z.int().min(0), total: z.int().min(0), let_go: z.int().min(0) }),

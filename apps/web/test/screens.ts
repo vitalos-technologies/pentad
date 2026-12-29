@@ -155,7 +155,7 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '20-scorecard', path: '/scorecard', api: '/api/scorecard?range=all', answer: scorecard, figure: '24 of 42 calls correct', states: {
     empty: { ...scorecard, trial: null } satisfies Scorecard,
     'no-line-yet': { ...scorecard, trial: { ...scorecard.trial!, week: 1 }, pentad_bps: null, benchmark_bps: null, equity: { pentad_cents: [], benchmark_cents: [] }, max_drawdown_bps: null, calls: { right: 0, total: 0, let_go: 0 }, accuracy: scorecard.accuracy.map(a => ({ ...a, pct: null })), recent: [] } satisfies Scorecard,
-    marked: { ...scorecard, marks: [{ date: '2026-12-02', at: 12, symbol: 'USD', kind: 'paid_in' }, { date: '2026-12-09', at: 18, symbol: 'KITE', kind: 'not_explained' }, { date: '2026-12-15', at: 23, symbol: 'HELX', kind: 'not_comparable' }], left_out: ['LUMA'], calls: { ...scorecard.calls, let_go: 3 } } satisfies Scorecard,
+    marked: { ...scorecard, marks: [{ date: '2026-12-02', at: 12, symbol: 'USD', kind: 'paid_in' }, { date: '2026-12-09', at: 18, symbol: 'KITE', kind: 'not_explained' }, { date: '2026-12-15', at: 23, symbol: 'HELX', kind: 'not_comparable' }], left_out: ['LUMA'], dividends_added_cents: 2_000, calls: { ...scorecard.calls, let_go: 3 } } satisfies Scorecard,
     'first-week': { ...scorecard, trial: { ...scorecard.trial!, week: 1 }, pentad_bps: -40, benchmark_bps: 20, calls: { right: 2, total: 3, let_go: 0 }, accuracy: scorecard.accuracy.map(a => ({ ...a, pct: null })) } satisfies Scorecard,
   } },
 ];

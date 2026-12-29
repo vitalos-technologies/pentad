@@ -61,6 +61,7 @@ The Scorecard counts one trial segment at a time and only final grades.
 | a day on which money came in or went out | an amber dot on the line, and under it that this is neither a gain nor a loss |
 | a day on which the records did not agree with Alpaca | an amber dot, and "Not explained" with the name and the day |
 | a name that Buy & hold cannot hold | "Buy & hold goes without" and the name |
+| dividends that the account has not paid and Pentad added | "Pentad includes $20.00 of dividends that Alpaca has not paid. Alpaca's own figure leaves them out." |
 | a new segment | its reason, under the week |
 
 ## A check without a verdict (Asset detail)
