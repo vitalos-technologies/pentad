@@ -58,8 +58,8 @@ in front of it, and on `demo` data nothing runs.
 ## Check that the journal adds up
 
 `node scripts/verify_journal.mjs preview` (or `production`), with the Cloudflare token in the environment. It works every manifest
-and every journal row out again and says on which day and in which table something does not fit. The weekly report and Phase 4's
-gate run it. If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
+and every journal row out again and says on which day and in which table something does not fit. Phase 4's
+gate runs it. If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
 the Cloudflare account: restore a copy from before that day beside the live one, and compare that table.
 
 What it cannot see: rows newer than the last manifest, and somebody who changes the database and every later file in R2 together.
