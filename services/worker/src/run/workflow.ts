@@ -46,7 +46,7 @@ const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) =
  * Does the work of one Workflow and then writes down how many steps it had (OPS-041), sleeps too and tries not. A Workflow that is taken up
  * again asks for the same steps in the same order, so the count comes out the same. Writing it is the last step; if that fails, only the count is lost.
  */
-async function counted<T>(env: Pick<Env, 'DB'>, step: WorkflowStep, id: string, work: (steps: Steps) => Promise<T>): Promise<T> {
+export async function counted<T>(env: Pick<Env, 'DB'>, step: WorkflowStep, id: string, work: (steps: Steps) => Promise<T>): Promise<T> {
   let n = 0;
   const inStep = doIn(step), at = (): string => new Date().toISOString();
   try {
