@@ -89,17 +89,17 @@ block the list.
 
 ## Phase 2: Technicals, Discover and replay (11)
 
-- [ ] ENG-010 The watchlist is an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members (`docs/30-engine-spec.md`)
+- [x] ENG-010 The watchlist is an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members (`docs/30-engine-spec.md`) | run 52571945063
 - [ ] ENG-011 A swap or reorder is saved at once and applies from the next run (`docs/30-engine-spec.md`)
 - [ ] ENG-012 On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001) (`docs/30-engine-spec.md`)
-- [ ] ENG-013 Discover's data is computed by code after each run (`docs/30-engine-spec.md`)
-- [ ] ENG-020 Technicals is computed for every universe member in every run by `packages/core/indicators`, with the three numbers... (`docs/30-engine-spec.md`)
-- [ ] ENG-021 The sentence shown to the Owner is built by code from the numbers ("12% above the 200-day average, which has risen... (`docs/30-engine-spec.md`)
-- [ ] ENG-022 A name with no signal is never eligible for a Buy and shows "Not enough history" (`docs/30-engine-spec.md`)
-- [ ] ENG-023 A price bar is used only when its session date is the run's session (`docs/30-engine-spec.md`)
+- [x] ENG-013 Discover's data is computed by code after each run (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-020 Technicals is computed for every universe member in every run by `packages/core/indicators`, with the three numbers... (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-021 The sentence shown to the Owner is built by code from the numbers ("12% above the 200-day average, which has risen... (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-022 A name with no signal is never eligible for a Buy and shows "Not enough history" (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-023 A price bar is used only when its session date is the run's session (`docs/30-engine-spec.md`) | run 52571945063
 - [ ] ENG-024 Coins use completed UTC days for the 200-day average and its trend (`docs/30-engine-spec.md`)
-- [ ] ENG-080 `replay` runs the code-only rules (Technicals, sizing, risk gate, stops, a fill model) day by day over stored histo... (`docs/30-engine-spec.md`)
-- [ ] ENG-081 A test plants a future-dated row and proves the replay does not read it (`docs/30-engine-spec.md`)
+- [x] ENG-080 `replay` runs the code-only rules (Technicals, sizing, risk gate, stops, a fill model) day by day over stored histo... (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-081 A test plants a future-dated row and proves the replay does not read it (`docs/30-engine-spec.md`) | run 52571945063
 
 ## Phase 3: Research agents (33)
 
@@ -143,88 +143,88 @@ block the list.
 - [x] AGT-044 The manager's sheet is built only from validated verdict fields and code-built numbers (`docs/31-agents.md`) | run 52527305429
 - [ ] DBS-005 Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events (`docs/46-database.md`)
 - [ ] DBS-006 A journal table gains columns only by a new migration that adds nullable columns (`docs/46-database.md`)
-- [ ] ENG-040 Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and co... (`docs/30-engine-spec.md`)
-- [ ] ENG-041 The manager's shortlist is every open position, every pinned name and the top `MANAGER_SHORTLIST` (default 12) elig... (`docs/30-engine-spec.md`)
+- [x] ENG-040 Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and co... (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-041 The manager's shortlist is every open position, every pinned name and the top `MANAGER_SHORTLIST` (default 12) elig... (`docs/30-engine-spec.md`) | run 52571945063
 - [ ] ENG-042 Chase guard (the Owner (`docs/30-engine-spec.md`)
-- [ ] ENG-043 Sentiment alone can never make a name eligible (`docs/30-engine-spec.md`)
-- [ ] ENG-050 The manager returns one decision per shortlist name (`docs/30-engine-spec.md`)
-- [ ] ENG-051 Code enforces (`docs/30-engine-spec.md`)
-- [ ] ENG-052 At most `MAX_NEW_TRADES_PER_DAY` buys go forward, in the manager's order (`docs/30-engine-spec.md`)
-- [ ] ENG-053 Every decision is stored as a call (Buy, Hold or Sell) whether or not it becomes a proposal (`docs/30-engine-spec.md`)
-- [ ] ENG-054 A sell closes the whole position (`docs/30-engine-spec.md`)
-- [ ] ENG-060 Sizing uses integer arithmetic (cents, basis points, units of 1e-9 for prices and quantities) and a test reproduces... (`docs/30-engine-spec.md`)
-- [ ] ENG-061 Buys are limit orders, Day for shares and good till cancelled for coins (`docs/30-engine-spec.md`)
-- [ ] ENG-071 A run publishes its calls and proposals in one final step (`docs/30-engine-spec.md`)
-- [ ] ENG-072 Waiting proposals from the previous run expire when a new run publishes (`docs/30-engine-spec.md`)
-- [ ] ENG-073 A run that publishes while the kill switch is on stores calls but creates no proposals, and says so (`docs/30-engine-spec.md`)
-- [ ] ENG-082 The Phase 4 replay report states plainly that the AI agents are not replayed on history (a model may already know w... (`docs/30-engine-spec.md`)
-- [ ] JRN-001 Journal tables reject UPDATE and DELETE through database triggers (`docs/34-journal-and-scorecard.md`)
+- [x] ENG-043 Sentiment alone can never make a name eligible (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-050 The manager returns one decision per shortlist name (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-051 Code enforces (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-052 At most `MAX_NEW_TRADES_PER_DAY` buys go forward, in the manager's order (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-053 Every decision is stored as a call (Buy, Hold or Sell) whether or not it becomes a proposal (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-054 A sell closes the whole position (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-060 Sizing uses integer arithmetic (cents, basis points, units of 1e-9 for prices and quantities) and a test reproduces... (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-061 Buys are limit orders, Day for shares and good till cancelled for coins (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-071 A run publishes its calls and proposals in one final step (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-072 Waiting proposals from the previous run expire when a new run publishes (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-073 A run that publishes while the kill switch is on stores calls but creates no proposals, and says so (`docs/30-engine-spec.md`) | run 52571945063
+- [x] ENG-082 The Phase 4 replay report states plainly that the AI agents are not replayed on history (a model may already know w... (`docs/30-engine-spec.md`) | run 52571945063
+- [x] JRN-001 Journal tables reject UPDATE and DELETE through database triggers (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [ ] JRN-002 Every journal row stores the versions that produced it, or points at the run that does (`docs/34-journal-and-scorecard.md`)
-- [ ] JRN-003 After each run a manifest of the day's journal rows (table, id, row hash) is written to R2 with a hash that chains... (`docs/34-journal-and-scorecard.md`)
+- [x] JRN-003 After each run a manifest of the day's journal rows (table, id, row hash) is written to R2 with a hash that chains... (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [ ] JRN-004 A correction is a new row that points at the row it corrects (`docs/34-journal-and-scorecard.md`)
-- [ ] RSK-001 The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results (`docs/33-risk-gate.md`)
-- [ ] RSK-002 A proposal is created as `awaiting_approval` only if all five pass (`docs/33-risk-gate.md`)
-- [ ] RSK-004 The block reason shown to the Owner is built by code from the numbers ("This purchase would exceed the limit by 2 p... (`docs/33-risk-gate.md`)
+- [x] RSK-001 The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results (`docs/33-risk-gate.md`) | run 52571945063
+- [x] RSK-002 A proposal is created as `awaiting_approval` only if all five pass (`docs/33-risk-gate.md`) | run 52571945063
+- [x] RSK-004 The block reason shown to the Owner is built by code from the numbers ("This purchase would exceed the limit by 2 p... (`docs/33-risk-gate.md`) | run 52571945063
 - [ ] RSK-010 Pre-checks are a second pure function with its own tests, and their outcome is stored for every proposed action (`docs/33-risk-gate.md`)
-- [ ] RSK-040 The limits in force are stored with every risk review, so a past decision can always be explained with the limits o... (`docs/33-risk-gate.md`)
-- [ ] SCR-001 An equity snapshot is taken after every US close and after every fill (`docs/34-journal-and-scorecard.md`)
-- [ ] SCR-010 Grading is a pure function in `packages/core/grading` with tests that reproduce the mockup's three rows (Open (`docs/34-journal-and-scorecard.md`)
-- [ ] SCR-011 Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every na... (`docs/34-journal-and-scorecard.md`)
-- [ ] SCR-012 Grades are journal rows (`docs/34-journal-and-scorecard.md`)
-- [ ] TST-004 The numbers in the mockup are tests (`docs/95-testing-strategy.md`)
+- [x] RSK-040 The limits in force are stored with every risk review, so a past decision can always be explained with the limits o... (`docs/33-risk-gate.md`) | run 52571945063
+- [x] SCR-001 An equity snapshot is taken after every US close and after every fill (`docs/34-journal-and-scorecard.md`) | run 52571945063
+- [x] SCR-010 Grading is a pure function in `packages/core/grading` with tests that reproduce the mockup's three rows (Open (`docs/34-journal-and-scorecard.md`) | run 52571945063
+- [x] SCR-011 Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every na... (`docs/34-journal-and-scorecard.md`) | run 52571945063
+- [x] SCR-012 Grades are journal rows (`docs/34-journal-and-scorecard.md`) | run 52571945063
+- [x] TST-004 The numbers in the mockup are tests (`docs/95-testing-strategy.md`) | run 52571945063
 
 ## Phase 5: Alpaca paper pipeline (50)
 
 - [ ] API-005 Changing routes are rate limited (10 a minute) and logged to `owner_actions` (`docs/47-api.md`)
-- [ ] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`)
-- [ ] APP-115 "Stop all trading" asks for confirmation, then sets the kill switch (`docs/33-risk-gate.md`) and the screen shows t... (`docs/10-product-spec.md`)
-- [ ] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`)
-- [ ] APP-118 Skip records the Owner's skip with the time (`docs/10-product-spec.md`)
-- [ ] APP-119 Risk review shows a blocked proposal (`docs/10-product-spec.md`)
-- [ ] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`)
-- [ ] APP-121 Confirm sends the order once (idempotent), shows Order status, and a failure says what failed and that nothing was... (`docs/10-product-spec.md`)
-- [ ] APP-122 Order status shows filled quantity, limit, cash reserved, the timeline, and Cancel, which asks once more and report... (`docs/10-product-spec.md`)
-- [ ] APP-123 Order history lists orders by day with search and the All, Pending, Filled and Cancelled filters, and exports the a... (`docs/10-product-spec.md`)
+- [x] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`) | run 52571945063
+- [x] APP-115 "Stop all trading" asks for confirmation, then sets the kill switch (`docs/33-risk-gate.md`) and the screen shows t... (`docs/10-product-spec.md`) | run 52571945063
+- [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
+- [x] APP-118 Skip records the Owner's skip with the time (`docs/10-product-spec.md`) | run 52571945063
+- [x] APP-119 Risk review shows a blocked proposal (`docs/10-product-spec.md`) | run 52571945063
+- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`) | run 52571945063
+- [x] APP-121 Confirm sends the order once (idempotent), shows Order status, and a failure says what failed and that nothing was... (`docs/10-product-spec.md`) | run 52571945063
+- [x] APP-122 Order status shows filled quantity, limit, cash reserved, the timeline, and Cancel, which asks once more and report... (`docs/10-product-spec.md`) | run 52571945063
+- [x] APP-123 Order history lists orders by day with search and the All, Pending, Filled and Cancelled filters, and exports the a... (`docs/10-product-spec.md`) | run 52571945063
 - [ ] BRK-001 The `Broker` interface has (`docs/45-broker-spec.md`)
-- [ ] BRK-002 A `FakeBroker` implements the same interface with deterministic fills from recorded prices (`docs/45-broker-spec.md`)
+- [x] BRK-002 A `FakeBroker` implements the same interface with deterministic fills from recorded prices (`docs/45-broker-spec.md`) | run 52571945063
 - [ ] BRK-003 At start-up and on `/api/health` the adapter confirms the account is the kind `TRADING_MODE` says (paper or live) a... (`docs/45-broker-spec.md`)
 - [ ] BRK-004 The Agents screen's "Connected" comes from a real account call no older than 5 minutes (`docs/45-broker-spec.md`)
-- [ ] BRK-010 Every order carries a `client_order_id` derived from the proposal id and the purpose, with no attempt number (`docs/45-broker-spec.md`)
-- [ ] BRK-011 An order is sent only by the confirm action after the second gate pass (`docs/33-risk-gate.md`) (`docs/45-broker-spec.md`)
-- [ ] BRK-012 If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else (`docs/45-broker-spec.md`)
-- [ ] BRK-013 A Day limit buy that is not filled by the close ends as expired (`docs/45-broker-spec.md`)
-- [ ] BRK-014 Pentad never sends short sales, margin orders, options, or extended-hours orders (`docs/45-broker-spec.md`)
-- [ ] BRK-015 A coin limit buy that is not filled is cancelled when the next evening run is due, whether or not that run finishes (`docs/45-broker-spec.md`)
-- [ ] BRK-020 Order state is learned by polling (`docs/45-broker-spec.md`)
-- [ ] BRK-021 A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`),... (`docs/45-broker-spec.md`)
-- [ ] BRK-022 Cancel asks the broker, then confirms the final state by reading the order (`docs/45-broker-spec.md`)
-- [ ] BRK-023 The Order status timeline is built from journal events (`docs/45-broker-spec.md`)
+- [x] BRK-010 Every order carries a `client_order_id` derived from the proposal id and the purpose, with no attempt number (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-011 An order is sent only by the confirm action after the second gate pass (`docs/33-risk-gate.md`) (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-012 If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-013 A Day limit buy that is not filled by the close ends as expired (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-014 Pentad never sends short sales, margin orders, options, or extended-hours orders (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-015 A coin limit buy that is not filled is cancelled when the next evening run is due, whether or not that run finishes (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-020 Order state is learned by polling (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-021 A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`),... (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-022 Cancel asks the broker, then confirms the final state by reading the order (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-023 The Order status timeline is built from journal events (`docs/45-broker-spec.md`) | run 52571945063
 - [ ] BRK-024 The round runs every minute while an order is open (a sale that waits for the opening counts), something is held or... (`docs/45-broker-spec.md`)
-- [ ] BRK-030 After every change to an order and every 15 minutes in market hours, positions, cash and open orders at the broker... (`docs/45-broker-spec.md`)
-- [ ] BRK-031 A difference that the journal cannot explain within two polls raises an alert and turns on the kill switch (`docs/45-broker-spec.md`)
-- [ ] BRK-032 Something done in Alpaca's own app (a manual trade, a deposit) is recorded as an external event, shown in Order his... (`docs/45-broker-spec.md`)
-- [ ] BRK-033 Dividends, splits and fees from the activity log are journalled and included in equity (`docs/45-broker-spec.md`)
+- [x] BRK-030 After every change to an order and every 15 minutes in market hours, positions, cash and open orders at the broker... (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-031 A difference that the journal cannot explain within two polls raises an alert and turns on the kill switch (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-032 Something done in Alpaca's own app (a manual trade, a deposit) is recorded as an external event, shown in Order his... (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-033 Dividends, splits and fees from the activity log are journalled and included in equity (`docs/45-broker-spec.md`) | run 52571945063
 - [ ] BRK-034 A difference that nothing ever explains would stop trading again after each Resume, so the Owner can take Alpaca's... (`docs/45-broker-spec.md`)
-- [ ] BRK-040 In paper mode the account label is "Alpaca paper" everywhere an account is named (`docs/45-broker-spec.md`)
+- [x] BRK-040 In paper mode the account label is "Alpaca paper" everywhere an account is named (`docs/45-broker-spec.md`) | run 52571945063
 - [ ] BRK-050 A Phase 5 probe script exercises each case in the table in section 2 against the paper account, records what Alpaca... (`docs/45-broker-spec.md`)
 - [ ] DAT-014 Latest prices for the app, alerts and the software stop come from the multi-symbol snapshot endpoint, one call per... (`docs/40-data-spec.md`)
 - [ ] JRN-005 Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what... (`docs/34-journal-and-scorecard.md`)
-- [ ] RSK-003 The gate runs again when the Owner approves and again when he confirms, on fresh prices and positions (`docs/33-risk-gate.md`)
-- [ ] RSK-020 Turning the switch on (`docs/33-risk-gate.md`)
+- [x] RSK-003 The gate runs again when the Owner approves and again when he confirms, on fresh prices and positions (`docs/33-risk-gate.md`) | run 52571945063
+- [x] RSK-020 Turning the switch on (`docs/33-risk-gate.md`) | run 52571945063
 - [ ] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`)
-- [ ] RSK-022 The switch turns itself on when (`docs/33-risk-gate.md`)
-- [ ] RSK-023 Only the Owner can turn the switch off, from the Agents screen and with a passkey proof made for the stop it ends (... (`docs/33-risk-gate.md`)
+- [x] RSK-022 The switch turns itself on when (`docs/33-risk-gate.md`) | run 52571945063
+- [x] RSK-023 Only the Owner can turn the switch off, from the Agents screen and with a passkey proof made for the stop it ends (... (`docs/33-risk-gate.md`) | run 52571945063
 - [ ] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`)
-- [ ] RSK-030 Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute... (`docs/33-risk-gate.md`)
-- [ ] RSK-031 Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session (`docs/33-risk-gate.md`)
-- [ ] RSK-032 A stop is never moved down (`docs/33-risk-gate.md`)
+- [x] RSK-030 Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute... (`docs/33-risk-gate.md`) | run 52571945063
+- [x] RSK-031 Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session (`docs/33-risk-gate.md`) | run 52571945063
+- [x] RSK-032 A stop is never moved down (`docs/33-risk-gate.md`) | run 52571945063
 - [ ] RSK-033 After a share split or a symbol change, the resting stop is cancelled and re-placed at the adjusted price and quant... (`docs/33-risk-gate.md`)
 - [ ] SEC-004 Alpaca keys used in preview and production until Phase 10 are paper keys (`docs/85-security.md`)
-- [ ] SEC-005 The only code path that can place an entry order is `confirm`, after two gate passes and an idempotency check (`docs/85-security.md`)
-- [ ] SEC-010 Changing routes are idempotent and rate limited (`docs/85-security.md`)
-- [ ] SEC-014 No order from a proposal, to buy or to sell, is sent without a passkey proof made for that one order (the stops tha... (`docs/85-security.md`)
+- [x] SEC-005 The only code path that can place an entry order is `confirm`, after two gate passes and an idempotency check (`docs/85-security.md`) | run 52571945063
+- [x] SEC-010 Changing routes are idempotent and rate limited (`docs/85-security.md`) | run 52571945063
+- [x] SEC-014 No order from a proposal, to buy or to sell, is sent without a passkey proof made for that one order (the stops tha... (`docs/85-security.md`) | run 52571945063
 - [ ] SEC-015 A passkey is added only with a proof from an existing one, except the very first, and after a reset that takes the... (`docs/85-security.md`)
-- [ ] TST-005 Money paths have property tests (`docs/95-testing-strategy.md`)
+- [x] TST-005 Money paths have property tests (`docs/95-testing-strategy.md`) | run 52571945063
 
 ## Phase 6: The app (36)
 
