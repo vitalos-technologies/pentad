@@ -9,7 +9,7 @@ branch: claude/pt03-engine
 title: pt03 Engine: rules of Phases 2 and 4
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T12:48Z
+updated: 2026-12-29T13:37Z
 updated: 2026-12-29T07:18Z
 prs: https://github.com/vitalos-technologies/pentad/pull/1 https://github.com/vitalos-technologies/pentad/pull/2
 ---
@@ -43,3 +43,4 @@ pt03 Engine: rules of Phases 2 and 4
 - 2026-12-29 07:49Z: Publish (#31) merged; replay step up as #47; draft #44 waits for the Owner's word; grading next
 - 2026-12-29 08:02Z: Replay step (#47) merged; grading and the replay report's coverage go up; #44 updated after pt04's finding
 - 2026-12-29 12:48Z: Publish reads the account in the same try that writes, once per run; calls without prices count
+- 2026-12-29 13:37Z: Curve written: line corrected for splits and dividends, beside buy and hold (0014); #75 in review, #44 ready behind it
