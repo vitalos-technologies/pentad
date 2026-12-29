@@ -32,7 +32,7 @@ export function demoProposal(mode: Mode, id: string): ProposalDetail | null {
   const p = proposal(id);
   if (!p) return null;
   const waiting = p.status === 'awaiting_approval';
-  const before: number = cents(demo.portfolio.cash);
+  const before = cents(demo.portfolio.cash);
   return {
     ...envelope(mode), proposal: { ...p, status: waiting ? 'approved' : p.status },
     position_limit_bps: 1000, market: p.unit === 'units' ? 'always' : 'closed', cash_before_cents: before, cash_after_cents: before - p.max_cost_cents!, unsent: false,
@@ -100,7 +100,7 @@ export function demoCancel(mode: Mode, id: string): CancelResult | null {
 /** Screen 13. The mockup was drawn with X switched on, at $2 a day. */
 export const demoAgents = (mode: Mode): Agents => ({
   ...envelope(mode), run_time: demo.meta.run_time_uk, x_on: true,
-  broker: { set_up: true, connected: demo.broker.connected, reason: null }, live_locked: demo.broker.live_locked,
+  broker: { set_up: true, connected: demo.broker.connected, reason: null, answered_at: null }, live_locked: demo.broker.live_locked,
   limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 200 },
   device: { installed: demo.device.installed, proposal_alerts: demo.device.proposal_alerts }, switch: { on: false, event: null, cause: null, at: null }, buys_stopped: null,
   chart_symbol: demo.watchlist.items[0]?.symbol ?? null, blocked_id: demo.proposals.find(p => p.status === 'blocked')?.id ?? null,

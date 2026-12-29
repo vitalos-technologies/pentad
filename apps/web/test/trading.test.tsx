@@ -134,6 +134,16 @@ test('Review order: cash and market hours that are not known are said to be, and
   screen.getByText('A fill is not guaranteed.');
 });
 
+test('Agents: an old answer from Alpaca says how old it is, a fresh one does not', async () => {
+  const a = demo.demoAgents('paper'), broker = { set_up: true, connected: true, reason: null };
+  open('/agents', { '/api/agents': { ...a, as_of: '2026-12-28T22:00:00Z', broker: { ...broker, answered_at: '2026-12-28T14:05:00Z' } } satisfies Agents });
+  await screen.findByText('Last answered today, 14:05 UK');
+  document.body.innerHTML = '';
+  open('/agents', { '/api/agents': { ...a, as_of: '2026-12-28T22:00:00Z', broker: { ...broker, answered_at: '2026-12-28T21:59:00Z' } } satisfies Agents });
+  await screen.findByText('Connected');
+  expect(screen.queryByText(/Last answered/)).toBeNull();
+});
+
 test('Order status of a stop-loss that sold: its stop price, and nothing to cancel', async () => {
   const o = demo.demoOrder('paper', 'demo')!;
   open('/orders/stop', { '/api/orders/stop': { ...o, order: { ...o.order, id: 'stop', side: 'sell', order_type: 'stop', status: 'filled' }, limit_price: null, stop_price: '380', cash_reserved_cents: 0, can_cancel: false } satisfies OrderStatus });
@@ -646,15 +656,16 @@ test('Agents: every tap goes where the mockup goes, and the wording follows the 
   expect(['Fundamentals', 'Sentiment', 'Technicals', 'Portfolio manager', 'Risk gate', 'Alpaca'].map(n => href(new RegExp(n)))).toEqual(['/news', '/runs/latest', '/asset/NOVA/chart', '/proposals', '/proposals/prop_demo_orbt/risk', '/portfolio']);
   document.body.innerHTML = '';
   const a = demo.demoAgents('paper');
-  open('/agents', { '/api/agents': { ...a, x_on: false, limits: { ...a.limits, daily_budget_cents: 100 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer' }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
+  open('/agents', { '/api/agents': { ...a, x_on: false, limits: { ...a.limits, daily_budget_cents: 100 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
   await screen.findByText('News, bull and bear cases');
   for (const t of ['AI budget', '$1/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/\bX\b/);
   expect([href(/Technicals/), href(/Risk gate/)]).toEqual(['/discover', '/proposals']);
   screen.getByRole('button', { name: 'Try again' });
   document.body.innerHTML = '';
-  open('/agents', { '/api/agents': { ...a, broker: { set_up: false, connected: false, reason: 'Not set up yet' }, device: { installed: null, proposal_alerts: false } } satisfies Agents });
+  open('/agents', { '/api/agents': { ...a, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, device: { installed: null, proposal_alerts: false } } satisfies Agents });
   await screen.findByText('Not set up yet');
+  expect(screen.queryByText(/Last answered/)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull(); // asking again would not help
   tap('How to install');
   expect(screen.getByText(/Add to Home Screen/)).toBeTruthy();

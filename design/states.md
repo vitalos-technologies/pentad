@@ -44,6 +44,7 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
 | cash or market hours not known | Review order | "—" and "Market hours not known", never zero |
 | a stop-loss that sold | Order status, history | "Stop-loss" as the order's type, on the day it sold, with "Stop price" |
+| Alpaca's last answer is over 10 minutes old | Agents | "Last answered today, 14:05 UK". With an order open or something held: "Not connected" and "Pentad is not watching your orders" |
 | queued | Order status, history | "Queued" |
 | not yet known at the broker | Order status, history | "Checking" |
 | partly filled | Order status | "3.200 of 9.895 filled" |

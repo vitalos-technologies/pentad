@@ -108,7 +108,7 @@ export const Agents = z.strictObject({
   /** Whether posts from X are read. It decides the wording of two rows (APP-014). */
   x_on: z.boolean(),
   /** `set_up`: Alpaca is in use here. Without it, asking again cannot help. */
-  broker: z.strictObject({ set_up: z.boolean(), connected: z.boolean(), reason: z.string().nullable() }),
+  broker: z.strictObject({ set_up: z.boolean(), connected: z.boolean(), reason: z.string().nullable(), /** The last time it answered well. */ answered_at: time.nullable() }),
   live_locked: z.boolean(),
   limits: z.strictObject({ max_position_bps: bps, daily_loss_bps: bps, daily_budget_cents: cents }),
   /** `installed` is null for real data: only the phone knows. */

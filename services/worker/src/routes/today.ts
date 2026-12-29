@@ -3,7 +3,7 @@ import { demoToday } from '@pentad/shared/demo';
 import type { Today } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { WAITING, type ProposalStatus } from '../broker/ledger.ts';
-import { HELD, WAITS, accountOf, headOf, lastCloses, lastValue, named, runHead, statusNow, type Mark } from './rows.ts';
+import { HELD, WAITS, accountOf, headOf, lastCloses, lastValue, named, runHead, statusNow, stillOpen, type Mark } from './rows.ts';
 import { nameOf } from '../storage/members.ts';
 
 /** Yesterday's proposals end when a run is published, so what is left here is the latest run's. */
@@ -21,7 +21,7 @@ export async function today(c: Context<{ Bindings: Env }>): Promise<Response> {
   const [value, run, first, pinned] = account === null ? [] : await db.batch([
     lastValue(db, account), runHead(db, account, null),
     db.prepare(`SELECT p.side, p.symbol, p.weight_bps AS weight, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
-      WHERE p.account_id = ?1 AND p.mode = ?2 AND s.status IN ${WAITS} ORDER BY k.score DESC, p.weight_bps DESC, p.symbol`).bind(account, mode),
+      WHERE p.account_id = ?1 AND p.mode = ?2 AND p.created_at >= ?3 AND s.status IN ${WAITS} ORDER BY k.score DESC, p.weight_bps DESC, p.symbol`).bind(account, mode, stillOpen(now)),
     db.prepare(`SELECT w.symbol, ${nameOf('w.symbol')} AS name, w.symbol IN ${HELD} AS held, (SELECT c.action FROM calls c WHERE c.account_id = ?1 AND c.symbol = w.symbol ORDER BY c.created_at DESC, c.rowid DESC LIMIT 1) AS call,
       ${signal('fundamentals')} AS f, ${signal('sentiment')} AS s, ${signal('technicals')} AS t FROM watchlist_items w WHERE w.account_id = ?1 ORDER BY w.slot`).bind(account),
   ]);

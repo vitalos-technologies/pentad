@@ -10,7 +10,7 @@ import { isCancelWanted } from '../broker/watch.ts';
 import type { App, Env } from '../env.ts';
 import { fail } from '../respond.ts';
 import { nameOf } from '../storage/members.ts';
-import { WAITS, accountOf, named, statusNow } from './rows.ts';
+import { WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
 
 interface Row {
   id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; notional: number | null; qty: string; type: 'limit' | 'market';
@@ -43,6 +43,9 @@ const shape = (r: Row, now: string): Proposal => ({
 export const canSendAgain = async (db: D1Database, order: JournalOrder | undefined, proposal: ProposalStatus, old: boolean): Promise<boolean> =>
   order?.status === 'not_sent' && proposal === 'confirmed' && !old && !(await isCancelWanted(db, order.id));
 
+/** The newest evening run that finished. */
+const LATEST = "(SELECT e.run_id FROM run_events e JOIN runs r ON r.id = e.run_id WHERE r.account_id = ?1 AND r.kind = 'daily' AND e.status IN ('complete', 'degraded') ORDER BY e.rowid DESC LIMIT 1)";
+
 type C = Context<App>;
 type DeskFor = (env: Env) => Desk | null;
 
@@ -52,7 +55,7 @@ export const proposals = (deskFor: DeskFor) => async (c: C): Promise<Response> =
   if (DATA_SOURCE === 'demo') return c.json(demoProposals(mode));
   const now = deskFor(c.env)?.now() ?? new Date().toISOString(), account = await accountOf(db);
   const [rows, stopped] = account === null ? [[], false] : await Promise.all([
-    select(db, `(s.status IN ${WAITS} OR (p.initial_status = 'blocked' AND p.run_id = (SELECT e.run_id FROM run_events e JOIN runs r ON r.id = e.run_id WHERE r.account_id = ?1 AND r.kind = 'daily' AND e.status IN ('complete', 'degraded') ORDER BY e.rowid DESC LIMIT 1)))`, account, mode).all<Row>().then(r => r.results),
+    select(db, `p.created_at >= MIN(?3, COALESCE((SELECT created_at FROM runs WHERE id = ${LATEST}), ?3)) AND (s.status IN ${WAITS} OR (p.initial_status = 'blocked' AND p.run_id = ${LATEST}))`, account, mode, stillOpen(now)).all<Row>().then(r => r.results),
     isSwitchOn(db, account),
   ]);
   const all = rows.map(r => shape(r, now));

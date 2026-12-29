@@ -1,11 +1,12 @@
 // Proposals, Risk review, Review order, Order status and Order history from the journal, with the fake broker's desk.
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { OrderStatus, Orders, ProposalDetail, Proposals, type Check } from '@pentad/shared/schemas';
+import { Agents, OrderStatus, Orders, ProposalDetail, Proposals, type Check } from '@pentad/shared/schemas';
 import { approve, confirm, skip } from '../src/broker/decide.ts';
 import { timeline } from '../src/broker/timeline.ts';
 import { cancel, tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
+import { agents } from '../src/routes/agents.ts';
 import { exportOrders, order, orders } from '../src/routes/orders.ts';
 import { proposal, proposals } from '../src/routes/proposals.ts';
 import { bench, db, pid, type Bench, type Proposed } from './broker/bench.ts';
@@ -160,4 +161,18 @@ test('trading stopped: both lists say so', async () => {
   await b.insert('switch_events', { id: pid(), account_id: b.account, state: 'on', cause: 'owner', created_at: b.clock.now });
   expect(await r.list()).toMatchObject({ switch_on: true, waiting: [{ symbol: 'NOVA' }] });
   expect((await r.history()).switch_on).toBe(true);
+});
+
+test('Agents: an open order that nobody has looked at for ten minutes is not "Connected"', async () => {
+  const b = await start(), app = new Hono<App>().get('/agents', agents);
+  const connected = async (): Promise<boolean> => Agents.parse(await (await app.request('/agents', {}, makeEnv({ DATA_SOURCE: 'live', BROKER: 'alpaca' }))).json()).broker.connected;
+  vi.useFakeTimers({ now: new Date('2026-12-29T22:30:00Z'), toFake: ['Date'] });
+  try {
+    await b.insert('broker_rounds', { account_id: b.account, started_at: '2026-12-29T21:47:00.000Z', ended_at: '2026-12-29T21:47:01.000Z', good_at: '2026-12-29T21:47:01.000Z' });
+    expect(await connected()).toBe(true); // nothing is open
+    const { order: id } = await send(b);
+    expect(await connected()).toBe(false);
+    await cancel(b.desk, id);
+    expect(await connected()).toBe(true);
+  } finally { vi.useRealTimers(); }
 });

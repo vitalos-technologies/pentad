@@ -29,6 +29,8 @@ export const statusNow = (p: { status: ProposalStatus; since: string; initial: P
   if (!WAITING.includes(p.status)) return p.status;
   return isOld(p.madeAt, now, RUN_TIME_LONDON) ? 'expired' : p.status === 'approved' && !isLive(p.since, now) ? 'awaiting_approval' : p.status;
 };
+/** Nothing made before this can still wait: it is longer than from one evening run to the next, on the day the clocks go back too. */
+export const stillOpen = (now: string): string => new Date(Date.parse(now) - 26 * 3_600_000).toISOString();
 /** `WAITING` as a list for `IN`. */
 export const WAITS = `(${WAITING.map(s => `'${s}'`).join(', ')})`;
 export const firstPin = (db: D1Database, account: string): D1PreparedStatement => db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ? ORDER BY slot LIMIT 1').bind(account);
