@@ -207,8 +207,9 @@ Do these from another device, in this order. The first two matter most: the sign
 Only the Owner does this, by hand (ADR-018, section 3). No agent and no script does it for you.
 
 1. Secure the email account and end the sessions first ("The phone is lost or stolen", steps 2 and 3).
-2. Make a code on your own computer: open an empty browser tab, its developer tools (F12), Console, and paste this. It prints
-   the code and its hash. Write the code on paper and close the tab.
+2. Make a code on your own computer: open Pentad and sign in, then the browser's developer tools (F12), Console, and paste
+   this. It works on a secure page only, so not in an empty tab. Chrome may first ask you to type `allow pasting`. It prints the
+   code and its hash. Write the code on paper and close the tab.
 
    ```js
    const L = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', b = crypto.getRandomValues(new Uint8Array(16));
@@ -227,6 +228,8 @@ Only the Owner does this, by hand (ADR-018, section 3). No agent and no script d
    INSERT INTO passkey_codes_typed (id, code_id, created_at) SELECT id, id, strftime('%Y-%m-%dT%H:%M:%fZ') FROM passkey_codes WHERE code_hash = 'HASH';
    ```
 
+   Each says that one row was written. A wrong `GENERATION` cannot be put right with the same code, because its hash can be there
+   only once and no row can be changed: make a new code and begin again at step 2.
 5. In Pentad, Agents, Passkeys, "Lost every device?": start the reset with that code. The 24 hours and the notices are the same as for
    any reset.
 6. Afterwards make two passkeys, on two devices, and write the newest recovery code on paper.

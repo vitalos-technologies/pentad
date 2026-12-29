@@ -162,7 +162,7 @@ test('the repair by hand, as the runbook writes it: a code made in a browser and
   await setState(raw, 'yes', 3); // the database came back from a backup
   const [, l, words] = /const L = '(\w+)'[\s\S]*?(console\.log[\s\S]*)/.exec(js)!;
   expect([l, words]).toEqual(['0123456789ABCDEFGHJKMNPQRSTVWXYZ', expect.stringContaining('hash:')]);
-  // The same steps as the page's lines: nothing here may run text as code.
+  // The same steps as the page's lines: nothing here may run text as code. The lines themselves run in a browser, on the app's own page (apps/web/test/app.browser.mjs).
   const made = writeCode(crypto.getRandomValues(new Uint8Array(16))), plain = made.replaceAll('-', '');
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(plain)))].map(x => x.toString(16).padStart(2, '0')).join('');
   for (const line of sql.trim().split('\n')) expect((await db.prepare(line.trim().replaceAll('HASH', hash).replaceAll('GENERATION', '3')).run()).meta.changes).toBe(1);
@@ -170,6 +170,15 @@ test('the repair by hand, as the runbook writes it: a code made in a browser and
   at(24);
   expect((await enter(await phone(ORIGIN), made))[0]).toBe(200);
   expect(await state()).toMatchObject({ standing: 'ok', passkeys: [{ name: 'New phone' }] });
+});
+
+test('the same proof for a new code sent twice at once: one code, and the other tap is told to try again', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { own } = await owner(), proof = await own.sign(OrderChallenge.parse((await send('/code/challenge', {}))[1]).challenge);
+  const answers = await Promise.all([send('/code', { proof }), send('/code', { proof })]);
+  expect(answers.map(([status]) => status).sort()).toEqual([200, 409]);
+  expect(code(answers.find(([status]) => status === 409)!)).toEqual([409, 'busy']);
+  expect(await all('SELECT 1 FROM passkey_codes WHERE account_id = (SELECT id FROM accounts)')).toHaveLength(2); // the first one, and one more
 });
 
 test('the code is in no row, no notice and no log, whatever is done with it', async () => {

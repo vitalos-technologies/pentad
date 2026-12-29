@@ -159,12 +159,16 @@ export async function cancelReset(db: D1Database, accountId: string, now: string
 
 const codeRow = (accountId: string, generation: number, hash: string, now: string): Row => ({ id: newId(now), account_id: accountId, code_hash: hash, generation, created_at: now });
 /** A new recovery code without a new passkey, for a lost paper. The old one works until this one is typed back. */
-export async function newCode(db: D1Database, raw: R2Bucket, here: Here, accountId: string, proof: Proof, now: string): Promise<{ code: string } | { refused: ProofRefusal }> {
+export async function newCode(db: D1Database, raw: R2Bucket, here: Here, accountId: string, proof: Proof, now: string): Promise<{ code: string } | { refused: ProofRefusal | 'busy' }> {
   const proved = await prover(db, raw, here, proof)(accountId, { purpose: 'code' }, now), stands = await standing(raw);
   if ('refused' in proved) return proved;
   if (!stands) return { refused: 'passkeys_unavailable' };
-  const code = writeCode(crypto.getRandomValues(new Uint8Array(16)));
-  await db.batch([insertIf(db, 'passkey_uses', proved.use(now), '1 = 1'), insertIf(db, 'passkey_codes', codeRow(accountId, stands.generation, await codeHash(readCode(code)!), now), '1 = 1')]);
+  const code = writeCode(crypto.getRandomValues(new Uint8Array(16))), hash = await codeHash(readCode(code)!);
+  try { await db.batch([insertIf(db, 'passkey_uses', proved.use(now), '1 = 1'), insertIf(db, 'passkey_codes', codeRow(accountId, stands.generation, hash, now), '1 = 1')]); } catch (error) {
+    if (await db.prepare('SELECT 1 AS x FROM passkey_codes WHERE code_hash = ?').bind(hash).first()) return { code }; // the answer was lost, not the write
+    logError('passkeys', error);
+    return { refused: 'busy' }; // the same tap was sent twice, and the other answer has the code
+  }
   return { code };
 }
 

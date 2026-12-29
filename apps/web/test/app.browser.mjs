@@ -143,6 +143,16 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel reset' }).click();
     await page.getByText(/^A passkey reset is running\./).waitFor({ state: 'detached' });
 
+    // The way back by hand, from the runbook word for word: its lines in this page's console, then its two statements in the database.
+    const runbook = readFileSync(new URL('../../../docs/80-runbook.md', import.meta.url), 'utf8'), lines = kind => new RegExp(`\`\`\`${kind}\\n([\\s\\S]*?)\`\`\``).exec(runbook)[1];
+    const [printed] = await Promise.all([page.waitForEvent('console', m => m.text().includes('hash:')), page.evaluate(`(async () => { ${lines('js')} })()`)]);
+    const [, byHand, hash] = /^code: ([0-9A-Z-]+) \s*hash: ([0-9a-f]{64})$/.exec(printed.text());
+    assert.equal(createHash('sha256').update(byHand.replaceAll('-', '')).digest('hex'), hash);
+    for (const sql of lines('sql').trim().split('\n')) assert.equal((await real.db.prepare(sql.trim().replaceAll('HASH', hash).replaceAll('GENERATION', '1')).run()).meta.changes, 1);
+    await page.getByLabel('Recovery code', { exact: true }).fill(byHand);
+    await button('Start the reset').click();
+    await says(/^A passkey reset is running\./);
+
     // A difference with Alpaca stops trading: two rounds found that a cent and a share are off. It is accepted with the passkey, and Resume is a touch of its own.
     const plant = (table, row) => real.db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).bind(...Object.values(row)).run();
     const figures = [{ kind: 'cash', alpaca_cents: 9_999_999, pentad_cents: 10_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '0' }], differences = ['cash: off', 'NOVA: off'];
