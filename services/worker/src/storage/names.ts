@@ -13,3 +13,7 @@ export async function coveredOf(db: D1Database, symbols: readonly string[]): Pro
   const { results } = await db.prepare('SELECT DISTINCT symbol FROM universe_members WHERE valid_to IS NULL AND symbol IN (SELECT value FROM json_each(?))').bind(JSON.stringify(symbols)).all<{ symbol: string }>();
   return new Set(results.map(r => r.symbol));
 }
+
+/** In the Owner's order. */
+export const pinnedNames = async (db: D1Database, accountId: string): Promise<string[]> =>
+  (await db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ? ORDER BY slot').bind(accountId).all<{ symbol: string }>()).results.map(r => r.symbol);

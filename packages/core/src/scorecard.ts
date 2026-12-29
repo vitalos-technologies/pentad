@@ -10,8 +10,8 @@ export function sinceStartBps(nowCents: bigint, startCents: bigint): bigint {
   return change;
 }
 
-/** The largest fall from a peak over daily closing values, oldest first, in basis points: zero or below (SCR-003). */
-export function maxDrawdownBps(values: readonly bigint[]): bigint {
+/** The largest fall from a peak over daily closing values, oldest first, as a fraction of that peak. */
+export function worstFall(values: readonly bigint[]): { fall: bigint; peak: bigint } {
   if (values.some(v => v < 0n)) throw new RangeError('a closing value cannot be negative');
   let peak = 0n;
   let worst = { fall: 0n, peak: 1n };
@@ -20,6 +20,11 @@ export function maxDrawdownBps(values: readonly bigint[]): bigint {
     // Compared as fractions, so two falls that round alike are still told apart.
     if (peak > 0n && (peak - value) * worst.peak > worst.fall * peak) worst = { fall: peak - value, peak };
   }
+  return worst;
+}
+/** The same in basis points: zero or below (SCR-003). */
+export function maxDrawdownBps(values: readonly bigint[]): bigint {
+  const worst = worstFall(values);
   return -((worst.fall * 10_000n + worst.peak / 2n) / worst.peak);
 }
 

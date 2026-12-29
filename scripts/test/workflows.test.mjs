@@ -147,7 +147,12 @@ test('the hourly look: on main, off the hour, never in the way of a deploy, and 
   assert.match(live, /cron: '23 \* \* \* \*'/);
   assert.match(live, /\nconcurrency:\n +group: live-version\n/);
   assert.match(job(LOOK, 'look'), /if: github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch\n/);
-  assert.equal(job(LOOK, 'look').split(/\n {6}- /).filter(s => /secrets\./.test(s)).length, 1);
+  // The key goes to these two steps and to no other; the second asks nothing of a version that is not ours.
+  const keyed = job(LOOK, 'look').split(/\n {6}- /).filter(s => /secrets\./.test(s));
+  assert.deepEqual(keyed.map(s => /\n +run: (.*)\n/.exec(s)[1]), ['node scripts/cloudflare/live.mjs look', 'node scripts/needs_you.mjs']);
+  assert.match(keyed[1], /if: \$\{\{ always\(\) && steps\.look\.outputs\.foreign == 'false' \}\}/);
+  // What the public issue says is fixed here: nothing of what was found can get into it.
+  assert.doesNotMatch(job(LOOK, 'issue').replace(/\n +(?:- )?if: .*/g, ''), /needs\.look|outputs\./);
   // Last in the quick checks: red there, it stops none of the night's other tests.
   assert.match(job('ci.yml', 'quick'), /if: github\.event_name == 'schedule'\n +run: node scripts\/cloudflare\/live\.mjs fresh\n +env:\n +GITHUB_TOKEN: .*\n*$/);
   assert.doesNotMatch(job('ci.yml', 'lanes'), /live\.mjs/);
