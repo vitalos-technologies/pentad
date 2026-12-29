@@ -7,7 +7,7 @@ import { leak } from '../gate_access.mjs';
 import { healthProblems } from '../gate_health.mjs';
 
 const ACCOUNT = 'a'.repeat(32);
-const ENV = { CLOUDFLARE_API_TOKEN: 'fake-token', CLOUDFLARE_ACCOUNT_ID: ACCOUNT, ...Object.fromEntries(COPIED.map(n => [n, `value-of-${n}`])), OWNER_EMAIL: 'owner@example.invalid' };
+const ENV = { CLOUDFLARE_API_TOKEN: 'fake-token', CLOUDFLARE_ACCOUNT_ID: ACCOUNT, HEALTH_TOKEN_APPROVED: 'true', ...Object.fromEntries(COPIED.map(n => [n, `value-of-${n}`])), OWNER_EMAIL: 'owner@example.invalid' };
 
 /** A small Cloudflare: enough of each list to create, find and correct rows, and a log of what was asked. */
 const fakeCloudflare = (setup = {}) => {
@@ -64,7 +64,7 @@ test('Access is in place before the first secret creates a Worker', async () => 
 
 test('prints names only: no value, email, account id or address', async () => {
   const { printed } = await go(fakeCloudflare());
-  for (const secret of [...Object.values(ENV), 'someone', 'team.cloudflareaccess.com', 'shown-once', 'aud-pentad', 'client-pentad']) assert.ok(!printed.includes(secret), `printed ${secret}`);
+  for (const secret of [...Object.values(ENV).filter(v => v !== 'true'), 'someone', 'team.cloudflareaccess.com', 'shown-once', 'aud-pentad', 'client-pentad']) assert.ok(!printed.includes(secret), `printed ${secret}`);
 });
 
 test('a refusal from Cloudflare is reported by number, without its message', async () => {
@@ -72,7 +72,7 @@ test('a refusal from Cloudflare is reported by number, without its message', asy
 });
 
 test('stops before creating anything when Zero Trust, the code sign-in or the Owner is missing', async () => {
-  for (const [fake, env] of [[fakeCloudflare({ noOrg: true }), ENV], [fakeCloudflare({ rows: { 'access/identity_providers': [] } }), ENV], [fakeCloudflare(), { ...ENV, OWNER_EMAIL: '' }]]) {
+  for (const [fake, env] of [[fakeCloudflare({ noOrg: true }), ENV], [fakeCloudflare({ rows: { 'access/identity_providers': [] } }), ENV], [fakeCloudflare(), { ...ENV, OWNER_EMAIL: '' }], [fakeCloudflare(), { ...ENV, HEALTH_TOKEN_APPROVED: 'false' }]]) {
     await assert.rejects(go(fake, env), /Nothing was created/);
     assert.ok(fake.log.every(l => l.startsWith('GET')));
   }

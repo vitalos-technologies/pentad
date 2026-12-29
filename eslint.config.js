@@ -3,7 +3,7 @@ import js from '@eslint/js';
 import hooks from 'eslint-plugin-react-hooks';
 import ts from 'typescript-eslint';
 
-const code = ['packages/*/{src,schemas,test}/**/*.ts', 'packages/shared/*.ts', 'services/worker/{src,test}/**/*.ts', 'apps/web/{src,test}/**/*.{ts,tsx}'];
+const code = ['packages/*/{src,schemas,test}/**/*.ts', 'packages/shared/*.ts', 'services/worker/{src,test}/**/*.ts', 'apps/web/{src,test}/**/*.{ts,tsx}', '{apps,services}/*/*.config.ts'];
 
 export default defineConfig(
   globalIgnores(['**/dist/', '**/.wrangler/', '**/coverage/', 'design/', 'docs/', '.pulse/']),

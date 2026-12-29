@@ -14,7 +14,7 @@ The build never blocks on a missing item below: it works against fakes and opens
 | 5 | Free keys: Finnhub, FRED, CoinGecko (demo plan) | earnings dates, economic dates, coin sizes | `FINNHUB_API_KEY`, `FRED_API_KEY`, `COINGECKO_API_KEY` |
 | 6 | Decide the email for sign-in and for the SEC contact header (default: your Vitalos work address) | Access policy; SEC asks for a contact | Actions **secrets** `OWNER_EMAIL`, `SEC_CONTACT_EMAIL` (logs are public, and only secrets are masked) |
 | 7 | Connect the repo to Claude Code on your Team seat | the build | claude.ai/code |
-| 8 | When 2 to 6 are in: Actions, **provision**, Run workflow | creates the databases, buckets, sign-in and the Worker's secrets; safe to run again | GitHub |
+| 8 | When 2 to 6 are in and you agree with ADR-014: Actions, **provision**, tick the box, Run workflow | creates the databases, buckets, sign-in and the Worker's secrets; safe to run again | GitHub |
 | 9 | After the first deploy to production: open the app's address on your phone, sign in with the code sent to your email, then Share, Add to Home Screen | the app is on your phone | your phone |
 
 **The Cloudflare token.** My Profile, API Tokens, Create Token, Custom token. Limit it to this one account, with these

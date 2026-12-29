@@ -43,6 +43,7 @@ design-check: ## text positions against the mockup: the reference's 20 screens, 
 	node scripts/gate_design.mjs 01
 
 lint: ## eslint and tsc across the workspaces
+	node scripts/lint_coverage.mjs
 	pnpm exec eslint .
 	pnpm -r --if-present run typecheck
 

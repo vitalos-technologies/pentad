@@ -1,6 +1,7 @@
 # ADR-014: CI may read the health check, and nothing else
 
-Status: accepted, 29 Dec 2026 (the build agent; the Owner may reverse it).
+Status: proposed, 29 Dec 2026. The health check's service token is not created before the Owner's yes: the `provision`
+workflow stops unless the person who starts it ticks that he has given it.
 
 **Context.** SEC-001 lets one email in. The gates must also read `/api/health` on the deployed Worker, from a GitHub
 runner that has no email and cannot type a one-time code. Making the route public would tell anyone which keys are

@@ -47,11 +47,12 @@ and `pentad-prod`; R2 `pentad-preview` and `pentad-prod`; Access applications `p
 
 ## Needs approval
 
-- ADR-014: one service token may read `/api/health`, so that the gates can. The Owner may reverse it.
+- ADR-014 (proposed): one service token may read `/api/health`, so that the gates can. Until the Owner says yes, the
+  `provision` workflow stops before creating anything, so nothing can be deployed either.
 
 ## Blockers
 
-- **Care kit (FND-008).** The `vitalos-care:set-up` skill is not in the build session, and the session was refused access
+- **Care kit (FND-008): waiting: care kit, Owner's answer.** The `vitalos-care:set-up` skill is not in the build session, and the session was refused access
   to the private repository that holds the kit. Needed: that access, or the kit's files. Until then there is no review
   bot and no weekly care run. The labels and Pulse, the rest of FND-008, are in.
 - **Keys.** KICKOFF.md section 1, steps 2 to 8.

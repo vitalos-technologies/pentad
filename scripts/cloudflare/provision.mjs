@@ -14,6 +14,7 @@ export const COPIED = ['OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ANTHROPIC_API_KEY', 
 const say = text => console.log(redact(text));
 
 export async function provision({ cf, env, putSecrets }) {
+  if (env.HEALTH_TOKEN_APPROVED !== 'true') throw new Stop('waiting: the Owner\'s yes to the health check\'s service token (ADR-014). Nothing was created.');
   if (!env.OWNER_EMAIL) throw new Stop('waiting: OWNER_EMAIL not set (KICKOFF.md section 1). Nothing was created.');
   for (const n of COPIED) hide(env[n]);
 

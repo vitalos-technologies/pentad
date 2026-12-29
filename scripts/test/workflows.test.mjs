@@ -19,10 +19,11 @@ const flow = name => code(flows.find(([f]) => f === name)[1]);
 test('a deploy waits for every check and never runs for a fork', () => {
   const deploy = flow('ci.yml').slice(flow('ci.yml').indexOf('\n  deploy:'));
   assert.match(deploy, /needs: \[pack, lint, worker, web, time\]/);
+  assert.match(deploy, /if: github\.ref == 'refs\/heads\/main' \|\| /);
   assert.match(deploy, /head\.repo\.full_name == github\.repository/);
 });
 test('Access is checked before the migrations, and they run before the code', () => {
   const at = ['prepare_deploy.mjs', 'migrations apply', 'wrangler deploy', 'gate:access', 'gate:health'].map(s => flow('deploy.yml').indexOf(s));
   assert.ok(at.every((n, k) => n > 0 && (k === 0 || n > at[k - 1])));
 });
-test('provisioning is only ever started by hand', () => assert.match(flow('provision.yml'), /^on:\n {2}workflow_dispatch:\npermissions/m));
+test('provisioning is only ever started by hand', () => assert.match(flow('provision.yml'), /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions/m));

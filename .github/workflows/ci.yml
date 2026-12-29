@@ -5,7 +5,8 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    # The default branch goes by its first name until the Owner renames it; only main deploys to production.
+    branches: [main, claude/relaxed-cerf-7ztoly]
 permissions:
   contents: read
 concurrency:
@@ -30,6 +31,11 @@ jobs:
       - run: make test-core
       - run: make test-scripts
       - run: make schema-check
+      - name: A merged migration is never edited (DBS-001)
+        if: github.event_name == 'pull_request'
+        run: git diff --exit-code --diff-filter=MDRT "origin/$BASE...HEAD" -- packages/db/migrations
+        env:
+          BASE: ${{ github.base_ref }}
       - run: make lint-copy
       - run: make lint-secrets
       - name: Generated files are in step with their sources
@@ -104,7 +110,7 @@ jobs:
   # Only after every check above is green (OPS-020). From a fork: never.
   deploy:
     needs: [pack, lint, worker, web, time]
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.ref == 'refs/heads/main' || github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/deploy.yml
     with:
       target: ${{ github.event_name == 'push' && 'production' || 'preview' }}
