@@ -5,7 +5,7 @@ import { at, d } from './market.ts';
 
 const OPEN = '2026-12-29T15:00:00Z', NIGHT = '2026-12-29T22:00:00Z', NEXT_DAY = '2026-12-30T15:00:00Z';
 const entry = (over: Partial<Extract<OrderRequest, { purpose: 'entry' }>> = {}): OrderRequest =>
-  ({ clientOrderId: 'p1-entry', symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), purpose: 'entry', limitPrice: d('414'), ...over });
+  ({ clientOrderId: 'p1-entry', symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), purpose: 'entry', limitPrice: d('414'), maxCostCents: 100_000_000n, ...over });
 const exit = (qty: string, clientOrderId = 'p2-exit'): OrderRequest => ({ clientOrderId, symbol: 'NOVA', assetClass: 'us_equity', qty: d(qty), purpose: 'exit' });
 const stop = (qty: string, clientOrderId = 'p1-stop'): OrderRequest => ({ clientOrderId, symbol: 'NOVA', assetClass: 'us_equity', qty: d(qty), purpose: 'stop', stopPrice: d('379.6') });
 const coin = { symbol: 'COIN/USD', assetClass: 'crypto' } as const;
@@ -150,6 +150,13 @@ test('misbehaving on an order: no, lost on the way there, lost on the way back, 
   const there = expect.objectContaining({ status: 'accepted' });
   // `late` is the nasty one: the broker says "no such order", and then there is one.
   expect(outcomes).toEqual({ refused: [null, null], lost_request: [null, null], lost_answer: [there, there], late: [null, there] });
+});
+
+test('a refusal whose answer is lost is no answer either', async () => {
+  const { broker } = at(OPEN);
+  broker.misbehave('placeOrder', 'lost_answer');
+  await expect(broker.placeOrder(entry({ symbol: 'GONE' }))).rejects.toMatchObject(NO_ANSWER);
+  expect(await broker.getOrder('p1-entry')).toBeNull();
 });
 
 test('an order can be taken and then rejected', async () => {

@@ -9,6 +9,7 @@ export const market = (over: Partial<FakeMarket> = {}): FakeMarket => ({
     { open: '2026-12-29T14:30:00Z', close: '2026-12-29T21:00:00Z' },
     { open: '2026-12-30T14:30:00Z', close: '2026-12-30T21:00:00Z' },
     { open: '2026-12-31T14:30:00Z', close: '2026-12-31T21:00:00Z' },
+    { open: '2027-01-04T14:30:00Z', close: '2027-01-04T21:00:00Z' },
   ],
   assets: [
     { symbol: 'NOVA', assetClass: 'us_equity', tradable: true, fractionable: true, qtyStep: null, priceStep: null, minQty: null },
