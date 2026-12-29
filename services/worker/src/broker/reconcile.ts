@@ -2,6 +2,7 @@
 // written down as an outside event. What nothing explains in two rounds running stops trading.
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
+import type { Difference } from '@pentad/shared/schemas';
 import type { BrokerActivity } from './broker.ts';
 import { ENDED, LOST, SEEN, UNLISTED, insertIf, journalJson, loadOrders, newId, writeIf, type JournalOrder } from './ledger.ts';
 import { notify } from './notify.ts';
@@ -17,7 +18,9 @@ const MARKET_HOURS_MS = 15 * 60_000, COIN_HOURS_MS = 60 * 60_000;
 const COIN_FEE_BPS = 25n;
 
 /** What a round found, kept in its job row for the next one. */
-interface Note { open: boolean; next_open: string; next_close: string; /** Since when something is held that needs a stop. */ held_since: string | null; coins: boolean; differences: string[]; /** Finished rounds in a row that found any difference. */ rounds: number }
+export interface Note { open: boolean; next_open: string; next_close: string; /** Since when something is held that needs a stop. */ held_since: string | null; coins: boolean; differences: string[]; /** Finished rounds in a row that found any difference. */ rounds: number; account: Compared }
+/** What the Owner may accept (accept.ts): the figures as they were compared, when, and the newest outside event by then. `whole` is false while an order's own difference or a late fill is part of it. */
+interface Compared { at: string; figures: Difference[]; whole: boolean; events: number }
 /** What differs, without by how much. */
 const nameOf = (difference: string): string => difference.split(':')[0]!;
 /** The last round, and what the journal says needs watching: since when an order is open, and when one last changed. */
@@ -55,11 +58,11 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
     const now = desk.now();
     return writeIf(desk.db, 'job_runs', { id: newId(now), run_id: null, step: 'reconcile', agent: accountId, started_at: startedAt, finished_at: now, ok: ok ? 1 : 0, items: null, dropped: note?.differences.length ?? null, note: note && JSON.stringify(note), created_at: now }, '1 = 1');
   };
-  let clock, differences: string[], held: boolean, coins: boolean;
+  let clock, differences: string[], held: boolean, coins: boolean, account: Omit<Compared, 'at'>;
   try {
     await watch(desk, accountId); // so that what the broker has already done is in the journal
     clock = await desk.broker.clock();
-    ({ differences, held, coins } = await compare(desk, accountId, last));
+    ({ differences, held, coins, account } = await compare(desk, accountId, last));
   } catch (error) {
     logError('reconcile', error);
     // Keep what the last round knew: a close that passes meanwhile is still noticed, and a difference is not forgotten because the broker fell silent.
@@ -67,7 +70,7 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
     return null;
   }
   const rounds = differences.length ? (last.note?.rounds ?? 0) + 1 : 0;
-  await write(differences.length === 0, { open: clock.isOpen, next_open: clock.nextOpen, next_close: clock.nextClose, held_since: held ? last.note?.held_since ?? startedAt : null, coins, differences, rounds });
+  await write(differences.length === 0, { open: clock.isOpen, next_open: clock.nextOpen, next_close: clock.nextClose, held_since: held ? last.note?.held_since ?? startedAt : null, coins, differences, rounds, account: { ...account, at: desk.now() } });
   // The same thing differs in two finished rounds running, by whatever amount, or something or other in three: nothing that was on its way explains that.
   const twice = new Set(last.note?.differences.map(nameOf)), names = differences.map(nameOf), still = rounds >= 3 ? names : names.filter(n => twice.has(n));
   if (still.length) await turnOn(desk.db, accountId, 'reconciliation', `The account does not match Pentad's records: ${still.join(', ')}.`, desk.now());
@@ -79,7 +82,7 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
 /** The value at the US close, taken in the first round after it. The daily loss is measured from it. The close is the broker's own, so half days are right. */
 const closeSnapshot = (desk: Desk, accountId: string, closedAt: string): Promise<void> => takeSnapshot(desk, accountId, `close-${accountId}-${closedAt}`, 'close', closedAt, closedAt.slice(0, 10));
 
-async function compare(desk: Desk, accountId: string, last: Round): Promise<{ differences: string[]; held: boolean; coins: boolean }> {
+async function compare(desk: Desk, accountId: string, last: Round): Promise<{ differences: string[]; held: boolean; coins: boolean; account: Omit<Compared, 'at'> }> {
   const { db, broker } = desk;
   const [account, allPositions] = await Promise.all([broker.account(), broker.positions()]), positions = once(allPositions, p => p.symbol);
   const start = await startOf(desk, accountId);
@@ -125,6 +128,7 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
     add(f.symbol, sign * parseDecimal(f.qty)); cash -= sign * BigInt(f.cents);
     if (f.lasts === 'gtc' && f.at.slice(0, 10) >= recent) fee(...(f.side === 'buy' ? [f.symbol, highest(parseDecimal(f.qty))] as const : ['cash', highest(BigInt(f.cents))] as const));
   }
+  const newest = (await db.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM external_events').first<number>('n'))!;
   const { results: events } = await db.prepare("SELECT kind, symbol, amount_cents AS cents, detail_json AS detail, created_at AS at FROM external_events WHERE account_id = ? AND kind <> 'order'").bind(accountId).all<{ kind: string; symbol: string | null; cents: number | null; detail: string; at: string }>();
   for (const e of events) {
     cash += BigInt(e.cents ?? 0);
@@ -133,14 +137,14 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
     if (e.kind === 'fee' && e.symbol?.includes('/') && (day ?? e.at.slice(0, 10)) >= recent) { fee(e.symbol, BigInt(change ?? 0)); fee('cash', BigInt(e.cents ?? 0)); }
   }
 
-  const differences: string[] = [], isFee = (what: string, gap: bigint): boolean => gap < 0n && -gap <= (due.get(what) ?? 0n);
+  const differences: string[] = [], figures: Difference[] = [], isFee = (what: string, gap: bigint): boolean => gap < 0n && -gap <= (due.get(what) ?? 0n);
   // An average price is rounded, so what a late order moved is known to a thousandth of its own value and the cent of each sum. Never by the number: a coin can cost a thousandth of a cent.
   const off = account.cashCents - cash, near = late.reduce((sum, l) => sum + 2n + l.cents / 1_000n, 0n);
-  if ((off < 0n ? -off : off) > near && !isFee('cash', off + near)) differences.push(`cash:${off}`);
+  if ((off < 0n ? -off : off) > near && !isFee('cash', off + near)) { differences.push(`cash:${off}`); figures.push({ kind: 'cash', alpaca_cents: Number(account.cashCents), pentad_cents: Number(cash) }); }
   const real = new Map(positions.map(p => [p.symbol, p.qty]));
   for (const symbol of new Set([...held.keys(), ...real.keys()])) {
     const gap = (real.get(symbol) ?? 0n) - (held.get(symbol) ?? 0n);
-    if (gap !== 0n && !isFee(symbol, gap)) differences.push(`${symbol}:${formatDecimal(gap)}`);
+    if (gap !== 0n && !isFee(symbol, gap)) { differences.push(`${symbol}:${formatDecimal(gap)}`); figures.push({ kind: 'holding', symbol, alpaca_qty: formatDecimal(real.get(symbol) ?? 0n), pentad_qty: formatDecimal(held.get(symbol) ?? 0n) }); }
   }
   const listed = new Set([...openOrders.map(o => o.clientOrderId), ...late.map(l => l.order.clientOrderId)]);
   for (const o of mine) if (!ENDED.includes(o.status) && (o.status === 'accepted' || o.status === 'partially_filled') && !listed.has(o.clientOrderId)) differences.push(`order for ${o.symbol}:${o.id}`);
@@ -149,7 +153,7 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
   const holdings = await Promise.all(coins.map(async p => needsStop(p, {
     quote: quotes?.get(p.symbol) ?? null, now: desk.now(), asset: await orNull(broker.asset(p.symbol)), paid: mine.filter(o => o.symbol === p.symbol && o.purpose === 'entry' && o.filledQty > 0n).at(-1)?.avgFillPrice ?? null,
   }))), someCoin = holdings.includes(true);
-  return { differences, held: someCoin || positions.some(p => p.assetClass !== 'crypto' && p.qty > 0n), coins: coins.length > 0 };
+  return { differences, held: someCoin || positions.some(p => p.assetClass !== 'crypto' && p.qty > 0n), coins: coins.length > 0, account: { figures, whole: late.length === 0 && figures.length === differences.length, events: newest } };
 }
 
 /**

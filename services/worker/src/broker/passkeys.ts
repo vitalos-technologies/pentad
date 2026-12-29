@@ -11,8 +11,8 @@ import { logError } from '../log.ts';
 /** Paper or live, and the exact address the request came to: a passkey belongs to it and to no other (section 4). */
 export interface Here { mode: 'paper' | 'live'; origin: string; host: string }
 type Place = Here & { accountId: string };
-/** What a question is for: one order on its terms, the end of one stop, another passkey, or the making of one. */
-export type About = { purpose: 'confirm'; subject: string; termsHash: string } | { purpose: 'resume'; subject: string } | { purpose: 'add' | 'make' };
+/** What a question is for: one order on its terms, the end of one stop, another passkey, the making of one, or taking over the broker's figures. */
+export type About = { purpose: 'confirm'; subject: string; termsHash: string } | { purpose: 'resume'; subject: string } | { purpose: 'accept'; termsHash: string } | { purpose: 'add' | 'make' };
 export type ProofRefusal = 'proof_needed' | 'proof_wrong' | 'no_passkey' | 'passkeys_unavailable';
 
 const OBJECT = 'passkeys/state.json', QUESTION_MS = 5 * 60_000, NOTICE_MS = 7 * 86_400_000;
@@ -32,11 +32,14 @@ const counting = async (db: D1Database, at: Place, generation: number): Promise<
   SELECT id, name, public_key, created_at, COALESCE((SELECT MAX(sign_count) FROM passkey_uses u WHERE u.passkey_id = k.id), 0) AS sign_count FROM passkeys k
   WHERE account_id = ? AND host = ? AND generation = ? AND NOT EXISTS (SELECT 1 FROM passkey_removals r WHERE r.passkey_id = k.id) ORDER BY rowid`).bind(at.accountId, at.host, generation).all<Counted>()).results;
 
+/** Migration 0007 names four purposes; what came later has a table of its own (0012), without a subject. */
+const later = (about: About): boolean => about.purpose === 'accept';
 const bound = (about: About): { subject_id: string | null; terms_hash: string | null } => ({ subject_id: 'subject' in about ? about.subject : null, terms_hash: 'termsHash' in about ? about.termsHash : null });
 
 async function question(db: D1Database, at: Place, about: About, generation: number, now: string): Promise<{ challenge: string; expires_at: string }> {
   const challenge = toBase64url(crypto.getRandomValues(new Uint8Array(32))), expires_at = new Date(Date.parse(now) + QUESTION_MS).toISOString();
-  await insertIf(db, 'passkey_challenges', { id: challenge, account_id: at.accountId, purpose: about.purpose, ...bound(about), mode: at.mode, host: at.host, generation, expires_at, created_at: now }, '1 = 1').run();
+  const { subject_id, terms_hash } = bound(about);
+  await insertIf(db, later(about) ? 'passkey_questions' : 'passkey_challenges', { id: challenge, account_id: at.accountId, purpose: about.purpose, ...(later(about) ? {} : { subject_id }), terms_hash, mode: at.mode, host: at.host, generation, expires_at, created_at: now }, '1 = 1').run();
   return { challenge, expires_at };
 }
 
@@ -56,7 +59,7 @@ async function asked(db: D1Database, at: Place, about: About, generation: number
   try { id = (JSON.parse(new TextDecoder().decode(fromBase64url(clientData) ?? new Uint8Array())) as { challenge?: unknown } | null)?.challenge; } catch { return null; }
   if (typeof id !== 'string') return null;
   const { subject_id, terms_hash } = bound(about);
-  const row = await db.prepare(`SELECT expires_at, EXISTS (SELECT 1 FROM passkey_uses WHERE challenge_id = c.id) AS used FROM passkey_challenges c
+  const row = await db.prepare(`SELECT expires_at, EXISTS (SELECT 1 FROM passkey_uses WHERE challenge_id = c.id) AS used FROM (SELECT * ${later(about) ? ', NULL AS subject_id FROM passkey_questions' : 'FROM passkey_challenges'}) c
     WHERE id = ? AND account_id = ? AND purpose = ? AND subject_id IS ? AND terms_hash IS ? AND mode = ? AND host = ? AND generation = ?`)
     .bind(id, at.accountId, about.purpose, subject_id, terms_hash, at.mode, at.host, generation).first<{ expires_at: string; used: number }>();
   return row && { id, until: row.expires_at, used: row.used === 1 };
