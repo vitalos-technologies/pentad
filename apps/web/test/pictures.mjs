@@ -32,13 +32,13 @@ const asks = p => p.route('**/challenge', r => r.fulfill(json(200, { challenge: 
 /** Trading stopped by a difference with Alpaca: what differs, and what is done with it. */
 /** Agents while a new list of names waits. The names are the sample's and made-up ones. */
 const names = (count, from = 0) => Array.from({ length: count }, (_, k) => ({ symbol: `N${String.fromCharCode(65 + ((k + from) % 26))}${String.fromCharCode(65 + Math.floor((k + from) / 26))}`, name: 'A name' }));
-const withList = (over, then) => async p => {
+const withList = (over, then, rest = {}) => async p => {
   const waiting = { name: 'x', built_on: at(-24).slice(0, 10), first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: names(9), goes_out: [{ symbol: 'MERI', name: 'Meridian Cloud', held: true }, ...names(8, 40).map(n => ({ ...n, held: false }))],
-    left_out: [{ reason: 'no address at SEC', symbols: ['QRS', 'TUV'] }, { reason: 'not in the list of what Alpaca trades', symbols: ['WXY'] }], can_use: true, building: false, builds_left: 2, ...over };
+    left_out: [{ reason: 'no address at SEC', symbols: ['QRS', 'TUV'] }, { reason: 'not in the list of what Alpaca trades', symbols: ['WXY'] }], can_use: true, ...over };
   await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false })));
-  await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting })));
+  await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting: rest.none ? null : waiting, in_force: null, building: false, builds_left: 2, failed: null, ...rest.answer })));
   await p.reload();
-  await p.getByRole('heading', { name: 'A list of names is ready' }).waitFor();
+  await p.getByRole('heading', { name: rest.none ? 'There is no list of names yet' : 'A list of names is ready' }).waitFor();
   await then?.(p);
 };
 const withDifference = (over, then) => async p => {
@@ -87,7 +87,10 @@ const TAPS = {
     'new-list-first': withList({ first: true, comes_in: names(150), goes_out: [] }),
     'new-list-first-names': withList({ first: true, comes_in: names(150), goes_out: [] }, p => p.getByRole('button', { name: 'All names, and who was left out' }).click()),
     'new-list-too-old': withList({ can_use: false }),
-    'new-list-building': withList({ building: true, builds_left: 1 }),
+    'new-list-building': withList({}, undefined, { answer: { building: true, builds_left: 1 } }),
+    'no-list': withList({}, undefined, { none: true }),
+    'no-list-building': withList({}, undefined, { none: true, answer: { building: true } }),
+    'no-list-failed': withList({}, undefined, { none: true, answer: { failed: 'The last build gave no list: too few US companies.' } }),
     difference: withDifference({}),
     'difference-order-gone': withDifference({ differences: [], orders: [{ id: 'o', symbol: 'NOVA', open_at: 'pentad' }] }),
     'difference-order-with-figures': withDifference({ orders: [{ id: 'o', symbol: 'NOVA', open_at: 'pentad' }] }),

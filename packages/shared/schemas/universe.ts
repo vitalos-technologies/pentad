@@ -23,16 +23,14 @@ export const WaitingList = z.strictObject({
     left_out: z.array(z.strictObject({ reason: z.string(), symbols: z.array(z.string()) })),
     /** False once it has waited too long: then it can only be built again. */
     can_use: z.boolean(),
-    /** A build is running: neither button works until it has ended. */
-    building: z.boolean(),
-    /** How often "Build it again" can still be pressed today. */
-    builds_left: z.int().min(0),
   }).nullable(),
-  /** The list in force, and how many names came in and went out when it did: for the first one all of them, and none. Null while there is none. */
+  /** The list in force, and how many names came in and went out with it. Null: there is none yet. */
   in_force: z.strictObject({ version: z.string(), comes_in: z.int().min(0), goes_out: z.int().min(0) }).nullable(),
-  /** The same two as in `waiting`, also when nothing waits. */
-  building: z.boolean(), builds_left: z.int().min(0),
-  /** A sentence for the Owner when the last build they asked for ended without a list and none has come since, or null. */
+  /** A build is running: no button works until it has ended. */
+  building: z.boolean(),
+  /** How often a build can still be asked for today. */
+  builds_left: z.int().min(0),
+  /** Why the last build that was asked for ended without a list, for the Owner to read. */
   failed: z.string().nullable(),
 });
 export type WaitingList = z.infer<typeof WaitingList>;

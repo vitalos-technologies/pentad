@@ -252,7 +252,7 @@ when you turn it back on." Review order and Confirm are unavailable.
 
 ## A new list of names waits (ENG-006)
 
-Agents: a card above the list of agents, only while a list waits, and never on the sample. It is not drawn in the mockup.
+Agents: a card above the list of agents, only while a list waits or while there is none at all, and never on the sample. It is not drawn in the mockup.
 
 | State | What it says |
 | --- | --- |
@@ -260,10 +260,13 @@ Agents: a card above the list of agents, only while a list waits, and never on t
 | a held name goes out | in amber: "You hold MERI, which goes out. It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it." |
 | "Who was left out, and why" | one tap opens it: "No address at SEC: QRS, TUV" |
 | "Use this list" | asks once more with the same figures and the held names: "Use this list?", "Not now". No passkey |
-| used | "The new list is in force." |
+| used, or a list that was built again changes so few names that it comes into force by itself | "The new list is in force. 3 in, 2 out.", until the screen is left |
+| a build that was asked for has failed | its reason from the Worker, in amber, and "The list in force stays." when nothing waits |
+| there is no list at all | "There is no list of names yet", "Pentad researches the names on its list. Until there is one, no evening run starts." and "Build the first list"; after a build that failed its reason, and "Build it again" |
+| the first one is being built | "The first list is being built." and the same words as below |
 | the first list | "Until you use it, Pentad has no names to research."; all names are one tap away |
 | it has waited more than three days | "This list has waited more than three days, so it is too old to use. Build it again." |
-| a new one is being built | "A new list is being built. It shows here when it is ready." and "Look again" |
+| a new one is being built | "A new list is being built. It shows here when it is ready. That can take a while: you can leave this screen." and "Look again" |
 | no build is left | "All three builds of today are used." |
 | the Worker refuses | its own sentence, and the list is read again |
 | it cannot be read | "Whether a new list of names waits for you could not be read." The rest of the screen stays |
