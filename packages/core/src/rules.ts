@@ -33,6 +33,9 @@ export interface SizingRules {
 /** CHASE_GUARD_PCT and CHASE_GUARD_SESSIONS. */
 export interface ChaseGuardRules { limitBps: Record<AssetClass, bigint>; sessions: number }
 
+/** GRADE_BAND_PCT and GRADE_HORIZON_DAYS. */
+export interface GradingRules { bandBps: Record<AssetClass, bigint>; horizonSessions: number }
+
 export interface TradingRules {
   limits: RiskLimits;
   limitSanityBps: bigint;
@@ -40,6 +43,7 @@ export interface TradingRules {
   signals: SignalRules;
   candidates: CandidateRules;
   chaseGuard: ChaseGuardRules;
+  grading: GradingRules;
 }
 
 const whole = (value: unknown, name: string, min = 0): number => {
@@ -51,6 +55,7 @@ export function tradingRules(config: any): TradingRules {
   const risk = config?.risk ?? {};
   const sizing = config?.sizing ?? {};
   const signals = config?.signals ?? {};
+  const grading = config?.grading ?? {};
   return {
     limits: {
       maxPositionBps: percentToBps(risk.MAX_POSITION_PCT),
@@ -86,6 +91,10 @@ export function tradingRules(config: any): TradingRules {
     chaseGuard: {
       limitBps: { us_equity: percentToBps(signals.CHASE_GUARD_PCT?.us_equity), crypto: percentToBps(signals.CHASE_GUARD_PCT?.crypto) },
       sessions: whole(signals.CHASE_GUARD_SESSIONS, 'CHASE_GUARD_SESSIONS', 1),
+    },
+    grading: {
+      bandBps: { us_equity: percentToBps(grading.GRADE_BAND_PCT?.us_equity), crypto: percentToBps(grading.GRADE_BAND_PCT?.crypto) },
+      horizonSessions: whole(grading.GRADE_HORIZON_DAYS, 'GRADE_HORIZON_DAYS', 1),
     },
   };
 }
