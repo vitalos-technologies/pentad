@@ -34,9 +34,10 @@ export function decidingSteps(env: Env, desk: Desk | null, deps: () => ResearchD
     {
       name: 'line',
       work: async run => {
-        // The account at the close (SCR-001), once for each session, and then the line that ends with it. A run that gets here
-        // after midnight takes none: coins have moved on, and it would be no close.
-        if (run.usSession && londonDate(desk.now()) === run.londonDate) await takeSnapshot(desk, run.accountId, `${run.accountId}:close:${run.usSession}`, 'close', desk.now(), run.usSession);
+        // The account at the close (SCR-001), when no round took it right after the close, and then the line that ends with it.
+        // A run that gets here after midnight takes none: coins have moved on, and it would be no close.
+        const taken = await env.DB.prepare("SELECT 1 FROM equity_snapshots WHERE account_id = ? AND reason = 'close' AND session_date = ?").bind(run.accountId, run.usSession).first();
+        if (run.usSession && !taken && londonDate(desk.now()) === run.londonDate) await takeSnapshot(desk, run.accountId, `${run.accountId}:close:${run.usSession}`, 'close', desk.now(), run.usSession);
         return lineStep(env, run);
       },
     },

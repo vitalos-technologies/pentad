@@ -76,6 +76,14 @@ test('the evening ends with the account at the close and the line, once for each
   expect((await latestLine(db, w.b.account))!.points.at(-1)).toEqual({ date: DAY, value_cents: 10_000_000, raw_cents: 10_000_000, benchmark_cents: null });
 });
 
+test('a close that a round has taken already stands, and the run takes no second one', async () => {
+  const w = await world(), id = `close-${w.b.account}-round`;
+  await w.b.insert('equity_snapshots', { id, account_id: w.b.account, taken_at: '2026-12-29T21:00:00Z', session_date: DAY, reason: 'close', value_cents: 9_999_900, cash_cents: 9_999_900, invested_cents: 0, positions_json: '[]', created_at: '2026-12-29T21:01:00Z' });
+  await evening(w);
+  expect(await all("SELECT id FROM equity_snapshots WHERE account_id = ? AND reason = 'close' AND session_date = ?", w.b.account, DAY)).toEqual([{ id }]);
+  expect((await latestLine(db, w.b.account))!.points.at(-1)!.value_cents).toBe(9_999_900);
+});
+
 test('a run that gets there after midnight records no close', async () => {
   const w = await world();
   w.b.clock.now = '2026-12-30T00:05:00Z';

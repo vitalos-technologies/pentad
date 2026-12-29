@@ -76,7 +76,8 @@ async function inputOf(db: D1Database, run: Run, from: string): Promise<LineInpu
     WHERE account_id = ?1 AND reason = 'close' AND session_date BETWEEN ?2 AND ?3 AND rowid = (SELECT MAX(rowid) FROM equity_snapshots WHERE account_id = ?1 AND reason = 'close' AND session_date = s.session_date) ORDER BY session_date`)
     .bind(run.accountId, from, run.londonDate).all<{ date: string; at: string; value: number; positions: string }>();
   const { results: fills } = await db.prepare('SELECT o.symbol, o.side, f.qty, f.price, f.filled_at AS at FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ? ORDER BY f.filled_at').bind(run.accountId).all<{ symbol: string; side: 'buy' | 'sell'; qty: string; price: string; at: string }>();
-  const { results: paid } = await db.prepare("SELECT id, symbol, amount_cents AS cents, broker_time AS at FROM external_events WHERE account_id = ? AND kind = 'dividend' AND symbol IS NOT NULL AND amount_cents IS NOT NULL AND broker_time IS NOT NULL ORDER BY broker_time").bind(run.accountId).all<{ id: string; symbol: string; cents: number; at: string }>();
+  // The broker gives a dividend a day and no time, and the day is in the row's details.
+  const { results: paid } = await db.prepare("SELECT id, symbol, amount_cents AS cents, COALESCE(broker_time, detail_json ->> 'day', created_at) AS at FROM external_events WHERE account_id = ? AND kind = 'dividend' AND symbol IS NOT NULL AND amount_cents IS NOT NULL ORDER BY at").bind(run.accountId).all<{ id: string; symbol: string; cents: number; at: string }>();
   const parsed = closes.map(c => ({ date: c.date, at: iso(c.at), valueCents: BigInt(c.value), positions: (JSON.parse(c.positions) as { symbol: string; qty: string; price: string }[]).map(p => ({ symbol: p.symbol, qty: parseDecimal(p.qty), price: parseDecimal(p.price) })) }));
   const names = [...new Set([...parsed.flatMap(c => c.positions.map(p => p.symbol)), ...fills.map(f => f.symbol)])];
   return {
