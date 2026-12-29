@@ -14,7 +14,7 @@ import { fundamentalsSheet, hashOf, sentimentSheet, sheetHash, type NameRows } f
 import type { FactConfig } from '../../src/agents/facts.ts';
 import { fakeModel } from '../../src/agents/fake-model.ts';
 import { memoryLedger } from '../../src/agents/ledger.ts';
-import { counted, productionModels } from './live.ts';
+import { counted, kindOf, productionModels } from './live.ts';
 import { managerSheet, validateManager, type VerdictRow } from '../../src/agents/manager.ts';
 import { Meter, type Prices } from '../../src/agents/meter.ts';
 import { anthropicModel, type Model } from '../../src/agents/model.ts';
@@ -62,7 +62,7 @@ export async function dryRun(model: Model, models: Models, rules: Omit<TextRules
     for (const c of asked.calls) {
       if (c.outcome === 'skipped_budget') continue;
       const line = (report.agents[c.agent] ??= { calls: 0, tokensIn: 0, tokensOut: 0, costUsd: 0 });
-      if (c.reject_reason) report.reasons.push(c.reject_reason.split(':')[0]!);
+      if (c.reject_reason) report.reasons.push(`${c.agent}: ${kindOf(c.reject_reason)}`);
       line.calls++; line.tokensIn += c.tokens_in ?? 0; line.tokensOut += c.tokens_out ?? 0; line.costUsd += (c.cost_micro_usd ?? 0) / 1e6;
     }
     return asked.answer;
