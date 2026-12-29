@@ -98,9 +98,9 @@ export async function confirm(desk: Desk, proposalId: string, shown: Shown): Pro
 
     const orderId = earlier?.id ?? newId(now);
     if (!earlier) decision.push(proposalEvent(p, 'confirmed', null, now), ['orders', orderRow(desk, p, orderId, now)]);
-    // A sale of shares is kept here until they trade, and its stop stays where it is until then.
+    // A sale of shares is kept here until they trade, and its stop stays where it is until then. It waits for one session: `broker_time` is that session's close.
     const waits = p.side === 'sell' && p.assetClass === 'us_equity' && checked.clock?.isOpen !== true;
-    decision.push(['order_events', { id: newId(now), order_id: orderId, status: waits ? 'waiting' : 'created', created_at: now }]);
+    decision.push(['order_events', { id: newId(now), order_id: orderId, status: waits ? 'waiting' : 'created', broker_time: waits ? checked.clock!.nextClose : null, created_at: now }]);
     if (!(await writeDecision(desk.db, version, decision))) return null;
     if (waits) return { outcome: 'waiting', orderId, checked };
     return { outcome: 'created', orderId, checked, toSend: { order: (await loadOrders(desk.db, 'o.id = ?', orderId))[0]!, checked } };

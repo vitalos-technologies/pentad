@@ -20,11 +20,13 @@ start if the keys do not belong to that host's kind of account.
 | Case | Type | Time in force | Notes |
 | --- | --- | --- | --- |
 | Buy shares | limit | Day | fractional quantity to 0.001; queues for the next session if the market is closed |
-| Sell shares | market | Day | whole position; sent only in market hours; confirmed at another time, it waits in Pentad with its stop in place and is checked again when the market opens |
+| Sell shares | market | Day | whole position; sent only in market hours; confirmed at another time, it waits in Pentad with its stop in place and is checked again when the market opens; if it could not leave by that session's close it ends, and the Owner is told |
 | Buy coins | limit | gtc | limit 1% above the reference price, on the asset's price step; quantity on its increment |
 | Sell coins | market | gtc | whole position |
 | Stop on shares | stop (sell) | Day, re-placed before each session | quantity = filled quantity |
 | Stop on coins | stop-limit (sell) | gtc | limit 1% below the stop |
+
+A stop whose holding is gone is cancelled. One that has sold a part is right for what is left of it, and stays.
 
 A resting stop holds its shares, so a sale first cancels it, reads back that it is closed and reads the position again; only
 then is the sale sent. If any of that cannot be read, nothing is sent: a sale that waited for the market goes on waiting, and

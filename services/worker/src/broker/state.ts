@@ -12,12 +12,18 @@ export interface Quote { price: bigint; at: string }
 /** The last trade of each name, from the price provider, in one call. A name it has none for is left out. */
 export interface Prices { latest(symbols: readonly string[]): Promise<ReadonlyMap<string, Quote>> }
 
+/** A share split by its ex-date. `factor` is the shares held after for each one before: 2 for a 2-for-1 split. */
+export interface Split { exDate: string; factor: number }
+/** The price provider's own list of splits, those that are announced included, and when it was read. Null when it could not be. */
+export interface Splits { of(symbol: string): Promise<{ readAt: string; splits: readonly Split[] } | null> }
+
 /** What the trading code works with. Everything outside it is handed in, the time included. */
 export interface Desk {
   db: D1Database;
   broker: Broker;
   brokerName: 'fake' | 'alpaca';
   prices: Prices;
+  splits: Splits;
   rules: TradingRules;
   /** RUN_TIME_LONDON in config/trading.json. */
   runTimeLondon: string;

@@ -29,12 +29,35 @@ where nothing is named, the Broker session chose it. Nothing here has been tried
 | A buy that fills only in part: the rest is cancelled at once, then the part gets its stop-loss | at the first look | Alpaca is believed to take no stop while the buy is open |
 | A coin that falls below its stop's lowest price is sold at whatever the market pays | 1% under the stop | "out at 8%" has to mean out |
 | A sale of shares confirmed at night waits in Pentad, with its stop-loss in place, and is checked again before it goes | until the market opens | the shares are never without a stop overnight |
+| Such a sale waits for one session only: if a check fails until that day's close it ends, and the Owner is told | the first close after his confirm (Security) | it must not leave days later |
 | If the stop-loss cannot be moved out of the way for a sale, nothing is sent and the Owner has to send it again; only a sale that waited for the market goes on trying by itself | (Security) | no order leaves later without his touch |
 | While a holding that is trading has no working stop-loss, nothing new can be bought | at once (Planner) | mend first, then buy |
 | After that long without one, all trading stops | 10 minutes (already in the risk gate) | |
+| No stop-loss is placed for a share, and none is acted on, while a split may be under way (see below) | the number of shares changed without a reason on either list, or the price is more than a third below the last close (Security) | a stop at the price from before a split would sell everything |
+| Pentad's own check of the price against the stop-loss, for when no stop is resting at Alpaca, does nothing without a fresh price | 15 minutes | it could only guess |
 | The account is compared with Pentad's records | every 15 minutes in US market hours; every hour outside them while a coin is held | already decided |
 | A difference that nothing explains is looked at again, and the second time all trading stops | 1 minute later | the first may be a fill that is still being written down |
 | An order, trade or transfer made outside Pentad asks "Was this you?", and buying waits for the answer. "No" stops all trading | at once (Planner) | someone else may have the keys |
+
+## What the rule about splits costs
+
+In a 2-for-1 split a $400 share becomes two of $200, and nothing is lost. A stop-loss still at $368 would sell both. A real
+crash of more than a third overnight looks the same until the list of splits has been read. For shares, minute by minute:
+
+- **A stop-loss was resting at Alpaca when the market opened**, which is the normal case: Alpaca sells at the opening, at
+  whatever the market pays. This rule plays no part.
+- **None was resting**, for example because Alpaca did not take it the evening before. In the first minute Pentad sees the
+  fall and asks for the list of splits. If it answers and shows none, the shares are sold in that same minute.
+- **The list cannot be read.** Pentad sells nothing, tells the Owner at once that the holding has no stop-loss, and asks
+  again every minute. Nothing can be bought meanwhile. After 10 minutes all trading stops. From then on the holding is
+  unprotected until the list can be read or the Owner sells in Alpaca's own app. That is the price of the rule.
+- **The list knows a split and the shares have not followed yet.** The same: a message at once, a stop to all trading after
+  10 minutes, and the right stop-loss as soon as the number of shares fits.
+
+Two things the rule cannot do. If a split is on no list the evening before, the stop-loss resting at Alpaca still has the old
+price at the opening; what Alpaca then does with it is for the probe to find out. And if a split reaches the list only
+after the opening, a list read before that shows none, and the shares are sold. A coin has no splits, so its stop-loss
+always works.
 
 ## For the Owner to decide
 
@@ -53,4 +76,4 @@ turns a block into a pass, so it needs his own word. Stop-losses are not affecte
 Alpaca's smallest order for coins; that a stop holds its shares back from a sale; that no stop is taken while the buy is
 open; that a stop works on part of a share (two pages of Alpaca's documentation disagree); that the same order sent twice is
 refused; whether closing a whole coin
-position leaves a rest.
+position leaves a rest; and what happens to a resting stop on the morning of a split.

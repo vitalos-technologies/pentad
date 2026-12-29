@@ -40,6 +40,7 @@ export async function bench(start = EVENING, over: Partial<FakeMarket> = {}, mem
   }
   const desk: Desk = {
     db, broker, brokerName: 'fake', rules: tradingRules(config), tradingMode: 'paper', runTimeLondon: config.run.RUN_TIME_LONDON, now: () => clock.now,
+    splits: { of: async () => null },
     prices: { latest: async symbols => new Map(symbols.flatMap(s => { const last = (prices[s] ?? []).filter(p => p.at <= clock.now).at(-1); return last ? [[s, last]] : []; })) },
   };
   const propose: Bench['propose'] = async (id, p = {}) => {

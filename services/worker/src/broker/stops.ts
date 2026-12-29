@@ -1,17 +1,20 @@
 // The stop-loss of everything Pentad holds (docs/33-risk-gate.md section 4), and the way to a sale past a resting stop.
 // Three things may sell a name: the Owner's sale, a stop, and the market sale that stands in for a stop. The journal keeps
 // them apart: each writes its order only if nothing was added since it looked, and then sees what the others wrote.
-import { formatDecimal } from '@pentad/core/decimal';
+import { ONE, formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import { roundPrice, sellQty, singleStep, stopPrice, type PriceSteps } from '@pentad/core/sizing';
-import type { BrokerPosition } from './broker.ts';
+import type { BrokerClock, BrokerPosition } from './broker.ts';
 import { check, type Checked } from './check.ts';
+import { fromNewYork } from '../providers/zones.ts';
+import { addDays } from '../run/collect.ts';
+import { barsAsOf } from '../storage/bars.ts';
 import { FRESH_MS, needsStop, once, type Desk } from './state.ts';
 import { ENDED, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
 import { turnOn } from './switch.ts';
-import { follow, watch } from './watch.ts';
+import { follow, isWaitOver, watch } from './watch.ts';
 
 /** docs/45-broker-spec.md section 2: a coin's stop-limit has its limit 1% below the stop. */
 const COIN_STOP_LIMIT_BPS = 9_900n;
@@ -33,7 +36,13 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
   // Once anything was bought, the broker is asked what is held. Before that there is nothing to ask.
   const buys = "SELECT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id = o.id WHERE o.account_id = ? AND o.purpose = 'entry' AND e.status IN ('accepted', 'partially_filled', 'filled')) AS any_buy";
   if (!(await desk.db.prepare(buys).bind(accountId).first<number>('any_buy'))) return result;
-  for (const position of once(await desk.broker.positions(), p => p.symbol)) {
+  const positions = once(await desk.broker.positions(), p => p.symbol);
+  // A stop for something that is held no longer, because it was sold in the broker's own app, could only sell short.
+  for (const stop of await loadOrders(desk.db, `o.account_id = ? AND o.purpose = 'stop' AND e.status NOT IN (${ENDED.map(() => '?').join(', ')})`, accountId, ...ENDED)) {
+    if (positions.some(p => p.symbol === stop.symbol && p.qty > 0n)) continue;
+    await follow(desk, stop, 'nothing is held any more').catch(() => { result.missing.push(stop.symbol); });
+  }
+  for (const position of positions) {
     if (!needsStop(position) || position.assetClass === 'other') continue;
     try {
       const why = await protect(desk, accountId, position);
@@ -81,19 +90,35 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition): Pro
   if (qty === 0n || (asset?.minQty && qty < asset.minQty)) return 'it is too small for the broker to take one';
 
   const stops = sales.filter(o => o.purpose === 'stop');
-  const wanted = await stopFor(desk, bought.avgFillPrice, entry, stops, held, steps);
   const clock = coin ? null : await desk.broker.clock();
   const trading = clock === null || clock.isOpen;
   const last = (await desk.prices.latest([held.symbol]).catch(() => null))?.get(held.symbol);
   const price = trading && last && utcMillis(desk.now()) - utcMillis(last.at) <= FRESH_MS ? last.price : null;
 
   const resting = stops.find(o => !ENDED.includes(o.status));
+  // What the newest stop, or the buy, still covers after what was sold since.
+  const base = stops.at(-1) ?? null, covers = base ? base.qty - base.filledQty : bought.filledQty;
+  const sold = sales.slice(base ? sales.indexOf(base) + 1 : 0).reduce((sum, o) => (o.purpose === 'exit' ? sum + o.filledQty : sum), 0n);
+  const left = covers - sold;
+  if (resting && left !== qty) {
+    const now = await desk.broker.getOrder(resting.clientOrderId).catch(() => null);
+    if (now && now.filledQty > resting.filledQty) return null; // it is selling at this moment: the next round has its fills
+  }
+  let wanted = base?.stopPrice ?? stopPrice(bought.avgFillPrice, desk.rules.limits.stopLossBps, steps); // never moved down (RSK-032)
+  if (clock && !(resting && left === qty)) {
+    const after = await afterSplit(desk, { boughtAt: ENDED.includes(entry.status) ? entry.statusAt : desk.now(), average: bought.avgFillPrice, since: base?.createdAt ?? entry.createdAt, left, wanted, held, steps, clock, price, orders: [entry, ...sales] });
+    if (after === null) {
+      if (resting) await follow(desk, resting, SPLIT);
+      return SPLIT;
+    }
+    wanted = after;
+  }
   if (resting) {
     if (resting.status === 'created' && utcMillis(desk.now()) - utcMillis(resting.statusAt) < SETTLE_MS) return BUSY;
     if (resting.type === 'market' && resting.status !== 'not_sent') return WORKING.includes(resting.status) ? null : 'the broker has not answered its sale';
     // Below its limit a coin's stop will not sell any more: out at 8% means out, so it makes way for a market sale.
     const fellThrough = price !== null && resting.limitPrice !== null && price < resting.limitPrice;
-    const right = resting.type === 'market' || (resting.qty === qty && resting.stopPrice === wanted && !fellThrough);
+    const right = resting.type === 'market' || (left === qty && resting.stopPrice === wanted && !fellThrough);
     if (right && resting.status === 'not_sent') return after(await sendOrder(desk, clearStop(resting)), 'its stop did not reach the broker');
     if (right) return WORKING.includes(resting.status) ? null : 'the broker has not answered its stop';
     await follow(desk, resting, fellThrough ? 'the price fell through its limit' : 'its size or price had changed');
@@ -126,13 +151,44 @@ async function protectAgain(desk: Desk, accountId: string, symbol: string, stopI
   return held && held.qty > 0n ? protect(desk, accountId, held) : null;
 }
 
-/** The stop price after the fill. It never moves down (RSK-032); a split changes it with the number of shares (RSK-033). */
-async function stopFor(desk: Desk, average: bigint, entry: JournalOrder, stops: readonly JournalOrder[], held: BrokerPosition, steps: PriceSteps): Promise<bigint> {
-  const distance = desk.rules.limits.stopLossBps;
-  const splits = held.assetClass === 'us_equity' && held.qty !== entry.filledQty && entry.filledQty > 0n
-    ? once(await desk.broker.activities(entry.createdAt), a => a.id).some(a => a.kind === 'split' && a.symbol === held.symbol) : false;
-  if (splits) return roundPrice(average * entry.filledQty * (10_000n - distance), steps, held.qty * 10_000n);
-  return stops.reduce((highest, o) => (o.stopPrice !== null && o.stopPrice > highest ? o.stopPrice : highest), stopPrice(average, distance, steps));
+/** Why a share has no stop while its old price may belong to shares that have been split. */
+const SPLIT = 'a split may be under way';
+
+interface Holding {
+  boughtAt: string; average: bigint; since: string; left: bigint; wanted: bigint; held: BrokerPosition; steps: PriceSteps; clock: BrokerClock; price: bigint | null; orders: readonly JournalOrder[];
+}
+/**
+ * RSK-033, for shares only: the stop's price for what is held now, or null while a split may be under way. A stop at the
+ * price from before a split would sell the whole holding, so none is placed until the number of shares and the price are
+ * explained: by the provider's list of splits, by the broker's own list, or by a list read after today's opening that shows no split.
+ */
+async function afterSplit(desk: Desk, h: Holding): Promise<bigint | null> {
+  const { wanted, left, held } = h, session = h.clock.nextClose.slice(0, 10);
+  const list = await desk.splits.of(held.symbol).catch(() => null);
+  const due = list?.splits.filter(s => s.exDate > h.boughtAt.slice(0, 10) && s.exDate <= session) ?? [];
+  if (due.length) {
+    const factor = due.reduce((all, s) => (all * BigInt(Math.round(s.factor * 1e9))) / ONE, ONE);
+    if (factor <= 0n) return null;
+    const after = roundPrice(h.average * ONE * (10_000n - desk.rules.limits.stopLossBps), h.steps, factor * 10_000n);
+    // Within 2% the stop has followed these splits already. Otherwise the shares must have: a rest may be paid out in cash.
+    if (apart(after, wanted) * 50n > wanted) return held.qty !== left && apart(held.qty, (left * wanted) / after) < ONE ? after : null;
+    if (held.qty === left) return wanted;
+  }
+  if (held.qty !== left) {
+    const ours = new Set(h.orders.map(o => o.brokerOrderId));
+    const listed = once(await desk.broker.activities(h.since), a => a.id).filter(a => a.symbol === held.symbol && (a.brokerOrderId === null || !ours.has(a.brokerOrderId)));
+    const outside = listed.reduce((sum, a) => sum + (a.kind === 'split' || a.qty === null ? 0n : a.kind === 'fill' && a.side === 'sell' ? -a.qty : a.qty), 0n);
+    if (held.qty - left === outside) return wanted;
+    if (listed.some(a => a.kind === 'split')) return roundPrice(wanted * left, h.steps, held.qty);
+  } else if (h.price === null || 3n * h.price >= 2n * await lastKnown(desk, h, session)) return wanted;
+  return h.clock.isOpen && list && utcMillis(list.readAt) >= utcMillis(fromNewYork(session, '09:30')) ? wanted : null;
+}
+const apart = (a: bigint, b: bigint): bigint => (a > b ? a - b : b - a);
+
+/** The last close before today's session, or what was paid while there is none. */
+async function lastKnown(desk: Desk, h: Holding, session: string): Promise<bigint> {
+  const bars = await barsAsOf(desk.db, [h.held.symbol], addDays(session, -10), addDays(session, -1), desk.now());
+  return bars.length ? parseDecimal(bars.at(-1)!.close) : h.average;
 }
 
 /** RSK-030: says so at once, and stops all trading when it has lasted ten minutes while the name trades. */
@@ -174,7 +230,7 @@ export async function sendWaiting(desk: Desk, accountId: string): Promise<void> 
   if (!waiting.length) return;
   const isMarketOpen = (await desk.broker.clock().catch(() => null))?.isOpen === true;
   for (const sale of waiting) {
-    if (sale.assetClass === 'us_equity' && !isMarketOpen) continue;
+    if ((sale.assetClass === 'us_equity' && !isMarketOpen) || await isWaitOver(desk, sale)) continue;
     const version = await journalVersion(desk.db), now = desk.now();
     const p = (await loadProposal(desk.db, sale.proposalId!, now, desk.runTimeLondon))!;
     const checked = await check(desk, p);
@@ -183,7 +239,7 @@ export async function sendWaiting(desk: Desk, accountId: string): Promise<void> 
         await end(desk, sale, { status: 'cancelled', filledQty: 0n, text: 'the position had changed before the sale' });
       }
       await notify(desk.db, accountId, { kind: 'order_ended', category: 'trades', title: `${sale.symbol} sale has not been sent`, body: checked.reasons[0] ?? 'A check failed', symbol: sale.symbol, link: `/orders/${sale.id}`, key: `waiting:${sale.id}` }, now);
-      continue; // tried again every minute until it passes or the Owner cancels it
+      continue; // tried again every minute until it passes, the session ends or the Owner cancels it
     }
     const written = await writeDecision(desk.db, version, [
       ['risk_reviews', { id: newId(now), proposal_id: p.id, stage: 'confirmed', passed: checked.risk.passed, checks_json: JSON.stringify(checked.risk.checks), limits_json: journalJson(desk.rules.limits), portfolio_json: journalJson(checked.inputs), created_at: now }],

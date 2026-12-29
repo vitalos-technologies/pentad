@@ -40,6 +40,7 @@ export async function watch(desk: Desk, accountId: string): Promise<void> {
 async function whyCancel(desk: Desk, o: JournalOrder): Promise<string | null> {
   if (o.purpose !== 'entry' && o.purpose !== 'exit') return null;
   if (await isCancelWanted(desk.db, o.id)) return 'cancelled by you';
+  if (o.status === 'waiting' && await isWaitOver(desk, o)) return WAITED;
   if (await isSwitchOn(desk.db, o.accountId)) return 'trading was stopped';
   if (o.purpose === 'exit') return null;
   if (await areBuysStopped(desk.db, o.accountId)) return 'the daily loss limit was reached';
@@ -52,6 +53,13 @@ async function isPastSending(desk: Desk, o: JournalOrder): Promise<boolean> {
   const madeAt = await desk.db.prepare('SELECT created_at FROM proposals WHERE id = ?').bind(o.proposalId).first<string>('created_at');
   return madeAt !== null && isOld(madeAt, desk.now(), desk.runTimeLondon);
 }
+
+const WAITED = 'it could not be sent before the market closed';
+/** A sale waits for one session, the first after the Owner confirmed it, and never for a later one (ADR-018). */
+export const isWaitOver = async (desk: Desk, o: JournalOrder): Promise<boolean> => {
+  const close = await desk.db.prepare("SELECT MAX(broker_time) AS at FROM order_events WHERE order_id = ? AND status = 'waiting'").bind(o.id).first<string>('at');
+  return close === null || utcMillis(desk.now()) >= utcMillis(close);
+};
 
 export const isCancelWanted = async (db: D1Database, orderId: string): Promise<boolean> =>
   (await db.prepare("SELECT EXISTS (SELECT 1 FROM owner_actions WHERE action = 'cancel' AND subject_kind = 'order' AND subject_id = ?) AS wanted").bind(orderId).first<number>('wanted')) === 1;
@@ -120,6 +128,7 @@ async function tellEnd(desk: Desk, o: JournalOrder, found: BrokerOrder | null, w
   const at = some && average >= ONE ? roundPrice(average, singleStep(CENT)) : average;
   const [title, body] = some
     ? [`${o.symbol} order ${qty < o.qty ? 'partly filled' : 'filled'}`, `${part} ${o.side === 'buy' ? 'bought' : 'sold'} at ${priceText(formatDecimal(at!))}`]
+    : why === WAITED ? [`${o.symbol} sale not sent`, 'It could not be sent before the market closed. Its stop-loss stays']
     : [`${o.symbol} order not filled`, found?.status === 'rejected' ? 'The broker turned it down' : why && why !== 'not filled in time' ? `Cancelled: ${why}` : o.side === 'buy' ? 'The limit was not reached' : 'It was not sold'];
   await notify(desk.db, o.accountId, { kind: some ? 'order_filled' : 'order_ended', category: 'trades', title, body, symbol: o.symbol, link: `/orders/${o.id}`, key: `order:${o.id}:ended` }, desk.now());
 }

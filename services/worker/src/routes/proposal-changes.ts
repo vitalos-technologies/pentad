@@ -41,7 +41,7 @@ function told({ outcome, orderId }: Confirmed): Pick<ConfirmResult, 'outcome' | 
     case 'blocked': return { outcome, message: orderId === null ? 'A check failed. Nothing was sent.' : 'A check failed, so the order was not sent again.' };
     case 'rejected': return { outcome, message: 'The broker turned this order down.' };
     case 'not_sent': return { outcome, message: 'The broker did not get this order. If you send it again, it can still only become one order.' };
-    case 'waiting': return { outcome, message: 'This sale goes to the broker when the name next trades. Its stop-loss stays in place until then.' };
+    case 'waiting': return { outcome, message: 'This sale goes to the broker when the name next trades, or not at all if that day ends first. Its stop-loss stays in place until then.' };
     case 'created': case 'unknown': return { outcome: 'checking', message: 'The broker has not answered yet, so this order may have been sent. Pentad is checking.' };
     default: return { outcome: 'sent', message: 'The broker has this order.' };
   }

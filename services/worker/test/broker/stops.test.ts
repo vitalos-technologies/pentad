@@ -99,7 +99,7 @@ test('a buy filled in part: the rest is cancelled first, then what was bought ge
   expect(await titles(b)).toContain('NOVA has no stop-loss');
   const other = pid();
   await b.propose(other, { ...COIN });
-  b.desk.prices = quoted(d('183.5'), () => b.clock.now);
+  b.desk.prices = { latest: async names => new Map(names.map(n => [n, { price: d(n === 'NOVA' ? '412.6' : '183.5'), at: b.clock.now }])) };
   expect(await approve(b.desk, other)).toMatchObject({ checked: { ok: false, reasons: ['NOVA has no working stop-loss, so buying waits.'] } });
   expect(await settlePartFilledBuys(b.desk, { accountId: b.account })).toEqual({ items: 1, dropped: 0, costMicroUsd: 0, note: null });
   expect(await stops(b)).toMatchObject([{ qty: '4', status: 'accepted' }]);
@@ -152,7 +152,109 @@ test('RSK-033, RSK-032: after a split the stop follows in number and price; othe
   expect((await stops(c)).at(-1)).toMatchObject({ stop: '390', status: 'accepted' });
 });
 
+/** NOVA's shares have doubled and its price has halved, as the broker shows them. */
+const splitInTwo = (b: Bench): void => {
+  const positions = b.broker.positions.bind(b.broker);
+  b.broker.positions = async () => (await positions()).map(p => ({ ...p, qty: p.qty * 2n, price: p.price! / 2n }));
+  b.desk.prices = quoted(d('206.3'), () => b.clock.now);
+};
+/** Every order the broker is given, taken and left resting. */
+const taken = (b: Bench): ReturnType<typeof vi.spyOn> => vi.spyOn(b.broker, 'placeOrder').mockImplementation(async o => ({ brokerOrderId: `t-${o.clientOrderId}`, clientOrderId: o.clientOrderId, symbol: o.symbol, side: 'sell', type: 'stop', timeInForce: 'day', limitPrice: null, stopPrice: null, qty: o.qty, status: 'accepted', filledQty: 0n, avgFillPrice: null, submittedAt: MORNING, reason: null }));
+
+test('RSK-033: a split that nothing lists yet: the old stop goes, nothing is sold at the old price, and trading stops after ten minutes', async () => {
+  const b = await holding();
+  b.clock.now = '2026-12-30T21:00:00Z';
+  await tick(b.desk, b.account); // Thursday's stop rests
+  splitInTwo(b);
+  b.clock.now = '2026-12-31T14:29:30Z';
+  const place = taken(b);
+  await wait(b, 1);
+  expect([await resting(b), (await titles(b)).at(-1)]).toEqual([[], 'NOVA has no stop-loss']);
+  expect(await all("SELECT body FROM notifications WHERE account_id = ? ORDER BY rowid DESC LIMIT 1", b.account)).toEqual([{ body: 'No stop is working: a split may be under way. Pentad keeps trying.' }]);
+  await wait(b, 10);
+  expect(place).not.toHaveBeenCalled();
+  expect(await isStopped(b)).toEqual({ state: 'on', cause: 'no_stop' });
+  // The provider's list knows it now.
+  b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ exDate: '2026-12-30', factor: 3 }, { exDate: '2026-12-31', factor: 2 }] }) }; // the first was before the buy
+  await wait(b, 1);
+  expect(place.mock.calls).toMatchObject([[{ purpose: 'stop', qty: d('19.79'), stopPrice: d('189.8') }]]);
+});
+
+test('RSK-033: a split listed for the next session: no stop rests at the old price, and once the shares have followed it is right', async () => {
+  const b = await holding(), place = taken(b);
+  b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ exDate: '2026-12-31', factor: 2 }] }) };
+  b.clock.now = '2026-12-30T21:00:00Z';
+  await tick(b.desk, b.account);
+  expect([place.mock.calls, await titles(b)]).toEqual([[], ['NOVA order filled']]);
+  splitInTwo(b);
+  await wait(b, 1);
+  expect(place.mock.calls).toMatchObject([[{ purpose: 'stop', qty: d('19.79'), stopPrice: d('189.8') }]]);
+});
+
+test('a share that has lost more than a third and has no stop resting: sold only once a list read after the opening shows no split', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-31T14:30:00Z', price: d('250') }]));
+  await b.desk.db.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, raw_id, fetched_at) VALUES ('NOVA', '2026-12-30', '412', '413', '411', '412.6', '1', 'sip', 'r', '2026-12-30T21:20:00Z')").run();
+  // No round ran overnight, so Wednesday's stop has ended and Thursday has none.
+  b.clock.now = '2026-12-31T14:31:00Z';
+  const place = vi.spyOn(b.broker, 'placeOrder');
+  await tick(b.desk, b.account);
+  expect([place.mock.calls.length, (await b.broker.positions()).length, (await titles(b)).at(-1)]).toEqual([0, 1, 'NOVA has no stop-loss']);
+  b.desk.splits = { of: async () => ({ readAt: '2026-12-31T14:29:00Z', splits: [] }) }; // read before the opening: says nothing yet
+  await wait(b, 1);
+  expect(place).not.toHaveBeenCalled();
+  b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [] }) };
+  await wait(b, 2);
+  expect(await b.broker.positions()).toEqual([]);
+});
+
+test('a coin that has lost more than a third is a real fall: it is sold', async () => {
+  const b = await bench(NIGHT, flat([], [{ at: '2026-12-29T23:07:30Z', price: d('90') }]));
+  await order(b, COIN);
+  await wait(b, 5);
+  expect(await b.broker.positions()).toEqual([]);
+});
+
+test('a stop that has sold half keeps working, and is not placed again', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-30T15:01:30Z', price: d('379') }]));
+  const [stop] = await b.broker.openOrders(), cancelled = vi.spyOn(b.broker, 'cancelOrder');
+  b.broker.fillAtMost(stop!.clientOrderId, d('4'));
+  await wait(b, 5);
+  expect([await stops(b), cancelled.mock.calls]).toMatchObject([[{ status: 'partially_filled' }], []]);
+  expect(await b.broker.positions()).toMatchObject([{ qty: d('5.895') }]);
+  expect(await titles(b)).not.toContain('NOVA has no stop-loss');
+});
+
+test('sold in the broker\'s own app: the whole holding takes its stop with it, and a part leaves one for the rest', async () => {
+  const none = { kind: 'fill', symbol: 'NOVA', side: 'sell', price: d('412.6'), amountCents: 0n } as const;
+  const b = await holding();
+  b.broker.outside({ ...none, qty: d('9.895') });
+  await wait(b, 1);
+  expect([await stops(b), await b.broker.openOrders()]).toMatchObject([[{ status: 'cancelled' }], []]);
+  const c = await holding();
+  c.broker.outside({ ...none, qty: d('2') });
+  await wait(c, 1);
+  expect(await stops(c)).toMatchObject([{ status: 'cancelled' }, { qty: '7.895', stop: '379.6', status: 'accepted' }]);
+});
+
 const SELL: Proposed = { side: 'sell' };
+test('ADR-018: a sale waits for one session. When its checks fail until the close it ends, and the Owner is told', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+  b.clock.now = '2026-12-30T21:46:00Z';
+  await tick(b.desk, b.account);
+  const sale = await order(b, { ...SELL, madeAt: '2026-12-30T21:42:00Z' }) as { orderId: string };
+  b.clock.now = '2026-12-31T20:58:30Z'; // no price since yesterday, so the checks fail
+  await wait(b, 1);
+  const last = async (): Promise<unknown> => (await all('SELECT status, note FROM order_events WHERE order_id = ? ORDER BY rowid DESC LIMIT 1', sale.orderId))[0];
+  expect(await last()).toMatchObject({ status: 'waiting' });
+  await wait(b, 1);
+  expect(await last()).toEqual({ status: 'cancelled', note: 'it could not be sent before the market closed' });
+  expect(await titles(b)).toContain('NOVA sale not sent');
+  b.clock.now = '2027-01-04T15:00:00Z'; // the next session, with a price: too late
+  b.desk.prices = quoted(d('412.6'), () => b.clock.now);
+  await wait(b, 2);
+  expect([(await b.broker.positions()).length, await resting(b)]).toEqual([1, [['NOVA', 'sell', 'stop', d('9.895')]]]);
+});
+
 test('a sale while the market is open: the stop makes way, then the whole holding goes, once', async () => {
   const b = await holding();
   expect(await order(b, SELL)).toMatchObject({ outcome: 'accepted' });
