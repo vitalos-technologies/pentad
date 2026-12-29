@@ -11,10 +11,10 @@ export async function versionOf(londonDate: string, members: readonly Member[]):
   return `${londonDate}-${Array.from(new Uint8Array(digest).subarray(0, 4), b => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
-export interface OpenMember { symbol: string; version: string }
+export interface OpenMember { symbol: string; country: string | null }
 /** Who is in the universe now, for comparing with a new one. */
 export async function openMembers(db: D1Database): Promise<OpenMember[]> {
-  return (await db.prepare('SELECT symbol, universe_version AS version FROM universe_members WHERE valid_to IS NULL ORDER BY symbol').all<OpenMember>()).results;
+  return (await db.prepare('SELECT symbol, country FROM universe_members WHERE valid_to IS NULL ORDER BY symbol').all<OpenMember>()).results;
 }
 
 /** Closes the version in force and opens this one, both or neither. Doing it again changes nothing. */

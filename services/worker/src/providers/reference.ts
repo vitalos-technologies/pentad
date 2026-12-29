@@ -1,7 +1,7 @@
 // What the universe is ranked and grouped by: Finnhub's company profile, and CoinGecko's coins and currencies (DAT-041,
 // DAT-043, ENG-007).
 import { formatDecimal, ONE, parseDecimal } from '@pentad/core/decimal';
-import { BadRow, decimal, isObject, object, rowsOf, text } from './check.ts';
+import { BadRow, decimal, isObject, object, properName, rowsOf, text } from './check.ts';
 import type { ProviderClient } from './client.ts';
 import type { Batch, CoinFigures, Profile, Reference, Stored } from './types.ts';
 
@@ -18,7 +18,7 @@ export class ProviderReference implements Reference {
       const millions = parseDecimal(decimal(p.marketCapitalization, 'above zero'));
       const country = text(p.country, 2), currency = text(p.currency, 3);
       if (!/^[A-Z]{2}$/.test(country) || !/^[A-Z]{3}$/.test(currency)) throw new BadRow('not a country or a currency');
-      return { symbol, name: text(p.name, 200), country, currency, sector: text(p.finnhubIndustry, 80), marketCap: (millions * 1_000_000n) / ONE };
+      return { symbol, name: properName(p.name), country, currency, sector: properName(p.finnhubIndustry) ?? 'Other', marketCap: (millions * 1_000_000n) / ONE };
     });
     return rows[0] ? { ...rows[0], rawId: got.rawId, fetchedAt: got.fetchedAt } : null;
   }

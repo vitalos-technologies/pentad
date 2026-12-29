@@ -69,6 +69,23 @@ export function clip(v: string, max: number): string {
   return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
+/** Real names with a dot or a slash inside a word. Anything else like that could be a link. */
+const REAL = /(?<![\p{L}\p{N}])(?:Amazon\.com|JD\.com|Trip\.com|S\.p\.A\.|SA\/NV)(?![\p{L}\p{N}./-])/gu;
+/** "U.S.", "J.B." and "N.V.": single capitals with dots. */
+const INITIALS = /(?<![\p{L}\p{N}.])(?:[A-Z]\.)+(?![\p{L}\p{N}])/gu;
+
+/**
+ * A company's, coin's or sector's name: shown on almost every screen, so it is held to more than other text. Null when it is
+ * not plainly a name: a letter from another alphabet that looks like ours, a link, or an odd sign.
+ */
+export function properName(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const name = clip(plain(v).normalize('NFKC'), 80);
+  const rest = name.replace(REAL, ' ').replace(INITIALS, ' ');
+  if (!/[\p{L}\p{N}]/u.test(name) || !/^[\p{Script=Latin}\p{M}\p{N} &.,'’()!+…-]*$/u.test(rest)) return null;
+  return /[\p{L}\p{N}_-]\.[\p{L}\p{N}]|www|https?/iu.test(rest) ? null : name;
+}
+
 export function rowsOf<T>(items: readonly unknown[], read: (item: unknown) => T): { rows: T[]; bad: number } {
   const rows: T[] = [];
   let count = 0;

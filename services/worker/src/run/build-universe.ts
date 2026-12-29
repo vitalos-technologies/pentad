@@ -15,8 +15,11 @@ export interface Sources { assets: Assets; reference: Reference; prices: Prices;
 export interface BuildDeps { db: D1Database; sources: () => Sources; step: Do; londonDate: string; now: () => string; sizes?: Partial<Sizes> }
 interface Sizes { us: number; global: number; crypto: number }
 
+/** A company whose country is not what it was, so it may have changed group. The run records it. */
+export interface Moved { symbol: string; from: string; to: string }
+
 export type Built =
-  | { outcome: 'saved'; version: string; members: number; changedPct: number; dropped: Dropped[] }
+  | { outcome: 'saved'; version: string; members: number; changedPct: number; dropped: Dropped[]; moved: Moved[] }
   /** Nothing was changed: the universe in force stays, and the Owner is asked. */
   | { outcome: 'refused'; reason: string; changedPct: number; dropped: Dropped[] };
 
@@ -53,7 +56,7 @@ export async function buildUniverse({ db, sources, step, londonDate, now, sizes 
     const group = listed.slice(k, k + PROFILES_A_STEP).map(a => a.symbol);
     const found = await step(`universe profiles ${k / PROFILES_A_STEP + 1}`, async () => {
       const { reference, drops } = sources();
-      const all: { symbol: string; company: { name: string; country: string; sector: string; marketCapUsd: number | null } | null }[] = [];
+      const all: { symbol: string; company: { name: string | null; country: string; sector: string; marketCapUsd: number | null } | null }[] = [];
       for (const symbol of group) {
         const p = await reference.profile(symbol);
         all.push({ symbol, company: p && { name: p.name, country: p.country, sector: p.sector, marketCapUsd: inDollars(p.marketCap, p.currency, rates) } });
@@ -93,12 +96,14 @@ export async function buildUniverse({ db, sources, step, londonDate, now, sizes 
     const seen = new Set([...listed, ...coins].map(a => a.symbol));
     const dropped = [...[...seed.stocks, ...seed.coins].filter(s => !seen.has(s)).map(symbol => ({ symbol, reason: 'not in the list of what Alpaca trades' })), ...shares.dropped, ...crypto.dropped];
 
-    const current = (await openMembers(db)).map(m => m.symbol);
-    const changedPct = changePct(current, members.map(m => m.symbol));
+    const current = await openMembers(db);
+    const was = new Map(current.map(m => [m.symbol, m.country]));
+    const moved = shares.members.flatMap(({ symbol, country }): Moved[] => { const from = was.get(symbol); return from && country && from !== country ? [{ symbol, from, to: country }] : []; });
+    const changedPct = changePct(current.map(m => m.symbol), members.map(m => m.symbol));
     const short = (['us', 'global', 'crypto'] as const).filter(g => members.filter(m => m.group === g).length < size[g]);
     if (short.length) return { outcome: 'refused', reason: `not enough names for: ${short.join(', ')}`, changedPct, dropped };
     if (changedPct > REBUILD_MAX_CHANGE_PCT) return { outcome: 'refused', reason: `it would replace ${Math.round(changedPct)}% of the names`, changedPct, dropped };
     const { version } = await saveUniverse(db, londonDate, members, now());
-    return { outcome: 'saved', version, members: members.length, changedPct, dropped };
+    return { outcome: 'saved', version, members: members.length, changedPct, dropped, moved };
   });
 }

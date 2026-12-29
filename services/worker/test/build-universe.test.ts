@@ -63,6 +63,18 @@ test('a rebuild closes each row once and opens new ones; the past stays as it wa
   expect(new Set(all.map(r => r.universe_version)).size).toBe(2);
 });
 
+test('a company whose country changes is named, with both', async () => {
+  await build();
+  const moved = { ...SHARES, SAP: ['NYSE', 'US', 'USD', 260] as (typeof SHARES)[string], TSM: ['NYSE', 'TW', 'TWD', 1] as (typeof SHARES)[string], MSFT: ['NASDAQ', 'NL', 'USD', 200] as (typeof SHARES)[string] };
+  expect(await build(market({}, moved), '2027-01-02')).toMatchObject({ outcome: 'saved', moved: [{ symbol: 'SAP', from: 'DE', to: 'US' }, { symbol: 'MSFT', from: 'US', to: 'NL' }] });
+});
+
+test('a coin goes by its own name without the dollar, or by its symbol when the name is not plainly one', async () => {
+  const coin = { class: 'crypto', status: 'active', exchange: 'CRYPTO', tradable: true, fractionable: true, min_trade_increment: '0.0001', price_increment: '0.01' };
+  const client = new ProviderClient(makeEnv(), { transport: fakeProviders({ 'alpaca.assets': () => Response.json([{ ...coin, symbol: 'BTC/USD', name: 'Bitcoin / US Dollar' }, { ...coin, symbol: 'ETH/USD', name: 'Ether see nova-login.me / US Dollar' }, { ...coin, symbol: 'X/USD', name: 'X', price_increment: '0' }]) }) });
+  expect(await new AlpacaAssets(client).coins()).toMatchObject({ rows: [{ symbol: 'BTC/USD', name: 'Bitcoin' }, { symbol: 'ETH/USD', name: 'ETH' }], bad: 1 });
+});
+
 test('the same build again on the same day changes nothing', async () => {
   await build();
   const before = await rows();
