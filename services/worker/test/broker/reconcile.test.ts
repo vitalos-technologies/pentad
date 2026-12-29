@@ -427,3 +427,18 @@ test('BRK-031: fills that the broker lists late are counted from the order itsel
     expect(await all('SELECT COUNT(*) AS n FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ?', b.account)).toEqual([{ n: 1 }]);
   }
 });
+
+test('BRK-031: beside a late fill of a very cheap coin only a thousandth of its value may be missing, whatever the number of coins', async () => {
+  for (const [price, qty, limit, stop] of [['0.00001', '40000000', '0.0000101', '0.0000092'], ['0.000012', '30000000', '0.00001212', '0.00001104']] as const) for (const gone of [36n, 5_000n]) {
+    const asset = { symbol: 'COIN/USD', assetClass: 'crypto' as const, tradable: true, fractionable: true, qtyStep: d('1'), priceStep: d('0.00000001'), minQty: d('1') };
+    const b = await started({ assets: [asset], prices: { 'COIN/USD': [{ at: '2026-12-29T21:40:00Z', price: d(price) }] } }), list = b.broker.activities.bind(b.broker);
+    b.broker.activities = async from => (await list(from)).filter(a => a.kind !== 'fill');
+    b.desk.prices = quoted(d(price), () => b.clock.now);
+    await buy(b, { symbol: 'COIN/USD', qty, limit, stop, reference: price });
+    strange(b, -gone);
+    await reconcile(b.desk, b.account);
+    await reconcile(b.desk, b.account);
+    // The coin's own fee allowance is for what is sold, and nothing was.
+    expect(await state(b), `${price} ${gone}`).toEqual(gone === 36n ? undefined : { state: 'on', cause: 'reconciliation' });
+  }
+});

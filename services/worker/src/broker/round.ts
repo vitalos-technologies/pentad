@@ -11,7 +11,7 @@ import { tick } from './watch.ts';
 /** A round asks the broker nothing more after this long, and only after `LEASE_MS` may the next one start beside it. */
 const WORK_MS = 2 * 60_000, LEASE_MS = 3 * 60_000;
 /** So long without a good round, while something needs watching, and the Owner is told. */
-const LATE_MS = 10 * 60_000;
+const LATE_MS = 10 * 60_000, UNREAD_MS = 60 * 60_000;
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
@@ -61,8 +61,10 @@ export async function lookIn(db: D1Database, accountId: string, now: string): Pr
   const last = await lastRound(db, accountId), late = utcMillis(now) - LATE_MS;
   // Something that began to need watching a moment ago has not been left alone for ten minutes yet.
   const since = [last.openSince, last.note?.held_since ?? null].filter(at => at !== null).map(utcMillis);
-  if (!since.some(at => at <= late)) return false;
   const goodAt = await db.prepare('SELECT good_at FROM broker_rounds WHERE account_id = ?').bind(accountId).first<string>('good_at');
+  // With cash alone nothing is urgent, but an account that could not be compared for an hour is told as well.
+  const unread = !last.ok && goodAt !== null && utcMillis(now) - utcMillis(goodAt) >= UNREAD_MS;
+  if (!unread && !since.some(at => at <= late)) return false;
   if (goodAt !== null && utcMillis(goodAt) > late) return false;
   await notify(db, accountId, { kind: 'safety', category: 'trades', title: 'Pentad is not watching your orders', body: 'The check has not worked for 10 minutes. Stop-losses at Alpaca stay in place. Look at your orders in Alpaca\'s own app.', symbol: null, link: '/agents', key: `round-late:${goodAt ?? 'never'}` }, now);
   return true;

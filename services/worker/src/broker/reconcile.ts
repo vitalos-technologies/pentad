@@ -1,9 +1,9 @@
 // Does the account hold what the journal says (BRK-030 to BRK-033)? What the broker's own list of activities explains is
 // written down as an outside event. What nothing explains in two rounds running stops trading.
-import { ONE, formatDecimal, parseDecimal } from '@pentad/core/decimal';
+import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { BrokerActivity } from './broker.ts';
-import { ENDED, LOST, SEEN, insertIf, journalJson, loadOrders, newId, writeIf, type JournalOrder } from './ledger.ts';
+import { ENDED, LOST, SEEN, UNLISTED, insertIf, journalJson, loadOrders, newId, writeIf, type JournalOrder } from './ledger.ts';
 import { notify } from './notify.ts';
 import { addDays } from '../run/collect.ts';
 import { LATE_MS, UNANSWERED, listedAtStart, needsStop, once, type Desk } from './state.ts';
@@ -27,9 +27,9 @@ export async function lastRound(db: D1Database, accountId: string): Promise<Roun
   const row = (await db.prepare(`
     SELECT r.ok, r.note, r.created_at AS at,
       (SELECT MIN(o.created_at) FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE o.account_id = ?1 AND s.status NOT IN (SELECT value FROM json_each(?2))) AS open_since,
-      (SELECT e.created_at FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.account_id = ?1 AND COALESCE(e.note, '') NOT IN (?3, ?4) ORDER BY e.rowid DESC LIMIT 1) AS changed_at
+      (SELECT e.created_at FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.account_id = ?1 AND COALESCE(e.note, '') NOT IN (?3, ?4, ?5) ORDER BY e.rowid DESC LIMIT 1) AS changed_at
     FROM (SELECT 1) LEFT JOIN (SELECT ok, note, created_at FROM job_runs WHERE step = 'reconcile' AND agent = ?1 ORDER BY rowid DESC LIMIT 1) r ON 1 = 1`)
-    .bind(accountId, JSON.stringify(ENDED), SEEN, LOST).first<{ ok: number | null; note: string | null; at: string | null; open_since: string | null; changed_at: string | null }>())!;
+    .bind(accountId, JSON.stringify(ENDED), SEEN, LOST, UNLISTED).first<{ ok: number | null; note: string | null; at: string | null; open_since: string | null; changed_at: string | null }>())!;
   return { at: row.at, ok: row.ok === 1, note: row.note === null ? null : JSON.parse(row.note) as Note, openSince: row.open_since, changedAt: row.changed_at };
 }
 
@@ -133,8 +133,8 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
   }
 
   const differences: string[] = [], isFee = (what: string, gap: bigint): boolean => gap < 0n && -gap <= (due.get(what) ?? 0n);
-  // An average price is rounded, so a late order's cash is known to a hundredth of a cent a share and the cent of each sum.
-  const off = account.cashCents - cash, near = late.reduce((sum, l) => sum + 2n + l.qty / (100n * ONE), 0n);
+  // An average price is rounded, so what a late order moved is known to a thousandth of its own value and the cent of each sum. Never by the number: a coin can cost a thousandth of a cent.
+  const off = account.cashCents - cash, near = late.reduce((sum, l) => sum + 2n + l.cents / 1_000n, 0n);
   if ((off < 0n ? -off : off) > near && !isFee('cash', off + near)) differences.push(`cash:${off}`);
   const real = new Map(positions.map(p => [p.symbol, p.qty]));
   for (const symbol of new Set([...held.keys(), ...real.keys()])) {

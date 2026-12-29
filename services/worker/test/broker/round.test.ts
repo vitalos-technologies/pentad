@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest';
 import { approve, confirm } from '../../src/broker/decide.ts';
 import { reconcile } from '../../src/broker/reconcile.ts';
 import { lookIn, minute } from '../../src/broker/round.ts';
-import { all, bench, pid, type Bench } from './bench.ts';
+import { all, bench, pid, quoted, type Bench } from './bench.ts';
 import { d } from './market.ts';
 
 const NIGHT = '2026-12-29T21:46:00Z', OPEN = '2026-12-30T14:30:00Z';
@@ -172,3 +172,38 @@ test('something held with no order open, and a broker that refuses everything: t
   for (let i = 0; i < 11; i++) { later(b, 1); expect(await run(b)).toBe('failed'); }
   expect([await look(b), await told(b)]).toEqual([true, 1]);
 });
+
+test('a fill that is never listed: after ten minutes the round is no longer good and the Owner is told by name; when it comes, all is well', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const mine = async (b: Bench): Promise<string[]> => (await all<{ title: string }>("SELECT title FROM notifications WHERE account_id = ? AND title LIKE 'NOVA%' ORDER BY rowid", b.account)).map(n => n.title);
+  // `odd`: one fill is listed whole and one with a quantity that cannot be true.
+  for (const odd of [false, true]) {
+    const b = await started(), list = b.broker.activities.bind(b.broker);
+    await buy(b);
+    b.broker.activities = async from => (await list(from)).flatMap(a => (a.kind !== 'fill' ? [a] : odd ? [{ ...a, id: `${a.id}-odd`, qty: 0n }, { ...a, qty: a.qty! - d('1') }] : []));
+    b.desk.prices = quoted(d('412.6'), () => b.clock.now);
+    at(b, OPEN);
+    for (let i = 0; i < 10; i++) { expect(await run(b), `minute ${i}`).toBe('good'); later(b, 1); }
+    expect([await run(b), await mine(b)]).toEqual(['failed', ['NOVA filled, but not listed']]);
+    expect((await all('SELECT f.qty FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ?', b.account))).toEqual(odd ? [{ qty: '8.895' }] : []);
+    expect((await b.broker.openOrders()).map(o => o.type)).toEqual(['stop']); // its stop did not wait
+    for (let i = 0; i < 11; i++) { later(b, 1); await run(b); }
+    expect([await look(b), await told(b), await mine(b)]).toEqual([true, 1, ['NOVA filled, but not listed']]);
+    if (odd) continue;
+    b.broker.activities = list;
+    later(b, 1);
+    expect(await run(b)).toBe('good');
+    expect(await mine(b)).toEqual(['NOVA filled, but not listed', 'NOVA order filled']);
+  }
+});
+
+test('cash alone, and a comparison that fails for an hour: the Owner is told then', async () => {
+  const b = await started();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(b.broker, 'account').mockRejectedValue(new Error('down'));
+  at(b, OPEN);
+  await b.desk.db.prepare('UPDATE broker_rounds SET good_at = ? WHERE account_id = ?').bind('2026-12-30T14:29:00.000Z', b.account).run();
+  for (let i = 0; i < 59; i++) { expect(await run(b)).toBe('failed'); later(b, 1); }
+  expect(await look(b)).toBe(true);
+  expect(await told(b)).toBe(1);
+}, 30_000);

@@ -30,6 +30,8 @@ function evening(utc: string, runTimeLondon: string): string {
 export type JournalOrderStatus = 'waiting' | 'created' | 'unknown' | 'not_sent' | OrderStatus;
 /** Notes on a stop's events: a later round found it open and right, or found it so no longer. They change nothing about the order. */
 export const SEEN = 'seen open at the broker', LOST = 'no longer open at the broker as it was placed';
+/** Written once when the broker says that an order has filled and lists no fill, or not all of them. */
+export const UNLISTED = 'filled at the broker, which does not list the fills yet';
 export const ENDED: readonly JournalOrderStatus[] = ['filled', 'cancelled', 'expired', 'rejected'];
 /** Whether another evening run has been due since a proposal was made, finished or not. */
 export const isOld = (madeAt: string, now: string, runTimeLondon: string): boolean => evening(madeAt, runTimeLondon) < evening(now, runTimeLondon);

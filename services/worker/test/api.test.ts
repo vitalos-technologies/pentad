@@ -179,7 +179,7 @@ test('confirm refuses an order that is not the one proposed', async () => {
 test('the order screens are the mockup, and their figures agree with each other', async () => {
   const { proposal: p, cash_before_cents, cash_after_cents } = ProposalDetail.parse(await (await ask('/api/proposals/prop_demo_nova')).json());
   expect([p.qty, p.limit_price, p.max_cost_cents, cash_before_cents, cash_after_cents]).toEqual(['9.895', '414.00', 409_653, 8_444_220, 8_034_567]);
-  expect(cash_before_cents - p.max_cost_cents!).toBe(cash_after_cents);
+  expect(cash_before_cents! - p.max_cost_cents!).toBe(cash_after_cents);
   const { orders } = Orders.parse(await (await ask('/api/orders')).json());
   for (const o of orders) expect(OrderStatus.parse(await (await ask(`/api/orders/${o.id}`)).json()).order).toEqual(o);
   expect(orders.map(o => o.created_at)).toEqual(orders.map(o => o.created_at).sort().reverse());
@@ -199,11 +199,15 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/today', '/api/menu', '/api/agents', '/api/runs/latest'];
+const REAL = ['/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
+/** One thing by its id: the sample's ids are not in the database. */
+const BY_ID = ['/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
   for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const path of READS.slice(1)) {
     const res = await ask(path, { env: makeEnv({ DATA_SOURCE }) });
     if (REAL.includes(path)) { expect([path, res.status, (await res.json<{ sample: boolean }>()).sample]).toEqual([path, 200, false]); continue; }
+    if (BY_ID.includes(path)) { expect([path, res.status]).toEqual([path, 404]); continue; }
+    if (path === CSV) { expect([res.status, (await res.text()).trimEnd().split('\r\n').length, res.headers.get('content-disposition')]).toEqual([200, 1, 'attachment; filename="pentad-activity.csv"']); continue; }
     expect(res.status).toBe(503);
     expect(ErrorBody.parse(await res.json())).toMatchObject({ error: { code: 'no_data_yet' }, mode: 'paper' });
   }
@@ -378,7 +382,7 @@ test('API answers are never cached; built files are', async () => {
 
 test('FND-005, ARC-007: health names what is missing, never a value', async () => {
   const well = Health.parse(await (await ask('/api/health')).json());
-  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0011_events_and_guards.sql', problems: [] });
+  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0015_indexes.sql', problems: [] });
   const res = await ask('/api/health', { env: { ...makeEnv(), FRED_API_KEY: undefined } as unknown as Env });
   const ill = Health.parse(await res.json());
   expect([res.status, ill.ok, ill.secrets.FRED_API_KEY, ill.problems]).toEqual([503, false, false, ['secret FRED_API_KEY is missing']]);
