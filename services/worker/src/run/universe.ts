@@ -14,7 +14,8 @@ export interface Candidate {
   dollarVolume: number;
 }
 export type Group = 'us' | 'global' | 'crypto';
-export interface Member { symbol: string; name: string; group: Group; sector: string; country: string | null; exchange: string; marketCapUsd: number; rank: number }
+/** `qtyStep` and `priceStep` as in the asset list; a share takes its quantity step from config/trading.json. */
+export interface Member { symbol: string; name: string; group: Group; sector: string; country: string | null; exchange: string; marketCapUsd: number; rank: number; qtyStep: string; priceStep: string | null }
 export interface Dropped { symbol: string; reason: string }
 export interface Selection { members: Member[]; dropped: Dropped[] }
 
@@ -29,7 +30,7 @@ export const isExcludedKind = (assetName: string): boolean => {
 const companyKey = (name: string): string => name.toLowerCase().replace(/\b(class|cl)\s+[a-c]\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const byValue = (a: { marketCapUsd: number; symbol: string }, b: { marketCapUsd: number; symbol: string }): number => b.marketCapUsd - a.marketCapUsd || (a.symbol < b.symbol ? -1 : 1);
 
-export function selectShares(candidates: readonly Candidate[], sizes: { us: number; global: number }, allowOtc: boolean): Selection {
+export function selectShares(candidates: readonly Candidate[], sizes: { us: number; global: number }, allowOtc: boolean, qtyStep: string): Selection {
   const dropped: Dropped[] = [];
   const exchanges = new Set(['NYSE', 'NASDAQ', ...(allowOtc ? ['OTC'] : [])]);
   const companies = new Map<string, { member: Omit<Member, 'rank'>; volume: number }>();
@@ -40,7 +41,7 @@ export function selectShares(candidates: readonly Candidate[], sizes: { us: numb
     if (isExcludedKind(c.assetName)) { no('not a common share'); continue; }
     if (!c.company) { no('no company profile'); continue; }
     if (c.company.marketCapUsd === null) { no('market value not known in dollars'); continue; }
-    const member = { symbol: c.symbol, name: c.company.name, group: c.company.country === 'US' ? 'us' as const : 'global' as const, sector: c.company.sector, country: c.company.country, exchange: c.exchange, marketCapUsd: c.company.marketCapUsd };
+    const member = { symbol: c.symbol, name: c.company.name, group: c.company.country === 'US' ? 'us' as const : 'global' as const, sector: c.company.sector, country: c.company.country, exchange: c.exchange, marketCapUsd: c.company.marketCapUsd, qtyStep, priceStep: null };
     const key = companyKey(c.company.name);
     const other = companies.get(key);
     if (other && (other.volume > c.dollarVolume || (other.volume === c.dollarVolume && other.member.symbol < c.symbol))) { no(`another share class of ${other.member.symbol}`); continue; }
@@ -55,7 +56,7 @@ export function selectShares(candidates: readonly Candidate[], sizes: { us: numb
   return { members, dropped };
 }
 
-export interface CoinCandidate { symbol: string; name: string; tradable: boolean; marketCapUsd: number | null; /** It has a daily bar for the last finished day. */ priced: boolean }
+export interface CoinCandidate { symbol: string; name: string; tradable: boolean; marketCapUsd: number | null; /** It has a daily bar for the last finished day. */ priced: boolean; qtyStep: string; priceStep: string }
 
 export function selectCoins(candidates: readonly CoinCandidate[], size: number, excluded: readonly string[]): Selection {
   const dropped: Dropped[] = [];
@@ -67,7 +68,7 @@ export function selectCoins(candidates: readonly CoinCandidate[], size: number, 
       : c.marketCapUsd === null ? 'market value not known'
       : !c.priced ? 'no current price history' : null;
     if (reason) dropped.push({ symbol: c.symbol, reason });
-    else kept.push({ symbol: c.symbol, name: c.name, group: 'crypto', sector: 'Crypto', country: null, exchange: 'CRYPTO', marketCapUsd: c.marketCapUsd! });
+    else kept.push({ symbol: c.symbol, name: c.name, group: 'crypto', sector: 'Crypto', country: null, exchange: 'CRYPTO', marketCapUsd: c.marketCapUsd!, qtyStep: c.qtyStep, priceStep: c.priceStep });
   }
   kept.sort(byValue);
   for (const m of kept.slice(size)) dropped.push({ symbol: m.symbol, reason: `below the ${size} largest` });
