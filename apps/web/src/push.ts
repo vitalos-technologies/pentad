@@ -37,16 +37,16 @@ export function usePhone(sample: boolean): Phone {
   const [here, setHere] = useState<boolean | null>(null);
   useEffect(() => {
     if (sample) return;
-    let current = true;
+    const still = { current: true };
     void (async () => {
       const got = await read<PushKey>('/api/push/key');
       const now = got.state === 'ready' ? got.data.key : null;
       const old = now && able() ? await navigator.serviceWorker.getRegistration().then(r => r?.pushManager.getSubscription()).catch(() => null) : null;
-      if (!current) return;
+      if (!still.current) return;
       setKey(now);
       if (now) setHere(able() && Notification.permission === 'granted' && Boolean(old) && same(old?.options.applicationServerKey, bytes(now)));
     })();
-    return () => { current = false; };
+    return () => { still.current = false; };
   }, [sample]);
   const start = useCallback(async (): Promise<PushDevice | null | string> => {
     if (sample) return null;
