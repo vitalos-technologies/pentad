@@ -32,14 +32,15 @@ export function hide(...values) {
 export const redact = text => [...hidden].reduce((t, v) => t.split(v).join('***'), String(text));
 
 export class Stop extends Error {}
+export class Overtaken extends Stop {}
 
-/** The second lock on a deploy; the first is in the workflow. A run that was overtaken fails, and does not end green, so
- *  that the next run still knows its code was never deployed. */
+/** The second lock on a deploy; the first is in the workflow. A run that was overtaken deploys nothing, and
+ *  says so with an error of its own kind: it is no fault, and it never counts as proved (scripts/lanes.mjs). */
 export function assertMayDeploy({ expected, building, newest }) {
   if (expected !== true) throw new Stop('not deployed: .github/deploy-expected does not allow it here');
   const now = newest();
   if (!/^[0-9a-f]{40}$/.test(now ?? '')) throw new Stop('not deployed: the newest commit on main could not be read');
-  if (building !== now) throw new Stop('not deployed: main has moved on, and the run for its newest commit deploys instead');
+  if (building !== now) throw new Overtaken('not deployed: main has moved on, and the run for its newest commit deploys instead');
 }
 
 /** A Cloudflare API client for one account. `request(method, path, body)` returns `result`, or throws with codes only. */
@@ -186,11 +187,10 @@ export async function readApps(cf) {
  * application must then let in the Owner and nobody else. A deploy always wants the token.
  * `pin` is the id of the one-time code sign-in. A deploy may not read it, and checks that there is one method and no more:
  * an application that names none offers every method the account has.
- * `used` are the addresses in use. The Worker's own may be missing while it is not one of them; without `used` it may not.
  */
-export function accessProblems(apps, worker, host, { pass = true, pin, used } = {}) {
-  const want = accessApps(worker, host), own = OWN[worker], later = own && used && !used.includes(own);
-  const covered = (app, all) => [all, ...(later ? [all.filter(u => u.split('/')[0] !== own)] : [])].some(set => uris(app).join() === [...set].sort().join());
+export function accessProblems(apps, worker, host, { pass = true, pin } = {}) {
+  const want = accessApps(worker, host);
+  const covered = (app, all) => uris(app).join() === [...all].sort().join();
   const problems = [];
   const main = apps.find(a => a.name === want.main.name);
   const health = apps.find(a => a.name === want.health.name);

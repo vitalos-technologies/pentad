@@ -84,7 +84,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
         </div>
       )}
       <Heading right={<Pick label="Period" options={PERIODS} value={period} onChange={onPeriod} look="muted" />}>{narrowed ? 'Names' : 'Market movers'}</Heading>
-      {names.length === 0 ? <p className="plain">No major name matches. Pentad covers the 150 largest it can trade.</p>
+      {names.length === 0 ? <p className="plain">No major name matches. {data.ranked_by === 'market_value' ? 'Pentad covers the 150 largest it can trade.' : 'Pentad covers 150 large names, chosen by how much is traded in them.'}</p>
         : <ul className="card list wide">{names.map(n => <Row key={n.symbol} n={n} data={data} offline={offline} busy={busy} onPin={symbols => void change('/api/watchlist', { method: 'PUT', body: { symbols } })} />)}</ul>}
       <Reason offline={offline} problem={problem} />
       <Credit of={data.credit} />

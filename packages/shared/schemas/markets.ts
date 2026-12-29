@@ -64,6 +64,8 @@ export const Discover = z.strictObject({
   names: z.array(DiscoverName),
   /** The largest moves of the period, largest first. */
   movers: z.array(z.string()),
+  /** What made these names the ones Pentad covers (ADR-019). */
+  ranked_by: z.enum(['market_value', 'dollars_traded']),
   credit,
 });
 export type Discover = z.infer<typeof Discover>;

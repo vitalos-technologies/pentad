@@ -86,7 +86,7 @@ export function demoDiscover(mode: Mode, period: Period): Discover {
         trend: SPARKS[symbol] ?? (change(symbol) > 0 ? charts.spark_NOVA : charts.spark_KITE), call: pin ? callOf(pin.call) : null, held: held.has(symbol), pinned: pinned.has(symbol),
       };
     }),
-    movers: demo.discover.movers.map(m => m.symbol), credit: null, // no provider's figure is in the sample
+    movers: demo.discover.movers.map(m => m.symbol), ranked_by: 'market_value', credit: null, // no provider's figure is in the sample
   };
 }
 

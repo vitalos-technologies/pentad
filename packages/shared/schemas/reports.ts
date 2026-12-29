@@ -35,11 +35,18 @@ export const Scorecard = z.strictObject({
   ...envelope, range: ScoreRange,
   /** Null before the trial starts. `note` says why a new segment began. */
   trial: z.strictObject({ week: z.int().min(1), min_weeks: z.int(), max_weeks: z.int(), note: z.string().nullable() }).nullable(),
-  pentad_bps: bps, benchmark_bps: bps,
+  /** Over the range. Null: not known yet. Buy and hold is there for every point of the line or for none. */
+  pentad_bps: bps.nullable(), benchmark_bps: bps.nullable(),
   equity: z.strictObject({ pentad_cents: z.array(cents), benchmark_cents: z.array(cents) }),
-  max_drawdown_bps: bps.max(0),
-  /** Final grades only. */
-  calls: z.strictObject({ right: z.int().min(0), total: z.int().min(0) }),
+  /** Days of the line that need a word, at the point `at`: money or shares paid in or out, a change nobody can explain, a name that cannot be compared since. `symbol` is USD for money. */
+  marks: z.array(z.strictObject({ date, at: z.int().min(0), symbol: z.string(), kind: z.enum(['paid_in', 'paid_out', 'not_explained', 'not_comparable']) })),
+  /** Names that buy and hold goes without, because they had no price on the first day. */
+  left_out: z.array(z.string()),
+  /** Dividends in Pentad's line that the account has not paid, since the segment began. Alpaca's own figure is without them. */
+  dividends_added_cents: cents.min(0),
+  max_drawdown_bps: bps.max(0).nullable(),
+  /** Final grades only. `let_go`: those among them whose prices never came, graded as they last stood or as wrong. */
+  calls: z.strictObject({ right: z.int().min(0), total: z.int().min(0), let_go: z.int().min(0) }),
   /** The share of each check's final grades that were right. Null before there are any. */
   accuracy: z.array(z.strictObject({ check: z.enum(['fundamentals', 'sentiment', 'technicals']), pct: z.int().min(0).max(100).nullable() })),
   /** Newest first. The grade so far, and how far the price has moved since the call. */

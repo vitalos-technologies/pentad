@@ -56,7 +56,7 @@
         ["Market movers", "the largest moves in the universe for Today, Week or Month: logo, ticker, name, sparkline, price, change, and a bookmark that pins or unpins"],
         ["Research watchlist", "slots in use; opens Watchlist"]
       ],
-      "empty": "Search with no match: \"No major name matches. Pentad covers the 150 largest it can trade.\"",
+      "empty": "Search with no match: \"No major name matches. Pentad covers the 150 largest it can trade.\" While the names are ranked by dollars traded (ADR-019): \"Pentad covers 150 large names, chosen by how much is traded in them.\"",
       "live_data": "A filled bookmark means pinned. Pinning when all slots are used opens Watchlist to choose a swap." },
     { "id": "06-watchlist", "name": "Watchlist", "route": "/watchlist", "req": "APP-107", "api": "GET /api/watchlist, PUT /api/watchlist", "tab": "Today",
       "purpose": "Choose and order the five names pinned to Today.",
