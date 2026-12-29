@@ -190,7 +190,7 @@ test('skipped, expired and blocked ones are graded as if nothing had been propos
     if (status !== 'blocked') await env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ':e', ?1 || ':p', ?2, 't')").bind(id, status).run();
   }
   for (const day of NEXT) expect((await gradeStep(env, on(day))).items).toBe(4);
-  const all = await grades(), of = (s: string): unknown[] => all.filter(g => g.symbol === s).map(({ symbol, ...g }) => { void symbol; return g; });
+  const all = await grades(), of = (s: string): unknown[] => all.filter(g => g.symbol === s).map(g => ({ ...g, symbol: '' }));
   expect(of('NONE').map(g => [(g as { days: number }).days, (g as { grade: string }).grade, (g as { final: number }).final])).toEqual([[1, 'wrong', 0], [2, 'right', 0], [3, 'right', 0], [4, 'wrong', 0], [5, 'right', 1]]);
   for (const s of ['SKIP', 'LAPSE', 'BLOCK']) expect(of(s), s).toEqual(of('NONE'));
 });

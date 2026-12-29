@@ -109,7 +109,7 @@ test('SCR-004: a listed split changes no figure of the Scorecard or the weekly r
       await add('bars_daily', { symbol, session_date: day, open: adjusted, high: adjusted, low: adjusted, close: adjusted, volume: '1', price_source: 'sip', fetched_at: `${day}T21:10:00.000Z` });
       await lineStep({ DB }, { runId: `daily-${me}-${day}`, accountId: me, londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession: day, coinSession: DAYS[0]!, universeVersion: 'sc' });
     }
-    const { as_of, ...screen } = await card(), w = (await weeklyReport(DB, me, '2027-02-05'))!; void as_of;
+    const screen = { ...await card(), as_of: '' }, w = (await weeklyReport(DB, me, '2027-02-05'))!;
     return { screen, report: { result: w.result, conditions: w.conditions, unsaid: [w.not_comparable, w.not_explained] }, corrections: w.corrections.length };
   };
   const plain = await shown('no split');

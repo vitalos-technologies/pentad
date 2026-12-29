@@ -169,7 +169,7 @@ export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
 
   private async export(event: Readonly<WorkflowEvent<Day>>, steps: Steps): Promise<unknown> {
     // By the timer `export-<day>`. One started by hand after it failed has an id of its own, so that its result counts too.
-    const { londonDate } = event.payload, inStep = steps.do, id = event.instanceId;
+    const { londonDate } = event.payload, inStep = <T>(name: string, work: () => Promise<T>): Promise<T> => steps.do(name, work), id = event.instanceId;
     const startedAt = await inStep('start', () => Promise.resolve(new Date().toISOString()));
     const write = (ok: boolean, items: number, note: string): Promise<void> =>
       recordJob(this.env.DB, { id, runId: id, step: 'export', startedAt, finishedAt: new Date().toISOString(), ok, items, dropped: 0, costMicroUsd: 0, note });
