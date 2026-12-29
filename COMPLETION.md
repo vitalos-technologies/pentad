@@ -21,12 +21,12 @@ block the list.
 - [x] ARC-008 `DATA_SOURCE` is `demo` (the mockup's fixture), `recorded` (payloads saved in the repo for tests) or `live` (`docs/20-architecture.md`) | run 52460742880
 - [x] ARC-009 `BROKER` is `fake` or `alpaca`, and `TRADING_MODE` is `paper` or `live` (`docs/20-architecture.md`) | run 52460742880
 - [x] CMP-001 There is no sign-up, invite or share route (`docs/90-compliance.md`) | run 52460742880
-- [ ] DBS-001 Migrations are numbered SQL files applied by `wrangler d1 migrations apply` (`docs/46-database.md`)
+- [x] DBS-001 Migrations are numbered SQL files applied by `wrangler d1 migrations apply` (`docs/46-database.md`) | run 52461431843
 - [x] DBS-002 A schema test loads the migrations into SQLite and checks every journal table in the list above rejects UPDATE and... (`docs/46-database.md`) | run 52460742880
 - [x] DBS-008 Seed data for local work and previews comes from `packages/shared/fixtures/demo.json` through one seed script (`docs/46-database.md`) | run 52460742880
 - [x] FND-001 The repo builds with pnpm workspaces (`docs/20-architecture.md`) | run 52460742880
-- [x] FND-002 CI runs on GitHub-hosted runners on every pull request (`docs/20-architecture.md`) | run 52460742880
-- [ ] FND-003 The Worker deploys to preview from pull requests and to production from `main`, with D1 migrations applied before t... (`docs/20-architecture.md`)
+- [x] FND-002 CI runs on GitHub-hosted runners on every pull request that is not a draft (`docs/20-architecture.md`) | run 52460742880
+- [ ] FND-003 A merge to `main` deploys the Worker to preview and then to production, once every check on that same commit is green (`docs/20-architecture.md`)
 - [ ] FND-004 Cloudflare Access protects every route of both environments with a policy that allows only the Owner's email (`docs/20-architecture.md`)
 - [x] FND-005 `/api/health` reports the build, the migration level, each secret's presence by name and each provider's last succe... (`docs/20-architecture.md`) | run 52460742880
 - [ ] FND-006 The app shell loads on a phone, installs to the home screen, and shows the Today screen from the demo fixture, matc... (`docs/20-architecture.md`)
@@ -35,16 +35,16 @@ block the list.
 - [ ] OPS-020 Every change reaches production through a pull request with green CI (`docs/70-ops-monitoring.md`)
 - [x] OPS-042 CI fails if the whole test run takes longer than 5 minutes on a GitHub-hosted runner (`docs/60-capacity-and-budgets.md`) | run 52460742880
 - [ ] SEC-001 Cloudflare Access protects every hostname and path of preview and production (`docs/85-security.md`)
-- [x] SEC-002 Secrets exist only in the Worker's secret store, GitHub Actions secrets and gitignored local files (`docs/85-security.md`) | run 52460742880
+- [x] SEC-002 Secrets exist only in the Worker's secret store, GitHub Actions secrets and gitignored local files (`docs/85-security.md`) | run 52461431843
 - [x] SEC-003 The app receives no provider key, no Access secret and no broker identifier beyond what a screen shows (`docs/85-security.md`) | run 52460742880
 - [x] SEC-007 The app sets a strict Content Security Policy (self only (`docs/85-security.md`) | run 52460742880
 - [x] SEC-009 Dependencies are pinned by a lockfile (`docs/85-security.md`) | run 52460742880
 - [x] SEC-013 Logs, reports, Pulse files and GitHub issues never contain secret values (`docs/85-security.md`) | run 52460742880
 - [x] TST-001 No test calls a real provider, the real model or the real broker (`docs/95-testing-strategy.md`) | run 52460742880
 - [x] TST-002 Tests do not depend on the clock, the time zone, the order of tests or the network (`docs/95-testing-strategy.md`) | run 52460742880
-- [x] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`) | run 52460742880
+- [ ] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`)
 - [ ] TST-007 A bug fix comes with a test that fails without the fix (`docs/95-testing-strategy.md`)
-- [x] TST-008 Coverage is reported for `packages/core` and must stay at or above 95% of lines (`docs/95-testing-strategy.md`) | run 52460742880
+- [x] TST-008 Coverage is reported for `packages/core` and must stay at or above 95% of lines (`docs/95-testing-strategy.md`) | run 52461431843
 
 ## Phase 1: Data (38)
 
@@ -153,7 +153,7 @@ block the list.
 - [ ] ENG-053 Every decision is stored as a call (Buy, Hold or Sell) whether or not it becomes a proposal (`docs/30-engine-spec.md`)
 - [ ] ENG-054 A sell closes the whole position (`docs/30-engine-spec.md`)
 - [ ] ENG-060 Sizing uses integer arithmetic (cents, basis points, units of 1e-9 for prices and quantities) and a test reproduces... (`docs/30-engine-spec.md`)
-- [ ] ENG-061 Sells and coin orders are market orders (`docs/30-engine-spec.md`)
+- [ ] ENG-061 Buys are limit orders, Day for shares and good till cancelled for coins (`docs/30-engine-spec.md`)
 - [ ] ENG-071 A run publishes its calls and proposals in one final step (`docs/30-engine-spec.md`)
 - [ ] ENG-072 Waiting proposals from the previous run expire when a new run publishes (`docs/30-engine-spec.md`)
 - [ ] ENG-073 A run that publishes while the kill switch is on stores calls but creates no proposals, and says so (`docs/30-engine-spec.md`)
@@ -173,7 +173,7 @@ block the list.
 - [ ] SCR-012 Grades are journal rows (`docs/34-journal-and-scorecard.md`)
 - [ ] TST-004 The numbers in the mockup are tests (`docs/95-testing-strategy.md`)
 
-## Phase 5: Alpaca paper pipeline (44)
+## Phase 5: Alpaca paper pipeline (46)
 
 - [ ] API-005 Changing routes are rate limited (10 a minute) and logged to `owner_actions` (`docs/47-api.md`)
 - [ ] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`)
@@ -194,6 +194,7 @@ block the list.
 - [ ] BRK-012 If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else (`docs/45-broker-spec.md`)
 - [ ] BRK-013 A Day limit buy that is not filled by the close ends as expired (`docs/45-broker-spec.md`)
 - [ ] BRK-014 Pentad never sends short sales, margin orders, options, or extended-hours orders (`docs/45-broker-spec.md`)
+- [ ] BRK-015 A coin limit buy that is not filled is cancelled when the next evening run publishes (`docs/45-broker-spec.md`)
 - [ ] BRK-020 Order state is learned by polling (`docs/45-broker-spec.md`)
 - [ ] BRK-021 A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`),... (`docs/45-broker-spec.md`)
 - [ ] BRK-022 Cancel asks the broker, then confirms the final state by reading the order (`docs/45-broker-spec.md`)
@@ -211,6 +212,7 @@ block the list.
 - [ ] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`)
 - [ ] RSK-022 The switch turns itself on when (`docs/33-risk-gate.md`)
 - [ ] RSK-023 Only the Owner can turn the switch off, from the Agents screen, and the journal records it (`docs/33-risk-gate.md`)
+- [ ] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`)
 - [ ] RSK-030 Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute... (`docs/33-risk-gate.md`)
 - [ ] RSK-031 Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session (`docs/33-risk-gate.md`)
 - [ ] RSK-032 A stop is never moved down (`docs/33-risk-gate.md`)
@@ -299,7 +301,7 @@ block the list.
 - [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size, Actions minutes) is part of... (`docs/60-capacity-and-budgets.md`)
 - [ ] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`)
 - [ ] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`)
-- [ ] SEC-011 The Worker's API token for deploys is scoped to this project's Worker, D1, R2 and Workflows only (`docs/85-security.md`)
+- [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
 - [ ] SEC-012 A key-rotation walk-through for every secret is in the runbook and was performed once in preview (`docs/85-security.md`)
 
 ## Phase 9: Paper launch (7)
@@ -321,4 +323,4 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 281 requirements.
+Total: 283 requirements.

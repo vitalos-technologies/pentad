@@ -11,7 +11,11 @@ test('config/trading.json becomes exact integers', () => {
   assert.deepEqual(tradingRules(config()), {
     limits: { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n },
     limitSanityBps: 200n,
-    sizing: { defaultWeightBps: 400n, minWeightBps: 200n, maxWeightBps: 500n, limitBufferBps: 35n, sharePriceSteps: SHARE_PRICE_STEPS, shareQtyStep: ONE / 1000n },
+    sizing: { defaultWeightBps: 400n, minWeightBps: 200n, maxWeightBps: 500n, limitBufferBps: { us_equity: 35n, crypto: 100n }, sharePriceSteps: SHARE_PRICE_STEPS, shareQtyStep: ONE / 1000n },
+    signals: { scorePlusMin: 7, scoreMinusMax: 3, bullishPlusMinPct: 60, bullishMinusMaxPct: 40, minLabelled: 4 },
+    candidates: { minPluses: 2, maxMinuses: 0, shortlistSize: 12 },
+    chaseGuard: { limitBps: { us_equity: 1500n, crypto: 2500n }, sessions: 5 },
+    grading: { bandBps: { us_equity: 200n, crypto: 400n }, horizonSessions: 5 },
   });
   assert.equal(SHARE_PRICE_STEPS.high, d('0.1'));
 });
@@ -25,7 +29,10 @@ test('percentages to basis points', () => {
 test('a missing or bad setting is an error, never a default', () => {
   for (const [group, keys] of Object.entries({
     risk: ['MAX_POSITION_PCT', 'STOP_LOSS_PCT', 'MAX_NEW_TRADES_PER_DAY', 'DAILY_LOSS_LIMIT_PCT', 'LIMIT_SANITY_PCT'],
-    sizing: ['DEFAULT_POSITION_PCT', 'MIN_POSITION_PCT', 'MAX_PROPOSED_POSITION_PCT', 'LIMIT_BUFFER_BPS', 'PRICE_STEP', 'QTY_STEP_SHARES'],
+    signals: ['FUNDAMENTALS_PLUS_MIN', 'FUNDAMENTALS_MINUS_MAX', 'SENTIMENT_PLUS_MIN_PCT', 'SENTIMENT_MINUS_MAX_PCT', 'SENTIMENT_MIN_LABELLED', 'BUY_MIN_PLUSES', 'BUY_MAX_MINUSES', 'CHASE_GUARD_PCT', 'CHASE_GUARD_SESSIONS'],
+    run: ['MANAGER_SHORTLIST'],
+    grading: ['GRADE_BAND_PCT', 'GRADE_HORIZON_DAYS'],
+    sizing: ['DEFAULT_POSITION_PCT', 'MIN_POSITION_PCT', 'MAX_PROPOSED_POSITION_PCT', 'LIMIT_BUFFER_BPS', 'COIN_LIMIT_BUFFER_BPS', 'PRICE_STEP', 'QTY_STEP_SHARES'],
   })) {
     for (const key of keys) {
       for (const bad of [undefined, null, '3', -1]) {
@@ -36,4 +43,12 @@ test('a missing or bad setting is an error, never a default', () => {
     }
   }
   for (const c of [undefined, null, {}]) assert.throws(() => tradingRules(c), RangeError);
+});
+
+test('every order needs the Owner\'s tap: no other approval mode is accepted (ADR-012)', () => {
+  assert.equal(config().approval.APPROVAL_MODE, 'manual');
+  for (const bad of ['automatic', 'auto', 'Manual', 'manual ', '', true, null, undefined]) {
+    assert.throws(() => tradingRules({ ...config(), approval: { APPROVAL_MODE: bad } }), /APPROVAL_MODE/, String(bad));
+  }
+  for (const approval of [null, undefined, 'manual']) assert.throws(() => tradingRules({ ...config(), approval }), /APPROVAL_MODE/);
 });

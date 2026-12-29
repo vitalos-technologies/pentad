@@ -1,6 +1,6 @@
 # Pentad. `make help` lists the targets. Targets marked (now) work on a fresh clone with Node 22 and no install; the
 # rest need `make setup` once.
-.PHONY: help setup dev seed-local test test-core test-scripts test-worker test-web lint lint-copy lint-secrets pack-check gen-completion schema-check design-build design-check e2e gate
+.PHONY: help setup dev seed-local test test-core test-scripts test-worker test-web test-web-unit test-browser audit lint lint-copy lint-secrets pack-check gen-completion schema-check design-build design-check e2e gate
 
 help:
 	@echo "no install: pack-check  test-core  test-scripts  schema-check  lint-copy  lint-secrets  design-build  gen-completion"
@@ -38,9 +38,9 @@ lint-copy: ## (now) banned words in copy
 design-build: ## (now) rebuild design/reference and design/tokens.css
 	node design/reference/build.mjs
 
-design-check: ## text positions against the mockup: the reference's 20 screens, then the app's own (one so far)
+design-check: ## text positions against the mockup: the reference's 20 screens, then the app's own (named in apps/web/package.json)
 	node scripts/design_check.mjs
-	node scripts/gate_design.mjs 01
+	pnpm --filter @pentad/web run test:design
 
 lint: ## eslint and tsc across the workspaces
 	node scripts/lint_coverage.mjs
@@ -53,8 +53,16 @@ lint-secrets: ## (now) key-shaped strings in the working tree and in the whole h
 test-worker: ## Worker tests in the Workers runtime, then the preview config with no sign-in
 	pnpm --filter @pentad/worker run test
 
-test-web: ## app tests in three time zones, then the built app in a browser
+test-web: test-web-unit test-browser ## all of the app's tests
+
+test-web-unit: ## the app's unit tests, in three time zones
 	pnpm --filter @pentad/web run test
+
+test-browser: ## the built app in a browser
+	pnpm --filter @pentad/web run test:browser
+
+audit: ## known holes in dependencies, high or worse
+	pnpm audit --audit-level high
 
 e2e: ## Playwright against wrangler dev with the fake broker (Phase 5)
 	pnpm --filter @pentad/web run e2e

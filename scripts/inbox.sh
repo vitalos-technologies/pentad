@@ -12,7 +12,8 @@ while true; do
   pending=0
   # Assigned first and looped over after: a failure inside a loop's own input would go unseen.
   issues="$(gh api "repos/$REPO/issues?labels=needs-you&state=open&per_page=100")"
-  rows="$(jq -r '.[] | "\(.number) \(.title)"' <<<"$issues")"
+  # Anyone can open an issue here, so one counts only when a trusted person opened it.
+  rows="$(jq -r '.[] | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")) | "\(.number) \(.title)"' <<<"$issues")"
   while read -r num title; do
     [ -n "$num" ] || continue
     replies="$("$HERE/replies.sh" "$num" </dev/null)"

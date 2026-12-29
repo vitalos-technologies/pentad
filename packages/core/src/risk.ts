@@ -18,14 +18,20 @@ export interface RiskInput {
   heldValueCents: bigint | null;
   /** A buy's quantity. The gate works the order's maximum cost out itself; it is never told one. Not read for a sell. */
   qty: bigint | null;
-  /** The most a buy may pay: the limit price for shares, `BuyPlan.limitPrice` for a coin. Not read for a sell. */
-  priceCap: bigint | null;
+  /** A buy's limit price: the most it may pay. Not read for a sell. */
+  limitPrice: bigint | null;
   /** Cash and positions at the latest prices, in cents. */
   portfolioValueCents: bigint | null;
   /** Value at the last US close before the current London day began, in cents. */
   previousCloseValueCents: bigint | null;
   /** Deposits less withdrawals since that close, in cents. They are neither a loss nor a gain. */
   netFlowsCents: bigint | null;
+  /**
+   * True from when the daily loss limit was reached until the next day's evening run has completed its check, also when
+   * the value has recovered.
+   * It stops buys beside the live calculation: either one is enough. Not read for a sell.
+   */
+  buysStopped: boolean | null;
   /** The reference price stored on the proposal, also at approve and confirm: the stop was worked out from it. */
   referencePrice: bigint | null;
   /** The stop price the order carries. */
@@ -76,14 +82,14 @@ export const blockText = (overByPts: bigint): string =>
 function positionLimit(i: RiskInput, l: RiskLimits): Outcome {
   const title = 'Position too large';
   const sell = i.side === 'sell';
-  const { heldValueCents: held, portfolioValueCents: value, qty, priceCap } = i;
+  const { heldValueCents: held, portfolioValueCents: value, qty, limitPrice } = i;
   if (!isLimitBps(l.maxPositionBps) || !isPositive(value) || !isBig(held) || held < 0n) return failed(UNKNOWN, title, UNKNOWN_TEXT);
   if (sell) {
     // A sell closes the whole position (ENG-054), so the weight after it is nothing.
     return held > 0n ? { ok: true, value: `0% of ${limitPct(l.maxPositionBps)}` } : failed('Failed', 'Nothing to sell', 'This name is not held.');
   }
-  if (i.side !== 'buy' || !isPositive(qty) || !isPositive(priceCap)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
-  const cost = costCents(qty, priceCap);
+  if (i.side !== 'buy' || !isPositive(qty) || !isPositive(limitPrice)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  const cost = costCents(qty, limitPrice);
   // Compared exactly (cross-multiplied), never on a rounded percentage.
   const exposure = (held + cost) * 10_000n;
   const over = exposure - l.maxPositionBps * value;
@@ -121,9 +127,15 @@ function newTrades(i: RiskInput, l: RiskLimits): Outcome {
 }
 
 function dailyLoss(i: RiskInput, l: RiskLimits): Outcome {
+  // A loss day stops buying, never getting out (ADR-016).
+  if (i.side === 'sell') return { ok: true, value: 'n/a' };
   const title = 'Daily loss limit reached';
   const { portfolioValueCents: value, previousCloseValueCents: previous, netFlowsCents: flows } = i;
   if (!isLimitBps(l.dailyLossLimitBps) || !isPositive(value) || !isPositive(previous) || !isBig(flows)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  if (i.buysStopped === true) {
+    return failed('Stopped', title, `The ${limitPct(l.dailyLossLimitBps)} daily loss limit was reached. Buys are stopped until the next day's evening run has finished.`);
+  }
+  if (i.buysStopped !== false) return failed(UNKNOWN, title, UNKNOWN_TEXT);
   // Measured against the smaller of the money before and after deposits and withdrawals, so neither loosens the limit.
   const base = flows < 0n ? previous + flows : previous;
   if (base <= 0n) return failed(UNKNOWN, title, UNKNOWN_TEXT);

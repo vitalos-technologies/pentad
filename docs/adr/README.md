@@ -18,4 +18,6 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 011 | Agents have no tools; code builds every fact sheet | 29 Dec 2026 |
 | 012 | Every order needs the Owner's approval during the trial | 29 Dec 2026 |
 | 013 | The repository is public | 29 Dec 2026 |
-| 014 | CI may read the health check, and nothing else (proposed) | 29 Dec 2026 |
+| 014 | CI may read the health check, and nothing else | 29 Dec 2026 |
+| 015 | Coin buys are limit orders | 29 Dec 2026 |
+| 016 | A 2% loss day stops buys only (the Owner: "Yes to all") | 29 Dec 2026 |

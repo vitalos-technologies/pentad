@@ -68,7 +68,7 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 - A name is **eligible to buy** when: at least two signals are `+`; none is `-`; it has a Technicals signal; its price
   is fresh; it is tradable; it is not already held; no order for it is open.
 - Candidate score (higher first; ties by symbol): `100 x (pluses - minuses) + 3 x fundamentals score + (bullish share
-  - 50) / 5 + min(above_pct, 25) / 5`.
+  - 50) / 5 + min(above_pct, 25) / 5`. It is stored as a whole number of thousandths of a point, which is exact.
 
 - **ENG-040** · P4 · Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and covered by table-driven tests.
 - **ENG-041** · P4 · The manager's shortlist is every open position, every pinned name and the top `MANAGER_SHORTLIST` (default 12) eligible candidates; the manager never sees the other names.
@@ -91,7 +91,7 @@ fresh price for coins, whose last close can be most of a day old):
 | Quantity | Rule | Mockup example |
 | --- | --- | --- |
 | notional | `weight_pct` x `V`, rounded down to the cent | 4% x $102,420.00 = $4,096.80 (shown as "$4,097") |
-| limit price | `P` x (1 + `LIMIT_BUFFER_BPS` / 10,000), rounded to the price step | $412.60 x 1.0035 = $414.04, step $0.10, so $414.00 |
+| limit price | `P` x (1 + the buffer / 10,000), rounded to the price step; the buffer is `LIMIT_BUFFER_BPS` for shares and `COIN_LIMIT_BUFFER_BPS` for coins | $412.60 x 1.0035 = $414.04, step $0.10, so $414.00 |
 | quantity | notional / limit, rounded down to the quantity step | 9.895 shares |
 | maximum cost | quantity x limit, rounded up to the cent | $4,096.53 |
 | stop-loss (proposal) | `P` x (1 - `STOP_LOSS_PCT` / 100), rounded to the price step | $412.60 x 0.92 = $379.59, so $379.60 |
@@ -99,11 +99,11 @@ fresh price for coins, whose last close can be most of a day old):
 
 Price step: $0.10 at $100 or more, $0.01 below (A-007; chosen because it reproduces the mockup's figures and every
 value is a valid price). Quantity step: 0.001 shares. Coins use the asset's own price and quantity increments from
-Alpaca at every price: a $0.01 step would turn the stop on a very cheap coin into zero. A coin buy is a market order, so
-its "limit price" is only a price cap: what its maximum cost is worked out at (Q-012).
+Alpaca at every price: a $0.01 step would turn the stop on a very cheap coin into zero. Every buy is a limit order, so it
+can never cost more than the maximum the Owner was shown (ADR-015).
 
 - **ENG-060** · P4 · Sizing uses integer arithmetic (cents, basis points, units of 1e-9 for prices and quantities) and a test reproduces every figure in the table above from the mockup's inputs.
-- **ENG-061** · P4 · Sells and coin orders are market orders; share buys are limit orders with time in force Day (`docs/45-broker-spec.md`).
+- **ENG-061** · P4 · Buys are limit orders, Day for shares and good till cancelled for coins; sells are market orders (`docs/45-broker-spec.md`).
 
 ## 8. Run life cycle
 
@@ -135,7 +135,8 @@ published). The Daily run screen shows the state, the five agent steps with thei
 | `STOP_LOSS_PCT` | 8 | risk gate: stop distance |
 | `MAX_NEW_TRADES_PER_DAY` | 3 | risk gate: new trades |
 | `DAILY_LOSS_LIMIT_PCT` | 2 | risk gate: daily loss |
-| `LIMIT_BUFFER_BPS` | 35 | limit price above the last close |
+| `LIMIT_BUFFER_BPS` | 35 | shares: limit price above the last close |
+| `COIN_LIMIT_BUFFER_BPS` | 100 | coins: limit price above the reference price |
 | `CHASE_GUARD_PCT` | 15 shares, 25 coins | no buy after a rise this large in 5 sessions |
 | `APPROVAL_MODE` | manual | every order needs the Owner's tap |
 | `AI_DAILY_BUDGET_USD` | 1.00 | hard cap on model spend per run day |

@@ -8,14 +8,14 @@ import { CENT, SHARE_PRICE_STEPS, singleStep, stopPrice } from '../src/sizing.ts
 
 const LIMITS: RiskLimits = { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n };
 /** An order that costs exactly this many cents: that many hundredths of a unit, at $1 each. */
-const costing = (cents: bigint) => ({ qty: cents * CENT, priceCap: ONE });
+const costing = (cents: bigint) => ({ qty: cents * CENT, limitPrice: ONE });
 // A $100,000 portfolio, a $4,000 buy of a $50 share with its stop at $46.
 const BUY: RiskInput = {
   side: 'buy', proposalId: 'p1', heldValueCents: 0n, ...costing(400_000n), portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n,
-  netFlowsCents: 0n, referencePrice: usd('50'), stopPrice: usd('46'), priceSteps: SHARE_PRICE_STEPS, brokerCanRestStop: true,
+  netFlowsCents: 0n, buysStopped: false, referencePrice: usd('50'), stopPrice: usd('46'), priceSteps: SHARE_PRICE_STEPS, brokerCanRestStop: true,
   approvedBuyIdsToday: [], killSwitchOn: false,
 };
-const SELL: RiskInput = { ...BUY, side: 'sell', heldValueCents: 400_000n, qty: null, priceCap: null, referencePrice: null, stopPrice: null, priceSteps: null, brokerCanRestStop: null };
+const SELL: RiskInput = { ...BUY, side: 'sell', heldValueCents: 400_000n, qty: null, limitPrice: null, referencePrice: null, stopPrice: null, priceSteps: null, brokerCanRestStop: null };
 
 type Bad = { [K in keyof RiskInput]?: unknown } & { /** Not an input: the gate must ignore it. */ maxCostCents?: bigint };
 type Case = [name: string, base: RiskInput, change: Bad, fails: CheckKey | null, value?: string];
@@ -38,10 +38,10 @@ const CASES: Case[] = [
   ['a negative quantity', BUY, { qty: -ONE }, 'position_limit', 'Unknown'],
   ['no quantity', BUY, { qty: null }, 'position_limit', 'Unknown'],
   ['a quantity that is a plain number', BUY, { qty: 4000 }, 'position_limit', 'Unknown'],
-  ['a price cap of zero', BUY, { priceCap: 0n }, 'position_limit', 'Unknown'],
-  ['a negative price cap', BUY, { priceCap: -ONE }, 'position_limit', 'Unknown'],
-  ['no price cap', BUY, { priceCap: null }, 'position_limit', 'Unknown'],
-  ['ten times the quantity, whatever cost is stated beside it', BUY, { qty: usd('98.95'), priceCap: usd('414'), portfolioValueCents: 10_242_000n, maxCostCents: 409_653n }, 'position_limit', 'Failed'],
+  ['a limit price of zero', BUY, { limitPrice: 0n }, 'position_limit', 'Unknown'],
+  ['a negative limit price', BUY, { limitPrice: -ONE }, 'position_limit', 'Unknown'],
+  ['no limit price', BUY, { limitPrice: null }, 'position_limit', 'Unknown'],
+  ['ten times the quantity, whatever cost is stated beside it', BUY, { qty: usd('98.95'), limitPrice: usd('414'), portfolioValueCents: 10_242_000n, maxCostCents: 409_653n }, 'position_limit', 'Failed'],
   ['a negative held value', BUY, { heldValueCents: -1n }, 'position_limit'],
   ['no held value', BUY, { heldValueCents: null }, 'position_limit'],
   ['a sell of a holding grown past the limit', SELL, { heldValueCents: 2_000_000n }, null, '0% of 10%'],
@@ -85,8 +85,16 @@ const CASES: Case[] = [
   ['a loss one cent under 2%', BUY, { portfolioValueCents: 9_800_001n }, null, '2.0% of 2%'],
   ['a loss of exactly 2%', BUY, { portfolioValueCents: 9_800_000n }, 'daily_loss', '2.0% of 2%'],
   ['a loss one cent over 2%', BUY, { portfolioValueCents: 9_799_999n }, 'daily_loss'],
-  ['a sell after a loss of exactly 2%', SELL, { portfolioValueCents: 9_800_000n }, 'daily_loss'],
-  ['a sell after a loss one cent under 2%', SELL, { portfolioValueCents: 9_800_001n }, null],
+  ['a sell after a loss of exactly 2%', SELL, { portfolioValueCents: 9_800_000n }, null, 'n/a'],
+  ['a sell after a loss of half', SELL, { portfolioValueCents: 5_000_000n }, null, 'n/a'],
+  ['a sell while buys are stopped', SELL, { buysStopped: true }, null, 'n/a'],
+  ['a sell with the stop on buys unknown', SELL, { buysStopped: null }, null, 'n/a'],
+  ['a sell with the previous close unknown', SELL, { previousCloseValueCents: null }, null, 'n/a'],
+  ['a buy while buys are stopped, the value recovered', BUY, { buysStopped: true, portfolioValueCents: 10_500_000n }, 'daily_loss', 'Stopped'],
+  ['a buy with the stop on buys unknown', BUY, { buysStopped: null }, 'daily_loss', 'Unknown'],
+  ['a buy with the stop on buys left out', BUY, { buysStopped: undefined }, 'daily_loss', 'Unknown'],
+  ['a buy with the stop on buys only falsy', BUY, { buysStopped: 0 }, 'daily_loss', 'Unknown'],
+  ['a sell on a loss day with the kill switch on', SELL, { portfolioValueCents: 9_000_000n, killSwitchOn: true }, 'kill_switch', 'On'],
   ['a deposit hiding a 2% loss', BUY, { portfolioValueCents: 10_300_000n, netFlowsCents: 500_000n }, 'daily_loss', '2.0% of 2%'],
   ['a deposit and a loss one cent under 2%', BUY, { portfolioValueCents: 10_300_001n, netFlowsCents: 500_000n }, null],
   ['a withdrawal that is not a loss', BUY, { portfolioValueCents: 9_000_000n, netFlowsCents: -1_000_000n }, null, '0.0% of 2%'],
@@ -176,6 +184,7 @@ test('the reasons are built from the numbers (RSK-004)', () => {
   assert.deepEqual(why({ approvedBuyIdsToday: ['a', 'b', 'c'] }), ['Daily trade limit reached', 'This would be new trade 4 today. The limit is 3.']);
   assert.deepEqual(why({ portfolioValueCents: 9_690_000n }), ['Daily loss limit reached', 'The portfolio is down 3.1% today. The limit is 2%.']);
   assert.deepEqual(why({ portfolioValueCents: 9_690_000n }, { ...LIMITS, dailyLossLimitBps: 250n }), ['Daily loss limit reached', 'The portfolio is down 3.1% today. The limit is 2.5%.']);
+  assert.deepEqual(why({ buysStopped: true }), ['Daily loss limit reached', "The 2% daily loss limit was reached. Buys are stopped until the next day's evening run has finished."]);
   assert.deepEqual(why({ killSwitchOn: true }), ['Trading is stopped', 'The kill switch is on.']);
 });
 
@@ -190,14 +199,14 @@ test('whatever passes is inside every limit, over many mixed inputs', () => {
       ...BUY,
       heldValueCents: BigInt(pick(900_000)), ...costing(cost), portfolioValueCents: 9_700_000n + BigInt(pick(500_000)),
       netFlowsCents: BigInt(pick(200_000) - 100_000), referencePrice, stopPrice: stopPrice(referencePrice, 800n, SHARE_PRICE_STEPS) - BigInt(pick(3) === 0 ? ONE / 100n : 0),
-      approvedBuyIdsToday: ['a', 'b', 'c', 'd'].slice(0, pick(5)), killSwitchOn: pick(5) === 0,
+      approvedBuyIdsToday: ['a', 'b', 'c', 'd'].slice(0, pick(5)), killSwitchOn: pick(5) === 0, buysStopped: pick(5) === 0,
     };
     if (!reviewRisk(i, LIMITS).ok) continue;
     passed++;
     assert.ok((i.heldValueCents! + cost) * 10n <= i.portfolioValueCents!);
     assert.ok((10_000_000n + i.netFlowsCents! - i.portfolioValueCents!) * 50n < 10_000_000n);
     assert.ok(i.stopPrice! > 0n && i.stopPrice! < referencePrice);
-    assert.ok(i.approvedBuyIdsToday!.length <= 2 && !i.killSwitchOn);
+    assert.ok(i.approvedBuyIdsToday!.length <= 2 && !i.killSwitchOn && !i.buysStopped);
   }
   assert.ok(passed > 200, `only ${passed} passed, so the test proves little`);
 });
