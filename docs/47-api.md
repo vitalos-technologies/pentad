@@ -19,7 +19,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 
 | Route | Screen | Returns |
 | --- | --- | --- |
-| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders |
+| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how each watched thing stands (`docs/70-ops-monitoring.md`), and the last look at the whole journal in counts |
 | `GET /api/today` | 01 | portfolio value and returns, equity series, last run summary, waiting proposals summary, pinned names with signals, price, change, call |
 | `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
@@ -65,12 +65,16 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `POST /api/passkeys/reset`, `DELETE /api/passkeys/reset` | starts a reset with the recovery code (422 `wrong_code`); cancels it, without a proof or a code | ADR-018 |
 | `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off", "ends": "<event id>", "proof": … }` resumes it if that is still the newest stop | off needs the Owner's confirm (RSK-023) and a passkey (ADR-018); on never does |
 | `POST /api/switch/challenge` | takes `{ "ends": "<event id>" }`; returns the question for the passkey to sign, for ending that stop only | ADR-018 |
+| `GET /api/differences`, `POST /api/differences/challenge`, `POST /api/differences/accept` | what Alpaca has and Pentad's records do not explain; the question for the passkey about exactly those figures; takes them over with its proof. Trading stays stopped. Coming next; the shapes are in `packages/shared/schemas/differences.ts` | ADR-018, BRK-031 |
 
 Confirm carries the figures the Owner saw. When one differs from the stored proposal, nothing is sent. The order is always
 made from the stored proposal, never from the request. Its answer says `sent`, `blocked`, `rejected`, `not_sent` (the
 broker has no such order, so it may be sent again) or `checking` (the broker did not answer, so it may have been sent).
-"Nothing was sent" is said only when that is known. The confirm route has one marked place for a further proof that it is
-the Owner, such as a passkey.
+"Nothing was sent" is said only when that is known.
+
+A route that asks for a passkey, or takes its proof, answers `no_passkey` (409) when none counts, `passkeys_unavailable`
+(503) when it cannot be read which ones do, `proof_needed` (409) when a proof is missing, spent or too old, and `proof_wrong`
+(401). Questions are counted by themselves, ten a minute as well, so asking never uses up the change it is for.
 
 - **API-010** · P5 · `approve`, `confirm` and `cancel` are covered by tests for: a repeated key, two taps at once, an expired proposal, a proposal blocked on re-check, the switch on, the broker down, and a time-out followed by a lookup.
 - **API-011** · P6 · No route returns a secret, a provider key, raw provider payloads or another account's data; a test scans every response in the contract suite for key-shaped strings.

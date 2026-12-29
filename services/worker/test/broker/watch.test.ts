@@ -4,14 +4,14 @@ import { CancelResult } from '@pentad/shared/schemas/changes';
 import { Hono } from 'hono';
 import type { FakeMarket } from '../../src/broker/fake.ts';
 import type { App } from '../../src/env.ts';
-import { approve, confirm, skip } from '../../src/broker/decide.ts';
+import { approve, skip } from '../../src/broker/decide.ts';
 import { expireProposals } from '../../src/broker/ledger.ts';
 import { timeline } from '../../src/broker/timeline.ts';
 import { readGateState } from '../../src/broker/state.ts';
 import { lossCheck } from '../../src/broker/value.ts';
 import { cancel, tick } from '../../src/broker/watch.ts';
 import { orderChanges } from '../../src/routes/order-changes.ts';
-import { EVENING, MORNING, all, bench, pid, quoted, type Bench, type Proposed } from './bench.ts';
+import { EVENING, MORNING, all, bench, pid, quoted, type Bench, type Proposed, confirm } from './bench.ts';
 import { d } from './market.ts';
 
 const COIN = { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' };

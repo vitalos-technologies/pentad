@@ -20,6 +20,10 @@ async function live() {
   const add = (table, row) => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).run(...Object.values(row));
   add('accounts', { id: 'a', owner_email: 'owner@example.invalid', created_at: T });
   add('proposals', { id: 'p', run_id: 'r', account_id: 'a', call_id: 'c', symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: T });
+  // A yes takes the Owner's passkey, used in the same write (migration 0012).
+  add('passkeys', { id: 'k', account_id: 'a', host: 'h', public_key: 'k', name: 'Phone', generation: 1, created_at: T });
+  add('passkey_challenges', { id: 'q', account_id: 'a', purpose: 'confirm', subject_id: 'p', terms_hash: 't', mode: 'paper', host: 'h', generation: 1, expires_at: T, created_at: T });
+  add('passkey_uses', { id: 'u', challenge_id: 'q', passkey_id: 'k', sign_count: 0, created_at: T });
   for (const status of ['approved', 'confirmed']) add('proposal_events', { id: status, proposal_id: 'p', status, note: "It's; a \"note\"\nof two lines, 50% £ — 日本", created_at: T });
   add('orders', { id: 'o', account_id: 'a', proposal_id: 'p', client_order_id: 'x', broker: 'fake', mode: 'paper', symbol: 'NOVA', side: 'buy', purpose: 'entry', order_type: 'limit', time_in_force: 'day', qty: '1', created_at: T });
   for (let k = 0; k < 2500; k++) add('bars_daily', { symbol: `S${k}`, session_date: '2027-01-04', open: '1.10', high: '2', low: '1', close: '1.5', volume: '0', price_source: 'sip', fetched_at: T });
@@ -45,7 +49,7 @@ test('it comes back the same: every row with its number, every table, index, vie
 test('the journal verifies on the copy, and the chain goes on from there', async () => {
   const { db, files } = await live(), text = await lines(db);
   files.set('journal/2027-01-04-made-after-the-export.json', 'x'); files.set('journal/2027-01-05-x.json', 'x');
-  assert.match(await drill(text, kept(files)), /^the export of 2027-01-04T21:40:00\.000Z restores: \d+ tables, \d+ rows\. All trading is stopped in it\. After it, the journal adds up: 1 manifests, 4 rows, 0 rows wait/);
+  assert.match(await drill(text, kept(files)), /^the export of 2027-01-04T21:40:00\.000Z restores: \d+ tables, \d+ rows\. All trading is stopped in it\. After it, the journal adds up: 1 manifests, 7 rows, 0 rows wait/);
   for (const k of [...files.keys()].slice(1)) files.delete(k);
   const { db: back } = rebuild(text);
   back.exec("INSERT INTO run_events (id, run_id, status, created_at) VALUES ('new', 'r', 'running', 'x')");
@@ -142,7 +146,7 @@ test('rows that come while it is read are for the next one', async () => {
 test('passkeys come back with the generation they were made in, so raising it in R2 ends them all', async () => {
   const { db, add } = await live();
   const columns = db.prepare("SELECT name, type FROM pragma_table_info('passkeys')").all();
-  add('passkeys', Object.fromEntries(columns.map(({ name, type }) => [name, name === 'generation' ? 3 : /INT/i.test(type) ? 1 : `v-${name}`])));
+  add('passkeys', Object.fromEntries(columns.map(({ name, type }) => [name, name === 'generation' ? 3 : name === 'via' ? null : /INT/i.test(type) ? 1 : `v-${name}`])));
   const { db: back } = rebuild(await lines(db)), count = generation => back.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE generation = ?').get(generation).n;
   assert.deepEqual([count(3), count(4)], [1, 0]); // the number in force stands in R2 and not in here: the runbook has it raised by hand
 });
