@@ -57,3 +57,20 @@ export const ask = async (path: string, init: RequestInit & { env?: Env; jwt?: s
   await waitOnExecutionContext(ctx);
   return res;
 };
+
+/** Changes a row of provider data to set a case up. Nothing outside a test can: the guard is off for this one statement (migration 0011). */
+export async function rewrite(db: D1Database, table: string, sql: string): Promise<void> {
+  const guard = await db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?").bind(`${table}_no_update`).first<string>('sql');
+  await db.batch([db.prepare(`DROP TRIGGER ${table}_no_update`), db.prepare(sql), db.prepare(guard!)]);
+}
+
+/** A buy of a coin in the journal, from the proposal to the fill, at this price. */
+export async function bought(db: D1Database, account: string, symbol: string, price: string): Promise<void> {
+  const id = `${account}:${symbol}:bought`;
+  await db.batch([
+    db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1, 'r', ?2, ?1, ?3, 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', '2026-12-01T00:00:00Z')").bind(id, account, symbol),
+    ...['approved', 'confirmed'].map(status => db.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ?2, ?1, ?2, '2026-12-01T00:00:00Z')").bind(id, status)),
+    db.prepare("INSERT INTO orders (id, account_id, proposal_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, created_at) VALUES (?1, ?2, ?1, ?1, 'fake', 'paper', ?3, 'buy', 'entry', 'limit', 'gtc', '1', '2026-12-01T00:00:00Z')").bind(id, account, symbol),
+    db.prepare("INSERT INTO order_events (id, order_id, status, filled_qty, avg_fill_price, created_at) VALUES (?1, ?1, 'filled', '1', ?2, '2026-12-01T00:00:00Z')").bind(id, price),
+  ]);
+}

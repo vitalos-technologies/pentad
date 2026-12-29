@@ -19,6 +19,12 @@ export async function writeRows(db: D1Database, sql: string, rows: readonly obje
   return added;
 }
 
+/** The first row of each key. Provider data refuses a second one (migration 0011), and one such row would end the whole statement. */
+export const distinct = <T>(rows: readonly T[], keyOf: (row: T) => string): T[] => {
+  const seen = new Set<string>();
+  return rows.filter(r => { const key = keyOf(r); return !seen.has(key) && seen.add(key); });
+};
+
 /**
  * INSERT OR IGNORE says nothing about a row it could not add. `lost` is how many rows are not there afterwards, by a count
  * the caller gives as SQL over the same json_each(?1). The step that stores them records it.

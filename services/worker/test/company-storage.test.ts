@@ -68,6 +68,9 @@ test('earnings against what was expected are kept as facts under their own names
 });
 
 const filing = (day: number, over: Partial<Filing> = {}): Filing & Stored => ({ symbol: 'AAA', cik: '0000000001', accession: '0000000001-26-000010', form: '10-Q', filedAt: '2026-12-01T20:05:00.000Z', period: '2026-09-30', title: '10-Q', url: 'https://www.sec.gov/a.htm', ...from(day), ...over });
+test('one filing twice in one answer is one row, and the others are stored', async () => {
+  expect(await addFilings(DB, [filing(1), filing(1), filing(1, { accession: 'b' }), filing(1, { accession: 'b', form: '10-K' })])).toEqual({ added: 2, lost: 1 });
+});
 test('a filing is stored once, read as of a moment, and becomes one news item with its form as the kind', async () => {
   expect(await addFilings(DB, [filing(1)])).toEqual(ONE);
   expect(await addFilings(DB, [filing(2)])).toEqual(NONE);

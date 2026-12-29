@@ -36,7 +36,7 @@ const stored = async (db: D1Database, run: Run): Promise<boolean> => (await db.p
 async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<string[]> {
   const positions = await broker.positions();
   const held = await heldSymbols(db, run, positions, RULES.sizing.minOrderValueCents.crypto);
-  const waiting = orderedSymbols(await broker.openOrders());
+  const open = await broker.openOrders(), waiting = orderedSymbols(open);
   const pinned = new Set((await db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ?').bind(run.accountId).all<{ symbol: string }>()).results.map(r => r.symbol));
   const verdicts = new Map((await db.prepare(`SELECT v.symbol, v.check_name, v.signal, v.score, v.bullish_pct, v.above_200d_pct, ${TODAYS} AS todays FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ?`).bind(run.runId).all<VerdictRow>())
     .results.map(v => [`${v.symbol} ${v.check_name}`, v]));
@@ -59,7 +59,8 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
         roseTooFast: readable && roseTooFast(readable.closes, RULES.chaseGuard.limitBps[assetClass], RULES.chaseGuard.sessions),
         // On a day the US market is closed no share is bought (ARC-004).
         priceFresh: readable !== null && !readable.stale && (assetClass === 'crypto' || run.usSession !== null),
-        tradable: true, held: held.has(symbol), hasOpenOrder: waiting.has(symbol), pinned: pinned.has(symbol),
+        tradable: true, held: held.has(symbol), hasOpenOrder: open.some(o => o.symbol === symbol), // a stop too: beside nothing, or beside a crumb, it is an old one
+         pinned: pinned.has(symbol),
       });
     }
   }

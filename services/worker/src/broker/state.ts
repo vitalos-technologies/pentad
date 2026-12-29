@@ -48,6 +48,8 @@ export interface GateState {
   openOrders: BrokerOrder[] | null;
   /** Names with an open order other than a protective stop. */
   busySymbols: ReadonlySet<string> | null;
+  /** Names with a protective stop that has not ended in the journal. One the journal does not know is in `busySymbols`. A buy waits for it: it could sell what is bought. */
+  stopSymbols: ReadonlySet<string> | null;
   /** Cash and positions at the latest prices, worked out here. Null unless every holding has a fresh price and the broker's own figure agrees. */
   portfolioValueCents: bigint | null;
   previousCloseValueCents: bigint | null;
@@ -71,9 +73,10 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
   const openOrders = allOpen && journal && once(allOpen, o => o.brokerOrderId).filter(o => !journal.own.includes(o.clientOrderId));
   // An order the broker lists counts for what is left of it. One only the journal knows counts in full, until the
   // broker's answer has been written down. A buy without a limit, made elsewhere, could take everything.
-  let reservedCents: bigint | null = null, busySymbols: Set<string> | null = null;
+  let reservedCents: bigint | null = null, busySymbols: Set<string> | null = null, stopSymbols: Set<string> | null = null;
   if (openOrders) {
     const stops = new Set(journal.orders.filter(o => o.purpose === 'stop').map(o => o.clientOrderId));
+    stopSymbols = new Set(journal.orders.filter(o => o.purpose === 'stop').map(o => o.symbol));
     busySymbols = new Set([...openOrders.filter(o => !stops.has(o.clientOrderId)), ...journal.orders.filter(o => o.purpose !== 'stop')].map(o => o.symbol));
   }
   if (openOrders && account) {
@@ -82,9 +85,9 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
     for (const o of openOrders) if (o.side === 'buy') reservedCents += o.limitPrice === null ? account.cashCents : costCents(o.qty - o.filledQty, o.limitPrice);
     for (const o of journal.orders) if (o.side === 'buy' && !listed.has(o.clientOrderId)) reservedCents += o.maxCostCents ?? account.cashCents;
   }
-  const withoutStop = positions && allOpen && await orNull(namesWithoutStop(desk, accountId, positions, allOpen, clock));
+  const withoutStop = positions && allOpen && await orNull(namesWithoutStop(desk, accountId, positions, allOpen, clock, quotes));
   return {
-    mode: account && isSafe(account) ? account.mode : null, canTrade: account && account.canTrade, clock, cashCents: account && account.cashCents, reservedCents, positions, openOrders, busySymbols,
+    mode: account && isSafe(account) ? account.mode : null, canTrade: account && account.canTrade, clock, cashCents: account && account.cashCents, reservedCents, positions, openOrders, busySymbols, stopSymbols,
     portfolioValueCents: account && positions && quotes && portfolioValue(account, positions, quotes, clock, now), previousCloseValueCents: loss?.closeValueCents ?? null, netFlowsCents: loss?.netFlowsCents ?? null,
     buysStopped, killSwitchOn, approvedBuyIdsToday, withoutStop,
   };
@@ -136,23 +139,24 @@ export function leastOfCoin(asset: Pick<BrokerAsset, 'minQty'> | null, price: bi
 }
 
 /**
- * Whether what is held of a coin is only a crumb that no order can take. One wrong price must not make a real holding
- * disappear, so the broker's price and our own must both say so, and lie no further apart than a big move.
+ * Whether what is held of a coin is only a crumb that no order can take. No wrong price may make a real holding disappear.
+ * So three figures must say so: the broker's price, ours, no further apart than a big move, and what was paid for it,
+ * which is in the journal and which no price of today can change.
  */
-export const isCrumb = (qty: bigint, theirs: bigint | null, ours: bigint | null, least: bigint | null): boolean =>
-  theirs !== null && ours !== null && isLeftover(qty, 'crypto', theirs, least) && isLeftover(qty, 'crypto', ours, least)
+export const isCrumb = (qty: bigint, theirs: bigint | null, ours: bigint | null, paid: bigint | null, least: bigint | null): boolean =>
+  theirs !== null && ours !== null && [theirs, ours, paid].every(p => isLeftover(qty, 'crypto', p, least))
   && (theirs > ours ? theirs - ours : ours - theirs) * 10_000n <= BigInt(BIG_MOVE_BPS) * (theirs < ours ? theirs : ours);
 
 /**
  * Whether a holding without a stop must get one: every one but a coin's crumb (RSK-030). Ask only when no stop of its own is
- * open: an old stop left beside a crumb could sell what is bought next.
+ * open: an old stop left beside a crumb could sell what is bought next. A minute without a fresh quote of ours does not make
+ * a crumb a holding: what was paid and the broker's price still have to say so.
  */
-export async function needsStop(desk: Desk, p: BrokerPosition): Promise<boolean> {
-  if (p.assetClass !== 'crypto' || !isLeftover(p.qty, 'crypto', p.price, MIN_ORDER_CENTS.crypto)) return p.qty > 0n;
-  const [asset, quotes] = await Promise.all([orNull(desk.broker.asset(p.symbol)), orNull(desk.prices.latest([p.symbol]))]);
-  const quote = quotes?.get(p.symbol), age = quote ? utcMillis(desk.now()) - utcMillis(quote.at) : -1;
-  const fresh = quote && age >= 0 && age <= FRESH_MS ? quote.price : null;
-  return !isCrumb(p.qty, p.price, fresh, leastOfCoin(asset, fresh));
+export function needsStop(p: BrokerPosition, by: { quote: Quote | null; now: string; asset: Pick<BrokerAsset, 'minQty'> | null; paid: bigint | null }): boolean {
+  if (p.assetClass !== 'crypto') return p.qty > 0n;
+  const age = by.quote ? utcMillis(by.now) - utcMillis(by.quote.at) : -1;
+  const ours = by.quote && age >= 0 && age <= FRESH_MS ? by.quote.price : p.price;
+  return p.qty > 0n && !isCrumb(p.qty, p.price, ours, by.paid, leastOfCoin(by.asset, ours));
 }
 
 /**
@@ -163,7 +167,7 @@ export const covers = (shown: BrokerOrder | undefined, o: JournalOrder, qty: big
   && shown.side === 'sell' && o.side === 'sell' && shown.symbol === o.symbol && shown.type === o.type && shown.limitPrice === o.limitPrice
   && (o.type === 'market' || shown.stopPrice === o.stopPrice) && shown.qty - shown.filledQty >= qty;
 
-async function namesWithoutStop(desk: Desk, accountId: string, positions: readonly BrokerPosition[], open: readonly BrokerOrder[], clock: BrokerClock | null): Promise<string[]> {
+async function namesWithoutStop(desk: Desk, accountId: string, positions: readonly BrokerPosition[], open: readonly BrokerOrder[], clock: BrokerClock | null, quotes: ReadonlyMap<string, Quote> | null): Promise<string[]> {
   const mine = await loadOrders(desk.db, 'o.account_id = ?', accountId), names: string[] = [];
   for (const symbol of new Set(mine.filter(o => o.purpose === 'entry').map(o => o.symbol))) {
     const its = mine.filter(o => o.symbol === symbol), held = positions.find(p => p.symbol === symbol && p.qty > 0n);
@@ -171,9 +175,9 @@ async function namesWithoutStop(desk: Desk, accountId: string, positions: readon
     if (its.some(o => o.purpose === 'entry' && o.status === 'partially_filled')) names.push(symbol);
     // What the broker shows as open now counts, not what the journal last heard.
     else if (trades) {
-      const step = held.assetClass === 'crypto' ? (await desk.broker.asset(symbol))?.qtyStep : 1n;
+      const asset = held.assetClass === 'crypto' ? await desk.broker.asset(symbol) : null, step = held.assetClass === 'crypto' ? asset?.qtyStep : 1n;
       const covered = step && its.some(o => covers(open.find(x => x.clientOrderId === o.clientOrderId), o, held.qty - (held.qty % step)));
-      if (!covered && (its.some(o => o.purpose === 'stop' && !ENDED.includes(o.status)) || await needsStop(desk, held))) names.push(symbol);
+      if (!covered && (its.some(o => o.purpose === 'stop' && !ENDED.includes(o.status)) || needsStop(held, { quote: quotes?.get(symbol) ?? null, now: desk.now(), asset, paid: its.filter(o => o.purpose === 'entry' && o.filledQty > 0n).at(-1)?.avgFillPrice ?? null }))) names.push(symbol);
     }
   }
   return names;

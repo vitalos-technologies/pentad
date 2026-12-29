@@ -7,6 +7,7 @@ import type { BrokerAsset, BrokerOrder, BrokerPosition } from '../../src/broker/
 import { publishStep, type PublishInput } from '../../src/pipeline/publish.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 import { heldSymbols, type GateState } from '../../src/pipeline/state.ts';
+import { bought, rewrite } from '../helpers.ts';
 
 const env = { DB: bindings.DB, TRADING_MODE: 'paper' } as const;
 let runs = 0;
@@ -49,7 +50,7 @@ test('the mockup\'s evening: buy NOVA at 4%, hold MERI (screens 14, 15, 17)', as
   const [p] = await proposals(run);
   expect(p).toMatchObject({
     symbol: 'NOVA', side: 'buy', weight_bps: 400, notional_cents: 409_680, qty: '9.895', order_type: 'limit', limit_price: '414', stop_price: '379.6', max_cost_cents: 409_653,
-    reference_price: '412.6', initial_status: 'awaiting_approval', call_id: `${run.runId}:NOVA`,
+    reference_price: '412.6', initial_status: 'awaiting_approval', mode: 'paper', call_id: `${run.runId}:NOVA`,
   });
   const [r] = await all('SELECT * FROM risk_reviews WHERE proposal_id = ?', p!.id as string);
   expect([r!.stage, r!.passed]).toEqual(['proposed', 5]);
@@ -119,7 +120,7 @@ test('a share\'s bar from before the close is not a price to buy at', async () =
   const run = fresh();
   await candidates(run, ['A', true]);
   await price('A', '2026-12-28', '50');
-  await env.DB.prepare("UPDATE bars_daily SET fetched_at = '2026-12-28T15:00:00.000Z'").run();
+  await rewrite(env.DB, 'bars_daily', "UPDATE bars_daily SET fetched_at = '2026-12-28T15:00:00.000Z'");
   await publishStep(env, run, input([say('A', 'buy')]));
   expect(await refusals(run)).toEqual({ A: 'No fresh price.' });
 });
@@ -178,6 +179,7 @@ test('what is held is judged now: a stop has sold one name, and a coin may be bo
   const run = fresh();
   await candidates(run, ['SOLD', false], ['DUST/USD', true]);
   await price('DUST/USD', '2026-12-28', '50');
+  await bought(env.DB, run.accountId, 'DUST/USD', '50');
   const positions = [position('DUST/USD', '0.00005', '50', 0n, 'crypto'), MERI];
   await publishStep(env, run, input([say('SOLD', 'sell'), say('DUST/USD', 'buy')], { positions }, asset({ 'DUST/USD': COIN })));
   expect((await proposals(run)).map(p => [p.symbol, p.side, p.initial_status])).toEqual([['DUST/USD', 'buy', 'awaiting_approval']]);
@@ -189,7 +191,8 @@ test('what is held is judged now: a stop has sold one name, and a coin may be bo
 });
 
 test('a leftover takes two prices that agree: the broker\'s and our own', async () => {
-  const run = fresh();
+  const run = fresh(), unknown = fresh(), dear = fresh();
+  await bought(env.DB, run.accountId, 'C/USD', '100'); await bought(env.DB, dear.accountId, 'C/USD', '200');
   const cases: [why: string, qty: string, broker: string | null, ours: string | null, held: boolean][] = [
     ['both small', '0.05', '100', '100', false],
     ['$4,500, the broker a thousand times too low', '45', '0.1', '100', true],
@@ -208,12 +211,16 @@ test('a leftover takes two prices that agree: the broker\'s and our own', async 
     const p = { ...position('C/USD', qty, '1', 0n, 'crypto'), price: broker === null ? null : d(broker) };
     expect((await heldSymbols(env.DB, run, [p], 1_000n)).has('C/USD'), why).toBe(held);
   }
+  // What was paid says so as well, and has to be known.
+  await env.DB.prepare('DELETE FROM bars_daily').run(); await price('C/USD', '2026-12-28', '100');
+  for (const [one, held] of [[run, false], [unknown, true], [dear, true]] as const) expect((await heldSymbols(env.DB, one, [position('C/USD', '0.05', '100', 0n, 'crypto')], 1_000n)).has('C/USD')).toBe(held);
 });
 
 test('a sale that is not made always leaves a reason', async () => {
   const run = fresh();
   await candidates(run, ['BIG/USD', false], ['CRUMB/USD', false], ['GONE', false]);
   await price('BIG/USD', '2026-12-28', '100'); await price('CRUMB/USD', '2026-12-28', '100');
+  await bought(env.DB, run.accountId, 'CRUMB/USD', '100');
   const positions = [position('BIG/USD', '45', '0.1', 450n, 'crypto'), position('CRUMB/USD', '0.05', '100', 500n, 'crypto')]; // BIG is really worth $4,500
   await publishStep(env, run, input(['BIG/USD', 'CRUMB/USD', 'GONE'].map(s => say(s, 'sell')), { positions }, asset({ 'BIG/USD': COIN, 'CRUMB/USD': COIN })));
   expect(await proposals(run)).toEqual([]);
@@ -223,8 +230,17 @@ test('a sale that is not made always leaves a reason', async () => {
   expect(await refusals(run)).toEqual({ 'BIG/USD': "Below the broker's minimum order value." });
   const quiet = fresh(); // and with no decision at all, the real holding holds
   await candidates(quiet, ['BIG/USD', false]);
+  await bought(env.DB, quiet.accountId, 'CRUMB/USD', '100');
   await publishStep(env, quiet, input([], { positions }));
   expect(await all('SELECT symbol, action, note FROM calls WHERE run_id = ?', quiet.runId)).toEqual([{ symbol: 'BIG/USD', action: 'hold', note: 'no decision: held by default' }]);
+});
+
+test('an old stop still open beside a crumb holds up the buy, and no sale', async () => {
+  const run = fresh();
+  await candidates(run, ['DUST/USD', true]); await price('DUST/USD', '2026-12-28', '50'); await bought(env.DB, run.accountId, 'DUST/USD', '50');
+  const stop = { symbol: 'DUST/USD', side: 'sell', type: 'stop_limit' } as BrokerOrder;
+  await publishStep(env, run, input([say('DUST/USD', 'buy')], { positions: [position('DUST/USD', '0.00005', '50', 0n, 'crypto')], openOrders: [stop] }, asset({ 'DUST/USD': COIN })));
+  expect([await proposals(run), await refusals(run)]).toEqual([[], { 'DUST/USD': 'An order for this name is already open.' }]);
 });
 
 test('a coin holding worth the smallest order blocks a buy, and a leftover under an unknown name still stops the buys', async () => {
@@ -278,11 +294,11 @@ test('a new run ends what waited from the last one, and nothing else (ENG-072)',
   const old = fresh();
   await price('A', '2026-12-28', '50');
   const names = ['WAITS', 'APPROVED', 'FAILED', 'SKIPPED', 'SENT', 'BLOCKED'];
-  await env.DB.batch(names.map(s => env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, created_at) VALUES (?1 || ?2, ?1, ?3, 'c', ?2, 'buy', '1', 'limit', '1', ?4, 't')").bind(old.runId, s, old.accountId, s === 'BLOCKED' ? 'blocked' : 'awaiting_approval')));
+  await env.DB.batch(names.map(s => env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ?2, ?1, ?3, 'c', ?2, 'buy', '1', 'limit', '1', ?4, 'paper', 't')").bind(old.runId, s, old.accountId, s === 'BLOCKED' ? 'blocked' : 'awaiting_approval')));
   const event = (s: string, status: string) => env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ?2, ?1, ?2, 't')").bind(old.runId + s, status);
   await env.DB.batch([event('APPROVED', 'approved'), event('FAILED', 'failed_recheck'), event('SKIPPED', 'skipped'), event('SENT', 'approved'), event('SENT', 'confirmed')]);
   const other = fresh(); // someone else's account
-  await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, created_at) VALUES ('other', 'x', ?, 'c', 'A', 'buy', '1', 'limit', '1', 'awaiting_approval', 't')").bind(other.accountId).run();
+  await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES ('other', 'x', ?, 'c', 'A', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(other.accountId).run();
 
   const next = fresh({ accountId: old.accountId });
   await candidates(next, ['A', true]);

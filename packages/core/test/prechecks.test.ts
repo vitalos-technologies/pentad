@@ -9,7 +9,7 @@ const SANITY = 200n;
 const BUY: PrecheckInput = {
   stage: 'propose', side: 'buy', assetClass: 'us_equity', inUniverse: true, tradable: true, fractionable: true, priceFresh: true,
   limitPrice: d('50.18'), lastTradePrice: null, priceSteps: SHARE_PRICE_STEPS, qty: d('79.721'), qtyStep: d('0.001'), heldQty: 0n,
-  maxCostCents: 400_040n, sellValueCents: null, minOrderValueCents: 100n, availableCashCents: 1_000_000n, hasOpenOrder: false, accountMode: 'paper', tradingMode: 'paper',
+  maxCostCents: 400_040n, sellValueCents: null, paidPrice: null, minOrderValueCents: 100n, availableCashCents: 1_000_000n, hasOpenOrder: false, accountMode: 'paper', tradingMode: 'paper',
 };
 /** 10 shares about to be sent at this limit, with the last trade at $100. */
 const at = (price: string) => ({ limitPrice: d(price), qty: 10n * ONE, maxCostCents: costCents(10n * ONE, d(price)) });
@@ -18,7 +18,7 @@ const SELL: PrecheckInput = { ...BUY, side: 'sell', limitPrice: null, heldQty: B
 // 0.0423 of a coin at a $94,560.10 limit: $3,999.90 at most (3,999.89223, rounded up).
 const COIN: PrecheckInput = {
   ...BUY, assetClass: 'crypto', limitPrice: d('94560.1'), priceSteps: singleStep(d('0.1')), fractionable: null, qty: d('0.0423'),
-  qtyStep: d('0.0001'), maxCostCents: 399_990n,
+  qtyStep: d('0.0001'), maxCostCents: 399_990n, paidPrice: d('94560.1'),
 };
 const COIN_SEND: PrecheckInput = { ...COIN, stage: 'send', lastTradePrice: d('94560.1') };
 
@@ -81,6 +81,8 @@ const CASES: Case[] = [
   ['a buy beside a leftover, when it is sent', COIN_SEND, { heldQty: 1n }, []],
   ['a buy beside the same bit of a share', BUY, { heldQty: 1n }, ['holding']],
   ['a leftover, but no limit price to value it at', COIN, { heldQty: 1n, limitPrice: null, maxCostCents: null }, ['price_step', 'maximum_cost', 'cash', 'holding', 'minimum_value']],
+  ['a leftover at today\'s price, and not at what was paid', COIN, { heldQty: d('0.000010469'), paidPrice: d('94570') }, ['holding']],
+  ['a leftover, and what was paid is not known', COIN, { heldQty: 1n, paidPrice: null }, ['holding']],
   ['a leftover, but a smallest order above $10', COIN, { heldQty: 1n, minOrderValueCents: 1_001n }, ['holding']],
   ['a leftover, but no smallest order to compare with', COIN, { heldQty: 1n, minOrderValueCents: null }, ['holding', 'minimum_value']],
   ['a buy beside a short position', COIN, { heldQty: -1n }, ['holding']],

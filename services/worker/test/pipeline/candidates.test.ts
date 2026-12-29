@@ -5,6 +5,7 @@ import { parseDecimal as d } from '@pentad/core/decimal';
 import type { Broker, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
 import { candidatesStep } from '../../src/pipeline/candidates.ts';
 import type { Run } from '../../src/pipeline/run.ts';
+import { bought, rewrite } from '../helpers.ts';
 
 let runs = 0;
 const fresh = (change: Partial<Run> = {}): Run => ({ runId: `c${++runs}`, accountId: 'a', londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1', ...change });
@@ -43,10 +44,10 @@ test('every member gets a row; only what may be bought is eligible', async () =>
   for (const s of ['GOOD', 'HELD', 'WAITS', 'STOPPED', 'OLD', 'FAST', 'EDGE', 'BTC/USD']) await verdicts(run, s, '+ + +');
   await verdicts(run, 'WEAK', '= = +'); await verdicts(run, 'MINUS', '+ + -');
   const b = broker({ held: ['HELD'], orders: [{ symbol: 'WAITS', side: 'buy', type: 'limit' }, { symbol: 'STOPPED', side: 'sell', type: 'stop' }] });
-  expect(await candidatesStep(env, run, b)).toEqual({ items: 11, dropped: 0, costMicroUsd: 0, note: '4 eligible to buy, 5 shown to the manager' });
+  expect(await candidatesStep(env, run, b)).toEqual({ items: 11, dropped: 0, costMicroUsd: 0, note: '3 eligible to buy, 4 shown to the manager' });
   const r = await rows(run);
   expect(Object.fromEntries(Object.entries(r).map(([s, x]) => [s, x.ineligible_reason]))).toEqual({
-    GOOD: null, EDGE: null, STOPPED: null, 'BTC/USD': null,
+    GOOD: null, EDGE: null, STOPPED: 'An order is already open', 'BTC/USD': null,
     WEAK: 'Too few checks agree', MINUS: 'A check is negative', MUTE: 'Not enough history', HELD: 'Already held', WAITS: 'An order is already open', OLD: 'No fresh price', FAST: 'Rose too fast: waiting',
   });
   expect(r.GOOD).toMatchObject({ agree: 3, eligible: 1, score: 325_800, shortlisted: 1 }); // 300 + 21 + 2.4 + 2.4
@@ -65,7 +66,7 @@ test('a dropped research verdict keeps a name out', async () => {
 test('a coin known only by last night\'s half day cannot be bought', async () => {
   const run = fresh();
   await name('C/USD', { assetClass: 'crypto' }); await verdicts(run, 'C/USD', '+ + +');
-  await env.DB.prepare("UPDATE bars_daily SET close = '5000', fetched_at = '2026-12-27T21:16:00.000Z' WHERE symbol = 'C/USD' AND session_date = '2026-12-27'").run();
+  await rewrite(env.DB, 'bars_daily', "UPDATE bars_daily SET close = '5000', fetched_at = '2026-12-27T21:16:00.000Z' WHERE symbol = 'C/USD' AND session_date = '2026-12-27'");
   await candidatesStep(env, run, broker());
   expect((await rows(run))['C/USD']).toMatchObject({ eligible: 0, ineligible_reason: 'No fresh price' });
 });
@@ -148,6 +149,7 @@ test('any position is a holding, however small, but for a coin\'s leftover', asy
   const held = [['DUST', '0.001', '10', 'us_equity'], ['LEFT/USD', '0.0999', '100', 'crypto'], ['TEN/USD', '0.1', '100', 'crypto'], ['SHORT/USD', '-0.001', '100', 'crypto']] as const;
   for (const [s, , , assetClass] of held) { await name(s, { assetClass }); await verdicts(run, s, '+ + +'); }
   for (const s of ['LEFT/USD', 'TEN/USD', 'SHORT/USD']) await env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?, '2026-12-28', '100', '100', '100', '100', '1', 'alpaca_us', '2026-12-28T21:16:00.000Z')").bind(s).run();
+  for (const s of ['LEFT/USD', 'TEN/USD']) await bought(env.DB, run.accountId, s, '100');
   const positions = held.map(([symbol, qty, price, assetClass]) => ({ symbol, assetClass, qty: d(qty), price: d(price), valueCents: 999_999n })); // a stated value is never read
   await candidatesStep(env, run, { ...broker(), positions: async () => positions });
   expect(Object.fromEntries(Object.entries(await rows(run)).map(([s, r]) => [s, r.ineligible_reason]))).toEqual({ DUST: 'Already held', 'LEFT/USD': null, 'TEN/USD': 'Already held', 'SHORT/USD': 'Already held' });

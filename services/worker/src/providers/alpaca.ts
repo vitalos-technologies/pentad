@@ -75,8 +75,20 @@ const CHANGES: Record<string, { type: string; symbol: string; day: string; facto
   cash_dividends: { type: 'cash_dividend', symbol: 'symbol', day: 'ex_date' },
   stock_dividends: { type: 'stock_dividend', symbol: 'symbol', day: 'ex_date', factor: ['rate'] },
   spin_offs: { type: 'spin_off', symbol: 'source_symbol', day: 'ex_date' },
+  // The name that goes: its holders get money or other shares for it.
+  cash_mergers: { type: 'cash_merger', symbol: 'acquiree_symbol', day: 'effective_date' },
+  stock_mergers: { type: 'stock_merger', symbol: 'acquiree_symbol', day: 'effective_date' },
+  stock_and_cash_mergers: { type: 'stock_and_cash_merger', symbol: 'acquiree_symbol', day: 'effective_date' },
   name_changes: { type: 'name_change', symbol: 'new_symbol', day: 'process_date' },
 };
+
+const NO_CASH = { amount: null, currency: null };
+/** A dividend's money for each share. One that cannot be read has no amount, and still counts as a change to the past prices. */
+function cash(a: Record<string, unknown>): { amount: string; currency: string | null } {
+  const given = a.currency ?? '';
+  if (given !== '' && (typeof given !== 'string' || !/^[A-Z]{3}$/.test(given))) throw new BadRow('not a currency'); // never taken for dollars
+  return { amount: decimal(a.rate, 'above zero'), currency: given || null };
+}
 
 export class AlpacaPrices implements Prices {
   readonly #client: ProviderClient;
@@ -140,6 +152,7 @@ export class AlpacaPrices implements Prices {
           return {
             symbol: text(a[kind.symbol], 20), kind: kind.type, exDate: date(a[kind.day]),
             factor: top === undefined ? null : Number(top) / Number(bottom), rates: top === undefined ? null : [top, bottom] as const,
+            id: orNull(() => text(a.id, 64)), ...(kind.type === 'cash_dividend' ? orNull(() => cash(a)) ?? NO_CASH : NO_CASH),
           };
         });
         all.rows.push(...rows.filter(r => asked.has(r.symbol))); // the other side of a spin-off is not ours
