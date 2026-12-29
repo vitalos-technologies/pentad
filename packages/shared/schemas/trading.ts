@@ -41,6 +41,8 @@ export const ProposalDetail = z.strictObject({
   /** `always` for a coin. */
   market: z.enum(['open', 'closed', 'always']),
   cash_before_cents: cents, cash_after_cents: cents.nullable(),
+  /** Confirmed, but the broker never got its one order: until the next evening run it can be confirmed again. */
+  unsent: z.boolean(),
 });
 export type ProposalDetail = z.infer<typeof ProposalDetail>;
 
@@ -62,7 +64,7 @@ export type Order = z.infer<typeof Order>;
 export const Question = z.strictObject({ id: z.string(), kind: z.enum(['order', 'trade', 'transfer', 'other']), symbol: z.string().nullable(), amount_cents: cents.nullable(), at: time, text: z.string() });
 export type Question = z.infer<typeof Question>;
 /** Screen 19, both newest first. */
-export const Orders = z.strictObject({ ...envelope, questions: z.array(Question), orders: z.array(Order) });
+export const Orders = z.strictObject({ ...envelope, switch_on: z.boolean(), questions: z.array(Question), orders: z.array(Order) });
 export type Orders = z.infer<typeof Orders>;
 
 /** Screen 18. */
@@ -73,6 +75,8 @@ export const OrderStatus = z.strictObject({
   /** The stop-loss resting for a filled buy. */
   stop_resting: decimal.nullable(),
   can_cancel: z.boolean(),
+  /** The proposal to confirm again, when the broker never got this order and it can still be sent. */
+  unsent_proposal: z.string().nullable(),
   /** Why the broker rejected it. */
   reason: z.string().nullable(),
   timeline: z.array(z.strictObject({

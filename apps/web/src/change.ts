@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
 interface Change { method?: 'POST' | 'PUT' | 'DELETE'; body?: object }
-type Sent = { ok: true; data: unknown } | { ok: false; message: string; code: string | null; /** The Worker may have done it, or has not started: the same key may ask again. */ unsure: boolean };
+export type Sent = { ok: true; data: unknown } | { ok: false; message: string; code: string | null; /** The Worker may have done it, or has not started: the same key may ask again. */ unsure: boolean };
 
 const NO_ANSWER_MS = 15_000;
 const KEY_MS = 120_000;
@@ -39,8 +39,9 @@ async function post(path: string, key: string, { method = 'POST', body }: Change
   }
   // The sign-in answered, so the change never reached its route.
   const signedOut = { ok: false, code: 'signed_out', unsure: false, message: 'You are signed out. Nothing was sent. Open Pentad again to sign in.' } as const;
-  if (res.type === 'opaqueredirect' || res.status === 401) return signedOut;
   const { message: said, code = null } = answer?.error ?? {};
+  // The one 401 that a route gives: the passkey's proof was wrong.
+  if (res.type === 'opaqueredirect' || (res.status === 401 && code !== 'proof_wrong')) return signedOut;
   if (res.status === 403 && !(code && code in REFUSED)) return signedOut;
   if (res.ok && answer) return { ok: true, data: answer };
   return { ok: false, code, unsure: !said || (code !== null && SAME_KEY.has(code)), message: (code && REFUSED[code]) ?? said ?? 'Something went wrong. Check what happened before trying again.' };
@@ -65,15 +66,15 @@ const waitingKey = (path: string, what: string): string | null => {
 export const settled = (path: string): void => { waiting.delete(subject(path)); };
 
 interface Problem { message: string; code: string | null }
-interface Changing { change: (path: string, c?: Change) => Promise<void>; busy: boolean; problem: string | null; code: string | null; clear: () => void }
+interface Changing { change: (path: string, c?: Change) => Promise<Sent>; busy: boolean; problem: string | null; code: string | null; clear: () => void }
 
 /** A button's change: one at a time to an address, and after no answer the next tap repeats the same one. `done` names the shape it expects. */
 export function useChange(done: (data: never) => void): Changing {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Problem | null>(null);
   const clear = useCallback(() => setFailed(null), []);
-  const change = useCallback(async (path: string, c: Change = {}): Promise<void> => {
-    if (running.has(path)) { setFailed({ message: 'The first tap is still being sent. Wait for its answer.', code: 'running' }); return; }
+  const change = useCallback(async (path: string, c: Change = {}): Promise<Sent> => {
+    if (running.has(path)) { const early = { ok: false, unsure: true, message: 'The first tap is still being sent. Wait for its answer.', code: 'running' } as const; setFailed(early); return early; }
     running.add(path);
     setBusy(true);
     setFailed(null);
@@ -90,6 +91,7 @@ export function useChange(done: (data: never) => void): Changing {
     running.delete(path);
     setBusy(false);
     if (sent.ok) done(sent.data as never); else setFailed(sent);
+    return sent;
   }, [done]);
   return { change, clear, busy, problem: failed?.message ?? null, code: failed?.code ?? null };
 }
@@ -103,17 +105,18 @@ export function useSwitch(done: (data: never) => void, unknown: () => void): Cha
   const [failed, setFailed] = useState<Problem | null>(null);
   const last = useRef(0);
   const clear = useCallback(() => setFailed(null), []);
-  const change = useCallback(async (path: string, c: Change = {}): Promise<void> => {
+  const change = useCallback(async (path: string, c: Change = {}): Promise<Sent> => {
     const tap = ++last.current;
     setBusy(true);
     setFailed(null);
     const sent = await post(path, crypto.randomUUID(), c);
-    if (tap !== last.current) return;
+    if (tap !== last.current) return sent;
     setBusy(false);
-    if (sent.ok) { done(sent.data as never); return; }
+    if (sent.ok) { done(sent.data as never); return sent; }
     const known = !sent.unsure || sent.code === 'too_many_changes';
     setFailed({ code: sent.code, message: known ? sent.message : "We couldn't confirm it. Tap again." });
     if (!known) unknown();
+    return sent;
   }, [done, unknown]);
   return { change, clear, busy, problem: failed?.message ?? null, code: failed?.code ?? null };
 }
