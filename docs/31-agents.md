@@ -39,6 +39,9 @@ How the client applies this (`services/worker/src/agents/`):
   $0.01 for every 1,000 tokens of thinking, and at most $0.12.
 - Before a call the meter sets aside the most the call could cost, counting a token for every byte of the prompt. A call
   that could pass the cap is not made, and research leaves enough under the cap for the manager.
+- The money is set aside in `ai_spend` by one statement that adds the row only if the day's sum stays under the cap, so two
+  steps at once, or a step that crashed, cannot pass it. A row that is never settled counts at its worst for that day.
+- An answer without usable token counts also counts at its worst.
 - A call that timed out or lost its connection may have been billed, so it is counted at its worst.
 - An error that a repeat cannot fix (a refused key, a bad request) is not repeated.
 - Prompts over 100,000 bytes are refused: `config/ai-prices.json` holds the price for prompts up to 100,000 tokens.

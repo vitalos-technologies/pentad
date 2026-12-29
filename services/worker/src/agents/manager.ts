@@ -12,7 +12,8 @@ import type { Run, StepResult } from '../pipeline/run.ts';
 import { appendOnce } from '../storage/journal.ts';
 import { ask } from './ask.ts';
 import { hashOf } from './build.ts';
-import { Meter, spentOn } from './meter.ts';
+import { d1Ledger } from './ledger.ts';
+import { Meter } from './meter.ts';
 import { CARRIED, type ResearchDeps } from './research.ts';
 import { ManagerAnswer } from './schemas.ts';
 import { agentSetups } from './setups.ts';
@@ -125,12 +126,12 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, broker
 
   const members = await db.prepare('SELECT DISTINCT symbol FROM candidates WHERE run_id = ?').bind(run.runId).all<{ symbol: string }>();
   const rules: TextRules = { ...deps.rules, tickers: new Set(members.results.map(m => m.symbol)) };
-  const meter = new Meter(trading.budgets.AI_DAILY_BUDGET_USD, await spentOn(db, run.londonDate), prices);
+  const meter = new Meter(trading.budgets.AI_DAILY_BUDGET_USD, d1Ledger(db, run.londonDate), prices);
   const clock = deps.clock ?? { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) };
-  const asked = await ask(agentSetups(deps.models).manager, sheet, hash, raw => validateManager(raw, sheet, rules), { model: deps.model, meter, clock });
-  let n = before!.n, cost = 0;
+  const asked = await ask(agentSetups(deps.models).manager, base, sheet, hash, raw => validateManager(raw, sheet, rules), { model: deps.model, meter, clock });
+  let cost = 0;
   for (const c of asked.calls) {
-    await appendOnce(db, 'agent_calls', { id: `${base}:${++n}`, run_id: run.runId, symbol: null, ...c, created_at: new Date().toISOString() });
+    await appendOnce(db, 'agent_calls', { run_id: run.runId, symbol: null, ...c, created_at: new Date().toISOString() });
     cost += c.cost_micro_usd ?? 0;
   }
   if (!asked.answer) return result(null, cost, `the manager gave no usable answer: ${asked.why}`);

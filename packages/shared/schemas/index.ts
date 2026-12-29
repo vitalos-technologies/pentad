@@ -2,27 +2,14 @@
 // changing a field here breaks the app's typecheck until the app changes too (API-004).
 // Money is integer cents, percentages are basis points, prices are decimal text, times are UTC ISO 8601.
 import { z } from 'zod';
+import { Call, ChartRange, Signal, bps, cents, decimal, envelope, named, runStatus, time } from './common.ts';
 
-const cents = z.int();
-const bps = z.int();
-const decimal = z.string().regex(/^\d+(\.\d+)?$/);
-const time = z.iso.datetime();
-
-/** On every successful answer (API-003). `sample` is true only while the demo fixture is being served. */
-const envelope = { as_of: time, mode: z.enum(['paper', 'live']), sample: z.boolean() };
+export { Call, ChartRange, Check, Signal } from './common.ts';
+export * from './changes.ts';
+export * from './trading.ts';
 
 export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string(), message: z.string() }) });
 export type ErrorBody = z.infer<typeof ErrorBody>;
-
-export const Signal = z.enum(['+', '=', '-', 'none']);
-export const Call = z.enum(['buy', 'hold', 'sell']);
-const runStatus = z.enum(['scheduled', 'running', 'complete', 'degraded', 'failed']);
-/** The mockup's drawn marks, for the invented sample names only. Real names get their first letter (APP-013). */
-const logo = z.strictObject({ bg: z.string(), fg: z.string(), glyph: z.string() }).nullable();
-/** A name as a row shows it. `sub` is its second line: the company, or "Orbit · Crypto" for a coin. */
-const named = { symbol: z.string(), sub: z.string(), logo };
-export const ChartRange = z.enum(['1D', '1W', '1M', '3M', '1Y', 'All']);
-export type ChartRange = z.infer<typeof ChartRange>;
 
 export const Today = z.strictObject({
   ...envelope,

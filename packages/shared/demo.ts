@@ -2,16 +2,10 @@
 import demo from './fixtures/demo.json' with { type: 'json' };
 import charts from './fixtures/charts.json' with { type: 'json' };
 import type { ChartRange, Menu, Portfolio, Position, Today } from './schemas/index.ts';
+import { assetOf, bps, callOf, cents, envelope, named, type Mark, type Mode } from './demo-common.ts';
 
-const cents = (dollars: number): number => Math.round(dollars * 100);
-const bps = (pct: number): number => Math.round(pct * 100);
-type Mode = Today['mode'];
-type Mark = Today['watchlist'][number]['signals']['F'];
-
-const envelope = (mode: Mode): { as_of: string; mode: Mode; sample: true } => ({ as_of: demo.meta.as_of, mode, sample: true });
-const assetOf = (symbol: string): (typeof demo.assets)['NOVA'] => demo.assets[symbol as keyof typeof demo.assets];
-const named = (symbol: string): { symbol: string; sub: string; logo: { bg: string; fg: string; glyph: string } } => ({ symbol, sub: assetOf(symbol).sub, logo: assetOf(symbol).logo });
-const callOf = (call: string): 'buy' | 'hold' | 'sell' => call.toLowerCase() as 'buy' | 'hold' | 'sell';
+export type { Mode } from './demo-common.ts';
+export * from './demo-trading.ts';
 
 /** Screen 01 from the mockup's sample data (ARC-008). */
 export function demoToday(mode: Mode): Today {

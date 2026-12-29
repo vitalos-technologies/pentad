@@ -129,7 +129,7 @@ describe('one name', () => {
     const { account, tag, first } = await single(2105);
     await sheetsStep(env, first, []);
     await all(first, fakeModel());
-    const spend = (r: Run): Promise<unknown> => env.DB.prepare("INSERT INTO agent_calls (id, run_id, agent, model, prompt_version, sheet_hash, cost_micro_usd, outcome, created_at) VALUES (?, ?, 'manager', 'm', 'v1', 'h', 1000000, 'ok', ?)").bind(`${r.runId}:spent`, r.runId, r.asOf).run();
+    const spend = (r: Run): Promise<unknown> => env.DB.prepare("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES (?, ?, 'm', 1000000, ?)").bind(`${r.runId}:spent`, r.londonDate, r.asOf).run();
     const model = counting();
     for (const [day, story2, want] of [['2105-06-17', '2', 2], ['2105-06-18', '3', 0]] as const) {
       await env.DB.batch([...story(tag, story2, `${day}T09:00:00.000Z`), revenue(tag, `${story2}000000000`, `${day}T09:00:00.000Z`)]);
@@ -169,6 +169,17 @@ test('a name whose rows cannot be read, or whose own name is unsafe, costs that 
   expect(await all(r, fakeModel())).toMatchObject([{ items: 2, dropped: 4 }]);
   expect((await verdicts(r)).map(v => v.symbol)).toEqual(['UC', 'UC']);
   expect(await researchSteps(env.DB, r, [])).toBe(0);
+});
+
+test('every verdict that was asked, reused or carried points at a call of its own run, name and agent', async () => {
+  const { account } = world();
+  await env.DB.batch([member('KA', '2114-01-01', '2114-12-31'), ...story('KA', '1', '2114-06-09T10:00:00.000Z')]);
+  const own = async (r: Run) => (await env.DB.prepare(
+    `SELECT c.outcome || COALESCE(' ' || c.reject_reason, '') AS how FROM verdicts v JOIN agent_calls c ON c.id = v.agent_call_id AND c.run_id = v.run_id AND c.symbol = v.symbol AND c.agent = v.check_name WHERE v.run_id = ? ORDER BY v.check_name`,
+  ).bind(r.runId).all<{ how: string }>()).results.map(x => x.how);
+  const asked = await run(account, '2114-06-10'), reused = await run(account, '2114-06-11'), carried = await run(account, '2114-06-12', { usSession: null }), after = await run(account, '2114-06-13', { usSession: null });
+  for (const r of [asked, reused, carried, after]) { await sheetsStep(env, r, []); await all(r, fakeModel()); }
+  expect([await own(asked), await own(reused), await own(carried), await own(after)]).toEqual([['ok', 'ok'], ['reused', 'reused'], ...Array(2).fill(Array(2).fill('reused carried forward: market closed'))]);
 });
 
 test('held names first, then pins in their order, then by market value', async () => {
