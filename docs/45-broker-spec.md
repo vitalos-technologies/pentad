@@ -38,7 +38,7 @@ again in the next round. That Alpaca holds the shares back is for the probe to c
 - **BRK-012** · P5 · If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else; one "not found" straight after a time-out proves nothing, so only a "not found" at least a minute later lets the Owner try again, with the same id.
 - **BRK-013** · P5 · A Day limit buy that is not filled by the close of its session ends as expired; the proposal is closed as "not filled" and graded as a call. Its session is the first to close after it was sent, so one confirmed on a Friday evening or before a holiday waits for the next trading day, and no evening run in between ends it. One that Alpaca still shows as open an hour after that close is cancelled, and the Owner is told if it stays open.
 - **BRK-015** · P5 · A coin limit buy that is not filled is cancelled when the next evening run is due, whether or not that run finishes; the proposal is closed as "not filled" and graded as a call. An order that never reached the broker ends at the same time and frees its name and its cash.
-- **BRK-014** · P5 · Pentad never sends short sales, margin orders, options, or extended-hours orders.
+- **BRK-014** · P5 · Pentad never sends short sales, margin orders, options, or extended-hours orders. It buys only on an account that is set so that it can neither sell short nor borrow. A stop-loss or a sale goes out also when that setting has changed or cannot be read (RSK-021): it only gives back what is held, a share's sale says so to Alpaca (`sell_to_close`), and the Owner is told what changed. No order at all goes out on an account that is blocked or is no paper account.
 
 ## 3. Order life cycle
 

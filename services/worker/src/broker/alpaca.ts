@@ -64,6 +64,16 @@ const kindOf = (code: string, amount: bigint | null): ActivityKind =>
 /** What a broker answers, without what it does. */
 export type BrokerReads = Omit<Broker, 'placeOrder' | 'cancelOrder'>;
 
+/** Before an id goes into an address: an empty one, or one of dots, would make it the address of all orders. */
+export function assertId(brokerOrderId: string): void {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(brokerOrderId)) throw new BrokerError('refused', 'this is no order id of Alpaca');
+}
+function mayTrade(a: Record<string, unknown>): boolean {
+  // The host takes paper keys only. The number is a second witness: Alpaca's paper accounts start with PA.
+  if (!string(a.account_number).startsWith('PA')) throw new BrokerError('refused', NOT_PAPER);
+  return a.status === 'ACTIVE' && a.trading_blocked === false && a.account_blocked === false && a.trade_suspended_by_user === false;
+}
+
 export class AlpacaReads implements BrokerReads {
   readonly #to: Connection;
   constructor(options: AlpacaOptions) { this.#to = connection(options); }
@@ -72,13 +82,17 @@ export class AlpacaReads implements BrokerReads {
     const [account, settings] = await Promise.all([this.#read('/v2/account'), this.#read('/v2/account/configurations')]);
     return read(() => {
       const a = object(account), s = object(settings);
-      // The host takes paper keys only. The number is a second witness: Alpaca's paper accounts start with PA.
-      if (!string(a.account_number).startsWith('PA')) throw new BrokerError('refused', NOT_PAPER);
       return {
-        mode: 'paper', canTrade: a.status === 'ACTIVE' && a.trading_blocked === false && a.account_blocked === false && a.trade_suspended_by_user === false,
+        mode: 'paper', canTrade: mayTrade(a),
         noShorting: s.no_shorting === true, marginMultiplier: units(a.multiplier), cashCents: cents(a.cash), equityCents: cents(a.equity),
       };
     });
+  }
+
+  /** Whether the paper account is blocked, and nothing else: what a sale has to know. How it is set for buying is a question of its own, which may go unanswered. */
+  async isBlocked(): Promise<boolean> {
+    const account = await this.#read('/v2/account');
+    return read(() => !mayTrade(object(account)));
   }
 
   async positions(): Promise<BrokerPosition[]> {
@@ -115,7 +129,7 @@ export class AlpacaReads implements BrokerReads {
   getOrder(clientOrderId: string): Promise<BrokerOrder | null> {
     return this.#order(`/v2/orders:by_client_order_id?client_order_id=${encodeURIComponent(clientOrderId)}`, o => o.clientOrderId === clientOrderId);
   }
-  getOrderById(brokerOrderId: string): Promise<BrokerOrder | null> { return this.#order(`/v2/orders/${encodeURIComponent(brokerOrderId)}`, o => o.brokerOrderId === brokerOrderId); }
+  async getOrderById(brokerOrderId: string): Promise<BrokerOrder | null> { assertId(brokerOrderId); return this.#order(`/v2/orders/${encodeURIComponent(brokerOrderId)}`, o => o.brokerOrderId === brokerOrderId); }
   async #order(path: string, isIt: (o: BrokerOrder) => boolean): Promise<BrokerOrder | null> {
     const { status, body } = await this.#get(path, 'order');
     if (status === 404) return null;

@@ -1,9 +1,9 @@
 // Whether Pentad may talk to Alpaca as its broker, and what the account answers when it is asked (BRK-003, BRK-004).
 import type { Health } from '@pentad/shared/schemas';
-import { ONE } from '@pentad/core/decimal';
 import type { Env } from '../env.ts';
 import { AlpacaReads, KEYS_REFUSED, NOT_PAPER, type AlpacaOptions, type BrokerReads } from './alpaca.ts';
 import { BrokerError } from './broker.ts';
+import { isSafe } from './state.ts';
 
 /**
  * Shut, whatever the settings say. Only a change to this line opens it, in a pull request of its own, once the Owner has said go at the
@@ -31,7 +31,7 @@ export type Check = (env: Env) => Promise<AccountCheck | null>;
 async function standsNow(broker: Pick<BrokerReads, 'account'>): Promise<AccountCheck['stands']> {
   try {
     const a = await broker.account();
-    return !a.canTrade ? 'blocked' : !a.noShorting || a.marginMultiplier !== ONE ? 'not_safe' : 'ok';
+    return !a.canTrade ? 'blocked' : !isSafe(a) ? 'not_safe' : 'ok';
   } catch (error) {
     const said = error instanceof BrokerError ? error.message : null;
     return said === NOT_PAPER ? 'wrong_kind' : said === KEYS_REFUSED ? 'keys_refused' : 'no_answer';

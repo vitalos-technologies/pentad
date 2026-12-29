@@ -9,7 +9,7 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T21:42Z
+updated: 2026-12-29T22:32Z
 prs: https://github.com/vitalos-technologies/pentad/pull/10 https://github.com/vitalos-technologies/pentad/pull/26
 ---
 
@@ -52,3 +52,4 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-29 20:50Z: A share buy confirmed before a weekend or a holiday waits for its own session (pt08)
 - 2026-12-29 21:18Z: Tests for a share buy that waits for days, from the reviews of #192 (pt08)
 - 2026-12-29 21:42Z: Order-placing half of the Alpaca adapter, behind the same lock, up as its own pull request (pt08)
+- 2026-12-29 22:32Z: Reviews of the order-placing half answered (pt08)

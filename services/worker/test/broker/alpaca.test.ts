@@ -12,6 +12,8 @@ const ORDER = {
   id: '61e69015-8549-4bfd-b9e4-000000000001', client_order_id: 'pentad-p1-entry', created_at: '2026-12-29T21:46:00.123456789Z', submitted_at: '2026-12-29T21:46:00.223456789Z', asset_class: 'us_equity', symbol: 'NOVA',
   notional: null, qty: '9.895', filled_qty: '0', filled_avg_price: null, type: 'limit', side: 'buy', time_in_force: 'day', limit_price: '414', stop_price: null, status: 'accepted', extended_hours: false,
 };
+/** Another order's id, in Alpaca's form. */
+const OTHER = '61e69015-8549-4bfd-b9e4-000000000002';
 const NO_ANSWER = { name: 'BrokerError', kind: 'no_answer' }, REFUSED = { name: 'BrokerError', kind: 'refused' };
 
 type Reply = object | Response | Error;
@@ -41,7 +43,7 @@ test('live is refused before anything is asked, and so are missing keys', () => 
   for (const keys of [{ keyId: '', secretKey: 's' }, { keyId: 'k', secretKey: '' }]) expect(() => new AlpacaReads({ setting: 'alpaca', mode: 'paper', ...keys })).toThrow('keys');
 });
 
-const READS: ((b: AlpacaReads) => Promise<unknown>)[] = [b => b.account(), b => b.positions(), b => b.clock(), b => b.asset('NOVA'), b => b.getOrder('x'), b => b.getOrderById('x'), b => b.openOrders(), b => b.activities('2026-12-29T00:00:00Z')];
+const READS: ((b: AlpacaReads) => Promise<unknown>)[] = [b => b.account(), b => b.positions(), b => b.clock(), b => b.asset('NOVA'), b => b.getOrder('x'), b => b.getOrderById(OTHER), b => b.openOrders(), b => b.isBlocked(), b => b.activities('2026-12-29T00:00:00Z')];
 test('with BROKER fake nothing is asked, although the keys are there', async () => {
   const transport = vi.fn(async () => Response.json({})), b = new AlpacaReads({ setting: 'fake', mode: 'paper', keyId: 'k', secretKey: 's', transport });
   for (const call of READS) await expect(call(b)).rejects.toMatchObject(REFUSED);
@@ -50,7 +52,7 @@ test('with BROKER fake nothing is asked, although the keys are there', async () 
 
 test('it can only read: no method for an order, and every request of every method is a GET without a body', async () => {
   const transport = vi.fn<(request: Request) => Promise<Response>>(async () => Response.json({})), b = new AlpacaReads({ setting: 'alpaca', mode: 'paper', keyId: 'k', secretKey: 's', transport });
-  expect(Object.getOwnPropertyNames(AlpacaReads.prototype).sort()).toEqual(['account', 'activities', 'asset', 'clock', 'constructor', 'getOrder', 'getOrderById', 'openOrders', 'positions']);
+  expect(Object.getOwnPropertyNames(AlpacaReads.prototype).sort()).toEqual(['account', 'activities', 'asset', 'clock', 'constructor', 'getOrder', 'getOrderById', 'isBlocked', 'openOrders', 'positions']);
   for (const call of READS) await call(b).catch(() => undefined);
   expect(transport.mock.calls.length).toBeGreaterThanOrEqual(READS.length);
   for (const [q] of transport.mock.calls) expect([q.method, q.body]).toEqual(['GET', null]);
@@ -70,15 +72,15 @@ test('silence in every form is no answer, and a refused key says so for the acco
 
 test('"there is none" is believed only in Alpaca\'s own form: any other 404 is no answer, for an order and for an asset', async () => {
   for (const reply of [new Response('<html>Not Found</html>', { status: 404 }), new Response(null, { status: 404 }), new Response('{"code":404', { status: 404 }), no(404, { code: 40010001, message: 'endpoint not found' }), no(404, { message: 'Not Found' }), no(404, { code: '40410000' }), no(404, [])]) {
-    const { broker } = alpaca({ [BY_ID]: reply, 'GET /v2/orders/x': reply, 'GET /v2/assets/NOVA': reply });
-    for (const ask of [broker.getOrder('pentad-p1-entry'), broker.getOrderById('x'), broker.asset('NOVA')]) await expect(ask).rejects.toMatchObject(NO_ANSWER);
+    const { broker } = alpaca({ [BY_ID]: reply, [`GET /v2/orders/${OTHER}`]: reply, 'GET /v2/assets/NOVA': reply });
+    for (const ask of [broker.getOrder('pentad-p1-entry'), broker.getOrderById(OTHER), broker.asset('NOVA')]) await expect(ask).rejects.toMatchObject(NO_ANSWER);
   }
 });
 
 test('an answer about another order, or without what an order must have, is no answer', async () => {
-  const { broker } = alpaca({ [BY_ID]: ORDER, 'GET /v2/orders/x': ORDER });
+  const { broker } = alpaca({ [BY_ID]: ORDER, [`GET /v2/orders/${OTHER}`]: ORDER });
   await expect(broker.getOrder('pentad-p2-entry')).rejects.toMatchObject(NO_ANSWER);
-  await expect(broker.getOrderById('x')).rejects.toMatchObject(NO_ANSWER);
+  await expect(broker.getOrderById(OTHER)).rejects.toMatchObject(NO_ANSWER);
   for (const odd of [{ qty: null }, { limit_price: null }, { type: 'stop_limit', stop_price: null }, { type: 'stop', stop_price: null }, { status: 'filled' }, { filled_qty: undefined }, { status: 'partially_filled', filled_qty: '4' }]) {
     await expect(alpaca({ [BY_ID]: { ...ORDER, ...odd } }).broker.getOrder('pentad-p1-entry'), JSON.stringify(odd)).rejects.toMatchObject(NO_ANSWER);
   }
@@ -148,16 +150,16 @@ test('every state Alpaca lists', async () => {
 });
 
 test('an order changed at Alpaca has ended and the new one names it; one that a corporate action touched has no successor and stays open', async () => {
-  const stop = { ...ORDER, side: 'sell', type: 'stop', limit_price: null, stop_price: '379.6' }, next = { ...stop, id: 'new', client_order_id: 'made-by-alpaca', stop_price: '100', replaces: ORDER.id };
-  const { broker } = alpaca({ [BY_ID]: [{ ...stop, status: 'replaced', replaced_by: 'new' }, { ...stop, status: 'replaced', replaced_by: null }], 'GET /v2/orders': [[next]] });
+  const stop = { ...ORDER, side: 'sell', type: 'stop', limit_price: null, stop_price: '379.6' }, next = { ...stop, id: OTHER, client_order_id: 'made-by-alpaca', stop_price: '100', replaces: ORDER.id };
+  const { broker } = alpaca({ [BY_ID]: [{ ...stop, status: 'replaced', replaced_by: OTHER }, { ...stop, status: 'replaced', replaced_by: null }], 'GET /v2/orders': [[next]] });
   expect(await broker.getOrder('pentad-p1-entry')).toMatchObject({ status: 'cancelled', reason: REPLACED });
   expect(await broker.getOrder('pentad-p1-entry')).toMatchObject({ status: 'other', reason: null });
   expect(await broker.openOrders()).toMatchObject([{ clientOrderId: 'made-by-alpaca', replaces: ORDER.id, stopPrice: d('100') }]);
   // Read by Alpaca's own id, for one that was changed in its turn.
-  const by = alpaca({ 'GET /v2/orders/new': [next, NONE, no(500)] }).broker;
-  expect(await by.getOrderById('new')).toMatchObject({ replaces: ORDER.id });
-  expect(await by.getOrderById('new')).toBeNull();
-  await expect(by.getOrderById('new')).rejects.toMatchObject(NO_ANSWER);
+  const by = alpaca({ [`GET /v2/orders/${OTHER}`]: [next, NONE, no(500)] }).broker;
+  expect(await by.getOrderById(OTHER)).toMatchObject({ replaces: ORDER.id });
+  expect(await by.getOrderById(OTHER)).toBeNull();
+  await expect(by.getOrderById(OTHER)).rejects.toMatchObject(NO_ANSWER);
 });
 
 test('a list of open orders that fills its page was cut short, and counts as not read', async () => {

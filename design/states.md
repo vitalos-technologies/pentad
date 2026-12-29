@@ -122,6 +122,8 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | cancelled | Order status, history | "Cancelled" |
 | not filled by the close | Order status | "Not filled: the limit was not reached today" |
 | an hour after the close, Alpaca still has a share order open | Notifications | "NOVA order is still open": "Its day is over, but Alpaca has not closed it. Cancel it in Alpaca's own app." |
+| the account may sell short or borrow now | Notifications | "A setting at Alpaca has changed": "The account may sell short or borrow now, so buying waits. Stop-losses and sales go on. Change it back in Alpaca's own app." |
+| Alpaca has blocked the account | Notifications | "Alpaca has blocked the account": "No order goes out, not even a stop-loss. Look in Alpaca's own app." |
 | rejected | Order status | "Rejected by Alpaca" and Alpaca's reason |
 | the broker never got it | Order status, Review order | "Alpaca did not get this order." and "Send it again", which opens Review order to confirm once more |
 | cancel too late | Order status | "Too late: already filled" |

@@ -19,7 +19,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 
 | Route | Screen | Returns |
 | --- | --- | --- |
-| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how the broker's account stands in one word (BRK-003), how each watched thing stands (`docs/70-ops-monitoring.md`), the last look at the whole journal in counts, last night's try at the lock on its files, and how the last ten evenings' runs ended |
+| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how the broker's account stands in one word (BRK-003), how each watched thing stands (`docs/70-ops-monitoring.md`), the last look at the whole journal in counts, last night's try at the lock on its files, how the last ten evenings' runs ended, and what the last seven days took (OPS-041). The scripts that read it print into a public log, so they print named fields and never this last one |
 | `GET /api/today` | 01 | portfolio value and returns, equity series, last run summary, waiting proposals summary, pinned names with signals, price, change, call |
 | `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
@@ -34,6 +34,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/alerts?symbol=` | 11 | alerts for a name |
 | `GET /api/notifications?filter=` | 12 | today and earlier, unread |
 | `GET /api/agents` | 13 | agents, which sources they have, broker state, limits, device state, switch state |
+| `GET /api/universe/waiting` | 13 | the newest list of names that waits for the Owner's word, or null: how many names, who comes in, who goes out with the held first, who was left out and why, whether it can still be used, whether a build is running, builds left today |
 | `GET /api/passkeys` | every screen | passkeys by name and date, whether there has ever been one, what happened to them in the last 7 days, whether there is a recovery code, a reset that is running, and whether any passkey counts after a restore (ADR-018) |
 | `GET /api/runs/latest`, `GET /api/runs/:id` | 14 | run state, counts, timeline, result, next run |
 | `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks |
@@ -54,6 +55,8 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `POST /api/proposals/:id/confirm` | takes the quantity, limit, stop and maximum cost that were on the screen and the passkey's `proof`, and refuses if the figures are not the proposal's (`screen_differs`), if a send would need a fresh proof (`proof_needed`) or if the proof is wrong (401 `proof_wrong`, which is not a sign-out); runs the gate again; sends the order once; says what happened (`outcome`, `message`), the order's id if there is one, and any failed check | RSK-003, BRK-010 |
 | `POST /api/proposals/:id/skip` | records the skip | none |
 | `POST /api/orders/:id/cancel` | asks the broker to cancel; returns the final state | BRK-022 |
+| `POST /api/universe/let-in` | takes the name of the list on the screen and brings it into force. Only the newest list that waits, whole, at most three days old, and made after the list in force; not while a build runs. A run that has begun keeps its own list. The phone is told each time | the sign-in, no passkey: the list is one Pentad built, and every buy still needs the passkey on a screen that names the share. **To be decided again before real money**, or if an order could ever go without a passkey (ADR-019) |
+| `POST /api/universe/build` | builds the list anew, and takes nothing from the request | 3 a London day, a failed one counted; never two at once; not from 15 minutes before the evening run until it has ended, or until 22:15 UK when it hangs |
 | `PUT /api/watchlist` | saves order and members | at most `WATCHLIST_SLOTS`, universe members only |
 | `POST /api/alerts`, `DELETE /api/alerts/:id` | creates or removes a price alert | none |
 | `POST /api/reminders/:id`, `DELETE /api/reminders/:id` | sets or clears the reminder for a calendar event, by the event's id | none |

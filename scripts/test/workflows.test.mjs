@@ -116,7 +116,7 @@ test('every job that reads a key is in the environment only the default branch m
   }
 });
 test('the model key: only where it is copied to the Worker and in the one step that asks the models, by hand and on main', () => {
-  assert.deepEqual(flows.filter(([, text]) => code(text).includes('ANTHROPIC')).map(([f]) => f), ['agents-live.yml', 'provision.yml']);
+  assert.deepEqual(flows.filter(([, text]) => code(text).includes('ANTHROPIC')).map(([f]) => f), ['agents-live.yml', 'check-key.yml', 'provision.yml']); // check-key: held to the same in check_key.test.mjs
   const live = flow('agents-live.yml'), keyed = live.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s));
   assert.match(live, /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions:\n {2}contents: read\nconcurrency:\n {2}group: agents-live\n {2}cancel-in-progress: false\n/m);
   assert.match(live, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);

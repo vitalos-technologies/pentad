@@ -9,6 +9,7 @@ import { deskFor } from '../broker/desk.ts';
 import type { Desk } from '../broker/state.ts';
 import type { Env } from '../env.ts';
 import { gradeStep } from '../pipeline/grading.ts';
+import { STEPS } from '../pipeline/spend.ts';
 import { weekEndBefore, writeWeekly } from '../pipeline/weekly.ts';
 import { technicalsStep } from '../pipeline/technicals.ts';
 import { AlpacaAssets, AlpacaPrices } from '../providers/alpaca.ts';
@@ -42,6 +43,21 @@ const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) =
   (step as unknown as { do(n: string, c: WorkflowStepConfig, w: (ctx: WorkflowStepContext) => Promise<T>): Promise<T> }).do(name, CONFIG, ctx => work(ctx.attempt));
 
 /**
+ * Does the work of one Workflow and then writes down how many steps it had (OPS-041), sleeps too and tries not. A Workflow that is taken up
+ * again asks for the same steps in the same order, so the count comes out the same. Writing it is the last step; if that fails, only the count is lost.
+ */
+async function counted<T>(env: Pick<Env, 'DB'>, step: WorkflowStep, id: string, work: (steps: Steps) => Promise<T>): Promise<T> {
+  let n = 0;
+  const inStep = doIn(step), at = (): string => new Date().toISOString();
+  try {
+    return await work({ do: (name, w) => { n++; return inStep(name, w); }, sleep: (name, ms) => { n++; return step.sleep(name, ms); } });
+  } finally {
+    const items = n + 1;
+    await inStep('count of steps', () => recordJob(env.DB, { id: `${id}:steps`, runId: id, step: STEPS, startedAt: at(), finishedAt: at(), ok: true, items, dropped: 0, costMicroUsd: 0, note: null })).catch((error: unknown) => { logError('steps', error); });
+  }
+}
+
+/**
  * The steps that think, in the agreed order:
  *   technicals · sheets · research, 10 names a step · candidates · manager · loss_check · publish (these four once deskFor gives a desk; before that production makes dry runs, run/dry-run.ts) · grading
  * Before `positions` comes part_filled_buys.
@@ -59,8 +75,11 @@ const sealIn = ({ DB, RAW }: Env, date: string, now: string): ReturnType<typeof 
 }, date, now);
 
 export class DailyRun extends WorkflowEntrypoint<Env, Day> {
-  override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
-    const steps: Steps = { do: doIn(step), sleep: (name, ms) => step.sleep(name, ms) };
+  override run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
+    return counted(this.env, step, event.instanceId, steps => this.evening(event, steps));
+  }
+
+  private async evening(event: Readonly<WorkflowEvent<Day>>, steps: Steps): Promise<unknown> {
     const desk = deskFor(this.env);
     const { londonDate } = event.payload, done = await dailyRun({ env: this.env, steps, londonDate, ...(desk && { positions: () => heldAt(desk) }), thinking: thinkingSteps(this.env, desk), promptVersion: PROMPT_VERSION, seal: (date, now) => sealIn(this.env, date, now) });
     // A weekly report that could not be written on Saturday is written now (SCR-020). It is no part of the run and changes nothing of how that ended.
@@ -71,13 +90,17 @@ export class DailyRun extends WorkflowEntrypoint<Env, Day> {
 
 /** `letIn` is the name of a list that waits, given by hand and never by the cron: docs/80-runbook.md (ADR-019). Then nothing is built. */
 export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: string }> {
-  override async run(event: Readonly<WorkflowEvent<Day & { letIn?: string }>>, step: WorkflowStep): Promise<unknown> {
+  override run(event: Readonly<WorkflowEvent<Day & { letIn?: string }>>, step: WorkflowStep): Promise<unknown> {
+    return counted(this.env, step, event.instanceId, steps => this.build(event, steps));
+  }
+
+  private async build(event: Readonly<WorkflowEvent<Day & { letIn?: string }>>, steps: Steps): Promise<unknown> {
     const { londonDate, letIn: name } = event.payload;
     // Each build has a row and a notice of its own, also the second one of a day.
-    const plain = doIn(step), id = event.instanceId;
+    const id = event.instanceId;
     const made: ProviderClient[] = [];
     /** Every call a step gave up on is on record, also when the step then failed (DAT-004). */
-    const inStep = <T>(name: string, work: () => Promise<T>): Promise<T> => plain(name, async () => {
+    const inStep = <T>(name: string, work: () => Promise<T>): Promise<T> => steps.do(name, async () => {
       const before = made.length;
       try { return await work(); } finally { await recordDrops(this.env.DB, id, name, made.slice(before).flatMap(c => c.drops), at()); }
     });
@@ -94,7 +117,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: strin
     /** The Owner hears of it in the app: a public issue is not the place (ADR-013). */
     const tell = async (why: string): Promise<void> => notify(this.env.DB, {
       accountId: await ensureAccount(this.env), kind: 'universe_refused', category: 'research', title: 'The list of names was not renewed',
-      body: `The monthly rebuild ${why}. Pentad goes on with the list it has.`, link: '/agents', dedupeKey: id,
+      body: `Building a new list ${why}. Pentad goes on with the list it has.`, link: '/agents', dedupeKey: id,
     }, at());
     if (name !== undefined) {
       const done = await inStep('let in', async () => letIn({ db: this.env.DB, bucket: this.env.RAW, name, londonDate, now: startedAt, accountId: await ensureAccount(this.env) }));
@@ -135,7 +158,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: strin
 /** By hand: `wrangler workflows trigger pentad-preview-replay --id replay-<today's date in London>`. */
 export class Replay extends WorkflowEntrypoint<Env> {
   override run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<Replayed> {
-    return replayRun({ env: this.env, steps: { do: doIn(step) }, id: event.instanceId, now: () => Date.now(), client: () => new ProviderClient(this.env) });
+    return counted(this.env, step, event.instanceId, steps => replayRun({ env: this.env, steps, id: event.instanceId, now: () => Date.now(), client: () => new ProviderClient(this.env) }));
   }
 }
 
@@ -153,9 +176,13 @@ async function checkWeekly(env: Env, londonDate: string, key: string): Promise<v
 
 /** Every day, on sample data too: the Owner's pins, passkeys and settings are real either way. */
 export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
-  override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
+  override run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
+    return counted(this.env, step, event.instanceId, steps => this.export(event, steps));
+  }
+
+  private async export(event: Readonly<WorkflowEvent<Day>>, steps: Steps): Promise<unknown> {
     // By the timer `export-<day>`. One started by hand after it failed has an id of its own, so that its result counts too.
-    const { londonDate } = event.payload, inStep = doIn(step), id = event.instanceId;
+    const { londonDate } = event.payload, inStep = <T>(name: string, work: () => Promise<T>): Promise<T> => steps.do(name, work), id = event.instanceId;
     const startedAt = await inStep('start', () => Promise.resolve(new Date().toISOString()));
     const write = (ok: boolean, items: number, note: string): Promise<void> =>
       recordJob(this.env.DB, { id, runId: id, step: 'export', startedAt, finishedAt: new Date().toISOString(), ok, items, dropped: 0, costMicroUsd: 0, note });
@@ -172,7 +199,7 @@ export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
 }
 
 export type Started = 'started' | 'exists' | 'not now' | 'off';
-async function startOnce(workflow: Workflow<Day>, id: string, londonDate: string): Promise<Started> {
+export async function startOnce(workflow: Workflow<Day>, id: string, londonDate: string): Promise<Started> {
   try {
     await workflow.create({ id, params: { londonDate } });
     return 'started';

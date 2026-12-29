@@ -46,6 +46,9 @@ test('the evening run goes to its end in the real runtime, degraded, with a row 
   expect([jobs.has('events'), results.some(r => r.note?.includes('finnhub'))]).toEqual([false, false]); // switched off by choice
   expect(jobs.get('technicals')).toMatchObject({ ok: 1 });
   expect(jobs.get('grading')).toMatchObject({ ok: 1 });
+  // OPS-041: how many steps it had, itself among them: at least one for each row of a step that went well, and two more to begin.
+  const steps = await DB.prepare("SELECT items FROM job_runs WHERE step = 'workflow steps' AND run_id = ?").bind(`daily-${TODAY}`).first<number>('items');
+  expect(steps).toBeGreaterThan(new Set(results.filter(r => r.ok).map(r => r.step)).size + 2);
   expect(results.slice(-3).map(r => r.step)).toEqual(['grading', 'waiting for prices', 'journal']); // the second is written with the run's end
   expect(jobs.get('journal')).toMatchObject({ ok: 1 });
   // The other runs of today in this file share the day's one manifest.
@@ -96,7 +99,7 @@ test('a universe that cannot be built leaves the one in force and says so', asyn
   expect(await DB.prepare('SELECT ok, note FROM job_runs WHERE id = ?').bind(`universe-${TODAY}`).first()).toEqual({ ok: 0, note: 'could not be built (Error); the one in force stays' });
   expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL').first('n')).toBe(1);
   expect((await DB.prepare("SELECT step, ok, dropped, note FROM job_runs WHERE run_id = ? AND step LIKE '%dropped'").bind(`universe-${TODAY}`).all()).results).toEqual([{ step: 'universe assets: dropped', ok: 0, dropped: 1, note: 'alpaca.assets no_key' }]);
-  expect((await DB.prepare("SELECT account_id, title, body FROM notifications WHERE kind = 'universe_refused'").all()).results).toEqual([{ account_id: account(), title: 'The list of names was not renewed', body: 'The monthly rebuild could not be finished. Pentad goes on with the list it has.' }]);
+  expect((await DB.prepare("SELECT account_id, title, body FROM notifications WHERE kind = 'universe_refused'").all()).results).toEqual([{ account_id: account(), title: 'The list of names was not renewed', body: 'Building a new list could not be finished. Pentad goes on with the list it has.' }]);
 });
 
 test('a renewed list says who changed country; one that would replace too many names is stopped, and the Owner is told why', async () => {
@@ -140,7 +143,7 @@ test('a renewed list says who changed country; one that would replace too many n
     expect(await build('renewed-1', yesterday)).toEqual({ outcome: 'refused' });
     const refused = await row('renewed-1') as { ok: number; note: string }, why = /^refused: (it would replace \d+% of the names, because they are ranked in another way now); the one in force stays; it waits as (\S+); \d+ of 34 coins had a usual day$/.exec(refused.note)?.slice(1);
     expect([refused.ok, why]).toEqual([0, [expect.any(String), expect.any(String)]]);
-    expect((await DB.prepare("SELECT body FROM notifications WHERE kind = 'universe_refused' AND account_id = ?").bind(account()).all()).results).toEqual([{ body: `The monthly rebuild was stopped: ${why![0]!}. The new list waits as ${why![1]!}. Pentad goes on with the list it has.` }]);
+    expect((await DB.prepare("SELECT body FROM notifications WHERE kind = 'universe_refused' AND account_id = ?").bind(account()).all()).results).toEqual([{ body: `Building a new list was stopped: ${why![0]!}. The new list waits as ${why![1]!}. Pentad goes on with the list it has.` }]);
     expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL AND universe_version = ?').bind('v1').first('n')).toBe(150);
     // The change of the ranking is let through by hand, and by nothing else.
     expect(await build('renewed-2', yesterday, why![1])).toEqual({ outcome: 'saved' });

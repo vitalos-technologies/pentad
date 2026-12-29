@@ -39,13 +39,14 @@ beforeEach(() => { logged = []; vi.restoreAllMocks(); vi.spyOn(console, 'warn').
 test('live, missing keys, and BROKER fake: nothing is sent', async () => {
   expect(() => new AlpacaBroker({ setting: 'alpaca', mode: 'live', keyId: 'k', secretKey: 's' })).toThrow('live trading is locked');
   const transport = vi.fn(async () => Response.json({})), b = new AlpacaBroker({ setting: 'fake', mode: 'paper', keyId: 'k', secretKey: 's', transport });
-  for (const call of [b.placeOrder(ENTRY), b.cancelOrder('x'), b.account()]) await expect(call).rejects.toMatchObject(REFUSED);
+  for (const call of [b.cancelOrder(ORDER.id), b.account()]) await expect(call).rejects.toMatchObject(REFUSED);
+  await expect(b.placeOrder(ENTRY)).rejects.toMatchObject(NO_ANSWER);
   expect(transport).not.toHaveBeenCalled();
 });
 
 test('an order and a cancel go to the paper host, with the keys in the headers only, and follow no redirect', async () => {
-  const { broker, sent } = alpaca({ 'POST /v2/orders': ORDER, 'DELETE /v2/orders/a%2Fb': new Response(null, { status: 204 }) });
-  await broker.placeOrder(ENTRY); await broker.cancelOrder('a/b');
+  const { broker, sent } = alpaca({ 'POST /v2/orders': ORDER, [`DELETE /v2/orders/${ORDER.id}`]: new Response(null, { status: 204 }) });
+  await broker.placeOrder(ENTRY); await broker.cancelOrder(ORDER.id);
   expect(sent.map(s => s.method).sort()).toEqual(['DELETE', 'GET', 'GET', 'POST']);
   for (const { request } of sent) {
     expect([new URL(request.url).host, request.redirect, request.headers.get('apca-api-key-id'), request.headers.get('apca-api-secret-key')]).toEqual(['paper-api.alpaca.markets', 'manual', 'the-key-id', 'the-secret']);
@@ -81,7 +82,7 @@ test('nothing is sent when the order costs more than its maximum, or the account
     [{ 'GET /v2/account': { ...ACCOUNT, trading_blocked: true } }, ENTRY], [{ 'GET /v2/account': { ...ACCOUNT, account_number: 'X1' } }, ENTRY],
   ] as [Record<string, Reply>, OrderRequest][]) {
     const { broker, sent } = alpaca(replies);
-    await expect(broker.placeOrder(order)).rejects.toMatchObject(REFUSED);
+    await expect(broker.placeOrder(order)).rejects.toMatchObject(order === ENTRY ? NO_ANSWER : REFUSED); // what the account does not pass is no refusal of Alpaca's
     expect(sent.some(s => s.method === 'POST')).toBe(false);
   }
   // The account could not be read: nothing was sent, but it may be tried again, so it is not a refusal.
@@ -91,12 +92,42 @@ test('nothing is sent when the order costs more than its maximum, or the account
   expect(sent.filter(s => s.method === 'POST')).toHaveLength(1);
 });
 
+test('RSK-021: a stop-loss and a sale go out on an account that may short or borrow, or whose settings cannot be read; not on one that is blocked or no paper account', async () => {
+  const STOP: OrderRequest = { clientOrderId: 'pentad-p1-stop-1', symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), purpose: 'stop', stopPrice: d('379.6') }, EXIT: OrderRequest = { clientOrderId: 'pentad-p2-exit', symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), purpose: 'exit' };
+  const taken = { ...ORDER, side: 'sell', limit_price: null }, answers = new Map<OrderRequest, object>([[STOP, { ...taken, client_order_id: STOP.clientOrderId, type: 'stop', stop_price: '379.6' }], [EXIT, { ...taken, client_order_id: EXIT.clientOrderId, type: 'market' }]]);
+  for (const [order, answer] of answers) {
+    for (const odd of [{ 'GET /v2/account/configurations': { ...SETTINGS, no_shorting: false } }, { 'GET /v2/account/configurations': no(500) }, { 'GET /v2/account': { ...ACCOUNT, multiplier: '2' } }] as Record<string, Reply>[]) {
+      const { broker, sent } = alpaca({ ...odd, 'POST /v2/orders': answer });
+      await expect(broker.placeOrder(ENTRY)).rejects.toBeDefined(); // a buy waits, and does not stand in the way of a sale
+      expect(await broker.placeOrder(order), order.purpose).toMatchObject({ side: 'sell' });
+      await expect(broker.placeOrder(ENTRY)).rejects.toBeDefined(); // nor does the sale open the way for a buy
+      expect(sent.filter(s => s.method === 'POST')).toHaveLength(1);
+    }
+    for (const bad of [{ ...ACCOUNT, trading_blocked: true }, { ...ACCOUNT, account_number: 'X1' }, no(401), no(500)]) {
+      const { broker, sent } = alpaca({ 'GET /v2/account': bad, 'POST /v2/orders': answer });
+      await expect(broker.placeOrder(order)).rejects.toBeDefined();
+      expect(sent.some(s => s.method === 'POST')).toBe(false);
+    }
+  }
+});
+
+test('an id goes into an address only in Alpaca\'s own form: anything else could be the address of all orders', async () => {
+  for (const id of ['', '.', '..', '../orders', ' ', `${ORDER.id}/..`, `${ORDER.id}\n`, 'x']) {
+    const { broker, sent } = alpaca();
+    await expect(broker.cancelOrder(id), JSON.stringify(id)).rejects.toMatchObject(REFUSED);
+    await expect(broker.getOrderById(id), JSON.stringify(id)).rejects.toMatchObject(REFUSED);
+    expect(sent).toEqual([]);
+  }
+});
+
 test('a refusal: the first order when the id was used already, no when there is none, not known when that cannot be read', async () => {
   const again = alpaca({ 'POST /v2/orders': no(422, { code: 40010001, message: 'client_order_id must be unique' }), [BY_ID]: { ...ORDER, status: 'filled', filled_qty: '9.895', filled_avg_price: '412.6' } });
   expect(await again.broker.placeOrder(ENTRY)).toMatchObject({ brokerOrderId: ORDER.id, status: 'filled', avgFillPrice: d('412.6') });
   expect(again.sent.at(-1)).toMatchObject({ query: { client_order_id: 'pentad-p1-entry' } });
 
   await expect(alpaca({ 'POST /v2/orders': no(403), [BY_ID]: NONE }).broker.placeOrder(ENTRY)).rejects.toMatchObject({ ...REFUSED, message: 'Alpaca refused (403, 40310000)' });
+  // The id is used, and there is no such order: one of the two is not so.
+  await expect(alpaca({ 'POST /v2/orders': no(422, { code: 40010001, message: 'client_order_id must be unique' }), [BY_ID]: NONE }).broker.placeOrder(ENTRY)).rejects.toMatchObject(NO_ANSWER);
   // A 404 that is not Alpaca's own does not make the refusal sure.
   await expect(alpaca({ 'POST /v2/orders': no(403), [BY_ID]: new Response('<html>', { status: 404 }) }).broker.placeOrder(ENTRY)).rejects.toMatchObject(NO_ANSWER);
   await expect(alpaca({ 'POST /v2/orders': no(403), [BY_ID]: no(500) }).broker.placeOrder(ENTRY)).rejects.toMatchObject(NO_ANSWER);
@@ -107,7 +138,8 @@ test('a refusal: the first order when the id was used already, no when there is 
 
 test('silence in every form is never a no, and nothing is sent twice from here', async () => {
   for (const reply of [new Error('the line dropped'), no(500), no(503), no(429), no(408), new Response(null, { status: 302, headers: { location: 'https://example.invalid/' } }), new Response('<html>'), new Response('{"id":'), Response.json({ id: 1 })]) {
-    const { broker, sent } = alpaca({ 'POST /v2/orders': reply });
+    // Not even when a look for the order would find none: it may still be on its way.
+    const { broker, sent } = alpaca({ 'POST /v2/orders': reply, [BY_ID]: NONE });
     await expect(broker.placeOrder(ENTRY)).rejects.toMatchObject(NO_ANSWER);
     expect(sent.filter(s => s.method === 'POST')).toHaveLength(1);
   }
@@ -117,7 +149,7 @@ test('silence in every form is never a no, and nothing is sent twice from here',
 });
 
 test('a cancel: taken, no longer possible, and no answer', async () => {
-  const cancel = (reply: Reply): Promise<void> => alpaca({ 'DELETE /v2/orders/o1': reply }).broker.cancelOrder('o1');
+  const cancel = (reply: Reply): Promise<void> => alpaca({ [`DELETE /v2/orders/${ORDER.id}`]: reply }).broker.cancelOrder(ORDER.id);
   await expect(cancel(new Response(null, { status: 204 }))).resolves.toBeUndefined();
   await expect(cancel(no(422))).rejects.toMatchObject(REFUSED);
   await expect(cancel(no(504))).rejects.toMatchObject(NO_ANSWER);
