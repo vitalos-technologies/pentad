@@ -14,7 +14,16 @@ const bpsBetween = (from: bigint, to: bigint): number => Math.round((Number(to -
 interface Row { symbol: string; name: string; grp: 'us' | 'global' | 'crypto'; sector: string | null; call: 'buy' | 'hold' | 'sell' | null; pinned: number; held: number }
 interface Line { days: string[]; closes: bigint[]; /** The last day is the market's last and the first is where the period starts. */ whole: boolean }
 
-/** Null while there is no universe or no price. */
+function grouped<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) { const key = keyOf(item), group = groups.get(key); if (group) group.push(item); else groups.set(key, [item]); }
+  return groups;
+}
+
+/**
+ * Null while there is no universe or no price. A name with no close at all is left out: there is no figure to show for it.
+ * One without the period's first or last day shows what it has and is never among the movers.
+ */
 export async function discoverAsOf(db: D1Database, accountId: string, period: Period, now: string): Promise<Pick<Discover, 'as_of' | 'sectors' | 'names' | 'movers'> | null> {
   const { results: rows } = await db.prepare(
     `SELECT u.symbol, u.name, u.grp, u.sector,
@@ -28,7 +37,7 @@ export async function discoverAsOf(db: D1Database, accountId: string, period: Pe
   const bars = (await barsAsOf(db, rows.map(r => r.symbol), daysBefore(today, BACK[period] + 10), today, now)).filter(b => b.fetchedAt >= finalAt(b));
   if (!bars.length) return null;
 
-  const own = Map.groupBy(bars, b => b.symbol);
+  const own = grouped(bars, b => b.symbol);
   const spans = { shares: span(bars.filter(b => !b.symbol.includes('/')), period), coins: span(bars.filter(b => b.symbol.includes('/')), period) };
   const lines = new Map<string, Line>();
   const names = rows.flatMap((r): DiscoverName[] => {
@@ -50,7 +59,6 @@ export async function discoverAsOf(db: D1Database, accountId: string, period: Pe
   return {
     as_of: bars.reduce((last, b) => (b.fetchedAt > last ? b.fetchedAt : last), ''),
     sectors: sectorsOf(names, lines, spans.shares), names,
-    // A name with a day missing at either end has not moved over this period, but over another.
     movers: names.filter(n => lines.get(n.symbol)!.whole && n.change_bps !== 0).sort((a, b) => Math.abs(b.change_bps) - Math.abs(a.change_bps) || (a.symbol < b.symbol ? -1 : 1)).slice(0, MOVERS).map(n => n.symbol),
   };
 }
@@ -60,13 +68,13 @@ function span(bars: readonly StoredBar[], period: Period): string[] {
   const days = [...new Set(bars.map(b => b.sessionDate))].sort();
   if (period === 'today') return days.slice(-2);
   const start = days.length ? daysBefore(days.at(-1)!, BACK[period]) : '';
-  return days.slice(Math.max(0, days.findLastIndex(d => d <= start)));
+  return days.slice(Math.max(0, days.filter(d => d <= start).length - 1));
 }
 
 /** Every share of a sector weighs the same. The line starts at 100. Only shares with every day count, so none jumps in or out. */
 function sectorsOf(names: readonly DiscoverName[], lines: ReadonlyMap<string, Line>, days: readonly string[]): Discover['sectors'] {
   const whole = names.filter(n => n.group === 'us' && n.sector !== null && lines.get(n.symbol)!.whole && lines.get(n.symbol)!.days.length === days.length);
-  return [...Map.groupBy(whole, n => n.sector!)].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, members]) => {
+  return [...grouped(whole, n => n.sector!)].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, members]) => {
     const index = days.map((_, k) => members.reduce((sum, n) => { const { closes } = lines.get(n.symbol)!; return sum + (closes[k]! * 100n * ONE) / closes[0]!; }, 0n) / BigInt(members.length));
     return { name, change_bps: bpsBetween(index[0]!, index.at(-1)!), trend: index.map(formatDecimal) };
   });
