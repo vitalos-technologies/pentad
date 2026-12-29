@@ -27,7 +27,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const cf = client();
   const host = await hostFor(cf, names.worker);
   const token = (await cf.list('access/service_tokens')).find(t => t.name === names.healthToken);
-  if (!token) throw new Stop(`there is no service token called ${names.healthToken}. Run the provision workflow first.`);
+  if (!token) throw new Stop(`waiting: there is no service token called ${names.healthToken}. Run the provision workflow first.`);
   // A token lasts a year from its last refresh, and a new secret does not extend that.
   await cf.request('POST', `access/service_tokens/${token.id}/refresh`, {});
   const { client_id: id, client_secret: secret } = await cf.request('POST', `access/service_tokens/${token.id}/rotate`, {});

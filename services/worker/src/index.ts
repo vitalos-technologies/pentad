@@ -1,8 +1,9 @@
 // Pentad's Worker: the sign-in check, the API and the app's files (docs/20-architecture.md, docs/47-api.md).
 import { Hono } from 'hono';
 import { callerOf } from './access.ts';
-import { configProblems, type App } from './env.ts';
+import { configProblems, type App, type Env } from './env.ts';
 import { idempotent, stopsTrading } from './idempotency.ts';
+import { deskFor } from './broker/desk.ts';
 import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
 import { demoChanges } from './routes/demo-changes.ts';
@@ -12,9 +13,11 @@ import { menu } from './routes/menu.ts';
 import { exportOrders, order, orders } from './routes/orders.ts';
 import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
+import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
 import { calendar, news, notifications, run, scorecard } from './routes/reports.ts';
 import { today } from './routes/today.ts';
+import { onSchedule } from './run/workflow.ts';
 
 /** SEC-007: this site only. No inline script or style, nothing from anywhere else, and nobody may frame it. */
 const HEADERS = {
@@ -54,6 +57,7 @@ app.use('*', async (c, next) => {
 });
 app.use('/api/*', idempotent);
 app.get('/api/today', today);
+app.route('/api/proposals', proposalChanges(deskFor));
 app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio);
 app.get('/api/positions/:symbol', position);
@@ -94,4 +98,11 @@ app.onError((error, c) => {
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
-export default app;
+export { BuildUniverse, DailyRun } from './run/workflow.ts';
+
+export default {
+  fetch: app.fetch,
+  async scheduled(event, env) {
+    await onSchedule(event.cron, event.scheduledTime, env);
+  },
+} satisfies ExportedHandler<Env>;

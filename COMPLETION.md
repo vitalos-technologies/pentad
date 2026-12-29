@@ -61,7 +61,7 @@ block the list.
 - [ ] DAT-006 Provider keys are Worker secrets (`docs/40-data-spec.md`)
 - [ ] DAT-007 Every parsed value is validated (type, range, unit, date) before storage (`docs/40-data-spec.md`)
 - [ ] DAT-010 Daily bars for all stock members are fetched with the multi-symbol bars endpoint, adjusted for splits and dividends... (`docs/40-data-spec.md`)
-- [ ] DAT-011 The price step asks for the consolidated feed with an end time 16 minutes in the past (`docs/40-data-spec.md`)
+- [ ] DAT-011 The price step asks for the consolidated feed with an end time 16 minutes in the past, and not before 20 minutes af... (`docs/40-data-spec.md`)
 - [ ] DAT-012 Coin bars come from the crypto bars endpoint by UTC day (`docs/40-data-spec.md`)
 - [ ] DAT-013 On a split, dividend or symbol change (corporate actions endpoint), the name's whole history is refetched and store... (`docs/40-data-spec.md`)
 - [ ] DAT-015 The market calendar and clock decide session dates, the next open ("Next US session · 14:30 UK") and whether today... (`docs/40-data-spec.md`)
@@ -173,7 +173,7 @@ block the list.
 - [ ] SCR-012 Grades are journal rows (`docs/34-journal-and-scorecard.md`)
 - [ ] TST-004 The numbers in the mockup are tests (`docs/95-testing-strategy.md`)
 
-## Phase 5: Alpaca paper pipeline (46)
+## Phase 5: Alpaca paper pipeline (48)
 
 - [ ] API-005 Changing routes are rate limited (10 a minute) and logged to `owner_actions` (`docs/47-api.md`)
 - [ ] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`)
@@ -189,7 +189,7 @@ block the list.
 - [ ] BRK-002 A `FakeBroker` implements the same interface with deterministic fills from recorded prices (`docs/45-broker-spec.md`)
 - [ ] BRK-003 At start-up and on `/api/health` the adapter confirms the account is the kind `TRADING_MODE` says (paper or live) a... (`docs/45-broker-spec.md`)
 - [ ] BRK-004 The Agents screen's "Connected" comes from a real account call no older than 5 minutes (`docs/45-broker-spec.md`)
-- [ ] BRK-010 Every order carries a `client_order_id` derived from the proposal id and the attempt kind (`docs/45-broker-spec.md`)
+- [ ] BRK-010 Every order carries a `client_order_id` derived from the proposal id and the purpose, with no attempt number (`docs/45-broker-spec.md`)
 - [ ] BRK-011 An order is sent only by the confirm action after the second gate pass (`docs/33-risk-gate.md`) (`docs/45-broker-spec.md`)
 - [ ] BRK-012 If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else (`docs/45-broker-spec.md`)
 - [ ] BRK-013 A Day limit buy that is not filled by the close ends as expired (`docs/45-broker-spec.md`)
@@ -211,7 +211,7 @@ block the list.
 - [ ] RSK-020 Turning the switch on (`docs/33-risk-gate.md`)
 - [ ] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`)
 - [ ] RSK-022 The switch turns itself on when (`docs/33-risk-gate.md`)
-- [ ] RSK-023 Only the Owner can turn the switch off, from the Agents screen, and the journal records it (`docs/33-risk-gate.md`)
+- [ ] RSK-023 Only the Owner can turn the switch off, from the Agents screen and with a passkey proof made for the stop it ends (... (`docs/33-risk-gate.md`)
 - [ ] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`)
 - [ ] RSK-030 Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute... (`docs/33-risk-gate.md`)
 - [ ] RSK-031 Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session (`docs/33-risk-gate.md`)
@@ -219,7 +219,9 @@ block the list.
 - [ ] RSK-033 After a share split or a symbol change, the resting stop is cancelled and re-placed at the adjusted price and quant... (`docs/33-risk-gate.md`)
 - [ ] SEC-004 Alpaca keys used in preview and production until Phase 10 are paper keys (`docs/85-security.md`)
 - [ ] SEC-005 The only code path that can place an entry order is `confirm`, after two gate passes and an idempotency check (`docs/85-security.md`)
-- [ ] SEC-010 Changing routes are idempotent, rate limited and require a fresh Access session no older than 24 hours (`docs/85-security.md`)
+- [ ] SEC-010 Changing routes are idempotent and rate limited (`docs/85-security.md`)
+- [ ] SEC-014 No order from a proposal, to buy or to sell, is sent without a passkey proof made for that one order (the stops tha... (`docs/85-security.md`)
+- [ ] SEC-015 A passkey is added only with a proof from an existing one, except the very first, and after a reset that the Owner... (`docs/85-security.md`)
 - [ ] TST-005 Money paths have property tests (`docs/95-testing-strategy.md`)
 
 ## Phase 6: The app (35)
@@ -323,4 +325,4 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 283 requirements.
+Total: 285 requirements.
