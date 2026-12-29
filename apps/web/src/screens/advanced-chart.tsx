@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Bars as Data, ChartRange } from '@pentad/shared/schemas';
 import { plainPct, price } from '@pentad/core/format';
 import { useApi } from '../api.ts';
@@ -8,7 +8,7 @@ import { AgentIcon, Logo, Pick, RANGES, RangeTabs } from '../components/parts.ts
 import { LastPrice } from '../components/last-price.tsx';
 import { ModePill } from '../components/shell.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
-import { Link } from '../router.tsx';
+import { Link, entry } from '../router.tsx';
 import { apiPath, assetPath } from '../routes.ts';
 
 const HEIGHT = 213;
@@ -38,26 +38,39 @@ const Trend = ({ trend }: { trend: Data['trend'] }) => (
   </div>
 );
 
+/** The full view is a step of its own in the history, so the phone's back closes it and stays on the chart. */
+function useFull(): [full: boolean, open: () => void, close: () => void] {
+  const [full, setFull] = useState(() => entry().full === true);
+  useEffect(() => {
+    const look = (): void => setFull(entry().full === true);
+    window.addEventListener('popstate', look);
+    return () => window.removeEventListener('popstate', look);
+  }, []);
+  return [full, () => { window.history.pushState({ ...entry(), full: true }, ''); setFull(true); }, () => { setFull(false); window.history.back(); }];
+}
+/** The room that a notch and a home bar take (base.css). */
+const safe = (): number => ['--safe-top', '--safe-bottom'].reduce((sum, side) => sum + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue(side)) || 0), 0);
+
 const Ready = ({ data }: { data: Data }) => {
   const [range, show] = useState<ChartRange>(FIRST);
   const [shown, setShown] = useState<Shown>({ type: 'candles', average: true, volume: true });
   const [each, setEach] = useState<keyof typeof EACH>('1D');
   const [menu, open] = useState(false);
-  const [full, setFull] = useState(false);
+  const [full, fill, close] = useFull();
   const [drawing, setDrawing] = useState(false);
   const [drawn, draw] = useState<number | null>(null);
   const { symbol } = data;
-  const view: View = { shown, each, drawn, height: full ? Math.max(HEIGHT, Math.min(620, window.innerHeight - 190)) : HEIGHT, onDraw: drawing ? p => { draw(p); setDrawing(false); } : undefined };
+  const view: View = { shown, each, drawn, height: full ? Math.max(HEIGHT, Math.min(620, window.innerHeight - 190 - safe())) : HEIGHT, onDraw: drawing ? p => { draw(p); setDrawing(false); } : undefined };
   return (
     <>
       <div className="ident chart-ident">
         <Link className="ident-link" to={assetPath(symbol)}><Logo symbol={symbol} mark={data.logo} size={24} /><span className="ident-name">{data.name}</span></Link>
         <Link className="hit" to={assetPath(symbol, '/alert')} aria-label="Set price alert"><Icon name="bell" size={22} /></Link>
-        <button type="button" className="hit" aria-label="Full screen" onClick={() => setFull(true)}><Icon name="maximize" /></button>
+        <button type="button" className="hit" aria-label="Full screen" onClick={fill}><Icon name="maximize" /></button>
       </div>
       <LastPrice quote={data} look="xs" tight />
       <div className={`card chartcard wide ${full ? 'full' : ''}`}>
-        {full && <div className="full-top"><b>{data.price === null ? symbol : `${symbol} ${price(data.price)}`}</b><ModePill mode={data.mode} /><button type="button" className="btn outline" onClick={() => setFull(false)}>Close</button></div>}
+        {full && <div className="full-top"><b>{data.price === null ? symbol : `${symbol} ${price(data.price)}`}</b><ModePill mode={data.mode} /><button type="button" className="btn outline" onClick={close}>Close</button></div>}
         <div className="toolbar">
           <Pick label="Each candle" options={EACH} value={each} onChange={setEach} /><i />
           <button type="button" className="hit" aria-label={shown.type === 'candles' ? 'Show a line' : 'Show candles'} onClick={() => setShown({ ...shown, type: shown.type === 'candles' ? 'line' : 'candles' })}><Icon name={shown.type === 'candles' ? 'chart-candlestick' : 'trending-up'} /></button><i />
