@@ -55,6 +55,16 @@ test('every job that reads a key is in the environment only the default branch m
     if (/secrets\./.test(body)) assert.match(body, /\n {4}environment: pentad\n/, `${f} ${name}`);
   }
 });
+test('the model key: only where it is copied to the Worker and in the one step that asks the models, by hand and on main', () => {
+  assert.deepEqual(flows.filter(([, text]) => code(text).includes('ANTHROPIC')).map(([f]) => f), ['agents-live.yml', 'provision.yml']);
+  const live = flow('agents-live.yml'), keyed = live.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s));
+  assert.match(live, /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions:\n {2}contents: read\nconcurrency:\n {2}group: agents-live\n {2}cancel-in-progress: false\n/m);
+  assert.match(live, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
+  assert.equal(keyed.length, 1);
+  assert.match(keyed[0], /^run: \|\n {10}case "\$RUN" in\n/);
+  assert.doesNotMatch(keyed[0], /\b(?:make|pnpm|npm|npx|corepack)\b/); // nothing is installed beside the key
+  assert.doesNotMatch(live.slice(0, live.indexOf('steps:')), /secrets\./); // and the job as a whole does not have it
+});
 test('Access is checked before the migrations, and they run before the code', () => {
   const text = fs.readFileSync(path.join(dir, '../../scripts/cloudflare/deploy.sh'), 'utf8').replace(/^#.*$/gm, '');
   const at = ['prepare_deploy.mjs', 'migrations apply', 'wrangler deploy ', 'gate_access', 'gate_health'].map(s => text.indexOf(s));
