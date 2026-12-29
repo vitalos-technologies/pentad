@@ -89,7 +89,7 @@ test('prices, the budget and the providers are judged once for each run that end
   // The same run is not counted again: five minutes later nothing of it is read.
   const read = vi.spyOn(db, 'prepare');
   await look(day('01-06T21:50:00.000Z'));
-  expect(read.mock.calls.filter(([sql]) => /FROM (verdicts|raw_fetches|agent_calls)/.test(sql))).toEqual([]);
+  expect(read.mock.calls.filter(([sql]) => /FROM (verdicts|raw_fetches|agent_calls)\b/.test(sql))).toEqual([]);
   read.mockRestore();
   expect(await state('quality')).toBe('bad');
   await verdicts(await finished(day('01-07')), 0);

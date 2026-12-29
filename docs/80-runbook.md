@@ -65,8 +65,9 @@ in front of it, and on `demo` data nothing runs.
 ## Check that the journal adds up
 
 `node scripts/verify_journal.mjs preview` (or `production`), with the Cloudflare token in the environment. It works every manifest
-and every journal row out again and says on which day and in which table something does not fit. Phase 4's
-gate runs it. If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
+and every journal row out again and says on which day and in which table something does not fit. The Worker does the same
+every night at 03:20 UTC and tells you when something is wrong; `/api/health` shows when and with what counts, and Phase 4's gate
+reads it there (`scripts/gate_journal.mjs`). If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
 the Cloudflare account: restore a copy from before that day beside the live one, and compare that table.
 
 It prints the newest seal: its day and the first twelve characters of its hash. The evening's message to the Owner names the seal

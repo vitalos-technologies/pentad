@@ -38,7 +38,7 @@
     "gate:x-off": "node scripts/gate_worker_tests.mjs x-off",
     "gate:risk": "node scripts/not_built.mjs gate:risk 4",
     "gate:eligibility": "node scripts/not_built.mjs gate:eligibility 4",
-    "gate:journal-verify": "node scripts/verify_journal.mjs preview",
+    "gate:journal-verify": "node scripts/gate_journal.mjs preview",
     "gate:manager-sheet": "node scripts/gate_worker_tests.mjs manager-sheet",
     "gate:dry-runs": "node scripts/not_built.mjs gate:dry-runs 4",
     "gate:money-paths": "node scripts/not_built.mjs gate:money-paths 5",

@@ -12,6 +12,7 @@ import { runIdOf, tellMissed } from '../run/end.ts';
 import { london } from '../run/schedule.ts';
 import { UNNAMED, UNSEALED, onD1, onR2, verifyJournal } from '../storage/manifest.ts';
 import { notify } from '../storage/notify.ts';
+import { silentProviders } from '../storage/raw.ts';
 import { hadUniverse } from '../storage/universe.ts';
 
 /** `off`: there is nothing to watch yet. `unknown`: it could not be looked at. */
@@ -74,8 +75,10 @@ const quality = ofRuns('quality', 1, async ({ db }, [last]) => {
 
 /** A provider that was asked in each of the last two runs and never once answered well. */
 const providers = ofRuns('providers', 2, async ({ db }, runs) => {
-  const failing = await Promise.all(runs.map(async r => new Set((await db.prepare(`SELECT provider FROM raw_fetches WHERE fetched_at BETWEEN ?1 AND ?2 GROUP BY provider HAVING SUM(status BETWEEN 200 AND 299) = 0
-    UNION SELECT 'anthropic' FROM agent_calls WHERE run_id = ?3 GROUP BY run_id HAVING SUM(outcome = 'error') > 0 AND SUM(outcome IN ('ok', 'rejected')) = 0`).bind(r.began, r.at, r.id).all<{ provider: string }>()).results.map(p => p.provider))));
+  const failing = await Promise.all(runs.map(async r => {
+    const model = await db.prepare("SELECT SUM(outcome = 'error') > 0 AND SUM(outcome IN ('ok', 'rejected')) = 0 AS silent FROM agent_calls WHERE run_id = ?").bind(r.id).first<number | null>('silent');
+    return new Set([...await silentProviders(db, r.began, r.at), ...(model ? ['anthropic'] : [])]);
+  }));
   return failing.length === 2 && [...failing[0]!].some(p => failing[1]!.has(p)) ? 'bad' : 'ok';
 });
 

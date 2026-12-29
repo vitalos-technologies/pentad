@@ -396,7 +396,8 @@ test('a run that the cron could not start is told at once, and not again by the 
   const env = makeEnv({ DATA_SOURCE: 'live', DAILY_RUN: broken });
   await expect(startDaily(env, at)).rejects.toThrow('down');
   await onSchedule('20 3 * * *', Date.parse('2026-12-29T03:20:00Z'), env);
-  expect((await DB.prepare("SELECT title, body FROM notifications WHERE account_id = ?").bind(`acc${account}`).all()).results).toEqual([{ title: 'Daily run incomplete', body: 'It could not start.' }]);
+  // The night looks at the journal as well, which has its own test.
+  expect((await DB.prepare("SELECT title, body FROM notifications WHERE account_id = ? AND kind = 'run_problem'").bind(`acc${account}`).all()).results).toEqual([{ title: 'Daily run incomplete', body: 'It could not start.' }]);
 });
 test('a run that broke off, or had no names, says so too', async () => {
   await evening('2026-12-28', {}, { wrap: s => ({ ...s, do: (name, work) => (name === 'collected' ? Promise.reject(new RangeError('x')) : s.do(name, work)) }) });

@@ -16,6 +16,9 @@ On real data, a screen whose answer has nothing behind it yet shows "There is no
 is never shown as zero: Today says "—" and "Your value shows here once Alpaca is connected and has answered.", then "Return not
 known yet" until the first one; Menu says "Not known yet"; a pinned name without a close says "No price".
 
+When something that is watched is not as it should be, Agents says so in one amber line above the agents: "Not normal: the daily run,
+a stop-loss."
+
 When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. An address
 that belongs to no screen shows "There is no screen at this address."
 
