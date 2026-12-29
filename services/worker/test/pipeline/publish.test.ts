@@ -13,7 +13,7 @@ let runs = 0;
 /** A run of its own for each test, and an account of its own, because the journal cannot be emptied. */
 const fresh = (change: Partial<Run> = {}): Run => { runs++; return { runId: `p${runs}`, accountId: `acc${runs}`, londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1', ...change }; };
 const price = (symbol: string, date: string, close: string): Promise<unknown> =>
-  env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, ?2, ?3, ?3, ?3, ?3, '1', 'sip', '2026-12-28T21:16:00.000Z')").bind(symbol, date, close).run();
+  env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, ?2, ?3, ?3, ?3, ?3, '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), '2026-12-28T21:16:00.000Z')").bind(symbol, date, close).run();
 const candidates = (run: Run, ...rows: [symbol: string, eligible: boolean][]): Promise<unknown> =>
   env.DB.batch(rows.map(([s, ok]) => env.DB.prepare("INSERT INTO candidates (id, run_id, symbol, agree, eligible, score, shortlisted, created_at) VALUES (?1 || ':' || ?2, ?1, ?2, 3, ?3, 1, 1, 't')").bind(run.runId, s, ok ? 1 : 0)));
 
@@ -122,6 +122,25 @@ test('a share\'s bar from before the close is not a price to buy at', async () =
   await env.DB.prepare("UPDATE bars_daily SET fetched_at = '2026-12-28T15:00:00.000Z'").run();
   await publishStep(env, run, input([say('A', 'buy')]));
   expect(await refusals(run)).toEqual({ A: 'No fresh price.' });
+});
+
+test('a name that was not eligible to buy is not bought, whatever the manager says', async () => {
+  const run = fresh();
+  await candidates(run, ['YES', true], ['NO', false]);
+  await price('YES', '2026-12-28', '50'); await price('NO', '2026-12-28', '50');
+  await publishStep(env, run, input([say('NO', 'buy'), say('YES', 'buy')]));
+  expect((await proposals(run)).map(p => p.symbol)).toEqual(['YES']);
+  expect(await refusals(run)).toEqual({ NO: 'not eligible to buy' });
+});
+
+test('a price fetched after the run is not used, for a share or a coin', async () => {
+  const run = fresh();
+  await candidates(run, ['A', true], ['C/USD', true], ['LATE', true]);
+  for (const s of ['A', 'C/USD']) await price(s, '2026-12-28', '50');
+  await env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) SELECT value, '2026-12-28', '99', '99', '99', '99', '1', 'sip', '2026-12-28T21:20:00.001Z' FROM json_each('[\"A\",\"C/USD\",\"LATE\"]')").run();
+  await publishStep(env, run, input([say('A', 'buy'), say('C/USD', 'buy'), say('LATE', 'buy')], {}, asset({ 'C/USD': COIN })));
+  expect((await proposals(run)).map(p => [p.symbol, p.reference_price])).toEqual([['A', '50'], ['C/USD', '50']]);
+  expect(await refusals(run)).toEqual({ LATE: 'No fresh price.' });
 });
 
 test('one name the broker cannot describe is refused, and the others go on', async () => {

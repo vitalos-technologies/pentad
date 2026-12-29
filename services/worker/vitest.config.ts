@@ -17,7 +17,9 @@ export default defineConfig(async () => ({
         compatibilityDate: '2026-12-01',
         d1Databases: ['DB'],
         r2Buckets: ['RAW'],
-        bindings: { TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, '../../packages/db/migrations')) },
+        workflows: { DAILY_RUN: { name: 'daily-run', className: 'DailyRun' }, BUILD_UNIVERSE: { name: 'build-universe', className: 'BuildUniverse' } },
+        // `live` with no key at all: a Workflow run for real here gets as far as asking for one.
+        bindings: { DATA_SOURCE: 'live', TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, '../../packages/db/migrations')) },
         // TST-001: a test that reaches for the network fails.
         outboundService: () => new Response('no test may call the network', { status: 599 }),
       },

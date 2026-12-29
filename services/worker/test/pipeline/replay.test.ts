@@ -1,7 +1,14 @@
 // ENG-080 to ENG-082 on the local database. The rules themselves are tested in packages/core.
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { replayReport } from '@pentad/core/replay-report';
 import { replayStep, type ReplayRequest } from '../../src/pipeline/replay.ts';
+
+// The real one, but for the test that needs books that do not balance.
+vi.mock('@pentad/core/replay-report', async original => {
+  const real = await original<{ replayReport: typeof replayReport }>();
+  return { ...real, replayReport: vi.fn(real.replayReport) };
+});
 
 const DAYS = Array.from({ length: 420 }, (_, k) => new Date(Date.UTC(2025, 10, 4) + k * 86_400_000).toISOString().slice(0, 10)); // to 28 Dec 2026
 const SESSIONS = DAYS.filter(d => new Date(d).getUTCDay() % 6 !== 0);
@@ -19,7 +26,7 @@ const history = (symbol: string, days: readonly string[], phase: number, fetched
     return { date, o: open.toFixed(2), c: close.toFixed(2), h: (Math.max(open, close) + 0.5).toFixed(2), l: (Math.min(open, close) - 0.5).toFixed(2) };
   });
   return env.DB.prepare(`INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at)
-    SELECT ?1, value ->> 'date', value ->> 'o', value ->> 'h', value ->> 'l', value ->> 'c', '1', 'sip', ?3 FROM json_each(?2)`).bind(symbol, JSON.stringify(rows), fetchedAt).run();
+    SELECT ?1, value ->> 'date', value ->> 'o', value ->> 'h', value ->> 'l', value ->> 'c', '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), ?3 FROM json_each(?2)`).bind(symbol, JSON.stringify(rows), fetchedAt).run();
 };
 interface Report { sessions: number; from: string; to: string; result: { trades: number }; bookProblems: string[]; leftOut: string[]; notes: string[]; line: { valueCents: string }[]; stopWaits: unknown[] }
 const report = async (key: string): Promise<Report> => (await env.RAW.get(key))!.json();
@@ -52,7 +59,7 @@ test('a coin\'s half day is not replayed as a whole one', async () => {
   await member('AAA'); await member('C/USD', { assetClass: 'crypto', qty: '0.0001', price: '0.01' });
   await history('AAA', SESSIONS, 0); await history('C/USD', DAYS.slice(0, -1), 40);
   const before = await report((await replayStep(env, request('whole'))).key);
-  await env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES ('C/USD', '2026-12-28', '9', '9', '9', '9', '1', 'x', '2026-12-28T21:16:00.000Z')").run();
+  await env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES ('C/USD', '2026-12-28', '9', '9', '9', '9', '1', 'alpaca_us', '2026-12-28T21:16:00.000Z')").run();
   expect(await report((await replayStep(env, request('half'))).key)).toEqual(before);
 });
 
@@ -63,6 +70,16 @@ test('a name that cannot be read is left out by name, and the others go on', asy
   const done = await replayStep(env, request('left-out'));
   expect([done.items, done.dropped, done.note]).toEqual([1, 2, 'BAD: not a decimal: "n/a"; NOSTEP/USD: no price step']);
   expect((await report(done.key)).leftOut).toHaveLength(2);
+});
+
+test('books that do not balance are an error, and the report is kept to be read', async () => {
+  await member('AAA'); await history('AAA', SESSIONS, 0);
+  await replayStep(env, request('good'));
+  const good = vi.mocked(replayReport).mock.results.at(-1)!.value as ReturnType<typeof replayReport>;
+  vi.mocked(replayReport).mockReturnValueOnce({ ...good, bookProblems: ['2026-12-28: cash is off', '2026-12-28: holdings differ'] });
+  // The error is seen in logs, so it names the count and the file, and no figure (ADR-013).
+  await expect(replayStep(env, request('bad'))).rejects.toThrow(/^the replay's books do not balance on 2 counts: see reports\/replay\/bad\.json$/);
+  expect((await report('reports/replay/bad.json')).bookProblems).toHaveLength(2);
 });
 
 test('too short a history is refused, not reported on', async () => {

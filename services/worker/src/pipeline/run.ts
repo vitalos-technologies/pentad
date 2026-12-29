@@ -1,7 +1,7 @@
 // What every pipeline step is given, and what it gives back. A step reads from D1 as of the run, writes with appendOnce
 // under ids made from the run and the symbol, and hands no data on through the Workflow: running it twice changes nothing.
 import type { AssetClass } from '@pentad/core/indicators';
-import { membersOn, type Member } from '../storage/members.ts';
+import { membersOfVersion, type Member } from '../storage/members.ts';
 
 export interface Run {
   runId: string;
@@ -37,7 +37,7 @@ export const sessionOf = (run: Run, assetClass: AssetClass): string =>
  * broker's own app: they are not researched, they count by their value in the limits, and nothing is bought while they are there (BRK-032).
  */
 export async function membersOf(db: D1Database, run: Run, held: readonly string[]): Promise<{ members: Member[]; outside: string[] }> {
-  const members = await membersOn(db, run.universeVersion, held);
+  const members = await membersOfVersion(db, run.universeVersion, held);
   if (!members.length) throw new Error(`there is no universe ${run.universeVersion}`); // never a run on nobody
   const known = new Set(members.map(m => m.symbol));
   return { members, outside: held.filter(symbol => !known.has(symbol)).sort() };

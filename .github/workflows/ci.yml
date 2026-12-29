@@ -26,8 +26,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  # A new push replaces the older run of its own pull request. Runs on the default branch are never cancelled.
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  # A new push replaces the older run of its own pull request. Runs on the default branch are never cancelled. A push, an
+  # edit and "ready" in the same second start runs in any order, so a draft's run may only replace a draft's.
+  group: ci-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && '-draft' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -152,6 +153,9 @@ jobs:
       - run: make test-browser
 
   gate-result:
+    # A draft's run never reports under the name a merge waits for: red, it could be the newest on a commit that is ready;
+    # skipped, GitHub would count it as passed.
+    name: ${{ github.event.pull_request.draft && 'draft, nothing tested' || 'gate-result' }}
     needs: [lanes, quick, lint, worker, web, browser]
     if: always()
     runs-on: ubuntu-latest

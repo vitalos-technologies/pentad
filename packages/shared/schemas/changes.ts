@@ -58,5 +58,5 @@ export const CancelResult = z.strictObject({
 });
 export type CancelResult = z.infer<typeof CancelResult>;
 
-/** The body of `POST /api/switch`. "on" stops trading. */
-export const SwitchChange = z.strictObject({ state: z.enum(['on', 'off']) });
+/** The body of `POST /api/switch`. "on" stops trading; "off" names the stop that the screen showed, so a slow Resume cannot end a newer Stop. */
+export const SwitchChange = z.discriminatedUnion('state', [z.strictObject({ state: z.literal('on') }), z.strictObject({ state: z.literal('off'), ends: z.string().min(1) })]);

@@ -83,7 +83,8 @@ export const OrderStatus = z.strictObject({
 });
 export type OrderStatus = z.infer<typeof OrderStatus>;
 
-const switchState = z.strictObject({ on: z.boolean(), cause: z.enum(['owner', 'daily_loss', 'reconciliation', 'broker', 'overspend', 'no_stop']).nullable(), at: time.nullable() });
+/** `event` is the stop in force, null while trading is on. A day of losses is not among the causes: it stops buys only (ADR-016). */
+const switchState = z.strictObject({ on: z.boolean(), event: z.string().nullable(), cause: z.enum(['owner', 'reconciliation', 'broker', 'overspend', 'no_stop']).nullable(), at: time.nullable() });
 
 /** Screen 13. */
 export const Agents = z.strictObject({
@@ -103,8 +104,8 @@ export const Agents = z.strictObject({
 });
 export type Agents = z.infer<typeof Agents>;
 
-/** The answer to `POST /api/switch`. */
-export const Switched = z.strictObject({ ...envelope, switch: switchState });
+/** The answer to `POST /api/switch`. `done` is false when an "off" came too late, because there is a newer stop. */
+export const Switched = z.strictObject({ ...envelope, done: z.boolean(), switch: switchState });
 export type Switched = z.infer<typeof Switched>;
 
 /** The answer to `POST` and `DELETE /api/push/subscribe`. */

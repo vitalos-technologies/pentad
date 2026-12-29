@@ -13,8 +13,6 @@ packages/core/sizing
 packages/core/risk
 packages/core/grading
 packages/core/decimal
-services/worker/src/agents/prompts/
-docs/reports/provider-terms.md
 
 # Phase 5 and later
 docs/reports/broker-probe.md

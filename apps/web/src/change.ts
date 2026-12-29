@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 
-interface Change { method?: 'POST' | 'DELETE'; body?: object }
+interface Change { method?: 'POST' | 'PUT' | 'DELETE'; body?: object }
 type Sent = { ok: true; data: unknown } | { ok: false; message: string; code: string | null; /** The Worker may have done it, or has not started: the same key may ask again. */ unsure: boolean };
 
 const NO_ANSWER_MS = 15_000;
@@ -13,27 +13,33 @@ const REFUSED: Record<string, string> = {
 /** The first tap is still being done, or was turned away before it began: only its own key may ask again. */
 const SAME_KEY = new Set(['in_progress', 'too_many_changes']);
 
-/** Fails when there is no answer in 15 seconds, so that a request that hangs never holds a button. */
-async function answered(path: string, init: RequestInit): Promise<Response> {
+type Body = { error?: { code?: string; message?: string } } | null;
+/** The answer and all of its body, or a failure after 15 seconds: a request that hangs, at its start or half-way, never holds a button. */
+async function answered(path: string, init: RequestInit): Promise<{ res: Response; answer: Body }> {
   const stop = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, no) => { timer = setTimeout(() => { stop.abort(); no(new Error('no answer')); }, NO_ANSWER_MS); });
-  try { return await Promise.race([fetch(path, { ...init, signal: stop.signal }), late]); } finally { clearTimeout(timer); }
+  const whole = async (): Promise<{ res: Response; answer: Body }> => {
+    const res = await fetch(path, { ...init, signal: stop.signal });
+    // The sign-in's redirect has no body to read.
+    const text = res.type === 'opaqueredirect' ? '' : await res.text();
+    try { return { res, answer: JSON.parse(text) as Body }; } catch { return { res, answer: null }; }
+  };
+  try { return await Promise.race([whole(), late]); } finally { clearTimeout(timer); }
 }
 
 /** One change, with the key that makes a repeat of it harmless (API-002). */
 async function post(path: string, key: string, { method = 'POST', body }: Change = {}): Promise<Sent> {
-  let res: Response;
+  let res: Response, answer: Body;
   try {
     // `keepalive` lets a change finish when the app is put away in the same moment.
-    res = await answered(path, { method, redirect: 'manual', keepalive: true, headers: { accept: 'application/json', 'content-type': 'application/json', 'idempotency-key': key }, body: JSON.stringify(body ?? {}) });
+    ({ res, answer } = await answered(path, { method, redirect: 'manual', keepalive: true, headers: { accept: 'application/json', 'content-type': 'application/json', 'idempotency-key': key }, body: JSON.stringify(body ?? {}) }));
   } catch {
     return { ok: false, code: null, unsure: true, message: 'No answer came back. Try again: the same tap is never done twice.' };
   }
   // The sign-in answered, so the change never reached its route.
   const signedOut = { ok: false, code: 'signed_out', unsure: false, message: 'You are signed out. Nothing was sent. Open Pentad again to sign in.' } as const;
   if (res.type === 'opaqueredirect' || res.status === 401) return signedOut;
-  const answer = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
   const { message: said, code = null } = answer?.error ?? {};
   if (res.status === 403 && !(code && code in REFUSED)) return signedOut;
   if (res.ok && answer) return { ok: true, data: answer };

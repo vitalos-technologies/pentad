@@ -5,6 +5,7 @@ import type { ChartRange, Menu, Portfolio, Position, Today } from './schemas/ind
 import { assetOf, bps, callOf, cents, envelope, named, type Mark, type Mode } from './demo-common.ts';
 
 export type { Mode } from './demo-common.ts';
+export * from './demo-markets.ts';
 export * from './demo-trading.ts';
 
 /** Screen 01 from the mockup's sample data (ARC-008). */
