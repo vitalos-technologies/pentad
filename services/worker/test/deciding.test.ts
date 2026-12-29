@@ -1,0 +1,133 @@
+// From the verdicts to a proposal as one chain: candidates, the manager, the loss check and publish, on the fake broker and
+// the fake model, with the Worker dying at every point where it can (ARC-001, ENG-040, ENG-050, AGT-024, RSK-002).
+import { env as bindings } from 'cloudflare:workers';
+import { afterEach, expect, test, vi } from 'vitest';
+import { fakeModel, fakeReply } from '../src/agents/fake-model.ts';
+import { ModelFailure, type Model } from '../src/agents/model.ts';
+import type { Env } from '../src/env.ts';
+import type { Run } from '../src/pipeline/run.ts';
+import { decidingSteps, heldAt } from '../src/run/deciding.ts';
+import { rules } from './agents/sheets.ts';
+import { all, bench, db, type Bench } from './broker/bench.ts';
+import { d } from './broker/market.ts';
+import { makeEnv } from './helpers.ts';
+
+const NOW = '2026-12-29T21:42:00Z', DAY = '2026-12-29';
+afterEach(() => { vi.useRealTimers(); });
+
+/** NOVA with three good checks and its prices, on a run of its own. */
+async function world(): Promise<{ b: Bench; run: Run }> {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
+  await db.prepare('DELETE FROM bars_daily').run();
+  const b = await bench(NOW), run: Run = { runId: `run-${b.account}`, accountId: b.account, londonDate: DAY, asOf: '2026-12-29T21:40:00.000Z', usSession: DAY, coinSession: '2026-12-28', universeVersion: 'v1' };
+  for (let k = 0; k < 7; k++) await b.insert('bars_daily', { symbol: 'NOVA', session_date: `2026-12-${29 - k}`, open: '420', high: '420', low: '420', close: '420', volume: '1', price_source: 'sip', fetched_at: '2026-12-29T21:21:00.000Z' });
+  for (const [check, over] of [['fundamentals', { score: 8, text: 'Revenue is growing.' }], ['sentiment', { bullish_pct: 70, text: 'Bulls see demand.' }], ['technicals', { above_200d_pct: '12', text: '12% above the 200-day average.' }]] as const) {
+    const id = `${run.runId}:NOVA:${check}`;
+    if (check !== 'technicals') await b.insert('agent_calls', { id, run_id: run.runId, symbol: 'NOVA', agent: check, model: 'm', prompt_version: 'v1', sheet_hash: 'h', outcome: 'ok', created_at: NOW });
+    await b.insert('verdicts', { id, run_id: run.runId, symbol: 'NOVA', check_name: check, signal: '+', label: 'Good', agent_call_id: check === 'technicals' ? null : id, created_at: NOW, ...over });
+  }
+  return { b, run };
+}
+
+interface Evening { results: Record<string, unknown>; tries: Record<string, number>; broken: string[]; asked: number }
+/** As Cloudflare does: a finished step is remembered, one that throws is tried again, three times more at most. */
+async function evening({ b, run }: { b: Bench; run: Run }, { model = fakeModel(), wrap = x => x, over = {} }: { model?: Model; wrap?: (db: D1Database) => D1Database; over?: Partial<Env> } = {}): Promise<Evening> {
+  const out: Evening = { results: {}, tries: {}, broken: [], asked: 0 };
+  const DB = wrap(db), env = { ...makeEnv({ DATA_SOURCE: 'recorded', ...over }), DB, RAW: bindings.RAW };
+  const deps = () => ({ model: ((r => { out.asked++; return model(r); }) as Model), models: { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, rules, clock: { now: () => 0, sleep: async () => {} } });
+  for (const { name, work } of decidingSteps(env, { ...b.desk, db: DB }, deps)) {
+    for (let k = 1; k <= 4; k++) {
+      out.tries[name] = k;
+      try {
+        out.results[name] = structuredClone(await work(run, []));
+        break;
+      } catch (error) { if (k === 4) out.broken.push(`${name}: ${(error as Error).message}`); }
+    }
+  }
+  return out;
+}
+/** Everything the evening decided, without the ids that differ from one account to the next. */
+const decided = async ({ run }: { run: Run }): Promise<unknown> => ({
+  calls: await all('SELECT symbol, action, weight_bps, reason, held, opened, note FROM calls WHERE run_id = ? ORDER BY symbol', run.runId),
+  proposals: await all('SELECT symbol, side, qty, limit_price, stop_price, max_cost_cents, initial_status FROM proposals WHERE run_id = ? ORDER BY symbol', run.runId),
+  refused: await all('SELECT symbol, action, reason FROM rejected_actions WHERE run_id = ? ORDER BY symbol', run.runId),
+});
+const NOVA_BUY = { calls: [{ symbol: 'NOVA', action: 'buy', weight_bps: 400 }], proposals: [{ symbol: 'NOVA', side: 'buy', initial_status: 'awaiting_approval' }], refused: [] };
+
+test('three good checks become one proposal that waits for the Owner, and no order', async () => {
+  const w = await world(), got = await evening(w);
+  expect([got.broken, got.asked]).toEqual([[], 1]);
+  expect(got.results).toMatchObject({ manager: { items: 1, whole: true }, loss_check: { whole: true }, publish: { items: 1, note: '1 waiting for approval; 0 blocked' } });
+  expect(await decided(w)).toMatchObject(NOVA_BUY);
+  expect([await w.b.broker.openOrders(), await all('SELECT id FROM orders WHERE account_id = ?', w.b.account)]).toEqual([[], []]);
+});
+
+test('candidates, manager and publish decide, so a late run leaves them out; the day\'s loss is measured all the same', async () => {
+  const b = await bench();
+  expect(decidingSteps(makeEnv(), b.desk, () => { throw new Error('not asked for'); }).map(s => [s.name, s.decides ?? false])).toEqual([['candidates', true], ['manager', true], ['loss_check', false], ['publish', true]]);
+});
+test('without a broker there are no such steps', () => { expect(decidingSteps(makeEnv(), null, () => { throw new Error('not asked for'); })).toEqual([]); });
+
+test('the Worker dies at every database call, before it or just after it: the evening ends the same', async () => {
+  let calls = 0;
+  const counted = (at: number, when: 'before' | 'after') => (real: D1Database): D1Database => new Proxy(real, {
+    get(target, key) {
+      if (key === 'prepare') return (sql: string) => { if (++calls === at && when === 'before') throw new Error('cut'); return target.prepare(sql); };
+      if (key === 'batch') return async (s: D1PreparedStatement[]) => { const mine = ++calls === at; if (mine && when === 'before') throw new Error('cut'); const r = await target.batch(s); if (mine) throw new Error('cut'); return r; };
+      const v = Reflect.get(target, key) as unknown;
+      return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+    },
+  });
+  const clean = await world();
+  await evening(clean, { wrap: counted(0, 'before') });
+  const wanted = await decided(clean), points = calls;
+  expect(wanted).toMatchObject(NOVA_BUY);
+  expect(points).toBeGreaterThan(30);
+  let retried = 0;
+  for (const when of ['before', 'after'] as const) for (let at = 1; at <= points; at++) {
+    const w = await world();
+    calls = 0;
+    const got = await evening(w, { wrap: counted(at, when) });
+    expect([when, at, got.broken, await decided(w)]).toEqual([when, at, [], wanted]);
+    expect(got.asked).toBeLessThanOrEqual(2); // once more only when the first answer was never stored
+    retried += Object.values(got.tries).filter(t => t > 1).length;
+  }
+  expect(retried).toBeGreaterThan(30); // the cuts did hit
+}, 120_000);
+
+test.each<[string, Model]>([['the model is down', () => Promise.reject(new ModelFailure('HTTP 400'))], ['the answer is refused twice', async r => fakeReply(r, 'not JSON')]])('%s: nothing is bought, the run is not whole, and a restart is no second chance', async (_, model) => {
+  const w = await world(), got = await evening(w, { model });
+  expect(got.results).toMatchObject({ manager: { whole: false }, publish: { note: '0 waiting for approval; 0 blocked; no answer from the manager' } });
+  const again = await evening(w); // the same run with a model that would now buy
+  expect([again.asked, (await decided(w) as { proposals: unknown[] }).proposals]).toEqual([0, []]);
+});
+
+test('a wrong setting turns every buy into a refusal with its reason', async () => {
+  const w = await world();
+  await evening(w, { over: { AI_MODEL_MANAGER: '' } });
+  expect(await decided(w)).toMatchObject({ proposals: [], refused: [{ symbol: 'NOVA', action: 'buy', reason: 'Settings: AI_MODEL_MANAGER is not set' }] });
+});
+
+test('a safety figure that stays unknown blocks the buy', async () => {
+  const w = await world();
+  // The last close can't be read all evening, so the day's loss is not known.
+  const got = await evening(w, { wrap: real => new Proxy(real, { get: (target, key) => (key === 'prepare' ? (sql: string) => { if (sql.includes('FROM equity_snapshots')) throw new Error('down'); return target.prepare(sql); } : target.batch.bind(target)) }) });
+  expect(got.results).toMatchObject({ loss_check: { whole: false }, publish: { note: '0 waiting for approval; 1 blocked' } });
+});
+
+test('an account that cannot be read whole proposes nothing', async () => {
+  const w = await world();
+  w.b.desk.prices = { latest: async () => { throw new Error('down'); } };
+  w.b.broker.positions = async () => [{ symbol: 'WHOL', assetClass: 'us_equity', qty: d('1'), price: d('10'), valueCents: 1000n }];
+  const got = await evening(w);
+  expect(got.broken).toEqual(['publish: the account could not be read whole']);
+  expect(got.results).toMatchObject({ loss_check: { whole: false } });
+  expect(await decided(w)).toEqual({ calls: [], proposals: [], refused: [] });
+});
+
+test('what is held goes to the research, without leftovers of nothing and kinds Pentad does not know', async () => {
+  const { b } = await world();
+  const p = { price: null, valueCents: null };
+  b.broker.positions = async () => [{ symbol: 'NOVA', assetClass: 'us_equity', qty: d('1'), ...p }, { symbol: 'ZERO', assetClass: 'us_equity', qty: 0n, ...p }, { symbol: 'BOND', assetClass: 'other', qty: d('1'), ...p }];
+  expect(await heldAt(b.desk)).toEqual([{ symbol: 'NOVA', assetClass: 'us_equity' }]);
+});

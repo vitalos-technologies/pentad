@@ -2,8 +2,11 @@
 // is started; and the crons that start two of them. The replay is started by hand only.
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from 'cloudflare:workers';
 import trading from '../../../../config/trading.json';
+import { agentDeps } from '../agents/deps.ts';
 import { PROMPT_VERSION } from '../agents/setups.ts';
 import { researchSteps } from '../agents/steps.ts';
+import { deskFor } from '../broker/desk.ts';
+import type { Desk } from '../broker/state.ts';
 import type { Env } from '../env.ts';
 import { gradeStep } from '../pipeline/grading.ts';
 import { technicalsStep } from '../pipeline/technicals.ts';
@@ -14,7 +17,8 @@ import { ensureAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
-import { dailyRun, type Steps } from './daily.ts';
+import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
+import { decidingSteps, heldAt } from './deciding.ts';
 import { recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
@@ -26,21 +30,22 @@ const doIn = (step: WorkflowStep) => <T>(name: string, work: () => Promise<T>): 
   (step as unknown as { do(n: string, c: WorkflowStepConfig, w: () => Promise<T>): Promise<T> }).do(name, CONFIG, work);
 
 /**
- * The steps that think, in the agreed order. Each seat's step takes its place here when it is merged:
- *   technicals (in) · sheets (in) · research, 10 names a step (in) · candidates (merged; needs pt08's desk for the broker) · manager · loss_check · publish · grading (in)
- * Candidates, manager and publish are marked `decides`: they are left out once the next evening's run is due.
- * Before `positions` comes part_filled_buys, and before `publish` the answer of whyNoBuys: with a reason, no buy is proposed.
+ * The steps that think, in the agreed order:
+ *   technicals · sheets · research, 10 names a step · candidates · manager · loss_check · publish (these four once deskFor gives a desk) · grading
+ * Before `positions` comes part_filled_buys.
  */
-const thinkingSteps = (env: Env): NonNullable<Parameters<typeof dailyRun>[0]['thinking']> => [
+const thinkingSteps = (env: Env, desk: Desk | null): ThinkingStep[] => [
   { name: 'technicals', work: (run, held) => technicalsStep(env, run, held) },
   ...researchSteps(env),
+  ...decidingSteps(env, desk, () => agentDeps(env)),
   { name: 'grading', work: run => gradeStep(env, run) },
 ];
 
 export class DailyRun extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
     const steps: Steps = { do: doIn(step), sleep: (name, ms) => step.sleep(name, ms) };
-    return dailyRun({ env: this.env, steps, londonDate: event.payload.londonDate, thinking: thinkingSteps(this.env), promptVersion: PROMPT_VERSION });
+    const desk = deskFor();
+    return dailyRun({ env: this.env, steps, londonDate: event.payload.londonDate, ...(desk && { positions: () => heldAt(desk) }), thinking: thinkingSteps(this.env, desk), promptVersion: PROMPT_VERSION });
   }
 }
 

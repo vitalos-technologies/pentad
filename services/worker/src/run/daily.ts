@@ -32,9 +32,11 @@ export interface DailyDeps {
   /** What is held at the broker. Null, or no source at all, means not known, which is never the same as none. */
   positions?: () => Promise<Held[] | null>;
   /** What comes after the collect steps, in order. `held` is empty when the positions are not known: the run is degraded then. */
-  thinking?: { name: string; /** It chooses or publishes, so it is not done any more once the next evening's run is due. */ decides?: boolean; work: (run: Run, held: string[]) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }[];
+  thinking?: ThinkingStep[];
   promptVersion?: string;
 }
+
+export interface ThinkingStep { name: string; /** It chooses or publishes, so it is not done any more once the next evening's run is due. */ decides?: boolean; work: (run: Run, held: string[]) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }
 
 export interface Held { symbol: string; assetClass: AssetClass }
 
