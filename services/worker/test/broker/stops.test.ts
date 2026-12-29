@@ -1,7 +1,10 @@
 // RSK-021, RSK-030 to RSK-033: whatever Pentad holds has a stop, and nothing is ever sold twice.
 import { expect, test, vi } from 'vitest';
 import { approve, confirm } from '../../src/broker/decide.ts';
+import { BrokerError } from '../../src/broker/broker.ts';
 import type { FakeMarket } from '../../src/broker/fake.ts';
+import { reconcile } from '../../src/broker/reconcile.ts';
+import { minute } from '../../src/broker/round.ts';
 import { keepStops, settlePartFilledBuys } from '../../src/broker/stops.ts';
 import { readGateState } from '../../src/broker/state.ts';
 import { cancel, tick, watch } from '../../src/broker/watch.ts';
@@ -757,4 +760,68 @@ test('the keeper and a sale at the same moment: one of them gives way, and nothi
     const held = await b.broker.positions(), sold = (await b.broker.activities('2026-12-01T00:00:00Z')).filter(a => a.side === 'sell');
     expect([held, sold.map(a => a.qty)]).toEqual([[], [d('9.895')]]);
   }
+});
+
+test('a stop changed in the app, and an open list that cannot be read: nothing is placed until it can, and nothing is turned down', async () => {
+  const b = await holding(), place = vi.spyOn(b.broker, 'placeOrder');
+  await wait(b, 1);
+  const [stop] = await b.broker.openOrders(), list = b.broker.openOrders.bind(b.broker);
+  b.broker.changeInApp(stop!.clientOrderId, { stopPrice: d('100') });
+  b.broker.openOrders = () => Promise.reject(new Error('down'));
+  await wait(b, 3);
+  expect(place).not.toHaveBeenCalled();
+  b.broker.openOrders = list;
+  await wait(b, 2);
+  expect((await list()).map(o => o.stopPrice)).toEqual([d('379.6')]);
+  expect(await isStopped(b)).toBeUndefined();
+});
+
+test('one lost call in the round after a buy filled is no news, a second round without a stop is', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const calls = ['account', 'positions', 'clock', 'getOrder', 'placeOrder', 'openOrders', 'activities'] as const, no = 'NOVA has no stop-loss';
+  /** The n-th call of the round gets no answer. */
+  const after = async (n: number): Promise<{ b: Bench; name: string | null }> => {
+    const b = await bench('2026-12-29T21:46:00Z', flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+    await reconcile(b.desk, b.account);
+    await order(b);
+    b.clock.now = MORNING;
+    let made = 0, lost: string | null = null;
+    for (const name of calls) {
+      const real = (b.broker[name] as (...given: unknown[]) => Promise<unknown>).bind(b.broker);
+      Object.assign(b.broker, { [name]: (...given: unknown[]) => { if (made++ !== n) return real(...given); lost = name; return Promise.reject(new BrokerError('no_answer', 'no answer')); } });
+    }
+    await minute(b.desk, b.account);
+    made = 1_000;
+    return { b, name: lost };
+  };
+  let n = 0;
+  for (; ; n++) {
+    const { b, name } = await after(n);
+    if (name === null) break;
+    expect(await titles(b), `call ${n}, ${name}`).not.toContain(no);
+    for (let i = 0; i < 2; i++) { b.clock.now = new Date(Date.parse(b.clock.now) + 60_000).toISOString(); await minute(b.desk, b.account); }
+    expect(await titles(b), `call ${n}, ${name}`).not.toContain(no);
+    expect(await resting(b), `call ${n}, ${name}`).toEqual([['NOVA', 'sell', 'stop', d('9.895')]]);
+  }
+  expect(n).toBeGreaterThan(10);
+  const silent = await bench('2026-12-29T21:46:00Z', flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+  await reconcile(silent.desk, silent.account);
+  await order(silent);
+  silent.clock.now = MORNING;
+  silent.broker.placeOrder = () => Promise.reject(new BrokerError('no_answer', 'no answer'));
+  await minute(silent.desk, silent.account);
+  expect(await titles(silent)).not.toContain(no);
+  silent.clock.now = new Date(Date.parse(silent.clock.now) + 60_000).toISOString();
+  await minute(silent.desk, silent.account);
+  expect(await titles(silent)).toContain(no);
+}, 30_000);
+
+test('a share\'s price from before the opening sells nothing', async () => {
+  const b = await bench('2026-12-29T21:46:00Z', flat([]));
+  await order(b);
+  b.clock.now = '2026-12-30T14:30:30Z';
+  b.desk.prices = quoted(d('300'), '2026-12-30T14:29:00Z'); // far below the stop, a minute before the opening
+  await tick(b.desk, b.account);
+  expect(await stops(b)).toMatchObject([{ type: 'stop', stop: '379.6' }]);
+  expect((await b.broker.positions()).map(p => p.qty)).toEqual([d('9.895')]);
 });

@@ -139,9 +139,10 @@ async function writeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): 
   }
 }
 
+export const nearestCents = (qty: bigint, price: bigint): bigint => (2n * qty * price + ONE * CENT) / (2n * ONE * CENT);
 /** What a fill moved, without a sign: the broker's figure, or the nearest cent when it gives none. */
 function amountCents(a: BrokerActivity, qty: bigint, price: bigint): bigint {
-  if (a.amountCents === null) return (2n * qty * price + ONE * CENT) / (2n * ONE * CENT);
+  if (a.amountCents === null) return nearestCents(qty, price);
   return a.amountCents < 0n ? -a.amountCents : a.amountCents;
 }
 

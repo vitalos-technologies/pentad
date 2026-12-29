@@ -18,7 +18,7 @@ const iso = (ms: number): string => new Date(ms).toISOString();
 /** Every minute. Only the first read is made when there is nothing to do. */
 export async function minute(desk: Desk, accountId: string): Promise<'nothing to do' | 'another is at work' | 'good' | 'failed'> {
   const last = await lastRound(desk.db, accountId);
-  if (!last.openSince && !last.note?.held && !isRoundDue(last, desk.now())) return 'nothing to do';
+  if (!last.openSince && !last.note?.held_since && !isRoundDue(last, desk.now())) return 'nothing to do';
   const startedAt = iso(utcMillis(desk.now()));
   const claimed = await desk.db.prepare(`INSERT INTO broker_rounds (account_id, started_at) VALUES (?1, ?2)
     ON CONFLICT (account_id) DO UPDATE SET started_at = ?2, ended_at = NULL WHERE ended_at IS NOT NULL OR started_at <= ?3`)
@@ -60,7 +60,7 @@ function until(broker: Broker, inTime: () => boolean): Broker {
 export async function lookIn(db: D1Database, accountId: string, now: string): Promise<boolean> {
   const last = await lastRound(db, accountId), late = utcMillis(now) - LATE_MS;
   // Something that began to need watching a moment ago has not been left alone for ten minutes yet.
-  const since = [last.openSince, last.note?.held ? last.at : null].filter(at => at !== null).map(utcMillis);
+  const since = [last.openSince, last.note?.held_since ?? null].filter(at => at !== null).map(utcMillis);
   if (!since.some(at => at <= late)) return false;
   const goodAt = await db.prepare('SELECT good_at FROM broker_rounds WHERE account_id = ?').bind(accountId).first<string>('good_at');
   if (goodAt !== null && utcMillis(goodAt) > late) return false;

@@ -141,3 +141,34 @@ test('a holding alone is something to watch', async () => {
   later(b, 11);
   expect(await look(b)).toBe(true);
 });
+
+test('a round that ends after another took over does not end that one\'s turn', async () => {
+  const b = await started();
+  await buy(b);
+  later(b, 1);
+  let goOn = (): void => undefined, stuck = (): void => undefined;
+  const { getOrder } = b.broker, wait = (say: (go: () => void) => void) => async (id: string) => { await new Promise<void>(done => { say(done); }); return getOrder.call(b.broker, id); };
+  const spy = vi.spyOn(b.broker, 'getOrder').mockImplementationOnce(wait(go => { goOn = go; })).mockImplementationOnce(wait(go => { stuck = go; }));
+  const slow = run(b);
+  await vi.waitFor(() => { expect(spy).toHaveBeenCalledTimes(1); });
+  later(b, 3);
+  const next = run(b);
+  await vi.waitFor(() => { expect(spy).toHaveBeenCalledTimes(2); });
+  goOn();
+  await slow;
+  expect(await run(b)).toBe('another is at work');
+  stuck();
+  expect(await next).toBe('good');
+});
+
+test('something held with no order open, and a broker that refuses everything: the Owner is told after ten minutes', async () => {
+  const b = await started();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  at(b, '2026-12-30T14:20:00Z');
+  b.broker.outside({ kind: 'other', symbol: 'NOVA', side: null, qty: d('5'), price: null, amountCents: null });
+  await reconcile(b.desk, b.account);
+  for (const name of ['account', 'positions', 'openOrders', 'activities', 'clock', 'getOrder'] as const) vi.spyOn(b.broker, name).mockRejectedValue(new Error('down'));
+  at(b, OPEN);
+  for (let i = 0; i < 11; i++) { later(b, 1); expect(await run(b)).toBe('failed'); }
+  expect([await look(b), await told(b)]).toEqual([true, 1]);
+});

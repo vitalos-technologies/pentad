@@ -407,3 +407,23 @@ test('RSK-021: Stop with half of its cancels lost: the rest go in the next round
     expect(await state(b), fault).toEqual({ state: 'on', cause: 'owner' });
   }
 });
+
+test('BRK-031: fills that the broker lists late are counted from the order itself, however late, and nothing hides behind them', async () => {
+  const coin = { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' };
+  for (const over of [{}, coin]) for (const missing of [0n, -500n]) {
+    const b = await started(), list = b.broker.activities.bind(b.broker);
+    b.broker.activities = async from => (await list(from)).filter(a => a.kind !== 'fill');
+    await buy(b, over);
+    at(b, '2026-12-30T14:31:00Z');
+    b.desk.prices = quoted(d('symbol' in over ? '183.5' : '412.6'), () => b.clock.now);
+    await minutes(b, 1);
+    if (missing) strange(b, missing);
+    await minutes(b, 20);
+    expect(await state(b)).toEqual(missing ? { state: 'on', cause: 'reconciliation' } : undefined);
+    if (missing) { expect(await detail(b)).toEqual({ detail: 'The account does not match Pentad\'s records: cash.' }); continue; }
+    b.broker.activities = list;
+    await minutes(b, 2);
+    expect(await reconcile(b.desk, b.account)).toEqual([]);
+    expect(await all('SELECT COUNT(*) AS n FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ?', b.account)).toEqual([{ n: 1 }]);
+  }
+});

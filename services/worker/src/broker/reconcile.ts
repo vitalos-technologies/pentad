@@ -1,22 +1,22 @@
 // Does the account hold what the journal says (BRK-030 to BRK-033)? What the broker's own list of activities explains is
 // written down as an outside event. What nothing explains in two rounds running stops trading.
-import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
+import { ONE, formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { BrokerActivity } from './broker.ts';
-import { ENDED, LOST, SEEN, insertIf, journalJson, loadOrders, newId, writeIf } from './ledger.ts';
+import { ENDED, LOST, SEEN, insertIf, journalJson, loadOrders, newId, writeIf, type JournalOrder } from './ledger.ts';
 import { notify } from './notify.ts';
 import { addDays } from '../run/collect.ts';
 import { LATE_MS, UNANSWERED, listedAtStart, needsStop, once, type Desk } from './state.ts';
 import { turnOn } from './switch.ts';
 import { lossCheck, snapshotRow, takeSnapshot } from './value.ts';
-import { watch } from './watch.ts';
+import { nearestCents, watch } from './watch.ts';
 
 const MARKET_HOURS_MS = 15 * 60_000, COIN_HOURS_MS = 60 * 60_000;
 /** Alpaca's highest fee for a coin. It is taken from what was received, the coin or the dollars, and is listed at the end of the day. */
 const COIN_FEE_BPS = 25n;
 
 /** What a round found, kept in its job row for the next one. */
-interface Note { open: boolean; next_open: string; next_close: string; held: boolean; coins: boolean; differences: string[]; /** Finished rounds in a row that found any difference. */ rounds: number }
+interface Note { open: boolean; next_open: string; next_close: string; /** Since when something is held that needs a stop. */ held_since: string | null; coins: boolean; differences: string[]; /** Finished rounds in a row that found any difference. */ rounds: number }
 /** What differs, without by how much. */
 const nameOf = (difference: string): string => difference.split(':')[0]!;
 /** The last round, and what the journal says needs watching: since when an order is open, and when one last changed. */
@@ -66,7 +66,7 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
     return null;
   }
   const rounds = differences.length ? (last.note?.rounds ?? 0) + 1 : 0;
-  await write(differences.length === 0, { open: clock.isOpen, next_open: clock.nextOpen, next_close: clock.nextClose, held, coins, differences, rounds });
+  await write(differences.length === 0, { open: clock.isOpen, next_open: clock.nextOpen, next_close: clock.nextClose, held_since: held ? last.note?.held_since ?? startedAt : null, coins, differences, rounds });
   // The same thing differs in two finished rounds running, by whatever amount, or something or other in three: nothing that was on its way explains that.
   const twice = new Set(last.note?.differences.map(nameOf)), names = differences.map(nameOf), still = rounds >= 3 ? names : names.filter(n => twice.has(n));
   if (still.length) await turnOn(desk.db, accountId, 'reconciliation', `The account does not match Pentad's records: ${still.join(', ')}.`, desk.now());
@@ -85,8 +85,20 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
   const from = new Date(Math.max(utcMillis(last.at ?? start.at), utcMillis(start.at)) - LATE_MS).toISOString();
   const [activities, openOrders] = await Promise.all([broker.activities(from), broker.openOrders()]);
 
-  const known = new Set((await db.prepare('SELECT DISTINCT b.broker_order_id AS id FROM order_events b JOIN orders o ON o.id = b.order_id WHERE o.account_id = ? AND b.broker_order_id IS NOT NULL').bind(accountId).all<{ id: string }>()).results.map(r => r.id));
+  // What the broker says an order has filled and its list of activities does not show yet, worked out from the order itself. It counts like
+  // the fills that are to come, so a late list is no difference and nothing else hides behind it.
   const mine = await loadOrders(db, 'o.account_id = ?', accountId), ids = new Set(mine.map(o => o.clientOrderId));
+  const late: { order: JournalOrder; qty: bigint; cents: bigint }[] = [];
+  for (const order of mine.filter(o => o.status === 'accepted' || o.status === 'partially_filled' || o.status === 'other')) {
+    // One that cannot be read does not keep the account from being compared.
+    const found = await broker.getOrder(order.clientOrderId).catch(() => null), { results: written } = await db.prepare('SELECT qty, amount_cents AS cents FROM fills WHERE order_id = ?').bind(order.id).all<{ qty: string; cents: number }>();
+    const qty = (found?.filledQty ?? 0n) - written.reduce((sum, f) => sum + parseDecimal(f.qty), 0n);
+    if (qty <= 0n) continue;
+    if (found!.avgFillPrice === null) throw new Error('an order has filled at a price nobody knows');
+    late.push({ order, qty, cents: nearestCents(found!.filledQty, found!.avgFillPrice) - written.reduce((sum, f) => sum + BigInt(f.cents), 0n) });
+  }
+
+  const known = new Set((await db.prepare('SELECT DISTINCT b.broker_order_id AS id FROM order_events b JOIN orders o ON o.id = b.order_id WHERE o.account_id = ? AND b.broker_order_id IS NOT NULL').bind(accountId).all<{ id: string }>()).results.map(r => r.id));
   const unheard = new Set(mine.filter(o => ['created', 'unknown', 'not_sent'].includes(o.status)).map(o => o.symbol));
   for (const a of once(activities, x => x.id)) {
     if (a.dated ? start.listed.has(a.id) : utcMillis(a.at) <= utcMillis(start.at)) continue; // part of what the account started with
@@ -106,7 +118,8 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
   // A coin's fee that is due and not listed yet: at most the highest one, for what was traded yesterday and today, less what was listed for those days.
   const recent = addDays(desk.now().slice(0, 10), -1), due = new Map<string, bigint>();
   const fee = (what: string, n: bigint): void => void due.set(what, (due.get(what) ?? 0n) + n), highest = (n: bigint): bigint => (n * COIN_FEE_BPS + 9_999n) / 10_000n;
-  for (const f of fills) {
+  const coming = late.map(l => ({ symbol: l.order.symbol, side: l.order.side, lasts: l.order.assetClass === 'crypto' ? 'gtc' : 'day', qty: formatDecimal(l.qty), cents: l.cents, at: desk.now() }));
+  for (const f of [...fills, ...coming]) {
     const sign = f.side === 'buy' ? 1n : -1n;
     add(f.symbol, sign * parseDecimal(f.qty)); cash -= sign * BigInt(f.cents);
     if (f.lasts === 'gtc' && f.at.slice(0, 10) >= recent) fee(...(f.side === 'buy' ? [f.symbol, highest(parseDecimal(f.qty))] as const : ['cash', highest(BigInt(f.cents))] as const));
@@ -120,13 +133,15 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
   }
 
   const differences: string[] = [], isFee = (what: string, gap: bigint): boolean => gap < 0n && -gap <= (due.get(what) ?? 0n);
-  if (account.cashCents !== cash && !isFee('cash', account.cashCents - cash)) differences.push(`cash:${account.cashCents - cash}`);
+  // An average price is rounded, so a late order's cash is known to a hundredth of a cent a share and the cent of each sum.
+  const off = account.cashCents - cash, near = late.reduce((sum, l) => sum + 2n + l.qty / (100n * ONE), 0n);
+  if ((off < 0n ? -off : off) > near && !isFee('cash', off + near)) differences.push(`cash:${off}`);
   const real = new Map(positions.map(p => [p.symbol, p.qty]));
   for (const symbol of new Set([...held.keys(), ...real.keys()])) {
     const gap = (real.get(symbol) ?? 0n) - (held.get(symbol) ?? 0n);
     if (gap !== 0n && !isFee(symbol, gap)) differences.push(`${symbol}:${formatDecimal(gap)}`);
   }
-  const listed = new Set(openOrders.map(o => o.clientOrderId));
+  const listed = new Set([...openOrders.map(o => o.clientOrderId), ...late.map(l => l.order.clientOrderId)]);
   for (const o of mine) if (!ENDED.includes(o.status) && (o.status === 'accepted' || o.status === 'partially_filled') && !listed.has(o.clientOrderId)) differences.push(`order for ${o.symbol}:${o.id}`);
   return { differences, held: positions.some(needsStop), coins: positions.some(p => p.assetClass === 'crypto' && needsStop(p)) };
 }
