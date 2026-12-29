@@ -9,7 +9,11 @@ const FIELDS = ['run', 'step', 'order', 'symbol', 'part', 'signal', 'path', 'cro
 const LONGEST = 160, LEFT_OUT = '(left out)';
 /** Too long in one piece to be an id of ours, or an address: a key, a token or somebody's data that has no place here. */
 const SUSPICIOUS = /[A-Za-z0-9+/_=]{33,}|[^\s@/]+@[^\s@/]+\.[^\s@/]+|\bBearer\b/i;
-const clean = (v: string | number): string | number => (typeof v === 'number' ? v : SUSPICIOUS.test(v) ? LEFT_OUT : v.slice(0, LONGEST));
+const clean = (v: unknown): string | number => {
+  if (typeof v === 'number') return v;
+  const text = String(v); // whatever a row held after all: a second error here would hide the first
+  return SUSPICIOUS.test(text) ? LEFT_OUT : text.slice(0, LONGEST);
+};
 
 function line(at: string, about: About, error?: string): string {
   // Read by name, one by one: whatever else an object carries never gets into the line.

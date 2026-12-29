@@ -34,6 +34,10 @@ test('only the named fields get into a line, and nothing that looks like a key, 
   expect(lines().map(l => (l as { note: string }).note.length)).toEqual([36, 43, 26, 160]);
 });
 
+test('a field that is no text after all never throws, because that would hide the first error', () => {
+  for (const [value, says] of [[null, 'null'], [true, 'true'], [{}, '[object Object]']] as const) { errors.mockClear(); logError('x', new RangeError('y'), { run: value as unknown as string }); expect(lines()).toEqual([{ at: 'x', run: says, error: 'RangeError' }]); }
+});
+
 test('a name an error gave itself is looked at as well', () => {
   const e = new Error('x'); e.name = `Key${'Z9'.repeat(20)}`;
   logError('x', e);
