@@ -67,7 +67,14 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 - `agree` = how many of the three signals are `+` ("3 of 3 agree").
 - A name is **eligible to buy** when: at least two signals are `+`; none is `-`; it has a Technicals signal; its price
   is fresh; it is tradable; it is not already held; no order for it is open; none of its verdicts was carried forward from
-  an earlier day (a verdict reused because its fact sheet did not change counts in full).
+  an earlier day (a verdict reused because its fact sheet did not change counts in full). A Fundamentals or Sentiment
+  verdict counts as today's only when it is linked to a call of this run, for this name and this check, whose outcome is
+  `ok`, or `reused` with no reason beside it. Anything else is from an earlier day.
+- A price is the day's close only when it was stored after the day ended: 16:00 in New York for a share, the end of the
+  UTC day for a coin.
+- A holding that was never in the universe (bought in the broker's own app, BRK-032) is noted, not researched and never
+  bought, and counts by its value in the limits. An open order, other than a protective stop, for a name that was never in
+  the universe stops all buys until it is gone.
 - Candidate score (higher first; ties by symbol): `100 x (pluses - minuses) + 3 x fundamentals score + (bullish share
   - 50) / 5 + min(above_pct, 25) / 5`. It is stored as a whole number of thousandths of a point, which is exact.
 

@@ -34,7 +34,12 @@ const all = async (sql: string, ...values: string[]): Promise<Record<string, unk
 const proposals = (run: Run) => all('SELECT * FROM proposals WHERE run_id = ? ORDER BY symbol', run.runId);
 const refusals = async (run: Run) => Object.fromEntries((await all('SELECT symbol, reason FROM rejected_actions WHERE run_id = ?', run.runId)).map(r => [r.symbol, r.reason]));
 
-beforeEach(async () => { await env.DB.prepare('DELETE FROM bars_daily').run(); });
+beforeEach(async () => {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM bars_daily'), env.DB.prepare('DELETE FROM universe_members'),
+    env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) SELECT value, 'v1', value, value, 'us_equity', 'us', 1, '0.001', '2026-01-01' FROM json_each('[\"KNOWN\",\"OPEN\"]')"),
+  ]);
+});
 
 test('the mockup\'s evening: buy NOVA at 4%, hold MERI (screens 14, 15, 17)', async () => {
   const run = fresh();
@@ -96,6 +101,27 @@ test('a pre-check failure never becomes a proposal', async () => {
   await candidates(short, ['CASH', true]);
   await publishStep(env, short, input([say('CASH', 'buy')], { cashCents: 500_000n, reservedCents: 90_321n }));
   expect(await refusals(short)).toEqual({ CASH: 'Not enough cash for the maximum cost.' });
+});
+
+test('an open order for a name Pentad does not know stops the buys, and not the sales', async () => {
+  await price('A', '2026-12-28', '50'); await price('MERI', '2026-12-28', '196.02');
+  const order = (symbol: string, side: 'buy' | 'sell', type: string) => ({ symbol, side, type }) as BrokerOrder;
+  for (const [orders, buys] of [[[order('BTCUSD', 'buy', 'limit')], 0], [[order('BTCUSD', 'sell', 'market')], 0], [[order('GHOST', 'sell', 'stop')], 1], [[order('KNOWN', 'buy', 'limit')], 1]] as const) {
+    const one = fresh();
+    await candidates(one, ['A', true], ['MERI', false]);
+    await publishStep(env, one, input([say('A', 'buy'), say('MERI', 'sell')], { openOrders: [...orders] }));
+    expect((await proposals(one)).map(p => p.symbol)).toEqual(buys ? ['A', 'MERI'] : ['MERI']);
+    expect(await refusals(one)).toEqual(buys ? {} : { A: 'An order is open for a name Pentad does not know: BTCUSD.' });
+  }
+});
+
+test('a share\'s bar from before the close is not a price to buy at', async () => {
+  const run = fresh();
+  await candidates(run, ['A', true]);
+  await price('A', '2026-12-28', '50');
+  await env.DB.prepare("UPDATE bars_daily SET fetched_at = '2026-12-28T15:00:00.000Z'").run();
+  await publishStep(env, run, input([say('A', 'buy')]));
+  expect(await refusals(run)).toEqual({ A: 'No fresh price.' });
 });
 
 test('one name the broker cannot describe is refused, and the others go on', async () => {

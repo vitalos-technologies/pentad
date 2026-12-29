@@ -1,6 +1,7 @@
 // ENG-020 to ENG-024 on the local database.
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
+import { parseDecimal as d } from '@pentad/core/decimal';
 import { closesOf } from '../../src/pipeline/bars.ts';
 import { membersOf, type Run } from '../../src/pipeline/run.ts';
 import { technicalsStep } from '../../src/pipeline/technicals.ts';
@@ -99,6 +100,17 @@ test('a coin\'s bar stored while its day was running is no close: without tonigh
   expect(await seen('2026-12-28T00:00:00.000Z')).toMatchObject({ lastSession: '2026-12-27', stale: false });
 });
 
+test('a share\'s bar stored before the New York close is no close, in winter and in summer', async () => {
+  for (const [symbol, day, before, close] of [['W', '2026-12-28', '2026-12-28T20:59:59.999Z', '2026-12-28T21:00:00.000Z'], ['S', '2026-07-01', '2026-07-01T19:59:59.999Z', '2026-07-01T20:00:00.000Z']] as const) {
+    const seen = async (): Promise<unknown> => (await closesOf(env.DB, [symbol], 'us_equity', day, RUN.asOf)).get(symbol);
+    await bar(symbol, new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10), '100', '2026-12-28T21:16:00.000Z');
+    await bar(symbol, day, '5000', before);
+    expect(await seen()).toMatchObject({ closes: [d('100')], stale: true });
+    await bar(symbol, day, '120', close);
+    expect(await seen()).toMatchObject({ closes: [d('100'), d('120')], stale: false });
+  }
+});
+
 test('a stale name is reported; on a day the US market is closed, a share is not', async () => {
   await Promise.all([member('OLD'), member('ETH/USD', 'crypto')]);
   await Promise.all([bars('OLD', '2026-12-24', 250, 10_000, 10), bars('ETH/USD', '2026-12-26', 250, 10_000, 10)]);
@@ -122,10 +134,15 @@ test('one unreadable price costs that name its verdict and no other', async () =
 
 test('the universe as it was that day, and a held name that has left it', async () => {
   await Promise.all([member('IN'), member('LEFT', 'us_equity', '2026-01-01', '2026-12-28'), member('LASTDAY', 'us_equity', '2026-01-01', '2026-12-29'), member('LATER', 'us_equity', '2026-12-29')]);
-  const names = async (held: string[]) => (await membersOf(env.DB, RUN, held)).map(m => m.symbol);
+  const names = async (held: string[]) => (await membersOf(env.DB, RUN, held)).members.map(m => m.symbol);
   expect(await names([])).toEqual(['IN', 'LASTDAY']);
   expect(await names(['LEFT', 'IN'])).toEqual(['IN', 'LASTDAY', 'LEFT']);
-  await expect(names(['GHOST'])).rejects.toThrow('held but never in the universe: GHOST');
+  // Bought in the broker's own app: noted and not researched, and the run goes on (BRK-032).
+  expect(await names(['GHOST'])).toEqual(['IN', 'LASTDAY']);
+  await Promise.all([bars('IN', '2026-12-28', 250, 10_000, 10), bars('LASTDAY', '2026-12-28', 250, 10_000, 10)]);
+  const run = fresh();
+  expect(await technicalsStep(env, run, ['GHOST'])).toEqual({ items: 2, dropped: 0, costMicroUsd: 0, note: 'held but never in the universe, so not researched: GHOST' });
+  expect(Object.keys(await verdicts(run)).sort()).toEqual(['IN', 'LASTDAY']);
 });
 
 test('a member that left and came back has the row of its own day, once', async () => {

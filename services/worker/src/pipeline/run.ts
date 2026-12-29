@@ -32,13 +32,11 @@ export const sessionOf = (run: Run, assetClass: AssetClass): string =>
 
 /**
  * The universe as it was on the run's London date, and `held` names that have since left it: those stay researched until
- * the position is closed (ENG-004, ENG-005). By symbol.
+ * the position is closed (ENG-004, ENG-005). By symbol. `outside` are held names that were never in it, bought in the
+ * broker's own app: they are not researched and not bought, and still count by their value in the limits (BRK-032).
  */
-export async function membersOf(db: D1Database, run: Run, held: readonly string[]): Promise<Member[]> {
+export async function membersOf(db: D1Database, run: Run, held: readonly string[]): Promise<{ members: Member[]; outside: string[] }> {
   const members = await membersOn(db, run.londonDate, held);
   const known = new Set(members.map(m => m.symbol));
-  const lost = held.filter(symbol => !known.has(symbol));
-  // A position nobody would research is worse than a run that stops and says so.
-  if (lost.length) throw new Error(`held but never in the universe: ${lost.join(', ')}`);
-  return members;
+  return { members, outside: held.filter(symbol => !known.has(symbol)).sort() };
 }
