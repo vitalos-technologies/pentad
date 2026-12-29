@@ -25,7 +25,7 @@ export const CHECKS = {
   },
   'manager-sheet': {
     files: ['test/agents/manager.test.ts'],
-    must: ['no raw provider text reaches the manager, although the research sheets held it', 'its code reads no table that holds provider text'],
+    must: ['no raw provider text reaches the manager, although the research sheets held it', 'its code reads no table that holds provider text', 'the sheet: held first, then by score, with every number worked out by code', 'on live data nothing worked out from Alpaca prices is sent: the manager is not asked while Alpaca is not confirmed'],
   },
   'ai-budget': {
     files: ['test/agents/model.test.ts', 'test/agents/research.test.ts'],
