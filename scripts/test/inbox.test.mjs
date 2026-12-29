@@ -47,6 +47,15 @@ for (const [what, comments, code] of [
 for (const fail of ['labels=needs-you', '/comments']) test(`inbox: a failure reading ${fail} is an error, never "nothing pending"`, () => {
   assert.ok(![0, 10].includes(run('inbox.sh', [], [asked], { fail }).status));
 });
+test('a reply written through an app is not counted, and that is said, without its words', () => {
+  const app = { performed_via_github_app: { slug: 'claude' } }, through = comment(2, 'yes, the private thing', 'OWNER', app);
+  const { status, stdout, stderr } = run('inbox.sh', [], [asked, through]);
+  assert.deepEqual([status, stdout], [0, 'waiting  #7  Needs you: a key\n']);
+  assert.equal(stderr, "#7: comment 2 on this issue was written through an app, so it does not count as the Owner's reply. If it is his, ask him to type it on GitHub himself\n");
+  // Nothing is said of an agent's marked comment, of a stranger's, or once an agent has answered.
+  for (const more of [[comment(2, `x ${MARK}`, 'OWNER', app)], [comment(2, 'yes', 'NONE', app)], [through, comment(3, `please type it ${MARK}`, 'OWNER', app)]]) assert.equal(run('inbox.sh', [], [asked, ...more]).stderr, '');
+  assert.match(run('wait_for_reply.sh', ['7'], [asked, through, comment(3, 'done')]).stdout, /comment id, author, time: 3\t/);
+});
 test('waiting: a failure stops with an error, and a reply is printed', () => {
   assert.ok(![0, null].includes(run('wait_for_reply.sh', ['7'], [asked], { fail: 'comments' }).status));
   assert.match(run('wait_for_reply.sh', ['7'], [asked, comment(2, 'done'), comment(3, MARK, 'NONE')]).stdout, /comment id, author, time: 2\t/);
