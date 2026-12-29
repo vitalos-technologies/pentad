@@ -13,6 +13,11 @@
 @import './alert.css';
 @import './discover.css';
 @import './watchlist.css';
+@import './news.css';
+@import './calendar.css';
+@import './notifications.css';
 @import './agents.css';
+@import './run.css';
+@import './scorecard.css';
 @import './trading.css';
 @import './orders.css';

@@ -1,7 +1,7 @@
 // Every screen built so far, with the answers that put it in each of its own states. The state tests and the pictures
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import * as demo from '@pentad/shared/demo';
-import type { Agents, Alerts, Asset, Bars, Discover, Menu, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Today, Watchlist } from '@pentad/shared/schemas';
+import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -32,6 +32,12 @@ const watchlist: Watchlist = demo.demoWatchlist('paper');
 const asset: Asset = demo.demoAsset('paper', 'NOVA')!;
 const bars: Bars = demo.demoBars('paper', 'NOVA', '3M')!;
 const alerts: Alerts = demo.demoAlerts('paper', 'NOVA')!;
+const run: Run = demo.demoRun('paper', 'latest')!;
+const lastRun = run.run!;
+const scorecard: Scorecard = demo.demoScorecard('paper', 'all');
+const news: News = demo.demoNews('paper', 'watchlist');
+const calendar: Calendar = demo.demoCalendar('paper');
+const notifications: Notifications = demo.demoNotifications('paper');
 
 export const SCREENS: readonly ScreenCase[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
@@ -51,12 +57,20 @@ export const SCREENS: readonly ScreenCase[] = [
     'no-stop': { ...position, stop_loss: null } satisfies Position,
   } },
   { id: '05-discover', path: '/discover', api: '/api/discover?period=today', answer: discover, figure: '$84.20', states: {
+    credit: { ...discover, credit: { text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com/' } } satisfies Discover,
     'free-slot': { ...discover, names: discover.names.map(n => (n.symbol === 'KITE' ? { ...n, pinned: false } : n)) } satisfies Discover,
   } },
   { id: '06-watchlist', path: '/watchlist', api: '/api/watchlist', answer: watchlist, figure: 'Meridian Cloud', states: {
     empty: { ...watchlist, items: [] } satisfies Watchlist,
     'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies Watchlist,
     'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies Watchlist,
+  } },
+  { id: '07-market-news', path: '/news', api: '/api/news?tab=watchlist', answer: news, figure: 'Meridian adds two cloud regions', states: {
+    empty: { ...news, feature: null, latest: [] } satisfies News,
+    'no-pictures': { ...news, feature: { ...news.feature!, image: null }, latest: news.latest.map(n => ({ ...n, image: null })) } satisfies News,
+  } },
+  { id: '08-calendar', path: '/calendar', api: '/api/calendar', answer: calendar, figure: 'US inflation', states: {
+    empty: { ...calendar, days: calendar.days.map(d => ({ ...d, events: [] })), reminders_set: 0 } satisfies Calendar,
   } },
   { id: '09-asset', path: '/asset/NOVA', api: '/api/assets/NOVA', answer: asset, figure: '$412.60', pill: false, states: {
     'no-verdict': demo.demoAsset('paper', 'LUMA')!,
@@ -69,10 +83,21 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '11-price-alert', path: '/asset/NOVA/alert', api: '/api/alerts?symbol=NOVA', answer: alerts, figure: '$412.60', states: {
     'alerts-set': { ...alerts, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'daily', push: true }, { id: 'a2', symbol: 'NOVA', direction: 'below', target: '380.00', frequency: 'once', push: false }] } satisfies Alerts,
   } },
+  { id: '12-notifications', path: '/notifications', api: '/api/notifications', answer: notifications, figure: 'NOVA crossed $410', states: {
+    empty: { ...notifications, unread: 0, items: [] } satisfies Notifications,
+    'all-read': { ...notifications, unread: 0, items: notifications.items.map(n => ({ ...n, unread: false })) } satisfies Notifications,
+  } },
   { id: '13-agents', path: '/agents', api: '/api/agents', answer: agents, figure: 'X data budget', states: {
     stopped: { ...agents, switch: { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' } } satisfies Agents,
     'not-connected': { ...agents, broker: { connected: false, reason: 'Alpaca did not answer' } } satisfies Agents,
     'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 100 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,
+  } },
+  { id: '14-daily-run', path: '/runs/latest', api: '/api/runs/latest', answer: run, figure: '27 min', states: {
+    empty: { ...run, run: null } satisfies Run,
+    running: { ...run, run: { ...lastRun, status: 'running', finished_at: null, done: 64, total: 150, proposals: [], timeline: lastRun.timeline.map((t, k) => (k < 2 ? t : { ...t, note: 'Waiting', at: null })) } } satisfies Run,
+    incomplete: { ...run, run: { ...lastRun, status: 'degraded', done: 141, total: 150, missing: ['9 names had no news: the news provider did not answer.'] } } satisfies Run,
+    failed: { ...run, run: { ...lastRun, status: 'failed', done: 0, total: 150, proposals: [], last_good_id: 'demo', missing: ['Prices could not be collected.'], timeline: [] } } satisfies Run,
+    'no-trade': { ...run, run: { ...lastRun, proposals: [], no_trade: 'No name passed two checks.', coins_only: true } } satisfies Run,
   } },
   { id: '15-proposals', path: '/proposals', api: '/api/proposals', answer: proposals, figure: '$414.00', states: {
     empty: { ...proposals, waiting: [], blocked: [orbt.proposal] } satisfies Proposals,
@@ -95,5 +120,9 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
   { id: '19-order-history', path: '/orders', api: '/api/orders', answer: orders, figure: '$4,096.53', states: {
     empty: { ...orders, orders: [] } satisfies Orders,
+  } },
+  { id: '20-scorecard', path: '/scorecard', api: '/api/scorecard?range=all', answer: scorecard, figure: '24 of 42 calls correct', states: {
+    empty: { ...scorecard, trial: null } satisfies Scorecard,
+    'first-week': { ...scorecard, trial: { ...scorecard.trial!, week: 1 }, pentad_bps: -40, benchmark_bps: 20, calls: { right: 2, total: 3 }, accuracy: scorecard.accuracy.map(a => ({ ...a, pct: null })) } satisfies Scorecard,
   } },
 ];

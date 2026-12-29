@@ -28,6 +28,20 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 
+## Put the previous version back
+
+When a deploy went through and the app is wrong. This puts the code back and nothing else: the database keeps its data and
+its newer shape, which the code before it can still use (OPS-012). If orders are at risk, stop everything first.
+
+1. **At once, by the Owner:** Cloudflare dashboard, Workers & Pages, `pentad`, Deployments, the three dots beside the version
+   before, **Rollback**. Then open the app and check `GET /api/health`: `build` is the older commit. Cloudflare does not say
+   whether timers, Workflows and secrets go back too, so look at the Worker's Settings.
+2. **Hold merges:** the next merge to `main` deploys again, and with it the fault. Set `.github/deploy-expected` to `off`.
+3. **For good:** a pull request that takes the change out, through every check, with `.github/deploy-expected` back to `on`.
+
+The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
+in front of it, and on `demo` data nothing runs.
+
 ## The daily run did not happen
 
 1. `GET /api/health` and the Daily run screen: which step stopped, and why.
@@ -60,8 +74,19 @@ Do these from another device, in this order. The first two matter most: the sign
    anything you did not do.
 5. If Alpaca, Cloudflare or GitHub was signed in on the phone, sign out its sessions and change its password too.
 6. Remove the phone's passkey, and cancel any passkey reset you did not start (ADR-018, once passkeys are built). Then add
-   the new phone's from a device that still has one. With none left, start the reset; it takes a day.
+   the new phone's from a device that still has one. With none left, start the reset with the recovery code on paper; it
+   takes a day. If the paper was with the phone, ask for a new code from a device that still has a passkey.
 7. Turn the switch off when everything is accounted for.
+
+## No passkey left, and no recovery code
+
+Only the Owner does this, by hand, once passkeys are built (ADR-018, section 3). No agent and no script does it for you.
+
+1. Secure the email account and end the sessions first ("The phone is lost or stolen", steps 2 and 3).
+2. Cloudflare dashboard, Storage & databases, D1, `pentad-prod`, Console. Add the hash of a new recovery code with the one
+   statement that this page will show here. pt08 writes it together with the code, and tries it on preview.
+3. In Pentad, start the reset with that code. The 24 hours and the notices are the same as for any reset.
+4. Afterwards make two passkeys, on two devices, and write the newest recovery code on paper.
 
 ## The Alpaca key leaked or is suspected
 
