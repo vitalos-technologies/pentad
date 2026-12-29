@@ -9,7 +9,7 @@ branch: claude/pt05-app
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T13:47Z
+updated: 2026-12-29T13:53Z
 prs: https://github.com/vitalos-technologies/pentad/pull/18
 ---
 
@@ -19,6 +19,7 @@ pt05 App: the screens
 ## Next
 - Screens 07, 08, 12, 14 and 20, then the face or fingerprint check at Confirm
 - Open the pull request for 'Was this you?' when #43 is merged, then the passkeys
+- Open the app-tests pull request after #89; join Was this you with #80; the account-differences part after pt08's routes; the Scorecard after pt03's curve
 
 ## Needs Temitope
 
@@ -36,3 +37,4 @@ pt05 App: the screens
 - 2026-12-29 13:17Z: Today, Menu, Agents and Daily run answer from the real database, empty first day included; pictures of all 20 screens on that day
 - 2026-12-29 13:34Z: Proposals, Risk review, Review order, Order status and Order history read the journal; migration 0015 (indexes); a test that no screen names X
 - 2026-12-29 13:47Z: Every control has 44 px to tap, axe passes on all 20 screens in every state, and the first load is measured; gate:a11y and gate:bundle are real
+- 2026-12-29 13:53Z: Tests for the headers, numbers, colours and paper/live wording on all 20 screens; green with today's main; the pull request opens when #89 is in
