@@ -2,6 +2,8 @@
 
 This branch holds pictures only and is never merged. Every picture shows the sample data (invented names and figures).
 
+[The 20 screens beside the mockup, for the Owner](OWNER-LOOK.md).
+
 - `<screen>/<state>.png`: the app at 390 px wide, double sharpness.
 - `<screen>/first-day.png`: the real Worker with an empty database, as on the first day (no sample data in it).
 - `<screen>/first-day-sample.png`: the same state drawn from the sample, where a screen has one.
