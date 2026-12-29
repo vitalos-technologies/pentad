@@ -69,7 +69,7 @@ export function demoCalendar(mode: Mode, week?: string): Calendar {
     const listed = own ? demo.calendar.days.find(d => Number.parseInt(d.label.split(', ')[1]!, 10) === Number(date.slice(8))) : undefined;
     return { date, events: (listed?.events ?? []).map((e, n) => event(date, n, e)) };
   });
-  return { ...envelope(mode), selected: days.find(d => d.events.length)?.date ?? days[0]!.date, days, reminders_set: demo.calendar.reminders_set };
+  return { ...envelope(mode), selected: days.find(d => d.events.length)?.date ?? days[0]!.date, days, reminders_set: demo.calendar.reminders_set, credit: null };
 }
 
 const KINDS: Record<string, Pick<Notification, 'kind' | 'category'> & { link: (symbol: string) => string }> = {

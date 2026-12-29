@@ -1,5 +1,5 @@
 // Filings, facts, events and coin figures: append-only, read as of a moment (DAT-003, DAT-022, DAT-031, DAT-040, DAT-043).
-import type { CoinFigures, Earnings, Fact, Filing, NewsItem, Recommendations, Stored, Surprise } from '../providers/types.ts';
+import type { CoinFigures, Earnings, Fact, Filing, NewsItem, Recommendations, Release, Stored, Surprise } from '../providers/types.ts';
 import { COINGECKO } from '@pentad/shared/credits';
 import { mayGoToTheModel } from '../agents/sources.ts';
 import type { Env } from '../env.ts';
@@ -18,6 +18,7 @@ const FACTS: Table = {
 const EARNINGS: Table = { name: 'earnings_events', key: { symbol: 'symbol', event_date: 'date' }, values: { hour: 'hour', eps_estimate: 'epsEstimate', eps_actual: 'epsActual', revenue_estimate: 'revenueEstimate', revenue_actual: 'revenueActual' } };
 const RECOMMENDATIONS: Table = { name: 'analyst_recs', key: { symbol: 'symbol', period: 'period' }, values: { strong_buy: 'strongBuy', buy: 'buy', hold: 'hold', sell: 'sell', strong_sell: 'strongSell' } };
 const COINS: Table = { name: 'coin_stats', key: { symbol: 'symbol' }, values: { market_cap_usd: 'marketCapUsd', circulating_supply: 'supply', change_7d_pct: 'change7d', change_30d_pct: 'change30d' } };
+const RELEASES: Table = { name: 'economic_events', key: { event_key: 'key', event_date: 'date' }, values: { title: 'title', time_london: 'timeLondon', source: 'source' } };
 
 /** Adds each row that differs from the newest one about the same thing; every row with `every`. */
 async function addChanged(db: D1Database, { name, key, values, once = false }: Table, rows: readonly Stored[], every = false): Promise<Written> {
@@ -50,6 +51,11 @@ export async function addEarnings(db: D1Database, rows: readonly (Earnings & Sto
 }
 export const addRecommendations = (db: D1Database, rows: readonly (Recommendations & Stored)[]): Promise<Written> => addChanged(db, RECOMMENDATIONS, rows);
 export const addCoinFigures = (db: D1Database, rows: readonly (CoinFigures & Stored)[]): Promise<Written> => addChanged(db, COINS, rows);
+/** The days ahead of a release are one answer, stored whole each time: the Calendar reads the newest one, so a day that moved is gone. */
+export const addReleases = (db: D1Database, rows: readonly (Release & Stored)[]): Promise<Written> => addChanged(db, RELEASES, rows.map(r => ({ ...r, source: 'fred' })), true);
+/** When each release was last heard of. */
+export const releasesHeard = async (db: D1Database): Promise<Map<string, string>> =>
+  new Map((await db.prepare('SELECT event_key AS key, MAX(fetched_at) AS at FROM economic_events GROUP BY event_key').all<{ key: string; at: string }>()).results.map(r => [r.key, r.at]));
 
 /** Reported and expected earnings per share are kept as facts, under Finnhub's name and not SEC's. */
 export const surpriseFacts = (rows: readonly (Surprise & Stored)[]): (Fact & Stored)[] => rows.flatMap(({ symbol, period, epsActual, epsEstimate, rawId, fetchedAt }) =>

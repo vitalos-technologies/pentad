@@ -112,6 +112,8 @@ export const Agents = z.strictObject({
   run_time: z.string().regex(/^\d\d:\d\d$/),
   /** Whether posts from X are read. It decides the wording of two rows (APP-014). */
   x_on: z.boolean(),
+  /** Fundamentals has a company's own figures and filings and nothing else: no source of earnings dates and analysts may go to the model. */
+  filings_only: z.boolean(),
   /** `set_up`: Alpaca is in use here. Without it, asking again cannot help. */
   broker: z.strictObject({ set_up: z.boolean(), connected: z.boolean(), reason: z.string().nullable(), /** The last time it answered well. */ answered_at: time.nullable() }),
   live_locked: z.boolean(),

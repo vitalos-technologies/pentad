@@ -6,7 +6,7 @@ repo: vitalos-technologies/pentad
 visibility: public
 stage: In build
 health: green
-progress: 36
+progress: 66
 health_reason: Live since 29 Dec 2026 behind the sign-in, on sample data. Paper mode, no broker connected.
 updated: 2026-12-29
 updated_by: pentad-02, the Planner (Claude Code, cloud)
@@ -18,12 +18,12 @@ updated_by: pentad-02, the Planner (Claude Code, cloud)
 
 Pentad is a one-owner trading app: five agents research all the major US stocks, US-listed global companies and coins
 each evening, propose trades, and the Owner approves each one on their phone. Paper money first. The app is live at its own
-address behind the Owner's sign-in, on sample data, with a stand-in for the broker. Phases 1 to 6 are being built beside it.
+address behind the Owner's sign-in, on sample data, with a stand-in for the broker. Phases 1 to 8 are being built beside it.
 
 ## Now
 
-- The agents choose from fixed lists and code writes every sentence (pt07); no practice evening before that is in and tested live.
-- Migration 0017 (pt03), the difference with Alpaca and the reading half of its adapter (pt08), Market news, Calendar, Price alert and Notifications on real data (pt06, pt05).
+- The agents choose from fixed lists and code writes every sentence (pt07). It is in, and tested live after midnight UTC; no practice evening before that is green.
+- The dress rehearsal as a test of its own (pt03), the order-placing half of Alpaca's adapter, switched off (pt08), accepting a new list of names in the app (pt02, pt05), the proofs of Phases 7 and 8 (pt06, pt02).
 
 ## Next
 
