@@ -163,7 +163,7 @@ async function latestPrice(db: D1Database, run: Run, symbol: string, assetClass:
   const [bar] = await barsAsOf(db, [symbol], day, day, run.asOf);
   try {
     // A share's bar from before the close is not today's close. A coin trades on, and its running day is what is wanted.
-    const price = bar && (assetClass === 'crypto' || isWholeDay(bar, assetClass)) ? parseDecimal(bar.close) : 0n;
+    const price = bar && (assetClass === 'crypto' || isWholeDay(bar)) ? parseDecimal(bar.close) : 0n;
     return price > 0n ? price : null;
   } catch {
     return null;

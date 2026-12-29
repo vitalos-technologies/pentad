@@ -1,0 +1,55 @@
+#!/usr/bin/env node
+// Gate checks of Phase 1 that are about code: the Worker tests that prove them are run, and every one named here must have
+// run and passed. A test that was renamed, removed or skipped fails the gate; it never passes by being absent.
+//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const AS_OF = ['barsAsOf', 'newsAsOf', 'filingsAsOf', 'factsAsOf', 'nextEarningsAsOf', 'recommendationsAsOf', 'coinFiguresAsOf'];
+export const CHECKS = {
+  'point-in-time': {
+    files: ['test/point-in-time.test.ts', 'test/daily.test.ts', 'test/alpaca.test.ts'],
+    must: [...AS_OF.map(r => `${r} never shows what came later`), 'every reader that takes a moment is in the list above', 'the point in time comes after the last fetch, and nothing is fetched after it', 'no code outside storage/ selects from the provider tables'],
+  },
+  'provider-down': {
+    files: ['test/daily.test.ts', 'test/providers.test.ts'],
+    must: [...['alpaca', 'finnhub', 'sec', 'coingecko'].map(p => `${p} is down: the run goes on, says what is missing, and is degraded`), 'three calls in a row that fail: the rest of the step stops asking that provider, and only that one', 'a split whose history cannot be fetched: nothing new is stored for that name, and the next evening puts it right'],
+  },
+  'payload-guard': {
+    files: ['test/payload.test.ts', 'test/providers.test.ts'],
+    must: ['8388608 bytes: stored whole and handed back', '8388609 bytes: stored whole, never handed back', 'an answer over 8 MB is kept and never parsed'],
+  },
+};
+
+/** What is wrong with a test run, given Vitest's JSON report. */
+export function problemsIn(report, must) {
+  const tests = (report.testResults ?? []).flatMap(f => f.assertionResults ?? []);
+  const problems = tests.filter(t => t.status === 'failed').map(t => `failed: ${t.title}`);
+  for (const title of must) if (!tests.some(t => t.title === title && t.status === 'passed')) problems.push(`did not run and pass: ${title}`);
+  if (!report.success && !problems.length) problems.push('the test run did not finish well');
+  return [...new Set(problems)];
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const name = process.argv[2], check = CHECKS[name];
+  if (!check) { console.error(`usage: gate_worker_tests.mjs ${Object.keys(CHECKS).join(' | ')}`); process.exit(2); }
+  const problems = [];
+  if (name === 'payload-guard') {
+    const { MAX_PARSED_BYTES } = await import(pathToFileURL(path.join(root, 'services/worker/src/storage/payload.ts')).href);
+    const limit = Number(process.env.GATE_PAYLOAD_MAX_MB);
+    if (!(MAX_PARSED_BYTES <= limit * 1024 * 1024)) problems.push(`the guard is ${MAX_PARSED_BYTES} bytes, the gate allows ${process.env.GATE_PAYLOAD_MAX_MB ?? 'nothing: run it through make gate'} MB`);
+  }
+  // To a file: the runtime writes lines of its own beside the report.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-')), file = path.join(dir, 'report.json');
+  spawnSync('pnpm', ['exec', 'vitest', 'run', ...check.files, '--reporter=json', `--outputFile=${file}`], { cwd: path.join(root, 'services/worker'), stdio: ['ignore', 'ignore', 'inherit'] });
+  let report = {};
+  try { report = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { problems.push('the tests gave no report'); }
+  fs.rmSync(dir, { recursive: true });
+  problems.push(...problemsIn(report, check.must));
+  if (problems.length) { for (const p of problems) console.error(p); process.exit(1); }
+  console.log(`${name}: ${check.must.length} named tests ran and passed`);
+}
