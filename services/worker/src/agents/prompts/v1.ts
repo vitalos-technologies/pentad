@@ -1,4 +1,5 @@
-// The three system prompts, version 1. Never edit a released version: add a new file, because the version is stored with
+// The three system prompts, version 1. It counts as frozen from the first real call to the model, not before. A frozen
+// version is never edited: add a new file, because the version is stored with
 // every call and a change during the paper trial starts a new segment (AGT-030). docs/31-agents.md section 6 has the
 // same text, and a test holds the two together.
 
