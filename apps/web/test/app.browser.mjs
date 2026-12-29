@@ -554,11 +554,22 @@ test('a new list of names, against the real Worker, database and files: the firs
     const button = name => page.getByRole('button', { name, exact: true }), says = text => page.getByText(text).first().waitFor();
     const use = async () => { await button('Use this list').click(); await page.getByRole('alertdialog').getByRole('button', { name: 'Use this list' }).click(); };
 
-    await keep(['AAA', 'BBB', 'CCC'], null);
+    // Nothing yet: the first one can be asked for. A build that ended without a list says why. (Asking for real would call the providers.)
     await page.goto(`${real.base}/agents`);
+    await says('There is no list of names yet');
+    await button('Build the first list').waitFor();
+    await real.db.batch([
+      real.db.prepare("INSERT INTO owner_actions (id, account_id, action, subject_kind, subject_id, shown_json, created_at) VALUES ('asked', 'acc', 'universe_build', 'universe', ?, '{}', ?)").bind(`universe-asked-${day}-1`, now),
+      real.db.prepare("INSERT INTO job_runs (id, step, started_at, finished_at, ok, created_at, note) VALUES (?1, 'universe', ?2, ?2, 0, ?2, 'refused: too few US companies; the one in force stays')").bind(`universe-asked-${day}-1`, now),
+    ]);
+    await page.reload();
+    await says('The last build gave no list: too few US companies.');
+    await button('Build it again').waitFor();
+    await keep(['AAA', 'BBB', 'CCC'], null);
+    await page.reload();
     await says('Until you use it, Pentad has no names to research.');
     await use();
-    await says('The new list is in force.');
+    await says('The new list is in force. 3 in, 0 out.');
     const first = await inForce();
     assert.deepEqual(first.map(m => m.symbol), ['AAA', 'BBB', 'CCC']);
 
@@ -577,7 +588,7 @@ test('a new list of names, against the real Worker, database and files: the firs
     await says('In: FFF');
     assert.deepEqual(await inForce(), first);
     await use();
-    await says('The new list is in force.');
+    await says('The new list is in force. 1 in, 2 out.');
     assert.deepEqual((await inForce()).map(m => m.symbol), ['AAA', 'FFF']);
     assert.deepEqual([broken, await real.db.prepare('SELECT COUNT(*) AS n FROM raw_fetches').first('n')], [[], 0]);
   } finally { await context.close(); await real.close(); }
