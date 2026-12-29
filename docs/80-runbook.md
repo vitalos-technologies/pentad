@@ -74,6 +74,18 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 
+## The first evening with a broker
+
+For the day `BROKER` becomes `alpaca` (Phase 5). **No buy is possible on the first evening, and that is meant to be so.** The
+risk gate measures the day's loss from what the account was worth at the last US close before today. Pentad has not seen one yet, and a
+figure that is missing blocks (`docs/33-risk-gate.md`).
+
+- The Owner sees "Daily run incomplete", and "Daily loss not known" for each buy that is blocked. Risk review says under it: "A
+  figure this check needs is missing, so the order is blocked." Nothing is broken and nothing needs doing.
+- Pentad writes the account's value down at the first US close after the connection. The first buy is possible in the run of the
+  evening after that close: the second evening on a trading day, and usually Tuesday's when the broker is connected at a weekend.
+- If a buy is still blocked with those words after that, something is wrong: read the last rows of `job_runs`.
+
 ## Replay the stored history
 
 A replay tests the rules on the prices we hold. It costs no model call and one call to Alpaca, for the market's calendar. It
