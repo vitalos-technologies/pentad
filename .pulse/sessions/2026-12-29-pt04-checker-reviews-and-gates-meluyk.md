@@ -1,0 +1,29 @@
+---
+pulse: session/1
+session: session_01Cr6fheCg1ELv64VimELuYk
+url: https://claude.ai/code/session_01Cr6fheCg1ELv64VimELuYk
+account: engineering
+surface: cloud
+agent: claude-code
+branch: claude/pt04-checker
+title: pt04 Checker: reviews and gates
+status: active
+started: 2026-12-29T05:39Z
+updated: 2026-12-29T05:43Z
+prs:
+---
+
+## Goal
+pt04 Checker: reviews and gates
+
+## Next
+- Review each pull request when pt01 says it is ready
+
+## Needs Temitope
+
+## Blockers
+
+## Log
+- 2026-12-29 05:39Z: Started: pt04 Checker: reviews and gates
+- 2026-12-29 05:43Z: Checked the starter code, gates and workflows against the specs; results sent to pt01 privately
+- 2026-12-29 05:43Z: Boundary table for the risk gate and sizing written from the specs, kept outside the repository
