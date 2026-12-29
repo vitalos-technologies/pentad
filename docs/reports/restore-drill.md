@@ -41,7 +41,7 @@ Preview has sample data and a pretend broker, so no order can come of it. It fin
 | --- | --- | --- | --- |
 | B1 | The Owner opens preview, Agents, "Stop all trading" | it says trading is stopped | not needed: preview trades nothing real. "Resume" asks for a passkey |
 | B2 | **The Owner raises preview's passkey number by one:** Cloudflare, R2, `pentad-preview`, `passkeys/state.json`, download, change only `generation`, upload under the same name | the file shows the new number | **none.** The number never goes down (ADR-018). Passkeys and codes made on preview before no longer count. Production has a file of its own and isn't touched |
-| B3 | A session's pull request: `database_name` for preview becomes `pentad-restore`. Merged like any other | the deploy to preview is green | B6 |
+| B3 | A session's pull request: `database_name` for preview becomes `pentad-restore`, and so does the database's name in five lines of `scripts/test/cloudflare.test.mjs`, which hold it so that nobody switches by accident. Merged like any other | the deploy to preview is green | B6 |
 | B4 | Open preview: Today, Portfolio, Agents | the pages open; Agents says trading is stopped, though step B1 was after the export: the restore stops it by itself | B6 |
 | B5 | Try to resume with an old passkey, if preview had one | refused | nothing was changed |
 | B6 | A pull request that takes B3 back | the deploy is green, and preview shows what it showed before B3 | not needed |
