@@ -47,3 +47,9 @@ test('and so does the sheet they are put on', () => {
     assert.ok(ms < MOST_MS, `${Math.round(ms)} ms: ${word}`);
   }
 });
+
+test('the clock would show a slow one', () => {
+  const slow = /^(?:(?: 2026)|(?: \d+))*(?:(?: 2026)|(?: \d+))*$/;
+  assert.ok(taken(() => slow.test(`${' 2026'.repeat(19)} zz`)) > MOST_MS);
+  assert.ok(taken(() => read(`Novaline raises guidance${' q1 2027'.repeat(16)} x`)) < MOST_MS);
+});

@@ -30,6 +30,7 @@ import { push } from './routes/push.ts';
 import { safety } from './routes/safety.ts';
 import { scorecard } from './routes/scorecard.ts';
 import { today } from './routes/today.ts';
+import { universe } from './routes/universe.ts';
 import { onSchedule } from './run/workflow.ts';
 import { noticesRound } from './run/notices.ts';
 import { seen } from './storage/push.ts';
@@ -60,7 +61,9 @@ app.use('*', async (c, next) => {
   } else c.res = fail(c, 401, 'signed_out', 'Sign in to use Pentad.');
   const res = new Response(c.res.body, c.res);
   for (const [name, value] of Object.entries(HEADERS)) res.headers.set(name, value);
-  if (!res.headers.has('cache-control') || c.req.path.startsWith('/api/')) res.headers.set('cache-control', 'no-store');
+  // A news picture alone may stay on the phone for a day: it says nothing of the Owner.
+  const picture = res.ok && c.req.path.startsWith('/api/pictures/');
+  if (!res.headers.has('cache-control') || (c.req.path.startsWith('/api/') && !picture)) res.headers.set('cache-control', 'no-store');
   // Cloudflare can write into a page on its way, a script of its own for one, and leaves one alone that says this. Pages only: it
   // would also stop the app's files from being compressed.
   if (res.headers.get('content-type')?.startsWith('text/html')) res.headers.set('cache-control', 'no-store, no-transform');
@@ -92,6 +95,7 @@ app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio(deskFor));
 app.get('/api/positions/:symbol', position(deskFor));
 app.get('/api/agents', agents);
+app.route('/api/universe', universe);
 app.route('/api/passkeys', passkeys);
 app.get('/api/proposals', proposals(deskFor));
 app.get('/api/proposals/:id', proposal(deskFor));

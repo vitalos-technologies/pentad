@@ -12,6 +12,7 @@ export * from './markets.ts';
 export * from './passkeys.ts';
 export * from './reports.ts';
 export * from './trading.ts';
+export * from './universe.ts';
 export * from './watched.ts';
 
 export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string(), message: z.string() }), mode: mode.optional() });
