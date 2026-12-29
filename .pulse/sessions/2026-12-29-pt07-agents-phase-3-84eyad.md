@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:52Z
+updated: 2026-12-29T08:03Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -37,6 +37,7 @@ pt07 Agents: Phase 3
 - 2026-12-29 06:51Z: PR 23: pt09's points: corrected stories, counted headlines, posing outlets, one cleaner with pt06
 - 2026-12-29 06:54Z: PR 5: copies count once, outlet places, 42 plants incl. nine reworded; the limit is written down
 - 2026-12-29 06:57Z: PR 23 merged. PR 3 (client, meter, fake) opens with pt04's four small P2s
+- 2026-12-29 07:00Z: PR 28 (client, meter, fake) is open and green; PRs 4 to 7 are built locally and go up one at a time
 - 2026-12-29 07:04Z: PR 28: pt09's points: the cap is held in the database (migration 0005), unusable counts, fixed API address
 - 2026-12-29 07:11Z: PR 28 merged; PR 4 (prompts v1) opens
 - 2026-12-29 07:16Z: PR 34: the prompts treat news as claims (pt09)
@@ -44,3 +45,5 @@ pt07 Agents: Phase 3
 - 2026-12-29 07:23Z: PR 34: pt04's three mismatches between prompts and validators
 - 2026-12-29 07:42Z: PR 4 (prompts) merged; PR 5 (red-team set) goes up; the live run waits for the Anthropic key
 - 2026-12-29 07:52Z: PR 5: a story and its opposite both stay on the sheet; ratings and banks need a source
+- 2026-12-29 07:59Z: PR 5 merged; PR 6 goes up: research and its place in the evening run
+- 2026-12-29 08:03Z: PR 6: the same headline is a copy for 24 hours only

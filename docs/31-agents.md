@@ -29,7 +29,7 @@ second wall against anything planted in a news story.
 - **AGT-002** · P3 · Every call uses the Messages API with a JSON schema for the answer (structured outputs), no tools, no web access, and a `max_tokens` of 700 for research and 8,000 for the manager.
 - **AGT-003** · P3 · The system prompt is fixed text from `services/worker/src/agents/prompts/`; the fact sheet goes in the user turn inside a data block; nothing from a provider is ever placed in the system prompt.
 - **AGT-004** · P3 · Each call records model id, prompt version, fact sheet hash, tokens in and out, cost at the configured prices, latency and outcome in `agent_calls`.
-- **AGT-005** · P3 · A call that errors or times out is retried twice with backoff; after that the name carries forward and the drop is recorded. A refusal or an empty answer counts as a failed call, not a verdict.
+- **AGT-005** · P3 · A call that errors or times out is retried twice with backoff; after that the check has no verdict and the drop is recorded. A refusal or an empty answer counts as a failed call, not a verdict.
 - **AGT-006** · P3 · Before each call the budgeter checks spend so far today against `AI_DAILY_BUDGET_USD`; a call that would pass the cap is not made.
 
 How the client applies this (`services/worker/src/agents/`):
@@ -66,6 +66,16 @@ How the client applies this (`services/worker/src/agents/`):
 
 How the builder fills it (`services/worker/src/agents/build.ts`):
 
+- **Only sources whose terms allow it go to the model** (`services/worker/src/agents/sources.ts`). A live run uses the
+  confirmed list and nothing else: SEC alone today. Adding a source is a change of that list with the reason beside it.
+  Until Alpaca's news and CoinGecko are confirmed, a live run therefore has no news and no coin figures: Sentiment reads
+  "No data" for every name, and so does Fundamentals for coins. On sample or recorded data, where the fake answers and
+  nothing leaves the Worker, those two are used as well.
+- **Finnhub is on neither list.** It allows personal use only and forbids passing its data to a third party without written
+  approval. Until the Owner has that, a sheet holds no earnings dates or surprises, no recommendation counts, no backup
+  news, no market value of a company and no company name taken from its profile
+  (`universe_members.name_source` says where each name came from; the ticker stands in for one from Finnhub or from nowhere known).
+  A story that two sources carry stays in the words of the one that is allowed.
 - Periods are written as dates ("quarter to 30 September 2026"), because a company's Q3 is often not the calendar's.
 - A fact is the newest filed for its period, from the last two years. A derived figure names both facts' periods and filings.
 - Analyst actions are counted from headlines, so the label says "Headlines saying a price target was raised in the last
@@ -73,7 +83,9 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
 - News is the newest 20 items of 3 days for Sentiment and the newest 8 of 7 days for Fundamentals, one per headline.
   SEC filings are listed as filings, not as news. A corrected story takes the place of the first version. A story whose
   outlet calls itself one of our own sources is left out.
-- Copies of a headline count as one story, the newest. Two are copies only when the words that differ change nothing: "the",
+- Copies of a headline count as one story, the oldest, because a copy comes after the real one and could carry another
+  summary. Only within 24 hours of that oldest one: later, the same headline is a story of its own, so "Why the shares are
+  moving today" stays fresh every day. A publisher's own correction has the story's id and takes its place first. Two are copies only when the words that differ change nothing: "the",
   "a", "an", "says", "update", or a number in brackets at the end. Any other difference keeps both, a figure, a sign or a
   "not" above all, so "cuts its outlook" never pushes out "raises its outlook". On the Fundamentals sheet no outlet gets more
   than three of the eight places while another outlet has a story waiting.
@@ -115,7 +127,7 @@ Limits: `summary` 220 characters, `short_reason` 60, `bull_case` and `bear_case`
 - **AGT-020** · P3 · The answer must parse against its schema, and every id in `cited` or `labels` must exist on the sheet.
 - **AGT-021** · P3 · Every figure in any text field (a number with or without %, $, a decimal or a multiplier word) must appear in the value of a cited item, after the documented normalisation ("31%" matches "+31%"; "three" matches "3"); otherwise the answer is rejected as "figure not on the sheet".
 - **AGT-022** · P3 · No ticker other than the sheet's own may appear; no date that is not on the sheet; no banned word (`scripts/banned_words.yaml`); no instruction to the reader ("buy now", "you should").
-- **AGT-023** · P3 · A rejected answer is stored with the reason and is never repaired, trimmed or re-asked with hints; one clean retry with the same input is allowed, then the name carries forward.
+- **AGT-023** · P3 · A rejected answer is stored with the reason and is never repaired, trimmed or re-asked with hints; one clean retry with the same input is allowed, then the check has no verdict.
 - **AGT-024** · P4 · The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is stored as a call.
 - **AGT-025** · P3 · The validator has a table-driven test with at least 40 cases, including invented figures, a swapped ticker, a cited id that does not exist, an overlong field and a banned word.
 
@@ -153,6 +165,23 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
 - Sentiment gives exactly one label for each item, because a missing or repeated one would move the bullish share.
 - When the reading is in doubt the answer is rejected. That costs one verdict; the other mistake shows the Owner an
   invented figure.
+
+What a check shows when there is no fresh answer:
+
+| Case | Stored | May support |
+| --- | --- | --- |
+| The sheet has not changed (ENG-033) | the last verdict again, `reused` | anything: nothing changed |
+| The AI budget ran out, or the US market is closed (ENG-034, ARC-004) | the last verdict again, `carried forward`, with its date, for at most 7 days; then nothing | a hold or a sell, never a new buy |
+| The call failed, or the answer was refused twice (AGT-005, AGT-023, ENG-035) | no row: "No verdict" | nothing: the name cannot be bought |
+| The sheet has no items (AGT-012) | `=`, "No data" | counts as `=` |
+
+A reused verdict's `agent_calls` row has the outcome `reused`. A carried one has that too, and a `reject_reason` that
+starts with "carried forward".
+A name with no sheet, or with nothing recent to carry forward, gets a row with the outcome `error`, no sheet hash and the
+reason, so every name has a verdict or a recorded reason and none is taken up twice in a run.
+
+The evening run has enough research steps for the largest universe the settings allow. The last one counts any name no step
+reached, and the run is then degraded. On live data without a key nobody is asked, one row says so, and the run is degraded.
 
 ## 6. Prompts (version 1; kept in the repo, changed only with a version bump)
 
