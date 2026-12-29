@@ -23,6 +23,8 @@ const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const STARTED_BY = 10, ENDED_BY = 60, SILENT_MS = 5 * MINUTE, WATCH_LATE_MS = 15 * MINUTE;
 /** The look at the whole journal comes once a day, so a second one that is missed shows. */
 const JOURNAL_LATE_MS = 26 * HOUR;
+/** So long without its seal, an evening was not just interrupted. */
+const OPEN_DAYS = 3;
 
 /** Rows of `signals` that are no signal: the watchdog's own mark, and the last look at the whole journal. */
 const MARK = 'watchdog', CHECK = 'journal_check';
@@ -155,9 +157,13 @@ export async function checkJournal(env: Env, now: string): Promise<Journal | nul
   if (!manifests && !faults.length) return null;
   if (faults.length) {
     const title = "Pentad's records do not add up", changed = faults.some(f => f.what !== UNNAMED && f.what !== UNSEALED);
-    const why = changed ? 'Nothing is traded until that is explained.' : 'An evening was not sealed as it should be. The next one puts that right, or says that it cannot.';
+    // A file without a day in its name gives no number of days.
+    const first = faults.map(f => f.date).sort()[0]!, days = Math.floor((utcMillis(now) - utcMillis(`${first}T00:00:00.000Z`)) / (24 * HOUR));
+    const why = changed ? 'Nothing is traded until that is explained.'
+      : !(days >= OPEN_DAYS) ? 'An evening was not sealed as it should be. The next one should put that right. Trading goes on.'
+        : `An evening has not been sealed for ${days} days. That is no passing fault any more and needs a look. Trading goes on.`;
     // Stopped already, for another reason: then the switch says nothing new, and the Owner still has to know.
-    if (!changed || !await turnOn(env.DB, accountId, 'journal', `${title}. ${why}`, now)) await notify(env.DB, { accountId, kind: 'safety', category: 'trades', title, body: why, link: '/agents', dedupeKey: `journal:${changed ? 'changed' : 'unsealed'}:${faults[0]!.date}:${faults.length}` }, now);
+    if (!changed || !await turnOn(env.DB, accountId, 'journal', `${title}. ${why}`, now)) await notify(env.DB, { accountId, kind: 'safety', category: 'trades', title, body: why, link: '/agents', dedupeKey: changed ? `journal:changed:${first}:${faults.length}` : `journal:unsealed:${london(utcMillis(now)).date}` }, now);
   }
   const found: Journal = { at: now, manifests, rows, faults: faults.length };
   await keep(env.DB, CHECK, { state: faults.length ? 'bad' : 'ok', about: JSON.stringify(found) }, now).run();

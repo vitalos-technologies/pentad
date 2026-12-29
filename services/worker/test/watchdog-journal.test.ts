@@ -27,24 +27,26 @@ test('the whole journal: off without a seal, good when it holds, late when the n
   await look(day('01-07T05:25:00.000Z'));
   expect(await state('journal')).toBe('unknown');
 
-  // A run that was never sealed may be an honest failure: it is told and shown, and trading goes on.
+  // A run that was never sealed may be an honest failure: it is told and shown every day, and trading goes on. After three days it is called what it is.
   await put('runs', { id: 'r', account_id: A, london_date: day('01-05'), universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: day('01-05T22:00:00.000Z') });
   await put('run_events', { id: 'r:complete', run_id: 'r', status: 'complete', note: null, created_at: day('01-05T22:10:00.000Z') });
-  await checkJournal(e, day('01-07T05:26:00.000Z'));
+  await checkJournal(e, day('01-07T05:26:00.000Z')); await checkJournal(e, day('01-07T05:26:30.000Z'));
   await look(day('01-07T05:27:00.000Z'));
-  expect([await state('journal'), await told(), await all('SELECT 1 FROM switch_events')]).toEqual(['bad', ["Pentad's records do not add up: An evening was not sealed as it should be. The next one puts that right, or says that it cannot."], []]);
+  expect([await state('journal'), await told(), await all('SELECT 1 FROM switch_events')]).toEqual(['bad', ["Pentad's records do not add up: An evening was not sealed as it should be. The next one should put that right. Trading goes on."], []]);
+  await checkJournal(e, day('01-08T03:20:00.000Z'));
+  expect([(await told()).slice(1), await all('SELECT 1 FROM switch_events')]).toEqual([["Pentad's records do not add up: An evening has not been sealed for 3 days. That is no passing fault any more and needs a look. Trading goes on."], []]);
   await db.prepare('DELETE FROM notifications').run();
 
   // Somebody with the database in hand changes the file on record.
   const { key } = (await all<{ key: string }>('SELECT r2_key AS key FROM journal_manifests'))[0]!;
   await e.RAW.put(key, '{}');
-  await checkJournal(e, day('01-07T05:30:00.000Z'));
-  await look(day('01-07T05:35:00.000Z'));
+  await checkJournal(e, day('01-08T05:30:00.000Z'));
+  await look(day('01-08T05:35:00.000Z'));
   expect(await state('journal')).toBe('bad');
   expect((await all<{ state: string; cause: string }>('SELECT state, cause FROM switch_events WHERE account_id = ?', A)).at(-1)).toEqual({ state: 'on', cause: 'journal' });
   expect(await told()).toEqual(["Trading stopped: Pentad's records do not add up. Nothing is traded until that is explained."]);
   // Trading is stopped already, so the switch has nothing new to say. The Owner still hears of it, once.
   await db.prepare('DELETE FROM notifications').run();
-  await checkJournal(e, day('01-08T03:20:00.000Z')); await checkJournal(e, day('01-09T03:20:00.000Z'));
+  await checkJournal(e, day('01-09T03:20:00.000Z')); await checkJournal(e, day('01-10T03:20:00.000Z'));
   expect(await told()).toEqual(["Pentad's records do not add up: Nothing is traded until that is explained."]);
 });
