@@ -3,7 +3,7 @@
 import economy from '../../../../config/economic-events.json';
 import { ukClock } from '@pentad/core/format';
 import { AlpacaNews, AlpacaPrices } from '../providers/alpaca.ts';
-import { ProviderClient } from '../providers/client.ts';
+import { ProviderClient, hashOf } from '../providers/client.ts';
 import { FinnhubEvents, FinnhubNews } from '../providers/finnhub.ts';
 import { FredReleases } from '../providers/fred.ts';
 import { ProviderReference } from '../providers/reference.ts';
@@ -12,6 +12,7 @@ import { fromNewYork } from '../providers/zones.ts';
 import type { Bar, NewsItem, PriceChange, Stored } from '../providers/types.ts';
 import { addBars, addHistory, barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { addCoinFigures, addEarnings, addFacts, addFilings, addRecommendations, addReleases, companyIds, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, releasesHeard, surpriseFacts } from '../storage/company.ts';
+import { sameAnswerFor } from '../storage/raw.ts';
 import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
 import { addEvents } from '../storage/events.ts';
 import { addSplits } from '../storage/splits.ts';
@@ -222,11 +223,16 @@ export async function filings({ db, client, now }: Collect, ids: readonly (reado
   return { value: reports, items: added, dropped, note: notes(dropped > 0 && `${dropped} filings or lists could not be read`) };
 }
 
-export async function facts({ db, client }: Collect, report: { symbol: string; cik: string; period: string }): Promise<Outcome> {
+/** A file that fails in the same way for so many evenings is taken for one that never reads well. */
+const EVENINGS_FAILED = 3;
+export async function facts({ db, client, now }: Collect, report: { symbol: string; cik: string; period: string }): Promise<Outcome> {
   const got = await new SecFacts(client).facts(report.symbol, report.cik, report.period);
   // All or none: `filings` takes a report with any figure for held, so half of them would stay half until the next report. The next evening asks again.
-  const { added, lost } = await addFacts(db, got.complete ? got.rows : []);
-  return { value: null, items: added, dropped: got.bad + lost, note: notes(!got.complete && `the facts of ${report.symbol} did not all come, so none is kept`, got.complete && !got.rows.length && `${report.symbol} has no figure under a tag we know`) };
+  // But one file that never reads well must not cost a company all the others for good. A call that was not made at all says nothing about its file.
+  const never = await Promise.all(got.failed.map(async ({ params, drop }) => drop.tries > 0 && sameAnswerFor(db, { ...drop, paramsHash: await hashOf(params) }, EVENINGS_FAILED, now())));
+  const whole = never.every(Boolean), left = whole ? got.failed.map(f => f.tag) : [];
+  const { added, lost } = await addFacts(db, whole ? got.rows : []);
+  return { value: null, items: added, dropped: got.bad + lost, note: notes(!whole && `the facts of ${report.symbol} did not all come, so none is kept`, left.length > 0 && `${report.symbol} without ${left.join(', ')}, which failed on ${EVENINGS_FAILED} evenings running`, whole && !got.rows.length && `${report.symbol} has no figure under a tag we know`) };
 }
 
 // ---- events ----
