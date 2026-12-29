@@ -1,9 +1,15 @@
-// Every minute: what is new goes to the Owner's phone (docs/62-alerts-and-notifications.md). Nothing here places an order, and no
-// push carries a button that does (ALR-004).
+// Every minute: what is new goes to the Owner's phone, and every fifth minute the price alerts and reminders are looked at first
+// (docs/62-alerts-and-notifications.md). Nothing here places an order, and no push carries a button that does (ALR-004).
 import type { Env } from '../env.ts';
+import { ProviderClient, type ClientOptions } from '../providers/client.ts';
+import { LatestPrices } from '../providers/latest.ts';
+import { newYorkClock } from '../providers/zones.ts';
 import { send, type Keys } from '../providers/push.ts';
+import { checkAlerts, waiting } from '../storage/alerts.ts';
+import { tellReminders } from '../storage/read-calendar.ts';
 import { duePushes, forget, notPushed, pushed, type Due } from '../storage/push.ts';
-import { recordJob } from './record.ts';
+import { recordDrops, recordJob } from './record.ts';
+import { london } from './schedule.ts';
 
 export const keysOf = (env: Env): Keys | null =>
   env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && env.VAPID_SUBJECT ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT } : null;
@@ -32,7 +38,27 @@ export async function sendPushes(env: Env, now: string, transport?: typeof fetch
   return done;
 }
 
-export async function noticesRound(env: Env, scheduledMs: number, transport?: typeof fetch): Promise<void> {
+/** US market hours by New York's clock. On a holiday or after an early close no newer price comes, and nothing fires. */
+export function usMarketHours(ms: number): boolean {
+  const clock = newYorkClock(ms), day = new Date(`${clock.slice(0, 10)}T00:00:00Z`).getUTCDay(), time = clock.slice(11, 16);
+  return day >= 1 && day <= 5 && time >= '09:30' && time < '16:00';
+}
+
+export async function lookAtAlerts(env: Env, now: string, options: ClientOptions = {}): Promise<number> {
+  const all = await waiting(env.DB, usMarketHours(Date.parse(now)));
+  if (!all.length) return 0;
+  const client = new ProviderClient(env, { patienceMs: 20_000, ...options });
+  const prices = await new LatestPrices(() => client).latest(all.map(a => a.symbol));
+  await recordDrops(env.DB, hourOf(now), 'price alerts', client.drops, now);
+  return checkAlerts(env.DB, all, prices, at => london(Date.parse(at)).date, now);
+}
+
+/** Each part by itself: a price that does not come never keeps a notice from the phone. The first fault is thrown at the end. */
+export async function noticesRound(env: Env, scheduledMs: number, { options, transport }: { options?: ClientOptions; transport?: typeof fetch } = {}): Promise<void> {
   if (env.DATA_SOURCE === 'demo') return; // the sample has nothing to tell
-  await sendPushes(env, new Date(scheduledMs).toISOString(), transport);
+  const now = new Date(scheduledMs).toISOString();
+  const fifth = new Date(scheduledMs).getUTCMinutes() % 5 === 0;
+  const first = fifth ? await Promise.allSettled([lookAtAlerts(env, now, options), tellReminders(env.DB, london(scheduledMs).date, now)]) : [];
+  const last = await Promise.allSettled([sendPushes(env, now, transport)]);
+  for (const r of [...first, ...last]) if (r.status === 'rejected') throw r.reason;
 }
