@@ -4,6 +4,7 @@ import { ukDay, ukWhen } from '@pentad/core/format';
 import { refresh, type Loaded } from '../api.ts';
 import { useChange } from '../change.ts';
 import { useAdd, useNewCode } from '../passkey.ts';
+import { showCode, useCode } from '../recovery.ts';
 import { Action, Confirm, Reason } from './action.tsx';
 import { Icon } from './icon.tsx';
 
@@ -45,18 +46,40 @@ const CodeField = ({ value, onChange, label }: { value: string; onChange: (v: st
   <label className="field slim"><input value={value} maxLength={80} aria-label={label} placeholder={label} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={e => onChange(e.target.value)} /></label>
 );
 
-/** The new code, on this screen only and kept nowhere. The one before works until this one is typed back. */
-const ShownCode = ({ code, had, offline, done }: { code: string; had: boolean; offline: boolean; done: () => void }) => {
+/** Covers the code while the app is away, for the picture that the app switcher keeps. Straight on the element: a redraw could come too late. */
+function useCovered(): (e: HTMLElement | null) => (() => void) | undefined {
+  return useCallback((e: HTMLElement | null) => {
+    if (!e) return undefined;
+    const look = (): void => { e.style.visibility = document.visibilityState === 'visible' ? '' : 'hidden'; };
+    const away = (): void => { e.style.visibility = 'hidden'; };
+    look();
+    window.addEventListener('blur', away); window.addEventListener('pagehide', away);
+    // A tap means that he is back, should the browser not say so.
+    window.addEventListener('focus', look); window.addEventListener('pointerdown', look); document.addEventListener('visibilitychange', look);
+    return () => {
+      window.removeEventListener('blur', away); window.removeEventListener('pagehide', away);
+      window.removeEventListener('focus', look); window.removeEventListener('pointerdown', look); document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
+}
+
+/** The new code, until it is typed back or the Owner leaves the screen. It is kept nowhere. */
+const NewCodePanel = ({ offline, onKept }: { offline: boolean; onKept: () => void }) => {
+  const now = useCode();
   const [typed, type] = useState('');
-  const { change, busy, problem } = useChange(useCallback(() => { refresh(); done(); }, [done]));
+  const [doubt, setDoubt] = useState(false);
+  const covered = useCovered();
+  // He throws the old paper away on the strength of "works", so only an answer that says so counts.
+  const { change, busy, problem } = useChange(useCallback((a: Data) => { if (a.code) { showCode(null); onKept(); refresh(); } else setDoubt(true); }, [onKept]));
+  if (!now) return null;
   return (
     <section className="newcode" aria-label="Your recovery code">
       <p><b>Your recovery code</b></p>
-      <p className="recovery">{code}</p>
+      <p className="recovery" ref={covered}>{now.code}</p>
       <p className="sub">Write it on paper, away from your devices. It is shown only now. With it and your sign-in you can make a new passkey when every device is lost, after 24 hours.</p>
       <CodeField label="Type the code back" value={typed} onChange={type} />
-      <Action look="primary" busy={busy || !typed.trim()} offline={offline} problem={problem} onClick={() => void change('/api/passkeys/code/confirm', { body: { code: typed.trim() } })}>I have it on paper</Action>
-      {had && <p className="sub">The code you had before works until then.</p>}
+      <Action look="primary" busy={busy || !typed.trim()} offline={offline} problem={problem ?? (doubt ? 'Pentad could not confirm the new code. Keep any old paper and tap again.' : null)} onClick={() => { setDoubt(false); void change('/api/passkeys/code/confirm', { body: { code: typed.trim() } }); }}>I have it on paper</Action>
+      {now.had && <p className="sub">The code you had before works until then.</p>}
     </section>
   );
 };
@@ -72,16 +95,14 @@ const remove = (k: Key, last: boolean): { title: string; body: string; yes: stri
 const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [name, setName] = useState(() => (window.matchMedia('(pointer: coarse)').matches ? 'Phone' : 'Computer'));
   const [going, setGoing] = useState<Key | null>(null);
-  const [fresh, setFresh] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [typed, type] = useState('');
   const [lost, showLost] = useState(false);
   const came = useCallback((a: NewCode): void => {
-    setFresh(a.new_code); type(''); setNote(null);
+    showCode({ code: a.new_code, had: data.code });
     refresh();
-  }, []);
+  }, [data.code]);
   const missed = useCallback(() => { setNote('The recovery code did not arrive. If the new passkey is in the list, make a new code.'); refresh(); }, []);
-  const kept = useCallback(() => { setFresh(null); setNote('Your new recovery code works. Any code you had before does not.'); }, []);
   const { add, busy, touching, problem } = useAdd(came, missed);
   const renew = useNewCode(came);
   const starting = useChange(useCallback(() => { type(''); showLost(false); refresh(); }, []));
@@ -89,7 +110,6 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
   const close = useCallback(() => setGoing(null), []);
   const at = phase(data.reset), has = data.passkeys.length > 0;
   const can = has || !data.ever || at === 'open';
-  if (fresh) return <div className="keys"><ShownCode code={fresh} had={data.code} offline={offline} done={kept} /></div>;
   if (data.standing === 'unknown') return <div className="keys"><p className="sub">Pentad cannot check your passkeys now, so none counts: no order can be confirmed and trading cannot be resumed. Stop works, and so do your stop-losses at Alpaca. Try again later.</p></div>;
   return (
     <div className="keys">
@@ -136,13 +156,20 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
 export function PasskeyCard() {
   const read = useContext(PasskeysRead);
   const [shown, show] = useState(false);
+  const [kept, setKept] = useState(false);
+  const code = useCode();
   const data = read.state === 'ready' ? read.data : null;
   const count = data?.passkeys.length ?? 0;
   const label = !data ? '' : count && data.standing !== 'unknown' ? `${count} set up` : data.standing === 'unknown' ? 'Cannot check' : data.standing === 'restored' ? 'None counts' : data.ever ? 'None left' : 'Set up';
   return (
     <div className="card settings">
       <div className="set-row"><Icon name="lock" size={22} /><b>Passkeys</b>{data ? <button type="button" className={`set-val ${/^(None|Cannot)/.test(label) ? 'c-coral' : 'c-lime'}`} aria-expanded={shown} onClick={() => show(!shown)}>{label}<Icon name="chevron-down" size={18} /></button> : <span className="set-val sub">{read.state === 'loading' ? '' : 'Could not load'}</span>}</div>
-      {data && shown && <Manage data={data} offline={read.state === 'ready' && read.saved !== null} />}
+      {code ? <div className="keys"><NewCodePanel offline={read.state === 'ready' && read.saved !== null} onKept={() => setKept(true)} /></div> : (
+        <>
+          {kept && <p className="sub how" role="status">Your new recovery code works. Any code you had before does not.</p>}
+          {data && shown && <Manage data={data} offline={read.state === 'ready' && read.saved !== null} />}
+        </>
+      )}
     </div>
   );
 }
