@@ -9,7 +9,7 @@ import { base64url, encrypted, isPushService, send, vapid, type Device, type Key
 import { noticesRound, sendLast, sendPushes } from '../src/run/notices.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { notify } from '../src/storage/notify.ts';
-import { devicesOf, nameOfDevice, unheardSince } from '../src/storage/push.ts';
+import { devicesOf, nameOfDevice, subscribe, unheardSince } from '../src/storage/push.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 import phase8 from '../../../gates/phase-8.yaml';
 
@@ -312,6 +312,13 @@ test('JRN-005: what the Owner does with a device is in the journal, without its 
   const rows = (await DB.prepare('SELECT action, subject_kind, subject_id, shown_json FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all<{ action: string; subject_id: string | null; shown_json: string }>()).results;
   expect(rows.map(r => [r.action, r.subject_id])).toEqual([['device_added', phone!.id], ['alerts_off', null], ['alerts_on', phone!.id], ['device_removed', phone!.id]]);
   expect(JSON.stringify(rows)).not.toMatch(/push\.apple|BCVx/);
+});
+test('a new device, its row in the journal and the word to the others are stored together or not at all', async () => {
+  await device(PHONE); await DB.prepare("CREATE TRIGGER no_actions BEFORE INSERT ON owner_actions BEGIN SELECT RAISE(ABORT, 'stopped'); END").run();
+  try { await expect(subscribe(DB, account, 'n1', { endpoint: LAPTOP, p256dh: RFC.uaPublic, auth: RFC.auth }, false, null, at(5))).rejects.toThrow('stopped'); } finally { await DB.prepare('DROP TRIGGER no_actions').run(); }
+  expect([(await devicesOf(DB, account)).length, await DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE dedupe_key LIKE 'device:%'").first('n')]).toEqual([1, 0]);
+  expect(await subscribe(DB, account, 'n2', { endpoint: LAPTOP, p256dh: RFC.uaPublic, auth: RFC.auth }, false, null, at(6))).toBe(true);
+  expect(await DB.prepare("SELECT action FROM owner_actions WHERE subject_id = 'n2'").first('action')).toBe('device_added');
 });
 test('one added and all removed within a minute: each removed one gets its message', async () => {
   const last = service(); answersPushes(last.transport);

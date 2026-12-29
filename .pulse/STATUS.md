@@ -22,8 +22,8 @@ address behind the Owner's sign-in, on sample data, with a stand-in for the brok
 
 ## Now
 
-- The list of names without Finnhub and CoinGecko, and the practice evenings on a pretend account: both in review.
-- The reset of the passkeys, the real Scorecard, the weekly report.
+- The agents choose from fixed lists and code writes every sentence (pt07); no practice evening before that is in and tested live.
+- Migration 0017 (pt03), the difference with Alpaca and the reading half of its adapter (pt08), Market news, Calendar, Price alert and Notifications on real data (pt06, pt05).
 
 ## Next
 
