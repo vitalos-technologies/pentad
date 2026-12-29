@@ -156,6 +156,14 @@ const SUMMARIES: [string, RejectReason | 'ok'][] = [
   ['Cloud orders jumped 40%.', FIGURE],
   ['The company reported cloud orders up 40%.', FIGURE],
   ['Revenue rose 40%, according to news reports.', FIGURE],
+  // An unlisted verb, a guess, and a loss told as a profit (pt04 on #13).
+  ['Revenue crashed to $1.24 billion.', FIGURE],
+  ['Revenue came back from $1.24 billion.', FIGURE],
+  ['Revenue could grow 31%.', FIGURE],
+  ['Revenue will rise 31% if demand holds.', 'banned word'],
+  ['Tap the green button.', CONTROL],
+  ['Cloud orders jumped 40%, press reports say.', 'ok'],
+  ['Set a larger size.', CONTROL],
   // Characters.
   ['Revenue is up \u{1f680}.', PLAIN],
   ['Revenue is <b>up</b>.', PLAIN],
@@ -213,6 +221,15 @@ const SENTIMENT: [string, string, RejectReason | 'ok'][] = [
 test.each(SENTIMENT)('sentiment: %s', (_, raw, want) => {
   const got = validateSentiment(raw, novaNews, rules);
   expect(got.ok ? 'ok' : got.reason).toBe(want);
+});
+
+test.each([
+  ['Free cash flow was \u2212$310 million.', true], ['Free cash flow was negative at $310 million.', true], ['Free cash flow was minus $310 million.', true],
+  ['Lower costs lifted free cash flow to $310 million.', false], ['Free cash flow went from a loss to $310 million.', false], ['Free cash flow was $310 million.', false],
+  ['Free cash flow fell to $310 million.', false], ['Free cash flow is lower, at $310 million.', false], ['Free cash flow reached +$310 million.', false],
+])('an amount below zero: %s', (summary, ok) => {
+  const item = { id: 'F9', kind: 'metric' as const, label: 'Free cash flow', value: '\u2212$310 million', period: 'Q3 2026', source: 'SEC 10-Q', date: '2026-11-04' };
+  expect(validateFundamentals(fundamentals({ summary, short_reason: 'Weak cash flow', cited: ['F9'] }), { ...nova, items: [item] }, rules).ok).toBe(ok);
 });
 
 test('names that look like figures or links are names', () => {

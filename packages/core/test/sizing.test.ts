@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ONE, parseDecimal as d } from '../src/decimal.ts';
-import { CENT, SHARE_PRICE_STEPS, costCents, isOnPriceStep, orderTerms, planBuy, roundPrice, singleStep, stopPrice, type BuyInput } from '../src/sizing.ts';
+import { CENT, SHARE_PRICE_STEPS, costCents, isOnPriceStep, orderTerms, planBuy, roundPrice, sellQty, singleStep, stopPrice, type BuyInput } from '../src/sizing.ts';
 
 const BASE: BuyInput = {
   portfolioValueCents: 10_000_000n, weightBps: 400n, referencePrice: d('50'), limitBufferBps: 35n, stopLossBps: 800n,
@@ -107,4 +107,22 @@ test('order terms (ENG-061)', () => {
   assert.deepEqual(orderTerms('sell', 'us_equity'), { type: 'market', timeInForce: 'day' });
   assert.deepEqual(orderTerms('buy', 'crypto'), { type: 'limit', timeInForce: 'gtc' });
   assert.deepEqual(orderTerms('sell', 'crypto'), { type: 'market', timeInForce: 'gtc' });
+});
+
+test('a coin sale never sells more than is held, and leaves less than one step', () => {
+  let seed = 11; // a fixed sequence, so a failure repeats
+  const pick = (n: number): number => (seed = (seed * 48_271) % 2_147_483_647) % n;
+  let odd = 0;
+  for (let k = 0; k < 5000; k++) {
+    const step = 10n ** BigInt(pick(10));
+    const held = BigInt(pick(2_000_000_000)) * BigInt(1 + pick(50));
+    const price = BigInt(1 + pick(2_000_000_000)) * BigInt(1 + pick(50));
+    const sold = sellQty(held, 'crypto', step);
+    const left = held - sold;
+    assert.ok(sold >= 0n && sold <= held && sold % step === 0n && left < step);
+    if (left > 0n) odd++;
+    assert.ok(costCents(left, price) <= costCents(step, price));
+  }
+  assert.ok(odd > 1000);
+  assert.equal(sellQty(d('1.000000001'), 'us_equity', d('0.001')), d('1.000000001')); // a share is sold exactly
 });
