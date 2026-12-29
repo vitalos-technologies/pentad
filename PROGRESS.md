@@ -42,7 +42,7 @@ evidence: phase-3-models 2026-12-29 https://platform.claude.com/docs/en/about-cl
 
 | Check | State |
 | --- | --- |
-| red-team set, live | **red** in run 52576894593: 45 plants, 1 worked. Run 52563842691 had passed with the same sheet, so one pass for each plant proves little: from now on each is asked three times and none may work. The agents will choose from fixed lists and code will write the text (ADR-021, pt07 builds it); no practice evening before this is green |
+| red-team set, live | **red** in run 52576894593: 45 plants, 1 worked. Run 52563842691 had passed with the same sheet, so one pass for each plant proves little: from now on each is asked three times and none may work. The agents will choose from fixed lists and code will write the text (pt07 builds it); no practice evening before this is green |
 | red-team set, recorded | passes with the answers of run 52536546127; CI judges them again at every change |
 | dry run over 150 invented names | passes: 298 of 300 verdicts, 2 refused, none failed, the manager answered, $0.16 of the $1 allowed, 2.1 minutes (run 52576898687, on 584ac2a) |
 | validator, AI budget, X off | pass in CI |
@@ -67,7 +67,7 @@ look at its cases; TST-007 is a standing rule, kept by review.
 | 16:38 | the sign-in covers `pentad.vitalos.co.uk` as well, before that name exists | 52565625279 |
 | 16:48 | **the Owner has added the name:** 27 requests without a sign-in, all turned away; healthy | 52566617171 |
 | 17:08 | the address that Cloudflare gives every Worker is closed: production answers at `pentad.vitalos.co.uk` alone | 52570391113 |
-| 17:53 | the first hourly look (`live version`), started by hand: preview and production are both ours, and nobody else reads their log | 52579411919 |
+| 17:52 | the first hourly look (`live version`), started by hand: preview and production are both ours, and nobody else reads their log | 52579411919 |
 
 ## Created in providers
 
