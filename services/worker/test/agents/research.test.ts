@@ -1,0 +1,197 @@
+// The two research steps on a real local database: what is stored, reused, dropped and never paid for twice
+// (ENG-030 to ENG-035, AGT-004, AGT-012, AGT-050, ARC-004, ARC-005). The model is always the fake.
+import { env } from 'cloudflare:workers';
+import { describe, expect, test } from 'vitest';
+import prices from '../../../../config/ai-prices.json';
+import seed from '../../../../config/universe.seed.json';
+import type { Model, ModelRequest } from '../../src/agents/model.ts';
+import { fakeModel, fakeReply, plainAnswer, readSheet } from '../../src/agents/fake-model.ts';
+import { ModelFailure } from '../../src/agents/model.ts';
+import { researchStep, researchSteps, researchSummary, sheetsStep } from '../../src/agents/research.ts';
+import type { FactSheet } from '../../src/agents/sheet.ts';
+import type { Run, StepResult } from '../../src/pipeline/run.ts';
+import { rules } from './sheets.ts';
+
+const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' };
+const clock = { now: () => 0, sleep: async () => {} };
+let count = 0;
+
+/** A fresh account and its own symbols, because the journal cannot be cleared between tests. */
+const world = (): { account: string; tag: string } => { count++; return { account: `acc${count}`, tag: `Q${String.fromCharCode(64 + count)}` }; };
+const run = async (account: string, day: string, over: Partial<Run> = {}): Promise<Run> => {
+  const r: Run = { runId: `${account}-${day}`, accountId: account, londonDate: day, asOf: `${day}T21:20:00.000Z`, usSession: day, coinSession: day, universeVersion: 'u1', ...over };
+  await env.DB.prepare("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) VALUES (?, ?, ?, 'daily', 'u1', 'r', 'v1', ?)").bind(r.runId, account, day, r.asOf).run();
+  return r;
+};
+// Only this test's members are in the universe on its own days: each world gets its own month of a far year.
+const member = (symbol: string, from: string, to: string, over: { cls?: string; cap?: number } = {}): D1PreparedStatement =>
+  env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, market_cap_usd, rank, qty_step, valid_from, valid_to) VALUES (?, 'u1', ?, ?, ?, ?, ?, 1, '0.001', ?, ?)")
+    .bind(`${symbol}-${from}`, symbol, `${symbol} Industries`, over.cls ?? 'us_equity', over.cls === 'crypto' ? 'crypto' : 'us', over.cap ?? 1, from, to);
+const story = (symbol: string, id: string, at: string, headline = `Story ${id}`): D1PreparedStatement[] => [
+  env.DB.prepare("INSERT INTO news_items (id, provider, provider_id, headline, summary, source, url, published_at, headline_key, fetched_at) VALUES (?1, 'alpaca', ?1, ?2, 'Demand is up.', 'Benzinga', 'https://news.example', ?3, ?2, ?3)").bind(`${symbol}${id}`, headline, at),
+  env.DB.prepare('INSERT INTO news_symbols (news_id, symbol) VALUES (?, ?)').bind(`${symbol}${id}`, symbol),
+];
+const revenue = (symbol: string, value: string, fetched: string): D1PreparedStatement =>
+  env.DB.prepare("INSERT INTO company_facts (id, symbol, fact_key, taxonomy, tag, unit, value, period_start, period_end, form, filed_at, fetched_at) VALUES (?, ?, 'revenue', 'us-gaap', 'Revenues', 'USD', ?, ?, ?, '10-Q', ?, ?)")
+    .bind(`${symbol}-${fetched}`, symbol, value, `${fetched.slice(0, 4)}-01-01`, `${fetched.slice(0, 4)}-03-31`, `${fetched.slice(0, 4)}-04-20`, fetched);
+
+const counting = (model: Model = fakeModel()): Model & { seen: ModelRequest[] } => { const seen: ModelRequest[] = []; return Object.assign((r: ModelRequest) => { seen.push(r); return model(r); }, { seen }); };
+const all = async (r: Run, model: Model, held: string[] = []): Promise<StepResult[]> => {
+  const results: StepResult[] = [];
+  for (let k = await researchSteps(env.DB, r, held); k > 0; k--) results.push(await researchStep(env, r, held, { model, models, rules, clock }));
+  return results;
+};
+const verdicts = async (r: Run) => (await env.DB.prepare('SELECT symbol, check_name, signal, label, reused_from, text, short_reason FROM verdicts WHERE run_id = ? ORDER BY symbol, check_name').bind(r.runId).all<Record<string, string | null>>()).results;
+const outcomes = async (r: Run) => (await env.DB.prepare("SELECT symbol || ' ' || agent || ' ' || outcome AS o FROM agent_calls WHERE run_id = ? ORDER BY id").bind(r.runId).all<{ o: string }>()).results.map(x => x.o);
+
+describe('one name', () => {
+  /** One share with one fact and one story, and its run. `year` keeps each test's universe apart. */
+  const single = async (year: number, day = `${year}-06-10`) => {
+    const { account, tag } = world();
+    await env.DB.batch([member(tag, `${year}-01-01`, `${year}-12-31`), revenue(tag, '1240000000', `${year}-05-01T00:00:00.000Z`), ...story(tag, '1', `${year}-06-09T10:00:00.000Z`)]);
+    return { account, tag, first: await run(account, day) };
+  };
+
+  test('the sheets, the calls and the verdicts are stored, and a second go changes nothing', async () => {
+    const { tag, first } = await single(2101);
+    const model = counting();
+    expect(await sheetsStep(env, first, [])).toMatchObject({ items: 2 });
+    const [step] = await all(first, model);
+    expect(step).toMatchObject({ items: 2, dropped: 0, note: null });
+    expect(step!.costMicroUsd).toBeGreaterThan(0);
+    expect(await outcomes(first)).toEqual([`${tag} fundamentals ok`, `${tag} sentiment ok`]);
+    expect((await verdicts(first)).map(v => [v.check_name, v.reused_from])).toEqual([['fundamentals', null], ['sentiment', null]]);
+    const sheet = await env.DB.prepare("SELECT r2_key, item_count FROM fact_sheets WHERE run_id = ? AND agent = 'fundamentals'").bind(first.runId).first<{ r2_key: string; item_count: number }>();
+    expect(sheet!.item_count).toBe(2);
+    expect((await (await env.RAW.get(sheet!.r2_key))!.json<FactSheet>()).items).toMatchObject([{ id: 'F1', value: '$1.24 billion' }, { id: 'N1', headline: 'Story 1' }]);
+
+    await sheetsStep(env, first, []);
+    expect(await researchSteps(env.DB, first, [])).toBe(0);
+    expect(await researchStep(env, first, [], { model, models, rules, clock })).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: null });
+    expect(model.seen).toHaveLength(2);
+  });
+
+  test('the next day, the same sheet reuses the verdict with no call; a changed one is asked about', async () => {
+    const { account, tag, first } = await single(2102);
+    await sheetsStep(env, first, []);
+    await all(first, fakeModel());
+    const next = await run(account, '2102-06-11'), model = counting();
+    await sheetsStep(env, next, []);
+    expect(await all(next, model)).toMatchObject([{ items: 2, costMicroUsd: 0 }]);
+    expect(model.seen).toHaveLength(0);
+    expect(await outcomes(next)).toEqual([`${tag} fundamentals reused`, `${tag} sentiment reused`]);
+    expect((await verdicts(next)).map(v => v.reused_from)).toEqual([`${first.runId}:${tag}:fundamentals`, `${first.runId}:${tag}:sentiment`]);
+
+    await env.DB.batch(story(tag, '2', '2102-06-11T23:00:00.000Z'));
+    const third = await run(account, '2102-06-12');
+    await sheetsStep(env, third, []);
+    await all(third, model);
+    expect(model.seen).toHaveLength(2);
+    // Another model or another prompt is another question.
+    const fourth = await run(account, '2102-06-13');
+    await sheetsStep(env, fourth, []);
+    await researchStep(env, fourth, [], { model, models: { ...models, research: 'claude-sonnet-5-6' }, rules, clock });
+    expect(model.seen.slice(2).map(r => r.model)).toEqual(['claude-sonnet-5-6', 'claude-sonnet-5-6']);
+  });
+
+  test('a refused answer and a failed call leave no verdict, are recorded, and are not asked again in the run', async () => {
+    const { tag, first } = await single(2103);
+    await sheetsStep(env, first, []);
+    const model = counting(async r => {
+      const sheet = readSheet(r.user) as FactSheet;
+      if (r.maxTokens === 700 && r.system.includes('Sentiment check')) throw new ModelFailure('HTTP 400');
+      return fakeReply(r, { ...(plainAnswer(sheet, r) as object), summary: 'Revenue rose 77%.' });
+    });
+    const [step] = await all(first, model);
+    expect(step).toMatchObject({ items: 0, dropped: 2 });
+    expect(step!.note!.split('; ').sort()).toEqual([`${tag} fundamentals: the answer was refused`, `${tag} sentiment: the call failed`]);
+    expect(await outcomes(first)).toEqual([`${tag} fundamentals rejected`, `${tag} fundamentals rejected`, `${tag} sentiment error`]);
+    expect(await verdicts(first)).toEqual([]);
+    expect(await researchSteps(env.DB, first, [])).toBe(0);
+    expect((await researchSummary(env.DB, first, [])).refused).toEqual({ 'figure not on the sheet': 2 });
+  });
+
+  test('no data is "=" with no call', async () => {
+    const { account, tag } = world();
+    await member(tag, '2104-01-01', '2104-12-31').run();
+    const r = await run(account, '2104-06-10'), model = counting();
+    await sheetsStep(env, r, []);
+    await all(r, model);
+    expect(model.seen).toHaveLength(0);
+    expect((await verdicts(r)).map(v => [v.signal, v.label])).toEqual([['=', 'No data'], ['=', 'No data']]);
+  });
+
+  test('when the budget is used up nothing is called: a recent verdict is carried forward, an old one is not', async () => {
+    const { account, tag, first } = await single(2105);
+    await sheetsStep(env, first, []);
+    await all(first, fakeModel());
+    const spend = (r: Run): Promise<unknown> => env.DB.prepare("INSERT INTO agent_calls (id, run_id, agent, model, prompt_version, sheet_hash, cost_micro_usd, outcome, created_at) VALUES (?, ?, 'manager', 'm', 'v1', 'h', 1000000, 'ok', ?)").bind(`${r.runId}:spent`, r.runId, r.asOf).run();
+    const model = counting();
+    for (const [day, story2, want] of [['2105-06-17', '2', 2], ['2105-06-18', '3', 0]] as const) {
+      await env.DB.batch([...story(tag, story2, `${day}T09:00:00.000Z`), revenue(tag, `${story2}000000000`, `${day}T09:00:00.000Z`)]);
+      const r = await run(account, day);
+      await spend(r);
+      await sheetsStep(env, r, []);
+      const [step] = await all(r, model);
+      expect([day, step!.items, step!.dropped]).toEqual([day, want, 2 - want]);
+      expect((await verdicts(r)).map(v => v.reused_from)).toEqual(want ? [`${first.runId}:${tag}:fundamentals`, `${first.runId}:${tag}:sentiment`] : []);
+    }
+    expect(model.seen).toHaveLength(0);
+  });
+
+  test('on a day the US market is closed a share is carried forward and only coins are asked about', async () => {
+    const { account, tag, first } = await single(2106);
+    const coin = `${tag}C/USD`;
+    await env.DB.batch([member(coin, '2106-01-01', '2106-12-31', { cls: 'crypto' }), ...story(coin, '1', '2106-06-09T10:00:00.000Z'), ...story(coin, '2', '2106-06-11T10:00:00.000Z'), ...story(tag, '2', '2106-06-11T10:00:00.000Z')]);
+    await sheetsStep(env, first, []);
+    await all(first, fakeModel());
+    const closed = await run(account, '2106-06-11', { usSession: null }), model = counting();
+    expect(await sheetsStep(env, closed, [])).toMatchObject({ items: 2 });
+    await all(closed, model);
+    expect(new Set(model.seen.map(r => (readSheet(r.user) as FactSheet).symbol))).toEqual(new Set([coin]));
+    expect((await verdicts(closed)).map(v => [v.symbol, v.reused_from !== null])).toEqual([[tag, true], [tag, true], [coin, false], [coin, false]]);
+  });
+});
+
+test('held names first, then pins in their order, then by market value', async () => {
+  const { account } = world();
+  await env.DB.batch([['OA', 5], ['OB', 9], ['OC', 1], ['OD', 2], ['OE', 3]].map(([s, cap]) => member(s as string, '2110-01-01', s === 'OD' ? '2110-02-01' : '2110-12-31', { cap: cap as number })));
+  await env.DB.batch([['OE', 1], ['OC', 2]].map(([s, slot]) => env.DB.prepare('INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES (?, ?, ?, ?)').bind(account, slot, s, '2110-01-01T00:00:00Z')));
+  await env.DB.batch(['OA', 'OB', 'OC', 'OD', 'OE'].flatMap(s => story(s, '1', '2110-06-09T10:00:00.000Z')));
+  const r = await run(account, '2110-06-10'), model = counting();
+  await sheetsStep(env, r, ['OD']); // held, and no longer in the universe
+  await all(r, model, ['OD']);
+  expect([...new Set(model.seen.map(q => (readSheet(q.user) as FactSheet).symbol))]).toEqual(['OD', 'OE', 'OC', 'OB', 'OA']);
+});
+
+test('one step makes at most 39 calls, however many fail', async () => {
+  const { account } = world();
+  const names = Array.from({ length: 10 }, (_, i) => `F${String.fromCharCode(65 + i)}`);
+  await env.DB.batch(names.flatMap(s => [member(s, '2111-01-01', '2111-12-31'), ...story(s, '1', '2111-06-09T10:00:00.000Z')]));
+  const r = await run(account, '2111-06-10');
+  let inFlight = 0, most = 0;
+  const model = counting(async () => { most = Math.max(most, ++inFlight); await Promise.resolve(); inFlight--; throw new ModelFailure('HTTP 529', { retry: true }); });
+  await sheetsStep(env, r, []);
+  expect(await all(r, model)).toMatchObject([{ items: 0, dropped: 20 }]);
+  expect(model.seen).toHaveLength(39);
+  expect(most).toBeLessThanOrEqual(4);
+});
+
+test('dry run over the whole universe on the fake: every name covered, inside the budget', async () => {
+  const { account } = world();
+  const coins = (seed as unknown as { coins: string[] }).coins.map(c => (c.includes('/') ? c : `${c}/USD`));
+  const names = [...(seed as unknown as { stocks: string[] }).stocks.slice(0, 130), ...coins.slice(0, 20)];
+  const stories = names.flatMap(s => Array.from({ length: 6 }, (_, i) => story(s, `d${i}`, `2112-06-1${Math.floor(i / 3)}T0${i}:00:00.000Z`, `${s} item ${i}: customers respond to the latest products`)).flat());
+  const writes = [...names.map((s, i) => member(s, '2112-01-01', '2112-12-31', { cap: 1000 - i, cls: s.includes('/') ? 'crypto' : 'us_equity' })), ...names.map(s => revenue(s, '1240000000', '2112-05-01T00:00:00.000Z')), ...stories];
+  for (let k = 0; k < writes.length; k += 50) await env.DB.batch(writes.slice(k, k + 50));
+  const r = await run(account, '2112-06-12');
+  await sheetsStep(env, r, []);
+  const steps = await all(r, fakeModel());
+  const got = await researchSummary(env.DB, r, []);
+  expect([names.length, steps.length]).toEqual([150, 15]);
+  expect((100 * got.researched) / got.total).toBeGreaterThanOrEqual(95);
+  expect(got.costMicroUsd).toBe(steps.reduce((sum, s) => sum + s.costMicroUsd, 0));
+  expect(got.costMicroUsd).toBeLessThan(1_000_000);
+  expect(got.agents.map(a => [a.agent, a.calls])).toEqual([['fundamentals', 150], ['sentiment', 150]]);
+  expect(Object.keys(prices.models)).toContain(models.research);
+});
