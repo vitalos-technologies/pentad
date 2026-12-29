@@ -32,6 +32,8 @@ test('point in time: planted future rows change nothing (ENG-081)', () => {
 test('a correction known at as_of replaces the row it corrects', () => {
   const fix = row('2026-12-24', 7n, '2026-12-28T21:20:00Z');
   assert.deepEqual(closesAsOf([fix, ...HISTORY], '2026-12-28', AS_OF).closes, [10n, 7n, 12n]);
+  // Fetched at the same moment, the one written down last counts.
+  assert.deepEqual(closesAsOf([...HISTORY, fix, { ...fix, close: 8n }], '2026-12-28', AS_OF).closes, [10n, 8n, 12n]);
 });
 
 test('a zero close is refused until a correction arrives', () => {

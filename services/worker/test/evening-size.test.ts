@@ -9,10 +9,13 @@ import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { fromNewYork } from '../src/providers/zones.ts';
 import { dailyRun } from '../src/run/daily.ts';
 import concepts from '../../../config/sec-concepts.json';
+import wranglerText from '../wrangler.jsonc?raw';
 import { makeEnv } from './helpers.ts';
 
 const unitOf = (path: string): string => concepts.facts.find(f => [...f['us-gaap'], ...f['ifrs-full']].some(tag => path.endsWith(`/${tag}.json`)))!.unit;
 
+/** What each environment lets one run ask for: here, preview and production. */
+const LIMITS = [...wranglerText.matchAll(/"limits": \{ "subrequests": (\d+) \}/g)].map(m => Number(m[1])), MAY = Math.min(...LIMITS);
 const DB = bindings.DB, DAY = 86_400_000, CALL_MS = 300;
 const SHARES = seed.stocks.slice(0, 130), COINS = seed.coins.slice(0, 20);
 const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
@@ -53,15 +56,32 @@ const market = (today: string, { quiet, reporting, paying }: Shape): Partial<Rec
   };
 };
 
-interface Size { status: string; calls: Record<string, number>; busiest: Record<string, number>; minutes: number; steps: number }
+/** Counts what Cloudflare counts as a request beside the providers' answers: each trip to D1, a batch being one, and each to R2. */
+let trips = 0;
+const REAL = Symbol('the statement itself');
+const counted = (s: D1PreparedStatement): D1PreparedStatement => new Proxy(s, { get: (t, k) => {
+  if (k === REAL) return t;
+  if (k === 'bind') return (...values: unknown[]) => counted(t.bind(...values));
+  const own = Reflect.get(t, k) as (...a: unknown[]) => unknown;
+  return (...a: unknown[]) => { trips++; return own.apply(t, a); };
+} });
+const watchedDB = new Proxy(DB, { get: (t, k) => {
+  if (k === 'prepare') return (sql: string) => counted(t.prepare(sql));
+  if (k === 'batch') return (all: D1PreparedStatement[]) => { trips++; return t.batch(all.map(s => (s as unknown as Record<symbol, D1PreparedStatement>)[REAL]!)); };
+  return (Reflect.get(t, k) as (...a: unknown[]) => unknown).bind(t);
+} });
+const watchedRAW = new Proxy(bindings.RAW, { get: (t, k) => (...a: unknown[]) => { trips++; return (Reflect.get(t, k) as (...a: unknown[]) => unknown).apply(t, a); } });
+
+interface Size { status: string; calls: Record<string, number>; busiest: Record<string, number>; minutes: number; steps: number; /** Everything Cloudflare counts. */ requests: number }
 async function evening(today: string, shape: Shape): Promise<Size> {
   const start = Date.parse(`${today}T21:15:00Z`), asked: { provider: string; at: number }[] = [], fake = fakeProviders(market(today, shape));
-  let now = start, steps = 0;
+  let now = start, steps = 0; trips = 0;
   const { runId, status } = await dailyRun({
-    env: makeEnv(), londonDate: today, positions: async () => [], thinking: [],
+    env: makeEnv({ DB: watchedDB, RAW: watchedRAW }), londonDate: today, positions: async () => [], thinking: [],
     options: { off: new Set(), clock: { now: () => now, sleep: async ms => { now += ms; } }, random: () => 0, transport: r => { const host = new URL(r.url).hostname; asked.push({ provider: ['alpaca', 'finnhub', 'coingecko'].find(p => host.includes(p)) ?? 'sec', at: now }); now += CALL_MS; return fake(r); } },
     steps: { do: async (_, work) => { steps++; return work(); }, sleep: async (_, ms) => { now += ms; } },
   });
+  const requests = trips + asked.length;
   const { results } = await DB.prepare('SELECT step, note FROM job_runs WHERE run_id = ? AND (ok = 0 OR dropped > 0)').bind(runId).all();
   expect(results).toEqual([]);
   const calls: Record<string, number> = {}, busiest: Record<string, number> = {};
@@ -69,17 +89,20 @@ async function evening(today: string, shape: Shape): Promise<Size> {
     calls[provider] = (calls[provider] ?? 0) + 1;
     busiest[provider] = Math.max(busiest[provider] ?? 0, asked.filter(a => a.provider === provider && a.at <= at && a.at > at - 60_000).length);
   }
-  return { status, calls, busiest, minutes: Math.round((now - start) / 6000) / 10, steps };
+  return { status, calls, busiest, minutes: Math.round((now - start) / 6000) / 10, steps, requests };
 }
 
 test('the first evening, an ordinary one and a busy one stay inside every allowance', async () => {
   await DB.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES ('size', 'owner@example.invalid', 'x')").run();
   await DB.batch([...SHARES, ...COINS].map((s, k) => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, price_step, valid_from) VALUES (?, 'v1', ?, ?, ?, ?, ?, '1', '0.01', '2026-01-01')").bind(`m-${s}`, s, s, s.includes('/') ? 'crypto' : 'us_equity', s.includes('/') ? 'crypto' : 'us', k)));
+  expect(LIMITS).toHaveLength(3);
   const first = await evening('2026-12-28', { quiet: 40, reporting: 0, paying: 0 }), ordinary = await evening('2026-12-29', { quiet: 40, reporting: 3, paying: 2 });
   await DB.batch([DB.prepare('DELETE FROM news_symbols'), DB.prepare('DELETE FROM news_items')]); // no name has news left from the days before
   const sizes = { first, ordinary, busy: await evening('2026-12-30', { quiet: 130, reporting: 40, paying: 15 }) };
-  for (const [name, { status, calls, busiest }] of Object.entries(sizes)) {
+  for (const [name, { status, calls, busiest, requests }] of Object.entries(sizes)) {
     expect(status, name).toBe('complete');
+    // Without the research, which adds about 2,000. SEC's worst case takes twice the calls of this one.
+    expect(requests, `${name}: requests of one run`).toBeLessThan(MAY / 4);
     for (const p of ['alpaca', 'finnhub', 'sec', 'coingecko'] as const) {
       expect(busiest[p], `${name}: ${p} in a minute`).toBeLessThanOrEqual(allowances[p].per_minute);
       expect(calls[p], `${name}: ${p} in a day`).toBeLessThanOrEqual(allowances[p].per_day / 2); // the app, the stops and a second run need room
