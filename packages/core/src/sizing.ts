@@ -91,13 +91,6 @@ export function planBuy(i: BuyInput): BuyPlan {
 export const sellQty = (heldQty: bigint, assetClass: AssetClass, qtyStep: bigint): bigint =>
   assetClass === 'crypto' ? (heldQty / qtyStep) * qtyStep : heldQty;
 
-/**
- * A leftover is too small for the broker to sell: worth less than its smallest order. It is money and counts as such, but
- * it does not make a name "already held".
- */
-export const isLeftover = (heldQty: bigint, heldValueCents: bigint, minOrderValueCents: bigint): boolean =>
-  heldQty > 0n && heldValueCents >= 0n && heldValueCents < minOrderValueCents;
-
 export interface OrderTerms { type: 'limit' | 'market'; timeInForce: 'day' | 'gtc' }
 
 /** ENG-061, ADR-015: buys are limit orders and sells are market orders; for the day for shares, until cancelled for coins. */

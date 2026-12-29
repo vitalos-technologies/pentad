@@ -18,6 +18,8 @@ Shown on Proposals, Risk review and Review order, in this order, each with its v
 Definitions:
 
 - Portfolio value = cash + positions at the latest prices.
+- What is held is valued by the gate from its quantity, at the higher of the order's limit and reference prices. The gate
+  is never told a value.
 - The order's maximum cost is worked out by the gate from the quantity and the limit price. The gate is never told a cost, and
   a buy without a limit price is blocked.
 - Today's loss = max(0, (value at the previous US close + deposits - withdrawals since then - value now) / base), where
@@ -47,8 +49,8 @@ and shows in the Daily run's notes.
 - cash not already reserved by other open or approved buys covers the maximum cost; no open order exists for the name
   other than its protective stop; a buy is not for a name already held; a sell is for the whole position;
 - a coin is sold down to its own quantity step, because a fee taken in the coin can leave a quantity the broker will not
-  take. What stays behind is a leftover when it is worth less than the broker's smallest order: it counts by its value in
-  the portfolio and in the position limit, but does not make the name "already held". The Phase 4 report states this rule;
+  take. What stays behind is a leftover: it counts by its value in the portfolio and in the position limit, and it is a
+  holding like any other, so the name is "already held". The Phase 4 report states this rule;
 - a buy's quantity and price are on their steps; the order is at least Alpaca's minimum order value;
 - the account in use matches `TRADING_MODE`.
 

@@ -8,7 +8,7 @@ const SANITY = 200n;
 // 79.721 shares at a $50.18 limit cost $4,000.40 at most (4,000.39978, rounded up).
 const BUY: PrecheckInput = {
   stage: 'propose', side: 'buy', assetClass: 'us_equity', inUniverse: true, tradable: true, fractionable: true, priceFresh: true,
-  limitPrice: d('50.18'), lastTradePrice: null, priceSteps: SHARE_PRICE_STEPS, qty: d('79.721'), qtyStep: d('0.001'), heldQty: 0n, heldValueCents: 0n,
+  limitPrice: d('50.18'), lastTradePrice: null, priceSteps: SHARE_PRICE_STEPS, qty: d('79.721'), qtyStep: d('0.001'), heldQty: 0n,
   maxCostCents: 400_040n, sellValueCents: null, minOrderValueCents: 100n, availableCashCents: 1_000_000n, hasOpenOrder: false, accountMode: 'paper', tradingMode: 'paper',
 };
 /** 10 shares about to be sent at this limit, with the last trade at $100. */
@@ -22,7 +22,7 @@ const COIN: PrecheckInput = {
 };
 const COIN_SEND: PrecheckInput = { ...COIN, stage: 'send', lastTradePrice: d('94560.1') };
 
-const COIN_SELL: PrecheckInput = { ...COIN, side: 'sell', limitPrice: null, qty: d('0.0423'), heldQty: d('0.042391'), heldValueCents: 400_800n, maxCostCents: null, sellValueCents: 399_990n, availableCashCents: null };
+const COIN_SELL: PrecheckInput = { ...COIN, side: 'sell', limitPrice: null, qty: d('0.0423'), heldQty: d('0.042391'), maxCostCents: null, sellValueCents: 399_990n, availableCashCents: null };
 
 type Case = [name: string, base: PrecheckInput, change: { [K in keyof PrecheckInput]?: unknown }, fails: PrecheckKey[]];
 const CASES: Case[] = [
@@ -62,7 +62,7 @@ const CASES: Case[] = [
   ['cash unknown', BUY, { availableCashCents: null }, ['cash']],
   ['an open order', BUY, { hasOpenOrder: true }, ['open_order']],
   ['open orders unknown', SELL, { hasOpenOrder: null }, ['open_order']],
-  ['a buy of a name already held', BUY, { heldQty: ONE, heldValueCents: 5_018n }, ['holding']],
+  ['a buy of a name already held', BUY, { heldQty: ONE }, ['holding']],
   ['a buy with the holding unknown', BUY, { heldQty: null }, ['holding']],
   ['a sell of part of a position', SELL, { heldQty: BUY.qty! + 1n }, ['holding']],
   ['a sell of more than is held', SELL, { heldQty: BUY.qty! - 1n }, ['holding']],
@@ -75,11 +75,8 @@ const CASES: Case[] = [
   ['a coin holding exactly on its step', COIN_SELL, { heldQty: d('0.0423') }, []],
   ['a coin holding smaller than one step', COIN_SELL, { heldQty: d('0.00009'), qty: 0n }, ['quantity_step']],
   ['a coin sale with its step unknown', COIN_SELL, { qtyStep: null }, ['holding']],
-  ['a buy beside a leftover', COIN, { heldQty: d('0.000091'), heldValueCents: 99n }, []],
-  ['a buy beside a holding worth exactly the smallest order', COIN, { heldQty: d('0.000091'), heldValueCents: 100n }, ['holding']],
-  ['a buy beside a leftover of unknown value', COIN, { heldQty: d('0.000091'), heldValueCents: null }, ['holding']],
-  ['a buy beside a leftover worth less than a cent', COIN, { heldQty: 1n, heldValueCents: 0n }, []],
-  ['a buy beside a short position', COIN, { heldQty: -1n, heldValueCents: 0n }, ['holding']],
+  ['a buy beside the smallest leftover of a coin', COIN, { heldQty: 1n }, ['holding']],
+  ['a buy beside a short position', COIN, { heldQty: -1n }, ['holding']],
   ['a quantity off its step', BUY, { qty: d('79.7215'), maxCostCents: 400_043n }, ['quantity_step']],
   ['a quantity of zero', BUY, { qty: 0n }, ['quantity_step', 'maximum_cost', 'cash', 'minimum_value']],
   ['a quantity of one step', BUY, { qty: d('0.001'), maxCostCents: 6n, minOrderValueCents: 6n }, []],
@@ -91,7 +88,6 @@ const CASES: Case[] = [
   ['a price step of zero', BUY, { priceSteps: singleStep(0n) }, ['price_step']],
   ['the minimum order value exactly', BUY, { minOrderValueCents: 400_040n }, []],
   ['one cent under the minimum', BUY, { minOrderValueCents: 400_041n }, ['minimum_value']],
-  ['minimum unknown, beside a leftover', BUY, { heldQty: 1n, minOrderValueCents: null }, ['holding', 'minimum_value']],
   ['minimum unknown', SELL, { minOrderValueCents: null }, ['minimum_value']],
   ['a sell under the minimum', SELL, { minOrderValueCents: 400_041n }, ['minimum_value']],
   ['a sell of unknown value', SELL, { sellValueCents: null }, ['minimum_value']],

@@ -14,8 +14,8 @@ export interface RiskLimits {
 export interface RiskInput {
   side: Side;
   proposalId: string;
-  /** Value already held in this name, in cents. */
-  heldValueCents: bigint | null;
+  /** Quantity already held in this name. The gate values it itself; it is never told a value. */
+  heldQty: bigint | null;
   /** A buy's quantity. The gate works the order's maximum cost out itself; it is never told one. Not read for a sell. */
   qty: bigint | null;
   /** A buy's limit price: the most it may pay. Not read for a sell. */
@@ -82,16 +82,18 @@ export const blockText = (overByPts: bigint): string =>
 function positionLimit(i: RiskInput, l: RiskLimits): Outcome {
   const title = 'Position too large';
   const sell = i.side === 'sell';
-  const { heldValueCents: held, portfolioValueCents: value, qty, limitPrice } = i;
+  const { heldQty: held, portfolioValueCents: value, qty, limitPrice } = i;
   if (!isLimitBps(l.maxPositionBps) || !isPositive(value) || !isBig(held) || held < 0n) return failed(UNKNOWN, title, UNKNOWN_TEXT);
   if (sell) {
     // A sell closes the whole position (ENG-054), so the weight after it is nothing.
     return held > 0n ? { ok: true, value: `0% of ${limitPct(l.maxPositionBps)}` } : failed('Failed', 'Nothing to sell', 'This name is not held.');
   }
   if (i.side !== 'buy' || !isPositive(qty) || !isPositive(limitPrice)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
-  const cost = costCents(qty, limitPrice);
+  // What is held is valued at the higher of the order's two prices: a low limit must not make a holding look small.
+  const price = isPositive(i.referencePrice) && i.referencePrice > limitPrice ? i.referencePrice : limitPrice;
+  const cost = costCents(held, price) + costCents(qty, limitPrice);
   // Compared exactly (cross-multiplied), never on a rounded percentage.
-  const exposure = (held + cost) * 10_000n;
+  const exposure = cost * 10_000n;
   const over = exposure - l.maxPositionBps * value;
   if (over <= 0n) return { ok: true, value: `${(exposure + 50n * value) / (100n * value)}% of ${limitPct(l.maxPositionBps)}` };
   return failed('Failed', title, blockText((over + 50n * value) / (100n * value)));
