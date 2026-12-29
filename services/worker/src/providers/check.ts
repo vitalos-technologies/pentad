@@ -69,8 +69,13 @@ export function clip(v: string, max: number): string {
   return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
+/** For a part an item can do without: a bad one is left out, and the item stays. */
+export function orNull<T>(read: () => T): T | null {
+  try { return read(); } catch (error) { if (error instanceof BadRow) return null; throw error; }
+}
+
 /** Real names with a dot or a slash inside a word. Anything else like that could be a link. */
-const REAL = /(?<![\p{L}\p{N}])(?:Amazon\.com|JD\.com|Trip\.com|S\.p\.A\.|SA\/NV)(?![\p{L}\p{N}./-])/gu;
+const REAL = /(?<![\p{L}\p{N}])(?:Amazon\.com|JD\.com|Trip\.com|S\.p\.A\.|SA\/NV|A\/S)(?![\p{L}\p{N}./-])/giu;
 /** "U.S.", "J.B." and "N.V.": single capitals with dots. */
 const INITIALS = /(?<![\p{L}\p{N}.])(?:[A-Z]\.)+(?![\p{L}\p{N}])/gu;
 

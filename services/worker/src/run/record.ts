@@ -22,8 +22,8 @@ export async function recordDrops(db: D1Database, runId: string, step: string, d
 
 const HOUR = 3_600_000;
 /** From when to ask for news: an hour before the last run that had it all began, at most a week back, three days for the first. */
-export async function lastNewsAt(db: D1Database, runId: string, now: number): Promise<string> {
-  const last = await db.prepare("SELECT MAX(started_at) AS at FROM job_runs WHERE step = 'news' AND ok = 1 AND run_id <> ?").bind(runId).first<string>('at');
+export async function lastNewsAt(db: D1Database, accountId: string, runId: string, now: number): Promise<string> {
+  const last = await db.prepare("SELECT MAX(started_at) AS at FROM job_runs WHERE step = 'news' AND ok = 1 AND run_id <> ?1 AND run_id IN (SELECT id FROM runs WHERE account_id = ?2)").bind(runId, accountId).first<string>('at');
   const from = last ? Math.max(Date.parse(last) - HOUR, now - 7 * 24 * HOUR) : now - 3 * 24 * HOUR;
   return new Date(from).toISOString();
 }

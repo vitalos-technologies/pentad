@@ -43,9 +43,11 @@ export class SecFacts implements Facts {
       const { form, k } = item as { form: string; k: number };
       const accession = text(at('accessionNumber', k), 20), file = text(at('primaryDocument', k), 200);
       if (!/^\d{10}-\d{2}-\d{6}$/.test(accession) || !/^[\w.-]+(\/[\w.-]+)*$/.test(file) || file.includes('..')) throw new BadRow('not a filing number or a file');
+      const filedAt = time(at('acceptanceDateTime', k));
+      if (filedAt > got.fetchedAt) throw new BadRow('filed in the future');
       const about = at('primaryDocDescription', k), period = at('reportDate', k);
       return {
-        symbol, cik, accession, form, filedAt: time(at('acceptanceDateTime', k)), period: period === '' || period === undefined ? null : date(period),
+        symbol, cik, accession, form, filedAt, period: period === '' || period === undefined ? null : date(period),
         title: (typeof about === 'string' ? clip(plain(about), 200) : '') || null,
         url: `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replaceAll('-', '')}/${file}`,
       };
@@ -61,7 +63,7 @@ export class SecFacts implements Facts {
         for (const tag of concept[taxonomy]) {
           const got = await this.#client.get('sec.concept', { cik, taxonomy, tag }, { mayBeMissing: true });
           if (!got.ok) { if (got.drop.status !== 404) all.complete = false; continue; }
-          const { rows, bad } = readConcept(got.json, { symbol, key: concept.key, taxonomy, tag }, concept.unit, period);
+          const { rows, bad } = readConcept(got.json, { symbol, key: concept.key, taxonomy, tag }, concept.unit, period, got.fetchedAt.slice(0, 10));
           all.bad += bad;
           // The first tag with a figure for this period wins. One the company stopped using has only old ones.
           if (!rows.some(r => r.periodEnd === period)) continue;
@@ -84,7 +86,7 @@ function unitOf(units: Record<string, unknown>, wanted: string): string | null {
   return Object.keys(units).filter(u => /^[A-Z]{3}$/.test(u.slice(0, 3)) && u.slice(3) === rest).sort()[0] ?? null;
 }
 
-function readConcept(json: unknown, about: Pick<Fact, 'symbol' | 'key' | 'taxonomy' | 'tag'>, wanted: string, period: string): { rows: Fact[]; bad: number } {
+function readConcept(json: unknown, about: Pick<Fact, 'symbol' | 'key' | 'taxonomy' | 'tag'>, wanted: string, period: string, today: string): { rows: Fact[]; bad: number } {
   if (!isObject(json) || !isObject(json.units)) return { rows: [], bad: 1 };
   const unit = unitOf(json.units, wanted);
   const items = unit === null ? undefined : json.units[unit];
@@ -93,8 +95,10 @@ function readConcept(json: unknown, about: Pick<Fact, 'symbol' | 'key' | 'taxono
     const f = object(item);
     const periodStart = f.start === undefined ? null : date(f.start), periodEnd = date(f.end);
     if (periodStart !== null && periodStart > periodEnd) throw new BadRow('ends before it starts');
+    const filedAt = date(f.filed);
+    if (filedAt > today || filedAt < periodEnd) throw new BadRow('filed in the future, or before the period was over');
     const words = (v: unknown): string | null => (typeof v === 'string' && v ? text(v, 25) : null);
-    return { ...about, unit, value: decimal(f.val), periodStart, periodEnd, fiscalPeriod: words(f.fp), form: words(f.form), filedAt: date(f.filed), accession: words(f.accn) };
+    return { ...about, unit, value: decimal(f.val), periodStart, periodEnd, fiscalPeriod: words(f.fp), form: words(f.form), filedAt, accession: words(f.accn) };
   });
   const from = Date.parse(period) - KEEP_DAYS * DAY;
   return { rows: rows.filter(r => Date.parse(r.periodEnd) >= from && r.periodEnd <= period), bad };

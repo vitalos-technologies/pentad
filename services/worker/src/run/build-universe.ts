@@ -5,7 +5,7 @@ import type { Assets, Prices, Reference } from '../providers/types.ts';
 import type { Drop } from '../providers/client.ts';
 import { inDollars } from '../providers/reference.ts';
 import { openMembers, saveUniverse } from '../storage/universe.ts';
-import { changePct, selectCoins, selectShares, type Candidate, type Dropped } from './universe.ts';
+import { changePct, selectCoins, selectShares, type Candidate, type Dropped, type Renamed } from './universe.ts';
 
 /** One step of a Workflow, or the function itself in a test: its result is kept, so a later failure does not repeat it. */
 export type Do = <T extends Rpc.Serializable<T>>(name: string, work: () => Promise<T>) => Promise<T>;
@@ -19,7 +19,7 @@ interface Sizes { us: number; global: number; crypto: number }
 export interface Moved { symbol: string; from: string; to: string }
 
 export type Built =
-  | { outcome: 'saved'; version: string; members: number; changedPct: number; dropped: Dropped[]; moved: Moved[] }
+  | { outcome: 'saved'; version: string; members: number; changedPct: number; dropped: Dropped[]; moved: Moved[]; renamed: Renamed[] }
   /** Nothing was changed: the universe in force stays, and the Owner is asked. */
   | { outcome: 'refused'; reason: string; changedPct: number; dropped: Dropped[] };
 
@@ -104,6 +104,6 @@ export async function buildUniverse({ db, sources, step, londonDate, now, sizes 
     if (short.length) return { outcome: 'refused', reason: `not enough names for: ${short.join(', ')}`, changedPct, dropped };
     if (changedPct > REBUILD_MAX_CHANGE_PCT) return { outcome: 'refused', reason: `it would replace ${Math.round(changedPct)}% of the names`, changedPct, dropped };
     const { version } = await saveUniverse(db, londonDate, members, now());
-    return { outcome: 'saved', version, members: members.length, changedPct, dropped, moved };
+    return { outcome: 'saved', version, members: members.length, changedPct, dropped, moved, renamed: shares.renamed };
   });
 }

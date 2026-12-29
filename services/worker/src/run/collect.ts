@@ -56,7 +56,9 @@ export interface Priced { /** Names with no bar for the session. */ missing: str
 async function storeNew(db: D1Database, symbols: readonly string[], fresh: readonly (Bar & Stored)[], held: readonly StoredBar[], session: string): Promise<{ due: string[]; lost: number }> {
   const due = historiesDue(symbols, held, fresh, [], session);
   const back = new Set(due), known = new Map(held.map(b => [`${b.symbol} ${b.sessionDate}`, b.source]));
-  const added = await addBars(db, fresh.filter(b => !back.has(b.symbol) && known.get(`${b.symbol} ${b.sessionDate}`) !== b.source));
+  // One exchange's bar gives way to the consolidated one, never the other way round.
+  const wanted = (b: Bar): boolean => { const has = known.get(`${b.symbol} ${b.sessionDate}`); return has === undefined || (has === 'iex' && b.source === 'sip'); };
+  const added = await addBars(db, fresh.filter(b => !back.has(b.symbol) && wanted(b)));
   return { due, lost: added.lost };
 }
 
@@ -178,7 +180,7 @@ export async function filings({ db, client, now }: Collect, ids: readonly (reado
     added += (await addFilings(db, rows)).added;
     await addNews(db, rows.filter(f => f.filedAt >= recent).map(f => filingNews(f, names.get(symbol) ?? symbol)));
     const last = (await filingsAsOf(db, [symbol], oldest, after)).find(f => REPORTS.includes(f.form) && f.period !== null);
-    if (last?.period && !(await factsAsOf(db, symbol, after)).some(f => f.taxonomy !== 'finnhub' && f.periodEnd >= last.period!)) reports.push({ symbol, cik, period: last.period });
+    if (last?.period && !(await factsAsOf(db, [symbol], after)).some(f => f.taxonomy !== 'finnhub' && f.periodEnd >= last.period!)) reports.push({ symbol, cik, period: last.period });
   }
   return { value: reports, items: added, dropped, note: notes(dropped > 0 && `${dropped} filings or lists could not be read`) };
 }
@@ -193,10 +195,7 @@ export async function facts({ db, client }: Collect, report: { symbol: string; c
 /** The market's earnings dates for 30 days, and the coins' figures (DAT-040, DAT-043). */
 export async function events({ db, client }: Collect, shares: readonly string[], coins: readonly string[], londonDate: string): Promise<Outcome> {
   const dates = await new FinnhubEvents(client).earnings(shares, londonDate, addDays(londonDate, 30));
-  // The next date only: a name can be in the answer twice, and a later quarter must not hide the coming one.
-  const next = new Map<string, (typeof dates.rows)[number]>();
-  for (const e of dates.rows) if (!next.has(e.symbol) || e.date < next.get(e.symbol)!.date) next.set(e.symbol, e);
-  const one = await addEarnings(db, [...next.values()]);
+  const one = await addEarnings(db, dates.rows);
   const figures = await new ProviderReference(client).coins(coins);
   const two = await addCoinFigures(db, figures.rows);
   const none = coins.filter(s => !figures.rows.some(f => f.symbol === s));

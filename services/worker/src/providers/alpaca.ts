@@ -1,7 +1,7 @@
 // Alpaca: prices, the market calendar, changes to past prices, and news (DAT-010 to 013, DAT-015, DAT-020).
 import type { ProviderClient } from './client.ts';
 import type { Endpoint, Params } from './endpoints.ts';
-import { BadRow, clip, date, decimal, isObject, link, list, object, plain, properName, rowsOf, text, time } from './check.ts';
+import { BadRow, clip, date, decimal, isObject, link, list, object, orNull, plain, properName, rowsOf, text, time } from './check.ts';
 import type { Asset, Assets, Bar, Bars, Batch, News, NewsItem, PriceChange, Prices, Session, Stored } from './types.ts';
 import { fromNewYork, newYorkClock } from './zones.ts';
 
@@ -196,11 +196,6 @@ export class AlpacaNews implements News {
     }
     return all;
   }
-}
-
-/** For a part an item can do without: a bad one is left out, and the item stays. */
-function orNull<T>(read: () => T): T | null {
-  try { return read(); } catch (error) { if (error instanceof BadRow) return null; throw error; }
 }
 
 function newsItem(item: unknown, ours: ReadonlyMap<string, string>, end: string): NewsItem {
