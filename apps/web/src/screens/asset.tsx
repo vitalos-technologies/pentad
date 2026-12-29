@@ -37,8 +37,10 @@ const Ready = ({ data }: { data: Data }) => {
     <>
       <div className="ident big"><Logo symbol={symbol} mark={data.logo} size={40} /><div className="ident-main"><h1 className="ident-name xl">{data.name}</h1><div className="sub xl">{symbol}</div></div>{data.call && <CallPill call={data.call} />}</div>
       <LastPrice quote={data} look="small" />
-      <Link className="chart" to={assetPath(symbol, '/chart')} aria-label="Advanced chart"><AreaChart values={data.series.prices.map(Number)} compare={data.series.average.map(v => v === null ? null : Number(v))} height={112} fill={0.75} label={`${data.name} against its 200-day average: ${priceWords(data)}.`} /></Link>
-      <div className="legend under"><span className="lg"><i className="ln" />Price</span><span className="lg"><i className="ln dash" />200-day average</span></div>
+      {data.series.prices.length > 0 && <>
+        <Link className="chart" to={assetPath(symbol, '/chart')} aria-label="Advanced chart"><AreaChart values={data.series.prices.map(Number)} compare={data.series.average.map(v => v === null ? null : Number(v))} height={112} fill={0.75} label={`${data.name} against its 200-day average: ${priceWords(data)}.`} /></Link>
+        <div className="legend under"><span className="lg"><i className="ln" />Price</span><span className="lg"><i className="ln dash" />200-day average</span></div>
+      </>}
       <Heading right={agree.of > 0 && <span className="agree"><span className={agree.count === agree.of ? 'c-mint' : 'muted'}><Icon name="circle-check" /></span><b>{`${agree.count} of ${agree.of} agree`}</b></span>}>Research</Heading>
       <Research data={data} />
       {p && <Cta icon="file-text" to="/proposals" title={`${what({ side: p.side, symbol })}${p.weight_bps === null ? '' : ` · ${plainPct(BigInt(p.weight_bps))} of portfolio`}`} sub={data.mode === 'paper' ? 'Review paper proposal' : 'Review proposal'} />}

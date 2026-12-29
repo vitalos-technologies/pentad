@@ -15,6 +15,8 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 On real data, a screen whose answer has nothing behind it yet shows "There is no real data here yet." A figure that is not known
 is never shown as zero: Today says "—" and "Your value shows here once Alpaca is connected and has answered.", then "Return not
 known yet" until the first one; Menu says "Not known yet"; a pinned name without a close says "No price".
+Asset detail and Advanced chart say "No price yet" and draw no line ("No prices yet." where the candles would be). They show the
+last close that is final; when it is not of today, the change says its day: "+1.8% on 28 Dec".
 
 When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. An address
 that belongs to no screen shows "There is no screen at this address."
@@ -31,6 +33,24 @@ that belongs to no screen shows "There is no screen at this address."
 
 Results on the Daily run screen: "Buy NOVA", "2 proposals", "No trade today" with one reason ("No name passed two
 checks", "Daily trade limit reached", "Trading is stopped", "US market closed: coins only").
+
+## A check without a verdict (Asset detail)
+
+The label is "No verdict", or "No data" when there was nothing to judge. An older verdict is never shown as the new one.
+
+| Why | Wording |
+| --- | --- |
+| no finished run has looked at the name | "No run has looked at it yet." |
+| the last run stopped before it | "The last run did not reach it." |
+| the answer failed the validator | "The AI's answer did not pass its checks, so it was dropped." |
+| the AI budget ran out | "The day's AI budget was used up before this check." |
+| a closed day with nothing to carry over | "The US market was closed, and there was nothing recent to carry over." |
+| the sheet could not be built | "Its stored data could not be read." |
+| the call failed | "The AI gave no answer." |
+| nothing on the sheet | "There was nothing to judge it on." |
+| carried over from an earlier evening | the old text, then "From 24 Dec: the US market was closed." or "From 24 Dec: the day's AI budget was used up." |
+
+The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough history".
 
 ## Proposal and order states
 

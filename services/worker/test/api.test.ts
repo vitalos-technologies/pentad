@@ -198,7 +198,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/today', '/api/menu', '/api/agents', '/api/runs/latest'];
+const REAL = ['/api/watchlist?add=LUMA', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
   for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const path of READS.slice(1)) {
     const res = await ask(path, { env: makeEnv({ DATA_SOURCE }) });
