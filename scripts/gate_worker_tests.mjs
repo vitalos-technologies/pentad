@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Gate checks of Phase 1 that are about code: the Worker tests that prove them are run, and every one named here must have
+// Gate checks that are about code: the Worker tests that prove them are run, and every one named here must have
 // run and passed. A test that was renamed, removed or skipped fails the gate; it never passes by being absent.
-//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard
+//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const AS_OF = ['barsAsOf', 'splitsAsOf', 'newsAsOf', 'filingsAsOf', 'factsAsOf', 'nextEarningsAsOf', 'recommendationsAsOf', 'coinFiguresAsOf'];
+const AS_OF = ['barsAsOf', 'shareDaysAsOf', 'splitsAsOf', 'listedEventsAsOf', 'newsAsOf', 'filingsAsOf', 'factsAsOf', 'nextEarningsAsOf', 'recommendationsAsOf', 'coinFiguresAsOf'];
 export const CHECKS = {
   'point-in-time': {
     files: ['test/point-in-time.test.ts', 'test/daily.test.ts', 'test/alpaca.test.ts'],
@@ -22,6 +22,14 @@ export const CHECKS = {
   'payload-guard': {
     files: ['test/payload.test.ts', 'test/providers.test.ts'],
     must: ['8388608 bytes: stored whole and handed back', '8388609 bytes: stored whole, never handed back', 'an answer over 8 MB is kept and never parsed'],
+  },
+  'manager-sheet': {
+    files: ['test/agents/manager.test.ts'],
+    must: ['no raw provider text reaches the manager, although the research sheets held it', 'its code reads no table that holds provider text', 'the sheet: held first, then by score, with every number worked out by code', 'on live data nothing worked out from Alpaca prices is sent: the manager is not asked while Alpaca is not confirmed'],
+  },
+  'ai-budget': {
+    files: ['test/agents/model.test.ts', 'test/agents/research.test.ts'],
+    must: ['the call that would cross the cap is not made; the one that just fits is', 'two steps at once cannot pass the cap together, and what is kept for the manager holds for both', 'no price, no cap or too long a prompt is an error, never a free call', 'when the budget is used up nothing is called: a recent verdict is carried forward, an old one is not'],
   },
 };
 

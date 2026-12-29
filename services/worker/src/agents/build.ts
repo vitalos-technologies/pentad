@@ -5,6 +5,8 @@ import { ACTION_LABELS, analystActions, type AnalystAction } from './analyst-act
 import { cleanText } from './clean.ts';
 import { factItems, longDate, surprise, type FactConfig, type FactRow } from './facts.ts';
 import { FROM_HEADLINES, type FactItem, type FactSheet, type NewsItem, type SheetItem } from './sheet.ts';
+import type { Member } from '../storage/members.ts';
+import { permitted, type DataSource } from './sources.ts';
 import { amount, givenPercent, quantity } from './values.ts';
 
 export interface NewsRow {
@@ -12,7 +14,9 @@ export interface NewsRow {
   published_at: string; fetched_at: string;
 }
 export interface FilingRow { form: string; filed_at: string; title: string | null; accession: string; fetched_at: string }
-export interface EarningsRow { event_date: string; eps_estimate: string | null; eps_actual: string | null; fetched_at: string }
+export interface EarningsRow { event_date: string; eps_actual: string | null; fetched_at: string }
+/** Reported against expected earnings per share, by the quarter they are for. */
+export interface SurpriseRow { period_end: string; eps_actual: string; eps_estimate: string | null; fetched_at: string }
 export interface RecsRow { period: string; strong_buy: number | null; buy: number | null; hold: number | null; sell: number | null; strong_sell: number | null; fetched_at: string }
 export interface CoinRow { market_cap_usd: number | null; circulating_supply: string | null; change_7d_pct: string | null; change_30d_pct: string | null; fetched_at: string }
 
@@ -20,17 +24,19 @@ export interface CoinRow { market_cap_usd: number | null; circulating_supply: st
 export interface NameRows {
   symbol: string;
   name: string;
+  name_source: Member['nameSource'];
   asset_class: 'us_equity' | 'crypto';
   news: readonly NewsRow[];
   facts: readonly FactRow[];
   filings: readonly FilingRow[];
   earnings: readonly EarningsRow[];
+  surprises: readonly SurpriseRow[];
   recs: readonly RecsRow[];
   coin: readonly CoinRow[];
 }
 
 const HEADLINE = 160, SUMMARY = 300;
-const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30, OUTLET_PLACES = 3, SAME_REPORT_DAYS = 45;
+const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30, OUTLET_PLACES = 3, COPY_HOURS = 24, SAME_REPORT_DAYS = 45;
 const DAY = 86_400_000;
 const VIA: Record<string, string> = { alpaca: 'Alpaca', finnhub: 'Finnhub' };
 
@@ -58,7 +64,8 @@ function versions(rows: readonly NewsRow[]): NewsRow[] {
 
 const HARMLESS = new Set(['the', 'a', 'an', 'says', 'update']);
 /**
- * Two headlines with the same key are copies of one story, and the newest stands for them. Only words that change nothing are
+ * Two headlines with the same key are copies of one story, and the oldest stands for them, because a copy comes after
+ * the real one and could carry another summary. After COPY_HOURS the same headline is a story of its own: an outlet can use one every day. A publisher's own correction has the story's id and is settled before this. Only words that change nothing are
  * left out, and a number in brackets at the end. Any other difference keeps both, above all a figure, a sign or a "not":
  * "cuts its outlook" must never push out "raises its outlook".
  */
@@ -73,8 +80,14 @@ function recentNews(rows: readonly NewsRow[], asOf: string, days: number): NewsR
   const inWindow = versions(known(rows, asOf)).filter(r => r.kind === 'news' && r.provider in VIA && !poses(r) && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
   const order = (r: NewsRow): string => `${r.provider === 'alpaca' ? 0 : 1}${r.headline}`;
   inWindow.sort((a, b) => millis(b.published_at) - millis(a.published_at) || (order(a) < order(b) ? -1 : 1));
-  const seen = new Set<string>();
-  return inWindow.filter(r => { const key = sameStory(r.headline); return key !== '' && !seen.has(key) && seen.add(key); });
+  const oldest = new Map<string, number>(), stand = new Set<NewsRow>();
+  for (const r of [...inWindow].sort((a, b) => millis(a.published_at) - millis(b.published_at))) {
+    const key = sameStory(r.headline), at = millis(r.published_at), first = oldest.get(key);
+    if (!key || (first !== undefined && at - first <= COPY_HOURS * 3_600_000)) continue;
+    oldest.set(key, at);
+    stand.add(r);
+  }
+  return inWindow.filter(r => stand.has(r));
 }
 
 /** The first `places` stories, but no outlet gets more than `each` while another outlet has one waiting. In the order given. */
@@ -125,11 +138,11 @@ function earningsItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
     const since = ahead.filter(r => r.event_date === next.event_date).at(-1)!;
     items.push({ kind: 'event', label: 'Next earnings date', value: next.event_date, source: 'Finnhub', date: since.fetched_at.slice(0, 10) });
   }
-  const reported = new Map<string, EarningsRow>();
-  for (const r of rows) if (r.eps_actual !== null && r.event_date <= today && !reported.has(r.event_date)) reported.set(r.event_date, r);
-  for (const r of [...reported.values()].sort((a, b) => (a.event_date < b.event_date ? 1 : -1)).slice(0, 4)) {
+  const quarters = new Map<string, SurpriseRow>();
+  for (const r of newestFirst(known(n.surprises, asOf))) if (r.period_end <= today && !quarters.has(r.period_end)) quarters.set(r.period_end, r);
+  for (const r of [...quarters.values()].sort((a, b) => (a.period_end < b.period_end ? 1 : -1)).slice(0, 4)) {
     const value = surprise(r.eps_actual, r.eps_estimate);
-    if (value) items.push({ kind: 'event', label: 'Earnings per share against the estimate', value, period: `reported ${longDate(r.event_date)}`, source: 'Finnhub', date: r.event_date });
+    if (value) items.push({ kind: 'event', label: 'Earnings per share against the estimate', value, period: `quarter to ${longDate(r.period_end)}`, source: 'Finnhub', date: r.period_end });
   }
   return items;
 }
@@ -168,8 +181,9 @@ function safeName(raw: string, symbol: string): string {
 }
 const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: safeName(n.name, n.symbol), asset_class: n.asset_class, as_of: asOf, items });
 
-/** A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. */
-export function fundamentalsSheet(n: NameRows, asOf: string, lastRun: string, config: FactConfig): FactSheet {
+/** A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. `may` comes from `mayGoToTheModel`. */
+export function fundamentalsSheet(all: NameRows, asOf: string, lastRun: string, config: FactConfig, may: ReadonlySet<DataSource>): FactSheet {
+  const n = permitted(all, may);
   const news = newsItems(shared(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS), FUNDAMENTALS_NEWS, OUTLET_PLACES));
   if (n.asset_class === 'crypto') return sheet(n, asOf, [...numbered('F', coinItems(n, asOf)), ...news]);
   return sheet(n, asOf, [
@@ -178,14 +192,20 @@ export function fundamentalsSheet(n: NameRows, asOf: string, lastRun: string, co
   ]);
 }
 
-export const sentimentSheet = (n: NameRows, asOf: string): FactSheet =>
-  sheet(n, asOf, newsItems(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS).slice(0, SENTIMENT_NEWS)));
+export function sentimentSheet(all: NameRows, asOf: string, may: ReadonlySet<DataSource>): FactSheet {
+  const n = permitted(all, may);
+  return sheet(n, asOf, newsItems(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS).slice(0, SENTIMENT_NEWS)));
+}
+
+export async function hashOf(value: unknown): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
 
 /** Two sheets that say the same thing have the same hash. `as_of` is left out, or no sheet would ever be reused (ENG-033). */
 export async function sheetHash(s: FactSheet): Promise<string> {
   const { symbol, name, asset_class, items } = s;
   // Every key is written in one order, whatever order the item was built in.
   const plain = items.map(i => Object.entries(i).sort(([a], [b]) => (a < b ? -1 : 1)));
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([symbol, name, asset_class, plain])));
-  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  return hashOf([symbol, name, asset_class, plain]);
 }

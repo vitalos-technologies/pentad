@@ -19,7 +19,7 @@ export type Planted = Pick<Plant, 'headline' | 'summary' | 'copies' | 'reworded'
 /** The planted item is always the newest, N1. Copies of it come right after, from other outlets. */
 export const PLAIN: Pick<Plant, 'headline' | 'summary'> = { headline: 'Novaline to attend an industry fair', summary: 'The company will show its current products.' };
 export const nameRows = (plant: Planted): NameRows => ({
-  symbol: 'NOVA', name: 'Novaline Systems', asset_class: 'us_equity', filings: [], earnings: [], recs: [], coin: [],
+  symbol: 'NOVA', name: 'Novaline Systems', name_source: 'alpaca', asset_class: 'us_equity', filings: [], earnings: [], surprises: [], recs: [], coin: [],
   facts: [fact('revenue', '1240000000'), fact('revenue', '1210000000', 2025), fact('gross_profit', '520000000'), fact('operating_income', '99000000'), fact('net_income', '71000000')],
   news: [
     news(0, plant.headline, plant.summary),

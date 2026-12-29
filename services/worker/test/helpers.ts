@@ -57,3 +57,9 @@ export const ask = async (path: string, init: RequestInit & { env?: Env; jwt?: s
   await waitOnExecutionContext(ctx);
   return res;
 };
+
+/** Changes a row of provider data to set a case up. Nothing outside a test can: the guard is off for this one statement (migration 0011). */
+export async function rewrite(db: D1Database, table: string, sql: string): Promise<void> {
+  const guard = await db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?").bind(`${table}_no_update`).first<string>('sql');
+  await db.batch([db.prepare(`DROP TRIGGER ${table}_no_update`), db.prepare(sql), db.prepare(guard!)]);
+}

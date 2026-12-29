@@ -1,3 +1,4 @@
+/* global Event, getSelection */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,6 +24,7 @@ const open = async (width = 390, { path, figure } = SCREENS[0]) => {
   page.on('request', r => !r.url().startsWith(app.base) && seen.outside.push(r.url()));
   await page.goto(app.base + path);
   await page.getByText(figure).first().waitFor();
+  await page.evaluate(async () => { await document.fonts.ready; }); // until then text is measured in a wider stand-in font
   return { context, page, seen };
 };
 
@@ -98,8 +100,8 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   const head = { as_of: new Date().toISOString(), mode: 'paper', sample: false };
   const raw = t => Buffer.from(t, 'base64url'), sha = b => createHash('sha256').update(b).digest();
   const keys = new Map(), confirmed = [];
-  let asked, order;
-  const state = () => ({ ...head, passkeys: [...keys].map(([id, k]) => ({ id, name: k.name, created_at: head.as_of })), ever: keys.size > 0, notices: [] });
+  let asked, order, failing = false;
+  const state = () => ({ ...head, passkeys: [...keys].map(([id, k]) => ({ id, name: k.name, created_at: head.as_of })), ever: keys.size > 0, notices: [], code: true, reset: null, standing: 'ok' });
   const signed = (type, challenge, { client_data, authenticator_data }) => {
     const said = JSON.parse(raw(client_data)), data = raw(authenticator_data);
     assert.deepEqual([said.type, said.challenge, said.origin, said.crossOrigin ?? false], [type, challenge, base, false]);
@@ -120,9 +122,10 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
       assert.equal(key.length, 77);
       assert.equal(key.subarray(0, 10).toString('hex'), 'a5010203262001215820');
       keys.set(made.id, { name: made.name, key: createPublicKey({ format: 'jwk', key: { kty: 'EC', crv: 'P-256', x: key.subarray(10, 42).toString('base64url'), y: key.subarray(45).toString('base64url') } }) });
-      return json(state());
+      return json({ ...state(), new_code: 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23' });
     }
-    if (pathname === '/api/passkeys') return json(state());
+    if (pathname === '/api/passkeys/code/confirm') return json(state());
+    if (pathname === '/api/passkeys') return failing ? r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : json(state());
     if (pathname.endsWith('/challenge')) return json({ ...head, challenge: (order = randomBytes(32).toString('base64url')), rp_id, passkey_ids: [...keys.keys()], expires_at: head.as_of });
     if (pathname.endsWith('/confirm')) {
       const { proof } = ConfirmSent.parse(r.request().postDataJSON());
@@ -138,6 +141,21 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   await page.goto(`${base}/agents`);
   await tap('Set up');
   await tap('Set up a passkey');
+  // Shown once, so it stays whatever the list of passkeys says, and it is covered while the app is away.
+  const code = page.getByText('ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23');
+  await code.waitFor();
+  failing = true;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.getByText('Passkeys could not be checked.').waitFor();
+  assert.equal(await code.isVisible(), true);
+  failing = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.equal(await code.isVisible(), false);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  assert.equal(await code.isVisible(), true);
+  assert.equal(await code.evaluate(e => { getSelection().selectAllChildren(e.closest('section')); return getSelection().toString().includes('ABCD'); }), false);
+  await page.getByRole('textbox', { name: 'Type the code back' }).fill('abcd');
+  await tap('I have it on paper');
   await tap('Add another passkey');
   await page.getByText('Nothing was added. This device already has a passkey for Pentad.').waitFor();
 
@@ -153,13 +171,20 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   await context.close();
 });
 
-for (const s of SCREENS) test(`${s.id}: no error, no request to anyone else, and it fits from 360 to 800 px with nothing cut off`, async () => {
+for (const s of SCREENS) test(`${s.id}: no error, no request to anyone else, and it fits from 180 px (a small phone with its text at 200%) to 800 px with nothing cut off`, async () => {
   const { context, page, seen } = await open(390, s);
-  for (const width of [360, 390, 430, 800]) {
+  for (const width of [180, 277, 360, 390, 430, 800]) {
     await page.setViewportSize({ width, height: 845 });
+    // Words past the edge of the page, where nothing scrolls to them. The strip of sectors on Discover does scroll.
+    const off = await page.evaluate(() => [...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).filter(e => {
+      const words = document.createRange(); words.selectNodeContents(e);
+      const { left, right, width: wide } = words.getBoundingClientRect();
+      return wide > 0 && (left < -1 || right > innerWidth + 1);
+    }).map(e => e.textContent));
+    assert.deepEqual({ width, off }, { width, off: [] });
     const { sideways, cut, frame } = await page.evaluate(() => ({
       sideways: document.documentElement.scrollWidth - window.innerWidth,
-      cut: innerWidth < 390 ? [] : [...document.querySelectorAll('.sub:not(.hdr), .ident-name')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent),
+      cut: [...document.querySelectorAll('.sub:not(.hdr), .ident-name')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent),
       frame: document.querySelector('.frame').getBoundingClientRect().width,
     }));
     assert.deepEqual({ width, sideways, cut, frame }, { width, sideways: 0, cut: [], frame: Math.min(width, 430) });

@@ -5,7 +5,8 @@ export const FROM_HEADLINES = 'from headlines';
 
 export interface FactItem {
   id: string;
-  kind: 'metric' | 'analyst' | 'event' | 'filing';
+  /** 'check' is one research check's validated result, on the manager's sheet only. Its own words say what it measures. */
+  kind: 'metric' | 'analyst' | 'event' | 'filing' | 'check';
   label: string;
   /** Written by code exactly as the Owner would read it (AGT-011). */
   value: string;

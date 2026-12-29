@@ -1,22 +1,90 @@
 import { createContext, useCallback, useContext, useState } from 'react';
-import type { Passkeys as Data } from '@pentad/shared/schemas';
+import type { NewCode, Passkeys as Data } from '@pentad/shared/schemas';
 import { ukDay, ukWhen } from '@pentad/core/format';
 import { refresh, type Loaded } from '../api.ts';
 import { useChange } from '../change.ts';
-import { useAdd } from '../passkey.ts';
+import { useAdd, useNewCode } from '../passkey.ts';
+import { showCode, useCode } from '../recovery.ts';
 import { Action, Confirm, Reason } from './action.tsx';
 import { Icon } from './icon.tsx';
 
 /** Read once for every screen (app.tsx). */
 export const PasskeysRead = createContext<Loaded<Data>>({ state: 'loading' });
 
-/** On every screen: what happened to the passkeys in the last 7 days (ADR-018, section 2). It cannot be put away: somebody else's hand would do that first. */
+const CANCEL = { title: 'Cancel the passkey reset?', body: 'Your passkeys and your recovery code stay as they are. Starting a reset again takes another 24 hours.', yes: 'Cancel reset', no: 'Go back', danger: true };
+const when = (iso: string): string => `${ukWhen(iso, new Date().toISOString()).replace('Today', 'today')} UK`;
+/** Where a reset stands by this device's clock. Only the Worker's clock decides what it accepts. */
+const phase = (r: Data['reset']): 'none' | 'waiting' | 'open' => (!r || Date.now() >= Date.parse(r.closes_at) ? 'none' : Date.now() < Date.parse(r.opens_at) ? 'waiting' : 'open');
+
+/** On every screen: a reset that is running, with its Cancel; that there is no recovery code; and what happened to the passkeys in the last 7 days (ADR-018, section 2). The last cannot be put away: somebody else's hand would do that first. */
 export function PasskeyNews() {
   const read = useContext(PasskeysRead);
-  if (read.state !== 'ready' || !read.data.notices.length) return null;
-  const now = new Date().toISOString();
-  return <section className="keynews" aria-label="Passkeys">{read.data.notices.map(n => <p key={n.id}>{`${n.text} ${ukWhen(n.at, now).replace('Today', 'today')} UK.`}</p>)}</section>;
+  const [asking, ask] = useState(false);
+  const close = useCallback(() => ask(false), []);
+  const { change, busy, problem } = useChange(refresh);
+  if (read.state === 'loading' || read.state === 'signed-out') return null;
+  if (read.state !== 'ready') return <section className="keynews" aria-label="Passkeys"><p>Passkeys could not be checked.</p></section>;
+  const { reset, notices, ever, code } = read.data;
+  const at = phase(reset), none = read.data.standing === 'ok' && read.data.passkeys.length > 0 && ever && !code;
+  if (at === 'none' && !none && !notices.length) return null;
+  return (
+    <section className="keynews" aria-label="Passkeys">
+      {reset && at !== 'none' && (
+        <>
+          <p><b>A passkey reset is running.</b>{at === 'waiting' ? ` From ${when(reset.opens_at)} a new passkey can be made with the recovery code.` : ` Until ${when(reset.closes_at)} a new passkey can be made in Agents with the recovery code.`} Your passkeys work as before. If you did not start it, cancel it.</p>
+          <Action look="danger" busy={busy} offline={read.saved !== null} problem={problem} onClick={() => ask(true)}>Cancel reset</Action>
+          {asking && <Confirm ask={CANCEL} onNo={close} onYes={() => { close(); void change('/api/passkeys/reset', { method: 'DELETE' }); }} />}
+        </>
+      )}
+      {none && <p><b>You have no recovery code.</b> Without one, losing every device locks you out. Make one in Agents, under Passkeys.</p>}
+      {notices.map(n => <p key={n.id}>{`${n.text} ${when(n.at)}.`}</p>)}
+    </section>
+  );
 }
+
+const CodeField = ({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) => (
+  <label className="field slim"><input value={value} maxLength={80} aria-label={label} placeholder={label} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={e => onChange(e.target.value)} /></label>
+);
+
+/** Covers the code while the app is away, for the picture that the app switcher keeps. Straight on the element: a redraw could come too late. */
+function useCovered(): (e: HTMLElement | null) => (() => void) | undefined {
+  return useCallback((e: HTMLElement | null) => {
+    if (!e) return undefined;
+    const look = (): void => { e.style.visibility = document.visibilityState === 'visible' ? '' : 'hidden'; };
+    const away = (): void => { e.style.visibility = 'hidden'; };
+    look();
+    window.addEventListener('blur', away); window.addEventListener('pagehide', away);
+    // A tap means that he is back, should the browser not say so.
+    window.addEventListener('focus', look); window.addEventListener('pointerdown', look); document.addEventListener('visibilitychange', look);
+    return () => {
+      window.removeEventListener('blur', away); window.removeEventListener('pagehide', away);
+      window.removeEventListener('focus', look); window.removeEventListener('pointerdown', look); document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
+}
+
+/** The new code, until it is typed back or the Owner leaves the screen. It is kept nowhere. */
+const NewCodePanel = ({ offline, onKept }: { offline: boolean; onKept: () => void }) => {
+  const now = useCode();
+  const [typed, type] = useState('');
+  const [doubt, setDoubt] = useState(false);
+  const covered = useCovered();
+  // He throws the old paper away on the strength of "works", so only an answer that says so counts.
+  const { change, busy, problem } = useChange(useCallback((a: Data) => { if (a.code) { showCode(null); onKept(); refresh(); } else setDoubt(true); }, [onKept]));
+  if (!now) return null;
+  return (
+    <section className="newcode" aria-label="Your recovery code">
+      <p><b>Your recovery code</b></p>
+      <p className="recovery" ref={covered}>{now.code}</p>
+      <p className="sub">Write it on paper, away from your devices. It is shown only now. With it and your sign-in you can make a new passkey when every device is lost, after 24 hours.</p>
+      <CodeField label="Type the code back" value={typed} onChange={type} />
+      <Action look="primary" busy={busy || !typed.trim()} offline={offline} problem={problem ?? (doubt ? 'Pentad could not confirm the new code. Keep any old paper and tap again.' : null)} onClick={() => { setDoubt(false); void change('/api/passkeys/code/confirm', { body: { code: typed.trim() } }); }}>I have it on paper</Action>
+      {now.had && <p className="sub">The code you had before works until then.</p>}
+    </section>
+  );
+};
+
+const RESTORED = 'Pentad came back from a backup, so no passkey and no recovery code from before counts any more. Stop works, and so do your stop-losses at Alpaca. The way back is in the runbook, under "No passkey left, and no recovery code", and takes a day. When you have the new recovery code from it, start the reset here.';
 
 type Key = Data['passkeys'][number];
 const remove = (k: Key, last: boolean): { title: string; body: string; yes: string; no: string; danger: boolean } => ({
@@ -27,10 +95,22 @@ const remove = (k: Key, last: boolean): { title: string; body: string; yes: stri
 const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [name, setName] = useState(() => (window.matchMedia('(pointer: coarse)').matches ? 'Phone' : 'Computer'));
   const [going, setGoing] = useState<Key | null>(null);
-  const { add, busy, touching, problem } = useAdd(refresh);
+  const [note, setNote] = useState<string | null>(null);
+  const [typed, type] = useState('');
+  const [lost, showLost] = useState(false);
+  const came = useCallback((a: NewCode): void => {
+    showCode({ code: a.new_code, had: data.code });
+    refresh();
+  }, [data.code]);
+  const missed = useCallback(() => { setNote('The recovery code did not arrive. If the new passkey is in the list, make a new code.'); refresh(); }, []);
+  const { add, busy, touching, problem } = useAdd(came, missed);
+  const renew = useNewCode(came);
+  const starting = useChange(useCallback(() => { type(''); showLost(false); refresh(); }, []));
   const removing = useChange(refresh);
   const close = useCallback(() => setGoing(null), []);
-  const can = data.passkeys.length > 0 || !data.ever;
+  const at = phase(data.reset), has = data.passkeys.length > 0;
+  const can = has || !data.ever || at === 'open';
+  if (data.standing === 'unknown') return <div className="keys"><p className="sub">Pentad cannot check your passkeys now, so none counts: no order can be confirmed and trading cannot be resumed. Stop works, and so do your stop-losses at Alpaca. Try again later.</p></div>;
   return (
     <div className="keys">
       <p className="sub">Confirming an order and resuming trading need your finger, your face or this device's own code. Set up two devices, in case one is lost.</p>
@@ -42,10 +122,31 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
       {data.sample ? <p className="sub">These two are samples. You set up your own when Pentad runs on real data.</p> : can ? (
         <>
           <label className="field slim"><input value={name} maxLength={40} aria-label="Name of this device" onChange={e => setName(e.target.value)} /><Icon name="pencil" size={18} /></label>
-          <Action look="outline" busy={busy || !name.trim()} offline={offline} problem={problem} onClick={() => void add(name.trim())}>{data.passkeys.length ? 'Add another passkey' : 'Set up a passkey'}</Action>
+          {at === 'open' && <CodeField label={has ? 'Recovery code, if you have no other passkey' : 'Recovery code'} value={typed} onChange={type} />}
+          <Action look="outline" busy={busy || !name.trim() || (data.ever && !has && !typed.trim())} offline={offline} problem={problem} onClick={() => void add(name.trim(), (at === 'open' && typed.trim()) || null)}>{has ? 'Add another passkey' : 'Set up a passkey'}</Action>
           {touching && <p className="foot" role="status">{touching === 'old' ? 'First, a passkey you already have.' : 'Now make the new one.'}</p>}
         </>
-      ) : <p className="sub">You have no passkey left. Signing in alone cannot make a new one.</p>}
+      ) : <p className="sub">{data.standing === 'restored' ? RESTORED : 'You have no passkey left. Signing in alone cannot make a new one.'}</p>}
+      {note && <p className="sub" role="status">{note}</p>}
+      {!data.sample && has && (
+        <>
+          <p className="sub">{data.code ? 'You have a recovery code. If the paper is lost, make a new one.' : 'You have no recovery code yet.'}</p>
+          <Action look="outline" busy={renew.busy} offline={offline} problem={renew.problem} onClick={() => void renew.ask()}>New recovery code</Action>
+          {renew.touching && <p className="foot" role="status">Use your passkey.</p>}
+        </>
+      )}
+      {!data.sample && data.ever && at === 'none' && (
+        <>
+          <button type="button" className="hit words muted" aria-expanded={lost} onClick={() => showLost(!lost)}>Lost every device?</button>
+          {lost && (
+            <>
+              <p className="sub">Type your recovery code to start a reset. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app.</p>
+              <CodeField label="Recovery code" value={typed} onChange={type} />
+              <Action look="outline" busy={starting.busy || !typed.trim()} offline={offline} problem={starting.problem} onClick={() => void starting.change('/api/passkeys/reset', { body: { code: typed.trim() } })}>Start the reset</Action>
+            </>
+          )}
+        </>
+      )}
       {going && <Confirm ask={remove(going, data.passkeys.length === 1)} onNo={close} onYes={() => { close(); void removing.change(`/api/passkeys/${going.id}`, { method: 'DELETE' }); }} />}
     </div>
   );
@@ -55,13 +156,20 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
 export function PasskeyCard() {
   const read = useContext(PasskeysRead);
   const [shown, show] = useState(false);
+  const [kept, setKept] = useState(false);
+  const code = useCode();
   const data = read.state === 'ready' ? read.data : null;
   const count = data?.passkeys.length ?? 0;
-  const label = !data ? '' : count ? `${count} set up` : data.ever ? 'None left' : 'Set up';
+  const label = !data ? '' : count && data.standing !== 'unknown' ? `${count} set up` : data.standing === 'unknown' ? 'Cannot check' : data.standing === 'restored' ? 'None counts' : data.ever ? 'None left' : 'Set up';
   return (
     <div className="card settings">
-      <div className="set-row"><Icon name="lock" size={22} /><b>Passkeys</b>{data ? <button type="button" className={`set-val ${label === 'None left' ? 'c-coral' : 'c-lime'}`} aria-expanded={shown} onClick={() => show(!shown)}>{label}<Icon name="chevron-down" size={18} /></button> : <span className="set-val sub">{read.state === 'loading' ? '' : 'Could not load'}</span>}</div>
-      {data && shown && <Manage data={data} offline={read.state === 'ready' && read.saved !== null} />}
+      <div className="set-row"><Icon name="lock" size={22} /><b>Passkeys</b>{data ? <button type="button" className={`set-val ${/^(None|Cannot)/.test(label) ? 'c-coral' : 'c-lime'}`} aria-expanded={shown} onClick={() => show(!shown)}>{label}<Icon name="chevron-down" size={18} /></button> : <span className="set-val sub">{read.state === 'loading' ? '' : 'Could not load'}</span>}</div>
+      {code ? <div className="keys"><NewCodePanel offline={read.state === 'ready' && read.saved !== null} onKept={() => setKept(true)} /></div> : (
+        <>
+          {kept && <p className="sub how" role="status">Your new recovery code works. Any code you had before does not.</p>}
+          {data && shown && <Manage data={data} offline={read.state === 'ready' && read.saved !== null} />}
+        </>
+      )}
     </div>
   );
 }

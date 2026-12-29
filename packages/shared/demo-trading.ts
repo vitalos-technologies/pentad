@@ -108,7 +108,7 @@ export const demoAgents = (mode: Mode): Agents => ({
 export const demoSwitch = (mode: Mode, on: boolean): Switched => ({ ...envelope(mode), done: true, switch: on ? { on, event: 'stop_demo', cause: 'owner', at: demo.meta.as_of } : { on, event: null, cause: null, at: null } });
 /** Two invented devices. A real passkey is never made for the sample: nothing would keep it. */
 export const demoPasskeys = (mode: Mode): Passkeys => ({
-  ...envelope(mode), ever: true, notices: [],
+  ...envelope(mode), ever: true, notices: [], code: true, reset: null, standing: 'ok',
   passkeys: [{ id: 'sample-phone', name: 'Phone', created_at: at(10, '18:20') }, { id: 'sample-computer', name: 'Computer', created_at: at(10, '18:26') }],
 });
 export const demoPush = (mode: Mode, on: boolean): PushState => ({ ...envelope(mode), proposal_alerts: on });

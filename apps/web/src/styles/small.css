@@ -1,0 +1,73 @@
+/* Narrower than the mockup's 390 px: a small phone, and any phone whose text is set larger, as Chrome then lays the page out
+   on fewer pixels (a 360 px phone has 277 at 130% and 180 at 200%). Text wraps where the mockup has one line, and rows take a
+   second line. Nothing here may apply at 390 px or more. */
+@media (max-width: 389px) {
+  .frame .sub:not(.hdr), .frame .cta-title, .frame .cta-sub, .frame .ident-name, .frame .news-meta { white-space: normal; overflow: visible; }
+  .btn { height: auto; min-height: 42px; padding-top: 6px; padding-bottom: 6px; line-height: 1.2; white-space: normal; } .frame .btn.block { height: auto; min-height: 42px; }
+  .frame :is(.row, .ag-row, .ev-row, .nt-row, .prop-top) { padding-top: 5px; padding-bottom: 5px; } .frame .prop-top { padding-top: 0; }
+  .row.wl { gap: 7px; } .row.wl .row-num { min-width: 62px; margin-right: 0; } .row.wl .sigs { gap: 4px; }
+  .mover-main .row-num { margin-right: 6px; }
+  .field input { text-overflow: ellipsis; }
+  .chips { flex-wrap: wrap; }
+}
+
+@media (max-width: 345px) {
+  .hdr.tab { padding: 2px 12px 0; gap: 8px; } .brand { gap: 5px; } .wordmark { font-size: 20px; }
+  .paper { gap: 6px; padding: 0 9px; font-size: 12.5px; }
+  .frame .title { flex-wrap: wrap; column-gap: 12px; } .frame .title .sample { margin-top: 0; }
+  .h2row { flex-wrap: wrap; gap: 4px 12px; }
+  .frame :is(.legend, .priceline, .ident, .split, .month, .stats3, .trend-top, .nextrun, .rs-top, .kv-row, .set-row, .broker-top, .runrow, .feature-meta, .reserved, .daily-top) { flex-wrap: wrap; row-gap: 4px; }
+  .frame :is(.legend, .split, .priceline) { column-gap: 16px; }
+  .kv-row dd { margin-left: auto; text-align: right; }
+  .frame :is(.set-row, .broker-top, .runrow, .month) { height: auto; padding-top: 5px; padding-bottom: 5px; }
+  .set-row > b, .broker-top .row-main { flex: 1 1 90px; } .mrow { gap: 9px; } .mright { font-size: 13px; margin-right: -4px; } .ck-row { gap: 9px; } .ck-val { text-align: right; }
+  .content > .split > .vr { display: none; }
+  .cta { gap: 11px; padding-left: 12px; }
+  .frame .btn-row { flex-wrap: wrap; } .frame .btn-row .btn { flex: 1 1 auto; } .ask .btn-row { flex-direction: column; } .ask .btn { flex: none; width: 100%; }
+  .toast { flex-wrap: wrap; }
+  .row.wl { flex-wrap: wrap; row-gap: 2px; } .row.wl .row-main { flex-basis: 70px; } .row.wl .sigs { order: 1; flex-basis: 100%; padding-left: 40px; }
+  .mover-main > .spark { display: none; }
+  .mix-body { flex-wrap: wrap; justify-content: center; } .mix-legend { flex: 1 1 130px; }
+  .mtile { height: auto; min-height: 69px; padding: 8px 12px; }
+  .sectors { grid-auto-columns: 72%; } .sector { gap: 11px; padding: 0 11px; }
+  .daily .cta-sub { white-space: normal; }
+  .day { width: 100%; }
+  .toolbar { flex-wrap: wrap; height: auto; padding: 7px 12px; gap: 7px 10px; } .indicators { flex-wrap: wrap; gap: 10px 20px; padding: 10px 14px; } .chartlegend { gap: 4px 20px; } .chartcard .ranges { padding: 0 10px; }
+  .chartcard.full { overflow-y: auto; }
+  .target { gap: 12px; } .alertcard .seg2 > * { height: auto; min-height: 34px; padding: 4px; line-height: 1.15; }
+  .frame[data-screen='order-history'] .chips[aria-label='State'] { display: flex; } .chips[aria-label='State'] .chip { padding: 0 14px; }
+  .prop-top { flex-wrap: wrap; row-gap: 6px; } .prop-top .row-main { flex-basis: 110px; } .closed { margin-top: 0; align-self: center; }
+  .split.inset b { font-size: 16px; }
+  .why-row { gap: 14px; padding-left: 2px; }
+  .acc-label { width: 84px; } .acc-row { gap: 10px; }
+  .call-row { flex-wrap: wrap; row-gap: 0; padding: 5px 0; } .call-title { margin-left: 0; flex-basis: 70px; }
+  .nt-row { gap: 11px; } .nt-title { align-items: baseline; }
+}
+
+@media (max-width: 240px) {
+  .content { padding: 0 9px; } .hdr { margin: 0 -9px; } .hdr.tab { padding: 2px 9px 0; } .hdr.sub { padding: 0 7px 0 4px; gap: 4px; } .wordmark { display: none; }
+  .back { gap: 1px; min-width: 0; font-size: 12px; line-height: 1.1; } .back > .ic { width: 20px; } .paper { flex: none; padding: 0 7px; gap: 5px; font-size: 11px; } .hdr-right { gap: 8px; } .hdr-right .sample { font-size: 10.5px; } .paper.waiting { width: 80px; }
+  .nav { padding: 0; } .nav a { font-size: 9px; padding-top: 9px; }
+  .frame[data-screen] .title h1 { font-size: 24px; } .frame[data-screen] h2 { font-size: 17px; }
+  .frame[data-screen] .hero { font-size: 13vw; } .big-number, .versus b, .stats4 b { font-size: 21px; } .wallet-num { font-size: 17px; } .frame[data-screen] .run-title { font-size: 17px; } .stats3 { flex-wrap: nowrap; } .stats3 b { font-size: 15px; } .stats3 span { font-size: 11px; }
+  .split > .vr { display: none; } .pv-top, .mrow, .ident, .cta.blockedcard { flex-wrap: wrap; row-gap: 4px; } .mrow > b, .ident > .ident-main, .cta.blockedcard > .cta-text { flex: 1 1 84px; } .ident-link { flex: 1 1 100%; } .mrow > .ic:last-child { margin-left: 0; } .mrow > .ic:last-child:nth-child(3) { margin-left: auto; }
+  .frame .card.wide, .frame .sk.wide { margin-left: 0; margin-right: 0; }
+  .cta .tile, .cta .wallet-ic, .cta > .vr, .daily > .tile { display: none; }
+  .grid2 { grid-template-columns: minmax(0, 1fr); } .mtile { min-height: 0; flex-direction: row; align-items: center; gap: 10px; }
+  .frame :is(.row, .mover-main, .ag-row, .ev-row, .nt-row, .prop-top, .tl-row, .acc-row) { flex-wrap: wrap; row-gap: 2px; column-gap: 9px; }
+  .frame :is(.row-main) { flex: 1 1 76px; } .frame :is(.row-num, .kind, .state, .conn, .tl-time, .nt-right, .set-val, .mright) { margin-left: auto; }
+  .row-num { display: flex; align-items: baseline; gap: 8px; } .row.wl .sigs { padding-left: 0; }
+  .rs { gap: 9px; padding-left: 0; } .rs > div { min-width: 0; } .research { padding: 4px 10px; }
+  .prop-grid { grid-template-columns: minmax(0, 1fr); } .prop-grid > div { border-bottom: 1px solid var(--divider); }
+  .ranges { flex-wrap: wrap; } .versus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .target { gap: 5px; } .target-price, .target-price b { font-size: 21px; } input.target-price { width: 90px; } .frame .btn-row .btn { flex-basis: 100%; } .row.ord > .ic:last-child { display: none; } .prop-top > .call, .ident > .call { margin-left: auto; }
+  .stats4 { padding: 0 4px; } .stats4 > div, .stats4 > div:nth-child(even) { padding-left: 6px; padding-right: 4px; min-width: 0; }
+  .frame .seg2 > *, .seg3 button { font-size: 12.5px; }
+  .day span { font-size: 9px; } .day b { font-size: 13px; }
+  .news-row { flex-wrap: wrap; padding: 8px 0; } .acc-row .bar { flex-basis: 40px; }
+  .aglist, .settings, .notes, .events { padding-left: 10px; padding-right: 10px; }
+  .back span { white-space: normal; }
+  .ev-main { flex-wrap: wrap; gap: 0 9px; padding: 4px 0; } .ev-main .row-main { flex: 1 1 100%; } .ev-time { width: auto; }
+  .rs-top, .ag-title { font-size: 13.5px; } .lr-right { display: none; } .mrow > .badge { margin-left: auto; }
+  .full-top, .key-row { flex-wrap: wrap; gap: 4px 9px; } .full-top > * { min-width: 0; } .key-row button { margin-left: auto; }
+}
