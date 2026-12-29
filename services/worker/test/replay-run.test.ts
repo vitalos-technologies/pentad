@@ -72,3 +72,22 @@ test('taken up again after a break it reads what it was to read at the start, pa
   expect([again.got, again.asked]).toEqual([got, []]);
   expect(await rows(at)).toHaveLength(1);
 });
+
+test('restarted days later, before or after it knew what to replay: rows fetched since the start change nothing, not one figure', async () => {
+  const at = '2026-12-29T19:06:00.000Z', key = 'reports/replay/replay-2026-12-29T190600.json';
+  const text = async (): Promise<string> => (await bindings.RAW.get(key))!.text();
+  await member(); await prices(SESSIONS.slice(3, -1));
+  const { kept } = await start({ at }), first = await text();
+  // Other prices for days that were there, the day after them and three days before them, all fetched a minute after the start.
+  await DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) SELECT 'AAA', value, '10', '99', '1', '50', '1', 'sip', '2026-12-29T19:07:00.000Z' FROM json_each(?)").bind(JSON.stringify([...SESSIONS.slice(0, 3), ...SESSIONS.slice(-100)])).run();
+  for (const known of [['start'], ['start', 'what to replay']]) {
+    const { got } = await start({ at: '2026-12-31T23:00:00.000Z', kept: new Map([...kept].filter(([name]) => known.includes(name))) });
+    expect([got, await text()], known.join()).toEqual([{ outcome: 'done', key }, first]);
+  }
+});
+
+test('a session that is still going on is not replayed, although it has a price already', async () => {
+  await member(); await prices(SESSIONS); // the 29th with them; New York closes at 21:00 UTC
+  const last = async (at: string, key: string): Promise<string> => { await start({ at }); return (await (await bindings.RAW.get(`reports/replay/${key}.json`))!.json<{ to: string }>()).to; };
+  expect([await last('2026-12-29T20:59:59.000Z', 'replay-2026-12-29T205959'), await last('2026-12-29T21:00:00.000Z', 'replay-2026-12-29T210000')]).toEqual(['2026-12-28', '2026-12-29']);
+});

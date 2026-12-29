@@ -50,7 +50,8 @@ export const CHECKS = {
   },
   'replay-no-lookahead': {
     files: ['test/pipeline/replay.test.ts', 'test/replay-run.test.ts'],
-    must: ['rows fetched after as_of change nothing, so a report can be made again', 'a coin\'s half day is not replayed as a whole one', 'taken up again after a break it reads what it was to read at the start, past midnight too'],
+    must: ['rows fetched after as_of change nothing, so a report can be made again', 'a coin\'s half day is not replayed as a whole one', 'taken up again after a break it reads what it was to read at the start, past midnight too',
+      'restarted days later, before or after it knew what to replay: rows fetched since the start change nothing, not one figure', 'a session that is still going on is not replayed, although it has a price already'],
     core: {
       files: ['test/replay.test.ts'],
       must: ['the replay reads no future data (ENG-081)', 'of a coin\'s bar for the day, only the open is known that evening: its high, low and close change nothing (ENG-081)', 'the evening run knows a share\'s close for the day, and a coin\'s only to the day before', 'a coin\'s close for the day still running decides nothing that evening', 'nothing after the last evening run is counted'],
