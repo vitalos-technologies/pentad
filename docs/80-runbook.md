@@ -334,6 +334,9 @@ Only the Owner can do this: it needs a Cloudflare token of its own. To practise,
 An export holds the Owner's email address, the phones' push addresses and the passkeys' public keys, and no secret. It stays in the
 private bucket for 35 days, and that of the first of a month for up to a year.
 
+On Sundays, and every night after a fault until it holds again, the night's job looks at the newest export by itself, and `/api/health` shows the result (`export_check`). That proves the file and
+not the way back: only a restore done by hand, as below, shows that Pentad can be brought back from it.
+
 1. Kill switch on: in the app, Agents, "Stop all trading". Not when you practise.
 2. Get ready, on your own computer:
    - You need Git, Node 22.19 or later and pnpm. In a terminal: `git clone` this repository, `cd pentad`, `pnpm install`.

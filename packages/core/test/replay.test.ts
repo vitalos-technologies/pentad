@@ -113,6 +113,19 @@ test('a held name whose trend fails is sold whole at the next open', () => {
   assert.deepEqual(checkBooks(run, START), []);
 });
 
+test("three sales on one evening take nothing off the day's three buys", () => {
+  const dates = weekdays('2024-01-01', 520), flat = (p: bigint, date: string): ReplayBar => ({ date, open: p, high: p, low: p, close: p });
+  let cents = 10_000n;
+  const falls = dates.map((date, k) => { if (k >= 200) cents += k < 260 ? 20n : -6n; return flat(cents * (ONE / 100n), date); });
+  const run = (...members: ReplayMember[]) => runReplay(prepareReplay({ ...input(members, dates, dates[219]!), rules: { ...rules, limits: { ...rules.limits, stopLossBps: 5000n } } }));
+  const sale = dates.indexOf(run(share('A', falls)).trades.find(t => t.side === 'sell')!.date);
+  // A name that can first be bought on the very same day: its history begins as much later as that takes.
+  const rising = (from: number): ReplayMember => share('E', creep(dates.slice(from)));
+  const wait = dates.indexOf(run(rising(100)).trades[0]!.date) - 100;
+  const all = run(...['A', 'B', 'C'].map(s => share(s, falls)), rising(sale - wait));
+  assert.deepEqual(all.trades.filter(t => t.date === dates[sale]).map(t => [t.symbol, t.side]).sort(), [['A', 'sell'], ['B', 'sell'], ['C', 'sell'], ['E', 'buy']]);
+});
+
 test('cash set aside for one order is not there for the next, fee included', () => {
   const dates = DATES.slice(0, 232);
   const names = ['A', 'B', 'C'].map(s => share(s, creep(DATES.slice(0, 230)).concat(DATES.slice(230, 232).map(date => bar(date, '50', '50', '50', '50')))));
@@ -134,6 +147,16 @@ test('a coin too cheap for its own price step is recorded as blocked', () => {
   };
   assert.deepEqual(at('0.004').blocked[0], { date: days[258], symbol: 'C', side: 'buy', checks: ['price_step'] });
   assert.deepEqual(at('50').blocked, []);
+});
+
+test('a coin whose limit is exactly half a step is still worth one step, and a hair less is worth nothing', () => {
+  const days = allDays('2025-01-01', 260);
+  const at = (last: bigint) => {
+    const bars = creep(days).map((b, k) => { const p = k >= 255 ? last : (b.close * d('0.0049')) / d('50'); return { ...b, open: p, high: p, low: p, close: p }; });
+    return runReplay(prepareReplay(input([{ ...coin('C', bars), priceSteps: singleStep(d('0.0101')) }], days, days[258]!))).blocked[0];
+  };
+  // The limit is 1% above $0.005: $0.00505, half of $0.0101. That order fails for its stop, which does round to nothing.
+  assert.deepEqual([at(d('0.005'))?.checks.includes('price_step'), at(d('0.005') - 1n)?.checks], [false, ['price_step']]);
 });
 
 test('on a closed day the run covers coins only (ARC-004)', () => {
@@ -564,9 +587,10 @@ test('bad history is refused', () => {
   assert.throws(() => tryWith([good[1]!, good[0]!]), /out of order/);
   assert.throws(() => tryWith([good[0]!, good[0]!]), /out of order/);
   assert.throws(() => tryWith([{ ...good[0]!, date: '2025-02-30' }]), /not a date/);
-  assert.throws(() => tryWith([{ ...good[0]!, low: 0n }]), /impossible bar/);
-  assert.throws(() => tryWith([{ ...good[0]!, high: good[0]!.close - 1n }]), /impossible bar/);
-  assert.throws(() => tryWith([{ ...good[0]!, low: good[0]!.close + 1n }]), /impossible bar/);
+  // Each figure out of place by itself, by the smallest step; and a bar whose figures all touch is a good one.
+  const bad: [string, string, string, string][] = [['1', '2', '0', '1'], ['1', '3', '1.000000001', '2'], ['2', '3', '1.000000001', '1'], ['2', '1.999999999', '1', '1'], ['1', '1.999999999', '1', '2']];
+  for (const b of bad) assert.throws(() => tryWith([bar(DATES[0]!, ...b)]), /impossible bar/, b.join());
+  assert.doesNotThrow(() => tryWith([bar(DATES[0]!, '0.000000001', '0.000000001', '0.000000001', '0.000000001')]));
   assert.throws(() => tryWith(good, DATES.slice(0, 5), '2025-01-05'), /must be a session/);
   assert.throws(() => prepareReplay(input([share('A', good), share('A', good)], DATES.slice(0, 5), DATES[0]!)), /twice/);
 });

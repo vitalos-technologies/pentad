@@ -128,6 +128,9 @@ test('the design pass mark: one miss on a screen at most, and the share over all
     assert.equal(problems.length, 1);
     assert.match(problems[0], says);
   }
+  // A word may be missing once. A figure never.
+  assert.deepEqual(designProblems([...good, { id: 'word', ok: 22, total: 23, gone: ['Confirm paper order'] }], 95, 20), []);
+  assert.deepEqual(designProblems([...good, { id: 'price', ok: 22, total: 23, gone: ['$414.00'] }], 95, 20), ['price: "$414.00" is not there, and a figure may never be missing']);
   assert.match(designProblems(good.map(r => ({ ...r, ok: 11, total: 12 })), 95)[0], /over all screens, below 95%/);
   assert.match(designProblems(good, 95, 20)[0], /19 screen\(s\) checked/);
   assert.equal(designProblems([], 95).length, 2);
