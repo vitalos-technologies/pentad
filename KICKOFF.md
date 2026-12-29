@@ -37,7 +37,7 @@ differently, and may say Write where this says Edit.)
 | --- | --- | --- |
 | Workers | Admin | making the two Workers and setting their secrets (on some screens: Workers Scripts, Edit) |
 | D1 | Edit | making the databases |
-| Workers R2 Storage | Edit | making the buckets |
+| Workers R2 Storage | Edit | making the buckets, and the lock on the journal's files |
 | Access: Apps and Policies | Edit | the sign-in in front of every address |
 | Access: Service Tokens | Edit | the pass for the health check (ADR-014) |
 | Access: Organizations, Identity Providers, and Groups | Read | finding your sign-in address and the one-time code method |

@@ -21,6 +21,11 @@ last close that is final; when it is not of today, the change says its day: "+1.
 When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. An address
 that belongs to no screen shows "There is no screen at this address."
 
+Turning "Proposal alerts" on asks the phone, and so does creating a price alert with "Push notification" on. When that fails, the
+switch stays off and the reason stands under it: notifications are off for Pentad on this phone, this browser cannot show them (on
+an iPhone: add Pentad to the Home Screen first), or "Pentad cannot send notifications yet." When alerts are on and this phone does
+not get them, the row below says "This phone does not get them yet." with "Turn on here". None of this shows on the sample.
+
 ## Run states (Today, Menu, Daily run)
 
 | State | Today's run row | Daily run card | Menu |
