@@ -130,7 +130,11 @@ export class AlpacaPrices implements Prices {
         if (!kind || !Array.isArray(items)) { all.bad++; continue; }
         const { rows, bad } = rowsOf(items, item => {
           const a = object(item);
-          return { symbol: text(a[kind.symbol], 20), kind: kind.type, exDate: date(a[kind.day]), factor: kind.factor ? kind.factor.map(f => Number(decimal(a[f], 'above zero'))).reduce((top, bottom) => top / bottom) : null };
+          const [top, bottom] = (kind.factor ?? []).map(f => decimal(a[f], 'above zero'));
+          return {
+            symbol: text(a[kind.symbol], 20), kind: kind.type, exDate: date(a[kind.day]),
+            factor: top === undefined ? null : Number(top) / Number(bottom ?? 1), rates: top !== undefined && bottom !== undefined ? [top, bottom] as const : null,
+          };
         });
         all.rows.push(...rows.filter(r => asked.has(r.symbol))); // the other side of a spin-off is not ours
         all.bad += bad;

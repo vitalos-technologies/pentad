@@ -147,6 +147,7 @@ test('each kind of change gives its name and the day its price moved, which for 
   const got = await new AlpacaPrices(client).changes(['AAA'], '2026-11-29', '2027-03-29');
   expect(got.rows.map(r => [r.symbol, r.kind, r.exDate])).toEqual([['AAA', 'cash_dividend', '2026-12-28'], ['AAA', 'reverse_split', '2026-12-27'], ['AAA', 'spin_off', '2026-12-26'], ['AAA', 'name_change', '2026-12-25'], ['AAA', 'unit_split', '2026-12-24'], ['AAA', 'stock_dividend', '2026-12-23']]);
   expect(got.rows.map(r => r.factor)).toEqual([null, 0.02, null, null, 1, 1.05]);
+  expect(got.rows.map(r => r.rates)).toEqual([null, ['1', '50'], null, null, ['1', '1'], null]);
   expect(got.bad).toBe(2);
   expect(query(asked[0]!)).toMatchObject({ start: '2026-11-29', end: '2027-03-29', types: 'forward_split,reverse_split,unit_split,cash_dividend,stock_dividend,spin_off,name_change' });
 });
@@ -315,7 +316,7 @@ test('checks', () => {
 // ---- reading only as of a moment (DBS-003) ----
 test('no code outside storage/ selects from the provider tables', () => {
   const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
-  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats';
+  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|listed_splits';
   const found = Object.entries(files).filter(([, code]) => new RegExp(`\\b(FROM|JOIN)\\s+(${tables})\\b`).test(code)).map(([name]) => name.replace('../src/', ''));
   // The health check shows each provider's last answer: it is about now, and no run reads it.
   expect(found.filter(f => !f.startsWith('storage/'))).toEqual(['routes/health.ts']);
