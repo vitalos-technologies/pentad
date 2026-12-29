@@ -53,6 +53,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
 | `POST /api/notifications/read` | marks read | none |
 | `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |
+| `POST /api/outside/:id/answer` | `{ "mine": true }` explains something done outside Pentad; `{ "mine": false }` stops all trading | none |
 | `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off", "ends": "<event id>" }` resumes it if that is still the newest stop | off needs the Owner's confirm (RSK-023) |
 
 - **API-010** · P5 · `approve`, `confirm` and `cancel` are covered by tests for: a repeated key, two taps at once, an expired proposal, a proposal blocked on re-check, the switch on, the broker down, and a time-out followed by a lookup.

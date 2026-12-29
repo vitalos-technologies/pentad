@@ -56,6 +56,12 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | Cancel order | "Cancel this paper order?" | "Buy NOVA, 9.895 shares at $414.00." | "Cancel order" (coral), "Keep order" |
 | Skip proposal | none: Skip acts at once and offers "Undo" for 5 seconds | | |
 
+## Something done outside Pentad
+
+At the top of Order history, for each thing done in the Alpaca account that Pentad did not do: "Was this you?", one sentence
+of what happened, "Outside Pentad. Buying waits for your answer.", and "Yes, it was me" and "No". No asks once more, as it stops
+all trading: "Not me: stop trading" and "Go back".
+
 ## A change without an answer
 
 | Case | Wording |
