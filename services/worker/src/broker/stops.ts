@@ -48,7 +48,7 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
     await follow(desk, stop, OURS.gone).catch(() => { result.missing.push(stop.symbol); });
   }
   for (const position of positions) {
-    if (!needsStop(position) || position.assetClass === 'other') continue;
+    if (position.qty <= 0n || position.assetClass === 'other') continue;
     try {
       const why = await protect(desk, accountId, position, round);
       if (why === null || why === PLACED) result.kept++;
@@ -94,6 +94,8 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, roun
   const bought = ENDED.includes(entry.status) ? entry : await desk.broker.getOrder(entry.clientOrderId);
   if (!bought || bought.avgFillPrice === null) return 'its buy could not be read';
   if (isBrokerOpen(bought.status)) return 'the rest of its buy is still open';
+
+  if (!sales.some(o => o.purpose === 'stop' && !ENDED.includes(o.status)) && !(await needsStop(desk, held))) return null;
 
   const coin = held.assetClass === 'crypto';
   const asset = coin ? await desk.broker.asset(held.symbol) : null;

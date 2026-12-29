@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest';
 import { approve, confirm } from '../../src/broker/decide.ts';
 import type { FakeMarket } from '../../src/broker/fake.ts';
 import { keepStops, settlePartFilledBuys } from '../../src/broker/stops.ts';
-import { readGateState } from '../../src/broker/state.ts';
+import { needsStop, readGateState } from '../../src/broker/state.ts';
 import { cancel, tick, watch } from '../../src/broker/watch.ts';
 import { MORNING, all, bench, pid, quoted, type Bench, type Proposed } from './bench.ts';
 import { d } from './market.ts';
@@ -357,6 +357,64 @@ test('sold in the broker\'s own app: the whole holding takes its stop with it, a
   c.broker.outside({ ...none, qty: d('2') });
   await wait(c, 1);
   expect(await stops(c)).toMatchObject([{ status: 'cancelled' }, { qty: '7.895', stop: '379.6', status: 'accepted' }]);
+});
+
+/** Two coins bought at $183.50 with their stop, and a price every five minutes. `left` stays when the rest is sold in the broker's own app. */
+const rest = async (left: string): Promise<Bench> => {
+  const b = await bench(NIGHT, flat([], Array.from({ length: 12 }, (_, k) => ({ at: new Date(Date.parse('2026-12-29T23:05:00Z') + k * 300_000).toISOString(), price: d('183.5') }))));
+  await order(b, COIN);
+  await tick(b.desk, b.account);
+  expect(await resting(b)).toEqual([['COIN/USD', 'sell', 'stop_limit', d('2')]]);
+  b.broker.outside({ kind: 'fill', symbol: 'COIN/USD', side: 'sell', price: d('183.5'), amountCents: 0n, qty: d('2') - d(left) });
+  return b;
+};
+test('RSK-030: a coin\'s crumb needs no stop: no alarm, no stop on trading, no old stop left behind, and the coin can be bought again', async () => {
+  const b = await rest('0.0539'); // $9.90, and $9.99 at the new buy's limit
+  await wait(b, 15);
+  expect([await isStopped(b), await b.broker.openOrders(), (await readGateState(b.desk, b.account)).withoutStop]).toEqual([undefined, [], []]);
+  expect((await titles(b)).filter(t => t.includes('stop'))).toEqual([]);
+  await order(b, COIN);
+  await wait(b, 1);
+  expect(await resting(b)).toEqual([['COIN/USD', 'sell', 'stop_limit', d('2.0539')]]);
+});
+
+test('RSK-030: a coin holding worth the smallest order has a stop like any other, and trading stops without one', async () => {
+  const b = await rest('0.0545'); // $10.0008
+  await wait(b, 1);
+  expect(await resting(b)).toEqual([['COIN/USD', 'sell', 'stop_limit', d('0.0545')]]);
+  for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId);
+  b.broker.placeOrder = async () => { throw Object.assign(new Error('x'), { name: 'BrokerError' }); };
+  await wait(b, 1);
+  expect((await readGateState(b.desk, b.account)).withoutStop).toEqual(['COIN/USD']);
+  await wait(b, 14);
+  expect(await isStopped(b)).toMatchObject({ state: 'on' });
+});
+
+test('an old stop beside a crumb still counts, until it is gone', async () => {
+  const b = await rest('0.0544');
+  b.broker.cancelOrder = async () => { throw Object.assign(new Error('x'), { name: 'BrokerError' }); };
+  await b.broker.openOrders().then(([o]) => { b.broker.openOrders = async () => [{ ...o!, stopPrice: d('1') }]; }); // changed at the broker, so it protects nothing
+  await wait(b, 1);
+  expect((await readGateState(b.desk, b.account)).withoutStop).toEqual(['COIN/USD']);
+});
+
+test('a crumb takes the broker\'s price and a fresh one of ours that agree', async () => {
+  const b = await bench(NIGHT, flat([]));
+  const p = { symbol: 'COIN/USD', assetClass: 'crypto', qty: d('0.05'), price: d('183.5'), valueCents: 0n } as const;
+  const ours = (price: string, at = '2026-12-29T23:00:00Z'): Bench['desk'] => ({ ...b.desk, prices: quoted(d(price), at) });
+  const noQuote = { ...b.desk, prices: { latest: async () => new Map() } }, broken = { ...b.desk, prices: { latest: async () => { throw new Error('x'); } } };
+  const cases: [string, Bench['desk'], Parameters<typeof needsStop>[1], boolean][] = [
+    ['both say so', ours('183.5'), p, false], ['ours is too high for it', ours('200.01'), p, true],
+    ['the broker a thousand times too low', ours('183.5'), { ...p, qty: d('5'), price: d('0.1835') }, true],
+    ['ours a thousand times too low', ours('0.1835'), { ...p, qty: d('5') }, true],
+    ['more than a quarter apart', ours('100'), p, true],
+    ['no quote', noQuote, p, true], ['quotes cannot be read', broken, p, true],
+    ['a quote 15 minutes old', ours('183.5', '2026-12-29T22:50:00Z'), p, false], ['one a second older', ours('183.5', '2026-12-29T22:49:59Z'), p, true], ['one from the future', ours('183.5', '2026-12-29T23:05:01Z'), p, true],
+    ['no price at the broker', ours('183.5'), { ...p, price: null }, true], ['a share', ours('183.5'), { ...p, assetClass: 'us_equity' }, true], ['nothing held', ours('183.5'), { ...p, qty: 0n }, false],
+  ];
+  for (const [why, desk, position, needs] of cases) expect(await needsStop(desk, position), why).toBe(needs);
+  b.broker.asset = async () => null; // its smallest order is not known
+  expect(await needsStop(ours('183.5'), p)).toBe(true);
 });
 
 const SELL: Proposed = { side: 'sell' };

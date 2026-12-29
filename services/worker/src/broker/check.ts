@@ -4,13 +4,10 @@ import { ONE } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import { precheck, type PrecheckInput, type PrecheckReview } from '@pentad/core/prechecks';
 import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
-import { CENT, costCents, singleStep } from '@pentad/core/sizing';
+import { CENT, singleStep } from '@pentad/core/sizing';
 import type { BrokerClock } from './broker.ts';
 import type { Proposal } from './ledger.ts';
-import { FRESH_MS, orNull, readGateState, type Desk } from './state.ts';
-
-/** Alpaca's smallest order by value, from its documentation; the probe confirms both (BRK-050). A coin has a smallest quantity as well. */
-const MIN_ORDER_CENTS = { us_equity: 100n, crypto: 1_000n };
+import { FRESH_MS, MIN_ORDER_CENTS, leastOfCoin, orNull, readGateState, type Desk } from './state.ts';
 
 export interface Checked {
   risk: RiskReview;
@@ -35,8 +32,6 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
   const availableCashCents = state.cashCents !== null && state.reservedCents !== null ? state.cashCents - state.reservedCents : null;
 
   const priceFor = p.side === 'buy' ? p.limitPrice : (last?.price ?? null);
-  const byQty = asset?.minQty && priceFor ? costCents(asset.minQty, priceFor) : null;
-  const leastOfCoin = byQty !== null && byQty < MIN_ORDER_CENTS.crypto ? MIN_ORDER_CENTS.crypto : byQty;
   const terms = { side: p.side, qty: p.qty, limitPrice: p.limitPrice, priceSteps };
   const risk: RiskInput = {
     ...terms, proposalId: p.id, referencePrice: p.referencePrice, stopPrice: p.stopPrice,
@@ -51,7 +46,7 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
     priceFresh: isFresh(p, last?.at ?? null, clock, desk.now()), lastTradePrice: last?.price ?? null,
     qtyStep: coin ? (asset?.qtyStep ?? null) : rules.sizing.shareQtyStep, heldQty: held && held.qty, maxCostCents: p.maxCostCents,
     sellValueCents: p.side === 'sell' && last ? (p.qty * last.price) / (ONE * CENT) : null,
-    minOrderValueCents: coin ? leastOfCoin : MIN_ORDER_CENTS.us_equity,
+    minOrderValueCents: coin ? leastOfCoin(asset, priceFor) : MIN_ORDER_CENTS.us_equity,
     availableCashCents, hasOpenOrder: state.busySymbols && state.busySymbols.has(p.symbol), accountMode: state.mode, tradingMode: desk.tradingMode,
   };
   const riskReview = reviewRisk(risk, rules.limits), precheckReview = precheck(prechecks, rules.limitSanityBps);

@@ -4,8 +4,9 @@ import { londonDate, previousCloseValue } from '@pentad/core/days';
 import { ONE } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { TradingRules } from '@pentad/core/rules';
-import { CENT, costCents } from '@pentad/core/sizing';
-import { isOpen, type Broker, type BrokerAccount, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
+import { CENT, costCents, isLeftover } from '@pentad/core/sizing';
+import { isOpen, type Broker, type BrokerAccount, type BrokerAsset, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
+import { BIG_MOVE_BPS } from '../run/history.ts';
 import { ENDED, isLive, loadOrders, type JournalOrder } from './ledger.ts';
 
 export interface Quote { price: bigint; at: string }
@@ -126,11 +127,33 @@ async function ordersInPlay(db: D1Database, accountId: string, except: string | 
   return { orders: all.filter(o => !own.includes(o)), own: own.map(o => o.clientOrderId), approvedCents: approved.reduce((sum, r) => sum + BigInt(r.cents!), 0n) };
 }
 
+/** Alpaca's smallest order by value, from its documentation; the probe confirms both (BRK-050). A coin has a smallest quantity as well. */
+export const MIN_ORDER_CENTS = { us_equity: 100n, crypto: 1_000n };
+/** The smallest order of a coin at a price. Null when its smallest quantity or the price is not known. */
+export function leastOfCoin(asset: Pick<BrokerAsset, 'minQty'> | null, price: bigint | null): bigint | null {
+  const byQty = asset?.minQty && price ? costCents(asset.minQty, price) : null;
+  return byQty !== null && byQty < MIN_ORDER_CENTS.crypto ? MIN_ORDER_CENTS.crypto : byQty;
+}
+
 /**
- * Whether a holding must have a working stop: every one must, however small. A rest of a coin too small to carry one is not
- * excepted (RSK-030). If the Owner decides otherwise, this is the one place to say so.
+ * Whether what is held of a coin is only a crumb that no order can take. One wrong price must not make a real holding
+ * disappear, so the broker's price and our own must both say so, and lie no further apart than a big move.
  */
-export const needsStop = (p: BrokerPosition): boolean => p.qty > 0n;
+export const isCrumb = (qty: bigint, theirs: bigint | null, ours: bigint | null, least: bigint | null): boolean =>
+  theirs !== null && ours !== null && isLeftover(qty, 'crypto', theirs, least) && isLeftover(qty, 'crypto', ours, least)
+  && (theirs > ours ? theirs - ours : ours - theirs) * 10_000n <= BigInt(BIG_MOVE_BPS) * (theirs < ours ? theirs : ours);
+
+/**
+ * Whether a holding without a stop must get one: every one but a coin's crumb (RSK-030). Ask only when no stop of its own is
+ * open: an old stop left beside a crumb could sell what is bought next.
+ */
+export async function needsStop(desk: Desk, p: BrokerPosition): Promise<boolean> {
+  if (p.assetClass !== 'crypto' || !isLeftover(p.qty, 'crypto', p.price, MIN_ORDER_CENTS.crypto)) return p.qty > 0n;
+  const [asset, quotes] = await Promise.all([orNull(desk.broker.asset(p.symbol)), orNull(desk.prices.latest([p.symbol]))]);
+  const quote = quotes?.get(p.symbol), age = quote ? utcMillis(desk.now()) - utcMillis(quote.at) : -1;
+  const fresh = quote && age >= 0 && age <= FRESH_MS ? quote.price : null;
+  return !isCrumb(p.qty, p.price, fresh, leastOfCoin(asset, fresh));
+}
 
 /**
  * Whether what the broker shows as open is the sale that Pentad wrote, on the same terms, and covers all of `qty`. Its id
@@ -143,13 +166,14 @@ export const covers = (shown: BrokerOrder | undefined, o: JournalOrder, qty: big
 async function namesWithoutStop(desk: Desk, accountId: string, positions: readonly BrokerPosition[], open: readonly BrokerOrder[], clock: BrokerClock | null): Promise<string[]> {
   const mine = await loadOrders(desk.db, 'o.account_id = ?', accountId), names: string[] = [];
   for (const symbol of new Set(mine.filter(o => o.purpose === 'entry').map(o => o.symbol))) {
-    const its = mine.filter(o => o.symbol === symbol), held = positions.find(p => p.symbol === symbol && needsStop(p));
+    const its = mine.filter(o => o.symbol === symbol), held = positions.find(p => p.symbol === symbol && p.qty > 0n);
     const trades = held !== undefined && (held.assetClass === 'crypto' || clock?.isOpen !== false);
     if (its.some(o => o.purpose === 'entry' && o.status === 'partially_filled')) names.push(symbol);
     // What the broker shows as open now counts, not what the journal last heard.
     else if (trades) {
       const step = held.assetClass === 'crypto' ? (await desk.broker.asset(symbol))?.qtyStep : 1n;
-      if (!step || !its.some(o => covers(open.find(x => x.clientOrderId === o.clientOrderId), o, held.qty - (held.qty % step)))) names.push(symbol);
+      const covered = step && its.some(o => covers(open.find(x => x.clientOrderId === o.clientOrderId), o, held.qty - (held.qty % step)));
+      if (!covered && (its.some(o => o.purpose === 'stop' && !ENDED.includes(o.status)) || await needsStop(desk, held))) names.push(symbol);
     }
   }
   return names;

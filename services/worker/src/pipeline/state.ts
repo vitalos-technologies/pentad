@@ -2,7 +2,7 @@
 // all read it through one reader, so that they can never disagree. What could not be read is null, and the gate blocks.
 import { isLeftover } from '@pentad/core/sizing';
 import type { BrokerOrder, BrokerPosition } from '../broker/broker.ts';
-import { BIG_MOVE_BPS } from '../run/history.ts';
+import { isCrumb } from '../broker/state.ts';
 import { latestPrice } from './bars.ts';
 import type { Run } from './run.ts';
 
@@ -38,11 +38,10 @@ export async function heldSymbols(db: D1Database, run: Pick<Run, 'asOf' | 'usSes
   for (const p of positions) {
     if (p.assetClass !== 'crypto' || !isLeftover(p.qty, 'crypto', p.price, minOrderValueCents)) continue;
     const ours = await latestPrice(db, run, p.symbol, 'crypto');
-    if (isLeftover(p.qty, 'crypto', ours, minOrderValueCents) && agree(p.price!, ours!)) held.delete(p.symbol);
+    if (isCrumb(p.qty, p.price, ours, minOrderValueCents)) held.delete(p.symbol);
   }
   return held;
 }
-const agree = (a: bigint, b: bigint): boolean => (a > b ? a - b : b - a) * 10_000n <= BigInt(BIG_MOVE_BPS) * (a < b ? a : b);
 
 /** Names with an open order that could still buy or sell something, by symbol. */
 export const orderedSymbols = (orders: readonly BrokerOrder[]): Set<string> => new Set(orders.filter(o => !isProtectiveStop(o)).map(o => o.symbol));
