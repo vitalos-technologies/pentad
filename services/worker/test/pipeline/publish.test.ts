@@ -54,7 +54,7 @@ test('the mockup\'s evening: buy NOVA at 4%, hold MERI (screens 14, 15, 17)', as
   const run = fresh();
   await candidates(run, ['MERI', false], ['NOVA', true]);
   await price('NOVA', '2026-12-28', '412.60');
-  expect(await publishStep(env, run, input([say('NOVA', 'buy', 4), say('MERI', 'hold')]))).toEqual({ items: 2, dropped: 0, costMicroUsd: 0, note: '1 waiting for approval; 0 blocked' });
+  expect(await publishStep(env, run, input([say('NOVA', 'buy', 4), say('MERI', 'hold')]))).toEqual({ items: 2, dropped: 0, costMicroUsd: 0, note: '1 waiting for approval; 0 blocked', whole: true });
   const [p] = await proposals(run);
   expect(p).toMatchObject({
     symbol: 'NOVA', side: 'buy', weight_bps: 400, notional_cents: 409_680, qty: '9.895', order_type: 'limit', limit_price: '414', stop_price: '379.6', max_cost_cents: 409_653,
@@ -89,7 +89,7 @@ test('a gate failure is a blocked proposal, with its reason; the others are not 
   for (const [state, title] of [[{ buysStopped: true }, 'Daily loss limit reached'], [{ buysStopped: null }, 'Daily loss limit reached'], [{ approvedBuyIdsToday: ['x', 'y', 'z'] }, 'Daily trade limit reached'], [{ previousCloseValueCents: null }, 'Daily loss limit reached']] as [Partial<GateState>, string][]) {
     const one = fresh();
     await candidates(one, ['A', true]);
-    expect((await publishStep(env, one, input([say('A', 'buy')], state))).note).toBe('0 waiting for approval; 1 blocked');
+    expect((await publishStep(env, one, input([say('A', 'buy')], state))).note).toBe(`0 waiting for approval; 1 blocked${Object.values(state).includes(null) ? '; the account could not be read whole' : ''}`);
     const [p] = await proposals(one);
     expect(p!.initial_status).toBe('blocked');
     const checks = JSON.parse((await all('SELECT checks_json FROM risk_reviews WHERE proposal_id = ?', p!.id as string))[0]!.checks_json as string) as { ok: boolean; title?: string }[];
@@ -289,7 +289,7 @@ test('a sale whose reason failed its check is a Hold that says so', async () => 
 
 test('with the switch on, or unknown, calls are kept and nothing is proposed (ENG-073)', async () => {
   await price('NOVA', '2026-12-28', '412.60');
-  for (const [killSwitchOn, note] of [[true, 'trading is stopped: no proposals'], [null, 'the kill switch could not be read: no proposals']] as const) {
+  for (const [killSwitchOn, note] of [[true, 'trading is stopped: no proposals'], [null, 'the kill switch could not be read: no proposals; the account could not be read whole']] as const) {
     const run = fresh();
     await candidates(run, ['NOVA', true]);
     const result = await publishStep(env, run, input([say('NOVA', 'buy', 4)], { killSwitchOn }));
@@ -376,7 +376,7 @@ test('two tries at the same moment publish once', async () => {
 test('an evening without a single call is published once too', async () => {
   const run = fresh();
   const first = await publishStep(env, run, input([], { positions: [] }));
-  expect(first).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: '0 waiting for approval; 0 blocked' });
+  expect(first).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: '0 waiting for approval; 0 blocked', whole: true });
   await candidates(run, ['NOVA', true]); await price('NOVA', '2026-12-28', '412.60');
   expect(await publishStep(env, run, input([say('NOVA', 'buy', 4)]))).toEqual(first);
   expect(await proposals(run)).toEqual([]);
@@ -388,7 +388,7 @@ test('an older run never ends a newer one\'s proposals, whichever comes to publi
   for (const run of [today, yesterday]) await candidates(run, ['NOVA', true]);
   await price('NOVA', '2026-12-28', '412.60');
   await publishStep(env, today, input([say('NOVA', 'buy', 4)]));
-  expect(await publishStep(env, yesterday, input([say('NOVA', 'sell'), say('MERI', 'sell')]))).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: 'a newer run is already published: nothing was' });
+  expect(await publishStep(env, yesterday, input([say('NOVA', 'sell'), say('MERI', 'sell')]))).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: 'a newer run is already published: nothing was', whole: true });
   expect(await wholeRun(yesterday)).toEqual([[], [], [], []]);
   expect(await all('SELECT symbol, status FROM v_proposal_status WHERE account_id = ?', today.accountId)).toEqual([{ symbol: 'NOVA', status: 'awaiting_approval' }]);
   // The newer run publishes while the older one is at work.
@@ -433,4 +433,13 @@ test('a call opens only when the action on a name changes (docs/34)', async () =
     opened.push((await all('SELECT opened FROM calls WHERE run_id = ?', run.runId))[0]!.opened);
   }
   expect(opened).toEqual([1, 0, 1, 0, 1]);
+});
+
+test('a day the US market is closed proposes no share, neither to buy nor to sell; a coin as ever (ARC-004)', async () => {
+  const run = fresh({ usSession: null });
+  await candidates(run, ['NOVA', true], ['C/USD', true], ['MERI', false]);
+  await price('NOVA', '2026-12-24', '412.60'); await price('MERI', '2026-12-24', '196.02'); await price('C/USD', '2026-12-28', '50');
+  await publishStep(env, run, input([say('NOVA', 'buy', 4), say('MERI', 'sell'), say('C/USD', 'buy', 4)], {}, asset({ 'C/USD': COIN })));
+  expect((await proposals(run)).map(p => [p.symbol, p.side])).toEqual([['C/USD', 'buy']]);
+  expect(await refusals(run)).toEqual({ MERI: 'No fresh price.', NOVA: 'No fresh price.' });
 });
