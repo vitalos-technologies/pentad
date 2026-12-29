@@ -7,6 +7,7 @@ import type { Env } from '../env.ts';
 import { UNREAD } from '../pipeline/publish.ts';
 import { fail } from '../respond.ts';
 import { accountOf, headOf, named, nextRunAt, runHead, statusNow, type RunHead } from './rows.ts';
+import { coinCredit } from '../storage/company.ts';
 import { nameOf } from '../storage/members.ts';
 import { unheardSince } from '../storage/push.ts';
 
@@ -57,7 +58,7 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
   const now = Date.now(), account = await accountOf(db);
   const head = account === null ? null : headOf(await runHead(db, account, id === 'latest' ? null : id).first());
   if (!head && id !== 'latest') return missing();
-  const answer = (shown: Run['run']): Response => c.json({ as_of: new Date(now).toISOString(), mode, sample: false, next_run_at: nextRunAt(now), run: shown } satisfies Run);
+  const answer = async (shown: Run['run']): Promise<Response> => c.json({ as_of: new Date(now).toISOString(), mode, sample: false, credit: await coinCredit(c.env, shown?.proposals.map(p => p.symbol) ?? [], new Date(now).toISOString()), next_run_at: nextRunAt(now), run: shown } satisfies Run);
   if (!head) return answer(null);
   const [steps, proposals, picks, good] = await db.batch([
     db.prepare('SELECT step, ok, finished_at AS at, note FROM job_runs WHERE run_id = ? ORDER BY rowid').bind(head.id),

@@ -1,6 +1,7 @@
 // Screens 13 and 15 to 19: what each tap sends, how often, and what the Owner is told (APP-114, 115, 117 to 123).
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
+import { COINGECKO } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
 import type { Agents, CancelResult, Check, ConfirmResult, OrderStatus, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
@@ -757,11 +758,11 @@ test('a proposal that failed at approval still says why when the Owner comes bac
   expect(screen.queryByRole('button', { name: /Confirm/ })).toBeNull();
 });
 
-test('CoinGecko is credited at the foot of every screen that says something of a coin, and on none about shares (DAT-043)', async () => {
+test('CoinGecko is credited at the foot of every screen whose answer says so, and on none only because it names a coin (DAT-043)', async () => {
   const coin = (body: object): object => JSON.parse(JSON.stringify(body).replaceAll('"NOVA"', '"BTC/USD"').replaceAll('"ORBT"', '"ETH/USD"').replaceAll('"MERI"', '"SOL/USD"')) as object;
   for (const id of ['04-position', '09-asset', '14-daily-run', '15-proposals', '16-risk-review', '17-review-order']) {
     const { path, api, answer: body } = SCREENS.find(s => s.id === id)!;
-    for (const [shown, count] of [[body, 0], [coin(body), 1]] as const) {
+    for (const [shown, count] of [[body, 0], [coin(body), 0], [{ ...coin(body), credit: COINGECKO }, 1], [{ ...coin(body), credit: { ...COINGECKO, url: 'http://www.coingecko.com' } }, 0]] as const) {
       document.body.innerHTML = '';
       open(path, { [api]: shown });
       await vi.waitFor(() => { expect(document.querySelector('[aria-busy]')).toBeNull(); });
