@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { JOBS } from '../lanes.mjs';
 
@@ -55,6 +56,17 @@ test('the Worker tests run in every part they are cut into, and one part failing
   assert.ok(whole(worker)); assert.match(worker, /fail-fast: false/); assert.doesNotMatch(worker, /exclude:|continue-on-error/);
   for (const less of ['[1]', '[2]', '[1, 1]', '[1, 2, 3]']) assert.equal(whole(worker.replace('[1, 2]', less)), false, less);
   assert.equal(whole(worker.replace('}}/2', '}}/3')), false);
+});
+test('every plain Node test of the Worker is run, by make and by the package alike', () => {
+  const root = path.join(dir, '../..'), worker = path.join(root, 'services/worker');
+  const { scripts } = JSON.parse(fs.readFileSync(path.join(worker, 'package.json'), 'utf8'));
+  const pattern = /^node --test '([^']+)'$/.exec(scripts['test:node'])[1];
+  const there = fs.readdirSync(path.join(worker, 'test'), { recursive: true }).filter(f => f.endsWith('.node.mjs')).map(f => path.join('test', f)).sort();
+  assert.ok(there.length >= 2);
+  assert.deepEqual(fs.globSync(pattern, { cwd: worker }).sort(), there);
+  assert.match(scripts.test, /&& pnpm run test:node$/);
+  const told = half => execFileSync('make', ['-n', '-C', root, 'test-worker', ...(half ? [`HALF=${half}`] : [])], { encoding: 'utf8' }).includes('pnpm --filter @pentad/worker run test:node');
+  assert.deepEqual([told(''), told('1/2'), told('2/2')], [true, true, false]);
 });
 test('every job that reads a key is in the environment only the default branch may use', () => {
   for (const [f, text] of flows) for (const [, name] of code(text).slice(code(text).indexOf('\njobs:')).matchAll(/\n {2}([\w-]+):\n/g)) {
