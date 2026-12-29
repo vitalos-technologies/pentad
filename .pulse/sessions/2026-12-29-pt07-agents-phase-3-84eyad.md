@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:04Z
+updated: 2026-12-29T07:23Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -30,8 +30,12 @@ pt07 Agents: Phase 3
 - 2026-12-29 06:28Z: PR 2: fact sheet builders, analyst-action counter, text cleaning
 - 2026-12-29 06:31Z: PR 3: model client on the official SDK, cost meter, retries, fake model
 - 2026-12-29 06:34Z: PR 13: fixed pt04's P1 (direction must be shown) and four P2s
+- 2026-12-29 06:35Z: PR 4: prompts v1, pinned by hash and held to docs/31
 - 2026-12-29 06:37Z: PR 13: pt09's points (links, lures, control words, news figures) and the rule that a figure stands beside its own measure
 - 2026-12-29 06:46Z: PR 13 merged. PR 2 (sheets) carries pt04's leftover P2s: minus amounts, moves and guesses
 - 2026-12-29 06:51Z: PR 23: pt09's points: corrected stories, counted headlines, posing outlets, one cleaner with pt06
 - 2026-12-29 06:57Z: PR 23 merged. PR 3 (client, meter, fake) opens with pt04's four small P2s
 - 2026-12-29 07:04Z: PR 28: pt09's points: the cap is held in the database (migration 0005), unusable counts, fixed API address
+- 2026-12-29 07:11Z: PR 28 merged; PR 4 (prompts v1) opens
+- 2026-12-29 07:16Z: PR 34: the prompts treat news as claims (pt09)
+- 2026-12-29 07:23Z: PR 34: pt04's three mismatches between prompts and validators
