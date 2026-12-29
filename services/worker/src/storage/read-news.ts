@@ -1,5 +1,6 @@
 // Screen 07 (APP-108, CMP-005): a headline, who published it and a link. Never a story's text, and no summary on the screen.
 import type { News, NewsItem, NewsTab } from '@pentad/shared/schemas';
+import { poses } from '../agents/build.ts';
 import { cleanText } from '../agents/clean.ts';
 import type { FactSheet } from '../agents/sheet.ts';
 import { heldNames, named, pinnedNames, shownNames } from './names.ts';
@@ -25,6 +26,8 @@ export async function readNews(env: { DB: D1Database; RAW: R2Bucket }, accountId
   const stories = new Map<string, StoredNews>(), headlines = new Map<string, string>();
   const rank = (symbol: string): number => { const k = own.indexOf(symbol); return k === -1 ? own.length : k; };
   for (const r of rows) {
+    // An outlet that calls itself one of our sources, or us: as on the fact sheets. SEC's own filings come from SEC itself.
+    if (r.provider !== 'sec' && poses(r)) continue;
     const id = headlines.get(r.headlineKey) ?? r.id, seen = stories.get(id);
     headlines.set(r.headlineKey, id);
     if (!seen) stories.set(id, r); else if (seen.id === r.id && rank(r.symbol) < rank(seen.symbol)) stories.set(id, r);

@@ -25,21 +25,32 @@ export class LatestPrices {
   }
 
   /** A name without a price is left out: not known at Alpaca, no usable figure, or the call failed. */
-  async latest(symbols: readonly string[]): Promise<ReadonlyMap<string, LatestPrice>> {
+  async latest(symbols: readonly string[], /** For this question alone. */ client: () => ProviderClient = this.#client): Promise<ReadonlyMap<string, LatestPrice>> {
     const now = this.#now();
     const names = [...new Set(symbols)].sort();
-    const ask = names.filter(s => now - (this.#known.get(s)?.readAt ?? -Infinity) >= KEEP_MS);
-    const client = this.#client();
+    const ask = names.filter(s => !this.#isFresh(s));
+    if (!ask.length) return this.#of(names);
+    const from = client();
     // Side by side: shares that do not answer must not use up the coins' time.
     await Promise.all([false, true].map(async coins => {
       const group = ask.filter(s => s.includes('/') === coins);
       if (!group.length) return;
-      const got = await client.get(coins ? 'alpaca.coin_snapshots' : 'alpaca.stock_snapshots', { symbols: group.join(','), ...(coins ? {} : { feed: 'iex' }) });
+      const got = await from.get(coins ? 'alpaca.coin_snapshots' : 'alpaca.stock_snapshots', { symbols: group.join(','), ...(coins ? {} : { feed: 'iex' }) });
       for (const s of group) this.#known.delete(s); // an old price is never given again because the new call failed
       if (!got.ok || !isObject(got.json)) return;
       const all = coins ? got.json.snapshots : got.json;
       for (const s of group) this.#known.set(s, { readAt: now, price: isObject(all) ? newest(all[s], Date.parse(got.fetchedAt)) : null });
     }));
+    return this.#of(names);
+  }
+
+  #isFresh(symbol: string): boolean { return this.#now() - (this.#known.get(symbol)?.readAt ?? -Infinity) < KEEP_MS; }
+  /** Whether all of these can be answered without a call. */
+  remembers(symbols: readonly string[]): boolean { return symbols.every(s => this.#isFresh(s)); }
+  /** What can be: those asked for within the minute. */
+  known(symbols: readonly string[]): ReadonlyMap<string, LatestPrice> { return this.#of([...new Set(symbols)].filter(s => this.#isFresh(s))); }
+
+  #of(names: readonly string[]): ReadonlyMap<string, LatestPrice> {
     return new Map(names.flatMap(s => { const price = this.#known.get(s)?.price; return price ? [[s, price] as const] : []; }));
   }
 }

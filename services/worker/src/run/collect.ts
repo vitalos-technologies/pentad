@@ -124,6 +124,18 @@ export async function history({ db, client, now }: Collect, symbols: readonly st
   return { value: { left, moved }, items: symbols.length - got.missing.length - left.length, dropped: got.missing.length + left.length + got.bad + lost, note: notes(moved.length > 0 && `${MOVED}: ${few(moved.map(m => `${m.symbol} (${m.pct}%)`))}`, early.length > 0 && `split not in the past prices yet, so no price tonight: ${few(early)}`, got.missing.length > 0 && `no history: ${few(got.missing)}`, got.bad > 0 && `${got.bad} bad rows`) };
 }
 
+/** The fund the weekly report compares with (docs/34 section 2). It is in no universe: nobody researches it or trades it. */
+export const COMPARED = 'SPY';
+/** Its prices, by the same rules as a share's: its own changes, its new days, and its whole history when that is due. */
+export async function comparedPrices(c: Collect, market: Market): Promise<Outcome> {
+  const known = await priceChanges(c, [COMPARED], market);
+  const today = await sharePrices(c, [COMPARED], market, 'sip', known.value.due);
+  const due = known.value.due.length > 0 || today.value.due.length > 0;
+  const whole = due ? await history(c, [COMPARED], market, 'shares', known.value.changes) : null;
+  const last = whole ?? today;
+  return { value: null, items: last.items, dropped: last.dropped, note: last.note };
+}
+
 /** Days missing from what is stored, the middle included. A hole would shift every average that spans it, unseen. */
 export async function findGaps({ db, now }: Collect, symbols: readonly string[], days: readonly string[]): Promise<Outcome> {
   const all: string[] = [];
