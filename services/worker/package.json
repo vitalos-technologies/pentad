@@ -6,7 +6,7 @@
   "description": "The Cloudflare Worker: the Access check, the API and the static files. Crons and the daily-run Workflow arrive in Phase 1.",
   "scripts": {
     "dev": "wrangler dev",
-    "test": "vitest run && node --test test/deployed.node.mjs",
+    "test": "vitest run && node --test test/deployed.node.mjs test/agents/dry-run.node.mjs",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
