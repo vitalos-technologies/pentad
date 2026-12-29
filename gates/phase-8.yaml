@@ -8,9 +8,9 @@
     { "name": "kill-switch drill", "run": "pnpm run gate:drill-kill-switch" },
     { "name": "restore drill: latest export into a scratch database, counts and journal chain verified", "run": "pnpm run gate:drill-restore" },
     { "name": "provider-down drill, each provider in turn", "run": "pnpm run gate:provider-down" },
-    { "name": "a missed run raises an alert in time", "run": "pnpm run gate:drill-missed-run" },
+    { "name": "a missed run raises an alert in time", "run": "pnpm run gate:drill-missed-run", "reads": ["missed_run_alert_minutes"] },
     { "name": "the journal chain verifies in production", "run": "pnpm run gate:journal-verify" },
-    { "name": "unattended runs in a row completed", "run": "pnpm run gate:unattended-runs" },
+    { "name": "unattended runs in a row completed", "run": "pnpm run gate:unattended-runs", "reads": ["unattended_runs"] },
     { "name": "key-rotation walk-through performed in preview", "evidence": "phase-8-key-rotation" },
     { "name": "drill results written", "evidence": "phase-8-drills" }
   ]

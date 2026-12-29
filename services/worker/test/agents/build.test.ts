@@ -209,6 +209,13 @@ describe('news', () => {
   });
 });
 
+test('a name goes on a sheet only when its own source may go to the model; the ticker stands in otherwise', () => {
+  const shown = (name_source: NameRows['name_source'], may: ReadonlySet<DataSource>): string => sentimentSheet(rows({ name_source }), AS_OF, may).name;
+  const from = ['alpaca', 'symbol', 'finnhub', null] as const;
+  expect(from.map(s => shown(s, WHILE_BUILDING))).toEqual(['Novaline Systems', 'Novaline Systems', 'NOVA', 'NOVA']);
+  expect(from.map(s => shown(s, mayGoToTheModel('live')))).toEqual(['NOVA', 'Novaline Systems', 'NOVA', 'NOVA']); // Alpaca has not answered yet
+});
+
 test('nothing that comes from Finnhub is on a sheet, until its approval is given', () => {
   const at = '2026-12-28T12:00:00Z';
   const all = rows({
@@ -230,7 +237,7 @@ test('nothing that comes from Finnhub is on a sheet, until its approval is given
   expect(JSON.stringify([fundamentalsSheet(all, AS_OF, LAST_RUN, config, ALL), sentimentSheet(all, AS_OF, ALL)])).toMatch(/MARKNAME.*717.*2027-01-27.*8\.88.*MARKSTORY/s);
 });
 test('each source is held back alone, and a coin keeps its own', () => {
-  const coin = rows({ symbol: 'ORBT/USD', name: 'Orbit', name_source: 'coingecko', asset_class: 'crypto', coin: [{ market_cap_usd: 1, circulating_supply: '1', change_7d_pct: '1', change_30d_pct: '1', fetched_at: FETCHED }] });
+  const coin = rows({ symbol: 'ORBT/USD', name: 'Orbit', name_source: 'alpaca', asset_class: 'crypto', coin: [{ market_cap_usd: 1, circulating_supply: '1', change_7d_pct: '1', change_30d_pct: '1', fetched_at: FETCHED }] });
   expect(fundamentalsSheet(coin, AS_OF, LAST_RUN, config, WHILE_BUILDING)).toMatchObject({ name: 'Orbit', items: [{ source: 'CoinGecko' }, {}, {}, {}] });
   expect([[...mayGoToTheModel('live')], Object.keys(CONFIRMED)]).toEqual([['sec'], ['sec']]);
   expect([mayGoToTheModel('demo'), mayGoToTheModel('recorded')].map(s => s.has('finnhub'))).toEqual([false, false]);

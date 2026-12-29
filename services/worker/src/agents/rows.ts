@@ -1,20 +1,9 @@
 // Everything the two research sheets need, read for a group of names as of a moment (DBS-003). Ask for about 25 at a time.
-import type { AssetClass } from '@pentad/core/indicators';
 import { instant } from '../storage/asof.ts';
 import { newsAsOf } from '../storage/news.ts';
 import { coinFiguresAsOf, factsAsOf, filingsAsOf, nextEarningsAsOf, recommendationsAsOf } from '../storage/company.ts';
+import type { Member } from '../storage/members.ts';
 import type { NameRows } from './build.ts';
-
-export interface ResearchName { symbol: string; name: string; assetClass: AssetClass; marketCapUsd: number | null }
-
-/** Today's members, and the held names that have left, as the run's London date sees them. */
-export async function namesOn(db: D1Database, londonDate: string, held: readonly string[]): Promise<ResearchName[]> {
-  const { results } = await db.prepare(
-    `SELECT symbol, name, asset_class AS assetClass, market_cap_usd AS marketCapUsd, MAX(valid_from) FROM universe_members
-     WHERE valid_from <= ?1 AND (valid_to IS NULL OR valid_to > ?1 OR symbol IN (SELECT value FROM json_each(?2))) GROUP BY symbol ORDER BY symbol`,
-  ).bind(londonDate, JSON.stringify(held)).all<ResearchName>();
-  return results.map(({ symbol, name, assetClass, marketCapUsd }) => ({ symbol, name, assetClass, marketCapUsd }));
-}
 
 /** Facts from filings. Anything else in the same table, such as Finnhub's earnings per share, is not SEC's. */
 const SEC_TAXONOMIES = new Set(['us-gaap', 'ifrs-full']);
@@ -22,19 +11,17 @@ const SEC_TAXONOMIES = new Set(['us-gaap', 'ifrs-full']);
 const DAY = 86_400_000;
 const before = (asOf: string, days: number): string => new Date(Date.parse(asOf) - days * DAY).toISOString();
 
-export async function rowsAsOf(db: D1Database, names: readonly ResearchName[], asOf: string): Promise<NameRows[]> {
+export async function rowsAsOf(db: D1Database, names: readonly Member[], asOf: string): Promise<NameRows[]> {
   const at = instant(asOf), symbols = names.map(n => n.symbol);
   const [news, facts, filings, earnings, recs, coins] = await Promise.all([
     newsAsOf(db, symbols, before(at, 30), at), factsAsOf(db, names.filter(n => n.assetClass === 'us_equity').map(n => n.symbol), at), filingsAsOf(db, symbols, before(at, 14), at),
     nextEarningsAsOf(db, symbols, at.slice(0, 10), at), recommendationsAsOf(db, symbols, at), coinFiguresAsOf(db, symbols, at),
   ]);
   const of = <T extends { symbol: string }>(rows: readonly T[], symbol: string): T[] => rows.filter(r => r.symbol === symbol);
-  return names.map(({ symbol, name, assetClass }) => {
+  return names.map(({ symbol, name, assetClass, nameSource }) => {
     const known = of(facts, symbol), reported = known.filter(f => f.key === 'eps_reported');
     return {
-      symbol, name, asset_class: assetClass,
-      // The universe takes a share's name from Finnhub's profile and a coin's from CoinGecko.
-      name_source: assetClass === 'crypto' ? 'coingecko' : 'finnhub',
+      symbol, name, name_source: nameSource, asset_class: assetClass,
       facts: known.filter(f => SEC_TAXONOMIES.has(f.taxonomy)).map(f => ({ fact_key: f.key, unit: f.unit, value: f.value, period_start: f.periodStart, period_end: f.periodEnd, form: f.form, filed_at: f.filedAt, fetched_at: f.fetchedAt })),
       surprises: reported.map(r => {
         const expected = known.find(f => f.key === 'eps_expected' && f.periodEnd === r.periodEnd && f.unit === r.unit);

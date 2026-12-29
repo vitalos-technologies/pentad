@@ -8,9 +8,10 @@ import type { Model, ModelRequest } from '../../src/agents/model.ts';
 import { fakeModel, fakeReply, plainAnswer, readSheet } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
 import { researchStep, researchSteps, researchSummary, sheetsStep } from '../../src/agents/research.ts';
-import { namesOn, rowsAsOf } from '../../src/agents/rows.ts';
+import { rowsAsOf } from '../../src/agents/rows.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
 import type { Run, StepResult } from '../../src/pipeline/run.ts';
+import { membersOfVersion } from '../../src/storage/members.ts';
 import { rules } from './sheets.ts';
 
 const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' };
@@ -20,14 +21,14 @@ let count = 0;
 /** A fresh account and its own symbols, because the journal cannot be cleared between tests. */
 const world = (): { account: string; tag: string } => { count++; return { account: `acc${count}`, tag: `Q${String.fromCharCode(64 + count)}` }; };
 const run = async (account: string, day: string, over: Partial<Run> = {}): Promise<Run> => {
-  const r: Run = { runId: `${account}-${day}`, accountId: account, londonDate: day, asOf: `${day}T21:20:00.000Z`, usSession: day, coinSession: day, universeVersion: 'u1', ...over };
-  await env.DB.prepare("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) VALUES (?, ?, ?, 'daily', 'u1', 'r', 'v1', ?)").bind(r.runId, account, day, r.asOf).run();
+  const r: Run = { runId: `${account}-${day}`, accountId: account, londonDate: day, asOf: `${day}T21:20:00.000Z`, usSession: day, coinSession: day, universeVersion: `u${day.slice(0, 4)}`, ...over };
+  await env.DB.prepare("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) VALUES (?, ?, ?, 'daily', ?, 'r', 'v1', ?)").bind(r.runId, account, day, r.universeVersion, r.asOf).run();
   return r;
 };
-// Only this test's members are in the universe on its own days: each world gets its own month of a far year.
-const member = (symbol: string, from: string, to: string, over: { cls?: string; cap?: number } = {}): D1PreparedStatement =>
-  env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, market_cap_usd, rank, qty_step, valid_from, valid_to) VALUES (?, 'u1', ?, ?, ?, ?, ?, 1, '0.001', ?, ?)")
-    .bind(`${symbol}-${from}`, symbol, `${symbol.replace('/USD', '')} Industries`, over.cls ?? 'us_equity', over.cls === 'crypto' ? 'crypto' : 'us', over.cap ?? 1, from, to);
+// Each test has its own year, and the year is its universe's version.
+const member = (symbol: string, from: string, to: string, over: { cls?: string; cap?: number; version?: string } = {}): D1PreparedStatement =>
+  env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, market_cap_usd, rank, qty_step, name_source, valid_from, valid_to) VALUES (?, ?, ?, ?, ?, ?, ?, 1, '0.001', 'alpaca', ?, ?)")
+    .bind(`${symbol}-${from}`, over.version ?? `u${from.slice(0, 4)}`, symbol, `${symbol.replace('/USD', '')} Industries`, over.cls ?? 'us_equity', over.cls === 'crypto' ? 'crypto' : 'us', over.cap ?? 1, from, to);
 const story = (symbol: string, id: string, at: string, headline = `Story ${id}`): D1PreparedStatement[] => [
   env.DB.prepare("INSERT INTO news_items (id, provider, provider_id, headline, summary, source, url, published_at, headline_key, fetched_at) VALUES (?1, 'alpaca', ?1, ?2, 'Demand is up.', 'Benzinga', 'https://news.example', ?3, ?2, ?3)").bind(`${symbol}${id}`, headline, at),
   env.DB.prepare('INSERT INTO news_symbols (news_id, symbol) VALUES (?, ?)').bind(`${symbol}${id}`, symbol),
@@ -187,7 +188,7 @@ test('no Finnhub data goes from the database to the model, whichever table it si
   const { account } = world(), at = '2115-06-09T10:00:00.000Z', s = 'FH';
   const eps = (key: string, value: string, taxonomy: string): D1PreparedStatement => env.DB.prepare("INSERT INTO company_facts (id, symbol, fact_key, taxonomy, tag, unit, value, period_end, filed_at, fetched_at) VALUES (?1, 'FH', ?2, ?3, ?2, 'per share', ?4, '2115-03-31', '2115-04-20', ?5)").bind(`fh-${key}-${taxonomy}`, key, taxonomy, value, at);
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, country, market_cap_usd, rank, qty_step, valid_from, valid_to) VALUES ('fh', 'u1', 'FH', 'MARKNAME Corp', 'us_equity', 'us', 'MARKSECTOR', 'MARKCOUNTRY', 616161616161, 1, '0.001', '2115-01-01', '2115-12-31')"),
+    env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, country, market_cap_usd, rank, qty_step, name_source, valid_from, valid_to) VALUES ('fh', 'u2115', 'FH', 'MARKNAME Corp', 'us_equity', 'us', 'MARKSECTOR', 'MARKCOUNTRY', 616161616161, 1, '0.001', 'finnhub', '2115-01-01', '2115-12-31')"),
     revenue(s, '1240000000', '2115-05-01T00:00:00.000Z'), eps('eps_reported', '8.88', 'finnhub'), eps('eps_expected', '7.77', 'finnhub'), eps('eps_diluted', '9.99', 'finnhub'),
     env.DB.prepare("INSERT INTO earnings_events (id, symbol, event_date, eps_estimate, fetched_at) VALUES ('fh', 'FH', '2115-07-27', '6.66', ?)").bind(at),
     env.DB.prepare("INSERT INTO analyst_recs (id, symbol, period, strong_buy, buy, hold, sell, strong_sell, fetched_at) VALUES ('fh', 'FH', '2115-06-01', 717, 1, 1, 1, 1, ?)").bind(at),
@@ -196,7 +197,7 @@ test('no Finnhub data goes from the database to the model, whichever table it si
     env.DB.prepare("INSERT INTO news_symbols (news_id, symbol) VALUES ('fh', 'FH')"),
   ]);
   // The reader does hand all of it over, so it is the sources rule that keeps it back.
-  const [read] = await rowsAsOf(env.DB, await namesOn(env.DB, '2115-06-10', []), '2115-06-10T21:20:00.000Z');
+  const [read] = await rowsAsOf(env.DB, await membersOfVersion(env.DB, 'u2115', []), '2115-06-10T21:20:00.000Z');
   expect([read!.name, read!.surprises.length, read!.earnings.length, read!.recs.length, read!.news.length]).toEqual(['MARKNAME Corp', 1, 1, 1, 2]);
   const r = await run(account, '2115-06-10'), model = counting();
   await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
@@ -223,11 +224,12 @@ test('a live run sends the model only what comes from a confirmed source', async
 
 test('held names first, then pins in their order, then by market value', async () => {
   const { account } = world();
-  await env.DB.batch([['OA', 5], ['OB', 9], ['OC', 1], ['OD', 2], ['OE', 3]].map(([s, cap]) => member(s as string, '2110-01-01', s === 'OD' ? '2110-02-01' : '2110-12-31', { cap: cap as number })));
+  // OD is held and was only in the version before, so its row is the older one.
+  await env.DB.batch([member('OD', '2110-01-01', '2110-02-01', { cap: 2, version: 'before' }), ...([['OA', 5], ['OB', 9], ['OC', 1], ['OE', 3]] as const).map(([s, cap]) => member(s, '2110-02-01', '2110-12-31', { cap }))]);
   await env.DB.batch([['OE', 1], ['OC', 2]].map(([s, slot]) => env.DB.prepare('INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES (?, ?, ?, ?)').bind(account, slot, s, '2110-01-01T00:00:00Z')));
   await env.DB.batch(['OA', 'OB', 'OC', 'OD', 'OE'].flatMap(s => story(s, '1', '2110-06-09T10:00:00.000Z')));
   const r = await run(account, '2110-06-10'), model = counting();
-  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, ['OD']); // held, and no longer in the universe
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, ['OD']);
   await all(r, model, ['OD']);
   expect([...new Set(model.seen.map(q => (readSheet(q.user) as FactSheet).symbol))]).toEqual(['OD', 'OE', 'OC', 'OB', 'OA']);
 });
