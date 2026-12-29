@@ -1,3 +1,4 @@
+/* global Event, getSelection */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
@@ -98,7 +99,7 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   const head = { as_of: new Date().toISOString(), mode: 'paper', sample: false };
   const raw = t => Buffer.from(t, 'base64url'), sha = b => createHash('sha256').update(b).digest();
   const keys = new Map(), confirmed = [];
-  let asked, order;
+  let asked, order, failing = false;
   const state = () => ({ ...head, passkeys: [...keys].map(([id, k]) => ({ id, name: k.name, created_at: head.as_of })), ever: keys.size > 0, notices: [], code: true, reset: null, standing: 'ok' });
   const signed = (type, challenge, { client_data, authenticator_data }) => {
     const said = JSON.parse(raw(client_data)), data = raw(authenticator_data);
@@ -123,7 +124,7 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
       return json({ ...state(), new_code: 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23' });
     }
     if (pathname === '/api/passkeys/code/confirm') return json(state());
-    if (pathname === '/api/passkeys') return json(state());
+    if (pathname === '/api/passkeys') return failing ? r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : json(state());
     if (pathname.endsWith('/challenge')) return json({ ...head, challenge: (order = randomBytes(32).toString('base64url')), rp_id, passkey_ids: [...keys.keys()], expires_at: head.as_of });
     if (pathname.endsWith('/confirm')) {
       const { proof } = ConfirmSent.parse(r.request().postDataJSON());
@@ -139,6 +140,19 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   await page.goto(`${base}/agents`);
   await tap('Set up');
   await tap('Set up a passkey');
+  // Shown once, so it stays whatever the list of passkeys says, and it is covered while the app is away.
+  const code = page.getByText('ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23');
+  await code.waitFor();
+  failing = true;
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.getByText('Passkeys could not be checked.').waitFor();
+  assert.equal(await code.isVisible(), true);
+  failing = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.equal(await code.isVisible(), false);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  assert.equal(await code.isVisible(), true);
+  assert.equal(await code.evaluate(e => { getSelection().selectAllChildren(e.closest('section')); return getSelection().toString().includes('ABCD'); }), false);
   await page.getByRole('textbox', { name: 'Type the code back' }).fill('abcd');
   await tap('I have it on paper');
   await tap('Add another passkey');

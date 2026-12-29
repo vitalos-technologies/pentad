@@ -104,11 +104,12 @@ async function shoot({ id, path: address, states }) {
   const mockup = path.join(root, `design/mockups/${id}.png`);
   const png = fs.readFileSync(mockup);
   const height = Math.round((390 * png.readUInt32BE(20)) / png.readUInt32BE(16));
+  const MOCKUP = { width: 390, height, deviceScaleFactor: 2 };
   const out = path.join(folder, id);
   fs.mkdirSync(out, { recursive: true });
 
-  const take = async (name, route, prepare) => {
-    const context = await browser.newContext({ viewport: { width: 390, height }, deviceScaleFactor: 2 });
+  const take = async (name, route, prepare, { width, height, deviceScaleFactor } = MOCKUP) => {
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor });
     const page = await context.newPage();
     if (route) await page.route('**/api/**', route);
     await page.goto(app.base + address);
@@ -116,13 +117,16 @@ async function shoot({ id, path: address, states }) {
     if (prepare) await prepare(page, context);
     await page.evaluate(() => document.fonts.ready);
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);
-    if (tall > height) await page.setViewportSize({ width: 390, height: tall });
+    if (tall > height) await page.setViewportSize({ width, height: tall });
     await page.screenshot({ path: path.join(out, `${name}.png`) });
     await context.close();
   };
 
   const ways = [
     ['ready'],
+    ['small-phone', undefined, undefined, { width: 360, height: 640, deviceScaleFactor: 2 }],
+    // The same phone with its text at 200%: Chrome then lays the page out on half the pixels.
+    ['largest-text', undefined, undefined, { width: 180, height: 320, deviceScaleFactor: 4 }],
     ['loading', () => new Promise(() => {})],
     ['error', r => r.fulfill(json(503, { error: { code: 'x', message: 'x' } }))],
     ['not-configured', r => r.fulfill(json(503, { error: { code: 'not_configured', message: 'Pentad is not set up correctly: BROKER is not one of fake, alpaca.' } }))],
