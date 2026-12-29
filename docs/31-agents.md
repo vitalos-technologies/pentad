@@ -101,8 +101,13 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
   "$31" are three. A number written as a word counts, and so do "doubled", "half" and "billions". Nothing is rounded.
 - For a news item, the figures come from its headline and summary. A figure in a label, a period or a source counts only
   with the word after it: "the last 30 days" is fine, "30 analysts" is not.
-- Direction counts. "+31%" does not support "fell 31%", and a minus figure needs its sign or a word such as "fell".
+- Direction must be shown, not just left uncontradicted. "+31%" supports "rose 31%" and "+31%"; it does not support
+  "fell 31%", "moved 31%" or "did not rise 31%". An amount with no direction of its own takes one only from beside it, as in
+  "rose 31% to $1.24 billion".
+- "Over", "nearly" or "less than" in front of a figure makes it a different figure.
 - A date may come from any item on the sheet, and every part given must match one date: "Q3 2025" does not match "Q3 2026".
+  "Tomorrow" or "next week" needs the same words on the sheet.
+- A universe ticker other than the sheet's own is refused in any case, even when the news names it.
 - Text is one plain line in the Latin alphabet, with no markup, link or hidden character.
 - Sentiment gives exactly one label for each item, because a missing or repeated one would move the bullish share.
 - When the reading is in doubt the answer is rejected. That costs one verdict; the other mistake shows the Owner an

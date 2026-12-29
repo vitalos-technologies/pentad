@@ -1,0 +1,268 @@
+// DAT-001, DAT-002, DAT-004, DAT-006: the one way out to the data providers. No test here reaches a real one.
+import { env as bindings } from 'cloudflare:workers';
+import { beforeEach, expect, test, vi } from 'vitest';
+import allowances from '../../../config/providers.json';
+import { Budget, type Clock } from '../src/providers/budget.ts';
+import { ProviderClient, hashOf, type ClientOptions, type Transport } from '../src/providers/client.ts';
+import { ENDPOINTS, addressOf, providerOf, type Endpoint } from '../src/providers/endpoints.ts';
+import { fakeProviders } from '../src/providers/fake.ts';
+import { ulid } from '../src/storage/ids.ts';
+import { usageOf } from '../src/storage/raw.ts';
+import type { Env } from '../src/env.ts';
+import { makeEnv } from './helpers.ts';
+
+const START = Date.parse('2026-12-29T21:15:00.000Z');
+const fakeClock = (start = START): Clock & { slept: number[] } => {
+  let now = start;
+  const slept: number[] = [];
+  return { slept, now: () => now, sleep: async ms => { slept.push(ms); now += ms; } };
+};
+const client = (transport: Transport, options: ClientOptions & { env?: Env } = {}): ProviderClient =>
+  new ProviderClient(options.env ?? makeEnv(), { transport, clock: fakeClock(), random: () => 0, ...options });
+const rows = async (): Promise<Record<string, unknown>[]> => (await bindings.DB.prepare('SELECT * FROM raw_fetches ORDER BY fetched_at, id').all()).results;
+const unzipped = async (key: string): Promise<string> =>
+  new Response((await bindings.RAW.get(key))!.body.pipeThrough(new DecompressionStream('gzip'))).text();
+
+beforeEach(async () => { await bindings.DB.prepare('DELETE FROM raw_fetches').run(); });
+
+test('every endpoint has a sample, and each answer is stored as it came with a row that points to it', async () => {
+  const c = client(fakeProviders());
+  const extra: Partial<Record<Endpoint, Record<string, string>>> = { 'sec.submissions': { cik: '0000000001' }, 'sec.concept': { cik: '0000000001', taxonomy: 'us-gaap', tag: 'Revenues' } };
+  for (const endpoint of Object.keys(ENDPOINTS) as Endpoint[]) {
+    const got = await c.get(endpoint, extra[endpoint]);
+    if (!got.ok) throw new Error(`${endpoint} was dropped`);
+    const row = await bindings.DB.prepare('SELECT * FROM raw_fetches WHERE id = ?').bind(got.rawId).first<Record<string, string>>();
+    expect(row).toMatchObject({ provider: providerOf(endpoint), endpoint, status: 200, fetched_at: got.fetchedAt });
+    expect(row!.r2_key).toBe(`raw/${providerOf(endpoint)}/2026/12/29/${got.rawId}.json.gz`);
+    const body = await unzipped(row!.r2_key!);
+    expect(JSON.parse(body)).toEqual(got.json);
+    expect(row!.bytes).toBe(new TextEncoder().encode(body).length);
+  }
+  expect(c.drops).toEqual([]);
+});
+
+test('the fake refuses an address that is not in the list', async () => {
+  await expect(fakeProviders()(new Request('https://data.alpaca.markets/v2/orders'))).rejects.toThrow('not an address');
+});
+
+test('an address takes its parts from the parameters, and nothing that could change where it goes', () => {
+  expect(addressOf('sec.concept', { cik: '0000000001', taxonomy: 'us-gaap', tag: 'Revenues' }).href).toBe('https://data.sec.gov/api/xbrl/companyconcept/CIK0000000001/us-gaap/Revenues.json');
+  expect(addressOf('alpaca.news', { symbols: 'BRK.B,BTC/USD' }).searchParams.get('symbols')).toBe('BRK.B,BTC/USD');
+  for (const cik of ['', '../x', 'a/b', '1?x=1', '1#']) expect(() => addressOf('sec.submissions', { cik })).toThrow(RangeError);
+});
+
+test('the parameter hash ignores order and sees every value', async () => {
+  expect(await hashOf({ a: '1', b: '2' })).toBe(await hashOf({ b: '2', a: '1' }));
+  expect(await hashOf({ a: '1', b: '2' })).not.toBe(await hashOf({ a: '2', b: '1' }));
+});
+
+// ---- keys (DAT-006) ----
+const KEY_NAMES = { alpaca: ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY'], finnhub: ['FINNHUB_API_KEY'], sec: ['SEC_CONTACT_EMAIL'], fred: ['FRED_API_KEY'], coingecko: ['COINGECKO_API_KEY'] } as const;
+const ONE_EACH = { alpaca: 'alpaca.news', finnhub: 'finnhub.profile', sec: 'sec.tickers', fred: 'fred.release_dates', coingecko: 'coingecko.markets' } as const satisfies Record<string, Endpoint>;
+
+test('each provider gets its own key and no other, and no key is stored or logged', async () => {
+  const logs = (['log', 'warn', 'error'] as const).map(m => vi.spyOn(console, m));
+  const seen: Request[] = [];
+  const c = client(async r => { seen.push(r); return fakeProviders()(r); });
+  const results = [];
+  for (const endpoint of Object.values(ONE_EACH)) results.push(await c.get(endpoint));
+  Object.keys(ONE_EACH).forEach((provider, k) => {
+    const sent = seen[k]!.url + JSON.stringify([...seen[k]!.headers]);
+    for (const [owner, names] of Object.entries(KEY_NAMES)) for (const name of names) expect(sent.includes(`sentinel-${name}`), `${provider} ${name}`).toBe(owner === provider);
+  });
+  const kept = JSON.stringify([await rows(), (await bindings.RAW.list()).objects.map(o => o.key), results, c.drops]);
+  expect(kept).not.toContain('sentinel-');
+  for (const log of logs) expect(log).not.toHaveBeenCalled();
+});
+
+test('a provider whose setting is missing is never called, and the drop says why', async () => {
+  for (const [provider, names] of Object.entries(KEY_NAMES)) for (const name of names) {
+    const transport = vi.fn<Transport>();
+    const c = client(transport, { env: { ...makeEnv(), [name]: '' } });
+    const endpoint = ONE_EACH[provider as keyof typeof ONE_EACH];
+    expect(await c.get(endpoint)).toEqual({ ok: false, drop: { provider, endpoint, reason: 'no_key', status: 0, tries: 0 } });
+    expect(transport).not.toHaveBeenCalled();
+  }
+});
+
+test('a redirect is not followed, because the headers hold a key', async () => {
+  let mode = '';
+  const c = client(async r => { mode = r.redirect; return new Response(null, { status: 302, headers: { location: 'https://elsewhere.example/' } }); });
+  expect(await c.get('alpaca.news')).toMatchObject({ ok: false, drop: { reason: 'refused', status: 302, tries: 1 } });
+  expect(mode).toBe('manual');
+});
+
+// ---- trying again (DAT-004) ----
+const answers = (...list: (Response | Error)[]): Transport & { calls: () => number } => {
+  let calls = 0;
+  return Object.assign(async () => {
+    const next = list[Math.min(calls++, list.length - 1)]!;
+    if (next instanceof Error) throw next;
+    return next.clone();
+  }, { calls: () => calls });
+};
+const busy = (headers: Record<string, string> = {}): Response => new Response('slow down', { status: 429, headers });
+
+test.each([429, 500, 503, 0])('%i, then an answer: tried again, both calls on record', async status => {
+  const clock = fakeClock();
+  const c = client(answers(status ? new Response('no', { status }) : new Error('reset'), Response.json([])), { clock });
+  expect((await c.get('alpaca.news')).ok).toBe(true);
+  expect((await rows()).map(r => r.status)).toEqual([status, 200]);
+  expect(clock.slept).toEqual([1000]);
+  expect(c.drops).toEqual([]);
+});
+
+test('waits longer each time, then gives up and says so', async () => {
+  const clock = fakeClock();
+  const transport = answers(new Response('no', { status: 502 }));
+  const c = client(transport, { clock });
+  const got = await c.get('alpaca.news');
+  expect(got).toEqual({ ok: false, drop: { provider: 'alpaca', endpoint: 'alpaca.news', reason: 'failing', status: 502, tries: 4 } });
+  expect(c.drops).toEqual([(got as { drop: unknown }).drop]);
+  expect(clock.slept).toEqual([1000, 2000, 4000]);
+  expect(await rows()).toHaveLength(4);
+});
+
+test('jitter takes off at most half of a wait', async () => {
+  const clock = fakeClock();
+  await client(answers(busy()), { clock, random: () => 0.999999 }).get('alpaca.news');
+  expect(clock.slept.map(ms => Math.round(ms))).toEqual([500, 1000, 2000]);
+});
+
+test('waits as long as the provider asks, up to a minute', async () => {
+  const reset = String(START / 1000 + 30);
+  for (const [headers, wait] of [[{ 'retry-after': '20' }, 20_000], [{ 'retry-after': new Date(START + 10_000).toUTCString() }, 10_000], [{ 'x-ratelimit-reset': reset }, 30_000], [{ 'retry-after': 'soon' }, 1000]] as [Record<string, string>, number][]) {
+    await bindings.DB.prepare('DELETE FROM raw_fetches').run();
+    const clock = fakeClock();
+    expect((await client(answers(busy(headers), Response.json([])), { clock }).get('alpaca.news')).ok).toBe(true);
+    expect(clock.slept).toEqual([wait]);
+  }
+  const transport = answers(busy({ 'retry-after': '61' }));
+  expect(await client(transport).get('alpaca.news')).toMatchObject({ drop: { reason: 'failing', status: 429, tries: 1 } });
+  expect(transport.calls()).toBe(1);
+});
+
+test.each([400, 401, 403, 404])('%i is not tried again', async status => {
+  const transport = answers(new Response('{}', { status }));
+  expect(await client(transport).get('alpaca.stock_bars')).toMatchObject({ drop: { reason: 'refused', status, tries: 1 } });
+  expect(transport.calls()).toBe(1);
+  expect((await rows())[0]!.r2_key).not.toBeNull(); // what it said is kept
+});
+
+test('three calls in a row that fail: the rest of the step stops asking that provider, and only that one', async () => {
+  const c = client(async r => (new URL(r.url).hostname === 'data.sec.gov' ? new Response('no', { status: 503 }) : fakeProviders()(r)));
+  const reasons = [];
+  for (let k = 0; k < 5; k++) reasons.push((await c.get('sec.submissions', { cik: '0000000001' }) as { drop: { reason: string } }).drop.reason);
+  expect(reasons).toEqual(['failing', 'failing', 'failing', 'down', 'down']);
+  expect(c.drops).toHaveLength(5); // each one is on record
+  expect(await rows()).toHaveLength(12);
+  expect((await c.get('alpaca.news')).ok).toBe(true);
+});
+
+test('an answer in between starts the count again', async () => {
+  let k = 0;
+  const c = client(async () => (Math.floor(k++ / 4) % 3 === 2 ? Response.json({}) : new Response('no', { status: 500 })));
+  // two failed calls of four tries each, one good one, then two more failed ones
+  const got = [];
+  for (let n = 0; n < 3; n++) got.push((await c.get('alpaca.news')).ok);
+  k = 0;
+  for (let n = 0; n < 2; n++) got.push((await c.get('alpaca.news')).ok);
+  expect(got).toEqual([false, false, true, false, false]);
+  expect(c.drops.map(d => d.reason)).toEqual(['failing', 'failing', 'failing', 'failing']);
+});
+
+test('an answer that is cut off half way counts as no answer', async () => {
+  const broken = (): Response => new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(10)); }, pull(c) { c.error(new Error('cut off')); } }));
+  let k = 0;
+  const c = client(async () => (k++ ? Response.json({ whole: true }) : broken()));
+  expect(await c.get('alpaca.news')).toMatchObject({ ok: true, json: { whole: true } });
+  expect((await rows()).map(r => [r.status, r.r2_key === null])).toEqual([[0, true], [200, false]]);
+});
+
+test('our own storage failing is an error, not a drop: the step runs again', async () => {
+  const RAW = { put: async () => { throw new Error('R2 is down'); } } as unknown as R2Bucket;
+  const c = client(fakeProviders(), { env: makeEnv({ RAW }) });
+  await expect(c.get('alpaca.news')).rejects.toThrow('R2 is down');
+  expect(c.drops).toEqual([]);
+});
+
+test('an answer that is not JSON is kept and dropped', async () => {
+  expect(await client(answers(new Response('<html>'))).get('alpaca.news')).toMatchObject({ drop: { reason: 'unreadable', status: 200 } });
+  expect(await unzipped((await rows())[0]!.r2_key as string)).toBe('<html>');
+});
+
+test('an answer over 8 MB is kept and never parsed', async () => {
+  const parse = vi.spyOn(JSON, 'parse');
+  const size = 8 * 1024 * 1024 + 1;
+  const got = await client(async () => new Response(new Uint8Array(size).fill(32))).get('alpaca.assets');
+  expect(got).toMatchObject({ drop: { reason: 'too_large', status: 200, tries: 1 } });
+  expect(parse.mock.calls.filter(([text]) => text.length >= size)).toEqual([]); // the runtime's own small ones do not count
+  expect((await rows())[0]).toMatchObject({ bytes: size });
+  parse.mockRestore();
+});
+
+// ---- the allowance (DAT-004) ----
+const plan = { min_gap_ms: 100, per_minute: 5, per_day: 12 };
+const run = async (budget: Budget, clock: Clock, calls: number): Promise<number[]> => {
+  const at: number[] = [];
+  for (let k = 0; k < calls; k++) if (await budget.take()) at.push(clock.now() - START);
+  return at;
+};
+
+test('calls keep their distance, stay inside the minute and stop at the day', async () => {
+  const clock = fakeClock();
+  const at = await run(new Budget(plan, { today: 0, lastMinute: [] }, clock), clock, 14);
+  expect(at).toEqual([0, 100, 200, 300, 400, 60_000, 60_100, 60_200, 60_300, 60_400, 120_000, 120_100]);
+});
+
+test('calls made at the same moment still take turns', async () => {
+  const clock = fakeClock();
+  const budget = new Budget(plan, { today: 0, lastMinute: [] }, clock);
+  const at = await Promise.all(Array.from({ length: 6 }, () => budget.take().then(() => clock.now() - START)));
+  expect(new Set(at).size).toBeGreaterThan(1);
+  expect(clock.now() - START).toBe(60_000);
+});
+
+test('what was used before this step counts', async () => {
+  const clock = fakeClock();
+  const used = { today: 11, lastMinute: [START - 59_000, START - 50, START - 40, START - 30, START - 20] };
+  expect(await run(new Budget(plan, used, clock), clock, 3)).toEqual([1000]);
+});
+
+test('a new UTC day starts from nothing', async () => {
+  const clock = fakeClock(Date.parse('2026-12-29T23:59:59.950Z'));
+  const budget = new Budget(plan, { today: 11, lastMinute: [] }, clock);
+  expect([await budget.take(), await budget.take()]).toEqual([true, false]);
+  await clock.sleep(50);
+  expect([await budget.take(), await budget.take()]).toEqual([true, true]);
+});
+
+test('the allowance is read back from raw_fetches, for this provider and this UTC day', async () => {
+  const add = (provider: string, at: string): Promise<unknown> => bindings.DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) VALUES (?, ?, 'x', 'x', 200, 0, ?)").bind(ulid(START), provider, at).run();
+  for (const at of ['2026-12-28T23:59:59.999Z', '2026-12-29T00:00:00.000Z', '2026-12-29T21:14:00.000Z', '2026-12-29T21:14:00.001Z', '2026-12-29T21:14:59.000Z']) await add('sec', at);
+  await add('alpaca', '2026-12-29T21:14:59.000Z');
+  expect(await usageOf(bindings.DB, 'sec', START)).toEqual({ today: 4, lastMinute: [START - 59_999, START - 1000] });
+});
+
+test('a used-up day is a drop, and the provider is not called', async () => {
+  const many = Array.from({ length: allowances.coingecko.per_day }, () => bindings.DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) VALUES (?, 'coingecko', 'x', 'x', 200, 0, '2026-12-29T01:00:00.000Z')").bind(ulid(START)));
+  for (let k = 0; k < many.length; k += 50) await bindings.DB.batch(many.slice(k, k + 50));
+  const transport = vi.fn<Transport>();
+  expect(await client(transport).get('coingecko.markets')).toMatchObject({ drop: { reason: 'allowance', tries: 0 } });
+  expect(transport).not.toHaveBeenCalled();
+});
+
+test('no allowance is above what the provider publishes', () => {
+  expect(allowances.alpaca.per_minute).toBeLessThan(200);
+  expect(allowances.finnhub.per_minute).toBeLessThan(60);
+  expect(allowances.finnhub.min_gap_ms).toBeGreaterThan(1000 / 30);
+  expect(1000 / allowances.sec.min_gap_ms).toBeLessThan(8); // DAT-030
+  expect(allowances.coingecko.per_minute).toBeLessThan(100);
+  expect(allowances.coingecko.per_day * 31).toBeLessThan(10_000);
+});
+
+test('ids sort by time and are never the same twice', () => {
+  expect(ulid(START)).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+  expect(ulid(START).slice(0, 10) < ulid(START + 1).slice(0, 10)).toBe(true);
+  expect(new Set(Array.from({ length: 1000 }, () => ulid(START))).size).toBe(1000);
+});

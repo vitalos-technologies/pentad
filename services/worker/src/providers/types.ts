@@ -1,0 +1,44 @@
+// One interface per need (DAT-001). The run and the rules see these and never a provider's own shapes, so a source can be
+// changed without touching them. Prices and quantities are decimal text (docs/46-database.md section 1); dates are
+// YYYY-MM-DD; times are UTC. Whatever could not be fetched is on the client's list of drops.
+
+/** Where a row came from: its raw file and when that arrived. */
+export interface Stored { rawId: string; fetchedAt: string }
+
+/** Rows that passed the checks, and how many did not (DAT-007). The ones that did not stay in their raw file only. */
+export interface Batch<T> { rows: (T & Stored)[]; bad: number }
+
+export interface Bar { symbol: string; sessionDate: string; open: string; high: string; low: string; close: string; volume: string; source: 'sip' | 'iex' | 'alpaca_us' }
+export interface Session { date: string; opensAt: string; closesAt: string }
+/** Something that changes a name's past prices. */
+export interface PriceChange { symbol: string; kind: string; exDate: string }
+export interface Prices {
+  /** `end` is a time, so the last 15 minutes can be left out. */
+  shares(symbols: readonly string[], start: string, end: string, feed: 'sip' | 'iex'): Promise<Batch<Bar>>;
+  coins(symbols: readonly string[], start: string, end: string): Promise<Batch<Bar>>;
+  sessions(start: string, end: string): Promise<Batch<Session>>;
+  changes(symbols: readonly string[], start: string, end: string): Promise<Batch<PriceChange>>;
+}
+
+export interface NewsItem {
+  provider: string; providerId: string; kind: string; headline: string; summary: string | null; source: string | null; author: string | null;
+  url: string; imageUrl: string | null; publishedAt: string; symbols: string[];
+}
+export interface News { since(symbols: readonly string[], start: string, end: string): Promise<Batch<NewsItem>> }
+
+export interface Filing { symbol: string; cik: string; accession: string; form: string; filedAt: string; period: string | null; title: string | null; url: string }
+export interface Fact {
+  symbol: string; key: string; taxonomy: string; tag: string; unit: string; value: string; periodStart: string | null; periodEnd: string;
+  fiscalPeriod: string | null; form: string | null; filedAt: string; accession: string | null;
+}
+export interface Facts {
+  filings(symbol: string, cik: string): Promise<Batch<Filing>>;
+  facts(symbol: string, cik: string): Promise<Batch<Fact>>;
+}
+
+export interface Earnings { symbol: string; date: string; hour: string | null; epsEstimate: string | null; epsActual: string | null; revenueEstimate: string | null; revenueActual: string | null }
+export interface Recommendations { symbol: string; period: string; strongBuy: number; buy: number; hold: number; sell: number; strongSell: number }
+export interface Events {
+  earnings(start: string, end: string): Promise<Batch<Earnings>>;
+  recommendations(symbol: string): Promise<Batch<Recommendations>>;
+}

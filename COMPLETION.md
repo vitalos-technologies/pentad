@@ -173,7 +173,7 @@ block the list.
 - [ ] SCR-012 Grades are journal rows (`docs/34-journal-and-scorecard.md`)
 - [ ] TST-004 The numbers in the mockup are tests (`docs/95-testing-strategy.md`)
 
-## Phase 5: Alpaca paper pipeline (45)
+## Phase 5: Alpaca paper pipeline (46)
 
 - [ ] API-005 Changing routes are rate limited (10 a minute) and logged to `owner_actions` (`docs/47-api.md`)
 - [ ] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`)
@@ -212,6 +212,7 @@ block the list.
 - [ ] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`)
 - [ ] RSK-022 The switch turns itself on when (`docs/33-risk-gate.md`)
 - [ ] RSK-023 Only the Owner can turn the switch off, from the Agents screen, and the journal records it (`docs/33-risk-gate.md`)
+- [ ] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`)
 - [ ] RSK-030 Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute... (`docs/33-risk-gate.md`)
 - [ ] RSK-031 Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session (`docs/33-risk-gate.md`)
 - [ ] RSK-032 A stop is never moved down (`docs/33-risk-gate.md`)
@@ -322,4 +323,4 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 282 requirements.
+Total: 283 requirements.

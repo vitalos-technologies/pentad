@@ -28,3 +28,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 06:23Z: Specs read, plan sent. PR 1: answer schemas and validators with a table of over 100 cases
 - 2026-12-29 06:28Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/13
 - 2026-12-29 06:28Z: PR 2: fact sheet builders, analyst-action counter, text cleaning
+- 2026-12-29 06:34Z: PR 13: fixed pt04's P1 (direction must be shown) and four P2s
