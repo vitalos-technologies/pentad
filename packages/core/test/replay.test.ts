@@ -588,7 +588,8 @@ test('bad history is refused', () => {
   assert.throws(() => tryWith([good[0]!, good[0]!]), /out of order/);
   assert.throws(() => tryWith([{ ...good[0]!, date: '2025-02-30' }]), /not a date/);
   // Each figure out of place by itself, by the smallest step; and a bar whose figures all touch is a good one.
-  for (const bad of [['1', '2', '0', '1'], ['1', '3', '1.000000001', '2'], ['2', '3', '1.000000001', '1'], ['2', '1.999999999', '1', '1'], ['1', '1.999999999', '1', '2']] as const) assert.throws(() => tryWith([bar(DATES[0]!, ...bad)]), /impossible bar/, bad.join());
+  const bad: [string, string, string, string][] = [['1', '2', '0', '1'], ['1', '3', '1.000000001', '2'], ['2', '3', '1.000000001', '1'], ['2', '1.999999999', '1', '1'], ['1', '1.999999999', '1', '2']];
+  for (const b of bad) assert.throws(() => tryWith([bar(DATES[0]!, ...b)]), /impossible bar/, b.join());
   assert.doesNotThrow(() => tryWith([bar(DATES[0]!, '0.000000001', '0.000000001', '0.000000001', '0.000000001')]));
   assert.throws(() => tryWith(good, DATES.slice(0, 5), '2025-01-05'), /must be a session/);
   assert.throws(() => prepareReplay(input([share('A', good), share('A', good)], DATES.slice(0, 5), DATES[0]!)), /twice/);

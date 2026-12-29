@@ -216,6 +216,12 @@ test('an account that shows an odd number after a listed split is marked, and th
   }
 });
 
+test('shares that come in under a name without any price are marked, and count for nothing', () => {
+  const bare = (k: number, qty: string): LineClose => ({ ...close(k, qty, '1', 100_000n), valueCents: 100_000n, positions: qty === '0' ? [] : [{ symbol: 'A', qty: d(qty), price: null }] });
+  const out = line([bare(0, '0'), bare(1, '5')], { payments: [paidIn(1, null, { shares: { symbol: 'A', qty: d('5') }, clear: false })] });
+  assert.deepEqual([out.values, out.rows], [[100_000n, 100_000n], [[DAYS[1], 'not_explained', 0n, 0n]]]);
+});
+
 test('a sale written down when the account shows nothing any more: the day is marked and the line goes on', () => {
   const out = line([close(0, '10', '100'), close(1, '10', '50'), close(2, '0', '0'), close(3, '0', '0')], { splits: [split(1)], fills: [fill(3, 'sell', '1', '50')] });
   assert.equal(out.values.length, 4);

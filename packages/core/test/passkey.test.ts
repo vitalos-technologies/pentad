@@ -63,6 +63,19 @@ test('a signature by another key, or over anything else, is refused', async () =
     ['a byte after it', Buffer.concat([der, Buffer.from([0])])], ['a byte after it, counted', Buffer.concat([Buffer.from([0x30, der[1]! + 1]), der.subarray(2), Buffer.from([0])])],
     ['nothing', Buffer.alloc(0)], ['64 plain bytes', randomBytes(64)], ['cut off', der.subarray(0, 40)], ['all zero', Buffer.from([0x30, 6, 2, 1, 0, 2, 1, 0])],
   ] as const) assert.equal((await checkProof(asked, { ...good, signature: b64(bytes) }, p.stored)).ok, false, what);
+  // The length that stands before both numbers has to be theirs, one less as little as one more.
+  for (const by of [-1, 1]) { const off = Buffer.from(der); off[1]! += by; assert.deepEqual(await checkProof(asked, { ...good, signature: b64(off) }, p.stored), { ok: false, why: 'form' }, `length ${by}`); }
+});
+
+test('a number that begins with a high bit needs its zero in front', async () => {
+  const p = phone();
+  // Signed until the first number is just that, at its edge: a zero and then 0x80. One signature in 256 is.
+  let der = Buffer.alloc(0), good = prove(p);
+  for (let k = 0; k < 20_000 && !(der[3] === 33 && der[5] === 0x80); k++) { good = prove(p); der = Buffer.from(good.signature, 'base64url'); }
+  assert.deepEqual([der[3], der[4], der[5]], [33, 0, 0x80]);
+  assert.equal((await checkProof(asked, good, p.stored)).ok, true);
+  const bare = Buffer.concat([Buffer.from([0x30, der[1]! - 1, 0x02, 32]), der.subarray(5)]);
+  assert.deepEqual(await checkProof(asked, { ...good, signature: b64(bare) }, p.stored), { ok: false, why: 'form' });
 });
 
 test('a counter has to count up, and one that always says zero is fine', async () => {
