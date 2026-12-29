@@ -44,11 +44,16 @@ name, purpose and the date. Values are never written here: name the variable.
 | Provider | What | Name | Purpose | Date |
 | --- | --- | --- | --- | --- |
 | GitHub | labels | `needs-you`, `needs-approval`, `needs-decision`, `blocked-external` | the needs-you loop | 29 Dec 2026 |
+| Cloudflare | D1 databases | `pentad-preview`, `pentad-prod` | the app's data | 29 Dec 2026 |
+| Cloudflare | R2 buckets | `pentad-preview`, `pentad-prod` | raw provider data and exports | 29 Dec 2026 |
+| Cloudflare | Access policy | `pentad owner` | one email may sign in | 29 Dec 2026 |
+| Cloudflare | Access applications | `pentad-preview`, `pentad-preview health`, `pentad`, `pentad health` | the sign-in in front of every page | 29 Dec 2026 |
+| Cloudflare | Workers, with secrets and no code yet | `pentad-preview` (8 secrets), `pentad` (11 secrets) | the app | 29 Dec 2026 |
 
-Nothing exists in Cloudflare yet. The `provision` workflow will create, for preview and production: D1 `pentad-preview`
-and `pentad-prod`; R2 `pentad-preview` and `pentad-prod`; Access applications `pentad-preview`, `pentad-preview health`,
-`pentad`, `pentad health`; Access policies `pentad owner`, `pentad-preview-health`, `pentad-health`; service tokens
-`pentad-preview-health` and `pentad-health`; and the Workers `pentad-preview` and `pentad` with their secrets.
+Made by the `provision` workflow, run 52473710298. Not made: the service tokens `pentad-preview-health` and `pentad-health`
+and the two Access policies of the same names. Cloudflare refused them (HTTP 403, code 1010); until they exist the health
+check waits, nothing is deployed, and `/api/health` lets in the Owner alone. The two Cloudflare tokens are the Owner's:
+`CLOUDFLARE_PROVISION_TOKEN` (one day), and `CLOUDFLARE_API_TOKEN`, still to be made.
 
 ## Needs approval
 

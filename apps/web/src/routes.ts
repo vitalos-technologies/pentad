@@ -27,3 +27,8 @@ export const ROUTES: readonly Route[] = [
 
 export const routeFor = (pathname: string): Route | undefined =>
   ROUTES.find(r => new RegExp(`^${r.path.replace(/:\w+/g, '[^/]+')}/?$`).test(pathname));
+
+/** A coin's name has a slash ("BTC/USD"), so a name is encoded wherever it goes into an address, and decoded where it is read. */
+export const assetPath = (symbol: string, more = ''): string => `/asset/${encodeURIComponent(symbol)}${more}`;
+export const positionPath = (symbol: string): string => `/portfolio/${encodeURIComponent(symbol)}`;
+export const namePath = (n: { symbol: string; held: boolean }): string => (n.held ? positionPath(n.symbol) : assetPath(n.symbol));

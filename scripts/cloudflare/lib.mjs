@@ -46,15 +46,17 @@ export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLA
   if (missing.length) throw new Stop(`waiting: ${missing.join(' and ')} not set (KICKOFF.md section 1)`);
   hide(env[tokenName], env.CLOUDFLARE_ACCOUNT_ID);
   const request = async (method, p, body) => {
+    const what = `${method} ${p.split('?')[0].replace(/[0-9a-f-]{32,36}/g, '<id>')}`;
     const res = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/${p}`, {
       method,
       headers: { authorization: `Bearer ${env[tokenName]}`, 'content-type': 'application/json', 'user-agent': UA },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+      // A network error can quote the address, and the account's id is in it.
+    }).catch(() => { throw new Error(`Cloudflare could not be reached for ${what}: no answer`); });
     const answer = await res.json().catch(() => ({}));
     if (!res.ok || answer.success === false) {
       // Cloudflare's own message can quote what was sent, so only its number is shown.
-      const err = new Error(`Cloudflare refused ${method} ${p.split('?')[0].replace(/[0-9a-f-]{32,36}/g, '<id>')}: HTTP ${res.status}, code ${(answer.errors ?? []).map(e => e.code).join(', ') || 'none'}`);
+      const err = new Error(`Cloudflare refused ${what}: HTTP ${res.status}, code ${(answer.errors ?? []).map(e => e?.code).filter(Number.isInteger).join(', ') || 'none'}`);
       err.status = res.status;
       throw err;
     }

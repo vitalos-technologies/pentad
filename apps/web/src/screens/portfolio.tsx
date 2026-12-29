@@ -6,6 +6,7 @@ import { Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
+import { positionPath } from '../routes.ts';
 
 /** One colour per slice, largest first; seven slices at most (six holdings and Other). */
 const COLOURS = ['var(--blue)', 'var(--amber)', 'var(--cyan)', 'var(--purple)', 'var(--mint)', 'var(--coral)', 'var(--text-3)'] as const;
@@ -41,7 +42,7 @@ const Ready = ({ data }: { data: Data }) => {
       {data.holdings.length === 0 ? <p className="plain">Nothing held yet. Approved proposals appear here once they fill.</p> : (
         <div className="card list wide">
           {data.holdings.map(h => (
-            <Link key={h.symbol} className="row hold" to={`/portfolio/${h.symbol}`}>
+            <Link key={h.symbol} className="row hold" to={positionPath(h.symbol)}>
               <Logo symbol={h.symbol} mark={h.logo} size={33} />
               <div className="row-main"><div className="tk">{h.symbol}</div><div className="sub">{h.sub}</div></div>
               <div className="row-num"><div className="num">{amount(h.value_cents)}</div><div className={`chg ${tone(h.return_bps)}`}>{signedPct(BigInt(h.return_bps), 2)}</div></div>

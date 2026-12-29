@@ -14,6 +14,9 @@ export function go(to: string): void {
   for (const l of listeners) l();
 }
 
+/** Whether an address from an answer may become a link out of the app: https only. */
+export const secure = (url: string): boolean => { try { return new URL(url).protocol === 'https:'; } catch { return false; } };
+
 /** A link inside the app. A plain tap changes the screen in place; anything else is left to the browser. */
 export function Link({ to, ...rest }: { to: string } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'onClick'>) {
   const onClick = (e: MouseEvent): void => {

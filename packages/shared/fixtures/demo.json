@@ -192,7 +192,9 @@
         { "time": "21:15", "kind": "earnings", "symbol": "MERI", "title": "Meridian Cloud", "note": "Q4 earnings", "reminder": true } ] },
       { "label": "Wednesday, 13 Jan", "events": [
         { "time": "14:00", "kind": "company", "symbol": "KITE", "title": "Kite Energy", "note": "Operations report", "reminder": false },
-        { "time": "21:30", "kind": "company", "symbol": "NOVA", "title": "Novaline Systems", "note": "Investor call", "reminder": false } ] }
+        { "time": "21:30", "kind": "company", "symbol": "NOVA", "title": "Novaline Systems", "note": "Investor call", "reminder": false } ] },
+      { "label": "Thursday, 14 Jan", "events": [
+        { "time": "13:30", "kind": "economy", "title": "US retail sales", "note": "Economic release", "reminder": false } ] }
     ],
     "reminders_set": 1
   },
