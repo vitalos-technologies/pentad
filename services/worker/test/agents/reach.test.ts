@@ -24,6 +24,11 @@ test('the broker: only its types, only to read the account', () => {
   expect(found(/(import[^;]*?from '\.\.\/(?:broker|routes)\/[^']+')/g)).toEqual(["agents/manager.ts: import type { Broker } from '../broker/broker.ts'"]);
   expect(found(/\bbroker\.(\w+)\(/g)).toEqual(['agents/manager.ts: account', 'agents/manager.ts: positions']);
   expect(found(/broker: (Pick<Broker, [^>]+>)/g)).toEqual(["agents/manager.ts: Pick<Broker, 'account' | 'positions'>"]);
+  // No cast to the whole of it, and none of its other methods by any name.
+  expect(found(/\bBroker\b/g)).toHaveLength(2);
+  const methods = Array.from(/export interface Broker \{([^]*?)\n\}/.exec(code['broker/broker.ts']!)![1]!.matchAll(/^ {2}(\w+)\(/gm), m => m[1]!);
+  expect(methods).toEqual(expect.arrayContaining(['account', 'positions', 'placeOrder', 'cancelOrder']));
+  expect(found(new RegExp(`\\b(${methods.filter(m => m !== 'account' && m !== 'positions').join('|')})\\b\\s*\\(`, 'g'))).toEqual([]);
 });
 
 test('the database: an agent\'s step writes sheets, calls, verdicts and spend, and nothing that trades', () => {
