@@ -1,10 +1,9 @@
-import { useState } from 'react';
 import type { Scorecard as Data, ScoreRange } from '@pentad/shared/schemas';
 import { money, pointsAhead, signedPct, ukDay } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
 import { AgentIcon, AGENTS, Heading, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { Link } from '../router.tsx';
+import { Link, useKept, oneOf } from '../router.tsx';
 
 const RANGES: readonly (readonly [ScoreRange, string])[] = [['30', '30 days'], ['90', '90 days'], ['all', 'All']];
 const CALLS = { buy: 'Buy', hold: 'Hold', sell: 'Sell' } as const;
@@ -74,7 +73,7 @@ const Ready = ({ data }: { data: Data }) => {
 const sub = (d: Data): string => (d.trial ? `${d.mode === 'paper' ? 'Paper run' : 'Live run'} · Week ${d.trial.week}` : 'Not started');
 
 export const Scorecard = () => {
-  const [range, show] = useState<ScoreRange>('all');
+  const [range, show] = useKept<ScoreRange>('range', 'all', oneOf(RANGES.map(([r]) => r)));
   const ranges = <Ranges value={range} onChange={show} />;
   return (
     <Screen<Data> id="20-scorecard" path={`/api/scorecard?range=${range}`} title={{ text: 'Scorecard', look: 'tab', sub }} loading={<Skeleton blocks={[[39, 15], [18, 11], [90, 8], [128, 12], [24, 21], [102, 7], [24, 13], [117, 7]]} />} without={ranges}>
