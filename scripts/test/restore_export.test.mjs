@@ -46,6 +46,35 @@ test('it comes back the same: every row with its number, every table, index, vie
   back.exec("INSERT INTO d1_migrations (name) VALUES ('next')"); // the next migration goes on where they stopped
 });
 
+/** Where a CHECK ties columns to each other, a value by hand. */
+const BY_HAND = { listed_events: { amount: null } };
+/** Puts a row into every table that has none, whatever its guards say: what a CHECK allows, else a text with all that is awkward, or a number. */
+function fill(db) {
+  const guards = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'").all();
+  for (const { name } of guards) db.exec(`DROP TRIGGER ${name}`);
+  for (const { name: table, sql } of db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite!_%' ESCAPE '!' AND name <> '_cf_KV'").all()) {
+    if (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n) continue;
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all(), value = ({ name, type }) => {
+      if (name in (BY_HAND[table] ?? {})) return BY_HAND[table][name];
+      const allowed = new RegExp(`\\b${name}\\s+IN\\s*\\(\\s*('[^']*'|-?\\d+)`, 'i').exec(sql)?.[1];
+      if (allowed) return allowed.startsWith("'") ? allowed.slice(1, -1) : Number(allowed);
+      return /INT/i.test(type) ? 1 : /REAL|NUM/i.test(type) ? 1.5 : `${name}: it's; a "text"\nof two lines — 日本`;
+    };
+    try { db.prepare(`INSERT INTO ${table} (${columns.map(c => c.name).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`).run(...columns.map(value)); } catch (e) { throw new Error(`no row could be made for ${table}, so nothing shows that it comes back: ${e.message}`, { cause: e }); }
+  }
+  for (const { sql } of guards) db.exec(sql);
+}
+
+test('every table the migrations make comes back with its rows and its guards: a migration that breaks the restore fails here', async () => {
+  const { db } = await live();
+  fill(db);
+  const { db: back, counts } = rebuild(await lines(db)), empty = Object.keys(counts).filter(t => !counts[t]);
+  assert.deepEqual(empty, []);
+  assert.deepEqual(Object.keys(counts).sort(), Object.keys(contents(db)).sort());
+  assert.deepEqual(contents(back), contents(db));
+  assert.deepEqual(schema(back), schema(db));
+});
+
 test('the journal verifies on the copy, and the chain goes on from there', async () => {
   const { db, files } = await live(), text = await lines(db);
   files.set('journal/2027-01-04-made-after-the-export.json', 'x'); files.set('journal/2027-01-05-x.json', 'x');

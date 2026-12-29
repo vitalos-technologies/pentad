@@ -2,7 +2,7 @@
 
 /** The keys a gate may find, and the only checks that are given each. No check asks a model: that is agents-live.yml's part. */
 const KEYS = [
-  [/^CLOUDFLARE_/, ['health', 'access', 'universe', 'history', 'collect', 'technicals', 'discover', 'journal-verify', 'dry-runs', 'unattended-runs', 'replay-balance', 'trial-baseline', 'benchmark-basket', 'weekly-report', 'go-live-conditions']],
+  [/^CLOUDFLARE_/, ['health', 'access', 'universe', 'history', 'collect', 'technicals', 'discover', 'journal-verify', 'dry-runs', 'unattended-runs', 'drill-restore', 'replay-balance', 'trial-baseline', 'benchmark-basket', 'weekly-report', 'go-live-conditions']],
   [/^ANTHROPIC_/, []],
 ];
 /** The environment of one check's command: everything but the keys it has no use for. */

@@ -344,9 +344,10 @@ not the way back: only a restore done by hand, as below, shows that Pentad can b
    - `node scripts/restore_export.mjs sql production /tmp/pentad.sql` tries it again and writes it as SQL, with
      "Stop all trading" as its last row: an export from before you stopped trading would otherwise bring trading back. The file holds
      everything the database holds: keep it out of the repository, and delete it when you are done (`rm /tmp/pentad.sql`).
-   - `cd services/worker`, then `npx wrangler d1 create pentad-restore`. It has to be new: if that name is taken, use another.
-   - `npx wrangler d1 execute pentad-restore --remote --file /tmp/pentad.sql`. It asks once; answer yes. It must end without an error.
-   - Compare one figure: `npx wrangler d1 execute pentad-restore --remote --command "SELECT COUNT(*) FROM runs"`, and the same with
+   - `cd services/worker`, then `npx wrangler d1 create pentad-restore-prod`; when you practise with preview, `pentad-restore-preview` here and
+     below, so that the two can't be mixed up. It has to be new: if that name is taken, use another.
+   - `npx wrangler d1 execute pentad-restore-prod --remote --file /tmp/pentad.sql`. It asks once; answer yes. It must end without an error.
+   - Compare one figure: `npx wrangler d1 execute pentad-restore-prod --remote --command "SELECT COUNT(*) FROM runs"`, and the same with
      the live database's name, `pentad-prod` or `pentad-preview`. The live one may have the runs since 03:20 more.
    - After practising, write in `PROGRESS.md` the day, the export's time and that the counts agreed, and no figure (this repository
      is public). Delete the practice database and the token in the dashboard yourself.
@@ -358,9 +359,11 @@ not the way back: only a restore done by hand, as below, shows that Pentad can b
    The same goes for D1's own Time Travel. Never lower it, and never delete the object;
    if it is gone, see "The passkey state is gone" below.
 5. Point production at the restored database only on the Owner's word (it replaces data).
-6. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
+6. In Pentad, at once: Notifications, "Devices": remove each one that is not yours or that was removed before. A device
+   that was removed after the export was made, a stolen phone perhaps, is back in it and gets the notices.
+7. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
    all the time, and so do the stops at Alpaca.
-7. Reconcile with Alpaca, then switch off, which needs the new passkey.
+8. Reconcile with Alpaca, then switch off, which needs the new passkey.
 
 ## The passkey state is gone
 

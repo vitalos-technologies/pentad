@@ -198,6 +198,13 @@ test('SPY\u2019s own dividend brings its whole history again; on a closed day it
   expect((await evening('2026-12-30', { closed: ['2026-12-30'] })).names).not.toContain('comparison prices');
 });
 
+test('SPY\u2019s own listed change brings its history again too, when no price of the last days shows it', async () => {
+  await evening('2026-12-28');
+  const listed: Over = { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { cash_dividends: [{ symbol: 'SPY', ex_date: '2026-12-29', process_date: '2027-01-14' }] }, next_page_token: null }) };
+  await evening('2026-12-29', { over: listed, price: (s, d) => (s === 'SPY' && d < '2026-12-01' ? 99 : 100) });
+  expect(await closes('SPY', '2026-11-30', '2026-11-30')).toEqual(['2026-11-30 99']);
+});
+
 test('a split: the past closes differ, so the whole history is fetched and old and new prices never stand side by side', async () => {
   await evening('2026-12-28');
   const split: World = { price: s => (s === 'AAA' ? 50 : 100) };

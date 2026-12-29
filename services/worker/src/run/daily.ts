@@ -153,7 +153,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   async function body(): Promise<'complete' | 'degraded' | 'failed'> {
     // A run that died so badly that it could not say so: the next one says it, so that no evening ends in silence.
     await steps.do('earlier runs', async () => {
-      const { results } = await db.prepare(`SELECT DISTINCT run_id AS id FROM run_events e WHERE run_id >= ?1 AND run_id < ?2 AND NOT EXISTS (SELECT 1 FROM run_events x WHERE x.run_id = e.run_id AND x.status <> 'running')`).bind(runIdOf(accountId, ''), runId).all<{ id: string }>();
+      const { results } = await db.prepare(`SELECT run_id AS id FROM v_run_status WHERE run_id >= ?1 AND run_id < ?2 AND status = 'running'`).bind(runIdOf(accountId, ''), runId).all<{ id: string }>();
       for (const { id } of results) await end(db, accountId, id, 'failed', 'never came to its end', 'It never came to its end.', at());
       await tellIfNoRun(db, dayBefore(londonDate), at());
     });
