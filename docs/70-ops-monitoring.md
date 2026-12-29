@@ -39,7 +39,8 @@ notices the day when nothing runs there. It reads production's `/api/health` and
 - two evenings in a row had no run that ended with a result;
 - the comparison with the broker is bad, or there was no export for 36 hours;
 - a provider or the AI budget is still bad a day after it turned bad, which is its third evening;
-- the deploy token ends within thirty days.
+- the deploy token ends within thirty days;
+- the look itself could not be made three times in a row, for example because that token is gone.
 
 The issue is public, so it always says the same: open Pentad and look at Agents. There is one at a time, and at most one a day. While a
 deploy is on its way it is not asked; the next hour does it. What to do: `docs/80-runbook.md`, "Pentad asks you to look at Agents".

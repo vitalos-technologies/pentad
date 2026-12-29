@@ -6,8 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { busy, github } from './cloudflare/live.mjs';
-import { client, run } from './cloudflare/lib.mjs';
+import { LOOK, busy, github } from './cloudflare/live.mjs';
+import { Stop, client, run } from './cloudflare/lib.mjs';
 import { dayBefore, lastDue } from './gate_unattended.mjs';
 import { healthOf, untilWell } from './gate_health.mjs';
 
@@ -34,14 +34,31 @@ export function needs(body, now) {
 /** The deploy token ends within thirty days. Without an end it never does. */
 export const endsSoon = (token, now) => Boolean(token?.expires_on) && Date.parse(token.expires_on) - now < 30 * DAY;
 
+/** Whether the last two looks that ended were red as well. One bad hour at Cloudflare or GitHub is nobody's matter; a token that is gone is. */
+export const redBefore = runs => { const last = runs.filter(r => ['success', 'failure'].includes(r.conclusion)).slice(0, 2); return last.length === 2 && last.every(r => r.conclusion === 'failure'); };
+
+/** The answer for the workflow, with what the log says. `ask` finds out what needs the Owner; when it cannot, `before` gives the runs before this one, the newest first. Only a Stop is written for this log; another error's words stay out. */
+export async function answer(ask, before) {
+  try {
+    const { owner, said } = await ask();
+    return { owner, said, failed: false };
+  } catch (e) {
+    const owner = redBefore(await before());
+    return { owner, said: [...(e instanceof Stop ? [e.message] : []), `it could not be found out whether something needs the Owner${owner ? ', for the third time: that needs the Owner' : ''}`], failed: true };
+  }
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
-  const say = owner => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\n`); };
-  // A deploy asks the same with the same pass, and may have the app in between two versions.
-  if (await busy(github())) { console.log('a deploy is on its way: the next hour looks'); say(false); return; }
-  const { body } = await untilWell(await healthOf('production'), () => []);
-  const token = await client().request('GET', 'tokens/verify').catch(() => null);
-  const now = Date.now(), owner = needs(body?.secrets ? body : null, now).length > 0 || endsSoon(token, now);
-  if (!token) console.log('not looked at, the token may not read it: when the deploy token ends');
-  console.log(owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner');
-  say(owner);
+  const gh = github();
+  const { owner, said, failed } = await answer(async () => {
+    // A deploy asks the same with the same pass, and may have the app in between two versions.
+    if (await busy(gh)) return { owner: false, said: ['a deploy is on its way: the next hour looks'] };
+    const { body } = await untilWell(await healthOf('production'), () => []);
+    const token = await client().request('GET', 'tokens/verify').catch(() => null);
+    const now = Date.now(), owner = needs(body?.secrets ? body : null, now).length > 0 || endsSoon(token, now);
+    return { owner, said: [...(token ? [] : ['not looked at, the token may not read it: when the deploy token ends']), owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner'] };
+  }, async () => (await gh(`workflows/${LOOK}/runs?branch=main&status=completed&per_page=20`)).workflow_runs);
+  for (const line of said) console.log(line);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\n`);
+  if (failed) throw new Stop('What to do: docs/80-runbook.md, "Pentad asks you to look at Agents"');
 });
