@@ -42,7 +42,7 @@ block the list.
 - [x] SEC-013 Logs, reports, Pulse files and GitHub issues never contain secret values (`docs/85-security.md`) | run 52460742880
 - [x] TST-001 No test calls a real provider, the real model or the real broker (`docs/95-testing-strategy.md`) | run 52460742880
 - [x] TST-002 Tests do not depend on the clock, the time zone, the order of tests or the network (`docs/95-testing-strategy.md`) | run 52460742880
-- [ ] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`)
+- [x] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`) | run 52604518809
 - [ ] TST-007 A bug fix comes with a test that fails without the fix (`docs/95-testing-strategy.md`)
 - [x] TST-008 Coverage is reported for `packages/core` and must stay at or above 95% of lines (`docs/95-testing-strategy.md`) | run 52461431843
 
@@ -97,7 +97,7 @@ block the list.
 - [x] ENG-021 The sentence shown to the Owner is built by code from the numbers ("12% above the 200-day average, which has risen... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-022 A name with no signal is never eligible for a Buy and shows "Not enough history" (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-023 A price bar is used only when its session date is the run's session (`docs/30-engine-spec.md`) | run 52571945063
-- [ ] ENG-024 Coins use completed UTC days for the 200-day average and its trend (`docs/30-engine-spec.md`)
+- [x] ENG-024 Coins use completed UTC days for the 200-day average and its trend (`docs/30-engine-spec.md`) | run 52604518809
 - [x] ENG-080 `replay` runs the code-only rules (Technicals, sizing, risk gate, stops, a fill model) day by day over stored histo... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-081 A test plants a future-dated row and proves the replay does not read it (`docs/30-engine-spec.md`) | run 52571945063
 
@@ -141,8 +141,8 @@ block the list.
 
 - [x] AGT-024 The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is... (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-044 The manager's sheet is built only from signals, sentences written by code and code-built numbers (`docs/31-agents.md`) | run 52606569586
-- [ ] DBS-005 Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events (`docs/46-database.md`)
-- [ ] DBS-006 A journal table gains columns only by a new migration that adds nullable columns (`docs/46-database.md`)
+- [x] DBS-005 Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events (`docs/46-database.md`) | run 52595194073
+- [x] DBS-006 A journal table gains columns only by a new migration that adds nullable columns (`docs/46-database.md`) | run 52595194073
 - [x] ENG-040 Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and co... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-041 The manager's shortlist is every open position, every pinned name and the top `MANAGER_SHORTLIST` (default 12) elig... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-042 Chase guard (the Owner (`docs/30-engine-spec.md`) | run 52606569586
@@ -161,11 +161,11 @@ block the list.
 - [x] JRN-001 Journal tables reject UPDATE and DELETE through database triggers (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [ ] JRN-002 Every journal row stores the versions that produced it, or points at the run that does (`docs/34-journal-and-scorecard.md`)
 - [x] JRN-003 After each run a manifest of the day's journal rows (table, id, row hash) is written to R2 with a hash that chains... (`docs/34-journal-and-scorecard.md`) | run 52571945063
-- [ ] JRN-004 A correction is a new row that points at the row it corrects (`docs/34-journal-and-scorecard.md`)
+- [x] JRN-004 A correction is a new row that points at the row it corrects (`docs/34-journal-and-scorecard.md`) | run 52595194073
 - [x] RSK-001 The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-002 A proposal is created as `awaiting_approval` only if all five pass (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-004 The block reason shown to the Owner is built by code from the numbers ("This purchase would exceed the limit by 2 p... (`docs/33-risk-gate.md`) | run 52571945063
-- [ ] RSK-010 Pre-checks are a second pure function with its own tests, and their outcome is stored for every proposed action (`docs/33-risk-gate.md`)
+- [x] RSK-010 Pre-checks are a second pure function with its own tests, and their outcome is stored for every proposed action (`docs/33-risk-gate.md`) | run 52595194073
 - [x] RSK-040 The limits in force are stored with every risk review, so a past decision can always be explained with the limits o... (`docs/33-risk-gate.md`) | run 52571945063
 - [x] SCR-001 An equity snapshot is taken after every US close and after every fill (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [x] SCR-010 Grading is a pure function in `packages/core/grading` with tests that reproduce the mockup's three rows (Open (`docs/34-journal-and-scorecard.md`) | run 52571945063
@@ -199,7 +199,7 @@ block the list.
 - [x] BRK-021 A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`),... (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-022 Cancel asks the broker, then confirms the final state by reading the order (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-023 The Order status timeline is built from journal events (`docs/45-broker-spec.md`) | run 52571945063
-- [ ] BRK-024 The round runs every minute while an order is open (a sale that waits for the opening counts), something is held or... (`docs/45-broker-spec.md`)
+- [x] BRK-024 The round runs every minute while an order is open (a sale that waits for the opening counts), something is held or... (`docs/45-broker-spec.md`) | run 52604518809
 - [x] BRK-030 After every change to an order and every 15 minutes in market hours, positions, cash and open orders at the broker... (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-031 A difference that the journal cannot explain within two polls raises an alert and turns on the kill switch (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-032 Something done in Alpaca's own app (a manual trade, a deposit) is recorded as an external event, shown in Order his... (`docs/45-broker-spec.md`) | run 52571945063
@@ -211,10 +211,10 @@ block the list.
 - [ ] JRN-005 Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what... (`docs/34-journal-and-scorecard.md`)
 - [x] RSK-003 The gate runs again when the Owner approves and again when he confirms, on fresh prices and positions (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-020 Turning the switch on (`docs/33-risk-gate.md`) | run 52571945063
-- [ ] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`)
+- [x] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`) | run 52604518809
 - [x] RSK-022 The switch turns itself on when (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-023 Only the Owner can turn the switch off, from the Agents screen and with a passkey proof made for the stop it ends (... (`docs/33-risk-gate.md`) | run 52571945063
-- [ ] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`)
+- [x] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`) | run 52604518809
 - [x] RSK-030 Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute... (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-031 Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-032 A stop is never moved down (`docs/33-risk-gate.md`) | run 52571945063
@@ -258,10 +258,10 @@ block the list.
 - [x] CMP-003 While trading is paper, every screen shows the Paper mode pill and every order surface says "Alpaca paper" and "No... (`docs/90-compliance.md`) | run 52619008044
 - [x] CMP-004 Sample data is always labelled "Sample data" and can never be mixed with real data on one screen (`docs/90-compliance.md`) | run 52619008044
 - [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
-- [ ] SCR-002 "Since start" is (value now / starting value - 1), without what was paid in or out (below) (`docs/34-journal-and-scorecard.md`)
-- [ ] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`)
+- [x] SCR-002 "Since start" is (value now / starting value - 1), without what was paid in or out (below) (`docs/34-journal-and-scorecard.md`) | run 52591434505
+- [x] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`) | run 52591434505
 - [ ] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`)
-- [ ] SCR-013 The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final... (`docs/34-journal-and-scorecard.md`)
+- [x] SCR-013 The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final... (`docs/34-journal-and-scorecard.md`) | run 52591434505
 - [ ] SCR-014 Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can s... (`docs/34-journal-and-scorecard.md`)
 - [x] TST-006 Each screen has a test per state (loading, empty, error, offline) and a test that its "Sample data" label shows onl... (`docs/95-testing-strategy.md`) | run 52603579828
 
@@ -303,9 +303,9 @@ block the list.
 - [x] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
-- [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size, Actions minutes) is part of... (`docs/60-capacity-and-budgets.md`)
+- [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report... (`docs/60-capacity-and-budgets.md`)
 - [x] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`) | run 52618288819
-- [ ] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`)
+- [x] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`) | run 52616686667
 - [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
 - [ ] SEC-012 A key-rotation walk-through for every secret is in the runbook and was performed once in preview (`docs/85-security.md`)
 
@@ -313,10 +313,10 @@ block the list.
 
 - [ ] EVL-001 The trial starts on a recorded date with the Alpaca paper account reset to a recorded starting cash (`docs/55-evaluation-protocol.md`)
 - [ ] EVL-002 During the trial every order needs the Owner's approval (`docs/55-evaluation-protocol.md`)
-- [ ] EVL-003 A change to a rule, prompt, model or limit during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`)
-- [ ] EVL-004 The comparison with buy and hold charges Pentad's trades a cost of 5 basis points a side for shares and 25 for coin... (`docs/55-evaluation-protocol.md`)
+- [x] EVL-003 A change to a rule, prompt, model or limit during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`) | run 52591434505
+- [x] EVL-004 The comparison with buy and hold charges Pentad's trades a cost of 5 basis points a side for shares and 25 for coin... (`docs/55-evaluation-protocol.md`) | run 52591434505
 - [ ] EVL-005 Grades are reviewed at 7, 14 and 30 days after each call in the weekly report, beside the 5-day final grade (`docs/55-evaluation-protocol.md`)
-- [ ] EVL-010 `gates/phase-9.yaml` holds these thresholds and the weekly report prints each condition's state against them (`docs/55-evaluation-protocol.md`)
+- [x] EVL-010 `gates/phase-9.yaml` holds these thresholds and the weekly report prints each condition's state against them (`docs/55-evaluation-protocol.md`) | run 52591434505
 - [ ] OPS-021 From the start of the paper trial, a change to rules, prompts, models or limits is labelled `trial-change`, needs t... (`docs/70-ops-monitoring.md`)
 
 ## Phase 10: Live gate (6)

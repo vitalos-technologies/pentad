@@ -20,7 +20,7 @@ import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
 import { logError, nameOf } from '../log.ts';
-import { rulesHash, settingsOf } from './settings.ts';
+import { rulesHash, settingsOf } from './trial-settings.ts';
 
 /** What the run needs of a Workflow: a step's result is kept, so a later failure never repeats it. */
 export interface Steps {

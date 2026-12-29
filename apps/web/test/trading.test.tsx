@@ -644,6 +644,14 @@ test('Order history: search, filters, days, taps and the export', async () => {
   expect(href(/Export activity/)).toBe('/api/orders/export.csv');
 });
 
+test('Order history: an order in any state is under All and under one other filter', async () => {
+  const all = demo.demoOrders('paper'), one = all.orders[0]!;
+  const under = { checking: 'Pending', queued: 'Pending', cancelling: 'Pending', partly_filled: 'Pending', filled: 'Filled', cancelled: 'Cancelled', expired: 'Cancelled', rejected: 'Cancelled' } as const satisfies Record<Orders['orders'][number]['status'], string>;
+  open('/orders', { '/api/orders': { ...all, orders: Object.keys(under).map(status => ({ ...one, id: status, status: status as keyof typeof under })) } satisfies Orders });
+  await vi.waitFor(() => expect(document.querySelectorAll('.ord')).toHaveLength(8));
+  for (const chip of ['Pending', 'Filled', 'Cancelled'] as const) { tap(chip); expect(document.querySelectorAll('.ord'), chip).toHaveLength(Object.values(under).filter(u => u === chip).length); }
+});
+
 test('Order history opened from a position shows that name, and an order from Alpaca\'s own app says so', async () => {
   const all = demo.demoOrders('paper');
   open('/orders?q=MERI', { '/api/orders': { ...all, orders: all.orders.map(o => ({ ...o, outside: true })) } satisfies Orders });

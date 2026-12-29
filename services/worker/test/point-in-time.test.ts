@@ -91,7 +91,7 @@ test("CoinGecko's credit of a moment knows nothing of figures that came later", 
 });
 
 /** These take a universe version or a day, which says as well what was known. */
-const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'tradingTerms', 'hadUniverse', 'countOf', 'busiestDays'];
+const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'tradingTerms', 'hadUniverse', 'countOf', 'busiestDays', 'callsBetween'];
 /** These answer with a screen as it was at a moment: notices.test.ts. */
 const SCREENS = ['readNews', 'readCalendar', 'setReminder', 'tellReminders'];
 /** These want the newest on purpose. Nothing that feeds a fact sheet, a check, a proposal, a grade, the line or the replay may be here. */
