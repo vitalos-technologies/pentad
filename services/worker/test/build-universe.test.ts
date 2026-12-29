@@ -257,7 +257,7 @@ test('exactly the list that was read comes into force, whatever a later build wo
   const done = await enter(name, '2026-12-31');
   expect(done).toMatchObject({ outcome: 'saved', members: 6 });
   expect((await rows()).map(r => [r.symbol, r.valid_from])).toEqual(['MSFT', 'JPM', 'AAPL', 'TSM', 'ETH/USD', 'BTC/USD'].map(s => [s, '2026-12-31']));
-  expect(await enter(name, '2026-12-31')).toEqual(done);
+  expect(await enter(name, '2026-12-31')).toEqual({ ...done, added: 0 });
   expect(await rows()).toHaveLength(6);
   expect(await enter(other)).toEqual({ outcome: 'refused', reason: 'another list has come into force since: build again and read it' });
 });
