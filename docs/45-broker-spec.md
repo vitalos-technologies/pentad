@@ -73,4 +73,4 @@ Listed in `docs/40-data-spec.md` section 9: queuing of Day orders sent after the
 quantities; minimum order value; how the paper engine fills limit orders; rate limits on the trading API.
 
 - **BRK-051** · P10 · The live-readiness report covers, from Alpaca's rules at that time, what applies to the Owner's live account type and size: day-trade limits (a buy stopped out the same day is a day trade), settlement of sale proceeds, fees, and whether Alpaca opens a live account for a UK resident.
-- **BRK-050** · P5 · A Phase 5 probe script exercises each case in the table in section 2 against the paper account, records what Alpaca did in `docs/reports/broker-probe.md`, and the spec is corrected where Alpaca differs.
+- **BRK-050** · P5 · A Phase 5 probe script exercises each case in the table in section 2 against the paper account, records what Alpaca did in `docs/reports/broker-probe.md`, and the spec is corrected where Alpaca differs. One question for it: is a coin's stop-limit refused when the quantity at its limit price is worth less than $10? A holding of $10 to about $11 then cannot have its stop.

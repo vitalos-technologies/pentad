@@ -75,7 +75,8 @@ export function applyDecisions(decisions: readonly ManagerDecision[], shortlist:
         call.forward = true;
       }
     } else if (d.action === 'sell') {
-      call.forward = name.held; // on a name that is not held, a view only
+      call.forward = name.held;
+      if (!name.held) call.note = 'not held: nothing to sell'; // a view only
     } else if ((d.action as string) !== 'hold') { // the schema should have caught it; this is the last look
       reject('not a buy, hold or sell');
       continue;

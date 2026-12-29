@@ -68,6 +68,26 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
 in front of it, and on `demo` data nothing runs.
 
+## Check that the journal adds up
+
+`node scripts/verify_journal.mjs preview` (or `production`), with the Cloudflare token in the environment. It works every manifest
+and every journal row out again and says on which day and in which table something does not fit. Phase 4's
+gate runs it. If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
+the Cloudflare account: restore a copy from before that day beside the live one, and compare that table.
+
+It prints the last ten seals: each one's day and the first twelve characters of its hash. The evening's message to the Owner names
+the seal of the evening before in the same way. Compare the messages on the phone with the list: where one day differs, the chain was
+made again. The copy that counts is the notification on the phone itself: the list in the app comes from the same database. A
+message covers everything up to its seal, so the newest evening is covered by the next one's message.
+
+What the script cannot see by itself: rows newer than the last manifest, and somebody who changes the database and every later file
+in R2 together. The second is what the messages are for.
+
+"A manifest is in R2 and not on record" means that its record was taken out of the database, or that a run died just before it
+wrote the record. The next evening puts it back when all its rows still fit, and the note of its step `journal` says so. If it stays, rows of that evening were changed. After
+an older copy of the database was put back, the manifests made since are in R2 only: when the loss is understood and written down,
+move their files from `journal/` to `journal-before-restore/`, or no evening is sealed any more.
+
 ## The daily run did not happen
 
 1. `GET /api/health` and the Daily run screen: which step stopped, and why.

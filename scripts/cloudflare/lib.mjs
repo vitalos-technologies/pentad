@@ -45,7 +45,7 @@ export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLA
   const missing = [tokenName, 'CLOUDFLARE_ACCOUNT_ID'].filter(n => !env[n]);
   if (missing.length) throw new Stop(`waiting: ${missing.join(' and ')} not set (KICKOFF.md section 1)`);
   hide(env[tokenName], env.CLOUDFLARE_ACCOUNT_ID);
-  const request = async (method, p, body) => {
+  const whole = async (method, p, body) => {
     const what = `${method} ${p.split('?')[0].replace(/[0-9a-f-]{32,36}/g, '<id>')}`;
     const res = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/${p}`, {
       method,
@@ -60,8 +60,9 @@ export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLA
       err.status = res.status;
       throw err;
     }
-    return answer.result;
+    return answer;
   };
+  const request = async (method, p, body) => (await whole(method, p, body)).result;
   /** Every row of a list. Some lists ignore paging and some cap it, so it reads until a page brings nothing new. */
   const list = async p => {
     const rows = new Map();
@@ -71,7 +72,27 @@ export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLA
       if (rows.size === before) return [...rows.values()];
     }
   };
-  return { request, list };
+  /** A file from R2 as text, or null when it is not there. */
+  const object = async (bucket, key) => {
+    const res = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/r2/buckets/${bucket}/objects/${key}`, { headers: { authorization: `Bearer ${env[tokenName]}`, 'user-agent': UA } }).catch(() => { throw new Error('Cloudflare could not be reached for a file in R2: no answer'); });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Cloudflare refused a file in R2: HTTP ${res.status}`);
+    return res.text();
+  };
+  /** Every key in R2 that begins so. */
+  const objects = async (bucket, prefix) => {
+    const keys = [];
+    for (let cursor = ''; ;) {
+      const p = `r2/buckets/${bucket}/objects?per_page=1000&prefix=${encodeURIComponent(prefix)}${cursor && `&cursor=${encodeURIComponent(cursor)}`}`;
+      const { result, result_info: info } = await whole('GET', p);
+      if (!Array.isArray(result)) throw new Error('Cloudflare gave no list of the files in R2');
+      keys.push(...result.map(o => o.key));
+      if (!info?.is_truncated) return keys;
+      if (!info.cursor || info.cursor === cursor) throw new Error('Cloudflare gave only a part of the list of files in R2');
+      cursor = info.cursor;
+    }
+  };
+  return { request, list, object, objects };
 }
 
 /** The Worker's address. Hidden, because the workers.dev name belongs to the account and not to this project. */

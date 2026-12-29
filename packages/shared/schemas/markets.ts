@@ -4,6 +4,8 @@ import { Call, ChartRange, bps, decimal, envelope, named, time } from './common.
 
 const symbol = z.string().regex(/^[A-Z0-9][A-Z0-9./-]{0,14}$/);
 const quote = { price: decimal, change_bps: bps };
+/** One name's last close and the day it is of. Null: not known, for example before its prices were collected. */
+const lastClose = { price: decimal.nullable(), change_bps: bps.nullable(), priced_on: z.iso.date().nullable() };
 
 /** One check's verdict in words, written by code from the stored verdict. */
 export const Verdict = z.strictObject({
@@ -20,7 +22,7 @@ export const Verdict = z.strictObject({
 export type Verdict = z.infer<typeof Verdict>;
 
 export const Asset = z.strictObject({
-  ...envelope, ...named, name: z.string(), ...quote,
+  ...envelope, ...named, name: z.string(), ...lastClose,
   pinned: z.boolean(),
   /** The manager's latest call, or null before there is one. */
   call: Call.nullable(),
@@ -36,12 +38,12 @@ export type Asset = z.infer<typeof Asset>;
 export const Bar = z.strictObject({ at: time, open: decimal, high: decimal, low: decimal, close: decimal, volume: z.number().min(0) });
 export type Bar = z.infer<typeof Bar>;
 export const Bars = z.strictObject({
-  ...envelope, ...named, name: z.string(), ...quote,
+  ...envelope, ...named, name: z.string(), ...lastClose,
   range: ChartRange,
   /** Oldest first. */
   bars: z.array(Bar), average: z.array(decimal.nullable()),
   /** The Technicals check. Null when there are not yet 200 closes. */
-  trend: z.strictObject({ pass: z.boolean(), above_bps: bps, rising_weeks: z.int().min(0) }).nullable(),
+  trend: z.strictObject({ result: z.enum(['pass', 'mixed', 'fail']), above_bps: bps, rising_weeks: z.int().min(0) }).nullable(),
 });
 export type Bars = z.infer<typeof Bars>;
 

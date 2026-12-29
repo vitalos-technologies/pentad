@@ -21,7 +21,7 @@ test('a gate check that does not ask Cloudflare is not given its keys', () => {
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
 test('the gate files still name the checks that need the keys exactly so', () => {
-  for (const [phase, names] of [[0, ['health', 'access']], [1, ['universe', 'history', 'collect']]]) {
+  for (const [phase, names] of [[0, ['health', 'access']], [1, ['universe', 'history', 'collect']], [4, ['journal-verify']]]) {
     const runs = JSON.parse(fs.readFileSync(path.join(root, `gates/phase-${phase}.yaml`), 'utf8').replace(/^#.*$/gm, '')).checks.map(c => c.run);
     for (const n of names) assert.ok(runs.includes(`pnpm run gate:${n}`), n);
   }

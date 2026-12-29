@@ -23,7 +23,7 @@ test('what each decision may become (ENG-051, 053, 054)', () => {
     ['buy, already held', true, false, 'buy', false, 'already held', true],
     ['buy, held but wrongly marked eligible', true, true, 'buy', false, 'already held', true],
     ['sell, held', true, false, 'sell', true, null, false],
-    ['sell, not held: a view', false, true, 'sell', false, null, false],
+    ['sell, not held: a view', false, true, 'sell', false, 'not held: nothing to sell', false],
     ['hold, held', true, false, 'hold', false, null, false],
     ['hold, not held: a view', false, false, 'hold', false, null, false],
   ];
