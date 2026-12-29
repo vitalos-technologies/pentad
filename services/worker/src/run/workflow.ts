@@ -122,7 +122,8 @@ export class Replay extends WorkflowEntrypoint<Env> {
 /** Every day, on sample data too: the Owner's pins, passkeys and settings are real either way. */
 export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
-    const { londonDate } = event.payload, inStep = doIn(step), id = `export-${londonDate}`;
+    // By the timer `export-<day>`. One started by hand after it failed has an id of its own, so that its result counts too.
+    const { londonDate } = event.payload, inStep = doIn(step), id = event.instanceId;
     const startedAt = await inStep('start', () => Promise.resolve(new Date().toISOString()));
     const write = (ok: boolean, items: number, note: string): Promise<void> =>
       recordJob(this.env.DB, { id, runId: id, step: 'export', startedAt, finishedAt: new Date().toISOString(), ok, items, dropped: 0, costMicroUsd: 0, note });

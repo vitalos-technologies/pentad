@@ -144,6 +144,20 @@ commit until it is explained.
    7. Check the data as in step 8 there.
 4. The look must be green after it. Then the issue is closed.
 
+## Pentad asks you to look at Agents
+
+The issue "Needs you: open Pentad and look at Agents" is public, so it does not say what it is about.
+
+1. Open Pentad on your phone, Agents. The line "Not normal" names it. The sections of this page say what to do: "The daily run did not
+   happen", "An order looks wrong" for the comparison with Alpaca, "A provider is down or changed".
+2. "The daily copy of the database": Cloudflare, Workers & Pages, Workflows, `pentad-export-database`. Open the newest run: the step that
+   failed says why. Start it again by hand with the parameter `{"londonDate": "<today>"}`. The copies before it stay.
+3. The app does not open, or says that a setting is missing: GitHub, Actions, **ci**, Run workflow, branch `main`. If it ends red, its
+   log names what is missing ("Give Pentad a new key").
+4. Agents shows nothing: then the deploy token ends within thirty days. Cloudflare, Manage account, Account API tokens shows the day. Make a new one
+   (`KICKOFF.md`, step 9), save it as `CLOUDFLARE_API_TOKEN` in the `pentad` environment, and delete the old one.
+5. Close the issue. If it is still so a day later, a new one comes.
+
 ## Check that the journal adds up
 
 `node scripts/verify_journal.mjs preview` (or `production`), with the Cloudflare token in the environment. It works every manifest
@@ -361,12 +375,19 @@ Nothing else in the bucket is locked.
 1. It is an Owner decision. Write the ADR, change `config/trading.json`, label the pull request `trial-change`.
 2. During the paper trial this starts a new segment.
 
-## Monthly chores (first Saturday)
+## Monthly chores
 
-- Read the universe rebuild's diff; more than 20% change waits for the Owner.
-- Check that the model ids in `.env.example` are still offered and their prices in `config/ai-prices.json` still hold.
-- Check key ages, dependency updates, the next year's central-bank dates in `config/economic-events.json` (December).
-- Read the weekly reports' spend lines against `docs/60-capacity-and-budgets.md`.
+The weekly care report names them on the first Monday of the month. The Planner hands them out; the Owner hears of one only when the last
+column says so, by a needs-you issue that names no figure and no finding.
+
+| Chore | How | Needs the Owner when |
+| --- | --- | --- |
+| The universe rebuild of the first Saturday | read the notice and the difference it names | more than 20% changed ("Let a rebuild through") |
+| Models | the ids in `.env.example` are still offered, the prices in `config/ai-prices.json` still hold | a price rose so far that the day's limit is not enough |
+| Key age | the deploy token is watched every hour. The other keys: GitHub, Settings, Environments, `pentad` shows when each was last changed | a key is a year old ("Give Pentad a new key") |
+| Dependencies | `pnpm outdated -r`, one small pull request; a hole is told to the Planner and never written here | never |
+| Central-bank dates | in December, next year's from the Federal Reserve's published calendar into `config/economic-events.json`; the report says when they are missing | never |
+| Spending | the weekly reports' lines against `docs/60-capacity-and-budgets.md` | a trigger there has fired |
 
 ## Where things are
 
