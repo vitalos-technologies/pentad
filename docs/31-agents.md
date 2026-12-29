@@ -73,7 +73,9 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
   nothing leaves the Worker, those two are used as well.
 - **What our code works out from Alpaca's prices counts as Alpaca's.** The manager's sheet rests on it: Technicals,
   eligibility, the portfolio's value and the weights. Until Alpaca is confirmed, a live run does not ask the manager; held
-  names hold, and nothing is bought or sold on its word.
+  names hold, and nothing is bought or sold on its word. This is the strict reading, kept until Alpaca answers in writing:
+  NYSE's agreement counts "all information that derives from any such information" as market data, and the Owner is asking
+  whether it applies to Alpaca's free plan and to a processor that works only for him.
 - **Finnhub is on neither list.** It allows personal use only and forbids passing its data to a third party without written
   approval. Until the Owner has that, a sheet holds no earnings dates or surprises, no recommendation counts, no backup
   news, no market value of a company and no company name taken from its profile (the ticker stands in).

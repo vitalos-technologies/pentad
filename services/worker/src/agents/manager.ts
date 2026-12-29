@@ -104,7 +104,9 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, 
     answer, items: answer?.decisions.length ?? 0, dropped: answer?.refused.length ?? 0, costMicroUsd, note,
   });
   // Technicals, eligibility, the portfolio's value and every weight are worked out from Alpaca's prices. Without them there is
-  // nothing to decide on, so while Alpaca is not confirmed for the model the manager is not asked at all.
+  // nothing to decide on, so while Alpaca is not confirmed for the model the manager is not asked at all. Read strictly on
+  // purpose: NYSE's agreement counts "all information that derives from any such information" as market data. Whether it
+  // applies to Alpaca's free plan, and to a processor that works only for the Owner, is what the Owner is asking Alpaca.
   if (!mayGoToTheModel(env.DATA_SOURCE).has('alpaca')) return result(null, 0, "the manager was not asked: its sheet rests on Alpaca's prices, and those are not confirmed for the model");
   // The first whole answer stands: a second go neither asks nor pays again.
   const kept = await env.RAW.get(`${folder}/answer.json`);
