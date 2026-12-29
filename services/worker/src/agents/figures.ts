@@ -219,7 +219,7 @@ const sided = (d: Direction): boolean => d === 'up' || d === 'down';
  *   figure in the same clause ("rose 31% to $1.24 billion"), or from its own field on the sheet.
  * - an amount below zero has its minus sign, or "negative" or "loss of" right before it.
  * - a figure the item itself takes from the news is still said to come from there.
- * - with `newsNeedsSource`, a figure that only the news has is said to come from there.
+ * - with `newsNeedsSource`, a count of headlines is said to come from the news. (A headline's own figure is not passed in at all.)
  */
 export function unsupported(claims: readonly Figure[], sources: readonly Source[], newsNeedsSource: boolean): Figure[] {
   const known = new Set(sources.filter(s => !s.isNews).flatMap(s => [...s.subject]));
