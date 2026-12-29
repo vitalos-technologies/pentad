@@ -8,7 +8,7 @@ import { Icon } from '../components/icon.tsx';
 import { Chevron, Chips, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
-import { positionPath } from '../routes.ts';
+import { apiPath, orderPath, positionPath } from '../routes.ts';
 import { isPart, orderQty, orderState, TYPES, what } from '../words.ts';
 
 const STATES = { All: null, Pending: ['checking', 'queued', 'cancelling', 'partly_filled'], Filled: ['filled'], Cancelled: ['cancelled', 'expired', 'rejected'] } as const satisfies Record<string, readonly Order['status'][] | null>;
@@ -17,7 +17,7 @@ const SIDES = { 'Buys and sells': null, Buys: 'buy', Sells: 'sell' } as const;
 const DATES = { 'Any date': null, '7 days': 7, '30 days': 30 } as const;
 
 /** A filled buy of a name still held opens its position; every other order opens its own status (design/navigation.md). */
-const open = (o: Order): string => (o.status === 'filled' && o.side === 'buy' && o.held ? positionPath(o.symbol) : `/orders/${o.id}`);
+const open = (o: Order): string => (o.status === 'filled' && o.side === 'buy' && o.held ? positionPath(o.symbol) : orderPath(o.id));
 
 const Row = ({ o }: { o: Order }) => {
   const [label, look] = orderState(o);
@@ -40,7 +40,7 @@ const Asked = ({ q, asOf, stopped, offline }: { q: Question; asOf: string; stopp
   const [asking, ask] = useState(false);
   const [answered, setAnswered] = useState<OutsideAnswered | null>(null);
   const { change, busy, problem } = useSwitch(useCallback((a: OutsideAnswered) => { setAnswered(a); refresh(); }, []), nothing);
-  const say = (mine: boolean): void => void change(`/api/outside/${q.id}/answer`, { body: { mine } });
+  const say = (mine: boolean): void => void change(apiPath('outside', q.id, '/answer'), { body: { mine } });
   return (
     <section className="card wide question" aria-label="Was this you?">
       <h2>Was this you?</h2>

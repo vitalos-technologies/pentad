@@ -10,6 +10,7 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
 import { account, nameLink, orderState, TYPES, what } from '../words.ts';
+import { apiPath, proposalPath } from '../routes.ts';
 
 type Step = Data['timeline'][number];
 const MARKS: Record<Step['state'], readonly [IconName, string]> = { done: ['circle-check', 'c-mint'], waiting: ['clock', 'c-amber'], todo: ['circle', 'muted'] };
@@ -47,16 +48,16 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Heading right={<span className="muted">UK time</span>}>Order timeline</Heading>
       <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} reason={data.reason} part={o.filled_qty !== '0'} />)}</ol>
       {data.can_cancel && data.limit_price !== null && <p className="plain">{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}.`}</p>}
-      {o.status === 'cancelling' && <p className="plain" role="status">You cancelled this order. Pentad keeps asking Alpaca until it says so. Until then it can still fill.</p>}
+      {o.status === 'cancelling' && <p className="plain" role="status">You cancelled this order. Alpaca has not confirmed it yet, and until then the order can still fill.</p>}
       {data.stop_resting && <p className="note passline"><Icon name="shield-check" size={22} /><b>{`Stop-loss resting at ${price(data.stop_resting)}`}</b></p>}
       {said && <p className={`plain ${said.outcome === 'cancelled' ? '' : 'c-amber'}`} role="alert">{said.message}</p>}
-      {data.unsent_proposal && <><p className="strongline">Alpaca did not get this order.</p><Link className="btn outline block left" to={`/proposals/${data.unsent_proposal}/review`}>Send it again<Chevron /></Link></>}
+      {data.unsent_proposal && <><p className="strongline">Alpaca did not get this order.</p><Link className="btn outline block left" to={proposalPath(data.unsent_proposal, 'review')}>Send it again<Chevron /></Link></>}
       <LinkRow to="/orders" icon="clock" label="Order history" look="wide tallrow" />
       {data.can_cancel && said?.outcome !== 'cancelled' && <Action look="danger" busy={busy} offline={offline} problem={problem} onClick={() => ask(true)}><Icon name="circle-x" size={22} />{`Cancel ${paper}order`}</Action>}
       {asking && (
         <Confirm
           ask={{ title: `Cancel this ${paper}order?`, body: `${what(o)}, ${o.qty} ${o.unit}${data.limit_price === null ? '' : ` at ${price(data.limit_price)}`}.`, yes: 'Cancel order', no: 'Keep order', danger: true }}
-          onNo={close} onYes={() => { close(); void change(`/api/orders/${o.id}/cancel`); }}
+          onNo={close} onYes={() => { close(); void change(apiPath('orders', o.id, '/cancel')); }}
         />
       )}
     </>
@@ -64,7 +65,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const OrderStatus = ({ id }: { id: string }) => (
-  <Screen<Data> id="18-order-status" path={`/api/orders/${id}`} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Order status', look: 'big' }} missing="There is no such order." loading={<Skeleton blocks={[[195, 13], [25, 22], [202, 15], [18, 9], [51, 16, 'wide'], [44, 14]]} />}>
+  <Screen<Data> id="18-order-status" path={apiPath('orders', id)} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Order status', look: 'big' }} missing="There is no such order." loading={<Skeleton blocks={[[195, 13], [25, 22], [202, 15], [18, 9], [51, 16, 'wide'], [44, 14]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

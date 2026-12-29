@@ -7,6 +7,7 @@ import { useAdd, useNewCode } from '../passkey.ts';
 import { showCode, useCode } from '../recovery.ts';
 import { Action, Confirm, Reason } from './action.tsx';
 import { Icon } from './icon.tsx';
+import { apiPath } from '../routes.ts';
 
 /** Read once for every screen (app.tsx). */
 export const PasskeysRead = createContext<Loaded<Data>>({ state: 'loading' });
@@ -147,7 +148,7 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
           )}
         </>
       )}
-      {going && <Confirm ask={remove(going, data.passkeys.length === 1)} onNo={close} onYes={() => { close(); void removing.change(`/api/passkeys/${going.id}`, { method: 'DELETE' }); }} />}
+      {going && <Confirm ask={remove(going, data.passkeys.length === 1)} onNo={close} onYes={() => { close(); void removing.change(apiPath('passkeys', going.id), { method: 'DELETE' }); }} />}
     </div>
   );
 };
