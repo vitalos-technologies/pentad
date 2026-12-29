@@ -396,6 +396,23 @@ test('a day without any run is told by the next run and by the night, once; a ru
   expect((await evening('2026-12-29', {}, { startAt: '2026-12-30T09:00:00Z' })).events).toEqual(['running', 'complete']);
   expect(await said()).toHaveLength(2);
 });
+test('each proposal of the evening is told once: what can be approved, and which limit stopped the other', async () => {
+  const publish = async (r: Run): Promise<typeof fine> => {
+    const make = (key: string, symbol: string, side: string, weight: number | null, status: string, checks: object[]): D1PreparedStatement[] => [
+      DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1, ?2, ?3, 'c', ?4, ?5, ?6, '1', 'limit', '1', ?7, 'paper', 'x')").bind(`${r.runId}:${key}`, r.runId, r.accountId, symbol, side, weight, status),
+      DB.prepare("INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at) VALUES (?1 || ':r', ?1, 'proposed', 5, ?2, '{}', '{}', 'x')").bind(`${r.runId}:${key}`, JSON.stringify(checks))];
+    await DB.batch([...make('1', 'AAA', 'buy', 400, 'awaiting_approval', [{ ok: true }]), ...make('2', 'BTC/USD', 'buy', 450, 'blocked', [{ ok: true }, { ok: false, title: 'Position limit exceeded' }, { ok: false, title: 'Another' }]), ...make('3', 'BBB', 'sell', 400, 'awaiting_approval', [])]);
+    return fine;
+  };
+  // The step that tells is tried twice, as a Workflow does when it was cut off.
+  await evening('2026-12-28', {}, { thinking: [{ name: 'publish', decides: true, work: publish }], wrap: s => ({ ...s, do: async (name, work) => { if (name === 'tell of proposals') await work(); return s.do(name, work); } }) });
+  const id = `daily-acc${account}-2026-12-28`;
+  expect((await DB.prepare("SELECT kind, title, body, symbol, link FROM notifications WHERE account_id = ? AND kind LIKE 'proposal%' ORDER BY rowid").bind(`acc${account}`).all()).results.map(r => Object.values(r))).toEqual([
+    ['proposal_ready', 'Proposal ready', 'Buy AAA · 4% of portfolio', 'AAA', `/proposals/${id}:1/review`],
+    ['proposal_blocked', 'BTC/USD proposal blocked', 'Position limit exceeded', 'BTC/USD', `/proposals/${id}:2/risk`],
+    ['proposal_ready', 'Proposal ready', 'Sell BBB', 'BBB', `/proposals/${id}:3/review`],
+  ]);
+});
 test('an export that cannot start fails aloud, and the missed evening is told all the same', async () => {
   await evening('2026-12-28');
   const broken = { create: async () => { throw new Error('no export'); }, get: async () => { throw new Error('none'); } } as unknown as Workflow<{ londonDate: string }>;
