@@ -138,14 +138,15 @@ test('a calendar with a bad day in it is not complete', async () => {
 test('each kind of change gives its name and the day its price moved, which for a dividend is not the day it is processed', async () => {
   const { client, asked } = using({ 'alpaca.corporate_actions': () => Response.json({ next_page_token: null, corporate_actions: {
     cash_dividends: [{ symbol: 'AAA', ex_date: '2026-12-28', process_date: '2027-01-12' }],
-    reverse_splits: [{ symbol: 'AAA', ex_date: '2026-12-27', process_date: '2026-12-27' }],
+    reverse_splits: [{ symbol: 'AAA', ex_date: '2026-12-27', process_date: '2026-12-27', new_rate: 1, old_rate: 50 }],
     spin_offs: [{ source_symbol: 'AAA', new_symbol: 'NEW', ex_date: '2026-12-26' }, { source_symbol: 'ZZZ', new_symbol: 'AAA', ex_date: '2026-12-26' }],
     name_changes: [{ old_symbol: 'OLD', new_symbol: 'AAA', process_date: '2026-12-25' }],
-    unit_splits: [{ old_symbol: 'AAA', new_symbol: 'X', alternate_symbol: 'Y', effective_date: '2026-12-24' }],
-    forward_splits: [{ symbol: 'AAA' }], something_new: [{ symbol: 'AAA' }],
+    unit_splits: [{ old_symbol: 'AAA', new_symbol: 'X', alternate_symbol: 'Y', effective_date: '2026-12-24', new_rate: 1, old_rate: 1 }], stock_dividends: [{ symbol: 'AAA', ex_date: '2026-12-23', rate: 1.05 }],
+    forward_splits: [{ symbol: 'AAA', ex_date: '2026-12-22' }], something_new: [{ symbol: 'AAA' }],
   } }) });
   const got = await new AlpacaPrices(client).changes(['AAA'], '2026-11-29', '2027-03-29');
-  expect(got.rows.map(r => [r.symbol, r.kind, r.exDate])).toEqual([['AAA', 'cash_dividend', '2026-12-28'], ['AAA', 'reverse_split', '2026-12-27'], ['AAA', 'spin_off', '2026-12-26'], ['AAA', 'name_change', '2026-12-25'], ['AAA', 'unit_split', '2026-12-24']]);
+  expect(got.rows.map(r => [r.symbol, r.kind, r.exDate])).toEqual([['AAA', 'cash_dividend', '2026-12-28'], ['AAA', 'reverse_split', '2026-12-27'], ['AAA', 'spin_off', '2026-12-26'], ['AAA', 'name_change', '2026-12-25'], ['AAA', 'unit_split', '2026-12-24'], ['AAA', 'stock_dividend', '2026-12-23']]);
+  expect(got.rows.map(r => r.factor)).toEqual([null, 0.02, null, null, 1, 1.05]);
   expect(got.bad).toBe(2);
   expect(query(asked[0]!)).toMatchObject({ start: '2026-11-29', end: '2027-03-29', types: 'forward_split,reverse_split,unit_split,cash_dividend,stock_dividend,spin_off,name_change' });
 });

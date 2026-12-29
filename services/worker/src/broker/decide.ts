@@ -1,0 +1,127 @@
+// What the Owner decides about a proposal: approve, confirm, skip (docs/33-risk-gate.md, docs/47-api.md section 3).
+// Nothing here changes an order's terms. They are the stored proposal's, in both checks and on the broker's form.
+import { formatDecimal } from '@pentad/core/decimal';
+import { utcMillis } from '@pentad/core/indicators';
+import { orderTerms } from '@pentad/core/sizing';
+import { check, type Checked } from './check.ts';
+import type { Desk } from './state.ts';
+import {
+  WAITING, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, type JournalOrder, type JournalOrderStatus, type Proposal, type ProposalStatus, type Row,
+} from './ledger.ts';
+import { clearOrder, lookUp, sendOrder, type ClearedOrder } from './send.ts';
+
+/** The figures on the Owner's screen when he tapped Confirm. */
+export interface Shown { qty: bigint; limitPrice: bigint | null; stopPrice: bigint | null; maxCostCents: bigint | null }
+
+export type Refusal = 'not_found' | 'not_waiting' | 'expired' | 'not_approved' | 'approval_lapsed' | 'already_sent' | 'screen_differs' | 'busy';
+export type Decided<T> = { refused: Refusal } | T;
+
+/** How long an order with no word from the broker is left alone before it may be sent again. */
+const SETTLE_MS = 60_000;
+const TRIES = 3;
+
+/** Runs `attempt` against one version of the journal, and again when the journal moved meanwhile. */
+async function decide<T>(desk: Desk, proposalId: string, attempt: (p: Proposal, version: string) => Promise<Decided<T> | null>): Promise<Decided<T>> {
+  for (let i = 0; i < TRIES; i++) {
+    const version = await journalVersion(desk.db); // read first: whatever is read after it is at least this new
+    const proposal = await loadProposal(desk.db, proposalId, desk.now(), desk.runTimeLondon);
+    if (!proposal) return { refused: 'not_found' };
+    const result = await attempt(proposal, version);
+    if (result) return result;
+  }
+  return { refused: 'busy' };
+}
+
+const ownerAction = (p: Proposal, action: string, shown: unknown, now: string): [string, Row] =>
+  ['owner_actions', { id: newId(now), account_id: p.accountId, action, subject_kind: 'proposal', subject_id: p.id, shown_json: journalJson(shown), created_at: now }];
+const proposalEvent = (p: Proposal, status: ProposalStatus, note: string | null, now: string): [string, Row] =>
+  ['proposal_events', { id: newId(now), proposal_id: p.id, status, note, created_at: now }];
+const review = (desk: Desk, p: Proposal, stage: 'approved' | 'confirmed', c: Checked, now: string): [string, Row] => ['risk_reviews', {
+  id: newId(now), proposal_id: p.id, stage, passed: c.risk.passed, checks_json: JSON.stringify(c.risk.checks), limits_json: journalJson(desk.rules.limits),
+  portfolio_json: journalJson({ ...c.inputs, prechecks_result: c.prechecks.checks }), created_at: now,
+}];
+const failures = (c: Checked): string => [...c.risk.checks.flatMap(x => (x.ok ? [] : [x.key])), ...c.prechecks.checks.flatMap(x => (x.ok ? [] : [x.key]))].join(', ');
+const terms = (p: Proposal): Shown => ({ qty: p.qty, limitPrice: p.limitPrice, stopPrice: p.stopPrice, maxCostCents: p.maxCostCents });
+
+export const approve = (desk: Desk, proposalId: string): Promise<Decided<{ proposal: Proposal; checked: Checked }>> => decide(desk, proposalId, async (p, version) => {
+  if (!WAITING.includes(p.status)) return { refused: p.status === 'confirmed' || p.status === 'closed' ? 'already_sent' : 'not_waiting' };
+  if (p.old) return { refused: 'expired' };
+  const checked = await check(desk, p);
+  const now = desk.now(), status = checked.ok ? 'approved' : 'failed_recheck';
+  const written = await writeDecision(desk.db, version, [
+    ownerAction(p, 'approve', terms(p), now),
+    review(desk, p, 'approved', checked, now),
+    proposalEvent(p, status, checked.ok ? null : failures(checked), now), // also when it was approved already: the ten minutes start again
+  ]);
+  return written ? { proposal: { ...p, status }, checked } : null;
+});
+
+export const skip = (desk: Desk, proposalId: string): Promise<Decided<{ skipped: true }>> => decide(desk, proposalId, async (p, version) => {
+  if (p.status === 'skipped') return { skipped: true };
+  if (!WAITING.includes(p.status)) return { refused: p.status === 'confirmed' || p.status === 'closed' ? 'already_sent' : 'not_waiting' };
+  const now = desk.now();
+  return (await writeDecision(desk.db, version, [ownerAction(p, 'skip', terms(p), now), proposalEvent(p, 'skipped', null, now)])) ? { skipped: true } : null;
+});
+
+export interface Confirmed {
+  /** `blocked`: a check failed and nothing went to the broker with this tap. Otherwise what is known of the order. */
+  outcome: 'blocked' | JournalOrderStatus;
+  orderId: string | null;
+  checked: Checked | null;
+}
+
+/** The only way to an entry or exit order (BRK-011, SEC-005): approved, the same figures as on the screen, and both checks again. */
+export async function confirm(desk: Desk, proposalId: string, shown: Shown): Promise<Decided<Confirmed>> {
+  // The loop only gets the order into the journal. Sending comes after it, so no retry of the loop can send.
+  const result = await decide<Confirmed & { toSend?: ClearedOrder }>(desk, proposalId, async (p, version) => {
+    const [earlier] = await loadOrders(desk.db, "o.proposal_id = ? AND o.purpose IN ('entry', 'exit')", p.id);
+    if (earlier) {
+      const status = await whereIs(desk, earlier);
+      // One tap, one order: only an order the broker says it never got may go again, and only while the proposal stands.
+      if (status !== 'not_sent' || p.status !== 'confirmed') return { outcome: status, orderId: earlier.id, checked: null };
+      version = await journalVersion(desk.db); // the look-up may have written its answer
+    } else if (p.status !== 'approved') {
+      return { refused: p.approvalLapsed ? 'approval_lapsed' : p.status === 'awaiting_approval' || p.status === 'failed_recheck' ? 'not_approved' : 'not_waiting' };
+    }
+    if (p.old) return { refused: 'expired' };
+    const stored = terms(p);
+    if ((Object.keys(stored) as (keyof Shown)[]).some(k => stored[k] !== shown[k])) return { refused: 'screen_differs' };
+
+    const checked = await check(desk, p);
+    const now = desk.now();
+    const decision: [[string, Row], ...[string, Row][]] = [ownerAction(p, 'confirm', shown, now), review(desk, p, 'confirmed', checked, now)];
+    if (!checked.ok) {
+      // An order that was tried before keeps its proposal confirmed: it might still turn up at the broker.
+      if (!earlier) decision.push(proposalEvent(p, 'failed_recheck', failures(checked), now));
+      return (await writeDecision(desk.db, version, decision)) ? { outcome: 'blocked', orderId: earlier?.id ?? null, checked } : null;
+    }
+
+    const orderId = earlier?.id ?? newId(now);
+    if (!earlier) decision.push(proposalEvent(p, 'confirmed', null, now), ['orders', orderRow(desk, p, orderId, now)]);
+    decision.push(['order_events', { id: newId(now), order_id: orderId, status: 'created', created_at: now }]);
+    if (!(await writeDecision(desk.db, version, decision))) return null;
+    return { outcome: 'created', orderId, checked, toSend: clearOrder((await loadOrders(desk.db, 'o.id = ?', orderId))[0]!, checked) };
+  });
+  if ('refused' in result || !result.toSend) return result;
+
+  const outcome = await sendOrder(desk, result.toSend);
+  return { outcome, orderId: result.orderId, checked: result.checked };
+}
+
+/** What is known of an order, asking the broker when the journal does not know. */
+async function whereIs(desk: Desk, order: JournalOrder): Promise<JournalOrderStatus> {
+  if (order.status !== 'created' && order.status !== 'unknown' && order.status !== 'not_sent') return order.status;
+  // Another tap may be sending it at this moment, so "no such order" says nothing yet.
+  const settled = order.status === 'not_sent' || utcMillis(desk.now()) - utcMillis(order.statusAt) >= SETTLE_MS;
+  return settled ? lookUp(desk, order.id, order.clientOrderId, true) : order.status;
+}
+
+function orderRow(desk: Desk, p: Proposal, id: string, now: string): Row {
+  const { type, timeInForce } = orderTerms(p.side, p.assetClass!); // the universe check passed, so it is known
+  const purpose = p.side === 'buy' ? 'entry' : 'exit', text = (v: bigint | null): string | null => (v === null ? null : formatDecimal(v));
+  return {
+    id, account_id: p.accountId, proposal_id: p.id, parent_order_id: null, client_order_id: `pentad-${p.id}-${purpose}`, broker: desk.brokerName, mode: desk.tradingMode,
+    symbol: p.symbol, side: p.side, purpose, order_type: type, time_in_force: timeInForce, qty: formatDecimal(p.qty), limit_price: text(p.limitPrice),
+    stop_price: text(p.stopPrice), max_cost_cents: p.maxCostCents === null ? null : Number(p.maxCostCents), created_at: now,
+  };
+}

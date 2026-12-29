@@ -17,7 +17,7 @@ export interface Member {
  * The members of one version, and any of `alsoNamed` that were members before it, with the last row they had. By symbol,
  * each once. A run keeps its version, so a second build on the same day changes nothing that the run reads again.
  */
-export async function membersOn(db: D1Database, version: string, alsoNamed: readonly string[]): Promise<Member[]> {
+export async function membersOfVersion(db: D1Database, version: string, alsoNamed: readonly string[]): Promise<Member[]> {
   const { results } = await db.prepare(
     `WITH opened AS (SELECT MIN(rowid) AS first FROM universe_members WHERE universe_version = ?1)
      SELECT symbol, name, assetClass, marketCapUsd, qtyStep, priceStep FROM (
