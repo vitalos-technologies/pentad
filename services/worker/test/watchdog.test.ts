@@ -247,3 +247,8 @@ test('OPS-001: the two timers themselves: the five-minute one looks, and the eve
   await cron('* * * * *', '10:21:00');
   expect(await late()).toBe(1);
 });
+
+test('OPS-002: a signal that could not be looked at stands in the line on Agents, as a bad one does; one that is well or off does not', () => {
+  const at = day('01-05T10:00:00.000Z'), row = (name: string, state: 'ok' | 'bad' | 'off' | 'unknown') => ({ name, state, at });
+  expect(notNormal([row('stops', 'unknown'), row('run', 'bad'), row('orders', 'ok'), row('spend', 'off'), row('watchdog', 'ok')], Date.parse(at))).toEqual(['run', 'stops']);
+});
