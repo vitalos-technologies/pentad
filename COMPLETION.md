@@ -127,7 +127,7 @@ block the list.
 - [ ] ARC-005 Research steps work through names in batches sized so one step stays under 40 outbound requests and 20 seconds of C... (`docs/20-architecture.md`)
 - [x] DAT-024 One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise... (`docs/40-data-spec.md`) | run 52606569586
 - [x] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`) | run 52545232637
-- [ ] DAT-051 If enabled, code picks up to 20 posts per priority name (pinned names and open positions) (`docs/40-data-spec.md`)
+- [ ] DAT-051 Off by decision (ADR-008) (`docs/40-data-spec.md`)
 - [x] ENG-030 For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_o... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-031 Fundamentals judges company figures and filings, or a coin's figures, and never news (ADR-021) (`docs/30-engine-spec.md`) | run 52606569586
 - [x] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`) | run 52527305429
@@ -303,7 +303,7 @@ block the list.
 - [ ] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`)
 - [ ] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`)
 - [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
-- [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size, Actions minutes) is part of... (`docs/60-capacity-and-budgets.md`)
+- [ ] OPS-041 What the week cost is part of the weekly report (`docs/60-capacity-and-budgets.md`)
 - [ ] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`)
 - [ ] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`)
 - [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)

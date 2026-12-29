@@ -193,6 +193,8 @@ async function reviewsOf(db: D1Database, accountId: string, from: string, to: st
 }
 
 const OUTCOMES: Record<keyof Score['outcomes'], string> = { done: 'carried out', skipped: 'skipped by the Owner', expired: 'left to expire', blocked: 'blocked by the risk gate', other: 'approved or refused at the check, and never bought or sold', none: 'no proposal' };
+/** From here on the database needs a look (DBS-007, docs/60-capacity-and-budgets.md section 5). */
+const DATABASE_LOOK = 2_000_000_000;
 /** The same report to read. */
 export function inWords(w: Weekly): string {
   const share = (t: { final: number; right: number; letGo: number }): string => `${t.final === 0 ? 'no final grade yet' : `${sharePct(t)}% (${t.right} of ${t.final})`}${t.letGo ? `, ${t.letGo} of them let go without all their prices` : ''}`;
@@ -209,7 +211,7 @@ export function inWords(w: Weekly): string {
     '## What the figures rest on', '', ...list([...w.not_comparable.map(n => `${n.symbol} is not comparable since ${n.since}: a merger, a spin-off or a dividend in another currency`), ...w.not_explained.map(n => `${n.symbol} is not explained on ${n.days.join(', ')}`), ...w.corrections.map(c => `${c.day} ${c.symbol}: ${c.kind.replaceAll('_', ' ')}${c.ex_date ? ` of ${c.ex_date}` : ''}, ${c.qty} shares, ${cents(c.cents)} (${c.source})`)], 'Nothing was corrected.'), '',
     '## The week', '', `- Runs: ${w.week.runs.complete} complete, ${w.week.runs.degraded} incomplete, ${w.week.runs.failed} failed, ${w.week.runs.missing} missing`, `- Orders: ${Object.entries(w.week.orders).map(([k, n]) => `${n} ${k.replaceAll('_', ' ')}`).join(', ') || 'none'}; made in Alpaca's own app: ${w.week.outside_trades}`,
     ...list(w.week.incidents.map(i => `${i.day}: ${i.what}`), '- No incident'), '',
-    '## Spend', '', `- AI: ${dollars(w.spend.ai_week_micro_usd)} this week for ${w.spend.model_calls} model calls, ${dollars(w.spend.ai_micro_usd)} since the start`, ...w.spend.busiest_days.map(b => `- ${b.provider}: ${b.calls} of ${b.limit} calls on its busiest day`), `- Database: ${(w.spend.database_bytes / 1_000_000).toFixed(1)} MB`, '- Workflow steps and Actions minutes are not counted here', '',
+    '## Spend', '', `- AI: ${dollars(w.spend.ai_week_micro_usd)} this week for ${w.spend.model_calls} model calls, ${dollars(w.spend.ai_micro_usd)} since the start`, ...w.spend.busiest_days.map(b => `- ${b.provider}: ${b.calls} of ${b.limit} calls on its busiest day`), `- Database: ${(w.spend.database_bytes / 1_000_000).toFixed(1)} MB${w.spend.database_bytes > DATABASE_LOOK ? ', which is over 2 GB. Something is stored in it that belongs in R2, and at 10 GB it is full' : ''}`, '- Workflow steps and Actions minutes are not counted here', '',
     '## Honest limits', '', 'Paper fills are kinder than real ones; the cost model above stands in for that. Eight to twelve weeks cannot prove an edge: passing means that nothing is obviously broken and that it did no worse than doing nothing.', '',
   ].join('\n');
 }
