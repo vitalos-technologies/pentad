@@ -3,6 +3,7 @@ import type { Mode } from '../api.ts';
 import { Link } from '../router.tsx';
 import type { Tab } from '../routes.ts';
 import { Icon, type IconName } from './icon.tsx';
+import { PasskeyNews } from './passkeys.tsx';
 
 /** `null` while the first answer is on its way; `unknown` when none came. */
 export type ShownMode = Mode | 'unknown' | null;
@@ -35,7 +36,7 @@ const TABS: readonly [Tab, string, IconName, string][] = [
 /** One screen: its content over the bottom bar. */
 export const Frame = ({ screen, tab, children }: { screen: string; tab: Tab; children: ReactNode }) => (
   <div className="frame" data-screen={screen}>
-    <main className="content">{children}</main>
+    <main className="content"><PasskeyNews />{children}</main>
     <nav className="nav" aria-label="Main">
       {TABS.map(([key, label, icon, to]) => (
         <Link key={key} to={to} {...(key === tab && { className: 'on', 'aria-current': 'page' as const })}><Icon name={icon} size={26} weight={1.9} /><span>{label}</span></Link>

@@ -4,7 +4,7 @@ import { ONE } from '@pentad/core/decimal';
 import type { AssetClass } from '@pentad/core/indicators';
 import { CENT, costCents, isOnPriceStep, singleStep, type PriceSteps } from '@pentad/core/sizing';
 import {
-  BrokerError, isOpen, orderForm,
+  BrokerError, assertSendable, isOpen, orderForm,
   type Broker, type BrokerAccount, type BrokerActivity, type BrokerAsset, type BrokerClock, type BrokerOrder, type BrokerPosition, type OrderRequest,
 } from './broker.ts';
 
@@ -16,6 +16,8 @@ export interface FakeMarket {
   sessions: readonly { open: string; close: string }[];
   cashCents: bigint;
   mode?: 'paper' | 'live';
+  /** Starts its order and fill ids, which are unique at a real broker. */
+  name?: string;
 }
 
 /**
@@ -63,8 +65,18 @@ export class FakeBroker implements Broker {
   /** The next call of this kind goes wrong in this way. Several are used up in the order they were given. */
   misbehave(call: keyof Broker, fault: Fault): void { this.#faults.push({ call, fault }); }
 
+  /** No more faults: what was asked for and has not happened yet is forgotten. What is already late still comes. */
+  behave(): void { this.#faults.length = 0; }
+
   /** This order fills no further than `qty` until it is told otherwise. */
   fillAtMost(clientOrderId: string, qty: bigint): void { this.#fillLimits.set(clientOrderId, qty); }
+
+  /** Something done to the account that no order explains, or an order made in the broker's own app. `listed: false` leaves it out of the activities. */
+  outside(what: Pick<BrokerActivity, 'kind' | 'symbol' | 'side' | 'qty' | 'price' | 'amountCents'>, listed = true): void {
+    this.#cash += what.amountCents ?? 0n;
+    if (what.symbol !== null && what.qty !== null) this.#holdings.set(what.symbol, (this.#holdings.get(what.symbol) ?? 0n) + (what.side === 'sell' ? -what.qty : what.qty));
+    if (listed) this.#activities.push({ ...what, id: `${this.#market.name ?? 'fake'}-outside-${this.#activities.length + 1}`, at: this.#now(), brokerOrderId: null });
+  }
 
   account(): Promise<BrokerAccount> {
     return this.#answer('account', () => {
@@ -84,7 +96,7 @@ export class FakeBroker implements Broker {
     });
   }
 
-  asset(symbol: string): Promise<BrokerAsset | null> { return this.#answer('asset', () => this.#market.assets.find(a => a.symbol === symbol) ?? null); }
+  asset(symbol: string): Promise<BrokerAsset | null> { return this.#answer('asset', () => { const asset = this.#market.assets.find(a => a.symbol === symbol); return asset ? { ...asset } : null; }); }
 
   async placeOrder(order: OrderRequest): Promise<BrokerOrder> {
     const fault = await this.#begin('placeOrder');
@@ -94,7 +106,8 @@ export class FakeBroker implements Broker {
       } });
       throw new BrokerError('no_answer', 'no answer');
     }
-    const placed = this.#place(order);
+    let placed: Held;
+    try { placed = this.#place(order); } catch (error) { throw fault === 'lost_answer' ? new BrokerError('no_answer', 'no answer') : error; }
     if (fault === 'lost_answer') throw new BrokerError('no_answer', 'no answer');
     if (fault === 'rejected') this.#late.push({ callsToWait: 1, act: () => { if (isOpen(placed.status)) Object.assign(placed, { status: 'rejected', reason: 'rejected by the broker' }); } });
     return show(placed);
@@ -152,13 +165,14 @@ export class FakeBroker implements Broker {
   #inSession(at: string): boolean { return this.#market.sessions.some(s => ms(s.open) <= ms(at) && ms(at) < ms(s.close)); }
 
   #positions(): BrokerPosition[] {
-    return [...this.#holdings].filter(([, qty]) => qty > 0n).map(([symbol, qty]) => {
+    return [...this.#holdings].filter(([, qty]) => qty !== 0n).map(([symbol, qty]) => {
       const price = this.#price(symbol, this.#now())!; // held, so it was bought at a price
       return { symbol, assetClass: this.#market.assets.find(a => a.symbol === symbol)!.assetClass, qty, price, valueCents: amountCents(qty, price) };
     });
   }
 
   #place(order: OrderRequest): Held {
+    assertSendable(order);
     const form = orderForm(order);
     const first = this.#orders.find(o => o.clientOrderId === order.clientOrderId);
     if (first) {
@@ -191,7 +205,7 @@ export class FakeBroker implements Broker {
     const session = this.#market.sessions.find(s => ms(s.close) > ms(now));
     if (form.timeInForce === 'day' && !session) throw new Error('the fake market has no session after this time');
     const held: Held = {
-      ...form, brokerOrderId: `fake-order-${this.#orders.length + 1}`, clientOrderId: order.clientOrderId, symbol: order.symbol, assetClass: order.assetClass,
+      ...form, brokerOrderId: `${this.#market.name ?? 'fake'}-order-${this.#orders.length + 1}`, clientOrderId: order.clientOrderId, symbol: order.symbol, assetClass: order.assetClass,
       qty: order.qty, status: 'accepted', filledQty: 0n, avgFillPrice: null, submittedAt: now, reason: null,
       expiresAt: form.timeInForce === 'day' ? session!.close : null, triggered: false, paid: 0n,
     };
@@ -228,7 +242,7 @@ export class FakeBroker implements Broker {
     this.#cash += amount;
     this.#holdings.set(order.symbol, (this.#holdings.get(order.symbol) ?? 0n) + (order.side === 'buy' ? qty : -qty));
     this.#activities.push({
-      id: `fake-fill-${this.#activities.length + 1}`, kind: 'fill', at, symbol: order.symbol, brokerOrderId: order.brokerOrderId, side: order.side, qty, price, amountCents: amount,
+      id: `${this.#market.name ?? 'fake'}-fill-${this.#activities.length + 1}`, kind: 'fill', at, symbol: order.symbol, brokerOrderId: order.brokerOrderId, side: order.side, qty, price, amountCents: amount,
     });
   }
 }

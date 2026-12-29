@@ -94,7 +94,7 @@ for (const s of meta) {
     '## States', '', `- **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.`,
     `- **Empty:** ${s.empty}`,
     '- **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.',
-    '- **Offline:** the last saved data with "Saved at 21:42"; actions that change anything are disabled and say why.', '',
+    '- **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.', '',
     '## With real data', '', s.live_data, '',
     '## Acceptance', '',
     `- In demo mode, \`node scripts/design_check.mjs ${n}\` puts the text within 6 px of the mockup (${anchors[s.id]?.anchors.length ?? 0} anchors).`,

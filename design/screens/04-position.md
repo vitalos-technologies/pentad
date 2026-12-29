@@ -73,7 +73,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 - **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.
 - **Empty:** If the stop is not resting: the Stop-loss row reads "Not working" in coral and a safety notice is raised (RSK-030).
 - **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.
-- **Offline:** the last saved data with "Saved at 21:42"; actions that change anything are disabled and say why.
+- **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.
 
 ## With real data
 

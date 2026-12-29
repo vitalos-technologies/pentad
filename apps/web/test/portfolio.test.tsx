@@ -105,7 +105,7 @@ test('Position: a range asks for its own line; if that fails only the chart says
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await screen.findByRole('img', { name: /^Meridian Cloud, 1M/ });
   expect(screen.getByRole('button', { name: '1M' }).getAttribute('aria-pressed')).toBe('true');
-  expect(asked.every(a => a.startsWith('/api/positions/MERI?range='))).toBe(true);
+  expect(asked.filter(a => a !== '/api/passkeys').every(a => a.startsWith('/api/positions/MERI?range='))).toBe(true);
 });
 
 test('Position: a name that is not held says so, with nothing to try again', async () => {
