@@ -53,8 +53,15 @@ async function whyCancel(desk: Desk, o: JournalOrder): Promise<string | null> {
   if (await isSwitchOn(desk.db, o.accountId)) return 'trading was stopped';
   if (o.purpose === 'exit') return null;
   if (await areBuysStopped(desk.db, o.accountId)) return 'the daily loss limit was reached';
-  return await isPastSending(desk, o) ? 'not filled in time' : null; // BRK-015, on its own schedule and not the run's
+  // BRK-015, on its own schedule and not the run's. A share's order is good for its session, which a weekend may put days away, and the broker ends it there (BRK-013).
+  return o.assetClass === 'crypto' && await isPastSending(desk, o) ? LATE : null;
 }
+
+const LATE = 'not filled in time', OVERDUE_MS = 60 * 60_000;
+/** Whether a US close came after the order was sent and is over an hour old. Only closes that a round has seen count, at the broker's own time: a half day is right, and a missed one makes it later, never sooner. One that the evening run made up for has the run's time. */
+const isDayOver = async (desk: Desk, o: JournalOrder, sentAt: string): Promise<boolean> => o.assetClass === 'us_equity' && o.purpose !== 'stop' &&
+  (await desk.db.prepare("SELECT EXISTS (SELECT 1 FROM equity_snapshots WHERE account_id = ?1 AND reason = 'close' AND id = 'close-' || ?1 || '-' || taken_at AND julianday(taken_at) > julianday(?2) AND julianday(taken_at) <= julianday(?3)) AS is_over")
+    .bind(o.accountId, sentAt, new Date(utcMillis(desk.now()) - OVERDUE_MS).toISOString()).first<number>('is_over')) === 1;
 
 /** Whether the order's proposal has given way to the next evening run. */
 async function isPastSending(desk: Desk, o: JournalOrder): Promise<boolean> {
@@ -95,14 +102,19 @@ export async function follow(desk: Desk, order: JournalOrder, because: string | 
   }
   // The broker takes no stop while any of the buy is still open, so the rest of it goes first.
   if (order.purpose === 'entry' && found.filledQty > 0n && isOpen(found.status)) why ??= 'only part of it had filled';
+  const overdue = isOpen(found.status) && await isDayOver(desk, order, found.submittedAt);
+  if (overdue) why ??= LATE;
   if (why && isOpen(found.status)) {
     // Whatever this call answers, only the order itself says whether it is cancelled (BRK-022).
     await desk.broker.cancelOrder(found.brokerOrderId).catch(() => undefined);
     found = await desk.broker.getOrder(order.clientOrderId) ?? found;
   }
   if (!(await takeFills(desk, order, found))) { await unlisted(desk, order); return; } // the broker's list of fills is behind: next round
-  if (isOpen(found.status)) await record(desk, order.id, found);
-  else {
+  if (isOpen(found.status)) {
+    await record(desk, order.id, found);
+    // It goes on being watched and cancelled in each round, and keeps its name and its cash.
+    if (overdue) await notify(desk.db, order.accountId, { kind: 'safety', category: 'trades', title: `${order.symbol} order is still open`, body: "Its day is over, but Alpaca has not closed it. Cancel it in Alpaca's own app.", symbol: order.symbol, link: `/orders/${order.id}`, key: `overdue:${order.id}` }, desk.now());
+  } else {
     await tellEnd(desk, order, found, why);
     await end(desk, order, { status: found.status, filledQty: found.filledQty, order: found, text: found.reason ?? why });
   }
@@ -171,7 +183,7 @@ async function tellEnd(desk: Desk, o: JournalOrder, found: BrokerOrder | null, w
   const [title, body] = some
     ? [`${o.symbol} order ${qty < o.qty ? 'partly filled' : 'filled'}`, `${part} ${o.side === 'buy' ? 'bought' : 'sold'} at ${priceText(formatDecimal(at!))}`]
     : why === WAITED ? [`${o.symbol} sale was not sent`, `It could not be sent before the market closed.${await hasStop(desk, o) ? ' The stop-loss stays.' : ''} To sell, wait for the next proposal or use Alpaca's app.`]
-    : [`${o.symbol} order not filled`, found?.status === 'rejected' ? 'The broker turned it down' : why && why !== 'not filled in time' ? `Cancelled: ${why}` : o.side === 'buy' ? 'The limit was not reached' : 'It was not sold'];
+    : [`${o.symbol} order not filled`, found?.status === 'rejected' ? 'The broker turned it down' : why && why !== LATE ? `Cancelled: ${why}` : o.side === 'buy' ? 'The limit was not reached' : 'It was not sold'];
   await notify(desk.db, o.accountId, { kind: some ? 'order_filled' : 'order_ended', category: 'trades', title, body, symbol: o.symbol, link: `/orders/${o.id}`, key: `order:${o.id}:ended` }, desk.now());
 }
 

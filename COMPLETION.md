@@ -192,7 +192,7 @@ block the list.
 - [x] BRK-010 Every order carries a `client_order_id` derived from the proposal id and the purpose, with no attempt number (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-011 An order is sent only by the confirm action after the second gate pass (`docs/33-risk-gate.md`) (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-012 If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else (`docs/45-broker-spec.md`) | run 52571945063
-- [x] BRK-013 A Day limit buy that is not filled by the close ends as expired (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-013 A Day limit buy that is not filled by the close of its session ends as expired (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-014 Pentad never sends short sales, margin orders, options, or extended-hours orders (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-015 A coin limit buy that is not filled is cancelled when the next evening run is due, whether or not that run finishes (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-020 Order state is learned by polling (`docs/45-broker-spec.md`) | run 52571945063

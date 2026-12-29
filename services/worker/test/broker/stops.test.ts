@@ -65,6 +65,26 @@ test('RSK-031: a share\'s stop ends with the day, and the next one is there befo
   expect(await titles(b)).toEqual(['NOVA order filled']); // the evening's change of stops is no news
 });
 
+test('RSK-030: a name that has left the list while it is held keeps its stop, gets the next session\'s, and can still be sold', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-31T14:59:00Z', price: d('412.6') }]));
+  await db.prepare("UPDATE universe_members SET valid_to = '2026-12-30' WHERE valid_to IS NULL").run();
+  await db.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('other', 'v2', 'OTHER', 'OTHER', 'us_equity', 'us', 1, '0.001', '2026-12-30')").run();
+  try {
+    await wait(b, 15);
+    expect(await stops(b)).toMatchObject([{ status: 'accepted', qty: '9.895', stop: '379.6' }]);
+    b.clock.now = '2026-12-30T21:00:00Z';
+    await tick(b.desk, b.account);
+    expect(await stops(b)).toMatchObject([{ status: 'expired' }, { status: 'accepted', qty: '9.895', stop: '379.6' }]);
+    b.clock.now = '2026-12-31T15:00:00Z';
+    await b.insert('equity_snapshots', { id: `left-${b.account}`, account_id: b.account, taken_at: '2026-12-30T21:00:00Z', session_date: '2026-12-30', reason: 'close', value_cents: 10_000_000, cash_cents: 10_000_000, invested_cents: 0, positions_json: '[]', created_at: '2026-12-30T21:00:30Z' });
+    expect(await order(b, { side: 'sell', madeAt: '2026-12-30T21:42:00Z' })).toMatchObject({ outcome: 'accepted' });
+    await wait(b, 2);
+    expect([await b.broker.positions(), await b.broker.openOrders(), await isStopped(b)]).toEqual([[], [], undefined]);
+  } finally {
+    await db.prepare('DELETE FROM universe_members').run(); // the next bench builds its own
+  }
+});
+
 test('a stop that is reached sells everything once, and the Owner is told', async () => {
   const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-30T15:01:30Z', price: d('379') }]));
   await wait(b, 5);
