@@ -21,10 +21,12 @@ const files = fs.readdirSync(dir).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
 if (!files.length) { console.error('no migrations found'); process.exit(1); }
 const fails = [];
 
-// Each migration by itself, on a database that already holds a row in every journal table.
+// Each migration by itself, on a database that already holds a row in every journal table and in every provider table that has
+// its guards by then (from 0011 on). A universe's last day is set by the app, never by a migration.
 {
   const old = new DatabaseSync(':memory:');
-  const isJournal = t => !PROVIDER.includes(t) && !ORDINARY.includes(t) && !t.startsWith('sqlite_');
+  const guarded = t => old.prepare("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(`${t}_no_delete`) !== undefined;
+  const isJournal = t => (PROVIDER.includes(t) ? guarded(t) : !ORDINARY.includes(t) && !t.startsWith('sqlite_'));
   const journal = () => old.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name).filter(isJournal);
   files.forEach((f, k) => {
     const sql = fs.readFileSync(path.join(dir, f), 'utf8');
