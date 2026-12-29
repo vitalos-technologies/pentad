@@ -76,6 +76,23 @@ test('fails closed: the keys cannot be fetched', async () => {
   expect((await ask('/', { env: makeEnv({ ACCESS_TEAM_DOMAIN: 'other-team.cloudflareaccess.com' }) })).status).toBe(401);
 });
 
+test('keys that cannot be read are said in the log, by name alone; a bad token is not', async () => {
+  const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  let n = 0;
+  const env = (): Env => makeEnv({ ACCESS_TEAM_DOMAIN: `log${++n}.cloudflareaccess.com` }); // each with keys that nobody has read yet
+  await ask('/api/today', { jwt: await token({ wrongKey: true }) });
+  await ask('/api/today', { jwt: 'not-a-token' });
+  expect(said).not.toHaveBeenCalled();
+  for (const answer of [async () => { throw new TypeError('secret words'); }, async () => new Response('secret words', { status: 503 })]) {
+    vi.mocked(fetch).mockImplementation(answer);
+    expect((await ask('/api/today', { jwt: await token(), env: env() })).status).toBe(401);
+  }
+  const lines = said.mock.calls.map(([line]) => JSON.parse(String(line)) as { at: string; error: string });
+  expect(new Set(lines.map(l => l.at))).toEqual(new Set(['access']));
+  expect(lines.length).toBeGreaterThanOrEqual(2);
+  expect(JSON.stringify(lines)).not.toContain('secret words');
+});
+
 test('no sign-in is needed only for wrangler dev on this machine', async () => {
   const local = makeEnv({ APP_ENV: 'local' });
   expect((await ask('/', { env: local, jwt: null, origin: 'http://localhost:8787' })).status).toBe(200);

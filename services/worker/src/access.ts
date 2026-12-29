@@ -1,7 +1,8 @@
 // Who is asking (API-001, SEC-001, ADR-014). Cloudflare Access stands in front of the Worker; this checks its signed
 // token again, on every request, static files included. Anything missing, unset or unverifiable means no.
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
+import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload } from 'jose';
 import type { Env } from './env.ts';
+import { logError } from './log.ts';
 
 const TEAM = /^[a-z0-9-]+\.cloudflareaccess\.com$/;
 const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
@@ -34,7 +35,9 @@ export async function callerOf(request: Request, env: Env): Promise<Caller | nul
     try {
       const { payload } = await jwtVerify(token, keysFor(team), { issuer: `https://${team}`, audience, algorithms: ['RS256'], requiredClaims: ['exp', 'iat'] });
       return payload.type === 'app' ? payload : null;
-    } catch {
+    } catch (error) {
+      // A token that is not good is an everyday thing. Keys that could not be read lock the Owner out, and somebody has to hear of it.
+      if (!(error instanceof errors.JOSEError) || error instanceof errors.JWKSTimeout || error.code === 'ERR_JOSE_GENERIC') logError('access', error);
       return null;
     }
   };
