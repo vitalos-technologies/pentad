@@ -32,3 +32,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 06:34Z: PR 13: fixed pt04's P1 (direction must be shown) and four P2s
 - 2026-12-29 06:35Z: PR 4: prompts v1, pinned by hash and held to docs/31
 - 2026-12-29 06:37Z: PR 13: pt09's points (links, lures, control words, news figures) and the rule that a figure stands beside its own measure
+- 2026-12-29 06:46Z: PR 13 merged. PR 2 (sheets) carries pt04's leftover P2s: minus amounts, moves and guesses
