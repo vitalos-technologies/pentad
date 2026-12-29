@@ -134,8 +134,8 @@ const closes = async (asOf: string, symbols = ['AAA']): Promise<string[]> => (aw
 const count = (table: string): Promise<number | null> => DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<number>('n');
 
 test('a correction is a new row, and a reader sees only what was there at its moment', async () => {
-  expect(await addBars(DB, [bar('10', T(10))])).toBe(1);
-  expect(await addBars(DB, [bar('11', T(12))])).toBe(1);
+  expect(await addBars(DB, [bar('10', T(10))])).toEqual({ added: 1, lost: 0 });
+  expect(await addBars(DB, [bar('11', T(12))])).toEqual({ added: 1, lost: 0 });
   expect(await count('bars_daily')).toBe(2);
   expect(await closes('2026-12-28T09:59:59.999Z')).toEqual([]);
   expect(await closes(T(10))).toEqual(['10']);
@@ -147,15 +147,15 @@ test('a correction is a new row, and a reader sees only what was there at its mo
 
 test('the same bar again adds nothing; the same bar from the other feed does; one that changes back does', async () => {
   await addBars(DB, [bar('10', T(10))]);
-  expect(await addBars(DB, [bar('10', T(11))])).toBe(0);
-  expect(await addBars(DB, [bar('10', T(12), { source: 'iex' })])).toBe(1);
-  expect(await addBars(DB, [bar('10', T(13))])).toBe(1);
+  expect(await addBars(DB, [bar('10', T(11))])).toEqual({ added: 0, lost: 0 });
+  expect(await addBars(DB, [bar('10', T(12), { source: 'iex' })])).toEqual({ added: 1, lost: 0 });
+  expect(await addBars(DB, [bar('10', T(13))])).toEqual({ added: 1, lost: 0 });
   expect(await closes(T(14))).toEqual(['10']);
 });
 
 test('a history fetched again is stored whole, unchanged bars included', async () => {
   await addHistory(DB, [bar('10', T(10)), bar('9', T(10), { sessionDate: '2026-12-24' })]);
-  expect(await addHistory(DB, [bar('10', T(11)), bar('4.5', T(11), { sessionDate: '2026-12-24' })])).toBe(2);
+  expect(await addHistory(DB, [bar('10', T(11)), bar('4.5', T(11), { sessionDate: '2026-12-24' })])).toEqual({ added: 2, lost: 0 });
   expect(await closes(T(10))).toEqual(['9', '10']);
   expect(await closes(T(11))).toEqual(['4.5', '10']);
 });
@@ -164,7 +164,7 @@ test('a backfill of 20 names and 500 days is stored and read back whole', async 
   const names = Array.from({ length: 20 }, (_, k) => `N${k}`);
   const day = (k: number): string => new Date(Date.parse('2025-01-01') + k * 86_400_000).toISOString().slice(0, 10);
   const rows = names.flatMap(symbol => Array.from({ length: 500 }, (_, k) => bar(String(k + 1), T(10), { symbol, sessionDate: day(k) })));
-  expect(await addHistory(DB, rows)).toBe(10_000);
+  expect(await addHistory(DB, rows)).toEqual({ added: 10_000, lost: 0 });
   const back = await barsAsOf(DB, names, '2025-01-01', '2026-12-31', T(10));
   expect(back).toHaveLength(10_000);
   expect(back.slice(0, 500).map(r => r.close)).toEqual(Array.from({ length: 500 }, (_, k) => String(k + 1)));
@@ -212,7 +212,7 @@ test('an item becomes plain text, short, with its own source and one picture', a
   expect(JSON.stringify(rows)).not.toContain('whole article');
 });
 
-test.each<[string, object]>([['no link', { url: null }], ['a script for a link', { url: 'javascript:alert(1)' }], ['a link with a password', { url: 'https://a:b@news.example/' }], ['an empty headline', { headline: ' <i></i> ' }], ['no id', { id: '1' }], ['a time without a zone', { created_at: '2026-12-28T14:00:00' }], ['none of our names', { symbols: ['ZZZ'] }]])('news with %s is counted and left out', async (_, over) => {
+test.each<[string, object]>([['no link', { url: null }], ['a link that is not https', { url: 'http://news.example/1' }], ['a time still to come', { created_at: '2026-12-28T21:15:01Z' }], ['a change still to come', { updated_at: '2026-12-28T21:15:01Z' }], ['a script for a link', { url: 'javascript:alert(1)' }], ['a link with a password', { url: 'https://a:b@news.example/' }], ['an empty headline', { headline: ' <i></i> ' }], ['no id', { id: '1' }], ['a time without a zone', { created_at: '2026-12-28T14:00:00' }], ['none of our names', { symbols: ['ZZZ'] }]])('news with %s is counted and left out', async (_, over) => {
   expect(await readNews(item(over), item({ id: 2 }))).toMatchObject({ rows: [{ providerId: '2' }], bad: 1 });
 });
 
@@ -222,8 +222,8 @@ test('a picture that is not https is left off, and the item stays', async () => 
 
 const story = (over: Partial<NewsItem & Stored> = {}): NewsItem & Stored => ({ provider: 'alpaca', providerId: '1', kind: 'news', headline: 'A headline', summary: null, source: 'benzinga', author: null, url: 'https://news.example/1', imageUrl: null, publishedAt: T(9), updatedAt: T(9), symbols: ['AAA', 'BBB'], rawId: 'raw', fetchedAt: T(10), ...over });
 test('news is stored once however often it is fetched, and read by name as of a moment', async () => {
-  expect(await addNews(DB, [story()])).toBe(1);
-  expect(await addNews(DB, [story({ fetchedAt: T(11) })])).toBe(0);
+  expect(await addNews(DB, [story()])).toEqual({ added: 1, lost: 0 });
+  expect(await addNews(DB, [story({ fetchedAt: T(11) })])).toEqual({ added: 0, lost: 0 });
   expect([await count('news_items'), await count('news_symbols')]).toEqual([1, 2]);
   expect(await newsAsOf(DB, ['AAA', 'BBB'], T(0), '2026-12-28T09:59:59.999Z')).toEqual([]);
   expect((await newsAsOf(DB, ['AAA', 'BBB', 'CCC'], T(0), T(10))).map(n => n.symbol)).toEqual(['AAA', 'BBB']);
@@ -233,8 +233,39 @@ test('news is stored once however often it is fetched, and read by name as of a 
 test('an item cut off before its names were stored gets them when the step runs again', async () => {
   await addNews(DB, [story()]);
   await DB.prepare('DELETE FROM news_symbols').run();
-  expect(await addNews(DB, [story({ fetchedAt: T(11) })])).toBe(0);
+  expect(await addNews(DB, [story({ fetchedAt: T(11) })])).toEqual({ added: 0, lost: 0 });
   expect(await newsAsOf(DB, ['AAA'], T(0), T(12))).toHaveLength(1);
+});
+
+test('two different bars for one day in one answer: the second cannot be kept, and that is counted', async () => {
+  expect(await addHistory(DB, [bar('10', T(10)), bar('11', T(10))])).toEqual({ added: 1, lost: 1 });
+});
+
+test('a corrected story is a version of its own; until the table allows that, it is counted as lost and never silently', async () => {
+  await addNews(DB, [story({ headline: 'Profit doubled' })]);
+  const got = await addNews(DB, [story({ headline: 'Profit halved', updatedAt: T(11), fetchedAt: T(12), symbols: ['AAA'] })]);
+  const read = async (hour: number): Promise<string[]> => (await newsAsOf(DB, ['AAA', 'BBB'], T(0), T(hour))).map(n => `${n.symbol} ${n.headline}`);
+  expect(await read(11)).toEqual(['AAA Profit doubled', 'BBB Profit doubled']);
+  // Migration 0004 puts fetched_at into the key. From then on the first half of this is what must hold.
+  const table = await DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'news_items'").first<string>('sql');
+  if (/UNIQUE\s*\(provider,\s*provider_id,\s*fetched_at\)/.test(table!)) {
+    expect(got).toEqual({ added: 1, lost: 0 });
+    expect(await read(12)).toEqual(['AAA Profit halved']);
+  } else {
+    expect(got).toEqual({ added: 0, lost: 1 });
+  }
+});
+
+test('characters nobody sees are taken out, and a cut never leaves half a character', () => {
+  expect(plain('pay\u200bpal \u202egnp\u202c a\ufe0fb \u{e0101}c\u{e0041}')).toBe('paypal gnp ab c');
+  expect(clip(`${'a'.repeat(8)}\u{1f600}bc`, 10)).toBe(`${'a'.repeat(8)}…`);
+  expect(plain(`${'a'.repeat(4999)}\u{1f600}`)).toBe('a'.repeat(4999));
+});
+
+test('no text takes long to clean', () => {
+  const started = performance.now();
+  for (const piece of ['&lt;', '<', '&', '&#', ' ', '\u202e', '<a ']) expect(plain(piece.repeat(250_000)).length).toBeLessThanOrEqual(5000);
+  expect(performance.now() - started).toBeLessThan(1000);
 });
 
 test('the same headline from two sources has one key', () => {
@@ -251,7 +282,7 @@ test('checks', () => {
   expect(time('2026-12-28T09:00:00-05:00')).toBe('2026-12-28T14:00:00.000Z');
   for (const v of ['2026-12-28', '2026-12-28T25:00:00Z', '2026-02-30T00:00:00Z']) expect(() => time(v)).toThrow();
   expect(link('https://a.example/x?y=1')).toBe('https://a.example/x?y=1');
-  for (const v of ['ftp://a.example', '/x', 'data:text/html,x']) expect(() => link(v)).toThrow();
+  for (const v of ['http://a.example', 'ftp://a.example', '/x', 'data:text/html,x']) expect(() => link(v)).toThrow();
   expect(plain('&lt;script&gt; a&#x26;b &bogus; &#0; \u202eabc')).toBe('<script> a&b &bogus; abc'); // text, never markup: the app shows it as text
   expect([clip('abc', 3), clip('abcd', 3), clip('one two three', 9)]).toEqual(['abc', 'ab…', 'one two…']);
 });

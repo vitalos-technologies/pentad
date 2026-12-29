@@ -19,6 +19,22 @@ export async function writeRows(db: D1Database, sql: string, rows: readonly obje
   return added;
 }
 
+/**
+ * INSERT OR IGNORE says nothing about a row it could not add. `lost` is how many rows are not there afterwards, by a count
+ * the caller gives as SQL over the same json_each(?1). The step that stores them records it.
+ */
+export interface Written { added: number; lost: number }
+
+export async function countLost(db: D1Database, sql: string, rows: readonly object[]): Promise<number> {
+  let lost = 0;
+  for (let k = 0; k < rows.length; k += ROWS) {
+    const { results, meta } = await db.prepare(sql).bind(JSON.stringify(rows.slice(k, k + ROWS))).all<{ n: number }>();
+    noteSlow(sql, meta.duration);
+    lost += results[0]?.n ?? 0;
+  }
+  return lost;
+}
+
 /** The slow-query log: the statement's opening words and its time, never a value. */
 export function noteSlow(sql: string, ms: number): void {
   if (ms > SLOW_MS) console.warn(JSON.stringify({ at: 'slow_query', ms: Math.round(ms), sql: sql.replace(/\s+/g, ' ').trim().slice(0, 60) }));

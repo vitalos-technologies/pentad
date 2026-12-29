@@ -144,7 +144,7 @@ export class AlpacaNews implements News {
     const seen = new Set<string>();
     for (let k = 0; k < names.length; k += NEWS_SYMBOLS) {
       const got = await pages(this.#client, 'alpaca.news', { symbols: names.slice(k, k + NEWS_SYMBOLS).join(','), start, end, sort: 'asc', limit: '50', include_content: 'false' }, json =>
-        (Array.isArray(json.news) ? rowsOf(json.news, item => newsItem(item, ours)) : { rows: [], bad: 1 }));
+        (Array.isArray(json.news) ? rowsOf(json.news, item => newsItem(item, ours, end)) : { rows: [], bad: 1 }));
       // An item about names in two batches comes twice, each time with all its symbols.
       for (const row of got.rows) if (!seen.has(row.providerId)) { seen.add(row.providerId); all.rows.push(row); }
       all.bad += got.bad;
@@ -154,18 +154,20 @@ export class AlpacaNews implements News {
   }
 }
 
-function newsItem(item: unknown, ours: ReadonlyMap<string, string>): NewsItem {
+function newsItem(item: unknown, ours: ReadonlyMap<string, string>, end: string): NewsItem {
   const n = object(item);
   if (typeof n.id !== 'number' || !Number.isSafeInteger(n.id)) throw new BadRow('no id');
   const words = (v: unknown, max: number): string | null => (typeof v === 'string' ? clip(plain(v), max) : '') || null;
   const headline = words(n.headline, 300);
   if (!headline) throw new BadRow('no headline');
+  const publishedAt = time(n.created_at), updatedAt = time(n.updated_at);
+  if (Math.max(Date.parse(publishedAt), Date.parse(updatedAt)) > Date.parse(end)) throw new BadRow('dated after the time asked for');
   const images = Array.isArray(n.images) ? n.images.filter(isObject) : [];
   const picture = ['small', 'large', 'thumb'].map(size => images.find(i => i.size === size)?.url).find(url => typeof url === 'string' && url.startsWith('https://'));
   const symbols = [...new Set(list(n.symbols).flatMap(s => (typeof s === 'string' ? ours.get(newsSymbol(s)) ?? [] : [])))].sort();
   if (!symbols.length) throw new BadRow('about none of our names');
   return {
     provider: 'alpaca', providerId: String(n.id), kind: 'news', headline, summary: words(n.summary, 300), source: words(n.source, 80), author: words(n.author, 120),
-    url: link(n.url), imageUrl: picture ? link(picture) : null, publishedAt: time(n.created_at), symbols, updatedAt: time(n.updated_at),
+    url: link(n.url), imageUrl: picture ? link(picture) : null, publishedAt, symbols, updatedAt,
   };
 }
