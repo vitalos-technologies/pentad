@@ -52,6 +52,10 @@ const CASES: Case[] = [
   ['no held quantity', BUY, { heldQty: null }, 'position_limit'],
   ['a sell of a holding grown past the limit', SELL, { heldQty: 400n * ONE }, null, '0% of 10%'],
   ['a sell of nothing', SELL, { heldQty: 0n }, 'position_limit', 'Failed'],
+  ['a sell with the portfolio value unknown', SELL, { portfolioValueCents: null }, null, '0% of 10%'],
+  ['a sell with a portfolio value of nothing', SELL, { portfolioValueCents: 0n }, null, '0% of 10%'],
+  ['a sell of nothing with the portfolio value unknown', SELL, { portfolioValueCents: null, heldQty: 0n }, 'position_limit', 'Failed'],
+  ['a sell of a short position', SELL, { heldQty: -1n }, 'position_limit', 'Unknown'],
   ['a sell with the held quantity unknown', SELL, { heldQty: undefined }, 'position_limit', 'Unknown'],
   // 2. Stop-loss
   ['the stop at 8%', BUY, {}, null],

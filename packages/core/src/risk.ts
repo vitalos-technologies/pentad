@@ -83,12 +83,12 @@ function positionLimit(i: RiskInput, l: RiskLimits): Outcome {
   const title = 'Position too large';
   const sell = i.side === 'sell';
   const { heldQty: held, portfolioValueCents: value, qty, limitPrice } = i;
-  if (!isLimitBps(l.maxPositionBps) || !isPositive(value) || !isBig(held) || held < 0n) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  if (!isLimitBps(l.maxPositionBps) || !isBig(held) || held < 0n) return failed(UNKNOWN, title, UNKNOWN_TEXT);
   if (sell) {
-    // A sell closes the whole position (ENG-054), so the weight after it is nothing.
+    // A sell closes the whole position (ENG-054), so the weight after it is nothing, whatever the portfolio is worth.
     return held > 0n ? { ok: true, value: `0% of ${limitPct(l.maxPositionBps)}` } : failed('Failed', 'Nothing to sell', 'This name is not held.');
   }
-  if (i.side !== 'buy' || !isPositive(qty) || !isPositive(limitPrice)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  if (i.side !== 'buy' || !isPositive(value) || !isPositive(qty) || !isPositive(limitPrice)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
   // What is held is valued at the higher of the order's two prices: a low limit must not make a holding look small.
   const price = isPositive(i.referencePrice) && i.referencePrice > limitPrice ? i.referencePrice : limitPrice;
   const cost = costCents(held, price) + costCents(qty, limitPrice);
