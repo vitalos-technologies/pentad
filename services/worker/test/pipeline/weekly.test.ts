@@ -53,6 +53,30 @@ test('the result: each line since the start, after costs, the falls, and what wa
   expect([w.conditions[2]!.value, w.not_comparable, w.not_explained]).toEqual(['+0.95 points', [{ symbol: 'M', since: '2027-01-08' }], [{ symbol: 'Q', days: ['2027-01-08'] }]]);
 });
 
+test('the same cash in SPY: from the line\'s first close to its last, as adjusted now, and not known without both', async () => {
+  const spy = (day: string, close: string, fetched_at = `${day}T21:30:00.000Z`): Promise<unknown> => insert('bars_daily', { symbol: 'SPY', session_date: day, open: '1', high: '999', low: '1', close, volume: '1', price_source: 'sip', fetched_at });
+  const now = async (): Promise<[number | null, string]> => { const w = (await report())!; return [w.result.spy_bps, /- The same cash in SPY (.*)/.exec(inWords(w))![1]!]; };
+  await segment();
+  expect((await report())!.result.spy_bps).toBeNull(); // no line yet
+  await line(FRIDAY, [[START, 100_000, 100_000], ['2027-01-08', 95_000, 98_000], [FRIDAY, 102_000, 101_000]]);
+  await spy('2026-12-31', '400'); await spy('2027-01-08', '700'); await spy(START, '500');
+  expect(await now()).toEqual([null, 'not known']); // the newest price is of another day
+  await spy(FRIDAY, '9', `${FRIDAY}T18:00:00.000Z`);
+  expect(await now()).toEqual([null, 'not known']); // its day was still running
+  await spy(FRIDAY, '510');
+  expect(await now()).toEqual([200, '+2.00%']);
+  await spy(START, '250', '2027-01-15T22:00:00.000Z'); await spy(FRIDAY, '249', '2027-01-15T22:00:00.000Z'); // both halves of a split, collected again
+  expect(await now()).toEqual([-40, '-0.40%']);
+  await spy(FRIDAY, '900', '2027-01-17T00:00:00.000Z');
+  expect(await now()).toEqual([-40, '-0.40%']); // collected after the day the report is written on
+});
+
+test('and it ends at the line\'s last close, also when the week goes on after it', async () => {
+  await segment(); await line(FRIDAY, [[START, 100_000, 100_000], ['2027-01-14', 101_000, 101_000]]);
+  for (const [day, close] of [[START, '100'], ['2027-01-14', '103'], [FRIDAY, '900']] as const) await insert('bars_daily', { symbol: 'SPY', session_date: day, open: '1', high: '999', low: '1', close, volume: '1', price_source: 'sip', fetched_at: `${day}T21:30:00.000Z` });
+  expect((await report())!.result.spy_bps).toBe(300);
+});
+
 test('practice evenings before the trial count for none of it: no call, no run, no close, no spend', async () => {
   const practice = '2026-12-21';
   for (let k = 0; k < 14; k++) {
@@ -207,7 +231,7 @@ test('the file: written once, both to read and for the gate, and its row says wh
   expect(key).toBe(`reports/weekly/${FRIDAY}.json`);
   const json = await (await env.RAW.get(key!))!.json<Weekly>(), text = await (await env.RAW.get(`reports/weekly/${FRIDAY}.md`))!.text();
   expect([json.conditions.length, json.week.incidents]).toEqual([8, [{ day: '2027-01-12', what: 'Trading was stopped: no_stop' }]]);
-  for (const says of ['| 3 | Result |', '+23.40%', 'Trading was stopped: no_stop', 'cannot prove an edge', 'SPY: not collected yet']) expect(text).toContain(says);
+  for (const says of ['| 3 | Result |', '+23.40%', 'Trading was stopped: no_stop', 'cannot prove an edge', 'The same cash in SPY not known']) expect(text).toContain(says);
   expect(text).not.toMatch(/undefined|null|NaN|\[object/);
   await line('2027-01-15T', [[START, 100_000, 100_000]]);
   expect(await writeWeekly(env, FRIDAY, now)).toBe(key);

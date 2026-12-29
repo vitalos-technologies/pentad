@@ -10,6 +10,7 @@ import { tradingRules } from '@pentad/core/rules';
 import wranglerText from '../../wrangler.jsonc?raw';
 import trading from '../../../../config/trading.json';
 import { fakeModel, plainAnswer } from '../../src/agents/fake-model.ts';
+import type { ManagerSheet } from '../../src/agents/manager.ts';
 import { BrokerError, type Broker } from '../../src/broker/broker.ts';
 import { FakeBroker } from '../../src/broker/fake.ts';
 import type { Desk } from '../../src/broker/state.ts';
@@ -17,14 +18,13 @@ import type { Env } from '../../src/env.ts';
 import { startSegment } from '../../src/pipeline/line.ts';
 import type { Weekly } from '../../src/pipeline/weekly.ts';
 import { ownPhone } from '../passkeys.ts';
-import { rules as textRules } from '../agents/sheets.ts';
 import { Sim, isDue } from './clock.ts';
 import { COIN, DIVIDEND, SHARES, SPLIT, addDay, isSession, lastSession, market, providers } from './world.ts';
 
 const seams = vi.hoisted((): { desk: unknown; sleep: ((ms: number) => Promise<void>) | null; answer: unknown } => ({ desk: null, sleep: null, answer: null }));
 vi.mock('../../src/broker/desk.ts', () => ({ deskFor: () => seams.desk }));
 vi.mock('../../src/providers/budget.ts', async original => ({ ...await original<object>(), realClock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }));
-vi.mock('../../src/agents/deps.ts', () => ({ agentDeps: (env: Env) => ({ model: fakeModel(seams.answer as Parameters<typeof fakeModel>[0]), models: { research: env.AI_MODEL_RESEARCH, manager: env.AI_MODEL_MANAGER }, rules: textRules, clock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }) }));
+vi.mock('../../src/agents/deps.ts', () => ({ agentDeps: (env: Env) => ({ model: fakeModel(seams.answer as Parameters<typeof fakeModel>[0]), models: { research: env.AI_MODEL_RESEARCH, manager: env.AI_MODEL_MANAGER }, clock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }) }));
 // The gate's script reads one file with Node: the rules that the Worker has too.
 vi.mock('node:fs', () => ({ default: { readFileSync: () => JSON.stringify(trading) } }));
 vi.resetModules(); // the Worker is loaded already, with the real ones
@@ -81,14 +81,15 @@ const PLAN: Record<string, { buy?: string[]; sell?: string[] }> = {
   '2026-12-23': { buy: ['NOVA', 'PART', COIN] }, '2026-12-24': { buy: ['SPLT', 'DIVI', 'LEFT'] }, '2026-12-29': { buy: ['FALL'] }, '2026-12-30': { sell: ['NOVA'] }, '2026-12-31': { sell: ['NOVA'] },
 };
 seams.answer = ((sheet, r) => {
-  const said = plainAnswer(sheet, r) as Record<string, unknown>;
-  if ('labels' in said) return { ...said, labels: (said.labels as { id: string }[]).map(l => ({ ...l, label: 'bullish' })) };
-  if (!('decisions' in said)) return { ...said, score: 8 };
-  const plan = PLAN[new Date(sim.ms).toISOString().slice(0, 10)] ?? {};
-  return { decisions: (said.decisions as { symbol: string }[]).map(({ symbol, ...rest }) => {
-    const plain: Record<string, unknown> = rest;
-    delete plain.weight_pct;
-    return plan.buy?.includes(symbol) ? { symbol, ...plain, action: 'buy', weight_pct: 4 } : { symbol, ...plain, action: plan.sell?.includes(symbol) ? 'sell' : 'hold' };
+  const said = plainAnswer(sheet, r) as Record<string, unknown>, plan = PLAN[new Date(sim.ms).toISOString().slice(0, 10)] ?? {};
+  // A name is sold for bad news alone: a reason that is not true of its checks would drop the decision (ADR-021).
+  if ('labels' in said) return { ...said, labels: (said.labels as { id: string }[]).map(l => ({ ...l, label: plan.sell?.includes(sheet.symbol) ? 'bearish' : 'bullish' })) };
+  if (!('decisions' in said)) return said;
+  return { decisions: (sheet as unknown as ManagerSheet).names.map(({ symbol, checks }) => {
+    const plus = checks.filter(c => c.signal === '+').map(c => c.check.toLowerCase());
+    if (plan.buy?.includes(symbol)) return { symbol, action: 'buy', weight_pct: 4, checks: plus, reason: plus.length === 3 ? 'all_agree' : 'two_agree' };
+    if (plan.sell?.includes(symbol)) return { symbol, action: 'sell', checks: ['sentiment'], reason: 'bad_news' };
+    return { symbol, action: 'hold', checks: ['technicals'], reason: 'no_trade' };
   }) };
 }) satisfies Parameters<typeof fakeModel>[0];
 
@@ -265,7 +266,8 @@ async function saturdayCheck(friday: string): Promise<void> {
   const w = await file.json<Weekly>(), card = await read('/api/scorecard', Scorecard);
   const pairs: [string, unknown, unknown][] = [['since the start', w.result.since_start_bps, card.pentad_bps], ['buy and hold', w.result.buy_and_hold_bps, card.benchmark_bps], ['largest fall', w.result.max_drawdown_bps, card.max_drawdown_bps], ['calls right', w.score.calls.right, card.calls.right], ['final calls', w.score.calls.final, card.calls.total], ['let go', w.score.calls.letGo, card.calls.let_go], ['dividends added', w.result.dividends_added_cents, card.dividends_added_cents]];
   for (const [what, report, screen] of pairs) if (report !== screen) fault(`${what}: the report says ${String(report)}, the Scorecard ${String(screen)}`);
-  tell(`report to ${friday}: ${w.result.since_start_bps} bps, buy and hold ${w.result.buy_and_hold_bps}; runs ${JSON.stringify(w.week.runs)}; conditions met ${w.conditions.filter(c => c.met).map(c => c.n).join()}; discipline ${w.conditions[5]!.value}`);
+  if (w.result.spy_bps === null) fault('the report does not know what SPY did');
+  tell(`report to ${friday}: ${w.result.since_start_bps} bps, buy and hold ${w.result.buy_and_hold_bps}, SPY ${w.result.spy_bps}; runs ${JSON.stringify(w.week.runs)}; conditions met ${w.conditions.filter(c => c.met).map(c => c.n).join()}; discipline ${w.conditions[5]!.value}`);
 }
 
 

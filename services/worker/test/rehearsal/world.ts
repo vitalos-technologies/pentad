@@ -23,9 +23,10 @@ export const lastSession = (now: string): string => SESSIONS.filter(s => Date.pa
 /** What each costs on day zero, and by how much it goes up a day, in cents. */
 const NAMES: Record<string, { base: number; step: number }> = {
   NOVA: { base: 41_260, step: 20 }, PART: { base: 5_000, step: 3 }, SPLT: { base: 20_000, step: 10 }, DIVI: { base: 10_000, step: 5 }, LEFT: { base: 8_000, step: 4 }, FALL: { base: 6_000, step: 3 }, IDLE: { base: 3_000, step: 1 },
+  /** The fund the weekly report compares with. It is in no list and at no broker. */ SPY: { base: 50_000, step: 25 },
   [COIN]: { base: 18_350, step: 9 },
 };
-export const SHARES = Object.keys(NAMES).filter(s => s !== COIN);
+export const SHARES = Object.keys(NAMES).filter(s => s !== COIN && s !== 'SPY');
 export const SPLIT = { symbol: 'SPLT', exDate: '2026-12-30', known: '2026-12-28T12:00:00Z' };
 export const DIVIDEND = { symbol: 'DIVI', exDate: '2026-12-29', perShare: 0.5, known: '2026-12-23T12:00:00Z', paid: '2026-12-31' };
 /** Moves of their own: from this time on, by this share of the usual price. */
