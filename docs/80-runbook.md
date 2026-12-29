@@ -109,8 +109,11 @@ missing, and one that would replace more than 20% of the names after `RANK_BY` h
 name made from what it holds, such as `2027-01-04-0a1b2c3d4e5f6071`. It is the Owner's or the planner's word that lets it in.
 Until the first is in, every evening says that there is no list of names yet.
 
+**In the app, which is the usual way:** Agents shows the list with who comes in, who goes out and who was left out. "Use this list" lets in exactly that
+one, "Build it again" makes a new one, three times a day at most and not around the evening run. What follows is the way by hand, for when the app can't be used.
+
 1. Read the notice in the app, with the Owner. For the first list it is "The first list of names is ready to read": how many names, who
-   was left out and why, and the list's name. The row of step `universe` in `job_runs` says the same, and how many coins had a usual
+   was left out and why. The list's name is in `job_runs`. The row of step `universe` in `job_runs` says the same, and how many coins had a usual
    day. For a change of ranking it has to say "because they are ranked in another way now".
 2. When somebody is missing who should be there, find out why, and build again, in `services/worker` and with today's date in London:
    `npx wrangler workflows trigger pentad-build-universe '{"londonDate":"2027-01-04"}' --id universe-again-1`. That changes nothing in force.

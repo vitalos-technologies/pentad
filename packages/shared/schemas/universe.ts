@@ -28,6 +28,12 @@ export const WaitingList = z.strictObject({
     /** How often "Build it again" can still be pressed today. */
     builds_left: z.int().min(0),
   }).nullable(),
+  /** The list in force, and how many names came in and went out when it did: for the first one all of them, and none. Null while there is none. */
+  in_force: z.strictObject({ version: z.string(), comes_in: z.int().min(0), goes_out: z.int().min(0) }).nullable(),
+  /** The same two as in `waiting`, also when nothing waits. */
+  building: z.boolean(), builds_left: z.int().min(0),
+  /** A sentence for the Owner when the last build they asked for ended without a list and none has come since, or null. */
+  failed: z.string().nullable(),
 });
 export type WaitingList = z.infer<typeof WaitingList>;
 
