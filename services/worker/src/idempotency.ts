@@ -26,6 +26,11 @@ export const stopsTrading = (route: string, body: string): boolean => {
  */
 const alwaysRuns = (route: string, body: string): boolean => /^POST \/api\/proposals\/[^/]+\/(?:approve|confirm|skip)$/.test(route) || stopsTrading(route, body);
 
+/** Their answer holds a recovery code, which nothing may keep (ADR-018, section 2). A repeat is told that the change was made. */
+const givesCode = (route: string): boolean => route === 'POST /api/passkeys' || route === 'POST /api/passkeys/code';
+/** A question for the passkey changes nothing, so it is counted by itself and never uses up the change it is for. */
+const ASKS = "route LIKE 'POST %/challenge'";
+
 type Stored = { route: string; body_hash: string; status: number | null; response: string | null };
 
 export const idempotent: MiddlewareHandler<App> = async (c, next) => {
@@ -44,8 +49,8 @@ export const idempotent: MiddlewareHandler<App> = async (c, next) => {
   // Counted under a name of its own each time, which no key can have, so that a repeat is a new change to the limit too.
   const claimed = always ? `${key}:${crypto.randomUUID()}` : key;
   // Counted and claimed in one statement, so taps at the same moment cannot slip past the limit together.
-  const claim = await c.env.DB.prepare('INSERT INTO idempotency_keys (key, route, body_hash, created_at) SELECT ?1, ?2, ?3, ?4 WHERE ?5 OR (SELECT COUNT(*) FROM idempotency_keys WHERE created_at > ?6) < ?7 ON CONFLICT (key) DO NOTHING')
-    .bind(claimed, route, hash, new Date(now).toISOString(), stops ? 1 : 0, new Date(now - 60_000).toISOString(), PER_MINUTE).run();
+  const claim = await c.env.DB.prepare(`INSERT INTO idempotency_keys (key, route, body_hash, created_at) SELECT ?1, ?2, ?3, ?4 WHERE ?5 OR (SELECT COUNT(*) FROM idempotency_keys WHERE created_at > ?6 AND (${ASKS}) = ?8) < ?7 ON CONFLICT (key) DO NOTHING`)
+    .bind(claimed, route, hash, new Date(now).toISOString(), stops ? 1 : 0, new Date(now - 60_000).toISOString(), PER_MINUTE, /^POST .*\/challenge$/.test(route) ? 1 : 0).run();
 
   if (claim.meta.changes === 0) {
     const first = await c.env.DB.prepare('SELECT route, body_hash, status, response FROM idempotency_keys WHERE key = ?').bind(key).first<Stored>();
@@ -57,7 +62,7 @@ export const idempotent: MiddlewareHandler<App> = async (c, next) => {
 
   await next();
   // No answer is kept for these, nor for the switch: a repeated "off" is refused above, and never told it worked.
-  if (always || route === 'POST /api/switch') return;
+  if (always || route === 'POST /api/switch' || (givesCode(route) && c.res.ok)) return;
   // The change is made by now. If its answer cannot be kept, still give it: a repeat is refused, never run again.
   try {
     await c.env.DB.prepare('UPDATE idempotency_keys SET status = ?, response = ? WHERE key = ?').bind(c.res.status, await c.res.clone().text(), key).run();

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { CHECKS, reader } from '../gate_data.mjs';
 import { CHECKS as CODE, fromTap, problemsIn } from '../gate_worker_tests.mjs';
@@ -105,7 +106,19 @@ test('a named test that failed, was skipped or is not there fails the gate', () 
   assert.deepEqual(problemsIn(report({ title: 'a', status: 'skipped' }), ['a']), ['did not run and pass: a']);
   assert.deepEqual(problemsIn(report({ title: 'a', status: 'passed' }, { title: 'b', status: 'failed' }), ['a']), ['failed: b']);
   assert.deepEqual(problemsIn({}, ['a']), ['did not run and pass: a']);
-  for (const { must } of Object.values(CODE)) assert.ok(must.length > 2);
+  for (const { must, core } of Object.values(CODE)) assert.ok((must ?? core.must).length > 2);
+  // Node's own runner says the same in TAP.
+  const tap = ['TAP version 13', '# Subtest: a', 'ok 1 - a', '    ok 1 - inside', 'ok 2 - b # SKIP not today', 'ok 3 - c \\# 10%', 'ok 4 - d # TODO', ''].join('\n');
+  assert.deepEqual(problemsIn(fromTap(tap, true), ['a', 'b', 'c # 10%', 'd', 'inside']), ['did not run and pass: b', 'did not run and pass: d', 'did not run and pass: inside']);
+  assert.deepEqual(problemsIn(fromTap('not ok 1 - a\nok 2 - b\n', false), ['b']), ['failed: a']);
+  assert.deepEqual(problemsIn(fromTap('', false), []), ['the test run did not finish well']);
+});
+
+test('a gate check that proves "never" passes for a limit of zero only, and one that counts needs its number', () => {
+  const run = (name, env) => spawnSync('node', ['scripts/gate_worker_tests.mjs', name], { cwd: root, encoding: 'utf8', env: { ...process.env, GATE_RISK_CASES_MIN: undefined, ...env } });
+  for (const [env, says] of [[{}, /GATE_RISK_CASES_MIN is not set/], [{ GATE_RISK_CASES_MIN: '100000' }, /cases passed, and GATE_RISK_CASES_MIN is 100000/]]) { const r = run('risk', env); assert.equal(r.status, 1); assert.match(r.stderr, says); }
+  assert.equal(run('risk', { GATE_RISK_CASES_MIN: '60' }).status, 0);
+  assert.equal(CODE['money-paths'].zero, 'GATE_DUPLICATE_ORDERS_MAX');
 });
 
 const REPLAY = [
@@ -123,10 +136,4 @@ for (const [says, change, report] of REPLAY) test(`replay-balance: ${says.source
 test('replay-balance says that it passed and nothing else', async () => {
   const db = world();
   assert.deepEqual(await CHECKS['replay-balance'](async sql => db.prepare(sql).all(), LIMITS, files()), { problems: [], said: 'passed' });
-});
-
-test('the core tests count by Node\'s own report: whole tests only, and one that was skipped or failed is not passed', () => {
-  const tap = ['TAP version 13', '# Subtest: a', '    ok 1 - inside', 'ok 1 - a \\# b', 'not ok 2 - c', 'ok 3 - d # SKIP', 'ok 4 - e # TODO later'].join('\n');
-  assert.deepEqual(fromTap(tap, 1), { success: false, testResults: [{ assertionResults: [{ title: 'a # b', status: 'passed' }, { title: 'c', status: 'failed' }, { title: 'd', status: 'skipped' }, { title: 'e', status: 'skipped' }] }] });
-  assert.deepEqual(problemsIn(fromTap('', 1), ['a']), ['did not run and pass: a']);
 });

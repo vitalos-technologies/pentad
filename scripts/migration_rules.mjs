@@ -35,11 +35,27 @@ export function journalChanges(sql, tables, guards) {
   return problems;
 }
 
-/** In the first deploy, so no code ran before them. AFTER THAT DEPLOY THIS LIST NEVER GROWS: a file added to it would skip the rule. */
+/** In the first deploy, so no code ran before them. AFTER THAT DEPLOY, THE ONE TO PREVIEW, THIS LIST NEVER GROWS: a file added
+ *  to it would skip the rule. `grownSinceDeploy` holds that. */
 export const BEFORE_FIRST_DEPLOY = [
   '0001_init.sql', '0002_idempotency_keys.sql', '0003_journal_guard.sql', '0004_loss_days_views_news.sql', '0005_ai_spend.sql', '0006_name_source.sql', '0007_passkeys_rounds.sql',
   '0008_quantity_above_zero.sql', '0009_listed_splits.sql', '0010_publications.sql', '0011_events_and_guards.sql', '0014_value_lines.sql', '0015_indexes.sql',
 ];
+
+/**
+ * The files on the list now that were not on it when anything was first allowed to deploy, read from the repository's own history.
+ * Turning deploys off again later changes nothing of that. Null when the history is not all here, so nobody can tell.
+ */
+export function grownSinceDeploy(now, git) {
+  if (git('rev-parse', '--is-shallow-repository').trim() !== 'false') return null;
+  // Along main alone: the moment is the merge, and not the commit of a branch that may have started long before it.
+  const first = git('log', '--first-parent', '--reverse', '--format=%H', '--', '.github/deploy-expected').split('\n').filter(Boolean).find(c => {
+    try { return git('show', `${c}:.github/deploy-expected`).trim() !== 'off'; } catch { return false; } // taken away in that commit
+  });
+  if (!first) return [];
+  const then = /BEFORE_FIRST_DEPLOY = \[([^\]]*)\]/.exec(git('show', `${first}:scripts/migration_rules.mjs`))?.[1] ?? '';
+  return now.filter(f => !then.includes(`'${f}'`));
+}
 
 /** A table's definition up to its last bracket, without the differences that mean nothing. SQLite writes a new column at its end. */
 const plain = sql => sql.replace(/--[^\n]*/g, ' ').replace(/^(\s*CREATE\s+TABLE\s+)"(\w+)"/i, '$1$2').replace(/\s+/g, ' ').replace(/ ?\)[^)]*$/, '').trim();

@@ -7,7 +7,8 @@ import { costCents } from '@pentad/core/sizing';
 import config from '../../../../config/trading.json';
 import type { FakeBroker, FakeMarket } from '../../src/broker/fake.ts';
 import type { Desk } from '../../src/broker/state.ts';
-import type { Shown } from '../../src/broker/decide.ts';
+import { confirm as confirmWith, type Shown } from '../../src/broker/decide.ts';
+import { willing } from '../passkeys.ts';
 import { at, d, market } from './market.ts';
 
 export const EVENING = '2026-12-29T21:46:00Z', MORNING = '2026-12-30T15:00:00Z';
@@ -56,6 +57,8 @@ export async function bench(start = EVENING, over: Partial<FakeMarket> = {}, mem
   const lossDay = (date: string): Promise<void> => insert('loss_days', { id: `loss-${date}-${account}`, account_id: account, london_date: date, breached_at: clock.now, baseline_cents: 10_000_000, net_flows_cents: 0, value_cents: 9_790_000 });
   return { desk, broker, clock, account, propose, insert, lossDay };
 }
+/** Confirm with the Owner's passkey at hand. What happens without one has its own tests (passkeys.test.ts). */
+export const confirm = (desk: Desk, id: string, shown: Shown): ReturnType<typeof confirmWith> => confirmWith(desk, id, shown, willing(db));
 /** Every name at one price. */
 export const quoted = (price: bigint, at: string | (() => string)): Desk['prices'] => ({ latest: async symbols => new Map(symbols.map(s => [s, { price, at: typeof at === 'string' ? at : at() }])) });
 let ids = 0;
