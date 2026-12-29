@@ -13,7 +13,7 @@ const OTHER = { trades: 'safety', research: 'research', alerts: 'alert' } as con
 export async function readNotices(db: D1Database, accountId: string): Promise<Pick<Notifications, 'unread' | 'items'>> {
   const names = await shownNames(db);
   const { results } = await db.prepare(`SELECT n.id, n.kind, n.category, n.title, n.body, n.symbol, n.link, n.created_at AS at, n.read_at IS NULL AS unread,
-      EXISTS (SELECT 1 FROM v_proposal_status p WHERE p.status IN ('awaiting_approval', 'approved', 'failed_recheck') AND p.account_id = n.account_id AND n.kind = 'proposal_ready' AND n.link IN ('/proposals/' || p.proposal_id || '/review', '/proposals/' || p.proposal_id || '/risk')) AS review
+      EXISTS (SELECT 1 FROM v_proposal_status p WHERE p.status IN ('awaiting_approval', 'approved', 'failed_recheck') AND p.account_id = n.account_id AND n.kind = 'proposal_ready' AND n.dedupe_key = 'proposal:' || p.proposal_id) AS review
     FROM notifications n WHERE n.account_id = ? ORDER BY n.created_at DESC, n.rowid DESC LIMIT ${SHOWN}`).bind(accountId).all<{ id: string; kind: string; category: Notification['category']; title: string; body: string; symbol: string | null; link: string; at: string; unread: number; review: number }>();
   const unread = await db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE account_id = ? AND read_at IS NULL').bind(accountId).first<number>('n');
   return {

@@ -4,6 +4,7 @@ import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { AlertSaved, Alerts, Calendar, ErrorBody, Marked, News, Notifications, ReadAll } from '@pentad/shared/schemas';
 import type { NewsItem as Story, Stored } from '../src/providers/types.ts';
+import { tellProposals } from '../src/run/end.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { addAlert, pressOf, readAlerts } from '../src/storage/alerts.ts';
 import { addNews } from '../src/storage/news.ts';
@@ -136,11 +137,11 @@ const tell = (id: string, kind: string, over: { category?: string; symbol?: stri
 test('notices are newest first, with a Review button only while the proposal waits; marking all read clears the count', async () => {
   await name('BTC/USD', 'Bitcoin', { step: '0.01' });
   const p = `np${n}`;
-  await DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1, 'r', ?2, 'c', 'AAA', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 'x')").bind(p, account).run();
-  await tell('1', 'proposal_ready', { link: `/proposals/${p}/review`, at: '2026-12-29T21:00:00.000Z' });
+  await DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1, ?1, ?2, 'c', 'AAA', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 'x')").bind(p, account).run();
+  await tellProposals(DB, account, p, '2026-12-29T21:00:00.000Z'); // as the evening writes it
   await tell('2', 'something_new', { category: 'alerts', symbol: 'BTC/USD', link: '/asset/BTC%2FUSD' });
   const read = async (): Promise<Notifications> => Notifications.parse(await (await ask('/api/notifications', { env })).json());
-  expect((await read()).items.map(i => [i.id, i.kind, i.review, i.name?.sub ?? null, i.unread])).toEqual([['2', 'alert', false, 'Bitcoin · Crypto', true], ['1', 'proposal', true, null, true]]);
+  expect((await read()).items.map(i => [i.id, i.kind, i.review, i.name?.sub ?? null, i.unread])).toEqual([['2', 'alert', false, 'Bitcoin · Crypto', true], [expect.any(String), 'proposal', true, expect.any(String), true]]);
   await DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ':s', ?1, 'skipped', 'x')").bind(p).run();
   expect((await read()).items[1]!.review).toBe(false);
   expect(ReadAll.parse(await (await send('/api/notifications/read', 'POST')).json()).unread).toBe(0);
