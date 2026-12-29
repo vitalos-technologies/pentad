@@ -453,7 +453,7 @@ test('an answer about passkeys that does not fit takes nothing else down', async
 
 const apart = { ...stopped, switch: { ...stopped.switch, cause: 'reconciliation' } } satisfies Agents;
 const LESS = { kind: 'cash', alpaca_cents: 999_999, pentad_cents: 1_000_000 } as const, SHARE = { kind: 'holding', symbol: 'NOVA', alpaca_qty: '11', pentad_qty: '10' } as const;
-const TWO: Differences = { ...head, compared_at: '2026-12-29T08:59:30Z', differences: [LESS, SHARE], can_accept: true };
+const TWO: Differences = { ...head, compared_at: '2026-12-29T08:59:30Z', differences: [LESS, SHARE], orders: [], settled: false, can_accept: true };
 const NONE: Differences = { ...TWO, differences: [], can_accept: false };
 const differ = (changes: (s: Sent) => Response, now: () => Differences | null, agents: Agents = apart): void => {
   open('/agents', changes, KEYS, NOVA, agents, undefined, () => { const d = now(); return d ? { '/api/differences': Differences.parse(d) } : {}; });

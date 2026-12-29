@@ -95,7 +95,7 @@ const spend = ofRuns('spend', 1, async ({ db }, [last]) =>
 
 /** An order the broker has not said a word about for five minutes, in market hours; a coin's market never closes. */
 async function orders({ db, accountId, now }: Look): Promise<Stand> {
-  const { note } = await lastRound(db, accountId);
+  const { note } = await lastRound(db, accountId, now);
   const { results } = await db.prepare(`SELECT o.id, o.symbol FROM orders o JOIN v_order_status s ON s.order_id = o.id
     WHERE o.account_id = ? AND (s.status IS NULL OR s.status IN ('created', 'unknown')) AND o.created_at <= ?`).bind(accountId, new Date(utcMillis(now) - SILENT_MS).toISOString()).all<{ id: string; symbol: string }>();
   const silent = results.filter(o => note?.open === true || o.symbol.includes('/'));
@@ -107,8 +107,8 @@ const round = async ({ db, accountId, now }: Look): Promise<Stand> => ({ state: 
 
 /** Both stop trading where they are found, so they are bad for as long as trading stands still because of them. */
 const stops = async ({ db, accountId }: Look): Promise<Stand> => ({ state: (await switchState(db, accountId)).cause === 'no_stop' ? 'bad' : 'ok' });
-async function reconciliation({ db, accountId }: Look): Promise<Stand> {
-  const { note } = await lastRound(db, accountId);
+async function reconciliation({ db, accountId, now }: Look): Promise<Stand> {
+  const { note } = await lastRound(db, accountId, now);
   return { state: (note?.rounds ?? 0) >= 2 || (await switchState(db, accountId)).cause === 'reconciliation' ? 'bad' : 'ok' };
 }
 
