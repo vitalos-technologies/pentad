@@ -91,6 +91,14 @@ test('everything that is missing is told in one go, and nothing is made', async 
   });
   assert.ok(fake.log.every(l => l.startsWith('GET')));
 });
+test('with the box unticked it only looks: it reads, says what it found and creates nothing', async () => {
+  for (const HEALTH_TOKEN_APPROVED of ['false', '', undefined, 'yes', 'TRUE']) {
+    const fake = fakeCloudflare(); // nothing else is missing
+    await assert.rejects(go(fake, { ...ENV, HEALTH_TOKEN_APPROVED }), /waiting for one thing\. Nothing was created[\s\S]*tick the box/);
+    assert.equal(fake.log.length, 8);
+    assert.ok(fake.log.every(l => l.startsWith('GET ')));
+  }
+});
 test('missing Cloudflare keys are told with the rest; a token refused for everything is told once', async () => {
   await assert.rejects(go(fakeCloudflare(), { ...ENV, OWNER_EMAIL: '', CLOUDFLARE_API_TOKEN: '' }), /2 things[\s\S]*OWNER_EMAIL[\s\S]*CLOUDFLARE_API_TOKEN not set/);
   const all = ['access/organizations', 'access/identity_providers', 'access/policies', 'access/apps', 'access/service_tokens', 'workers/subdomain', 'd1/database', 'r2/buckets'];

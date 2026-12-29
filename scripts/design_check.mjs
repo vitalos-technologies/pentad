@@ -44,7 +44,7 @@ const COLLECT = () => {
   }
   // The words an empty field shows are not text on the page, but the Owner reads them there.
   for (const el of frame.querySelectorAll('input[placeholder]')) {
-    const b = el.getBoundingClientRect(), css = getComputedStyle(el);
+    const b = el.getBoundingClientRect(), css = el.ownerDocument.defaultView.getComputedStyle(el);
     if (b.width && !el.value) out.push({ t: norm(el.placeholder), x: b.left - f.left + parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth), y: b.top - f.top + b.height / 2 });
   }
   for (const el of frame.querySelectorAll('*')) {
