@@ -55,11 +55,12 @@ own pair, because that one is whole.
 
 ## The first real walk
 
-New Alpaca and Anthropic keys are due anyway once the account is tidied. That is the walk for the two keys preview doesn't have:
+The first real walk happens before Alpaca is connected. It is the walk for the two keys preview doesn't have:
 
-- **Alpaca:** at the weekend or after 22:15 UK, with no order open. New pair, GitHub, **provision** within the same half hour, then look at
-  `/api/health` and at the card on Agents. If anything goes wrong in between, a coin's stop holds, and a share's ends at the next US close: before the next session either Pentad has its key, or the
-  Owner places the stop in Alpaca's own app. Look once more after a few minutes whether the old key is refused: nobody has seen yet how soon it is.
+- **Alpaca:** at the weekend, or right after the evening run on a day when no share is held; and with no order open. New pair, GitHub,
+  **provision** within the same half hour, then look at `/api/health` and at the card on Agents. If anything goes wrong in between, a coin's
+  stop holds. A share's ends when the US market closes: before the next session either Pentad has its key, or the Owner places the stop in
+  Alpaca's own app. Look once more after a few minutes whether the old key is refused: nobody has seen yet how soon it is.
 - **Anthropic:** the new key first, **provision**, one evening, then delete the old one and look at its last use in the Console.
 
 What is written down afterwards: the day, which key, "works" and "old one deleted". No value, no part of one, no spend.
