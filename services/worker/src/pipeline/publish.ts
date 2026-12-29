@@ -116,9 +116,9 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
   await db.batch([
     db.prepare(`INSERT INTO publications (id, account_id, london_date, attempt, note, created_at) SELECT ?3, ?1, ?2, ?4, ?5, ?6
       WHERE ${VERSION} = ?7 AND NOT EXISTS (SELECT 1 FROM publications WHERE id = ?3) AND NOT EXISTS (${NEWER})`).bind(run.accountId, run.londonDate, run.runId, attempt, note, now, version),
-    // Proposals of earlier runs that nobody ended can no longer be approved (ENG-072).
-    db.prepare(`INSERT INTO proposal_events (id, proposal_id, status, note, created_at) SELECT s.proposal_id || ':expired', s.proposal_id, 'expired', 'a new run was published', ?4 FROM v_proposal_status s JOIN proposals p ON p.id = s.proposal_id LEFT JOIN runs r ON r.id = p.run_id
-      WHERE s.account_id = ?3 AND s.status IN ('awaiting_approval', 'approved', 'failed_recheck') AND p.run_id <> ?1 AND COALESCE(r.london_date, '') <= ?5 AND ${mine}`).bind(run.runId, attempt, run.accountId, now, run.londonDate),
+    // Proposals of earlier runs that nobody ended can no longer be approved (ENG-072). This run's own come after this.
+    db.prepare(`INSERT INTO proposal_events (id, proposal_id, status, note, created_at) SELECT proposal_id || ':expired', proposal_id, 'expired', 'a new run was published', ?4 FROM v_proposal_status
+      WHERE account_id = ?3 AND status IN ('awaiting_approval', 'approved', 'failed_recheck') AND ${mine}`).bind(run.runId, attempt, run.accountId, now),
     db.prepare(`INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) SELECT ?1 || ':' || key, ?1, value ->> 'symbol', value ->> 'action', value ->> 'reason', ?4 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(rejected), now),
     db.prepare(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, notional_cents, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, created_at)
       SELECT value ->> 'id', ?1, ?4, ?1 || ':' || (value ->> 'symbol'), value ->> 'symbol', value ->> 'side', value ->> 'weightBps', value ->> 'notionalCents', value ->> 'qty', value ->> 'orderType', value ->> 'limitPrice', value ->> 'stopPrice',
