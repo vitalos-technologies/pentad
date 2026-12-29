@@ -16,13 +16,8 @@ export interface PrecheckInput {
   fractionable: boolean | null;
   /** The name's price is not stale (ENG-023). */
   priceFresh: boolean | null;
-  /** The order's limit price, or null for a market order. A share buy must have one. */
+  /** A buy's limit price: every buy must have one (ADR-015). Null for a sell, which is a market order. */
   limitPrice: bigint | null;
-  /**
-   * The most a buy may pay: `BuyPlan.limitPrice`, stored on the proposal. For a limit order it is the limit price; for a
-   * coin's market order, the price its maximum cost was worked out at. Every buy must have one. Not read for a sell.
-   */
-  priceCap: bigint | null;
   /** The last trade. Read only at 'send'. */
   lastTradePrice: bigint | null;
   priceSteps: PriceSteps | null;
@@ -30,7 +25,7 @@ export interface PrecheckInput {
   qtyStep: bigint | null;
   /** Quantity held in this name now; zero when none. */
   heldQty: bigint | null;
-  /** A buy's maximum cost as shown to the Owner, in cents. It must be exactly what the quantity and price cap give. */
+  /** A buy's maximum cost as shown to the Owner, in cents. It must be exactly what the quantity and limit price give. */
   maxCostCents: bigint | null;
   /** A sell's quantity at the last price, in cents. Not read for a buy. */
   sellValueCents: bigint | null;
@@ -45,7 +40,7 @@ export interface PrecheckInput {
 }
 
 export type PrecheckKey =
-  | 'universe' | 'tradable' | 'fractionable' | 'fresh_price' | 'price_near_last' | 'maximum_cost' | 'cash' | 'open_order' | 'holding'
+  | 'universe' | 'tradable' | 'fractionable' | 'fresh_price' | 'limit_near_last' | 'maximum_cost' | 'cash' | 'open_order' | 'holding'
   | 'quantity_step' | 'price_step' | 'minimum_value' | 'account';
 export interface PrecheckResult { key: PrecheckKey; ok: boolean; reason?: string }
 export interface PrecheckReview { ok: boolean; checks: PrecheckResult[]; /** The failed checks' reasons, for `rejected_actions`. */ reasons: string[] }
@@ -67,16 +62,15 @@ export function precheck(i: PrecheckInput, limitSanityBps: bigint): PrecheckRevi
   add('fractionable', i.assetClass === 'crypto' || wholeShares || i.fractionable === true, 'The broker does not trade fractions of this name.');
   add('fresh_price', i.priceFresh === true, 'No fresh price.');
 
-  // Every buy is held to its price cap, a coin's market order included. A sell is a market order and has no price.
-  const { limitPrice: limit, priceCap: cap, lastTradePrice: last, priceSteps: steps } = i;
-  const near = isPositive(cap) && isPositive(last) && isPositive(limitSanityBps) && abs(cap - last) * 10_000n <= limitSanityBps * last;
-  add('price_near_last', sell || i.stage === 'propose' || near, "The order's price is missing or too far from the last trade.");
+  // Every buy has a limit price. A sell is a market order and has none; one that carries a price is not what it says.
+  const { limitPrice: limit, lastTradePrice: last, priceSteps: steps } = i;
+  const near = isPositive(limit) && isPositive(last) && isPositive(limitSanityBps) && abs(limit - last) * 10_000n <= limitSanityBps * last;
+  add('limit_near_last', sell || i.stage === 'propose' || near, 'The limit price is missing or too far from the last trade.');
   const stepsOk = steps !== null && typeof steps === 'object' && isPositive(steps.high) && isPositive(steps.low) && typeof steps.threshold === 'bigint';
-  const market = limit === null && (sell || i.assetClass === 'crypto');
-  add('price_step', market || (isPositive(limit) && stepsOk && isOnPriceStep(limit, steps) && (sell || limit === cap)), 'The limit price is missing, not on the price step, or not the price its cost was worked out at.');
+  add('price_step', sell ? limit === null : isPositive(limit) && stepsOk && isOnPriceStep(limit, steps), sell ? 'A sell is a market order and has no limit price.' : 'The limit price is missing or not on the price step.');
 
   // Worked out here, never taken from the caller, so a wrong stated cost cannot slip an order past the cash check.
-  const cost = isPositive(i.qty) && isPositive(cap) ? costCents(i.qty, cap) : null;
+  const cost = isPositive(i.qty) && isPositive(limit) ? costCents(i.qty, limit) : null;
   add('maximum_cost', sell || (cost !== null && i.maxCostCents === cost), 'The maximum cost shown is not what the quantity and price give.');
   add('cash', sell || (cost !== null && typeof i.availableCashCents === 'bigint' && cost <= i.availableCashCents), 'Not enough cash for the maximum cost.');
   add('open_order', i.hasOpenOrder === false, 'An order for this name is already open.');
