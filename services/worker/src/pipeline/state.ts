@@ -1,5 +1,7 @@
 // What the pre-checks and the risk gate need to know about the account at one moment. The evening run, approve and confirm
 // all read it through one reader, so that they can never disagree. What could not be read is null, and the gate blocks.
+import type { AssetClass } from '@pentad/core/indicators';
+import { isLeftover } from '@pentad/core/sizing';
 import type { BrokerOrder, BrokerPosition } from '../broker/broker.ts';
 
 export interface GateState {
@@ -21,8 +23,12 @@ export interface GateState {
   approvedBuyIdsToday: string[] | null;
 }
 
-/** Any position at all, a leftover too small to sell included: it blocks a new buy (docs/33-risk-gate.md section 2). */
-export const heldSymbols = (positions: readonly BrokerPosition[]): Set<string> => new Set(positions.filter(p => p.qty !== 0n).map(p => p.symbol));
+/** Every name with a position, however small. */
+export const positionSymbols = (positions: readonly BrokerPosition[]): Set<string> => new Set(positions.filter(p => p.qty !== 0n).map(p => p.symbol));
+
+/** What counts as held, and so blocks a new buy: every position but a coin's leftover (docs/33-risk-gate.md section 2). */
+export const heldSymbols = (positions: readonly BrokerPosition[], minOrderValueCents: Readonly<Record<AssetClass, bigint>>): Set<string> =>
+  positionSymbols(positions.filter(p => !(p.assetClass === 'crypto' && p.price && isLeftover(p.qty, 'crypto', p.price, minOrderValueCents.crypto))));
 
 /** Names with an open order that could still buy or sell something, by symbol. */
 export const orderedSymbols = (orders: readonly BrokerOrder[]): Set<string> => new Set(orders.filter(o => !isProtectiveStop(o)).map(o => o.symbol));

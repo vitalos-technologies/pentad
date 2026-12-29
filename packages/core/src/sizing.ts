@@ -91,6 +91,16 @@ export function planBuy(i: BuyInput): BuyPlan {
 export const sellQty = (heldQty: bigint, assetClass: AssetClass, qtyStep: bigint): bigint =>
   assetClass === 'crypto' ? (heldQty / qtyStep) * qtyStep : heldQty;
 
+/** No leftover is worth more, whatever smallest order the settings name: a wrong setting must not hide a real holding. */
+const LEFTOVER_MAX_CENTS = 1_000n;
+
+/**
+ * Whether what is held of a coin is only what a sale could not take: worth less than the smallest order, at `price`. A new
+ * buy may go beside it. The value is worked out here from the quantity, and a share never has one: it is sold to the last bit.
+ */
+export const isLeftover = (heldQty: bigint, assetClass: AssetClass, price: bigint, minOrderValueCents: bigint): boolean =>
+  assetClass === 'crypto' && heldQty > 0n && price > 0n && minOrderValueCents <= LEFTOVER_MAX_CENTS && costCents(heldQty, price) < minOrderValueCents;
+
 export interface OrderTerms { type: 'limit' | 'market'; timeInForce: 'day' | 'gtc' }
 
 /** ENG-061, ADR-015: buys are limit orders and sells are market orders; for the day for shares, until cancelled for coins. */
