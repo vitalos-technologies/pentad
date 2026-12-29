@@ -25,6 +25,11 @@ set. Letting a machine into the whole app would put a second key on the Owner's 
 **When Cloudflare refuses the service token** (an account's set-up can be unfinished), `provision` makes everything else, the
 health application lets in the Owner alone, and the health check waits. Nothing is deployed until the token is there.
 
+**Added, waiting for the Owner's yes (asked on 29 December 2026).** The same service token may also send one `POST /api/health`. It says that
+the look at the live version (`docs/70-ops-monitoring.md`) ended well for both environments. The Worker reads nothing of the request, writes its own
+clock's time into one row, at most once a minute, and touches nothing else. The Owner's sign-in is refused there, and the token is refused on every
+other path and method, as before. It only shows that looks are still being made; it is no proof of what is live.
+
 **Consequences.** "One email" still holds for people and for every screen and figure. The Cloudflare token in Actions
 secrets needs `Access: Service Tokens Edit` as well. Two health checks of one environment at the same moment can cancel
 each other's secret; deploys of one environment run one at a time, so in practice they do not meet.

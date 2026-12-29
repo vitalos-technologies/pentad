@@ -1,4 +1,5 @@
 // API-001, SEC-001, FND-004: nothing is reachable without a verified sign-in.
+import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { callerOf } from '../src/access.ts';
 import type { Env } from '../src/env.ts';
@@ -113,7 +114,22 @@ const ci = (options: TokenOptions = {}): Promise<string> => token({ aud: HEALTH,
 test('the health token opens GET /api/health', async () => expect((await ask('/api/health', { jwt: await ci() })).status).toBe(200));
 test('the health token opens nothing else', async () => {
   for (const path of PATHS.filter(p => p !== '/api/health').concat('/api/health/', '/api/health/x', '/API/health')) expect((await ask(path, { jwt: await ci() })).status, path).toBe(401);
-  for (const method of METHODS.filter(m => m !== 'GET')) expect((await ask('/api/health', { jwt: await ci(), method })).status, method).toBe(401);
+  for (const method of METHODS.filter(m => m !== 'GET' && m !== 'POST')) expect((await ask('/api/health', { jwt: await ci(), method })).status, method).toBe(401);
+  for (const path of PATHS.filter(p => p !== '/api/health')) expect((await ask(path, { jwt: await ci(), method: 'POST' })).status, path).toBe(401);
+});
+test('with POST the health token says that the look was made, and nobody else can: not the Owner, by either application, and no other token', async () => {
+  const kept = async (): Promise<unknown> => (await bindings.DB.prepare("SELECT name, state, about FROM signals WHERE name = 'live_look'").all()).results;
+  await bindings.DB.prepare('DELETE FROM signals').run();
+  const post = async (jwt: string | null): Promise<number> => (await ask('/api/health', { method: 'POST', jwt, body: '{"state":"bad","about":"x"}' })).status;
+  expect([await post(await token()), await post(await token({ aud: HEALTH })), await post(await ci({ claims: { type: 'app', common_name: 'other.access' } })), await post(null)]).toEqual([403, 401, 401, 401]);
+  expect(await kept()).toEqual([]);
+  // It touches that one row and no other table.
+  const { results: tables } = await bindings.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'sqlite%' AND name <> 'signals'").all<{ name: string }>();
+  const count = (): Promise<unknown[]> => Promise.all(tables.map(async t => [t.name, await bindings.DB.prepare(`SELECT COUNT(*) AS n FROM "${t.name}"`).first('n')]));
+  const before = await count();
+  expect([await post(await ci()), await post(await ci())]).toEqual([204, 204]);
+  expect(await count()).toEqual(before);
+  expect(await kept()).toEqual([{ name: 'live_look', state: 'ok', about: null }]); // nothing the request held
 });
 test('another service token does not open the health check', async () => {
   expect((await ask('/api/health', { jwt: await ci({ claims: { type: 'app', common_name: 'other.access' } }) })).status).toBe(401);

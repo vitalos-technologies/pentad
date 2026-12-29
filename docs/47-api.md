@@ -6,7 +6,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 
 ## 1. Rules
 
-- **API-001** · P0 · Every request must carry a valid Cloudflare Access token for the Owner's email; anything else gets 401 before any work is done. The one exception is the service token that may read `/api/health` (ADR-014).
+- **API-001** · P0 · Every request must carry a valid Cloudflare Access token for the Owner's email; anything else gets 401 before any work is done. The one exception is the service token that may read `/api/health` and say there that the live version was looked at (ADR-014).
 - **API-002** · P0 · Reads are GET and never change state; every change is a POST with an `Idempotency-Key` header and our own address in `Origin`, and repeating a key returns the first result. Four changes run every time instead, because their code is safe to run twice and an old answer can be out of date: `approve`, `confirm` and `skip` of a proposal, and turning the kill switch on. Repeating a key to turn it off is refused, so a late repeat cannot undo a newer "on".
 - **API-003** · P0 · Responses carry `as_of` and `mode` (paper or live); errors are `{ "error": { "code", "message" } }` with a message fit to show the Owner. `no_data_yet` carries `mode` as well.
 - **API-004** · P0 · Every response is validated against its schema in tests; an API contract test fails if a schema changes without the app's types changing.
@@ -57,6 +57,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `POST /api/orders/:id/cancel` | asks the broker to cancel; returns the final state | BRK-022 |
 | `POST /api/universe/let-in` | takes the name of the list on the screen and brings it into force. Only the newest list that waits, whole, at most three days old, and made after the list in force; not while a build runs. A run that has begun keeps its own list. The phone is told each time | the sign-in, no passkey: the list is one Pentad built, and every buy still needs the passkey on a screen that names the share. **To be decided again before real money**, or if an order could ever go without a passkey (ADR-019) |
 | `POST /api/universe/build` | builds the list anew, and takes nothing from the request | 3 a London day, a failed one counted; never two at once; not from 15 minutes before the evening run until it has ended, or until 22:15 UK when it hangs |
+| `POST /api/health` | the look at the live version ended well: writes the time, reads nothing of the request, answers 204. It has no `Idempotency-Key` and no `Origin`, because it comes from no page | the health check's service token alone (ADR-014) |
 | `PUT /api/watchlist` | saves order and members | at most `WATCHLIST_SLOTS`, universe members only |
 | `POST /api/alerts`, `DELETE /api/alerts/:id` | creates or removes a price alert | none |
 | `POST /api/reminders/:id`, `DELETE /api/reminders/:id` | sets or clears the reminder for a calendar event, by the event's id | none |

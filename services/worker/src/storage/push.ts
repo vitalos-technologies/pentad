@@ -8,7 +8,7 @@ import { ownerDid, ownerDidIfChanged } from './owner.ts';
 export interface Due extends Device { noticeId: string; deviceId: string; kind: string; title: string; body: string; link: string; tries: number }
 
 /** These go out whatever "Proposal alerts" says: safety and passkeys always do, and a price alert or a reminder was asked for by itself. */
-const ALWAYS = "('safety', 'journal_broken', 'passkey', 'price_alert', 'reminder', 'device', 'list_let_in')";
+const ALWAYS = "('safety', 'journal_broken', 'passkey', 'price_alert', 'reminder', 'device', 'list_let_in', 'look_late')";
 /** In one round, over all devices. Each device's own turn comes round by round, so one that keeps failing never fills it. */
 const AT_ONCE = 40;
 /** Each device gets these once, whether or not they were read in the app before the round came: they say that something about the account changed. */

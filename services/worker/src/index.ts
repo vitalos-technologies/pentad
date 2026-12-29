@@ -12,7 +12,7 @@ import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
 import { demoChanges } from './routes/demo-changes.ts';
 import { differences } from './routes/differences.ts';
-import { health } from './routes/health.ts';
+import { health, looked } from './routes/health.ts';
 import { asset, bars } from './routes/assets.ts';
 import { discover } from './routes/markets.ts';
 import { saveWatchlist, watchlist } from './routes/watchlist.ts';
@@ -72,6 +72,7 @@ app.use('*', async (c, next) => {
 });
 
 app.get('/api/health', health);
+app.post('/api/health', looked); // before the rules for the app's own changes: it comes from no page, and twice is as good as once
 // The app's own files are not stopped by this: the page has to open to say which setting is wrong and to offer the switch.
 app.use('/api/*', async (c, next) => {
   const problems = await configProblems(c.env);

@@ -5,7 +5,7 @@ import { Agents, Health } from '@pentad/shared/schemas';
 import { everyMinute } from '../src/broker/cron.ts';
 import { turnOn } from '../src/broker/switch.ts';
 import type { Env } from '../src/env.ts';
-import { notNormal, readSignals, stands, watchTheWatchdog, watchdog } from '../src/ops/watchdog.ts';
+import { lookedWell, notNormal, readSignals, stands, watchTheWatchdog, watchdog } from '../src/ops/watchdog.ts';
 import worker from '../src/index.ts';
 import { runIdOf } from '../src/run/end.ts';
 import { all } from './broker/bench.ts';
@@ -251,4 +251,19 @@ test('OPS-001: the two timers themselves: the five-minute one looks, and the eve
 test('OPS-002: a signal that could not be looked at stands in the line on Agents, as a bad one does; one that is well or off does not', () => {
   const at = day('01-05T10:00:00.000Z'), row = (name: string, state: 'ok' | 'bad' | 'off' | 'unknown') => ({ name, state, at });
   expect(notNormal([row('stops', 'unknown'), row('run', 'bad'), row('orders', 'ok'), row('spend', 'off'), row('watchdog', 'ok')], Date.parse(at))).toEqual(['run', 'stops']);
+});
+
+test('OPS-001: the look at the live version: nothing before the first, not normal after three hours without one, told after twelve and once a day', async () => {
+  const said = async (md: string): Promise<unknown> => { await look(day(md)); return [await state('live_version'), (await told()).filter(t => t.startsWith('The live version was not checked')).length]; };
+  expect(await said('01-05T10:00:00.000Z')).toEqual(['off', 0]);
+  await lookedWell(db, day('01-05T10:00:00.000Z')).run();
+  expect([await said('01-05T13:00:00.000Z'), await said('01-05T13:00:01.000Z'), await said('01-05T22:00:00.000Z')]).toEqual([['ok', 0], ['bad', 0], ['bad', 0]]);
+  expect([await said('01-05T22:00:01.000Z'), await said('01-05T23:55:00.000Z'), await said('01-06T00:05:00.000Z'), await said('01-06T20:00:00.000Z')]).toEqual([['bad', 1], ['bad', 1], ['bad', 2], ['bad', 2]]);
+  await lookedWell(db, day('01-06T20:01:00.000Z')).run();
+  expect(await said('01-06T20:05:00.000Z')).toEqual(['ok', 2]);
+  // At most once a minute.
+  const kept = (): Promise<string | null> => db.prepare("SELECT checked_at AS at FROM signals WHERE name = 'live_look'").first<string>('at');
+  await lookedWell(db, day('01-06T20:01:59.000Z')).run(); expect(await kept()).toBe(day('01-06T20:01:00.000Z'));
+  await lookedWell(db, day('01-06T20:02:00.000Z')).run(); expect(await kept()).toBe(day('01-06T20:02:00.000Z'));
+  expect((await stands(db)).signals).not.toHaveProperty('live_look'); // only its own mark, and no signal
 });

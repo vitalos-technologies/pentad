@@ -51,6 +51,7 @@ jobs:
         if: ${{ always() && steps.look.outputs.foreign != 'true' }}
         run: node scripts/needs_you.mjs
         env:
+          LOOK_WELL: ${{ steps.look.outcome == 'success' }} # then production is told that the look was made
           GITHUB_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

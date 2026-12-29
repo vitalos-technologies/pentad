@@ -29,7 +29,7 @@ const CAUSES: Record<NonNullable<Data['switch']['cause']>, string> = {
 /** What is watched, in words that fit after "Not normal: " (OPS-002). */
 const PARTS: Record<Data['not_normal'][number], string> = {
   run: 'the daily run', quality: 'prices were missing in the last run', orders: 'an order without an answer', round: 'the check of your orders', stops: 'a stop-loss', reconciliation: 'the comparison with Alpaca',
-  providers: 'a data provider', spend: "the day's AI budget was reached", journal: "Pentad's records", backups: 'the daily copy of the database', watchdog: 'Pentad is not watching itself',
+  providers: 'a data provider', spend: "the day's AI budget was reached", journal: "Pentad's records", backups: 'the daily copy of the database', live_version: 'the check of the live version', watchdog: 'Pentad is not watching itself',
 };
 const resume = (paper: boolean): { title: string; body: string; yes: string; no: string } => ({ title: 'Resume trading?', body: `Pentad can propose and send ${paper ? 'paper ' : ''}orders again.`, yes: 'Resume', no: 'Stay stopped' });
 
