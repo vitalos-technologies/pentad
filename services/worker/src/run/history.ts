@@ -56,6 +56,23 @@ export function notAdjusted(bars: readonly Pick<Held, 'symbol' | 'sessionDate' |
   return [...found].sort();
 }
 
+/** A share's close that moved by more than this since the session before is not taken for a price on the evening it happens. */
+const BIG_MOVE = 1 / 3;
+/**
+ * Shares whose close today is more than a third away from the close before. It may be a split the provider has not listed or
+ * not adjusted for, and a holding that only looks halved could be sold for it. A real crash waits one evening too: the day
+ * after, the move lies in the past and is stored like any other.
+ */
+export function bigMoves(bars: readonly Pick<Held, 'symbol' | 'sessionDate' | 'close'>[], session: string): string[] {
+  const found: string[] = [];
+  for (const [symbol, own] of bySymbol(bars)) {
+    const today = own.find(b => b.sessionDate === session);
+    const before = own.filter(b => b.sessionDate < session).reduce<(typeof own)[number] | null>((last, b) => (last && last.sessionDate > b.sessionDate ? last : b), null);
+    if (today && before && Math.abs(Number(today.close) / Number(before.close) - 1) > BIG_MOVE) found.push(symbol);
+  }
+  return found.sort();
+}
+
 /** Every UTC day from `from` to `to`: a coin's calendar. */
 export function utcDays(from: string, to: string): string[] {
   const days: string[] = [];

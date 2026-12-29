@@ -60,7 +60,7 @@ const ALLOWED = {
 const sha256 = async (text: string): Promise<string> =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join('');
 
-/** What makes these settings unusable, by name and never by value. Anything here stops every route but the health check and turning the kill switch on. */
+/** What makes these settings unusable, by name and never by value. Anything here stops every API route but the health check and turning the kill switch on. */
 export async function configProblems(env: Env, unlock: string | null = LIVE_UNLOCK_SHA256): Promise<string[]> {
   const problems: string[] = [];
   for (const [name, values] of Object.entries(ALLOWED)) {
