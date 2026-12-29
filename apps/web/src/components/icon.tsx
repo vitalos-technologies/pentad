@@ -29,6 +29,7 @@ import dna from '../../../../design/reference/icons/dna.svg?raw';
 import download from '../../../../design/reference/icons/download.svg?raw';
 import eye from '../../../../design/reference/icons/eye.svg?raw';
 import fileText from '../../../../design/reference/icons/file-text.svg?raw';
+import globe from '../../../../design/reference/icons/globe.svg?raw';
 import gripVertical from '../../../../design/reference/icons/grip-vertical.svg?raw';
 import home from '../../../../design/reference/icons/home.svg?raw';
 import info from '../../../../design/reference/icons/info.svg?raw';
@@ -58,9 +59,10 @@ const FILES = {
   bell, 'bell-plus': bellPlus, bookmark, briefcase, 'briefcase-business': briefcaseBusiness, calendar, 'calendar-days': calendarDays,
   'chart-candlestick': chartCandlestick, 'chart-no-axes-column': chartNoAxesColumn, chat, check, 'chevron-down': chevronDown,
   'chevron-left': chevronLeft, 'chevron-right': chevronRight, circle, 'circle-check': circleCheck, 'circle-minus': circleMinus,
-  'circle-plus': circlePlus, 'circle-x': circleX, clock, compass, dna, download, eye, 'file-text': fileText, 'grip-vertical': gripVertical,
-  home, info, kite, lock, logo, maximize, newspaper, nova, octagon, pencil, planet, search, server, 'settings-2': settings2,
-  'shield-check': shieldCheck, 'shield-x': shieldX, smartphone, 'square-check': squareCheck, star, 'trending-up': trendingUp, wallet, zap,
+  'circle-plus': circlePlus, 'circle-x': circleX, clock, compass, dna, download, eye, 'file-text': fileText, globe,
+  'grip-vertical': gripVertical, home, info, kite, lock, logo, maximize, newspaper, nova, octagon, pencil, planet, search, server,
+  'settings-2': settings2, 'shield-check': shieldCheck, 'shield-x': shieldX, smartphone, 'square-check': squareCheck, star,
+  'trending-up': trendingUp, wallet, zap,
 };
 export type IconName = keyof typeof FILES;
 export const isIcon = (name: string): name is IconName => name in FILES;

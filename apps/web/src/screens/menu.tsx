@@ -4,6 +4,7 @@ import { ArrowButton, Chevron, Heading } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
+import { assetPath } from '../routes.ts';
 
 const TILES = [
   ['Discover', '/discover', 'compass', 'c-lime'], ['Watchlist', '/watchlist', 'star', 'c-purple'],
@@ -32,7 +33,7 @@ const Body = ({ data }: { data: Data | null }) => {
       <Heading>Activity</Heading>
       <div className="card mlist">
         <Link className="mrow" to="/notifications"><Icon name="bell" size={24} /><b>Notifications</b>{data && data.unread > 0 && <span className="badge">{data.unread}</span>}<Chevron /></Link>
-        <Link className="mrow" to={data?.alerts_symbol ? `/asset/${data.alerts_symbol}/alert` : '/discover'}><Icon name="bell-plus" size={24} /><b>Price alerts</b><Chevron /></Link>
+        <Link className="mrow" to={data?.alerts_symbol ? assetPath(data.alerts_symbol, '/alert') : '/discover'}><Icon name="bell-plus" size={24} /><b>Price alerts</b><Chevron /></Link>
         <Link className="mrow" to="/orders"><Icon name="clock" size={24} /><b>Order history</b><Chevron /></Link>
         <Link className="mrow" to="/runs/latest"><Icon name="agents" size={24} /><b>Daily run</b>{data && <span className={`mright ${look}`}>{icon && <Icon name={icon} size={18} weight={2.6} />}{run}</span>}<Chevron /></Link>
       </div>

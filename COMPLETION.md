@@ -221,7 +221,7 @@ block the list.
 - [ ] SEC-005 The only code path that can place an entry order is `confirm`, after two gate passes and an idempotency check (`docs/85-security.md`)
 - [ ] SEC-010 Changing routes are idempotent and rate limited (`docs/85-security.md`)
 - [ ] SEC-014 No order from a proposal, to buy or to sell, is sent without a passkey proof made for that one order (the stops tha... (`docs/85-security.md`)
-- [ ] SEC-015 A passkey is added only with a proof from an existing one, except the very first, and after a reset that the Owner... (`docs/85-security.md`)
+- [ ] SEC-015 A passkey is added only with a proof from an existing one, except the very first, and after a reset that takes the... (`docs/85-security.md`)
 - [ ] TST-005 Money paths have property tests (`docs/95-testing-strategy.md`)
 
 ## Phase 6: The app (36)

@@ -1,7 +1,7 @@
 // What the app's buttons answer while the sample data is served. Nothing is stored and nothing reaches a broker. With any
 // other DATA_SOURCE each one refuses, until the Broker seat's own route takes its place (docs/47-api.md section 3).
 import { Hono, type Context } from 'hono';
-import { demoApprove, demoCancel, demoConfirm, demoProposal, demoPush, demoSaveAlert, demoSaveWatchlist, demoSkip, demoSwitch, type Mode } from '@pentad/shared/demo';
+import { demoApprove, demoCancel, demoConfirm, demoProposal, demoMark, demoPush, demoReadAll, demoSaveAlert, demoSaveWatchlist, demoSkip, demoSwitch, type Mode } from '@pentad/shared/demo';
 import { AlertChange, ConfirmBody, SwitchChange, WatchlistChange } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { fail } from '../respond.ts';
@@ -54,5 +54,10 @@ export const demoChanges = new Hono<{ Bindings: Env }>()
     return saved ? c.json(saved, 201) : fail(c, 422, 'not_in_universe', 'Pentad does not cover this name. Nothing was changed.');
   })
   .delete('/alerts/:id', about(() => null)) // the sample has no alerts to remove
+  .post('/news/:id/save', about(demoMark(true)))
+  .delete('/news/:id/save', about(demoMark(false)))
+  .post('/reminders/:id', about(demoMark(true)))
+  .delete('/reminders/:id', about(demoMark(false)))
+  .post('/notifications/read', c => notBuilt(c) ?? c.json(demoReadAll(c.env.TRADING_MODE)))
   .post('/push/subscribe', c => notBuilt(c) ?? c.json(demoPush(c.env.TRADING_MODE, true)))
   .delete('/push/subscribe', c => notBuilt(c) ?? c.json(demoPush(c.env.TRADING_MODE, false)));

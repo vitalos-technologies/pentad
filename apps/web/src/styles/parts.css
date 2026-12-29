@@ -2,6 +2,7 @@
 .card.wide, .sk.wide { margin-left: -8px; margin-right: -8px; }
 .vr { flex: none; width: 1px; align-self: stretch; background: var(--divider); }
 .tile { flex: none; display: inline-grid; place-items: center; border-radius: var(--r-tile); }
+.tile.green { background: var(--tile-green); color: var(--mint); } .tile.purple { background: var(--tile-purple); color: var(--purple); } .tile.red { background: var(--tile-red); color: var(--coral); }
 .tile.olive { background: var(--tile-olive); color: var(--lime); }
 .arrow-btn { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--lime); color: var(--on-lime); }
 .logo { flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: var(--pill-hold); color: var(--pill-hold-text); font-weight: 800; font-style: italic; line-height: 1; } .logo .ic { overflow: visible; }
