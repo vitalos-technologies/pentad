@@ -37,11 +37,11 @@ const state = {
 export const Passkeys = z.strictObject(state);
 export type Passkeys = z.infer<typeof Passkeys>;
 
-/** `POST /api/passkeys` and `POST /api/passkeys/code`: the recovery code, shown this once. Null when this answer is a repeat: the code is stored nowhere. */
-export const NewCode = z.strictObject({ ...state, new_code: z.string().nullable() });
+/** `POST /api/passkeys` and `POST /api/passkeys/code`: the recovery code, shown this once. No answer with a code in it is kept, so a repeat gets 409 `in_progress`. */
+export const NewCode = z.strictObject({ ...state, new_code: z.string() });
 export type NewCode = z.infer<typeof NewCode>;
 
-/** The recovery code as the Owner types it. Case, spaces and dashes do not count. The body of `POST /api/passkeys/code/confirm` and of `POST /api/passkeys/reset`. */
+/** The recovery code as the Owner types it. The Worker reads it kindly (case, spaces, dashes, O for 0), so the app sends it as it is. The body of `POST /api/passkeys/code/confirm` and of `POST /api/passkeys/reset`. */
 const typed = z.string().trim().min(1).max(80);
 export const TypedCode = z.strictObject({ code: typed });
 

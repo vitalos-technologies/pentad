@@ -75,7 +75,7 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | Agents, when it cannot be read which passkeys count | "Cannot check"; opened: "Pentad cannot check your passkeys now, so none counts: no order can be confirmed and trading cannot be resumed. Stop works, and so do your stop-losses at Alpaca. Try again later." |
 | Removing | "Remove "Phone"?", "It can no longer confirm an order." and, for the last one, "It is your last passkey: without one, no order is confirmed and trading is not resumed." |
 | A new recovery code | "Your recovery code", the code, "Write it on paper, away from your devices. It is shown only now." and "Type the code back" with "I have it on paper"; then "Your new recovery code works. Any code you had before does not." |
-| The code did not arrive | "The recovery code did not arrive. Make a new one." |
+| The code did not arrive | "The recovery code did not arrive. If the new passkey is in the list, make a new code." |
 | No code typed back yet, on every screen | "You have no recovery code. Without one, losing every device locks you out. Make one in Agents, under Passkeys." |
 | "Lost every device?" | "Type your recovery code to start a reset. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app." and "Start the reset" |
 | A reset, on every screen | "A passkey reset is running. From 30 Dec, 09:00 UK a new passkey can be made with the recovery code. Your passkeys work as before. If you did not start it, cancel it." and "Cancel reset", which asks once more |

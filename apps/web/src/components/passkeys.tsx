@@ -76,12 +76,12 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [typed, type] = useState('');
   const [lost, showLost] = useState(false);
   const came = useCallback((a: NewCode): void => {
-    setFresh(a.new_code); type('');
-    setNote(a.new_code ? null : 'The recovery code did not arrive. Make a new one.');
+    setFresh(a.new_code); type(''); setNote(null);
     refresh();
   }, []);
+  const missed = useCallback(() => { setNote('The recovery code did not arrive. If the new passkey is in the list, make a new code.'); refresh(); }, []);
   const kept = useCallback(() => { setFresh(null); setNote('Your new recovery code works. Any code you had before does not.'); }, []);
-  const { add, busy, touching, problem } = useAdd(came);
+  const { add, busy, touching, problem } = useAdd(came, missed);
   const renew = useNewCode(came);
   const starting = useChange(useCallback(() => { type(''); showLost(false); refresh(); }, []));
   const removing = useChange(refresh);

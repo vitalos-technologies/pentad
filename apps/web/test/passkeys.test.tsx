@@ -15,7 +15,7 @@ const head = { as_of: '2026-12-29T09:00:00Z', mode: 'paper', sample: false } as 
 const one = { id: ID, name: 'Phone', created_at: '2026-12-29T08:00:00Z' };
 const KEYS: Passkeys = { ...head, passkeys: [one], ever: true, notices: [], code: true, reset: null, standing: 'ok' };
 const CODE = 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23';
-const added = (new_code: string | null = CODE): NewCode => ({ ...KEYS, new_code });
+const added = (new_code = CODE): NewCode => ({ ...KEYS, new_code });
 let asked = 0;
 const challenge = (): OrderChallenge => ({ ...head, challenge: btoa(`order-${asked++}`).replaceAll('=', ''), rp_id: 'localhost', passkey_ids: [ID], expires_at: '2026-12-29T09:05:00Z' });
 
@@ -262,15 +262,32 @@ test('a new passkey brings a recovery code: shown once, kept nowhere, and typed 
   expect(sent.at(-1)).toMatchObject({ path: '/api/passkeys/code/confirm', body: { code: 'abcd efgh jkmn pqrs tvwx yz01 23' } });
 });
 
-test('a new code without a new passkey takes a proof; one that did not arrive says so', async () => {
-  let n = 0;
-  open('/agents', s => (s.path.endsWith('/challenge') ? answer(challenge()) : answer(added(n++ ? CODE : null))));
+test('a new code without a new passkey takes a proof', async () => {
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(challenge()) : answer(added())));
   await manage();
   await tap('New recovery code');
-  await screen.findByText('The recovery code did not arrive. Make a new one.');
-  await tap('New recovery code');
   await screen.findByText(CODE);
-  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/passkeys/code/challenge', {}], ['/api/passkeys/code', { proof: PROOF }], ['/api/passkeys/code/challenge', {}], ['/api/passkeys/code', { proof: PROOF }]]);
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/passkeys/code/challenge', {}], ['/api/passkeys/code', { proof: PROOF }]]);
+});
+
+test('the answer with the code in it is lost: the next tap repeats the change, and says that the code did not arrive', async () => {
+  let n = 0;
+  open('/agents', s => { if (s.path.endsWith('/challenge')) return answer(adding(null)); if (n++ === 0) throw new TypeError('lost'); return refuse('in_progress', 'This change was already sent.', 409); }, { ...KEYS, passkeys: [], ever: false });
+  await manage();
+  await tap('Set up a passkey');
+  await screen.findByText(/^No answer came back/);
+  await tap('Set up a passkey');
+  await screen.findByText('The recovery code did not arrive. If the new passkey is in the list, make a new code.');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(sent[2]!.body).toEqual(sent[1]!.body);
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
+test('which passkeys count cannot be read: nothing is sent, in the words of the Worker', async () => {
+  open(review, () => refuse('passkeys_unavailable', 'Your passkey cannot be checked now. Nothing was sent.', 503));
+  await tap('Confirm paper order');
+  await screen.findByText('Your passkey cannot be checked now. Nothing was sent.');
+  expect(paths()).toEqual(['challenge']);
 });
 
 test('after a restored backup: no passkey counts, why, the way back, and the code from it starts the reset here', async () => {

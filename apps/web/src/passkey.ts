@@ -140,7 +140,7 @@ export function useNewCode(done: (a: NewCode) => void): Omit<Proving, 'get'> & {
 interface Adding { add: (name: string, code: string | null) => Promise<void>; busy: boolean; touching: 'old' | 'new' | null; problem: string | null }
 
 /** Makes a passkey: the proof from one the Owner has, where the Worker asks for it, then the new one. With the recovery code, while a reset is open, no old one is asked for. A step already done is not asked for again. */
-export function useAdd(done: (a: NewCode) => void): Adding {
+export function useAdd(done: (a: NewCode) => void, lost: () => void): Adding {
   const asking = useChange(ignore), saving = useChange(done);
   const [touching, setTouching] = useState<'old' | 'new' | null>(null);
   const [untouched, setUntouched] = useState<string | null>(null);
@@ -174,7 +174,10 @@ export function useAdd(done: (a: NewCode) => void): Adding {
       now.body = { name, ...made.value, proof: now.proof, code };
     }
     const sent = await save('/api/passkeys', { body: now.body });
-    if (sent.ok || !sent.unsure) so.current = null;
-  }, [challenge, save, clearAsking, clearSaving, here]);
+    // The first try got there, and its answer is not kept, because the recovery code was in it.
+    const got = !sent.ok && sent.code === 'in_progress';
+    if (sent.ok || !sent.unsure || got) so.current = null;
+    if (got) { clearSaving(); lost(); }
+  }, [challenge, save, clearAsking, clearSaving, here, lost]);
   return { add, touching, busy: asking.busy || touching !== null || saving.busy, problem: untouched ?? asking.problem ?? saving.problem };
 }
