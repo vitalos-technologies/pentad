@@ -14,6 +14,8 @@ export const JOBS = ['quick', 'lint', 'worker', 'web', 'browser'];
 const RULES = [
   // The app is built from these, so they are not only references.
   [/^design\/(tokens\.json|tokens\.css|reference\/(icons|fonts)\/)/, { before: ['lint', 'web'], after: ['browser'] }],
+  // What the design check measures and measures with. Only the browser job reads these, so it runs before the merge.
+  [/^design\/(mockups\/measurements\/|reference\/(src\/|screens\/|styles\.css$|build\.mjs$))/, { before: ['browser'], after: [] }],
   [/^(docs|design|\.pulse)\//, { before: [], after: [] }],
   [/^[^/]+\.md$/, { before: [], after: [] }],
   [/^apps\/web\//, { before: ['lint', 'web'], after: ['browser'] }],
