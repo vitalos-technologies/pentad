@@ -52,8 +52,8 @@ export type ProposalDetail = z.infer<typeof ProposalDetail>;
 
 export const Order = z.strictObject({
   id: z.string(), ...named, side,
-  /** `stop`: a stop-loss that has sold. */
-  order_type: z.enum([...orderType.options, 'stop']), ...quantity,
+  /** `stop`: a stop-loss that has sold. Null for a trade made outside Pentad: the broker's list does not say. */
+  order_type: z.enum([...orderType.options, 'stop']).nullable(), ...quantity,
   /** What of `qty` was bought or sold. An order can end with only a part filled. */
   filled_qty: decimal,
   /** `checking`: written down, but not yet known at the broker. `cancelling`: the Owner cancelled it, and the broker has not said that it is. */
