@@ -78,8 +78,9 @@ export interface BrokerPosition {
   assetClass: AssetClass | 'other';
   /** Below zero for a short position, which Pentad never makes: reconciliation cannot explain it. */
   qty: bigint;
-  price: bigint;
-  valueCents: bigint;
+  /** Null when the broker gives no price: a holding of unknown value, never one worth nothing. */
+  price: bigint | null;
+  valueCents: bigint | null;
 }
 export interface BrokerClock { at: string; isOpen: boolean; nextOpen: string; nextClose: string }
 export interface BrokerAsset {

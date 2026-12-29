@@ -17,7 +17,11 @@ Shown on Proposals, Risk review and Review order, in this order, each with its v
 
 Definitions:
 
-- Portfolio value = cash + positions at the latest prices.
+- Portfolio value = cash + positions at the latest prices, worked out from the broker's cash and quantities. It is unknown,
+  and so blocks, when a holding has no fresh price (15 minutes while it trades, 4 days for a share while the US market is
+  closed) or when the broker's own figure for the account differs by more than 0.5%.
+  Four days, because a long weekend is the longest time without a trade; 0.5% is a quarter of the daily loss
+  limit: a wrong price can put off the loss day by at most that much. Both are named in the Phase 4 report.
 - What is held is valued by the gate from its quantity, at the higher of the order's limit and reference prices. The gate
   is never told a value.
 - The order's maximum cost is worked out by the gate from the quantity and the limit price. The gate is never told a cost, and
@@ -36,6 +40,17 @@ Definitions:
 - **RSK-001** · P4 · The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results; it has a table-driven test with at least 60 cases including each boundary value on both sides.
 - **RSK-002** · P4 · A proposal is created as `awaiting_approval` only if all five pass; otherwise it is created as `blocked` with every check's result stored, and no order can ever be made from it. The database holds this too: it refuses an order to enter or to leave unless it names a proposal of the same account, name and side, for no more than its quantity, that was not blocked, that the Owner confirmed and that is not closed, and it refuses a `confirmed` for any other proposal.
 - **RSK-003** · P5 · The gate runs again when the Owner approves and again when he confirms, on fresh prices and positions; if any check now fails, nothing is sent and the screen shows which check failed.
+- At approve and confirm the pre-checks of section 2 run too. The order's terms come from the stored proposal, and
+  everything else is read fresh. A proposal that fails becomes `failed_recheck`. It may be approved again while it waits,
+  because the cause may pass; a proposal that was blocked when it was made stays blocked.
+- An approval lasts 10 minutes. After that confirm sends nothing and asks for a new review, and the old approval holds no
+  cash and no place among the day's trades. "New trades today" counts buys confirmed or sent in this London day
+  and buys whose approval is live; one that was lost and is sent again the next day counts on both days.
+- A proposal is good until the next evening run is due (21:15 London), whether or not that run finishes.
+- The account must be one that can neither sell short nor borrow; otherwise the account pre-check fails.
+- The decision is written only if no proposal, order, switch or loss-day row was added since the checks began. Otherwise
+  the checks run again. So two approvals at once cannot both take the day's last trade or the same cash.
+
 - **RSK-004** · P4 · The block reason shown to the Owner is built by code from the numbers ("This purchase would exceed the limit by 2 percentage points."); no model writes it.
 
 ## 2. Pre-checks (before a proposal exists)
@@ -44,7 +59,9 @@ A proposed action that fails one of these never becomes a proposal. It is stored
 and shows in the Daily run's notes.
 
 - the name is in today's universe and Alpaca marks it tradable (and fractionable when the quantity is fractional);
-- the price is fresh, and a buy's limit price is within 2% of the last trade when the order is about to be sent;
+- the price is fresh (at most 15 minutes old while the name trades; while the US market is closed, a share's last trade is
+  from the session the proposal was made from, or later), and a buy's limit price is within 2% of the last trade when the
+  order is about to be sent;
 - a buy's stated maximum cost, the one the Owner sees, is exactly what its quantity and limit price give;
 - cash not already reserved by other open or approved buys covers the maximum cost; no open order exists for the name
   other than its protective stop; a buy is not for a name already held; a sell is for the whole position;
