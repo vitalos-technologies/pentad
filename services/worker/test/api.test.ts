@@ -98,7 +98,7 @@ test('on any other data every change is refused and says nothing was changed', a
 
 test('a change about nothing is 404, one that makes no sense is 400, and a blocked proposal gives no order', async () => {
   for (const path of ['/api/proposals/none/approve', '/api/proposals/none/confirm', '/api/proposals/none/skip', '/api/orders/none/cancel']) expect((await change1('POST', path)).status, path).toBe(404);
-  for (const body of ['', '{}', '{"state":"yes"}', '{"state":"off"}', '{"state":"off","ends":"x","more":1}', '{"on":true}']) expect((await change1('POST', '/api/switch', 'demo', body)).status, body).toBe(400);
+  for (const body of ['', '{}', '{"state":"yes"}', '{"state":"off"}', '{"state":"off","ends":"x","more":1}', '{"state":"off","ends":"x","proof":"yes"}', '{"on":true}']) expect((await change1('POST', '/api/switch', 'demo', body)).status, body).toBe(400);
   for (const body of ['{"state":"on","ends":"x"}', '{"state":"on","more":1}']) expect((await change1('POST', '/api/switch', 'demo', body)).status, body).toBe(200); // a Stop always works
   expect(ConfirmResult.parse(await (await change1('POST', '/api/proposals/prop_demo_orbt/confirm')).json()).order_id).toBeNull();
 });

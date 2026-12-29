@@ -71,7 +71,7 @@ function SkipNotice() {
 export function App() {
   const path = usePath();
   const route = routeFor(path);
-  // Asked again at every screen: a reset that somebody else started must not wait for the app to be opened anew.
+  // Asked again at every screen: a passkey that somebody else added must not wait for the app to be opened anew.
   const [passkeys] = useApi<Passkeys>('/api/passkeys', path);
   // An answer kept by an older version may not fit, and nothing here may take the whole app down.
   const fits = passkeys.state !== 'ready' || (Array.isArray(passkeys.data.notices) && Array.isArray(passkeys.data.passkeys));

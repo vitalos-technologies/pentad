@@ -9,7 +9,7 @@ branch: claude/pt05-app
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:10Z
+updated: 2026-12-29T07:47Z
 prs: https://github.com/vitalos-technologies/pentad/pull/18
 ---
 
@@ -18,6 +18,7 @@ pt05 App: the screens
 
 ## Next
 - Screens 07, 08, 12, 14 and 20, then the face or fingerprint check at Confirm
+- Open the pull request for 'Was this you?' when #43 is merged, then the passkeys
 
 ## Needs Temitope
 
@@ -29,3 +30,4 @@ pt05 App: the screens
 - 2026-12-29 06:35Z: Trading screens 13 and 15 to 19 built on the sample data; their buttons answer from the sample and send nothing
 - 2026-12-29 06:37Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/18
 - 2026-12-29 07:10Z: Discover, Watchlist, Asset detail, Advanced chart and Price alert built; candles and lines read off the mockups
+- 2026-12-29 07:47Z: Screens 07, 08, 12, 14 and 20 are in #43 with both findings on #35 fixed; the passkey's app side (Confirm, Resume, set up, remove, notices) is built on claude/pt05-passkeys

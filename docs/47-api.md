@@ -33,7 +33,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/alerts?symbol=` | 11 | alerts for a name |
 | `GET /api/notifications?filter=` | 12 | today and earlier, unread |
 | `GET /api/agents` | 13 | agents, broker state, limits, device state, switch state |
-| `GET /api/passkeys` | every screen | passkeys by name and date, whether there has ever been one, what happened to them in the last 7 days, a reset that is running (ADR-018) |
+| `GET /api/passkeys` | every screen | passkeys by name and date, whether there has ever been one, what happened to them in the last 7 days (ADR-018) |
 | `GET /api/runs/latest`, `GET /api/runs/:id` | 14 | run state, counts, timeline, result, next run |
 | `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks |
 | `GET /api/proposals/:id` | 16, 17 | one proposal with its latest risk review and order preview |
@@ -58,10 +58,10 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `POST /api/notifications/read` | marks read | none |
 | `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |
 | `POST /api/outside/:id/answer` | `{ "mine": true }` explains something done outside Pentad; `{ "mine": false }` stops all trading | none |
-| `POST /api/passkeys/challenge` | returns what making a passkey needs, and the question for an old one to sign unless this is the first or a reset is open | ADR-018 |
+| `POST /api/passkeys/challenge` | returns what making a passkey needs, and the question for an old one to sign unless this is the first | ADR-018 |
 | `POST /api/passkeys`, `DELETE /api/passkeys/:id` | stores a new passkey; removes one, without a proof | ADR-018 |
-| `DELETE /api/passkeys/reset` | cancels a reset that is running, without a proof | none |
-| `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off", "ends": "<event id>" }` resumes it if that is still the newest stop | off needs the Owner's confirm (RSK-023) |
+| `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off", "ends": "<event id>", "proof": … }` resumes it if that is still the newest stop | off needs the Owner's confirm (RSK-023) and a passkey (ADR-018); on never does |
+| `POST /api/switch/challenge` | takes `{ "ends": "<event id>" }`; returns the question for the passkey to sign, for ending that stop only | ADR-018 |
 
 Confirm carries the figures the Owner saw. When one differs from the stored proposal, nothing is sent. The order is always
 made from the stored proposal, never from the request. Its answer says `sent`, `blocked`, `rejected`, `not_sent` (the

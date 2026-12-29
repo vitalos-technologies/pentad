@@ -45,6 +45,7 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | cancelled | Order status, history | "Cancelled" |
 | not filled by the close | Order status | "Not filled: the limit was not reached today" |
 | rejected | Order status | "Rejected by Alpaca" and Alpaca's reason |
+| the broker never got it | Order status, Review order | "Alpaca did not get this order." and "Send it again", which opens Review order to confirm once more |
 | cancel too late | Order status | "Too late: already filled" |
 
 ## Confirmations (the only dialogs)
@@ -54,7 +55,6 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | Stop all trading | "Stop all trading?" | "Open orders are cancelled and nothing new is sent. Stop-losses stay in place. Nothing is sold." | "Stop trading" (coral), "Keep trading" |
 | Resume trading | "Resume trading?" | "Pentad can propose and send paper orders again." | "Resume", "Stay stopped" |
 | Cancel order | "Cancel this paper order?" | "Buy NOVA, 9.895 shares at $414.00." | "Cancel order" (coral), "Keep order" |
-| Cancel a passkey reset | "Cancel the passkey reset?" | "Your passkeys stay as they are. Starting a reset again takes another 24 hours." | "Cancel reset" (coral), "Go back" |
 | Skip proposal | none: Skip acts at once and offers "Undo" for 5 seconds | | |
 
 ## Passkeys (ADR-018)
@@ -65,13 +65,13 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | Case | Wording |
 | --- | --- |
 | Review order, while the phone asks | "Use your passkey. Nothing is sent until you do." |
+| Agents, Resume, while the phone asks | "Use your passkey. Trading stays stopped until you do." A failed one says "Trading is still stopped." in place of "Nothing was sent." |
 | cancelled, too late, or none on this device | "Nothing was sent. The passkey check was cancelled, took too long, or found no passkey on this device. Tap again to go on." The browser gives one reason for all three |
 | no passkey set up | the Worker's message and "Set up a passkey", which opens Agents |
 | Agents, adding another | "First, a passkey you already have.", then "Now make the new one." |
-| Agents, none left | "You have no passkey left. Start the passkey reset on GitHub: it opens after 24 hours." |
-| Removing | "Remove "Phone"?", "It can no longer confirm an order." and, for the last one, "It is your last passkey: a new one then takes a reset of 24 hours." |
-| A reset, on every screen | "A passkey reset is running. From 30 Dec, 09:00 UK a new passkey can be made without an old one. If you did not start it, cancel it." and "Cancel reset", which asks once more |
-| Added, removed or reset, on every screen for 7 days | the Worker's own sentence and its time |
+| Agents, none left | "You have no passkey left. Signing in alone cannot make a new one." |
+| Removing | "Remove "Phone"?", "It can no longer confirm an order." and, for the last one, "It is your last passkey: without one, no order is confirmed and trading is not resumed." |
+| Added or removed, on every screen for 7 days | the Worker's own sentence and its time; it cannot be put away |
 | Sample data | orders ask for no passkey, and none can be made: nothing would keep it |
 
 ## Something done outside Pentad

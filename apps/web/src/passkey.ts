@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ConfirmBody, ConfirmResult, ConfirmSent, NewPasskey, OrderChallenge, PasskeyChallenge, Proof } from '@pentad/shared/schemas';
+import type { ConfirmBody, ConfirmResult, ConfirmSent, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
 import { useChange } from './change.ts';
 
 const bytes = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
@@ -8,6 +8,8 @@ const allowed = (ids: readonly string[]): PublicKeyCredentialDescriptor[] => ids
 
 type Asked<T> = { ok: true; value: T } | { ok: false; message: string };
 let open: AbortController | null = null;
+/** A second tap in the same moment, before the button is off, asks nothing. */
+const already = (): boolean => open !== null && !open.signal.aborted;
 /** One question to the phone at a time, so a new one ends the last. The browser gives one reason for "cancelled", "too late" and "none here", so the words name all three. */
 async function ask<T>(question: (signal: AbortSignal) => Promise<T>): Promise<Asked<T>> {
   if (!('PublicKeyCredential' in window)) return { ok: false, message: 'This browser has no passkeys. Open Pentad in another one.' };
@@ -39,7 +41,6 @@ const make = (a: PasskeyChallenge): Promise<Asked<Omit<NewPasskey, 'name' | 'pro
 
 /** A challenge lasts 5 minutes at the Worker. */
 const FRESH_MS = 270_000;
-const NOTHING = 'Nothing was sent.';
 const ignore = (): void => { /* what comes next reads the answer itself */ };
 
 /** Leaving the screen is a no: a question that is open ends, and none opens over another screen. */
@@ -50,48 +51,77 @@ function useHere(): () => boolean {
 }
 
 /**
- * What a Confirm has so far. Kept here and not in the screen, as with every change. A challenge the phone did not answer is
- * asked again at the next tap, at once: a browser may refuse the question when it comes too long after the tap. A proof with
- * no answer from the Worker goes again as it is: then the Worker finds the order, or uses the proof for the first time.
+ * What a change that needs a passkey has so far. Kept here and not in the screen, as with every change. A challenge the phone
+ * did not answer is asked again at the next tap, at once: a browser may refuse the question when it comes too long after the tap.
  */
-const held = new Map<string, { figures: string; ask: OrderChallenge; at: number; proof: Proof | null }>();
-/** The proposal moved on: nothing kept for it is of use. */
-export const letGo = (id: string): void => { held.delete(id); };
+const held = new Map<string, { about: string; ask: OrderChallenge; at: number; proof: Proof | null }>();
+/** What it was for has moved on, or the proof is spent: nothing kept for it is of use. */
+export const letGo = (path: string): void => { held.delete(path); };
 
-interface Confirming { confirm: (figures: ConfirmBody) => Promise<void>; busy: boolean; touching: boolean; problem: string | null; code: string | null; clear: () => void }
+interface Proving { get: (body: object) => Promise<{ proof: Proof } | null>; busy: boolean; touching: boolean; problem: string | null; code: string | null; clear: () => void }
 
-/** Confirm order: a challenge for these figures, the passkey, then the order. The sample has no passkeys, and its orders go nowhere. */
-export function useConfirm(id: string, sample: boolean, done: (r: ConfirmResult) => void): Confirming {
-  const path = `/api/proposals/${id}`;
-  const asking = useChange(ignore), sending = useChange(done);
+/** A proof for exactly this body, from the challenge at `path`; null when there is none, and `problem` says why, after `nothing`. */
+function useProof(path: string, nothing: string): Proving {
+  const { change: challenge, clear: clearAsking, busy, problem, code } = useChange(ignore);
   const [touching, setTouching] = useState(false);
   const [untouched, setUntouched] = useState<string | null>(null);
   const here = useHere();
-  const { change: challenge, clear: clearAsking } = asking, { change: send, clear: clearSending } = sending;
-  const clear = useCallback(() => { clearAsking(); clearSending(); setUntouched(null); }, [clearAsking, clearSending]);
-  const confirm = useCallback(async (body: ConfirmBody): Promise<void> => {
+  const clear = useCallback(() => { clearAsking(); setUntouched(null); }, [clearAsking]);
+  const get = useCallback(async (body: object): Promise<{ proof: Proof } | null> => {
     clear();
-    const figures = JSON.stringify(body);
-    let h = sample ? undefined : held.get(id);
-    if (h && (h.figures !== figures || (!h.proof && Date.now() - h.at > FRESH_MS))) h = undefined;
-    if (!sample && !h) {
+    const about = JSON.stringify(body);
+    let h = held.get(path);
+    if (h && (h.about !== about || (!h.proof && Date.now() - h.at > FRESH_MS))) h = undefined;
+    if (!h) {
       const a = await challenge(`${path}/challenge`, { body });
-      if (!a.ok) { if (a.unsure && !a.code) setUntouched(`${NOTHING} No answer came back. Try again.`); return; }
-      h = { figures, ask: a.data as OrderChallenge, at: Date.now(), proof: null };
-      held.set(id, h);
+      if (!a.ok) { if (a.unsure && !a.code) setUntouched(`${nothing} No answer came back. Try again.`); return null; }
+      h = { about, ask: a.data as OrderChallenge, at: Date.now(), proof: null };
+      held.set(path, h);
     }
-    if (h && !h.proof) {
-      if (!here()) return;
+    if (!h.proof) {
+      if (!here() || already()) return null;
       setTouching(true);
       const p = await prove(h.ask.rp_id, h.ask);
       setTouching(false);
-      if (!p.ok) { setUntouched(`${NOTHING} ${p.message}`); return; }
+      if (!p.ok) { setUntouched(`${nothing} ${p.message}`); return null; }
       h.proof = p.value;
     }
-    const sent = await send(`${path}/confirm`, { body: { ...body, proof: h?.proof ?? null } satisfies ConfirmSent });
-    if (sent.ok || !sent.unsure) letGo(id);
-  }, [id, path, sample, challenge, send, clear, here]);
-  return { confirm, clear, touching, busy: asking.busy || touching || sending.busy, problem: untouched ?? asking.problem ?? sending.problem, code: asking.code ?? sending.code };
+    return { proof: h.proof };
+  }, [path, nothing, challenge, clear, here]);
+  return { get, clear, touching, busy: busy || touching, problem: untouched ?? problem, code };
+}
+
+/** The sample has no passkeys, and its changes go nowhere. */
+const NO_PROOF = { proof: null };
+
+interface Confirming extends Omit<Proving, 'get'> { confirm: (figures: ConfirmBody) => Promise<void> }
+
+/** Confirm order: the passkey's proof for these figures, then the order. A proof with no answer goes again as it is: then the Worker finds the order, or uses the proof for the first time. */
+export function useConfirm(id: string, sample: boolean, done: (r: ConfirmResult) => void): Confirming {
+  const path = `/api/proposals/${id}`;
+  const { get, clear: clearProving, ...proving } = useProof(path, 'Nothing was sent.');
+  const { change: send, clear: clearSending, ...sending } = useChange(done);
+  const clear = useCallback(() => { clearProving(); clearSending(); }, [clearProving, clearSending]);
+  const confirm = useCallback(async (figures: ConfirmBody): Promise<void> => {
+    clear();
+    const got = sample ? NO_PROOF : await get(figures);
+    if (!got) return;
+    const sent = await send(`${path}/confirm`, { body: { ...figures, ...got } satisfies ConfirmSent });
+    if (sent.ok || !sent.unsure) letGo(path);
+  }, [path, sample, get, send, clear]);
+  return { confirm, clear, touching: proving.touching, busy: proving.busy || sending.busy, problem: proving.problem ?? sending.problem, code: proving.code ?? sending.code };
+}
+
+/** Resume trading: the proof for the stop that the screen shows, then `send`. It goes once: after no answer the screen reads what is true, and another tap takes a new touch. */
+export function useResume(sample: boolean, send: (body: SwitchChange) => Promise<unknown>): Omit<Proving, 'get'> & { resume: (ends: string) => Promise<void> } {
+  const { get, ...proving } = useProof('/api/switch', 'Trading is still stopped.');
+  const resume = useCallback(async (ends: string): Promise<void> => {
+    const got = sample ? NO_PROOF : await get({ ends });
+    if (!got) return;
+    letGo('/api/switch');
+    await send({ state: 'off', ends, ...got });
+  }, [sample, get, send]);
+  return { resume, ...proving };
 }
 
 interface Adding { add: (name: string) => Promise<void>; busy: boolean; touching: 'old' | 'new' | null; problem: string | null }
@@ -105,6 +135,7 @@ export function useAdd(done: () => void): Adding {
   const here = useHere();
   const { change: challenge, clear: clearAsking } = asking, { change: save, clear: clearSaving } = saving;
   const add = useCallback(async (name: string): Promise<void> => {
+    if (already()) return;
     clearAsking(); clearSaving(); setUntouched(null);
     if (so.current && !so.current.body && Date.now() - so.current.at > FRESH_MS) so.current = null;
     if (!so.current) {

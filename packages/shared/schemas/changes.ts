@@ -10,8 +10,8 @@ const exact = z.string().regex(/^\d{1,12}(\.\d{1,9})?$/);
 /** The figures on the Review order screen. The Worker sends nothing when one differs from the stored proposal. */
 export const ConfirmBody = z.strictObject({ qty: exact, limit_price: exact.nullable(), stop_price: exact.nullable(), max_cost_cents: cents.nullable() });
 export type ConfirmBody = z.infer<typeof ConfirmBody>;
-/** The body of confirm: the figures, and the passkey's proof for them. Without one the Worker only looks for an order that was already made. */
-export const ConfirmSent = ConfirmBody.extend({ proof: Proof.nullable() });
+/** The body of confirm: the figures, and the passkey's proof for them. Without one the Worker only looks for an order that was already made, and never sends. */
+export const ConfirmSent = ConfirmBody.extend({ proof: Proof.nullable().default(null) });
 export type ConfirmSent = z.infer<typeof ConfirmSent>;
 
 /** The five risk checks, and the reasons of the other checks that failed. */
@@ -62,8 +62,9 @@ export const CancelResult = z.strictObject({
 });
 export type CancelResult = z.infer<typeof CancelResult>;
 
-/** The body of `POST /api/switch`. "on" stops trading, whatever else the body holds: nothing extra may keep a Stop from working. "off" is exact, and names the stop that the screen showed, so a slow Resume cannot end a newer Stop. */
-export const SwitchChange = z.discriminatedUnion('state', [z.object({ state: z.literal('on') }), z.strictObject({ state: z.literal('off'), ends: z.string().min(1) })]);
+/** The body of `POST /api/switch`. "on" stops trading, whatever else the body holds: nothing extra may keep a Stop from working. "off" is exact, and names the stop that the screen showed, so a slow Resume cannot end a newer Stop. Its `proof` is the passkey's, made for ending that stop (`POST /api/switch/challenge` takes `{ ends }`). */
+export const SwitchChange = z.discriminatedUnion('state', [z.object({ state: z.literal('on') }), z.strictObject({ state: z.literal('off'), ends: z.string().min(1), proof: Proof.nullable().default(null) })]);
+export type SwitchChange = z.infer<typeof SwitchChange>;
 
 /** The body of `POST /api/outside/:id/answer`. */
 export const OutsideAnswer = z.strictObject({ mine: z.boolean() });

@@ -436,7 +436,7 @@ test('Resume that came after a newer Stop: trading is still stopped, and the nex
   await screen.findByText('There is a newer stop, so trading is still stopped.');
   expect(screen.getByRole('heading', { name: 'Trading is stopped' })).toBeTruthy();
   tap('Resume trading'); tap('Resume');
-  await vi.waitFor(() => expect(sent.map(s => s.body)).toEqual([{ state: 'off', ends: 'stop_1' }, { state: 'off', ends: 'stop_2' }]));
+  await vi.waitFor(() => expect(sent.map(s => s.body)).toEqual([{ state: 'off', ends: 'stop_1', proof: null }, { state: 'off', ends: 'stop_2', proof: null }]));
 });
 
 test('an answer that starts and then hangs is no answer after 15 seconds', async () => {
@@ -649,7 +649,7 @@ test('Stop all trading asks first; the switch then shows it is on, and how to tu
   tap('Resume trading');
   tap('Resume');
   await screen.findByRole('button', { name: 'Stop all trading' });
-  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/switch', { state: 'on' }], ['/api/switch', { state: 'off', ends: 'stop_demo' }]]);
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/switch', { state: 'on' }], ['/api/switch', { state: 'off', ends: 'stop_demo', proof: null }]]);
 });
 
 test('Stop all trading that did not get through says so and keeps the button', async () => {

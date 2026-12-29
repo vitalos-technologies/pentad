@@ -11,7 +11,7 @@ export type Proof = z.infer<typeof Proof>;
 /** A question for the phone to sign, and the passkeys that may sign it. */
 const question = { challenge: bytes, passkey_ids: z.array(bytes) };
 
-/** `POST /api/proposals/:id/challenge`: for the figures in its body and nothing else. */
+/** `POST /api/proposals/:id/challenge`: for the figures in its body and nothing else. `POST /api/switch/challenge` answers the same, for ending the stop in its body. */
 export const OrderChallenge = z.strictObject({ ...envelope, ...question, rp_id: z.string(), expires_at: time });
 export type OrderChallenge = z.infer<typeof OrderChallenge>;
 
@@ -22,13 +22,11 @@ export const Passkeys = z.strictObject({
   /** Whether there has ever been one. Only the very first is made without a proof. */
   ever: z.boolean(),
   /** What happened to the passkeys in the last 7 days. Every screen shows the texts as they are. */
-  notices: z.array(z.strictObject({ id: z.string(), kind: z.enum(['added', 'removed', 'reset']), text: z.string(), at: time })),
-  /** A reset that was asked for: between `opens_at` and `closes_at` one passkey can be made without an old one. */
-  reset: z.strictObject({ asked_at: time, opens_at: time, closes_at: time }).nullable(),
+  notices: z.array(z.strictObject({ id: z.string(), kind: z.enum(['added', 'removed']), text: z.string(), at: time })),
 });
 export type Passkeys = z.infer<typeof Passkeys>;
 
-/** `POST /api/passkeys/challenge`: what making a passkey needs. `prove` is null only for the first one, and while a reset is open. */
+/** `POST /api/passkeys/challenge`: what making a passkey needs. `prove` is null only for the first one. */
 export const PasskeyChallenge = z.strictObject({ ...envelope, challenge: bytes, rp_id: z.string(), user_id: bytes, existing_ids: z.array(bytes), prove: z.strictObject(question).nullable() });
 export type PasskeyChallenge = z.infer<typeof PasskeyChallenge>;
 

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { serveApp } from '../../../scripts/serve_app.mjs';
-import { demoConfirm, demoPasskeys, demoProposal } from '@pentad/shared/demo';
+import { demoAgents, demoConfirm, demoPasskeys, demoProposal } from '@pentad/shared/demo';
 import { SCREENS } from './screens.ts';
 
 const root = path.join(import.meta.dirname, '../../..');
@@ -25,7 +25,7 @@ const withKeys = (over, then) => async p => {
   await then(p);
 };
 const showKeys = p => p.getByRole('button', { name: /set up$|^None left$/i }).click();
-const RESET = { reset: { asked_at: at(-1), opens_at: at(23), closes_at: at(47) }, notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at: at(-30) }] };
+const NEWS = { notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at: at(-30) }] };
 const hideCash = async p => { await p.evaluate(() => window.localStorage.setItem('pentad:hide-amounts', '1')); await p.reload(); await p.getByText('••••').first().waitFor(); };
 /** Pictures that need a tap first. */
 const TAPS = {
@@ -54,7 +54,16 @@ const TAPS = {
     passkeys: withKeys({}, showKeys),
     'passkeys-none-left': withKeys({ passkeys: [] }, showKeys),
     'ask-remove-passkey': withKeys({ passkeys: demoPasskeys('paper').passkeys.slice(0, 1) }, async p => { await showKeys(p); await p.getByRole('button', { name: 'Remove Phone' }).click(); }),
-    'passkey-reset': withKeys(RESET, p => p.getByText('A passkey reset is running.').waitFor()),
+    'resume-passkey-asked': async p => {
+      await p.addInitScript(() => { navigator.credentials.get = () => new Promise(() => {}); });
+      await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false, switch: { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' } })));
+      await p.route('**/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: 'localhost', passkey_ids: [] })));
+      await p.reload();
+      await p.getByRole('button', { name: 'Resume trading' }).click();
+      await p.getByRole('button', { name: 'Resume', exact: true }).click();
+      await p.getByText(/^Use your passkey/).waitFor();
+    },
+    'passkey-added': withKeys(NEWS, p => p.getByText(/^A passkey was added/).waitFor()),
     'ask-stop': p => p.getByRole('button', { name: 'Stop all trading' }).click(),
     'stop-not-confirmed': async p => { await p.route('**/switch', r => r.abort()); await p.getByRole('button', { name: 'Stop all trading' }).click(); await p.getByRole('button', { name: 'Stop trading' }).click(); await p.getByText('confirm it. Tap again.').waitFor(); },
   },
