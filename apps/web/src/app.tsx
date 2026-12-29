@@ -3,7 +3,7 @@ import type { Passkeys } from '@pentad/shared/schemas';
 import { useApi } from './api.ts';
 import { PasskeysRead } from './components/passkeys.tsx';
 import { usePath } from './router.tsx';
-import { routeFor } from './routes.ts';
+import { partOf, routeFor } from './routes.ts';
 import { dismiss, undo, useSkip } from './skip.ts';
 import { showCode } from './recovery.ts';
 import { Agents } from './screens/agents.tsx';
@@ -29,21 +29,18 @@ import { Today } from './screens/today.tsx';
 import { Watchlist } from './screens/watchlist.tsx';
 
 /** The 20 screens. `part` is the second part of the address: the name or the id the screen is about. */
-/** The name in an address: null if it cannot be read, and then there is no such screen. */
-const named = (draw: (symbol: string) => ReactNode) => (part: string): ReactNode => { try { return draw(decodeURIComponent(part)); } catch { return null; } };
-
 const SCREENS: Record<string, (part: string) => ReactNode> = {
   '01-today': () => <Today />,
   '02-menu': () => <Menu />,
   '03-portfolio': () => <Portfolio />,
-  '04-position': named(symbol => <Position key={symbol} symbol={symbol} />),
+  '04-position': symbol => <Position key={symbol} symbol={symbol} />,
   '05-discover': () => <Discover />,
   '06-watchlist': () => <Watchlist />,
   '07-market-news': () => <MarketNews />,
   '08-calendar': () => <Calendar />,
-  '09-asset': named(symbol => <Asset key={symbol} symbol={symbol} />),
-  '10-advanced-chart': named(symbol => <AdvancedChart key={symbol} symbol={symbol} />),
-  '11-price-alert': named(symbol => <PriceAlert key={symbol} symbol={symbol} />),
+  '09-asset': symbol => <Asset key={symbol} symbol={symbol} />,
+  '10-advanced-chart': symbol => <AdvancedChart key={symbol} symbol={symbol} />,
+  '11-price-alert': symbol => <PriceAlert key={symbol} symbol={symbol} />,
   '12-notifications': () => <Notifications />,
   '13-agents': () => <Agents />,
   '14-daily-run': id => <DailyRun key={id} id={id} />,
@@ -71,12 +68,12 @@ function SkipNotice() {
 
 export function App() {
   const path = usePath();
-  const route = routeFor(path);
+  const route = routeFor(path), part = partOf(path);
   // A new recovery code goes when its screen is left.
   useEffect(() => { if (path !== '/agents') showCode(null); }, [path]);
   // Asked again at every screen: a passkey that somebody else added must not wait for the app to be opened anew.
   const [passkeys] = useApi<Passkeys>('/api/passkeys', path);
   // An answer kept by an older version may not fit, and nothing here may take the whole app down.
   const fits = passkeys.state !== 'ready' || (Array.isArray(passkeys.data.notices) && Array.isArray(passkeys.data.passkeys));
-  return <PasskeysRead value={fits ? passkeys : UNREAD}>{(route && SCREENS[route.id]?.(path.split('/')[2] ?? '')) ?? <NotFound />}<SkipNotice /></PasskeysRead>;
+  return <PasskeysRead value={fits ? passkeys : UNREAD}>{(route && part !== null ? SCREENS[route.id]?.(part) : null) ?? <NotFound />}<SkipNotice /></PasskeysRead>;
 }

@@ -1,6 +1,6 @@
 /* global Event, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
-import test, { after, before } from 'node:test';
+import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { readGate } from '../../../gates/repo.mjs';
 import { firstLoad } from '../../../scripts/first_load.mjs';
 import { serveApp } from '../../../scripts/serve_app.mjs';
-import { demoAgents, demoConfirm, demoProposal } from '@pentad/shared/demo';
+import { demoAgents, demoAlerts, demoAsset, demoBars, demoConfirm, demoPosition, demoProposal } from '@pentad/shared/demo';
 import { ConfirmSent, NewPasskey } from '@pentad/shared/schemas';
 import { SCREENS } from './screens.ts';
 
@@ -22,6 +22,8 @@ const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.mi
 const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measurements/tap-links.json', import.meta.url), 'utf8'));
 let app, browser;
 before(async () => { [app, browser] = await Promise.all([serveApp(), chromium.launch(CHROME)]); });
+// All tests share one Worker, and its limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests.
+beforeEach(async () => { await app.db.prepare('DELETE FROM idempotency_keys').run(); });
 after(async () => { await browser?.close(); await app?.close(); });
 
 const open = async (width = 390, { path, figure } = SCREENS[0]) => {
@@ -96,6 +98,71 @@ test('a push shows its title and text and nothing else, a repeat takes its place
   await tapOn('n2'); // someone else's address: the start of the app instead
   await page.waitForURL(`${app.base}/`);
   assert.deepEqual(seen.outside, []);
+  await context.close();
+});
+
+test('a coin has a slash in its name: its screens open afresh at every form of their address, and from a notification', async () => {
+  const { context, page } = await open();
+  const asked = [], coin = { symbol: 'BTC/USD', sample: false };
+  const answers = { asset: demoAsset('paper', 'NOVA'), bars: demoBars('paper', 'NOVA', '3M'), alerts: demoAlerts('paper', 'NOVA'), position: demoPosition('paper', 'MERI', 'All') };
+  await context.route(/\/api\/(assets|positions|alerts)/, r => {
+    const url = r.request().url().slice(app.base.length); asked.push(url);
+    const body = url.includes('/bars') ? answers.bars : url.includes('/positions/') ? answers.position : url.includes('/alerts') ? answers.alerts : answers.asset;
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...body, ...coin }) });
+  });
+  for (const [path, title, api] of [
+    ['/asset/BTC~USD', null, '/api/assets/BTC%2FUSD'], ['/asset/BTC~USD/chart', 'Advanced chart', '/api/assets/BTC%2FUSD/bars'], ['/asset/BTC~USD/alert', 'Price alert', '/api/alerts?symbol=BTC%2FUSD'], ['/portfolio/BTC~USD', null, '/api/positions/BTC%2FUSD'],
+    ['/asset/BTC%2FUSD', null, '/api/assets/BTC%2FUSD'], ['/asset/BTC%2FUSD/chart', 'Advanced chart', '/api/assets/BTC%2FUSD/bars'], ['/portfolio/BTC%2FUSD', null, '/api/positions/BTC%2FUSD'],
+  ]) for (const again of [false, true]) {
+    asked.length = 0;
+    if (again) await page.reload(); else await page.goto(app.base + path);
+    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+    assert.deepEqual([path, again, await page.getByText('There is no screen at this address.').count(), asked.some(u => u.startsWith(api))], [path, again, 0, true]);
+    if (title) await page.getByRole('heading', { name: title }).waitFor();
+  }
+  // As the Worker writes the link of a notice about a coin.
+  await page.goto(`${app.base}/menu`);
+  await context.grantPermissions(['notifications']);
+  await page.evaluate(async () => { await (await navigator.serviceWorker.ready).showNotification('BTC/USD moved', { tag: 'coin', data: { link: '/asset/BTC%2FUSD' } }); });
+  asked.length = 0;
+  await context.serviceWorkers()[0].evaluate(async () => { const n = (await self.registration.getNotifications()).find(x => x.tag === 'coin'); self.dispatchEvent(new self.NotificationEvent('notificationclick', { notification: n })); });
+  await page.waitForURL(u => u.pathname.startsWith('/asset/'));
+  await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+  assert.deepEqual([await page.getByText('There is no screen at this address.').count(), asked.includes('/api/assets/BTC%2FUSD')], [0, true]);
+  await context.close();
+});
+
+// The sample has no proposal with a slash in its id. So the reads and changes about this one are asked of the Worker as the
+// app writes them, to see that it takes the whole id, and are then answered with the sample's NOVA under that id.
+test('a proposal about a coin goes the whole way: opened, reloaded, approved, confirmed, and another skipped', async () => {
+  const id = 'daily-a-2026-12-28:BTC/USD:proposal', { context, page } = await open(), reached = [];
+  const coin = body => JSON.parse(JSON.stringify(body).replaceAll('prop_demo_nova', id).replaceAll('"NOVA"', '"BTC/USD"'));
+  await context.route(u => u.pathname.startsWith('/api/proposals'), async r => {
+    const { pathname } = new URL(r.request().url()), whole = `/api/proposals/${encodeURIComponent(id)}`;
+    if (pathname !== '/api/proposals') {
+      assert.ok(pathname === whole || pathname.startsWith(`${whole}/`), pathname);
+      const asked = await r.fetch();
+      reached.push([r.request().method(), pathname.slice(whole.length), asked.status(), (await asked.json()).error?.message]);
+    }
+    const answer = await r.fetch({ url: `${app.base}${pathname.replace(whole, '/api/proposals/prop_demo_nova')}`, headers: { ...r.request().headers(), 'idempotency-key': randomBytes(16).toString('hex') } });
+    await r.fulfill({ response: answer, json: coin(await answer.json()) });
+  });
+  const tap = name => page.getByRole('button', { name, exact: true }).click();
+  await page.goto(`${app.base}/proposals`);
+  await page.getByText('Buy BTC/USD').waitFor();
+  await tap('Approve paper trade');
+  await page.getByText('5 of 5 risk checks passed').waitFor();
+  await page.reload();
+  await page.getByText('5 of 5 risk checks passed').waitFor();
+  await tap('Confirm paper order');
+  await page.getByText('0 of 9.895').waitFor();
+  await page.goto(`${app.base}/proposals`);
+  const skipped = page.waitForResponse(q => q.url().endsWith('/skip'));
+  await tap('Skip');
+  await skipped; // after the five seconds for Undo
+  await page.getByText('Skipping BTC/USD.').waitFor({ state: 'detached' });
+  // These are the words of the proposal's own routes, which found no such id. An address that no route knows says only "There is nothing here."
+  for (const [method, what] of [['POST', '/approve'], ['GET', ''], ['POST', '/confirm'], ['POST', '/skip']]) assert.deepEqual(reached.find(([m, w]) => m === method && w === what), [method, what, 404, method === 'GET' ? 'There is no such proposal.' : 'There is nothing here. Nothing was changed.']);
   await context.close();
 });
 

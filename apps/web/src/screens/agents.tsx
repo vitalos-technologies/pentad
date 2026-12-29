@@ -12,14 +12,14 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { useResume } from '../passkey.ts';
 import { usePhone } from '../push.ts';
 import { Link } from '../router.tsx';
-import { assetPath } from '../routes.ts';
+import { assetPath, proposalPath } from '../routes.ts';
 
 const LIST: readonly (readonly [agent: Agent, note: (d: Data) => string, kind: 'AI' | 'Code', to: (d: Data) => string])[] = [
   ['fundamentals', () => 'Earnings, analyst changes and news', 'AI', () => '/news'],
   ['sentiment', d => (d.x_on ? 'X posts, bull and bear cases' : 'News, bull and bear cases'), 'AI', () => '/runs/latest'],
   ['technicals', () => 'Price vs rising 200-day average', 'Code', d => (d.chart_symbol ? assetPath(d.chart_symbol, '/chart') : '/discover')],
   ['manager', () => 'Buy, hold or sell with position size', 'AI', () => '/proposals'],
-  ['risk', () => 'Caps, stops and kill switch', 'Code', d => (d.blocked_id ? `/proposals/${d.blocked_id}/risk` : '/proposals')],
+  ['risk', () => 'Caps, stops and kill switch', 'Code', d => (d.blocked_id ? proposalPath(d.blocked_id, 'risk') : '/proposals')],
 ];
 
 const CAUSES: Record<NonNullable<Data['switch']['cause']>, string> = {
