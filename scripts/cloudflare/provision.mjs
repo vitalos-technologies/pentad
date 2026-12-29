@@ -26,7 +26,7 @@ export async function provision({ cf, env, putSecrets }) {
   if (!org?.auth_domain) throw new Stop('waiting: Zero Trust is not turned on for this Cloudflare account. The Owner chooses the free plan once at https://one.dash.cloudflare.com, then runs this again. Nothing was created.');
   hide(org.auth_domain);
   const pin = (await cf.list('access/identity_providers')).find(p => p.type === 'onetimepin');
-  if (!pin) throw new Stop('waiting: the one-time code sign-in is off. The Owner adds "One-time PIN" under Zero Trust, Settings, Authentication, then runs this again. Nothing was created.');
+  if (!pin) throw new Stop('waiting: the one-time code sign-in is off. The Owner adds "One-time PIN" under Zero Trust, Integrations, Identity providers, Add new identity provider, then runs this again. Nothing was created.');
 
   /** Finds a row by name, or creates it. Two rows with one name means someone else made one: stop, do not guess. */
   const ensure = async (what, p, name, body) => {
