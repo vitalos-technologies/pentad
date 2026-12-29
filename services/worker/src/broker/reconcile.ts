@@ -68,7 +68,6 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
     await watch(desk, accountId); // so that what the broker has already done is in the journal
     clock = await desk.broker.clock();
     ({ differences, held, coins, account, returned } = await compare(desk, accountId, last));
-    await cancelReturned(desk, accountId, returned);
   } catch (error) {
     logError('reconcile', error);
     // Keep what the last round knew: a close that passes meanwhile is still noticed, and a difference is not forgotten because the broker fell silent.
@@ -82,6 +81,8 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
   if (still.length) await turnOn(desk.db, accountId, 'reconciliation', `The account does not match Pentad's records: ${still.join(', ')}.`, desk.now());
   if (last.note?.open && utcMillis(startedAt) >= utcMillis(last.note.next_close)) await closeSnapshot(desk, accountId, last.note.next_close);
   await lossCheck(desk, accountId);
+  // Last: what was found is written down by now, whatever becomes of the cancel. When it fails the round is no good one, and the next tries again.
+  await cancelReturned(desk, accountId, returned);
   return differences;
 }
 

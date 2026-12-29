@@ -343,6 +343,20 @@ test('it comes back days later, when nobody asks for it any more: the next compa
   expect(cancelled.mock.calls).toEqual([[listed.brokerOrderId]]);
 });
 
+test('a returned order whose cancel gets no answer is written down as a difference all the same, and the second time trading stops', async () => {
+  const v = await vanished(false), { b, order } = v;
+  await takeOff(v);
+  await resume(b, v.own);
+  v.back();
+  const get = b.broker.getOrder.bind(b.broker);
+  let asked = 0;
+  b.broker.getOrder = async ours => { if (++asked % 2 === 0) throw new BrokerError('no_answer', 'x'); return get(ours); }; // each cancel is followed by a question that nobody answers
+  vi.spyOn(b.broker, 'cancelOrder').mockRejectedValue(new BrokerError('no_answer', 'x'));
+  for (let i = 0; i < 2; i++) { later(b, 60); await reconcile(b.desk, b.account).catch(() => null); }
+  expect((await seen()).orders).toEqual([{ ...order, open_at: 'alpaca' }]);
+  expect(await switchState(db, b.account)).toMatchObject({ on: true, cause: 'reconciliation' });
+});
+
 test('a stop-loss that comes back is shown and told, and never cancelled: it may be the one that protects the holding', async () => {
   const v = await vanished(true, 0n, true), { b, order } = v;
   await takeOff(v);

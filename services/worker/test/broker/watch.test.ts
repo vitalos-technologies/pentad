@@ -237,6 +237,16 @@ test('BRK-015: a coin buy that has not filled is cancelled when the next evening
   expect([(await states(order)).at(-1), await closed(id), await notices(b)]).toMatchObject(['cancelled:0', [{ note: 'not filled' }], [{ body: 'The limit was not reached' }]]);
 });
 
+test('RSK-033: a loss on the day a share split and the paper account did not follow: the limit holds as ever, and the notice says why', async () => {
+  for (const [day, body] of [['2026-12-29', 'The daily loss limit was reached. NOVA split today and your paper account did not follow, which is probably why. You can still sell.'], ['2026-12-28', 'The daily loss limit was reached. You can still sell.']] as const) {
+    const b = await bench(EVENING, { cashCents: 9_800_000n });
+    await b.insert('notifications', { id: pid(), account_id: b.account, kind: 'safety', category: 'trades', title: 'x', body: 'x', symbol: 'NOVA', link: '/portfolio', dedupe_key: `${b.account}:split-price:NOVA:${day}`, created_at: EVENING });
+    expect(await lossCheck(b.desk, b.account)).toBe(true);
+    expect((await notices(b)).at(-1), day).toMatchObject({ title: 'Buys stopped', body });
+    expect(await all('SELECT value_cents FROM loss_days WHERE account_id = ?', b.account)).toEqual([{ value_cents: 9_800_000 }]);
+  }
+});
+
 test('a loss of 2%: written down once, open buys cancelled, waiting buys expired, sells left alone, the switch still off', async () => {
   const b = await bench(EVENING, { cashCents: 9_800_000n }); // 100,000.00 at the last close: exactly 2%
   await b.insert('proposal_events', { id: pid(), proposal_id: 'none', status: 'approved', created_at: EVENING });
@@ -248,7 +258,7 @@ test('a loss of 2%: written down once, open buys cancelled, waiting buys expired
   expect(await lossCheck(b.desk, b.account)).toBe(true);
   expect(await all('SELECT london_date, baseline_cents, net_flows_cents, value_cents FROM loss_days WHERE account_id = ?', b.account)).toEqual([{ london_date: '2026-12-29', baseline_cents: 10_000_000, net_flows_cents: 0, value_cents: 9_800_000 }]);
   expect(await all("SELECT proposal_id, note FROM proposal_events WHERE status = 'expired' AND proposal_id IN (?, ?)", buy, sell)).toEqual([{ proposal_id: buy, note: 'the daily loss limit was reached' }]);
-  expect(await notices(b)).toMatchObject([{ title: 'Buys stopped' }]);
+  expect(await notices(b)).toMatchObject([{ title: 'Buys stopped', body: 'The daily loss limit was reached. You can still sell.' }]);
   expect(await all('SELECT 1 FROM switch_events WHERE account_id = ?', b.account)).toEqual([]);
 });
 
