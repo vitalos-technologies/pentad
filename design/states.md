@@ -45,6 +45,7 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | cancelled | Order status, history | "Cancelled" |
 | not filled by the close | Order status | "Not filled: the limit was not reached today" |
 | rejected | Order status | "Rejected by Alpaca" and Alpaca's reason |
+| the broker never got it | Order status, Review order | "Alpaca did not get this order." and "Send it again", which opens Review order to confirm once more |
 | cancel too late | Order status | "Too late: already filled" |
 
 ## Confirmations (the only dialogs)
@@ -56,11 +57,28 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | Cancel order | "Cancel this paper order?" | "Buy NOVA, 9.895 shares at $414.00." | "Cancel order" (coral), "Keep order" |
 | Skip proposal | none: Skip acts at once and offers "Undo" for 5 seconds | | |
 
+## Passkeys (ADR-018)
+
+The mockup has none of this. On Agents, "Passkeys" is a row under everything the mockup shows, so nothing in it moves. It
+opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a passkey" or "Add another passkey".
+
+| Case | Wording |
+| --- | --- |
+| Review order, while the phone asks | "Use your passkey. Nothing is sent until you do." |
+| Agents, Resume, while the phone asks | "Use your passkey. Trading stays stopped until you do." A failed one says "Trading is still stopped." in place of "Nothing was sent." |
+| cancelled, too late, or none on this device | "Nothing was sent. The passkey check was cancelled, took too long, or found no passkey on this device. Tap again to go on." The browser gives one reason for all three |
+| no passkey set up | the Worker's message and "Set up a passkey", which opens Agents |
+| Agents, adding another | "First, a passkey you already have.", then "Now make the new one." |
+| Agents, none left | "You have no passkey left. Signing in alone cannot make a new one." |
+| Removing | "Remove "Phone"?", "It can no longer confirm an order." and, for the last one, "It is your last passkey: without one, no order is confirmed and trading is not resumed." |
+| Added or removed, on every screen for 7 days | the Worker's own sentence and its time; it cannot be put away |
+| Sample data | orders ask for no passkey, and none can be made: nothing would keep it |
+
 ## Something done outside Pentad
 
 At the top of Order history, for each thing done in the Alpaca account that Pentad did not do: "Was this you?", one sentence
 of what happened, "Outside Pentad. Buying waits for your answer.", and "Yes, it was me" and "No". No asks once more, as it stops
-all trading: "Not me: stop trading" and "Go back".
+all trading: "Not me: stop trading" and "Go back". While trading is stopped, for whatever cause, the screen says "Trading is stopped." with "Open Agents".
 
 ## A change without an answer
 
