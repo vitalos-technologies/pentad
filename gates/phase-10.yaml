@@ -5,9 +5,10 @@
   "thresholds": { "conditions_required": 8 },
   "owner_stop": "open 'Needs you: live readiness report'; live starts only by the Owner's own actions",
   "checks": [
-    { "name": "all eight go-live conditions met in one segment", "run": "pnpm run gate:go-live-conditions" },
+    { "name": "all eight go-live conditions met in one segment", "run": "pnpm run gate:go-live-conditions", "reads": ["conditions_required"] },
     { "name": "the live switch is prepared, reviewed and still off", "run": "pnpm run gate:live-still-off" },
     { "name": "live caps are required by the adapter", "run": "pnpm run gate:live-caps" },
-    { "name": "the live-readiness report is written", "evidence": "phase-10-report" }
+    { "name": "the live-readiness report is written", "evidence": "phase-10-report" },
+    { "name": "the Owner answered the live-readiness report with a go", "evidence": "phase-10-go", "owner_reply": true }
   ]
 }

@@ -6,16 +6,18 @@
 //   node scripts/design_check.mjs 01 15                   two screens
 //   node scripts/design_check.mjs --base http://localhost:5173   the app (DATA_SOURCE=demo)
 // Set PW_CHROME_PATH to use an installed Chrome.
-// Thresholds: GATE_DESIGN_TOLERANCE_PX (default 6), GATE_DESIGN_ANCHOR_PASS_MIN_PCT (default 95).
+// Thresholds: GATE_DESIGN_TOLERANCE_PX (default 6), GATE_DESIGN_ANCHOR_PASS_MIN_PCT (default 95, over all screens; no screen may miss more than one),
+// GATE_SCREENS (how many must be checked).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { designProblems } from './design_verdict.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const baseAt = args.indexOf('--base');
 const base = baseAt >= 0 ? args[baseAt + 1] : null;
-const only = args.filter((a, k) => /^\d\d$/.test(a) && k !== baseAt + 1);
+const only = args.filter((a, k) => /^\d\d$/.test(a) && (baseAt < 0 || k !== baseAt + 1));
 const TOL = Number(process.env.GATE_DESIGN_TOLERANCE_PX || 6);
 const MIN_PCT = Number(process.env.GATE_DESIGN_ANCHOR_PASS_MIN_PCT || 95);
 
@@ -40,6 +42,11 @@ const COLLECT = () => {
     const b = r.getBoundingClientRect();
     if (b.width) out.push({ t, x: b.left - f.left, y: b.top - f.top + b.height / 2 });
   }
+  // The words an empty field shows are not text on the page, but the Owner reads them there.
+  for (const el of frame.querySelectorAll('input[placeholder]')) {
+    const b = el.getBoundingClientRect(), css = el.ownerDocument.defaultView.getComputedStyle(el);
+    if (b.width && !el.value) out.push({ t: norm(el.placeholder), x: b.left - f.left + parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth), y: b.top - f.top + b.height / 2 });
+  }
   for (const el of frame.querySelectorAll('*')) {
     if (el.children.length === 0 || el.children.length > 4) continue;
     const t = norm(el.innerText || '');
@@ -52,7 +59,7 @@ const COLLECT = () => {
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROME_PATH || undefined, args: ['--no-sandbox', '--allow-file-access-from-files'] });
 let total = 0, passed = 0, worst = 0;
-const lines = [];
+const lines = [], rows = [];
 for (const [id, spec] of Object.entries(anchors.screens)) {
   if (only.length && !only.includes(id.slice(0, 2))) continue;
   const page = await browser.newPage({ viewport: { width: 390, height: spec.frame[1] } });
@@ -74,10 +81,13 @@ for (const [id, spec] of Object.entries(anchors.screens)) {
     else misses.push(`"${a.text}" is off by ${dx.toFixed(0)}, ${dy.toFixed(0)} px`);
   }
   total += spec.anchors.length; passed += ok;
+  rows.push({ id, ok, total: spec.anchors.length });
   lines.push(`${ok === spec.anchors.length ? 'PASS' : 'near'}  ${id}  ${ok}/${spec.anchors.length}${misses.length ? '   ' + misses.slice(0, 4).join('; ') : ''}`);
 }
 await browser.close();
 for (const l of lines) console.log(l);
 const pct = total ? (100 * passed) / total : 0;
-console.log(`\n${passed} of ${total} text anchors within ${TOL} px (${pct.toFixed(1)}%); the gate needs ${MIN_PCT}%. Largest vertical miss: ${worst.toFixed(0)} px.`);
-process.exit(pct >= MIN_PCT ? 0 : 1);
+console.log(`\n${passed} of ${total} text anchors within ${TOL} px (${pct.toFixed(1)}%); the gate needs ${MIN_PCT}%, and no screen with more than one miss. Largest vertical miss: ${worst.toFixed(0)} px.`);
+const problems = designProblems(rows, MIN_PCT, Number(process.env.GATE_SCREENS || 1));
+for (const p of problems) console.error(`FAIL  ${p}`);
+process.exit(problems.length ? 1 : 0);

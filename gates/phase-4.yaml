@@ -7,12 +7,12 @@
   "checks": [
     { "name": "all earlier checks still pass", "run": "make test" },
     { "name": "sizing, risk gate and grading reproduce the mockup", "run": "make test-core" },
-    { "name": "risk gate and pre-check table tests", "run": "pnpm run gate:risk" },
+    { "name": "risk gate and pre-check table tests", "run": "pnpm run gate:risk", "reads": ["risk_cases_min"] },
     { "name": "eligibility: every combination of the three signals; the chase guard", "run": "pnpm run gate:eligibility" },
     { "name": "journal: UPDATE and DELETE rejected on every journal table", "run": "make schema-check" },
     { "name": "journal: the daily manifest chain verifies", "run": "pnpm run gate:journal-verify" },
     { "name": "no raw provider text can reach the manager's sheet", "run": "pnpm run gate:manager-sheet" },
-    { "name": "consecutive dry runs publish without a rule breach", "run": "pnpm run gate:dry-runs" },
+    { "name": "consecutive dry runs publish without a rule breach", "run": "pnpm run gate:dry-runs", "reads": ["clean_dry_runs", "rule_breaches_max"] },
     { "name": "the Phase 4 report is written", "evidence": "phase-4-report" }
   ]
 }

@@ -5,14 +5,14 @@
   "thresholds": { "reconcile_days": 5, "stop_within_seconds": 60, "orders_outside_gate_max": 0, "duplicate_orders_max": 0 },
   "checks": [
     { "name": "all earlier checks still pass", "run": "make test" },
-    { "name": "the Owner said go on the Phase 4 report", "evidence": "phase-4-go" },
-    { "name": "money paths: approve, confirm, cancel, retry and time-out never create two orders", "run": "pnpm run gate:money-paths" },
+    { "name": "the Owner said go on the Phase 4 report", "evidence": "phase-4-go", "owner_reply": true },
+    { "name": "money paths: approve, confirm, cancel, retry and time-out never create two orders", "run": "pnpm run gate:money-paths", "reads": ["duplicate_orders_max"] },
     { "name": "only the confirm path can place an entry order", "run": "pnpm run gate:order-call-sites" },
     { "name": "end to end with the fake broker", "run": "make e2e" },
     { "name": "the broker probe covers every order case", "evidence": "phase-5-broker-probe" },
-    { "name": "reconciled to the cent over the required paper days", "run": "pnpm run gate:reconcile" },
-    { "name": "every filled buy had a resting stop in time", "run": "pnpm run gate:stops" },
+    { "name": "reconciled to the cent over the required paper days", "run": "pnpm run gate:reconcile", "reads": ["reconcile_days"] },
+    { "name": "every filled buy had a resting stop in time", "run": "pnpm run gate:stops", "reads": ["stop_within_seconds"] },
     { "name": "kill switch: cancels, blocks and keeps stops", "run": "pnpm run gate:kill-switch" },
-    { "name": "no order outside the risk gate", "run": "pnpm run gate:orders-in-gate" }
+    { "name": "no order outside the risk gate", "run": "pnpm run gate:orders-in-gate", "reads": ["orders_outside_gate_max"] }
   ]
 }
