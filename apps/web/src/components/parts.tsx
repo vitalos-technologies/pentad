@@ -17,7 +17,7 @@ export const Cta = ({ icon, title, sub, to }: { icon: IconName; title: string; s
 );
 
 const CALLS = { buy: 'Buy', hold: 'Hold', sell: 'Sell' } as const;
-export const CallPill = ({ call }: { call: Row['call'] }) => <span className={`call ${call}`}>{CALLS[call]}</span>;
+export const CallPill = ({ call }: { call: NonNullable<Row['call']> }) => <span className={`call ${call}`}>{CALLS[call]}</span>;
 
 const SIGNS = { '+': '+', '=': '=', '-': '\u2212', none: '\u00b7' } as const;
 export const Signals = ({ signals }: { signals: Row['signals'] }) => (

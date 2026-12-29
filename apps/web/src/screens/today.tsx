@@ -11,7 +11,7 @@ import { namePath } from '../routes.ts';
 type Run = NonNullable<Data['run']>;
 const RUN: Record<Run['status'], { icon: IconName; tone: string; text: (r: Run) => string }> = {
   scheduled: { icon: 'clock', tone: 'muted', text: () => 'Next run today, 21:15 UK' },
-  running: { icon: 'clock', tone: 'c-lime', text: r => `Researching: ${r.done} of ${r.total}` },
+  running: { icon: 'clock', tone: 'c-lime', text: r => (r.total ? `Researching: ${r.done} of ${r.total}` : 'Run in progress') },
   complete: { icon: 'circle-check', tone: 'c-mint', text: r => `${r.done} of ${r.total} researched` },
   degraded: { icon: 'info', tone: 'c-amber', text: r => `${r.done} of ${r.total} researched` },
   failed: { icon: 'circle-x', tone: 'c-coral', text: () => 'Last run failed' },
@@ -47,8 +47,8 @@ const Watchlist = ({ items }: { items: Data['watchlist'] }) => (
             <Logo symbol={w.symbol} mark={w.logo} />
             <div className="row-main"><div className="tk">{w.symbol}</div><div className="sub">{w.sub}</div></div>
             <Signals signals={w.signals} />
-            <div className="row-num"><div className="num">{price(w.price)}</div><div className={`chg ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</div></div>
-            <CallPill call={w.call} />
+            <div className="row-num"><div className="num">{w.price === null ? 'No price' : price(w.price)}</div>{w.change_bps !== null && <div className={`chg ${tone(w.change_bps)}`}>{signedPct(BigInt(w.change_bps), 1)}</div>}</div>
+            {w.call && <CallPill call={w.call} />}
           </Link>
         ))}
       </div>
@@ -59,8 +59,8 @@ const Watchlist = ({ items }: { items: Data['watchlist'] }) => (
 const Ready = ({ data }: { data: Data }) => {
   const [hidden, toggle] = useHidden();
   const { value_cents: value, since_start_bps: since, benchmark_bps: benchmark } = data.portfolio;
-  const sinceStart = `${signedPct(BigInt(since), 2)} since start`;
-  const buyAndHold = signedPct(BigInt(benchmark), 2);
+  const sinceStart = since === null ? 'Return not known yet' : `${signedPct(BigInt(since), 2)} since start`;
+  const buyAndHold = benchmark === null ? null : signedPct(BigInt(benchmark), 2);
   return (
     <>
       <section className="pv">
@@ -68,10 +68,11 @@ const Ready = ({ data }: { data: Data }) => {
           <span className="pv-label"><Link to="/portfolio">Portfolio value</Link><button type="button" className="eye" onClick={toggle} aria-pressed={hidden} aria-label="Hide amounts"><Icon name="eye" size={18} /></button></span>
           {data.sample && <span className="sample">Sample data</span>}
         </div>
-        <Link className="hero" to="/portfolio">{hidden ? HIDDEN : money(BigInt(value), true)}</Link>
+        <Link className="hero" to="/portfolio">{value === null ? '—' : hidden ? HIDDEN : money(BigInt(value), true)}</Link>
       </section>
-      <div className="legend"><span className="lg c-lime"><i className="ln" /><b>{sinceStart}</b></span><span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span></div>
-      <Link className="chart" to="/scorecard" aria-label="Scorecard"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} label={`Value over time: ${sinceStart}. Buy and hold ${buyAndHold}.`} /></Link>
+      {value === null ? <p className="plain">Your value shows here once Alpaca is connected and has answered.</p> : since === null ? <p className="plain">{sinceStart}</p>
+        : <div className="legend"><span className="lg c-lime"><i className="ln" /><b>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
+      {data.equity.pentad_cents.length > 1 && <Link className="chart" to="/scorecard" aria-label="Scorecard"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} label={`Value over time: ${sinceStart}. Buy and hold ${buyAndHold ?? 'not known'}.`} /></Link>}
       <RunRow run={data.run} asOf={data.as_of} />
       <ProposalCard proposals={data.proposals} />
       <Watchlist items={data.watchlist} />

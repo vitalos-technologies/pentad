@@ -629,11 +629,16 @@ test('Agents: every tap goes where the mockup goes, and the wording follows the 
   expect(['Fundamentals', 'Sentiment', 'Technicals', 'Portfolio manager', 'Risk gate', 'Alpaca'].map(n => href(new RegExp(n)))).toEqual(['/news', '/runs/latest', '/asset/NOVA/chart', '/proposals', '/proposals/prop_demo_orbt/risk', '/portfolio']);
   document.body.innerHTML = '';
   const a = demo.demoAgents('paper');
-  open('/agents', { '/api/agents': { ...a, x_on: false, limits: { ...a.limits, daily_budget_cents: 100 }, broker: { connected: false, reason: 'Alpaca did not answer' }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
+  open('/agents', { '/api/agents': { ...a, x_on: false, limits: { ...a.limits, daily_budget_cents: 100 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer' }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
   await screen.findByText('News, bull and bear cases');
   for (const t of ['AI budget', '$1/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/\bX\b/);
   expect([href(/Technicals/), href(/Risk gate/)]).toEqual(['/discover', '/proposals']);
+  screen.getByRole('button', { name: 'Try again' });
+  document.body.innerHTML = '';
+  open('/agents', { '/api/agents': { ...a, broker: { set_up: false, connected: false, reason: 'Not set up yet' }, device: { installed: null, proposal_alerts: false } } satisfies Agents });
+  await screen.findByText('Not set up yet');
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull(); // asking again would not help
   tap('How to install');
   expect(screen.getByText(/Add to Home Screen/)).toBeTruthy();
 });
@@ -676,4 +681,15 @@ test('Proposal alerts: the switch shows what was stored, not what was tapped', a
   fireEvent.click(toggle);
   await vi.waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
   expect(sent.map(s => s.method)).toEqual(['DELETE', 'DELETE']);
+});
+
+test('Agents: buys stopped after a loss day says why and until when, with no button', async () => {
+  const a = demo.demoAgents('paper');
+  for (const [day, until] of [['2026-12-28', "tomorrow's"], ['2026-12-27', "tonight's"]] as const) {
+    open('/agents', { '/api/agents': { ...a, buys_stopped: day } satisfies Agents });
+    const card = (await screen.findByRole('heading', { name: 'Buys are stopped' })).closest('section')!;
+    expect(card.textContent).toContain(`The 2% daily loss limit was reached. You can still sell. Buying starts again when ${until} evening run has finished.`);
+    expect(within(card).queryByRole('button')).toBeNull();
+    document.body.innerHTML = '';
+  }
 });

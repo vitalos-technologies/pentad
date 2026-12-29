@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Gate checks that are about code: the Worker tests that prove them are run, and every one named here must have
 // run and passed. A test that was renamed, removed or skipped fails the gate; it never passes by being absent.
-//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet
+//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,6 +22,11 @@ export const CHECKS = {
   'payload-guard': {
     files: ['test/payload.test.ts', 'test/providers.test.ts'],
     must: ['8388608 bytes: stored whole and handed back', '8388609 bytes: stored whole, never handed back', 'an answer over 8 MB is kept and never parsed'],
+  },
+  // The Worker's half. The screens' half is a test of the app, and `gate:x-off` runs both once that is there.
+  'x-off': {
+    files: ['test/agents/x-off.test.ts'],
+    must: ['X is switched off, with no money for it', 'no request can go to X: no address of it is in the code', 'no key of X is asked for or read', 'no agent is told of X, and a verdict speaks of the news'],
   },
   'manager-sheet': {
     files: ['test/agents/manager.test.ts'],

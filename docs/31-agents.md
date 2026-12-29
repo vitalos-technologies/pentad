@@ -281,3 +281,10 @@ before carry-forward savings. The hard cap is $1.00 a day.
 
 - **AGT-050** · P3 · A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run costs more than `AI_DAILY_BUDGET_USD` or takes longer than 20 minutes.
 - **AGT-051** · P3 · The Message Batches API may be used for research calls behind `AI_BATCH_MODE` (default off) once Phase 3 measures that results arrive within the run window.
+
+The dry run is `services/worker/test/agents/dry-run.ts`: 150 invented companies with invented news, because on real data
+only SEC's facts may go to the model today. It measures cost and time, not whether a verdict is right, and its time leaves
+out the fetching of data. It passes when at least 95% of the questions got a verdict or an answer the validators refused with
+a reason, more than half got a verdict, the manager answered, and cost and time are inside the gate's numbers. A call that
+failed, or that the budget did not reach, does not count as covered. `dry-run.ts rehearsal` is the same on the fake model
+and is never the gate.

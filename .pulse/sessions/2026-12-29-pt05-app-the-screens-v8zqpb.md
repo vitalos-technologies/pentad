@@ -9,7 +9,7 @@ branch: claude/pt05-app
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T13:00Z
+updated: 2026-12-29T13:17Z
 prs: https://github.com/vitalos-technologies/pentad/pull/18
 ---
 
@@ -33,3 +33,4 @@ pt05 App: the screens
 - 2026-12-29 07:47Z: Screens 07, 08, 12, 14 and 20 are in #43 with both findings on #35 fixed; the passkey's app side (Confirm, Resume, set up, remove, notices) is built on claude/pt05-passkeys
 - 2026-12-29 08:13Z: Confirm and Resume ask for a passkey (#59 merged); the recovery code and the reset are up next
 - 2026-12-29 13:00Z: Every screen fits a 360 px phone and text at 200%; the recovery code stays on the screen and is covered in the background
+- 2026-12-29 13:17Z: Today, Menu, Agents and Daily run answer from the real database, empty first day included; pictures of all 20 screens on that day
