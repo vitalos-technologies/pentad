@@ -1,5 +1,6 @@
 // One proposal against the state of its account (RSK-003): the inputs of the risk gate and the pre-checks. The order's terms
 // always come from the stored proposal.
+import { splitSoon } from './splits.ts';
 import { ONE } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import { precheck, type PrecheckInput, type PrecheckReview } from '@pentad/core/prechecks';
@@ -56,7 +57,9 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
   };
   const riskReview = reviewRisk(risk, rules.limits), precheckReview = precheck(prechecks, rules.limitSanityBps);
   const bare = p.side === 'sell' ? [] : state.withoutStop === null ? ['Whether every holding has a stop-loss could not be read.'] : state.withoutStop.map(symbol => `${symbol} has no working stop-loss, so buying waits.`);
-  const reasons = [...precheckReview.reasons, ...bare];
+  const split = p.side === 'sell' || p.assetClass !== 'us_equity' ? null : await splitSoon(desk.splits, p.symbol, p.sessionDate ?? p.createdAt.slice(0, 10), desk.now());
+  const mode = p.mode === desk.tradingMode ? [] : [p.mode === null ? 'This proposal is from an older version. Skip it; the next run makes a new one.' : 'This proposal was not made for the account in use.'];
+  const reasons = [...precheckReview.reasons, ...mode, ...bare, ...(split === null ? [] : [split])];
   return { risk: riskReview, prechecks: precheckReview, reasons, ok: riskReview.ok && reasons.length === 0, availableCashCents, clock, inputs: { risk, prechecks } };
 }
 

@@ -38,15 +38,17 @@ export const PASSKEYS = 'passkeys/state.json';
 export const NO_PASSKEY_YET = `${JSON.stringify({ passkey_has_existed: 'no', generation: 1 }, null, 2)}\n`;
 
 /**
- * Writes the object once, and never over one that is there. If it is gone while the database knows of passkeys, somebody
- * took it away: a new one would say "none yet, generation 1", and old passkeys would count again. Then this stops.
+ * Writes the object once, and never over one that is there. If it is gone while the database already has our tables,
+ * somebody took it away or put an older database back: a new one would say "none yet, generation 1", and old passkeys
+ * would count again. So it is made only beside a database that is still empty: provision first, migrations after.
  */
 async function writePasskeyState({ cf, store, names, database }) {
   const where = `${names.bucket} ${PASSKEYS}`;
   if (await store.there(names.bucket, PASSKEYS)) { say(`exists   R2 object ${where}, left as it is`); return; }
-  const ask = async sql => (await cf.request('POST', `d1/database/${database.uuid}/query`, { sql }))[0].results;
-  const tables = (await ask("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%passkey%'")).map(r => r.name);
-  for (const t of tables) if ((await ask(`SELECT 1 AS found FROM "${t.replaceAll('"', '""')}" LIMIT 1`)).length) throw new Stop(`R2 object ${where} is missing, and the database already holds passkey data. It is not made again by itself: read docs/80-runbook.md, "Restore the database"`);
+  const answer = await cf.request('POST', `d1/database/${database.uuid}/query`, { sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 4) <> '_cf_' AND substr(name, 1, 7) <> 'sqlite_'" });
+  // Only a plain yes with a list in it counts: a failure inside an answer must not read as "no tables".
+  if (!Array.isArray(answer) || answer.length !== 1 || answer[0]?.success !== true || !Array.isArray(answer[0].results)) throw new Stop(`could not tell whether the database ${names.database} is still empty, so ${where} was not written. Run this again`);
+  if (answer[0].results.length) throw new Stop(`R2 object ${where} is missing, and the database ${names.database} already has tables. It is not made again by itself: read docs/80-runbook.md, "The passkey state is gone"`);
   say(await store.createOnce(names.bucket, PASSKEYS, NO_PASSKEY_YET) ? `created  R2 object ${where}` : `exists   R2 object ${where}, left as it is`);
 }
 
@@ -143,7 +145,9 @@ async function lookFirst({ connect, env, openStore }) {
   }
   if (cf) {
     // It says where it is, and never what is in it. Not there yet is no reason to stop.
-    try { store = await openStore(cf, env); } catch { /* told as "could not tell" below, and the run itself says why */ }
+    try { store = await openStore(cf, env); } catch (e) {
+      missing.push(`the token's own id could not be read (${e.message.split(': ').at(-1)}), and without it R2 cannot be written safely: it has to be an account token, made under Manage account, Account API tokens, and not one from My Profile`);
+    }
     for (const { bucket } of TARGETS.map(t => namesFor(t))) {
       const is = store && await store.there(bucket, PASSKEYS).catch(() => null);
       say(`R2 object ${bucket} ${PASSKEYS}: ${is ? 'there' : is === false ? 'not there' : 'could not tell'}`);
@@ -220,7 +224,7 @@ export async function provision({ connect, env: given, putSecrets, openStore }) 
     const { buckets } = await cf.request('GET', 'r2/buckets?per_page=1000');
     if (buckets.some(b => b.name === names.bucket)) say(`exists   R2 bucket ${names.bucket}`);
     else { await cf.request('POST', 'r2/buckets', { name: names.bucket }); say(`created  R2 bucket ${names.bucket}`); }
-    await writePasskeyState({ cf, store: store ?? await openStore(cf, env), names, database });
+    await writePasskeyState({ cf, store, names, database });
 
     const secrets = { ACCESS_TEAM_DOMAIN: org.auth_domain, ACCESS_AUD: main.aud, ACCESS_HEALTH_AUD: health.aud, ...(token && { ACCESS_HEALTH_CLIENT_ID: token.client_id }) };
     for (const n of COPIED) if (env[n] && (target === 'production' || !PRODUCTION_ONLY.includes(n))) secrets[n] = env[n];
