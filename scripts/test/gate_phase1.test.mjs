@@ -5,11 +5,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { CHECKS, reader } from '../gate_data.mjs';
+import { CHECKS as ALL, reader } from '../gate_data.mjs';
 import { UNREADABLE, breaches, tooMany } from '../breaches.mjs';
 import { CHECKS as CODE, fromTap, problemsIn } from '../gate_worker_tests.mjs';
 
 const root = path.join(import.meta.dirname, '..', '..');
+/** Those of the paper trial have a file of their own (gate_trial.test.mjs). */
+const TRIAL = ['trial-baseline', 'benchmark-basket', 'weekly-report', 'go-live-conditions'];
+const CHECKS = Object.fromEntries(Object.entries(ALL).filter(([name]) => !TRIAL.includes(name)));
 const LIMITS = { GATE_UNIVERSE_US: '2', GATE_UNIVERSE_GLOBAL: '1', GATE_UNIVERSE_CRYPTO: '1', GATE_HISTORY_COVERAGE_MIN_PCT: '75', GATE_DROPPED_CALLS_MAX: '0', GATE_TECHNICALS_COVERAGE_MIN_PCT: '75', GATE_CLEAN_DRY_RUNS: '1', GATE_RULE_BREACHES_MAX: '0', GATE_REPLAY_MIN_SESSIONS: '3' };
 /** Noon after the evening of `world`. */
 const NEXT_DAY = Date.parse('2026-12-29T12:00:00Z');

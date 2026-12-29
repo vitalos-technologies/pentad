@@ -128,7 +128,8 @@ journal chain verifies; 5 unattended runs in a row complete.
 
 **Builds.** The trial baseline; the benchmark basket; the frozen protocol; the weekly report with the go-live table.
 
-**Gate.** Baseline stored; first week's report produced; every go-live condition has a measured value. Then the gate
+**Gate.** Baseline stored; the weekly report produced; every go-live condition has a measured value, which is at the second
+Saturday at the earliest, because the hit rate needs a final grade and that takes five sessions. Then the gate
 is re-run weekly as a report, not a blocker.
 
 **Owner.** Told that the trial has started and when the first report lands. No decision needed.
