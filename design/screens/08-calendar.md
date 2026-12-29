@@ -88,7 +88,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-Earnings from Finnhub for universe names (pinned and held first); economic releases from FRED and the config. Company events other than earnings appear only when a provider supplies them.
+Earnings from Finnhub for universe names (pinned and held first); economic releases from FRED and the config, with the notice FRED's terms ask for at the foot when a day of FRED's shows. Company events other than earnings appear only when a provider supplies them.
 
 ## Acceptance
 

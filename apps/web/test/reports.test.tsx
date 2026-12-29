@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
+import { FRED } from '@pentad/shared/credits';
 import type { Calendar, News, NewsTab, Notifications, Run, Scorecard, ScoreRange } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 
@@ -193,6 +194,16 @@ test('Calendar: an event is at its London time, in summer too', async () => {
   open('/calendar', { '/api/calendar': { ...c, selected: '2026-07-01', days: c.days.map((d, k) => ({ date: `2026-${k < 2 ? '06' : '07'}-${k < 2 ? 29 + k : `0${k - 1}`}`, events: k === 2 ? [{ ...c.days[1]!.events[0]!, at: '2026-07-01T12:30:00Z' }, { ...c.days[1]!.events[1]!, at: null }] : [] })) } satisfies Calendar });
   await screen.findByText('13:30');
   has('Wednesday, 1 Jul', 'July 2026', 'Day');
+});
+
+test('Calendar: FRED\u2019s notice is at the foot when the answer brings it, and only then (DAT-042)', async () => {
+  const c = demo.demoCalendar('paper');
+  for (const [credit, shown] of [[FRED, 1], [null, 0]] as const) {
+    open('/calendar', { '/api/calendar': { ...c, credit } satisfies Calendar });
+    await screen.findByText('US inflation');
+    expect(screen.queryAllByRole('link', { name: FRED.text })).toHaveLength(shown);
+    cleanup();
+  }
 });
 
 test('Calendar: a bell sets and clears its reminder, and the count follows', async () => {

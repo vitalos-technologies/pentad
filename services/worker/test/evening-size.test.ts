@@ -43,6 +43,7 @@ const market = (today: string, { quiet, reporting, paying }: Shape): Partial<Rec
     'alpaca.news': url => paged('news', url.searchParams.get('symbols')!.split(',').filter(s => !SHARES.slice(0, quiet).includes(s)).flatMap(s => [1, 2, 3, 4, 5].map((k): [string, unknown] => [s, { id: Number(`${cik(s) + 100}${k}`), headline: `${s} ${k} ${today}`, author: '', created_at: `${today}T14:00:00Z`, updated_at: `${today}T14:00:00Z`, summary: '', content: '', url: `https://news.example/${k}`, images: [], symbols: [s], source: 'benzinga' }])), 50, url),
     'finnhub.company_news': () => Response.json([]), 'finnhub.earnings_calendar': () => Response.json({ earningsCalendar: [] }), 'finnhub.earnings': () => Response.json([]), 'finnhub.recommendations': () => Response.json([]),
     'coingecko.markets': () => Response.json(COINS.map(s => ({ symbol: s.split('/')[0]!.toLowerCase(), market_cap: 9e11, circulating_supply: 1 }))),
+    'fred.release_dates': url => Response.json({ release_dates: [{ release_id: Number(url.searchParams.get('release_id')), date: '2027-01-29' }] }),
     'sec.tickers': () => Response.json(Object.fromEntries(SHARES.map((s, k) => [k, { cik_str: cik(s), ticker: s.replace('.', '-') }]))),
     'sec.submissions': url => {
       const k = Number(/CIK0*(\d+)/.exec(url.pathname)![1]) - 1000, one = (n: string, filed: string, period: string): string[] => [`${String(k + 1000).padStart(10, '0')}-26-${n}`, filed, period];

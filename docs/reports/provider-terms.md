@@ -43,7 +43,7 @@ still shows what an agent read. This would be an exception to "raw data is appen
 | Finnhub (free plan) | Section 1. Also at most 30 calls a second on every plan | Earnings dates and results, recommendation counts, profiles, backup news | Yes: personal use only, no redistribution |
 | CoinGecko (demo plan) | See question 5. Credit is required: "Powered by Coingecko" shown prominently, in a visible place beside the data and with a link; its brand guide gives the forms of words, "Powered by Coingecko API" among them | "Data from CoinGecko" wherever its figures show (DAT-043). The link and one of its own forms of words are still to be added to the screens | Probably; see section 3 |
 | SEC EDGAR | see section 3 | Under 7 requests a second, with a contact address in each | see section 3 |
-| FRED | see section 3 | Not used before Phase 7 | see section 3 |
+| FRED | not mentioned | Its own words: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis", shown prominently; the Calendar shows them | nothing about AI in its API terms. Only its release days are used, and no agent gets them |
 
 ### If Finnhub says no: can SEC's data build the list of shares?
 
@@ -80,7 +80,7 @@ without such terms.
   reader that quotes them, so check the words before relying on one.
 - **SEC EDGAR:** its pages refuse the build session. `docs/40-data-spec.md` holds what was read at planning: no key, at most
   10 requests a second, a contact address in every request. Waiting: `SEC_CONTACT_EMAIL`.
-- **FRED's terms of use:** the page could not be reached. To be read before its first use in Phase 7.
+- **FRED:** its API terms of use were read on 29 December 2026 (<https://fred.stlouisfed.org/docs/api/terms_of_use.html>). The bank's general legal terms they link to were not.
 - **Benzinga's own terms:** Alpaca supplies its news; no agreement with Benzinga was found on Alpaca's pages.
 
 ## 4. Sources

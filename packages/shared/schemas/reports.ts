@@ -91,6 +91,8 @@ export const Calendar = z.strictObject({
   /** Monday to Sunday, in London. */
   days: z.array(z.strictObject({ date, events: z.array(CalendarEvent) })).length(7),
   reminders_set: z.int().min(0),
+  /** FRED's, when a day it gave is among them. */
+  credit,
 });
 export type Calendar = z.infer<typeof Calendar>;
 
