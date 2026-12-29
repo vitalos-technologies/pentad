@@ -4,7 +4,7 @@
 // The Worker marks everything it answers with a `pentad-worker` header, so its presence means the request got through.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TARGETS, Stop, UA, client, hostFor, namesFor, run } from './cloudflare/lib.mjs';
+import { TARGETS, Stop, UA, addresses, client, OWN, run } from './cloudflare/lib.mjs';
 
 /** Why this answer does not prove the request was stopped at Access, or null when it does. */
 export function leak(res) {
@@ -40,8 +40,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const targets = process.argv[2] ? [process.argv[2]] : TARGETS;
   const cf = client();
   let bad = 0;
-  for (const target of targets) {
-    const host = await hostFor(cf, namesFor(target).worker);
+  for (const target of targets) for (const host of (await addresses(cf, target)).used) {
     const early = await untilAccessAnswers(() => fetch(`https://${host}/`, { redirect: 'manual', headers: { 'user-agent': UA } }));
     if (early) throw new Stop(`${target}: ${early}`);
     for (const [method, p] of TRIES) for (const forged of [false, true]) {
@@ -49,7 +48,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const why = leak(res);
       if (why) { bad++; console.error(`FAIL  ${target}  ${method} ${p}${forged ? ' with a forged token' : ''}: ${why}`); }
     }
-    console.log(`${target}: ${TRIES.length * 2} requests without a sign-in tried`);
+    console.log(`${target}: ${TRIES.length * 2} requests without a sign-in tried${Object.values(OWN).includes(host) ? ` on ${host}` : ''}`);
   }
   if (bad) throw new Stop(`${bad} request(s) were not stopped at Access`);
 });

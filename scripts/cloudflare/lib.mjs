@@ -1,6 +1,7 @@
 // Shared by the Cloudflare scripts. No dependencies. The logs of this repository are public (ADR-013), so nothing here
 // prints an id, an address, an email or a value: only names from services/worker/wrangler.jsonc.
 import { Buffer } from 'node:buffer';
+import dns from 'node:dns/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -111,10 +112,27 @@ export async function hostFor(cf, worker) {
   return `${worker}.${subdomain}.workers.dev`;
 }
 
-/** What Access must hold for one environment, given its address (ADR-014). Two applications: everything, and health. */
+/** An address of a Worker's own, beside the one Cloudflare gives it. The Owner adds it in the dashboard, after Access covers it (docs/80-runbook.md). */
+export const OWN = { pentad: 'pentad.vitalos.co.uk' };
+
+/**
+ * The addresses one environment answers on now, the best one last. Cloudflare's own counts until `workers_dev` is false. Ours
+ * counts from the moment its name is known: before that nobody can reach it. A question that got no answer is no "not known".
+ */
+export async function addresses(cf, target, { config = readConfig(), lookup = dns.lookup } = {}) {
+  const { worker } = namesFor(target, config), host = await hostFor(cf, worker), own = OWN[worker], open = config.env[target].workers_dev !== false;
+  const known = own && await lookup(own).then(() => true, e => { if (['ENOTFOUND', 'ENODATA'].includes(e?.code)) return false; throw new Error(`could not tell whether ${own} is there yet`); });
+  if (!open && !known) throw new Stop(`${worker} has no address: Cloudflare's is switched off, and ${own ?? 'one of its own'} is not there`);
+  return { host, used: [...(open ? [host] : []), ...(known ? [own] : [])] };
+}
+
+/**
+ * What Access must hold for one environment, given its address at Cloudflare (ADR-014). Two applications: everything, and health.
+ * Both cover the Worker's own address from the start, and Cloudflare's for good, also when it is switched off.
+ */
 export const accessApps = (worker, host) => ({
-  main: { name: `${worker}`, uris: [host, `*-${host}`] },
-  health: { name: `${worker} health`, uris: [`${host}/api/health`] },
+  main: { name: `${worker}`, uris: [host, `*-${host}`, ...(OWN[worker] ? [OWN[worker]] : [])] },
+  health: { name: `${worker} health`, uris: [host, ...(OWN[worker] ? [OWN[worker]] : [])].map(h => `${h}/api/health`) },
 });
 
 // An application can name its addresses in three places, and with a scheme or a port. All of them count.
@@ -130,10 +148,10 @@ const tokenOnly = p => p.decision === 'non_identity' && one(p.include, 'service_
 
 /** Anything on an application that lets a request past its policies: a public path, or an unchecked preflight. */
 const hasHole = app => Boolean(app.options_preflight_bypass) || (app.destinations ?? []).some(d => d.type !== 'public' || (d.overrides ?? []).length > 0);
-/** Whether an Access address, with its wildcards, covers this host or a preview address of it, on any path. */
-const covers = (uri, host) => {
+/** Whether an Access address, with its wildcards, covers this host or a preview address of it, or the Worker's own address, on any path. */
+const covers = (uri, host, own) => {
   const pattern = new RegExp(`^${uri.split('/')[0].split('*').map(t => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i');
-  return pattern.test(host) || pattern.test(`x-${host}`);
+  return pattern.test(host) || pattern.test(`x-${host}`) || Boolean(own && pattern.test(own));
 };
 
 /**
@@ -148,7 +166,7 @@ export function inTheWay(apps, worker, host) {
     const own = ours.find(w => w.name === a.name);
     if (unreadable(a)) problems.push('an Access application has a destination this check cannot read');
     if (own && uris(a).some(u => !own.uris.includes(u))) problems.push(`an Access application called ${a.name} covers an address that is not ours`);
-    if (!own && uris(a).some(u => covers(u, host))) problems.push(`another Access application also covers ${worker}`);
+    if (!own && uris(a).some(u => covers(u, host, OWN[worker]))) problems.push(`another Access application also covers ${worker}`);
   }
   for (const w of ours) if (apps.filter(a => a.name === w.name).length > 1) problems.push(`there is more than one Access application called ${w.name}`);
   return [...new Set(problems)];
@@ -168,21 +186,23 @@ export async function readApps(cf) {
  * application must then let in the Owner and nobody else. A deploy always wants the token.
  * `pin` is the id of the one-time code sign-in. A deploy may not read it, and checks that there is one method and no more:
  * an application that names none offers every method the account has.
+ * `used` are the addresses in use. The Worker's own may be missing while it is not one of them; without `used` it may not.
  */
-export function accessProblems(apps, worker, host, { pass = true, pin } = {}) {
-  const want = accessApps(worker, host);
+export function accessProblems(apps, worker, host, { pass = true, pin, used } = {}) {
+  const want = accessApps(worker, host), own = OWN[worker], later = own && used && !used.includes(own);
+  const covered = (app, all) => [all, ...(later ? [all.filter(u => u.split('/')[0] !== own)] : [])].some(set => uris(app).join() === [...set].sort().join());
   const problems = [];
   const main = apps.find(a => a.name === want.main.name);
   const health = apps.find(a => a.name === want.health.name);
   if (!main) problems.push(`Access has no application for ${worker}`);
   else {
-    if (uris(main).join() !== [...want.main.uris].sort().join()) problems.push(`the Access application for ${worker} does not cover exactly its address and its preview addresses`);
+    if (!covered(main, want.main.uris)) problems.push(`the Access application for ${worker} does not cover exactly its addresses and its preview addresses`);
     const p = main.policies ?? [];
     if (p.length !== 1 || !ownerOnly(p[0])) problems.push(`the Access application for ${worker} must have one policy that allows one email`);
   }
   if (!health) problems.push(`Access has no health application for ${worker}`);
   else {
-    if (uris(health).join() !== want.health.uris.join()) problems.push(`the health application for ${worker} must cover /api/health and nothing else`);
+    if (!covered(health, want.health.uris)) problems.push(`the health application for ${worker} must cover /api/health and nothing else`);
     const p = health.policies ?? [];
     if (p.length !== (pass ? 2 : 1) || !p.some(ownerOnly) || (pass && !p.some(tokenOnly))) problems.push(`the health application for ${worker} must allow one email${pass ? ' and one service token' : ''}, nothing else`);
   }

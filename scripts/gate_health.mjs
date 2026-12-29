@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Stop, UA, client, hide, hostFor, namesFor, root, run } from './cloudflare/lib.mjs';
+import { Stop, UA, addresses, client, hide, namesFor, root, run } from './cloudflare/lib.mjs';
 
 /** What is wrong with a health answer, by name. */
 export function healthProblems(body, { migration, build }) {
@@ -25,7 +25,7 @@ export function healthProblems(body, { migration, build }) {
 export async function healthOf(target) {
   const names = namesFor(target);
   const cf = client();
-  const host = await hostFor(cf, names.worker);
+  const host = (await addresses(cf, target)).used.at(-1);
   const token = (await cf.list('access/service_tokens')).find(t => t.name === names.healthToken);
   if (!token) throw new Stop(`waiting: there is no service token called ${names.healthToken}. Run the provision workflow first.`);
   // A token lasts a year from its last refresh, and a new secret does not extend that.
