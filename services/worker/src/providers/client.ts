@@ -5,7 +5,7 @@ import allowances from '../../../../config/providers.json';
 import type { Env } from '../env.ts';
 import { ulid } from '../storage/ids.ts';
 import { storePayload } from '../storage/payload.ts';
-import { addRawFetch, usageOf } from '../storage/raw.ts';
+import { addRawFetch, callsTo, usageOf } from '../storage/raw.ts';
 import { Budget, MAX_HOLD_MS, realClock, type Clock } from './budget.ts';
 import { addressOf, credentialsFor, providerOf, type Credentials, type Endpoint, type Params, type Provider } from './endpoints.ts';
 
@@ -32,6 +32,12 @@ const TIMEOUT_MS = 20_000;
 /** After this many calls in a row have failed, the provider is taken as down for the rest of the step. */
 const DOWN_AFTER = 3;
 
+export interface CallOptions {
+  /** A 404 is an answer ("there is none") and not a drop: SEC gives one for a tag a company never used. */
+  mayBeMissing?: boolean;
+  /** Not made once the endpoint has had this many calls today, whoever made them. For a caller that must leave room for others. */
+  onlyWithin?: number;
+}
 export interface ClientOptions { transport?: Transport; clock?: Clock; random?: () => number }
 
 /** One per Workflow step or cron. */
@@ -53,8 +59,7 @@ export class ProviderClient {
     this.#random = random;
   }
 
-  /** With `mayBeMissing`, a 404 is an answer ("there is none") and not a drop: SEC gives one for a tag a company never used. */
-  async get(endpoint: Endpoint, params: Params = {}, { mayBeMissing = false } = {}): Promise<Answer> {
+  async get(endpoint: Endpoint, params: Params = {}, { mayBeMissing = false, onlyWithin }: CallOptions = {}): Promise<Answer> {
     const provider = providerOf(endpoint);
     const url = addressOf(endpoint, params);
     const giveUp = (reason: DropReason, status = 0, tries = 0): Answer => {
@@ -65,6 +70,7 @@ export class ProviderClient {
 
     const credentials = credentialsFor(provider, this.#env);
     if (!credentials) return giveUp('no_key');
+    if (onlyWithin !== undefined && await callsTo(this.#env.DB, provider, endpoint, this.#clock.now()) >= onlyWithin) return giveUp('allowance');
     const paramsHash = await hashOf(params);
     const budget = await this.#budgetOf(provider);
 
