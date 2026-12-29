@@ -1,0 +1,8 @@
+{
+  "name": "pentad-care",
+  "private": true,
+  "description": "The tool of the weekly report (scripts/weekly_care.py), pinned with its checksums. Not part of the workspace.",
+  "dependencies": {
+    "knip": "6.59.0"
+  }
+}
