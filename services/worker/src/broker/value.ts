@@ -55,6 +55,9 @@ export async function lossCheck(desk: Desk, accountId: string): Promise<boolean>
   }, 'NOT EXISTS (SELECT 1 FROM loss_days WHERE account_id = ? AND london_date = ?)', accountId, day);
   const expired = await expireProposals(desk.db, accountId, now, { side: 'buy', note: 'the daily loss limit was reached' });
   if (expired.length) await desk.db.batch(expired);
-  await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: 'Buys stopped', body: 'The daily loss limit was reached. You can still sell.', symbol: null, link: '/agents', key: `loss-day:${day}` }, now);
+  // A split that the paper account does not carry out takes its part off the value, once. The limit holds all the same; the words say why (RSK-033).
+  const split = await desk.db.prepare("SELECT symbol FROM notifications WHERE dedupe_key IN (SELECT ?1 || ':split-price:' || n.symbol || ':' || ?2 FROM notifications n WHERE n.account_id = ?1 AND n.symbol IS NOT NULL) LIMIT 1").bind(accountId, day).first<string>('symbol');
+  const body = split === null ? 'The daily loss limit was reached. You can still sell.' : `The daily loss limit was reached. ${split} split today and your paper account did not follow, which is probably why. You can still sell.`;
+  await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: 'Buys stopped', body, symbol: null, link: '/agents', key: `loss-day:${day}` }, now);
   return true;
 }

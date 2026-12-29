@@ -6,9 +6,13 @@ Every step that changes anything in production is one the Owner asked for or one
 ## Stop everything, now
 
 1. In the app: Agents, "Stop all trading", confirm. It works also when a setting is wrong or Alpaca does not answer. **It is the only
-   switch: there is no command for it.** If the app does not open, take Pentad's key away instead: Alpaca's dashboard, the account, API
-   Keys, generate new keys, and give them to nobody. From then on Pentad can do nothing at Alpaca. Then cancel the open buys in
-   Alpaca's own app. Stops that rest at Alpaca stay, but Pentad can no longer place or move one, so look at them there every day.
+   switch: there is no command for it.** If the app does not open, take Pentad's key away instead:
+   - Alpaca's dashboard, the account, API Keys: generate new keys, and give them to nobody. Then cancel the open buys in Alpaca's own app.
+   - **A coin's stop stays at Alpaca. A share's stop ends when the US market closes that day, and Pentad can't place the next one.** So for
+     each share you hold, either sell it, or place a stop yourself in Alpaca's own app before every session until Pentad works again.
+   - Look at the open orders in Alpaca's app a few minutes later. We have not seen yet how soon the old key ends. If a new order from Pentad
+     appears, it still works: Cloudflare, Workers & Pages, `pentad`, Settings, Variables and Secrets, delete `ALPACA_KEY_ID` and
+     `ALPACA_SECRET_KEY`, and cancel that order. The hourly look then says that the live version is not ours. This time that was you.
 2. What happens: open Pentad orders that are not protective stops are cancelled; nothing new can be proposed, approved
    or sent; resting stops stay at Alpaca. Nothing is sold.
 3. To sell something anyway, use Alpaca's own app. Pentad will record it as "Outside Pentad".
@@ -73,6 +77,18 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
 8. Then the same change for `production`, and step 4 again there: a passkey counts for one address only.
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
+
+## The first evening with a broker
+
+For the day `BROKER` becomes `alpaca` (Phase 5). **No buy is possible on the first evening, and that is meant to be so.** The
+risk gate measures the day's loss from what the account was worth at the last US close before today. Pentad has not seen one yet, and a
+figure that is missing blocks (`docs/33-risk-gate.md`).
+
+- The Owner sees "Daily run incomplete", and "Daily loss not known" for each buy that is blocked. Risk review says under it: "A
+  figure this check needs is missing, so the order is blocked." Nothing is broken and nothing needs doing.
+- Pentad writes the account's value down at the first US close after the connection. The first buy is possible in the run of the
+  evening after that close: the second evening on a trading day, and usually Tuesday's when the broker is connected at a weekend.
+- If a buy is still blocked with those words after that, something is wrong: read the last rows of `job_runs`.
 
 ## Replay the stored history
 
@@ -277,9 +293,9 @@ Only the Owner does this, by hand (ADR-018, section 3). No agent and no script d
 The kill switch stops Pentad. It does not stop someone who uses the key at Alpaca directly, so the key goes first.
 
 1. The Owner opens Alpaca's dashboard, the account the key belongs to, API Keys, and generates new keys. That cancels the
-   old pair. Do not use "Reset" on the paper account: it would end the trial's record.
-2. Kill switch on. Until the new key is in, Pentad cannot reach Alpaca: it cannot place or replace a stop. Stops already
-   resting at Alpaca stay there.
+   old pair; how soon, we have not seen yet, so do step 3 again a few minutes later. Do not use "Reset" on the paper account: it would end the trial's record.
+2. Kill switch on. Until the new key is in, Pentad cannot reach Alpaca: it cannot place or replace a stop. A coin's stop
+   stays there. A share's ends when the US market closes: if Pentad has no new key by the next session, place it yourself in Alpaca's app.
 3. In Alpaca, look at open orders, positions and activity. Cancel what neither you nor Pentad placed.
 4. Give Pentad the new pair, `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY`: see "Give Pentad a new key" below.
 5. Check that `/api/health` is well and that journal and broker agree ("An order looks wrong", step 2). Then switch off.

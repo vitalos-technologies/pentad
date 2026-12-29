@@ -9,7 +9,7 @@ gone. The Owner's question, answered first.
 | --- | --- | --- |
 | Daily prices, latest prices | Alpaca market data | Technicals, sizing, alerts, charts, scorecard |
 | Which names can be traded, market hours and holidays | Alpaca | universe, run calendar, orders |
-| News, with pictures | 1. Alpaca News (supplied by Benzinga) | Sentiment, Fundamentals, Market news screen |
+| News, with pictures | 1. Alpaca News (supplied by Benzinga) | Sentiment, Market news screen |
 | | 2. Finnhub company news (backup when Alpaca has none for a name) | same |
 | | 3. SEC filings (official announcements) | Fundamentals, Market news screen |
 | Company financial facts | SEC EDGAR structured data | Fundamentals |
@@ -56,7 +56,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 - **DAT-021** · P1 · For a member with no Alpaca item in 3 days, Finnhub company news is fetched for those days; items are de-duplicated by URL and by normalised headline.
 - **DAT-022** · P1 · New SEC filings of types 8-K, 10-Q, 10-K, 6-K, 20-F and 40-F become news items with the form type as the kind and a link to the filing.
 - **DAT-023** · P7 · Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache; an item without a picture uses the drawn placeholder; the source is credited on the item.
-- **DAT-024** · P3 · An analyst-action counter classifies headlines by a fixed pattern list (raises or lowers price target, upgrades, downgrades, initiates) and puts counts on the Fundamentals sheet labelled "from headlines"; the patterns have tests.
+- **DAT-024** · P3 · One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise or lower a price target, upgrade or downgrade among them, and counts them; Sentiment's sentence says how many news reports there are, and never that it is so. A headline that asks, denies, hopes or speaks of somebody else counts for nothing; the list has tests.
 - **DAT-025** · P7 · Only the headline, a summary of at most 300 characters and the link are stored and shown; full article text is never stored or displayed.
 
 ## 5. Company facts (SEC EDGAR)
@@ -125,6 +125,6 @@ against the live service; if the live service disagrees, the live service wins a
 | X API: $0.005 per post read, bought as credits, no monthly plan | checked | only if turned on |
 | Claude API: structured outputs by JSON schema; model ids and prices | checked; prices in `config/ai-prices.json` | P3 |
 | Cloudflare Workers Paid: $5 a month; 30 s CPU by default; D1 10 GB a database; Workflows and Access included at this size | checked | P0 |
-| Workers Paid: 10,000 outbound requests an invocation by default, 128 MB of memory. Workflows: 10,000 requests an instance and 10,000 steps by default, 30 s CPU a step, 1 MiB a step result | checked; the design keeps each step under 40 requests | P0 |
+| Workers Paid: 10,000 outbound requests an invocation by default, 128 MB of memory. Workflows: 10,000 requests an instance and 10,000 steps by default, 30 s CPU a step, 1 MiB a step result | checked again on 29 December 2026: calls to D1 and R2 count as requests, a batch as one. So a step makes up to about 640 and a first evening 9,500 or more; the limit is set to 50,000 (`docs/60-capacity-and-budgets.md` section 2) | P0 |
 | GitHub Actions: standard hosted runners are free for public repositories (ADR-013) | checked | P0 |
 | Web Push on iPhone needs the app installed to the home screen | assumed | P7 |

@@ -8,10 +8,10 @@ import { ModelFailure } from '../../src/agents/model.ts';
 import { LIMIT_USD, dryRun, shortOf } from './dry-run.ts';
 import { LIMITS, counted, declined, notReached, productionModels } from './live.ts';
 
-const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, rules = { banned: ['guaranteed'], allowedPhrases: [] };
+const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' };
 const size = { UNIVERSE_US: 20, UNIVERSE_GLOBAL: 5, UNIVERSE_CRYPTO: 5 }, gate = { coveragePct: 95, costUsd: 1, minutes: 20 };
 const clock = (perCall = 0) => { let now = 0; return { now: () => (now += perCall), sleep: async () => {} }; };
-const run = (model, c = clock()) => dryRun(model, models, rules, { size, clock: c });
+const run = (model, c = clock()) => dryRun(model, models, { size, clock: c });
 const command = (mode, env = {}) => spawnSync(process.execPath, [path.join(import.meta.dirname, 'dry-run.ts'), mode], { encoding: 'utf8', env: { PATH: process.env.PATH, ...env } });
 
 test('a good evening passes: every question answered, each agent with its tokens and cost', async () => {
