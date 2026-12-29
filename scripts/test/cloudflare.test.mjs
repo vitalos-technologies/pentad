@@ -883,8 +883,9 @@ test('over http only a way to https on the same host, or a refusal by Access, is
 test('the health gate tells what only the real thing shows, in words of its own', () => {
   const now = Date.parse('2026-12-30T08:00:00Z'), lock = (state, why = 'words of the Worker') => ({ at: '2026-12-30T03:20:00.000Z', state, why });
   assert.deepEqual(alsoSeen({ watched_at: '2026-12-30T07:55:00.000Z', lock: lock('ok') }, now), ['the watchdog looked 5 minutes ago', "the lock on the journal's files, tried 5 hours ago: it holds"]);
-  assert.match(alsoSeen({ watched_at: null, lock: lock('bad') }, now).join(), /has not looked yet.*IT DOES NOT HOLD/);
-  assert.match(alsoSeen({ lock: lock('unknown', 'overwriting: locked, deleting: no clear answer (10001)') }, now)[1], /not clear, overwriting: locked, deleting: no clear answer \(10001\)$/);
-  assert.match(alsoSeen({ lock: lock('unknown', 'https://x.example/?key=1') }, now)[1], /not clear$/);
-  assert.match(alsoSeen({ lock: null }, now)[1], /has not been tried yet/);
+  assert.match(alsoSeen({ watched_at: null, lock: null }, now).join(), /has not looked yet.*has not been tried yet/);
+  // Public: a lock that does not hold reads as one that could not be tried, and nothing says what went wrong.
+  const look = "the lock on the journal's files, tried 5 hours ago: needs a look: the app, Agents";
+  for (const state of ['bad', 'unknown', 'other']) for (const why of ['overwriting: went through, deleting: locked', 'the file made for the test is gone', 'the file made for the test was changed', 'https://x.example/?key=1', undefined]) assert.equal(alsoSeen({ lock: lock(state, why) }, now)[1], look);
+  assert.equal(alsoSeen({ lock: lock('unknown', 'overwriting: no clear answer (10001), deleting: no clear answer (10001)') }, now)[1], `${look} (10001)`);
 });
