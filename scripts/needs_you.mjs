@@ -1,0 +1,47 @@
+#!/usr/bin/env node
+// Does production need the Owner? Every hour, from outside Cloudflare (OPS-001, docs/70-ops-monitoring.md section 1): what the app itself
+// has told by push is not told again, only what has gone on for so long that somebody has to act, and an app that says nothing at all.
+//   node scripts/needs_you.mjs      writes owner=true or owner=false for the workflow live-version.yml, which opens one issue
+// This log and the issue are public: neither says what it is. The app does, under Agents.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { busy, github } from './cloudflare/live.mjs';
+import { client, run } from './cloudflare/lib.mjs';
+import { dayBefore, lastDue } from './gate_unattended.mjs';
+import { healthOf, untilWell } from './gate_health.mjs';
+
+const HOUR = 3_600_000, DAY = 24 * HOUR;
+/** The last two evenings that were due have no run that ended with a result. Before there ever was one, nothing is missed. */
+export function missedTwice(evenings, now) {
+  const last = lastDue(evenings, now), before = dayBefore(last), well = d => evenings.some(e => e.date === d && ['complete', 'degraded'].includes(e.status));
+  return !well(last) && !well(before) && evenings.some(e => e.date <= before);
+}
+
+/** What needs the Owner, by name, from production's health report; null is no report. The names stay in here and in the tests. */
+export function needs(body, now) {
+  if (!body) return ['no answer'];
+  // A provider or the budget is judged once an evening, and turns bad at the second: still so after a day is the third.
+  const bad = (name, forMs = 0) => body.signals[name]?.state === 'bad' && now - Date.parse(body.signals[name].since) >= forMs;
+  return [
+    ...(body.problems.length ? ['problems'] : []),
+    ...(now - Date.parse(body.watched_at ?? '') <= HOUR ? [] : ['watchdog']),
+    ...(missedTwice(body.evenings, now) ? ['run'] : []),
+    ...['reconciliation', 'backups'].filter(n => bad(n)),
+    ...['providers', 'spend'].filter(n => bad(n, DAY + HOUR)),
+  ];
+}
+/** The deploy token ends within thirty days. Without an end it never does. */
+export const endsSoon = (token, now) => Boolean(token?.expires_on) && Date.parse(token.expires_on) - now < 30 * DAY;
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
+  const say = owner => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\n`); };
+  // A deploy asks the same with the same pass, and may have the app in between two versions.
+  if (await busy(github())) { console.log('a deploy is on its way: the next hour looks'); say(false); return; }
+  const { body } = await untilWell(await healthOf('production'), () => []);
+  const token = await client().request('GET', 'tokens/verify').catch(() => null);
+  const now = Date.now(), owner = needs(body?.secrets ? body : null, now).length > 0 || endsSoon(token, now);
+  if (!token) console.log('not looked at, the token may not read it: when the deploy token ends');
+  console.log(owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner');
+  say(owner);
+});
