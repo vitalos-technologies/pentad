@@ -13,6 +13,7 @@ import type { App, Env } from '../src/env.ts';
 import type { Run } from '../src/pipeline/run.ts';
 import { proposals } from '../src/routes/proposals.ts';
 import { run as runScreen } from '../src/routes/run.ts';
+import { today } from '../src/routes/today.ts';
 import { publishStep } from '../src/pipeline/publish.ts';
 import { gradeStep } from '../src/pipeline/grading.ts';
 import { dryRunSteps, isDryRun } from '../src/run/dry-run.ts';
@@ -111,6 +112,22 @@ test('the Daily run screen says that it was practice, and not that nothing was s
   const shown = await screen(), says = 'Practice evening: what it proposed is in the report';
   expect(shown.timeline.filter(t => ['manager', 'risk'].includes(t.agent)).map(t => t.note)).toEqual([says, says]);
   expect(shown).toMatchObject({ proposals: [], no_trade: `${says}.` });
+});
+
+test('Today says that it was practice, by its proposals, and by its report when it proposed nothing', async () => {
+  const practice = async (): Promise<unknown> => (await (await new Hono<App>().get('/t', today).request('/t', {}, env())).json<{ run: { practice: boolean } }>()).run.practice;
+  await b.insert('run_events', { id: `${run.runId}:complete`, run_id: run.runId, status: 'complete', note: null, created_at: NOW });
+  expect(await practice()).toBe(false);
+  await turnOn(db, me, 'owner', 'by hand', NOW);
+  const { report } = await evening() as { report: { note: string } };
+  expect(await made()).toEqual([]);
+  await b.insert('job_runs', { id: `${run.runId}:report`, run_id: run.runId, step: 'report', started_at: NOW, finished_at: NOW, ok: 1, note: report.note, created_at: NOW });
+  expect(await practice()).toBe(true);
+  run = await begin('2026-12-30', '2026-12-29');
+  await b.insert('run_events', { id: `${run.runId}:complete`, run_id: run.runId, status: 'complete', note: null, created_at: '2026-12-30T21:45:00Z' });
+  expect(await practice()).toBe(false);
+  await b.insert('proposals', { id: `${run.runId}:NOVA:p`, run_id: run.runId, account_id: me, call_id: 'c', symbol: 'NOVA', side: 'buy', weight_bps: 400, notional_cents: 1, qty: '1', order_type: 'limit', limit_price: '1', stop_price: '1', max_cost_cents: 100, reference_price: '1', initial_status: 'awaiting_approval', mode: 'dry', created_at: '2026-12-30T21:44:00Z' });
+  expect(await practice()).toBe(true);
 });
 
 test('the kill switch counts here too', async () => {

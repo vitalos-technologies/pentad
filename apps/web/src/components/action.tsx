@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 
 /** A button that changes something: it waits its turn, and with no connection it is off and says why (design/states.md). */
 export const Action = ({ look, onClick, busy, offline, problem, children }: { look: string; onClick: () => void; busy: boolean; offline: boolean; problem?: string | null; children: ReactNode }) => (
@@ -13,6 +13,13 @@ export const Reason = ({ offline, problem }: { offline: boolean; problem?: strin
     {problem && <p className="foot c-coral" role="alert">{problem}</p>}
   </>
 );
+
+/** The keyboard's own key at the end of a field: it closes the keyboard, and does what the button under the field does, while that button may be tapped. */
+export const onEnter = (act?: (() => void) | false) => (e: KeyboardEvent<HTMLInputElement>): void => {
+  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+  e.currentTarget.blur();
+  if (act) act();
+};
 
 interface Ask { title: string; body: string; yes: string; no: string; danger?: boolean }
 

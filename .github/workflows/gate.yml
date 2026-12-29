@@ -1,6 +1,8 @@
 # Runs a phase's gate where the secrets are: `make gate PHASE=n`, started by hand from the default branch. Cloud sessions
 # cannot read the secrets, so the checks that need Cloudflare can only pass here.
 name: gate
+# Read by scripts/gate_phases_green.mjs: it is how a run says which phase it was for.
+run-name: gate, phase ${{ inputs.phase }}
 on:
   workflow_dispatch:
     inputs:
