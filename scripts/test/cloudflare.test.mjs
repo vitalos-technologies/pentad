@@ -412,14 +412,14 @@ test('a deploy is prepared only past both locks, and Cloudflare is not asked bef
 });
 
 /** Runs the check of the deploy token on an account that was provisioned, and returns what it said and asked. */
-const checkToken = async setup => {
+const checkToken = async (setup, renew = true) => {
   const made = fakeCloudflare();
   await go(made);
   const fake = fakeCloudflare({ rows: { ...made.rows, ...setup?.rows }, buckets: made.buckets, taken: ['pentad', 'pentad-preview'], ...setup, ...(setup?.rows && { rows: { ...made.rows, ...setup.rows } }) });
   const printed = [], real = console.log;
   console.log = t => printed.push(t);
   let error = null;
-  try { await check(client(ENV, fake.fetcher)); } catch (e) { error = e.message; } finally { console.log = real; }
+  try { await check(client(ENV, fake.fetcher), { renew }); } catch (e) { error = e.message; } finally { console.log = real; }
   return { error, printed: printed.join('\n'), log: fake.log, rows: fake.rows };
 };
 test('a deploy token that can do its work passes, and only our own two health tokens are renewed', async () => {
@@ -429,6 +429,14 @@ test('a deploy token that can do its work passes, and only our own two health to
   const ids = rows['access/service_tokens'].map(t => t.id);
   assert.deepEqual(log.filter(l => !l.startsWith('GET')).sort(), ids.map(id => `POST access/service_tokens/${id}/refresh`).sort());
   for (const v of ['someone', ACCOUNT, 'fake-token']) assert.ok(!printed.includes(v), v);
+});
+test('the check of the deploy token only reads unless it is asked to renew, and renews nothing while a right is missing', async () => {
+  const look = await checkToken({}, false);
+  assert.equal(look.error, null);
+  assert.match(look.printed, /Not tried: renewing the health tokens/);
+  const missing = await checkToken({ fail: 'access/apps' });
+  assert.match(missing.printed, /Nothing was renewed/);
+  for (const { log } of [look, missing]) assert.ok(log.every(l => l.startsWith('GET ')));
 });
 for (const [what, setup, says] of [
   ['the renewal refused', { noRefresh: true }, /renewing pentad-health \(HTTP 403, code 1000\): .*"Individual Access Service Token", Admin, on pentad-health; if it has that, .*"Access: Service Tokens", Edit/],

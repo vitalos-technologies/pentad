@@ -1,9 +1,15 @@
 # Can the deploy token do what a deploy does? Started by hand (Actions, check-deploy-token, Run workflow), from the default
-# branch only, right after the token was made or changed. It deploys nothing: it reads, and renews the year of our own two
-# health tokens. It prints names only.
+# branch only, right after the token was made or changed. It deploys nothing. It only reads, unless the box is
+# ticked: then it also renews the year of our own two health tokens. It prints names only.
 name: check-deploy-token
 on:
   workflow_dispatch:
+    inputs:
+      renew:
+        description: Also try to renew the year of pentad-health and pentad-preview-health
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -26,5 +32,6 @@ jobs:
           node-version: 22
       - run: node scripts/cloudflare/check_deploy_token.mjs
         env:
+          RENEW: ${{ inputs.renew }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
