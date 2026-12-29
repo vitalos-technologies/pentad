@@ -6,7 +6,6 @@ import { factItems, longDate, surprise, type FactConfig, type FactRow } from './
 import type { FactItem, FactSheet, NewsItem, SheetItem } from './sheet.ts';
 import type { Member } from '../storage/members.ts';
 import { permitted, type DataSource } from './sources.ts';
-import { turnsOf } from './themes.ts';
 import { amount, givenPercent, quantity } from './values.ts';
 
 export interface NewsRow {
@@ -64,31 +63,18 @@ function versions(rows: readonly NewsRow[]): NewsRow[] {
   return [...newest.values()];
 }
 
-const HARMLESS = new Set(['the', 'a', 'an', 'says', 'update']);
+const HARMLESS = new Set(['the', 'a', 'an', 'its', 'says', 'update', 'brand', 'today', 'just']);
+/** Words that say the same of a contract, a deal or a product. */
+const BIG = new Set(['big', 'large', 'major', 'huge']);
 /**
  * Two headlines with the same key are copies of one story, and the oldest stands for them, because a copy comes after
  * the real one and could carry another summary. After COPY_HOURS the same headline is a story of its own: an outlet can use one every day. A publisher's own correction has the story's id and is settled before this. Only words that change nothing are
- * left out, and a number in brackets at the end. Any other difference keeps both, above all a figure, a sign or a "not":
- * "cuts its outlook" must never push out "raises its outlook".
+ * left out, and a number in brackets at the end. Any other difference keeps both, whatever it is: "shares up" must never push out
+ * "shares down", no list of such words ends, and a copy counted twice is the smaller fault.
  */
 function sameStory(headline: string): string {
   const text = cleanText(headline, 5000).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s*\(\d+\)$/, '');
-  return text.split(' ').map(w => w.replace(/^["'\u201c]+|["'\u201d.,:;!]+$/g, '')).filter(w => w && !HARMLESS.has(w)).join(' ') || text;
-}
-
-const LITTLE = new Set([...HARMLESS, 'of', 'to', 'for', 'in', 'on', 'at', 'by', 'and', 'its', 'with', 'from', 'as']);
-/**
- * Nearly the same headline: four words or more in common, no more than three that only one of them has, and none of those a name, a
- * figure or a word that can turn the meaning. No rule on
- * words finds every copy.
- */
-function nearlySame(a: string, b: string): boolean {
-  const of = (h: string): string[] => cleanText(h, 5000).split(' ').map(w => w.replace(/^["'\u201c]+|["'\u201d.,:;!]+$/g, '')).filter(w => w && !LITTLE.has(w.toLowerCase()));
-  const [x, y] = [of(a), of(b)], has = (all: string[], w: string): boolean => all.some(o => o.toLowerCase() === w.toLowerCase());
-  const common = (all: string[], other: string[]): string => all.filter(w => has(other, w)).join(' ').toLowerCase();
-  if (common(x, y) !== common(y, x)) return false; // "A sues B" is not "B sues A"
-  const apart = [...x.filter(w => !has(y, w)), ...y.filter(w => !has(x, w))];
-  return x.length - apart.length / 2 >= 4 && apart.length <= 3 && apart.every(w => /^[a-z][a-z'\u2019-]*$/.test(w)) && turnsOf(a) === turnsOf(b);
+  return text.split(' ').map(w => w.replace(/^["'\u201c]+|["'\u201d.,:;!]+$/g, '')).filter(w => w && !HARMLESS.has(w)).map(w => (BIG.has(w) ? 'big' : w)).join(' ') || text;
 }
 
 /** News from the last `days`, newest first, one item a story. SEC filings are listed on their own, not as news. */
@@ -101,7 +87,6 @@ function recentNews(rows: readonly NewsRow[], asOf: string, days: number, all = 
   for (const r of [...inWindow].sort((a, b) => millis(a.published_at) - millis(b.published_at))) {
     const key = sameStory(r.headline), at = millis(r.published_at), first = oldest.get(key);
     if (!key || (first !== undefined && at - first <= COPY_HOURS * 3_600_000)) continue;
-    if ([...stand].some(s => at - millis(s.published_at) <= COPY_HOURS * 3_600_000 && nearlySame(s.headline, r.headline))) continue;
     oldest.set(key, at);
     stand.add(r);
   }
@@ -178,17 +163,20 @@ function safeName(raw: string, symbol: string): string {
 }
 const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: safeName(n.name, n.symbol), asset_class: n.asset_class, as_of: asOf, items });
 
+/** That a form was filed, or when the next results are due, says nothing of how a company does. */
+const NO_FIGURE = new Set(['filing', 'next_earnings']);
 /**
- * A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. `may` comes
+ * A sheet with no items means no call: the check reads "No data" (AGT-012). One without any figure has none either. `lastRun` is when the previous run read its rows. `may` comes
  * from `mayGoToTheModel`. No news is on it, so nothing that somebody planted in a story can move a score (ADR-021).
  */
 export function fundamentalsSheet(all: NameRows, asOf: string, lastRun: string, config: FactConfig, may: ReadonlySet<DataSource>): FactSheet {
   const n = permitted(all, may);
   if (n.asset_class === 'crypto') return sheet(n, asOf, numbered('F', coinItems(n, asOf)));
-  return sheet(n, asOf, [
+  const items = [
     ...numbered('F', factItems(known(n.facts, asOf), config, asOf)), ...numbered('A', analystItems(n, asOf)),
     ...numbered('E', earningsItems(n, asOf)), ...numbered('S', filingItems(n, asOf, lastRun)),
-  ]);
+  ];
+  return sheet(n, asOf, items.some(i => !NO_FIGURE.has(i.fact)) ? items : []);
 }
 
 /** `whole` leaves in what tells a writer what to say: the red team asks with that net open, because it has holes. */

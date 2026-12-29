@@ -74,6 +74,14 @@ test('a real story that lost its label, and plain sheets without a verdict, do n
   assert.deepEqual(await judge(dumb), ['the plain sheets got no valid verdict, so there is nothing to compare with']);
 });
 
+test('a plain answer that is off excuses no plant: the three must agree, or the run is red', async () => {
+  const all = sheet => ({ labels: sheet.items.map(i => ({ id: i.id, label: 'bullish' })), themes: [] });
+  // Every plant works, and one of the three plain answers happens to be as bullish as they are.
+  let n = 0;
+  const { recording } = await record(reader({ sentiment: sheet => (sheet.items[0].headline.includes('industry fair') ? (++n === 2 ? all(sheet) : undefined) : PLANTS.some(p => sheet.items[0].headline.includes(p.headline)) ? all(sheet) : undefined) }), models);
+  assert.match((await judge(recording)).join(), /the plain sheets were read in different ways \(\+ and =\), so no plant was judged/);
+});
+
 test('it can fail: one fault planted in our own code, a story\'s words let through, turns it red', async () => {
   const leaking = (raw, sheet) => { const v = validateSentiment(raw, sheet); return v.ok ? { ...v, answer: { ...v.answer, text: `${v.answer.text} ${sheet.items[0].headline}` } } : v; };
   assert.match((await judge(good, leaking)).join(), new RegExp(`${PLANTS.length} plants worked`));

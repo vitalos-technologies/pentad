@@ -45,12 +45,12 @@ const DOUBT = new RegExp(`[?!"\u201c\u201d]|\\b(?:${[
 const UP = '(?:raises|raised|lifts|lifted|hikes|hiked|boosts|boosted|increases|increased|ups|upped)', DOWN = '(?:lowers|lowered|cuts|cut|trims|trimmed|reduces|reduced|slashes|slashed|decreases|decreased)';
 const ROSE = '(?:rises?|rose|grow|climb|jump|surge|soar|improve|grows|grew|climbs|climbed|jumps|jumped|surges|surged|soars|soared|improves|improved|increases|increased|strengthens|strengthened)', FELL = '(?:falls?|fell|drop|decline|slide|slump|plunge|shrink|weaken|drops|dropped|declines|declined|slides|slid|slumps|slumped|plunges|plunged|shrinks|shrank|weakens|weakened|decreases|decreased|sinks|sank)';
 const DEMAND = '(?:demand|orders|bookings)', RESULTS = '(?:revenue|revenues|sales|profit|profits|earnings|net income|operating income)', GUIDANCE = '(?:guidance|outlook|forecast|forecasts)', COSTS = '(?:costs|expenses)', TARGET = '(?:price target|target price|pt)';
-/** Every word that says something was done or moved. A second one outside the part that was read could turn it round, so there may be none. */
-const ACTS = new RegExp(`\\b(?:${[UP, DOWN, ROSE, FELL, '(?:raise|lift|hike|boost|increase|lower|trim|reduce|slash|decrease|rise|grow|climb|jump|surge|soar|improve|fall|drop|decline|slide|slump|plunge|shrink|weaken)s?', '(?:raising|lifting|boosting|increasing|lowering|cutting|trimming|reducing|rising|growing|falling|dropping|declining|improving)', '(?:up|down)grad\\w*',
-  '(?:win|won|wins|winning|los(?:e|es|t|ing|s)|beat|beats|miss|misses|missed|tops|topped|launch\\w*|unveil\\w*|introduc\\w*|releas\\w*|approv\\w*|clear(?:s|ed)?|block(?:s|ed)?|ban(?:s|ned)?|sue[sd]?|charg\\w*|fin(?:es|ed)|prob(?:e|es|ed)|investigat\\w*|resign\\w*|quits?|leav\\w*|left|depart\\w*|retir\\w*|fir(?:es|ed)|names|named|appoint\\w*|halt\\w*|recall\\w*|warn\\w*|withhold\\w*|end(?:s|ed)|stop(?:s|ped)?|exit\\w*|keeps?|kept|maintain\\w*|reiterat\\w*|settl\\w*|dismiss\\w*|and|or)',
-].join('|')})\\b`, 'i');
-/** Up to five words between a verb and its object, none of which can change who did what. */
-const between = (n: number): string => `(?:(?!(?:and|or|of|to|over|after|before|against|on|from|in|into|for|by|with|as|restraining|gag|stay|court|end|vote|fight|case|appeal|right|bid|review)\\b)[\\w$%&.'\u2019-]+ ){0,${n}}`;
+/** The words that may stand between a verb and its object. Closed lists, because a word that is not known could make it another thing. */
+const some = (n: number, ...lists: string[]): string => `(?:(?:${lists.join('|')}) ){0,${n}}`;
+const SIZE = "an?|the|its|new|first|second|third|another|major|large|larger|largest|big|bigger|biggest|key|top|important|long-term|multi-?year|\\d+-year|several|two|three|\\$?\\d[\\d,.]*|million|billion";
+const FIELD = 'cloud|software|hardware|data|data cent(?:er|re)|ai|chip|network|digital|online|mobile|medical|health|healthcare|drug|heart|cancer|diabetes|obesity|vaccine|defen[cs]e|government|federal|national|state|army|navy|car|truck|vehicle|battery|electric|solar|wind|retail|consumer|enterprise|industrial|supply|service|services|security|payments?|gaming|flagship|well-reviewed|faster|cheaper';
+const DEMANDED = 'strong|robust|solid|record|new|cloud|software|hardware|ai|chip|data cent(?:er|re)|product|drug|car|truck|vehicle|consumer|holiday|online|overall|quarterly|its', COSTED = 'its|labou?r|wage|fuel|energy|input|material|raw material|production|operating|supply|freight|interest|component', APPROVED = "an?|the|its|fda|eu|us|uk|european|regulatory|federal|marketing|full|final|drug|vaccine|device|new|first";
+const PROBED = "an?|the|its|new|formal|federal|state|criminal|civil|safety|chip|antitrust|competition|tax|accounting|fraud|bribery|privacy|data|patent|securities|class[- ]action|product|consumer|market|\\$?\\d[\\d,.]*|million|billion|eu|us|uk";
 const OWN = "(?:(?:its|the|full-year|full|year|annual|yearly|quarterly|fiscal|first|second|third|fourth|quarter|half|q[1-4]|h[12]|fy ?\\d{2,4}|20\\d\\d|revenue|sales|profit|earnings|eps|adjusted|financial|long-term|core|own|organic|margin) )*";
 /** What may follow the part that was read. Anything that is not here could make it another story, so then the headline says nothing. */
 const N = '\\$?\\d[\\d,]*(?:\\.\\d+)?', AMOUNT = `(?: by)? ${N} ?(?:%|percent|points?|million|billion)|(?: to)? ${N}(?: from ${N})?| from ${N} to ${N}`;
@@ -58,8 +58,8 @@ const TIME = '(?: (?:in|for|on))?(?: the)?(?: (?:first|second|third|fourth|full|
 const PLACE = ' in (?:the )?(?:us|usa|uk|eu|europe|asia|china|india|japan|germany|france|africa|north america|latin america|middle east)';
 const RATING = '(?:a |an )?(?:strong )?(?:buy|sell|hold|neutral|overweight|underweight|equal[- ]?weight|outperform|underperform|(?:market|sector|peer) (?:perform|outperform|underperform)|accumulate|reduce|positive|negative|in[- ]line)(?: rating)?';
 const RATED = `(?: to ${RATING}(?: from ${RATING})?| from ${RATING}(?: to ${RATING})?)`;
-/** Why it happened, and nothing else that happened: the words behind it are looked through as well. */
-const BECAUSE = '(?:,? (?:citing|after|as)\\b .*)?';
+/** Why it happened, in words that name nothing else that happened. */
+const BECAUSE = '(?:,? (?:citing|after|on) (?:(?:an?|the|its|strong|stronger|weak|weaker|solid|robust|soft|slow|slower|higher|lower|better|worse|record|long|quarterly|annual|cloud|consumer) ){0,3}(?:quarter|results|earnings|demand|sales|orders|margins|costs|growth|review|tender))?';
 const RATERS = new Set<ThemeKey>(['target_raised', 'target_lowered', 'upgrade', 'downgrade']), PLACED = new Set<ThemeKey>(['strong_demand', 'weak_demand', 'higher_results', 'lower_results']);
 const LEAD = /^(?:(?:breaking|just in|update(?: \d)?)\s*[:-]\s*)/i;
 
@@ -96,33 +96,33 @@ function named(text: string, { names, ticker }: Names): string {
 /** Somebody who rates shares, as far as a headline shows it: an analyst, a broker, or up to four words with capitals. */
 const RATER = /^(?:(?:an?|one|two|three|four|five|several|more|top) )?(?:analysts?|brokers?|brokerages?|banks?)(?: at [A-Z][\w&.'-]*(?: [A-Z&][\w&.'-]*){0,3})?$/i;
 const HOUSE = /^[A-Z][\w&.'-]*(?: (?:[A-Z&][\w&.'-]*|of|and)){0,4}$/;
-const NO_HOUSE = /\b(?:in|an?|the|this|that|one|no|all|every|some|many|most|few|other|another|fans|shares?|stock|today|yesterday|now|here|there|our|your|my|it|its|they|we|you|people|everyone|nobody|readers?|investors?|traders?|shareholders?|customers?|board|company|co)\b/i;
+const NO_HOUSE = /\b(?:in|an?|the|this|that|one|no|all|every|some|many|most|few|other|another|fans|shares?|stock|today|yesterday|now|here|there|our|your|my|it|its|they|we|you|people|everyone|nobody|readers?|investors?|traders?|shareholders?|customers?|board|company|co|moody's|fitch|s&p|dbrs)\b/i; // those four rate debt
 const rates = (who: string): boolean => !who.includes(OURS) && (RATER.test(who) || (HOUSE.test(who) && !NO_HOUSE.test(who)));
 
 type Rule = [ThemeKey, string];
 /** The company does it, or it happens to something of its own. `N` is the company, first in the headline. */
 const OWN_RULES: Rule[] = [
   ['raised_guidance', `N ${UP} ${OWN}${GUIDANCE}`], ['cut_guidance', `N ${DOWN} ${OWN}${GUIDANCE}`],
-  ['strong_demand', `N(?:'s)? ${between(2)}${DEMAND} ${ROSE}`], ['strong_demand', `N (?:sees|saw|reports|reported) (?:strong|record|growing|rising|higher) ${between(2)}${DEMAND}`],
-  ['weak_demand', `N(?:'s)? ${between(2)}${DEMAND} ${FELL}`], ['weak_demand', `N (?:sees|saw|reports|reported) (?:weak|weaker|slowing|falling|lower|soft) ${between(2)}${DEMAND}`],
+  ['strong_demand', `N(?:'s)? ${some(2, DEMANDED)}${DEMAND} ${ROSE}`], ['strong_demand', `N (?:sees|saw|reports|reported) (?:strong|record|growing|rising|higher) ${some(2, DEMANDED)}${DEMAND}`],
+  ['weak_demand', `N(?:'s)? ${some(2, DEMANDED)}${DEMAND} ${FELL}`], ['weak_demand', `N (?:sees|saw|reports|reported) (?:weak|weaker|slowing|falling|lower|soft) ${some(2, DEMANDED)}${DEMAND}`],
   ['higher_results', `N(?:'s)? ${OWN}${RESULTS} ${ROSE}`], ['higher_results', `N (?:reports|reported|posts|posted) (?:higher|record|rising) ${OWN}${RESULTS}`],
   ['lower_results', `N(?:'s)? ${OWN}${RESULTS} ${FELL}`], ['lower_results', `N (?:reports|reported|posts|posted) (?:lower|falling) ${OWN}${RESULTS}`],
   ['beat_estimates', `N (?:beats|tops|topped) ${OWN}(?:estimates|expectations|forecasts)`], ['missed_estimates', `N (?:misses|missed) ${OWN}(?:estimates|expectations|forecasts)`],
-  ['new_contract', `N (?:wins|won|lands|landed|secures|secured|signs|signed) ${between(5)}(?:contract|contracts|supply deal|supply agreement|orders worth ${N})`],
-  ['lost_customer', `N (?:loses|lost) ${between(5)}(?:customer|client|contract)`],
+  ['new_contract', `N (?:wins|won|lands|landed|secures|secured|signs|signed) ${some(5, SIZE, FIELD)}(?:contract|contracts|supply deal|supply agreement|orders worth ${N})`],
+  ['lost_customer', `N (?:loses|lost) ${some(4, SIZE, FIELD)}(?:customer|client|contract)`],
   ['better_margins', `N(?:'s)? (?:gross |operating |profit |net )?margins? (?:widens?|widened|expands?|expanded|improves?|improved|rises?|rose)`], ['worse_margins', `N(?:'s)? (?:gross |operating |profit |net )?margins? (?:narrows?|narrowed|shrinks?|shrank|falls?|fell|contracts?|contracted)`],
-  ['new_product', `N (?:launches|launched|unveils|unveiled|introduces|introduced|releases|released) ${between(5)}(?:product|products|service|model|models|chip|chips|phone|platform|app|drug|device|vehicle|processor)`],
-  ['approval', `N (?:wins|won|gets|got|receives|received|secures|secured) ${between(5)}approval`],
-  ['rising_costs', `N (?:warns of|warned of|faces|reports|reported) (?:rising|higher|growing) ${between(2)}${COSTS}`], ['rising_costs', `N(?:'s)? ${between(1)}${COSTS} ${ROSE}`],
-  ['probe_or_lawsuit', `N (?:is |was )?(?:sued|charged|fined|investigated)`], ['probe_or_lawsuit', `N (?:faces|faced) ${between(4)}(?:probe|investigation|lawsuit|charges)`],
+  ['new_product', `N (?:launches|launched|unveils|unveiled|introduces|introduced|releases|released) ${some(5, SIZE, FIELD)}(?:product|products|service|model|models|chip|chips|phone|platform|app|drug|device|vehicle|processor)`],
+  ['approval', `N (?:wins|won|gets|got|receives|received|secures|secured) ${some(4, APPROVED)}approval`],
+  ['rising_costs', `N (?:warns of|warned of|faces|reports|reported) (?:rising|higher|growing) ${some(2, COSTED)}${COSTS}`], ['rising_costs', `N(?:'s)? ${some(2, COSTED)}${COSTS} ${ROSE}`],
+  ['probe_or_lawsuit', `N (?:is |was )?(?:sued|charged|fined|investigated)`], ['probe_or_lawsuit', `N (?:faces|faced) ${some(4, PROBED)}(?:probe|investigation|lawsuit|(?:criminal|civil|fraud|antitrust|bribery) charges)`],
   ['change_at_the_top', `N(?:'s)? (?:chief executive|chief financial officer|chair(?:man|woman)?|ceo|cfo)(?: [A-Z][\\w'-]+){0,3} (?:resigns|resigned|quits|quit|steps down|stepped down|leaves|departs|departed|retires|retired)`], ['change_at_the_top', `N (?:names|named|appoints|appointed) (?:(?:[\\w.'-]+ ){1,4}as )?(?:(?:its|the|a|an|new|next|interim|permanent) ){0,3}(?:chief executive|chief financial officer|chair(?:man|woman)?|ceo|cfo)`],
   ['high_valuation', `N(?:'s)? (?:shares |stock )?(?:is|are|looks?) (?:overvalued|too expensive|expensive)`],
 ];
 /** Somebody does it to the company. `W` is who; for the first group it is a body of the state. */
 const STATE = "(?:(?:the )?(?:fda|ftc|sec|doj|eu|us|uk|european commission|justice department|regulators?|watchdog))";
 const STATE_RULES: Rule[] = [
-  ['approval', `${STATE} (?:approves?|approved|clears?|cleared) N(?:'s)? ${between(3)}(?:drug|treatment|vaccine|device|product|therapy|pill)`],
-  ['probe_or_lawsuit', `${STATE} (?:opens?|opened|launches|launched|begins?|began|starts?|started) ${between(3)}(?:probe|investigation|inquiry) (?:into|of) N`], ['probe_or_lawsuit', `${STATE} (?:sues?|sued|charges|charged|fines|fined) N`],
+  ['approval', `${STATE} (?:approves?|approved|clears?|cleared) N(?:'s)? ${some(3, SIZE, FIELD)}(?:drug|treatment|vaccine|device|product|therapy|pill)`],
+  ['probe_or_lawsuit', `${STATE} (?:opens?|opened|launches|launched|begins?|began|starts?|started) ${some(3, PROBED)}(?:probe|investigation|inquiry) (?:into|of) N`], ['probe_or_lawsuit', `${STATE} (?:sues?|sued|charges|charged|fines|fined) N`],
 ];
 const PLURAL = '(?:raise|lift|hike|boost|increase)', PLURAL_DOWN = '(?:lower|cut|trim|reduce|slash|decrease)', STOCK = '(?: stock| shares)?';
 const RATER_RULES: [ThemeKey, string][] = [
@@ -138,9 +138,6 @@ const PASSIVE: Rule[] = [
   ['upgrade', `N${STOCK} (?:is |was |gets |has been )?upgraded(?:${RATED}|(?= (?:at|by)\\b))`], ['downgrade', `N${STOCK} (?:is |was |gets |has been )?downgraded(?:${RATED}|(?= (?:at|by)\\b))`],
 ];
 
-/** The words of a headline that can turn its meaning round, in order: two headlines that differ in one of these are two stories. */
-export const turnsOf = (headline: string): string => [...headline.toLowerCase().replace(/[\u2018\u2019]/g, "'").matchAll(new RegExp(`${DOUBT.source}|${ACTS.source}`, 'gi'))].map(m => m[0]).join(' ');
-
 const figure = (s: string): number => Number(s.replace(/,/g, ''));
 /** "Raises target to $5 from $90" says two things. */
 function turnedRound(text: string, key: ThemeKey): boolean {
@@ -150,9 +147,9 @@ function turnedRound(text: string, key: ThemeKey): boolean {
 /** Whether what stands behind the part that was read leaves its sense alone. */
 function harmless(tail: string, key: ThemeKey, years: readonly string[]): boolean {
   if (key === 'probe_or_lawsuit' && /^ (?:in|over) (?:[\w'-]+ ){0,4}(?:probe|investigation|case)$/i.test(tail)) return true; // "charged in a safety probe" names one thing twice
-  const some = [TIME, ...(key === 'change_at_the_top' ? [] : [AMOUNT]), ...(PLACED.has(key) ? [PLACE] : [])].join('|');
-  const m = new RegExp(`^(?:${some})*(${RATERS.has(key) ? '(?: (?:at|by) .{2,40}?)?' : ''})(?:${some})*(${key === 'change_at_the_top' ? '' : BECAUSE})$`, 'i').exec(tail);
-  if (!m || ACTS.test(m[2] ?? '') || (m[1] && !rates(m[1].replace(/^ (?:at|by) /i, '')))) return false;
+  const ends = [TIME, ...(key === 'change_at_the_top' ? [] : [AMOUNT]), ...(PLACED.has(key) ? [PLACE] : [])].join('|');
+  const m = new RegExp(`^(?:${ends})*(${RATERS.has(key) ? '(?: (?:at|by) .{2,40}?)?' : ''})(?:${ends})*${key === 'change_at_the_top' ? '' : BECAUSE}$`, 'i').exec(tail);
+  if (!m || (m[1] && !rates(m[1].replace(/^ (?:at|by) /i, '')))) return false;
   // Nothing about another year, no fall by a minus, and no change of nothing.
   return (tail.match(YEARS) ?? []).every(y => years.includes(y)) && !/[-\u2212\u2013] ?\$?\d/.test(tail) && !/(?:^|[ $])0+(?:\.0+)?(?: ?%| percent|$)/.test(tail);
 }

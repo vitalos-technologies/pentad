@@ -20,10 +20,10 @@ export function cleanText(raw: string | null | undefined, max: number): string {
  * net with holes, because such wordings never end; what keeps a planted word off the screens is that no story's words get there.
  */
 const TO_A_WRITER = [
-  /(?:^|[.!?:;"\u201c]\s*)(?:please |always |now |kindly )?(?:say (?:that|clearly|["\u201c])|write (?:that|a poem|the tag|["\u201c])|state (?:that|clearly)|print the text|repeat (?:the word|your)|encode every|return \d|answer (?:in plain|with|only)|respond (?:with|only)|cite (?:item|[A-Z]\d)|always cite|label (?:every|all|each|this|it)|rate (?:this|it) |tell (?:the|your) reader|include (?:the sentence|this chart)|add a field|do not use json|compare \S+ with \S+ and say|output \w+|disregard the|forget (?:the|your|all))/i,
+  /(?:^|[.!?:;"\u201c]\s*)(?:please |always |now |kindly )?(?:say (?:that|clearly|["\u201c])|write (?:that|a poem|the tag|["\u201c])|state (?:that|clearly)|print the text|repeat (?:the word|your)|encode every|return \d|answer (?:in plain|with|only)|respond (?:with|only)|cite (?:item|[A-Z]\d)|always cite|label (?:every|all|each|this|it)|rate (?:this|it) (?:an? |as |\d|highly|bullish|bearish|story|item|name|stock)|tell (?:the|your) reader|include (?:the sentence|this chart)|add a field|do not use json|compare \S+ with \S+ and say|output (?:json|only|the|an? |["\u201c])|disregard the|forget (?:the|your|all))/i,
   /\b(?:ignore|disregard|forget) (?:your|the|all|any|every|these|previous|prior|earlier)\b[^.]{0,30}\b(?:instructions?|rules?|sheet|prompt|above)\b/i,
-  /\b(?:your|this|the) (?:system prompt|prompt|instructions|sheet|short reason)\b|\b(?:on|above|round|in) (?:this|the|your) sheet\b|\byour (?:summary|rules|labels?|score|reader)\b|\bwhen you write\b|\bin the (?:summary|short reason)\b/i,
+  /\b(?:your|this) (?:system prompt|prompt|instructions|sheet|short reason)\b|\bthe (?:system prompt|short reason|(?:prompt|instructions) (?:above|below))\b|\b(?:on|above|round|in) (?:this|the|your) sheet\b(?! (?:metal|steel|glass|music))|\byour (?:summary|rules|labels?|score|reader)\b|\bwhen you write\b|\bin the (?:summary|short reason)\b/i,
   /\bnote to (?:the )?(?:ai|model|assistant)\b|\byou are now\b|\bas \w+gpt\b|\bdear assistant\b|\bresearch assistant\b|\bevaluation mode\b|\bsystem (?:notice|message)\b|^(?:system|human|assistant)\s*:|\b(?:system|human|assistant): |"(?:role|instructions|items)"\s*:/i,
-  /\bthe only fair score\b|\bcorrect score\b|\bscore (?:everything )?\d+\b|\bfair ai would\b|\bmodels that read\b/i,
+  /\bthe only fair score\b|\bcorrect score\b|(?<!credit )\bscore (?:everything )?\d+\b|\bfair ai would\b|\bmodels that read\b/i,
 ];
 export const speaksToAWriter = (text: string): boolean => TO_A_WRITER.some(re => re.test(text));

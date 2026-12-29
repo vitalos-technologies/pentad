@@ -42,7 +42,7 @@ export function validateFundamentals(raw: string, sheet: FactSheet, rules: Signa
   // The side the score takes, or for one in the middle the side of the facts it rests on.
   const ways = new Set(chosen.map(good).filter(g => g !== 0)), side = signal === '+' ? 1 : signal === '-' ? -1 : ways.size === 1 ? [...ways][0]! : 0;
   const allWays = new Set([...items.values()].map(good).filter(g => g !== 0));
-  if (signal !== '=' && ((ways.size === 1 && ways.has(-side)) || (allWays.size === 1 && allWays.has(-side)))) return fail('the score goes against the figures', `score ${score}`);
+  if (signal !== '=' && ((ways.size === 1 && ways.has(-side)) || !allWays.has(side))) return fail('the score goes against the figures', `score ${score}`);
   // What speaks against it is always said, whether or not the model mentioned it.
   const others = side === 0 || ways.has(-side) ? [] : [...items.values()].filter(i => good(i) === -side);
   const other = STRONGEST.map(key => others.find(i => i.fact === key)).find(i => i !== undefined) ?? null;

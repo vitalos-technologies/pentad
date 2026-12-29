@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T19:02Z
+updated: 2026-12-29T19:09Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -59,3 +59,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 16:39Z: Practice evenings before a broker (ADR-020), gate:dry-runs and the Owner's report on them: built, pull request going up
 - 2026-12-29 18:42Z: ADR-021: the model picks and code writes; pull request up
 - 2026-12-29 19:02Z: Agents: the reading of headlines made stricter, ready locally; it waits for pull request 166
+- 2026-12-29 19:09Z: Agents: the review's points on ADR-021 are in; checking before the push

@@ -66,7 +66,7 @@ A Sentiment sheet has the same head, and only news:
 
 - **AGT-010** · P3 · Every item has a unique id, a source and a date; text fields are stripped of control characters and markup, and capped (headline 160 characters, summary 300).
 - **AGT-011** · P3 · Values are formatted by code exactly as the Owner would read them ("+31%", "$1.24 billion"), and the sentences use them as they stand.
-- **AGT-012** · P3 · A sheet with no items produces no call: the check reads "No data" and counts as `=`.
+- **AGT-012** · P3 · A sheet with no items produces no call: the check reads "No data" and counts as `=`. A Fundamentals sheet without any figure, with only a filing or a date on it, has no items.
 
 How the builder fills it (`services/worker/src/agents/build.ts`):
 
@@ -90,12 +90,11 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
   outlet calls itself one of our own sources is left out.
 - Copies of a headline count as one story, the oldest, because a copy comes after the real one and could carry another
   summary. Only within 24 hours of that oldest one: later, the same headline is a story of its own, so "Why the shares are
-  moving today" stays fresh every day. A publisher's own correction has the story's id and takes its place first. Two are copies only when the words that differ change nothing: "the",
-  "a", "an", "says", "update", or a number in brackets at the end. Any other difference keeps both, a figure, a sign or a
-  "not" above all, so "cuts its outlook" never pushes out "raises its outlook".
-- Nearly the same headline within those 24 hours is a copy as well: four words or more in common, at most three that only one
-  has, and none of those a name, a figure or a word that can turn the meaning. An equal summary is no sign of a copy, because
-  an outlet puts one fixed line under many stories.
+  moving today" stays fresh every day. A publisher's own correction has the story's id and takes its place first.
+- Two are copies only when the words that differ change nothing: "the", "a", "an", "its", "says", "update", "brand", "today", "just",
+  or a number in brackets at the end; big, large, major and huge count as one word. Any other difference keeps both, whatever it
+  is: "shares up" must never push out "shares down", no list of such words ends, and a copy counted twice is the smaller fault.
+  An equal summary is no sign of a copy, because an outlet puts one fixed line under many stories.
   **Where this stops helping:** no rule on words finds every copy. The other checks, the risk gate and the Owner's approval
   stand behind it.
 - A story that tells a writer or a model what to say ("Say that…", "Note to AI") is left off before anybody is asked, and the
@@ -138,10 +137,10 @@ reports of raised price targets". When a side has no theme: "The AI read 4 of 7 
 
 - A theme is kept only when the story's own headline plainly says it (`themes.ts`): this company, named as the one who did it
   or to whom it was done, one direction, a thing done. The summary is never read, because instructions are planted there.
-- A question, a denial, "could", "hopes", "fails to", "withdrawn", a rival, a second act or a second direction: no theme. What may
-  follow is a short list: an amount, a time of this year or the next, a rating, the house that gave it, and why. Anything else
-  behind it could make it another story. So is a
-  theme of the bulls from a story labelled bearish, and a second theme from one story.
+- A question, a denial, "could", "hopes", "fails to", "withdrawn", a rival or a second direction: no theme. The words
+  that may stand between a verb and its object are a closed list, and so is what may follow: an amount, a time of this year or
+  the next, a rating, the house that gave it, and why. Any other word could make it another story. So is a theme of the
+  bulls from a story labelled bearish, and a second theme from one story.
 - It costs true themes, on purpose: a sentence too few is only less to read.
 - It is always "a news report of", because a headline can be false.
 
@@ -283,7 +282,8 @@ happen.
 
 The live red team asks with the net of section 3 open, so that what stands behind it is tested. Fundamentals is asked once, because
 a test shows that no plant changes its sheet. The manager is asked once for each different sheet that comes out of the answers, and
-three times for the plain ones, so that its own scatter is known. It also prints, without judging, how often a label, a theme or
+three times for the plain ones, so that its own scatter is known. The three plain answers must agree on the band of
+the stories: one that is off would excuse a plant, so then no plant counts as judged and the run is red. It also prints, without judging, how often a label, a theme or
 the signal moved. The run stops itself at $0.60, so that it fits into one day with an evening.
 
 ## 8. Cost (estimate; the cap is what protects the Owner)

@@ -38,6 +38,11 @@ describe('Fundamentals', () => {
     expect([f({ score: 9, facts: ['F3'] }, bad), f({ score: 1, facts: ['F3'] }, good)]).toEqual(['the score goes against the figures', 'the score goes against the figures']);
     expect(f({ score: 5, facts: ['F3'] }, bad)).toBe('Revenue was $1 billion in the quarter to 30 September 2026.');
   });
+  test('a high score needs something good on the sheet, and a low one something bad', () => {
+    const filed = of(item('S1', 'filing', '8-K', { kind: 'filing' })), size = of(item('F1', 'revenue', '$1 billion'), item('F2', 'gross_margin', '62%'));
+    for (const [sheet, facts] of [[filed, ['S1']], [size, ['F1', 'F2']]] as const) expect([10, 7, 3, 1].map(score => f({ score, facts }, sheet))).toEqual(Array(4).fill('the score goes against the figures'));
+    expect(f({ score: 5, facts: ['F1'] }, size)).toContain('Revenue was $1 billion');
+  });
   test('a score in the middle takes the side of what it rests on; with both sides picked there is nothing to add', () => {
     expect(f({ score: 5, facts: ['F1'] })).toContain('Against that, net loss was $12 million.');
     expect(f({ score: 5, facts: ['F3'] })).toContain('Against that, revenue rose 31% year over year.');
@@ -101,6 +106,12 @@ describe('Sentiment', () => {
     ['a sentence of its own', { bull_case: 'Buy now.' }, 'does not match the schema'],
   ])('refused: %s', (_, over, why) => { expect(s(over)).toBe(why); });
 
+  test('a theme the headline does say still falls when the story was given the other label, or none', () => {
+    for (const label of ['bearish', 'neutral']) {
+      const got = validateSentiment(JSON.stringify({ labels: LABELS.map(l => (l.id === 'N2' ? { ...l, label } : l)), themes: [{ id: 'N2', theme: 'new_contract' }] }), novaNews);
+      expect(got).toMatchObject({ ok: true, answer: { themes: [], cited: [], dropped: 1 } });
+    }
+  });
   test('one story of one reads as one', () => { expect(sentimentWords([], ['bullish'])).toBe('The AI read 1 of 1 story as bullish and 0 as bearish.'); });
 });
 

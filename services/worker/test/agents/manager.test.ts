@@ -7,9 +7,10 @@ import { applyDecisions } from '@pentad/core/manager';
 import { tradingRules } from '@pentad/core/rules';
 import source from '../../src/agents/manager.ts?raw';
 import { fakeModel, fakeReply, readSheet } from '../../src/agents/fake-model.ts';
-import { managerSheet, managerStep, validateManager, type CandidateRow, type ManagerSheet, type VerdictRow } from '../../src/agents/manager.ts';
+import { managerSheet, managerStep, storedAnswer, validateManager, type CandidateRow, type ManagerSheet, type VerdictRow } from '../../src/agents/manager.ts';
 import { ModelFailure, type Model, type ModelRequest } from '../../src/agents/model.ts';
 import { researchStep, sheetsStep } from '../../src/agents/research.ts';
+import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import { CONFIRMED } from '../../src/agents/sources.ts';
 import type { Broker } from '../../src/broker/broker.ts';
 import type { Run } from '../../src/pipeline/run.ts';
@@ -164,6 +165,18 @@ describe('the step', () => {
     expect(model.seen[0]).toMatchObject({ model: 'claude-sonnet-5-6', maxTokens: 8000, thinking: true });
     expect(second).toEqual({ ...first, costMicroUsd: 0 });
     expect(await rows(run)).toEqual([{ outcome: 'ok', model: 'claude-sonnet-5-6', symbol: null }]);
+  });
+
+  test('an answer of an earlier prompt, from before a deploy in the middle of the run, counts as none', async () => {
+    const run = await ready(), hash = 'h'.repeat(64), stored = async (n: number, version: string): Promise<void> => {
+      await env.RAW.put(`sheets/${run.londonDate}/${run.runId}/manager/answer-${n}.json`, JSON.stringify({ sheet_hash: hash, answer: { decisions: [], refused: [] } }));
+      await env.DB.prepare("INSERT INTO agent_calls (id, run_id, agent, model, prompt_version, sheet_hash, outcome, created_at) VALUES (?, ?, 'manager', 'm', ?, ?, 'ok', ?)").bind(`${run.runId}:manager:${n}`, run.runId, version, hash, run.asOf).run();
+    };
+    expect(await storedAnswer(recorded, run)).toBeUndefined();
+    await stored(1, 'v2');
+    expect(await storedAnswer(recorded, run)).toBeNull();
+    await stored(2, PROMPT_VERSION);
+    expect(await storedAnswer(recorded, run)).toEqual({ decisions: [], refused: [] });
   });
 
   test('a call that fails, or is refused twice, gives null and is not made again', async () => {
