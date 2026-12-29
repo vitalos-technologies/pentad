@@ -18,7 +18,7 @@ function proposal(id: string): Proposal | null {
     order_type: 'limit', limit_price: p.limit_price.toFixed(2), time_in_force: unit === 'shares' ? 'day' : 'gtc',
     stop_loss: p.stop_loss.toFixed(2), stop_below_bps: -bps(p.stop_pct), max_cost_cents: cents(p.max_cost),
     why: p.symbol === 'NOVA' ? { fundamentals: NOVA.fundamentals.short, sentiment: NOVA.sentiment.short, technicals: NOVA.technicals.short } : { fundamentals: null, sentiment: null, technicals: null },
-    checks: p.risk.checks.map((c): Check => ({ ...(c as Check), ...(!c.ok && { title: p.block_title!, text: p.block_text! }) })),
+    checks: p.risk.checks.map((c): Check => ({ ...(c as Check), ...(!c.ok && { title: p.block_title!, text: p.block_text! }) })), reasons: [],
   };
 }
 
@@ -67,7 +67,7 @@ const ORDERS: readonly Order[] = demo.orders.flatMap(day => day.items.map(o => {
   const queued = o.status === 'Queued';
   return {
     id: queued ? demo.order_status.id : `demo-${o.symbol.toLowerCase()}`, ...named(o.symbol), side: o.title.startsWith('Buy') ? 'buy' as const : 'sell' as const,
-    order_type: type!.toLowerCase() as 'limit', unit: unit as 'shares', qty: qty!, status: o.status.toLowerCase() as 'queued',
+    order_type: type!.toLowerCase() as 'limit', unit: unit as 'shares', qty: qty!, filled_qty: o.status === 'Filled' ? qty! : '0', status: o.status.toLowerCase() as 'queued',
     amount_cents: o.amount === null ? null : cents(o.amount), created_at: at(Number.parseInt(day.date, 10), queued ? '21:46' : '15:00'), held: held.has(o.symbol), outside: false,
   };
 }));
@@ -84,7 +84,7 @@ export function demoOrder(mode: Mode, id: string): OrderStatus | null {
   const filled = order.status === 'filled', queued = order.status === 'queued';
   const holding = demo.portfolio.holdings.find(h => h.symbol === order.symbol);
   return {
-    ...envelope(mode), order, filled_qty: filled ? order.qty : '0',
+    ...envelope(mode), order,
     limit_price: queued ? demo.order_status.limit_price.toFixed(2) : order.order_type === 'limit' && holding ? holding.avg_cost.toFixed(2) : null,
     stop_price: null, cash_reserved_cents: queued ? cents(demo.order_status.cash_reserved) : 0, stop_resting: filled && holding ? holding.stop_loss.toFixed(2) : null, can_cancel: queued, unsent_proposal: null, reason: null,
     timeline: queued ? [...start, step('waiting_open', null, 'waiting', at(29, '14:30')), step('awaiting_fill', null, 'todo')] : [...start, step(filled ? 'filled' : 'cancelled', order.created_at)],
@@ -93,8 +93,8 @@ export function demoOrder(mode: Mode, id: string): OrderStatus | null {
 export function demoCancel(mode: Mode, id: string): CancelResult | null {
   const o = demoOrder(mode, id);
   if (!o) return null;
-  const { order, can_cancel: open, filled_qty } = o;
-  return { ...envelope(mode), order_id: order.id, outcome: open ? 'cancelled' : 'too_late', filled_qty, message: open ? 'Cancelled in the sample. The order above is drawn as it was.' : 'Too late: this order has already ended.' };
+  const { order, can_cancel: open } = o;
+  return { ...envelope(mode), order_id: order.id, outcome: open ? 'cancelled' : 'too_late', filled_qty: order.filled_qty, message: open ? 'Cancelled in the sample. The order above is drawn as it was.' : 'Too late: this order has already ended.' };
 }
 
 /** Screen 13. The mockup was drawn with X switched on, at $2 a day. */

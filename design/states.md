@@ -15,6 +15,8 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 On real data, a screen whose answer has nothing behind it yet shows "There is no real data here yet." A figure that is not known
 is never shown as zero: Today says "—" and "Your value shows here once Alpaca is connected and has answered.", then "Return not
 known yet" until the first one; Menu says "Not known yet"; a pinned name without a close says "No price".
+Asset detail and Advanced chart say "No price yet" and draw no line ("No prices yet." where the candles would be). They show the
+last close that is final; when it is not of today, the change says its day: "+1.8% on 28 Dec".
 
 When something that is watched is not as it should be, Agents says so in one amber line above the agents: "Not normal: the daily run,
 a stop-loss."
@@ -40,6 +42,35 @@ not get them, the row below says "This phone does not get them yet." with "Turn 
 Results on the Daily run screen: "Buy NOVA", "2 proposals", "No trade today" with one reason ("No name passed two
 checks", "Daily trade limit reached", "Trading is stopped", "US market closed: coins only").
 
+Portfolio and Position show what the broker says. When it does not answer they show the last figures stored and say so.
+
+| What is not known | Portfolio | Position |
+| --- | --- | --- |
+| anything: Alpaca is not connected | "—" and "Your value shows here once Alpaca is connected and has answered."; no mix and no list of holdings | "There is no real data here yet." |
+| the broker does not answer | "The last figures stored: 28 Dec, 21:00 UK." | the same |
+| the return since the start, until the Scorecard's curve is there | "Return not known yet" | |
+| the price of a holding | "No price" on its row, "—" for the total, "Not known while a holding has no price." for the mix | "—", and "Not known" on the rows |
+| what it cost, because the fills do not add up to what is held (a split, a trade made elsewhere) | "Not known" on its row | "Return not known", "Not known" for the average cost, "No line: what it cost is not known." |
+| a second close since it was bought | | "No line yet: it starts with the second close." |
+
+## A check without a verdict (Asset detail)
+
+The label is "No verdict", or "No data" when there was nothing to judge. An older verdict is never shown as the new one.
+
+| Why | Wording |
+| --- | --- |
+| no finished run has looked at the name | "No run has looked at it yet." |
+| the last run stopped before it | "The last run did not reach it." |
+| the answer failed the validator | "The AI's answer did not pass its checks, so it was dropped." |
+| the AI budget ran out | "The day's AI budget was used up before this check." |
+| a closed day with nothing to carry over | "The US market was closed, and there was nothing recent to carry over." |
+| the sheet could not be built | "Its stored data could not be read." |
+| the call failed | "The AI gave no answer." |
+| nothing on the sheet | "There was nothing to judge it on." |
+| carried over from an earlier evening | the old text, then "From 24 Dec: the US market was closed." or "From 24 Dec: the day's AI budget was used up." |
+
+The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough history".
+
 ## Proposal and order states
 
 | State | Where | Wording |
@@ -48,14 +79,16 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | blocked | Proposals list, Notifications | "Blocked" and the failed check |
 | skipped | Order history is not affected; Scorecard | "Skipped by you" |
 | expired | Proposals | "Expired: a newer run replaced it" |
-| failed re-check | Proposals, Review order | the failed check, then "Nothing was sent."; it still waits on Proposals and can be approved again |
+| failed re-check | Proposals, Review order | every check that failed and every other reason, also when he comes back later, then "Nothing was sent."; it still waits on Proposals and can be approved again |
 | approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
 | cash or market hours not known | Review order | "—" and "Market hours not known", never zero |
 | a stop-loss that sold | Order status, history | "Stop-loss" as the order's type, on the day it sold, with "Stop price" |
 | Alpaca's last answer is over 10 minutes old | Agents | "Last answered today, 14:05 UK". With an order open or something held: "Not connected" and "Pentad is not watching your orders" |
 | queued | Order status, history | "Queued" |
 | not yet known at the broker | Order status, history | "Checking" |
-| partly filled | Order status | "3.200 of 9.895 filled" |
+| partly filled | Order status, history | "4 of 9.895 shares" |
+| ended with a part filled | Order status, history | "Rest cancelled", "Rest expired" or "Rest rejected", with "4 of 9.895 shares"; the history lists it under Filled as well |
+| cancelled by the Owner, Alpaca has not said so | Order status, history | "Cancelling", and "You cancelled this order. Pentad keeps asking Alpaca until it says so. Until then it can still fill." |
 | filled | Order status, history | "Filled" |
 | cancelled | Order status, history | "Cancelled" |
 | not filled by the close | Order status | "Not filled: the limit was not reached today" |

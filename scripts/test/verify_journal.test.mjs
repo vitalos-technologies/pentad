@@ -45,11 +45,11 @@ async function three() {
 test('three evenings: every row once, chained, and the check finds nothing', async () => {
   const w = await three(), v = await w.verify();
   const newest = { date: '2027-01-06', start: (await sha256([...w.files.values()][2])).slice(0, 12) };
-  assert.deepEqual(v, { manifests: 3, rows: 6, newest, waiting: 0, faults: [] });
+  assert.deepEqual(v, { manifests: 3, rows: 6, newest, waiting: 0, seals: (await Promise.all([...w.files].reverse().map(async ([k, t]) => ({ date: k.slice(8, 18), start: (await sha256(t)).slice(0, 12) })))), faults: [] });
   const all = [...w.files.values()].map(t => JSON.parse(t)), ids = all.flatMap(m => m.rows.map(r => r[1]));
   assert.deepEqual(ids.sort(), ['a1', 'a2', 'b1', 'c1', 'c2', 'g1']);
   assert.deepEqual(all.map(m => m.previous), [null, await sha256([...w.files.values()][0]), await sha256([...w.files.values()][1])]);
-  assert.equal(verdict(v), `the journal adds up: 3 manifests, 6 rows, 0 rows wait for the next one. The newest seal: 2027-01-06, ${newest.start}`);
+  assert.equal(verdict(v), `the journal adds up: 3 manifests, 6 rows, 0 rows wait for the next one. The last seals, to compare with the evening's messages on the phone:\n${v.seals.map(s => `  ${s.date}  ${s.start}`).join('\n')}`);
 });
 
 test('every journal table is in it', async () => {
@@ -71,7 +71,7 @@ test('two runs on one day: the rows of the second are in the next one', async ()
   assert.deepEqual(await w.seal('2027-01-03', {}, '2027-01-04T22:00:00.000Z'), { state: 'already today' }); // nor for a day before
   await w.seal('2027-01-05');
   const v = await w.verify();
-  assert.deepEqual({ ...v, newest: 0 }, { newest: 0, manifests: 2, rows: 2, waiting: 0, faults: [] });
+  assert.deepEqual({ ...v, newest: 0, seals: 0 }, { newest: 0, seals: 0, manifests: 2, rows: 2, waiting: 0, faults: [] });
 });
 
 test('a run that dies before its manifest, or between the file and its record, loses nothing', async () => {
@@ -79,11 +79,11 @@ test('a run that dies before its manifest, or between the file and its record, l
   w.row('c');
   await assert.rejects(w.seal('2027-01-06', { add: async () => { throw new Error('died'); } }));
   assert.deepEqual(said(await w.verify()), ['2027-01-06 manifest: a manifest is in R2 and not on record']);
-  w.row('d'); assert.deepEqual(await w.seal('2027-01-06'), { state: 'already today' }); // the file that was there goes on record
+  w.row('d'); assert.deepEqual(await w.seal('2027-01-06'), { state: 'already today', putBack: ['2027-01-06'] }); // the file that was there goes on record
   assert.equal(w.files.size, 2);
   await w.seal('2027-01-07');
   const v = await w.verify('2027-01-07T22:00:00.000Z');
-  assert.deepEqual({ ...v, newest: 0 }, { newest: 0, manifests: 3, rows: 4, waiting: 0, faults: [] });
+  assert.deepEqual({ ...v, newest: 0, seals: 0 }, { newest: 0, seals: 0, manifests: 3, rows: 4, waiting: 0, faults: [] });
 });
 
 test('rows that come while a manifest is made are for the next one', async () => {
@@ -138,7 +138,7 @@ test('nothing is built on what does not fit', async () => {
 
 test('a record that was only taken out is put back, and the chain goes on', async () => {
   const w = await three(); w.force("DELETE FROM journal_manifests WHERE london_date >= '2027-01-05'"); w.row('d1');
-  assert.deepEqual(await w.seal('2027-01-07'), { state: 'sealed', rows: 1 });
+  assert.deepEqual(await w.seal('2027-01-07'), { state: 'sealed', rows: 1, putBack: ['2027-01-05', '2027-01-06'] });
   assert.deepEqual([(await w.verify('2027-01-07T22:00:00.000Z')).manifests, (await w.verify('2027-01-07T22:00:00.000Z')).faults], [4, []]);
 });
 

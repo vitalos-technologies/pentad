@@ -23,8 +23,10 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
 3. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
 4. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
    out and why. Without a universe the evening run stops and says so.
-5. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
-6. Then the same change for `production`.
+5. On the phone, open preview, turn "Proposal alerts" on, and see that the evening's first
+   notification arrives and opens the right screen. It cannot be tried before: on sample data none is asked for and none is sent.
+6. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
+7. Then the same change for `production`.
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 
@@ -45,7 +47,8 @@ When a deploy went through and the app is wrong. This puts the code back and the
 such as the names of the models. The database keeps its data and its newer shape, which the code before it can still
 use (OPS-012). If orders are at risk, stop everything first.
 That holds only while each migration leaves room for the code before it. From the first deploy on, `make schema-check` refuses
-one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it.
+one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it. The migrations of the first deploy are spared by
+name in `scripts/migration_rules.mjs`. After that deploy the list never grows.
 
 **First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
 pull request while the Owner does step 1; until it is merged, nobody merges anything else.
@@ -73,15 +76,16 @@ every night at 03:20 UTC and tells you when something is wrong; `/api/health` sh
 reads it there (`scripts/gate_journal.mjs`). If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
 the Cloudflare account: restore a copy from before that day beside the live one, and compare that table.
 
-It prints the newest seal: its day and the first twelve characters of its hash. The evening's message to the Owner names the seal
-of the evening before in the same way. Compare a message on the phone with what the check knows of that day: if they differ, the
-chain was made again. A message covers everything up to its seal, so the newest evening is covered by the next one's message.
+It prints the last ten seals: each one's day and the first twelve characters of its hash. The evening's message to the Owner names
+the seal of the evening before in the same way. Compare the messages on the phone with the list: where one day differs, the chain was
+made again. The copy that counts is the notification on the phone itself: the list in the app comes from the same database. A
+message covers everything up to its seal, so the newest evening is covered by the next one's message.
 
 What the script cannot see by itself: rows newer than the last manifest, and somebody who changes the database and every later file
 in R2 together. The second is what the messages are for.
 
 "A manifest is in R2 and not on record" means that its record was taken out of the database, or that a run died just before it
-wrote the record. The next evening puts it back when all its rows still fit. If it stays, rows of that evening were changed. After
+wrote the record. The next evening puts it back when all its rows still fit, and the note of its step `journal` says so. If it stays, rows of that evening were changed. After
 an older copy of the database was put back, the manifests made since are in R2 only: when the loss is understood and written down,
 move their files from `journal/` to `journal-before-restore/`, or no evening is sealed any more.
 

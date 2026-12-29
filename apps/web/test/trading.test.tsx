@@ -721,3 +721,37 @@ test('Agents: buys stopped after a loss day says why and until when, with no but
     document.body.innerHTML = '';
   }
 });
+
+test('Order history: an order with a part filled says how much, stands under Filled, and one being cancelled is pending', async () => {
+  const all = demo.demoOrders('paper'), [nova] = all.orders;
+  open('/orders', { '/api/orders': { ...all, orders: [{ ...nova!, id: 'part', status: 'cancelled', filled_qty: '4', amount_cents: 165_200 }, { ...nova!, id: 'c', symbol: 'KITE', status: 'cancelling' }] } satisfies Orders });
+  await screen.findByText('4 of 9.895 shares · Limit');
+  screen.getByText('Rest cancelled'); screen.getByText('Cancelling');
+  tap('Filled');
+  screen.getByText('Rest cancelled'); expect(screen.queryByText('Cancelling')).toBeNull();
+  tap('Pending');
+  screen.getByText('Cancelling'); expect(screen.queryByText('Rest cancelled')).toBeNull();
+});
+
+test('Order status: a part filled and the rest over is never "not filled", and one being cancelled cannot be cancelled again', async () => {
+  const o = demo.demoOrder('paper', 'demo')!;
+  open('/orders/demo', { '/api/orders/demo': { ...o, can_cancel: false, order: { ...o.order, status: 'expired', filled_qty: '4' }, timeline: [{ step: 'expired', state: 'done', at: '2026-12-29T21:00:00Z', opens_at: null }] } satisfies OrderStatus });
+  await screen.findByText('The rest was not filled today');
+  screen.getByText('4 of 9.895'); screen.getByText('Rest expired');
+  document.body.innerHTML = '';
+  open('/orders/demo', { '/api/orders/demo': { ...o, can_cancel: false, order: { ...o.order, status: 'cancelling' } } satisfies OrderStatus });
+  await screen.findByText(/^You cancelled this order\. .* Until then it can still fill\.$/);
+  expect(screen.queryByRole('button', { name: /Cancel/ })).toBeNull();
+});
+
+test('a proposal that failed at approval still says why when the Owner comes back, on both screens, with its five checks green', async () => {
+  const all = demo.demoProposals('paper'), nova = demo.demoProposal('paper', 'prop_demo_nova')!, reasons = ['Not enough cash for the maximum cost.'];
+  open('/proposals', { '/api/proposals': { ...all, waiting: [{ ...all.waiting[0]!, status: 'failed_recheck', reasons }] } satisfies Proposals });
+  await screen.findByText(reasons[0]!);
+  screen.getByText('Not approved. Nothing was sent.');
+  document.body.innerHTML = '';
+  open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...nova, proposal: { ...nova.proposal, status: 'failed_recheck', reasons } } satisfies ProposalDetail });
+  await screen.findByText(reasons[0]!);
+  screen.getByText('Nothing was sent.');
+  expect(screen.queryByRole('button', { name: /Confirm/ })).toBeNull();
+});

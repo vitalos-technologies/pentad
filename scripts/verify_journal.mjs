@@ -8,14 +8,14 @@ import { FOLDER, verifyJournal } from '../services/worker/src/storage/manifest.t
 import { Stop, TARGETS, client, namesFor, run } from './cloudflare/lib.mjs';
 
 /** What to print, or an error that says where it breaks. No manifest at all is no pass. */
-export function verdict({ manifests, rows, newest, waiting, faults }) {
+export function verdict({ manifests, rows, seals, waiting, faults }) {
   if (faults.length) {
     const by = new Map();
     for (const f of faults) { const where = `${f.date} ${f.table ?? 'manifest'}: ${f.what}`; by.set(where, (by.get(where) ?? 0) + 1); }
     throw new Stop(`the journal does not add up, ${faults.length} times:\n${[...by].map(([where, n]) => `  ${where}${n > 1 ? ` (${n} times)` : ''}`).join('\n')}`);
   }
   if (!manifests) throw new Stop('there is no manifest yet: no evening run has finished');
-  return `the journal adds up: ${manifests} manifests, ${rows} rows, ${waiting} rows wait for the next one. The newest seal: ${newest.date}, ${newest.start}`;
+  return `the journal adds up: ${manifests} manifests, ${rows} rows, ${waiting} rows wait for the next one. The last seals, to compare with the evening's messages on the phone:\n${seals.map(s => `  ${s.date}  ${s.start}`).join('\n')}`;
 }
 
 /** One SELECT at a time: the token it goes with could write as well. */
