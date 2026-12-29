@@ -11,6 +11,7 @@ import { ensureAccount } from '../src/storage/account.ts';
 import { notify } from '../src/storage/notify.ts';
 import { devicesOf, nameOfDevice, subscribe, unheardSince } from '../src/storage/push.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
+import phase8 from '../../../gates/phase-8.yaml';
 
 const DB = bindings.DB;
 const bytes = (t: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(t.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
@@ -351,3 +352,37 @@ test('an address that is no push service, or keys that are none, are refused; so
   expect((await change('POST', browser(`${PHONE}3`))).status).toBe(200);
 });
 
+// ---- the drill of the missed run (OPS-030, gates/phase-8.yaml) ----
+const ALLOWED = Number(/"missed_run_alert_minutes": (\d+)/.exec(phase8)?.[1]);
+/** Everything Cloudflare would start in this half hour, minute by minute and through the Worker's own door. The minute the phone rang, or null. */
+async function untilThePhoneRings(from: string, daily: Workflow<{ londonDate: string }>): Promise<{ minute: number | null; sent: [string, string][] }> {
+  await DB.prepare('DELETE FROM signals').run();
+  await device(PHONE, { at: at(-60, from) });
+  const heard = service(), live: Env = { ...env, DATA_SOURCE: 'live', DAILY_RUN: daily };
+  vi.mocked(fetch).mockImplementation(heard.transport);
+  for (let minute = 0; minute <= 60; minute++) {
+    const scheduledTime = Date.parse(at(minute, from)), clock = new Date(scheduledTime);
+    vi.useFakeTimers({ now: scheduledTime, toFake: ['Date'] });
+    const crons = [...(clock.getUTCMinutes() === 15 && [20, 21].includes(clock.getUTCHours()) ? [`15 ${clock.getUTCHours()} * * *`] : []), ...(minute % 5 === 0 ? ['*/5 * * * *'] : []), '* * * * *'];
+    // A cron that fails is Cloudflare's to write down, and stops no other.
+    for (const cron of crons) await worker.scheduled({ cron, scheduledTime, noRetry: () => undefined }, live).catch(() => undefined);
+    if (heard.sent.length) return { minute, sent: heard.sent };
+  }
+  return { minute: null, sent: [] };
+}
+const flow = (create: () => Promise<unknown>): Workflow<{ londonDate: string }> => ({ create, get: async () => { throw new Error('no such run'); } }) as unknown as Workflow<{ londonDate: string }>;
+// Cloudflare takes the order and nothing ever comes of it; and Cloudflare refuses it.
+const NEVER = { 'never starts': async () => ({}), 'is refused': async () => { throw new Error('refused'); } };
+for (const [season, from] of [['winter', '2027-01-05T21:15:00.000Z'], ['summer', '2027-07-05T20:15:00.000Z']] as const) for (const [what, create] of Object.entries(NEVER)) {
+  test(`drill: the evening's run ${what}, in ${season}, and the phone rings in time`, async () => {
+    await DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from, valid_to) SELECT 'drill', 'drill', 'DRIL', 'x', 'us_equity', 'us', 1, '1', '2026-01-01', NULL WHERE NOT EXISTS (SELECT 1 FROM universe_members WHERE id = 'drill')").run();
+    await DB.batch(['notifications', 'push_subscriptions', 'push_deliveries'].map(t => DB.prepare(`DELETE FROM ${t}`)));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(ALLOWED).toBeGreaterThan(0);
+    const { minute, sent } = await untilThePhoneRings(from, flow(create));
+    expect(sent).toEqual([[PHONE, 'Daily run incomplete']]);
+    expect(minute).toBeLessThanOrEqual(ALLOWED);
+    expect(await unheardSince(DB, at(minute!, from))).toBeNull();
+    vi.useRealTimers();
+  });
+}

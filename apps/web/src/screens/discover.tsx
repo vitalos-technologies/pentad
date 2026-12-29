@@ -3,7 +3,7 @@ import type { Discover as Data, DiscoverName, Period } from '@pentad/shared/sche
 import { price, signedPct } from '@pentad/core/format';
 import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
-import { Reason } from '../components/action.tsx';
+import { Reason, onEnter } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { Chips, Credit, Cta, Heading, Logo, Pick, Spark, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
@@ -65,7 +65,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
     <>
       {swap && <p className="notice" role="status"><span>{`Choose the name that takes ${swap}'s place.`}</span><Link className="btn outline" to="/watchlist">Cancel</Link></p>}
       <div className="field">
-        <Icon name="search" size={22} /><input type="search" value={q} onChange={e => search(e.target.value)} placeholder="Search names or tickers" aria-label="Search names or tickers" autoComplete="off" />
+        <Icon name="search" size={22} /><input type="search" value={q} onChange={e => search(e.target.value)} onKeyDown={onEnter()} enterKeyHint="search" placeholder="Search names or tickers" aria-label="Search names or tickers" autoComplete="off" />
         <button type="button" aria-expanded={more} aria-label="Sort and filter" onClick={() => showMore(!more)}><Icon name="settings-2" size={22} /></button>
       </div>
       {more && (
