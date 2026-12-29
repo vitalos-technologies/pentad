@@ -2,7 +2,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
-import type { ChartRange, Portfolio } from '@pentad/shared/schemas';
+import type { ChartRange, Portfolio, Position } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
@@ -62,6 +62,20 @@ test('Portfolio: nothing held, and a loss since the start', async () => {
   expect(screen.getByText('\u22121.50% since start').className).toContain('neg');
 });
 
+test('Portfolio: before Alpaca is connected nothing is shown as zero or as "nothing held"', async () => {
+  show('/portfolio', { ...demo.demoPortfolio('paper'), valued_at: null, value_cents: null, since_start_bps: null, invested_cents: null, cash_cents: null, mix: [], holdings: [] } satisfies Portfolio);
+  await screen.findByText('Your value shows here once Alpaca is connected and has answered.');
+  expect(document.body.textContent).not.toMatch(/\$|Nothing held|All cash|Return/);
+  expect(to('Order history')).toBe('/orders');
+});
+
+test('Portfolio: figures that are not known are said to be, and stored ones carry their time', async () => {
+  const p = demo.demoPortfolio('paper'), [first, ...rest] = p.holdings;
+  show('/portfolio', { ...p, valued_at: '2026-12-28T21:00:00Z', value_cents: null, since_start_bps: null, invested_cents: null, mix: [], holdings: [...rest, { ...first!, value_cents: null, return_bps: null }] } satisfies Portfolio);
+  await screen.findByText(/^The last figures stored: .*21:00 UK\.$/);
+  for (const words of ['Return not known yet', 'Not known while a holding has no price.', 'No price', 'Not known', '$84,442.20']) expect(screen.getByText(words)).toBeTruthy();
+});
+
 test('Portfolio: beyond six holdings the rest are Other', async () => {
   show('/portfolio', { ...demo.demoPortfolio('paper'), mix: ['A', 'B', 'C', 'D', 'E', 'F', null].map((symbol, k) => ({ symbol, pct: k ? 10 : 40 })) } satisfies Portfolio);
   await screen.findByText('Other');
@@ -86,6 +100,14 @@ test('Position: details, actions and the manager\'s view', async () => {
 test('Position: a stop that is not resting is said in coral, not left out', async () => {
   show('/portfolio/MERI', { ...demo.demoPosition('paper', 'MERI', 'All')!, stop_loss: null });
   expect((await screen.findByText('Not working')).className).toBe('c-coral');
+});
+
+test('Position: without its cost there is no return and no line, and the rest stays', async () => {
+  const p = demo.demoPosition('paper', 'MERI', 'All')!;
+  show('/portfolio/MERI', { ...p, return_cents: null, return_bps: null, avg_cost: null, last_price: null, weight_bps: null, series: { range: 'All', prices: [] } } satisfies Position);
+  await screen.findByText('Return not known');
+  expect(['Average cost', 'Last price', 'Portfolio weight', 'Stop-loss'].map(row)).toEqual(['Not known', 'Not known', 'Not known', '$170.20']);
+  expect(screen.getByText('No line: what it cost is not known.')).toBeTruthy();
 });
 
 test('Position: a range asks for its own line; if that fails only the chart says so', async () => {

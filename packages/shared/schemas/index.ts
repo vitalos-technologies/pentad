@@ -52,10 +52,12 @@ export type Menu = z.infer<typeof Menu>;
 
 export const Portfolio = z.strictObject({
   ...envelope,
-  value_cents: cents, since_start_bps: bps, invested_cents: cents, cash_cents: cents,
-  /** Whole percentages of the invested money, largest first, summing to 100. `symbol` is null for the rest, grouped. */
+  /** When the broker gave these figures, or the time of the last stored ones when it does not answer. Null: nothing is known. */
+  valued_at: time.nullable(),
+  value_cents: cents.nullable(), since_start_bps: bps.nullable(), invested_cents: cents.nullable(), cash_cents: cents.nullable(),
+  /** Whole percentages of the invested money, largest first, summing to 100. `symbol` is null for the rest, grouped. Empty while a value is not known. */
   mix: z.array(z.strictObject({ symbol: z.string().nullable(), pct: z.int().min(0).max(100) })).max(7),
-  holdings: z.array(z.strictObject({ ...named, value_cents: cents, return_bps: bps })),
+  holdings: z.array(z.strictObject({ ...named, value_cents: cents.nullable(), return_bps: bps.nullable() })),
 });
 export type Portfolio = z.infer<typeof Portfolio>;
 
@@ -63,8 +65,11 @@ export const Position = z.strictObject({
   ...envelope,
   ...named,
   name: z.string(), unit: z.enum(['shares', 'units']), qty: decimal,
-  value_cents: cents, return_cents: cents, return_bps: bps,
-  avg_cost: decimal, last_price: decimal, weight_bps: bps,
+  valued_at: time,
+  value_cents: cents.nullable(),
+  /** What it cost, and the return on that: null when the fills do not add up to what is held, as after a split. */
+  return_cents: cents.nullable(), return_bps: bps.nullable(), avg_cost: decimal.nullable(),
+  last_price: decimal.nullable(), weight_bps: bps.nullable(),
   /** The stop-loss resting at the broker, or null when none is working (RSK-030). */
   stop_loss: decimal.nullable(),
   manager: z.strictObject({ call: Call, view: z.string() }).nullable(),

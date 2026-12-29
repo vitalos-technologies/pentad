@@ -1,8 +1,8 @@
 // What the app's buttons answer while the sample data is served. Nothing is stored and nothing reaches a broker. With any
 // other DATA_SOURCE each one refuses, until the Broker seat's own route takes its place (docs/47-api.md section 3).
 import { Hono, type Context } from 'hono';
-import { demoApprove, demoCancel, demoConfirm, demoProposal, demoMark, demoPush, demoReadAll, demoSaveAlert, demoSaveWatchlist, demoSkip, demoSwitch, type Mode } from '@pentad/shared/demo';
-import { AlertChange, ConfirmSent, SwitchChange, WatchlistChange } from '@pentad/shared/schemas';
+import { demoApprove, demoCancel, demoConfirm, demoProposal, demoMark, demoPush, demoReadAll, demoSaveAlert, demoSkip, demoSwitch, type Mode } from '@pentad/shared/demo';
+import { AlertChange, ConfirmSent, SwitchChange } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { fail } from '../respond.ts';
 
@@ -37,14 +37,6 @@ export const demoChanges = new Hono<{ Bindings: Env }>()
     const body = SwitchChange.safeParse(await sentBody(c));
     if (!body.success) return misunderstood(c);
     return notBuilt(c) ?? c.json(demoSwitch(c.env.TRADING_MODE, body.data.state === 'on'));
-  })
-  .put('/watchlist', async c => {
-    const body = WatchlistChange.safeParse(await sentBody(c));
-    if (!body.success) return misunderstood(c);
-    const refused = notBuilt(c);
-    if (refused) return refused;
-    const saved = demoSaveWatchlist(c.env.TRADING_MODE, body.data.symbols);
-    return saved ? c.json(saved) : fail(c, 422, 'bad_watchlist', 'The watchlist takes names Pentad covers, one to a slot. Nothing was changed.');
   })
   .post('/alerts', async c => {
     const body = AlertChange.safeParse(await sentBody(c));

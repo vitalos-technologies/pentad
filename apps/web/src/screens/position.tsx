@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ChartRange, Position as Data } from '@pentad/shared/schemas';
-import { price, signedMoney, signedPct, weightPct } from '@pentad/core/format';
+import { price, signedMoney, signedPct, ukWhen, weightPct } from '@pentad/core/format';
 import { useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon } from '../components/icon.tsx';
@@ -13,11 +13,14 @@ import { assetPath } from '../routes.ts';
 const HEIGHT = 96;
 const address = (symbol: string, range: ChartRange): string => `/api/positions/${encodeURIComponent(symbol)}?range=${range}`;
 
+const known = (decimal: string | null): string => (decimal === null ? 'not known' : price(decimal));
+
 const Line = ({ data }: { data: Data }) => {
-  const { range, prices } = data.series;
+  const { range, prices } = data.series, cost = data.avg_cost;
+  if (prices.length < 2) return <p className="plain">{data.avg_cost === null ? 'No line: what it cost is not known.' : 'No line yet: it starts with the second close.'}</p>;
   return (
-    <AreaChart values={prices.map(Number)} compare={prices.map(() => Number(data.avg_cost))} height={HEIGHT} fill={0.74}
-      label={`${data.name}, ${range === 'All' ? 'since it was bought' : range}: last price ${price(data.last_price)}, average cost ${price(data.avg_cost)}.`} />
+    <AreaChart values={prices.map(Number)} compare={prices.map(() => (cost === null ? null : Number(cost)))} height={HEIGHT} fill={0.74}
+      label={`${data.name}, ${range === 'All' ? 'since it was bought' : range}: last price ${known(data.last_price)}, average cost ${known(cost)}.`} />
   );
 };
 /** Another range is another answer. If it does not come, only the chart says so. */
@@ -30,7 +33,8 @@ const OtherRange = ({ symbol, range }: { symbol: string; range: ChartRange }) =>
 const Ready = ({ data }: { data: Data }) => {
   const [range, show] = useState<ChartRange>('All');
   const amount = useAmount();
-  const { symbol, manager } = data;
+  const { symbol, manager, value_cents: value, return_cents: gain, return_bps: gainBps } = data;
+  const row = (label: string, decimal: string | null): [string, string, string?] => (decimal === null ? [label, 'Not known', 'muted'] : [label, price(decimal)]);
   return (
     <>
       <div className="ident">
@@ -38,13 +42,14 @@ const Ready = ({ data }: { data: Data }) => {
         <div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{`${symbol} · ${data.qty} ${data.unit}`}</div></div>
         {manager && <CallPill call={manager.call} />}
       </div>
-      <div className="hero small">{amount(data.value_cents)}</div>
-      <div className="since"><b className={tone(data.return_cents)}>{`${amount(data.return_cents, signedMoney)}\u00a0 (${signedPct(BigInt(data.return_bps), 2)})`}</b><span className="muted">All time</span></div>
+      <div className="hero small">{value === null ? '—' : amount(value)}</div>
+      <div className="since">{gain === null || gainBps === null ? <b className="muted">Return not known</b> : <><b className={tone(gain)}>{`${amount(gain, signedMoney)}\u00a0 (${signedPct(BigInt(gainBps), 2)})`}</b><span className="muted">All time</span></>}</div>
+      {data.valued_at !== data.as_of && <p className="plain">{`The last figures stored: ${ukWhen(data.valued_at, data.as_of)} UK.`}</p>}
       <div className="chart tight">{range === 'All' ? <Line data={data} /> : <OtherRange key={range} symbol={symbol} range={range} />}</div>
       <RangeTabs ranges={RANGES} value={range} onChange={show} />
       <Heading>Position details</Heading>
       <KeyValues rows={[
-        ['Average cost', price(data.avg_cost)], ['Last price', price(data.last_price)], ['Portfolio weight', weightPct(BigInt(data.weight_bps), 10_000n)],
+        row('Average cost', data.avg_cost), row('Last price', data.last_price), data.weight_bps === null ? ['Portfolio weight', 'Not known', 'muted'] : ['Portfolio weight', weightPct(BigInt(data.weight_bps), 10_000n)],
         data.stop_loss === null ? ['Stop-loss', 'Not working', 'c-coral'] : ['Stop-loss', price(data.stop_loss)],
       ]} />
       {manager && <Link className="card cta slim" to="/runs/latest"><Tile icon="briefcase-business" size={38} /><div className="cta-text"><div className="cta-title sm">Manager view</div><div className="cta-sub">{manager.view}</div></div><Chevron /></Link>}

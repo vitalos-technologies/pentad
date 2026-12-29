@@ -10,7 +10,7 @@
 .candles { width: calc(100% - 6px); height: auto; margin-left: 6px; } .candles.drawing { cursor: crosshair; touch-action: none; }
 .chartlegend { min-height: 21px; padding: 5px 14px 0; gap: 40px; font-size: 11.5px; }
 .chartcard .ranges { margin-top: 7px; padding: 0 26px; color: var(--text); } .chartcard .ranges button[aria-pressed='true'] { min-width: 47px; border-radius: var(--r-tag); }
-.chartcard > .notice { padding: 0 14px 12px; }
+.chartcard > .notice, .chartcard > .plain { padding: 0 14px 12px; }
 .chartcard.full { position: fixed; inset: 0; z-index: 2; margin: 0 auto; max-width: 430px; padding-top: env(safe-area-inset-top); border: 0; background: var(--bg); }
 .full-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; font-size: 17px; }
 .trend { margin-top: 10px; padding: 6px 12px 2px 14px; background: var(--surface-2); } .trend .kv-row { min-height: 25px; }

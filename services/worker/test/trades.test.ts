@@ -9,7 +9,8 @@ import type { App } from '../src/env.ts';
 import { agents } from '../src/routes/agents.ts';
 import { exportOrders, order, orders } from '../src/routes/orders.ts';
 import { proposal, proposals } from '../src/routes/proposals.ts';
-import { bench, db, pid, type Bench, type Proposed } from './broker/bench.ts';
+import { all, bench, db, pid, type Bench, type Proposed } from './broker/bench.ts';
+import { d } from './broker/market.ts';
 import { makeEnv } from './helpers.ts';
 
 beforeEach(async () => { vi.restoreAllMocks(); await db.prepare('DELETE FROM accounts').run(); });
@@ -55,7 +56,7 @@ test('the first day: no account, no broker, nothing to review and no orders', as
   expect(await r.list()).toMatchObject({ sample: false, mode: 'paper', switch_on: false, waiting: [], blocked: [] });
   expect(await r.history()).toMatchObject({ sample: false, switch_on: false, questions: [], orders: [] });
   for (const path of ['/proposals/x', '/orders/x']) expect((await r.get(path)).status).toBe(404);
-  expect(await (await r.get('/orders/export.csv')).text()).toBe('date_utc,order_id,symbol,side,type,quantity,unit,status,amount_usd\r\n');
+  expect(await (await r.get('/orders/export.csv')).text()).toBe('date_utc,order_id,symbol,side,type,quantity,filled_quantity,unit,status,amount_usd\r\n');
 });
 
 test('Proposals: the strongest first, each with its figures, its three reasons and its latest checks', async () => {
@@ -70,7 +71,7 @@ test('Proposals: the strongest first, each with its figures, its three reasons a
   expect(got.waiting[0]).toEqual({
     id: nova.id, symbol: 'NOVA', sub: 'NOVA', name: 'NOVA', logo: null, side: 'buy', status: 'awaiting_approval', created_at: '2026-12-29T21:42:00Z', unit: 'shares', qty: '9.895', weight_bps: 400, notional_cents: null,
     order_type: 'limit', limit_price: '414', time_in_force: 'day', stop_loss: '379.6', stop_below_bps: 800, max_cost_cents: 409_653,
-    why: { fundamentals: 'Revenue up 31%, guidance raised', sentiment: 'No data', technicals: '12% above the 200-day average, which is not rising.' }, checks: CHECKS,
+    why: { fundamentals: 'Revenue up 31%, guidance raised', sentiment: 'No data', technicals: '12% above the 200-day average, which is not rising.' }, checks: CHECKS, reasons: [],
   });
   expect(got.waiting[1]).toMatchObject({ unit: 'units', time_in_force: 'gtc', sub: 'COIN/USD · Crypto', why: { fundamentals: null, sentiment: null, technicals: null } });
   expect(got.blocked).toMatchObject([{ id: blocked.id, status: 'blocked', checks: TOO_LARGE }]);
@@ -123,7 +124,7 @@ test('an order the broker never got can be sent again from both screens, until i
 test('an order from queued to filled: its cash, its timeline, its stop, and its line in the history', async () => {
   const b = await start(), r = reads(b), { order: id } = await send(b);
   expect(await r.order(id)).toMatchObject({
-    order: { id, symbol: 'NOVA', side: 'buy', order_type: 'limit', unit: 'shares', qty: '9.895', status: 'queued', amount_cents: 409_653, held: false, outside: false }, filled_qty: '0', limit_price: '414', stop_price: null,
+    order: { id, symbol: 'NOVA', side: 'buy', order_type: 'limit', unit: 'shares', qty: '9.895', filled_qty: '0', status: 'queued', amount_cents: 409_653, held: false, outside: false }, limit_price: '414', stop_price: null,
     cash_reserved_cents: 409_653, stop_resting: null, can_cancel: true, unsent_proposal: null, reason: null,
     timeline: [{ step: 'checks_passed' }, { step: 'approved' }, { step: 'waiting_open', opens_at: '2026-12-30T14:30:00Z' }, { step: 'awaiting_fill', state: 'todo' }],
   });
@@ -131,11 +132,11 @@ test('an order from queued to filled: its cash, its timeline, its stop, and its 
   b.clock.now = '2026-12-30T14:31:00Z';
   for (let i = 0; i < 3; i++) await tick(b.desk, b.account);
   const filled = await r.order(id);
-  expect(filled).toMatchObject({ order: { status: 'filled', amount_cents: 408_664, held: true }, filled_qty: '9.895', cash_reserved_cents: 0, stop_resting: '380', can_cancel: false }); // 8% below what it was bought at, not below the proposal's price
+  expect(filled).toMatchObject({ order: { status: 'filled', amount_cents: 408_664, held: true, filled_qty: '9.895' }, cash_reserved_cents: 0, stop_resting: '380', can_cancel: false }); // 8% below what it was bought at, not below the proposal's price
   expect(filled.timeline.at(-1)).toMatchObject({ step: 'filled', state: 'done' });
   const { orders: list } = await r.history(); // its stop rests, so it is not in the list
   expect(list).toEqual([filled.order]);
-  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n')[1]).toBe(`${filled.order.created_at},${id},NOVA,buy,limit,9.895,shares,filled,4086.64`);
+  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n')[1]).toBe(`${filled.order.created_at},${id},NOVA,buy,limit,9.895,9.895,shares,filled,4086.64`);
 
   b.clock.now = '2026-12-30T16:01:00Z'; // the price has fallen through the stop
   for (let i = 0; i < 3; i++) await tick(b.desk, b.account);
@@ -175,4 +176,56 @@ test('Agents: an open order that nobody has looked at for ten minutes is not "Co
     await cancel(b.desk, id);
     expect(await connected()).toBe(true);
   } finally { vi.useRealTimers(); }
+});
+
+test('a buy that filled in part: what was bought is said while it is open and after the rest is cancelled', async () => {
+  const b = await start(), r = reads(b), { id: pid_, order: id } = await send(b);
+  b.broker.fillAtMost(`pentad-${pid_}-entry`, d('4'));
+  b.clock.now = '2026-12-30T14:31:00Z';
+  b.broker.misbehave('cancelOrder', 'lost_request'); // the round cancels the rest by itself, and this once Alpaca does not hear it
+  await tick(b.desk, b.account);
+  const moved = 165_200; // 4 at 413
+  expect((await r.history()).orders).toMatchObject([{ status: 'partly_filled', qty: '9.895', filled_qty: '4', amount_cents: moved, held: true }]);
+  await cancel(b.desk, id);
+  for (let i = 0; i < 2; i++) await tick(b.desk, b.account);
+  expect((await r.history()).orders).toMatchObject([{ status: 'cancelled', qty: '9.895', filled_qty: '4', amount_cents: moved, held: true }]);
+  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n')[1]).toMatch(/,NOVA,buy,limit,9\.895,4,shares,cancelled,1652\.00$/);
+});
+
+test('a stop that sold a part before the close says how much', async () => {
+  const b = await start(), r = reads(b), { order: id } = await send(b);
+  b.clock.now = '2026-12-30T14:31:00Z';
+  for (let i = 0; i < 3; i++) await tick(b.desk, b.account);
+  const [stop] = await all<{ client: string }>("SELECT client_order_id AS client FROM orders WHERE parent_order_id = ? AND purpose = 'stop'", id);
+  b.broker.fillAtMost(stop!.client, d('4'));
+  b.clock.now = '2026-12-30T21:01:00Z';
+  await tick(b.desk, b.account);
+  expect((await r.history()).orders.find(o => o.order_type === 'stop')).toMatchObject({ side: 'sell', status: 'expired', qty: '9.895', filled_qty: '4', amount_cents: 151_600 });
+});
+
+test('a cancel the broker did not hear: it is being cancelled, is not offered again, and is not called cancelled', async () => {
+  const b = await start(), r = reads(b), { order: id } = await send(b);
+  b.broker.misbehave('cancelOrder', 'lost_request');
+  await cancel(b.desk, id);
+  expect(await r.order(id)).toMatchObject({ order: { status: 'cancelling' }, can_cancel: false });
+  expect((await r.history()).orders).toMatchObject([{ status: 'cancelling' }]);
+  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n')[1]).toMatch(/,9\.895,0,shares,cancelling,$/); // nothing was spent
+  await tick(b.desk, b.account);
+  expect(await r.order(id)).toMatchObject({ order: { status: 'cancelled', amount_cents: null }, can_cancel: false });
+});
+
+test('a proposal that failed at approval keeps its reason, in words, until it passes or is over', async () => {
+  const b = await start(), r = reads(b), { id } = await propose(b);
+  b.desk.prices = { latest: () => Promise.reject(new Error('no answer')) };
+  await approve(b.desk, id);
+  const [failed] = (await r.list()).waiting;
+  expect(failed).toMatchObject({ id, status: 'failed_recheck' });
+  expect(failed!.reasons).toContain('No fresh price.');
+  expect((await r.one(id)).proposal.reasons).toEqual(failed!.reasons);
+  await skip(b.desk, id);
+  expect((await r.one(id)).proposal).toMatchObject({ status: 'skipped', reasons: [] });
+
+  const { id: other } = await propose(b, { symbol: 'WHOL', qty: '10', limit: '10', stop: '9.2', reference: '10' });
+  await approve({ ...b.desk, splits: { of: () => Promise.resolve(null) } }, other); // none of the five checks asks about splits
+  expect((await r.one(other)).proposal.reasons.length).toBeGreaterThan(0);
 });

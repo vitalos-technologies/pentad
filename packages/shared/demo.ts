@@ -40,7 +40,7 @@ export const demoMenu = (mode: Mode): Menu => ({
 
 /** Screen 03. */
 export const demoPortfolio = (mode: Mode): Portfolio => ({
-  ...envelope(mode),
+  ...envelope(mode), valued_at: envelope(mode).as_of,
   value_cents: cents(demo.portfolio.value), since_start_bps: bps(demo.portfolio.since_start_pct),
   invested_cents: cents(demo.portfolio.invested), cash_cents: cents(demo.portfolio.cash),
   mix: demo.portfolio.holdings.map(h => ({ symbol: h.symbol, pct: h.mix_pct })),
@@ -60,7 +60,7 @@ export function demoPosition(mode: Mode, symbol: string, range: ChartRange): Pos
   const line = charts.position_MERI, from = Number(line[0]), to = Number(line.at(-1));
   const prices = line.map(p => (h.avg_cost + ((Number(p) - from) / (to - from)) * (h.last - h.avg_cost)).toFixed(2));
   return {
-    ...envelope(mode), ...named(symbol),
+    ...envelope(mode), ...named(symbol), valued_at: envelope(mode).as_of,
     name, unit: unit as 'shares', qty: String(h.qty),
     value_cents: cents(h.value), return_cents: cents(h.return_abs), return_bps: bps(h.return_pct),
     avg_cost: h.avg_cost.toFixed(2), last_price: h.last.toFixed(2), weight_bps: bps(h.weight_pct), stop_loss: h.stop_loss.toFixed(2),
