@@ -58,7 +58,7 @@ which only the Owner's Cloudflare account can open.
 
 ## 2. Backups and recovery
 
-- **OPS-010** · P8 · D1 is exported to R2 daily; the Phase 8 gate restores the latest export into a scratch database and verifies row counts and the journal chain.
+- **OPS-010** · P8 · D1 is exported to R2 daily; the Worker checks the newest export once a week; CI builds an export of every table up again at each change; and before the Phase 8 gate a person builds the real file up once, with its row counts and the journal chain (`docs/reports/restore-drill.md`, part A). The gate asks for the weekly check and for that line.
   On Sundays, and every night after a fault until it holds again, the night's export job also looks at the file it has just made: whether it is whole, holds as many rows of each table as it
   says, and has the last ten evenings' journal rows as their manifests name them. `/api/health` shows the result (`export_check`), and
   the Owner is told of a fault. That look builds no database, so it does not stand in for the restore of the gate: `docs/80-runbook.md`.

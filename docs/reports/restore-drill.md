@@ -70,8 +70,9 @@ and must be gone. Only the right database shows both.
 - **The comparison with the broker** (OPS-011, "reconcile"): preview's broker is pretend. It can be tried only once Alpaca's paper account is
   connected, and then it is a drill of its own.
 - **D1's own Time Travel.** It writes over the live database, so it isn't practised.
-- **`gate:drill-restore`.** It stays "not built": it waits for the weekly check of the newest export inside the Worker. This drill shows by
-  hand, once, what that check will show every week.
+- **That the next export is good as well.** The Worker checks the newest one every week, and CI builds an export of every table up again
+  at each change. `gate:drill-restore` asks for the weekly check and for the line that part A leaves in `PROGRESS.md`:
+  `evidence: phase-8-restore-by-hand <yyyy-mm-dd> <commit or link>`.
 
 ## The Owner's decision
 
@@ -83,3 +84,7 @@ On the build's own machine, in Cloudflare's test runtime, with preview's setting
 accepted; Today, Watchlist, Agents, Orders and the passkeys answer from the database; mark one is saved and survives the sample rows that
 each deploy writes again; and an export made after it, built up again, holds the swapped names and stops all trading. The two changes of B1
 and B6 pass the script tests. Nothing was done at Cloudflare.
+
+**Looked up, so that nobody has to again (29 Dec 2026).** The Worker could rebuild the file by itself in a Durable Object, a private SQLite of up to
+10 GB that takes our whole schema, but no rollback can cross the deploy that brings one in, and Cloudflare can bring its content back for 30
+days. Statements of 100 KB and 30 seconds of computing time are the limits there and in D1, and 400,000 rows took 4 seconds here.
