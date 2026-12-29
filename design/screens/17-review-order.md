@@ -77,7 +77,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-Market state reads Market open or Market closed from Alpaca's clock. Coins show "Market order" and no queue note.
+Market state reads Market open or Market closed from Alpaca's clock. A coin buy shows "Limit order" (ADR-015), a coin sale "Market order", and neither has a queue note.
 
 ## Acceptance
 
