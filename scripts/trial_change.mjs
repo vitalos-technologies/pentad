@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Once the paper trial has begun: a pull request that changes what the trial measures carries the label `trial-change` (OPS-021).
 //   node scripts/trial_change.mjs        in CI, on the merge of a pull request into its base (.github/workflows/ci.yml, the job `lint`)
-// What counts is the product's own list, `settingsOf` in services/worker/src/run/trial-settings.ts, taken once at the base and once here.
+// What counts is the product's own list, `settingsOf` in services/worker/src/run/trial-settings.ts, and what ADR-009 freezes beside it: the
+// protocol, the conditions it sets and the code that measures them. Both are taken once at the base and once here.
 // The label says that the Owner was asked. No script can say that they agreed.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,7 +12,18 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), FILE = 'config/trial.json';
 export const LABEL = 'trial-change';
-const WORDS = { config: 'a rule or limit in config/trading.json', rules: 'a rule in code (RULES)', prompt: 'the prompts', research_model: 'the research model', manager_model: "the manager's model", started: `the start in ${FILE}` };
+/** Frozen from the start on (ADR-009, docs/55-evaluation-protocol.md). In a settings file only the figures count, not what is said about them. */
+const FROZEN = {
+  'docs/55-evaluation-protocol.md': 'the evaluation protocol', 'gates/phase-9.yaml': 'the go-live conditions in gates/phase-9.yaml', 'config/go-live.json': 'the go-live conditions in config/go-live.json',
+  'config/providers.json': 'which data sources are asked, or how often (config/providers.json)',
+  'packages/core/src/golive.ts': 'how the go-live conditions are judged (golive.ts)', 'services/worker/src/pipeline/weekly.ts': 'how the go-live conditions are measured (weekly.ts)',
+};
+/** What of a file counts: a settings file without its remarks, any other as it stands. */
+export function whatCounts(file, text) {
+  if (!/\.(json|yaml)$/.test(file)) return text;
+  return JSON.stringify(JSON.parse(text.replace(/^\s*#.*$/gm, '')), (k, v) => (k.startsWith('_') ? undefined : v));
+}
+const WORDS = { config: 'a rule or limit in config/trading.json', rules: 'a rule in code (RULES)', prompt: 'the prompts', research_model: 'the research model', manager_model: "the manager's model", started: `the start in ${FILE}`, ...FROZEN };
 
 /** The day in the file, or null. Anything else is an error: a slip in it must not switch the check off. */
 export function startOf(text) {
@@ -23,7 +35,8 @@ export function startOf(text) {
 export async function settingsAt(dir) {
   const { settingsOf } = await import(pathToFileURL(path.join(dir, 'services/worker/src/run/trial-settings.ts')));
   const wrangler = JSON.parse(fs.readFileSync(path.join(dir, 'services/worker/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
-  return { ...await settingsOf(wrangler.env.production.vars), started: startOf(fs.readFileSync(path.join(dir, FILE), 'utf8')) };
+  const frozen = Object.keys(FROZEN).map(f => { const at = path.join(dir, f); return [f, fs.existsSync(at) ? whatCounts(f, fs.readFileSync(at, 'utf8')) : null]; });
+  return { ...await settingsOf(wrangler.env.production.vars), ...Object.fromEntries(frozen), started: startOf(fs.readFileSync(path.join(dir, FILE), 'utf8')) };
 }
 /** What differs, in words. A part that only one of the two has differs too. */
 export const changesBetween = (before, now) => [...new Set([...Object.keys(before), ...Object.keys(now)])].filter(k => before[k] !== now[k]).map(k => WORDS[k] ?? k);
