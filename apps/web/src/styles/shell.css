@@ -7,9 +7,14 @@
 .hdr.sub { height: 46px; padding: 0 11px 0 13px; justify-content: space-between; font-size: inherit; color: inherit; overflow: visible; }
 .brand { display: flex; align-items: center; gap: 7px; margin-right: auto; color: var(--lime); }
 .wordmark { color: var(--text); font-size: 27px; font-weight: 800; letter-spacing: -0.4px; line-height: 1; }
-.paper { display: inline-flex; align-items: center; gap: 8px; height: 29px; padding: 0 12px; border: 1px solid var(--pill-paper-border); border-radius: var(--r-pill); background: var(--pill-paper-bg); font-size: 14.5px; font-weight: 600; white-space: nowrap; }
+.paper { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 29px; padding: 0 12px; border: 1px solid var(--pill-paper-border); border-radius: var(--r-pill); background: var(--pill-paper-bg); font-size: 14.5px; font-weight: 600; white-space: nowrap; }
 .paper i { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); }
+.paper.live i { background: var(--coral); } .paper.unknown i { background: var(--text-3); } .paper.waiting { width: 120px; } .paper.waiting i { display: none; }
+/* 44 px to tap around a 29 px pill. */
+.paper::after { content: ''; position: absolute; inset: -8px 0; }
 .back { display: inline-flex; align-items: center; gap: 4px; font-size: 15.5px; font-weight: 700; min-height: 44px; }
+.title { display: flex; justify-content: space-between; align-items: flex-start; }
+.title .sample { margin-top: 8px; }
 .title h1 { font-family: var(--font-display); font-size: 31px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.12; }
 
 .nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-border); }
@@ -17,6 +22,7 @@
 .nav a.on { color: var(--lime-text); font-weight: 700; }
 
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--text-2); font-size: 13.5px; }
-.btn { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 16px; border-radius: var(--r-tile); font-family: var(--font-display); font-size: 15.5px; font-weight: 700; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 42px; padding: 0 16px; border-radius: var(--r-tile); font-family: var(--font-display); font-size: 15.5px; font-weight: 700; white-space: nowrap; }
 .btn.primary { background: var(--lime); color: var(--on-lime); }
 .btn.outline { border: 1px solid var(--text-3); color: var(--text); }
+.btn-row { display: flex; gap: 11px; margin-top: 14px; } .btn-row .btn { flex: 1 1 0; min-width: 0; }

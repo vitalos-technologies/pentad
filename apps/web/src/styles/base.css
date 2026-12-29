@@ -16,9 +16,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 h2 { font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -0.2px; line-height: 1.2; display: flex; align-items: center; gap: 7px; }
 .ic { flex: none; display: block; }
 
-.c-lime { color: var(--lime-text); } .c-mint { color: var(--mint); } .c-coral { color: var(--coral); } .c-amber { color: var(--amber); }
+.c-lime { color: var(--lime-text); } .c-mint { color: var(--mint); } .c-coral { color: var(--coral); } .c-amber { color: var(--amber); } .c-purple { color: var(--purple); } .c-cyan { color: var(--cyan); }
 .muted, .plain { color: var(--text-2); }
 .pos { color: var(--mint); } .neg { color: var(--coral); }
 .sample { color: var(--text-2); font-size: 13px; white-space: nowrap; }
 .sub { color: var(--text-2); font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plain { font-size: 13.5px; margin-top: 12px; }
+.lbl { display: block; color: var(--text-2); font-size: 13px; }
