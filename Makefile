@@ -63,7 +63,8 @@ lint-secrets: ## (now) key-shaped strings in the working tree and in the whole h
 	node scripts/lint_secrets.mjs
 
 test-worker: ## Worker tests in the Workers runtime, then the preview config with no sign-in
-	pnpm --filter @pentad/worker run test
+	cd services/worker && pnpm exec vitest run $(if $(HALF),--shard=$(HALF))
+	$(if $(filter 2/2,$(HALF)),,cd services/worker && node --test test/deployed.node.mjs)
 
 test-web: test-web-unit test-browser ## all of the app's tests
 

@@ -102,8 +102,13 @@ jobs:
       - run: make audit
 
   worker:
-    name: Worker tests
+    # Half of the files on each of two machines; `needs.worker` is green only when both are.
+    name: Worker tests, half ${{ matrix.half }} of 2
     needs: lanes
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'worker')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -115,7 +120,7 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
-      - run: make test-worker
+      - run: make test-worker HALF=${{ matrix.half }}/2
 
   web:
     name: app unit tests
