@@ -12,7 +12,7 @@ import { addDays } from '../run/collect.ts';
 import { BIG_MOVE_BPS } from '../run/history.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import { splitsAsOf } from '../storage/splits.ts';
-import { FRESH_MS, MIN_ORDER_CENTS, covers, needsStop, once, ourPrice, type Desk, type Quote, type Split, type Splits } from './state.ts';
+import { CRUMB_QUOTE_MS, FRESH_MS, MIN_ORDER_CENTS, covers, needsStop, once, ourPrice, type Desk, type Quote, type Split, type Splits } from './state.ts';
 import { ENDED, LOST, SEEN, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
@@ -177,7 +177,9 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   const asset = coin ? await desk.broker.asset(held.symbol).catch(() => null) : null;
   const last = facts.quotes?.get(held.symbol) ?? null;
   if (coin && !sales.some(o => o.purpose === 'stop' && !ENDED.includes(o.status))) {
-    const crumb = !needsStop(held, { quote: last, now: desk.now(), asset, paid: bought.avgFillPrice });
+    const before = last && asset ? null : await lastRead(desk, accountId, held.symbol);
+    const crumb = !needsStop(held, { quote: last ?? before?.quote ?? null, now: desk.now(), asset: asset ?? before, paid: bought.avgFillPrice });
+    if (crumb && last && asset?.minQty) await keepRead(desk, accountId, held.symbol, last, asset.minQty);
     if (await markCrumb(desk, entry.id, sales, crumb) && !crumb) return protect(desk, accountId, held, facts, round); // the journal moved
     if (crumb) return null;
   }
@@ -368,6 +370,19 @@ async function mark(desk: Desk, stop: JournalOrder, note: typeof SEEN | typeof L
   const now = desk.now();
   await writeOrderEvent(desk.db, stop.seen, { id: newId(now), order_id: stop.id, status: stop.status, note, created_at: now });
 }
+
+/**
+ * What a round last read of a coin when it was a crumb, for a round in which a call fails: a short outage makes no holding of
+ * it. Only while that quote's own time is at most an hour back, and only for the question whether it is a crumb.
+ */
+async function lastRead(desk: Desk, accountId: string, symbol: string): Promise<{ quote: Quote; minQty: bigint } | null> {
+  const row = await desk.db.prepare('SELECT price, price_at AS at, min_qty AS least FROM coin_quotes WHERE account_id = ? AND symbol = ?').bind(accountId, symbol).first<{ price: string; at: string; least: string }>();
+  const age = row ? utcMillis(desk.now()) - utcMillis(row.at) : -1;
+  return row && age >= 0 && age <= CRUMB_QUOTE_MS ? { quote: { price: parseDecimal(row.price), at: row.at }, minQty: parseDecimal(row.least) } : null;
+}
+const keepRead = (desk: Desk, accountId: string, symbol: string, quote: Quote, minQty: bigint): Promise<unknown> =>
+  desk.db.prepare('INSERT INTO coin_quotes (account_id, symbol, price, price_at, min_qty) VALUES (?, ?, ?, ?, ?) ON CONFLICT (account_id, symbol) DO UPDATE SET price = excluded.price, price_at = excluded.price_at, min_qty = excluded.min_qty')
+    .bind(accountId, symbol, formatDecimal(quote.price), quote.at, formatDecimal(minQty)).run();
 
 /** Writes down that what is held became a crumb, or a holding again. Only a change is written. True when it was. */
 async function markCrumb(desk: Desk, entryId: string, sales: readonly JournalOrder[], crumb: boolean): Promise<boolean> {

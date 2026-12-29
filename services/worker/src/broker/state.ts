@@ -169,7 +169,7 @@ export const isCrumb = (qty: bigint, theirs: bigint | null, ours: bigint | null,
   && (theirs > ours ? theirs - ours : ours - theirs) * 10_000n <= BigInt(BIG_MOVE_BPS) * (theirs < ours ? theirs : ours);
 
 /** How old our own quote may be when it says that a holding is a crumb. */
-const CRUMB_QUOTE_MS = 60 * 60_000;
+export const CRUMB_QUOTE_MS = 60 * 60_000;
 /** Our own quote, when it may still say what a coin's holding is worth. */
 export function ourPrice(quote: Quote | null, now: string): bigint | null {
   const age = quote ? utcMillis(now) - utcMillis(quote.at) : -1;
