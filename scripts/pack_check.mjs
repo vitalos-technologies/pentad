@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allCode, packageScripts, readGate } from '../gates/repo.mjs';
-import { evidenceIn, thresholdProblems } from '../gates/rules.mjs';
+import { evidenceIn, plainRun, specProblems, thresholdProblems } from '../gates/rules.mjs';
 import { collect, render, keptTicks, badTicks, walk } from './gen_completion.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -39,9 +39,8 @@ for (let p = 0; p <= 10; p++) {
   if (!exists(g)) { fail(`${g} is missing`); continue; }
   try {
     const spec = readGate(path.join(root, g));
-    if (spec.phase !== p) fail(`${g}: phase is ${spec.phase}`);
-    if (!Array.isArray(spec.checks) || spec.checks.length === 0) fail(`${g}: no checks`);
-    for (const c of spec.checks || []) if (!c.name || !(c.run || c.evidence)) fail(`${g}: a check needs a name and a run or an evidence key`);
+    for (const m of specProblems(spec, p)) fail(`${g}: ${m}`);
+    for (const c of spec.checks ?? []) if (c.run !== undefined && !plainRun(c.run)) fail(`${g}: "${c.run}" is not one make target or one package script`);
     for (const m of thresholdProblems(spec, scripts, code)) fail(`${g}: ${m}`);
     keys.push(...spec.checks.map(c => c.evidence).filter(Boolean));
   } catch (e) { fail(`${g}: does not parse (${e.message})`); }

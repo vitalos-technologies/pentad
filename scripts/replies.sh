@@ -4,6 +4,7 @@
 #   scripts/replies.sh <issue number>
 # Anyone can comment here (ADR-013), so a marker counts only when a trusted person's account wrote it: a stranger's
 # copy of it must not hide a reply. Trusted: the logins in INBOX_OWNERS when set, or owners, members and collaborators.
+# Sessions write from the Owner's own account, through a GitHub app: what came through one is never his reply.
 # Any failure to read GitHub is an error, never "no replies".
 set -euo pipefail
 NUM="${1:?usage: replies.sh <issue number>}"
@@ -17,7 +18,7 @@ for ((page = 1; ; page++)); do
 done
 jq --arg m '<!-- pentad-agent -->' --arg owners "${INBOX_OWNERS:-}" '
   def member: .author_association | IN("OWNER", "MEMBER", "COLLABORATOR");
-  def person: .user.type != "Bot" and (if $owners != "" then .user.login as $l | any($owners | split(" ")[]; . == $l) else member end);
+  def person: .user.type != "Bot" and .performed_via_github_app == null and (if $owners != "" then .user.login as $l | any($owners | split(" ")[]; . == $l) else member end);
   def marked: .body | contains($m);
   ([.[] | select(marked and (member or person)) | .created_at] | max // "") as $since
   | [.[] | select(person and (marked | not) and .created_at > $since) | { id, login: .user.login, created_at }]' <<<"$all"

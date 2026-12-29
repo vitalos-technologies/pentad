@@ -34,6 +34,9 @@ for (const [what, comments, code] of [
   ['a reply already dealt with', [asked, comment(2, 'done'), comment(3, `thanks ${MARK}`)], 0],
   ["a stranger's marker does not hide the reply", [asked, comment(2, 'done'), comment(3, `x ${MARK}`, 'NONE')], 10],
   ["a contributor's marker does not either", [asked, comment(2, 'done'), comment(3, `x ${MARK}`, 'CONTRIBUTOR')], 10],
+  ['what a session wrote from the same account, marked or not, is not one', [asked, comment(2, 'go', 'OWNER', { performed_via_github_app: { slug: 'claude' } })], 0],
+  ['the same words by his own hand are', [asked, comment(2, 'go', 'OWNER', { performed_via_github_app: null })], 10],
+  ['a marked comment by a session still closes the reply before it', [asked, comment(2, 'done'), comment(3, `thanks ${MARK}`, 'OWNER', { performed_via_github_app: { slug: 'claude' } })], 0],
   ["a stranger's reply is not one", [asked, comment(2, 'done', 'NONE')], 0],
   ['a reply past the first hundred comments', [asked, ...Array.from({ length: 100 }, (_, k) => comment(1, `noise ${k}`, 'NONE')), comment(9, 'done')], 10],
 ]) test(`inbox: ${what}`, () => {
