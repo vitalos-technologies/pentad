@@ -41,7 +41,7 @@ async function pricesAfter(db: D1Database, run: Run, evenings: ReadonlyMap<strin
 export async function practiceReport(db: D1Database, run: Run): Promise<string> {
   const mine = "run_id IN (SELECT id FROM runs WHERE account_id = ?1 AND kind = 'daily')";
   const [e, p, d, r, m] = await db.batch([
-    db.prepare(`SELECT r.id, r.london_date AS day, r.us_session_date AS session, (SELECT status FROM run_events v WHERE v.run_id = r.id ORDER BY v.rowid DESC LIMIT 1) AS status, (SELECT b.note FROM publications b WHERE b.id = r.id) AS note,
+    db.prepare(`SELECT r.id, r.london_date AS day, r.us_session_date AS session, (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) AS status, (SELECT b.note FROM publications b WHERE b.id = r.id) AS note,
       (SELECT COUNT(*) FROM agent_calls a WHERE a.run_id = r.id AND a.cost_micro_usd > 0) AS calls, (SELECT COALESCE(SUM(a.cost_micro_usd), 0) FROM agent_calls a WHERE a.run_id = r.id) AS cost FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' ORDER BY r.london_date`).bind(run.accountId),
     db.prepare(`SELECT p.id, p.run_id AS run, p.symbol, p.side, p.weight_bps AS weight, p.qty, p.limit_price AS "limit", p.stop_price AS stop, p.reference_price AS price, p.initial_status AS status, c.reason, v.checks_json AS checks,
       ${(['fundamentals', 'sentiment', 'technicals'] as const).map(k => `(SELECT x.label FROM verdicts x WHERE x.run_id = p.run_id AND x.symbol = p.symbol AND x.check_name = '${k}') AS ${k[0]}`).join(', ')}
