@@ -172,7 +172,7 @@ jobs:
     name: the app's files, built where no key is
     needs: [lanes, gate-result]
     # A job after a skipped job is skipped as well, unless it asks for itself, so the result is named here.
-    if: ${{ !cancelled() && needs.gate-result.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' && needs.lanes.outputs.deploy == 'true') }}
+    if: ${{ !cancelled() && needs.gate-result.result == 'success' && github.ref == 'refs/heads/main' && needs.lanes.outputs.deploy == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -208,7 +208,7 @@ jobs:
           HAS_KEYS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
           [ "$HAS_KEYS" != true ] || exit 0
-          # Deploys are expected (.github/deploy-expected) or one was asked for by hand, so this is a failure, not a notice.
+          # Deploys are expected (.github/deploy-expected), so this is a failure, not a notice.
           SAY="Nothing was deployed: CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not in the pentad environment (KICKOFF.md section 1)."
           echo "### Not deployed" >> "$GITHUB_STEP_SUMMARY"; echo "$SAY" >> "$GITHUB_STEP_SUMMARY"
           echo "::error title=Not deployed::$SAY"; exit 1

@@ -16,7 +16,7 @@ The build never blocks on a missing item below: it works against fakes and opens
 | 7 | Make the **one-day token** (below) | `CLOUDFLARE_PROVISION_TOKEN` |
 | 8 | GitHub, Actions, **provision**, Run workflow, tick the box (you agreed to ADR-014), Run. Wait for the green tick; it can be run again safely | creates the databases, buckets, sign-in and both Workers' secrets |
 | 9 | Make the **deploy token** (below). It can only be made now, because it names things step 8 created | `CLOUDFLARE_API_TOKEN` |
-| 10 | Tell the build that 1 to 9 are done | it sets `.github/deploy-expected` to `on`, and the next merge deploys |
+| 10 | Tell the build that 1 to 9 are done and that it may go live, on paper money and behind your sign-in | it sets `.github/deploy-expected` to `on`, and the next merge deploys |
 | 11 | After the first deploy to production: open the app's address on your phone, sign in with the code sent to your email, then Share, Add to Home Screen | your phone |
 
 `CLAUDE_CODE_OAUTH_TOKEN` is the one secret that is **not** in `pentad`: it goes in Settings, Secrets and variables,

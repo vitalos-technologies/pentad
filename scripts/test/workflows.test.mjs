@@ -28,7 +28,7 @@ test('a deploy waits for the result, runs on main only, and preview goes first',
   assert.match(deploy, /needs: \[lanes, gate-result, build\]\n\s+if: \$\{\{ !cancelled\(\) && needs\.build\.result == 'success' \}\}/);
   assert.doesNotMatch(build, /secrets\.|environment:/);
   assert.doesNotMatch(deploy, /run build/);
-  assert.match(build, /if: \$\{\{ !cancelled\(\) && needs\.gate-result\.result == 'success' && github\.ref == 'refs\/heads\/main' && \(github\.event_name == 'workflow_dispatch' \|\| github\.event_name == 'push' && needs\.lanes\.outputs\.deploy == 'true'\) \}\}/);
+  assert.match(build, /if: \$\{\{ !cancelled\(\) && needs\.gate-result\.result == 'success' && github\.ref == 'refs\/heads\/main' && needs\.lanes\.outputs\.deploy == 'true' \}\}/);
   assert.match(deploy, /if: inputs\.deploy != 'preview'\n\s+run: scripts\/cloudflare\/deploy\.sh production/);
   assert.ok(deploy.indexOf('deploy.sh preview') < deploy.indexOf('deploy.sh production'));
 });

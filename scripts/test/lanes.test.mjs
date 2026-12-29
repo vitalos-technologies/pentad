@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { JOBS, changed, deployExpected, jobsFor } from '../lanes.mjs';
 import { redReasons } from '../gate_result.mjs';
 
@@ -60,4 +61,19 @@ test('the result is red when the lanes failed or say nothing useful', () => {
 test('the deploy line says on or off and nothing else', () => {
   assert.deepEqual([deployExpected('on\n'), deployExpected('off\n')], [true, false]);
   for (const bad of ['', 'yes', 'ON', 'on off']) assert.throws(() => deployExpected(bad));
+});
+test('a deploy asked for by hand obeys the line too, and runs every check', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'by-hand-'));
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '../lanes.mjs');
+  fs.mkdirSync(path.join(dir, '.github'));
+  const ask = word => {
+    fs.writeFileSync(path.join(dir, '.github/deploy-expected'), word);
+    const out = path.join(dir, 'out'); fs.writeFileSync(out, '');
+    const { stdout } = spawnSync(process.execPath, [script], { cwd: dir, encoding: 'utf8', env: { ...process.env, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_OUTPUT: out } });
+    return { said: stdout.includes('waiting for the Owner'), out: fs.readFileSync(out, 'utf8') };
+  };
+  try {
+    assert.deepEqual(ask('off'), { said: true, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=false\n` });
+    assert.deepEqual(ask('on'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=true\n` });
+  } finally { fs.rmSync(dir, { recursive: true }); }
 });

@@ -34,8 +34,8 @@ export function jobsFor(files, merged) {
   return JOBS.filter(j => need.has(j));
 }
 
-/** Whether a merge deploys. `off` until the keys are in, so that main is not red every day for a reason everyone knows; a
- *  red that is always there hides a real one. Anything but the two words is an error. */
+/** Whether anything may deploy, after a merge or by hand. `off` until the Owner says yes to the first one, and then a merge
+ *  ends green with a notice: a red that is always there hides a real one. Anything but the two words is an error. */
 export function deployExpected(text) {
   const word = text.trim();
   if (word !== 'on' && word !== 'off') throw new Error('.github/deploy-expected must say on or off');
@@ -68,9 +68,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     try { if (green) files = changed(green, 'HEAD'); } catch { /* that commit is not here: run everything */ }
     if (files) { jobs = jobsFor(files, true); deploy = jobs.length > 1; }
   }
+  if (env.GITHUB_EVENT_NAME === 'workflow_dispatch') deploy = true;
   if (deploy && !deployExpected(fs.readFileSync('.github/deploy-expected', 'utf8'))) {
     deploy = false;
-    console.log('::notice title=Not deployed::Not deployed: no keys yet (.github/deploy-expected says off). The health and access gates still fail.');
+    console.log('::notice title=Not deployed::Not deployed: waiting for the Owner (.github/deploy-expected says off). The health and access gates still fail.');
   }
   console.log(`needed: ${jobs.join(', ')}${deploy ? '; then a deploy' : ''}`);
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `jobs=${JSON.stringify(jobs)}\ndeploy=${deploy}\n`);
