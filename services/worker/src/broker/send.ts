@@ -4,11 +4,11 @@
 import { formatDecimal } from '@pentad/core/decimal';
 import { BrokerError, type BrokerOrder, type OrderRequest } from './broker.ts';
 import type { Checked } from './check.ts';
-import type { Desk } from './state.ts';
+import { isSwitchOn, type Desk } from './state.ts';
 import { ENDED, loadOrders, newId, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 
 declare const cleared: unique symbol;
-export type ClearedOrder = { readonly orderId: string; readonly request: OrderRequest } & { readonly [cleared]: true };
+export type ClearedOrder = { readonly orderId: string; readonly accountId: string; readonly request: OrderRequest } & { readonly [cleared]: true };
 const made = new WeakSet<ClearedOrder>();
 
 export function clearOrder(o: JournalOrder, { ok, inputs: { prechecks: p } }: Checked): ClearedOrder {
@@ -19,7 +19,7 @@ export function clearOrder(o: JournalOrder, { ok, inputs: { prechecks: p } }: Ch
   if (o.purpose === 'entry' && o.side === 'buy' && o.limitPrice !== null) request = { ...base, purpose: 'entry', limitPrice: o.limitPrice };
   else if (o.purpose === 'exit' && o.side === 'sell') request = { ...base, purpose: 'exit' };
   else throw new Error('this journal order is neither an entry nor an exit');
-  const order = Object.freeze({ orderId: o.id, request: Object.freeze(request) }) as ClearedOrder;
+  const order = Object.freeze({ orderId: o.id, accountId: o.accountId, request: Object.freeze(request) }) as ClearedOrder;
   made.add(order);
   return order;
 }
@@ -27,6 +27,8 @@ export function clearOrder(o: JournalOrder, { ok, inputs: { prechecks: p } }: Ch
 /** Sends a cleared order and says what is known of it afterwards. */
 export async function sendOrder(desk: Desk, order: ClearedOrder): Promise<JournalOrderStatus> {
   if (!made.has(order)) throw new Error('this order was not cleared');
+  // Once more, as late as can be. A state that cannot be read counts as on.
+  if (await isSwitchOn(desk.db, order.accountId).catch(() => true)) return note(desk, order.orderId, 'not_sent', 'trading was stopped before it was sent');
   let placed: BrokerOrder;
   try {
     placed = await desk.broker.placeOrder(order.request);

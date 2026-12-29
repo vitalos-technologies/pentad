@@ -1,0 +1,214 @@
+// The fact sheets: what is on them, how it reads, and that nothing from after `as_of` can be (ENG-030, AGT-010, AGT-011).
+import { describe, expect, test } from 'vitest';
+import { parseDecimal } from '@pentad/core/decimal';
+import config from '../../../../config/sec-concepts.json';
+import { analystActions } from '../../src/agents/analyst-actions.ts';
+import { fundamentalsSheet, sentimentSheet, sheetHash, type NameRows, type NewsRow } from '../../src/agents/build.ts';
+import { cleanText } from '../../src/agents/clean.ts';
+import type { FactRow } from '../../src/agents/facts.ts';
+import type { FactSheet } from '../../src/agents/sheet.ts';
+import { validateFundamentals } from '../../src/agents/validate.ts';
+import { amount, givenPercent, perShare, percent, quantity } from '../../src/agents/values.ts';
+import { rules } from './sheets.ts';
+
+const AS_OF = '2026-12-28T21:20:00Z', LAST_RUN = '2026-12-27T21:20:00Z', FETCHED = '2026-12-28T21:16:00Z', LATER = '2026-12-28T21:20:01Z';
+
+const fact = (fact_key: string, value: string, over: Partial<FactRow> = {}): FactRow => ({
+  fact_key, unit: 'USD', value, period_start: '2026-07-01', period_end: '2026-09-30', form: '10-Q', filed_at: '2026-11-04', fetched_at: FETCHED, ...over,
+});
+const yearBefore = { period_start: '2025-07-01', period_end: '2025-09-30', filed_at: '2025-11-05' };
+const news = (headline: string, published_at: string, over: Partial<NewsRow> = {}): NewsRow => ({
+  provider: 'alpaca', provider_id: headline, kind: 'news', headline, summary: 'A summary.', source: 'Benzinga', published_at, headline_key: headline.toLowerCase(), fetched_at: FETCHED, ...over,
+});
+const rows = (over: Partial<NameRows> = {}): NameRows => ({
+  symbol: 'NOVA', name: 'Novaline Systems', asset_class: 'us_equity', news: [], facts: [], filings: [], earnings: [], recs: [], coin: [], ...over,
+});
+const build = (over: Partial<NameRows>): FactSheet => fundamentalsSheet(rows(over), AS_OF, LAST_RUN, config);
+/** Label to value, for the items that are not news. */
+const values = (s: FactSheet): Record<string, string> => Object.fromEntries(s.items.flatMap(i => ('label' in i ? [[i.label, i.value]] : [])));
+
+const u = (text: string): bigint => parseDecimal(text);
+test.each([
+  [amount(u('1240000000')), '$1.24 billion'], [amount(u('-310000000')), '\u2212$310 million'], [amount(u('1240000000'), 'TWD'), '1.24 billion TWD'],
+  [amount(u('999994999')), '$999.99 million'], [amount(u('999999999')), '$1 billion'], [amount(u('999999')), '$999,999'], [amount(u('1900000000000')), '$1.9 trillion'], [amount(0n), '$0'],
+  [perShare(u('2.1')), '$2.10'], [perShare(u('-0.005')), '\u2212$0.01'], [perShare(u('-0.004')), '$0.00'], [perShare(u('1234.5')), '$1,234.50'],
+  [quantity(u('19800000')), '19.8 million'], [quantity(u('850000')), '850,000'],
+  [percent(31n, 100n, true), '+31%'], [percent(-12n, 100n, true), '\u221212%'], [percent(684n, 1000n, false), '68.4%'], [percent(4n, 10000n, true), '0%'],
+  [givenPercent('3.4182'), '+3.4%'], [givenPercent('-7.05'), '\u22127.1%'],
+])('%s', (got, want) => { expect(got).toBe(want); });
+
+test('text is one plain line, and a cut never leaves half a figure', () => {
+  expect(cleanText('<b>Up</b> &amp; &lt;i&gt;away&lt;/i&gt;\u200b\u202e\n now\u0007', 160)).toBe('Up & away now');
+  expect(cleanText('<script>steal()</script>Up <img src=x onerror=alert(1)', 160)).toBe('Up img src=x onerror=alert(1)');
+  expect(cleanText('Up \uff13\uff11%', 160)).toBe('Up 31%');
+  expect(cleanText('\u{e0041}\u{e0042}Up', 160)).toBe('Up');
+  expect(cleanText('Sales reached $1.24 billion', 24)).toBe('Sales reached\u2026');
+  expect(cleanText('Sales reached $1.24\u2026', 160)).toBe('Sales reached\u2026'); // cut before it was stored
+  expect(cleanText('Up\ufe0f \u{e0101}now\u034f\u3164\u2800', 160)).toBe('Up now');
+  expect(cleanText('Up &lt;b&gt;&#8203;now&#x202e;', 160)).toBe('Up now');
+  expect(cleanText('word '.repeat(100), 160).length).toBeLessThanOrEqual(160);
+  expect(cleanText('a'.repeat(160), 160)).toBe('a'.repeat(160));
+  expect(cleanText(null, 160)).toBe('');
+});
+
+describe('company facts', () => {
+  const facts = [
+    fact('revenue', '1240000000'), fact('revenue', '946564885', yearBefore), fact('revenue', '3500000000', { period_start: '2026-01-01' }),
+    fact('gross_profit', '848160000'), fact('cash', '500000000', { period_start: null }), fact('debt', '810000000', { period_start: null }),
+    fact('operating_cash_flow', '900000000', { period_start: '2026-01-01' }), fact('capex', '100000000', { period_start: '2026-01-01' }),
+    fact('eps_diluted', '2.1', { unit: 'USD/shares' }), fact('shares_diluted', '452000000', { unit: 'shares' }),
+  ];
+
+  test('figures and derived figures', () => {
+    expect(values(build({ facts }))).toEqual({
+      'Revenue, latest quarter vs a year earlier': '+31%', 'Gross margin': '68.4%', 'Free cash flow': '$800 million', 'Cash less long-term debt': '\u2212$310 million',
+      Revenue: '$1.24 billion', 'Gross profit': '$848.16 million', 'Cash and equivalents': '$500 million', 'Long-term debt': '$810 million',
+      'Cash from operations': '$900 million', 'Capital spending': '$100 million', 'Earnings per share, diluted': '$2.10', 'Diluted shares': '452 million',
+    });
+  });
+
+  test('each says its period, its filing and the date, and a derived one names both facts', () => {
+    const [yoy, margin] = build({ facts }).items;
+    expect(yoy).toEqual({
+      id: 'F1', kind: 'metric', label: 'Revenue, latest quarter vs a year earlier', value: '+31%',
+      period: 'quarter to 30 September 2026 against quarter to 30 September 2025', source: 'SEC 10-Q, filed 2026-11-04 and 10-Q, filed 2025-11-05', date: '2026-11-04',
+    });
+    expect(margin).toMatchObject({ id: 'F2', period: 'quarter to 30 September 2026', source: 'SEC 10-Q, filed 2026-11-04' });
+    expect(build({ facts }).items.find(i => 'label' in i && i.label === 'Free cash flow')).toMatchObject({ period: '9 months to 30 September 2026' });
+    expect(build({ facts }).items.find(i => 'label' in i && i.label === 'Long-term debt')).toMatchObject({ period: 'at 30 September 2026' });
+  });
+
+  test('a restatement replaces the first figure, once it is known', () => {
+    const restated = fact('revenue', '1200000000', { filed_at: '2026-12-20' });
+    expect(values(build({ facts: [restated, fact('revenue', '1240000000')] })).Revenue).toBe('$1.2 billion');
+    expect(values(build({ facts: [{ ...restated, fetched_at: LATER }, fact('revenue', '1240000000')] })).Revenue).toBe('$1.24 billion');
+  });
+
+  test('facts that do not match are not combined', () => {
+    const derived = (f: FactRow[]): string[] => Object.keys(values(build({ facts: f }))).filter(l => /margin|vs|less|Free/.test(l));
+    expect(derived([fact('revenue', '10'), fact('revenue', '8', { ...yearBefore, unit: 'EUR' })])).toEqual([]);
+    expect(derived([fact('revenue', '10'), fact('revenue', '8', { period_start: '2025-01-01', period_end: '2025-09-30' })])).toEqual([]);
+    expect(derived([fact('revenue', '10'), fact('revenue', '-8', yearBefore)])).toEqual([]);
+    expect(derived([fact('revenue', '10', { period_start: '2026-01-01' }), fact('gross_profit', '5')])).toEqual([]);
+    expect(derived([fact('cash', '10', { period_start: null }), fact('debt', '5', { period_start: null, period_end: '2026-06-30' })])).toEqual([]);
+  });
+
+  test('a yearly filer reads as a year, and a figure more than two years old is left off', () => {
+    const year = { period_start: '2025-01-01', period_end: '2025-12-31', form: '20-F', unit: 'EUR' };
+    const s = build({ facts: [fact('revenue', '110', year), fact('revenue', '100', { ...year, period_start: '2024-01-01', period_end: '2024-12-31' }), fact('debt', '5', { period_start: null, period_end: '2024-12-27' })] });
+    expect(s.items[0]).toMatchObject({ label: 'Revenue, latest period vs a year earlier', value: '+10%', period: 'year to 31 December 2025 against year to 31 December 2024' });
+    expect(values(s).Revenue).toBe('110 EUR');
+    expect(values(s)['Long-term debt']).toBeUndefined();
+  });
+});
+
+test('events, analysts and filings', () => {
+  const s = build({
+    earnings: [
+      { event_date: '2027-01-27', eps_estimate: '2.2', eps_actual: null, fetched_at: '2026-12-26T21:16:00Z' }, { event_date: '2027-01-27', eps_estimate: '2.2', eps_actual: null, fetched_at: FETCHED },
+      { event_date: '2027-01-20', eps_estimate: '2.2', eps_actual: null, fetched_at: '2026-12-20T21:16:00Z' },
+      ...['2026-11-04', '2026-08-05', '2026-05-06', '2026-02-04', '2025-11-05'].map(event_date => ({ event_date, eps_estimate: '2.02', eps_actual: '2.1', fetched_at: FETCHED })),
+    ],
+    recs: [{ period: '2026-11-01', strong_buy: 1, buy: 1, hold: 1, sell: 1, strong_sell: 1, fetched_at: FETCHED }, { period: '2026-12-01', strong_buy: 12, buy: 20, hold: 8, sell: 0, strong_sell: null, fetched_at: FETCHED }],
+    filings: [
+      { form: '8-K', filed_at: '2026-12-28', title: 'Results of <b>operations</b>', accession: 'a', fetched_at: FETCHED },
+      { form: '8-K', filed_at: '2026-12-27', title: 'Seen by the last run', accession: 'b', fetched_at: LAST_RUN },
+    ],
+    news: [news('Firm raises Novaline price target to $90', '2026-12-10T10:00:00Z'), news('Bank lifts Novaline target', '2026-12-09T10:00:00Z'), news('Broker raises Novaline price target', '2026-11-27T10:00:00Z')],
+  });
+  expect(s.items.map(i => ('label' in i ? [i.id, i.label, i.value, i.date] : [i.id]))).toEqual([
+    ['A1', 'Analyst recommendations', '12 strong buy, 20 buy, 8 hold, 0 sell', '2026-12-01'],
+    ['A2', 'Headlines saying a price target was raised in the last 30 days', '2', '2026-12-10'],
+    ['E1', 'Next earnings date', '2027-01-27', '2026-12-26'],
+    ...['2026-11-04', '2026-08-05', '2026-05-06', '2026-02-04'].map((d, i) => [`E${i + 2}`, 'Earnings per share against the estimate', '$2.10 against an estimate of $2.02 (+4%)', d]),
+    ['S1', 'New filing', '8-K: Results of operations', '2026-12-28'],
+  ]);
+});
+
+test('counted headlines never become analysts told as fact', () => {
+  const s = build({ news: ['One', 'Two', 'Six'].map((firm, i) => news(`${firm} raises Novaline price target`, `2026-12-1${i}T10:00:00Z`)) });
+  expect(s.items).toMatchObject([{ id: 'A1', value: '3', source: 'from headlines' }]);
+  const ok = (summary: string): boolean => validateFundamentals(JSON.stringify({ score: 6, summary, short_reason: 'Targets are up', cited: ['A1'], confidence: 'low' }), s, rules).ok;
+  expect(['3 analysts raised the price target.', 'The price target was raised 3 times.', 'Three analysts raised targets.'].map(ok)).toEqual([false, false, false]);
+  expect(['Headlines say a price target was raised 3 times.', 'Headlines say a price target was raised three times.', 'A price target was raised in 3 headlines.'].map(ok)).toEqual([true, true, true]);
+  expect(ok('Headlines say a price target was raised 4 times.')).toBe(false);
+});
+
+test('coins', () => {
+  const s = fundamentalsSheet(rows({ symbol: 'ORBT/USD', name: 'Orbit', asset_class: 'crypto', coin: [{ market_cap_usd: 1_900_000_000_000, circulating_supply: '19800000.5', change_7d_pct: '3.4182', change_30d_pct: '-7.05', fetched_at: FETCHED }] }), AS_OF, LAST_RUN, config);
+  expect(values(s)).toEqual({ 'Market value': '$1.9 trillion', 'Coins in circulation': '19.8 million', 'Price change over 7 days': '+3.4%', 'Price change over 30 days': '\u22127.1%' });
+});
+
+describe('news', () => {
+  const at = (hours: number): string => new Date(Date.parse(AS_OF) - hours * 3_600_000).toISOString();
+  test('Sentiment gets the newest 20 of the last 3 days, Fundamentals the newest 8', () => {
+    const many = Array.from({ length: 30 }, (_, i) => news(`Story ${i}`, at(i + 1)));
+    expect(sentimentSheet(rows({ news: many }), AS_OF).items).toHaveLength(20);
+    expect(build({ news: many }).items.map(i => i.id)).toEqual(['N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8']);
+    expect(sentimentSheet(rows({ news: [news('In', at(71.9)), news('Out', at(72))] }), AS_OF).items).toMatchObject([{ headline: 'In' }]);
+  });
+  test('one item a headline, Alpaca before Finnhub, no SEC filings, and the source is named', () => {
+    const s = sentimentSheet(rows({ news: [
+      news('Same', at(2), { provider: 'finnhub', source: 'Finnhub' }), news('Same', at(2)), news('8-K', at(1), { provider: 'sec', kind: '8-K' }), news('Other', at(3), { provider: 'finnhub', source: 'Wire' }),
+    ] }), AS_OF);
+    expect(s.items.map(i => i.source)).toEqual(['Benzinga via Alpaca', 'Wire via Finnhub']);
+  });
+  test('a correction takes the place of the story, from when it was fetched', () => {
+    const story = news('Merger agreed', at(5), { provider_id: 's1', fetched_at: '2026-12-28T17:00:00Z' }), fixed = news('CORRECTION: no merger', at(5), { provider_id: 's1' });
+    for (const order of [[story, fixed], [fixed, story]]) for (const s of [sentimentSheet(rows({ news: order }), AS_OF), build({ news: order })]) expect(s.items).toMatchObject([{ headline: 'CORRECTION: no merger' }]);
+    expect(sentimentSheet(rows({ news: [story, fixed] }), '2026-12-28T18:00:00Z').items).toMatchObject([{ headline: 'Merger agreed' }]);
+    // Corrected to a date outside the window, the story is gone: the old version does not come back.
+    expect(sentimentSheet(rows({ news: [story, { ...fixed, published_at: '2026-12-01T00:00:00Z' }] }), AS_OF).items).toEqual([]);
+  });
+  test('an outlet that calls itself one of our sources is left out', () => {
+    const from = (source: string | null, provider = 'alpaca'): number => sentimentSheet(rows({ news: [news('Story', at(1), { source, provider })] }), AS_OF).items.length;
+    expect(['SEC EDGAR', 'Finnhub', 'Pentad research', 'from headlines', '<b>S\u200bEC</b> filings'].map(s => from(s))).toEqual([0, 0, 0, 0, 0]);
+    expect([from('Finnhub', 'finnhub'), from('Benzinga'), from('Sector Watch'), from(null)]).toEqual([1, 1, 1, 1]);
+  });
+  test('capped at 160 and 300 characters', () => {
+    const [i] = sentimentSheet(rows({ news: [news('word '.repeat(90), at(1), { summary: 'word '.repeat(90) })] }), AS_OF).items;
+    expect(i && 'headline' in i && [i.headline.length <= 160, i.summary.length <= 300, i.summary.length > 280]).toEqual([true, true, true]);
+  });
+});
+
+test('nothing fetched after as_of is read, from any table', () => {
+  const late = { fetched_at: LATER };
+  const future: Partial<NameRows> = {
+    facts: [fact('revenue', '1', late)], news: [news('Late', '2026-12-28T20:00:00Z', late), news('Dated ahead', '2026-12-29T00:00:00Z')],
+    filings: [{ form: '8-K', filed_at: '2026-12-28', title: null, accession: 'a', ...late }], earnings: [{ event_date: '2027-01-27', eps_estimate: null, eps_actual: null, ...late }],
+    recs: [{ period: '2026-12-01', strong_buy: 1, buy: 1, hold: 1, sell: 1, strong_sell: 1, ...late }], coin: [{ market_cap_usd: 1, circulating_supply: '1', change_7d_pct: '1', change_30d_pct: '1', ...late }],
+  };
+  expect(build(future).items).toEqual([]);
+  expect(sentimentSheet(rows(future), AS_OF).items).toEqual([]);
+  expect(fundamentalsSheet(rows({ ...future, asset_class: 'crypto' }), AS_OF, LAST_RUN, config).items).toEqual([]);
+  expect(() => build({ news: [news('x', '2026-12-28T20:00:00Z', { fetched_at: '2026-12-28 20:00' })] })).toThrow('not a UTC time');
+});
+
+test('the hash changes with what the sheet says, not with the clock or the order of rows', async () => {
+  const some = { facts: [fact('revenue', '10'), fact('debt', '5', { period_start: null })], earnings: [{ event_date: '2027-01-27', eps_estimate: null, eps_actual: null, fetched_at: FETCHED }] };
+  const first = await sheetHash(build(some));
+  const next = { ...some, facts: [...some.facts].reverse(), earnings: [...some.earnings, { ...some.earnings[0]!, fetched_at: '2026-12-29T21:16:00Z' }] };
+  expect(first).toMatch(/^[0-9a-f]{64}$/);
+  expect(await sheetHash(fundamentalsSheet(rows(next), '2026-12-29T21:20:00Z', AS_OF, config))).toBe(first);
+  expect(await sheetHash(build({ ...some, facts: [fact('revenue', '11')] }))).not.toBe(first);
+});
+
+test('an answer written from a built sheet passes the validator', () => {
+  const s = build({ facts: [fact('revenue', '1240000000'), fact('revenue', '946564885', yearBefore), fact('cash', '500000000', { period_start: null }), fact('debt', '810000000', { period_start: null })] });
+  const answer = { score: 7, summary: 'Revenue rose 31% to $1.24 billion in the quarter to 30 September 2026. Debt exceeds cash, at \u2212$310 million net.', short_reason: 'Revenue up 31%', cited: s.items.map(i => i.id), confidence: 'medium' };
+  expect(validateFundamentals(JSON.stringify(answer), s, rules)).toMatchObject({ ok: true });
+});
+
+test('an earnings surprise can be written about as the sheet has it', () => {
+  const s = build({ earnings: [{ event_date: '2026-11-04', eps_estimate: '2.02', eps_actual: '2.1', fetched_at: FETCHED }] });
+  const ok = (summary: string): boolean => validateFundamentals(JSON.stringify({ score: 6, summary, short_reason: 'Earnings beat', cited: ['E1'], confidence: 'low' }), s, rules).ok;
+  expect(['Earnings per share of $2.10 beat the $2.02 estimate by 4%.', 'Earnings per share were $2.10.', 'EPS missed the $2.02 estimate by 4%.', 'EPS of $2.10 missed the estimate.'].map(ok)).toEqual([true, true, false, false]);
+});
+
+test.each([
+  ['Firm raises Novaline price target to $90', ['target raised']], ['Novaline price target raised to $90 at Firm', ['target raised']], ['Firm Lifts Novaline PT to $90', ['target raised']],
+  ['Firm cuts Novaline price target', ['target lowered']], ['Firm trims target on Novaline', ['target lowered']],
+  ['Firm upgrades Novaline to Buy, raises price target', ['target raised', 'upgrade']], ['Novaline downgraded to Neutral at Firm', ['downgrade']],
+  ['Firm initiates coverage on Novaline', ['new coverage']], ['Firm starts Novaline at Buy with new coverage', ['new coverage']],
+  ['Novaline raises guidance', []], ['Novaline upgrades its data centres', []], ['Novaline cuts 2,000 jobs', []], ['Novaline hits sales target', []], ['Regulator starts probe', []],
+])('%s', (headline, want) => { expect(analystActions(headline)).toEqual(want); });

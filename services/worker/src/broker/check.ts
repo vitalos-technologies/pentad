@@ -27,7 +27,7 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
   const [state, known, quotes] = await Promise.all([readGateState(desk, p.accountId, p.id), orNull(desk.broker.asset(p.symbol)), orNull(desk.prices.latest([p.symbol]))]);
   const { clock, positions } = state, last = quotes?.get(p.symbol) ?? null;
   const asset = known?.assetClass === p.assetClass ? known : null;
-  const held = positions && (positions.find(x => x.symbol === p.symbol) ?? { qty: 0n, valueCents: 0n });
+  const held = positions && (positions.find(x => x.symbol === p.symbol) ?? { qty: 0n });
   const coin = p.assetClass === 'crypto';
   const priceSteps = coin ? (asset?.priceStep ? singleStep(asset.priceStep) : null) : rules.sizing.sharePriceSteps;
   const availableCashCents = state.cashCents !== null && state.reservedCents !== null ? state.cashCents - state.reservedCents : null;
@@ -38,7 +38,7 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
   const terms = { side: p.side, qty: p.qty, limitPrice: p.limitPrice, priceSteps };
   const risk: RiskInput = {
     ...terms, proposalId: p.id, referencePrice: p.referencePrice, stopPrice: p.stopPrice,
-    heldValueCents: held && held.valueCents, portfolioValueCents: state.portfolioValueCents, previousCloseValueCents: state.previousCloseValueCents, netFlowsCents: state.netFlowsCents, buysStopped: state.buysStopped,
+    heldQty: held && held.qty, portfolioValueCents: state.portfolioValueCents, previousCloseValueCents: state.previousCloseValueCents, netFlowsCents: state.netFlowsCents, buysStopped: state.buysStopped,
     brokerCanRestStop: asset && asset.tradable, // Alpaca rests a stop for every share, whole or in part, and a stop-limit for every coin (docs/40-data-spec.md section 9)
     approvedBuyIdsToday: state.approvedBuyIdsToday, killSwitchOn: state.killSwitchOn,
   };
@@ -58,7 +58,7 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
 
 /** While a name trades, its last trade is recent. While the US market is closed, it is from the session the proposal was made from, or later. */
 function isFresh(p: Proposal, tradedAt: string | null, clock: BrokerClock | null, now: string): boolean | null {
-  if (tradedAt === null || p.assetClass === null) return null;
+  if (tradedAt === null || p.assetClass === null || utcMillis(tradedAt) > utcMillis(now)) return null; // a trade that has not happened yet is no trade
   if (p.assetClass === 'us_equity') {
     if (!clock) return null;
     if (!clock.isOpen) return p.sessionDate === null ? null : tradedAt.slice(0, 10) >= p.sessionDate;

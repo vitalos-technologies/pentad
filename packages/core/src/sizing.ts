@@ -84,6 +84,13 @@ export function planBuy(i: BuyInput): BuyPlan {
   return { notionalCents, limitPrice, qty, maxCostCents: costCents(qty, limitPrice), stopPrice: stopPrice(i.referencePrice, i.stopLossBps, i.priceSteps) };
 }
 
+/**
+ * What a sale of a holding must be: all of it for a share, and for a coin all of it down to the coin's own step, because a
+ * fee taken in the coin can leave a quantity the broker will not take (docs/33-risk-gate.md section 2).
+ */
+export const sellQty = (heldQty: bigint, assetClass: AssetClass, qtyStep: bigint): bigint =>
+  assetClass === 'crypto' ? (heldQty / qtyStep) * qtyStep : heldQty;
+
 export interface OrderTerms { type: 'limit' | 'market'; timeInForce: 'day' | 'gtc' }
 
 /** ENG-061, ADR-015: buys are limit orders and sells are market orders; for the day for shares, until cancelled for coins. */

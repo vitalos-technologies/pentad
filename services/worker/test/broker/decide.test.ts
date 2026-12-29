@@ -1,5 +1,5 @@
 // RSK-002, RSK-003, BRK-010 to BRK-012, API-010, JRN-005: approve, confirm and skip.
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { approve, confirm, skip, type Confirmed, type Decided } from '../../src/broker/decide.ts';
 import { check } from '../../src/broker/check.ts';
 import { portfolioValue } from '../../src/broker/state.ts';
@@ -109,12 +109,13 @@ const LATER: [string, string[], (b: Bench) => Promise<unknown>][] = [
   ['a loss day', ['daily_loss'], b => b.lossDay('2026-12-29')],
   ['the price ran away', ['limit_near_last'], async b => { b.desk.prices = quoted(d('423'), '2026-12-29T20:59:00Z'); }],
   ['the price is from an earlier session', ['fresh_price'], async b => { b.desk.prices = quoted(d('412'), '2026-12-28T20:59:00Z'); }],
+  ['the price is from the future', ['fresh_price'], async b => { b.desk.prices = quoted(d('412'), '2026-12-29T21:46:01Z'); }],
   ['no price at all', ['fresh_price', 'limit_near_last'], async b => { b.desk.prices = { latest: () => Promise.reject(new Error('down')) }; }],
   ['the broker gives no account', ['position_limit', 'daily_loss', 'tradable', 'cash', 'account'], async b => b.broker.misbehave('account', 'lost_answer')],
   ['the broker gives no positions', ['position_limit', 'daily_loss', 'holding'], async b => b.broker.misbehave('positions', 'lost_answer')],
   ['another holding has no price', ['position_limit', 'daily_loss'], async b => { b.broker.positions = async () => [{ symbol: 'NONE', assetClass: 'us_equity', qty: d('1'), price: null, valueCents: null }]; }],
   ['the broker\'s own figure for the account is far from ours', ['position_limit', 'daily_loss'], async b => { const read = b.broker.account.bind(b.broker); b.broker.account = async () => ({ ...(await read()), equityCents: 9_900_000n }); }],
-  ['a holding of this name has no price at the broker', ['position_limit', 'holding'], async b => { b.broker.positions = async () => [{ symbol: 'NOVA', assetClass: 'us_equity', qty: d('0.001'), price: null, valueCents: null }]; }],
+  ['this name is held', ['holding'], async b => { b.broker.positions = async () => [{ symbol: 'NOVA', assetClass: 'us_equity', qty: d('0.001'), price: null, valueCents: null }]; }],
   ['the broker gives no open orders', ['cash', 'open_order'], async b => b.broker.misbehave('openOrders', 'lost_answer')],
   ['the broker does not say what was paid in', ['daily_loss'], async b => b.broker.misbehave('activities', 'lost_answer')],
   ['the broker does not know the name', ['stop_loss', 'tradable', 'fractionable'], async b => b.broker.misbehave('asset', 'lost_answer')],
@@ -151,6 +152,7 @@ test('the portfolio\'s value is worked out here, and is unknown when a holding, 
   const fresh = '2026-12-30T14:45:00Z', old = '2026-12-30T14:44:59Z';
   expect(portfolioValue(account, [share], at(fresh), open, now)).toBe(200_000n);
   expect(portfolioValue(account, [share], at(old), open, now)).toBeNull();
+  expect(portfolioValue(account, [share], at('2026-12-30T15:00:00.001Z'), open, now)).toBeNull(); // from the future
   expect(portfolioValue(account, [share], at('2026-12-26T15:00:00Z'), closed, now)).toBe(200_000n);
   expect(portfolioValue(account, [share], at('2026-12-26T14:59:59Z'), closed, now)).toBeNull();
   expect(portfolioValue(account, [share], at(fresh), null, now)).toBeNull();
@@ -304,6 +306,37 @@ test('the switch goes on while the checks run: nothing is sent', async () => {
   } };
   expect(failed(await confirm(b.desk, id, shown))).toEqual(['kill_switch']);
   expect(await b.broker.openOrders()).toEqual([]);
+});
+
+test('the switch goes on after the decision is written: the order is not sent', async () => {
+  const b = await bench(), id = pid();
+  const shown = await approved(b, id), db = b.desk.db, place = vi.spyOn(b.broker, 'placeOrder');
+  // The last thing written before the send is the order's `created` event, in a batch: turn the switch on right after it.
+  b.desk.db = new Proxy(db, { get: (target, key) => {
+    const value: unknown = Reflect.get(target, key);
+    if (key === 'batch') return async (s: D1PreparedStatement[]) => { const r = await target.batch(s); if (s.length > 3) await b.insert('switch_events', { id: pid(), account_id: b.account, state: 'on', cause: 'owner', created_at: EVENING }); return r; };
+    return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+  } });
+  expect(await confirm(b.desk, id, shown)).toMatchObject({ outcome: 'not_sent' });
+  expect(place).not.toHaveBeenCalled();
+  expect(await orderEvents(id)).toEqual(['created', 'not_sent']);
+});
+
+test('a buy that was lost in the evening and is sent the next day is one of that day\'s trades as well', async () => {
+  const symbols = ['AAA', 'BBB', 'CCC', 'DDD'];
+  const b = await bench('2026-12-29T23:50:00Z', {
+    assets: symbols.map(symbol => ({ symbol, assetClass: 'us_equity', tradable: true, fractionable: true, qtyStep: null, priceStep: null, minQty: null })),
+    prices: Object.fromEntries(symbols.map(s => [s, [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }]])),
+  });
+  const lost = pid(), shown = await approved(b, lost, { symbol: 'AAA', qty: '1' });
+  b.broker.misbehave('placeOrder', 'lost_request');
+  await confirm(b.desk, lost, shown);
+  b.clock.now = '2026-12-30T00:05:00Z';
+  expect(await confirm(b.desk, lost, shown)).toMatchObject({ outcome: 'accepted' });
+  for (const symbol of ['BBB', 'CCC']) { const id = pid(); await confirm(b.desk, id, await approved(b, id, { symbol, qty: '1' })); }
+  const fourth = pid();
+  await b.propose(fourth, { symbol: 'DDD', qty: '1' });
+  expect(failed(await approve(b.desk, fourth))).toEqual(['new_trades']);
 });
 
 test('a journal that never stops moving: busy, and nothing is sent', async () => {

@@ -20,6 +20,10 @@ Definitions:
 - Portfolio value = cash + positions at the latest prices, worked out from the broker's cash and quantities. It is unknown,
   and so blocks, when a holding has no fresh price (15 minutes while it trades, 4 days for a share while the US market is
   closed) or when the broker's own figure for the account differs by more than 0.5%.
+  Four days, because a long weekend is the longest time without a trade; 0.5% is a quarter of the daily loss
+  limit: a wrong price can put off the loss day by at most that much. Both are named in the Phase 4 report.
+- What is held is valued by the gate from its quantity, at the higher of the order's limit and reference prices. The gate
+  is never told a value.
 - The order's maximum cost is worked out by the gate from the quantity and the limit price. The gate is never told a cost, and
   a buy without a limit price is blocked.
 - Today's loss = max(0, (value at the previous US close + deposits - withdrawals since then - value now) / base), where
@@ -40,8 +44,8 @@ Definitions:
   everything else is read fresh. A proposal that fails becomes `failed_recheck`. It may be approved again while it waits,
   because the cause may pass; a proposal that was blocked when it was made stays blocked.
 - An approval lasts 10 minutes. After that confirm sends nothing and asks for a new review, and the old approval holds no
-  cash and no place among the day's trades. "New trades today" counts buys confirmed in this London day and buys whose
-  approval is live.
+  cash and no place among the day's trades. "New trades today" counts buys confirmed or sent in this London day
+  and buys whose approval is live; one that was lost and is sent again the next day counts on both days.
 - A proposal is good until the next evening run is due (21:15 London), whether or not that run finishes.
 - The account must be one that can neither sell short nor borrow; otherwise the account pre-check fails.
 - The decision is written only if no proposal, order, switch or loss-day row was added since the checks began. Otherwise
@@ -61,6 +65,9 @@ and shows in the Daily run's notes.
 - a buy's stated maximum cost, the one the Owner sees, is exactly what its quantity and limit price give;
 - cash not already reserved by other open or approved buys covers the maximum cost; no open order exists for the name
   other than its protective stop; a buy is not for a name already held; a sell is for the whole position;
+- a coin is sold down to its own quantity step, because a fee taken in the coin can leave a quantity the broker will not
+  take. What stays behind is a leftover: it counts by its value in the portfolio and in the position limit, and it is a
+  holding like any other, so the name is "already held". The Phase 4 report states this rule;
 - a buy's quantity and price are on their steps; the order is at least Alpaca's minimum order value;
 - the account in use matches `TRADING_MODE`.
 

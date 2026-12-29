@@ -78,6 +78,7 @@ export async function loadProposal(db: D1Database, id: string, now: string, runT
 
 export interface JournalOrder {
   id: string;
+  accountId: string;
   clientOrderId: string;
   proposalId: string | null;
   symbol: string;
@@ -98,14 +99,14 @@ export interface JournalOrder {
 /** Orders with their newest event. `where` is written here in code, never taken from input. */
 export async function loadOrders(db: D1Database, where: string, ...values: (string | number)[]): Promise<JournalOrder[]> {
   const { results } = await db.prepare(`
-    SELECT o.id, o.client_order_id, o.proposal_id, o.symbol, o.side, o.purpose, o.time_in_force, o.qty, o.limit_price, o.stop_price, o.max_cost_cents,
+    SELECT o.id, o.account_id, o.client_order_id, o.proposal_id, o.symbol, o.side, o.purpose, o.time_in_force, o.qty, o.limit_price, o.stop_price, o.max_cost_cents,
       e.status, e.since AS status_at, e.filled_qty, (SELECT MAX(rowid) FROM order_events x WHERE x.order_id = o.id) AS seen
     FROM orders o JOIN v_order_status e ON e.order_id = o.id WHERE ${where} ORDER BY o.rowid`).bind(...values).all<{
-    id: string; client_order_id: string; proposal_id: string | null; symbol: string; side: Side; purpose: JournalOrder['purpose']; time_in_force: string; qty: string;
+    id: string; account_id: string; client_order_id: string; proposal_id: string | null; symbol: string; side: Side; purpose: JournalOrder['purpose']; time_in_force: string; qty: string;
     limit_price: string | null; stop_price: string | null; max_cost_cents: number | null; status: JournalOrderStatus; status_at: string; filled_qty: string | null; seen: number;
   }>();
   return results.map(r => ({
-    id: r.id, clientOrderId: r.client_order_id, proposalId: r.proposal_id, symbol: r.symbol, side: r.side, purpose: r.purpose, qty: parseDecimal(r.qty),
+    id: r.id, accountId: r.account_id, clientOrderId: r.client_order_id, proposalId: r.proposal_id, symbol: r.symbol, side: r.side, purpose: r.purpose, qty: parseDecimal(r.qty),
     limitPrice: units(r.limit_price), stopPrice: units(r.stop_price), maxCostCents: r.max_cost_cents === null ? null : BigInt(r.max_cost_cents),
     assetClass: r.time_in_force === 'day' ? 'us_equity' : 'crypto', // docs/45-broker-spec.md section 2: Day for every share order, gtc for every coin order
     status: r.status, statusAt: r.status_at, filledQty: units(r.filled_qty) ?? 0n, seen: r.seen,

@@ -17,9 +17,11 @@
     "TAK", "CM", "BNS", "MFC", "SU", "E", "STLA", "RACE", "NOK", "ERIC", "PHG", "ABEV", "AMX", "CPNG", "WIT", "LI", "ARGX", "CHKP", "TEVA", "CRH",
     "AER", "ONON", "LOGI", "ALC", "STM", "NXPI", "FLUT", "FERG"
   ],
+  "_coins": "WIF/USD, BONK/USD and TRUMP/USD have current prices at Alpaca but are left out on purpose: they are meme coins, and the rule ranks by market value alone, so one could get in without the Owner's own word. Add them only when the Owner says so.",
   "coins": [
     "BTC/USD", "ETH/USD", "SOL/USD", "XRP/USD", "DOGE/USD", "ADA/USD", "AVAX/USD", "LINK/USD", "DOT/USD", "LTC/USD", "BCH/USD", "UNI/USD", "AAVE/USD",
-    "SHIB/USD", "XLM/USD", "HBAR/USD", "SUI/USD", "PEPE/USD", "XTZ/USD", "GRT/USD", "CRV/USD", "MKR/USD", "BAT/USD", "SUSHI/USD", "YFI/USD", "TRX/USD"
+    "SHIB/USD", "XLM/USD", "HBAR/USD", "SUI/USD", "PEPE/USD", "XTZ/USD", "GRT/USD", "CRV/USD", "MKR/USD", "BAT/USD", "SUSHI/USD", "YFI/USD", "TRX/USD",
+    "SKY/USD", "HYPE/USD", "ONDO/USD", "POL/USD", "FIL/USD", "ARB/USD", "RENDER/USD", "LDO/USD"
   ],
   "exclude_always": ["USDT/USD", "USDC/USD", "USDG/USD", "DAI/USD", "WBTC/USD", "PAXG/USD"]
 }

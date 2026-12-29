@@ -40,7 +40,7 @@ function told({ outcome, orderId }: Confirmed): Pick<ConfirmResult, 'outcome' | 
   switch (outcome) {
     case 'blocked': return { outcome, message: orderId === null ? 'A check failed. Nothing was sent.' : 'A check failed, so the order was not sent again.' };
     case 'rejected': return { outcome, message: 'The broker turned this order down.' };
-    case 'not_sent': return { outcome, message: 'The broker did not get this order. You can send it again: it can only ever become one order.' };
+    case 'not_sent': return { outcome, message: 'The broker did not get this order. If you send it again, it can still only become one order.' };
     case 'created': case 'unknown': return { outcome: 'checking', message: 'The broker has not answered yet, so this order may have been sent. Pentad is checking.' };
     default: return { outcome: 'sent', message: 'The broker has this order.' };
   }

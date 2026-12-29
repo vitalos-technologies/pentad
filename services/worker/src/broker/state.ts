@@ -96,7 +96,7 @@ export function portfolioValue(account: BrokerAccount, positions: readonly Broke
     if (!quote || quote.price <= 0n || p.qty <= 0n || p.assetClass === 'other') return null;
     if (p.assetClass === 'us_equity' && clock === null) return null;
     const age = utcMillis(now) - utcMillis(quote.at);
-    if (age > (p.assetClass === 'us_equity' && !clock!.isOpen ? CLOSED_MS : FRESH_MS)) return null;
+    if (age < 0 || age > (p.assetClass === 'us_equity' && !clock!.isOpen ? CLOSED_MS : FRESH_MS)) return null;
     value += valueCents(p.qty, quote.price);
   }
   const gap = value - account.equityCents;
@@ -129,15 +129,17 @@ export const areBuysStopped = async (db: D1Database, accountId: string): Promise
         AND (SELECT status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) IN ('complete', 'degraded')
         AND EXISTS (SELECT 1 FROM job_runs j WHERE j.run_id = r.id AND j.step = 'loss_check' AND j.ok = 1))) AS stopped`).bind(accountId).first<number>('stopped')) === 1;
 
-/** The day's new trades: buys confirmed in this London day, and buys whose approval is live. */
+/** The day's new trades: buys confirmed or sent in this London day, and buys whose approval is live. One that was lost and is sent again the next day counts on both. */
 async function buysApprovedToday(db: D1Database, accountId: string, now: string): Promise<string[]> {
   const since = new Date(utcMillis(now) - 26 * 3_600_000).toISOString(); // longer than any London day
   const { results } = await db.prepare(`
     SELECT p.id, e.status, e.created_at AS at, s.status AS now_status FROM proposal_events e JOIN proposals p ON p.id = e.proposal_id JOIN v_proposal_status s ON s.proposal_id = p.id
     WHERE p.account_id = ? AND p.side = 'buy' AND e.status IN ('approved', 'confirmed') AND e.created_at >= ?`)
     .bind(accountId, since).all<{ id: string; status: 'approved' | 'confirmed'; at: string; now_status: string }>();
+  const { results: sent } = await db.prepare(`SELECT o.proposal_id AS id, e.created_at AS at FROM order_events e JOIN orders o ON o.id = e.order_id
+    WHERE o.account_id = ? AND o.purpose = 'entry' AND e.status = 'created' AND e.created_at >= ?`).bind(accountId, since).all<{ id: string; at: string }>();
   const counts = results.filter(r => (r.status === 'confirmed' ? londonDate(r.at) === londonDate(now) : r.now_status === 'approved' && isLive(r.at, now)));
-  return [...new Set(counts.map(r => r.id))];
+  return [...new Set([...counts, ...sent.filter(r => londonDate(r.at) === londonDate(now))].map(r => r.id))];
 }
 
 /** The value at the close the daily loss is measured from, and the money paid in and out since. */
