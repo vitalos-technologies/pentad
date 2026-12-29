@@ -65,6 +65,23 @@ for every answer of the first evening, and the fake model. Research, the practic
 | Longest step, our own computing with the database | 1 s | | 1 s | 30 s | the sheets |
 | Rows read and written in D1 | 1.3 and 0.24 million | | 0.9 and 0.02 million | 25,000 and 50 million a month are included | |
 
+The other long jobs, against the same limit:
+
+| Job | Requests | How it grows |
+| --- | --- | --- |
+| Build of the list, 320 names in the pool | about 900, of them 291 to the providers | with the pool |
+| Replay over the whole history | 15 | hardly |
+| Nightly export | about 260 | by one for each 500 or so rows |
+| Weekly look at the export | 4 | one for each evening it looks at, ten at most |
+| Nightly look at the whole journal | about 50 after the first evening, 13 more with each | about 4,800 after a year: half of the usual limit, a tenth of ours |
+
+**What the limit counts.** Cloudflare's Workflows page says "Maximum number of subrequests per Workflow instance", 10,000, "configurable up to 10 million" on the paid plan by
+`limits.subrequests`; its Wrangler page says "The maximum number of subrequests allowed per invocation". Neither says whether the count begins again when a
+run wakes up. We take the stricter reading, one count for the whole run, and 50,000 is enough for that. Both pages count calls to D1 and R2 (all read on 29 December 2026).
+
+**When SEC's day is used up** the budgeter makes no further call and writes the drop down as `allowance`. A build then fails whole: no half list, nothing waits, the list in force
+stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again.
+
 The memory of a step can't be measured here. What a step holds at once is at most a few MB of text (the largest file is SEC's list of
 companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/test/evening-size.test.ts` counts the requests at every change.
 
