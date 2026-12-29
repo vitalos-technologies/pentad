@@ -1,7 +1,7 @@
 // Pentad's Worker: the sign-in check, the API and the app's files (docs/20-architecture.md, docs/47-api.md).
 import { Hono } from 'hono';
 import { callerOf } from './access.ts';
-import { configProblems, type App } from './env.ts';
+import { configProblems, type App, type Env } from './env.ts';
 import { idempotent, stopsTrading } from './idempotency.ts';
 import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
