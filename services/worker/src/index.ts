@@ -95,7 +95,10 @@ app.route('/api', demoChanges);
 app.all('/api/*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 
 app.get('*', async c => {
-  const res = await c.env.ASSETS.fetch(c.req.raw);
+  // A coin's name has a slash, so its pages have "%2F" in their address. The part that serves the files would send the browser on to
+  // the same address with a plain slash, where there is no screen. No file has one in its name, so it is always the page itself.
+  const url = new URL(c.req.url), page = /%2f/i.test(url.pathname) ? new Request(new URL('/', url), c.req.raw) : c.req.raw;
+  const res = await c.env.ASSETS.fetch(page);
   // Built files carry a hash of their content in their name, so a phone may keep them for good.
   if (res.ok && c.req.path.startsWith('/assets/') && !res.headers.get('content-type')?.startsWith('text/html')) {
     const kept = new Response(res.body, res);
