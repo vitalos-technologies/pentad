@@ -10,6 +10,8 @@ import { countOf } from '../storage/members.ts';
 
 const DAY = 86_400_000;
 const { RUN_TIME_LONDON } = trading.run;
+/** A proposal the Owner can still decide on. The ones before it end when a run is published. */
+export const WAITING = "('awaiting_approval', 'approved', 'failed_recheck')";
 export type RunStatus = NonNullable<Run['run']>['status'];
 
 /** Null before anything has made it. A read never makes it: that would change something (API-002). */

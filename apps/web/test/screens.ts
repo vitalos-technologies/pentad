@@ -80,7 +80,7 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
   { id: '10-advanced-chart', path: '/asset/NOVA/chart', api: '/api/assets/NOVA/bars?range=3M', answer: bars, figure: '$412.60', states: {
     'not-enough-history': { ...bars, average: bars.average.map(() => null), trend: null } satisfies Bars,
-    fail: { ...bars, trend: { pass: false, above_bps: -340, rising_weeks: 0 } } satisfies Bars,
+    fail: { ...bars, trend: { result: 'fail', above_bps: -340, rising_weeks: 0 } } satisfies Bars,
   } },
   { id: '11-price-alert', path: '/asset/NOVA/alert', api: '/api/alerts?symbol=NOVA', answer: alerts, figure: '$412.60', states: {
     'alerts-set': { ...alerts, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'daily', push: true }, { id: 'a2', symbol: 'NOVA', direction: 'below', target: '380.00', frequency: 'once', push: false }] } satisfies Alerts,

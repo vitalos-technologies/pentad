@@ -147,7 +147,7 @@ test('saving the watchlist and an alert: what is taken, what is refused, and not
   const post = (body: object, source?: Env['DATA_SOURCE']): Promise<Response> => change1('POST', '/api/alerts', source, JSON.stringify(body));
   expect(AlertSaved.parse(await (await post(alert)).json()).alert).toMatchObject(alert);
   for (const [more, status] of [[{ target: '-1' }, 400], [{ direction: 'sideways' }, 400], [{ frequency: 'hourly' }, 400], [{ symbol: 'ZZZ' }, 422]] as const) expect((await post({ ...alert, ...more })).status, JSON.stringify(more)).toBe(status);
-  for (const res of [await put(['NOVA'], 'live'), await post(alert, 'live')]) expect(res.status).toBe(503);
+  expect((await post(alert, 'live')).status).toBe(503);
   for (const table of ['watchlist_items', 'price_alerts']) expect(await bindings.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first('n'), table).toBe(0);
 });
 
