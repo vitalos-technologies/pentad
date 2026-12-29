@@ -5,6 +5,7 @@ import { refresh } from '../api.ts';
 import { useChange, useSwitch } from '../change.ts';
 import { Action, Confirm, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
+import { DifferenceCard } from '../components/differences.tsx';
 import { PasskeyCard } from '../components/passkeys.tsx';
 import { Sending, STOP, StopAll } from '../components/stop.tsx';
 import { AgentIcon, AGENTS, Heading, KeyValues, type Agent } from '../components/parts.tsx';
@@ -23,7 +24,7 @@ const LIST: readonly (readonly [agent: Agent, note: (d: Data) => string, kind: '
 ];
 
 const CAUSES: Record<NonNullable<Data['switch']['cause']>, string> = {
-  owner: 'You stopped it', reconciliation: 'A position did not match Alpaca', broker: 'Alpaca rejected two orders in a row', overspend: 'An order cost more than its maximum', no_stop: 'A position had no working stop-loss', journal: "Pentad's records did not add up",
+  owner: 'You stopped it', reconciliation: 'The account did not match Alpaca', broker: 'Alpaca rejected two orders in a row', overspend: 'An order cost more than its maximum', no_stop: 'A position had no working stop-loss', journal: "Pentad's records did not add up",
 };
 /** What is watched, in words that fit after "Not normal: " (OPS-002). */
 const PARTS: Record<Data['not_normal'][number], string> = {
@@ -73,6 +74,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           {resuming.touching && <p className="foot" role="status">Use your passkey. Trading stays stopped until you do.</p>}
         </section>
       )}
+      {now.on && now.cause === 'reconciliation' && !data.sample && <DifferenceCard />}
       {data.buys_stopped && (
         <section className="card stopped" role="status">
           <h2>Buys are stopped</h2>

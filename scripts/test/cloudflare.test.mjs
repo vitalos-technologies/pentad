@@ -686,19 +686,30 @@ const deployed = (list, { refuse } = {}) => {
   };
   return { cf: client(ENV, fetcher), sent };
 };
+const yes = async () => true;
 test('going back puts the newest other commit in place, and a new secret of the same code is not another commit', async () => {
   for (const [list, id] of [
     [[B, A], 'v1'], [[C, B, A], 'v1'], [[B, { build: B, by: 'secret' }, null, A], 'v3'], [[C, { build: B, split: true }, A], 'v2'],
     // B was taken away once, by us or by hand: it is never put back, however much came after.
     [[C, { build: A, back: true }, B, A], 'v1'], [[C, A, { build: A, back: true }, { build: B, by: 'secret' }, B, A], 'v1'], [[C, { build: A, by: 'rollback' }, B, A], 'v1'], [[C, B, { build: A, back: true }, B, A], 'v2'],
   ]) {
-    const { cf, sent } = deployed(list), { build, instead } = await rollback(cf, 'production');
+    const { cf, sent } = deployed(list), { build, instead } = await rollback(cf, 'production', yes);
     assert.deepEqual([build, instead], [typeof list[id[1]] === 'object' ? list[id[1]].build : list[id[1]], list[0]]);
     assert.deepEqual(sent, [['pentad/deployments', { strategy: 'percentage', versions: [{ version_id: id, percentage: 100 }], annotations: { 'workers/message': 'Back to the version before' } }]]);
   }
   const { cf, sent } = deployed([B, A]);
-  await rollback(cf, 'preview');
+  await rollback(cf, 'preview', yes);
   assert.equal(sent[0][0], 'pentad-preview/deployments');
+});
+test('going back passes over a version that was not ours, whatever commit it names, and stops when none is left', async () => {
+  const { cf, sent } = deployed([C, B, A]), asked = [];
+  const { build, id } = await rollback(cf, 'production', async (target, v) => { asked.push([target, v.id, v.build]); return v.build === A; });
+  assert.deepEqual([build, id, sent[0][1].versions[0].version_id], [A, 'v2', 'v2']);
+  assert.deepEqual(asked, [['production', 'v1', B], ['production', 'v2', A]]);
+  const none = deployed([C, B, A]);
+  await assert.rejects(rollback(none.cf, 'production', async () => false), /no version before this one/);
+  await assert.rejects(rollback(none.cf, 'production', async () => { throw new Error('GitHub answered 503'); }), /503/);
+  assert.deepEqual(none.sent, []);
 });
 test('going back changes nothing when it is not sure, and never brings an old secret or another setting back', async () => {
   const live = { build: A, set: { TRADING_MODE: 'live' } };
@@ -710,13 +721,13 @@ test('going back changes nothing when it is not sure, and never brings an old se
     [[B, { build: A, set: { TRADING_MODE: undefined } }], /TRADING_MODE is not/], [[{ build: B, set: { BROKER: undefined } }, { build: A, set: { BROKER: undefined } }], /BROKER is not/],
   ]) {
     const { cf, sent } = deployed(list);
-    await assert.rejects(rollback(cf, 'production'), says);
+    await assert.rejects(rollback(cf, 'production', yes), says);
     assert.deepEqual(sent, []);
   }
   const { cf, sent } = deployed([B, A], { refuse: 10220 });
-  await assert.rejects(rollback(cf, 'production'), e => /a secret of pentad has changed/.test(e.message) && !e.message.includes('names a secret'));
+  await assert.rejects(rollback(cf, 'production', yes), e => /a secret of pentad has changed/.test(e.message) && !e.message.includes('names a secret'));
   assert.equal(sent.length, 1); // asked once, and never again with force
-  await assert.rejects(rollback(deployed([B, A], { refuse: 10000 }).cf, 'production'), /HTTP 400, code 10000/);
+  await assert.rejects(rollback(deployed([B, A], { refuse: 10000 }).cf, 'production', yes), /HTTP 400, code 10000/);
 });
 
 test("the journal's files are locked in both buckets, last of all, and every other lock stays as it was", async () => {
@@ -779,17 +790,18 @@ test('a deploy that stops after the upload still looks at the sign-in from outsi
     const run = (fails, times = fails ? 9 : 0) => {
       const calls = path.join(dir, 'calls'); writeFileSync(calls, '');
       const { status, stdout } = spawnSync('bash', [path.join(at, 'deploy.sh'), 'production'], { encoding: 'utf8', env: { PATH: `${dir}/bin:${process.env.PATH}`, CALLS: calls, FAILS: fails, TIMES: String(times), PAUSE: '0' } });
-      return { status, stdout, last: readFileSync(calls, 'utf8').trim().split('\n').map(l => /(gate_\w+|prepare_deploy|d1 migrations| deploy )/.exec(l)?.[1].trim()) };
+      return { status, stdout, last: readFileSync(calls, 'utf8').trim().split('\n').map(l => /(gate_\w+|prepare_deploy|d1 migrations| deploy |wrote_down)/.exec(l)?.[1].trim()) };
     };
-    const all = ['prepare_deploy', 'd1 migrations', 'deploy', 'gate_access', 'gate_health'];
+    const all = ['prepare_deploy', 'd1 migrations', 'deploy', 'wrote_down', 'gate_access', 'gate_health'];
     assert.deepEqual([run('').status, run('').last], [0, all]);
     const half = run('wrangler.mjs.deploy');
     assert.deepEqual([half.status, half.last], [3, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'deploy', 'gate_access']]);
     const second = run('wrangler.mjs.deploy', 1); // refused once, and then not
-    assert.deepEqual([second.status, second.last], [0, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'gate_access', 'gate_health']]);
-    assert.match(half.stdout, /Wrangler did not finish \(3\)\. New code may be up all the same/);
+    assert.deepEqual([second.status, second.last], [0, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'wrote_down', 'gate_access', 'gate_health']]);
+    assert.match(half.stdout, /The deploy did not finish \(3\)\. New code may be up all the same/);
     assert.deepEqual([run('migrations').status, run('migrations').last], [3, all.slice(0, 2)]); // nothing was uploaded
-    assert.deepEqual([run('gate_access').status, run('gate_access').last], [3, all.slice(0, 4)]);
+    assert.deepEqual([run('gate_access').status, run('gate_access').last], [3, all.slice(0, 5)]);
+    assert.deepEqual([run('wrote_down').status, run('wrote_down').last], [3, all.slice(0, 5)]); // not on record: red, and the sign-in is still looked at
     // Overtaken: nothing after the first look, no red, and the workflow is told.
     const out = path.join(dir, 'out'); writeFileSync(out, '');
     writeFileSync(path.join(dir, 'bin/node'), '#!/bin/sh\necho "$*" >> "$CALLS"\nexit 75\n', { mode: 0o755 });
@@ -888,4 +900,29 @@ test('the health gate tells what only the real thing shows, in words of its own'
   const look = "the lock on the journal's files, tried 5 hours ago: needs a look: the app, Agents";
   for (const state of ['bad', 'unknown', 'other']) for (const why of ['overwriting: went through, deleting: locked', 'the file made for the test is gone', 'the file made for the test was changed', 'https://x.example/?key=1', undefined]) assert.equal(alsoSeen({ lock: lock(state, why) }, now)[1], look);
   assert.equal(alsoSeen({ lock: lock('unknown', 'overwriting: no clear answer (10001), deleting: no clear answer (10001)') }, now)[1], `${look} (10001)`);
+});
+
+test('where the live version is not ours, provision puts the sign-in right, sets no secret, and says what comes next', async () => {
+  const made = fakeCloudflare();
+  await go(made);
+  made.rows['access/apps'].find(a => a.name === 'pentad').policies = [{ decision: 'bypass', include: [{ everyone: {} }] }]; // changed by the same somebody
+  const flows = readConfig().env.production.workflows.map(w => ({ type: 'workflow', workflow_name: w.name }));
+  const fake = fakeCloudflare({ rows: made.rows, buckets: made.buckets, objects: made.objects, taken: ['pentad', 'pentad-preview'], up: { pentad: flows } }), set = {};
+  const env = { ...ENV, FOREIGN: 'production', ON_RECORD: 'preview production' }, real = console.log;
+  console.log = () => {};
+  try { await assert.rejects(provision({ openStore: fakeStore(fake.objects, fake.log), connect: e => client(e, fake.fetcher), env, putSecrets: (t, s) => { set[t] = s; } }), /no secret was set for production.*Now run ci by hand/); } finally { console.log = real; }
+  assert.deepEqual(Object.keys(set), ['preview']);
+  assert.deepEqual(fake.made, {}); // and its Workflows are not touched
+  assert.deepEqual(accessProblems(fake.rows['access/apps'].map(a => ({ ...a, policies: a.policies.map(p => fake.rows['access/policies'].find(x => x.id === p.id) ?? p) })), 'pentad', HOST), []);
+  assert.ok(fake.locks['pentad-prod']);
+});
+test('a Worker of ours whose sign-in application somebody took away gets it back; one that was never on record is still a stranger', async () => {
+  const made = fakeCloudflare();
+  await go(made);
+  const without = () => ({ rows: { ...made.rows, 'access/apps': [] }, buckets: made.buckets, objects: made.objects, taken: ['pentad', 'pentad-preview'] });
+  await assert.rejects(go(fakeCloudflare(without())), /already exists, and no Access application of ours/);
+  await assert.rejects(go(fakeCloudflare(without()), { ...ENV, ON_RECORD: 'preview' }), /Worker pentad already exists/);
+  const fake = fakeCloudflare(without());
+  await go(fake, { ...ENV, ON_RECORD: 'preview production' });
+  assert.equal(fake.rows['access/apps'].length, 4);
 });

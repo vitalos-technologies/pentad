@@ -28,6 +28,12 @@ export type Answer =
 
 export type Transport = (request: Request) => Promise<Response>;
 
+/** The only way out to a data provider, and it only reads. Alpaca's paper key gives prices and could place orders as well: whoever asks, nothing but a GET leaves here. */
+export const read: Transport = async request => {
+  if (request.method !== 'GET') throw new Error('a data provider is only ever read');
+  return fetch(request);
+};
+
 const TRIES = 4;
 const TIMEOUT_MS = 20_000;
 /** After this many calls in a row have failed, the provider is taken as down for the rest of the step. */
@@ -70,7 +76,7 @@ export class ProviderClient {
     this.#env = env;
     // Only a live Pentad reaches a real provider. Anywhere else an answer has to be handed in, or this is a mistake.
     if (!transport && env.DATA_SOURCE !== 'live') throw new Error('no real provider is called unless DATA_SOURCE is live');
-    this.#transport = transport ?? (request => fetch(request));
+    this.#transport = transport ?? read;
     this.#clock = clock;
     this.#off = off;
     this.#random = random;

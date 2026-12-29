@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ConfirmBody, ConfirmResult, ConfirmSent, NewCode, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
+import type { AcceptSent, ConfirmBody, ConfirmResult, ConfirmSent, Difference, Differences, NewCode, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
 import { useChange } from './change.ts';
 import { apiPath } from './routes.ts';
 
@@ -125,6 +125,20 @@ export function useResume(sample: boolean, send: (body: SwitchChange) => Promise
     await send({ state: 'off', ends, ...got });
   }, [sample, get, send]);
   return { resume, ...proving };
+}
+
+/** Accept Alpaca's figures: the proof for exactly the differences on the screen, then those. As with an order, a proof with no answer goes again as it is. */
+export function useAccept(done: (a: Differences) => void): Omit<Proving, 'get' | 'clear'> & { accept: (differences: Difference[]) => Promise<void> } {
+  const { get, ...proving } = useProof('/api/differences', 'Nothing was accepted.');
+  const { change: send, clear, ...sending } = useChange(done);
+  const accept = useCallback(async (differences: Difference[]): Promise<void> => {
+    clear();
+    const got = await get({ differences });
+    if (!got) return;
+    const sent = await send('/api/differences/accept', { body: { differences, ...got } satisfies AcceptSent });
+    if (sent.ok || !sent.unsure) letGo('/api/differences');
+  }, [get, send, clear]);
+  return { accept, touching: proving.touching, busy: proving.busy || sending.busy, problem: proving.problem ?? sending.problem, code: proving.code ?? sending.code };
 }
 
 /** A new recovery code without a new passkey: the proof, then the code, which is shown once. After no answer another tap takes a new touch and brings another code. */

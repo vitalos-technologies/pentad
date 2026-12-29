@@ -193,6 +193,7 @@ with restarts.
 | `COIN_LIMIT_BUFFER_BPS` | 100 | coins: limit price above the reference price |
 | `MIN_ORDER_VALUE_USD` | 1 shares, 10 coins | the smallest order the broker takes (to be confirmed in Phase 5) |
 | `CHASE_GUARD_PCT` | 15 shares, 25 coins | no buy after a rise this large in 5 sessions |
+| `SPLIT_PRICE_WIDTH_PCT` | 15 | how near a price must lie to a listed split's price, or to the old one, to tell which it is (RSK-033) |
 | `APPROVAL_MODE` | manual | every order needs the Owner's tap |
 | `AI_DAILY_BUDGET_USD` | 1.00 | hard cap on model spend per run day |
 | `X_ENABLED`, `X_DAILY_BUDGET_USD` | false, 0 | X posts (off; ADR-008) |

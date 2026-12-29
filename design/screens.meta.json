@@ -134,7 +134,7 @@
         ["Alert settings", "link row to the alerts list and push settings"]
       ],
       "empty": "\"Nothing yet. Proposals, fills and alerts appear here.\"",
-      "live_data": "Each row opens what it is about (docs/62-alerts-and-notifications.md)." },
+      "live_data": "Each row opens what it is about (docs/62-alerts-and-notifications.md). When a device gets notifications, a block \"Devices\" stands above \"Alert settings\": one row each, with its Remove, which asks once more. The mockup has no such block, and with no device there is none." },
     { "id": "13-agents", "name": "Agents", "route": "/agents", "req": "APP-114, APP-115", "api": "GET /api/agents, POST /api/switch", "tab": "Agents",
       "purpose": "Who does what, what the limits are, and the stop button.",
       "blocks": [
