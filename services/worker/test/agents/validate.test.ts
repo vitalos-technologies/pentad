@@ -164,6 +164,10 @@ const SUMMARIES: [string, RejectReason | 'ok'][] = [
   ['Tap the green button.', CONTROL],
   ['Cloud orders jumped 40%, press reports say.', 'ok'],
   ['Set a larger size.', CONTROL],
+  // Claims about analysts, with or without a number.
+  ['Analysts raised price targets.', 'ok'],
+  ['Analysts downgraded it.', 'claim not on the sheet'],
+  ['It was upgraded by brokers.', 'claim not on the sheet'],
   // "Jump in" as advice, and as a noun (pt04 on #34).
   ...['Jump in now.', 'It is time to jump in.', 'The time to jump in is here.', 'A good moment to jump in on demand.', 'Wait for the 40% jump in.', 'A dip is a chance to jump in before earnings.', 'Buyers can jump in orders.', 'See the jump in and buy.'].map((s): [string, RejectReason] => [s, TELLS]),
   ['The news reports show a 40% jump in cloud orders.', 'ok'],
@@ -211,8 +215,10 @@ test.each(OTHER)('fundamentals: %s', (_, raw, want) => {
 
 const SENTIMENT: [string, string, RejectReason | 'ok'][] = [
   ["the spec's example", sentiment(), 'ok'],
-  ['figures from the news it cites', sentiment({ bull_case: 'Orders jumped 40% and doubled in Europe.', bear_case: 'The shares trade at 45 times earnings.' }), 'ok'],
-  ['a figure from news it does not cite', sentiment({ bear_case: 'The shares trade at 45 times earnings.', cited: ['N1'] }), FIGURE],
+  ['figures said to come from the news it cites', sentiment({ bull_case: 'Orders jumped 40% and doubled in Europe, according to news reports.', bear_case: 'Headlines say the shares trade at 45 times earnings.' }), 'ok'],
+  ['a news figure told as fact', sentiment({ bull_case: 'Orders jumped 40%.' }), FIGURE],
+  ['a news multiple told as fact', sentiment({ bull_case: 'Orders doubled in Europe.' }), FIGURE],
+  ['a figure from news it does not cite', sentiment({ bear_case: 'Headlines say the shares trade at 45 times earnings.', cited: ['N1'] }), FIGURE],
   ['a ticker the news names', sentiment({ bear_case: 'It is dearer than MERI.' }), TICKER],
   ['a label for an item that does not exist', sentiment({ labels: [...labels, { id: 'N3', label: 'bullish' }] }), 'cites an item that is not on the sheet'],
   ['one item labelled twice', sentiment({ labels: [labels[0], labels[0]] }), 'labels are not one per item'],
