@@ -45,7 +45,7 @@ const delayed = (now: number): string => new Date(now - 16 * MINUTE).toISOString
 /** The closing price is in the feed by then: asked earlier, today's bar can come without it. */
 export const pricesReadyAt = (closesAt: string): string => new Date(Date.parse(closesAt) + 20 * MINUTE).toISOString();
 const RECENT = 10;
-const MOVED = 'moved by more than a third in a day and no listed split explains it, so no price tonight';
+const MOVED = 'moved by more than a quarter in a day and no listed split explains it, so no price tonight';
 
 export interface Priced { /** Names with no bar for the session. */ missing: string[]; /** Names whose whole history has to be fetched before anything of theirs is stored. */ due: string[]; /** Shares whose price moved too far today to be believed this evening. */ moved: Move[] }
 

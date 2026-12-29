@@ -201,7 +201,7 @@ test('a share that halves with no listed reason has no price that evening; the e
   const crash = (s: string, d: string): number => (s === 'AAA' && d >= '2026-12-29' ? 50 : s === 'BTC/USD' && d >= '2026-12-28' ? 40 : 100);
   const got = await evening('2026-12-29', { price: crash });
   expect(got.status).toBe('degraded');
-  expect(got.jobs['prices 1']).toMatchObject({ ok: 0, note: 'moved by more than a third in a day and no listed split explains it, so no price tonight: AAA (-50%)' });
+  expect(got.jobs['prices 1']).toMatchObject({ ok: 0, note: 'moved by more than a quarter in a day and no listed split explains it, so no price tonight: AAA (-50%)' });
   expect(got.asked.some(a => a.url.searchParams.get('feed') === 'iex')).toBe(false);
   expect(await closes('AAA', '2026-12-28', '2026-12-29')).toEqual(['2026-12-28 100']);
   expect(await closes('BTC/USD', '2026-12-28', '2026-12-28')).toEqual(['2026-12-28 40']); // a coin can do that
@@ -231,7 +231,7 @@ test('one exchange alone cannot bring in such a price either, nor can a history 
   const got = await evening('2026-12-29', { price, over: dividend, has: (s, d, feed) => !(s === 'AAA' && d === '2026-12-29' && feed === 'sip') });
   expect(got.asked.some(a => a.url.searchParams.get('feed') === 'iex')).toBe(true);
   expect([await closes('AAA', '2026-12-29', '2026-12-29'), await closes('BBB', '2026-12-29', '2026-12-29')]).toEqual([[], []]);
-  expect(got.jobs['history of shares 1']!.note).toMatch(/moved by more than a third.*BBB/);
+  expect(got.jobs['history of shares 1']!.note).toMatch(/moved by more than a quarter.*BBB/);
 });
 
 test('a history that came only in part is not stored, and one exchange gives no price to a name whose history failed', async () => {

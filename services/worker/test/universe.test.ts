@@ -168,7 +168,8 @@ test.each<[string, number | null, string[], boolean]>([
   expect(notAdjusted(bars, [{ symbol: 'A', kind: 'forward_split', exDate: '2026-12-30', factor }], '2026-12-29')).toEqual([]); // still to come
 });
 
-test.each<[string, string, boolean]>([['100', '66.7', false], ['100', '66.6', true], ['100', '133.3', false], ['100', '133.4', true]])('a close from %s to %s is too far: %s', (before, after, far) => {
+// 150 to 100 is a 3-for-2 split; 100 to 75 a 4-for-3 and 100 to 80 a 5-for-4, which a bad day can do as well.
+test.each<[string, string, boolean]>([['150', '100', true], ['100', '74.9', true], ['100', '125.1', true], ['100', '125', false], ['100', '75', false], ['100', '80', false]])('a close from %s to %s is too far: %s', (before, after, far) => {
   expect(bigMoves([held('A', '2026-12-23', '1'), held('A', '2026-12-28', after), held('A', '2026-12-24', before)], '2026-12-28').map(m => m.symbol)).toEqual(far ? ['A'] : []);
   expect(bigMoves([held('A', '2026-12-24', before), held('A', '2026-12-28', after), held('A', '2026-12-29', after)], '2026-12-29')).toEqual([]); // the day after
   expect(bigMoves([held('A', '2026-12-28', after)], '2026-12-28')).toEqual([]); // nothing to compare with
