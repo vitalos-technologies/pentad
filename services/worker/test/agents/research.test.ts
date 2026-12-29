@@ -289,6 +289,10 @@ test('the run says how many were researched, and is not whole when the model was
   await env.DB.prepare("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES ('ra-full', '2120-06-15', 'm', 1000000, '2120-06-15T00:00:00Z')").run();
   await env.DB.batch(names.flatMap(s => story(s, '3', '2120-06-14T22:00:00.000Z')));
   expect(await evening('2120-06-15', fakeModel())).toMatchObject({ items: 0, dropped: 0, whole: false, note: '0 of 6 researched; 6 carried forward; the AI budget was used up for 6' });
+  // One name has a row that cannot be read, so it gets no sheet: missing, although nothing went wrong with the model.
+  await env.DB.batch(names.flatMap(s => story(s, '5', '2120-06-16T22:00:00.000Z')));
+  await env.DB.prepare("UPDATE news_items SET published_at = '2120-06-16 22:00' WHERE id = 'RA5'").run();
+  expect(await evening('2120-06-17', fakeModel())).toMatchObject({ items: 4, dropped: 2, whole: false, note: '4 of 6 researched; no sheet for 2' });
 });
 
 test('one step makes at most 39 calls, however many fail', async () => {
