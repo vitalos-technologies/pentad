@@ -24,3 +24,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 017 | The care kit: a weekly report and two skills | 29 Dec 2026 |
 | 018 | A passkey at "Confirm order" (the Owner's yes) | 29 Dec 2026 |
 | 019 | The universe is ranked by dollars traded while Finnhub and CoinGecko are switched off | 29 Dec 2026 |
+| 020 | The practice evenings run in production's own database | 29 Dec 2026 |
