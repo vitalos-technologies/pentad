@@ -3,6 +3,7 @@
 // nothing is asked of a provider at that moment.
 import trading from '../../../../config/trading.json';
 import { sha256 } from '../storage/manifest.ts';
+import type { Notice } from '../storage/notify.ts';
 import { openMembers, rankedBy, saveUniverse, versionOf } from '../storage/universe.ts';
 import type { Dropped, Member, RankBy } from './universe.ts';
 
@@ -59,3 +60,14 @@ export async function letIn({ db, bucket, name, londonDate, now, accountId, also
 }
 /** Whether a list that would replace so many names is one a person may let in: the ranking is another one than that of the list in force. */
 export const mayWait = (inForce: string | null, rankBy: RankBy): boolean => inForce === null || rankedBy(inForce) !== rankBy;
+
+/** A build that was asked for in the app has an id that begins like this. */
+export const ASKED = 'universe-asked-';
+const dayInWords = (date: string): string => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+/** The word that another list is in force. `byTap`: somebody asked for it in the app, so it goes to every phone in any case, for the Owner to see a tap that was not theirs. */
+export function newListNotice({ accountId, version, builtOn, came, went, held, byTap }: { accountId: string; version: string; builtOn: string; came: number; went: number; held: number; byTap: boolean }): Notice {
+  return {
+    accountId, kind: byTap ? 'list_let_in' : 'list_renewed', category: 'research', title: 'A new list of names is in use', link: '/agents', dedupeKey: `let-in:${accountId}:${version}`,
+    body: `The list built on ${dayInWords(builtOn)}: ${came} in, ${went} out${held ? `, ${held} of them held` : ''}.${byTap ? ' Not you? Open Pentad and stop all trading.' : ''}`,
+  };
+}

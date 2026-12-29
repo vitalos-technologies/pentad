@@ -13,7 +13,11 @@ export class AlpacaBroker extends AlpacaReads implements Broker {
   async placeOrder(order: OrderRequest): Promise<BrokerOrder> {
     assertSendable(order);
     const form = orderForm(order), { side } = form;
-    await (this.#checked[side] ??= this.#checkAccount(side).catch(() => { this.#checked[side] = null; throw silent('not sent: the account did not pass the check before it'); }));
+    await (this.#checked[side] ??= this.#checkAccount(side).catch((error: unknown) => {
+      this.#checked[side] = null; // asked again before the next order
+      // Silence about the account does not hold back a stop-loss or a sale (RSK-021): the host takes paper orders only, and Alpaca refuses one of a blocked account itself.
+      if (side === 'buy' || !(error instanceof BrokerError) || error.kind !== 'no_answer') throw silent('not sent: the account did not pass the check before it');
+    }));
     const text = (v: bigint | null): string | undefined => (v === null ? undefined : formatDecimal(v));
     const { status, body } = await exchange(this.#to, 'POST', '/v2/orders', 'orders', {
       symbol: order.symbol, qty: formatDecimal(order.qty), side: form.side, type: form.type, time_in_force: form.timeInForce, limit_price: text(form.limitPrice), stop_price: text(form.stopPrice),
