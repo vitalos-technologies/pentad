@@ -24,6 +24,7 @@ const open = async (width = 390, { path, figure } = SCREENS[0]) => {
   page.on('request', r => !r.url().startsWith(app.base) && seen.outside.push(r.url()));
   await page.goto(app.base + path);
   await page.getByText(figure).first().waitFor();
+  await page.evaluate(async () => { await document.fonts.ready; }); // until then text is measured in a wider stand-in font
   return { context, page, seen };
 };
 
