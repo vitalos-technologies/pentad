@@ -131,9 +131,9 @@ test('sold before the account follows: it gets the new shares for what it has le
   const between = line([close(0, '10', '100'), close(3, '0', '0', 175_000n)], { splits: [split(1)], fills: [fill(2, 'sell', '5', '50'), fill(3, 'sell', '10', '50')] });
   assert.deepEqual([between.values, between.rows.filter(r => r[1] === 'not_explained')], [[200_000n, 200_000n], []]);
   // One share at $90, 3 for 2, sold before the account follows with its half share, rounded down by the broker.
-  for (const half of ['0.5', '0.499999999']) {
+  for (const [half, worth] of [['0.5', 109_000n], ['0.499999999', 108_999n]] as const) { // the broker's own value is a cent less
     const rest = line([close(0, '1', '90'), close(1, '1', '60'), close(2, '0', '0', 106_000n), close(3, half, '60', 106_000n)], { splits: [split(1, '3', '2')], fills: [fill(2, 'sell', '1', '60')] });
-    assert.deepEqual([rest.values, rest.rows.at(-1)![1]], [[109_000n, 109_000n, 109_000n, 109_000n], 'split_followed'], half);
+    assert.deepEqual([rest.values, rest.rows.at(-1)![1]], [[109_000n, 109_000n, 109_000n, worth], 'split_followed'], half);
   }
   const all = line([close(0, '10', '100'), close(1, '10', '50'), close(2, '0', '0', 150_000n), close(3, '10', '50', 150_000n)], { splits: [split(1)], fills: [fill(2, 'sell', '10', '50')] });
   assert.deepEqual([all.values, all.rows.filter(r => r[1] === 'not_explained')], [FLAT, []]);
