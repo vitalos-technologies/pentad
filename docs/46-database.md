@@ -33,5 +33,6 @@ ADR-003 explains why D1 and not Supabase.
 
 ## 4. Size
 
-Expected growth is small: about 55,000 bar rows and 110,000 news rows a year, a few hundred journal rows a day. Fact
+Expected growth is small: about 55,000 bar rows for new days, about 200,000 more because a name's 500 days are stored
+again after each dividend (estimate: 100 names, four a year), and 110,000 news rows a year, a few hundred journal rows a day. Fact
 sheet bodies and raw payloads live in R2. `docs/60-capacity-and-budgets.md` has the sum.
