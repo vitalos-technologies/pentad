@@ -26,7 +26,7 @@ let account = 0;
 /** A test that runs out of time goes on by itself. It starts no step and no evening once the next test has begun, and that one waits for the step under way. */
 const underWay = new Set<Promise<unknown>>();
 const tracked = async <T>(work: Promise<T>): Promise<T> => { underWay.add(work); try { return await work; } finally { underWay.delete(work); } };
-const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events', 'watchlist_items'];
+const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events', 'watchlist_items'];
 beforeEach(async () => {
   account++;
   await Promise.allSettled(underWay);
@@ -58,6 +58,7 @@ const world = ({ from: first = '2026-10-01', closeAt = '16:00', price = () => 10
     'alpaca.corporate_actions': () => Response.json({ corporate_actions: {}, next_page_token: null }),
     'alpaca.news': () => Response.json({ news: [], next_page_token: null }),
     'finnhub.company_news': () => Response.json([]), 'finnhub.earnings_calendar': () => Response.json({ earningsCalendar: [] }), 'finnhub.earnings': () => Response.json([]), 'finnhub.recommendations': () => Response.json([]),
+    'fred.release_dates': url => Response.json({ release_dates: [{ release_id: Number(url.searchParams.get('release_id')), date: new Date(now() + 10 * DAY).toISOString().slice(0, 10) }] }),
     'coingecko.markets': () => Response.json([{ symbol: 'btc', market_cap: 9e11, circulating_supply: 1 }]),
     'sec.tickers': () => Response.json({ 0: { cik_str: 1, ticker: 'AAA' }, 1: { cik_str: 2, ticker: 'BBB' } }),
     'sec.submissions': () => Response.json({ filings: { recent: { form: [] } } }), 'sec.concept': () => new Response('', { status: 404 }),
@@ -92,7 +93,7 @@ test('a first evening: everything is fetched, every step has its row, and the ru
   const got = await evening('2026-12-28');
   expect([got.status, got.events]).toEqual(['complete', ['running', 'complete']]);
   expect(Object.values(got.jobs).every(j => j.ok === 1)).toBe(true);
-  for (const step of ['calendar', 'prices 1', 'price changes', 'coin days', 'history of shares 1', 'history of coins 1', 'gaps in shares', 'news', 'backup news 1', 'company ids', 'filings 1', 'events', 'coin prices', 'technicals']) expect(got.jobs, step).toHaveProperty([step]);
+  for (const step of ['calendar', 'prices 1', 'price changes', 'coin days', 'history of shares 1', 'history of coins 1', 'gaps in shares', 'news', 'backup news 1', 'company ids', 'filings 1', 'events', 'release dates', 'coin prices', 'technicals']) expect(got.jobs, step).toHaveProperty([step]);
   expect(await DB.prepare('SELECT us_session_date, universe_version, account_id FROM runs WHERE id = ?').bind(`daily-acc${account}-2026-12-28`).first()).toEqual({ us_session_date: '2026-12-28', universe_version: 'v1', account_id: `acc${account}` });
   expect(got.run).toMatchObject({ londonDate: '2026-12-28', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1' });
   expect((await closes('AAA', '2026-10-01', '2026-12-28')).length).toBe(days('2026-10-01', '2026-12-28').filter(isSession).length);
@@ -186,6 +187,10 @@ test('SPY has its prices for the weekly comparison and is no name of Pentad\u201
   // When it is back, the day it missed comes with the next.
   await evening('2026-12-30', {}, { thinking: [review] });
   expect(await closes('SPY', '2026-12-29', '2026-12-30')).toHaveLength(2);
+});
+test('the days of economic releases are for the Calendar alone: without them the evening is complete', async () => {
+  const got = await evening('2026-12-28', { over: { 'fred.release_dates': () => new Response('', { status: 500 }) } });
+  expect([got.status, got.jobs['release dates']]).toEqual(['complete', { ok: 0, dropped: expect.any(Number) as number, note: 'no day ahead for: us_cpi, us_jobs, us_gdp, us_pce' }]);
 });
 test('SPY\u2019s own dividend brings its whole history again; on a closed day it is not asked for', async () => {
   await evening('2026-12-28');
@@ -625,6 +630,26 @@ test("when SEC's calls of the day are used up in the middle of a company, none o
   expect(got.jobs['facts of BBB: dropped']!.note).toBe('sec.concept allowance');
   expect(got.jobs).toHaveProperty('technicals');
   expect([(await evening('2026-12-29', { over })).status, await facts()]).toEqual(['complete', ['AAA', 'BBB'].flatMap(s => ['gross_profit', 'operating_income', 'revenue'].map(k => `${s} ${k}`))]);
+});
+
+/** AAA has a new report. What the file for gross profit answers is up to the test; the others are there. */
+const oneBad = (bad: () => Response): Over => ({
+  'sec.submissions': url => Response.json({ filings: { recent: url.pathname.includes('0000000001') ? { form: ['10-Q'], accessionNumber: ['0000000001-26-000010'], acceptanceDateTime: ['2026-12-28T20:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['10-Q'] } : { form: [] } } }),
+  'sec.concept': url => (url.pathname.endsWith('/us-gaap/GrossProfit.json') ? bad() : url.pathname.endsWith('/us-gaap/Revenues.json') ? Response.json({ units: { USD: [{ start: '2026-07-01', end: '2026-09-30', val: 5, filed: '2026-12-28', form: '10-Q', fp: 'Q3', accn: 'x' }] } }) : new Response('', { status: 404 })),
+});
+const held = async (): Promise<unknown[]> => (await DB.prepare('SELECT DISTINCT fact_key AS key FROM company_facts ORDER BY key').all()).results.map(r => r.key);
+test.each<[string, () => Response]>([['is no JSON', () => new Response('<html>')], ['breaks SEC', () => new Response('', { status: 500 })], ['is refused', () => new Response('', { status: 400 })]])('one file that %s costs the company all its figures for two evenings, and from the third on only its own', async (_, bad) => {
+  const over = oneBad(bad), kept: unknown[] = [];
+  for (const day of ['2026-12-28', '2026-12-29', '2026-12-30']) { const got = await evening(day, { over }); kept.push([await held(), got.jobs['facts of AAA']!.note, got.status]); }
+  const none = [[], 'the facts of AAA did not all come, so none is kept', 'degraded'];
+  expect(kept).toEqual([none, none, [['revenue'], 'AAA without GrossProfit, which failed on 3 evenings running', 'degraded']]);
+  expect((await evening('2026-12-31', { over })).names).not.toContain('facts of AAA'); // held now, and the evening is whole again
+});
+test('a file that fails each evening in another way, or was read well on one of them, is not given up', async () => {
+  for (const [day, status] of [['2026-12-28', 500], ['2026-12-29', 503], ['2026-12-30', 500]] as const) await evening(day, { over: oneBad(() => new Response('', { status })) });
+  expect(await held()).toEqual([]);
+  expect((await evening('2026-12-31', { over: oneBad(() => new Response('', { status: 404 })) })).status).toBe('complete');
+  expect(await held()).toEqual(['revenue']);
 });
 
 // ---- when a provider is down (DAT-005) ----

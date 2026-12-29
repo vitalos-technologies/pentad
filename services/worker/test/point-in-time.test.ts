@@ -96,6 +96,8 @@ const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'tradingTerms',
 const SCREENS = ['readNews', 'readCalendar', 'setReminder', 'tellReminders'];
 /** These want the newest on purpose. Nothing that feeds a fact sheet, a check, a proposal, a grade, the line or the replay may be here. */
 const NEWEST: Record<string, string> = {
+  sameAnswerFor: 'the evening run: whether a file failed in the same way on the last evenings; it gives a yes or a no and no figure',
+  releasesHeard: 'the evening run: when each economic release was last asked about, so that it asks once a week',
   pictureOf: 'the address of one story\'s picture, by the id of that version of it',
   openMembers: 'the monthly build compares its result with the list in force; the Saturday cron asks whether there is one',
   companyIds: 'collecting: which company a ticker is, to ask SEC about it. An id never changes what a fact says',
@@ -110,7 +112,7 @@ const NEWEST: Record<string, string> = {
   hasAny: 'screens: whether there is anything real to show yet',
 };
 /** These look at what is there before they write. */
-const WRITERS = ['saveUniverse', 'addSplits', 'addBars', 'addHistory', 'addFilings', 'addFacts', 'addEarnings', 'addRecommendations', 'addCoinFigures', 'addNews', 'addEvents', 'saveNews'];
+const WRITERS = ['saveUniverse', 'addSplits', 'addBars', 'addHistory', 'addFilings', 'addFacts', 'addEarnings', 'addReleases', 'addRecommendations', 'addCoinFigures', 'addNews', 'addEvents', 'saveNews'];
 /** The exports of storage/ whose SQL, or that of something they use in the same file, selects from a provider table. */
 function readersIn(code: string): string[] {
   const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|listed_splits|listed_events';

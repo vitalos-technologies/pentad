@@ -49,7 +49,7 @@ export const notices = new Hono<{ Bindings: Env }>()
   .post('/news/:id/save', save(true)).delete('/news/:id/save', save(false))
   // By the story's id and never by an address, so nobody can have Pentad fetch something else.
   .get('/pictures/:id', async c => {
-    const address = c.env.DATA_SOURCE === 'demo' ? null : await pictureOf(c.env.DB, c.req.param('id')), picture = address && await fetchPicture(address);
+    const address = c.env.DATA_SOURCE !== 'live' ? null : await pictureOf(c.env.DB, c.req.param('id')), picture = address && await fetchPicture(address);
     return picture ? c.body(picture.bytes, 200, { 'content-type': picture.type, 'cache-control': 'private, max-age=86400' }) : fail(c, 404, 'not_found', 'There is no such picture.');
   })
   .get('/calendar', onLive(async (c, accountId, now) => {
