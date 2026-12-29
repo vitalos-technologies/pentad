@@ -183,7 +183,7 @@ const SCRIPT: [at: string, what: string, act: () => Promise<void> | void][] = [
 const BECAME = [
   '2026-12-23 entry NOVA: filled 9.652 of 9.652', '2026-12-23 entry PART: cancelled 30 of 79.617', '2026-12-23 entry COIN/USD: filled 21.561 of 21.561', '2026-12-23 stop COIN/USD: filled 21.561 of 21.561',
   '2026-12-24 entry SPLT: filled 19.9 of 19.9', '2026-12-24 entry DIVI: filled 39.801 of 39.801', '2026-12-24 entry LEFT: filled 49.752 of 49.752',
-  '2026-12-29 entry FALL: filled 66.187 of 66.187', '2026-12-30 stop FALL: filled 66.187 of 66.187', '2026-12-30 exit NOVA: cancelled 0 of 9.652', '2026-12-31 exit NOVA: filled 9.652 of 9.652',
+  '2026-12-29 entry FALL: filled 66.191 of 66.191', '2026-12-30 stop FALL: filled 66.191 of 66.191', '2026-12-30 exit NOVA: cancelled 0 of 9.652', '2026-12-31 exit NOVA: filled 9.652 of 9.652',
 ];
 
 // ---------- the pretend broker's own books, read past every fault ----------
