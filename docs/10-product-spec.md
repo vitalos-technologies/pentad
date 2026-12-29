@@ -50,14 +50,14 @@ encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it 
 - **APP-001** · P0 · The app is a PWA: installable, with a manifest, icons from `design/brand/`, and a service worker that caches the shell so it opens offline and says so.
 - **APP-002** · P0 · Design tokens come only from `design/tokens.json`; no colour, radius or font is written by hand in a component.
 - **APP-003** · P0 · Fonts are self-hosted (Montserrat 700/800, Figtree 400 to 800); no request leaves for a font host.
-- **APP-004** · P6 · The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is at least 44 by 44 px.
+- **APP-004** · P6 · The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is at least 44 by 44 px. Where the mockup stacks rows closer than that, the 44 px around a row's middle belong to it or to the row beside it. What moves money, trading or a passkey always has its 44 px to itself.
 - **APP-005** · P6 · The header shows the wordmark (opens Menu), the "Paper mode" pill (opens Agents) and the bell (opens Notifications) on tab screens; a back link with the parent's name and the pill on all other screens.
 - **APP-006** · P6 · While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it; on real data the label is not rendered.
 - **APP-007** · P6 · Every screen has four states: loading (skeleton in the final layout), empty (one line that says what will appear and when), error (what failed, a retry) and offline (last saved data with its time). `design/states.md` has the wording.
 - **APP-008** · P6 · Money, percentages, quantities and times are formatted by one module (`packages/core/format`): dollars with thousands separators, a true minus sign, UK times as `21:42`, dates as `28 Dec`.
 - **APP-009** · P6 · Positive numbers are mint, negative coral, neutral white; colour is never the only signal (a sign or a word is always there too).
 - **APP-010** · P6 · The app passes WCAG 2.2 AA for contrast and focus order; every icon-only control has a label; charts have a text alternative.
-- **APP-011** · P6 · The first load ships under 170 KB of JavaScript (gzip); the advanced chart library loads only on screen 10.
+- **APP-011** · P6 · The first load ships under 170 KB of JavaScript (gzip); there is no chart library: the app draws its charts itself, the advanced one on screen 10 included.
 - **APP-012** · P6 · In live mode (after Phase 10) the pill reads "Live" in coral and every paper-only phrase changes as listed in `design/states.md`; no paper wording can appear in live mode and no live wording in paper mode.
 - **APP-013** · P6 · Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol); no third-party logo is fetched or shown.
 - **APP-015** · P6 · The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only.
