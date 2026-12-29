@@ -45,7 +45,7 @@ export function NewListCard() {
       {!w.first && w.goes_out.length > 0 && <p className="sub">{`Out: ${symbols(w.goes_out)}`}</p>}
       {!w.first && w.comes_in.length > 0 && <p className="sub">{`In: ${symbols(w.comes_in)}`}</p>}
       {(w.first ? w.comes_in.length : w.left_out.length) > 0 && <button type="button" className="hit c-lime" aria-expanded={more} onClick={() => showMore(!more)}>{w.first ? 'All names, and who was left out' : 'Who was left out, and why'}<Icon name="chevron-down" size={16} /></button>}
-      {more && <>{w.first && <p className="sub">{symbols(w.comes_in)}</p>}{w.left_out.map(l => <p key={l.reason} className="sub"><b>{`${l.reason.charAt(0).toUpperCase()}${l.reason.slice(1)}:`}</b>{` ${l.symbols.join(', ')}`}</p>)}</>}
+      {more && <div className="opened">{w.first && <p className="sub">{symbols(w.comes_in)}</p>}{w.left_out.map(l => <p key={l.reason} className="sub"><b>{`${l.reason.charAt(0).toUpperCase()}${l.reason.slice(1)}:`}</b>{` ${l.symbols.join(', ')}`}</p>)}</div>}
       <p className="sub">{w.building ? 'A new list is being built. It shows here when it is ready.' : !w.can_use ? 'This list has waited more than three days, so it is too old to use. Build it again.' : w.first ? 'Until you use it, Pentad has no names to research.' : 'Until you use it, the old list stays in force.'}</p>
       {w.building ? <button type="button" className="btn outline block" onClick={refresh}>Look again</button> : (
         <>
