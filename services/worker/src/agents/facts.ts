@@ -34,12 +34,19 @@ const period = (r: FactRow): string => `${span(r)} ${longDate(r.period_end)}`;
 const filing = (r: FactRow): string => `${r.form ?? 'filing'}, filed ${r.filed_at.slice(0, 10)}`;
 const units = (r: FactRow): bigint => parseDecimal(r.value, 'round');
 
+function readable(value: string): boolean {
+  try { parseDecimal(value, 'round'); return true; } catch { return false; }
+}
+/** The one row there is, or none when two of them disagree: nothing is chosen between two figures. */
+const agreed = (rows: readonly FactRow[]): FactRow | undefined => (new Set(rows.map(units)).size === 1 ? rows[0] : undefined);
+
 /** `rows` are one company's, already limited to what was known at `asOf`. Returned without ids. */
 export function factItems(rows: readonly FactRow[], config: FactConfig, asOf: string): Omit<FactItem, 'id'>[] {
   // The newest word on each fact and period: a restatement replaces what was filed before it.
   const newest = new Map<string, FactRow>();
   const order = (r: FactRow): string => `${r.filed_at.slice(0, 10)} ${new Date(r.fetched_at).toISOString()}`;
   for (const r of rows) {
+    if (!readable(r.value)) continue; // only this fact is left off
     if (days(r.period_end, asOf) > MAX_AGE_DAYS + 366 || r.period_end > asOf.slice(0, 10)) continue;
     const key = [r.fact_key, r.unit, r.period_start, r.period_end].join('|');
     const seen = newest.get(key);
@@ -47,9 +54,11 @@ export function factItems(rows: readonly FactRow[], config: FactConfig, asOf: st
   }
   const all = [...newest.values()];
   /** The latest period, and the shortest one when several end together: a quarter before the year to date. */
-  const latest = (key: string): FactRow | undefined => all
-    .filter(r => r.fact_key === key && days(r.period_end, asOf) <= MAX_AGE_DAYS && (r.period_start === null || lengthOf(r) >= 80))
-    .sort((a, b) => (a.period_end !== b.period_end ? (a.period_end < b.period_end ? 1 : -1) : lengthOf(a) - lengthOf(b) || (a.unit < b.unit ? -1 : 1)))[0];
+  const latest = (key: string): FactRow | undefined => {
+    const [first, ...others] = all.filter(r => r.fact_key === key && days(r.period_end, asOf) <= MAX_AGE_DAYS && (r.period_start === null || lengthOf(r) >= 80))
+      .sort((a, b) => (a.period_end !== b.period_end ? (a.period_end < b.period_end ? 1 : -1) : lengthOf(a) - lengthOf(b) || (a.unit < b.unit ? -1 : 1)));
+    return first && agreed([first, ...others.filter(r => r.unit === first.unit && r.period_end === first.period_end && near(lengthOf(r), lengthOf(first)))]);
+  };
   const same = (key: string, as: FactRow): FactRow | undefined =>
     all.find(r => r.fact_key === key && r.unit === as.unit && r.period_end === as.period_end && r.period_start === as.period_start);
 
@@ -63,7 +72,7 @@ export function factItems(rows: readonly FactRow[], config: FactConfig, asOf: st
   for (const { key, label } of config.derived) {
     if (key === 'revenue_yoy') {
       const now = latest('revenue');
-      const before = now && all.find(r => r.fact_key === 'revenue' && r.unit === now.unit && near(days(r.period_end, now.period_end), 365) && near(lengthOf(r), lengthOf(now)));
+      const before = now && agreed(all.filter(r => r.fact_key === 'revenue' && r.unit === now.unit && near(days(r.period_end, now.period_end), 365) && near(lengthOf(r), lengthOf(now))));
       if (!now || !before || units(before) <= 0n) continue;
       const quarter = near(lengthOf(now), 91);
       add(quarter ? label : label.replace('latest quarter', 'latest period'), percent(units(now) - units(before), units(before), true), now, before);
@@ -92,6 +101,7 @@ export function factItems(rows: readonly FactRow[], config: FactConfig, asOf: st
 /** "$2.10 against an estimate of $2.02 (+4%)". Null when either figure is missing or unreadable. */
 export function surprise(actual: string | null, estimate: string | null): string | null {
   if (actual === null || estimate === null) return null;
+  if (!readable(actual) || !readable(estimate)) return null;
   const a = parseDecimal(actual, 'round'), e = parseDecimal(estimate, 'round');
   const size = e < 0n ? -e : e;
   // Against a tiny estimate a percentage means nothing.
