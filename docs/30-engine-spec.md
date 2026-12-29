@@ -138,7 +138,7 @@ published). The Daily run screen shows the state, the five agent steps with thei
 | `DAILY_LOSS_LIMIT_PCT` | 2 | risk gate: daily loss |
 | `LIMIT_BUFFER_BPS` | 35 | shares: limit price above the last close |
 | `COIN_LIMIT_BUFFER_BPS` | 100 | coins: limit price above the reference price |
-| `MIN_ORDER_VALUE_USD` | 1 shares, 10 coins | the smallest order the broker takes; a holding worth less is a leftover (to be confirmed in Phase 5) |
+| `MIN_ORDER_VALUE_USD` | 1 shares, 10 coins | the smallest order the broker takes (to be confirmed in Phase 5) |
 | `CHASE_GUARD_PCT` | 15 shares, 25 coins | no buy after a rise this large in 5 sessions |
 | `APPROVAL_MODE` | manual | every order needs the Owner's tap |
 | `AI_DAILY_BUDGET_USD` | 1.00 | hard cap on model spend per run day |

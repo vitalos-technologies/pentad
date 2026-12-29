@@ -14,7 +14,7 @@ import type { Broker, BrokerAsset, BrokerPosition } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import type { Run, StepResult } from './run.ts';
-import { heldValue, isLeftoverPosition, isProtectiveStop, type GateState } from './state.ts';
+import { heldSymbols, isProtectiveStop, type GateState } from './state.ts';
 
 const RULES = tradingRules(config);
 
@@ -44,7 +44,7 @@ export async function publishStep(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Ru
 async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { decisions, state, broker }: PublishInput): Promise<void> {
   const db = env.DB;
   const positions = new Map(state.positions.map(p => [p.symbol, p]));
-  const held = new Set(state.positions.filter(p => p.qty !== 0n && !isLeftoverPosition(p, RULES.sizing.minOrderValueCents)).map(p => p.symbol));
+  const held = heldSymbols(state.positions);
 
   // Judged on what is held now, not on what the manager was shown: a stop may have sold a name since.
   const shown = (await db.prepare('SELECT symbol, eligible FROM candidates WHERE run_id = ? AND shortlisted = 1 ORDER BY symbol').bind(run.runId).all<{ symbol: string; eligible: number }>()).results;
@@ -95,16 +95,16 @@ async function propose(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, call: Ma
   const priceSteps: PriceSteps | null = !coin ? RULES.sizing.sharePriceSteps : asset.priceStep ? singleStep(asset.priceStep) : null;
   const price = await latestPrice(env.DB, run, symbol, assetClass);
   const id = `${run.runId}:${symbol}:proposal`;
-  const heldQty = position?.qty ?? 0n, heldValueCents = position ? heldValue(position) : 0n;
+  const heldQty = position?.qty ?? 0n;
   const type = orderTerms(call.action === 'buy' ? 'buy' : 'sell', assetClass).type;
 
   const common = {
-    stage: 'propose', assetClass, inUniverse: true, tradable: asset.tradable, fractionable: asset.fractionable, lastTradePrice: null, priceSteps, qtyStep, heldQty, heldValueCents,
+    stage: 'propose', assetClass, inUniverse: true, tradable: asset.tradable, fractionable: asset.fractionable, lastTradePrice: null, priceSteps, qtyStep, heldQty,
     minOrderValueCents: RULES.sizing.minOrderValueCents[assetClass], availableCashCents: state.cashCents - state.reservedCents, hasOpenOrder: state.openOrders.some(o => o.symbol === symbol && !isProtectiveStop(o)),
     accountMode: state.mode, tradingMode: env.TRADING_MODE,
   } as const satisfies Partial<PrecheckInput>;
   const gate = {
-    proposalId: id, heldValueCents, portfolioValueCents: state.portfolioValueCents, previousCloseValueCents: state.previousCloseValueCents, netFlowsCents: state.netFlowsCents,
+    proposalId: id, heldQty, portfolioValueCents: state.portfolioValueCents, previousCloseValueCents: state.previousCloseValueCents, netFlowsCents: state.netFlowsCents,
     buysStopped: state.buysStopped, approvedBuyIdsToday: state.approvedBuyIdsToday, killSwitchOn: state.killSwitchOn, priceSteps,
     brokerCanRestStop: true, // shares: a stop placed each session; coins: a stop-limit (docs/45-broker-spec.md section 2)
   } as const satisfies Partial<RiskInput>;

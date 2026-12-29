@@ -8,7 +8,7 @@ import type { Signal } from '@pentad/core/technicals';
 import type { Broker } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
 import { closesOf } from './bars.ts';
-import { isLeftoverPosition, isProtectiveStop } from './state.ts';
+import { heldSymbols, isProtectiveStop } from './state.ts';
 import { membersOf, sessionOf, type Run, type StepResult } from './run.ts';
 
 const RULES = tradingRules(config);
@@ -26,7 +26,7 @@ export async function candidatesStep(env: Pick<Env, 'DB'>, run: Run, broker: Pic
 const stored = async (db: D1Database, run: Run): Promise<boolean> => (await db.prepare('SELECT 1 FROM candidates WHERE run_id = ? LIMIT 1').bind(run.runId).first()) !== null;
 
 async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<void> {
-  const held = new Set((await broker.positions()).filter(p => p.qty !== 0n && !isLeftoverPosition(p, RULES.sizing.minOrderValueCents)).map(p => p.symbol));
+  const held = heldSymbols(await broker.positions());
   const waiting = new Set((await broker.openOrders()).filter(o => !isProtectiveStop(o)).map(o => o.symbol));
   const pinned = new Set((await db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ?').bind(run.accountId).all<{ symbol: string }>()).results.map(r => r.symbol));
   const verdicts = new Map((await db.prepare("SELECT v.symbol, v.check_name, v.signal, v.score, v.bullish_pct, v.above_200d_pct, COALESCE(c.reject_reason LIKE 'carried forward%', 0) AS carried FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ?").bind(run.runId).all<VerdictRow>())

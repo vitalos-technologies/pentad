@@ -129,26 +129,18 @@ test('a sale is the whole position: a share exactly, a coin down to its step', a
   ]);
 });
 
-test('what is held is judged now: a stop has sold one name, a leftover is not a holding', async () => {
+test('what is held is judged now: a stop has sold one name, and a leftover still blocks a buy', async () => {
   const run = fresh();
   await candidates(run, ['SOLD', false], ['DUST/USD', true]);
   await price('DUST/USD', '2026-12-28', '50');
   const positions = [position('DUST/USD', '0.00005', '50', 0n, 'crypto'), MERI];
   await publishStep(env, run, input([say('SOLD', 'sell'), say('DUST/USD', 'buy')], { positions }, asset({ 'DUST/USD': COIN })));
-  expect((await proposals(run)).map(p => p.symbol)).toEqual(['DUST/USD']);
+  expect(await proposals(run)).toEqual([]);
+  expect(await refusals(run)).toEqual({ 'DUST/USD': 'already held' });
   // MERI is held but was not on the list: it holds, and says why.
   expect(await all('SELECT symbol, action, held, note FROM calls WHERE run_id = ? ORDER BY symbol', run.runId)).toEqual([
-    { symbol: 'DUST/USD', action: 'buy', held: 0, note: 'no size given: default used' }, { symbol: 'MERI', action: 'hold', held: 1, note: 'no decision: held by default' }, { symbol: 'SOLD', action: 'sell', held: 0, note: null },
+    { symbol: 'DUST/USD', action: 'buy', held: 1, note: 'already held' }, { symbol: 'MERI', action: 'hold', held: 1, note: 'no decision: held by default' }, { symbol: 'SOLD', action: 'sell', held: 0, note: null },
   ]);
-});
-
-test('a holding whose price is unknown is held, never a leftover: it is not bought a second time', async () => {
-  const run = fresh();
-  await candidates(run, ['A', true]);
-  await price('A', '2026-12-28', '50');
-  await publishStep(env, run, input([say('A', 'buy')], { positions: [position('A', '10', '0', 0n)] }));
-  expect(await proposals(run)).toEqual([]);
-  expect(await refusals(run)).toEqual({ A: 'already held' });
 });
 
 test('no answer from the manager: every held name holds, nothing is bought', async () => {
