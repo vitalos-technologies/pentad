@@ -17,7 +17,7 @@ The build never blocks on a missing item below: it works against fakes and opens
 | 8 | GitHub, Actions, **provision**, Run workflow, tick the box (you agreed to ADR-014), Run. It looks first, and if something is missing it lists it all and creates nothing. To look only, leave the box unticked: it lists the six permissions and what is missing, creates nothing and ends red. If it warns that the health check's pass is waiting, give the one-day token **Access: Service Tokens**, Edit, and run it again before step 9. Wait for the green tick and read any warning under it; it can be run again safely | creates the databases, buckets, sign-in and both Workers' secrets |
 | 9 | Make the **deploy token** (below). It can only be made now, because it names things step 8 created. Then GitHub, Actions, **check-deploy-token**, tick the box, Run workflow: within a minute it says whether a permission is missing. It deploys nothing | `CLOUDFLARE_API_TOKEN` |
 | 10 | Tell the build that 1 to 9 are done and that it may go live, on paper money and behind your sign-in | it sets `.github/deploy-expected` to `preview`, looks at what that deploy made, and only then to `on`, which goes on to production |
-| 11 | After the first deploy to production: open the app's address on your phone, sign in with the code sent to your email, then Share, Add to Home Screen | your phone |
+| 11 | After the first deploy to production and once its own address is there (`docs/80-runbook.md`, "Production's own address"): open `pentad.vitalos.co.uk` on your phone, sign in with the code sent to your email, then Share, Add to Home Screen | your phone |
 
 Never paste a key into a chat or an issue: issues here are public. Put each one in GitHub, then reply "done" on the
 needs-you issue that asks for it. If you rename the default branch, change its name in the `pentad` environment too, or
@@ -69,10 +69,11 @@ If the screen has no Metadata Read-only for Workers on the Entire Account, take 
 
 Token expiration: 1 year. It cannot make or delete a Worker, open a bucket, or change who may sign in.
 
-The app's address is on the Worker's page in Cloudflare (Workers & Pages, `pentad`). Public logs hide it.
+Production's address is `pentad.vitalos.co.uk`. Preview's is on its Worker's page in Cloudflare (Workers & Pages,
+`pentad-preview`), and public logs hide it.
 
-Not needed on day 0: live Alpaca keys (Phase 10 at the earliest), an X API account (off), a domain (the Workers default
-address is used until you choose one; DNS is yours to change).
+Not needed on day 0: live Alpaca keys (Phase 10 at the earliest), an X API account (off), or a domain for
+preview (production has `pentad.vitalos.co.uk`; DNS is yours to change).
 
 ## 2. What you will be asked, and when
 
