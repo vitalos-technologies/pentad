@@ -18,12 +18,16 @@ values and the currency rates from CoinGecko. Without them there is no universe,
 - The build counts the companies whose record gives no address or no industry, in its `job_runs` row. Above 3 in 100 it stops with
   that as its reason, and the list in force stays: a format that changed must not empty the list quietly.
   The same goes for companies without a price on most of the last 30 days. Fewer are left out, and the row names each of them,
-  and those Alpaca doesn't list. When one of the first ten of a group in force has no price, it stops as well.
+  and those Alpaca doesn't list. When one of the first ten of a group in force has no price or no
+  address, it stops as well. The row also says how many coins had a usual day, because 20 are needed.
 - Two share classes are one company when SEC gives them one id (ENG-002).
 - A version made this way ends in `-traded`, so every run, row and export that names it says how it was ranked. Discover says it
   in words, and CoinGecko is not credited for a list it did not rank.
 - An evening without a provider that is switched off counts as complete when nothing else is missing. Its note says "switched
   off by choice", and the Owner is told once.
+
+- The first list never comes into force by itself: nothing would show that a large name is missing. The Owner is told who was left
+  out and why, and the list is let in by hand (`docs/80-runbook.md`, "Let the first list of names in").
 
 **What is missing meanwhile.** Earnings dates and results against estimates, analyst recommendations, news from the second
 source, market values, and the coins' supply and longer changes.

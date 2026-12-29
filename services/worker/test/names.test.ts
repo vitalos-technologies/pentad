@@ -80,6 +80,15 @@ test('a name with everything: the last close with its day, the checks of the las
   expect([got.series.prices.at(-1), got.series.average.at(-1), got.series.average[0]]).toEqual(['329', '229.5', null]); // 130 to 329
 });
 
+test('JRN-005: a saved watchlist is a row in the journal with what stood there before and after; a refused one is none', async () => {
+  for (const s of ['NOVA', 'KITE']) await member(s);
+  const from = (await DB.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM owner_actions').first<number>('n'))!;
+  const rows = async (): Promise<unknown[]> => (await DB.prepare('SELECT action, subject_kind, shown_json FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all<{ action: string; subject_kind: string; shown_json: string }>()).results.map(r => [r.action, r.subject_kind, JSON.parse(r.shown_json)]);
+  expect((await save(['NOVA'])).status).toBe(200); expect((await save(['KITE', 'NOVA'])).status).toBe(200); expect((await save([])).status).toBe(200);
+  expect((await save(['ZZZ'])).status).toBe(422);
+  expect(await rows()).toEqual([['pin', 'watchlist', { before: [], after: ['NOVA'] }], ['pin', 'watchlist', { before: ['NOVA'], after: ['KITE', 'NOVA'] }], ['pin', 'watchlist', { before: ['KITE', 'NOVA'], after: [] }]]);
+});
+
 test('the chart: each range from the last close back, the average only where there are 200 closes, and the rule\'s own answer', async () => {
   await member('NOVA'); await member('DOWN'); await member('FLAT'); await member('BTC/USD');
   await closes('FLAT', Array.from({ length: 230 }, () => 50));

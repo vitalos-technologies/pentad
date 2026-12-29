@@ -25,7 +25,7 @@ let account = 0;
 /** A test that runs out of time goes on by itself. It starts no step and no evening once the next test has begun, and that one waits for the step under way. */
 const underWay = new Set<Promise<unknown>>();
 const tracked = async <T>(work: Promise<T>): Promise<T> => { underWay.add(work); try { return await work; } finally { underWay.delete(work); } };
-const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events'];
+const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events', 'watchlist_items'];
 beforeEach(async () => {
   account++;
   await Promise.allSettled(underWay);
@@ -346,6 +346,20 @@ test('one switched off alone: the other still gives its figures', async () => {
   expect(got.asked.some(a => a.url.hostname.includes('coingecko'))).toBe(true);
   expect([got.asked.some(a => a.url.hostname.includes('finnhub')), got.jobs.events?.ok]).toEqual([false, 1]);
 });
+test('ENG-011: a pinned name that has left the list gets its prices and is handed to the research, until it is unpinned', async () => {
+  const row = (version: string, symbol: string, to: string | null): D1PreparedStatement => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from, valid_to) VALUES (?1 || ?2, ?1, ?2, ?2, 'us_equity', 'us', 1, '1', '2025-01-01', ?3)").bind(version, symbol, to);
+  const mine = `acc${account}`, pin = (slot: number, symbol: string): D1PreparedStatement => DB.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES (?, ?, ?, 'x')").bind(mine, slot, symbol);
+  await DB.prepare('DELETE FROM universe_members').run();
+  await DB.batch([row('v0', 'AAA', '2026-01-01'), row('v0', 'GONE', '2026-01-01'), row('v0', 'OTHER', '2026-01-01'), row('v1', 'AAA', null), pin(1, 'AAA'), pin(2, 'GONE')]);
+  let beside: string[] = [];
+  const more = { thinking: [{ name: 'look', work: async (_: Run, names: string[]) => { beside = names; return fine; } }] };
+  const got = await evening('2026-12-28', {}, more);
+  expect([got.status, beside]).toEqual(['complete', ['GONE']]); // AAA is in the list anyway
+  expect([(await closes('GONE', '2026-12-28', '2026-12-28')).length, (await closes('OTHER', '2026-12-28', '2026-12-28')).length]).toEqual([1, 0]);
+  await DB.prepare("DELETE FROM watchlist_items WHERE symbol = 'GONE'").run();
+  await evening('2026-12-29', {}, more);
+  expect([beside, (await closes('GONE', '2026-12-29', '2026-12-29')).length]).toEqual([[], 0]);
+});
 test('an order alone shows that there was a broker', async () => {
   await DB.prepare("INSERT INTO orders (id, account_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, created_at) VALUES (?1, ?2, ?1, 'fake', 'paper', 'AAA', 'sell', 'external', 'market', 'day', '1', 'x')").bind(`had-${account}`, `acc${account}`).run();
   expect((await evening('2026-12-28', {}, noBroker)).status).toBe('degraded');
@@ -428,9 +442,9 @@ test('each proposal of the evening is told once: what can be approved, and which
   await evening('2026-12-28', {}, { thinking: [{ name: 'publish', decides: true, work: publish }], wrap: s => ({ ...s, do: async (name, work) => { if (name === 'tell of proposals') await work(); return s.do(name, work); } }) });
   const id = `daily-acc${account}-2026-12-28`;
   expect((await DB.prepare("SELECT kind, title, body, symbol, link FROM notifications WHERE account_id = ? AND kind LIKE 'proposal%' ORDER BY rowid").bind(`acc${account}`).all()).results.map(r => Object.values(r))).toEqual([
-    ['proposal_ready', 'Proposal ready', 'Buy AAA · 4% of portfolio', 'AAA', `/proposals/${id}:1/review`],
+    ['proposal_ready', 'Proposal ready', 'Buy AAA · 4% of portfolio', 'AAA', '/proposals'],
     ['proposal_blocked', 'BTC/USD proposal blocked', 'Position limit exceeded', 'BTC/USD', `/proposals/${id}:2/risk`],
-    ['proposal_ready', 'Proposal ready', 'Sell BBB', 'BBB', `/proposals/${id}:3/review`],
+    ['proposal_ready', 'Proposal ready', 'Sell BBB', 'BBB', '/proposals'],
   ]);
 });
 test('an export that cannot start fails aloud, and the missed evening is told all the same', async () => {

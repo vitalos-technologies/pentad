@@ -8,7 +8,8 @@ import type { Env } from '../env.ts';
 import { fail } from '../respond.ts';
 import { ensureAccount } from '../storage/account.ts';
 import { nameOf } from '../storage/members.ts';
-import { coveredOf } from '../storage/names.ts';
+import { coveredOf, pinnedNames } from '../storage/names.ts';
+import { ownerDid } from '../storage/owner.ts';
 import { HELD, accountOf, named } from './rows.ts';
 
 type C = Context<{ Bindings: Env }>;
@@ -35,11 +36,13 @@ export async function saveWatchlist(c: C): Promise<Response> {
   const { symbols } = body.data, refused = (): Response => fail(c, 422, 'bad_watchlist', 'The watchlist takes names Pentad covers, one to a slot. Nothing was changed.');
   if (c.env.DATA_SOURCE === 'demo') { const saved = demoSaveWatchlist(c.env.TRADING_MODE, symbols); return saved ? c.json(saved) : refused(); }
   const db = c.env.DB, account = await ensureAccount(c.env);
-  const kept = new Set((await db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ?').bind(account).all<{ symbol: string }>()).results.map(r => r.symbol)), covered = await coveredOf(db, symbols);
+  const before = await pinnedNames(db, account), kept = new Set(before), covered = await coveredOf(db, symbols);
   if (symbols.length > SLOTS || symbols.some(s => !covered.has(s) && !kept.has(s))) return refused();
+  const now = new Date().toISOString();
   await db.batch([
+    ownerDid(db, account, 'pin', { kind: 'watchlist' }, { before, after: symbols }, now),
     db.prepare('DELETE FROM watchlist_items WHERE account_id = ?').bind(account),
-    db.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) SELECT ?1, key + 1, value, ?3 FROM json_each(?2)").bind(account, JSON.stringify(symbols), new Date().toISOString()),
+    db.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) SELECT ?1, key + 1, value, ?3 FROM json_each(?2)").bind(account, JSON.stringify(symbols), now),
   ]);
   return c.json(await read(c, account, undefined));
 }

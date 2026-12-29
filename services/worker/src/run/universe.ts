@@ -52,7 +52,7 @@ export function selectShares(candidates: readonly Candidate[], sizes: { us: numb
     if (!c.tradable || !c.fractionable) { no('not tradable in fractions'); continue; }
     if (!exchanges.has(c.exchange)) { no(`listed on ${c.exchange || 'no exchange'}`); continue; }
     if (isExcludedKind(c.assetName)) { no('not a common share'); continue; }
-    if (!c.company) { no('no company profile'); continue; }
+    if (!c.company) { no('no company record'); continue; }
     const size = rankBy === 'market_value' ? c.company.marketCapUsd : c.dollarVolume || null;
     if (size === null) { no(rankBy === 'market_value' ? 'market value not known in dollars' : 'not traded on most of the last 30 days'); continue; }
     // Alpaca's name first: Finnhub's data is not to reach the model, and a name is on every sheet.

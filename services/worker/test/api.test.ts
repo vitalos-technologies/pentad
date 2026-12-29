@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Agents, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, Differences, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushKey, PushState, ReadAll, Run, Scorecard, SkipResult, Switched, Today, Watchlist } from '@pentad/shared/schemas';
+import { Agents, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, Differences, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, Run, Scorecard, SkipResult, Switched, Today, Watchlist } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -20,7 +20,7 @@ const ROUTES = [
   ['/api/assets/:symbol', '/api/assets/NOVA', Asset], ['/api/assets/:symbol/bars', '/api/assets/NOVA/bars?range=3M', Bars],
   ['/api/runs/:id', '/api/runs/latest', Run], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
   ['/api/calendar', '/api/calendar?week=2027-02-03', Calendar], ['/api/notifications', '/api/notifications', Notifications],
-  ['/api/orders', '/api/orders', Orders], ['/api/push/key', '/api/push/key', PushKey], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
+  ['/api/orders', '/api/orders', Orders], ['/api/push/key', '/api/push/key', PushKey], ['/api/push/devices', '/api/push/devices', PushDevices], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
 ] as const;
 /** The one read that is not JSON. */
 const CSV = '/api/orders/export.csv';
@@ -199,7 +199,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/differences', '/api/passkeys', '/api/push/key', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
+const REAL = ['/api/differences', '/api/passkeys', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
@@ -429,6 +429,16 @@ test('FND-005: health shows a provider\'s last success and ignores its failures'
   await add('2', 500, '2026-12-02T00:00:00Z');
   const { providers } = Health.parse(await (await ask('/api/health')).json());
   expect(providers).toMatchObject({ alpaca: '2026-12-01T00:00:00Z', fred: null, anthropic: null });
+});
+
+test('OPS-030: health tells how the last ten evenings ended, the worse of two ends, and one that could not start', async () => {
+  const add = (run: string, status: string, at: string): Promise<unknown> => bindings.DB.prepare('INSERT INTO run_events (id, run_id, status, note, created_at) VALUES (?, ?, ?, NULL, ?)').bind(`${run}:${status}`, run, status, at).run();
+  const evenings = async (): Promise<unknown> => Health.parse(await (await ask('/api/health')).json()).evenings;
+  const day = (n: number): string => `2031-01-${String(n).padStart(2, '0')}`;
+  for (let n = 1; n <= 12; n++) { await add(`daily-owner-${day(n)}`, 'running', `${day(n)}T21:15:01.000Z`); if (n < 12) await add(`daily-owner-${day(n)}`, 'complete', `${day(n)}T21:40:00.000Z`); }
+  await add(`daily-none-${day(11)}`, 'failed', `${day(11)}T21:50:00.000Z`);
+  await add(`replay-${day(20)}`, 'failed', `${day(20)}T21:50:00.000Z`);
+  expect(await evenings()).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map(n => ({ date: day(n), began: `${day(n)}T21:15:01.000Z`, ended: n === 12 ? null : `${day(n)}T21:${n === 11 ? 50 : 40}:00.000Z`, status: n === 12 ? 'running' : n === 11 ? 'failed' : 'complete' })));
 });
 
 test('health still answers when the database does not', async () => {

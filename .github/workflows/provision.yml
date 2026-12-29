@@ -22,6 +22,9 @@ jobs:
     environment: pentad
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,9 +33,21 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
-      - run: node scripts/cloudflare/provision.mjs
+      # A new secret goes to whatever code is live and makes a new version of it. So none is set where that is not ours, and the
+      # new version is put on record only where the one before it was ours and the code is the same.
+      - name: Is what is live ours?
+        id: before
+        run: node scripts/cloudflare/live.mjs before
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PROVISION_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - id: provision
+        run: node scripts/cloudflare/provision.mjs
         env:
           HEALTH_TOKEN_APPROVED: ${{ inputs.health_token_approved }}
+          FOREIGN: ${{ steps.before.outputs.foreign }}
+          ON_RECORD: ${{ steps.before.outputs.on_record }}
           WRANGLER_SEND_METRICS: 'false'
           CLOUDFLARE_PROVISION_TOKEN: ${{ secrets.CLOUDFLARE_PROVISION_TOKEN }} # the wide one; it lasts a day
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -44,3 +59,30 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+      - name: Which version is live now
+        id: after
+        if: always() && steps.before.outputs.ours && steps.provision.outcome != 'skipped'
+        run: node scripts/cloudflare/live.mjs record $OURS
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PROVISION_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OURS: ${{ steps.before.outputs.ours }}
+      - name: Keep which version is live in preview
+        if: always() && steps.after.outputs.live-preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.after.outputs.live-preview }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      - name: Keep which version is live in production
+        if: always() && steps.after.outputs.live-production
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.after.outputs.live-production }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true

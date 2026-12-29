@@ -4,6 +4,7 @@ import { ukClock, ukDay } from '@pentad/core/format';
 import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Reason } from '../components/action.tsx';
+import { Devices } from '../components/devices.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { Chips, Heading, LinkRow, Logo, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
@@ -41,6 +42,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       {today.length > 0 && <><Heading right={mark}>Today</Heading>{list(today, ukClock)}</>}
       {earlier.length > 0 && <><Heading right={today.length === 0 && mark}>Earlier</Heading>{list(earlier, at => ukDay(at, data.as_of))}</>}
       <Reason offline={offline && data.unread > 0} problem={problem} />
+      <Devices offline={offline} />
       <LinkRow to="/agents" icon="settings-2" label="Alert settings" look="tallrow" />
     </>
   );

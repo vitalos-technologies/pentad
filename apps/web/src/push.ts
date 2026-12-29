@@ -10,6 +10,13 @@ const bytes = (key: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(key
 const STORED = 'pentad:push-stored';
 const stored = (): string | null => { try { return localStorage.getItem(STORED); } catch { return null; } };
 
+/** How the list of devices names this one: the start of the SHA-256 of its address. Null when Pentad does not reach it. */
+export async function ownMark(): Promise<string | null> {
+  const address = stored();
+  if (!address) return null;
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+}
+
 /** Asks for permission, and gives what the Worker needs to reach this phone. A text is why it could not. */
 async function join(key: string): Promise<PushDevice | string> {
   if (!able()) return window.matchMedia('(display-mode: standalone)').matches ? 'This browser cannot show notifications.' : 'This browser cannot show notifications. On an iPhone, add Pentad to the Home Screen first and open it from there.';
