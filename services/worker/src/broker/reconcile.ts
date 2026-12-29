@@ -6,7 +6,7 @@ import type { BrokerActivity } from './broker.ts';
 import { ENDED, LOST, SEEN, UNLISTED, insertIf, journalJson, loadOrders, newId, writeIf, type JournalOrder } from './ledger.ts';
 import { notify } from './notify.ts';
 import { addDays } from '../run/collect.ts';
-import { LATE_MS, UNANSWERED, listedAtStart, needsStop, once, type Desk } from './state.ts';
+import { LATE_MS, UNANSWERED, listedAtStart, needsStop, once, orNull, type Desk } from './state.ts';
 import { turnOn } from './switch.ts';
 import { lossCheck, snapshotRow, takeSnapshot } from './value.ts';
 import { nearestCents, watch } from './watch.ts';
@@ -143,7 +143,12 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
   }
   const listed = new Set([...openOrders.map(o => o.clientOrderId), ...late.map(l => l.order.clientOrderId)]);
   for (const o of mine) if (!ENDED.includes(o.status) && (o.status === 'accepted' || o.status === 'partially_filled') && !listed.has(o.clientOrderId)) differences.push(`order for ${o.symbol}:${o.id}`);
-  return { differences, held: positions.some(needsStop), coins: positions.some(p => p.assetClass === 'crypto' && needsStop(p)) };
+  // A coin's crumb is no holding: it needs no stop, so it does not keep the round going every minute (RSK-030), only every hour, because it may grow. What cannot be told to be one is.
+  const coins = positions.filter(p => p.assetClass === 'crypto' && p.qty > 0n), quotes = coins.length ? await orNull(desk.prices.latest(coins.map(p => p.symbol))) : null;
+  const holdings = await Promise.all(coins.map(async p => needsStop(p, {
+    quote: quotes?.get(p.symbol) ?? null, now: desk.now(), asset: await orNull(broker.asset(p.symbol)), paid: mine.filter(o => o.symbol === p.symbol && o.purpose === 'entry' && o.filledQty > 0n).at(-1)?.avgFillPrice ?? null,
+  }))), someCoin = holdings.includes(true);
+  return { differences, held: someCoin || positions.some(p => p.assetClass !== 'crypto' && p.qty > 0n), coins: coins.length > 0 };
 }
 
 /**

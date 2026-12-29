@@ -938,3 +938,101 @@ test('a share\'s price from before the opening sells nothing', async () => {
   expect(await stops(b)).toMatchObject([{ type: 'stop', stop: '379.6' }]);
   expect((await b.broker.positions()).map(p => p.qty)).toEqual([d('9.895')]);
 });
+
+test('a stop changed twice in the app before the next round, beside one of the Owner\'s changed twice too: ours is put right, his stays, and nothing is turned down', async () => {
+  for (const lost of [false, true]) {
+    const b = await holding(), change = async (name: (id: string) => boolean, stopPrice: bigint, qty?: bigint): Promise<void> => { b.broker.changeInApp((await b.broker.openOrders()).find(o => name(o.clientOrderId))!.clientOrderId, { stopPrice, ...(qty === undefined ? {} : { qty }) }); };
+    await change(id => id.startsWith('pentad-'), d('300'), d('8.895'));
+    await b.broker.placeOrder({ clientOrderId: `theirs-${pid()}`, symbol: 'NOVA', assetClass: 'us_equity', qty: d('1'), purpose: 'stop', stopPrice: d('90') });
+    await change(id => id.startsWith('theirs-'), d('95'));
+    const first = (await b.broker.openOrders()).find(o => o.stopPrice === d('300'))!, his = (await b.broker.openOrders()).find(o => o.stopPrice === d('95'))!;
+    b.broker.changeInApp(first.clientOrderId, { stopPrice: d('390') });
+    b.broker.changeInApp(his.clientOrderId, { stopPrice: d('96') });
+    const place = vi.spyOn(b.broker, 'placeOrder');
+    if (lost) { vi.spyOn(console, 'error').mockImplementation(() => {}); b.broker.misbehave('getOrderById', 'lost_answer'); await wait(b, 1); expect(place).not.toHaveBeenCalled(); }
+    await wait(b, 1);
+    const open = await b.broker.openOrders();
+    expect([open.some(o => o.stopPrice === d('390')), open.some(o => o.stopPrice === d('96'))]).toEqual([false, true]);
+  }
+  // Without another order in the way the right one is back in the same round.
+  const b = await holding();
+  for (const price of ['300', '390']) b.broker.changeInApp((await b.broker.openOrders())[0]!.clientOrderId, { stopPrice: d(price) });
+  await wait(b, 3);
+  expect((await b.broker.openOrders()).map(o => o.stopPrice)).toEqual([d('379.6')]);
+  expect([await isStopped(b), (await titles(b)).filter(t => t.includes('stop-loss'))]).toEqual([undefined, []]);
+});
+
+/** How many orders the broker turned down. */
+const refusals = async (b: Bench): Promise<unknown> => (await all("SELECT COUNT(DISTINCT o.id) AS n FROM orders o JOIN order_events e ON e.order_id = o.id WHERE o.account_id = ? AND e.status = 'rejected'", b.account))[0]!.n;
+const NO_PRICE: Bench['desk']['prices'] = { latest: () => Promise.reject(new Error('x')) };
+const details = async (b: Bench): Promise<unknown> => (await all('SELECT cause, detail FROM switch_events WHERE account_id = ?', b.account))[0];
+
+test('RSK-022, RSK-030: without a price of ours a crumb\'s stop is not sent: two minutes do no harm, eleven stop trading, and the way out is said', async () => {
+  for (const minutes of [2, 11]) {
+    const b = await rest('0.0539'), { prices } = b.desk, place = vi.spyOn(b.broker, 'placeOrder');
+    await wait(b, 15);
+    b.desk.prices = NO_PRICE;
+    await wait(b, minutes);
+    expect([place.mock.calls.length, (await titles(b)).includes('COIN/USD has no stop-loss')], String(minutes)).toEqual([0, true]);
+    expect(await details(b)).toEqual(minutes === 2 ? undefined : { cause: 'no_stop', detail: "COIN/USD had no working stop-loss for 10 minutes. It is too small for Alpaca to take one. Sell it in Alpaca's own app, then press Resume." });
+    b.desk.prices = prices;
+    if (minutes === 2) { await wait(b, 11); expect([place.mock.calls.length, await isStopped(b)]).toEqual([0, undefined]); }
+  }
+});
+
+test('RSK-022: crumbs of two coins and a minute without a price of ours: no order goes out, and trading goes on', async () => {
+  const at = (price: string) => Array.from({ length: 12 }, (_, k) => ({ at: new Date(Date.parse('2026-12-29T23:00:00Z') + k * 300_000).toISOString(), price: d(price) }));
+  const coin = (symbol: string) => ({ symbol, assetClass: 'crypto' as const, tradable: true, fractionable: true, qtyStep: d('0.0001'), priceStep: d('0.01'), minQty: d('0.0001') });
+  const b = await bench(NIGHT, { assets: [coin('COIN/USD'), coin('DUST/USD')], prices: { 'COIN/USD': at('183.5'), 'DUST/USD': at('183.5') } });
+  for (const symbol of ['COIN/USD', 'DUST/USD']) { await order(b, { ...COIN, symbol }); await tick(b.desk, b.account); }
+  for (const symbol of ['COIN/USD', 'DUST/USD']) b.broker.outside({ kind: 'fill', symbol, side: 'sell', price: d('183.5'), amountCents: 0n, qty: d('1.9461') });
+  await wait(b, 5);
+  expect(await b.broker.openOrders()).toEqual([]);
+  const place = vi.spyOn(b.broker, 'placeOrder'), { prices } = b.desk;
+  b.desk.prices = NO_PRICE;
+  await wait(b, 1);
+  b.desk.prices = prices;
+  await wait(b, 5);
+  expect([place.mock.calls.length, await isStopped(b)]).toEqual([0, undefined]);
+});
+
+test('RSK-022, RSK-030: a coin worth $10 to $11 whose stop is turned down: sent once, then ten minutes; at the stop\'s price the sale goes out all the same', async () => {
+  const b = await rest('0.0575'); // $10.55, and $9.60 at its stop's limit
+  await wait(b, 12);
+  expect([await refusals(b), await details(b)]).toEqual([1, { cause: 'no_stop', detail: expect.stringContaining("Sell it in Alpaca's own app") }]);
+
+  const c = await rest('0.0575');
+  await wait(c, 2);
+  const sent = vi.spyOn(c.broker, 'placeOrder');
+  c.desk.prices = quoted(d('168'), () => c.clock.now);
+  await wait(c, 1);
+  expect(sent).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'COIN/USD', purpose: 'exit' }));
+  expect(sent.mock.calls[0]![0]).not.toHaveProperty('stopPrice');
+
+  // Another refused order after its own is two in a row, as ever.
+  const e = await rest('0.0575');
+  await wait(e, 1);
+  expect([await refusals(e), await isStopped(e)]).toEqual([1, undefined]);
+  await e.insert('orders', { id: pid(), account_id: e.account, client_order_id: pid(), broker: 'fake', mode: 'paper', symbol: 'WHOL', side: 'sell', purpose: 'stop', order_type: 'stop', time_in_force: 'day', qty: '1', created_at: e.clock.now });
+  await e.desk.db.prepare("INSERT INTO order_events (id, order_id, status, created_at) SELECT 'e-' || id, id, 'rejected', created_at FROM orders WHERE account_id = ? AND symbol = 'WHOL'").bind(e.account).run();
+  await wait(e, 1);
+  expect(await isStopped(e)).toEqual({ state: 'on', cause: 'broker' });
+});
+
+test('RSK-022: a real holding whose stop is turned down twice stops trading at once; a wrong price from the broker does not keep its stop away', async () => {
+  const b = await bench(NIGHT, flat([]));
+  await order(b, COIN);
+  b.broker.placeOrder = () => Promise.reject(new BrokerError('refused', 'no'));
+  await tick(b.desk, b.account);
+  expect(await isStopped(b)).toBeUndefined();
+  await wait(b, 2);
+  expect(await isStopped(b)).toEqual({ state: 'on', cause: 'broker' });
+
+  // A thousand times too low, with no price of ours beside it.
+  const low = await bench(NIGHT, flat([])), positions = low.broker.positions.bind(low.broker);
+  await order(low, COIN);
+  low.broker.positions = async () => (await positions()).map(p => ({ ...p, price: d('0.1835') }));
+  low.desk.prices = NO_PRICE;
+  await wait(low, 1);
+  expect(await resting(low)).toEqual([['COIN/USD', 'sell', 'stop_limit', d('2')]]);
+});

@@ -127,6 +127,13 @@ export class FakeBroker implements Broker {
     });
   }
 
+  getOrderById(brokerOrderId: string): Promise<BrokerOrder | null> {
+    return this.#answer('getOrderById', () => {
+      const order = this.#orders.find(o => o.brokerOrderId === brokerOrderId);
+      return order ? show(order) : null;
+    });
+  }
+
   openOrders(): Promise<BrokerOrder[]> { return this.#list('openOrders', () => this.#orders.filter(o => isOpen(o.status)).map(show)); }
 
   async cancelOrder(brokerOrderId: string): Promise<void> {
