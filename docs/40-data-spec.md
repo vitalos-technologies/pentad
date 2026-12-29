@@ -107,6 +107,6 @@ against the live service; if the live service disagrees, the live service wins a
 | X API: $0.005 per post read, bought as credits, no monthly plan | checked | only if turned on |
 | Claude API: structured outputs by JSON schema; model ids and prices | checked; prices in `config/ai-prices.json` | P3 |
 | Cloudflare Workers Paid: $5 a month; 30 s CPU by default; D1 10 GB a database; Workflows and Access included at this size | checked | P0 |
-| Outbound request and step limits for Workers and Workflows | not confirmed: design keeps each step under 40 requests | P0 |
-| GitHub Actions: 2,000 free minutes a month for private repos on the free plan | checked | P0 |
+| Workers Paid: 10,000 outbound requests an invocation by default, 128 MB of memory. Workflows: 10,000 requests an instance and 10,000 steps by default, 30 s CPU a step, 1 MiB a step result | checked; the design keeps each step under 40 requests | P0 |
+| GitHub Actions: standard hosted runners are free for public repositories (ADR-013) | checked | P0 |
 | Web Push on iPhone needs the app installed to the home screen | assumed | P7 |

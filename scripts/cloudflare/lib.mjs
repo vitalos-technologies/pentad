@@ -1,0 +1,128 @@
+// Shared by the Cloudflare scripts. No dependencies. The logs of this repository are public (ADR-013), so nothing here
+// prints an id, an address, an email or a value: only names from services/worker/wrangler.jsonc.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const TARGETS = ['preview', 'production'];
+export const UA = 'pentad-gate/1.0';
+
+/** wrangler.jsonc as an object. Its comments sit on lines of their own. */
+export const readConfig = () => JSON.parse(fs.readFileSync(path.join(root, 'services/worker/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+
+/** The names one environment uses, from the same file Wrangler deploys. */
+export function namesFor(target, config = readConfig()) {
+  const env = config.env[target];
+  if (!env) throw new Error(`no environment called ${target}`);
+  return { worker: env.name, database: env.d1_databases[0].database_name, bucket: env.r2_buckets[0].bucket_name, healthToken: `${env.name}-health` };
+}
+
+const hidden = new Set();
+/** Keeps a value out of this process's messages and, in Actions, out of every later line of the job's log. */
+export function hide(...values) {
+  for (const v of values) {
+    if (!v || hidden.has(v)) continue;
+    hidden.add(v);
+    if (process.env.GITHUB_ACTIONS) console.log(`::add-mask::${v}`);
+  }
+}
+export const redact = text => [...hidden].reduce((t, v) => t.split(v).join('***'), String(text));
+
+export class Stop extends Error {}
+
+/** A Cloudflare API client for one account. `request(method, path, body)` returns `result`, or throws with codes only. */
+export function client(env = process.env, fetcher = fetch) {
+  const missing = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'].filter(n => !env[n]);
+  if (missing.length) throw new Stop(`waiting: ${missing.join(' and ')} not set (KICKOFF.md section 1)`);
+  hide(env.CLOUDFLARE_API_TOKEN, env.CLOUDFLARE_ACCOUNT_ID);
+  const request = async (method, p, body) => {
+    const res = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/${p}`, {
+      method,
+      headers: { authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, 'content-type': 'application/json', 'user-agent': UA },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const answer = await res.json().catch(() => ({}));
+    if (!res.ok || answer.success === false) {
+      // Cloudflare's own message can quote what was sent, so only its number is shown.
+      const err = new Error(`Cloudflare refused ${method} ${p.split('?')[0].replace(/[0-9a-f-]{32,36}/g, '<id>')}: HTTP ${res.status}, code ${(answer.errors ?? []).map(e => e.code).join(', ') || 'none'}`);
+      err.status = res.status;
+      throw err;
+    }
+    return answer.result;
+  };
+  /** Every row of a list. Some lists ignore paging and some cap it, so it reads until a page brings nothing new. */
+  const list = async p => {
+    const rows = new Map();
+    for (let page = 1; ; page++) {
+      const before = rows.size;
+      for (const r of await request('GET', `${p}?page=${page}&per_page=100`)) rows.set(r.id ?? r.uuid, r);
+      if (rows.size === before) return [...rows.values()];
+    }
+  };
+  return { request, list };
+}
+
+/** The Worker's address. Hidden, because the workers.dev name belongs to the account and not to this project. */
+export async function hostFor(cf, worker) {
+  const { subdomain } = (await cf.request('GET', 'workers/subdomain')) ?? {};
+  if (!subdomain) throw new Stop('this Cloudflare account has no workers.dev address yet: open Workers & Pages once in the dashboard');
+  hide(subdomain);
+  return `${worker}.${subdomain}.workers.dev`;
+}
+
+/** What Access must hold for one environment, given its address (ADR-014). Two applications: everything, and health. */
+export const accessApps = (worker, host) => ({
+  main: { name: `${worker}`, uris: [host, `*-${host}`] },
+  health: { name: `${worker} health`, uris: [`${host}/api/health`] },
+});
+
+const uris = app => (app.destinations ?? []).map(d => d.uri).sort();
+const one = (rules, kind) => Array.isArray(rules) && rules.length === 1 && Object.keys(rules[0]).length === 1 && Boolean(rules[0][kind]);
+const narrow = p => !(p.exclude ?? []).length && !(p.require ?? []).length;
+const ownerOnly = p => p.decision === 'allow' && one(p.include, 'email') && narrow(p);
+const tokenOnly = p => p.decision === 'non_identity' && one(p.include, 'service_token') && narrow(p);
+
+/** Anything on an application that lets a request past its policies: a public path, or an unchecked preflight. */
+const hasHole = app => Boolean(app.options_preflight_bypass) || (app.destinations ?? []).some(d => d.type !== 'public' || (d.overrides ?? []).length > 0);
+/** Whether an Access address, with its wildcards, covers this host or a preview address of it, on any path. */
+const covers = (uri, host) => {
+  const pattern = new RegExp(`^${uri.split('/')[0].split('*').map(t => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i');
+  return pattern.test(host) || pattern.test(`x-${host}`);
+};
+
+/** Why Access is not safe to deploy behind, or an empty list. Read from what Cloudflare says, not from what we sent. */
+export function accessProblems(apps, worker, host) {
+  const want = accessApps(worker, host);
+  const problems = [];
+  const main = apps.find(a => a.name === want.main.name);
+  const health = apps.find(a => a.name === want.health.name);
+  if (!main) problems.push(`Access has no application for ${worker}`);
+  else {
+    if (uris(main).join() !== [...want.main.uris].sort().join()) problems.push(`the Access application for ${worker} does not cover exactly its address and its preview addresses`);
+    const p = main.policies ?? [];
+    if (p.length !== 1 || !ownerOnly(p[0])) problems.push(`the Access application for ${worker} must have one policy that allows one email`);
+  }
+  if (!health) problems.push(`Access has no health application for ${worker}`);
+  else {
+    if (uris(health).join() !== want.health.uris.join()) problems.push(`the health application for ${worker} must cover /api/health and nothing else`);
+    const p = health.policies ?? [];
+    if (p.length !== 2 || !p.some(ownerOnly) || !p.some(tokenOnly)) problems.push(`the health application for ${worker} must allow one email and one service token, nothing else`);
+  }
+  for (const a of [main, health]) if (a && hasHole(a)) problems.push(`the Access application ${a.name} lets some requests past its policies`);
+  // Another application on one of our addresses, by name or by wildcard, could be more specific than ours and let someone
+  // in. (One made for a whole Worker or the whole account is always less specific than ours.)
+  for (const a of apps) {
+    if (a === main || a === health) continue;
+    if (uris(a).some(u => u && covers(u, host))) problems.push(`another Access application also covers ${worker}`);
+  }
+  return problems;
+}
+
+/** Runs a script's main function: a Stop is a plain message, anything else is redacted. Never a stack with values in it. */
+export async function run(main) {
+  try { await main(); } catch (e) {
+    console.error(redact(e instanceof Stop ? e.message : `failed: ${e.message}`));
+    process.exit(1);
+  }
+}
