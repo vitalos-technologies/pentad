@@ -1,6 +1,7 @@
 // The dress rehearsal (docs/50-phases.md, Phase 4): two practice evenings and then ten with the pretend broker, through the Worker's own
 // doors: the crons of wrangler.jsonc, the Workflows, the minute's round and the Owner's routes, on one clock and invented data.
-// It takes minutes, so it is no part of the usual suite: `pnpm run gate:rehearsal`.
+// It takes seven minutes, so it is no part of the usual suite: `pnpm run gate:rehearsal`, which the gate of Phase 4 runs. Every name, price and story
+// is invented, so what it prints may be public.
 import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { formatDecimal, parseDecimal as d } from '@pentad/core/decimal';
@@ -45,9 +46,9 @@ const one = async <T>(sql: string, ...values: unknown[]): Promise<T | null> => (
 const sim = new Sim('2026-12-20T12:00:00Z');
 /** Everything that is not as it should be, with its moment. The rehearsal goes on, so that one fault does not hide the next. */
 const faults: string[] = [];
-const fault = (what: string): void => { const line = `${sim.now.slice(0, 16)} ${what}`; if (!faults.some(f => f.slice(17) === what)) { faults.push(line); console.log(`REH FAULT ${line.slice(0, 400)}`); } };
+const fault = (what: string): void => { const line = `${sim.now.slice(0, 16)} ${what}`; if (!faults.some(f => f.slice(17) === what)) { faults.push(line); console.log(`FAULT ${line.slice(0, 400)}`); } };
 const logged: string[] = [], story: string[] = [];
-const tell = (what: string): void => { story.push(`${sim.now.slice(0, 16)} ${what}`); console.log(`REH ${story.at(-1)!.slice(0, 200)}`); };
+const tell = (what: string): void => { story.push(`${sim.now.slice(0, 16)} ${what}`); console.log(story.at(-1)!.slice(0, 200)); };
 
 let me = '', down = false, late = false;
 const books = new FakeBroker(market('rehearsal'), () => sim.now);
@@ -310,7 +311,7 @@ test('two practice evenings, ten with the pretend broker, and the days between t
   const became = orders.filter(o => o.purpose !== 'stop' || o.status === 'filled').map(o => `${o.at.slice(0, 10)} ${o.purpose} ${o.symbol}: ${o.status} ${o.filled ?? '0'} of ${o.qty}`);
   if (became.join('\n') !== BECAME.join('\n')) fault(`the orders became:\n${became.join('\n')}\nand not:\n${BECAME.join('\n')}`);
   const notices = await all<{ at: string; title: string; body: string }>('SELECT created_at AS at, title, body FROM notifications ORDER BY rowid');
-  console.log(['STORY', ...story, '', 'ORDERS', ...orders.map(o => `${o.at.slice(0, 16)} ${o.purpose} ${o.side} ${o.symbol} ${o.qty}: ${o.status} ${o.filled ?? ''} ${o.note ?? ''}`), '', 'HELD', ...positions.map(p => `${p.symbol} ${formatDecimal(p.qty)}`), '', 'NOTICES', ...notices.map(n => `${n.at.slice(0, 16)} ${n.title}: ${n.body}`), '', `LOG (${logged.length})`, ...logged.slice(0, 60), '', `FAULTS (${faults.length})`, ...faults].join('\n'));
+  if (faults.length) console.log(['STORY', ...story, '', 'ORDERS', ...orders.map(o => `${o.at.slice(0, 16)} ${o.purpose} ${o.side} ${o.symbol} ${o.qty}: ${o.status} ${o.filled ?? ''} ${o.note ?? ''}`), '', 'HELD', ...positions.map(p => `${p.symbol} ${formatDecimal(p.qty)}`), '', 'NOTICES', ...notices.map(n => `${n.at.slice(0, 16)} ${n.title}: ${n.body}`), '', `LOG (${logged.length})`, ...logged.slice(0, 60), '', `FAULTS (${faults.length})`, ...faults].join('\n'));
   expect(faults).toEqual([]);
 }, 1_800_000);
 
