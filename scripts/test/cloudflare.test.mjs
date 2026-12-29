@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { check } from '../cloudflare/check_deploy_token.mjs';
-import { COPIED, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
+import { COPIED, JOURNAL_LOCK, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
 import { objects, signed } from '../cloudflare/r2.mjs';
 import { leak, untilAccessAnswers } from '../gate_access.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
@@ -35,7 +35,7 @@ const fakeStore = (kept = {}, log = [], status) => cf => objects({ cf, account: 
 /** A small Cloudflare: enough of each list to create, find and correct rows, and a log of what was asked. */
 const fakeCloudflare = (setup = {}) => {
   const rows = { 'access/policies': [], 'access/apps': [], 'access/service_tokens': [], 'd1/database': [], 'access/identity_providers': [{ id: 'idp', name: '', type: 'onetimepin' }], ...setup.rows };
-  const buckets = setup.buckets ?? [];
+  const buckets = setup.buckets ?? [], locks = setup.locks ?? {};
   const log = [];
   let n = 0;
   const answer = (result, status = 200) => new Response(JSON.stringify({ success: status < 300, result, errors: status < 300 ? [] : [{ code: 1000, message: `quoted ${ENV.OWNER_EMAIL}` }] }), { status });
@@ -49,11 +49,16 @@ const fakeCloudflare = (setup = {}) => {
     if (/^d1\/database\/[^/]+\/query$/.test(p)) { log[log.length - 1] = `ASK ${p}`; return answer(setup.asked ?? [{ success: true, results: (setup.tables ?? []).map(name => ({ name })) }]); }
     if (p === 'workers/scripts') return answer([...Array.from({ length: setup.workers ?? 11 }, (_, k) => ({ id: `private-worker-${k}` })), ...(setup.taken ?? []).map(id => ({ id }))]);
     if (/^workers\/scripts\/[^/]+\/(settings|schedules)$/.test(p)) return answer({ bindings: [] });
-    if (/^workers\/scripts\/[^/]+\/secrets$/.test(p)) { const names = setup.secrets?.[p.split('/')[2]]; return names ? answer(names.map(name => ({ name, type: 'secret_text' }))) : answer(null, 404); }
+    if (/^workers\/scripts\/[^/]+\/secrets$/.test(p)) { const w = p.split('/')[2], names = setup.secrets ? setup.secrets[w] : setup.taken?.includes(w) && ['OWNER_EMAIL']; return names ? answer(names.map(name => ({ name, type: 'secret_text' }))) : answer(null, 404); }
     if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
     if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
     if (p === 'r2/buckets') { if (method === 'POST') buckets.push(sent); return answer({ buckets }); }
+    if (/^r2\/buckets\/[^/]+\/lock$/.test(p)) {
+      const b = p.split('/')[2];
+      if (method === 'PUT' && !setup.deaf) locks[b] = sent.rules;
+      return answer(setup.lockAnswer ?? { rules: locks[b] ?? [] });
+    }
     const [area, id] = rows[p] ? [p] : [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1)];
     const listed = area === 'access/apps' && setup.idsOnly ? rows[area].map(a => ({ ...a, policies: a.policies.map(({ id: only }) => ({ id: only, precedence: 1 })) })) : rows[area];
     if (method === 'GET') return answer(!query || /page=1&/.test(query) ? listed : []);
@@ -62,7 +67,7 @@ const fakeCloudflare = (setup = {}) => {
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
     return answer(row);
   };
-  return { fetcher, rows, buckets, log, objects: setup.objects ?? {} };
+  return { fetcher, rows, buckets, locks, log, objects: setup.objects ?? {} };
 };
 
 /** Runs provisioning and returns what it printed and which secrets it set. */
@@ -119,6 +124,11 @@ test('notification keys that are there are never replaced, and half a set is not
     await assert.rejects(go(fake), says);
     assert.ok(!fake.log.some(l => l.startsWith('secrets ')), 'a secret was set');
   }
+  // "Not found" for the secrets of a Worker that is there.
+  const first = fakeCloudflare(); await go(first);
+  const there404 = fakeCloudflare({ ...first, taken: ['pentad-preview', 'pentad'], secrets: {} });
+  await assert.rejects(go(there404), /could not tell whether pentad-preview/);
+  assert.ok(!there404.log.some(l => l.startsWith('secrets ')));
   const refused = fakeCloudflare({ fail: 'workers/scripts/pentad-preview/secrets' });
   await assert.rejects(go(refused), /HTTP 403/);
   assert.ok(!refused.log.some(l => l.startsWith('secrets ')));
@@ -650,4 +660,30 @@ test('a request to R2 is signed as AWS documents it, and an error never holds th
   assert.match(authorization, /SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41$/);
   const store = await objects({ cf: client(ENV, fakeCloudflare().fetcher), account: ACCOUNT, token: 't', fetcher: async url => { throw new Error(url); } });
   await assert.rejects(store.there('b', 'k'), e => e.message === 'R2 could not be reached for HEAD b/k: no answer');
+});
+
+test("the journal's files are locked in both buckets, last of all, and every other lock stays as it was", async () => {
+  const other = { id: 'someone', enabled: true, prefix: 'x/', condition: { type: 'Age', maxAgeSeconds: 60 } };
+  const fake = fakeCloudflare({ locks: { 'pentad-prod': [other, { ...JOURNAL_LOCK, enabled: false }] } });
+  const { printed } = await go(fake);
+  assert.deepEqual(fake.locks, { 'pentad-preview': [JOURNAL_LOCK], 'pentad-prod': [other, JOURNAL_LOCK] });
+  assert.match(printed, /created {2}lock on pentad-preview journal\/\nput right lock on pentad-prod journal\//);
+  assert.ok(fake.log.findIndex(l => l.endsWith('/lock')) > fake.log.indexOf('secrets production'));
+  fake.log.length = 0;
+  assert.match((await go(fake)).printed, /exists {3}lock on pentad-preview journal\/\nexists {3}lock on pentad-prod/);
+  assert.ok(!fake.log.some(l => l.startsWith('PUT') && l.endsWith('/lock')));
+  // Anything weaker than ours is put right.
+  for (const weak of [{ condition: { type: 'Age', maxAgeSeconds: 99 } }, { prefix: 'journal/2026' }, { condition: undefined }]) {
+    const loose = fakeCloudflare({ locks: { 'pentad-prod': [{ ...JOURNAL_LOCK, ...weak }] } });
+    await go(loose);
+    assert.deepEqual(loose.locks['pentad-prod'], [JOURNAL_LOCK]);
+  }
+});
+test('a lock that could not be read or did not hold is told, and nothing else waits for it', async () => {
+  for (const setup of [{ fail: ['GET r2/buckets/pentad-prod/lock', 'GET r2/buckets/pentad-preview/lock'] }, { deaf: true }, { lockAnswer: { rules: 'none' } }]) {
+    const { waiting, printed, set } = await go(fakeCloudflare(setup));
+    assert.deepEqual(waiting, ['journal lock']);
+    assert.match(printed, /waiting {2}lock on pentad-prod journal\/ \(.+\)[\s\S]*::warning::the journal's files are not locked in pentad-preview and pentad-prod/);
+    assert.ok(set.production.OWNER_EMAIL && set.preview.OWNER_EMAIL);
+  }
 });
