@@ -1,6 +1,7 @@
 // Pentad's Worker: the sign-in check, the API and the app's files (docs/20-architecture.md, docs/47-api.md).
 import { Hono } from 'hono';
 import { isAllowed } from './access.ts';
+import { deskFor } from './broker/desk.ts';
 import { configProblems, type Env } from './env.ts';
 import { idempotent } from './idempotency.ts';
 import { fail } from './respond.ts';
@@ -8,6 +9,7 @@ import { health } from './routes/health.ts';
 import { menu } from './routes/menu.ts';
 import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
+import { proposalChanges } from './routes/proposal-changes.ts';
 import { today } from './routes/today.ts';
 
 /** SEC-007: this site only. No inline script or style, nothing from anywhere else, and nobody may frame it. */
@@ -45,6 +47,7 @@ app.use('*', async (c, next) => {
 });
 app.use('/api/*', idempotent);
 app.get('/api/today', today);
+app.route('/api/proposals', proposalChanges(deskFor));
 app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio);
 app.get('/api/positions/:symbol', position);

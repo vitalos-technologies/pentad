@@ -189,7 +189,7 @@ block the list.
 - [ ] BRK-002 A `FakeBroker` implements the same interface with deterministic fills from recorded prices (`docs/45-broker-spec.md`)
 - [ ] BRK-003 At start-up and on `/api/health` the adapter confirms the account is the kind `TRADING_MODE` says (paper or live) a... (`docs/45-broker-spec.md`)
 - [ ] BRK-004 The Agents screen's "Connected" comes from a real account call no older than 5 minutes (`docs/45-broker-spec.md`)
-- [ ] BRK-010 Every order carries a `client_order_id` derived from the proposal id and the attempt kind (`docs/45-broker-spec.md`)
+- [ ] BRK-010 Every order carries a `client_order_id` derived from the proposal id and the purpose, with no attempt number (`docs/45-broker-spec.md`)
 - [ ] BRK-011 An order is sent only by the confirm action after the second gate pass (`docs/33-risk-gate.md`) (`docs/45-broker-spec.md`)
 - [ ] BRK-012 If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else (`docs/45-broker-spec.md`)
 - [ ] BRK-013 A Day limit buy that is not filled by the close ends as expired (`docs/45-broker-spec.md`)

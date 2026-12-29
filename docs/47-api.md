@@ -44,7 +44,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | Route | Does | Gate |
 | --- | --- | --- |
 | `POST /api/proposals/:id/approve` | runs the risk gate; returns the order preview | RSK-003 |
-| `POST /api/proposals/:id/confirm` | runs the gate again; sends the order once | RSK-003, BRK-010 |
+| `POST /api/proposals/:id/confirm` | takes the quantity, limit price, stop price and maximum cost shown on the screen; runs the gate again; sends the order once | RSK-003, BRK-010 |
 | `POST /api/proposals/:id/skip` | records the skip | none |
 | `POST /api/orders/:id/cancel` | asks the broker to cancel; returns the final state | BRK-022 |
 | `PUT /api/watchlist` | saves order and members | at most `WATCHLIST_SLOTS`, universe members only |
@@ -54,6 +54,12 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | `POST /api/notifications/read` | marks read | none |
 | `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |
 | `POST /api/switch` | turns the kill switch on or off | off needs the Owner's confirm (RSK-023) |
+
+Confirm carries the figures the Owner saw. When one differs from the stored proposal, nothing is sent. The order is always
+made from the stored proposal, never from the request. Its answer says `sent`, `blocked`, `rejected`, `not_sent` (the
+broker has no such order, so it may be sent again) or `checking` (the broker did not answer, so it may have been sent).
+"Nothing was sent" is said only when that is known. The confirm route has one marked place for a further proof that it is
+the Owner, such as a passkey.
 
 - **API-010** · P5 · `approve`, `confirm` and `cancel` are covered by tests for: a repeated key, two taps at once, an expired proposal, a proposal blocked on re-check, the switch on, the broker down, and a time-out followed by a lookup.
 - **API-011** · P6 · No route returns a secret, a provider key, raw provider payloads or another account's data; a test scans every response in the contract suite for key-shaped strings.
