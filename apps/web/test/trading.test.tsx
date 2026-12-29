@@ -578,7 +578,8 @@ test('Was this you: Yes is sent at once and says so', async () => {
 
 test('Was this you: No asks once more, then says trading is stopped only from the answer', async () => {
   let finish: (r: Response) => void = () => {};
-  open('/orders', { '/api/orders': outside() }, () => new Promise<Response>(r => { finish = r; }));
+  const list = outside();
+  open('/orders', { '/api/orders': list }, () => new Promise<Response>(r => { finish = r; }));
   await screen.findByText(/^An order to buy 20 shares of KITE/);
   tap('No');
   tap('Go back');
@@ -587,8 +588,10 @@ test('Was this you: No asks once more, then says trading is stopped only from th
   tap('Not me: stop trading');
   expect(screen.queryByText(/Trading is stopped/)).toBeNull();
   expect(button('No').disabled).toBe(false); // a second tap goes at once
+  Object.assign(list, { questions: [], switch_on: true }); // answered, it leaves the list
   await act(async () => finish(answer(told(false))));
-  await screen.findByText('Trading is stopped.');
+  await vi.waitFor(() => expect(screen.queryByText('Was this you?')).toBeNull());
+  expect(screen.getAllByText('Trading is stopped.')).toHaveLength(1);
   expect(href('Open Agents')).toBe('/agents');
   expect(sent.map(s => s.body)).toEqual([{ mine: false }]);
 });

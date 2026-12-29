@@ -64,7 +64,7 @@ export type Order = z.infer<typeof Order>;
 export const Question = z.strictObject({ id: z.string(), kind: z.enum(['order', 'trade', 'transfer', 'other']), symbol: z.string().nullable(), amount_cents: cents.nullable(), at: time, text: z.string() });
 export type Question = z.infer<typeof Question>;
 /** Screen 19, both newest first. */
-export const Orders = z.strictObject({ ...envelope, questions: z.array(Question), orders: z.array(Order) });
+export const Orders = z.strictObject({ ...envelope, switch_on: z.boolean(), questions: z.array(Question), orders: z.array(Order) });
 export type Orders = z.infer<typeof Orders>;
 
 /** Screen 18. */

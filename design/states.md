@@ -78,7 +78,7 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 
 At the top of Order history, for each thing done in the Alpaca account that Pentad did not do: "Was this you?", one sentence
 of what happened, "Outside Pentad. Buying waits for your answer.", and "Yes, it was me" and "No". No asks once more, as it stops
-all trading: "Not me: stop trading" and "Go back".
+all trading: "Not me: stop trading" and "Go back". While trading is stopped, for whatever cause, the screen says "Trading is stopped." with "Open Agents".
 
 ## A change without an answer
 
