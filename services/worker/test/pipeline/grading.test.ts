@@ -29,7 +29,7 @@ const bar = (symbol: string, date: string, open: string, close: string, fetchedA
 const closes = (symbol: string, ...given: (number | null)[]): Promise<unknown> => Promise.all(given.flatMap((c, k) => (c === null ? [] : [bar(symbol, NEXT[k]!, '100', String(c))])));
 const filled = async (callId: string, symbol: string, side: string, status: string, price: string | null): Promise<void> => {
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, created_at) VALUES (?1 || ':p', 'r', ?2, ?1, ?3, ?4, '1', 'limit', '1', 'awaiting_approval', 't')").bind(callId, account, symbol, side),
+    env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ':p', 'r', ?2, ?1, ?3, ?4, '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(callId, account, symbol, side),
     env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ':c', ?1 || ':p', 'confirmed', 't')").bind(callId),
     env.DB.prepare("INSERT INTO orders (id, account_id, proposal_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, created_at) VALUES (?1 || ':o', ?2, ?1 || ':p', ?1, 'fake', 'paper', ?3, ?4, ?5, 'limit', 'day', '1', 't')").bind(callId, account, symbol, side, side === 'buy' ? 'entry' : 'exit'),
     env.DB.prepare("INSERT INTO order_events (id, order_id, status, filled_qty, avg_fill_price, created_at) VALUES (?1 || ':e', ?1 || ':o', ?2, ?3, ?4, 't')").bind(callId, status, price && '1', price),
@@ -215,15 +215,16 @@ test('what never had a price is wrong, whatever it said; the last grade stands a
   for (const [s, action] of [['NONE', 'hold'], ['GOOD', 'buy']] as const) { await member(s); await call(s, action); }
   await check('NONE', 'sentiment', '='); await closes('GOOD', 105); await call('GHOST', 'hold'); // GHOST was never in the universe
   await gradeStep(env, on('2026-12-08'));
+  await bar('GOOD', '2026-12-09', '105', '106'); await gradeStep(env, on('2026-12-09'));
   await bar('GOOD', '2026-12-08', 'n/a', '1', '2026-12-20T00:00:00.000Z');
-  await gradeStep(env, on(LATE));
-  expect(await short()).toEqual(['GOOD 1 500 right', 'GOOD 1 500 right final', 'NONE 0 0 wrong final', 'NONE 0 0 wrong final']);
+  expect((await gradeStep(env, on(LATE))).note).toBe('let go without all their prices: 3'); // and GHOST is named no more
+  expect(await short()).toEqual(['GOOD 1 500 right', 'GOOD 2 600 right', 'GOOD 2 600 right final', 'NONE 0 0 wrong final', 'NONE 0 0 wrong final']);
 });
 
 test('a run that comes late still lets go, and a call with all its prices is graded as ever', async () => {
   await member('A'); await member('B'); await call('A', 'buy'); await call('B', 'buy');
   await closes('B', 100, 100, 100, 100, 103);
-  await gradeStep(env, on('2027-02-15'));
+  expect((await gradeStep(env, on('2027-02-15'))).note).toBe('let go without all their prices: 1');
   expect(await short()).toEqual(['A 0 0 wrong final', 'B 5 300 right final']);
 });
 

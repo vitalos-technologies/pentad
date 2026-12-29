@@ -13,7 +13,7 @@ test('a row cannot be replaced, ignored over, changed or removed', async () => {
   for (const sql of [
     `INSERT OR REPLACE INTO ${into} ${values}`, `REPLACE INTO ${into} ${values}`, `INSERT OR IGNORE INTO ${into} ${values}`,
     `INSERT INTO ${into} ${values} ON CONFLICT (id) DO UPDATE SET state = 'off'`,
-    "INSERT OR REPLACE INTO switch_events (rowid, id, account_id, state, cause, created_at) VALUES (1, 's2', 'a', 'off', 'x', 't')",
+    "INSERT OR REPLACE INTO switch_events (rowid, id, account_id, state, cause, created_at) VALUES (1, 's2', 'a', 'on', 'x', 't')",
     "UPDATE switch_events SET state = 'off'", "UPDATE OR REPLACE switch_events SET state = 'off'", 'DELETE FROM switch_events',
   ]) await expect(env.DB.prepare(sql).run(), sql).rejects.toThrow('journal is immutable: switch_events');
   expect(await all()).toEqual(before);
