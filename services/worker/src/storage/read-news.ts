@@ -5,6 +5,7 @@ import { cleanText } from '../agents/clean.ts';
 import type { FactSheet } from '../agents/sheet.ts';
 import { heldNames, named, pinnedNames, shownNames } from './names.ts';
 import { newsAsOf, type StoredNews } from './news.ts';
+import { ownerDidIfChanged } from './owner.ts';
 
 const DAYS = 3, SHOWN = 30;
 const EARNINGS = /\b(?:earnings|quarterly (?:results|profit|sales|revenue)|(?:first|second|third|fourth)[- ]quarter|q[1-4]|eps)\b/i;
@@ -59,8 +60,8 @@ async function usedBy({ DB, RAW }: { DB: D1Database; RAW: R2Bucket }, accountId:
 
 /** False when there is no such story. Saving twice is saving once. */
 export async function saveNews(db: D1Database, accountId: string, id: string, on: boolean, now: string): Promise<boolean> {
-  if (!on) { await db.prepare('DELETE FROM saved_news WHERE account_id = ? AND news_id = ?').bind(accountId, id).run(); return true; }
+  if (!on) { await db.batch([db.prepare('DELETE FROM saved_news WHERE account_id = ? AND news_id = ?').bind(accountId, id), ownerDidIfChanged(db, accountId, 'news_unsaved', { kind: 'news', id }, {}, now)]); return true; }
   if (!await db.prepare('SELECT 1 FROM news_items WHERE id = ?').bind(id).first()) return false;
-  await db.prepare('INSERT INTO saved_news (account_id, news_id, saved_at) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM saved_news WHERE account_id = ?1 AND news_id = ?2)').bind(accountId, id, now).run();
+  await db.batch([db.prepare('INSERT INTO saved_news (account_id, news_id, saved_at) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM saved_news WHERE account_id = ?1 AND news_id = ?2)').bind(accountId, id, now), ownerDidIfChanged(db, accountId, 'news_saved', { kind: 'news', id }, {}, now)]);
   return true;
 }
