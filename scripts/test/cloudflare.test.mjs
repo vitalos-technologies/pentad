@@ -14,7 +14,7 @@ import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { check } from '../cloudflare/check_deploy_token.mjs';
 import { COPIED, JOURNAL_LOCK, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
 import { objects, signed } from '../cloudflare/r2.mjs';
-import { leak, untilAccessAnswers } from '../gate_access.mjs';
+import { httpLeak, leak, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
 import { healthProblems, untilWell } from '../gate_health.mjs';
@@ -846,4 +846,12 @@ test('an own address counts once its name is known, and Access has to cover it b
   await go(fake); // and provision puts that right on the applications that are there
   await prepare('production', { ...ok, lookup: known });
   assert.equal(fake.rows['access/apps'].length, 4);
+});
+
+test('over http only a way to https on the same host, or a refusal by Access, is well', () => {
+  const says = (status, headers = {}) => httpLeak(new Response(null, { status, headers }), OWN.pentad);
+  assert.equal(says(301, { location: `https://${OWN.pentad}/x` }), null);
+  assert.equal(says(302, { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login/x' }), null);
+  assert.equal(says(403, { 'cf-access-domain': OWN.pentad }), null);
+  for (const [status, headers] of [[200], [404], [301, { location: `http://${OWN.pentad}/x` }], [301, { location: 'https://vitalos.co.uk/' }], [301], [401], [200, { location: `https://${OWN.pentad}/` }], [301, { location: `https://${OWN.pentad}/`, 'pentad-worker': '1' }]]) assert.ok(says(status, headers), `${status} ${JSON.stringify(headers)}`);
 });

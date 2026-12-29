@@ -236,6 +236,14 @@ test('a change that does not come from our own page is refused before anything i
   expect(ran()).toBe(0);
 });
 
+test('on our own address a change from a neighbour is refused as well: the browser counts them as the same site', async () => {
+  const { app: probe, ran } = counting(), own = 'https://pentad.vitalos.co.uk';
+  const from = async (origin: string): Promise<number> => (await ask('/api/probe', { method: 'POST', origin: own, headers: { 'Idempotency-Key': KEY, origin }, app: probe })).status;
+  for (const origin of ['https://vitalos.co.uk', 'https://x.vitalos.co.uk', 'https://x.pentad.vitalos.co.uk', 'http://pentad.vitalos.co.uk', ORIGIN]) expect(await from(origin), origin).toBe(403);
+  expect(ran()).toBe(0);
+  expect(await from(own)).not.toBe(403);
+});
+
 test('API-002: a change without a key is refused', async () => {
   for (const key of [null, 'short', 'has a space in it 1234']) {
     const res = await ask('/api/today', change(key));
