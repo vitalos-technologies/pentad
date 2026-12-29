@@ -17,7 +17,7 @@ import { objects, signed } from '../cloudflare/r2.mjs';
 import { httpLeak, leak, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
-import { asking, healthProblems, untilWell } from '../gate_health.mjs';
+import { alsoSeen, asking, healthProblems, untilWell } from '../gate_health.mjs';
 
 process.env.PAUSE = '0'; // between two tries
 const ACCOUNT = 'a'.repeat(32);
@@ -878,4 +878,13 @@ test('over http only a way to https on the same host, or a refusal by Access, is
   assert.equal(says(302, { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login/x' }), null);
   assert.equal(says(403, { 'cf-access-domain': OWN.pentad }), null);
   for (const [status, headers] of [[200], [404], [301, { location: `http://${OWN.pentad}/x` }], [301, { location: 'https://vitalos.co.uk/' }], [301], [401], [200, { location: `https://${OWN.pentad}/` }], [301, { location: `https://${OWN.pentad}/`, 'pentad-worker': '1' }]]) assert.ok(says(status, headers), `${status} ${JSON.stringify(headers)}`);
+});
+
+test('the health gate tells what only the real thing shows, in words of its own', () => {
+  const now = Date.parse('2026-12-30T08:00:00Z'), lock = (state, why = 'words of the Worker') => ({ at: '2026-12-30T03:20:00.000Z', state, why });
+  assert.deepEqual(alsoSeen({ watched_at: '2026-12-30T07:55:00.000Z', lock: lock('ok') }, now), ['the watchdog looked 5 minutes ago', "the lock on the journal's files, tried 5 hours ago: it holds"]);
+  assert.match(alsoSeen({ watched_at: null, lock: lock('bad') }, now).join(), /has not looked yet.*IT DOES NOT HOLD/);
+  assert.match(alsoSeen({ lock: lock('unknown', 'overwriting: locked, deleting: no clear answer (10001)') }, now)[1], /not clear, overwriting: locked, deleting: no clear answer \(10001\)$/);
+  assert.match(alsoSeen({ lock: lock('unknown', 'https://x.example/?key=1') }, now)[1], /not clear$/);
+  assert.match(alsoSeen({ lock: null }, now)[1], /has not been tried yet/);
 });
