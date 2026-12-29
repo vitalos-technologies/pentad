@@ -197,6 +197,18 @@ test('a fill that is never listed: after ten minutes the round is no longer good
   }
 });
 
+test('what has been held for ten minutes counts from its first round, not from the last comparison', async () => {
+  const b = await started();
+  later(b, 60);
+  b.broker.outside({ kind: 'other', symbol: 'NOVA', side: null, qty: d('5'), price: null, amountCents: null });
+  await reconcile(b.desk, b.account);
+  later(b, 8);
+  await reconcile(b.desk, b.account);
+  expect(await look(b)).toBe(false);
+  later(b, 3);
+  expect(await look(b)).toBe(true); // no good round since it is held, eleven minutes ago
+});
+
 test('cash alone, and a comparison that fails for an hour: the Owner is told then', async () => {
   const b = await started();
   vi.spyOn(console, 'error').mockImplementation(() => {});

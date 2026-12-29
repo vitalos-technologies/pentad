@@ -954,3 +954,26 @@ test('RSK-022: a stop that is turned down again and again is one order: it has i
     expect(await isStopped(b)).toEqual({ state: 'on', cause: 'broker' });
   }
 });
+
+test('a stop changed twice in the app before the next round, beside one of the Owner\'s changed twice too: ours is put right, his stays, and nothing is turned down', async () => {
+  for (const lost of [false, true]) {
+    const b = await holding(), change = async (name: (id: string) => boolean, stopPrice: bigint, qty?: bigint): Promise<void> => { b.broker.changeInApp((await b.broker.openOrders()).find(o => name(o.clientOrderId))!.clientOrderId, { stopPrice, ...(qty === undefined ? {} : { qty }) }); };
+    await change(id => id.startsWith('pentad-'), d('300'), d('8.895'));
+    await b.broker.placeOrder({ clientOrderId: `theirs-${pid()}`, symbol: 'NOVA', assetClass: 'us_equity', qty: d('1'), purpose: 'stop', stopPrice: d('90') });
+    await change(id => id.startsWith('theirs-'), d('95'));
+    const first = (await b.broker.openOrders()).find(o => o.stopPrice === d('300'))!, his = (await b.broker.openOrders()).find(o => o.stopPrice === d('95'))!;
+    b.broker.changeInApp(first.clientOrderId, { stopPrice: d('390') });
+    b.broker.changeInApp(his.clientOrderId, { stopPrice: d('96') });
+    const place = vi.spyOn(b.broker, 'placeOrder');
+    if (lost) { vi.spyOn(console, 'error').mockImplementation(() => {}); b.broker.misbehave('getOrderById', 'lost_answer'); await wait(b, 1); expect(place).not.toHaveBeenCalled(); }
+    await wait(b, 1);
+    const open = await b.broker.openOrders();
+    expect([open.some(o => o.stopPrice === d('390')), open.some(o => o.stopPrice === d('96'))]).toEqual([false, true]);
+  }
+  // Without another order in the way the right one is back in the same round.
+  const b = await holding();
+  for (const price of ['300', '390']) b.broker.changeInApp((await b.broker.openOrders())[0]!.clientOrderId, { stopPrice: d(price) });
+  await wait(b, 3);
+  expect((await b.broker.openOrders()).map(o => o.stopPrice)).toEqual([d('379.6')]);
+  expect([await isStopped(b), (await titles(b)).filter(t => t.includes('stop-loss'))]).toEqual([undefined, []]);
+});

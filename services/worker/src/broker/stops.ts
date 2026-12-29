@@ -146,6 +146,18 @@ const CRUMB = 'too little is left to need a stop', GREW = 'enough is held again 
 /** Why Pentad itself ends a stop. Anything else that closes one is the broker's doing. */
 const OURS = { gone: 'nothing is held any more', fell: 'the price fell through its limit', changed: 'its size or price had changed', sale: 'making way for a sale', terms: CHANGED } as const;
 
+/** So many changes to one stop within a minute are followed. */
+const CHAIN = 10;
+/** The open order that took the place of ours: straight, or by way of others that were changed in their turn since the last round. */
+async function heirOf(desk: Desk, ours: string, open: readonly BrokerOrder[]): Promise<BrokerOrder | null> {
+  for (const order of open) {
+    let before = order.replaces ?? null;
+    for (let i = 0; before !== null && before !== ours && i < CHAIN; i++) before = (await desk.broker.getOrderById(before))?.replaces ?? null;
+    if (before === ours) return order;
+  }
+  return null;
+}
+
 /** Null when this round has seen the position's stop or its sale open at the broker, or it needs none; otherwise why not. */
 async function protect(desk: Desk, accountId: string, held: BrokerPosition, facts: Facts, round: Round): Promise<string | null> {
   const version = await journalVersion(desk.db);
@@ -231,8 +243,8 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   }
 
   // Changed in the broker's app, a stop ends and another order takes its place, under an id that is not ours. It is our stop all
-  // the same: it makes way for the right one, twice at most. Only the one that names our stop: any other is the Owner's own.
-  const heir = base?.status === 'cancelled' && base.note === REPLACED && base.brokerOrderId !== null ? [...round.open?.values() ?? []].find(o => o.side === 'sell' && o.symbol === held.symbol && o.replaces === base.brokerOrderId) : undefined;
+  // the same: it makes way for the right one, twice at most. Only one that leads back to our stop: any other is the Owner's own.
+  const heir = base?.status === 'cancelled' && base.note === REPLACED && base.brokerOrderId !== null ? await heirOf(desk, base.brokerOrderId, [...round.open?.values() ?? []].filter(o => o.side === 'sell' && o.symbol === held.symbol)) : null;
   if (heir) {
     if (stops.filter(s => s.note === REPLACED || s.note === CHANGED).length > MOST_REPLACED) return CHANGED;
     await desk.broker.cancelOrder(heir.brokerOrderId).catch(() => undefined);
