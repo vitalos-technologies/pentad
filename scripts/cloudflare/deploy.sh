@@ -6,7 +6,7 @@ set -euo pipefail
 TARGET="${1:?usage: deploy.sh preview|production}"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 node scripts/cloudflare/prepare_deploy.mjs "$TARGET"
-wrangler() { (cd services/worker && pnpm exec wrangler "$@" --config wrangler.deploy.json --env "$TARGET"); }
+wrangler() { (cd services/worker && node ../../scripts/cloudflare/wrangler.mjs "$@" --config wrangler.deploy.json --env "$TARGET"); }
 wrangler d1 migrations apply DB --remote
 if [ "$TARGET" = preview ]; then
   node packages/db/seed.mjs preview > services/worker/seed.sql
