@@ -95,6 +95,18 @@ test('a new passkey in any other form is refused', async () => {
     ['something after it', { after: Buffer.from([0]) }, 'form'],
   ] as const) assert.deepEqual(await readNewPasskey(asked, made(p, over)), { ok: false, why }, what);
   assert.deepEqual(await readNewPasskey(asked, { ...made(p), id: '' }), { ok: false, why: 'form' });
+  // The length that stands before the id, and nothing else, is wrong.
+  const wrong = made(p), bytes = Buffer.from(wrong.authenticatorData, 'base64url');
+  bytes[54]! += 1;
+  assert.deepEqual(await readNewPasskey(asked, { ...wrong, authenticatorData: b64(bytes) }), { ok: false, why: 'form' });
+});
+
+test('a field that cannot be read is refused, each by itself, and never throws', async () => {
+  const p = phone(), proof = prove(p), key = made(p), form = { ok: false, why: 'form' };
+  for (const field of ['clientData', 'authenticatorData', 'signature'] as const) assert.deepEqual(await checkProof(asked, { ...proof, [field]: '!' }, p.stored), form, field);
+  assert.deepEqual(await checkProof(asked, proof, { ...p.stored, publicKey: '!' }), form);
+  for (const said of ['null', '1', '"x"']) assert.deepEqual(await checkProof(asked, prove(p, { client: Buffer.from(said) }), p.stored), form, said);
+  for (const field of ['id', 'clientData', 'authenticatorData'] as const) assert.deepEqual(await readNewPasskey(asked, { ...key, [field]: '!' }), form, field);
 });
 
 test('base64url: there and back, and only the one way of writing it', () => {
