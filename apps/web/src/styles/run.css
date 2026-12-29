@@ -1,0 +1,10 @@
+/* Screen 14. */
+.frame[data-screen='daily-run'] .card { margin-left: -3px; margin-right: -3px; } .frame[data-screen='daily-run'] h2 { font-size: 19px; } .frame[data-screen='daily-run'] .h2row { margin: 15px 0 6px; }
+.runcard { margin-top: 4px; padding: 9px 11px 10px 16px; background: var(--surface-2); }
+.run-top { display: flex; align-items: center; gap: 13px; padding-bottom: 8px; border-bottom: 1px solid var(--divider); }
+.frame[data-screen='daily-run'] .run-title { font-size: 21px; line-height: 1.15; }
+.stats3 { display: flex; align-items: center; padding-top: 8px; text-align: center; } .stats3 > div { flex: 1; }
+.stats3 b { display: block; font-size: 20px; font-weight: 800; line-height: 1.1; } .stats3 span { font-size: 13px; color: var(--text-2); } .stats3 .vr { height: 36px; align-self: center; }
+.missing { list-style: none; } .missing .plain { margin-top: 8px; }
+.frame[data-screen='daily-run'] .cta.slim { min-height: 59px; padding-left: 13px; }
+.nextrun { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 13px 2px 0 3px; border-top: 1px solid var(--divider); font-size: 14px; } .nextrun .muted { margin-left: auto; }

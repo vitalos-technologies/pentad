@@ -13,6 +13,8 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 - **API-005** · P5 · Changing routes are rate limited (10 a minute) and logged to `owner_actions`.
 - **API-006** · P6 · With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup.
 
+A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/asset/BTC%2FUSD` in the app and in the `link` of a notification.
+
 ## 2. Reads
 
 | Route | Screen | Returns |
@@ -49,7 +51,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | `POST /api/orders/:id/cancel` | asks the broker to cancel; returns the final state | BRK-022 |
 | `PUT /api/watchlist` | saves order and members | at most `WATCHLIST_SLOTS`, universe members only |
 | `POST /api/alerts`, `DELETE /api/alerts/:id` | creates or removes a price alert | none |
-| `POST /api/reminders`, `DELETE /api/reminders/:id` | sets or clears a reminder | none |
+| `POST /api/reminders/:id`, `DELETE /api/reminders/:id` | sets or clears the reminder for a calendar event, by the event's id | none |
 | `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
 | `POST /api/notifications/read` | marks read | none |
 | `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |

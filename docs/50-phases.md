@@ -4,6 +4,10 @@ Eleven phases. Each ends with `make gate PHASE=n`, which runs `gates/phase-n.yam
 lowered by the build agent. The checklist for each phase is in `COMPLETION.md`, generated from the requirement lines in
 the specs (the `P<n>` in each line is its phase). Two phases end at an Owner stop.
 
+An Owner stop passes only on his own "go": a comment he wrote himself, not through a session, on the needs-you issue whose
+title names the phase, with "go" or "yes" alone on its first line, unchanged since, and newer than the commit that the
+report's evidence line names.
+
 Working rule for every phase: build against fakes and recorded payloads first, then against the real provider; never
 block on a key (`CLAUDE.md` section 2, step 7).
 
@@ -126,9 +130,10 @@ is re-run weekly as a report, not a blocker.
 
 **Builds.** The report; the live caps; the prepared, untriggered switch to live.
 
-**Gate.** All eight go-live conditions met in one segment; the report written; the live switch reviewed and still off.
+**Gate.** All eight go-live conditions met in one segment; the report written; the live switch reviewed and still off; the
+Owner's own "go" on the report's issue.
 
-**Stop.** Open `Needs you: live readiness report`. Live trading starts only by the Owner's own actions
+**Stop.** Open `Needs you: Phase 10 live readiness report`. Live trading starts only by the Owner's own actions
 (`docs/55-evaluation-protocol.md` section 5).
 
 ## Order and parallel work

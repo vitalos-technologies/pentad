@@ -65,3 +65,23 @@ test('a pull request is checked against main only, and again when it is moved th
   const on = flow('ci.yml').slice(0, flow('ci.yml').indexOf('\n  push:'));
   assert.match(on, /pull_request:\n\s+branches: \[main\]\n\s+types: \[[^\]]*\bedited\b[^\]]*\]/);
 });
+
+test("a draft's run cannot cancel a real one, nor report under the name a merge waits for", () => {
+  assert.match(flow('ci.yml'), /\n {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\$\{\{ github\.event\.pull_request\.draft && '-draft' \|\| '' \}\}\n/);
+  const result = job('ci.yml', 'gate-result');
+  assert.match(result, /\n {4}name: \$\{\{ github\.event\.pull_request\.draft && 'draft, nothing tested' \|\| 'gate-result' \}\}\n/);
+  assert.match(result, /\n {4}if: always\(\)\n/); // skipped would count as passed
+  assert.match(result, /DRAFT: \$\{\{ github\.event\.pull_request\.draft/);
+});
+
+test('exactly one job in all workflows reports as gate-result, and it is in ci.yml', () => {
+  const reports = (f, text) => {
+    const jobs = code(text).split(/\njobs:\n/)[1] ?? '';
+    return jobs.split(/^ {2}(?=[\w-]+:\s*$)/m).filter(b => b.trim()).map(b => ({ f, id: /^([\w-]+):/.exec(b)[1], name: /^ {4}name: (.+)$/m.exec(b)?.[1] })).filter(j => (j.name ?? j.id).includes('gate-result'));
+  };
+  const found = all => all.flatMap(([f, text]) => reports(f, text)).map(({ f, id }) => `${f} ${id}`);
+  assert.deepEqual(found(flows), ['ci.yml gate-result']);
+  // A second one under another id, or in another file, is caught.
+  const more = 'name: x\non: push\njobs:\n  a:\n    name: gate-result\n    runs-on: x\n  gate-result:\n    runs-on: x\n  b:\n    name: b\n    runs-on: x\n';
+  assert.deepEqual(found([...flows, ['more.yml', more]]), ['ci.yml gate-result', 'more.yml a', 'more.yml gate-result']);
+});

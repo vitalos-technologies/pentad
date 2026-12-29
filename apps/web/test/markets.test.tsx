@@ -164,6 +164,16 @@ test('Discover: movers, groups, search, filters and the period', async () => {
   await vi.waitFor(() => expect(vi.mocked(fetch)).toHaveBeenLastCalledWith('/api/discover?period=month', expect.anything()));
 });
 
+test('Discover: a provider\'s credit shows with its link when its figures are there, and only an https one', async () => {
+  const d = demo.demoDiscover('paper', 'week');
+  for (const [url, shown] of [['https://www.coingecko.com/', 1], ['http://www.coingecko.com/', 0]] as const) {
+    open('/discover', { '/api/discover': { ...d, credit: { text: 'Powered by CoinGecko API', url } } satisfies Discover });
+    await screen.findByText('$84.20');
+    expect(screen.queryAllByRole('link', { name: 'Powered by CoinGecko API' })).toHaveLength(shown);
+    cleanup();
+  }
+});
+
 test('Discover: the bookmark unpins, pins into a free slot, and with none free asks which name gives way', async () => {
   open('/discover', {}, () => answer(demo.demoWatchlist('paper')));
   await screen.findByText('$84.20');
@@ -202,6 +212,69 @@ test('Watchlist: Swap goes to Discover and back with the choice in that place, a
   tap('Save watchlist');
   await vi.waitFor(() => expect(at()).toBe('/'));
   expect(sent).toEqual([{ path: '/api/watchlist', method: 'PUT', body: { symbols: ['LUMA', 'NOVA', 'ORBT', 'KITE', 'HELX'] } }]);
+});
+
+test('Watchlist: a name taken off elsewhere stays off, whatever is not saved here yet', async () => {
+  let saved = ['NOVA', 'MERI', 'ORBT', 'HELX', 'KITE'];
+  const list = (): Watchlist => ({ ...demo.demoWatchlist('paper'), items: saved.map(symbol => demo.demoSaveWatchlist('paper', [symbol])!.items[0]!) });
+  const names = demo.demoDiscover('paper', 'today').names;
+  const reads = { get '/api/watchlist'() { return list(); }, get '/api/discover'() { return { ...demo.demoDiscover('paper', 'today'), names: names.map(n => ({ ...n, pinned: saved.includes(n.symbol) })) }; } };
+  const open1 = (path: string): void => open(path, reads, () => { saved = (sent.at(-1)!.body as { symbols: string[] }).symbols; return answer(list()); });
+  // Swap, then Cancel: nothing was changed, so nothing is kept.
+  open1('/watchlist');
+  await screen.findByText('Meridian Cloud');
+  tap('Swap NOVA');
+  fireEvent.click(await screen.findByRole('link', { name: 'Cancel' }));
+  await screen.findByRole('button', { name: 'Swap NOVA' });
+  expect(screen.queryByText('Not saved yet.')).toBeNull();
+  // Then KITE is taken off on Discover.
+  cleanup();
+  open1('/discover');
+  await screen.findByText('$84.20');
+  tap('KITE in your watchlist');
+  await screen.findByText('4 of 5 slots in use');
+  cleanup();
+  open1('/watchlist');
+  await screen.findByText('Meridian Cloud');
+  expect([rows(), screen.queryByText('Not saved yet.')]).toEqual([['NOVA', 'MERI', 'ORBT', 'HELX'], null]);
+  // With a real change waiting, one made on another device comes in under it, on an open screen too.
+  tap('Reorder');
+  tap('HELX up');
+  saved = ['NOVA', 'ORBT', 'HELX', 'LUMA'];
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  await vi.waitFor(() => expect(rows()).toEqual(['NOVA', 'HELX', 'ORBT', 'LUMA']));
+  saved = ['ORBT', 'HELX', 'LUMA'];
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  await vi.waitFor(() => expect(rows()).toEqual(['HELX', 'ORBT', 'LUMA']));
+  tap('LUMA up');
+  tap('Save watchlist');
+  await vi.waitFor(() => expect(at()).toBe('/'));
+  expect(sent.at(-1)!.body).toEqual({ symbols: ['HELX', 'LUMA', 'ORBT'] });
+});
+
+test('a coin with a slash in its name opens on every screen that is about a name', async () => {
+  const coin = { symbol: 'BTC/USD', held: false }, w = demo.demoWatchlist('paper'), a = demo.demoAsset('paper', 'ORBT')!;
+  const reads = {
+    '/api/watchlist': { ...w, items: [{ ...w.items[0]!, ...coin }, { ...w.items[1]!, symbol: 'ETH/USD', held: true }] } satisfies Watchlist,
+    '/api/assets/BTC%2FUSD': { ...a, ...coin }, '/api/assets/BTC%2FUSD/bars': { ...demo.demoBars('paper', 'ORBT', '3M')!, ...coin },
+    '/api/alerts': { ...demo.demoAlerts('paper', 'ORBT')!, symbol: 'BTC/USD' }, '/api/positions/BTC%2FUSD': { ...demo.demoPosition('paper', 'ORBT', 'All')!, symbol: 'BTC/USD' },
+  };
+  open('/watchlist', reads);
+  await screen.findByText('BTC/USD');
+  expect([href(/^BTC/), href(/^ETH/)]).toEqual(['/asset/BTC%2FUSD', '/portfolio/ETH%2FUSD']);
+  fireEvent.click(screen.getByRole('link', { name: /^BTC/ }));
+  await screen.findByRole('link', { name: 'Advanced chart' });
+  fireEvent.click(screen.getByRole('link', { name: 'Advanced chart' }));
+  await screen.findByRole('heading', { name: 'Advanced chart' });
+  fireEvent.click((await screen.findAllByRole('link', { name: 'Set price alert' }))[0]!);
+  await screen.findByRole('button', { name: 'Create alert' });
+  expect([at(), href('BTC/USD')]).toEqual(['/asset/BTC%2FUSD/alert', '/asset/BTC%2FUSD']);
+  cleanup();
+  open('/portfolio/BTC%2FUSD', reads);
+  expect((await screen.findByRole('link', { name: 'Set alert' })).getAttribute('href')).toBe('/asset/BTC%2FUSD/alert');
+  cleanup();
+  open('/asset/%E0%A4%A');
+  await screen.findByText('There is no screen at this address.');
 });
 
 test('Watchlist: a row is dragged by its handle', async () => {

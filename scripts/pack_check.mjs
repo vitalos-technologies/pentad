@@ -4,7 +4,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collect, render, keptTicks, walk } from './gen_completion.mjs';
+import { allCode, packageScripts, readGate } from '../gates/repo.mjs';
+import { evidenceIn, plainRun, specProblems, thresholdProblems } from '../gates/rules.mjs';
+import { collect, render, keptTicks, badTicks, walk } from './gen_completion.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rel = p => path.relative(root, p);
@@ -27,18 +29,26 @@ notes.push(`${reqs.length} requirements, ${new Set(reqs.map(r => r.id.slice(0, 3
 // 2. COMPLETION.md matches the specs.
 if (!exists('COMPLETION.md')) fail('COMPLETION.md is missing: run `make gen-completion`');
 else if (read('COMPLETION.md') !== render(reqs, keptTicks())) fail('COMPLETION.md is out of date: run `make gen-completion`');
+else for (const t of badTicks(read('COMPLETION.md'))) fail(`COMPLETION.md: "${t}" is ticked without its evidence: | run <id>, or a commit`);
 
 // 3. Every phase has requirements and a gate file that parses and has checks.
+const code = allCode(), scripts = packageScripts(), keys = [];
 for (let p = 0; p <= 10; p++) {
   if (!reqs.some(r => r.phase === p)) fail(`phase ${p} has no requirements`);
   const g = `gates/phase-${p}.yaml`;
   if (!exists(g)) { fail(`${g} is missing`); continue; }
   try {
-    const spec = JSON.parse(read(g).split('\n').filter(l => !l.trim().startsWith('#')).join('\n'));
-    if (spec.phase !== p) fail(`${g}: phase is ${spec.phase}`);
-    if (!Array.isArray(spec.checks) || spec.checks.length === 0) fail(`${g}: no checks`);
-    for (const c of spec.checks || []) if (!c.name || !(c.run || c.evidence)) fail(`${g}: a check needs a name and a run or an evidence key`);
+    const spec = readGate(path.join(root, g));
+    for (const m of specProblems(spec, p)) fail(`${g}: ${m}`);
+    for (const c of spec.checks ?? []) if (c.run !== undefined && !plainRun(c.run)) fail(`${g}: "${c.run}" is not one make target or one package script`);
+    for (const m of thresholdProblems(spec, scripts, code)) fail(`${g}: ${m}`);
+    keys.push(...spec.checks.map(c => c.evidence).filter(Boolean));
   } catch (e) { fail(`${g}: does not parse (${e.message})`); }
+}
+
+for (const e of evidenceIn(read('PROGRESS.md'))) {
+  if (e.problem) fail(`PROGRESS.md: the evidence line for ${e.key} ${e.problem}`);
+  else if (!keys.includes(e.key)) fail(`PROGRESS.md: no gate asks for the evidence ${e.key}`);
 }
 
 // 4. Every screen has a mockup, a spec, a reference page and a row in the product spec.

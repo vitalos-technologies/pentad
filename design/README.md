@@ -33,6 +33,7 @@ Text positions are what is measured; charts, pictures and icon shapes are matche
 | Charts are drawn from seeded sample series | the mockup's lines are pictures; the shapes, colours and weights are what matter |
 | Asset logos | NOVA, MERI, ORBT, HELX, KITE, LUMA and VOLT are invented names with invented marks. The reference redraws them; the app shows a coloured circle with the first letter for real names (APP-013) |
 | News pictures | cropped from the mockup as sample images. Real pictures come from the news provider with credit |
+| Order history: "100 units · Limit", not "Market" | coins are bought with a limit order (ADR-015) |
 | The Pentad mark | redrawn as a vector from the mockup image. If the Owner has the original, it replaces `brand/logo.svg` (Q-002) |
 | Icons | Lucide icons (ISC licence) where one matches; eighteen drawn for the pack. See `components.md` |
 

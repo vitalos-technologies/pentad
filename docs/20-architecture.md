@@ -57,7 +57,7 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
 | Workflows steps | far under the included monthly steps | about 60 steps a run |
 
 - **ARC-006** · P0 · A payload larger than 8 MB is streamed to R2 and never parsed in the Worker; a test asserts the guard.
-- **ARC-007** · P0 · Every environment value is typed in one `Env` interface and validated at start-up; a missing secret fails the health check by name, never by value. A wrong setting stops every route but the health check and turning the kill switch on, and stops every buy a scheduled job would propose or place (`whyNoBuys`); protective stops still run.
+- **ARC-007** · P0 · Every environment value is typed in one `Env` interface and validated at start-up; a missing secret fails the health check by name, never by value. A wrong setting stops every API route but the health check and turning the kill switch on, and stops every buy a scheduled job would propose or place (`whyNoBuys`); protective stops still run.
 
 ## 4. Environments
 

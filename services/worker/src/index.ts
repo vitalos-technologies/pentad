@@ -15,6 +15,7 @@ import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
+import { calendar, news, notifications, run, scorecard } from './routes/reports.ts';
 import { today } from './routes/today.ts';
 import { onSchedule } from './run/workflow.ts';
 
@@ -49,7 +50,8 @@ app.use('*', async (c, next) => {
 });
 
 app.get('/api/health', health);
-app.use('*', async (c, next) => {
+// The app's own files are not stopped by this: the page has to open to say which setting is wrong and to offer the switch.
+app.use('/api/*', async (c, next) => {
   const problems = await configProblems(c.env);
   if (problems.length && !stopsTrading(`${c.req.method} ${c.req.path}`, await c.req.raw.clone().text())) return fail(c, 503, 'not_configured', `Pentad is not set up correctly: ${problems.join('; ')}.`);
   await next();
@@ -71,6 +73,11 @@ app.get('/api/watchlist', watchlist);
 app.get('/api/assets/:symbol', asset);
 app.get('/api/assets/:symbol/bars', bars);
 app.get('/api/alerts', alerts);
+app.get('/api/runs/:id', run);
+app.get('/api/scorecard', scorecard);
+app.get('/api/news', news);
+app.get('/api/calendar', calendar);
+app.get('/api/notifications', notifications);
 app.route('/api', demoChanges);
 app.all('/api/*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 
