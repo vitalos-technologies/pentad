@@ -305,7 +305,7 @@ block the list.
 - [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
 - [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report... (`docs/60-capacity-and-budgets.md`)
 - [ ] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`)
-- [ ] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`)
+- [x] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`) | run 52616686667
 - [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
 - [ ] SEC-012 A key-rotation walk-through for every secret is in the runbook and was performed once in preview (`docs/85-security.md`)
 
