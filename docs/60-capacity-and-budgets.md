@@ -28,6 +28,22 @@ No Oracle VM, no Docker, no self-hosted runner, no local database stack. Nothing
 | Manager | 1 model call | |
 | Total | about 500 to 600 | about 60 Workflow steps, minutes of wall-clock, seconds of CPU |
 
+The outbound calls of the data steps, counted by `services/worker/test/evening-size.test.ts` on made-up answers for 130 shares
+and 20 coins, each call taking 0.3 s. A step waits for its calls one after the other. The minutes include the 5 the run waits
+for the closing prices, and leave out our own computing, the research and the manager.
+
+| Evening | Alpaca | Finnhub | SEC | CoinGecko | Minutes | Workflow steps |
+| --- | --- | --- | --- | --- | --- | --- |
+| The very first: all histories, all company facts | 33 | 77 | 1,821 | 1 | 15 | 173 |
+| Ordinary: 3 companies report, 40 names without news at Alpaca | 19 | 77 | 169 | 1 | 6 | 32 |
+| Busy: 40 companies report, no news at Alpaca for anyone | 11 | 167 | 650 | 1 | 11 | 73 |
+| Allowed a day (`config/providers.json`) | 5,000 | 5,000 | 5,000 | 300 | | |
+| Most in one minute, of those allowed | 30 of 150 | 50 of 50 | 195 of 400 | 1 of 25 | | |
+
+Finnhub is the one that sets the pace: on a busy evening it is asked as often as its minute allows. SEC's figure is the
+kindest case, 13 calls for a company's facts; one that uses other tags can take up to 28, so the very first evening can take
+about 3,800 calls and a good while longer.
+
 ## 3. Money
 
 | Item | Estimate | Hard stop |

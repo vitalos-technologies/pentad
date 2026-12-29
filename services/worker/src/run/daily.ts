@@ -10,12 +10,12 @@ import { ensureAccount } from '../storage/account.ts';
 import { instant } from '../storage/asof.ts';
 import { appendOnce } from '../storage/journal.ts';
 import { membersOfVersion } from '../storage/members.ts';
-import { notify } from '../storage/notify.ts';
+import { notice, notify } from '../storage/notify.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
 import { backupNews, calendar, coinDays, coinPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
-import { mayRunFor } from './schedule.ts';
+import { mayRunFor, nextRunIsDue } from './schedule.ts';
 
 /** What the run needs of a Workflow: a step's result is kept, so a later failure never repeats it. */
 export interface Steps {
@@ -32,7 +32,7 @@ export interface DailyDeps {
   /** What is held at the broker. Null, or no source at all, means not known, which is never the same as none. */
   positions?: () => Promise<Held[] | null>;
   /** What comes after the collect steps, in order. `held` is empty when the positions are not known: the run is degraded then. */
-  thinking?: { name: string; work: (run: Run, held: string[]) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }[];
+  thinking?: { name: string; /** It chooses or publishes, so it is not done any more once the next evening's run is due. */ decides?: boolean; work: (run: Run, held: string[]) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }[];
   promptVersion?: string;
 }
 
@@ -104,12 +104,17 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     const kind = error instanceof Error ? error.name : 'unknown';
     await steps.do('broke off', async () => {
       await recordJob(db, { id: `${runId}:broke-off`, runId, step: 'run', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `broke off (${kind})` });
-      await event(db, runId, 'failed', `broke off (${kind})`, at());
+      await end(db, accountId, runId, 'failed', `broke off (${kind})`, 'It stopped before its end.', at());
     });
     return { runId, status: 'failed' };
   }
 
   async function body(): Promise<'complete' | 'degraded' | 'failed'> {
+    // A run that died so badly that it could not say so: the next one says it, so that no evening ends in silence.
+    await steps.do('earlier runs', async () => {
+      const { results } = await db.prepare(`SELECT DISTINCT run_id AS id FROM run_events e WHERE run_id >= ?1 AND run_id < ?2 AND NOT EXISTS (SELECT 1 FROM run_events x WHERE x.run_id = e.run_id AND x.status <> 'running')`).bind(runIdOf(accountId, ''), runId).all<{ id: string }>();
+      for (const { id } of results) await end(db, accountId, id, 'failed', 'never came to its end', 'It never came to its end.', at());
+    });
     const held = await stage('positions', async () => { const all = await positions?.() ?? null; return { value: all, items: all?.length ?? 0, dropped: 0, note: all ? null : 'not known' }; }, o => o.value !== null);
     const heldNames = [...new Set((held ?? []).map(h => h.symbol))];
     const market = await stage('calendar', c => calendar(c, londonDate));
@@ -117,7 +122,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     // The run's own row says which session and which universe it is for, so it is written once both are known. It never changes.
     const universe = await steps.do('open', async () => {
       const version = await versionOn(db, londonDate);
-      if (!version) { await event(db, runId, 'failed', 'there is no universe yet', at()); return null; }
+      if (!version) { await end(db, accountId, runId, 'failed', 'there is no universe yet', 'There is no list of names yet.', at()); return null; }
       await appendOnce(db, 'runs', { id: runId, account_id: accountId, london_date: londonDate, us_session_date: market?.usSession ?? null, kind: 'daily', universe_version: version, rules_hash: await hashOfRules(), prompt_version: promptVersion, created_at: at() });
       const members = await membersOfVersion(db, version, heldNames);
       // A holding that was never in the universe, bought outside Pentad perhaps, still counts by its value: it needs a price (BRK-032).
@@ -196,7 +201,11 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
 
     // From here on nothing is fetched. Every later step reads what was there at this moment and nothing after it.
     const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
-    for (const { name, work } of thinking) await stage(name, async () => { const { items, dropped, costMicroUsd, note, whole = true } = await work(run, heldNames); return { value: whole, items, dropped, note, costMicroUsd }; }, o => o.value);
+    for (const { name, decides = false, work } of thinking) await stage(name, async () => {
+      if (decides && nextRunIsDue(londonDate, trading.run.RUN_TIME_LONDON, now())) return { value: false, items: 0, dropped: 0, note: "not done: the next evening's run is due", costMicroUsd: 0 };
+      const { items, dropped, costMicroUsd, note, whole = true } = await work(run, heldNames);
+      return { value: whole, items, dropped, note, costMicroUsd };
+    }, o => o.value);
 
     const status = problems.length ? 'degraded' : 'complete';
     await steps.do('finish', async () => {
@@ -204,14 +213,31 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       // Its own row, so that waiting for the market is never taken for slow work. `items` is minutes.
       await recordJob(db, { id: `${runId}:waiting`, runId, step: 'waiting for prices', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: true, items: waited, dropped: 0, costMicroUsd: 0, note: null });
       const notes = [moves.size > 0 && `no price after a big move: ${[...moves.values()].map(m => `${m.symbol} (${m.pct}%)`).join(', ')}`, problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
-      await event(db, runId, status, notes.join('; ').slice(0, 1000) || null, at());
+      await end(db, accountId, runId, status, notes.join('; ').slice(0, 1000) || null, status === 'complete' ? `All ${shares.length + coins.length} assets reviewed` : `Not whole: ${missing(problems)}.`, at());
     });
     return status;
   }
 }
 
+/** The steps that were not whole, without their numbers: "research, filings". */
+function missing(problems: readonly string[]): string {
+  const names = [...new Set(problems.map(p => p.replace(/ \d+$/, '').replace(/^facts of .*/, 'company facts')))];
+  return names.length > 4 ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more` : names.join(', ');
+}
+
+/** The run's end and the word to the Owner about it, in one batch: told once a run, whatever is tried again. */
+async function end(db: D1Database, accountId: string, runId: string, status: 'complete' | 'degraded' | 'failed', note: string | null, body: string, at: string): Promise<void> {
+  const well = status === 'complete';
+  await db.batch([
+    eventRow(db, runId, status, note, at),
+    notice(db, { accountId, kind: well ? 'research_complete' : 'run_problem', category: 'research', title: well ? 'Research complete' : 'Daily run incomplete', body, link: `/runs/${runId}`, dedupeKey: `run:${runId}` }, at),
+  ]);
+}
+
 /** The run's state, one row for each it reaches. The first row of a state stands. */
-async function event(db: D1Database, runId: string, status: 'running' | 'complete' | 'degraded' | 'failed', note: string | null, at: string): Promise<void> {
+type RunStatus = 'running' | 'complete' | 'degraded' | 'failed';
+const event = async (db: D1Database, runId: string, status: RunStatus, note: string | null, at: string): Promise<void> => { await eventRow(db, runId, status, note, at).run(); };
+function eventRow(db: D1Database, runId: string, status: RunStatus, note: string | null, at: string): D1PreparedStatement {
   const id = `${runId}:${status}`;
-  await db.prepare('INSERT INTO run_events (id, run_id, status, note, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM run_events WHERE id = ?1)').bind(id, runId, status, note, instant(at)).run();
+  return db.prepare('INSERT INTO run_events (id, run_id, status, note, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM run_events WHERE id = ?1)').bind(id, runId, status, note, instant(at));
 }

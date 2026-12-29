@@ -5,10 +5,11 @@ import type { Env } from '../src/env.ts';
 import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { mergeStories, pricesReadyAt } from '../src/run/collect.ts';
+import { candidatesStep } from '../src/pipeline/candidates.ts';
 import type { Run } from '../src/pipeline/run.ts';
 import { dailyRun, type DailyDeps, type Steps } from '../src/run/daily.ts';
 import { unexplainedMoves } from '../src/run/moves.ts';
-import { london, mayRunFor, runDate } from '../src/run/schedule.ts';
+import { london, mayRunFor, nextRunIsDue, runDate } from '../src/run/schedule.ts';
 import { startDaily } from '../src/run/workflow.ts';
 import { fromNewYork } from '../src/providers/zones.ts';
 import { addBars, barsAsOf } from '../src/storage/bars.ts';
@@ -282,6 +283,55 @@ test('a dividend and a merger are stored with the evening, and one that cannot b
   const got = await evening('2026-12-28', more);
   expect(got.jobs['price changes']).toMatchObject({ dropped: 1, note: 'dividends or mergers not clear: 1; history to fetch again: AAA, BBB' });
   expect((await listedEventsAsOf(DB, ['AAA', 'BBB'], '2027-12-31T00:00:00Z')).map(e => [e.symbol, e.kind, e.exDate, e.amount])).toEqual([['AAA', 'cash_merger', '2027-01-20', null], ['BBB', 'cash_dividend', '2027-01-11', '0.25']]);
+});
+
+// ---- where the steps join (docs/30 section 8) ----
+const told = async (): Promise<unknown[]> => (await DB.prepare("SELECT kind, title, body, link FROM notifications WHERE kind IN ('research_complete', 'run_problem') AND account_id = ? ORDER BY created_at, id").bind(`acc${account}`).all()).results.map(r => Object.values(r));
+const fine = { items: 1, dropped: 0, costMicroUsd: 0, note: null };
+test('the Owner is told once how the evening ended, in the same batch as its end', async () => {
+  const kept: string[] = [];
+  await evening('2026-12-28', {}, { wrap: s => ({ ...s, do: async (name, work) => { if (name === 'finish') { kept.push(name); await work(); } return s.do(name, work); } }) }); // cut off after writing, and run again
+  expect(kept).toEqual(['finish']);
+  expect(await told()).toEqual([['research_complete', 'Research complete', 'All 3 assets reviewed', `/runs/daily-acc${account}-2026-12-28`]]);
+  await evening('2026-12-29', {}, { thinking: [{ name: 'research 1', work: async () => ({ ...fine, whole: false }) }, { name: 'research 2', work: async () => { throw new Error('x'); } }, { name: 'publish', work: async () => fine }] });
+  expect((await told())[1]).toEqual(['run_problem', 'Daily run incomplete', 'Not whole: research.', `/runs/daily-acc${account}-2026-12-29`]);
+});
+test('a run that broke off, or had no names, says so too', async () => {
+  await evening('2026-12-28', {}, { wrap: s => ({ ...s, do: (name, work) => (name === 'collected' ? Promise.reject(new RangeError('x')) : s.do(name, work)) }) });
+  await DB.prepare('DELETE FROM universe_members').run();
+  await evening('2026-12-29');
+  expect((await told()).map(t => (t as string[])[2])).toEqual(['It stopped before its end.', 'There is no list of names yet.']);
+});
+test('a run that died without a word is told by the next one, once, and not as if it were whole', async () => {
+  const dead = `daily-acc${account}-2026-12-27`;
+  await DB.prepare("INSERT INTO run_events (id, run_id, status, created_at) VALUES (?1 || ':running', ?1, 'running', 'x'), ('other:running' || ?1, 'daily-someone-2026-12-27', 'running', 'x')").bind(dead).run();
+  await evening('2026-12-28'); await evening('2026-12-29');
+  expect((await told()).map(t => (t as string[])[2])).toEqual(['It never came to its end.', 'All 3 assets reviewed', 'All 3 assets reviewed']);
+  expect((await DB.prepare('SELECT status, note FROM run_events WHERE run_id = ? ORDER BY rowid').bind(dead).all()).results).toEqual([{ status: 'running', note: null }, { status: 'failed', note: 'never came to its end' }]);
+});
+test("once the next evening's run is due, nothing is chosen or published any more", async () => {
+  const done: string[] = [];
+  const late = async (hours: number): Promise<Ran> => evening('2026-12-28', {}, { thinking: ['research', 'candidates', 'publish'].map(name => ({ name, decides: name !== 'research', work: async () => { done.push(name); return fine; } })), wrap: s => ({ ...s, do: (name, work) => { if (name === 'collected') s.sleep('stuck', hours * 3_600_000).catch(() => undefined); return s.do(name, work); } }) });
+  const got = await late(24);
+  expect([done, got.status, got.jobs.publish]).toEqual([['research'], 'degraded', { ok: 0, dropped: 0, note: "not done: the next evening's run is due" }]);
+  account++; await DB.prepare("UPDATE accounts SET id = ?").bind(`acc${account}`).run();
+  done.length = 0;
+  await late(23);
+  expect(done).toEqual(['research', 'candidates', 'publish']);
+});
+test.each([['2026-12-29T21:14:59Z', false], ['2026-12-29T21:15:00Z', true], ['2026-12-30T00:01:00Z', true], ['2026-12-28T23:59:00Z', false]])('the next run after the 28th is due at %s: %s', (at, due) => { expect(nextRunIsDue('2026-12-28', '21:15', Date.parse(at))).toBe(due); });
+test('in summer 21:15 in London is 20:15 UTC', () => { expect([nextRunIsDue('2026-07-01', '21:15', Date.parse('2026-07-02T20:14:59Z')), nextRunIsDue('2026-07-01', '21:15', Date.parse('2026-07-02T20:15:00Z'))]).toEqual([false, true]); });
+test('no list, and a list with nobody on it, are two things; every research step ends before it is made', async () => {
+  const seen: string[] = [];
+  const step = (name: string, work: () => Promise<typeof fine>): { name: string; decides: boolean; work: () => Promise<typeof fine> } => ({ name, decides: true, work: async () => { seen.push(name); return work(); } });
+  const down = { positions: async () => { throw new Error('down'); }, openOrders: async () => [], asset: async () => null };
+  let run: Run | null = null;
+  const lists = async (): Promise<unknown> => (await DB.prepare('SELECT COUNT(*) AS names, SUM(shortlisted) AS shown FROM candidates WHERE run_id = ?').bind(run!.runId).first());
+  const thinking = (broker: Parameters<typeof candidatesStep>[2]): NonNullable<DailyDeps['thinking']> => [step('research 1', async () => { throw new Error('x'); }), step('research 2', async () => fine), { name: 'candidates', decides: true, work: async r => { run = r; seen.push('candidates'); return candidatesStep(makeEnv(), r, broker); } }];
+  expect((await evening('2026-12-28', {}, { thinking: thinking(down) })).jobs.candidates).toMatchObject({ ok: 0 });
+  expect([seen, await lists()]).toEqual([['research 1', 'research 2', 'candidates'], { names: 0, shown: null }]);
+  await evening('2026-12-29', {}, { thinking: thinking({ ...down, positions: async () => [] }) });
+  expect(await lists()).toEqual({ names: 3, shown: 0 });
 });
 
 test("a coin's bar from a day that was still running is replaced, and is not taken for a changed past", async () => {
