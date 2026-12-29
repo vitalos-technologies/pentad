@@ -27,7 +27,8 @@ All of these, or the day waits:
 - The red-team set is green live (`PROGRESS.md`, Phase 3). The first evening lets the agents read real news, and by the settings of
   that day it is also the first practice evening.
 - `/api/health` of production is well and names no missing secret. It shows that `SEC_CONTACT_EMAIL` and the keys are there. It does
-  not show that they work: the first call to each does.
+  not show that they work. **check-key** does, for each key that is in its list (`docs/reports/key-walk.md`); run it before the day. SEC has no key, so its
+  first call shows whether it takes the contact address.
 - The Owner has the app on the phone, at `pentad.vitalos.co.uk`.
 - At least one night's export is there, and `check` of the runbook's "Restore the database" says that it restores.
 - Finnhub and CoinGecko may stay switched off (ADR-019). Then earnings dates, analysts' counts and coins' market values are missing, by
@@ -70,8 +71,8 @@ Times marked "about" are worked out from the number of calls and made-up answers
 
 ### Steps 4 and 6: the card on Agents
 
-The Worker's side is in place (`docs/47-api.md`, `/api/universe`). **The card itself is being built by the App seat, and it has to be there before the day.**
-It has to show also when no list is waiting yet, because the very first one has to be asked for. Three builds a day are allowed, and none from
+The card is there while a list waits, with its names, who was left out and both buttons (`docs/47-api.md`, `/api/universe`). **It does not show yet when no list
+waits, and the very first one has to be asked for: the App seat adds that, and it has to be there before the day.** Three builds a day are allowed, and none from
 15 minutes before the evening run until that has ended. Without the card both steps need a computer and a one-day Cloudflare token: the
 runbook, "Let a list of names in". Nobody has tried which rights that token needs.
 
