@@ -60,7 +60,7 @@ for (const s of SCREENS) {
 }
 
 // 5. Data files parse.
-for (const p of ['packages/shared/fixtures/demo.json', 'design/tokens.json', 'config/trading.json', 'config/ai-prices.json', 'config/universe.seed.json', 'config/economic-events.json', 'config/sec-concepts.json', 'design/mockups/measurements/tap-links.json', 'design/mockups/measurements/anchors.json']) {
+for (const p of ['packages/shared/fixtures/demo.json', 'design/tokens.json', 'config/trading.json', 'config/ai-prices.json', 'config/universe.seed.json', 'config/economic-events.json', 'config/sec-concepts.json', 'config/product-names.json', 'design/mockups/measurements/tap-links.json', 'design/mockups/measurements/anchors.json']) {
   if (!exists(p)) { fail(`${p} is missing`); continue; }
   try { JSON.parse(read(p)); } catch (e) { fail(`${p}: does not parse (${e.message})`); }
 }

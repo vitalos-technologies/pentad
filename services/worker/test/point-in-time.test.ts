@@ -7,6 +7,7 @@ import * as events from '../src/storage/events.ts';
 import * as company from '../src/storage/company.ts';
 import * as news from '../src/storage/news.ts';
 import * as splits from '../src/storage/splits.ts';
+import * as discover from '../src/storage/discover.ts';
 
 const DB = bindings.DB;
 const AS_OF = '2026-12-29T21:40:00.000Z', LATE = '2026-12-29T21:40:00.001Z';
@@ -15,12 +16,16 @@ const both = <T extends object>(row: T, late: Partial<T>): (T & { rawId: string;
 /** Each reader, what it is given to find, and what it may answer. */
 const READERS: Record<string, { plant: () => Promise<unknown>; read: () => Promise<unknown[]>; sees: object }> = {
   barsAsOf: {
-    plant: async () => { for (const b of both({ symbol: 'AAA', sessionDate: '2026-12-29', open: '1', high: '1', low: '1', close: '1', volume: '1', source: 'sip' as const }, { close: '9', high: '9' })) await bars.addBars(DB, [b]); },
+    plant: async () => { await DB.prepare('DELETE FROM bars_daily').run(); for (const b of both({ symbol: 'AAA', sessionDate: '2026-12-29', open: '1', high: '1', low: '1', close: '1', volume: '1', source: 'sip' as const }, { close: '9', high: '9' })) await bars.addBars(DB, [b]); },
     read: () => bars.barsAsOf(DB, ['AAA'], '2026-12-01', '2026-12-31', AS_OF), sees: { close: '1' },
   },
   shareDaysAsOf: {
     plant: async () => { await DB.prepare('DELETE FROM bars_daily').run(); for (const b of both({ symbol: 'AAA', sessionDate: '2026-12-28', open: '1', high: '1', low: '1', close: '1', volume: '1', source: 'sip' as const }, { sessionDate: '2026-12-29' })) await bars.addBars(DB, [b]); },
     read: async () => [{ ...await bars.shareDaysAsOf(DB, AS_OF), fetchedAt: AS_OF }], sees: { first: '2026-12-28', last: '2026-12-28' }, // two days, not rows
+  },
+  firstOpen: {
+    plant: async () => { await DB.prepare('DELETE FROM bars_daily').run(); for (const b of both({ symbol: 'AAA', sessionDate: '2026-12-29', open: '2', high: '9', low: '1', close: '2', volume: '1', source: 'sip' as const }, { open: '9' }).reverse()) await bars.addBars(DB, [b]); },
+    read: async () => { const got = await bars.firstOpen(DB, 'AAA', '2026-12-29', AS_OF); return got ? [got] : []; }, sees: { open: '2' },
   },
   listedEventsAsOf: {
     plant: async () => { for (const e of both({ id: 'e1', symbol: 'AAA', kind: 'cash_dividend', exDate: '2027-01-11', factor: null, amount: '0.25' }, { amount: '9' })) await events.addEvents(DB, ['AAA'], { rows: [e], bad: 0, complete: true }, '2026-12-29', e.fetchedAt); },
@@ -64,7 +69,44 @@ test.each(Object.keys(READERS))('%s never shows what came later', async name => 
   expect(got[0]).toMatchObject({ ...sees, fetchedAt: AS_OF });
 });
 
-test('every reader that takes a moment is in the list above', () => {
-  const all = Object.keys({ ...bars, ...company, ...news, ...splits, ...events }).filter(name => name.endsWith('AsOf'));
-  expect(all.sort()).toEqual(Object.keys(READERS).sort());
+/** Tested by itself, because it answers with a whole screen. */
+test('the Discover screen of a moment has no price that came later', async () => {
+  await DB.batch(['bars_daily', 'universe_members'].map(t => DB.prepare(`DELETE FROM ${t}`)));
+  await DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, rank, qty_step, valid_from) VALUES ('m', 'v', 'AAA', 'Alpha', 'us_equity', 'us', 'Technology', 1, '1', '2026-01-01')").run();
+  const bar = { symbol: 'AAA', open: '1', high: '9', low: '1', close: '1', volume: '1', source: 'sip' as const, rawId: 'r' };
+  await bars.addBars(DB, [{ ...bar, sessionDate: '2026-12-28', fetchedAt: '2026-12-28T21:30:00.000Z' }, { ...bar, sessionDate: '2026-12-29', close: '2', fetchedAt: AS_OF }]);
+  await bars.addBars(DB, [{ ...bar, sessionDate: '2026-12-29', close: '9', fetchedAt: LATE }]);
+  expect(JSON.stringify((await discover.discoverAsOf(DB, 'a', 'today', AS_OF))!.names)).toContain('"2"');
+  expect(JSON.stringify((await discover.discoverAsOf(DB, 'a', 'today', AS_OF))!.names)).not.toContain('"9"');
+});
+
+/** These take a universe version or a day, which says as well what was known. */
+const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'hadUniverse', 'countOf'];
+/** These want the newest on purpose. Nothing that feeds a fact sheet, a check, a proposal, a grade, the line or the replay may be here. */
+const NEWEST: Record<string, string> = {
+  openMembers: 'the monthly build compares its result with the list in force; the Saturday cron asks whether there is one',
+  companyIds: 'collecting: which company a ticker is, to ask SEC about it. An id never changes what a fact says',
+  callsTo: 'the budgeter: calls made to a provider so far',
+  usageOf: 'the budgeter: what is left of the day and the minute',
+  nameOf: 'screens: what a company is called',
+  nameRow: "screens: one name's heading, and whether it is covered now",
+  anyName: 'screens: whether there is any list yet',
+  coveredOf: 'the watchlist: only a name that is covered now can be pinned',
+};
+/** The exports of storage/ whose SQL, or that of something they use in the same file, selects from a provider table. */
+function readersIn(code: string): string[] {
+  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|listed_splits|listed_events';
+  const blocks = code.split(/^(?=(?:export )?(?:const|async function|function) )/m).flatMap(text => { const name = /^(?:export )?(?:const|async function|function) (\w+)/.exec(text)?.[1]; return name ? [{ name, text: text.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, ''), exported: text.startsWith('export') }] : []; });
+  const reads = new Set(blocks.filter(b => new RegExp(`\\b(?:FROM|JOIN)\\s+(?:(?:${tables})\\b|\\$\\{)`).test(b.text)).map(b => b.name));
+  for (let before = -1; before !== reads.size;) { before = reads.size; for (const b of blocks) if ([...reads].some(r => r !== b.name && new RegExp(`\\b${r}\\b`).test(b.text))) reads.add(b.name); }
+  return blocks.filter(b => b.exported && reads.has(b.name)).map(b => b.name);
+}
+test('every reader of provider data takes a moment and is tested above, or is on a list with its reason', () => {
+  const files = import.meta.glob<string>('../src/storage/*.ts', { query: '?raw', import: 'default', eager: true });
+  // The export copies whole tables, and the journal's own files read the journal.
+  const found = Object.entries(files).filter(([name]) => !/\/(?:export|manifest|journal)\.ts$/.test(name)).flatMap(([, code]) => readersIn(code)).filter(name => !/^(?:add|save)[A-Z]/.test(name)); // writers look at what is there
+  const known = [...Object.keys(READERS), 'discoverAsOf', ...PINNED, ...Object.keys(NEWEST)];
+  expect(found.filter(name => !known.includes(name))).toEqual([]);
+  expect(known.filter(name => !found.includes(name))).toEqual([]);
+  expect(readersIn('const Q = `SELECT 1 FROM bars_daily`;\nconst one = () => Q;\nexport const planted = () => one();\nexport const other = () => 1;')).toEqual(['planted']);
 });
