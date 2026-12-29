@@ -24,6 +24,7 @@ const fakeCloudflare = (setup = {}) => {
     log.push(`${method} ${p}`);
     if ([setup.fail].flat().includes(p) || [setup.fail].flat().includes(`${method} ${p}`)) return answer(null, setup.status ?? 403);
     if (p === 'access/organizations') return setup.noOrg ? answer(null, 404) : answer({ auth_domain: 'team.cloudflareaccess.com' });
+    if (p === 'workers/scripts') return answer(Array.from({ length: setup.workers ?? 11 }, (_, k) => ({ id: `private-worker-${k}` })));
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
     if (p === 'r2/buckets') { if (method === 'POST') buckets.push(sent); return answer({ buckets }); }
     const [area, id] = rows[p] ? [p] : [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1)];
@@ -101,7 +102,7 @@ test('with the box unticked it only looks: it reads, says what it found and crea
 });
 test('missing Cloudflare keys are told with the rest; a token refused for everything is told once', async () => {
   await assert.rejects(go(fakeCloudflare(), { ...ENV, OWNER_EMAIL: '', CLOUDFLARE_API_TOKEN: '' }), /2 things[\s\S]*OWNER_EMAIL[\s\S]*CLOUDFLARE_API_TOKEN not set/);
-  const all = ['access/organizations', 'access/identity_providers', 'access/policies', 'access/apps', 'access/service_tokens', 'workers/subdomain', 'd1/database', 'r2/buckets'];
+  const all = ['access/organizations', 'access/identity_providers', 'access/policies', 'access/apps', 'access/service_tokens', 'workers/subdomain', 'workers/scripts', 'd1/database', 'r2/buckets'];
   await assert.rejects(go(fakeCloudflare({ fail: all })), /one thing\.[\s\S]*refused CLOUDFLARE_PROVISION_TOKEN for everything/);
 });
 test('each permission is named as on the screen, with whether it could be read, was refused or could not be told', async () => {
@@ -112,16 +113,36 @@ test('each permission is named as on the screen, with whether it could be read, 
     return printed.filter(l => /^ {2}(read|refused|could not tell) /.test(l));
   };
   const kickoff = readFileSync(new URL('../../KICKOFF.md', import.meta.url), 'utf8');
-  const read = await lines({});
+  const used = { 'access/policies': [{ id: 'p', name: 'x' }], 'access/apps': [{ id: 'a', name: 'x' }], 'access/service_tokens': [{ id: 't', name: 'x' }] };
+  const read = await lines({ rows: used });
   assert.equal(read.length, 6);
   for (const l of read) {
     const [, name, level] = /^ {2}read +(.+), (Admin|Edit|Read)( \(|$)/.exec(l);
     assert.ok(kickoff.includes(`| ${name} | ${level} |`), `${name}, ${level} is not in KICKOFF.md`);
   }
   // One of the two reads refused is enough, and a refused service token is told although it stops nothing.
-  const no = await lines({ fail: ['access/policies', 'access/service_tokens'] });
+  const no = await lines({ rows: used, fail: ['access/policies', 'access/service_tokens'] });
   assert.deepEqual(no.filter(l => l.startsWith('  refused')).map(l => /refused +(.+), Edit \(.*HTTP 403, code 1000\)$/.exec(l)[1]), ['Access: Apps and Policies', 'Access: Service Tokens']);
   assert.match((await lines({ fail: 'r2/buckets', status: 502 })).find(l => l.includes('R2')), /^ {2}could not tell +Workers R2 Storage, Edit \(.*HTTP 502/);
+});
+test('an empty list is not taken for a right, nor for a One-time PIN that is off', async () => {
+  const printed = [], real = console.log, run = setup => provision({ connect: () => client(ENV, fakeCloudflare(setup).fetcher), env: { ...ENV, HEALTH_TOKEN_APPROVED: 'false' }, putSecrets: () => {} });
+  console.log = t => printed.push(t);
+  try {
+    // A first run: the three lists are empty, which is told and stops nothing.
+    await assert.rejects(run({}), /waiting for one thing/);
+    assert.deepEqual(printed.filter(l => /could not tell.*the list is empty/.test(l)).map(l => /tell +(.+), Edit/.exec(l)[1]), ['Access: Apps and Policies', 'Access: Service Tokens']);
+    printed.length = 0;
+    await assert.rejects(run({ rows: { 'access/identity_providers': [] } }), /2 things[\s\S]*either One-time PIN is off .* or the token may not see it/);
+    assert.ok(printed.some(l => /could not tell +Access: Organizations.*the list is empty/.test(l)));
+  } finally { console.log = real; }
+});
+test('the look says whether this is a busy account, without a name or a number', async () => {
+  for (const [setup, says] of [[{ workers: 11 }, 'yes'], [{ workers: 10 }, 'no'], [{ fail: 'workers/scripts' }, 'could not tell']]) {
+    const { printed } = await go(fakeCloudflare(setup));
+    assert.equal(printed.split('\n').find(l => l.startsWith('More than')), `More than ten Workers in this account: ${says} (expected: yes)`);
+    assert.ok(!printed.includes('private-worker'));
+  }
 });
 test('Cloudflare being down is not told as something the Owner must put right', async () => {
   const fake = fakeCloudflare({ fail: 'd1/database', status: 500 });

@@ -30,6 +30,9 @@ const PERMISSIONS = [
   { name: 'Access: Organizations, Identity Providers, and Groups', level: 'Read', reads: ['access/organizations', 'access/identity_providers'] },
 ];
 
+/** A token without the right can be given an empty list here instead of a refusal, so an empty one proves nothing. */
+const SILENT = ['access/apps', 'access/policies', 'access/service_tokens', 'access/identity_providers'];
+
 /**
  * Everything that is missing, found before anything is created and told in one go, so that the Owner puts it right once.
  * It only reads, and says for each permission whether it could read, was refused or could not tell. Reading does not
@@ -52,15 +55,20 @@ async function lookFirst({ connect, env }) {
     const found = await Promise.all(PERMISSIONS.map(async p => {
       const errors = (await Promise.all(p.reads.map(look))).filter(Boolean);
       const no = errors.find(refused) ?? errors[0];
-      return { ...p, no, state: !no ? 'read' : refused(no) ? 'refused' : 'could not tell' };
+      const empty = !no && p.reads.some(r => SILENT.includes(r) && !seen[r]?.length);
+      return { ...p, no, empty, state: no && refused(no) ? 'refused' : no || empty ? 'could not tell' : 'read' };
     }));
     say('What the one-day token may do, as far as reading shows:');
-    for (const p of found) say(`  ${p.state.padEnd(15)} ${p.name}, ${p.level}${p.no ? ` (${p.no.message})` : p.level === 'Read' ? '' : ' (whether it may also make things shows when the first is made)'}`);
+    for (const p of found) say(`  ${p.state.padEnd(15)} ${p.name}, ${p.level}${p.no ? ` (${p.no.message})` : p.empty ? ' (the list is empty, which it also is for a token that may not see it)' : p.level === 'Read' ? '' : ' (whether it may also make things shows when the first is made)'}`);
+    // Is this the account it should be? Said without a name or a number, because this log is public.
+    const workers = await cf.request('GET', 'workers/scripts').catch(e => { if (refused(e)) return null; throw e; });
+    say(`More than ten Workers in this account: ${workers ? (workers.length > 10 ? 'yes' : 'no') : 'could not tell'} (expected: yes)`);
     if (found.every(p => p.state === 'refused')) missing.push('Cloudflare refused CLOUDFLARE_PROVISION_TOKEN for everything: it has none of the permissions, it has expired (it lasts a day), or CLOUDFLARE_ACCOUNT_ID is another account\'s. Make a new token with every permission in KICKOFF.md');
     else for (const p of found.filter(x => x.no && !x.optional)) missing.push(p.state === 'refused' ? `the token was refused "${p.name}", ${p.level}${p.or ? `, or ${p.or}` : ''} (${p.no.message.split(': ').at(-1)})` : `could not tell whether the token has "${p.name}", ${p.level}: Cloudflare did not answer properly. Run this again`);
-    if (found.at(-1).state === 'read') {
+    if (!found.at(-1).no) {
       if (!seen['access/organizations']?.auth_domain) missing.push('Zero Trust is not turned on for this Cloudflare account: the Owner opens https://one.dash.cloudflare.com, chooses the free plan and finishes its set-up');
-      if (!seen['access/identity_providers']?.some(p => p.type === 'onetimepin')) missing.push('the one-time code sign-in is off: the Owner adds One-time PIN under Zero Trust, Integrations, Identity providers, Add new identity provider');
+      if (found.at(-1).empty) missing.push('no way to sign in is listed: either One-time PIN is off (Zero Trust, Integrations, Identity providers, Add new identity provider), or the token may not see it ("Access: Organizations, Identity Providers, and Groups", Read)');
+      else if (!seen['access/identity_providers'].some(p => p.type === 'onetimepin')) missing.push('the one-time code sign-in is off: the Owner adds One-time PIN under Zero Trust, Integrations, Identity providers, Add new identity provider');
     }
     if (found[0].state === 'read' && !seen['workers/subdomain']?.subdomain) missing.push('this account has no workers.dev address yet: the Owner opens Workers & Pages once in the dashboard');
   }
