@@ -15,7 +15,8 @@ export default defineConfig(async () => ({
       miniflare: {
         // Written out here and not read from wrangler.jsonc, so a local .dev.vars can never leak into a test.
         compatibilityDate: '2026-12-01',
-        d1Databases: ['DB'],
+        // The other three are for migrate.test.ts alone.
+        d1Databases: ['DB', 'EMPTY', 'BATCHED', 'BROKEN'],
         r2Buckets: ['RAW'],
         workflows: { DAILY_RUN: { name: 'daily-run', className: 'DailyRun' }, BUILD_UNIVERSE: { name: 'build-universe', className: 'BuildUniverse' }, REPLAY: { name: 'replay', className: 'Replay' } },
         // `live` with no key at all: a Workflow run for real here gets as far as asking for one.
