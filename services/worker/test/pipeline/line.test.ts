@@ -28,7 +28,7 @@ test('before the first close there is no line; before a trial there is no buy an
   expect([await lineStep(env, on('2027-01-04')), await latestLine(db, account)]).toEqual([{ items: 0, dropped: 0, costMicroUsd: 0, note: 'no close has been recorded yet' }, null]);
   await close('2027-01-04', 1000); await close('2027-01-05', 1000);
   await lineStep(env, on('2027-01-05'));
-  expect(await latestLine(db, account)).toEqual({ startedOn: '2027-01-04', marks: [], left_out: [], dividends_added_cents: 0, points: ['2027-01-04', '2027-01-05'].map(date => ({ date, value_cents: 100_000, raw_cents: 100_000, benchmark_cents: null })) });
+  expect(await latestLine(db, account)).toEqual({ startedOn: '2027-01-04', marks: [], left_out: [], dividends_added_cents: 0, points: ['2027-01-04', '2027-01-05'].map(date => ({ date, value_cents: 100_000, raw_cents: 100_000, benchmark_cents: null, cost_cents: 0 })) });
 });
 
 test('a split changes neither line, listed late or not, and each correction is a row of its own', async () => {
@@ -141,11 +141,13 @@ test('a trade made in the broker\'s own app is a trade, and a coin\'s fee needs 
   await outside('buy', 'trade', s, -50_000, { change: '5000000000', price: '100000000000' }, '2027-01-05T15:00:00Z');
   await outside('sell', 'trade', s, 20_000, { change: '-2000000000', price: '100000000000' }, '2027-01-06T15:00:00Z');
   expect((await lineStep(env, on('2027-01-06'))).note).toBeNull();
+  expect((await latestLine(db, account))!.points.map(p => p.cost_cents)).toEqual([0, 25, 10]); // 5 basis points of $500 and of $200 (EVL-004)
   account += 'C';
   await close('2027-01-04', 1000); await close('2027-01-05', 0, c, 9.975, 100);
   await outside('coin', 'trade', c, -100_000, { change: '10000000000', price: '100000000000' }, '2027-01-05T15:00:00Z');
   await outside('fee', 'fee', c, null, { change: '-25000000', day: '2027-01-05' });
   expect((await lineStep(env, on('2027-01-05'))).note).toBeNull();
+  expect((await latestLine(db, account))!.points.map(p => p.cost_cents)).toEqual([0, 250]); // 25 of $1,000
 });
 
 test('two closes for one session: the first one read after it counts, and one read on another day counts for nothing', async () => {

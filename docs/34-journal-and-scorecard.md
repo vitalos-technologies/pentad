@@ -51,6 +51,8 @@ This rule is fixed before the paper trial starts (ADR-009):
   splits as live ones do, so the list says that there was a split and the number held only how far the account has followed.
   The explanation that ends nearest to that number counts. When none ends within one share of it, or two that end alike are
   worth different things, the day is marked "not explained".
+  One small miss is left, on the careful side: when everything is sold between the split and the day the account follows, a
+  dividend in between on the shares that come later is not counted.
 - A merger or a spin-off is not corrected. The name is marked "not comparable" from that day, and the weekly report counts
   and names such cases.
 
@@ -113,6 +115,10 @@ How grades are stored:
 ## 4. The weekly report
 
 - **SCR-020** · P8 · Every Saturday a report is written to R2, never to this public repository (ADR-013): equity against both benchmarks, drawdown, hit rates by call and by check, costs, runs completed, orders, incidents, and the state of each go-live condition.
+  It is written at 06:30 UTC on Saturday for the week that ended the night before: `reports/weekly/<date>.md` to read and the same
+  as `.json`. Its row in `job_runs` says which conditions were measured and met, for the gates, which cannot open R2
+  (`services/worker/src/pipeline/weekly.ts`). The comparison with SPY is not in it yet: its prices are
+  not collected.
 
 ## 5. Honest limits (shown in the report, not hidden)
 

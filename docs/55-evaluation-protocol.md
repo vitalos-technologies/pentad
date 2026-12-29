@@ -49,6 +49,37 @@ would flatter them. They are judged only on days after the run.
 | 7 | Reliability | at least 95% of scheduled runs complete or degraded-with-results; no run failed twice in a row |
 | 8 | Spend | AI and data spend inside the budgets every week |
 
+### How each is measured
+
+Proposed by the build before the trial; the Owner sees it in the Phase 4 report. No threshold is touched. The code is
+`packages/core/src/golive.ts` and `services/worker/src/pipeline/weekly.ts`. A condition that cannot be measured is not met,
+and every limit is compared with the exact figure, never with a rounded one.
+
+Only the running segment counts. The first one begins on the trial's recorded date (EVL-001): practice evenings before it, their
+calls, runs, closes and spend are in nothing. A call counts in the segment in which it was opened. A name whose action was
+already the same before the segment began is not opened again, and is not counted there until its action changes: opening it
+afresh would grade the same view twice.
+
+1. **Length.** From the segment's first close to the newest one: 56 days are 8 full weeks. After 84 days the answer is no,
+   also when all the others hold.
+2. **Sample.** Calls only. The three checks are graded for 150 names a night, so with them 60 would be reached on one evening.
+3. **Result.** Both lines at the same newest close. Every fill in the account is charged by the cost model, stops and the Owner's own
+   trades in Alpaca's app too, because what came of them is in Pentad's line. The charge comes off that day's return, as a part
+   of what the account was worth at the close before. Buy and hold is not charged for its one purchase.
+4. **Drawdown.** On the daily line without the cost model (SCR-003), and buy and hold's in the same way. Exactly -10% passes.
+5. **Hit rate.** The calls of point 2, those let go for want of prices included.
+6. **Discipline.** Over the last 28 days. *Outside the gate*: a buy or sale of Pentad's own that reached the broker without the
+   Owner's confirmation and a check that passed whole at that moment; a stop needs none. *Duplicate*: more than one buy or sale at
+   the broker for one proposal, by the broker's own order numbers; stops, and what replaces them, are not counted. An order that
+   the Owner changes in Alpaca's own app gets a new number there and can count; the report lists the orders it counted. *Unexplained position*: a holding that
+   differed from the journal in two finished comparisons running, which is what stops trading (RSK-022); each question about
+   something done outside Pentad for as long as the Owner has not answered it; and each one answered with "No".
+7. **Reliability.** Every London day since the segment began is a scheduled run, and a day without one is a day without a result.
+   Degraded with results means that the run published. Two such days in a row without a result fail the condition whatever the share.
+8. **Spend.** The highest day of AI spend against `AI_DAILY_BUDGET_USD`, a call that is not settled yet at its worst cost. For data,
+   each provider's busiest day against its calls in `config/providers.json`, and the number of paid data sources as read from the
+   configuration: none, and one would fail it.
+
 At 12 weeks without all eight: no live trading. The report says which failed and the Owner decides what changes;
 a changed system starts a new trial.
 
