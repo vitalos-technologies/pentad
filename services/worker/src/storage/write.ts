@@ -1,0 +1,25 @@
+// Writing many rows (DBS-004). The rows of one statement travel as one JSON parameter, because D1 allows 100 parameters a
+// statement; statements go in groups of at most 50.
+const ROWS = 500;
+const STATEMENTS = 50;
+const SLOW_MS = 200;
+
+/** Runs `sql`, which reads its rows from json_each(?1), over all the rows. Returns how many rows were added. */
+export async function writeRows(db: D1Database, sql: string, rows: readonly object[]): Promise<number> {
+  const statement = db.prepare(sql);
+  const all: D1PreparedStatement[] = [];
+  for (let k = 0; k < rows.length; k += ROWS) all.push(statement.bind(JSON.stringify(rows.slice(k, k + ROWS))));
+  let added = 0;
+  for (let k = 0; k < all.length; k += STATEMENTS) {
+    for (const { meta } of await db.batch(all.slice(k, k + STATEMENTS))) {
+      added += meta.changes;
+      noteSlow(sql, meta.duration);
+    }
+  }
+  return added;
+}
+
+/** The slow-query log: the statement's opening words and its time, never a value. */
+export function noteSlow(sql: string, ms: number): void {
+  if (ms > SLOW_MS) console.warn(JSON.stringify({ at: 'slow_query', ms: Math.round(ms), sql: sql.replace(/\s+/g, ' ').trim().slice(0, 60) }));
+}
