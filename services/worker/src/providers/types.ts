@@ -5,8 +5,11 @@
 /** Where a row came from: its raw file and when that arrived. */
 export interface Stored { rawId: string; fetchedAt: string }
 
-/** Rows that passed the checks, and how many did not (DAT-007). The ones that did not stay in their raw file only. */
-export interface Batch<T> { rows: (T & Stored)[]; bad: number }
+/**
+ * Rows that passed the checks, and how many did not (DAT-007). The ones that did not stay in their raw file only.
+ * `complete` is false when part of the answer could not be had.
+ */
+export interface Batch<T> { rows: (T & Stored)[]; bad: number; complete: boolean }
 
 export interface Bar { symbol: string; sessionDate: string; open: string; high: string; low: string; close: string; volume: string; source: 'sip' | 'iex' | 'alpaca_us' }
 export interface Session { date: string; opensAt: string; closesAt: string }
@@ -23,6 +26,8 @@ export interface Prices {
 export interface NewsItem {
   provider: string; providerId: string; kind: string; headline: string; summary: string | null; source: string | null; author: string | null;
   url: string; imageUrl: string | null; publishedAt: string; symbols: string[];
+  /** When the provider last changed it, if it says. */
+  updatedAt: string | null;
 }
 export interface News { since(symbols: readonly string[], start: string, end: string): Promise<Batch<NewsItem>> }
 

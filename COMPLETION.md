@@ -21,12 +21,12 @@ block the list.
 - [x] ARC-008 `DATA_SOURCE` is `demo` (the mockup's fixture), `recorded` (payloads saved in the repo for tests) or `live` (`docs/20-architecture.md`) | run 52460742880
 - [x] ARC-009 `BROKER` is `fake` or `alpaca`, and `TRADING_MODE` is `paper` or `live` (`docs/20-architecture.md`) | run 52460742880
 - [x] CMP-001 There is no sign-up, invite or share route (`docs/90-compliance.md`) | run 52460742880
-- [ ] DBS-001 Migrations are numbered SQL files applied by `wrangler d1 migrations apply` (`docs/46-database.md`)
+- [x] DBS-001 Migrations are numbered SQL files applied by `wrangler d1 migrations apply` (`docs/46-database.md`) | run 52461431843
 - [x] DBS-002 A schema test loads the migrations into SQLite and checks every journal table in the list above rejects UPDATE and... (`docs/46-database.md`) | run 52460742880
 - [x] DBS-008 Seed data for local work and previews comes from `packages/shared/fixtures/demo.json` through one seed script (`docs/46-database.md`) | run 52460742880
 - [x] FND-001 The repo builds with pnpm workspaces (`docs/20-architecture.md`) | run 52460742880
-- [x] FND-002 CI runs on GitHub-hosted runners on every pull request (`docs/20-architecture.md`) | run 52460742880
-- [ ] FND-003 The Worker deploys to preview from pull requests and to production from `main`, with D1 migrations applied before t... (`docs/20-architecture.md`)
+- [x] FND-002 CI runs on GitHub-hosted runners on every pull request that is not a draft (`docs/20-architecture.md`) | run 52460742880
+- [ ] FND-003 A merge to `main` deploys the Worker to preview and then to production, once every check on that same commit is green (`docs/20-architecture.md`)
 - [ ] FND-004 Cloudflare Access protects every route of both environments with a policy that allows only the Owner's email (`docs/20-architecture.md`)
 - [x] FND-005 `/api/health` reports the build, the migration level, each secret's presence by name and each provider's last succe... (`docs/20-architecture.md`) | run 52460742880
 - [ ] FND-006 The app shell loads on a phone, installs to the home screen, and shows the Today screen from the demo fixture, matc... (`docs/20-architecture.md`)
@@ -35,16 +35,16 @@ block the list.
 - [ ] OPS-020 Every change reaches production through a pull request with green CI (`docs/70-ops-monitoring.md`)
 - [x] OPS-042 CI fails if the whole test run takes longer than 5 minutes on a GitHub-hosted runner (`docs/60-capacity-and-budgets.md`) | run 52460742880
 - [ ] SEC-001 Cloudflare Access protects every hostname and path of preview and production (`docs/85-security.md`)
-- [x] SEC-002 Secrets exist only in the Worker's secret store, GitHub Actions secrets and gitignored local files (`docs/85-security.md`) | run 52460742880
+- [x] SEC-002 Secrets exist only in the Worker's secret store, GitHub Actions secrets and gitignored local files (`docs/85-security.md`) | run 52461431843
 - [x] SEC-003 The app receives no provider key, no Access secret and no broker identifier beyond what a screen shows (`docs/85-security.md`) | run 52460742880
 - [x] SEC-007 The app sets a strict Content Security Policy (self only (`docs/85-security.md`) | run 52460742880
 - [x] SEC-009 Dependencies are pinned by a lockfile (`docs/85-security.md`) | run 52460742880
 - [x] SEC-013 Logs, reports, Pulse files and GitHub issues never contain secret values (`docs/85-security.md`) | run 52460742880
 - [x] TST-001 No test calls a real provider, the real model or the real broker (`docs/95-testing-strategy.md`) | run 52460742880
 - [x] TST-002 Tests do not depend on the clock, the time zone, the order of tests or the network (`docs/95-testing-strategy.md`) | run 52460742880
-- [x] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`) | run 52460742880
+- [ ] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`)
 - [ ] TST-007 A bug fix comes with a test that fails without the fix (`docs/95-testing-strategy.md`)
-- [x] TST-008 Coverage is reported for `packages/core` and must stay at or above 95% of lines (`docs/95-testing-strategy.md`) | run 52460742880
+- [x] TST-008 Coverage is reported for `packages/core` and must stay at or above 95% of lines (`docs/95-testing-strategy.md`) | run 52461431843
 
 ## Phase 1: Data (38)
 
@@ -54,7 +54,7 @@ block the list.
 - [ ] ARC-004 On a day the US market is closed, the run covers coins only, carries stock verdicts forward, proposes no stock trad... (`docs/20-architecture.md`)
 - [ ] CMP-006 Each provider's terms for personal use are noted in `docs/reports/provider-terms.md` in Phase 1, with anything that... (`docs/90-compliance.md`)
 - [ ] DAT-001 Every provider sits behind an adapter with one interface per need (prices, news, facts, events) (`docs/40-data-spec.md`)
-- [ ] DAT-002 Every response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) with a `raw_fetches... (`docs/40-data-spec.md`)
+- [ ] DAT-002 Every successful (2xx) response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) wi... (`docs/40-data-spec.md`)
 - [ ] DAT-003 Parsed rows are append-only with `fetched_at` (`docs/40-data-spec.md`)
 - [ ] DAT-004 The budgeter holds each provider's per-minute and per-day allowance (section 9), spaces calls, backs off on 429 and... (`docs/40-data-spec.md`)
 - [ ] DAT-005 When a provider is down, the run continues with what it has (`docs/40-data-spec.md`)
@@ -301,7 +301,7 @@ block the list.
 - [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size, Actions minutes) is part of... (`docs/60-capacity-and-budgets.md`)
 - [ ] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`)
 - [ ] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`)
-- [ ] SEC-011 The Worker's API token for deploys is scoped to this project's Worker, D1, R2 and Workflows only (`docs/85-security.md`)
+- [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
 - [ ] SEC-012 A key-rotation walk-through for every secret is in the runbook and was performed once in preview (`docs/85-security.md`)
 
 ## Phase 9: Paper launch (7)

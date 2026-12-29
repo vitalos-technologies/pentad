@@ -1,0 +1,173 @@
+// Alpaca: prices, the market calendar, changes to past prices, and news (DAT-010 to 013, DAT-015, DAT-020).
+import type { ProviderClient } from './client.ts';
+import type { Endpoint, Params } from './endpoints.ts';
+import { BadRow, clip, date, decimal, isObject, link, list, object, plain, rowsOf, text, time } from './check.ts';
+import type { Bar, Batch, News, NewsItem, PriceChange, Prices, Session, Stored } from './types.ts';
+import { fromNewYork, newYorkClock } from './zones.ts';
+
+const MAX_PAGES = 60;
+const NEWS_SYMBOLS = 50;
+
+/** Every page of an answer. `complete` is false when a page could not be had: what came before it still counts. */
+async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Params, read: (json: Record<string, unknown>) => { rows: T[]; bad: number }): Promise<Batch<T>> {
+  const all: Batch<T> = { rows: [], bad: 0, complete: true };
+  let token: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const got = await client.get(endpoint, token ? { ...params, page_token: token } : params);
+    if (!got.ok) return { ...all, complete: false };
+    if (!isObject(got.json)) return { ...all, bad: all.bad + 1, complete: false };
+    const { rows, bad } = read(got.json);
+    const stored: Stored = { rawId: got.rawId, fetchedAt: got.fetchedAt };
+    for (const row of rows) all.rows.push({ ...row, ...stored });
+    all.bad += bad;
+    const next = got.json.next_page_token;
+    if (next === null || next === undefined || next === '') return all;
+    if (typeof next !== 'string' || next === token) break;
+    token = next;
+  }
+  return { ...all, complete: false };
+}
+
+function bar(symbol: string, source: Bar['source'], item: unknown): Bar {
+  const b = object(item);
+  const at = time(b.t);
+  let sessionDate = at.slice(0, 10);
+  if (source === 'alpaca_us') {
+    if (at.slice(10) !== 'T00:00:00.000Z') throw new BadRow('not a UTC day');
+  } else {
+    const clock = newYorkClock(Date.parse(at));
+    if (clock.slice(10) !== 'T00:00:00') throw new BadRow('not a New York day');
+    sessionDate = clock.slice(0, 10);
+  }
+  const row: Bar = { symbol, sessionDate, open: decimal(b.o, 'above zero'), high: decimal(b.h, 'above zero'), low: decimal(b.l, 'above zero'), close: decimal(b.c, 'above zero'), volume: decimal(b.v, 'zero or more'), source };
+  const [open, high, low, close] = [b.o, b.h, b.l, b.c].map(Number) as [number, number, number, number];
+  if (high < Math.max(open, close) || low > Math.min(open, close)) throw new BadRow('high and low do not hold the others');
+  return row;
+}
+
+/** Bars come grouped by symbol. A symbol nobody asked for is a bad row. */
+const bars = (source: Bar['source'], asked: ReadonlySet<string>) => (json: Record<string, unknown>): { rows: Bar[]; bad: number } => {
+  const all: { rows: Bar[]; bad: number } = { rows: [], bad: 0 };
+  if (!isObject(json.bars)) return { rows: [], bad: 1 };
+  for (const [symbol, items] of Object.entries(json.bars)) {
+    if (!Array.isArray(items) || !asked.has(symbol)) { all.bad++; continue; }
+    const { rows, bad } = rowsOf(items, item => bar(symbol, source, item));
+    for (const row of rows) all.rows.push(row);
+    all.bad += bad;
+  }
+  return all;
+};
+
+/** The kinds that change a past price or whose price it is, and where each keeps its symbol and its day. */
+const CHANGES: Record<string, { type: string; symbol: string; day: string }> = {
+  forward_splits: { type: 'forward_split', symbol: 'symbol', day: 'ex_date' },
+  reverse_splits: { type: 'reverse_split', symbol: 'symbol', day: 'ex_date' },
+  unit_splits: { type: 'unit_split', symbol: 'old_symbol', day: 'effective_date' },
+  cash_dividends: { type: 'cash_dividend', symbol: 'symbol', day: 'ex_date' },
+  stock_dividends: { type: 'stock_dividend', symbol: 'symbol', day: 'ex_date' },
+  spin_offs: { type: 'spin_off', symbol: 'source_symbol', day: 'ex_date' },
+  name_changes: { type: 'name_change', symbol: 'new_symbol', day: 'process_date' },
+};
+
+export class AlpacaPrices implements Prices {
+  readonly #client: ProviderClient;
+  constructor(client: ProviderClient) { this.#client = client; }
+
+  shares(symbols: readonly string[], start: string, end: string, feed: 'sip' | 'iex'): Promise<Batch<Bar>> {
+    return this.#bars('alpaca.stock_bars', symbols, { start, end, feed, adjustment: 'all' }, feed);
+  }
+
+  coins(symbols: readonly string[], start: string, end: string): Promise<Batch<Bar>> {
+    return this.#bars('alpaca.coin_bars', symbols, { start, end }, 'alpaca_us');
+  }
+
+  async #bars(endpoint: Endpoint, symbols: readonly string[], params: Params, source: Bar['source']): Promise<Batch<Bar>> {
+    if (!symbols.length) return { rows: [], bad: 0, complete: true };
+    return pages(this.#client, endpoint, { symbols: symbols.join(','), timeframe: '1Day', limit: '10000', ...params }, bars(source, new Set(symbols)));
+  }
+
+  async sessions(start: string, end: string): Promise<Batch<Session>> {
+    const got = await this.#client.get('alpaca.calendar', { start, end });
+    if (!got.ok) return { rows: [], bad: 0, complete: false };
+    if (!Array.isArray(got.json)) return { rows: [], bad: 1, complete: false };
+    const { rows, bad } = rowsOf(got.json, item => {
+      const s = object(item);
+      const day = date(s.date);
+      const clock = (v: unknown): string => {
+        if (typeof v !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new BadRow('not a clock time');
+        return fromNewYork(day, v);
+      };
+      const session = { date: day, opensAt: clock(s.open), closesAt: clock(s.close) };
+      if (session.opensAt >= session.closesAt) throw new BadRow('closes before it opens');
+      return session;
+    });
+    return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: bad === 0 };
+  }
+
+  /**
+   * Alpaca's `start` and `end` go by process_date, which for a dividend is its payment day, weeks after the ex-date that
+   * moves the price. Ask for a wide window and act on `exDate`.
+   */
+  async changes(symbols: readonly string[], start: string, end: string): Promise<Batch<PriceChange>> {
+    if (!symbols.length) return { rows: [], bad: 0, complete: true };
+    const asked = new Set(symbols);
+    const types = Object.values(CHANGES).map(c => c.type).join(',');
+    return pages(this.#client, 'alpaca.corporate_actions', { symbols: symbols.join(','), types, start, end, limit: '1000' }, json => {
+      const all: { rows: PriceChange[]; bad: number } = { rows: [], bad: 0 };
+      if (!isObject(json.corporate_actions)) return { rows: [], bad: 1 };
+      for (const [group, items] of Object.entries(json.corporate_actions)) {
+        const kind = CHANGES[group];
+        if (!kind || !Array.isArray(items)) { all.bad++; continue; }
+        const { rows, bad } = rowsOf(items, item => {
+          const a = object(item);
+          return { symbol: text(a[kind.symbol], 20), kind: kind.type, exDate: date(a[kind.day]) };
+        });
+        all.rows.push(...rows.filter(r => asked.has(r.symbol))); // the other side of a spin-off is not ours
+        all.bad += bad;
+      }
+      return all;
+    });
+  }
+}
+
+/** Alpaca's news writes a coin as BTCUSD where the rest of Alpaca writes BTC/USD. */
+const newsSymbol = (symbol: string): string => symbol.replace('/', '');
+
+export class AlpacaNews implements News {
+  readonly #client: ProviderClient;
+  constructor(client: ProviderClient) { this.#client = client; }
+
+  async since(symbols: readonly string[], start: string, end: string): Promise<Batch<NewsItem>> {
+    const ours = new Map(symbols.map(s => [newsSymbol(s), s]));
+    const names = [...ours.keys()];
+    const all: Batch<NewsItem> = { rows: [], bad: 0, complete: true };
+    const seen = new Set<string>();
+    for (let k = 0; k < names.length; k += NEWS_SYMBOLS) {
+      const got = await pages(this.#client, 'alpaca.news', { symbols: names.slice(k, k + NEWS_SYMBOLS).join(','), start, end, sort: 'asc', limit: '50', include_content: 'false' }, json =>
+        (Array.isArray(json.news) ? rowsOf(json.news, item => newsItem(item, ours, end)) : { rows: [], bad: 1 }));
+      // An item about names in two batches comes twice, each time with all its symbols.
+      for (const row of got.rows) if (!seen.has(row.providerId)) { seen.add(row.providerId); all.rows.push(row); }
+      all.bad += got.bad;
+      all.complete &&= got.complete;
+    }
+    return all;
+  }
+}
+
+function newsItem(item: unknown, ours: ReadonlyMap<string, string>, end: string): NewsItem {
+  const n = object(item);
+  if (typeof n.id !== 'number' || !Number.isSafeInteger(n.id)) throw new BadRow('no id');
+  const words = (v: unknown, max: number): string | null => (typeof v === 'string' ? clip(plain(v), max) : '') || null;
+  const headline = words(n.headline, 300);
+  if (!headline) throw new BadRow('no headline');
+  const publishedAt = time(n.created_at), updatedAt = time(n.updated_at);
+  if (Math.max(Date.parse(publishedAt), Date.parse(updatedAt)) > Date.parse(end)) throw new BadRow('dated after the time asked for');
+  const images = Array.isArray(n.images) ? n.images.filter(isObject) : [];
+  const picture = ['small', 'large', 'thumb'].map(size => images.find(i => i.size === size)?.url).find(url => typeof url === 'string' && url.startsWith('https://'));
+  const symbols = [...new Set(list(n.symbols).flatMap(s => (typeof s === 'string' ? ours.get(newsSymbol(s)) ?? [] : [])))].sort();
+  if (!symbols.length) throw new BadRow('about none of our names');
+  return {
+    provider: 'alpaca', providerId: String(n.id), kind: 'news', headline, summary: words(n.summary, 300), source: words(n.source, 80), author: words(n.author, 120),
+    url: link(n.url), imageUrl: picture ? link(picture) : null, publishedAt, symbols, updatedAt,
+  };
+}

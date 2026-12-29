@@ -31,15 +31,24 @@ export const redact = text => [...hidden].reduce((t, v) => t.split(v).join('***'
 
 export class Stop extends Error {}
 
+/** The second lock on a deploy; the first is in the workflow. A run that was overtaken fails, and does not end green, so
+ *  that the next run still knows its code was never deployed. */
+export function assertMayDeploy({ expected, building, newest }) {
+  if (expected !== true) throw new Stop('not deployed: .github/deploy-expected does not say on');
+  const now = newest();
+  if (!/^[0-9a-f]{40}$/.test(now ?? '')) throw new Stop('not deployed: the newest commit on main could not be read');
+  if (building !== now) throw new Stop('not deployed: main has moved on, and the run for its newest commit deploys instead');
+}
+
 /** A Cloudflare API client for one account. `request(method, path, body)` returns `result`, or throws with codes only. */
-export function client(env = process.env, fetcher = fetch) {
-  const missing = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'].filter(n => !env[n]);
+export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLARE_API_TOKEN') {
+  const missing = [tokenName, 'CLOUDFLARE_ACCOUNT_ID'].filter(n => !env[n]);
   if (missing.length) throw new Stop(`waiting: ${missing.join(' and ')} not set (KICKOFF.md section 1)`);
-  hide(env.CLOUDFLARE_API_TOKEN, env.CLOUDFLARE_ACCOUNT_ID);
+  hide(env[tokenName], env.CLOUDFLARE_ACCOUNT_ID);
   const request = async (method, p, body) => {
     const res = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/${p}`, {
       method,
-      headers: { authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, 'content-type': 'application/json', 'user-agent': UA },
+      headers: { authorization: `Bearer ${env[tokenName]}`, 'content-type': 'application/json', 'user-agent': UA },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const answer = await res.json().catch(() => ({}));
@@ -77,7 +86,12 @@ export const accessApps = (worker, host) => ({
   health: { name: `${worker} health`, uris: [`${host}/api/health`] },
 });
 
-const uris = app => (app.destinations ?? []).map(d => d.uri).sort();
+// An application can name its addresses in three places, and with a scheme or a port. All of them count.
+const plain = uri => uri.toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^([^/]*?):\d+(?=\/|$)/, '$1').replace(/\/+$/, '');
+const uris = app => [...new Set([app.domain, ...(app.self_hosted_domains ?? []), ...(app.destinations ?? []).map(d => d.uri)].filter(Boolean).map(plain))].sort();
+/** Kinds of destination that name no web address of ours. A hostname application, like ours, always goes before them. */
+const ELSEWHERE = ['worker', 'preview_worker', 'all_workers', 'all_preview_workers', 'private', 'via_mcp_server_portal'];
+const unreadable = app => (app.destinations ?? []).some(d => (d.type === 'public' ? !d.uri : !ELSEWHERE.includes(d.type)));
 const one = (rules, kind) => Array.isArray(rules) && rules.length === 1 && Object.keys(rules[0]).length === 1 && Boolean(rules[0][kind]);
 const narrow = p => !(p.exclude ?? []).length && !(p.require ?? []).length;
 const ownerOnly = p => p.decision === 'allow' && one(p.include, 'email') && narrow(p);
@@ -113,8 +127,9 @@ export function accessProblems(apps, worker, host) {
   // Another application on one of our addresses, by name or by wildcard, could be more specific than ours and let someone
   // in. (One made for a whole Worker or the whole account is always less specific than ours.)
   for (const a of apps) {
+    if (unreadable(a)) problems.push('an Access application has a destination this check cannot read');
     if (a === main || a === health) continue;
-    if (uris(a).some(u => u && covers(u, host))) problems.push(`another Access application also covers ${worker}`);
+    if (uris(a).some(u => covers(u, host))) problems.push(`another Access application also covers ${worker}`);
   }
   return problems;
 }
