@@ -9,6 +9,7 @@ import { deskFor } from '../broker/desk.ts';
 import type { Desk } from '../broker/state.ts';
 import type { Env } from '../env.ts';
 import { gradeStep } from '../pipeline/grading.ts';
+import { writeWeekly } from '../pipeline/weekly.ts';
 import { technicalsStep } from '../pipeline/technicals.ts';
 import { AlpacaAssets, AlpacaPrices } from '../providers/alpaca.ts';
 import { ProviderClient } from '../providers/client.ts';
@@ -137,7 +138,8 @@ export class Replay extends WorkflowEntrypoint<Env> {
 /** Every day, on sample data too: the Owner's pins, passkeys and settings are real either way. */
 export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
-    const { londonDate } = event.payload, inStep = doIn(step), id = `export-${londonDate}`;
+    // By the timer `export-<day>`. One started by hand after it failed has an id of its own, so that its result counts too.
+    const { londonDate } = event.payload, inStep = doIn(step), id = event.instanceId;
     const startedAt = await inStep('start', () => Promise.resolve(new Date().toISOString()));
     const write = (ok: boolean, items: number, note: string): Promise<void> =>
       recordJob(this.env.DB, { id, runId: id, step: 'export', startedAt, finishedAt: new Date().toISOString(), ok, items, dropped: 0, costMicroUsd: 0, note });
@@ -209,6 +211,17 @@ export async function startNight(env: Env, scheduledMs: number): Promise<Started
   return exported;
 }
 
+/** Saturday's jobs: one that fails never keeps the other from being done. The report is of the week that ended last night (SCR-020). */
+export async function startSaturday(env: Env, scheduledMs: number): Promise<Started> {
+  const [universe, report] = await Promise.allSettled([
+    startUniverse(env, scheduledMs),
+    env.DATA_SOURCE === 'live' ? writeWeekly({ DB: env.DB, RAW: env.RAW }, london(scheduledMs - 86_400_000).date, () => new Date().toISOString()) : null,
+  ]);
+  if (universe.status === 'rejected') throw universe.reason;
+  if (report.status === 'rejected') throw report.reason;
+  return universe.value;
+}
+
 const SATURDAY = '30 6 * * 6', NIGHT = '20 3 * * *';
 export const onSchedule = (cron: string, scheduledMs: number, env: Env): Promise<Started> =>
-  (cron === SATURDAY ? startUniverse(env, scheduledMs) : cron === NIGHT ? startNight(env, scheduledMs) : startDaily(env, scheduledMs));
+  (cron === SATURDAY ? startSaturday(env, scheduledMs) : cron === NIGHT ? startNight(env, scheduledMs) : startDaily(env, scheduledMs));

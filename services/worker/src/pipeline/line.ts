@@ -1,8 +1,10 @@
 // What Pentad is worth at each close beside buy and hold (SCR-001 to SCR-004). The evening works the whole line out again from
 // the journal and the provider's lists, and stores it: the screens read the newest one and work nothing out.
+import config from '../../../../config/trading.json';
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { londonDate } from '@pentad/core/days';
 import { correctedLine, type CorrectionKind, type LineInput } from '@pentad/core/line';
+import { tradingRules } from '@pentad/core/rules';
 import { basketValueCents, equalBasket } from '@pentad/core/scorecard';
 import type { Env } from '../env.ts';
 import { barsAsOf } from '../storage/bars.ts';
@@ -12,6 +14,8 @@ import { splitsAsOf } from '../storage/splits.ts';
 import { isWholeDay } from './bars.ts';
 import type { Run, StepResult } from './run.ts';
 
+const COSTS = tradingRules(config).costBps;
+
 export interface StoredLine {
   /** From this close on both lines can be compared: the trial's first day, or the first close there is. */
   startedOn: string;
@@ -19,7 +23,7 @@ export interface StoredLine {
    * Oldest first. `value_cents` goes from the first close by each day's return without what was paid in or out, so for "since start"
    * and the drawdown; `raw_cents` is what the account is worth. `benchmark_cents` is null before a trial has fixed its basket.
    */
-  points: { date: string; value_cents: number; raw_cents: number; benchmark_cents: number | null }[];
+  points: { date: string; value_cents: number; raw_cents: number; benchmark_cents: number | null; /** What the cost model charges every fill in the account since the close before (EVL-004). It is in no other figure. */ cost_cents: number }[];
   /** Days on which a figure could not be explained, names that cannot be compared since a day, and days with a payment (`symbol` is USD, or the shares that came). */
   marks: { date: string; symbol: string; kind: Mark }[];
   /** Members of the basket that buy and hold goes without, because they had no price on the first day. */
@@ -64,7 +68,7 @@ export async function lineStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepResu
   const held = trial ? await buyAndHold(db, run, (JSON.parse(trial.benchmark_basket_json) as Basket).members, BigInt(trial.starting_cash_cents), line.points.map(p => p.date)) : null;
   const stored: StoredLine = {
     startedOn,
-    points: line.points.map((p, k) => ({ date: p.date, value_cents: Number(p.valueCents), raw_cents: Number(p.rawCents), benchmark_cents: held?.values ? Number(held.values[k]) : null })),
+    points: line.points.map((p, k) => ({ date: p.date, value_cents: Number(p.valueCents), raw_cents: Number(p.rawCents), benchmark_cents: held?.values ? Number(held.values[k]) : null, cost_cents: costBetween(input, k) })),
     marks: line.corrections.flatMap(({ date, symbol, kind }) => (isMark(kind) ? [{ date, symbol, kind }] : [])),
     left_out: held?.leftOut ?? [],
     dividends_added_cents: Number(line.corrections.reduce((sum, c) => (c.kind === 'dividend' || c.kind === 'dividend_paid' ? sum + c.cents : sum), 0n)),
@@ -81,6 +85,15 @@ export async function lineStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepResu
   ]);
   const names = (kind: string): string => [...new Set(stored.marks.filter(m => m.kind === kind).map(m => m.symbol))].join(', ');
   return done(stored.points.length, [stored.left_out.length && `buy and hold goes without, no first price: ${stored.left_out.join(', ')}`, names('not_explained') && `not explained: ${names('not_explained')}`, names('not_comparable') && `not comparable: ${names('not_comparable')}`].filter(Boolean).join('; ') || null);
+}
+
+/** Trades made in Alpaca's own app are charged too, because what came of them is in the line as well. */
+function costBetween({ closes, fills }: LineInput, k: number): number {
+  const before = closes[k - 1], close = closes[k]!;
+  if (!before) return 0;
+  // Units of 1e-9 for the quantity and the price, 100 cents to a dollar, basis points: rounded once for the day.
+  const sum = fills.filter(f => f.at > before.at && f.at <= close.at).reduce((n, f) => n + f.qty * f.price * COSTS[f.symbol.includes('/') ? 'crypto' : 'us_equity'], 0n), whole = 10n ** 20n;
+  return Number((sum + whole / 2n) / whole);
 }
 
 async function inputOf(db: D1Database, run: Run, from: string): Promise<LineInput> {

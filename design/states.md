@@ -30,6 +30,12 @@ switch stays off and the reason stands under it: notifications are off for Penta
 an iPhone: add Pentad to the Home Screen first), or "Pentad cannot send notifications yet." When alerts are on and this phone does
 not get them, the row below says "This phone does not get them yet." with "Turn on here". None of this shows on the sample.
 
+## Coming back to a screen
+
+A search, a filter, a tab, a range and the chosen day are still there when the Owner comes back to a screen with the phone's back or
+the back link, or loads it again. Opened anew, by a link or the bottom bar, a screen begins as it is drawn. They are kept in the
+app's window only.
+
 ## Run states (Today, Menu, Daily run)
 
 | State | Today's run row | Daily run card | Menu |
@@ -146,7 +152,7 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | No code typed back yet, on every screen | "You have no recovery code. Without one, losing every device locks you out. Make one in Agents, under Passkeys." |
 | "Lost every device?" | "Type your recovery code to start a reset. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app." and "Start the reset" |
 | A reset, on every screen | "A passkey reset is running. From 30 Dec, 09:00 UK a new passkey can be made with the recovery code. Your passkeys work as before. If you did not start it, cancel it." and "Cancel reset", which asks once more |
-| Added or removed, on every screen for 7 days | the Worker's own sentence and its time; it cannot be put away |
+| Added or removed, on every screen for 7 days | the Worker's own sentence and its time; it cannot be put away. A code: "Your recovery code is in force. Keep it away from your devices." for the first one ever, "A new recovery code is in force. The one before no longer works." for every later one |
 | Sample data | orders ask for no passkey, and none can be made: nothing would keep it |
 
 ## Something done outside Pentad
