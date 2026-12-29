@@ -1,8 +1,8 @@
 // The Portfolio manager's side of a run: its sheet, the checks on its words, and its one call (ENG-050, AGT-024, AGT-044).
 // The sheet is built from validated verdicts and from numbers code worked out. No headline, filing title or company name
 // is read here, so nothing a provider wrote can reach it raw. What each decision may become is packages/core/manager's.
-import prices from '../../../../config/ai-prices.json';
-import trading from '../../../../config/trading.json';
+import prices from '../../../../config/ai-prices.json' with { type: 'json' };
+import trading from '../../../../config/trading.json' with { type: 'json' };
 import { money, plainPct, weightPct } from '@pentad/core/format';
 import type { ManagerDecision } from '@pentad/core/manager';
 import { tradingRules } from '@pentad/core/rules';

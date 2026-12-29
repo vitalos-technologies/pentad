@@ -29,7 +29,7 @@ const reload = (): void => window.location.reload();
 export function Screen<T extends Answer>({ id, path, back, title, right, loading, without, missing = 'There is nothing at this address.', children }: Props<T>) {
   const [loaded, retry] = useApi<T>(path);
   const data = loaded.state === 'ready' ? loaded.data : null;
-  const mode = data?.mode ?? lastMode() ?? (loaded.state === 'loading' ? null : 'unknown');
+  const mode = data?.mode ?? (loaded.state === 'no-data' ? loaded.mode : null) ?? lastMode() ?? (loaded.state === 'loading' ? null : 'unknown');
   return (
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
       {back ? <BackHeader {...back} mode={mode} right={right && (pill => right(data, pill))} /> : <TabHeader mode={mode} />}
@@ -42,6 +42,7 @@ export function Screen<T extends Answer>({ id, path, back, title, right, loading
         </>
       )}
       {loaded.state === 'error' && <><Failed retry={retry} text={loaded.message ?? undefined} />{loaded.message && id !== '13-agents' && <StopAll />}{without}</>}
+      {loaded.state === 'no-data' && <><p className="plain" role="status">There is no real data here yet.</p>{without}</>}
       {loaded.state === 'offline' && <><Failed retry={retry} text="Offline. Nothing saved in the last day." />{without}</>}
       {loaded.state === 'missing' && <p className="plain" role="alert">{missing}</p>}
       {loaded.state === 'signed-out' && <div className="notice" role="alert"><p>You are signed out.</p><button type="button" className="btn primary" onClick={reload}>Sign in</button></div>}

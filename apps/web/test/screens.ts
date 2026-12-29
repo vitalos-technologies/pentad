@@ -42,12 +42,14 @@ const notifications: Notifications = demo.demoNotifications('paper');
 export const SCREENS: readonly ScreenCase[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
     empty: { ...today, run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } } satisfies Today,
+    'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
     running: { ...today, run: { status: 'running', done: 64, total: 150, finished_at: null } } satisfies Today,
     incomplete: { ...today, run: { status: 'degraded', done: 141, total: 150, finished_at: today.as_of } } satisfies Today,
     failed: { ...today, run: { status: 'failed', done: 0, total: 150, finished_at: null } } satisfies Today,
   } },
   { id: '02-menu', path: '/menu', api: '/api/menu', answer: menu, figure: '$102,420.00', states: {
     empty: { ...menu, unread: 0, run_status: null, alerts_symbol: null } satisfies Menu,
+    'first-day': { ...menu, value_cents: null, unread: 0, run_status: null, alerts_symbol: null } satisfies Menu,
     failed: { ...menu, run_status: 'failed' } satisfies Menu,
   } },
   { id: '03-portfolio', path: '/portfolio', api: '/api/portfolio', answer: portfolio, figure: '$17,977.80', states: {
@@ -89,7 +91,8 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
   { id: '13-agents', path: '/agents', api: '/api/agents', answer: agents, figure: 'X data budget', states: {
     stopped: { ...agents, switch: { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' } } satisfies Agents,
-    'not-connected': { ...agents, broker: { connected: false, reason: 'Alpaca did not answer' } } satisfies Agents,
+    'buys-stopped': { ...agents, buys_stopped: '2026-12-28' } satisfies Agents,
+    'not-connected': { ...agents, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer' } } satisfies Agents,
     'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 100 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,
   } },
   { id: '14-daily-run', path: '/runs/latest', api: '/api/runs/latest', answer: run, figure: '27 min', states: {
