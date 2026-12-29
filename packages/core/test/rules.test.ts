@@ -45,3 +45,11 @@ test('a missing or bad setting is an error, never a default', () => {
   }
   for (const c of [undefined, null, {}]) assert.throws(() => tradingRules(c), RangeError);
 });
+
+test('every order needs the Owner\'s tap: no other approval mode is accepted (ADR-012)', () => {
+  assert.equal(config().approval.APPROVAL_MODE, 'manual');
+  for (const bad of ['automatic', 'auto', 'Manual', 'manual ', '', true, null, undefined]) {
+    assert.throws(() => tradingRules({ ...config(), approval: { APPROVAL_MODE: bad } }), /APPROVAL_MODE/, String(bad));
+  }
+  for (const approval of [null, undefined, 'manual']) assert.throws(() => tradingRules({ ...config(), approval }), /APPROVAL_MODE/);
+});

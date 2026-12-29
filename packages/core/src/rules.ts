@@ -59,6 +59,8 @@ type Unchecked = Partial<Record<string, unknown>>;
 const part = (of: unknown, key: string): Unchecked => ((of as Unchecked | null | undefined)?.[key] ?? {});
 
 export function tradingRules(config: unknown): TradingRules {
+  // Every order needs the Owner's tap (ADR-012). There is no other mode, so any other word stops the run.
+  if (part(config, 'approval').APPROVAL_MODE !== 'manual') throw new RangeError('APPROVAL_MODE must be "manual"');
   const risk = part(config, 'risk');
   const sizing = part(config, 'sizing');
   const signals = part(config, 'signals');
