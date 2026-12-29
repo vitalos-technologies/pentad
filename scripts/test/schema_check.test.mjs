@@ -5,17 +5,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { breaksTheCodeBefore, journalChanges } from '../migration_rules.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { breaksTheCodeBefore, journalChanges, shapeOf } from '../migration_rules.mjs';
 
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const check = extra => {
+const spawnCheck = extra => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-'));
   try {
     fs.cpSync(path.join(scripts, '../packages/db/migrations'), dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, '9999_extra.sql'), extra);
+    for (const [name, sql] of Object.entries(extra)) fs.writeFileSync(path.join(dir, name), sql);
     return spawnSync(process.execPath, [path.join(scripts, 'schema_check.mjs'), dir], { encoding: 'utf8' });
   } finally { fs.rmSync(dir, { recursive: true }); }
 };
+const check = extra => spawnCheck({ '9999_extra.sql': extra });
 test('the schema as it is passes', () => assert.equal(check('').status, 0));
 for (const [what, sql, says] of [
   ['a new table without triggers', 'CREATE TABLE extra (id TEXT PRIMARY KEY, note TEXT);', /extra: UPDATE of note was allowed/],
@@ -103,22 +105,40 @@ test('the whole check catches names in quotes, on a database that runs them', ()
 });
 
 test('a migration leaves room for the code before it: nothing taken away, and a new rule says why that code keeps to it (OPS-012)', () => {
-  const found = sql => breaksTheCodeBefore(sql, ['orders', 'v_orders', 'd1_migrations']);
+  const found = sql => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('CREATE TABLE reminders (id TEXT PRIMARY KEY, a TEXT, b TEXT DEFAULT \'x\'); CREATE TABLE orders (id TEXT, a TEXT); CREATE VIEW v AS SELECT id, a FROM orders; CREATE TRIGGER t0 BEFORE DELETE ON orders BEGIN SELECT RAISE(ABORT, \'no\'); END;');
+    const before = shapeOf(db);
+    db.exec(sql);
+    return breaksTheCodeBefore(before, shapeOf(db), sql).join('; ');
+  };
+  const why = '-- The code before: it never writes 1, since 0012 the app asks first.\n';
   for (const fine of [
-    'CREATE TABLE more (a TEXT NOT NULL); CREATE TRIGGER t BEFORE INSERT ON more BEGIN SELECT RAISE(ABORT, \'x\'); END; CREATE UNIQUE INDEX u ON more(a);',
+    "CREATE TABLE more (a TEXT NOT NULL); CREATE TRIGGER t BEFORE INSERT ON more BEGIN SELECT RAISE(ABORT, 'x'); END; CREATE UNIQUE INDEX u ON more(a);",
     'ALTER TABLE orders ADD COLUMN b TEXT;', "ALTER TABLE orders ADD b TEXT NOT NULL DEFAULT 'x';", 'CREATE INDEX i ON orders(a);',
-    'DROP VIEW v_orders; CREATE VIEW v_orders AS SELECT 1;', "-- DROP TABLE orders\nSELECT 'DROP TABLE orders';", 'DROP TABLE never_there;',
-  ]) assert.deepEqual(found(fine), [], fine);
+    'DROP VIEW v; CREATE VIEW v AS SELECT id, a, 1 AS more FROM orders;', "-- DROP TABLE orders\nSELECT 'DROP TABLE orders';", 'DROP TRIGGER t0;',
+    `${why}CREATE TABLE r2 (id TEXT PRIMARY KEY, a TEXT, b TEXT DEFAULT 'x', c TEXT); INSERT INTO r2 (id, a, b) SELECT id, a, b FROM reminders; DROP TABLE reminders; ALTER TABLE r2 RENAME TO reminders;`,
+  ]) assert.equal(found(fine), '', fine);
+  // The reason is for a rule alone: with it, each of these is still refused.
   for (const [bad, says] of [
-    ['DROP TABLE orders;', /takes away orders/], ['DROP VIEW IF EXISTS "v_orders";', /takes away v_orders/], ['ALTER TABLE orders DROP COLUMN a;', /takes a column away from orders/],
-    ['ALTER TABLE main.orders RENAME COLUMN a TO b;', /renames orders/], ['alter table orders add column b text not null;', /does not fill/],
-  ]) assert.match(found(bad).join(), says, bad);
-  const rule = "CREATE TRIGGER t BEFORE INSERT ON orders WHEN NEW.a = 1 BEGIN SELECT RAISE(ABORT, 'no'); END;", unique = 'CREATE UNIQUE INDEX u ON orders(a);';
-  for (const sql of [rule, unique]) {
-    assert.match(found(sql).join(), /new rule on orders and no line/);
-    assert.match(found(`-- The code before: yes\n${sql}`).join(), /no line/); // too short to be a reason
-    assert.deepEqual(found(`-- The code before: it never writes 1, since 0012 the app asks first.\n${sql}`), []);
+    ['DROP TABLE reminders;', /takes away reminders/], ['DROP VIEW IF EXISTS "v";', /takes away v/], ['DROP VIEW v; CREATE TABLE v (id TEXT, a TEXT);', /takes away v/],
+    ['ALTER TABLE reminders DROP COLUMN a;', /takes the column a away from reminders/], ['ALTER TABLE main.reminders RENAME COLUMN a TO c;', /takes the column a away/], ['ALTER TABLE reminders RENAME TO other;', /takes away reminders/],
+    ['CREATE TABLE r2 (id TEXT PRIMARY KEY, a TEXT); INSERT INTO r2 SELECT id, a FROM reminders; DROP TABLE reminders; ALTER TABLE r2 RENAME TO reminders;', /takes the column b away from reminders/],
+    ['DROP TABLE reminders; CREATE TABLE reminders (id TEXT PRIMARY KEY, other TEXT);', /takes the column a away/], ['DROP VIEW v; CREATE VIEW v AS SELECT id FROM orders;', /takes the column a away from v/],
+    ['ALTER TABLE orders ADD COLUMN c TEXT NOT NULL DEFAULT NULL;', /adds the column c to orders/], ['ALTER TABLE orders ADD COLUMN c TEXT NOT NULL DEFAULT (null);', /adds the column c to orders/],
+    ["DROP TABLE reminders; CREATE TABLE reminders (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT DEFAULT 'x');", /changes the column a/], ['DROP TABLE reminders; CREATE TABLE reminders (id TEXT PRIMARY KEY, a TEXT, b TEXT);', /changes the column b/],
+  ]) assert.match(found(why + bad), says, bad);
+  for (const rule of [
+    "CREATE TRIGGER t BEFORE INSERT ON orders WHEN NEW.a = 1 BEGIN SELECT RAISE(ABORT, 'no'); END;", "DROP TRIGGER t0; CREATE TRIGGER t0 BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT, 'no'); END;",
+    'CREATE UNIQUE INDEX u ON orders(a);', "CREATE UNIQUE INDEX u ON orders(a) WHERE id = '1';", "ALTER TABLE orders ADD COLUMN c TEXT CHECK (c IS NOT NULL);",
+    "DROP TABLE orders; CREATE TABLE orders (id TEXT, a TEXT CHECK (a <> '1'));",
+  ]) {
+    assert.match(found(rule), /new rule on orders and no line/, rule);
+    assert.match(found(`-- The code before: yes\n${rule}`), /no line/); // too short to be a reason
+    assert.equal(found(why + rule), '', rule);
   }
-  // The reason is for a rule alone: it does not excuse taking something away.
-  assert.match(found('-- The code before: it does not read this table any more.\nDROP TABLE orders;').join(), /takes away orders/);
+});
+test('only the files of the first deploy are spared, by name and not by number', () => {
+  const says = name => spawnCheck({ [name]: 'DROP TABLE reminders;' }).stderr;
+  for (const name of ['0012_x.sql', '0014_x.sql', '9999_x.sql']) assert.match(says(name), new RegExp(`${name}: takes away reminders`), name);
 });
