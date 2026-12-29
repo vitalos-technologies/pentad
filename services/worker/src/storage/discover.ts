@@ -2,10 +2,9 @@
 // closes of days that are over, so opening the screen costs no provider call.
 import { ONE, formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import type { Discover, DiscoverName, Period } from '@pentad/shared/schemas';
+import { COINGECKO } from '@pentad/shared/credits';
 import { barsAsOf, finalAt, type StoredBar } from './bars.ts';
 
-/** Whenever coins are listed: which ones, and in what order, comes from CoinGecko's market values (DAT-043). */
-const COINGECKO = { text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com' };
 const MOVERS = 5;
 /** How far back a period starts. Today starts at the close before. */
 const BACK: Record<Period, number> = { today: 1, week: 7, month: 30 };
@@ -60,6 +59,7 @@ export async function discoverAsOf(db: D1Database, accountId: string, period: Pe
   });
   return {
     as_of: bars.reduce((last, b) => (b.fetchedAt > last ? b.fetchedAt : last), ''),
+    // Whenever coins are listed: which ones, and in what order, comes from CoinGecko's market values (DAT-043).
     credit: names.some(n => n.group === 'crypto') ? COINGECKO : null,
     sectors: sectorsOf(names, lines, spans.shares), names,
     movers: names.filter(n => lines.get(n.symbol)!.whole && n.change_bps !== 0).sort((a, b) => Math.abs(b.change_bps) - Math.abs(a.change_bps) || (a.symbol < b.symbol ? -1 : 1)).slice(0, MOVERS).map(n => n.symbol),

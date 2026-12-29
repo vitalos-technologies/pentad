@@ -2,23 +2,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { Buffer } from 'node:buffer';
 import { createECDH } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
+import { OWN, accessProblems, addresses, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { check } from '../cloudflare/check_deploy_token.mjs';
 import { COPIED, JOURNAL_LOCK, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
 import { objects, signed } from '../cloudflare/r2.mjs';
-import { leak, untilAccessAnswers } from '../gate_access.mjs';
+import { httpLeak, leak, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
-import { healthProblems } from '../gate_health.mjs';
+import { asking, healthProblems, untilWell } from '../gate_health.mjs';
 
+process.env.PAUSE = '0'; // between two tries
 const ACCOUNT = 'a'.repeat(32);
 const ENV = { CLOUDFLARE_API_TOKEN: 'fake-token', CLOUDFLARE_ACCOUNT_ID: ACCOUNT, HEALTH_TOKEN_APPROVED: 'true', ...Object.fromEntries(COPIED.map(n => [n, `value-of-${n}`])), OWNER_EMAIL: 'owner@example.invalid' };
 
@@ -36,7 +37,7 @@ const fakeStore = (kept = {}, log = [], status) => cf => objects({ cf, account: 
 /** A small Cloudflare: enough of each list to create, find and correct rows, and a log of what was asked. */
 const fakeCloudflare = (setup = {}) => {
   const rows = { 'access/policies': [], 'access/apps': [], 'access/service_tokens': [], 'd1/database': [], 'access/identity_providers': [{ id: 'idp', name: '', type: 'onetimepin' }], ...setup.rows };
-  const buckets = setup.buckets ?? [], locks = setup.locks ?? {};
+  const buckets = setup.buckets ?? [], locks = setup.locks ?? {}, made = {};
   const log = [];
   let n = 0;
   const answer = (result, status = 200) => new Response(JSON.stringify({ success: status < 300, result, errors: status < 300 ? [] : [{ code: 1000, message: `quoted ${ENV.OWNER_EMAIL}` }] }), { status });
@@ -49,8 +50,9 @@ const fakeCloudflare = (setup = {}) => {
     if (p === 'tokens/verify') return answer(setup.noId ? { status: 'active' } : { id: 'token-id', status: 'active' });
     if (/^d1\/database\/[^/]+\/query$/.test(p)) { log[log.length - 1] = `ASK ${p}`; return answer(setup.asked ?? [{ success: true, results: (setup.tables ?? []).map(name => ({ name })) }]); }
     if (p === 'workers/scripts') return answer([...Array.from({ length: setup.workers ?? 11 }, (_, k) => ({ id: `private-worker-${k}` })), ...(setup.taken ?? []).map(id => ({ id }))]);
-    if (/^workers\/scripts\/[^/]+\/(settings|schedules)$/.test(p)) return answer({ bindings: [] });
+    if (/^workers\/scripts\/[^/]+\/(settings|schedules)$/.test(p)) return answer({ bindings: setup.up?.[p.split('/')[2]] ?? [] });
     if (/^workers\/scripts\/[^/]+\/secrets$/.test(p)) { const w = p.split('/')[2], names = setup.secrets ? setup.secrets[w] : setup.taken?.includes(w) && ['OWNER_EMAIL']; return names ? answer(names.map(name => ({ name, type: 'secret_text' }))) : answer(null, 404); }
+    if (/^workflows\/[^/]+$/.test(p) && method === 'PUT') { made[p.slice(10)] = sent; (setup.workflows ??= []).push(p.slice(10)); return answer({ name: p.slice(10) }); }
     if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
     if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
@@ -68,7 +70,7 @@ const fakeCloudflare = (setup = {}) => {
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
     return answer(row);
   };
-  return { fetcher, rows, buckets, locks, log, objects: setup.objects ?? {} };
+  return { fetcher, rows, buckets, locks, made, log, objects: setup.objects ?? {} };
 };
 
 /** Runs provisioning and returns what it printed and which secrets it set. */
@@ -394,17 +396,21 @@ test('a policy someone widened by hand is put back', async () => {
 });
 
 const HOST = 'pentad.someone.workers.dev';
+const unknown = async () => { throw Object.assign(new Error('x'), { code: 'ENOTFOUND' }); }; // no test asks for a name
 const owner = { decision: 'allow', include: [{ email: { email: 'o' } }] };
 const token = { decision: 'non_identity', include: [{ service_token: { token_id: 't' } }] };
 const good = () => [
-  { name: 'pentad', allowed_idps: ['pin'], domain: HOST, destinations: [{ type: 'public', uri: HOST }, { type: 'public', uri: `*-${HOST}` }], policies: [owner] },
-  { name: 'pentad health', allowed_idps: ['pin'], destinations: [{ type: 'public', uri: `${HOST}/api/health` }], policies: [token, owner] },
+  { name: 'pentad', allowed_idps: ['pin'], domain: HOST, destinations: [{ type: 'public', uri: HOST }, { type: 'public', uri: `*-${HOST}` }, { type: 'public', uri: OWN.pentad }], policies: [owner] },
+  { name: 'pentad health', allowed_idps: ['pin'], destinations: [{ type: 'public', uri: `${HOST}/api/health` }, { type: 'public', uri: `${OWN.pentad}/api/health` }], policies: [token, owner] },
 ];
 test('Access as provisioned has no problems, beside other applications', () => assert.deepEqual(accessProblems([...good(), { name: 'x', destinations: [{ type: 'public', uri: 'pentad-preview.someone.workers.dev' }, { type: 'public', uri: 'pentadXsomeone.workers.dev' }, { type: 'all_workers' }] }], 'pentad', HOST), []));
 for (const [what, change] of [
   ['no application', a => a.splice(0, 1)],
   ['no health application', a => a.splice(1, 1)],
-  ['preview addresses left out', a => a[0].destinations.pop()],
+  ['preview addresses left out', a => a[0].destinations.splice(1, 1)],
+  ['the own address left out', a => a[0].destinations.pop()],
+  ['the own address left out of the health application', a => a[1].destinations.pop()],
+  ['a wildcard application over our own address', a => a.push({ name: 'x', destinations: [{ type: 'public', uri: '*.vitalos.co.uk/open' }], policies: [] })],
   ['a second policy', a => a[0].policies.push(owner)],
   ['two emails', a => { a[0].policies = [{ decision: 'allow', include: [...owner.include, ...owner.include] }]; }],
   ['everyone', a => { a[0].policies = [{ decision: 'allow', include: [{ everyone: {} }] }]; }],
@@ -534,7 +540,7 @@ test('a deploy is prepared only past both locks, and Cloudflare is not asked bef
   fake.rows['d1/database'].forEach(d => { d.uuid = `uuid-${d.name}`; });
   fake.log.length = 0;
   const now = 'a'.repeat(40);
-  const ok = { line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher) };
+  const ok = { line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher), lookup: unknown };
   for (const bad of [{ line: 'off' }, { newest: () => 'b'.repeat(40) }]) await assert.rejects(prepare('preview', { ...ok, ...bad }), /not deployed/);
   await assert.rejects(prepare('production', { ...ok, line: 'preview' }), /does not allow it here/);
   assert.deepEqual(fake.log, []);
@@ -554,7 +560,7 @@ const checkToken = async (setup, renew = true) => {
   const printed = [], real = console.log;
   console.log = t => printed.push(t);
   let error = null;
-  try { await check(client(ENV, fake.fetcher), { renew }); } catch (e) { error = e.message; } finally { console.log = real; }
+  try { await check(client(ENV, fake.fetcher), { renew, lookup: unknown }); } catch (e) { error = e.message; } finally { console.log = real; }
   return { error, printed: printed.join('\n'), log: fake.log, rows: fake.rows };
 };
 test('a deploy token that can do its work passes, and only our own two health tokens are renewed', async () => {
@@ -579,7 +585,7 @@ for (const [what, setup, says] of [
   ['the address refused', { fail: 'workers/subdomain' }, /the Worker's address \(HTTP 403.*Metadata Read-only/],
   ['a Worker refused', { fail: 'workers/scripts/pentad/settings' }, /the Worker pentad \(HTTP 403.*"Individual Workers", Editor, on pentad/],
   ['the timers refused', { fail: 'workers/scripts/pentad/schedules' }, /its timers \(HTTP 403.*"Individual Workers", Editor, on pentad/],
-  ['a Workflow refused', { fail: 'workflows/pentad-daily-run' }, /the Workflow pentad-daily-run \(HTTP 403.*"Workers", Editor, on the Entire Account/],
+  ['a Workflow refused', { fail: 'workflows/pentad-daily-run' }, /the Workflow pentad-daily-run \(HTTP 403.*"Individual Workers", Editor, on pentad; if it has that, tell the build/],
   ['the applications refused', { fail: 'access/apps' }, /the sign-in in front of it \(HTTP 403.*"Access: Apps and Policies", Read/],
   ['the applications hidden', { rows: { 'access/apps': [] } }, /the sign-in in front of it: Access has no application/],
   ['the database hidden', { rows: { 'd1/database': [] } }, /the database pentad-prod: it is not in the list/],
@@ -737,4 +743,134 @@ test('a lock that could not be read or did not hold is told, and nothing else wa
     assert.match(printed, /waiting {2}lock on pentad-prod journal\/ \(.+\)[\s\S]*::warning::the journal's files are not locked in pentad-preview and pentad-prod/);
     assert.ok(set.production.OWNER_EMAIL && set.preview.OWNER_EMAIL);
   }
+});
+
+test('the Workflows are made where the code is up, with what Wrangler sends, and nothing is asked for where it is not', async () => {
+  const flows = readConfig().env.preview.workflows, up = { 'pentad-preview': [{ type: 'r2_bucket', name: 'RAW' }, ...flows.map(w => ({ type: 'workflow', name: w.binding, workflow_name: w.name, class_name: w.class_name }))] };
+  const fake = fakeCloudflare({ up }), { printed, waiting } = await go(fake);
+  assert.deepEqual(fake.made, Object.fromEntries(flows.map(w => [w.name, { script_name: 'pentad-preview', class_name: w.class_name }])));
+  assert.equal(flows.length, 4);
+  assert.match(printed, /created {2}Workflow pentad-preview-daily-run\n/);
+  assert.match(printed, /not yet {2}Workflow pentad-daily-run: no code that has it is up/);
+  assert.deepEqual(waiting, []);
+  assert.match((await go(fake)).printed, /exists {3}Workflow pentad-preview-daily-run\n/); // and sent again: it puts right one that was changed
+  // One that is new in the code and not up yet waits for its deploy; the others do not.
+  const older = fakeCloudflare({ up: { 'pentad-preview': up['pentad-preview'].slice(0, 2) } });
+  await go(older);
+  assert.deepEqual(Object.keys(older.made), [flows[0].name]);
+});
+test('a Workflow that is refused, or settings that cannot be read, is told, and nothing else waits for it', async () => {
+  const up = { 'pentad-preview': readConfig().env.preview.workflows.map(w => ({ type: 'workflow', workflow_name: w.name })) };
+  for (const setup of [{ up, fail: 'PUT workflows/pentad-preview-daily-run' }, { fail: 'workers/scripts/pentad-preview/settings' }, { up: { 'pentad-preview': 'none' } }]) {
+    const { waiting, printed, set } = await go(fakeCloudflare(setup));
+    assert.deepEqual(waiting, ['Workflows']);
+    assert.match(printed, /waiting {2}Workflows of preview \(.+\)[\s\S]*::warning::the Workflows are not all made in preview\./);
+    assert.ok(set.production.OWNER_EMAIL && set.preview.OWNER_EMAIL);
+  }
+});
+
+test('a deploy that stops after the upload still looks at the sign-in from outside, and still ends red', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'deploy-')), at = path.join(dir, 'scripts/cloudflare');
+  try {
+    mkdirSync(at, { recursive: true }); mkdirSync(path.join(dir, 'services/worker'), { recursive: true }); mkdirSync(path.join(dir, 'bin'));
+    copyFileSync(new URL('../cloudflare/deploy.sh', import.meta.url), path.join(at, 'deploy.sh'));
+    // A `node` that only notes what it was asked, and fails where it is told to.
+    writeFileSync(path.join(dir, 'bin/node'), '#!/bin/sh\necho "$*" >> "$CALLS"\nif echo "$*" | grep -q "$FAILS" && [ "$(grep -c "$FAILS" "$CALLS")" -le "$TIMES" ]; then exit 3; fi\n', { mode: 0o755 });
+    const run = (fails, times = fails ? 9 : 0) => {
+      const calls = path.join(dir, 'calls'); writeFileSync(calls, '');
+      const { status, stdout } = spawnSync('bash', [path.join(at, 'deploy.sh'), 'production'], { encoding: 'utf8', env: { PATH: `${dir}/bin:${process.env.PATH}`, CALLS: calls, FAILS: fails, TIMES: String(times), PAUSE: '0' } });
+      return { status, stdout, last: readFileSync(calls, 'utf8').trim().split('\n').map(l => /(gate_\w+|prepare_deploy|d1 migrations| deploy )/.exec(l)?.[1].trim()) };
+    };
+    const all = ['prepare_deploy', 'd1 migrations', 'deploy', 'gate_access', 'gate_health'];
+    assert.deepEqual([run('').status, run('').last], [0, all]);
+    const half = run('wrangler.mjs.deploy');
+    assert.deepEqual([half.status, half.last], [3, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'deploy', 'gate_access']]);
+    const second = run('wrangler.mjs.deploy', 1); // refused once, and then not
+    assert.deepEqual([second.status, second.last], [0, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'gate_access', 'gate_health']]);
+    assert.match(half.stdout, /Wrangler did not finish \(3\)\. New code may be up all the same/);
+    assert.deepEqual([run('migrations').status, run('migrations').last], [3, all.slice(0, 2)]); // nothing was uploaded
+    assert.deepEqual([run('gate_access').status, run('gate_access').last], [3, all.slice(0, 4)]);
+  } finally { rmSync(dir, { recursive: true }); }
+});
+
+test('a question Cloudflare was too busy for is asked again, three times in all; a refusal and a write never are', async () => {
+  const asks = async (method, answers) => {
+    let n = 0;
+    const cf = client(ENV, async () => { const a = answers[Math.min(n++, answers.length - 1)]; if (!a) throw new Error('no line'); return new Response(JSON.stringify({ success: a < 300, result: 'yes', errors: [] }), { status: a }); });
+    return [await cf.request(method, 'access/apps').catch(e => e.message.split(': ').at(-1)), n];
+  };
+  assert.deepEqual(await asks('GET', [504, 200]), ['yes', 2]);
+  assert.deepEqual(await asks('GET', [null, 502, 200]), ['yes', 3]);
+  assert.deepEqual(await asks('GET', [503]), ['HTTP 503, code none', 3]);
+  assert.deepEqual(await asks('GET', [null]), ['no answer', 3]);
+  for (const status of [400, 403, 404, 429, 500]) assert.deepEqual(await asks('GET', [status, 200]), [`HTTP ${status}, code none`, 1]);
+  for (const method of ['POST', 'PUT']) for (const status of [504, null]) assert.equal((await asks(method, [status, 200]))[1], 1);
+});
+
+test('the health gate waits three minutes for a new secret to be known, and says who refused', async () => {
+  const well = { status: 200, body: { secrets: { A: true } }, by: 'the Worker' }, no = { status: 401, body: null, by: "Cloudflare's sign-in" };
+  const wait = async (answers, judge = () => []) => {
+    let n = 0, paused = 0;
+    const { problems } = await untilWell(async () => { const a = answers[Math.min(n++, answers.length - 1)]; if (a instanceof Error) throw a; return a; }, judge, async () => { paused++; });
+    return [problems, n, paused];
+  };
+  assert.deepEqual(await wait([well]), [[], 1, 0]);
+  assert.deepEqual(await wait([new Error('no line'), ...Array(34).fill(no), well]), [[], 36, 35]);
+  assert.deepEqual(await wait([no]), [["it answered 401 without a health report (from Cloudflare's sign-in)"], 36, 35]);
+  assert.deepEqual(await wait([{ ...no, by: 'the Worker' }]), [['it answered 401 without a health report (from the Worker)'], 36, 35]);
+  assert.deepEqual(await wait([well], () => ['an older build answered']), [['an older build answered'], 36, 35]);
+});
+
+test('two health checks at the same time both come to their end, each with at most one more secret', async () => {
+  let time = 0, valid = 0, made = 0;
+  const check = () => {
+    const own = [], ask = asking(async () => { own.push(++made); valid = made; return { secret: made }; }, async ({ secret }) => (secret === valid ? { status: 200, body: { secrets: {} }, by: 'the Worker' } : { status: 401, body: null, by: "Cloudflare's sign-in" }), () => time);
+    return { own, ask };
+  };
+  const one = check(), two = check();
+  await one.ask(); // it is known a little later, and by then the other has made its own
+  assert.equal((await two.ask()).status, 200);
+  const seen = [];
+  for (; time <= 100_000; time += 5000) seen.push((await one.ask()).status);
+  assert.deepEqual([seen.indexOf(200), seen.at(-1), one.own.length, two.own.length], [19, 200, 2, 1]);
+  // A refusal by the Worker is not cured by a new secret.
+  let n = 0;
+  const bad = asking(async () => { n++; return {}; }, async () => ({ status: 401, body: null, by: 'the Worker' }), () => (time += 60_000));
+  for (let k = 0; k < 5; k++) await bad();
+  assert.equal(n, 1);
+});
+
+test('an own address counts once its name is known, and Access has to cover it by then', async () => {
+  const fake = fakeCloudflare();
+  await go(fake);
+  const uris = name => fake.rows['access/apps'].find(a => a.name === name).destinations.map(d => d.uri);
+  assert.deepEqual([uris('pentad'), uris('pentad health')], [[HOST, `*-${HOST}`, 'pentad.vitalos.co.uk'], [`${HOST}/api/health`, 'pentad.vitalos.co.uk/api/health']]);
+  assert.ok(!uris('pentad-preview').join().includes('vitalos'));
+  const cf = client(ENV, fake.fetcher), known = async () => ({ address: '192.0.2.1' }), closed = readConfig();
+  closed.env.production.workers_dev = false;
+  const used = async (target, over) => (await addresses(cf, target, over)).used;
+  assert.deepEqual(await used('production', { lookup: unknown }), [HOST]);
+  assert.deepEqual(await used('production', { lookup: known }), [HOST, OWN.pentad]);
+  assert.deepEqual(await used('production', { lookup: known, config: closed }), [OWN.pentad]);
+  assert.deepEqual(await used('preview', { lookup: async () => assert.fail('preview has none') }), ['pentad-preview.someone.workers.dev']);
+  await assert.rejects(used('production', { lookup: unknown, config: closed }), /pentad has no address/);
+  await assert.rejects(used('production', { lookup: async () => { throw Object.assign(new Error('busy'), { code: 'EAI_AGAIN' }); } }), /could not tell whether/);
+
+  // As the account stands today, from before the own address: a deploy goes on until the name is known, and not a moment longer.
+  for (const a of fake.rows['access/apps']) a.destinations = a.destinations.filter(d => !d.uri.startsWith(OWN.pentad));
+  fake.rows['d1/database'].forEach(d => { d.uuid = 'u'; });
+  const now = 'a'.repeat(40), ok = { line: 'on', building: now, newest: () => now, connect: () => cf };
+  await prepare('production', { ...ok, lookup: unknown });
+  await assert.rejects(prepare('production', { ...ok, lookup: known }), /does not cover exactly its addresses/);
+  await go(fake); // and provision puts that right on the applications that are there
+  await prepare('production', { ...ok, lookup: known });
+  assert.equal(fake.rows['access/apps'].length, 4);
+});
+
+test('over http only a way to https on the same host, or a refusal by Access, is well', () => {
+  const says = (status, headers = {}) => httpLeak(new Response(null, { status, headers }), OWN.pentad);
+  assert.equal(says(301, { location: `https://${OWN.pentad}/x` }), null);
+  assert.equal(says(302, { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login/x' }), null);
+  assert.equal(says(403, { 'cf-access-domain': OWN.pentad }), null);
+  for (const [status, headers] of [[200], [404], [301, { location: `http://${OWN.pentad}/x` }], [301, { location: 'https://vitalos.co.uk/' }], [301], [401], [200, { location: `https://${OWN.pentad}/` }], [301, { location: `https://${OWN.pentad}/`, 'pentad-worker': '1' }]]) assert.ok(says(status, headers), `${status} ${JSON.stringify(headers)}`);
 });

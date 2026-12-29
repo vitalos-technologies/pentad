@@ -10,9 +10,11 @@ import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
 import { tradingRules } from '@pentad/core/rules';
 import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } from '@pentad/core/sizing';
 import type { BrokerAsset, BrokerPosition } from '../broker/broker.ts';
+import { splitSoon } from '../broker/splits.ts';
 import { VERSION, journalJson as json, journalVersion, newId, paidFor } from '../broker/ledger.ts';
 import { readGateStateAgain, type Desk, type GateState } from '../broker/state.ts';
 import { latestPrice } from './bars.ts';
+import { saleWarning, unexplainedMoves } from '../run/moves.ts';
 import { membersOf, type Run, type StepResult } from './run.ts';
 import { heldSymbols, positionSymbols } from './state.ts';
 
@@ -44,6 +46,8 @@ interface Proposal {
   id: string; symbol: string; side: 'buy' | 'sell'; weightBps: number | null; notionalCents: number | null; qty: string; orderType: string;
   limitPrice: string | null; stopPrice: string | null; maxCostCents: number | null; referencePrice: string; status: 'awaiting_approval' | 'blocked';
   passed: number; checks: RiskReview['checks'];
+  /** What the Owner has to know before approving, beside the checks. */
+  reasons?: string[];
 }
 
 /**
@@ -108,12 +112,14 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
   const strange = (await membersOf(db, run, [...new Set([...positionSymbols(state.positions), ...state.busySymbols ?? []])])).outside;
   const stop = noBuys !== null ? `Buying is off. ${noBuys}` : strange.length ? `Held or on order under a name Pentad does not know: ${strange.join(', ')}.` : null;
 
+  // A price that only looks halved is no reason to sell: the Owner is told of the move beside the sale (DAT-013).
+  const moves = await unexplainedMoves(db, calls.filter(c => c.forward && c.action === 'sell').map(c => c.symbol), run.usSession ?? run.londonDate, run.asOf);
   const proposals: Proposal[] = [];
   if (state.killSwitchOn === false) {
     for (const call of calls.filter(c => c.forward)) {
       const made = call.action === 'buy' && stop !== null ? { refused: stop } : await propose(desk, run, call, positions.get(call.symbol), state, await desk.broker.asset(call.symbol));
       if ('refused' in made) rejected.push({ symbol: call.symbol, action: call.action, reason: made.refused });
-      else proposals.push(made);
+      else { const move = moves.get(call.symbol); proposals.push(move ? { ...made, reasons: [saleWarning(move)] } : made); }
     }
   }
 
@@ -138,7 +144,7 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
         value ->> 'maxCostCents', value ->> 'referencePrice', value ->> 'status', ?6, ?5 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), run.accountId, now, desk.tradingMode),
     // The limits and the portfolio of the day, so that the decision can always be explained (RSK-040).
     db.prepare(`INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at)
-      SELECT (value ->> 'id') || ':proposed', value ->> 'id', 'proposed', value ->> 'passed', value -> 'checks', ?4, ?5, ?6 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), json(RULES.limits), json({ ...state, busySymbols: state.busySymbols && [...state.busySymbols], stopSymbols: state.stopSymbols && [...state.stopSymbols] }), now),
+      SELECT (value ->> 'id') || ':proposed', value ->> 'id', 'proposed', value ->> 'passed', value -> 'checks', ?4, IIF(value -> 'reasons' IS NULL, ?5, json_set(?5, '$.reasons', json(value -> 'reasons'))), ?6 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), json(RULES.limits), json({ ...state, busySymbols: state.busySymbols && [...state.busySymbols], stopSymbols: state.stopSymbols && [...state.stopSymbols] }), now),
     db.prepare(`INSERT INTO calls (id, run_id, account_id, symbol, action, weight_bps, reason, cited, held, opened, note, created_at)
       SELECT ?1 || ':' || (value ->> 'symbol'), ?1, ?4, value ->> 'symbol', value ->> 'action', value ->> 'weightBps', value ->> 'reason', value -> 'cited', value ->> 'held', value ->> 'opened', value ->> 'note', ?5 FROM json_each(?3) WHERE ${mine}`)
       .bind(run.runId, attempt, json(calls.map(c => ({ ...c, weightBps: c.weightBps === null ? null : Number(c.weightBps), opened: opensCall(last.get(c.symbol) ?? null, c.action) }))), run.accountId, now),
@@ -190,6 +196,9 @@ async function propose(desk: Desk, run: Run, call: ManagerCall, position: Broker
       { side: 'sell', weightBps: null, notionalCents: null, qty: formatDecimal(qty), limitPrice: null, stopPrice: null, maxCostCents: null, referencePrice: formatDecimal(position.price) },
     );
   }
+  // Approve and confirm would refuse it as well; the Owner need not be asked for nothing (docs/33-risk-gate.md section 2).
+  const split = coin ? null : await splitSoon(desk.splits, symbol, run.usSession ?? run.londonDate, desk.now());
+  if (split !== null) return { refused: split };
 
   if (price === null || qtyStep === null || priceSteps === null) return { refused: price === null ? 'No fresh price.' : 'The size of an order could not be worked out.' };
   if (state.portfolioValueCents === null) return { refused: "The portfolio's value could not be worked out." };

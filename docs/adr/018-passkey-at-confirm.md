@@ -90,6 +90,8 @@ phone counts as the Owner. So does whoever can change Pentad's code or database;
      second start does not move the time;
    - passkeys that exist go on working during a reset, for Confirm and for everything else, until they are removed. So a
      reset that the Owner did not start stops nothing;
+   - a reset counts only while the code it was started with is in force. Once a newer one has been typed back, it makes no passkey,
+     cancelled or not;
    - the code is used up when the new passkey is made, and not before: after a cancelled reset, or one that ran out, the
      same code starts the next. The new passkey brings a new code.
 4. **A wrong code shuts nothing.** 128 random bits cannot be guessed, so there is no limit on tries and the right code always
@@ -115,8 +117,8 @@ sessions, then start the reset. Meanwhile Alpaca's own app still sells.
 A passkey belongs to one exact host name. `workers.dev` is a shared domain, so that is the whole name of the Worker, never
 a part of it. Each passkey is stored with its host, and the Worker compares it with the address it was called on. Preview
 has its own host, database and passkeys. If the address changes, every passkey stops working and only the reset
-helps. The Owner keeps the free Cloudflare address (Q-008, 29 Dec 2026), so the first passkeys can be made on it. A move to
-another address later means the reset, planned for that day.
+helps. Production's address is `pentad.vitalos.co.uk` (Q-008, 29 Dec 2026), and Cloudflare's own is switched off before the first
+passkey can be made. A move to another address later means the reset, planned for that day.
 
 ## 5. What is stored, and with what code
 

@@ -11,6 +11,43 @@ Every step that changes anything in production is one the Owner asked for or one
 3. To sell something anyway, use Alpaca's own app. Pentad will record it as "Outside Pentad".
 4. Turning it back on is the Owner's tap on the Agents screen.
 
+## The first day on preview
+
+What only the real thing can show, looked at after the first deploy to preview and before production. Nothing else is merged meanwhile.
+
+1. The deploy's own checks are green: nothing answers without a sign-in, `/api/health` has every secret and every migration.
+2. The Owner opens preview on the phone and signs in with the code. Today, Proposals, Portfolio and Agents show the sample.
+3. The Owner opens `/asset/BTC~USD` there, straight from the address bar, and reloads it. It must say "Pentad does not cover this
+   name.", because the sample has no coin. The app asks `/api/assets/BTC%2FUSD` for it, and a coin's proposal the same way
+   (`/api/proposals/...%2F...`). "There is nothing here." means that the slash does not get through Cloudflare unchanged: then
+   nothing about a coin works, and the build has to find another sign for it in the API first.
+4. `node scripts/gate_ci_time.mjs` on that commit says how long the deploy took, part by part.
+
+A notification cannot be tried yet: see "Going live with the data", step 6.
+
+## Production's own address
+
+`pentad.vitalos.co.uk`, in place of the address Cloudflare gives. In this order, so that the new one is never open and the old one
+does not stay. Until step 6, do not put the app on the phone's home screen, and do not turn live data on: the installed app, its
+notifications and every passkey belong to one address.
+
+1. **provision** has run with this address in `scripts/cloudflare/lib.mjs`: both Access applications cover it before it exists.
+   Then the one-day token is deleted in Cloudflare.
+2. The Owner looks at the zone `vitalos.co.uk` in Cloudflare once, because whoever can change it can now change what this address
+   shows: only people who should be there can edit it (Manage account, Members), and no Workers route, redirect, header or cache rule
+   or script reaches `pentad.vitalos.co.uk`, also not by a `*`. Whether Always Use HTTPS is on (SSL/TLS, Edge Certificates) is good
+   to know. It counts for every site on the zone, so it is not changed for this: Pentad refuses http itself.
+3. The Owner adds it: Cloudflare, Workers & Pages, `pentad`, Settings, Domains & Routes, Add, Custom Domain, with
+   preview addresses off for it. Cloudflare makes the DNS record and the certificate. If it says that a record of that name is there already, stop and tell the build.
+4. `node scripts/gate_access.mjs production` asks both addresses without a sign-in, and `gate_health.mjs` reads the new one.
+5. A pull request sets `workers_dev` to `false` for `production` in `services/worker/wrangler.jsonc`. Its deploy closes the old address.
+   Access goes on covering it, so it would not be open if somebody switched it on again.
+6. The Owner opens the new address on the phone, signs in, then Share, Add to Home Screen; and signs in once on a computer too. If a
+   sign-in goes round in circles, look at the closed address first: Access can pass a sign-in through every address it covers.
+
+A deploy never adds or removes such an address, because the file names no route; and going back to the version before changes no
+address. While the name is known and Access does not cover it, a deploy is refused.
+
 ## Going live with the data
 
 A step of its own, on the Owner's word, after a first deploy has worked. Until then every environment is on `demo`: the
@@ -18,15 +55,18 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
 
 1. Finnhub's written answer first (`docs/reports/provider-terms.md` section 1): may its data be used this way, and may it
    be sent to the Claude API? Until it is there, this step waits, and Finnhub's data stays out of what the model reads.
-   The same page has a question to Alpaca (4) and one to CoinGecko (5): their answers come before this step too.
+   The same page has a question to CoinGecko (5): its answer comes before this step too. Question 4, to Alpaca, is decided.
 2. `GET /api/health` shows every provider key and `SEC_CONTACT_EMAIL` as present.
 3. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
-4. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
+4. As soon as that deploy is green, before anything else: the Owner opens the app, makes the two passkeys and writes the recovery
+   code on paper (ADR-018). It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
+   first one needs no other passkey, only the sign-in.
+5. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
    out and why. Without a universe the evening run stops and says so.
-5. On the phone, open preview, turn "Proposal alerts" on, and see that the evening's first
+6. On the phone, open preview, turn "Proposal alerts" on, and see that the evening's first
    notification arrives and opens the right screen. It cannot be tried before: on sample data none is asked for and none is sent.
-6. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
-7. Then the same change for `production`.
+7. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
+8. Then the same change for `production`, and step 4 again there: a passkey counts for one address only.
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 
@@ -48,7 +88,8 @@ such as the names of the models. The database keeps its data and its newer shape
 use (OPS-012). If orders are at risk, stop everything first.
 That holds only while each migration leaves room for the code before it. From the first deploy on, `make schema-check` refuses
 one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it. The migrations of the first deploy are spared by
-name in `scripts/migration_rules.mjs`. After that deploy the list never grows.
+name in `scripts/migration_rules.mjs`. From the moment the first word lets a deploy to preview happen,
+`make schema-check` refuses a longer list, and CI has always refused a merged migration that is edited, renamed or deleted.
 
 **First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
 pull request while the Owner does step 1; until it is merged, nobody merges anything else.
@@ -71,8 +112,9 @@ in front of it, and on `demo` data nothing runs.
 ## Check that the journal adds up
 
 `node scripts/verify_journal.mjs preview` (or `production`), with the Cloudflare token in the environment. It works every manifest
-and every journal row out again and says on which day and in which table something does not fit. Phase 4's
-gate runs it. If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
+and every journal row out again and says on which day and in which table something does not fit. The Worker does the same
+every night at 03:20 UTC and tells you when something is wrong; `/api/health` shows when and with what counts, and Phase 4's gate
+reads it there (`scripts/gate_journal.mjs`). If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
 the Cloudflare account: restore a copy from before that day beside the live one, and compare that table.
 
 It prints the last ten seals: each one's day and the first twelve characters of its hash. The evening's message to the Owner names
@@ -183,6 +225,9 @@ in chat, and no value goes into an issue (issues are public, ADR-013).
 3. GitHub, Actions, **provision**, Run workflow, branch `main`. Tick the box about ADR-014: without it nothing happens.
 4. Wait for the green tick, then delete the one-day token in Cloudflare.
 
+A new Workflow or a new bucket needs the same: a new one-day token on that day, **provision**, and the token deleted after. For a
+Workflow the code goes up first (`KICKOFF.md`, the deploy token).
+
 ## Restore the database
 
 Only the Owner can do this: it needs a Cloudflare token of its own. To practise, do steps 2 and 3 with `preview` in place of
@@ -256,8 +301,10 @@ To replace a pair that may have leaked, delete all three and do steps 2 and 3.
 
 **provision** puts a lock called `pentad-journal` on the folder `journal/` in both buckets. By Cloudflare's documentation a
 file there can then be neither overwritten nor deleted, and the lock has no end. It is there because whoever may replace the
-Worker's code can write to its bucket. **Not proven yet: that it also holds against the Worker itself.** That is tried in preview
-after the first deploy: overwriting and deleting a file under `journal/` must both be refused. Every run looks at the lock and puts it right if it is gone or weaker.
+Worker's code can write to its bucket. Whether it also holds
+against the Worker itself is tried every night at 03:20 UTC, on a file made for that, `journal/lock-test.txt`: changing it and
+deleting it must both be refused. If one goes through, or if it was not clear for three nights, you are told; trading goes on.
+**Not proven until the first night after the first deploy.** Its result is in `job_runs`, step `journal lock`. Every run looks at the lock and puts it right if it is gone or weaker.
 
 Only the Owner lifts it: Cloudflare dashboard, R2, the bucket, Settings, the three dots beside the rule, Delete. There are two
 reasons to: an older copy of the database was put back, and the files made since have to be moved out of `journal/`; or the whole

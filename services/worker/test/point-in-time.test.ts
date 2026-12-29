@@ -91,6 +91,7 @@ const NEWEST: Record<string, string> = {
   nameOf: 'screens: what a company is called',
   nameRow: "screens: one name's heading, and whether it is covered now",
   anyName: 'screens: whether there is any list yet',
+  silentProviders: 'the watchdog: which providers did not answer between the start and the end of a run that is over',
   coveredOf: 'the watchlist: only a name that is covered now can be pinned',
 };
 /** These look at what is there before they write. */

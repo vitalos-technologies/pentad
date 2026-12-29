@@ -76,8 +76,10 @@ async function open(file: ReadFile, s: Stored): Promise<Manifest | string> {
 const keyOf = (date: string, hash: string): string => `${FOLDER}${date}-${hash.slice(0, 16)}.json`;
 const whole = (date: string, what: string): Fault => ({ date, table: null, what, id: null });
 const dayIn = (key: string): string => /\d{4}-\d{2}-\d{2}/.exec(key)?.[0] ?? 'no day';
+/** The one file here that is no manifest: every night the Worker tries to change it, to see that the lock holds (../ops/lock.ts). */
+export const LOCK_TEST = `${FOLDER}lock-test.txt`;
 /** The files that no record names. */
-const unnamed = async (files: Files, stored: readonly Stored[]): Promise<string[]> => { const known = new Set(stored.map(s => s.key)); return (await files.list()).filter(k => !known.has(k)).sort(); };
+const unnamed = async (files: Files, stored: readonly Stored[]): Promise<string[]> => { const known = new Set(stored.map(s => s.key)); return (await files.list()).filter(k => !known.has(k) && k !== LOCK_TEST).sort(); };
 
 /** What the file says of itself, when it is a manifest under its own name. */
 async function described(files: Files, key: string): Promise<Stored | null> {
@@ -134,7 +136,9 @@ export async function sealJournal({ query, files, put, add }: { query: Query; fi
   return { state: 'sealed', rows: manifest.rows.length, ...healed };
 }
 
-const LATER = 'the manifest is dated later than today', UNNAMED = 'a manifest is in R2 and not on record';
+const LATER = 'the manifest is dated later than today';
+/** What a step that was cut off leaves behind as well, until the next seal puts it right. */
+export const UNNAMED = 'a manifest is in R2 and not on record', UNSEALED = 'a run ended, and no manifest was made after it';
 /** Where one manifest ends the next begins, or a row could be in none or in two. */
 const followsOn = (m: Manifest, before: Manifest | null): boolean => TABLES.every(t => (m.after[t] ?? 0) === (before?.upto[t] ?? 0));
 
@@ -162,10 +166,15 @@ export async function verifyJournal(query: Query, files: Files, now: string, new
     upto = m.upto; rows += m.rows.length;
     faults.push(...await faultsIn(query, m));
   }
-  for (const key of await unnamed(files, stored)) faults.push(whole(dayIn(key), UNNAMED));
+  for (const key of await unnamed(files, stored)) {
+    faults.push(whole(dayIn(key), UNNAMED));
+    // Its rows are looked at all the same: without a record they would count as waiting, and a change in them would not show.
+    const s = await described(files, key), m = s && await open(files.read, s);
+    if (m && typeof m !== 'string') faults.push(...await faultsIn(query, m));
+  }
   // Every evening ends with a manifest. A run that ended more than a day ago and is in none was never sealed.
   const [late] = await query<{ at: string | null }>("SELECT MIN(created_at) AS at FROM run_events WHERE rowid > ? AND status IN ('complete', 'degraded', 'failed') AND created_at < ?", upto?.run_events ?? 0, new Date(Date.parse(now) - DAY).toISOString());
-  if (late?.at) faults.push(whole(late.at.slice(0, 10), 'a run ended, and no manifest was made after it'));
+  if (late?.at) faults.push(whole(late.at.slice(0, 10), UNSEALED));
   const seals = stored.slice(-10).reverse().map(s => ({ date: s.date, start: s.hash.slice(0, 12) }));
   let waiting = 0;
   for (const t of TABLES) waiting += (await query<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE rowid > ?`, upto?.[t] ?? 0))[0]!.n;

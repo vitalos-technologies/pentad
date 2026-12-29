@@ -5,17 +5,20 @@ import type { ManagerDecision } from '@pentad/core/manager';
 import { parseDecimal as d } from '@pentad/core/decimal';
 import type { BrokerAsset, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
 import { journalVersion } from '../../src/broker/ledger.ts';
-import type { Desk, GateState } from '../../src/broker/state.ts';
+import type { Desk, GateState, Splits } from '../../src/broker/state.ts';
 import { turnOn } from '../../src/broker/switch.ts';
 import { publishStep as step, type PublishInput } from '../../src/pipeline/publish.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 import { heldSymbols, isProtectiveStop, orderedSymbols } from '../../src/pipeline/state.ts';
 import { bought, rewrite } from '../helpers.ts';
+import { sayYes } from '../passkeys.ts';
 
 const env = { DB: bindings.DB, TRADING_MODE: 'paper' } as const;
 /** The account as a test says it is, in place of what the broker says. */
 interface Given { answer: PublishInput['answer']; state: GateState; broker: Pick<Desk['broker'], 'asset'>; whyNoBuys?: string }
-const deskOf = (broker: Given['broker']): Desk => ({ db: env.DB, broker, tradingMode: 'paper', now: () => new Date().toISOString() }) as unknown as Desk;
+/** What the provider lists for any share. Null: it could not be read. */
+let splits: Awaited<ReturnType<Splits['of']>> = { readAt: '2026-12-29T21:00:00Z', splits: [] };
+const deskOf = (broker: Given['broker']): Desk => ({ db: env.DB, broker, tradingMode: 'paper', now: () => new Date().toISOString(), splits: { of: () => Promise.resolve(splits) } }) as unknown as Desk;
 const publishStep = async (_: typeof env, run: Run, given: Given, read = (): Promise<GateState> => Promise.resolve(given.state)): ReturnType<typeof step> => {
   await runRow(run); // a publication is of a run that exists
   return step(deskOf(given.broker), run, { answer: given.answer, whyNoBuys: () => Promise.resolve(given.whyNoBuys ?? null) }, read);
@@ -46,6 +49,7 @@ const proposals = (run: Run) => all('SELECT * FROM proposals WHERE run_id = ? OR
 const refusals = async (run: Run) => Object.fromEntries((await all('SELECT symbol, reason FROM rejected_actions WHERE run_id = ?', run.runId)).map(r => [r.symbol, r.reason]));
 
 beforeEach(async () => {
+  splits = { readAt: '2026-12-29T21:00:00Z', splits: [] };
   await env.DB.batch([
     env.DB.prepare('DELETE FROM bars_daily'), env.DB.prepare('DELETE FROM universe_members'),
     env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) SELECT value, 'v1', value, value, 'us_equity', 'us', 1, '0.001', '2026-01-01' FROM json_each('[\"KNOWN\",\"OPEN\",\"MERI\",\"DUST/USD\",\"S\",\"C/USD\"]')"),
@@ -306,7 +310,9 @@ test('a new run ends what waited from the last one, and nothing else (ENG-072)',
   const names = ['WAITS', 'APPROVED', 'FAILED', 'SKIPPED', 'SENT', 'BLOCKED'];
   await env.DB.batch(names.map(s => env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ?2, ?1, ?3, 'c', ?2, 'buy', '1', 'limit', '1', ?4, 'paper', 't')").bind(old.runId, s, old.accountId, s === 'BLOCKED' ? 'blocked' : 'awaiting_approval')));
   const event = (s: string, status: string) => env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ?2, ?1, ?2, 't')").bind(old.runId + s, status);
-  await env.DB.batch([event('APPROVED', 'approved'), event('FAILED', 'failed_recheck'), event('SKIPPED', 'skipped'), event('SENT', 'approved'), event('SENT', 'confirmed')]);
+  await env.DB.batch([event('APPROVED', 'approved'), event('FAILED', 'failed_recheck'), event('SKIPPED', 'skipped'), event('SENT', 'approved')]);
+  await sayYes(env.DB, `${old.runId}SENT`, 't');
+  await event('SENT', 'confirmed').run();
   const other = fresh(); // someone else's account
   await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES ('other', 'x', ?, 'c', 'A', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(other.accountId).run();
 
@@ -445,4 +451,32 @@ test('a day the US market is closed proposes no share, neither to buy nor to sel
   await publishStep(env, run, input([say('NOVA', 'buy', 4), say('MERI', 'sell'), say('C/USD', 'buy', 4)], {}, asset({ 'C/USD': COIN })));
   expect((await proposals(run)).map(p => [p.symbol, p.side])).toEqual([['C/USD', 'buy']]);
   expect(await refusals(run)).toEqual({ MERI: 'No fresh price.', NOVA: 'No fresh price.' });
+});
+
+test('RSK-033: no buy of a share is proposed with a split coming, or while that cannot be read; a coin and a sale are not asked about', async () => {
+  const day = (n: number): string => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10), split = (exDate: string): void => { splits = { readAt: '2026-12-29T21:00:00Z', splits: [{ exDate, factor: 2, kind: 'forward_split' }] }; };
+  for (const [prepare, reason] of [[() => { split(day(3)); }, /^NOVA splits on /], [() => { splits = null; }, /^Whether a split is coming could not be read\.$/], [() => { split(day(30)); }, null]] as const) {
+    prepare();
+    const run = fresh();
+    await candidates(run, ['MERI', false], ['NOVA', true], ['COIN/USD', true]);
+    await env.DB.prepare('DELETE FROM bars_daily').run();
+    await price('NOVA', '2026-12-28', '412.60');
+    await price('MERI', '2026-12-28', '196.02');
+    await price('COIN/USD', '2026-12-28', '183.5');
+    await publishStep(env, run, input([say('NOVA', 'buy', 4), say('COIN/USD', 'buy', 4), say('MERI', 'sell')], {}, asset({ 'COIN/USD': COIN })));
+    expect((await proposals(run)).map(p => p.symbol)).toEqual(reason === null ? ['COIN/USD', 'MERI', 'NOVA'] : ['COIN/USD', 'MERI']);
+    expect((await refusals(run)).NOVA ?? null).toEqual(reason === null ? null : expect.stringMatching(reason));
+  }
+});
+
+test('a sale after a move nobody has listed a split for says so beside it, for the Owner (DAT-013)', async () => {
+  const run = fresh(), days = ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28'], OPEN = position('OPEN', '10', '50', 50_000n);
+  await candidates(run, ['MERI', false], ['OPEN', false]);
+  for (const [k, day] of days.entries()) { await price('MERI', day, k < 2 ? '400' : '196.02'); await price('OPEN', day, '50'); }
+  await publishStep(env, run, input([say('MERI', 'sell'), say('OPEN', 'sell')], { positions: [MERI, OPEN] }));
+  const said = await all("SELECT p.symbol, r.portfolio_json ->> 'reasons' AS reasons, r.portfolio_json ->> 'cashCents' AS cash FROM risk_reviews r JOIN proposals p ON p.id = r.proposal_id WHERE p.run_id = ? ORDER BY p.symbol", run.runId);
+  expect(said).toEqual([
+    { symbol: 'MERI', cash: '8444220', reasons: JSON.stringify(['MERI fell 51% on Thursday, 24 Dec, and no listed split explains it. Check whether it was a split before you approve.']) },
+    { symbol: 'OPEN', cash: '8444220', reasons: null },
+  ]);
 });
