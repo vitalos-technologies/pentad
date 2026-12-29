@@ -22,7 +22,7 @@ const history = (symbol: string, days: readonly string[], phase: number, fetched
   return env.DB.prepare(`INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at)
     SELECT ?1, value ->> 'date', value ->> 'o', value ->> 'h', value ->> 'l', value ->> 'c', '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), ?3 FROM json_each(?2)`).bind(symbol, JSON.stringify(rows), fetchedAt).run();
 };
-interface Report { sessions: number; from: string; to: string; result: { trades: number }; bookProblems: string[]; leftOut: string[]; notes: string[]; line: { valueCents: string }[]; stopWaits: unknown[] }
+interface Report { sessions: number; from: string; to: string; result: { trades: number }; bookProblems: string[]; coverage: unknown; leftOut: string[]; notes: string[]; line: { valueCents: string }[]; stopWaits: unknown[] }
 const report = async (key: string): Promise<Report> => (await env.RAW.get(key))!.json();
 
 beforeEach(async () => { await env.DB.batch([env.DB.prepare('DELETE FROM universe_members'), env.DB.prepare('DELETE FROM bars_daily')]); });
@@ -58,12 +58,13 @@ test('a coin\'s half day is not replayed as a whole one', async () => {
 });
 
 test('a name that cannot be read is left out by name, and the others go on', async () => {
-  await member('AAA'); await member('BAD'); await member('NOSTEP/USD', { assetClass: 'crypto' });
+  await member('AAA'); await member('BAD'); await member('NOSTEP/USD', { assetClass: 'crypto' }); await member('NONE');
   await history('AAA', SESSIONS, 0); await history('BAD', SESSIONS, 0); await history('NOSTEP/USD', DAYS, 0);
   await env.DB.prepare("UPDATE bars_daily SET close = 'n/a' WHERE symbol = 'BAD' AND session_date = '2026-12-28'").run();
   const done = await replayStep(env, request('left-out'));
-  expect([done.items, done.dropped, done.note]).toEqual([1, 2, 'BAD: not a decimal: "n/a"; NOSTEP/USD: no price step']);
-  expect((await report(done.key)).leftOut).toHaveLength(2);
+  expect([done.items, done.dropped, done.note]).toEqual([1, 3, 'the report is not usable: only 25% of the universe could be judged; BAD: not a decimal: "n/a"; NONE: no prices; NOSTEP/USD: no price step']);
+  const r = await report(done.key);
+  expect([r.leftOut.length, r.coverage]).toEqual([3, { names: 4, judgedPct: 25, usable: false, neverJudged: ['BAD', 'NONE', 'NOSTEP/USD'], heldWithoutPrice: [] }]);
 });
 
 test('books that do not balance are an error, and the report is kept to be read', async () => {

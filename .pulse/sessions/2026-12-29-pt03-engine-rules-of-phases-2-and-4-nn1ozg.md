@@ -9,7 +9,7 @@ branch: claude/pt03-engine
 title: pt03 Engine: rules of Phases 2 and 4
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T07:49Z
+updated: 2026-12-29T08:02Z
 updated: 2026-12-29T07:18Z
 prs: https://github.com/vitalos-technologies/pentad/pull/1 https://github.com/vitalos-technologies/pentad/pull/2
 ---
@@ -41,3 +41,4 @@ pt03 Engine: rules of Phases 2 and 4
 - 2026-12-29 06:48Z: Publish step and replay step written, waiting for #15, #17, #19 and #21 to merge
 - 2026-12-29 07:18Z: Publish step open as #31; review fixes ready; grading step written and tested on its branch
 - 2026-12-29 07:49Z: Publish (#31) merged; replay step up as #47; draft #44 waits for the Owner's word; grading next
+- 2026-12-29 08:02Z: Replay step (#47) merged; grading and the replay report's coverage go up; #44 updated after pt04's finding
