@@ -806,6 +806,8 @@ test('a sale at night waits here with its stop in place, and goes out at the ope
   await wait(b, 3);
   expect(await b.broker.positions()).toEqual([]);
   expect(await all("SELECT stage FROM risk_reviews r JOIN proposals p ON p.id = r.proposal_id WHERE p.account_id = ? AND p.side = 'sell' ORDER BY r.rowid", b.account)).toEqual([{ stage: 'approved' }, { stage: 'confirmed' }, { stage: 'confirmed' }]);
+  // RSK-010: each of the three says what the pre-checks found, the one at the opening too.
+  expect(await all("SELECT json_array_length(r.portfolio_json, '$.prechecks_result') AS n FROM risk_reviews r JOIN proposals p ON p.id = r.proposal_id WHERE p.account_id = ? AND p.side = 'sell'", b.account)).toEqual([{ n: 13 }, { n: 13 }, { n: 13 }]);
 });
 
 test('a waiting sale can be cancelled, ends when the switch goes on, and ends when the stop sold first', async () => {

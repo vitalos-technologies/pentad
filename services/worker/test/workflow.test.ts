@@ -13,6 +13,7 @@ import { SecFacts } from '../src/providers/sec.ts';
 import type { Asset, Stored } from '../src/providers/types.ts';
 import worker from '../src/index.ts';
 import { onD1, onR2, verifyJournal } from '../src/storage/manifest.ts';
+import { weekEndBefore } from '../src/pipeline/weekly.ts';
 import { onSchedule, startUniverse } from '../src/run/workflow.ts';
 import { london } from '../src/run/schedule.ts';
 import { makeEnv } from './helpers.ts';
@@ -215,3 +216,25 @@ test('Saturday writes the report of the week that ended last night, also when th
   expect(await bindings.RAW.head('reports/weekly/2027-01-15.json')).not.toBeNull();
   expect(await DB.prepare("SELECT ok FROM job_runs WHERE step = 'weekly report' AND id = ?").bind(`weekly:${account()}:2027-01-15`).first('ok')).toBe(1);
 });
+
+test('a weekly report that is missing is written after the next evening run, once, and one that cannot be written changes nothing of the run', async () => {
+  await member();
+  const to = weekEndBefore(TODAY), start = new Date(Date.parse(to) - 4 * 86_400_000).toISOString().slice(0, 10);
+  await DB.prepare("INSERT INTO trial_segments (id, account_id, started_on, starting_cash_cents, baseline_json, benchmark_basket_json, reason, created_at) VALUES (?1, ?2, ?3, 1, '{}', '{\"members\":[]}', 'x', 'x')").bind(`${account()}late`, account(), start).run();
+  const evening = async (id: string): Promise<unknown> => {
+    await using instance = await introspectWorkflowInstance(bindings.DAILY_RUN, id);
+    await instance.modify(async m => { await m.disableSleeps(); await m.disableRetryDelays(); });
+    await bindings.DAILY_RUN.create({ id, params: { londonDate: TODAY } });
+    await instance.waitForStatus('complete');
+    return await instance.getOutput();
+  };
+  const rows = async (): Promise<unknown[]> => (await DB.prepare("SELECT ok FROM job_runs WHERE step = 'weekly report' AND run_id = ? ORDER BY rowid").bind(`weekly:${account()}:${to}`).all()).results;
+  const put = vi.spyOn(Object.getPrototypeOf(bindings.RAW) as R2Bucket, 'put').mockImplementation(async () => { throw new Error('down'); });
+  try {
+    expect(await evening('daily-late-1')).toMatchObject({ status: 'degraded' });
+    expect(new Set((await rows()).map(r => (r as { ok: number }).ok))).toEqual(new Set([0])); // tried, and each try is on record
+  } finally { put.mockRestore(); }
+  for (const id of ['daily-late-2', 'daily-late-3']) expect(await evening(id)).toMatchObject({ status: 'degraded' });
+  expect((await rows()).filter(r => (r as { ok: number }).ok === 1)).toHaveLength(1);
+  expect(await bindings.RAW.head(`reports/weekly/${to}.json`)).not.toBeNull();
+}, 60_000);
