@@ -39,17 +39,15 @@ for the list alone: it is then built by itself at 06:30 UTC.
 
 ## One page to read first: SEC's own
 
-SEC's site refuses the build session, so nobody here has read its terms (CMP-006). **The Owner**, or anybody with a browser, opens
-<https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data> and finds the answers to three questions. A web search
-led to that address; what it says of the page is in brackets and is not checked.
+SEC's site refuses the build session, so nobody here has read its pages. A search gives their words: at most 10 requests a second, a program
+that says who it is, and free access for anyone. Pentad stays under 7 and sends its name and `SEC_CONTACT_EMAIL`. What nobody has seen is the
+sentence about reuse. **The Owner**, or anybody with a browser, opens <https://www.sec.gov/about/privacy-information> and answers one question:
 
-1. How many requests a second are allowed? [10.] Pentad stays under 7.
-2. How does a program have to say who it is, and is a contact address enough? [A name and an address in the `User-Agent`.] Pentad sends both,
-   the address from `SEC_CONTACT_EMAIL`.
-3. Is there any rule on storing the data, or on giving it to a service that works on it, such as the Claude API? Pentad does both. If
-   the page says nothing about it, that is an answer too; look whether it links to a page about reuse.
+> Does it say that information on sec.gov is public and may be copied or passed on without SEC's permission?
 
-The answers go into SEC's row in `docs/reports/provider-terms.md`, with the day.
+Pentad stores SEC's data and gives it to the Claude API, so the answer matters for both. It goes into SEC's row in
+`docs/reports/provider-terms.md` with the day, and CMP-006 can be ticked then. If the page has moved or says nothing of it, that is what is
+written there.
 
 ## The day, step by step
 
