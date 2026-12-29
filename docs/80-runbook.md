@@ -163,8 +163,10 @@ The issue "Needs you: open Pentad and look at Agents" is public, so it does not 
    failed says why. Start it again by hand with the parameter `{"londonDate": "<today>"}`. The copies before it stay.
 3. The app does not open, or says that a setting is missing: GitHub, Actions, **ci**, Run workflow, branch `main`. If it ends red, its
    log names what is missing ("Give Pentad a new key").
-4. Agents shows nothing: then the deploy token ends within thirty days. Cloudflare, Manage account, Account API tokens shows the day. Make a new one
-   (`KICKOFF.md`, step 9), save it as `CLOUDFLARE_API_TOKEN` in the `pentad` environment, and delete the old one.
+4. Agents shows nothing: then it is the deploy token. It ends within thirty days, or Cloudflare no longer takes it. Cloudflare, Manage
+   account, Account API tokens shows which. **If it is gone and nobody here deleted it, do "A Cloudflare token leaked or is suspected" first.**
+   Otherwise, in this order: make a new one (`KICKOFF.md`, step 9); save it as `CLOUDFLARE_API_TOKEN` in the `pentad` environment; run
+   **check-deploy-token**, then **ci**, until both are green; and only then delete the old one.
 5. Close the issue. If it is still so a day later, a new one comes.
 
 ## Check that the journal adds up
@@ -339,9 +341,10 @@ private bucket for 35 days, and that of the first of a month for up to a year.
    - `node scripts/restore_export.mjs sql production /tmp/pentad.sql` tries it again and writes it as SQL, with
      "Stop all trading" as its last row: an export from before you stopped trading would otherwise bring trading back. The file holds
      everything the database holds: keep it out of the repository, and delete it when you are done (`rm /tmp/pentad.sql`).
-   - `cd services/worker`, then `npx wrangler d1 create pentad-restore`. It has to be new: if that name is taken, use another.
-   - `npx wrangler d1 execute pentad-restore --remote --file /tmp/pentad.sql`. It asks once; answer yes. It must end without an error.
-   - Compare one figure: `npx wrangler d1 execute pentad-restore --remote --command "SELECT COUNT(*) FROM runs"`, and the same with
+   - `cd services/worker`, then `npx wrangler d1 create pentad-restore-prod`; when you practise with preview, `pentad-restore-preview` here and
+     below, so that the two can't be mixed up. It has to be new: if that name is taken, use another.
+   - `npx wrangler d1 execute pentad-restore-prod --remote --file /tmp/pentad.sql`. It asks once; answer yes. It must end without an error.
+   - Compare one figure: `npx wrangler d1 execute pentad-restore-prod --remote --command "SELECT COUNT(*) FROM runs"`, and the same with
      the live database's name, `pentad-prod` or `pentad-preview`. The live one may have the runs since 03:20 more.
    - After practising, write in `PROGRESS.md` the day, the export's time and that the counts agreed, and no figure (this repository
      is public). Delete the practice database and the token in the dashboard yourself.
@@ -353,9 +356,11 @@ private bucket for 35 days, and that of the first of a month for up to a year.
    The same goes for D1's own Time Travel. Never lower it, and never delete the object;
    if it is gone, see "The passkey state is gone" below.
 5. Point production at the restored database only on the Owner's word (it replaces data).
-6. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
+6. In Pentad, at once: Notifications, "Devices": remove each one that is not yours or that was removed before. A device
+   that was removed after the export was made, a stolen phone perhaps, is back in it and gets the notices.
+7. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
    all the time, and so do the stops at Alpaca.
-7. Reconcile with Alpaca, then switch off, which needs the new passkey.
+8. Reconcile with Alpaca, then switch off, which needs the new passkey.
 
 ## The passkey state is gone
 
@@ -412,11 +417,11 @@ column says so, by a needs-you issue that names no figure and no finding.
 
 | Chore | How | Needs the Owner when |
 | --- | --- | --- |
-| The universe rebuild of the first Saturday | read the notice and the difference it names | more than 20% changed ("Let a rebuild through") |
+| The universe rebuild of the first Saturday | read the notice and the difference it names | more than 20% changed ("Let a list of names in") |
 | Models | the ids in `.env.example` are still offered, the prices in `config/ai-prices.json` still hold | a price rose so far that the day's limit is not enough |
 | Key age | the deploy token is watched every hour. The other keys: GitHub, Settings, Environments, `pentad` shows when each was last changed | a key is a year old ("Give Pentad a new key") |
 | Dependencies | `pnpm outdated -r`, one small pull request; a hole is told to the Planner and never written here | never |
-| Central-bank dates | in December, next year's from the Federal Reserve's published calendar into `config/economic-events.json`; the report says when they are missing | never |
+| Central-bank dates | against the page named in `config/economic-events.json`: next year's in December, and whether one of this year's has moved; the report says when they are missing | never |
 | Spending | the weekly reports' lines against `docs/60-capacity-and-budgets.md` | a trigger there has fired |
 
 ## Where things are

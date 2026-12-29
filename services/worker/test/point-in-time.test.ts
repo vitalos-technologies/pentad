@@ -92,6 +92,8 @@ test("CoinGecko's credit of a moment knows nothing of figures that came later", 
 
 /** These take a universe version or a day, which says as well what was known. */
 const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'tradingTerms', 'hadUniverse', 'countOf', 'busiestDays', 'callsBetween'];
+/** These answer with a screen as it was at a moment: notices.test.ts. */
+const SCREENS = ['readNews', 'readCalendar', 'setReminder', 'tellReminders'];
 /** These want the newest on purpose. Nothing that feeds a fact sheet, a check, a proposal, a grade, the line or the replay may be here. */
 const NEWEST: Record<string, string> = {
   openMembers: 'the monthly build compares its result with the list in force; the Saturday cron asks whether there is one',
@@ -103,9 +105,11 @@ const NEWEST: Record<string, string> = {
   anyName: 'screens: whether there is any list yet',
   silentProviders: 'the watchdog: which providers did not answer between the start and the end of a run that is over',
   coveredOf: 'the watchlist: only a name that is covered now can be pinned',
+  shownNames: 'screens: what the names of stories, events and notices are called',
+  hasAny: 'screens: whether there is anything real to show yet',
 };
 /** These look at what is there before they write. */
-const WRITERS = ['saveUniverse', 'addSplits', 'addBars', 'addHistory', 'addFilings', 'addFacts', 'addEarnings', 'addRecommendations', 'addCoinFigures', 'addNews', 'addEvents'];
+const WRITERS = ['saveUniverse', 'addSplits', 'addBars', 'addHistory', 'addFilings', 'addFacts', 'addEarnings', 'addRecommendations', 'addCoinFigures', 'addNews', 'addEvents', 'saveNews'];
 /** The exports of storage/ whose SQL, or that of something they use in the same file, selects from a provider table. */
 function readersIn(code: string): string[] {
   const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|listed_splits|listed_events';
@@ -121,7 +125,7 @@ test('every reader of provider data takes a moment and is tested above, or is on
   const files = import.meta.glob<string>('../src/storage/*.ts', { query: '?raw', import: 'default', eager: true });
   // The export copies whole tables, and the journal's own files read the journal.
   const found = Object.entries(files).filter(([name]) => !/\/(?:export|manifest|journal)\.ts$/.test(name)).flatMap(([, code]) => readersIn(code));
-  const known = [...Object.keys(READERS), 'discoverAsOf', 'coinCredit', ...PINNED, ...Object.keys(NEWEST), ...WRITERS];
+  const known = [...Object.keys(READERS), 'discoverAsOf', 'coinCredit', ...SCREENS, ...PINNED, ...Object.keys(NEWEST), ...WRITERS];
   expect(found.filter(name => !known.includes(name))).toEqual([]);
   expect(known.filter(name => !found.includes(name))).toEqual([]);
 });
