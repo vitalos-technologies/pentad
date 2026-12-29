@@ -201,7 +201,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/differences', '/api/passkeys', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
+const REAL = ['/api/differences', '/api/passkeys', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
@@ -388,6 +388,17 @@ test('API answers are never cached; built files are', async () => {
   expect((await ask('/api/today')).headers.get('cache-control')).toBe('no-store');
   expect((await ask('/', { jwt: null })).headers.get('cache-control')).toBe('no-store');
   expect((await ask('/assets/app-1.js')).headers.get('cache-control')).toContain('immutable');
+});
+
+test('a page is never kept nor written into on its way, and the files of the app stay compressible', async () => {
+  const files: Record<string, string> = { '/': 'text/html; charset=utf-8', '/portfolio': 'text/html', '/assets/gone.js': 'text/html', '/assets/app-1.js': 'text/javascript', '/sw.js': 'text/javascript', '/manifest.webmanifest': 'application/manifest+json' };
+  // As Cloudflare's own part hands them over.
+  const env = makeEnv({ ASSETS: { fetch: async (r: Request) => new Response('x', { headers: { 'content-type': files[new URL(r.url).pathname]!, 'cache-control': 'public, max-age=0, must-revalidate' } }) } as unknown as Fetcher });
+  for (const [path, type] of Object.entries(files)) {
+    const says = (await ask(path, { env })).headers.get('cache-control')!;
+    if (type.startsWith('text/html')) expect(says, path).toBe('no-store, no-transform'); else expect(says, path).not.toContain('no-transform');
+  }
+  expect((await ask('/assets/app-1.js', { env })).headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
 });
 
 test('FND-005, ARC-007: health names what is missing, never a value', async () => {
