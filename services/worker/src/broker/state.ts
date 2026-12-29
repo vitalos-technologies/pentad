@@ -233,7 +233,7 @@ export const areBuysStopped = async (db: D1Database, accountId: string): Promise
   (await db.prepare(`
     SELECT EXISTS (SELECT 1 FROM loss_days l WHERE l.account_id = ?1 AND NOT EXISTS (
       SELECT 1 FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' AND r.london_date > l.london_date
-        AND (SELECT status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) IN ('complete', 'degraded')
+        AND (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) IN ('complete', 'degraded')
         AND EXISTS (SELECT 1 FROM job_runs j WHERE j.run_id = r.id AND j.step = 'loss_check' AND j.ok = 1))) AS stopped`).bind(accountId).first<number>('stopped')) === 1;
 
 /** The day's new trades: buys confirmed or sent in this London day, and buys whose approval is live. One that was lost and is sent again the next day counts on both. */

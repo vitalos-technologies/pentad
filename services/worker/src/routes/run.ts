@@ -20,7 +20,7 @@ interface Made { id: string; symbol: string; name: string | null; side: 'buy' | 
 /** What a step that did not go well means for the Owner. The step's own note is for the log: it names providers and addresses. The first that fits counts. */
 const MISSING: readonly (readonly [step: RegExp, says: string])[] = [
   [/^start/, 'The run could not start.'], [/^positions/, 'What you hold at Alpaca could not be read.'], [/^calendar/, 'The market calendar could not be read.'],
-  [/^(price|coin|history|gaps)/, 'Some prices could not be collected.'], [/^(news|backup news)/, 'News could not be collected for some names.'],
+  [/^comparison/, 'The SPY fund has no price today. Only the weekly comparison uses it.'], [/^(price|coin|history|gaps)/, 'Some prices could not be collected.'], [/^(news|backup news)/, 'News could not be collected for some names.'],
   [/^(company|filings|facts|events|analysts)/, 'Some company figures could not be collected.'], [/^technicals/, 'Some price trends could not be checked.'],
   [/^(sheets|research)/, 'Some names were not researched.'], [/^manager/, 'The portfolio manager gave no answer.'], [/^loss_check/, 'The loss of the day could not be measured.'],
   [/^publish/, 'The calls could not be turned into proposals.'], [/^run/, 'The run broke off.'],
@@ -72,7 +72,7 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
     db.prepare(`SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, s.status, s.since, p.initial_status AS initial, p.created_at AS madeAt FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
       WHERE p.run_id = ? AND p.mode = ? ORDER BY p.initial_status = 'blocked', k.score DESC, p.weight_bps DESC, p.symbol`).bind(head.id, mode),
     db.prepare('SELECT COUNT(*) AS "all", COALESCE(SUM(eligible), 0) AS ok, COALESCE(SUM(ineligible_reason = ?2), 0) AS chased, COALESCE(SUM(agree >= 2), 0) AS agreed FROM candidates WHERE run_id = ?1').bind(head.id, ROSE_TOO_FAST),
-    db.prepare("SELECT run_id AS id FROM run_events WHERE status = 'complete' AND substr(run_id, 1, length(?1)) = ?1 ORDER BY rowid DESC LIMIT 1").bind(`daily-${account!}-`),
+    db.prepare("SELECT run_id AS id FROM v_run_status WHERE status = 'complete' AND substr(run_id, 1, length(?1)) = ?1 ORDER BY run_id DESC LIMIT 1").bind(`daily-${account!}-`),
     db.prepare("SELECT 1 FROM proposals WHERE run_id = ? AND mode = 'dry' LIMIT 1").bind(head.id),
   ]);
   const jobs = steps!.results as unknown as Job[], made = proposals!.results as unknown as Made[], practised = practice!.results.length > 0;
