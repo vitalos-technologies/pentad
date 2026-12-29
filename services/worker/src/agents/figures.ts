@@ -72,6 +72,9 @@ const WORD_NUMBER = `(?:${[...SMALL, ...TENS].join('|')})`;
 const wordValue = (w: string): number => { const small = SMALL.indexOf(w); return small >= 0 ? small : 20 + 10 * TENS.indexOf(w); };
 const singular = (w: string): string => w.toLowerCase().replace(/s$/, '');
 
+/** The text up to and including each stop. */
+export const sentences = (text: string): string[] => text.split(/(?<=[.!?])\s+/);
+
 export function scan(source: string): Scan {
   // Same length throughout, so a position in `left` is a position in `text`.
   const text = source.replace(/[\u2212\u2013\u2014]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/\u00a0/g, ' ');
