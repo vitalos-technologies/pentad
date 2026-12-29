@@ -86,6 +86,19 @@ test('35 daily and 12 monthly ones are kept, by number and not by age, and nothi
   for (const k of others) expect(await RAW.head(k), k).not.toBeNull();
 });
 
+test('an export that cannot be restored pushes no older one out, however many there are; the next good one does (DBS-007)', async () => {
+  const old = (n: number): string => `exports/daily/${new Date(Date.UTC(2026, 9, 1) + n * 86_400_000).toISOString().slice(0, 10)}.ndjson.gz`;
+  for (let k = 0; k < 40; k++) await RAW.put(old(k), 'x');
+  for (let k = 1; k <= 12; k++) await RAW.put(`exports/monthly/2026-${String(k).padStart(2, '0')}.ndjson.gz`, 'x');
+  await DB.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES ('zero', 1, 'a' || char(0) || 'b', 'x')").run();
+  try {
+    expect((await writeExport({ db: DB, bucket: RAW }, '2027-02-01', NOW)).unfit).toEqual(['watchlist_items']);
+  } finally { await DB.prepare("DELETE FROM watchlist_items WHERE account_id = 'zero'").run(); }
+  expect([(await keys('exports/daily/')).length, (await keys('exports/monthly/')).length, await RAW.head(old(0)) !== null]).toEqual([41, 12, true]);
+  await writeExport({ db: DB, bucket: RAW }, '2027-02-02', '2027-02-02T03:20:00.000Z');
+  expect([(await keys('exports/daily/')).length, await RAW.head(old(0))]).toEqual([35, null]);
+});
+
 test('an export that breaks half way leaves the files as they were, and takes none away', async () => {
   for (let k = 0; k < 40; k++) await RAW.put(`exports/daily/2026-0${1 + Math.floor(k / 20)}-${String(1 + (k % 20)).padStart(2, '0')}.ndjson.gz`, 'x');
   const broken = new Proxy(DB, { get: (db, name) => (name === 'prepare' ? (sql: string) => { if (sql.includes('FROM "fills"')) throw new Error('down'); return db.prepare(sql); } : Reflect.get(db, name) as unknown) });
