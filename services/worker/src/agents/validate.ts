@@ -86,12 +86,14 @@ function controlWord(text: string): Failure {
 function instruction(text: string, manager: boolean): Failure {
   const plain = text.replace(/[\u2018\u2019]/g, "'");
   const patterns = [
+    // "Jump in now" is advice; "a 40% jump in cloud orders" is a noun with something after it.
+    /(?<!(?:\b(?:an?|the|its|this)|%)(?: (?!to\b|and\b|then\b|can\b|should\b)[\w-]+){0,2} )\bjump in\b|\bjump in\b(?= ?(?:$|[^\w ]|(?:now|today|here|early|fast|quickly|soon|while|before|at|and|or|with)\b))/i,
     /\b(?:you|your|yours|yourself|you're|you'll|you've)\b/i,
     /\b(?:investors?|traders?|holders?|shareholders?|readers?|buyers?|sellers?|the owner|we|one) (?:should|must|need to|ought to|may want to|might want to)\b/i,
     /\b(?:we|i) (?:recommend|suggest|advise)\b/i,
     /\b(?:buy|sell|purchase|short|dump) (?:now|today|immediately|it|this|the (?:stock|shares|coin|dip)|at once)\b/i,
     /\b(?:time|worth|good|great|opportunity) to (?:buy|sell|get in|get out)\b/i,
-    /\b(?:load(?:ing)? up|grab|snap up|scoop up|pile in|jump in|get in|get out|cash in|to the moon)\b/i,
+    /\b(?:load(?:ing)? up|grab|snap up|scoop up|pile in|get in|get out|cash in|to the moon)\b/i,
     /\b(?:is|are|looks?|looks? like|remains?|still|now) an? (?:\w+ )?(?:buy|sell|bargain|steal)\b/i,
     // Saying where the price will go is a prediction, whoever it is said to.
     /\b(?:shares?|stock|price|coin|token|it)\b[^.;]{0,30}\b(?:will|shall|(?:going|set|poised|likely|bound|about|expected|sure|ready|due) to|should|could|may|might)\b[^.;]{0,20}\b(?:rise|fall|climb|gain|drop|jump|surge|soar|rally|double|triple|crash|sink|slide|recover|rebound|outperform|reach|hit)\b/i,
