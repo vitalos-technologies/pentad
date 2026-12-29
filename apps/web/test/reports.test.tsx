@@ -127,6 +127,16 @@ test('Market news: taps, lists and ages', async () => {
   expect(asked.at(-1)).toBe('/api/news?tab=saved');
 });
 
+test("Market news: a story without a picture, or whose picture does not come, has the name's mark, and one of the whole market a sign for news", async () => {
+  const n = demo.demoNews('paper', 'watchlist'), [first, second] = n.latest;
+  open('/news', { '/api/news': { ...n, feature: { ...n.feature!, image: null }, latest: [{ ...first!, kind: 'economy', image: null }, second!] } satisfies News });
+  await screen.findByText(first!.headline);
+  const drawn = (): string[] => [...document.querySelectorAll('.picture')].map(p => (p.querySelector('img') ? 'picture' : p.querySelector('.logo') ? 'mark' : p.querySelector('svg') ? 'news' : 'nothing'));
+  expect(drawn()).toEqual(['mark', 'news', 'picture']);
+  fireEvent.error(document.querySelector('.picture img')!);
+  expect(drawn()).toEqual(['mark', 'news', 'mark']);
+});
+
 test('Market news: the bookmark saves and unsaves, and shows what was stored', async () => {
   let up = false;
   open('/news', {}, (m, p) => (up ? mark(m, p) : answer({ error: { code: 'x', message: 'Not saved.' } }, 500)));

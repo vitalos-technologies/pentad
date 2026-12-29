@@ -16,17 +16,18 @@ const chosen = (): (string | null)[] => [...document.querySelectorAll('.content 
 const drawn = (): unknown[] => [chosen(), [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')].map(e => e.value), document.body.textContent];
 
 const LOST = ['gone', 7, {}, ['All'], 'constructor', undefined];
-test.each([
+const FIELDS = ([
   ['/discover', 'Market movers', ['q', 'group', 'more', 'sector', 'call', 'held', 'sort', 'period']], ['/orders', '9.895 shares · Limit', ['q', 'state', 'more', 'side', 'dates']], ['/news', 'Latest', ['tab']], ['/notifications', 'Alert settings', ['filter']],
   ['/calendar', 'Market news', ['day', 'filter', 'week']], ['/scorecard', 'Check accuracy', ['range']], ['/portfolio/MERI', 'Position details', ['range']],
-] as const)('%s with words in the entry that it does not know shows as it is drawn', async (path, ready, names) => {
+] as const).flatMap(([path, ready, names]) => names.map(name => [path, name, ready] as const));
+test.each(FIELDS)('%s with a word for "%s" in the entry that it does not know shows as it is drawn', async (path, name, ready) => {
   await open(path, null, ready);
   const before = drawn();
-  for (const word of LOST) for (const name of names) {
+  for (const word of LOST) {
     // Any text is a search, and a sector that no name has is still one to look for.
     if (typeof word === 'string' && (name === 'q' || name === 'sector')) continue;
     await open(path, { kept: { [name]: word } }, ready);
-    expect([name, word, drawn()]).toEqual([name, word, before]);
+    expect([word, drawn()]).toEqual([word, before]);
   }
 });
 

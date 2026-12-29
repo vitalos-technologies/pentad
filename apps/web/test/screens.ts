@@ -84,7 +84,7 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
   { id: '07-market-news', path: '/news', api: '/api/news?tab=watchlist', answer: news, figure: 'Meridian adds two cloud regions', states: {
     empty: { ...news, feature: null, latest: [] } satisfies News,
-    'no-pictures': { ...news, feature: { ...news.feature!, image: null }, latest: news.latest.map(n => ({ ...n, image: null })) } satisfies News,
+    'no-pictures': { ...news, feature: { ...news.feature!, image: null }, latest: news.latest.map((n, k) => ({ ...n, image: null, ...(k === 1 && { kind: 'economy' as const }) })) } satisfies News,
   } },
   { id: '08-calendar', path: '/calendar', api: '/api/calendar', answer: calendar, figure: 'US inflation', states: {
     empty: { ...calendar, days: calendar.days.map(d => ({ ...d, events: [] })), reminders_set: 0 } satisfies Calendar,
