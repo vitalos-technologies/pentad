@@ -111,7 +111,7 @@ app.onError((error, c) => {
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
-export { BuildUniverse, DailyRun, Replay } from './run/workflow.ts';
+export { BuildUniverse, DailyRun, ExportDatabase, Replay } from './run/workflow.ts';
 
 /** Waits for both, and fails if one did. */
 async function both(...work: Promise<unknown>[]): Promise<void> {
