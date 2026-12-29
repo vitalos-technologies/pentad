@@ -23,7 +23,7 @@ test('a good evening passes: every question answered, each agent with its tokens
 
 test('a model that is down, or that is refused every time, does not pass', async () => {
   const down = await run(() => Promise.reject(new ModelFailure('HTTP 400')));
-  assert.deepEqual([down.failed, down.verdicts, counted(down.reasons)], [60, 0, 'HTTP 400: 60']);
+  assert.deepEqual([down.failed, down.verdicts, counted(down.reasons)], [60, 0, 'fundamentals: HTTP 400: 30; sentiment: HTTP 400: 30']);
   assert.match(shortOf(down, gate).join('; '), /covered 0\.0%.*only 0 of 60.*manager's answer: error/);
   const refused = await run(async r => fakeReply(r, 'not JSON'));
   assert.equal(refused.refused, 60);
