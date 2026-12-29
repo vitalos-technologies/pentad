@@ -1,0 +1,2381 @@
+{
+ "_about": "Text anchors measured from the Owner's mockup: the centre of each piece of text, in px at a 390 px wide frame. scripts/design_check.mjs compares a built screen with these. Written by the pack's tooling from design/mockups/measurements/text-positions.json; the wording is the design reference's.",
+ "tolerance_px": 6,
+ "screens": {
+  "01-today": {
+   "frame": [
+    390,
+    845
+   ],
+   "anchors": [
+    {
+     "text": "Pentad",
+     "x": null,
+     "y": 27.8
+    },
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 26.4
+    },
+    {
+     "text": "Portfolio value",
+     "x": null,
+     "y": 70.2
+    },
+    {
+     "text": "Sample data",
+     "x": 303.3,
+     "y": 70.6
+    },
+    {
+     "text": "$102,420",
+     "x": 18.1,
+     "y": 116.1
+    },
+    {
+     "text": "+2.42% since start",
+     "x": 51.7,
+     "y": 156.8
+    },
+    {
+     "text": "5 of 5 researched",
+     "x": null,
+     "y": 295.0
+    },
+    {
+     "text": "Today, 21:42",
+     "x": 303.9,
+     "y": 295.0
+    },
+    {
+     "text": "1 proposal to review",
+     "x": 90.6,
+     "y": 355.8
+    },
+    {
+     "text": "Buy NOVA · 4% of portfolio",
+     "x": null,
+     "y": 377.5
+    },
+    {
+     "text": "Watchlist",
+     "x": 14.4,
+     "y": 436.1
+    },
+    {
+     "text": "$412.60",
+     "x": 261.4,
+     "y": 482.3
+    },
+    {
+     "text": "NOVA",
+     "x": 59.3,
+     "y": 483.4
+    },
+    {
+     "text": "Novaline Systems",
+     "x": 59.0,
+     "y": 501.2
+    },
+    {
+     "text": "+1.8%",
+     "x": 278.3,
+     "y": 502.2
+    },
+    {
+     "text": "MERI",
+     "x": 60.9,
+     "y": 539.1
+    },
+    {
+     "text": "$196.02",
+     "x": 261.4,
+     "y": 538.3
+    },
+    {
+     "text": "Hold",
+     "x": 340.8,
+     "y": 547.6
+    },
+    {
+     "text": "Meridian Cloud",
+     "x": 60.4,
+     "y": 556.3
+    },
+    {
+     "text": "+0.9%",
+     "x": 277.4,
+     "y": 557.0
+    },
+    {
+     "text": "ORBT",
+     "x": 61.3,
+     "y": 594.5
+    },
+    {
+     "text": "$57.30",
+     "x": 268.5,
+     "y": 593.9
+    },
+    {
+     "text": "Orbit · Crypto",
+     "x": null,
+     "y": 612.6
+    },
+    {
+     "text": "+0.4%",
+     "x": 276.7,
+     "y": 613.0
+    },
+    {
+     "text": "HELX",
+     "x": 61.8,
+     "y": 650.1
+    },
+    {
+     "text": "$88.14",
+     "x": 268.5,
+     "y": 649.2
+    },
+    {
+     "text": "Helix Biologics",
+     "x": 61.6,
+     "y": 668.5
+    },
+    {
+     "text": "−0.6%",
+     "x": 275.8,
+     "y": 669.2
+    },
+    {
+     "text": "$23.75",
+     "x": 268.5,
+     "y": 704.8
+    },
+    {
+     "text": "KITE",
+     "x": 62.3,
+     "y": 705.8
+    },
+    {
+     "text": "Sell",
+     "x": null,
+     "y": 719.2
+    },
+    {
+     "text": "Kite Energy",
+     "x": 62.0,
+     "y": 724.2
+    },
+    {
+     "text": "−2.9%",
+     "x": 276.2,
+     "y": 724.3
+    }
+   ]
+  },
+  "02-menu": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 22.9
+    },
+    {
+     "text": "Menu",
+     "x": 15.9,
+     "y": 63.2
+    },
+    {
+     "text": "Sample data",
+     "x": 308.2,
+     "y": 63.6
+    },
+    {
+     "text": "Paper portfolio",
+     "x": 95.8,
+     "y": 108.9
+    },
+    {
+     "text": "$102,420.00",
+     "x": 94.8,
+     "y": 133.1
+    },
+    {
+     "text": "Markets",
+     "x": 15.4,
+     "y": 180.2
+    },
+    {
+     "text": "Discover",
+     "x": 26.3,
+     "y": 249.3
+    },
+    {
+     "text": "Watchlist",
+     "x": 215.5,
+     "y": 249.3
+    },
+    {
+     "text": "Market news",
+     "x": 26.3,
+     "y": 328.8
+    },
+    {
+     "text": "Calendar",
+     "x": 215.9,
+     "y": 328.8
+    },
+    {
+     "text": "Activity",
+     "x": 14.6,
+     "y": 375.1
+    },
+    {
+     "text": "Notifications",
+     "x": 67.4,
+     "y": 411.6
+    },
+    {
+     "text": "Price alerts",
+     "x": 67.4,
+     "y": 448.8
+    },
+    {
+     "text": "Order history",
+     "x": 67.2,
+     "y": 487.4
+    },
+    {
+     "text": "Daily run",
+     "x": 68.1,
+     "y": 523.1
+    },
+    {
+     "text": "Complete",
+     "x": null,
+     "y": 523.6
+    },
+    {
+     "text": "Risk controls",
+     "x": 67.6,
+     "y": 571.2
+    },
+    {
+     "text": "Live locked",
+     "x": null,
+     "y": 571.5
+    }
+   ]
+  },
+  "03-portfolio": {
+   "frame": [
+    390,
+    845
+   ],
+   "anchors": [
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 25.6
+    },
+    {
+     "text": "Portfolio",
+     "x": 18.3,
+     "y": 70.9
+    },
+    {
+     "text": "Sample data",
+     "x": 303.3,
+     "y": 69.5
+    },
+    {
+     "text": "$102,420.00",
+     "x": 17.6,
+     "y": 121.1
+    },
+    {
+     "text": "+2.42% since start",
+     "x": 18.3,
+     "y": 154.1
+    },
+    {
+     "text": "Invested",
+     "x": 63.2,
+     "y": 188.2
+    },
+    {
+     "text": "Cash",
+     "x": 259.5,
+     "y": 188.2
+    },
+    {
+     "text": "$17,977.80",
+     "x": 62.9,
+     "y": 208.2
+    },
+    {
+     "text": "$84,442.20",
+     "x": 259.5,
+     "y": 208.0
+    },
+    {
+     "text": "Investment mix",
+     "x": 21.1,
+     "y": 260.4
+    },
+    {
+     "text": "MERI",
+     "x": 242.6,
+     "y": 312.0
+    },
+    {
+     "text": "ORBT",
+     "x": null,
+     "y": 359.4
+    },
+    {
+     "text": "assets",
+     "x": 86.7,
+     "y": 376.1
+    },
+    {
+     "text": "HELX",
+     "x": null,
+     "y": 405.2
+    },
+    {
+     "text": "Holdings",
+     "x": 15.3,
+     "y": 488.1
+    },
+    {
+     "text": "Value / Return",
+     "x": 293.4,
+     "y": 487.9
+    },
+    {
+     "text": "$7,840.80",
+     "x": 298.9,
+     "y": 528.6
+    },
+    {
+     "text": "Meridian Cloud",
+     "x": 64.8,
+     "y": 546.8
+    },
+    {
+     "text": "+5.96%",
+     "x": 321.6,
+     "y": 547.8
+    },
+    {
+     "text": "$5,730.00",
+     "x": 298.5,
+     "y": 583.1
+    },
+    {
+     "text": "Orbit · Crypto",
+     "x": null,
+     "y": 601.8
+    },
+    {
+     "text": "+6.11%",
+     "x": 321.6,
+     "y": 602.5
+    },
+    {
+     "text": "$4,407.00",
+     "x": 298.9,
+     "y": 638.0
+    },
+    {
+     "text": "Helix Biologics",
+     "x": 66.8,
+     "y": 656.7
+    },
+    {
+     "text": "−2.07%",
+     "x": 321.3,
+     "y": 657.1
+    },
+    {
+     "text": "Order history",
+     "x": null,
+     "y": 718.1
+    }
+   ]
+  },
+  "04-position": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "Portfolio",
+     "x": null,
+     "y": 22.6
+    },
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 21.2
+    },
+    {
+     "text": "Position",
+     "x": 14.8,
+     "y": 59.5
+    },
+    {
+     "text": "Sample data",
+     "x": 307.1,
+     "y": 58.6
+    },
+    {
+     "text": "Meridian Cloud",
+     "x": 64.1,
+     "y": 97.8
+    },
+    {
+     "text": "Hold",
+     "x": 337.8,
+     "y": 107.4
+    },
+    {
+     "text": "MERI · 40 shares",
+     "x": null,
+     "y": 118.5
+    },
+    {
+     "text": "$7,840.80",
+     "x": 14.4,
+     "y": 156.4
+    },
+    {
+     "text": "Position details",
+     "x": 14.4,
+     "y": 353.3
+    },
+    {
+     "text": "Average cost",
+     "x": 24.6,
+     "y": 389.1
+    },
+    {
+     "text": "$185.00",
+     "x": 308.2,
+     "y": 388.2
+    },
+    {
+     "text": "$196.02",
+     "x": 308.6,
+     "y": 417.0
+    },
+    {
+     "text": "Last price",
+     "x": 25.5,
+     "y": 418.2
+    },
+    {
+     "text": "Portfolio weight",
+     "x": 25.5,
+     "y": 446.4
+    },
+    {
+     "text": "7.66%",
+     "x": 322.8,
+     "y": 445.4
+    },
+    {
+     "text": "Stop-loss",
+     "x": 25.1,
+     "y": 474.4
+    },
+    {
+     "text": "$170.20",
+     "x": 308.6,
+     "y": 473.4
+    },
+    {
+     "text": "Manager view",
+     "x": 70.6,
+     "y": 520.7
+    },
+    {
+     "text": "Hold while earnings remain on track.",
+     "x": null,
+     "y": 538.8
+    },
+    {
+     "text": "History",
+     "x": null,
+     "y": 593.9
+    }
+   ]
+  },
+  "05-discover": {
+   "frame": [
+    390,
+    845
+   ],
+   "anchors": [
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 25.9
+    },
+    {
+     "text": "Discover",
+     "x": 17.4,
+     "y": 76.0
+    },
+    {
+     "text": "Sample data",
+     "x": 301.2,
+     "y": 71.1
+    },
+    {
+     "text": "Search names or tickers",
+     "x": null,
+     "y": 137.0
+    },
+    {
+     "text": "US stocks",
+     "x": 101.2,
+     "y": 189.5
+    },
+    {
+     "text": "Crypto",
+     "x": 212.6,
+     "y": 191.2
+    },
+    {
+     "text": "Energy",
+     "x": null,
+     "y": 260.8
+    },
+    {
+     "text": "Market movers",
+     "x": 15.6,
+     "y": 333.4
+    },
+    {
+     "text": "LUMA",
+     "x": 66.8,
+     "y": 379.9
+    },
+    {
+     "text": "$84.20",
+     "x": 280.6,
+     "y": 379.2
+    },
+    {
+     "text": "Luma Networks",
+     "x": 66.8,
+     "y": 397.5
+    },
+    {
+     "text": "+4.2%",
+     "x": 289.3,
+     "y": 399.6
+    },
+    {
+     "text": "$23.75",
+     "x": 280.6,
+     "y": 434.9
+    },
+    {
+     "text": "KITE",
+     "x": 66.8,
+     "y": 436.8
+    },
+    {
+     "text": "Kite Energy",
+     "x": 66.8,
+     "y": 455.2
+    },
+    {
+     "text": "−2.9%",
+     "x": 288.8,
+     "y": 455.4
+    },
+    {
+     "text": "NOVA",
+     "x": 66.8,
+     "y": 491.4
+    },
+    {
+     "text": "$412.60",
+     "x": 271.2,
+     "y": 491.1
+    },
+    {
+     "text": "Novaline Systems",
+     "x": 66.8,
+     "y": 510.6
+    },
+    {
+     "text": "+1.8%",
+     "x": 290.2,
+     "y": 511.9
+    },
+    {
+     "text": "VOLT",
+     "x": 67.3,
+     "y": 548.1
+    },
+    {
+     "text": "$51.30",
+     "x": 280.4,
+     "y": 547.3
+    },
+    {
+     "text": "Volt Labs",
+     "x": 66.6,
+     "y": 566.0
+    },
+    {
+     "text": "ORBT",
+     "x": 66.4,
+     "y": 604.6
+    },
+    {
+     "text": "$57.30",
+     "x": 280.4,
+     "y": 603.6
+    },
+    {
+     "text": "Orbit · Crypto",
+     "x": null,
+     "y": 623.9
+    },
+    {
+     "text": "+0.4%",
+     "x": 289.3,
+     "y": 624.5
+    },
+    {
+     "text": "Research watchlist",
+     "x": 85.8,
+     "y": 691.0
+    },
+    {
+     "text": "5 of 5 slots in use",
+     "x": 85.6,
+     "y": 712.5
+    }
+   ]
+  },
+  "06-watchlist": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 21.2
+    },
+    {
+     "text": "Watchlist",
+     "x": 13.6,
+     "y": 61.6
+    },
+    {
+     "text": "Sample data",
+     "x": 307.7,
+     "y": 61.9
+    },
+    {
+     "text": "Daily research",
+     "x": 83.9,
+     "y": 114.3
+    },
+    {
+     "text": "5 of 5",
+     "x": 329.7,
+     "y": 114.2
+    },
+    {
+     "text": "Agents review these assets each day at 21:15 UK.",
+     "x": 83.7,
+     "y": 152.8
+    },
+    {
+     "text": "Your five",
+     "x": 13.4,
+     "y": 193.8
+    },
+    {
+     "text": "NOVA",
+     "x": 106.3,
+     "y": 233.0
+    },
+    {
+     "text": "Novaline Systems",
+     "x": 106.3,
+     "y": 250.3
+    },
+    {
+     "text": "MERI",
+     "x": 106.5,
+     "y": 282.2
+    },
+    {
+     "text": "Meridian Cloud",
+     "x": 106.5,
+     "y": 297.7
+    },
+    {
+     "text": "ORBT",
+     "x": 106.3,
+     "y": 331.2
+    },
+    {
+     "text": "Orbit · Crypto",
+     "x": null,
+     "y": 347.8
+    },
+    {
+     "text": "HELX",
+     "x": 106.7,
+     "y": 379.8
+    },
+    {
+     "text": "Helix Biologics",
+     "x": 106.7,
+     "y": 396.4
+    },
+    {
+     "text": "KITE",
+     "x": 106.7,
+     "y": 428.9
+    },
+    {
+     "text": "Kite Energy",
+     "x": 106.7,
+     "y": 445.6
+    },
+    {
+     "text": "Discover assets",
+     "x": null,
+     "y": 498.4
+    }
+   ]
+  },
+  "07-market-news": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 20.6
+    },
+    {
+     "text": "Market news",
+     "x": 13.2,
+     "y": 53.2
+    },
+    {
+     "text": "Sample data",
+     "x": 316.5,
+     "y": 52.2
+    },
+    {
+     "text": "Markets",
+     "x": 127.6,
+     "y": 90.8
+    },
+    {
+     "text": "Novaline raises guidance",
+     "x": 25.9,
+     "y": 288.6
+    },
+    {
+     "text": "as revenue climbs 31%",
+     "x": 25.3,
+     "y": 307.9
+    },
+    {
+     "text": "Used by Fundamentals",
+     "x": null,
+     "y": 333.4
+    },
+    {
+     "text": "Latest",
+     "x": 12.9,
+     "y": 376.4
+    },
+    {
+     "text": "Meridian adds two cloud regions",
+     "x": 12.9,
+     "y": 427.3
+    },
+    {
+     "text": "Helix sets a date for trial results",
+     "x": 13.2,
+     "y": 485.6
+    },
+    {
+     "text": "KITE",
+     "x": 13.4,
+     "y": 528.5
+    },
+    {
+     "text": "Oil prices weigh on energy stocks",
+     "x": 12.7,
+     "y": 547.2
+    }
+   ]
+  },
+  "08-calendar": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "Market news",
+     "x": null,
+     "y": 19.5
+    },
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 20.6
+    },
+    {
+     "text": "Calendar",
+     "x": 15.0,
+     "y": 60.9
+    },
+    {
+     "text": "Sample data",
+     "x": 311.3,
+     "y": 56.4
+    },
+    {
+     "text": "January 2027",
+     "x": null,
+     "y": 106.1
+    },
+    {
+     "text": "Earnings",
+     "x": 131.9,
+     "y": 203.2
+    },
+    {
+     "text": "Economy",
+     "x": 228.6,
+     "y": 203.4
+    },
+    {
+     "text": "Tuesday, 12 Jan",
+     "x": 12.9,
+     "y": 243.7
+    },
+    {
+     "text": "UK time",
+     "x": 337.4,
+     "y": 242.5
+    },
+    {
+     "text": "US inflation",
+     "x": 127.4,
+     "y": 277.1
+    },
+    {
+     "text": "13:30",
+     "x": 23.4,
+     "y": 283.9
+    },
+    {
+     "text": "Economic release",
+     "x": 128.4,
+     "y": 293.2
+    },
+    {
+     "text": "Helix Biologics",
+     "x": 127.6,
+     "y": 323.4
+    },
+    {
+     "text": "15:00",
+     "x": 23.4,
+     "y": 329.6
+    },
+    {
+     "text": "Clinical update",
+     "x": 127.8,
+     "y": 339.3
+    },
+    {
+     "text": "Meridian Cloud",
+     "x": 128.2,
+     "y": 366.8
+    },
+    {
+     "text": "21:15",
+     "x": 22.8,
+     "y": 375.3
+    },
+    {
+     "text": "Q4 earnings",
+     "x": 128.8,
+     "y": 384.1
+    },
+    {
+     "text": "Wednesday, 13 Jan",
+     "x": 12.5,
+     "y": 425.0
+    },
+    {
+     "text": "Kite Energy",
+     "x": 128.0,
+     "y": 458.8
+    },
+    {
+     "text": "14:00",
+     "x": 23.4,
+     "y": 465.4
+    },
+    {
+     "text": "Operations report",
+     "x": 128.6,
+     "y": 474.6
+    },
+    {
+     "text": "21:30",
+     "x": null,
+     "y": 512.8
+    },
+    {
+     "text": "Novaline Systems",
+     "x": 128.0,
+     "y": 504.8
+    },
+    {
+     "text": "Investor call",
+     "x": 129.2,
+     "y": 519.5
+    },
+    {
+     "text": "1 reminder set",
+     "x": 74.7,
+     "y": 581.0
+    }
+   ]
+  },
+  "09-asset": {
+   "frame": [
+    390,
+    845
+   ],
+   "anchors": [
+    {
+     "text": "Sample data",
+     "x": null,
+     "y": 24.5
+    },
+    {
+     "text": "Novaline Systems",
+     "x": 67.5,
+     "y": 69.7
+    },
+    {
+     "text": "NOVA",
+     "x": 67.5,
+     "y": 92.1
+    },
+    {
+     "text": "200-day average",
+     "x": 148.3,
+     "y": 287.9
+    },
+    {
+     "text": "Research",
+     "x": 16.9,
+     "y": 334.8
+    },
+    {
+     "text": "Fundamentals",
+     "x": 72.6,
+     "y": 383.8
+    },
+    {
+     "text": "Positive · 7/10",
+     "x": null,
+     "y": 384.2
+    },
+    {
+     "text": "Sentiment",
+     "x": 73.0,
+     "y": 465.8
+    },
+    {
+     "text": "62% bullish",
+     "x": 290.4,
+     "y": 465.9
+    },
+    {
+     "text": "Technicals",
+     "x": 73.0,
+     "y": 566.4
+    },
+    {
+     "text": "Pass",
+     "x": 338.5,
+     "y": 566.3
+    },
+    {
+     "text": "Buy NOVA · 4% of portfolio",
+     "x": null,
+     "y": 678.7
+    },
+    {
+     "text": "Review paper proposal",
+     "x": 85.8,
+     "y": 700.3
+    }
+   ]
+  },
+  "10-advanced-chart": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "NOVA",
+     "x": null,
+     "y": 20.1
+    },
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 20.4
+    },
+    {
+     "text": "Advanced chart",
+     "x": 14.8,
+     "y": 55.5
+    },
+    {
+     "text": "Sample data",
+     "x": 311.9,
+     "y": 54.8
+    },
+    {
+     "text": "Novaline Systems",
+     "x": null,
+     "y": 94.5
+    },
+    {
+     "text": "16 Nov",
+     "x": 35.5,
+     "y": 392.9
+    },
+    {
+     "text": "30 Nov",
+     "x": 123.8,
+     "y": 392.8
+    },
+    {
+     "text": "14 Dec",
+     "x": 201.3,
+     "y": 392.9
+    },
+    {
+     "text": "28 Dec",
+     "x": 281.4,
+     "y": 392.9
+    },
+    {
+     "text": "200-day average",
+     "x": null,
+     "y": 416.4
+    },
+    {
+     "text": "Pass",
+     "x": 338.2,
+     "y": 493.1
+    },
+    {
+     "text": "Above 200-day average",
+     "x": 21.7,
+     "y": 525.0
+    },
+    {
+     "text": "Average rising for",
+     "x": 22.5,
+     "y": 553.1
+    },
+    {
+     "text": "9 weeks",
+     "x": 316.1,
+     "y": 551.9
+    }
+   ]
+  },
+  "11-price-alert": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "NOVA",
+     "x": null,
+     "y": 19.7
+    },
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 20.1
+    },
+    {
+     "text": "Price alert",
+     "x": 15.2,
+     "y": 55.1
+    },
+    {
+     "text": "Sample data",
+     "x": 311.9,
+     "y": 54.4
+    },
+    {
+     "text": "Novaline Systems",
+     "x": 61.8,
+     "y": 93.8
+    },
+    {
+     "text": "$412.60",
+     "x": 275.6,
+     "y": 101.2
+    },
+    {
+     "text": "Falls below",
+     "x": 246.8,
+     "y": 166.0
+    },
+    {
+     "text": "Target price",
+     "x": 154.7,
+     "y": 208.5
+    },
+    {
+     "text": "$420.00",
+     "x": null,
+     "y": 247.3
+    },
+    {
+     "text": "+1.79% from last price",
+     "x": null,
+     "y": 285.2
+    },
+    {
+     "text": "Delivery",
+     "x": 15.0,
+     "y": 421.0
+    },
+    {
+     "text": "Push notification",
+     "x": 63.7,
+     "y": 505.1
+    },
+    {
+     "text": "This alert only sends a notification. It won’t place an order.",
+     "x": null,
+     "y": 550.8
+    }
+   ]
+  },
+  "12-notifications": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 24.3
+    },
+    {
+     "text": "Notifications",
+     "x": 16.3,
+     "y": 67.7
+    },
+    {
+     "text": "Sample data",
+     "x": 302.7,
+     "y": 66.7
+    },
+    {
+     "text": "Trades",
+     "x": 96.7,
+     "y": 117.8
+    },
+    {
+     "text": "Research",
+     "x": 185.4,
+     "y": 117.8
+    },
+    {
+     "text": "Alerts",
+     "x": 290.4,
+     "y": 117.8
+    },
+    {
+     "text": "Mark all read",
+     "x": 297.1,
+     "y": 164.4
+    },
+    {
+     "text": "Proposal ready",
+     "x": null,
+     "y": 205.6
+    },
+    {
+     "text": "21:42",
+     "x": 340.5,
+     "y": 199.7
+    },
+    {
+     "text": "Buy NOVA · 4% of portfolio",
+     "x": null,
+     "y": 225.3
+    },
+    {
+     "text": "Research complete",
+     "x": null,
+     "y": 269.8
+    },
+    {
+     "text": "All 5 assets reviewed",
+     "x": 96.9,
+     "y": 287.6
+    },
+    {
+     "text": "NOVA crossed $410",
+     "x": 89.1,
+     "y": 331.1
+    },
+    {
+     "text": "19:16",
+     "x": 340.7,
+     "y": 329.8
+    },
+    {
+     "text": "Price alert triggered",
+     "x": 89.6,
+     "y": 350.9
+    },
+    {
+     "text": "Earlier",
+     "x": 14.2,
+     "y": 403.6
+    },
+    {
+     "text": "KITE order filled",
+     "x": 87.1,
+     "y": 441.0
+    },
+    {
+     "text": "23 Dec",
+     "x": 333.8,
+     "y": 441.2
+    },
+    {
+     "text": "100 shares sold at $25.10",
+     "x": 87.9,
+     "y": 460.8
+    },
+    {
+     "text": "ORBT proposal blocked",
+     "x": 87.5,
+     "y": 503.8
+    },
+    {
+     "text": "21 Dec",
+     "x": 334.3,
+     "y": 502.5
+    },
+    {
+     "text": "Position limit exceeded",
+     "x": 88.1,
+     "y": 521.2
+    },
+    {
+     "text": "Alert settings",
+     "x": 69.3,
+     "y": 590.0
+    }
+   ]
+  },
+  "13-agents": {
+   "frame": [
+    390,
+    845
+   ],
+   "anchors": [
+    {
+     "text": "Pentad",
+     "x": 58.8,
+     "y": 26.2
+    },
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 26.2
+    },
+    {
+     "text": "Daily at 21:15 UK · After US close",
+     "x": null,
+     "y": 95.5
+    },
+    {
+     "text": "Sample data",
+     "x": 304.4,
+     "y": 95.5
+    },
+    {
+     "text": "Fundamentals",
+     "x": 72.6,
+     "y": 129.4
+    },
+    {
+     "text": "Earnings, analyst changes and news",
+     "x": 72.6,
+     "y": 147.5
+    },
+    {
+     "text": "Sentiment",
+     "x": 73.5,
+     "y": 174.8
+    },
+    {
+     "text": "X posts, bull and bear cases",
+     "x": 73.2,
+     "y": 192.8
+    },
+    {
+     "text": "Technicals",
+     "x": 73.7,
+     "y": 220.1
+    },
+    {
+     "text": "Price vs rising 200-day average",
+     "x": 74.2,
+     "y": 238.5
+    },
+    {
+     "text": "Portfolio manager",
+     "x": 74.2,
+     "y": 268.1
+    },
+    {
+     "text": "Buy, hold or sell with position size",
+     "x": 74.2,
+     "y": 284.6
+    },
+    {
+     "text": "Risk gate",
+     "x": 74.2,
+     "y": 312.9
+    },
+    {
+     "text": "Caps, stops and kill switch",
+     "x": 73.9,
+     "y": 329.5
+    },
+    {
+     "text": "Broker",
+     "x": 16.9,
+     "y": 368.6
+    },
+    {
+     "text": "Alpaca",
+     "x": 71.2,
+     "y": 402.1
+    },
+    {
+     "text": "Connected",
+     "x": null,
+     "y": 409.2
+    },
+    {
+     "text": "US stocks & crypto",
+     "x": 71.9,
+     "y": 418.5
+    },
+    {
+     "text": "Live locked",
+     "x": null,
+     "y": 452.0
+    },
+    {
+     "text": "Live trading needs your approval after the paper trial.",
+     "x": 23.1,
+     "y": 481.7
+    },
+    {
+     "text": "Risk limits",
+     "x": 17.4,
+     "y": 516.6
+    },
+    {
+     "text": "Maximum position",
+     "x": 26.5,
+     "y": 551.0
+    },
+    {
+     "text": "Daily loss limit",
+     "x": 26.5,
+     "y": 575.8
+    },
+    {
+     "text": "X data budget",
+     "x": 25.9,
+     "y": 601.0
+    },
+    {
+     "text": "$2/day",
+     "x": 323.6,
+     "y": 600.7
+    },
+    {
+     "text": "Home screen",
+     "x": null,
+     "y": 645.0
+    },
+    {
+     "text": "Installed",
+     "x": null,
+     "y": 643.9
+    },
+    {
+     "text": "Proposal alerts",
+     "x": null,
+     "y": 677.3
+    }
+   ]
+  },
+  "14-daily-run": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 21.2
+    },
+    {
+     "text": "Daily run",
+     "x": 16.7,
+     "y": 60.7
+    },
+    {
+     "text": "Sample data",
+     "x": 302.7,
+     "y": 62.8
+    },
+    {
+     "text": "Run complete",
+     "x": 72.7,
+     "y": 107.5
+    },
+    {
+     "text": "28 Dec · 21:15–21:42 UK",
+     "x": null,
+     "y": 126.4
+    },
+    {
+     "text": "27 min",
+     "x": 164.7,
+     "y": 164.1
+    },
+    {
+     "text": "Assets",
+     "x": 57.4,
+     "y": 184.2
+    },
+    {
+     "text": "Duration",
+     "x": 172.7,
+     "y": 183.8
+    },
+    {
+     "text": "Proposal",
+     "x": 294.4,
+     "y": 184.9
+    },
+    {
+     "text": "Run timeline",
+     "x": 15.0,
+     "y": 230.3
+    },
+    {
+     "text": "Fundamentals",
+     "x": 74.1,
+     "y": 260.1
+    },
+    {
+     "text": "Earnings and news reviewed",
+     "x": 74.1,
+     "y": 276.3
+    },
+    {
+     "text": "Sentiment",
+     "x": 73.9,
+     "y": 301.9
+    },
+    {
+     "text": "Bull and bear cases compared",
+     "x": 74.1,
+     "y": 318.1
+    },
+    {
+     "text": "Technicals",
+     "x": 73.5,
+     "y": 343.4
+    },
+    {
+     "text": "21:30",
+     "x": 342.0,
+     "y": 349.7
+    },
+    {
+     "text": "Price trends checked",
+     "x": 74.3,
+     "y": 358.7
+    },
+    {
+     "text": "Portfolio manager",
+     "x": 74.3,
+     "y": 386.5
+    },
+    {
+     "text": "21:39",
+     "x": 342.0,
+     "y": 392.1
+    },
+    {
+     "text": "Selected NOVA for review",
+     "x": 73.9,
+     "y": 400.7
+    },
+    {
+     "text": "Risk gate",
+     "x": 74.3,
+     "y": 428.3
+    },
+    {
+     "text": "21:42",
+     "x": 342.0,
+     "y": 434.1
+    },
+    {
+     "text": "All five checks passed",
+     "x": 73.7,
+     "y": 443.2
+    },
+    {
+     "text": "Result",
+     "x": 15.2,
+     "y": 480.7
+    },
+    {
+     "text": "Buy NOVA",
+     "x": 73.9,
+     "y": 523.0
+    },
+    {
+     "text": "4% of portfolio · Awaiting approval",
+     "x": null,
+     "y": 540.8
+    },
+    {
+     "text": "Next run",
+     "x": null,
+     "y": 595.1
+    },
+    {
+     "text": "Tomorrow, 21:15 UK",
+     "x": 254.9,
+     "y": 594.9
+    }
+   ]
+  },
+  "15-proposals": {
+   "frame": [
+    390,
+    845
+   ],
+   "anchors": [
+    {
+     "text": "Pentad",
+     "x": 58.8,
+     "y": 26.2
+    },
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 26.2
+    },
+    {
+     "text": "1 waiting · Today, 21:42",
+     "x": null,
+     "y": 97.7
+    },
+    {
+     "text": "Sample data",
+     "x": 303.5,
+     "y": 97.5
+    },
+    {
+     "text": "Buy NOVA",
+     "x": 77.4,
+     "y": 144.3
+    },
+    {
+     "text": "Novaline Systems",
+     "x": 77.1,
+     "y": 164.5
+    },
+    {
+     "text": "Position",
+     "x": 29.1,
+     "y": 199.6
+    },
+    {
+     "text": "Limit price",
+     "x": 209.2,
+     "y": 200.7
+    },
+    {
+     "text": "4% · $4,097",
+     "x": null,
+     "y": 216.5
+    },
+    {
+     "text": "$414.00",
+     "x": 209.2,
+     "y": 216.4
+    },
+    {
+     "text": "Stop-loss",
+     "x": 29.3,
+     "y": 248.5
+    },
+    {
+     "text": "Broker",
+     "x": 209.9,
+     "y": 247.4
+    },
+    {
+     "text": "$379.60 · −8%",
+     "x": null,
+     "y": 264.6
+    },
+    {
+     "text": "Alpaca paper",
+     "x": 209.4,
+     "y": 265.1
+    },
+    {
+     "text": "Why this trade",
+     "x": 14.2,
+     "y": 314.9
+    },
+    {
+     "text": "Revenue up 31%, guidance raised",
+     "x": 63.9,
+     "y": 346.6
+    },
+    {
+     "text": "62% bullish on X",
+     "x": null,
+     "y": 380.5
+    },
+    {
+     "text": "12% above a rising 200-day average",
+     "x": 65.2,
+     "y": 412.7
+    },
+    {
+     "text": "Risk checks",
+     "x": null,
+     "y": 459.5
+    },
+    {
+     "text": "5 of 5 passed",
+     "x": 282.2,
+     "y": 460.1
+    },
+    {
+     "text": "Position limit",
+     "x": null,
+     "y": 499.6
+    },
+    {
+     "text": "4% of 10%",
+     "x": 299.1,
+     "y": 498.1
+    },
+    {
+     "text": "Stop-loss attached",
+     "x": 58.4,
+     "y": 531.5
+    },
+    {
+     "text": "New trades today",
+     "x": 59.0,
+     "y": 563.2
+    },
+    {
+     "text": "Daily loss",
+     "x": 59.5,
+     "y": 594.2
+    },
+    {
+     "text": "0.2% of 2%",
+     "x": 296.6,
+     "y": 592.9
+    },
+    {
+     "text": "Kill switch",
+     "x": 60.0,
+     "y": 624.6
+    },
+    {
+     "text": "Agents cannot override these checks.",
+     "x": 39.8,
+     "y": 662.0
+    },
+    {
+     "text": "Skip",
+     "x": 309.2,
+     "y": 711.8
+    },
+    {
+     "text": "Paper mode · No real money moves",
+     "x": null,
+     "y": 747.1
+    }
+   ]
+  },
+  "16-risk-review": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 19.8
+    },
+    {
+     "text": "Risk review",
+     "x": 15.4,
+     "y": 58.0
+    },
+    {
+     "text": "Sample data",
+     "x": 307.5,
+     "y": 62.2
+    },
+    {
+     "text": "Buy ORBT",
+     "x": 70.4,
+     "y": 104.8
+    },
+    {
+     "text": "21 Dec · Orbit · Crypto",
+     "x": null,
+     "y": 123.2
+    },
+    {
+     "text": "Position too large",
+     "x": 15.4,
+     "y": 167.3
+    },
+    {
+     "text": "Proposed weight",
+     "x": 15.2,
+     "y": 230.7
+    },
+    {
+     "text": "Position limit",
+     "x": 205.2,
+     "y": 229.0
+    },
+    {
+     "text": "This purchase would exceed the limit by 2 percentage points.",
+     "x": 14.6,
+     "y": 281.8
+    },
+    {
+     "text": "Risk checks",
+     "x": 14.8,
+     "y": 316.8
+    },
+    {
+     "text": "4 of 5 passed",
+     "x": 279.8,
+     "y": 319.1
+    },
+    {
+     "text": "Failed",
+     "x": 328.8,
+     "y": 353.2
+    },
+    {
+     "text": "Stop-loss attached",
+     "x": 58.0,
+     "y": 383.7
+    },
+    {
+     "text": "New trades",
+     "x": 58.7,
+     "y": 409.3
+    },
+    {
+     "text": "1 of 3",
+     "x": 330.9,
+     "y": 409.8
+    },
+    {
+     "text": "Daily loss",
+     "x": 59.1,
+     "y": 438.0
+    },
+    {
+     "text": "0.4% of 2%",
+     "x": 296.0,
+     "y": 436.6
+    },
+    {
+     "text": "Kill switch",
+     "x": 59.3,
+     "y": 464.4
+    },
+    {
+     "text": "Agents cannot override the limit.",
+     "x": null,
+     "y": 501.4
+    },
+    {
+     "text": "No order was sent.",
+     "x": 15.7,
+     "y": 530.4
+    },
+    {
+     "text": "View risk limits",
+     "x": 29.0,
+     "y": 578.6
+    }
+   ]
+  },
+  "17-review-order": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 22.3
+    },
+    {
+     "text": "Review order",
+     "x": 17.1,
+     "y": 60.4
+    },
+    {
+     "text": "Sample data",
+     "x": 306.3,
+     "y": 63.5
+    },
+    {
+     "text": "Buy NOVA",
+     "x": 72.4,
+     "y": 106.4
+    },
+    {
+     "text": "Market closed",
+     "x": null,
+     "y": 112.9
+    },
+    {
+     "text": "Novaline Systems",
+     "x": 72.4,
+     "y": 124.7
+    },
+    {
+     "text": "Maximum cost",
+     "x": 26.9,
+     "y": 155.2
+    },
+    {
+     "text": "$4,096.53",
+     "x": 26.1,
+     "y": 180.2
+    },
+    {
+     "text": "9.895 shares × $414.00",
+     "x": null,
+     "y": 205.9
+    },
+    {
+     "text": "Available cash",
+     "x": 26.3,
+     "y": 236.3
+    },
+    {
+     "text": "$84,442.20",
+     "x": 26.9,
+     "y": 255.7
+    },
+    {
+     "text": "$80,345.67",
+     "x": 218.6,
+     "y": 255.6
+    },
+    {
+     "text": "Order details",
+     "x": 16.7,
+     "y": 300.1
+    },
+    {
+     "text": "Order type",
+     "x": 26.3,
+     "y": 335.9
+    },
+    {
+     "text": "Limit buy",
+     "x": 305.0,
+     "y": 335.4
+    },
+    {
+     "text": "$414.00",
+     "x": 312.8,
+     "y": 359.1
+    },
+    {
+     "text": "Limit price",
+     "x": 26.3,
+     "y": 363.9
+    },
+    {
+     "text": "Stop-loss",
+     "x": 25.7,
+     "y": 391.5
+    },
+    {
+     "text": "$379.60",
+     "x": 312.8,
+     "y": 390.5
+    },
+    {
+     "text": "Time in force",
+     "x": 26.1,
+     "y": 417.9
+    },
+    {
+     "text": "Account",
+     "x": 26.3,
+     "y": 446.8
+    },
+    {
+     "text": "Alpaca paper",
+     "x": 276.0,
+     "y": 447.6
+    },
+    {
+     "text": "5 of 5 risk checks passed",
+     "x": null,
+     "y": 487.5
+    },
+    {
+     "text": "Queues for the next US session. A fill is not guaranteed.",
+     "x": null,
+     "y": 515.4
+    },
+    {
+     "text": "No real money moves.",
+     "x": 133.6,
+     "y": 601.2
+    }
+   ]
+  },
+  "18-order-status": {
+   "frame": [
+    390,
+    845
+   ],
+   "anchors": [
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 25.6
+    },
+    {
+     "text": "Order status",
+     "x": 17.6,
+     "y": 70.0
+    },
+    {
+     "text": "Sample data",
+     "x": 303.3,
+     "y": 69.5
+    },
+    {
+     "text": "Buy NOVA",
+     "x": 77.4,
+     "y": 125.8
+    },
+    {
+     "text": "Limit order · Alpaca paper",
+     "x": null,
+     "y": 146.3
+    },
+    {
+     "text": "Filled shares",
+     "x": 29.1,
+     "y": 183.4
+    },
+    {
+     "text": "Limit price",
+     "x": 212.4,
+     "y": 184.3
+    },
+    {
+     "text": "0 of 9.895",
+     "x": 28.8,
+     "y": 201.9
+    },
+    {
+     "text": "$414.00",
+     "x": 211.9,
+     "y": 202.5
+    },
+    {
+     "text": "$4,096.53",
+     "x": 280.4,
+     "y": 273.5
+    },
+    {
+     "text": "Cash reserved",
+     "x": 28.6,
+     "y": 272.2
+    },
+    {
+     "text": "Order timeline",
+     "x": 15.8,
+     "y": 330.4
+    },
+    {
+     "text": "UK time",
+     "x": 327.3,
+     "y": 332.2
+    },
+    {
+     "text": "Risk checks passed",
+     "x": 63.6,
+     "y": 372.5
+    },
+    {
+     "text": "21:42",
+     "x": 334.2,
+     "y": 370.9
+    },
+    {
+     "text": "Approved by you",
+     "x": 63.4,
+     "y": 419.1
+    },
+    {
+     "text": "21:46",
+     "x": 334.4,
+     "y": 418.3
+    },
+    {
+     "text": "Waiting for market open",
+     "x": 63.9,
+     "y": 464.5
+    },
+    {
+     "text": "Next US session · 14:30 UK",
+     "x": null,
+     "y": 482.9
+    },
+    {
+     "text": "Awaiting fill",
+     "x": 64.3,
+     "y": 526.2
+    },
+    {
+     "text": "The order can only fill at $414.00 or lower.",
+     "x": 15.8,
+     "y": 572.5
+    },
+    {
+     "text": "Order history",
+     "x": null,
+     "y": 625.2
+    }
+   ]
+  },
+  "19-order-history": {
+   "frame": [
+    390,
+    703
+   ],
+   "anchors": [
+    {
+     "text": "Portfolio",
+     "x": null,
+     "y": 20.6
+    },
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 21.8
+    },
+    {
+     "text": "Order history",
+     "x": 15.9,
+     "y": 66.5
+    },
+    {
+     "text": "Sample data",
+     "x": 306.7,
+     "y": 61.9
+    },
+    {
+     "text": "Search by ticker",
+     "x": null,
+     "y": 111.5
+    },
+    {
+     "text": "Filled",
+     "x": 223.8,
+     "y": 155.5
+    },
+    {
+     "text": "Cancelled",
+     "x": 306.5,
+     "y": 155.6
+    },
+    {
+     "text": "28 Dec",
+     "x": 19.0,
+     "y": 200.7
+    },
+    {
+     "text": "Buy NOVA",
+     "x": 67.6,
+     "y": 232.9
+    },
+    {
+     "text": "$4,096.53",
+     "x": 272.5,
+     "y": 231.8
+    },
+    {
+     "text": "9.895 shares · Limit",
+     "x": null,
+     "y": 248.7
+    },
+    {
+     "text": "Queued",
+     "x": 294.8,
+     "y": 250.2
+    },
+    {
+     "text": "23 Dec",
+     "x": 19.0,
+     "y": 294.4
+    },
+    {
+     "text": "Sell KITE",
+     "x": 67.2,
+     "y": 324.6
+    },
+    {
+     "text": "$2,510.00",
+     "x": 272.5,
+     "y": 325.1
+    },
+    {
+     "text": "100 shares · Market",
+     "x": null,
+     "y": 342.2
+    },
+    {
+     "text": "Buy HELX",
+     "x": 67.6,
+     "y": 376.4
+    },
+    {
+     "text": "10 shares · Limit",
+     "x": null,
+     "y": 392.0
+    },
+    {
+     "text": "18 Dec",
+     "x": 19.6,
+     "y": 437.4
+    },
+    {
+     "text": "Buy MERI",
+     "x": 68.1,
+     "y": 469.6
+    },
+    {
+     "text": "$7,400.00",
+     "x": 272.2,
+     "y": 468.3
+    },
+    {
+     "text": "40 shares · Limit",
+     "x": null,
+     "y": 485.3
+    },
+    {
+     "text": "Buy ORBT",
+     "x": 68.1,
+     "y": 514.4
+    },
+    {
+     "text": "$5,400.00",
+     "x": 272.2,
+     "y": 517.4
+    },
+    {
+     "text": "100 units · Market",
+     "x": null,
+     "y": 534.6
+    },
+    {
+     "text": "Export activity",
+     "x": 55.7,
+     "y": 588.6
+    }
+   ]
+  },
+  "20-scorecard": {
+   "frame": [
+    390,
+    845
+   ],
+   "anchors": [
+    {
+     "text": "Pentad",
+     "x": 59.0,
+     "y": 26.0
+    },
+    {
+     "text": "Paper mode",
+     "x": null,
+     "y": 26.0
+    },
+    {
+     "text": "Paper run · Week 6",
+     "x": null,
+     "y": 96.5
+    },
+    {
+     "text": "Sample data",
+     "x": 304.4,
+     "y": 97.3
+    },
+    {
+     "text": "30 days",
+     "x": 50.1,
+     "y": 139.8
+    },
+    {
+     "text": "90 days",
+     "x": 171.0,
+     "y": 139.8
+    },
+    {
+     "text": "Pentad +2.42%",
+     "x": null,
+     "y": 177.2
+    },
+    {
+     "text": "Buy & hold +1.10%",
+     "x": null,
+     "y": 178.3
+    },
+    {
+     "text": "Ahead of buy & hold",
+     "x": 32.0,
+     "y": 341.5
+    },
+    {
+     "text": "24 of 42 calls correct",
+     "x": 213.8,
+     "y": 340.2
+    },
+    {
+     "text": "−4.1%",
+     "x": 32.7,
+     "y": 380.8
+    },
+    {
+     "text": "6 weeks",
+     "x": 213.3,
+     "y": 380.6
+    },
+    {
+     "text": "Max drawdown",
+     "x": 33.0,
+     "y": 402.2
+    },
+    {
+     "text": "8–12 week paper trial",
+     "x": null,
+     "y": 403.5
+    },
+    {
+     "text": "Check accuracy",
+     "x": 15.1,
+     "y": 454.8
+    },
+    {
+     "text": "Fundamentals",
+     "x": null,
+     "y": 489.2
+    },
+    {
+     "text": "Recent calls",
+     "x": 15.8,
+     "y": 598.4
+    },
+    {
+     "text": "Open",
+     "x": 343.8,
+     "y": 635.9
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,59 @@
+# API
+
+The Worker's HTTP API, used only by the app. JSON in and out. Every route is behind Cloudflare Access and the Worker
+checks the Access token again. Shapes are Zod schemas in `packages/shared/schemas`; the app and the Worker import the
+same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked example of every read.
+
+## 1. Rules
+
+- **API-001** · P0 · Every request must carry a valid Cloudflare Access token for the Owner's email; anything else gets 401 before any work is done.
+- **API-002** · P0 · Reads are GET and never change state; every change is a POST with an `Idempotency-Key` header, and repeating a key returns the first result.
+- **API-003** · P0 · Responses carry `as_of` and `mode` (paper or live); errors are `{ "error": { "code", "message" } }` with a message fit to show the Owner.
+- **API-004** · P0 · Every response is validated against its schema in tests; an API contract test fails if a schema changes without the app's types changing.
+- **API-005** · P5 · Changing routes are rate limited (10 a minute) and logged to `owner_actions`.
+- **API-006** · P6 · With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup.
+
+## 2. Reads
+
+| Route | Screen | Returns |
+| --- | --- | --- |
+| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success |
+| `GET /api/today` | 01 | portfolio value and returns, equity series, last run summary, waiting proposals summary, pinned names with signals, price, change, call |
+| `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
+| `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
+| `GET /api/positions/:symbol?range=` | 04 | position, series, details, manager view |
+| `GET /api/discover?q=&group=&period=` | 05 | sectors, movers, search results, pin state, slots in use |
+| `GET /api/watchlist` | 06 | slots, pinned names |
+| `GET /api/news?tab=` | 07 | feature item, latest items, saved state |
+| `GET /api/calendar?week=` | 08 | week strip, events by day, reminders |
+| `GET /api/assets/:symbol` | 09 | price, series with average, three verdicts, agreement, waiting proposal |
+| `GET /api/assets/:symbol/bars?range=` | 10 | candles, average, volume, trend check |
+| `GET /api/alerts?symbol=` | 11 | alerts for a name |
+| `GET /api/notifications?filter=` | 12 | today and earlier, unread |
+| `GET /api/agents` | 13 | agents, broker state, limits, device state, switch state |
+| `GET /api/runs/latest`, `GET /api/runs/:id` | 14 | run state, counts, timeline, result, next run |
+| `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks |
+| `GET /api/proposals/:id` | 16, 17 | one proposal with its latest risk review and order preview |
+| `GET /api/orders/:id` | 18 | order, timeline |
+| `GET /api/orders?filter=&q=` | 19 | orders by day |
+| `GET /api/orders/export.csv` | 19 | activity as CSV |
+| `GET /api/scorecard?range=` | 20 | series, stats, accuracy, recent calls |
+
+## 3. Changes
+
+| Route | Does | Gate |
+| --- | --- | --- |
+| `POST /api/proposals/:id/approve` | runs the risk gate; returns the order preview | RSK-003 |
+| `POST /api/proposals/:id/confirm` | runs the gate again; sends the order once | RSK-003, BRK-010 |
+| `POST /api/proposals/:id/skip` | records the skip | none |
+| `POST /api/orders/:id/cancel` | asks the broker to cancel; returns the final state | BRK-022 |
+| `PUT /api/watchlist` | saves order and members | at most `WATCHLIST_SLOTS`, universe members only |
+| `POST /api/alerts`, `DELETE /api/alerts/:id` | creates or removes a price alert | none |
+| `POST /api/reminders`, `DELETE /api/reminders/:id` | sets or clears a reminder | none |
+| `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
+| `POST /api/notifications/read` | marks read | none |
+| `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |
+| `POST /api/switch` | turns the kill switch on or off | off needs the Owner's confirm (RSK-023) |
+
+- **API-010** · P5 · `approve`, `confirm` and `cancel` are covered by tests for: a repeated key, two taps at once, an expired proposal, a proposal blocked on re-check, the switch on, the broker down, and a time-out followed by a lookup.
+- **API-011** · P6 · No route returns a secret, a provider key, raw provider payloads or another account's data; a test scans every response in the contract suite for key-shaped strings.

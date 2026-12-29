@@ -1,0 +1,62 @@
+# CI for Pentad. GitHub-hosted runners only (ADR-001). The whole run must finish in under 5 minutes (OPS-042).
+# The `pack` job works on a fresh clone with no install. The `build` job's steps switch on by themselves once Phase 0 has
+# added dependencies (a pnpm lockfile). Phase 0 pins the action versions to full commit ids.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pack:
+    name: pack, rules, schema, copy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pack check
+        run: make pack-check
+      - name: Rules reproduce the mockup's numbers
+        run: make test-core
+      - name: Migrations apply and the journal is immutable
+        run: make schema-check
+      - name: Copy lint
+        run: make lint-copy
+      - name: Secrets scan
+        run: make lint-secrets
+      - name: Generated files are in step with their sources
+        run: |
+          node scripts/gen_completion.mjs --check
+          node design/reference/build.mjs
+          node scripts/gen_design_docs.mjs
+          git diff --exit-code -- design/tokens.css design/reference/screens design/reference/index.html design/navigation.md design/screens
+
+  build:
+    name: lint, types, Worker and app tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        if: hashFiles('pnpm-lock.yaml') != ''
+      - uses: actions/setup-node@v4
+        if: hashFiles('pnpm-lock.yaml') != ''
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: hashFiles('pnpm-lock.yaml') != ''
+      - run: make lint
+        if: hashFiles('pnpm-lock.yaml') != ''
+      - run: make test-worker
+        if: hashFiles('pnpm-lock.yaml') != ''
+      - run: make test-web
+        if: hashFiles('pnpm-lock.yaml') != ''

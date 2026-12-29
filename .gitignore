@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+coverage/
+.wrangler/
+.dev.vars
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+*.log
+.DS_Store
+*.tsbuildinfo
+# local scratch
+/tmp/
+/docs/reports/*.local.md

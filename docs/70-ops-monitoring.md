@@ -1,0 +1,40 @@
+# Ops and monitoring
+
+Pentad runs unattended. This page is how it notices trouble, tells the Owner, and recovers. What to do by hand is in
+`docs/80-runbook.md`.
+
+## 1. What is watched
+
+| Signal | Bad when | Tells the Owner by |
+| --- | --- | --- |
+| Daily run | not started by 21:25 UK, or not finished by 22:15 UK, or failed | push "Daily run incomplete" and a needs-you issue after two misses |
+| Run quality | degraded with more than 10% of names missing a price | push with what was missing |
+| Orders | an order open with no broker state for 5 minutes in market hours | safety push |
+| Stops | a position without a working stop for 10 minutes in market hours | safety push, kill switch on |
+| Reconciliation | an unexplained difference for two polls | safety push, kill switch on, needs-you issue |
+| Providers | a provider failing for two runs | line in the weekly report; needs-you issue after three |
+| Spend | AI cap reached; Cloudflare alert | line on the Daily run; needs-you issue if repeated |
+| Journal | manifest chain does not verify | safety push, kill switch on |
+| Backups | no export for 36 hours | needs-you issue |
+
+- **OPS-001** · P8 · A watchdog cron checks each row of the table every 5 minutes and acts as it says; the watchdog's own heartbeat is checked by a second scheduled trigger so a dead cron is noticed.
+- **OPS-002** · P8 · `/api/health` shows each signal's state; the Agents screen shows a single line when anything is not normal.
+- **OPS-003** · P8 · Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provider payload.
+- **OPS-004** · P8 · Errors are reported with their run id and step to Workers' own logs and analytics; no third-party error service is added without the Owner's word.
+- **OPS-005** · P8 · Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, and the weekly report's headline is posted as a Pulse note.
+
+## 2. Backups and recovery
+
+- **OPS-010** · P8 · D1 is exported to R2 daily; the Phase 8 gate restores the latest export into a scratch database and verifies row counts and the journal chain.
+- **OPS-011** · P8 · The recovery order is documented and drilled: turn the kill switch on, restore the database, reconcile with the broker (the broker is the truth for positions and cash), verify the journal, turn the switch off.
+- **OPS-012** · P8 · A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code still runs (add before use, remove after).
+
+## 3. Change control
+
+- **OPS-020** · P0 · Every change reaches production through a pull request with green CI; the deploy applies migrations first.
+- **OPS-021** · P9 · From the start of the paper trial, a change to rules, prompts, models or limits is labelled `trial-change`, needs the Owner's word and starts a new segment (`docs/55-evaluation-protocol.md`).
+- **OPS-022** · P8 · A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is in the runbook and produces a needs-you issue only when something needs the Owner.
+
+## 4. Drills (Phase 8 gate)
+
+- **OPS-030** · P8 · Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, run in preview, and their results are written to `docs/reports/drills.md`.

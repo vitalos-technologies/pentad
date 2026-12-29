@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+// Design check (ADR-010): are the words on each screen where the Owner's mockup has them?
+// Compares text positions at a 390 px wide viewport with design/mockups/measurements/anchors.json (measured from the
+// mockup images). Run against the design reference (default) or the app in demo mode:
+//   node scripts/design_check.mjs                         all screens, the reference
+//   node scripts/design_check.mjs 01 15                   two screens
+//   node scripts/design_check.mjs --base http://localhost:5173   the app (DATA_SOURCE=demo)
+// Needs the `playwright` package (Phase 0). Set PW_CHROME_PATH to use an installed Chrome.
+// Thresholds: GATE_DESIGN_TOLERANCE_PX (default 6), GATE_DESIGN_ANCHOR_PASS_MIN_PCT (default 95).
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const baseAt = args.indexOf('--base');
+const base = baseAt >= 0 ? args[baseAt + 1] : null;
+const only = args.filter((a, k) => /^\d\d$/.test(a) && k !== baseAt + 1);
+const TOL = Number(process.env.GATE_DESIGN_TOLERANCE_PX || 6);
+const MIN_PCT = Number(process.env.GATE_DESIGN_ANCHOR_PASS_MIN_PCT || 95);
+
+// Screen id -> the app's route in demo mode (docs/10-product-spec.md section 2).
+const ROUTES = { '01-today': '/', '02-menu': '/menu', '03-portfolio': '/portfolio', '04-position': '/portfolio/MERI', '05-discover': '/discover', '06-watchlist': '/watchlist', '07-market-news': '/news', '08-calendar': '/calendar', '09-asset': '/asset/NOVA', '10-advanced-chart': '/asset/NOVA/chart', '11-price-alert': '/asset/NOVA/alert', '12-notifications': '/notifications', '13-agents': '/agents', '14-daily-run': '/runs/latest', '15-proposals': '/proposals', '16-risk-review': '/proposals/prop_demo_orbt/risk', '17-review-order': '/proposals/prop_demo_nova/review', '18-order-status': '/orders/demo', '19-order-history': '/orders', '20-scorecard': '/scorecard' };
+
+let chromium;
+try { ({ chromium } = await import('playwright')); } catch { console.error('design check needs the `playwright` package: pnpm add -D playwright (Phase 0)'); process.exit(2); }
+const anchors = JSON.parse(fs.readFileSync(path.join(root, 'design/mockups/measurements/anchors.json'), 'utf8'));
+
+const COLLECT = () => {
+  const frame = document.querySelector('[data-screen]') || document.body;
+  const f = frame.getBoundingClientRect();
+  const norm = s => s.replace(/\s+/g, ' ').trim();
+  const out = [];
+  const w = document.createTreeWalker(frame, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) {
+    const t = norm(n.textContent);
+    if (t.length < 2) continue;
+    const r = document.createRange(); r.selectNodeContents(n);
+    const b = r.getBoundingClientRect();
+    if (b.width) out.push({ t, x: b.left - f.left, y: b.top - f.top + b.height / 2 });
+  }
+  for (const el of frame.querySelectorAll('*')) {
+    if (el.children.length === 0 || el.children.length > 4) continue;
+    const t = norm(el.innerText || '');
+    if (t.length < 2 || t.length > 80) continue;
+    const b = el.getBoundingClientRect();
+    if (b.width) out.push({ t, x: b.left - f.left, y: b.top - f.top + b.height / 2 });
+  }
+  return out;
+};
+
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROME_PATH || undefined, args: ['--no-sandbox', '--allow-file-access-from-files'] });
+let total = 0, passed = 0, worst = 0;
+const lines = [];
+for (const [id, spec] of Object.entries(anchors.screens)) {
+  if (only.length && !only.includes(id.slice(0, 2))) continue;
+  const page = await browser.newPage({ viewport: { width: 390, height: spec.frame[1] } });
+  const url = base ? base.replace(/\/$/, '') + ROUTES[id] : pathToFileURL(path.join(root, 'design/reference/screens', id + '.html')).href;
+  await page.goto(url);
+  await page.waitForTimeout(400);
+  const dom = await page.evaluate(COLLECT);
+  await page.close();
+  let ok = 0;
+  const misses = [];
+  for (const a of spec.anchors) {
+    const cands = dom.filter(d => d.t === a.text);
+    if (!cands.length) { misses.push(`missing "${a.text}"`); continue; }
+    const far = c => Math.hypot(a.x === null ? 0 : c.x - a.x, c.y - a.y);
+    const best = cands.reduce((p, c) => (far(c) < far(p) ? c : p));
+    const dy = best.y - a.y, dx = a.x === null ? 0 : best.x - a.x; // x is null where the mockup reading could not separate an icon from the words
+    worst = Math.max(worst, Math.abs(dy));
+    if (Math.abs(dy) <= TOL && Math.abs(dx) <= TOL * 2.5) ok++;
+    else misses.push(`"${a.text}" is off by ${dx.toFixed(0)}, ${dy.toFixed(0)} px`);
+  }
+  total += spec.anchors.length; passed += ok;
+  lines.push(`${ok === spec.anchors.length ? 'PASS' : 'near'}  ${id}  ${ok}/${spec.anchors.length}${misses.length ? '   ' + misses.slice(0, 4).join('; ') : ''}`);
+}
+await browser.close();
+for (const l of lines) console.log(l);
+const pct = total ? (100 * passed) / total : 0;
+console.log(`\n${passed} of ${total} text anchors within ${TOL} px (${pct.toFixed(1)}%); the gate needs ${MIN_PCT}%. Largest vertical miss: ${worst.toFixed(0)} px.`);
+process.exit(pct >= MIN_PCT ? 0 : 1);

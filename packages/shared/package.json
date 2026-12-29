@@ -1,0 +1,8 @@
+{
+  "name": "@pentad/shared",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Schemas shared by the Worker and the app, config defaults, and the demo fixture (the mockup's sample data).",
+  "exports": { "./fixtures/demo.json": "./fixtures/demo.json" }
+}

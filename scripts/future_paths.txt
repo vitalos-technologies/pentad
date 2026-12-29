@@ -1,0 +1,23 @@
+# Paths the specs mention that do not exist yet: the build creates them in the phase named.
+# scripts/pack_check.mjs accepts a reference to a missing path only if it is listed here, and fails if a listed path
+# already exists (so this list cannot go stale). One path per line.
+
+# Phase 0
+apps/web/src
+packages/shared/schemas
+docs/reports/progress-archive.md
+packages/core/format
+
+# Phase 1 to 4
+packages/core/indicators
+packages/core/candidates
+packages/core/sizing
+packages/core/risk
+packages/core/grading
+packages/core/decimal
+services/worker/src/agents/prompts/
+docs/reports/provider-terms.md
+
+# Phase 5 and later
+docs/reports/broker-probe.md
+docs/reports/drills.md

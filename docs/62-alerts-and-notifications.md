@@ -1,0 +1,33 @@
+# Alerts and notifications
+
+What reaches the Owner's phone and when. Two rules from the mockup: a price alert "only sends a notification. It won't
+place an order", and approving a trade is always a deliberate tap inside the app.
+
+## 1. Kinds
+
+| Kind | Category | Title, body (mockup wording) | Opens |
+| --- | --- | --- | --- |
+| Proposal ready | Trades | "Proposal ready", "Buy NOVA · 4% of portfolio" | Proposals |
+| Proposal blocked | Trades | "ORBT proposal blocked", "Position limit exceeded" | Risk review |
+| Order filled | Trades | "KITE order filled", "100 shares sold at $25.10" | Order status |
+| Order ended | Trades | "NOVA order not filled", "The limit was not reached today" | Order status |
+| Research complete | Research | "Research complete", "All 150 assets reviewed" | Daily run |
+| Run problem | Research | "Daily run incomplete", what was missing | Daily run |
+| Price alert | Alerts | "NOVA crossed $410", "Price alert triggered" | Asset detail |
+| Reminder | Alerts | "Meridian Cloud: Q4 earnings", "Today, 21:15 UK" | Calendar |
+| Safety | Trades | "Trading stopped", the cause | Agents |
+
+## 2. Requirements
+
+- **ALR-001** · P7 · Every notification is first a row in `notifications` with a `dedupe_key`; the same event can never create two.
+- **ALR-002** · P7 · Push uses the Web Push standard with VAPID keys held as Worker secrets; the app asks for permission only after the Owner turns on "Proposal alerts" or creates an alert, never on first load.
+- **ALR-003** · P7 · A push shows the title and body above and nothing else: no balances, no quantities beyond the body text, no account numbers.
+- **ALR-004** · P7 · A push never carries an action that trades; tapping it opens the screen in the table, where approval still takes two taps.
+- **ALR-005** · P7 · A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes always for coins; "Once" fires once and ends, "Daily" at most once a London day, "Always" at most once an hour.
+- **ALR-006** · P7 · An alert fires when the price crosses the target in its direction since the last check, not merely when it sits beyond it at creation.
+- **ALR-007** · P7 · Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date.
+- **ALR-008** · P7 · A subscription that the push service reports as gone is removed; if no subscription is left, the Agents screen shows alerts as off.
+- **ALR-009** · P7 · Safety notifications (kill switch on, reconciliation difference, position without a stop) are sent even when "Proposal alerts" is off, and repeat every 30 minutes until the Owner opens the app.
+- **ALR-010** · P7 · The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears the unread count everywhere it shows.
+- **ALR-012** · P7 · When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, not to Today.
+- **ALR-011** · P7 · On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed" or how to install.

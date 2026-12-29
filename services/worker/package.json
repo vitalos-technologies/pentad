@@ -1,0 +1,14 @@
+{
+  "name": "@pentad/worker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The Cloudflare Worker: API, crons, the daily-run Workflow. Phase 0 adds dependencies (wrangler, hono, zod, vitest and the Workers test pool) with pinned versions.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy:preview": "wrangler deploy --env preview",
+    "deploy:production": "wrangler deploy --env production",
+    "test": "node ../../scripts/not_built.mjs test-worker 0",
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

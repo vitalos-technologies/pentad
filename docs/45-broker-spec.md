@@ -1,0 +1,68 @@
+# Broker spec
+
+How Pentad connects to Alpaca, what it sends, and how it knows what happened. The broker is an adapter: the engine
+talks to an interface, and Alpaca is one implementation, a deterministic fake is another.
+
+## 1. Connection
+
+The Owner signs up with Alpaca and creates paper API keys. They are stored as Worker secrets (`ALPACA_KEY_ID`,
+`ALPACA_SECRET_KEY`). The Worker calls Alpaca's trading API over HTTPS with those keys; the phone never sees them.
+Paper and live are different hosts and different keys; the adapter picks the host from `TRADING_MODE` and refuses to
+start if the keys do not belong to that host's kind of account.
+
+- **BRK-001** · P5 · The `Broker` interface has: account, positions, clock, asset, place order, get order, list open orders, cancel order, list activities; the engine uses nothing else.
+- **BRK-002** · P5 · A `FakeBroker` implements the same interface with deterministic fills from recorded prices; every engine and API test runs against it.
+- **BRK-003** · P5 · At start-up and on `/api/health` the adapter confirms the account is the kind `TRADING_MODE` says (paper or live) and reports its status without revealing keys.
+- **BRK-004** · P5 · The Agents screen's "Connected" comes from a real account call no older than 5 minutes; on failure it reads "Not connected" with the reason.
+
+## 2. Orders Pentad sends
+
+| Case | Type | Time in force | Notes |
+| --- | --- | --- | --- |
+| Buy shares | limit | Day | fractional quantity to 0.001; queues for the next session if the market is closed |
+| Sell shares | market | Day | whole position; sent only in market hours, otherwise queued for the open |
+| Buy coins | market | gtc | quantity on the asset's increment |
+| Sell coins | market | gtc | whole position |
+| Stop on shares | stop (sell) | Day, re-placed before each session | quantity = filled quantity |
+| Stop on coins | stop-limit (sell) | gtc | limit 1% below the stop |
+
+- **BRK-010** · P5 · Every order carries a `client_order_id` derived from the proposal id and the attempt kind; sending the same proposal twice returns the first order and never creates a second.
+- **BRK-011** · P5 · An order is sent only by the confirm action after the second gate pass (`docs/33-risk-gate.md`); no other code path can place a buy.
+- **BRK-012** · P5 · If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else; only a confirmed "not found" lets the Owner try again.
+- **BRK-013** · P5 · A Day limit buy that is not filled by the close ends as expired; the proposal is closed as "not filled" and graded as a call.
+- **BRK-014** · P5 · Pentad never sends short sales, margin orders, options, or extended-hours orders.
+
+## 3. Order life cycle
+
+```
+approved -> confirmed -> submitted -> accepted -> queued (market closed) -> partially filled -> filled
+                              \-> rejected          \-> cancelled (by the Owner or the kill switch)   \-> expired
+```
+
+Shown to the Owner as: Queued (amber), Filled (mint), Cancelled (grey). The "Pending" filter covers submitted,
+accepted, queued and partially filled.
+
+- **BRK-020** · P5 · Order state is learned by polling: every minute while any Pentad order is open (and never when none is), the Worker lists open orders and recent activities and writes each change as an `order_events` row.
+- **BRK-021** · P5 · A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`), an equity snapshot and a notification.
+- **BRK-022** · P5 · Cancel asks the broker, then confirms the final state by reading the order; the screen shows "Cancelled" only after the broker says so, and "Too late: already filled" when that is what happened.
+- **BRK-023** · P5 · The Order status timeline is built from journal events: risk checks passed, approved by you, waiting for market open (with the next session's UK time), awaiting fill, filled or ended.
+
+## 4. Reconciliation
+
+- **BRK-030** · P5 · After every action and every 15 minutes in market hours, positions, cash and open orders at the broker are compared with the journal; cash and quantities must match to the cent and the quantity step.
+- **BRK-031** · P5 · A difference that the journal cannot explain within two polls raises an alert, turns on the kill switch and opens a needs-you issue with both sides of the difference.
+- **BRK-032** · P5 · Something done in Alpaca's own app (a manual trade, a deposit) is recorded as an external event, shown in Order history marked "Outside Pentad", and does not trip the switch when the broker's activity log explains it.
+- **BRK-033** · P5 · Dividends, splits and fees from the activity log are journalled and included in equity.
+
+## 5. Paper and live
+
+- **BRK-040** · P5 · In paper mode the account label is "Alpaca paper" everywhere an account is named.
+- **BRK-041** · P10 · Live mode needs live keys created by the Owner, `LIVE_UNLOCK`, and the two live caps; the adapter refuses live when any is missing.
+
+## 6. To confirm against the paper account in Phase 5
+
+Listed in `docs/40-data-spec.md` section 9: queuing of Day orders sent after the close; stop orders on fractional
+quantities; minimum order value; how the paper engine fills limit orders; rate limits on the trading API.
+
+- **BRK-051** · P10 · The live-readiness report covers, from Alpaca's rules at that time, what applies to the Owner's live account type and size: day-trade limits (a buy stopped out the same day is a day trade), settlement of sale proceeds, fees, and whether Alpaca opens a live account for a UK resident.
+- **BRK-050** · P5 · A Phase 5 probe script exercises each case in the table in section 2 against the paper account, records what Alpaca did in `docs/reports/broker-probe.md`, and the spec is corrected where Alpaca differs.

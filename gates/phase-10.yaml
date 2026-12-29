@@ -1,0 +1,13 @@
+# Phase 10: Live gate. Ends at an Owner stop. The build agent prepares the switch to live and cannot trigger it (ADR-006).
+{
+  "phase": 10,
+  "name": "Live gate",
+  "thresholds": { "conditions_required": 8 },
+  "owner_stop": "open 'Needs you: live readiness report'; live starts only by the Owner's own actions",
+  "checks": [
+    { "name": "all eight go-live conditions met in one segment", "run": "pnpm run gate:go-live-conditions" },
+    { "name": "the live switch is prepared, reviewed and still off", "run": "pnpm run gate:live-still-off" },
+    { "name": "live caps are required by the adapter", "run": "pnpm run gate:live-caps" },
+    { "name": "the live-readiness report is written", "evidence": "phase-10-report" }
+  ]
+}

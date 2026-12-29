@@ -1,0 +1,139 @@
+# Engine spec
+
+The rules the daily run follows. Everything here is code in `packages/core` (pure rules) and `services/worker`
+(fetching, storing, calling the model, placing orders). Numbers the code reads live in `config/trading.json`; this page
+says what they mean. Requirement lines: `id · phase · text`.
+
+## 1. Universe: "all the major names"
+
+The Owner's decision (29 Dec 2026): cover all the major stocks and coins, and global companies too.
+
+| Group | Default size | Rule |
+| --- | --- | --- |
+| US companies | 100 | US-incorporated common stocks on NYSE or Nasdaq, largest by market value |
+| Global companies | 30 | non-US companies whose shares or ADRs are listed on NYSE or Nasdaq, largest by market value |
+| Coins | 20 | coins Alpaca trades against USD, largest by market value, stablecoins and wrapped coins excluded |
+
+- **ENG-001** · P1 · The universe is built by code from Alpaca's asset list (active, tradable; fractionable for stocks), ranked by market value from Finnhub (stocks) and CoinGecko (coins), using `config/universe.seed.json` only as the candidate pool to rank, never as the answer.
+- **ENG-002** · P1 · Funds, ETFs, preferred shares, warrants, units and second share classes of a company already included (the more liquid class is kept) are excluded.
+- **ENG-003** · P1 · Over-the-counter symbols are excluded unless `UNIVERSE_ALLOW_OTC` is true, and it may only be set true after a Phase 1 test proves daily prices arrive for them.
+- **ENG-004** · P1 · The universe is versioned: each member has `valid_from` and `valid_to`; a rebuild closes and opens rows and never edits one; any past run can be replayed with the universe as it was.
+- **ENG-005** · P1 · The universe is rebuilt on the first Saturday of each month and on demand; a name that leaves while it is held stays researched until the position is closed.
+- **ENG-006** · P1 · Group sizes come from `UNIVERSE_US`, `UNIVERSE_GLOBAL` and `UNIVERSE_CRYPTO`; a rebuild that would change more than 20% of members stops and opens a needs-you issue instead.
+- **ENG-007** · P1 · Each member carries its sector (from Finnhub's profile) so Discover can group names; coins use the sector "Crypto".
+
+## 2. The pinned watchlist ("Your five")
+
+- **ENG-010** · P2 · The watchlist is an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members; it controls what Today shows first and nothing about what is researched.
+- **ENG-011** · P2 · A swap or reorder is saved at once and applies from the next run; removing a pin never closes a position; a pinned name that leaves the universe stays pinned and researched until the Owner unpins it.
+- **ENG-013** · P2 · Discover's data is computed by code after each run: search over names and tickers, the group filter, each sector's equal-weight trend, and market movers for a day, a week and a month.
+- **ENG-012** · P2 · On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001).
+
+## 3. Prices and the Technicals check (code)
+
+Inputs: daily bars, adjusted for splits and dividends. Stocks use US trading days; coins use UTC days.
+
+- `avg200` = the mean of the last 200 daily closes.
+- `above_pct` = (last close / avg200 - 1) x 100.
+- `rising_weeks` = how many weeks in a row, counting back from today, `avg200` ended the week higher than the week
+  before (a week is 5 trading days for stocks, 7 days for coins).
+
+| Signal | Rule | Label |
+| --- | --- | --- |
+| `+` | last close above `avg200` and `rising_weeks` >= 4 | Pass |
+| `-` | last close below `avg200` and `avg200` lower than 4 weeks ago | Fail |
+| `=` | anything else | Mixed |
+| none | fewer than 200 closes | Not enough history |
+
+- **ENG-020** · P2 · Technicals is computed for every universe member in every run by `packages/core/indicators`, with the three numbers stored beside the signal.
+- **ENG-021** · P2 · The sentence shown to the Owner is built by code from the numbers ("12% above the 200-day average, which has risen for 9 weeks."); no model writes it.
+- **ENG-022** · P2 · A name with no signal is never eligible for a Buy and shows "Not enough history".
+- **ENG-024** · P2 · Coins use completed UTC days for the 200-day average and its trend; the day change shown for a coin is the last 24 hours.
+- **ENG-023** · P2 · A price bar is used only when its session date is the run's session; a stale bar marks the name `stale` and it is not eligible for a new Buy that day.
+
+## 4. Fundamentals and Sentiment (AI, from fact sheets)
+
+The agents' contracts, prompts, validators and safety rules are in `docs/31-agents.md`. The engine's part:
+
+- **ENG-030** · P3 · For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_of`, gives every item an id, and stores the sheet and its hash.
+- **ENG-031** · P3 · Fundamentals returns a score from 0 to 10; code maps 7 to 10 to `+` ("Positive"), 4 to 6 to `=` ("Neutral"), 0 to 3 to `-` ("Negative") and shows "Positive · 7/10".
+- **ENG-032** · P3 · Sentiment labels each news item bullish, bearish or neutral; code computes bullish share = bullish / (bullish + bearish); 60% or more is `+`, 40% or less is `-`, between is `=`; with fewer than 4 labelled items the signal is `=` and reads "Not enough news".
+- **ENG-033** · P3 · When a name's fact sheet hash equals the last run's, the last verdict is reused, stored as `reused`, and no model call is made (carry-forward).
+- **ENG-034** · P3 · Research order is open positions, then pinned names, then the rest by market value; if the AI budget runs out, the names not reached carry forward and the run reports "N of M researched".
+- **ENG-035** · P3 · A verdict that fails validation is dropped and recorded with the reason; the name shows "No verdict" for that check, counts as `=`, and is not eligible for a new Buy.
+
+## 5. From signals to candidates
+
+- `agree` = how many of the three signals are `+` ("3 of 3 agree").
+- A name is **eligible to buy** when: at least two signals are `+`; none is `-`; it has a Technicals signal; its price
+  is fresh; it is tradable; it is not already held; no order for it is open.
+- Candidate score (higher first; ties by symbol): `100 x (pluses - minuses) + 3 x fundamentals score + (bullish share
+  - 50) / 5 + min(above_pct, 25) / 5`.
+
+- **ENG-040** · P4 · Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and covered by table-driven tests.
+- **ENG-041** · P4 · The manager's shortlist is every open position, every pinned name and the top `MANAGER_SHORTLIST` (default 12) eligible candidates; the manager never sees the other names.
+- **ENG-042** · P4 · Chase guard (the Owner: "it can be a fomo"): a name whose close has risen more than `CHASE_GUARD_PCT` (15% for shares, 25% for coins) over the last 5 sessions is not eligible to buy that day and shows "Rose too fast: waiting"; the replay reports how often the guard fired and what followed.
+- **ENG-043** · P4 · Sentiment alone can never make a name eligible: the two-pluses rule is tested for every combination of the three signals, and no combination with a single `+` is eligible.
+
+## 6. The Portfolio manager (AI) and what code does with its answer
+
+- **ENG-050** · P4 · The manager returns one decision per shortlist name: buy, hold or sell, a size for buys, and a reason that cites the checks it relied on.
+- **ENG-051** · P4 · Code enforces: a buy only for an eligible name; a sell only for a held name; one decision per name; a missing decision for a held name becomes Hold and is flagged; a size outside 2% to 5% is clamped.
+- **ENG-052** · P4 · At most `MAX_NEW_TRADES_PER_DAY` buys go forward, in the manager's order; the rest are stored as calls with the note "over the daily limit".
+- **ENG-053** · P4 · Every decision is stored as a call (Buy, Hold or Sell) whether or not it becomes a proposal; calls on names that are not held are views only and never orders.
+- **ENG-054** · P4 · A sell closes the whole position; version one never trims, adds to, or shorts a position.
+
+## 7. Sizing and prices (integers; `packages/core/sizing`)
+
+For a buy of `weight_pct` (default 4) of a portfolio worth `V`, with last close `P`:
+
+| Quantity | Rule | Mockup example |
+| --- | --- | --- |
+| notional | `weight_pct` x `V`, rounded down to the cent | 4% x $102,420.00 = $4,096.80 (shown as "$4,097") |
+| limit price | `P` x (1 + `LIMIT_BUFFER_BPS` / 10,000), rounded to the price step | $412.60 x 1.0035 = $414.04, step $0.10, so $414.00 |
+| quantity | notional / limit, rounded down to the quantity step | 9.895 shares |
+| maximum cost | quantity x limit | $4,096.53 |
+| stop-loss (proposal) | `P` x (1 - `STOP_LOSS_PCT` / 100), rounded to the price step | $412.60 x 0.92 = $379.59, so $379.60 |
+| stop-loss (after the fill) | average fill price x (1 - `STOP_LOSS_PCT` / 100), rounded | $185.00 x 0.92 = $170.20 |
+
+Price step: $0.10 at $100 or more, $0.01 below (A-007; chosen because it reproduces the mockup's figures and every
+value is a valid price). Quantity step: 0.001 shares; for coins, the asset's own minimum increment from Alpaca.
+
+- **ENG-060** · P4 · Sizing uses integer arithmetic (cents, basis points, micro-units) and a test reproduces every figure in the table above from the mockup's inputs.
+- **ENG-061** · P4 · Sells and coin orders are market orders; share buys are limit orders with time in force Day (`docs/45-broker-spec.md`).
+
+## 8. Run life cycle
+
+States: `scheduled`, `running`, `complete`, `degraded` (finished with something missing, listed), `failed` (nothing
+published). The Daily run screen shows the state, the five agent steps with their finish times, and the result.
+
+- **ENG-070** · P1 · Each step writes a `job_runs` row with start, end, counts, cost and any drop; the Daily run timeline is read from those rows.
+- **ENG-071** · P4 · A run publishes its calls and proposals in one final step; a run that fails before that publishes nothing and the previous run's proposals are not touched.
+- **ENG-072** · P4 · Waiting proposals from the previous run expire when a new run publishes; an expired proposal can no longer be approved and is graded like any call.
+- **ENG-073** · P4 · A run that publishes while the kill switch is on stores calls but creates no proposals, and says so.
+
+## 9. Replay (walk-forward, code-only)
+
+- **ENG-080** · P2 · `replay` runs the code-only rules (Technicals, sizing, risk gate, stops, a fill model) day by day over stored history, reading only data dated before each simulated day, and writes a report to R2, never to this public repository (ADR-013).
+- **ENG-081** · P2 · A test plants a future-dated row and proves the replay does not read it.
+- **ENG-082** · P4 · The Phase 4 replay report states plainly that the AI agents are not replayed on history (a model may already know what happened next), so their worth is measured only on fresh paper days (`docs/55-evaluation-protocol.md`).
+
+## 10. Settings the engine reads (`config/trading.json`; changing a risk value needs the Owner)
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `UNIVERSE_US`, `UNIVERSE_GLOBAL`, `UNIVERSE_CRYPTO` | 100, 30, 20 | universe sizes |
+| `UNIVERSE_ALLOW_OTC` | false | over-the-counter symbols |
+| `WATCHLIST_SLOTS` | 5 | pinned names |
+| `RUN_TIME_LONDON` | 21:15 | daily run start |
+| `MANAGER_SHORTLIST` | 12 | candidates shown to the manager |
+| `DEFAULT_POSITION_PCT` | 4 | size of a new position |
+| `MAX_POSITION_PCT` | 10 | risk gate: position limit |
+| `STOP_LOSS_PCT` | 8 | risk gate: stop distance |
+| `MAX_NEW_TRADES_PER_DAY` | 3 | risk gate: new trades |
+| `DAILY_LOSS_LIMIT_PCT` | 2 | risk gate: daily loss |
+| `LIMIT_BUFFER_BPS` | 35 | limit price above the last close |
+| `CHASE_GUARD_PCT` | 15 shares, 25 coins | no buy after a rise this large in 5 sessions |
+| `APPROVAL_MODE` | manual | every order needs the Owner's tap |
+| `AI_DAILY_BUDGET_USD` | 1.00 | hard cap on model spend per run day |
+| `X_ENABLED`, `X_DAILY_BUDGET_USD` | false, 0 | X posts (off; ADR-008) |

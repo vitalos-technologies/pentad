@@ -1,0 +1,66 @@
+# Journal and scorecard
+
+The journal is the record nobody can quietly change. The scorecard is what the Owner reads from it. Together they
+answer the only question that matters before real money: is this better than doing nothing clever?
+
+## 1. The journal (immutable)
+
+Insert-only tables, each row carrying `created_at`, the run it belongs to, and the versions of the rules and prompts in
+force: `runs`, `job_runs`, `fact_sheets` (hash and R2 key), `agent_calls`, `verdicts`, `calls`, `rejected_actions`,
+`proposals`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `stops`, `equity_snapshots`, `grades`,
+`switch_events`. State that changes (a proposal's or an order's current status) is a view over its events, never an
+updated cell.
+
+- **JRN-001** · P4 · Journal tables reject UPDATE and DELETE through database triggers; a test tries both on every journal table and expects failure.
+- **JRN-002** · P4 · Every journal row stores the versions that produced it: rules (`config/trading.json` hash), prompt version, model id, universe version.
+- **JRN-003** · P4 · After each run a manifest of the day's journal rows (table, id, row hash) is written to R2 with a hash that chains to the previous day's; `verify-journal` recomputes the chain and fails on any difference.
+- **JRN-004** · P4 · A correction is a new row that points at the row it corrects; the scorecard reads corrections, and the original stays.
+- **JRN-005** · P5 · Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what was shown to him.
+
+## 2. Equity and the benchmark
+
+- **Pentad's line**: portfolio value at each US close (cash + positions at closing prices), from Alpaca's account and
+  positions, stored as `equity_snapshots`.
+- **Buy and hold**: on the first day of the paper trial, the same starting cash is put, on paper, into every member of
+  that day's universe in equal parts, and never touched again. Its value at each close is the benchmark line.
+- A second comparison, the same cash in the SPY fund alone, is kept in the report but not shown on the Scorecard screen.
+
+- **SCR-001** · P4 · An equity snapshot is taken after every US close and after every fill; the benchmark basket is fixed on the trial's first day and stored.
+- **SCR-002** · P6 · "Since start" is (value now / starting value - 1); "Ahead of buy and hold" is Pentad's percentage minus the benchmark's, in points, to two decimals.
+- **SCR-003** · P6 · Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range.
+
+## 3. Grading calls
+
+A **call** is the manager's Buy, Hold or Sell on a name in a run. To keep the count honest, a call is **opened** only
+when the action for a name changes (or the name appears for the first time); repeating yesterday's Hold opens nothing.
+
+- **Reference price**: the next session's open after the call (for an executed order, the average fill price).
+- **Move**: (latest close / reference price - 1), shown as "rose 2.0%" or "fell 5.4%".
+- **Band**: a move counts as meaningful at 2.0% for stocks and 4.0% for coins (`GRADE_BAND_PCT`).
+- **Horizon**: 5 trading days (`GRADE_HORIZON_DAYS`); the grade becomes final at the horizon's close.
+
+| Call | Right when | Wrong when |
+| --- | --- | --- |
+| Buy | the move is at or above +band | otherwise |
+| Sell | the move is at or below -band | otherwise |
+| Hold | the move is inside the band | the move is at or beyond the band, either way |
+
+Before the first session after the call has closed, the grade is "Open". Until the horizon, the Scorecard's recent
+calls show the grade so far ("Right · fell 5.4%"). The hit rate counts final grades only.
+
+- **SCR-010** · P4 · Grading is a pure function in `packages/core/grading` with tests that reproduce the mockup's three rows (Open; Sell graded Right on a 5.4% fall; Hold graded Wrong on a 2.0% rise).
+- **SCR-011** · P4 · Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every name, and "Check accuracy" is the share of final grades that were right.
+- **SCR-012** · P4 · Grades are journal rows; a final grade is never changed.
+- **SCR-013** · P6 · The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final grades.
+- **SCR-014** · P6 · Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can see what his skips and the gate's blocks were worth.
+
+## 4. The weekly report
+
+- **SCR-020** · P8 · Every Saturday a report is written to R2, never to this public repository (ADR-013): equity against both benchmarks, drawdown, hit rates by call and by check, costs, runs completed, orders, incidents, and the state of each go-live condition.
+
+## 5. Honest limits (shown in the report, not hidden)
+
+- Paper fills are kinder than real fills; the report says so and applies the cost model in
+  `docs/55-evaluation-protocol.md` when it compares with buy and hold.
+- Eight to twelve weeks cannot prove an edge. Passing the trial means "nothing is obviously broken and it did not do
+  worse than doing nothing", no more.

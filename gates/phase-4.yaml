@@ -1,0 +1,18 @@
+# Phase 4: Manager, risk gate and journal. Ends at an Owner stop.
+{
+  "phase": 4,
+  "name": "Manager, risk gate and journal",
+  "thresholds": { "risk_cases_min": 60, "clean_dry_runs": 10, "rule_breaches_max": 0 },
+  "owner_stop": "open 'Needs you: Phase 4 report, go or no-go'; continue Phases 5 and 6 against the fake broker; send no paper order until the go",
+  "checks": [
+    { "name": "all earlier checks still pass", "run": "make test" },
+    { "name": "sizing, risk gate and grading reproduce the mockup", "run": "make test-core" },
+    { "name": "risk gate and pre-check table tests", "run": "pnpm run gate:risk" },
+    { "name": "eligibility: every combination of the three signals; the chase guard", "run": "pnpm run gate:eligibility" },
+    { "name": "journal: UPDATE and DELETE rejected on every journal table", "run": "make schema-check" },
+    { "name": "journal: the daily manifest chain verifies", "run": "pnpm run gate:journal-verify" },
+    { "name": "no raw provider text can reach the manager's sheet", "run": "pnpm run gate:manager-sheet" },
+    { "name": "consecutive dry runs publish without a rule breach", "run": "pnpm run gate:dry-runs" },
+    { "name": "the Phase 4 report is written", "evidence": "phase-4-report" }
+  ]
+}

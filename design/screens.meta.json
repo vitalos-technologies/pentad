@@ -1,0 +1,227 @@
+{
+  "_about": "Per-screen facts that the mockup cannot show: what each block is bound to, what the empty state says, and how real data differs from the sample. scripts in the pack combine this with the mockup's measured text and tap map to write design/screens/NN-name.md. Edit here, then regenerate.",
+  "screens": [
+    { "id": "01-today", "name": "Today", "route": "/", "req": "APP-101, APP-102", "api": "GET /api/today", "tab": "Today",
+      "purpose": "The one-glance answer: what the portfolio is worth, how it compares with doing nothing, what the last run found, and whether anything needs the Owner.",
+      "blocks": [
+        ["Header", "wordmark (opens Menu), Paper mode pill (opens Agents), bell with unread state (opens Notifications)"],
+        ["Portfolio value", "`portfolio.value` in whole dollars; the eye toggles hiding amounts on this device; tapping the block opens Portfolio"],
+        ["Return legend", "`since_start_pct` in lime with a solid line; `benchmark_pct` with a dashed line, labelled Buy & hold"],
+        ["Equity chart", "Pentad's daily closing value as a lime area; the benchmark as a dashed grey line; a ring marks the latest point; tap opens Scorecard"],
+        ["Run row", "`run.researched.done` of `run.researched.total` researched, and when the run finished; a mint tick when complete, amber when degraded, coral when failed; tap opens Daily run"],
+        ["Proposal card", "shown only when proposals wait: the count and the first proposal's summary; tap opens Proposals"],
+        ["Watchlist", "the pinned names in the Owner's order: logo, ticker, name, the three signals, last price, day change, the manager's call"]
+      ],
+      "empty": "No run yet: \"The first run is tonight at 21:15 UK.\" No pins: \"Pin up to five names from Discover.\"",
+      "live_data": "With the full universe the run row reads, for example, \"150 of 150 researched\". Names open Position when held, Asset detail when not." },
+    { "id": "02-menu", "name": "Menu", "route": "/menu", "req": "APP-103", "api": "GET /api/menu", "tab": "Today",
+      "purpose": "Everything that is not a tab, one tap from the wordmark.",
+      "blocks": [
+        ["Paper portfolio card", "portfolio value with cents; opens Portfolio. In live mode the label reads \"Portfolio\""],
+        ["Markets", "four tiles: Discover, Watchlist, Market news, Calendar"],
+        ["Activity", "Notifications with the unread count; Price alerts; Order history; Daily run with the last run's state"],
+        ["Risk controls", "opens Agents; shows \"Live locked\" until Phase 10"]
+      ],
+      "empty": "The unread badge is hidden at zero. The run state reads Scheduled, Running, Complete, Incomplete or Failed.",
+      "live_data": "No differences in layout." },
+    { "id": "03-portfolio", "name": "Portfolio", "route": "/portfolio", "req": "APP-104", "api": "GET /api/portfolio", "tab": "Today",
+      "purpose": "What is owned, in what proportion, and how each holding has done.",
+      "blocks": [
+        ["Value and return", "value with cents; return since the trial's start"],
+        ["Invested and cash", "sum of positions at the latest prices; cash from the broker"],
+        ["Investment mix", "a donut of holdings by value; whole percentages by largest remainder so they sum to 100; the centre counts assets; beyond six holdings the smallest are grouped as Other"],
+        ["Holdings", "each position: logo, ticker, name, value, all-time return; opens Position"],
+        ["Order history", "link row"]
+      ],
+      "empty": "No holdings: the mix card reads \"All cash\" and Holdings reads \"Nothing held yet. Approved proposals appear here once they fill.\"",
+      "live_data": "Values come from Alpaca's account and positions, reconciled (BRK-030)." },
+    { "id": "04-position", "name": "Position", "route": "/portfolio/:symbol", "req": "APP-105", "api": "GET /api/positions/:symbol", "tab": "Today",
+      "purpose": "One holding in full: what it is worth, what protects it, and what the manager thinks now.",
+      "blocks": [
+        ["Identity", "logo, name, ticker and quantity (shares or units), the manager's latest call"],
+        ["Value and return", "value; return in dollars and percent since the position opened"],
+        ["Chart", "the position's price since entry with the average cost as a dashed line; ranges 1D, 1W, 1M, 3M, 1Y, All"],
+        ["Position details", "average cost, last price, portfolio weight to two decimals, the resting stop-loss price"],
+        ["Manager view", "the latest call's reason; opens the run that made it"],
+        ["Actions", "Set alert (opens Price alert); History (opens Order history filtered to this name)"]
+      ],
+      "empty": "If the stop is not resting: the Stop-loss row reads \"Not working\" in coral and a safety notice is raised (RSK-030).",
+      "live_data": "1D uses the latest session's prices; other ranges use daily closes." },
+    { "id": "05-discover", "name": "Discover", "route": "/discover", "req": "APP-106", "api": "GET /api/discover", "tab": "Today",
+      "purpose": "The whole universe: find any major name, see what is moving, pin it.",
+      "blocks": [
+        ["Search", "by name or ticker across the universe; the sliders icon opens sort and filter (sector, signal, held)"],
+        ["Chips", "All, US stocks, Crypto. US stocks includes the US-listed global companies"],
+        ["Sector tiles", "a horizontally scrolling row; each shows the sector's equal-weight trend over the chosen period, mint when up, coral when down"],
+        ["Market movers", "the largest moves in the universe for Today, Week or Month: logo, ticker, name, sparkline, price, change, and a bookmark that pins or unpins"],
+        ["Research watchlist", "slots in use; opens Watchlist"]
+      ],
+      "empty": "Search with no match: \"No major name matches. Pentad covers the 150 largest it can trade.\"",
+      "live_data": "A filled bookmark means pinned. Pinning when all slots are used opens Watchlist to choose a swap." },
+    { "id": "06-watchlist", "name": "Watchlist", "route": "/watchlist", "req": "APP-107", "api": "GET /api/watchlist, PUT /api/watchlist", "tab": "Today",
+      "purpose": "Choose and order the five names pinned to Today.",
+      "blocks": [
+        ["Daily research card", "slots in use as segments; the run time"],
+        ["Your five", "each pinned name with a drag handle and Swap; Reorder toggles drag mode"],
+        ["Discover assets", "link row to Discover"],
+        ["Note", "swaps apply at the next run; open positions are untouched"],
+        ["Save watchlist", "saves order and members; returns to Today"]
+      ],
+      "empty": "An empty slot shows a dashed row \"Add a name\" that opens Discover.",
+      "live_data": "The card's sentence is true for pins and for every other universe name: all are reviewed daily. With more than five slots the heading reads \"Your watchlist\"." },
+    { "id": "07-market-news", "name": "Market news", "route": "/news", "req": "APP-108", "api": "GET /api/news", "tab": "Today",
+      "purpose": "The stories behind the verdicts, from the three sources the Owner chose.",
+      "blocks": [
+        ["Chips", "Watchlist (pinned names and holdings), Markets (the whole universe), Saved"],
+        ["Feature story", "the newest item with a picture for the chosen tab: picture, ticker, kind, age, headline, a bookmark; \"Used by Fundamentals\" appears when a fact sheet cited it and opens that verdict"],
+        ["Latest", "ticker in its colour, age, headline, thumbnail; opens the source in a new tab"],
+        ["Market calendar", "link row to Calendar"]
+      ],
+      "empty": "\"No news for these names in the last three days.\"",
+      "live_data": "Kinds: Company update, Earnings, Analyst, Filing (SEC), Economy. Sources are credited on each item. Only a headline, a short summary and a link are shown (DAT-025)." },
+    { "id": "08-calendar", "name": "Calendar", "route": "/calendar", "req": "APP-109", "api": "GET /api/calendar", "tab": "Today",
+      "purpose": "What is coming that could move the names Pentad follows.",
+      "blocks": [
+        ["Month and arrows", "choose a week; the strip shows Monday to Sunday with a dot on days that have events"],
+        ["Chips", "All events, Earnings, Economy"],
+        ["Day lists", "each event in UK time: time, logo or globe, title, kind, and a bell that sets or clears a reminder (lime when set)"],
+        ["Reminders card", "how many are set; opens Notifications"]
+      ],
+      "empty": "\"Nothing scheduled this week for your names.\"",
+      "live_data": "Earnings from Finnhub for universe names (pinned and held first); economic releases from FRED and the config. Company events other than earnings appear only when a provider supplies them." },
+    { "id": "09-asset", "name": "Asset detail", "route": "/asset/:symbol", "req": "APP-110", "api": "GET /api/assets/:symbol", "tab": "Today",
+      "purpose": "One name's case: price, trend, and what each check said and why.",
+      "blocks": [
+        ["Header", "back link; the Sample data label sits here on this screen; the star pins or unpins"],
+        ["Identity", "logo, name, ticker, the manager's call"],
+        ["Price", "last price and day change"],
+        ["Chart", "price as a lime area against its 200-day average as a dashed line; opens Advanced chart"],
+        ["Research", "how many checks agree; Fundamentals with its label and summary; Sentiment with its bullish share, a bar and the bull and bear cases; Technicals with its label and sentence"],
+        ["Proposal card", "shown only when a proposal for this name waits; opens Proposals"]
+      ],
+      "empty": "A check with no verdict reads \"No verdict\" with the reason (No data, Not enough news, Not enough history). A reused verdict reads \"Unchanged since 27 Dec\".",
+      "live_data": "With X off, Sentiment is from news. Technicals text is built by code (ENG-021)." },
+    { "id": "10-advanced-chart", "name": "Advanced chart", "route": "/asset/:symbol/chart", "req": "APP-111", "api": "GET /api/assets/:symbol/bars", "tab": "Today",
+      "purpose": "A closer look at price for the Owner who wants one; nothing here trades.",
+      "blocks": [
+        ["Identity and price", "logo, name, bell (opens Price alert), full-screen toggle, price and day change"],
+        ["Toolbar", "interval, chart type, indicators, drawing"],
+        ["Chart", "candles, the 200-day average in purple with its value tag, a dashed last-price line with its tag, volume bars, date labels"],
+        ["Ranges", "1D, 1W, 1M, 3M, 1Y, All"],
+        ["Trend check", "the Technicals result with its two numbers"],
+        ["Set price alert", "opens Price alert"]
+      ],
+      "empty": "Fewer than 200 closes: the average line is absent and Trend check reads \"Not enough history\".",
+      "live_data": "The charting library loads only here (APP-011). Version one's indicators menu offers the 200-day average and volume; drawing is a horizontal line." },
+    { "id": "11-price-alert", "name": "Price alert", "route": "/asset/:symbol/alert", "req": "APP-112", "api": "GET /api/alerts, POST /api/alerts", "tab": "Today",
+      "purpose": "Ask to be told when a price crosses a level.",
+      "blocks": [
+        ["Identity", "logo, name, ticker, last price"],
+        ["Direction", "Rises above or Falls below"],
+        ["Target price", "minus and plus step by the price step; tapping the number edits it; the line below shows the distance from the last price"],
+        ["Chart", "recent price with the target as a dashed line"],
+        ["Delivery", "Frequency: Once, Daily or Always; Push notification on or off"],
+        ["Note and button", "the alert only notifies; Create alert saves and opens Notifications"]
+      ],
+      "empty": "A target on the wrong side of the last price for its direction is refused: \"NOVA is already above $410.00.\"",
+      "live_data": "Existing alerts for the name are listed above the form with a remove control." },
+    { "id": "12-notifications", "name": "Notifications", "route": "/notifications", "req": "APP-113", "api": "GET /api/notifications", "tab": "Today",
+      "purpose": "Everything Pentad told the Owner, newest first.",
+      "blocks": [
+        ["Chips", "All, Trades, Research, Alerts"],
+        ["Today", "rows with a tile, an unread dot, title, body, time; a waiting proposal carries a Review button; Mark all read"],
+        ["Earlier", "older rows with their date"],
+        ["Alert settings", "link row to the alerts list and push settings"]
+      ],
+      "empty": "\"Nothing yet. Proposals, fills and alerts appear here.\"",
+      "live_data": "Each row opens what it is about (docs/62-alerts-and-notifications.md)." },
+    { "id": "13-agents", "name": "Agents", "route": "/agents", "req": "APP-114, APP-115", "api": "GET /api/agents, POST /api/switch", "tab": "Agents",
+      "purpose": "Who does what, what the limits are, and the stop button.",
+      "blocks": [
+        ["Agents", "the five, each marked AI or Code, with what it reads; each opens the place its work shows"],
+        ["Broker", "Alpaca with a live connection check; Paper selected, Live locked; the sentence about approval after the trial"],
+        ["Risk limits", "the limits in force, read-only"],
+        ["Device", "Home screen install state; Proposal alerts toggle"],
+        ["Stop all trading", "asks for confirmation, then sets the kill switch"]
+      ],
+      "empty": "Broker not connected: \"Not connected\" in coral with the reason and a retry. Switch on: the button reads \"Trading is stopped\" and a card above explains how to resume.",
+      "live_data": "With X off: Sentiment reads \"News, bull and bear cases\" and the third limit row reads \"AI budget\" with the daily cap (APP-014)." },
+    { "id": "14-daily-run", "name": "Daily run", "route": "/runs/latest", "req": "APP-116", "api": "GET /api/runs/latest", "tab": "Agents",
+      "purpose": "What the last run did, step by step.",
+      "blocks": [
+        ["Run card", "state with its icon, date and window in UK time; assets researched, duration, proposals"],
+        ["Run timeline", "the five agents in order with what each did and when it finished"],
+        ["Result", "the proposals made, or \"No trade today\" with the reason; opens Proposals"],
+        ["Next run", "when the next run starts"]
+      ],
+      "empty": "Before the first run: \"The first run is tonight at 21:15 UK.\" A degraded run lists what was missing under the timeline.",
+      "live_data": "Counts follow the universe: \"150/150\". On a US holiday the card says the run covered coins only." },
+    { "id": "15-proposals", "name": "Proposals", "route": "/proposals", "req": "APP-117, APP-118", "api": "GET /api/proposals", "tab": "Proposals",
+      "purpose": "The decision screen: what is proposed, why, and whether the limits allow it.",
+      "blocks": [
+        ["Sub-header", "how many wait and when they were made"],
+        ["Proposal card", "name, call; position size in percent and dollars; limit price; stop-loss with its distance; broker account"],
+        ["Why this trade", "one line from each check"],
+        ["Risk checks", "the five checks with their values; the heading opens Agents"],
+        ["Actions", "Approve paper trade (opens Review order); Skip (records the skip)"],
+        ["Footnote", "paper mode statement"]
+      ],
+      "empty": "\"Nothing to review. The next run is tonight at 21:15 UK.\" Recently blocked proposals are listed below with a link to Risk review.",
+      "live_data": "Several proposals stack as cards, strongest first. With X off the Sentiment line reads, for example, \"62% bullish in the news\"." },
+    { "id": "16-risk-review", "name": "Risk review", "route": "/proposals/:id/risk", "req": "APP-119", "api": "GET /api/proposals/:id", "tab": "Proposals",
+      "purpose": "Why a proposal was blocked, in numbers.",
+      "blocks": [
+        ["Proposal card", "what was proposed and when; the Blocked tag"],
+        ["Block reason", "a title for the failed check; the proposed value in coral against the limit; a bar with the limit marked; a sentence built by code"],
+        ["Risk checks", "all five with pass or fail"],
+        ["Statement", "agents cannot override the limit; no order was sent"],
+        ["View risk limits", "opens Agents"]
+      ],
+      "empty": "Not applicable: the screen exists only for a blocked proposal.",
+      "live_data": "Titles by failed check: Position too large; No stop-loss; Daily trade limit reached; Daily loss limit reached; Trading is stopped." },
+    { "id": "17-review-order", "name": "Review order", "route": "/proposals/:id/review", "req": "APP-120, APP-121", "api": "POST /api/proposals/:id/approve, POST /api/proposals/:id/confirm", "tab": "Proposals",
+      "purpose": "The exact order, before it is sent.",
+      "blocks": [
+        ["Order card", "name; market state; maximum cost; quantity times limit; cash before and after"],
+        ["Order details", "order type, limit price, stop-loss, time in force, account"],
+        ["Risk result", "the second gate pass"],
+        ["What happens next", "queues for the next session when the market is closed; a fill is not promised"],
+        ["Confirm paper order", "sends once; opens Order status"]
+      ],
+      "empty": "If the re-check fails: the button is replaced by the failed check and \"Nothing was sent.\"",
+      "live_data": "Market state reads Market open or Market closed from Alpaca's clock. Coins show \"Market order\" and no queue note." },
+    { "id": "18-order-status", "name": "Order status", "route": "/orders/:id", "req": "APP-122", "api": "GET /api/orders/:id, POST /api/orders/:id/cancel", "tab": "Proposals",
+      "purpose": "Where an order is, and the way out.",
+      "blocks": [
+        ["Order card", "name, order kind and account, state tag; filled quantity of total with a bar; limit price; cash reserved"],
+        ["Order timeline", "risk checks passed, approved by you, waiting for market open with the next session's UK time, awaiting fill, then filled, cancelled or expired"],
+        ["Note", "the price condition in plain words"],
+        ["Order history", "link row"],
+        ["Cancel paper order", "asks once more; shows the broker's final answer"]
+      ],
+      "empty": "After a fill the Cancel button is replaced by the stop-loss row: \"Stop-loss resting at $380.90\".",
+      "live_data": "State tags: Queued (amber), Filled (mint), Cancelled or Expired (grey), Rejected (coral)." },
+    { "id": "19-order-history", "name": "Order history", "route": "/orders", "req": "APP-123", "api": "GET /api/orders, GET /api/orders/export.csv", "tab": "Today",
+      "purpose": "Every order Pentad sent, and anything done outside it.",
+      "blocks": [
+        ["Search and filter", "by ticker; the sliders icon opens date range and side"],
+        ["Chips", "All, Pending, Filled, Cancelled"],
+        ["Days", "orders grouped by London day: logo, side and ticker, quantity and type, amount, state"],
+        ["Export activity", "downloads a CSV of orders, fills, dividends and fees"]
+      ],
+      "empty": "\"No orders yet.\"",
+      "live_data": "Stop orders appear only when they fill. Trades made in Alpaca's own app are marked \"Outside Pentad\" (BRK-032)." },
+    { "id": "20-scorecard", "name": "Scorecard", "route": "/scorecard", "req": "APP-124", "api": "GET /api/scorecard", "tab": "Scorecard",
+      "purpose": "Is this better than doing nothing clever? The honest count.",
+      "blocks": [
+        ["Sub-header", "which trial and week"],
+        ["Range", "30 days, 90 days, All"],
+        ["Legend and chart", "Pentad against buy and hold for the range"],
+        ["Four figures", "points ahead of buy and hold; hit rate with the count behind it; max drawdown; weeks into the 8 to 12 week trial"],
+        ["Check accuracy", "each check's share of right final grades, with a bar"],
+        ["Recent calls", "date, logo, the call, and its grade so far with the move"]
+      ],
+      "empty": "Before 10 final grades: the hit rate reads \"Not enough calls yet\". Before the trial: \"The paper trial has not started.\"",
+      "live_data": "Grades follow docs/34-journal-and-scorecard.md. A new trial segment starts a new week count and says why." }
+  ]
+}

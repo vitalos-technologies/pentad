@@ -1,0 +1,17 @@
+# Phase 1: Data.
+{
+  "phase": 1,
+  "name": "Data",
+  "thresholds": { "universe_us": 100, "universe_global": 30, "universe_crypto": 20, "history_coverage_min_pct": 95, "dropped_calls_max": 0, "payload_max_mb": 8 },
+  "checks": [
+    { "name": "all earlier checks still pass", "run": "make test" },
+    { "name": "universe has the configured sizes and no excluded kind", "run": "pnpm run gate:universe" },
+    { "name": "200-day history present for enough members", "run": "pnpm run gate:history" },
+    { "name": "a full collect run stays inside every provider allowance with no dropped call", "run": "pnpm run gate:collect" },
+    { "name": "point-in-time: a future-dated row is never read", "run": "pnpm run gate:point-in-time" },
+    { "name": "provider-down drills degrade as specified", "run": "pnpm run gate:provider-down" },
+    { "name": "no payload above the size guard is parsed in the Worker", "run": "pnpm run gate:payload-guard" },
+    { "name": "provider facts marked P1 re-checked and the register corrected", "evidence": "phase-1-provider-facts" },
+    { "name": "provider terms noted for personal use", "evidence": "phase-1-provider-terms" }
+  ]
+}

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pentad design reference: 11 Price alert</title>
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<div class="frame short" id="s11" data-screen="price-alert">
+<main class="content">
+
+<header class="hdr sub">
+  <a class="back" href="10-advanced-chart.html"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg><span>NOVA</span></a>
+  <a class="paper" href="13-agents.html"><i></i>Paper mode</a>
+</header>
+
+<div class="title compact">
+  <div><h1>Price alert</h1></div>
+  <span class="sample">Sample data</span>
+</div>
+<div class="ident alert-ident"><span class="logo" style="width:36px;height:36px;background:#C4ACF8;color:#17131F" aria-hidden="true"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17.5 10.5 7l3 10L19 6.5"/></svg></span><div class="ident-main"><div class="ident-name">Novaline Systems</div><div class="sub">NOVA</div></div><b class="alert-price">$412.60</b></div>
+<div class="card alertcard wide">
+  <div class="seg2"><span class="on">Rises above</span><span>Falls below</span></div>
+  <div class="target-label">Target price</div>
+  <div class="target"><svg class="ic" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="M8 12h8" /></svg><b>$420.00</b><svg class="ic" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="M8 12h8" /> <path d="M12 8v8" /></svg></div>
+  <div class="target-diff c-mint"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10" /> <path d="M7 17 17 7" /></svg><b>+1.79% from last price</b></div>
+  <div class="alert-chart"><svg class="area" width="362" height="87" viewBox="0 0 362 87" role="img" aria-label="Price against the alert level">
+  <defs><linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--mint)" stop-opacity=".28"/><stop offset="1" stop-color="var(--mint)" stop-opacity="0"/></linearGradient></defs>
+  <line x1="0" x2="340" y1="9" y2="9" stroke="var(--amber)" stroke-width="1.4" stroke-dasharray="5 4"/>
+  <path d="M0.0 81.0 L4.2 79.7 L8.3 78.1 L12.5 78.3 L16.6 77.2 L20.8 77.9 L24.9 76.9 L29.1 75.5 L33.2 74.9 L37.4 72.9 L41.5 73.1 L45.7 71.5 L49.8 70.0 L54.0 68.8 L58.1 69.7 L62.3 69.1 L66.4 69.1 L70.6 67.1 L74.7 67.1 L78.9 65.6 L83.0 64.1 L87.2 64.3 L91.3 65.2 L95.5 63.5 L99.6 63.8 L103.8 63.8 L107.9 64.4 L112.1 63.8 L116.3 61.5 L120.4 61.6 L124.6 62.3 L128.7 60.5 L132.9 60.4 L137.0 60.0 L141.2 57.7 L145.3 57.8 L149.5 57.5 L153.6 57.7 L157.8 55.8 L161.9 54.4 L166.1 52.4 L170.2 51.7 L174.4 50.0 L178.5 48.8 L182.7 49.3 L186.8 48.2 L191.0 47.2 L195.1 47.2 L199.3 45.5 L203.4 44.5 L207.6 45.4 L211.7 43.3 L215.9 43.1 L220.1 42.9 L224.2 41.0 L228.4 41.2 L232.5 41.5 L236.7 39.7 L240.8 39.8 L245.0 37.4 L249.1 38.4 L253.3 38.2 L257.4 36.6 L261.6 36.5 L265.7 35.3 L269.9 36.0 L274.0 36.7 L278.2 35.3 L282.3 34.5 L286.5 34.6 L290.6 32.5 L294.8 33.3 L298.9 31.8 L303.1 29.6 L307.2 29.7 L311.4 28.9 L315.5 27.0 L319.7 25.2 L323.8 24.2 L328.0 22.0 L328.0 87 L0 87 Z" fill="url(#g4)"/>
+  <path d="M0.0 81.0 L4.2 79.7 L8.3 78.1 L12.5 78.3 L16.6 77.2 L20.8 77.9 L24.9 76.9 L29.1 75.5 L33.2 74.9 L37.4 72.9 L41.5 73.1 L45.7 71.5 L49.8 70.0 L54.0 68.8 L58.1 69.7 L62.3 69.1 L66.4 69.1 L70.6 67.1 L74.7 67.1 L78.9 65.6 L83.0 64.1 L87.2 64.3 L91.3 65.2 L95.5 63.5 L99.6 63.8 L103.8 63.8 L107.9 64.4 L112.1 63.8 L116.3 61.5 L120.4 61.6 L124.6 62.3 L128.7 60.5 L132.9 60.4 L137.0 60.0 L141.2 57.7 L145.3 57.8 L149.5 57.5 L153.6 57.7 L157.8 55.8 L161.9 54.4 L166.1 52.4 L170.2 51.7 L174.4 50.0 L178.5 48.8 L182.7 49.3 L186.8 48.2 L191.0 47.2 L195.1 47.2 L199.3 45.5 L203.4 44.5 L207.6 45.4 L211.7 43.3 L215.9 43.1 L220.1 42.9 L224.2 41.0 L228.4 41.2 L232.5 41.5 L236.7 39.7 L240.8 39.8 L245.0 37.4 L249.1 38.4 L253.3 38.2 L257.4 36.6 L261.6 36.5 L265.7 35.3 L269.9 36.0 L274.0 36.7 L278.2 35.3 L282.3 34.5 L286.5 34.6 L290.6 32.5 L294.8 33.3 L298.9 31.8 L303.1 29.6 L307.2 29.7 L311.4 28.9 L315.5 27.0 L319.7 25.2 L323.8 24.2 L328.0 22.0" fill="none" stroke="var(--mint)" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="328.0" cy="22.0" r="3" fill="var(--bg)" stroke="var(--mint)" stroke-width="2"/>
+</svg><span class="c-amber alert-bell"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></svg></span></div>
+</div>
+<div class="h2row"><h2>Delivery</h2></div>
+<div class="card settings wide">
+  <div class="set-row"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /></svg><b>Frequency</b><span class="set-val">Once <svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span></div>
+  <div class="set-row"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></svg><b>Push notification</b><span class="toggle on" role="switch" aria-checked="true"><i></i></span></div>
+</div>
+<p class="note small"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></svg><span>This alert only sends a notification. It won’t place an order.</span></p>
+<a class="btn primary block" href="12-notifications.html"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0" /> <path d="M15 8h6" /> <path d="M18 5v6" /> <path d="M20.002 14.464a9 9 0 0 0 .738.863A1 1 0 0 1 20 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 8.75-5.332" /></svg>Create alert</a>
+</main>
+
+<nav class="nav" aria-label="Main">
+  <a href="01-today.html" class="on" aria-current="page"><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.2 12 4l7.5 6.2V20h-15z"/></svg><span>Today</span></a>
+  <a href="15-proposals.html" class=""><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="m16 9-5.5 5.5L8 12" /></svg><span>Proposals</span></a>
+  <a href="20-scorecard.html" class=""><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7h6v6" /> <path d="m22 7-8.5 8.5-5-5L2 17" /></svg><span>Scorecard</span></a>
+  <a href="13-agents.html" class=""><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5.5" r="2.6"/><circle cx="5.2" cy="18" r="2.6"/><circle cx="18.8" cy="18" r="2.6"/><path d="M10.7 7.8 6.5 15.7M13.3 7.8l4.2 7.9M7.9 18h8.2"/></svg><span>Agents</span></a>
+</nav>
+</div>
+</body>
+</html>

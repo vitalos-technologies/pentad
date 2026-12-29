@@ -1,0 +1,45 @@
+# Security
+
+Pentad holds keys that can place orders. The design goal: a mistake or an attack ends in "nothing was sent", not in a
+trade.
+
+## 1. Who can do what
+
+| Actor | Can | Cannot |
+| --- | --- | --- |
+| The Owner (signed in through Cloudflare Access) | read everything; approve, confirm, skip, cancel; pin; set alerts; use the kill switch | change a limit or go live from the app |
+| The Worker | fetch data, call the model, place orders that passed the gate and the Owner's confirm | place an order without a confirmed proposal |
+| An AI agent | return JSON for a fact sheet | fetch, write, call the broker, see a key, see another name's sheet |
+| The build agent (Claude Code) | everything in `CLAUDE.md` section 3 | anything in section 4 |
+| Anyone else | nothing | reach any route |
+
+## 2. Requirements
+
+- **SEC-001** · P0 · Cloudflare Access protects every hostname and path of preview and production; the policy allows one email; the Worker verifies the Access JWT's signature, audience and email on every API request.
+- **SEC-002** · P0 · Secrets exist only in the Worker's secret store, GitHub Actions secrets and gitignored local files; CI runs a secrets scan on every push and fails on a hit.
+- **SEC-003** · P0 · The app receives no provider key, no Access secret and no broker identifier beyond what a screen shows; the API contract test scans responses for key-shaped strings.
+- **SEC-004** · P5 · Alpaca keys used in preview and production until Phase 10 are paper keys; the adapter verifies the account kind and refuses a mismatch.
+- **SEC-005** · P5 · The only code path that can place an entry order is `confirm`, after two gate passes and an idempotency check; a test enumerates every call site of the broker's place-order function and fails if a new one appears.
+- **SEC-006** · P3 · News, filings and posts are untrusted: stored as data, capped, stripped of markup, wrapped for the model, rendered as plain text, and never able to reach the manager's sheet raw (`docs/31-agents.md` section 7).
+- **SEC-007** · P0 · The app sets a strict Content Security Policy (self only; images from the Worker's image proxy), no inline script, no third-party script, no analytics.
+- **SEC-008** · P7 · The image proxy fetches only from an allowlist of provider image hosts, enforces type and size, and strips everything but the image bytes.
+- **SEC-009** · P0 · Dependencies are pinned by a lockfile; CI runs an audit and fails on a high-severity finding; a new dependency is named in the pull request with its reason.
+- **SEC-010** · P5 · Changing routes are idempotent, rate limited and require a fresh Access session no older than 24 hours.
+- **SEC-011** · P8 · The Worker's API token for deploys is scoped to this project's Worker, D1, R2 and Workflows only; the Owner creates it at day 0 and it is never given account-wide rights.
+- **SEC-012** · P8 · A key-rotation walk-through for every secret is in the runbook and was performed once in preview.
+- **SEC-013** · P0 · Logs, reports, Pulse files and GitHub issues never contain secret values; a secret posted in an issue counts as leaked: the comment is deleted and the key replaced at the provider (ADR-013).
+
+Sign-in: Cloudflare Access sends a one-time code to the Owner's email (no password to keep, no identity provider to
+set up). The session lasts 24 hours on a device; the Owner can change the method or the length in Access.
+
+## 3. Threats considered
+
+| Threat | Answer |
+| --- | --- |
+| A planted headline tries to steer an agent | no tools, validators, band tests, two walls before the manager, the risk gate, the Owner's approval |
+| A stolen phone | Access session expiry; approval needs two taps but no extra secret, so the Owner should lock his phone; the kill switch and Alpaca's own controls remain |
+| A leaked paper key | paper money only; rotate; runbook |
+| A leaked live key (after Phase 10) | caps on order and total size; rotate at once; the Owner can disable trading at Alpaca |
+| A bug sends an order twice | deterministic `client_order_id`; lookup before retry; duplicate test |
+| A bad deploy | preview first; migrations before code; one-command rollback; kill switch |
+| The build agent goes beyond its remit | `CLAUDE.md` section 4; live unlock and limits are outside its reach; review bot; the Owner's stops |

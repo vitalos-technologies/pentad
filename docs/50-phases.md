@@ -1,0 +1,137 @@
+# Phases and gates
+
+Eleven phases. Each ends with `make gate PHASE=n`, which runs `gates/phase-n.yaml`. A gate's thresholds are never
+lowered by the build agent. The checklist for each phase is in `COMPLETION.md`, generated from the requirement lines in
+the specs (the `P<n>` in each line is its phase). Two phases end at an Owner stop.
+
+Working rule for every phase: build against fakes and recorded payloads first, then against the real provider; never
+block on a key (`CLAUDE.md` section 2, step 7).
+
+## Phase 0: Foundations
+
+**Goal.** A clean repo that builds, tests and deploys, private behind Access, with the Today screen showing the mockup's
+sample data on a phone.
+
+**Builds.** Workspaces and tooling; CI; the Worker with `/api/health`; D1 and R2 for preview and production; the first
+migration; Access; the app shell, tokens, fonts, header, bottom bar and Today from the demo fixture; the care kit and
+Pulse; the pack check in CI.
+
+**Gate.** Pack check; lint, types, unit tests; schema test (journal immutability); health check on preview; Access
+blocks an unauthenticated request; Today matches the mockup's text positions within 6 px; CI under 5 minutes; no secret
+in the repo; the provider facts marked "P0" re-checked.
+
+**Needs from the Owner.** The day-0 list in `KICKOFF.md`.
+
+## Phase 1: Data
+
+**Goal.** Every source flowing into D1 and R2, inside its allowance, with the universe built.
+
+**Builds.** Adapters and fakes for Alpaca data and news, Finnhub, SEC EDGAR, CoinGecko; the budgeter; raw storage; the
+universe build; the price backfill; the Workflow skeleton with the collect steps; `job_runs`.
+
+**Gate.** Universe has the configured sizes and no excluded kind; 200-day history present for at least 95% of members;
+a full collect run completes inside every provider allowance with zero dropped calls; point-in-time test passes;
+provider-down drills degrade as specified; facts marked "P1" re-checked.
+
+## Phase 2: Technicals, Discover and replay
+
+**Goal.** The code-only half of the product works end to end and can be replayed.
+
+**Builds.** Indicators and the Technicals signal; the watchlist; Discover's data (sectors, movers, search); the replay
+harness with its fill model; the first replay report.
+
+**Gate.** Indicator tests against hand-worked fixtures; Technicals on every member; the replay reads no future data;
+the replay report exists and reconciles (cash + positions = equity every day).
+
+## Phase 3: Research agents
+
+**Goal.** Fundamentals and Sentiment verdicts that are validated, safe and inside the budget.
+
+**Builds.** Fact sheet builders; the model client; prompts v1; validators; carry-forward; the red-team set; the cost
+meter; a dry run over the whole universe.
+
+**Gate.** Validator table tests (40 or more cases); red-team set passes live (25 or more items); dry run covers at
+least 95% of names with a verdict or a recorded reason; dry-run cost at or under the daily cap; run time at or under
+20 minutes; model ids and prices confirmed.
+
+## Phase 4: Manager, risk gate and journal (Owner stop)
+
+**Goal.** Proposals and blocks appear, every row is locked, and the Owner can read a replay report and say go or no-go.
+
+**Builds.** Candidates and shortlist; the manager and its checks; sizing; the risk gate and pre-checks; the journal
+triggers, views and daily manifest; grading; equity snapshots; the Phase 4 report.
+
+**Gate.** Sizing reproduces the mockup's figures; risk gate table tests (60 or more cases); journal immutability and
+manifest chain verified; grading reproduces the mockup's three rows; ten consecutive dry runs publish without a rule
+breach; the report is written.
+
+**Stop.** Open `Needs you: Phase 4 report, go or no-go`. Carry on with Phases 5 and 6 against the fake broker while
+waiting; nothing reaches Alpaca paper for orders until the Owner says go.
+
+## Phase 5: Alpaca paper pipeline
+
+**Goal.** Approve, confirm, order, fill, stop, reconcile, cancel and history, on the paper account.
+
+**Builds.** The broker adapter and fake; the approve and confirm routes; order polling; stops and the keeper;
+reconciliation; the kill switch; the broker probe; and the trading screens in their mockup form, because the end-to-end
+test drives them: 13 Agents (for the stop button), 15 Proposals, 16 Risk review, 17 Review order, 18 Order status,
+19 Order history.
+
+**Gate.** The probe report covers every order case; duplicate-send test; two-taps-at-once test; reconcile to the cent
+over 5 trading days of paper activity; every filled buy had a resting stop within a minute; a kill-switch test; zero
+orders outside the gate.
+
+## Phase 6: The app
+
+**Goal.** All 20 screens on real data, matching the mockup.
+
+**Builds.** The screens not yet built (Today came in Phase 0, the trading screens in Phase 5), the four states of every
+screen, routing per `design/navigation.md`, demo and live data sources, and the design match across all 20.
+
+**Gate.** Each screen's text anchors within 6 px of the mockup in demo mode (`make design-check`); every tap in the
+navigation map works; accessibility checks; first-load JavaScript at or under 170 KB gzip; no dead control; copy lint.
+
+## Phase 7: Alerts and phone approvals
+
+**Goal.** The phone tells the Owner when something needs him, and nothing else.
+
+**Builds.** Web Push; price alerts; reminders; the notifications centre; Market news and Calendar on live data.
+
+**Gate.** Each kind in `docs/62-alerts-and-notifications.md` delivered once to the Owner's phone in a scripted test;
+crossing logic tests; no duplicate in 1,000 replays of the same event; iPhone install path checked.
+
+## Phase 8: Ops
+
+**Goal.** It runs unattended and says so when it cannot.
+
+**Builds.** Monitoring and alerts; the daily export and a restore test; the weekly report; the runbook; the drills.
+
+**Gate.** Kill-switch drill; restore drill; provider-down drill; a missed-run alert arrives within 30 minutes; the
+journal chain verifies; 5 unattended runs in a row complete.
+
+## Phase 9: Paper launch
+
+**Goal.** The trial starts with the rules frozen.
+
+**Builds.** The trial baseline; the benchmark basket; the frozen protocol; the weekly report with the go-live table.
+
+**Gate.** Baseline stored; first week's report produced; every go-live condition has a measured value. Then the gate
+is re-run weekly as a report, not a blocker.
+
+**Owner.** Told that the trial has started and when the first report lands. No decision needed.
+
+## Phase 10: Live gate (Owner stop)
+
+**Goal.** A live-readiness report the Owner can decide on.
+
+**Builds.** The report; the live caps; the prepared, untriggered switch to live.
+
+**Gate.** All eight go-live conditions met in one segment; the report written; the live switch reviewed and still off.
+
+**Stop.** Open `Needs you: live readiness report`. Live trading starts only by the Owner's own actions
+(`docs/55-evaluation-protocol.md` section 5).
+
+## Order and parallel work
+
+Phases 0 to 4 are in order. From the Phase 4 stop, Phases 5 and 6 may run side by side (against the fake broker until
+the go), then 7 and 8 side by side. Phase 9 needs 5 to 8 green. Phase 10 needs the trial.

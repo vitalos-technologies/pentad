@@ -1,0 +1,22 @@
+# Phase 9: Paper launch. These thresholds are the go-live conditions (docs/55-evaluation-protocol.md section 4).
+# Frozen when the trial starts: a change needs the Owner's word, an ADR and a new trial segment (ADR-009).
+{
+  "phase": 9,
+  "name": "Paper launch",
+  "thresholds": {
+    "min_weeks": 8, "max_weeks": 12, "min_final_grades": 60,
+    "min_points_ahead_of_buy_and_hold": 0.0,
+    "max_drawdown_pct": -10.0, "max_drawdown_worse_than_benchmark_pts": 2.0,
+    "min_hit_rate_pct": 50,
+    "orders_outside_gate_max": 0, "duplicate_orders_max": 0, "unexplained_positions_max": 0, "discipline_window_weeks": 4,
+    "min_runs_complete_pct": 95,
+    "cost_model_bps_shares": 5, "cost_model_bps_coins": 25
+  },
+  "checks": [
+    { "name": "Phases 5 to 8 are green", "run": "pnpm run gate:phases-green -- 5 6 7 8" },
+    { "name": "trial baseline stored: date, starting cash, rules, prompts, models, limits", "run": "pnpm run gate:trial-baseline" },
+    { "name": "benchmark basket fixed on the first day", "run": "pnpm run gate:benchmark-basket" },
+    { "name": "the weekly report prints every go-live condition with a measured value", "run": "pnpm run gate:weekly-report" },
+    { "name": "the Owner was told the trial started and when the first report lands", "evidence": "phase-9-owner-told" }
+  ]
+}

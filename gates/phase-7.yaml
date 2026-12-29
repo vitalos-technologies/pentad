@@ -1,0 +1,16 @@
+# Phase 7: Alerts and phone approvals.
+{
+  "phase": 7,
+  "name": "Alerts and phone approvals",
+  "thresholds": { "duplicate_replays": 1000, "duplicates_max": 0 },
+  "checks": [
+    { "name": "all earlier checks still pass", "run": "make test" },
+    { "name": "price-alert crossing logic and frequencies", "run": "pnpm run gate:alerts" },
+    { "name": "no duplicate notification over repeated replays of one event", "run": "pnpm run gate:notification-dedupe" },
+    { "name": "a push carries no balance and no trading action", "run": "pnpm run gate:push-content" },
+    { "name": "the image proxy only serves allowlisted hosts", "run": "pnpm run gate:image-proxy" },
+    { "name": "each notification kind delivered once to the Owner's phone", "evidence": "phase-7-phone-delivery" },
+    { "name": "iPhone install path checked", "evidence": "phase-7-iphone" },
+    { "name": "economic release ids confirmed against FRED", "evidence": "phase-7-fred-ids" }
+  ]
+}

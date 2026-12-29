@@ -1,0 +1,92 @@
+# States and wording that the mockup does not show
+
+The mockup shows each screen once, full of sample data. This page fixes the wording for everything else, so the build
+does not invent it. Same voice as the mockup: short, plain, no promises. `make lint-copy` reads this file.
+
+## The four states (APP-007)
+
+| State | Rule | Wording |
+| --- | --- | --- |
+| Loading | skeleton blocks in the final layout; no spinner over the whole screen | none |
+| Empty | one line where the content would be | per screen, in `design/screens/NN-name.md` |
+| Error | only the block that failed; the rest stays usable | "Could not load. Try again." |
+| Offline | last saved data, marked with its time; changing actions disabled | "Offline. Saved at 21:42." and, on a disabled action, "Needs a connection." |
+
+## Run states (Today, Menu, Daily run)
+
+| State | Today's run row | Daily run card | Menu |
+| --- | --- | --- | --- |
+| scheduled | "Next run today, 21:15 UK" | "Run scheduled" | Scheduled |
+| running | "Researching: 64 of 150" | "Run in progress" | Running |
+| complete | "150 of 150 researched" | "Run complete" | Complete |
+| degraded | "141 of 150 researched" (amber) | "Run incomplete" with what was missing | Incomplete |
+| failed | "Last run failed" (coral) | "Run failed" with the step and a link to the last good run | Failed |
+
+Results on the Daily run screen: "Buy NOVA", "2 proposals", "No trade today" with one reason ("No name passed two
+checks", "Daily trade limit reached", "Trading is stopped", "US market closed: coins only").
+
+## Proposal and order states
+
+| State | Where | Wording |
+| --- | --- | --- |
+| awaiting approval | Proposals | "Awaiting approval" |
+| blocked | Proposals list, Notifications | "Blocked" and the failed check |
+| skipped | Order history is not affected; Scorecard | "Skipped by you" |
+| expired | Proposals | "Expired: a newer run replaced it" |
+| failed re-check | Review order | the failed check, then "Nothing was sent." |
+| queued | Order status, history | "Queued" |
+| partly filled | Order status | "3.200 of 9.895 filled" |
+| filled | Order status, history | "Filled" |
+| cancelled | Order status, history | "Cancelled" |
+| not filled by the close | Order status | "Not filled: the limit was not reached today" |
+| rejected | Order status | "Rejected by Alpaca" and Alpaca's reason |
+| cancel too late | Order status | "Too late: already filled" |
+
+## Confirmations (the only dialogs)
+
+| Action | Title | Body | Buttons |
+| --- | --- | --- | --- |
+| Stop all trading | "Stop all trading?" | "Open orders are cancelled and nothing new is sent. Stop-losses stay in place. Nothing is sold." | "Stop trading" (coral), "Keep trading" |
+| Resume trading | "Resume trading?" | "Pentad can propose and send paper orders again." | "Resume", "Stay stopped" |
+| Cancel order | "Cancel this paper order?" | "Buy NOVA, 9.895 shares at $414.00." | "Cancel order" (coral), "Keep order" |
+| Skip proposal | none: Skip acts at once and offers "Undo" for 5 seconds | | |
+
+## Kill switch on
+
+Agents: a card above the list, "Trading is stopped", with the cause ("You stopped it at 21:50", "Daily loss limit
+reached", "A position did not match Alpaca") and "Resume trading". Proposals: "Trading is stopped. Proposals resume
+when you turn it back on." Review order and Confirm are unavailable.
+
+## Wording that follows the data sources (APP-014)
+
+| Place | X off (default) | X on |
+| --- | --- | --- |
+| Agents, Sentiment line | "News, bull and bear cases" | "X posts, bull and bear cases" |
+| Proposals and Asset detail, Sentiment reason | "62% bullish in the news" | "62% bullish on X" |
+| Agents, third risk-limit row | "AI budget" with "$1/day" | "X data budget" with "$2/day" |
+
+## Paper and live wording (APP-012)
+
+| Place | Paper | Live (after Phase 10) |
+| --- | --- | --- |
+| Header pill | "Paper mode" with a lime dot | "Live" with a coral dot |
+| Menu card | "Paper portfolio" | "Portfolio" |
+| Proposals button | "Approve paper trade" | "Approve trade" |
+| Review order button | "Confirm paper order" | "Confirm order" |
+| Order status button | "Cancel paper order" | "Cancel order" |
+| Account | "Alpaca paper" | "Alpaca" |
+| Proposals footnote | "Paper mode · No real money moves" | "Live · Real money" |
+| Review order footnote | "No real money moves." | "This uses real money." |
+| Agents, broker | Paper selected, "Live locked" | Live selected |
+
+## Hidden amounts
+
+The eye on Today hides money on this device: amounts read "••••", percentages stay. The choice is remembered on the
+device only.
+
+## Numbers and dates (APP-008)
+
+Dollars with separators and two decimals ("$4,096.53"), whole dollars only where the mockup has them (Today's value,
+"$4,097"). Percentages with a sign and a true minus ("+1.8%", "−2.9%"). Share quantities to three decimals when
+fractional ("9.895 shares"), coins as "units". UK time as "21:42", with "UK" where a time could be misread. Dates as
+"28 Dec", with the year only when it is not this year.

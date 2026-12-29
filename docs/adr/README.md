@@ -1,0 +1,20 @@
+# Decisions (ADRs)
+
+One page per decision that should not be reopened by accident. Format: context, decision, consequences. A new decision
+gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
+
+| ADR | Decision | Date |
+| --- | --- | --- |
+| 001 | Cloudflare only: no servers, no Docker | 29 Dec 2026 |
+| 002 | TypeScript everywhere: no Python in the product | 29 Dec 2026 |
+| 003 | D1, not Supabase | 29 Dec 2026 |
+| 004 | Universe of all major names; "Your five" is a pin list | 29 Dec 2026 |
+| 005 | The daily run is a Workflow | 29 Dec 2026 |
+| 006 | Paper first; live trading locked | 29 Dec 2026 |
+| 007 | One user; the schema is ready for more | 29 Dec 2026 |
+| 008 | News from three sources; X off | 29 Dec 2026 |
+| 009 | Evaluation rules are pre-registered and frozen during the trial | 29 Dec 2026 |
+| 010 | The Owner's mockup is the design | 29 Dec 2026 |
+| 011 | Agents have no tools; code builds every fact sheet | 29 Dec 2026 |
+| 012 | Every order needs the Owner's approval during the trial | 29 Dec 2026 |
+| 013 | The repository is public | 29 Dec 2026 |

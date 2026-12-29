@@ -1,0 +1,50 @@
+# Deploys for Pentad: preview from pull requests, production from main, migrations before code (FND-003, OPS-020).
+# A starting point: Phase 0 completes it, checks the Wrangler commands against Cloudflare's current documentation, and
+# pins the action versions. It does nothing until Phase 0 has added dependencies (a pnpm lockfile).
+# Both environments are private behind Cloudflare Access. Trading stays paper until Phase 10 (ADR-006).
+name: deploy
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # A pull request from a fork gets no secrets and never deploys (ADR-013).
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      TARGET: ${{ github.event_name == 'push' && 'production' || 'preview' }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        if: hashFiles('pnpm-lock.yaml') != ''
+      - uses: actions/setup-node@v4
+        if: hashFiles('pnpm-lock.yaml') != ''
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: hashFiles('pnpm-lock.yaml') != ''
+      - name: Build the app
+        if: hashFiles('pnpm-lock.yaml') != ''
+        run: pnpm --filter @pentad/web run build
+      - name: Apply database migrations first
+        if: hashFiles('pnpm-lock.yaml') != ''
+        working-directory: services/worker
+        run: pnpm exec wrangler d1 migrations apply DB --env "$TARGET" --remote
+      - name: Deploy the Worker
+        if: hashFiles('pnpm-lock.yaml') != ''
+        working-directory: services/worker
+        run: pnpm exec wrangler deploy --env "$TARGET"
+      - name: Health check
+        if: hashFiles('pnpm-lock.yaml') != ''
+        run: pnpm run gate:health

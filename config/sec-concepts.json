@@ -1,0 +1,24 @@
+{
+  "_about": "Which SEC EDGAR tags feed each fact on the Fundamentals sheet (DAT-032). For each fact the build tries the tags in order and takes the first that has data for the period. US filers use the us-gaap taxonomy; foreign filers that report under IFRS use ifrs-full. Companies tag differently: a fact with no matching tag is left off the sheet, never estimated. Tag names were written from memory and must be confirmed against real filings in Phase 1; extend the lists as gaps are found.",
+  "facts": [
+    { "key": "revenue", "label": "Revenue", "unit": "USD", "us-gaap": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet"], "ifrs-full": ["Revenue"] },
+    { "key": "gross_profit", "label": "Gross profit", "unit": "USD", "us-gaap": ["GrossProfit"], "ifrs-full": ["GrossProfit"] },
+    { "key": "operating_income", "label": "Operating income", "unit": "USD", "us-gaap": ["OperatingIncomeLoss"], "ifrs-full": ["ProfitLossFromOperatingActivities"] },
+    { "key": "net_income", "label": "Net income", "unit": "USD", "us-gaap": ["NetIncomeLoss", "ProfitLoss"], "ifrs-full": ["ProfitLoss"] },
+    { "key": "eps_diluted", "label": "Earnings per share, diluted", "unit": "USD/shares", "us-gaap": ["EarningsPerShareDiluted"], "ifrs-full": ["DilutedEarningsLossPerShare"] },
+    { "key": "cash", "label": "Cash and equivalents", "unit": "USD", "us-gaap": ["CashAndCashEquivalentsAtCarryingValue"], "ifrs-full": ["CashAndCashEquivalents"] },
+    { "key": "debt", "label": "Long-term debt", "unit": "USD", "us-gaap": ["LongTermDebtNoncurrent", "LongTermDebt"], "ifrs-full": ["NoncurrentPortionOfNoncurrentBorrowings", "Borrowings"] },
+    { "key": "equity", "label": "Shareholders' equity", "unit": "USD", "us-gaap": ["StockholdersEquity"], "ifrs-full": ["EquityAttributableToOwnersOfParent", "Equity"] },
+    { "key": "operating_cash_flow", "label": "Cash from operations", "unit": "USD", "us-gaap": ["NetCashProvidedByUsedInOperatingActivities"], "ifrs-full": ["CashFlowsFromUsedInOperatingActivities"] },
+    { "key": "capex", "label": "Capital spending", "unit": "USD", "us-gaap": ["PaymentsToAcquirePropertyPlantAndEquipment"], "ifrs-full": ["PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities"] },
+    { "key": "shares_diluted", "label": "Diluted shares", "unit": "shares", "us-gaap": ["WeightedAverageNumberOfDilutedSharesOutstanding"], "ifrs-full": ["AdjustedWeightedAverageShares"] }
+  ],
+  "derived": [
+    { "key": "revenue_yoy", "label": "Revenue, latest quarter vs a year earlier", "from": ["revenue"], "rule": "same fiscal quarter, one year apart, same unit" },
+    { "key": "gross_margin", "label": "Gross margin", "from": ["gross_profit", "revenue"], "rule": "same period" },
+    { "key": "operating_margin", "label": "Operating margin", "from": ["operating_income", "revenue"], "rule": "same period" },
+    { "key": "free_cash_flow", "label": "Free cash flow", "from": ["operating_cash_flow", "capex"], "rule": "same period" },
+    { "key": "net_cash", "label": "Cash less long-term debt", "from": ["cash", "debt"], "rule": "same balance-sheet date" }
+  ],
+  "forms": { "quarterly": ["10-Q"], "annual": ["10-K", "20-F", "40-F"], "news": ["8-K", "6-K"] }
+}

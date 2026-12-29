@@ -1,0 +1,45 @@
+/* Written by design/reference/build.mjs from design/tokens.json. Do not edit by hand. */
+:root {
+  --bg: #080A0B;
+  --surface: #0E1012;
+  --surface-2: #141719;
+  --surface-3: #1C2023;
+  --border: #2B3034;
+  --divider: #30363B;
+  --nav-bg: #0A0C0D;
+  --nav-border: #40464C;
+  --text: #FFFFFF;
+  --text-2: #C2C7D0;
+  --text-3: #8E95A0;
+  --nav-inactive: #E0E3EA;
+  --lime: #CEFB5D;
+  --lime-text: #DCFD61;
+  --on-lime: #0B0D0E;
+  --mint: #6FF5B7;
+  --on-mint: #062216;
+  --coral: #FC9A88;
+  --on-coral: #2A0D07;
+  --amber: #FCD862;
+  --on-amber: #231A03;
+  --purple: #C4ACF8;
+  --cyan: #5CE8F8;
+  --blue: #186CFC;
+  --blue-text: #4F8DFF;
+  --pill-hold: #3D4145;
+  --pill-hold-text: #F6F6F8;
+  --tile-olive: #344321;
+  --tile-green: #12382A;
+  --tile-purple: #2E2748;
+  --tile-red: #3A1B17;
+  --pill-paper-bg: #121517;
+  --pill-paper-border: #3F444B;
+  --track: #2A2F33;
+  --font-display: "Montserrat", "Figtree", system-ui, sans-serif;
+  --font-ui: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --r-card: 16px;
+  --r-tile: 10px;
+  --r-pill: 999px;
+  --r-tag: 6px;
+  --r-button: 12px;
+  --r-field: 14px;
+}

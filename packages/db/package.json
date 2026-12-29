@@ -1,0 +1,10 @@
+{
+  "name": "@pentad/db",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "D1 migrations and seed. A migration is never edited after it merges (DBS-001).",
+  "scripts": {
+    "check": "node ../../scripts/schema_check.mjs"
+  }
+}

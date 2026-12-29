@@ -1,0 +1,28 @@
+# Words that may not appear in anything the Owner reads: screens, notifications, agent text (CMP-002).
+# Pentad shows what was checked and what happened. It never promises a result.
+# Matching is by whole word, any case. Add a word here before using a softer synonym for it.
+banned:
+  - "guaranteed"
+  - "guarantee"
+  - "guarantees"
+  - "sure thing"
+  - "can't lose"
+  - "cannot lose"
+  - "risk-free"
+  - "risk free"
+  - "certain"
+  - "certainly"
+  - "safe bet"
+  - "will rise"
+  - "will fall"
+  - "will go up"
+  - "will go down"
+  - "get rich"
+  - "easy money"
+  - "no-brainer"
+  - "must buy"
+  - "buy now"
+
+# Exact phrases that are allowed even though they contain a banned word. These are risk statements, not promises.
+allowed_phrases:
+  - "A fill is not guaranteed."

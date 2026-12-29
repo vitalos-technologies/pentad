@@ -1,0 +1,37 @@
+# Database
+
+Cloudflare D1 (SQLite). The first migration is `packages/db/migrations/0001_init.sql`; this page is its contract.
+ADR-003 explains why D1 and not Supabase.
+
+## 1. Conventions
+
+- Ids are ULIDs as text. Times are UTC ISO 8601 text. London dates are `YYYY-MM-DD` text.
+- Money is an integer number of cents. Prices and quantities are decimal text, and all arithmetic on them goes through
+  `packages/core/decimal` (BigInt, scale 9). No floating-point sums of money anywhere.
+- Every table that belongs to an account has `account_id`. Version one has one account; nothing else about more users
+  is built (ADR-007).
+- State is the latest event: a proposal's or order's status is read from its newest `*_events` row.
+
+## 2. Three kinds of table
+
+| Kind | Tables | Rule |
+| --- | --- | --- |
+| Provider data | `universe_members`, `raw_fetches`, `bars_daily`, `news_items`, `news_symbols`, `sec_filings`, `company_facts`, `earnings_events`, `analyst_recs`, `economic_events`, `coin_stats` | append-only by convention; readers take the newest row with `fetched_at <= as_of` |
+| Owner state | `watchlist_items`, `saved_news`, `price_alerts`, `reminders`, `notifications`, `push_subscriptions` | ordinary rows, may change |
+| Journal | `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `journal_manifests` | append-only by trigger; UPDATE and DELETE abort |
+
+## 3. Requirements
+
+- **DBS-001** · P0 · Migrations are numbered SQL files applied by `wrangler d1 migrations apply`; a migration is never edited after it has merged, and CI applies all of them to an empty database on every run.
+- **DBS-002** · P0 · A schema test loads the migrations into SQLite and checks every journal table in the list above rejects UPDATE and DELETE.
+- **DBS-003** · P1 · All reads of provider data go through point-in-time helpers that take `as_of`; a lint rule forbids selecting from those tables without one outside the helpers.
+- **DBS-004** · P1 · Writes use D1's batch API in groups of at most 50 statements; no statement runs longer than the documented limit, and a slow-query log records any over 200 ms.
+- **DBS-005** · P4 · Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events; the API reads the views, never recomputes status in code.
+- **DBS-006** · P4 · A journal table gains columns only by a new migration that adds nullable columns; it never loses or rewrites one.
+- **DBS-007** · P8 · A daily job exports the database to R2 and records size and row counts; the dashboard shows D1 size against a 2 GB attention line and the 10 GB limit.
+- **DBS-008** · P0 · Seed data for local work and previews comes from `packages/shared/fixtures/demo.json` through one seed script; production is never seeded with sample data.
+
+## 4. Size
+
+Expected growth is small: about 55,000 bar rows and 110,000 news rows a year, a few hundred journal rows a day. Fact
+sheet bodies and raw payloads live in R2. `docs/60-capacity-and-budgets.md` has the sum.

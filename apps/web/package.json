@@ -1,0 +1,14 @@
+{
+  "name": "@pentad/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The Pentad PWA: Vite + React + TypeScript, plain CSS from design/tokens.json. Phase 0 adds dependencies with pinned versions and ports design/reference.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node ../../scripts/not_built.mjs test-web 0",
+    "e2e": "node ../../scripts/not_built.mjs e2e 5",
+    "typecheck": "tsc --noEmit -p ."
+  }
+}

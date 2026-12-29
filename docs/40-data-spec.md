@@ -1,0 +1,112 @@
+# Data spec
+
+Where every piece of data comes from, how often, how it is stored, and what happens when a source is slow, wrong or
+gone. The Owner's question, answered first.
+
+## 1. Where the agents get their data
+
+| What | Source | Used by |
+| --- | --- | --- |
+| Daily prices, latest prices | Alpaca market data | Technicals, sizing, alerts, charts, scorecard |
+| Which names can be traded, market hours and holidays | Alpaca | universe, run calendar, orders |
+| News, with pictures | 1. Alpaca News (supplied by Benzinga) | Sentiment, Fundamentals, Market news screen |
+| | 2. Finnhub company news (backup when Alpaca has none for a name) | same |
+| | 3. SEC filings (official announcements) | Fundamentals, Market news screen |
+| Company financial facts | SEC EDGAR structured data | Fundamentals |
+| Earnings dates, earnings surprises, analyst recommendation counts, market value, sector | Finnhub | Fundamentals, Calendar, universe |
+| Economic release dates | FRED, plus `config/economic-events.json` for central-bank meetings | Calendar |
+| Coin market value, supply, longer-term change | CoinGecko | universe, Fundamentals for coins |
+| Posts | X API, **off** (ADR-008) | Sentiment, only if the Owner turns it on |
+
+The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered above.
+
+## 2. Rules for all providers
+
+- **DAT-001** · P1 · Every provider sits behind an adapter with one interface per need (prices, news, facts, events); the engine never calls a provider directly, and each adapter has a recorded-payload fake for tests.
+- **DAT-002** · P1 · Every response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) with a `raw_fetches` row (provider, endpoint, parameter hash, status, bytes, `fetched_at`); parsed rows point back to it.
+- **DAT-003** · P1 · Parsed rows are append-only with `fetched_at`; a later correction from a provider is a new row, and readers take the newest row at or before their `as_of`.
+- **DAT-004** · P1 · The budgeter holds each provider's per-minute and per-day allowance (section 9), spaces calls, backs off on 429 and 5xx with jitter, and records every call it drops in `job_runs`.
+- **DAT-005** · P1 · When a provider is down, the run continues with what it has: names without a fresh price are `stale` and cannot be bought; names without fresh news or facts carry forward; the Daily run screen lists what was missing.
+- **DAT-006** · P1 · Provider keys are Worker secrets; a key is never logged, never stored in D1 or R2, and never sent to the app.
+- **DAT-007** · P1 · Every parsed value is validated (type, range, unit, date) before storage; a row that fails is kept in R2 only and counted.
+
+## 3. Alpaca market data
+
+- **DAT-010** · P1 · Daily bars for all stock members are fetched with the multi-symbol bars endpoint, adjusted for splits and dividends, in pages; a first backfill loads 420 trading days so the 200-day average and its weekly trend exist from day one.
+- **DAT-011** · P1 · The price step asks for the consolidated feed with an end time 16 minutes in the past; if today's bar is missing or the plan refuses, it retries for up to 20 minutes, then falls back to the single-exchange feed and marks `price_source`.
+- **DAT-012** · P1 · Coin bars come from the crypto bars endpoint by UTC day.
+- **DAT-013** · P1 · On a split or symbol change (corporate actions endpoint), the name's whole history is refetched and stored as new rows.
+- **DAT-014** · P5 · Latest prices for the app, alerts and the software stop come from the multi-symbol snapshot endpoint, one call per poll, cached for 60 seconds.
+- **DAT-015** · P1 · The market calendar and clock decide session dates, the next open ("Next US session · 14:30 UK") and whether today is a trading day.
+
+## 4. News
+
+- **DAT-020** · P1 · Alpaca News is fetched since the last run for all members in batches of symbols; each item is stored with id, headline, summary, author, source, time, symbols, URL and image URLs.
+- **DAT-021** · P1 · For a member with no Alpaca item in 3 days, Finnhub company news is fetched for those days; items are de-duplicated by URL and by normalised headline.
+- **DAT-022** · P1 · New SEC filings of types 8-K, 10-Q, 10-K, 6-K, 20-F and 40-F become news items with the form type as the kind and a link to the filing.
+- **DAT-023** · P7 · Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache; an item without a picture uses the drawn placeholder; the source is credited on the item.
+- **DAT-024** · P3 · An analyst-action counter classifies headlines by a fixed pattern list (raises or lowers price target, upgrades, downgrades, initiates) and puts counts on the Fundamentals sheet labelled "from headlines"; the patterns have tests.
+- **DAT-025** · P7 · Only the headline, a summary of at most 300 characters and the link are stored and shown; full article text is never stored or displayed.
+
+## 5. Company facts (SEC EDGAR)
+
+- **DAT-030** · P1 · Tickers map to SEC company ids through SEC's ticker file, refreshed monthly; every request carries the `User-Agent` header with `SEC_CONTACT_EMAIL` and stays under 8 requests a second.
+- **DAT-031** · P1 · New filings are detected daily from each member's submissions file; a new annual or quarterly report triggers a fetch of that company's facts by concept (`companyconcept`), never the whole-company facts file.
+- **DAT-032** · P1 · A concept map (`config/sec-concepts.json`) lists, for each fact on the sheet, the US GAAP tags to try in order and the IFRS tags for foreign filers; a fact with no matching tag is left off the sheet, never estimated.
+- **DAT-033** · P1 · Derived figures (year-over-year change, margins) are computed by code from two stored facts with matching periods and units, and the sheet names both.
+- **DAT-034** · P1 · Foreign filers report yearly (and sometimes half-yearly); the sheet states the period and filing date of every fact so an old figure is visibly old.
+
+## 6. Events and reference data
+
+- **DAT-040** · P1 · Finnhub's earnings calendar is fetched daily for the next 30 days in one call and stored; earnings surprises are fetched for a member after it reports and in a weekly sweep; recommendation counts weekly.
+- **DAT-041** · P1 · Finnhub's company profile supplies market value, sector and country for the monthly universe build.
+- **DAT-042** · P7 · FRED release dates for the releases in `config/economic-events.json` are fetched weekly; each event takes its usual UK time from the config, and central-bank meeting dates come from the config alone.
+- **DAT-043** · P1 · CoinGecko's markets endpoint is fetched once a day for coin market value, supply and 7 and 30 day change; "Data from CoinGecko" appears wherever those figures show.
+
+## 7. X posts (off)
+
+Kept as a specified, switched-off module so turning it on later is a decision, not a project (ADR-008).
+
+- **DAT-050** · P3 · With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X.
+- **DAT-051** · P3 · If enabled, code picks up to 20 posts per priority name (pinned names and open positions): last 24 hours, the name's cashtag, English, originals only, at most three cashtags, near-duplicates dropped, ranked by likes plus reposts, at most two per account; spend is checked against `X_DAILY_BUDGET_USD` before every request.
+
+## 8. Storage and retention
+
+| Data | Where | Kept |
+| --- | --- | --- |
+| Raw payloads | R2 | kept; removal is an Owner decision |
+| Bars, news items, facts, events | D1 | kept |
+| Fact sheets | R2 (body), D1 (hash, key) | kept |
+| Journal | D1, manifests in R2 | kept, immutable |
+| D1 export | R2, daily | 35 daily, 12 monthly |
+
+- **DAT-060** · P8 · D1 is exported to R2 every day; a restore into a scratch database is tested in the Phase 8 gate.
+
+## 9. Provider facts register
+
+Checked means read on the provider's own pages on 29 Dec 2026. "Re-check" names the phase whose gate must confirm it
+against the live service; if the live service disagrees, the live service wins and this table is corrected.
+
+| Fact | Status | Re-check |
+| --- | --- | --- |
+| Alpaca paper trading is free and uses the same API as live with different keys and host | checked | P0 |
+| Alpaca's free data plan: real-time from one exchange, 200 historical calls a minute, history from 2016, not the latest 15 minutes of the consolidated feed | checked | P1 |
+| Alpaca News comes from Benzinga, has history and a stream, and items carry images in three sizes | checked | P1 |
+| Alpaca fractional orders: market, limit, stop and stop-limit with time in force Day; no fractional short sales | checked | P5 |
+| Bracket orders with fractional quantities | not confirmed: design does not rely on it | P5 |
+| Alpaca coins: market, limit and stop-limit orders; time in force gtc or ioc; fractional; 24 hours | checked | P5 |
+| Alpaca trades foreign companies as ADRs, whole and fractional, in normal US hours only | checked | P1 |
+| Alpaca's price feed for over-the-counter symbols | not confirmed: OTC is off | P1 |
+| A Day order sent while the market is closed queues for the next session | assumed from the mockup and common practice | P5 |
+| SEC EDGAR: free JSON, no key, at most 10 requests a second, a contact header is required | checked | P1 |
+| Foreign filers tag annual reports with the IFRS taxonomy | checked | P1 |
+| Finnhub free: about 60 calls a minute; company news, earnings calendar, surprises, recommendation trends, profile | checked | P1 |
+| Finnhub price targets and upgrade lists are paid | assumed: design uses headlines instead | P1 |
+| FRED: free key, release-date endpoints | checked | P7 |
+| CoinGecko demo plan: free, 10,000 calls a month, attribution required | checked | P1 |
+| X API: $0.005 per post read, bought as credits, no monthly plan | checked | only if turned on |
+| Claude API: structured outputs by JSON schema; model ids and prices | checked; prices in `config/ai-prices.json` | P3 |
+| Cloudflare Workers Paid: $5 a month; 30 s CPU by default; D1 10 GB a database; Workflows and Access included at this size | checked | P0 |
+| Outbound request and step limits for Workers and Workflows | not confirmed: design keeps each step under 40 requests | P0 |
+| GitHub Actions: 2,000 free minutes a month for private repos on the free plan | checked | P0 |
+| Web Push on iPhone needs the app installed to the home screen | assumed | P7 |

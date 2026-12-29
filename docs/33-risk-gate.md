@@ -1,0 +1,64 @@
+# The risk gate
+
+The fifth agent. It is code (`packages/core/risk`), it runs on every proposed order, and nothing the AI returns can
+change it. The mockup's line is the rule: "Agents cannot override these checks."
+
+## 1. The five checks the Owner sees
+
+Shown on Proposals, Risk review and Review order, in this order, each with its value.
+
+| # | Check | Passes when | Value shown (mockup) |
+| --- | --- | --- | --- |
+| 1 | Position limit | (value already held in the name + the order's maximum cost) / portfolio value <= `MAX_POSITION_PCT` (10%) | "4% of 10%"; on failure "Failed" |
+| 2 | Stop-loss attached | a buy carries a stop price `STOP_LOSS_PCT` (8%) below its reference price, and the broker can rest it | "-8%" |
+| 3 | New trades today | approved buys in this London day, counting this one, <= `MAX_NEW_TRADES_PER_DAY` (3) | "1 of 3" |
+| 4 | Daily loss | today's loss on the portfolio is smaller than `DAILY_LOSS_LIMIT_PCT` (2%) | "0.2% of 2%" |
+| 5 | Kill switch | the kill switch is off | "Off" |
+
+Definitions: portfolio value = cash + positions at the latest prices. Today's loss = max(0, (value at the previous
+US close - value now) / value at the previous US close). A sell skips check 2 and check 3 (shown as "n/a").
+
+- **RSK-001** · P4 · The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results; it has a table-driven test with at least 60 cases including each boundary value on both sides.
+- **RSK-002** · P4 · A proposal is created as `awaiting_approval` only if all five pass; otherwise it is created as `blocked` with every check's result stored, and no order can ever be made from it.
+- **RSK-003** · P5 · The gate runs again when the Owner approves and again when he confirms, on fresh prices and positions; if any check now fails, nothing is sent and the screen shows which check failed.
+- **RSK-004** · P4 · The block reason shown to the Owner is built by code from the numbers ("This purchase would exceed the limit by 2 percentage points."); no model writes it.
+
+## 2. Pre-checks (before a proposal exists)
+
+A proposed action that fails one of these never becomes a proposal. It is stored as a rejected action with the reason
+and shows in the Daily run's notes.
+
+- the name is in today's universe and Alpaca marks it tradable (and fractionable when the quantity is fractional);
+- the price is fresh, and the limit price is within 2% of the last trade when the order is about to be sent;
+- cash covers the maximum cost; no open order exists for the name; a buy is not for a name already held;
+- quantity and price are on their steps; the order is at least Alpaca's minimum order value;
+- the account in use matches `TRADING_MODE`.
+
+- **RSK-010** · P4 · Pre-checks are a second pure function with its own tests, and their outcome is stored for every proposed action.
+
+## 3. The kill switch ("Stop all trading")
+
+- **RSK-020** · P5 · Turning the switch on: cancels every open Pentad order that is not a protective stop, marks every waiting proposal expired, blocks any new proposal, approval or order, and writes who, when and why to the journal.
+- **RSK-021** · P5 · Protective exits keep working while the switch is on: stop-loss orders already resting at the broker stay in place and the software stop (RSK-031) still acts; the switch itself sells nothing.
+- **RSK-022** · P5 · The switch turns itself on when: the daily loss limit is breached; reconciliation finds a position or order the journal cannot explain; the broker rejects two orders in a row; or an order is filled for more than its maximum cost.
+- **RSK-023** · P5 · Only the Owner can turn the switch off, from the Agents screen, and the journal records it.
+- **RSK-024** · P8 · A kill-switch drill is part of the Phase 8 gate: on, verify the cancels and blocks, off, verify normal service.
+
+## 4. Stops
+
+- **RSK-030** · P5 · Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute of the fill being seen; a position without a resting stop for more than 10 minutes during market hours raises an alert and turns on the kill switch.
+- **RSK-031** · P5 · Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session; a software check on each price poll sells at market if the price is at or below the stop and no stop order is working.
+- **RSK-032** · P5 · A stop is never moved down. Version one does not trail stops.
+- **RSK-033** · P5 · After a share split or a symbol change, the resting stop is cancelled and re-placed at the adjusted price and quantity, and the journal records both.
+
+## 5. Limits: who can change them
+
+Limits are values in `config/trading.json`, shown read-only on the Agents screen. Raising one is an Owner decision
+recorded as an ADR and a commit; the build agent may not do it on its own (`CLAUDE.md` section 4). Lowering one is
+pre-approved.
+
+- **RSK-040** · P4 · The limits in force are stored with every risk review, so a past decision can always be explained with the limits of its day.
+
+## 6. Live mode (after Phase 10 only)
+
+- **RSK-050** · P10 · In live mode the same gate runs with the live account's numbers plus two more hard limits: a cap on total money at work (`LIVE_MAX_INVESTED_USD`) and a cap on a single order (`LIVE_MAX_ORDER_USD`), both set by the Owner at Phase 10.

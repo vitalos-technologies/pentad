@@ -1,0 +1,25 @@
+{
+  "_about": "Candidate pool for the universe build (ENG-001). NOT a ranking and NOT the universe: written from memory on 29 Dec 2026 and unverified. The build ranks these by market value from the providers, classifies US or global from each company's profile, drops anything Alpaca does not list as tradable, and logs every symbol it dropped. Add symbols freely; never treat this file as fact.",
+  "stocks": [
+    "AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "AVGO", "TSLA", "BRK.B", "LLY", "JPM", "WMT", "V", "ORCL", "MA", "XOM", "COST", "NFLX", "JNJ", "HD",
+    "PG", "ABBV", "BAC", "PLTR", "KO", "UNH", "CVX", "GE", "CSCO", "WFC", "PM", "CRM", "IBM", "AMD", "ABT", "MS", "GS", "LIN", "MCD", "AXP",
+    "DIS", "MRK", "T", "PEP", "RTX", "INTU", "VZ", "CAT", "NOW", "UBER", "TMO", "BKNG", "TXN", "QCOM", "ISRG", "C", "BA", "SCHW", "BLK", "SPGI",
+    "AMGN", "ADBE", "GEV", "PGR", "HON", "NEE", "DHR", "AMAT", "SYK", "PFE", "TJX", "BSX", "COF", "LOW", "GILD", "UNP", "ETN", "PANW", "DE", "CMCSA",
+    "ANET", "MU", "APH", "KKR", "ADP", "LRCX", "COP", "KLAC", "VRTX", "MDT", "ADI", "SBUX", "LMT", "CRWD", "MMC", "CB", "BX", "PLD", "NKE", "WELL",
+    "ICE", "INTC", "MO", "SO", "CME", "AMT", "TT", "BMY", "DUK", "MCK", "CEG", "PH", "WM", "DASH", "ELV", "SHW", "CI", "HCA", "MDLZ", "EQIX",
+    "CTAS", "MCO", "ABNB", "APP", "GD", "ORLY", "CVS", "TDG", "UPS", "MMM", "AON", "CDNS", "SNPS", "MSI", "APO", "COIN", "WMB", "PNC", "ZTS", "USB",
+    "ITW", "EMR", "MAR", "NOC", "FTNT", "CL", "ECL", "RCL", "AJG", "HWM", "EOG", "BK", "CSX", "ADSK", "DELL", "WDAY", "MSTR", "NEM", "FCX", "AZO",
+    "TRV", "ROP", "CMG", "HLT", "REGN", "SPG", "CARR", "NSC", "TFC", "AFL", "KMI", "DLR", "GM", "PYPL", "FDX", "MET", "ALL", "PSA", "SLB", "OKE",
+    "PCAR", "BDX", "AEP", "SRE", "MPC", "PSX", "TGT", "O", "D", "F", "VST", "AXON", "NET", "SNOW", "TTD", "RBLX", "HOOD", "ACN",
+    "TSM", "ASML", "NVO", "TM", "SAP", "AZN", "SHEL", "BABA", "NVS", "HSBC", "TTE", "RY", "SONY", "UL", "MUFG", "HDB", "PDD", "BHP", "SNY", "TD",
+    "ARM", "BP", "RIO", "IBN", "SHOP", "BUD", "SAN", "UBS", "GSK", "SPOT", "MELI", "RELX", "SMFG", "ENB", "BTI", "DEO", "CNQ", "INFY", "NTES", "BBVA",
+    "SE", "BMO", "ING", "CP", "CNI", "EQNR", "BN", "TRI", "PBR", "VALE", "ITUB", "NU", "JD", "BIDU", "TCOM", "LYG", "BCS", "NGG", "HMC", "MFG",
+    "TAK", "CM", "BNS", "MFC", "SU", "E", "STLA", "RACE", "NOK", "ERIC", "PHG", "ABEV", "AMX", "CPNG", "WIT", "LI", "ARGX", "CHKP", "TEVA", "CRH",
+    "AER", "ONON", "LOGI", "ALC", "STM", "NXPI", "FLUT", "FERG"
+  ],
+  "coins": [
+    "BTC/USD", "ETH/USD", "SOL/USD", "XRP/USD", "DOGE/USD", "ADA/USD", "AVAX/USD", "LINK/USD", "DOT/USD", "LTC/USD", "BCH/USD", "UNI/USD", "AAVE/USD",
+    "SHIB/USD", "XLM/USD", "HBAR/USD", "SUI/USD", "PEPE/USD", "XTZ/USD", "GRT/USD", "CRV/USD", "MKR/USD", "BAT/USD", "SUSHI/USD", "YFI/USD", "TRX/USD"
+  ],
+  "exclude_always": ["USDT/USD", "USDC/USD", "USDG/USD", "DAI/USD", "WBTC/USD", "PAXG/USD"]
+}

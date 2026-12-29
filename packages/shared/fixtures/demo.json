@@ -1,0 +1,239 @@
+{
+  "_about": "Sample data that reproduces the Owner's walkthrough mockup (design/mockups) exactly. The app's DATA_SOURCE=demo mode and design/reference both read this one file. Tickers here are invented; no real company is meant. Never used for a real order.",
+  "meta": {
+    "sample": true,
+    "mode": "paper",
+    "timezone": "Europe/London",
+    "as_of": "2026-12-28T21:42:00Z",
+    "run_time_uk": "21:15",
+    "paper_week": 6
+  },
+  "assets": {
+    "NOVA": { "name": "Novaline Systems", "sub": "Novaline Systems", "class": "us_equity", "unit": "shares", "price": 412.6, "change_pct": 1.8, "logo": { "bg": "#C4ACF8", "fg": "#17131F", "glyph": "icon:nova" } },
+    "MERI": { "name": "Meridian Cloud", "sub": "Meridian Cloud", "class": "us_equity", "unit": "shares", "price": 196.02, "change_pct": 0.9, "logo": { "bg": "#186CFC", "fg": "#FFFFFF", "glyph": "letter:M" } },
+    "ORBT": { "name": "Orbit", "sub": "Orbit · Crypto", "class": "crypto", "unit": "units", "price": 57.3, "change_pct": 0.4, "logo": { "bg": "#FCD862", "fg": "#1B1606", "glyph": "icon:planet" } },
+    "HELX": { "name": "Helix Biologics", "sub": "Helix Biologics", "class": "us_equity", "unit": "shares", "price": 88.14, "change_pct": -0.6, "logo": { "bg": "#5CE8F8", "fg": "#06191C", "glyph": "icon:dna" } },
+    "KITE": { "name": "Kite Energy", "sub": "Kite Energy", "class": "us_equity", "unit": "shares", "price": 23.75, "change_pct": -2.9, "logo": { "bg": "#FC9A88", "fg": "#200B07", "glyph": "icon:kite" } },
+    "LUMA": { "name": "Luma Networks", "sub": "Luma Networks", "class": "us_equity", "unit": "shares", "price": 84.2, "change_pct": 4.2, "logo": { "bg": "#C4ACF8", "fg": "#17131F", "glyph": "letter:L" } },
+    "VOLT": { "name": "Volt Labs", "sub": "Volt Labs", "class": "us_equity", "unit": "shares", "price": 51.3, "change_pct": -1.2, "logo": { "bg": "#FCB13F", "fg": "#1F1403", "glyph": "letter:V" } }
+  },
+  "portfolio": {
+    "value": 102420.0,
+    "since_start_pct": 2.42,
+    "benchmark_pct": 1.1,
+    "invested": 17977.8,
+    "cash": 84442.2,
+    "holdings": [
+      { "symbol": "MERI", "qty": 40, "avg_cost": 185.0, "last": 196.02, "value": 7840.8, "return_pct": 5.96, "return_abs": 440.8, "weight_pct": 7.66, "stop_loss": 170.2, "mix_pct": 44, "mix_color": "#186CFC", "call": "Hold", "manager_view": "Hold while earnings remain on track." },
+      { "symbol": "ORBT", "qty": 100, "avg_cost": 54.0, "last": 57.3, "value": 5730.0, "return_pct": 6.11, "return_abs": 330.0, "weight_pct": 5.59, "stop_loss": 49.68, "mix_pct": 32, "mix_color": "#FCD862", "call": "Hold", "manager_view": "Hold while the trend stays above its 200-day average." },
+      { "symbol": "HELX", "qty": 50, "avg_cost": 90.0, "last": 88.14, "value": 4407.0, "return_pct": -2.07, "return_abs": -93.0, "weight_pct": 4.3, "stop_loss": 82.8, "mix_pct": 24, "mix_color": "#5CE8F8", "call": "Hold", "manager_view": "Hold until the trial results date." }
+    ]
+  },
+  "run": {
+    "status": "complete",
+    "date_label": "28 Dec",
+    "window_label": "21:15–21:42 UK",
+    "researched": { "done": 5, "total": 5 },
+    "finished_label": "Today, 21:42",
+    "duration_min": 27,
+    "proposals": 1,
+    "next_run_label": "Tomorrow, 21:15 UK",
+    "timeline": [
+      { "agent": "fundamentals", "title": "Fundamentals", "note": "Earnings and news reviewed", "time": "21:19" },
+      { "agent": "sentiment", "title": "Sentiment", "note": "Bull and bear cases compared", "time": "21:27" },
+      { "agent": "technicals", "title": "Technicals", "note": "Price trends checked", "time": "21:30" },
+      { "agent": "manager", "title": "Portfolio manager", "note": "Selected NOVA for review", "time": "21:39" },
+      { "agent": "risk", "title": "Risk gate", "note": "All five checks passed", "time": "21:42" }
+    ]
+  },
+  "watchlist": {
+    "slots": 5,
+    "items": [
+      { "symbol": "NOVA", "signals": { "F": "+", "S": "+", "T": "+" }, "call": "Buy" },
+      { "symbol": "MERI", "signals": { "F": "+", "S": "+", "T": "=" }, "call": "Hold" },
+      { "symbol": "ORBT", "signals": { "F": "+", "S": "=", "T": "+" }, "call": "Hold" },
+      { "symbol": "HELX", "signals": { "F": "=", "S": "-", "T": "+" }, "call": "Hold" },
+      { "symbol": "KITE", "signals": { "F": "-", "S": "-", "T": "-" }, "call": "Sell" }
+    ]
+  },
+  "discover": {
+    "sectors": [
+      { "name": "Cloud", "icon": "server", "icon_color": "purple", "direction": "up" },
+      { "name": "Energy", "icon": "zap", "icon_color": "amber", "direction": "down" }
+    ],
+    "movers": [
+      { "symbol": "LUMA", "saved": false },
+      { "symbol": "KITE", "saved": true },
+      { "symbol": "NOVA", "saved": true },
+      { "symbol": "VOLT", "saved": false },
+      { "symbol": "ORBT", "saved": true }
+    ]
+  },
+  "research": {
+    "NOVA": {
+      "agree": { "count": 3, "of": 3 },
+      "fundamentals": { "label": "Positive · 7/10", "score": 7, "stance": "positive", "text": "Revenue rose 31% year over year. Guidance is up and three analysts raised targets.", "short": "Revenue up 31%, guidance raised" },
+      "sentiment": { "label": "62% bullish", "bullish_pct": 62, "stance": "positive", "text": "Bulls see strong demand. Bears question the valuation.", "short": "62% bullish on X" },
+      "technicals": { "label": "Pass", "pass": true, "above_200d_pct": 12, "rising_weeks": 9, "avg_200d": 368.39, "text": "12% above the 200-day average, which has risen for 9 weeks.", "short": "12% above a rising 200-day average" }
+    }
+  },
+  "proposals": [
+    {
+      "id": "prop_demo_nova",
+      "symbol": "NOVA",
+      "side": "buy",
+      "status": "awaiting_approval",
+      "created_label": "Today, 21:42",
+      "weight_pct": 4,
+      "notional": 4096.8,
+      "notional_label": "$4,097",
+      "limit_price": 414.0,
+      "stop_loss": 379.6,
+      "stop_pct": -8,
+      "qty": 9.895,
+      "max_cost": 4096.53,
+      "cash_before": 84442.2,
+      "cash_after": 80345.67,
+      "order_type_label": "Limit buy",
+      "time_in_force": "Day",
+      "account_label": "Alpaca paper",
+      "market_state": "closed",
+      "risk": {
+        "passed": 5,
+        "of": 5,
+        "checks": [
+          { "key": "position_limit", "label": "Position limit", "value": "4% of 10%", "ok": true },
+          { "key": "stop_loss", "label": "Stop-loss attached", "value": "−8%", "ok": true },
+          { "key": "new_trades", "label": "New trades today", "value": "1 of 3", "ok": true },
+          { "key": "daily_loss", "label": "Daily loss", "value": "0.2% of 2%", "ok": true },
+          { "key": "kill_switch", "label": "Kill switch", "value": "Off", "ok": true }
+        ]
+      }
+    },
+    {
+      "id": "prop_demo_orbt",
+      "symbol": "ORBT",
+      "side": "buy",
+      "status": "blocked",
+      "created_label": "21 Dec",
+      "weight_pct": 12,
+      "limit_pct": 10,
+      "over_by_pts": 2,
+      "block_title": "Position too large",
+      "block_text": "This purchase would exceed the limit by 2 percentage points.",
+      "risk": {
+        "passed": 4,
+        "of": 5,
+        "checks": [
+          { "key": "position_limit", "label": "Position limit", "value": "Failed", "ok": false },
+          { "key": "stop_loss", "label": "Stop-loss attached", "value": "−8%", "ok": true },
+          { "key": "new_trades", "label": "New trades", "value": "1 of 3", "ok": true },
+          { "key": "daily_loss", "label": "Daily loss", "value": "0.4% of 2%", "ok": true },
+          { "key": "kill_switch", "label": "Kill switch", "value": "Off", "ok": true }
+        ]
+      }
+    }
+  ],
+  "order_status": {
+    "id": "demo",
+    "symbol": "NOVA",
+    "title": "Buy NOVA",
+    "sub": "Limit order · Alpaca paper",
+    "state": "Queued",
+    "filled_label": "0 of 9.895",
+    "filled_fraction": 0,
+    "limit_price": 414.0,
+    "cash_reserved": 4096.53,
+    "timeline": [
+      { "state": "done", "title": "Risk checks passed", "time": "21:42" },
+      { "state": "done", "title": "Approved by you", "time": "21:46" },
+      { "state": "waiting", "title": "Waiting for market open", "note": "Next US session · 14:30 UK" },
+      { "state": "todo", "title": "Awaiting fill" }
+    ],
+    "note": "The order can only fill at $414.00 or lower."
+  },
+  "orders": [
+    { "date": "28 Dec", "items": [ { "symbol": "NOVA", "title": "Buy NOVA", "sub": "9.895 shares · Limit", "amount": 4096.53, "status": "Queued" } ] },
+    { "date": "23 Dec", "items": [
+      { "symbol": "KITE", "title": "Sell KITE", "sub": "100 shares · Market", "amount": 2510.0, "status": "Filled" },
+      { "symbol": "HELX", "title": "Buy HELX", "sub": "10 shares · Limit", "amount": null, "status": "Cancelled" } ] },
+    { "date": "18 Dec", "items": [
+      { "symbol": "MERI", "title": "Buy MERI", "sub": "40 shares · Limit", "amount": 7400.0, "status": "Filled" },
+      { "symbol": "ORBT", "title": "Buy ORBT", "sub": "100 units · Market", "amount": 5400.0, "status": "Filled" } ] }
+  ],
+  "news": {
+    "feature": { "symbol": "NOVA", "kind": "Company update", "age": "2h", "headline": "Novaline raises guidance as revenue climbs 31%", "image": "news-nova.jpg", "used_by": "Fundamentals", "saved": false },
+    "latest": [
+      { "symbol": "MERI", "age": "3h", "headline": "Meridian adds two cloud regions", "image": "news-meri.jpg", "color": "blue" },
+      { "symbol": "HELX", "age": "5h", "headline": "Helix sets a date for trial results", "image": "news-helx.jpg", "color": "cyan" },
+      { "symbol": "KITE", "age": "7h", "headline": "Oil prices weigh on energy stocks", "image": "news-kite.jpg", "color": "coral" }
+    ]
+  },
+  "calendar": {
+    "month_label": "January 2027",
+    "week": [
+      { "dow": "Mon", "day": 11 }, { "dow": "Tue", "day": 12, "selected": true }, { "dow": "Wed", "day": 13, "dot": true },
+      { "dow": "Thu", "day": 14, "dot": true }, { "dow": "Fri", "day": 15 }, { "dow": "Sat", "day": 16 }, { "dow": "Sun", "day": 17 }
+    ],
+    "days": [
+      { "label": "Tuesday, 12 Jan", "events": [
+        { "time": "13:30", "kind": "economy", "title": "US inflation", "note": "Economic release", "reminder": false },
+        { "time": "15:00", "kind": "company", "symbol": "HELX", "title": "Helix Biologics", "note": "Clinical update", "reminder": false },
+        { "time": "21:15", "kind": "earnings", "symbol": "MERI", "title": "Meridian Cloud", "note": "Q4 earnings", "reminder": true } ] },
+      { "label": "Wednesday, 13 Jan", "events": [
+        { "time": "14:00", "kind": "company", "symbol": "KITE", "title": "Kite Energy", "note": "Operations report", "reminder": false },
+        { "time": "21:30", "kind": "company", "symbol": "NOVA", "title": "Novaline Systems", "note": "Investor call", "reminder": false } ] }
+    ],
+    "reminders_set": 1
+  },
+  "alert_draft": { "symbol": "NOVA", "direction": "above", "target": 420.0, "from_last_pct": 1.79, "frequency": "Once", "push": true },
+  "notifications": {
+    "unread": 2,
+    "today": [
+      { "kind": "proposal", "unread": true, "title": "Proposal ready", "note": "Buy NOVA · 4% of portfolio", "time": "21:42", "action": "Review" },
+      { "kind": "research", "unread": true, "title": "Research complete", "note": "All 5 assets reviewed", "time": "21:42" },
+      { "kind": "alert", "unread": false, "title": "NOVA crossed $410", "note": "Price alert triggered", "time": "19:16" }
+    ],
+    "earlier": [
+      { "kind": "fill", "symbol": "KITE", "title": "KITE order filled", "note": "100 shares sold at $25.10", "time": "23 Dec" },
+      { "kind": "blocked", "symbol": "ORBT", "title": "ORBT proposal blocked", "note": "Position limit exceeded", "time": "21 Dec" }
+    ]
+  },
+  "agents": [
+    { "key": "fundamentals", "title": "Fundamentals", "note": "Earnings, analyst changes and news", "kind": "AI" },
+    { "key": "sentiment", "title": "Sentiment", "note": "X posts, bull and bear cases", "kind": "AI" },
+    { "key": "technicals", "title": "Technicals", "note": "Price vs rising 200-day average", "kind": "Code" },
+    { "key": "manager", "title": "Portfolio manager", "note": "Buy, hold or sell with position size", "kind": "AI" },
+    { "key": "risk", "title": "Risk gate", "note": "Caps, stops and kill switch", "kind": "Code" }
+  ],
+  "broker": { "name": "Alpaca", "note": "US stocks & crypto", "connected": true, "mode": "paper", "live_locked": true },
+  "risk_limits": [
+    { "label": "Maximum position", "value": "10%" },
+    { "label": "Daily loss limit", "value": "2%" },
+    { "label": "X data budget", "value": "$2/day" }
+  ],
+  "device": { "installed": true, "proposal_alerts": true },
+  "scorecard": {
+    "sub": "Paper run · Week 6",
+    "range": "All",
+    "pentad_pct": 2.42,
+    "benchmark_pct": 1.1,
+    "ahead_pts": 1.32,
+    "hit_rate_pct": 57,
+    "calls_correct": 24,
+    "calls_total": 42,
+    "max_drawdown_pct": -4.1,
+    "weeks": 6,
+    "trial_label": "8–12 week paper trial",
+    "accuracy": [
+      { "key": "fundamentals", "label": "Fundamentals", "pct": 61 },
+      { "key": "sentiment", "label": "Sentiment", "pct": 48 },
+      { "key": "technicals", "label": "Technicals", "pct": 66 }
+    ],
+    "recent": [
+      { "date": "28 Dec", "symbol": "NOVA", "title": "Buy NOVA", "grade": "open", "label": "Open" },
+      { "date": "23 Dec", "symbol": "KITE", "title": "Sell KITE", "grade": "right", "label": "Right", "move": "fell 5.4%" },
+      { "date": "22 Dec", "symbol": "HELX", "title": "Hold HELX", "grade": "wrong", "label": "Wrong", "move": "rose 2.0%" }
+    ]
+  }
+}

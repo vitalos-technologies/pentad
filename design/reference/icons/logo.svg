@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-solid="true">
+  <!-- Pentad mark: five blades turning clockwise. Redrawn from the Owner's mockup; one blade, repeated every 72 degrees. -->
+  <path transform="rotate(0 50 50)" d="M56 39 C50 33 45 25 46 17 C46 11 49 6 54 5 C61 4 68 7 71 12 C74 17 72 23 68 28 C65 33 61 37 56 39 Z"/>
+  <path transform="rotate(72 50 50)" d="M56 39 C50 33 45 25 46 17 C46 11 49 6 54 5 C61 4 68 7 71 12 C74 17 72 23 68 28 C65 33 61 37 56 39 Z"/>
+  <path transform="rotate(144 50 50)" d="M56 39 C50 33 45 25 46 17 C46 11 49 6 54 5 C61 4 68 7 71 12 C74 17 72 23 68 28 C65 33 61 37 56 39 Z"/>
+  <path transform="rotate(216 50 50)" d="M56 39 C50 33 45 25 46 17 C46 11 49 6 54 5 C61 4 68 7 71 12 C74 17 72 23 68 28 C65 33 61 37 56 39 Z"/>
+  <path transform="rotate(288 50 50)" d="M56 39 C50 33 45 25 46 17 C46 11 49 6 54 5 C61 4 68 7 71 12 C74 17 72 23 68 28 C65 33 61 37 56 39 Z"/>
+</svg>

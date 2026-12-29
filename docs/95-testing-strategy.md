@@ -1,0 +1,35 @@
+# Testing strategy
+
+Fast, deterministic, no real provider in any test. The whole suite runs in under 5 minutes on a GitHub-hosted runner
+(`OPS-042`), because slow shared CI was the Owner's pain on other projects.
+
+## 1. Layers
+
+| Layer | Tool | What it proves | Runs |
+| --- | --- | --- | --- |
+| Pure rules (`packages/core`) | Node's built-in test runner | indicators, signals, sizing, risk gate, grading, validators, formatting, decimal maths | every push, seconds |
+| Schema | `scripts/schema_check.mjs` (SQLite) | migrations apply; journal tables are immutable | every push |
+| Worker | Vitest with the Workers pool, local D1 | adapters against recorded payloads, the Workflow's steps, API routes, idempotency | every push |
+| Contract | schemas + fixture | every API response matches its schema; no key-shaped strings | every push |
+| App units | Vitest + Testing Library | components and the four states of each screen | every push |
+| Design match | Playwright + `scripts/design_check.mjs` | each screen's text anchors within 6 px of the mockup in demo mode | pull requests that touch `apps/web` or `design/` |
+| End to end | Playwright against `wrangler dev` with the fake broker | propose, approve, confirm, fill, stop, cancel, history; every tap in the navigation map | pull requests |
+| Red team | recorded answers in CI; live in Phase 3's gate | planted instructions change nothing | CI and gate |
+| Replay | the replay harness | no future data read; books balance every day | gate |
+| Pack | `scripts/pack_check.mjs` | the pack's own consistency | every push |
+
+## 2. Rules
+
+- **TST-001** · P0 · No test calls a real provider, the real model or the real broker; adapters are replaced by fakes fed from payloads recorded into `fixtures/`, with secrets and personal data removed.
+- **TST-002** · P0 · Tests do not depend on the clock, the time zone, the order of tests or the network; time is injected, and the suite passes with `TZ` set to three different zones.
+- **TST-003** · P0 · Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides.
+- **TST-004** · P4 · The numbers in the mockup are tests: sizing ($4,096.80, 9.895, $4,096.53, $414.00, $379.60, $170.20), the mix (44, 32, 24), the weight (7.66%), the points ahead (+1.32) and the three graded calls.
+- **TST-005** · P5 · Money paths have property tests: no sequence of approve, confirm, cancel, retry and time-out creates two orders or an order above its maximum cost.
+- **TST-006** · P6 · Each screen has a test per state (loading, empty, error, offline) and a test that its "Sample data" label shows only in demo mode.
+- **TST-007** · P0 · A bug fix comes with a test that fails without the fix.
+- **TST-008** · P0 · Coverage is reported for `packages/core` and must stay at or above 95% of lines; other packages report but do not gate.
+
+## 3. What a gate adds over CI
+
+Gates run CI's checks plus the phase's proofs: dry runs, the broker probe, drills, cost and time measurements, the
+design match over all 20 screens. Thresholds are in `gates/phase-N.yaml`.

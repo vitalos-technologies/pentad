@@ -1,0 +1,24 @@
+{
+  "_about": "Rules the engine reads (docs/30-engine-spec.md section 10). Raising a risk value is an Owner decision with an ADR; lowering one is pre-approved. The hash of this file is stored with every journal row.",
+  "universe": { "UNIVERSE_US": 100, "UNIVERSE_GLOBAL": 30, "UNIVERSE_CRYPTO": 20, "UNIVERSE_ALLOW_OTC": false, "REBUILD_MAX_CHANGE_PCT": 20 },
+  "watchlist": { "WATCHLIST_SLOTS": 5 },
+  "run": { "RUN_TIME_LONDON": "21:15", "TIMEZONE": "Europe/London", "MANAGER_SHORTLIST": 12, "RESEARCH_CONCURRENCY": 4, "RUN_MAX_MINUTES": 20 },
+  "signals": {
+    "TECHNICALS_WINDOW": 200, "TECHNICALS_RISING_WEEKS": 4,
+    "FUNDAMENTALS_PLUS_MIN": 7, "FUNDAMENTALS_MINUS_MAX": 3,
+    "SENTIMENT_PLUS_MIN_PCT": 60, "SENTIMENT_MINUS_MAX_PCT": 40, "SENTIMENT_MIN_LABELLED": 4,
+    "BUY_MIN_PLUSES": 2, "BUY_MAX_MINUSES": 0,
+    "CHASE_GUARD_PCT": { "us_equity": 15, "crypto": 25 }, "CHASE_GUARD_SESSIONS": 5
+  },
+  "sizing": {
+    "DEFAULT_POSITION_PCT": 4, "MIN_POSITION_PCT": 2, "MAX_PROPOSED_POSITION_PCT": 5,
+    "LIMIT_BUFFER_BPS": 35,
+    "PRICE_STEP": { "threshold_usd": 100, "at_or_above": 0.1, "below": 0.01 },
+    "QTY_STEP_SHARES": 0.001
+  },
+  "risk": { "MAX_POSITION_PCT": 10, "STOP_LOSS_PCT": 8, "MAX_NEW_TRADES_PER_DAY": 3, "DAILY_LOSS_LIMIT_PCT": 2, "LIMIT_SANITY_PCT": 2 },
+  "approval": { "APPROVAL_MODE": "manual" },
+  "budgets": { "AI_DAILY_BUDGET_USD": 1.0, "X_ENABLED": false, "X_DAILY_BUDGET_USD": 0 },
+  "grading": { "GRADE_BAND_PCT": { "us_equity": 2.0, "crypto": 4.0 }, "GRADE_HORIZON_DAYS": 5, "REVIEW_DAYS": [7, 14, 30], "COST_MODEL_BPS": { "us_equity": 5, "crypto": 25 } },
+  "trial": { "STARTING_CASH_USD": 100000, "MIN_WEEKS": 8, "MAX_WEEKS": 12 }
+}
