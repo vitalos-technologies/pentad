@@ -8,7 +8,7 @@
 # Trusted authors: the logins in INBOX_OWNERS (space separated) when set; otherwise owners, members and collaborators.
 set -euo pipefail
 MARK='<!-- pentad-agent -->'
-REPO="${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}"
+REPO="$("$(dirname "${BASH_SOURCE[0]}")/repo_name.sh")"
 
 check() {
   local pending=0

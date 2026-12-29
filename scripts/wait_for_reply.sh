@@ -5,7 +5,7 @@
 set -euo pipefail
 NUM="${1:?usage: wait_for_reply.sh <issue number>}"
 MARK='<!-- pentad-agent -->'
-REPO="${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}"
+REPO="$("$(dirname "${BASH_SOURCE[0]}")/repo_name.sh")"
 while true; do
   comments="$(gh api "repos/$REPO/issues/$NUM/comments" --paginate)"
   since="$(jq -r --arg m "$MARK" '[.[] | select(.body | contains($m))] | last | .created_at // ""' <<<"$comments")"
