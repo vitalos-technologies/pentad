@@ -1,5 +1,6 @@
 // How the calls and the checks did (docs/34-journal-and-scorecard.md section 3), counted from the journal: for the Scorecard, the
 // weekly report and the go-live conditions alike, so that no two of them count differently.
+import { membersOfVersion } from '../storage/members.ts';
 import type { StoredLine } from './line.ts';
 
 /** `letGo`: final without all their prices, and counted with the last grade they had, or as wrong. They are among `final`. */
@@ -20,7 +21,7 @@ export interface Score {
 }
 
 const tally = (): Tally => ({ final: 0, right: 0, letGo: 0 });
-interface Row { symbol: string; known: number; grade: string | null; short: number | null; status: string | null; filled: number }
+interface Row { symbol: string; grade: string | null; short: number | null; status: string | null; filled: number }
 
 /**
  * Of the calls and checks made from the evening `from` to before the evening `until`, or to today when null: a segment of the trial
@@ -28,23 +29,26 @@ interface Row { symbol: string; known: number; grade: string | null; short: numb
  */
 export async function scoreOf(db: D1Database, accountId: string, from: string, until: string | null): Promise<Score> {
   const made = "r.account_id = ?1 AND r.kind = 'daily' AND r.london_date >= ?2 AND (?3 IS NULL OR r.london_date < ?3)";
-  const [calls, checks] = await db.batch([
-    db.prepare(`SELECT c.symbol, EXISTS (SELECT 1 FROM universe_members m WHERE m.symbol = c.symbol) AS known, g.grade, g.days_elapsed < g.horizon_days AS short, s.status,
+  const [calls, checks, newest] = await db.batch([
+    db.prepare(`SELECT c.symbol, g.grade, g.days_elapsed < g.horizon_days AS short, s.status,
         EXISTS (SELECT 1 FROM orders o JOIN fills f ON f.order_id = o.id WHERE o.proposal_id = p.id AND o.purpose IN ('entry', 'exit')) AS filled
       FROM calls c JOIN runs r ON r.id = c.run_id LEFT JOIN grades g ON g.subject_kind = 'call' AND g.subject_id = c.id AND g.final = 1
         LEFT JOIN proposals p ON p.call_id = c.id LEFT JOIN v_proposal_status s ON s.proposal_id = p.id
       WHERE c.opened = 1 AND ${made}`).bind(accountId, from, until),
     db.prepare(`SELECT v.check_name AS name, COUNT(*) AS final, SUM(g.grade = 'right') AS good, SUM(g.days_elapsed < g.horizon_days) AS short
       FROM verdicts v JOIN runs r ON r.id = v.run_id JOIN grades g ON g.subject_kind = 'check' AND g.subject_id = v.id AND g.final = 1 WHERE ${made} GROUP BY v.check_name`).bind(accountId, from, until),
+    db.prepare(`SELECT r.universe_version AS version FROM runs r WHERE ${made} ORDER BY r.london_date DESC LIMIT 1`).bind(accountId, from, until),
   ]);
   const score: Score = {
     calls: { ...tally(), open: 0, notGraded: 0, names: [] },
     outcomes: Object.fromEntries((['done', 'skipped', 'expired', 'blocked', 'other', 'none'] as const).map(o => [o, { ...tally(), calls: 0 }])) as Score['outcomes'],
     checks: { fundamentals: tally(), sentiment: tally(), technicals: tally() },
   };
-  const never = new Set<string>();
-  for (const c of calls!.results as unknown as Row[]) {
-    if (c.grade === null && !c.known) { score.calls.notGraded++; never.add(c.symbol); continue; }
+  const rows = calls!.results as unknown as Row[], version = (newest!.results[0] as { version: string } | undefined)?.version;
+  // The members at the last of these evenings, and whoever was one before.
+  const known = new Set(version === undefined ? [] : (await membersOfVersion(db, version, [...new Set(rows.map(c => c.symbol))])).map(m => m.symbol)), never = new Set<string>();
+  for (const c of rows) {
+    if (c.grade === null && !known.has(c.symbol)) { score.calls.notGraded++; never.add(c.symbol); continue; }
     const outcome = score.outcomes[outcomeOf(c)];
     outcome.calls++;
     if (c.grade === null) { score.calls.open++; continue; }

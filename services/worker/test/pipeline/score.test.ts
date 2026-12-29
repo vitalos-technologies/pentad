@@ -23,6 +23,7 @@ const call = async (day: string, symbol: string, says: string | null, status: st
 };
 beforeEach(async () => {
   account = `S${++n}`;
+  await db.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) SELECT 'GONE', 'v0', 'GONE', 'GONE', 'us_equity', 'us', 1, '1', '2026-01-01' WHERE NOT EXISTS (SELECT 1 FROM universe_members WHERE id = 'GONE')").run();
   for (const symbol of ['A', 'B', 'C', 'D', 'E', 'F']) await db.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) SELECT ?1, 'v1', ?1, ?1, 'us_equity', 'us', 1, '1', '2026-01-01' WHERE NOT EXISTS (SELECT 1 FROM universe_members WHERE id = ?1)").bind(symbol).run();
   for (const day of ['2027-01-04', '2027-01-05', '2027-01-06']) await evening(day);
 });
@@ -31,10 +32,11 @@ test('calls: final ones are right or not, those let go are counted among them, o
   await call('2027-01-04', 'A', 'right'); await call('2027-01-04', 'B', 'wrong'); await call('2027-01-04', 'C', 'wrong', null, { days: 0 }); await call('2027-01-05', 'D', 'right', null, { days: 2 });
   const open = await call('2027-01-05', 'E', null);
   await grade('call', open, 'E', 'right', 1, 0); // how it stands so far is no final grade
+  await call('2027-01-06', 'GONE', null); // left the universe while it was held: still graded
   await call('2027-01-05', 'ZZZ', null); await call('2027-01-06', 'ZZZ', null); // never in the universe
   await call('2027-01-05', 'A', null, null, { opened: 0 }); // the same as the day before opens nothing
   const { calls } = await scoreOf(db, account, '2027-01-04', null);
-  expect(calls).toEqual({ final: 4, right: 2, letGo: 2, open: 1, notGraded: 2, names: ['ZZZ'] });
+  expect(calls).toEqual({ final: 4, right: 2, letGo: 2, open: 2, notGraded: 2, names: ['ZZZ'] });
 });
 
 test('by what became of them: carried out, skipped, expired, blocked, and none proposed (SCR-014)', async () => {
