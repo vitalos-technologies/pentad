@@ -109,7 +109,10 @@ export function useSwitch(done: (data: never) => void, unknown: () => void): Cha
     const tap = ++last.current;
     setBusy(true);
     setFailed(null);
-    const sent = await post(path, crypto.randomUUID(), c);
+    let sent = await post(path, crypto.randomUUID(), c);
+    // An answer that does not say how the switch stands says nothing.
+    const said = sent.ok ? (sent.data as { done?: unknown; switch?: { on?: unknown } }) : null;
+    if (said && (typeof said.switch?.on !== 'boolean' || (path === '/api/switch' && typeof said.done !== 'boolean'))) sent = { ok: false, code: null, unsure: true, message: '' };
     if (tap !== last.current) return sent;
     setBusy(false);
     if (sent.ok) { done(sent.data as never); return sent; }

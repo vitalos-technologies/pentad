@@ -55,6 +55,7 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | Stop all trading | "Stop all trading?" | "Open orders are cancelled and nothing new is sent. Stop-losses stay in place. Nothing is sold." | "Stop trading" (coral), "Keep trading" |
 | Resume trading | "Resume trading?" | "Pentad can propose and send paper orders again." | "Resume", "Stay stopped" |
 | Cancel order | "Cancel this paper order?" | "Buy NOVA, 9.895 shares at $414.00." | "Cancel order" (coral), "Keep order" |
+| Cancel a passkey reset | "Cancel the passkey reset?" | "Your passkeys and your recovery code stay as they are. Starting a reset again takes another 24 hours." | "Cancel reset" (coral), "Go back" |
 | Skip proposal | none: Skip acts at once and offers "Undo" for 5 seconds | | |
 
 ## Passkeys (ADR-018)
@@ -67,10 +68,19 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | Review order, while the phone asks | "Use your passkey. Nothing is sent until you do." |
 | Agents, Resume, while the phone asks | "Use your passkey. Trading stays stopped until you do." A failed one says "Trading is still stopped." in place of "Nothing was sent." |
 | cancelled, too late, or none on this device | "Nothing was sent. The passkey check was cancelled, took too long, or found no passkey on this device. Tap again to go on." The browser gives one reason for all three |
+| Confirm was answered, but with no order and not "blocked" | "Check Order history: it may have been sent." and "Open Order history" |
+| the list of passkeys cannot be read, on every screen | "Passkeys could not be checked." |
 | no passkey set up | the Worker's message and "Set up a passkey", which opens Agents |
 | Agents, adding another | "First, a passkey you already have.", then "Now make the new one." |
 | Agents, none left | "You have no passkey left. Signing in alone cannot make a new one." |
+| Agents, after a restored backup | the row says "None counts"; opened: "Pentad came back from a backup, so no passkey and no recovery code from before counts any more. Stop works, and so do your stop-losses at Alpaca. The way back is in the runbook, under "No passkey left, and no recovery code", and takes a day. When you have the new recovery code from it, start the reset here." |
+| Agents, when it cannot be read which passkeys count | "Cannot check"; opened: "Pentad cannot check your passkeys now, so none counts: no order can be confirmed and trading cannot be resumed. Stop works, and so do your stop-losses at Alpaca. Try again later." |
 | Removing | "Remove "Phone"?", "It can no longer confirm an order." and, for the last one, "It is your last passkey: without one, no order is confirmed and trading is not resumed." |
+| A new recovery code | "Your recovery code", the code, "Write it on paper, away from your devices. It is shown only now." and "Type the code back" with "I have it on paper"; then "Your new recovery code works. Any code you had before does not." |
+| The code did not arrive | "The recovery code did not arrive. If the new passkey is in the list, make a new code." |
+| No code typed back yet, on every screen | "You have no recovery code. Without one, losing every device locks you out. Make one in Agents, under Passkeys." |
+| "Lost every device?" | "Type your recovery code to start a reset. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app." and "Start the reset" |
+| A reset, on every screen | "A passkey reset is running. From 30 Dec, 09:00 UK a new passkey can be made with the recovery code. Your passkeys work as before. If you did not start it, cancel it." and "Cancel reset", which asks once more |
 | Added or removed, on every screen for 7 days | the Worker's own sentence and its time; it cannot be put away |
 | Sample data | orders ask for no passkey, and none can be made: nothing would keep it |
 
@@ -92,6 +102,8 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | a share that is held splits at the next session | "NOVA splits on Tuesday" | "Its price and number of shares change. Pentad places a new stop-loss once Alpaca shows the new shares." |
 | Alpaca turned the stop-loss down twice | "NOVA has no stop-loss" | "Alpaca turned it down twice. Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
 | a holding without a working stop-loss, for another reason | "NOVA has no stop-loss" | the reason from the next table, then "Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
+| the stop-loss was changed at Alpaca: it does not cover the holding, or has another price | "Check NOVA's stop-loss" | "It was changed at Alpaca. Cancel it in Alpaca's app and Pentad places a new one." |
+| Alpaca's list of orders cannot be read, from the second minute in a row; once for the account, not for each name | "Stop-losses could not be checked" | "Alpaca is not answering. Your stop-losses may still be in place. After 10 minutes of trading like this, all trading stops." |
 | a confirmed sale fails a check at the opening | "NOVA sale is waiting" | the failed check, then "Pentad tries again until the market closes. The stop-loss stays." |
 | it could not leave by that session's close | "NOVA sale was not sent" | "It could not be sent before the market closed. The stop-loss stays. To sell, wait for the next proposal or use Alpaca's app." |
 | the stop-loss could not be moved out of the way | "NOVA sale was not sent" | "Its stop-loss could not be moved out of the way. Open the order to send it again." |
