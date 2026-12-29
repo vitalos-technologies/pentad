@@ -3,8 +3,8 @@
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import { termsHash } from '@pentad/core/passkey';
-import type { Apart } from '@pentad/shared/schemas';
-import { insertIf, journalJson, loadOrders, newId, type Row } from './ledger.ts';
+import type { Apart, MissingOrder } from '@pentad/shared/schemas';
+import { TAKEN_OFF, insertIf, journalJson, loadOrders, newId, type Row } from './ledger.ts';
 import { lastRound, type Missing } from './reconcile.ts';
 
 /** Older figures are not offered: the account may have moved on. */
@@ -15,9 +15,9 @@ export const NOTHING_SHOWN: Shown = { comparedAt: null, differences: [], orders:
 
 /** What the last comparison that finished found, from the journal. It may be accepted once two rounds in a row have found all of it, while the last one went through and is fresh, and until anything explains a part of it. */
 export async function differencesNow(db: D1Database, accountId: string, now: string): Promise<Shown> {
-  const { at, ok, note } = await lastRound(db, accountId), account = note?.account;
+  const { at, ok, note } = await lastRound(db, accountId, now), account = note?.account;
   if (!account) return NOTHING_SHOWN;
-  const { at: comparedAt, figures: differences, orders, events } = account;
+  const { at: comparedAt, figures: differences, orders = [], events } = account;
   const { since, taken } = (await db.prepare("SELECT COUNT(*) AS since, COALESCE(MAX(kind = 'accepted' AND account_id = ?1), 0) AS taken FROM external_events WHERE rowid > ?2").bind(accountId, events).first<{ since: number; taken: number }>())!;
   if (taken) return { ...NOTHING_SHOWN, comparedAt, events }; // taken over already: the next round compares again
   const isLast = at !== null && utcMillis(at) - utcMillis(comparedAt) < 1_000 && utcMillis(now) - utcMillis(comparedAt) < FRESH_MS;
@@ -26,7 +26,7 @@ export async function differencesNow(db: D1Database, accountId: string, now: str
 
 export const aboutFigures = async (apart: Apart): Promise<{ purpose: 'accept'; termsHash: string }> => ({ purpose: 'accept', termsHash: await termsHash([sameWords(apart)]) });
 /** One text for the same figures, whatever the order of an object's fields. */
-const sameWords = ({ differences, orders }: Apart): string => JSON.stringify([...differences.map(d => (d.kind === 'cash' ? ['cash', d.alpaca_cents, d.pentad_cents] : ['holding', d.symbol, d.alpaca_qty, d.pentad_qty])), ...orders.map(o => ['order', o.symbol, o.id])]);
+const sameWords = ({ differences, orders }: Apart): string => JSON.stringify([...differences.map(d => (d.kind === 'cash' ? ['cash', d.alpaca_cents, d.pentad_cents] : ['holding', d.symbol, d.alpaca_qty, d.pentad_qty])), ...orders.map(o => ['order', o.symbol, o.id, o.open_at])]);
 export const areThese = (a: Apart, b: Apart): boolean => sameWords(a) === sameWords(b);
 
 /**
@@ -37,6 +37,9 @@ export const areThese = (a: Apart, b: Apart): boolean => sameWords(a) === sameWo
 export async function acceptFigures(db: D1Database, accountId: string, shown: Shown, use: Row, now: string): Promise<boolean> {
   const proved = 'EXISTS (SELECT 1 FROM passkey_uses WHERE id = ?)', { differences, orders } = shown;
   const open = orders.length ? await loadOrders(db, 'o.account_id = ? AND o.id IN (SELECT value FROM json_each(?))', accountId, JSON.stringify(orders.map(o => o.id))) : [];
+  /** Its proposal ends with it, as in `writeOrderEvent`. */
+  const closing = open.filter(o => o.proposalId !== null).map(o => insertIf(db, 'proposal_events', { id: newId(now), proposal_id: o.proposalId, status: 'closed', note: o.filledQty === 0n ? 'not filled' : 'partly filled', created_at: now },
+    `${proved} AND NOT EXISTS (SELECT 1 FROM proposal_events WHERE proposal_id = ? AND status = 'closed')`, use.id, o.proposalId!));
   const event = (i: number, symbol: string | null, cents: number | null, detail: object): D1PreparedStatement => insertIf(db, 'external_events', {
     id: `${accountId}:accepted-${use.id}-${i}`, account_id: accountId, kind: 'accepted', symbol, amount_cents: cents, detail_json: journalJson({ activity: 'accepted', change: null, ...detail }), broker_time: null, created_at: now,
   }, proved, use.id);
@@ -45,13 +48,13 @@ export async function acceptFigures(db: D1Database, accountId: string, shown: Sh
       AND NOT EXISTS (SELECT 1 FROM json_each(?) j WHERE (SELECT MAX(e.rowid) FROM order_events e WHERE e.order_id = j.value ->> 'id') IS NOT j.value ->> 'seen')`, shown.events, JSON.stringify(orders)),
     ...differences.map((d, i) => (d.kind === 'cash' ? event(i, null, d.alpaca_cents - d.pentad_cents, {}) : event(i, d.symbol, null, { change: parseDecimal(d.alpaca_qty) - parseDecimal(d.pentad_qty) }))),
     ...orders.map((o, i) => event(differences.length + i, o.symbol, null, { order: o.id })),
-    ...open.map(o => insertIf(db, 'order_events', { id: newId(now), order_id: o.id, status: 'cancelled', broker_order_id: o.brokerOrderId, filled_qty: formatDecimal(o.filledQty), avg_fill_price: o.avgFillPrice === null ? null : formatDecimal(o.avgFillPrice), note: TAKEN_OFF, created_at: now }, proved, use.id)),
-    insertIf(db, 'owner_actions', { id: newId(now), account_id: accountId, action: 'accept_account', subject_kind: 'account', subject_id: use.id, shown_json: journalJson({ comparedAt: shown.comparedAt, differences, orders: orders.map(({ id, symbol }) => ({ id, symbol })) }), created_at: now }, proved, use.id),
+    ...open.map(o => insertIf(db, 'order_events', { id: newId(now), order_id: o.id, status: 'cancelled', broker_order_id: o.brokerOrderId, filled_qty: formatDecimal(o.filledQty), avg_fill_price: o.avgFillPrice === null ? null : formatDecimal(o.avgFillPrice), note: TAKEN_OFF, created_at: now }, proved, use.id)), ...closing,
+    insertIf(db, 'owner_actions', { id: newId(now), account_id: accountId, action: 'accept_account', subject_kind: 'account', subject_id: use.id, shown_json: journalJson({ comparedAt: shown.comparedAt, differences, orders: orders.map(plain) }), created_at: now }, proved, use.id),
   ]);
   return first!.meta.changes === 1;
 }
-/** How an order ends that the broker does not have. If it fills there after all, that is a new difference and stops trading again. */
-const TAKEN_OFF = 'Alpaca has no such order; taken off the records by the Owner';
+/** Without what only the next comparison needs. */
+export const plain = ({ id, symbol, open_at }: MissingOrder): MissingOrder => ({ id, symbol, open_at });
 
 /** The comparison whose figures this proof accepted, or null when it did not. For a tap that is sent again because its answer was lost. */
 export async function acceptedBy(db: D1Database, accountId: string, challenge: string): Promise<string | null> {

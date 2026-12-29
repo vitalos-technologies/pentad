@@ -4,10 +4,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Differences, ErrorBody, OrderChallenge, type Difference, type MissingOrder } from '@pentad/shared/schemas';
 import { aboutFigures, acceptFigures, differencesNow } from '../../src/broker/accept.ts';
 import { approve, confirm as confirmWith } from '../../src/broker/decide.ts';
+import { CLOSED_THERE, TAKEN_OFF } from '../../src/broker/ledger.ts';
 import { BrokerError } from '../../src/broker/broker.ts';
-import { askOwner, prover } from '../../src/broker/passkeys.ts';
+import { askOwner, prover, type Prover } from '../../src/broker/passkeys.ts';
 import { reconcile } from '../../src/broker/reconcile.ts';
-import { switchState } from '../../src/broker/switch.ts';
+import { minute } from '../../src/broker/round.ts';
+import { switchState, turnOff } from '../../src/broker/switch.ts';
 import { tick } from '../../src/broker/watch.ts';
 import type { App } from '../../src/env.ts';
 import { differences } from '../../src/routes/differences.ts';
@@ -188,13 +190,23 @@ test('an order that never reached the broker holds the offer back until it can n
 
 test('the passkey signs both sides of every figure', async () => {
   const about = async (...d: (Difference | MissingOrder)[]): Promise<string> => (await aboutFigures({ differences: d.filter(x => 'kind' in x), orders: d.filter((x): x is MissingOrder => !('kind' in x)) })).termsHash;
-  const cash = { kind: 'cash', alpaca_cents: 1, pentad_cents: 2 } as const, share = { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '2' } as const;
-  const all = await Promise.all([about(cash), about({ ...cash, alpaca_cents: 3 }), about({ ...cash, pentad_cents: 3 }), about(share), about({ ...share, alpaca_qty: '3' }), about({ ...share, pentad_qty: '3' }), about({ ...share, symbol: 'WHOL' }), about(cash, share), about({ id: 'o1', symbol: 'NOVA' }), about({ id: 'o2', symbol: 'NOVA' }), about({ id: 'o1', symbol: 'WHOL' }), about(cash, { id: 'o1', symbol: 'NOVA' })]);
+  const o = { id: 'o1', symbol: 'NOVA', open_at: 'pentad' } as const, cash = { kind: 'cash', alpaca_cents: 1, pentad_cents: 2 } as const, share = { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '2' } as const;
+  const all = await Promise.all([about(cash), about({ ...cash, alpaca_cents: 3 }), about({ ...cash, pentad_cents: 3 }), about(share), about({ ...share, alpaca_qty: '3' }), about({ ...share, pentad_qty: '3' }), about({ ...share, symbol: 'WHOL' }), about(cash, share), about(o), about({ ...o, id: 'o2' }), about({ ...o, symbol: 'WHOL' }), about({ ...o, open_at: 'alpaca' }), about(cash, o)]);
   expect(new Set(all).size).toBe(all.length);
 });
 
+/** The Owner touches this phone whenever he is asked. */
+const touching = (own: Phone): Prover => async (account, about, now) => {
+  const here = { mode: 'paper', origin: ORIGIN, host: new URL(ORIGIN).hostname } as const, raw = makeEnv().RAW, asked = await askOwner(db, raw, here, account, about, now);
+  return 'refused' in asked ? asked : prover(db, raw, here, await own.sign(asked.challenge))(account, about, now);
+};
+const resume = async (b: Bench, own: Phone): Promise<void> => {
+  const { event } = await switchState(db, b.account), proved = await touching(own)(b.account, { purpose: 'resume', subject: event! }, b.clock.now);
+  if ('refused' in proved) throw new Error(proved.refused);
+  expect(await turnOff(db, b.account, event!, proved.use(b.clock.now), b.clock.now)).toBe(true);
+};
 /** A buy that waits at Alpaca, or a holding's stop, and then Alpaca has never heard of it. */
-const vanished = async (stop: boolean, cash = 0n): Promise<{ b: Bench; own: Phone; order: MissingOrder }> => {
+const vanished = async (stop: boolean, cash = 0n, kept = false): Promise<{ b: Bench; own: Phone; order: MissingOrder; back: () => void }> => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const b = await bench(START, stop ? { prices: { NOVA: [{ at: '2026-12-29T20:59:00Z', price: d('412.6') }] } } : {}), own = await ownPhone(db, makeEnv().RAW, b.account, ORIGIN);
   await b.insert('accounts', { id: b.account, owner_email: 'owner@example.invalid', created_at: '2026-01-01T00:00:00Z' });
@@ -202,20 +214,16 @@ const vanished = async (stop: boolean, cash = 0n): Promise<{ b: Bench; own: Phon
   const id = pid(), shown = await b.propose(id);
   await approve(b.desk, id);
   // Confirmed with the same phone: the account has one passkey.
-  const { hostname: host } = new URL(ORIGIN), here = { mode: 'paper', origin: ORIGIN, host } as const, raw = makeEnv().RAW;
-  await confirmWith(b.desk, id, shown, async (account, about, now) => {
-    const asked = await askOwner(db, raw, here, account, about, now);
-    return 'refused' in asked ? asked : prover(db, raw, here, await own.sign(asked.challenge))(account, about, now);
-  });
+  await confirmWith(b.desk, id, shown, touching(own));
   if (stop) { b.clock.now = '2026-12-30T14:31:00.000Z'; b.desk.prices = quoted(d('412.6'), () => b.clock.now); await round(b); }
   expect(await round(b)).toEqual([]);
   const [row] = await all<{ id: string; ours: string }>("SELECT id, client_order_id AS ours FROM orders WHERE account_id = ? AND purpose = ?", b.account, stop ? 'stop' : 'entry');
   const get = b.broker.getOrder.bind(b.broker), open = b.broker.openOrders.bind(b.broker);
   b.broker.getOrder = async ours => (ours === row!.ours ? null : get(ours));
   b.broker.openOrders = async () => (await open()).filter(o => o.clientOrderId !== row!.ours);
-  if (stop) await b.broker.cancelOrder((await get(row!.ours))!.brokerOrderId); // really gone: it holds no shares back
+  if (stop && !kept) await b.broker.cancelOrder((await get(row!.ours))!.brokerOrderId); // really gone: it holds no shares back
   if (cash) b.broker.outside({ ...none, kind: 'other', amountCents: cash }, false);
-  return { b, own, order: { id: row!.id, symbol: 'NOVA' } };
+  return { b, own, order: { id: row!.id, symbol: 'NOVA', open_at: 'pentad' }, back: () => { b.broker.getOrder = get; b.broker.openOrders = open; } };
 };
 const statusOf = async (id: string): Promise<unknown> => (await all('SELECT status, note FROM v_order_status WHERE order_id = ?', id))[0];
 
@@ -233,6 +241,8 @@ test('an order that Alpaca does not have: it is shown, not called settled, and e
     const body = { differences: gap, orders: [order] }, proof = await own.sign(OrderChallenge.parse((await send('/challenge', body))[1]).challenge);
     expect(await send('/accept', { ...body, proof })).toMatchObject([200, { differences: [], orders: [], settled: false, can_accept: false }]);
     expect(await send('/accept', { ...body, proof })).toMatchObject([200, { orders: [] }]); // sent again: the same answer, and nothing twice
+    // Its proposal ends with it.
+    expect(await all("SELECT e.status, e.note FROM proposal_events e JOIN orders o ON o.proposal_id = e.proposal_id WHERE o.id = ? ORDER BY e.rowid DESC LIMIT 1", order.id)).toEqual([{ status: 'closed', note: 'not filled' }]);
     expect(await statusOf(order.id)).toEqual({ status: 'cancelled', note: 'Alpaca has no such order; taken off the records by the Owner' });
     expect(await all("SELECT symbol, amount_cents AS cents, detail_json ->> 'order' AS ended FROM external_events WHERE account_id = ? AND kind = 'accepted' ORDER BY rowid", b.account)).toEqual([...(cash ? [{ symbol: null, cents: -1, ended: null }] : []), { symbol: 'NOVA', cents: null, ended: order.id }]);
     const [wrote] = await all<{ shown: string }>("SELECT shown_json AS shown FROM owner_actions WHERE account_id = ? AND action = 'accept_account'", b.account);
@@ -278,4 +288,122 @@ test('a stop-loss that Alpaca does not have is ended the same way, and the holdi
   await round(b);
   const stops = await all('SELECT s.status, o.qty, o.stop_price FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE o.account_id = ? AND o.purpose = ? ORDER BY o.rowid', b.account, 'stop');
   expect(stops).toEqual([{ status: 'cancelled', qty: '9.895', stop_price: '379.6' }, { status: 'accepted', qty: '9.895', stop_price: '379.6' }]);
+});
+
+/** Two rounds without it, and the Owner has taken it off the records. */
+const takeOff = async ({ b, own, order }: Awaited<ReturnType<typeof vanished>>): Promise<void> => {
+  await round(b); await round(b);
+  const body = { differences: [], orders: [order] };
+  expect((await send('/accept', { ...body, proof: await own.sign(OrderChallenge.parse((await send('/challenge', body))[1]).challenge) }))[0]).toBe(200);
+  expect(await round(b)).toEqual([]);
+  expect((await seen()).settled).toBe(true);
+};
+/** A minute of the Worker's own cron: whether there is anything to do is its own to say. */
+const cron = async (b: Bench): Promise<string> => { later(b, 60); return minute(b.desk, b.account); };
+const titlesOf = async (b: Bench): Promise<string[]> => (await all<{ title: string }>('SELECT title FROM notifications WHERE account_id = ? ORDER BY rowid', b.account)).map(n => n.title);
+
+test('an order that was taken off and is open at Alpaca after all: cancelled there in the next minute, trading stopped or not, and nothing is bought', async () => {
+  for (const resumed of [false, true]) {
+    await db.prepare('DELETE FROM accounts').run();
+    const v = await vanished(false), { b, order } = v;
+    await takeOff(v);
+    if (resumed) await resume(b, v.own);
+    expect((await switchState(db, b.account)).on).toBe(!resumed);
+    await cron(b); await cron(b);
+    v.back();
+    const cancelled = vi.spyOn(b.broker, 'cancelOrder');
+    b.broker.misbehave('cancelOrder', 'refused'); b.broker.misbehave('cancelOrder', 'lost_request'); // the first minute it does not work, neither in the round nor in its comparison
+    await cron(b);
+    expect([cancelled.mock.calls.length, (await b.broker.openOrders()).length], String(resumed)).toEqual([2, 1]);
+    expect(await seen()).toMatchObject({ orders: [{ ...order, open_at: 'alpaca' }], settled: false, can_accept: false });
+    await cron(b);
+    expect(await b.broker.openOrders()).toEqual([]);
+    await cron(b); await cron(b);
+    expect(await seen()).toMatchObject({ orders: [], settled: true });
+    expect((await titlesOf(b)).filter(t => t === 'An order for NOVA came back')).toHaveLength(1);
+    b.clock.now = '2026-12-30T14:31:00.000Z';
+    await cron(b);
+    expect([await b.broker.positions(), (await b.broker.account()).cashCents]).toEqual([[], 10_000_000n]);
+  }
+});
+
+test('it comes back days later, when nobody asks for it any more: the next comparison finds it on the list, and it is cancelled all the same', async () => {
+  const v = await vanished(false), { b } = v;
+  await takeOff(v);
+  const ours = (await all<{ id: string }>('SELECT broker_order_id AS id FROM order_events WHERE order_id = ? AND broker_order_id IS NOT NULL LIMIT 1', v.order.id))[0]!.id, listed = (await b.broker.getOrderById(ours))!;
+  await b.broker.cancelOrder(ours); // the fake one would fill meanwhile
+  later(b, 8 * 86_400);
+  b.broker.clock = async () => ({ at: b.clock.now, isOpen: false, nextOpen: '2027-01-07T14:30:00Z', nextClose: '2027-01-07T21:00:00Z' });
+  const asked = vi.spyOn(b.broker, 'getOrder');
+  await tick(b.desk, b.account);
+  expect(asked).not.toHaveBeenCalled();
+  b.broker.openOrders = async () => [{ ...listed, status: 'accepted' }];
+  const cancelled = vi.spyOn(b.broker, 'cancelOrder').mockResolvedValue();
+  expect(await reconcile(b.desk, b.account)).toEqual([`order for NOVA:${v.order.id}`]);
+  expect(cancelled.mock.calls).toEqual([[listed.brokerOrderId]]);
+});
+
+test('a stop-loss that comes back is shown and told, and never cancelled: it may be the one that protects the holding', async () => {
+  const v = await vanished(true, 0n, true), { b, order } = v;
+  await takeOff(v);
+  v.back();
+  const cancelled = vi.spyOn(b.broker, 'cancelOrder'), old = (await b.broker.openOrders())[0]!;
+  await cron(b); await cron(b);
+  expect((await seen()).orders).toContainEqual({ ...order, open_at: 'alpaca' });
+  expect(cancelled.mock.calls.flat()).not.toContain(old.brokerOrderId);
+  expect((await b.broker.openOrders()).map(o => o.brokerOrderId)).toContain(old.brokerOrderId);
+  expect((await titlesOf(b)).filter(t => t === "NOVA's old stop-loss is back")).toHaveLength(1);
+});
+
+test('an order that was taken off and has filled at Alpaca, in part or whole: it is in the records, the rest is cancelled, and the holding has its stop, trading stopped or not', async () => {
+  for (const resumed of [false, true]) for (const qty of ['4', '9.895']) {
+    await db.prepare('DELETE FROM accounts').run();
+    const v = await vanished(false), { b, order } = v, what = `${resumed} ${qty}`;
+    await takeOff(v);
+    if (resumed) await resume(b, v.own);
+    b.broker.fillAtMost((await all<{ ours: string }>('SELECT client_order_id AS ours FROM orders WHERE id = ?', order.id))[0]!.ours, d(qty));
+    b.clock.now = '2026-12-30T14:31:00.000Z'; // the opening, and it fills there
+    b.desk.prices = quoted(d('412.6'), () => b.clock.now);
+    await b.broker.positions();
+    v.back();
+    await cron(b);
+    expect((await b.broker.openOrders()).map(o => [o.type, o.qty]), what).toEqual([['stop', d(qty)]]);
+    await cron(b); await cron(b);
+    expect(await all('SELECT status, filled_qty AS qty FROM v_order_status WHERE order_id = ?', order.id)).toEqual([{ status: qty === '4' ? 'cancelled' : 'filled', qty }]);
+    expect(await seen(), what).toMatchObject({ differences: [], orders: [], settled: true });
+    expect((await switchState(db, b.account)).on, what).toBe(!resumed);
+    expect((await titlesOf(b)).filter(t => t === 'An order for NOVA had filled')).toHaveLength(1);
+    // Alpaca has closed it, so it is not asked for any more.
+    const asked = vi.spyOn(b.broker, 'getOrder');
+    await cron(b);
+    expect(asked.mock.calls.flat()).not.toContain((await all<{ ours: string }>('SELECT client_order_id AS ours FROM orders WHERE id = ?', order.id))[0]!.ours);
+  }
+});
+
+test('a missing order is not offered beside a gap in its own share: it may be the one that filled', async () => {
+  const { b, order } = await vanished(false);
+  b.broker.outside({ ...none, kind: 'other', symbol: 'NOVA', qty: d('9.895'), amountCents: null }, false);
+  await round(b); await round(b); await round(b);
+  expect(await seen()).toMatchObject({ differences: [{ symbol: 'NOVA' }], orders: [order], can_accept: false });
+});
+
+test('how long it is asked for: a share\'s order until its day is surely over, a coin\'s, which has no day, until Alpaca has closed it', async () => {
+  for (const coin of [false, true]) {
+    const b = await bench(START), id = pid();
+    await b.insert('orders', { id, account_id: b.account, proposal_id: null, parent_order_id: null, client_order_id: `c-${id}`, broker: 'fake', mode: 'paper', symbol: coin ? 'COIN/USD' : 'NOVA', side: 'sell', purpose: 'stop', order_type: coin ? 'stop_limit' : 'stop', time_in_force: coin ? 'gtc' : 'day', qty: '1', limit_price: coin ? '1' : null, stop_price: '1', max_cost_cents: null, created_at: START });
+    await b.insert('order_events', { id: pid(), order_id: id, status: 'cancelled', note: TAKEN_OFF, created_at: START });
+    const asked = vi.spyOn(b.broker, 'getOrder').mockResolvedValue(null), after = async (days: number): Promise<boolean> => { asked.mockClear(); b.clock.now = new Date(Date.parse(START) + days * 86_400_000).toISOString(); await tick(b.desk, b.account); return asked.mock.calls.length > 0; };
+    expect([await after(1), await after(6.9), await after(7.1), await after(60)], String(coin)).toEqual([true, true, coin, coin]);
+    await b.insert('order_events', { id: pid(), order_id: id, status: 'cancelled', note: CLOSED_THERE, created_at: START });
+    expect(await after(1)).toBe(false);
+  }
+});
+
+test('a comparison from before orders were looked at is read as one without any', async () => {
+  const { b } = await off(), [last] = await all<{ note: string }>("SELECT note FROM job_runs WHERE step = 'reconcile' AND agent = ? ORDER BY rowid DESC LIMIT 1", b.account), note = JSON.parse(last!.note) as { account: { orders?: unknown } };
+  delete note.account.orders;
+  await b.insert('job_runs', { id: pid(), step: 'reconcile', agent: b.account, started_at: b.clock.now, finished_at: b.clock.now, ok: 0, note: JSON.stringify(note), created_at: b.clock.now });
+  expect(await seen()).toMatchObject({ differences: { length: 2 }, orders: [] });
+  await round(b);
+  expect((await seen()).can_accept).toBe(true);
 });

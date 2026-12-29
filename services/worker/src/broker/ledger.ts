@@ -29,6 +29,15 @@ function evening(utc: string, runTimeLondon: string): string {
  */
 export type JournalOrderStatus = 'waiting' | 'created' | 'unknown' | 'not_sent' | OrderStatus;
 /** Notes on a stop's events: a later round found it open and right, or found it so no longer. They change nothing about the order. */
+/** How an order ends that the broker says it does not have, by the Owner's word (accept.ts), and the one word more when it turns up there after all (returned.ts). */
+export const TAKEN_OFF = 'Alpaca has no such order; taken off the records by the Owner', BACK = 'it is at Alpaca after all';
+/** Alpaca has closed it: it can no longer fill, and what it had filled is in the journal. */
+export const CLOSED_THERE = 'closed at Alpaca';
+/** Of the orders that were taken off, those that may still fill: a share's until its day is surely over, a coin's until Alpaca has closed it. ?NOW is the time. */
+export const MAY_FILL = `EXISTS (SELECT 1 FROM order_events t WHERE t.order_id = o.id AND t.note = '${TAKEN_OFF}') AND NOT EXISTS (SELECT 1 FROM order_events t WHERE t.order_id = o.id AND t.note = '${CLOSED_THERE}')
+  AND (o.time_in_force = 'gtc' OR julianday(o.created_at) >= julianday(?NOW) - 7)`;
+/** The end of the note of an order that could no longer be sent and never arrived. */
+export const NEVER_CAME = 'it never reached the broker';
 export const SEEN = 'seen open at the broker', LOST = 'no longer open at the broker as it was placed';
 /** Written once when the broker says that an order has filled and lists no fill, or not all of them. */
 export const UNLISTED = 'filled at the broker, which does not list the fills yet';

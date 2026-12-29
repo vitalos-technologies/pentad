@@ -3,9 +3,10 @@
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { Difference, MissingOrder } from '@pentad/shared/schemas';
-import type { BrokerActivity } from './broker.ts';
-import { ENDED, LOST, SEEN, UNLISTED, insertIf, journalJson, loadOrders, newId, writeIf, type JournalOrder } from './ledger.ts';
+import type { BrokerActivity, BrokerOrder } from './broker.ts';
+import { ENDED, LOST, MAY_FILL, SEEN, UNLISTED, insertIf, journalJson, loadOrders, newId, writeIf, type JournalOrder } from './ledger.ts';
 import { notify } from './notify.ts';
+import { cancelReturned } from './returned.ts';
 import { addDays } from '../run/collect.ts';
 import { LATE_MS, UNANSWERED, listedAtStart, needsStop, once, orNull, type Desk } from './state.ts';
 import { turnOn } from './switch.ts';
@@ -20,23 +21,25 @@ const COIN_FEE_BPS = 25n;
 /** What a round found, kept in its job row for the next one. */
 export interface Note { open: boolean; next_open: string; next_close: string; /** Since when something is held that needs a stop. */ held_since: string | null; coins: boolean; differences: string[]; /** Finished rounds in a row that found any difference. */ rounds: number; account: Compared }
 /** What the Owner may accept (accept.ts): the figures as they were compared, when, and the newest outside event by then. `whole` is false in the first round that finds any of it, and while an order of Pentad's own may be part of it. */
-interface Compared { at: string; figures: Difference[]; orders: Missing[]; whole: boolean; events: number }
-/** Open in the journal and not on the broker's list. `gone`: the broker says it has no such order. `seen` is the newest word on it in the journal. */
+interface Compared { at: string; figures: Difference[]; /** Not in a note from before it was looked at. */ orders?: Missing[]; whole: boolean; events: number }
+/** Open in the journal and not on the broker's list, or the other way round. `gone`: the broker says it has no such order. `seen` is the newest word on it in the journal. */
 export interface Missing extends MissingOrder { gone: boolean; seen: number }
 /** What differs, without by how much. */
 const nameOf = (difference: string): string => difference.split(':')[0]!;
 /** The last round, and what the journal says needs watching: since when an order is open, and when one last changed. */
-export interface Round { at: string | null; ok: boolean; note: Note | null; openSince: string | null; changedAt: string | null }
+export interface Round { at: string | null; ok: boolean; note: Note | null; openSince: string | null; changedAt: string | null; /** Since when an order is off the records that may still fill (returned.ts). */ takenOffSince: string | null }
 
+const SINCE = '(SELECT MAX(e.created_at) FROM order_events e WHERE e.order_id = o.id)';
 /** One read, made every minute. */
-export async function lastRound(db: D1Database, accountId: string): Promise<Round> {
+export async function lastRound(db: D1Database, accountId: string, now: string): Promise<Round> {
   const row = (await db.prepare(`
     SELECT r.ok, r.note, r.created_at AS at,
       (SELECT MIN(o.created_at) FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE o.account_id = ?1 AND s.status NOT IN (SELECT value FROM json_each(?2))) AS open_since,
-      (SELECT e.created_at FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.account_id = ?1 AND COALESCE(e.note, '') NOT IN (?3, ?4, ?5) ORDER BY e.rowid DESC LIMIT 1) AS changed_at
+      (SELECT e.created_at FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.account_id = ?1 AND COALESCE(e.note, '') NOT IN (?3, ?4, ?5) ORDER BY e.rowid DESC LIMIT 1) AS changed_at,
+      (SELECT MIN(${SINCE}) FROM orders o WHERE o.account_id = ?1 AND ${MAY_FILL.replace('?NOW', '?6')}) AS taken_off_since
     FROM (SELECT 1) LEFT JOIN (SELECT ok, note, created_at FROM job_runs WHERE step = 'reconcile' AND agent = ?1 ORDER BY rowid DESC LIMIT 1) r ON 1 = 1`)
-    .bind(accountId, JSON.stringify(ENDED), SEEN, LOST, UNLISTED).first<{ ok: number | null; note: string | null; at: string | null; open_since: string | null; changed_at: string | null }>())!;
-  return { at: row.at, ok: row.ok === 1, note: row.note === null ? null : JSON.parse(row.note) as Note, openSince: row.open_since, changedAt: row.changed_at };
+    .bind(accountId, JSON.stringify(ENDED), SEEN, LOST, UNLISTED, now).first<{ ok: number | null; note: string | null; at: string | null; open_since: string | null; changed_at: string | null; taken_off_since: string | null }>())!;
+  return { at: row.at, ok: row.ok === 1, note: row.note === null ? null : JSON.parse(row.note) as Note, openSince: row.open_since, changedAt: row.changed_at, takenOffSince: row.taken_off_since };
 }
 
 /** After every change to an order, every 15 minutes while the US market is open, every hour while a coin is held, at each open and close, and again the next minute after a round that did not end well. */
@@ -49,22 +52,23 @@ export function isRoundDue(last: Round, now: string): boolean {
 
 /** Asks the broker only when a round is due. False when one was due and could not be finished. */
 export async function reconcileWhenDue(desk: Desk, accountId: string): Promise<boolean> {
-  const last = await lastRound(desk.db, accountId);
+  const last = await lastRound(desk.db, accountId, desk.now());
   return !isRoundDue(last, desk.now()) || (await reconcile(desk, accountId, last)) !== null;
 }
 
 export async function reconcile(desk: Desk, accountId: string, before?: Round): Promise<string[] | null> {
-  const last = before ?? await lastRound(desk.db, accountId);
+  const last = before ?? await lastRound(desk.db, accountId, desk.now());
   const startedAt = desk.now();
   const write = (ok: boolean, note: Note | null): Promise<boolean> => {
     const now = desk.now();
     return writeIf(desk.db, 'job_runs', { id: newId(now), run_id: null, step: 'reconcile', agent: accountId, started_at: startedAt, finished_at: now, ok: ok ? 1 : 0, items: null, dropped: note?.differences.length ?? null, note: note && JSON.stringify(note), created_at: now }, '1 = 1');
   };
-  let clock, differences: string[], held: boolean, coins: boolean, account: Omit<Compared, 'at'>;
+  let clock, differences: string[], held: boolean, coins: boolean, account: Omit<Compared, 'at'>, returned: Map<string, BrokerOrder>;
   try {
     await watch(desk, accountId); // so that what the broker has already done is in the journal
     clock = await desk.broker.clock();
-    ({ differences, held, coins, account } = await compare(desk, accountId, last));
+    ({ differences, held, coins, account, returned } = await compare(desk, accountId, last));
+    await cancelReturned(desk, accountId, returned);
   } catch (error) {
     logError('reconcile', error);
     // Keep what the last round knew: a close that passes meanwhile is still noticed, and a difference is not forgotten because the broker fell silent.
@@ -72,7 +76,7 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
     return null;
   }
   const twice = new Set(last.note?.differences.map(nameOf)), names = differences.map(nameOf), rounds = differences.length ? (last.note?.rounds ?? 0) + 1 : 0;
-  await write(differences.length === 0, { open: clock.isOpen, next_open: clock.nextOpen, next_close: clock.nextClose, held_since: held ? last.note?.held_since ?? startedAt : null, coins, differences, rounds, account: { ...account, whole: account.whole && names.every(n => twice.has(n)) && account.orders.every(o => o.gone && last.note?.account.orders.some(b => b.id === o.id && b.gone)), at: desk.now() } });
+  await write(differences.length === 0, { open: clock.isOpen, next_open: clock.nextOpen, next_close: clock.nextClose, held_since: held ? last.note?.held_since ?? startedAt : null, coins, differences, rounds, account: { ...account, whole: account.whole && names.every(n => twice.has(n)) && !account.figures.some(f => f.kind === 'holding' && account.orders?.some(o => o.symbol === f.symbol)) && (account.orders ?? []).every(o => o.gone && last.note?.account.orders?.some(b => b.id === o.id && b.gone)), at: desk.now() } });
   // The same thing differs in two finished rounds running, by whatever amount, or something or other in three: nothing that was on its way explains that.
   const still = rounds >= 3 ? names : names.filter(n => twice.has(n));
   if (still.length) await turnOn(desk.db, accountId, 'reconciliation', `The account does not match Pentad's records: ${still.join(', ')}.`, desk.now());
@@ -84,7 +88,7 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
 /** The value at the US close, taken in the first round after it. The daily loss is measured from it. The close is the broker's own, so half days are right. */
 const closeSnapshot = (desk: Desk, accountId: string, closedAt: string): Promise<void> => takeSnapshot(desk, accountId, `close-${accountId}-${closedAt}`, 'close', closedAt, closedAt.slice(0, 10));
 
-async function compare(desk: Desk, accountId: string, last: Round): Promise<{ differences: string[]; held: boolean; coins: boolean; account: Omit<Compared, 'at'> }> {
+async function compare(desk: Desk, accountId: string, last: Round): Promise<{ differences: string[]; held: boolean; coins: boolean; account: Omit<Compared, 'at'>; returned: Map<string, BrokerOrder> }> {
   const { db, broker } = desk;
   const [account, allPositions] = await Promise.all([broker.account(), broker.positions()]), positions = once(allPositions, p => p.symbol);
   const start = await startOf(desk, accountId);
@@ -154,14 +158,16 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
     if (gap !== 0n && !isFee(symbol, gap)) { differences.push(`${symbol}:${formatDecimal(gap)}`); figures.push({ kind: 'holding', symbol, alpaca_qty: formatDecimal(real.get(symbol) ?? 0n), pentad_qty: formatDecimal(held.get(symbol) ?? 0n) }); }
   }
   const listed = new Set([...openOrders.map(o => o.clientOrderId), ...late.map(l => l.order.clientOrderId)]);
-  const missing = mine.filter(o => (o.status === 'accepted' || o.status === 'partially_filled') && !listed.has(o.clientOrderId)).map(o => ({ id: o.id, symbol: o.symbol, gone: gone.has(o.id), seen: o.seen }));
+  const missing = mine.filter(o => (o.status === 'accepted' || o.status === 'partially_filled') && !listed.has(o.clientOrderId)).map((o): Missing => ({ id: o.id, symbol: o.symbol, open_at: 'pentad', gone: gone.has(o.id), seen: o.seen }));
+  // The other way round: ended here and still open there. It can buy or sell, so the two do not agree until it is gone.
+  const returned = new Map(once(openOrders, x => x.brokerOrderId).flatMap(x => { const o = mine.find(m => m.clientOrderId === x.clientOrderId); return o && o.status !== 'filled' && ENDED.includes(o.status) ? [[o, x] as const] : []; }).map(([o, x]) => { missing.push({ id: o.id, symbol: o.symbol, open_at: 'alpaca', gone: false, seen: o.seen }); return [o.id, x]; }));
   for (const o of missing) differences.push(`order for ${o.symbol}:${o.id}`);
   // A coin's crumb is no holding: it needs no stop, so it does not keep the round going every minute (RSK-030), only every hour, because it may grow. What cannot be told to be one is.
   const coins = positions.filter(p => p.assetClass === 'crypto' && p.qty > 0n), quotes = coins.length ? await orNull(desk.prices.latest(coins.map(p => p.symbol))) : null;
   const holdings = await Promise.all(coins.map(async p => needsStop(p, {
     quote: quotes?.get(p.symbol) ?? null, now: desk.now(), asset: await orNull(broker.asset(p.symbol)), paid: mine.filter(o => o.symbol === p.symbol && o.purpose === 'entry' && o.filledQty > 0n).at(-1)?.avgFillPrice ?? null,
   }))), someCoin = holdings.includes(true);
-  return { differences, held: someCoin || positions.some(p => p.assetClass !== 'crypto' && p.qty > 0n), coins: coins.length > 0, account: { figures, orders: missing, whole: !unsure && late.length === 0, events: newest } };
+  return { differences, held: someCoin || positions.some(p => p.assetClass !== 'crypto' && p.qty > 0n), coins: coins.length > 0, returned, account: { figures, orders: missing, whole: !unsure && late.length === 0, events: newest } };
 }
 
 /**

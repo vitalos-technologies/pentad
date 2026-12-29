@@ -12,8 +12,8 @@ export const Difference = z.discriminatedUnion('kind', [
 ]);
 export type Difference = z.infer<typeof Difference>;
 
-/** An order that Pentad has as open and Alpaca does not list. */
-export const MissingOrder = z.strictObject({ id: z.string(), symbol: z.string() });
+/** An order that only one of the two has as open. Pentad's own can be accepted as gone; one that is open at Alpaca never can. */
+export const MissingOrder = z.strictObject({ id: z.string(), symbol: z.string(), open_at: z.enum(['pentad', 'alpaca']) });
 export type MissingOrder = z.infer<typeof MissingOrder>;
 /** What the Owner accepts at once. */
 export interface Apart { differences: Difference[]; orders: MissingOrder[] }

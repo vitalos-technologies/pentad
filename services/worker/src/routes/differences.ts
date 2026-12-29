@@ -1,7 +1,7 @@
 // Accepting the broker's account as it is (docs/47-api.md section 3). It reads the last comparison from the journal and asks the broker nothing.
 import { Hono, type Context } from 'hono';
 import { AcceptAsked, AcceptSent, type Apart, type Differences } from '@pentad/shared/schemas';
-import { NOTHING_SHOWN, aboutFigures, acceptFigures, acceptedBy, areThese, differencesNow, type Shown } from '../broker/accept.ts';
+import { NOTHING_SHOWN, aboutFigures, acceptFigures, acceptedBy, areThese, differencesNow, plain, type Shown } from '../broker/accept.ts';
 import { prover } from '../broker/passkeys.ts';
 import type { App } from '../env.ts';
 import { fail } from '../respond.ts';
@@ -12,7 +12,7 @@ type Ctx = Context<App>;
 const NOTHING = 'Nothing was accepted.';
 const clock = (): string => new Date().toISOString();
 const answer = (c: Ctx, now: string, s: Shown): Response =>
-  c.json({ as_of: now, mode: c.env.TRADING_MODE, sample: c.env.DATA_SOURCE === 'demo', compared_at: s.comparedAt, differences: s.differences, orders: s.orders.map(({ id, symbol }) => ({ id, symbol })), settled: s.settled, can_accept: s.canAccept } satisfies Differences);
+  c.json({ as_of: now, mode: c.env.TRADING_MODE, sample: c.env.DATA_SOURCE === 'demo', compared_at: s.comparedAt, differences: s.differences, orders: s.orders.map(plain), settled: s.settled, can_accept: s.canAccept } satisfies Differences);
 const moved = (c: Ctx): Response => fail(c, 409, 'figures_moved', `The figures have changed. Look at them again. ${NOTHING}`);
 const accountHere = (c: Ctx): Promise<string | null> => (c.env.DATA_SOURCE === 'demo' ? Promise.resolve(null) : theAccount(c.env.DB));
 
