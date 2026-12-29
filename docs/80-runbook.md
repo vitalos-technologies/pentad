@@ -12,7 +12,7 @@ Every step that changes anything in production is one the Owner asked for or one
      each share you hold, either sell it, or place a stop yourself in Alpaca's own app before every session until Pentad works again.
    - Look at the open orders in Alpaca's app a few minutes later. We have not seen yet how soon the old key ends. If a new order from Pentad
      appears, it still works: Cloudflare, Workers & Pages, `pentad`, Settings, Variables and Secrets, delete `ALPACA_KEY_ID` and
-     `ALPACA_SECRET_KEY`, and cancel that order. The hourly look then says that the live version is not ours. This time that was you.
+     `ALPACA_SECRET_KEY`, and cancel that order. The next look at the live version then says that it is not ours. This time that was you.
 2. What happens: open Pentad orders that are not protective stops are cancelled; nothing new can be proposed, approved
    or sent; resting stops stay at Alpaca. Nothing is sold.
 3. To sell something anyway, use Alpaca's own app. Pentad will record it as "Outside Pentad".
@@ -109,8 +109,11 @@ missing, and one that would replace more than 20% of the names after `RANK_BY` h
 name made from what it holds, such as `2027-01-04-0a1b2c3d4e5f6071`. It is the Owner's or the planner's word that lets it in.
 Until the first is in, every evening says that there is no list of names yet.
 
+**In the app, which is the usual way:** Agents shows the list with who comes in, who goes out and who was left out. "Use this list" lets in exactly that
+one, "Build it again" makes a new one, three times a day at most and not around the evening run. What follows is the way by hand, for when the app can't be used.
+
 1. Read the notice in the app, with the Owner. For the first list it is "The first list of names is ready to read": how many names, who
-   was left out and why, and the list's name. The row of step `universe` in `job_runs` says the same, and how many coins had a usual
+   was left out and why. The list's name is in `job_runs`. The row of step `universe` in `job_runs` says the same, and how many coins had a usual
    day. For a change of ranking it has to say "because they are ranked in another way now".
 2. When somebody is missing who should be there, find out why, and build again, in `services/worker` and with today's date in London:
    `npx wrangler workflows trigger pentad-build-universe '{"londonDate":"2027-01-04"}' --id universe-again-1`. That changes nothing in force.
@@ -449,7 +452,7 @@ column says so, by a needs-you issue that names no figure and no finding.
 | --- | --- | --- |
 | The universe rebuild of the first Saturday | read the notice and the difference it names | more than 20% changed ("Let a list of names in") |
 | Models | the ids in `.env.example` are still offered, the prices in `config/ai-prices.json` still hold | a price rose so far that the day's limit is not enough |
-| Key age | the deploy token is watched every hour. The other keys: GitHub, Settings, Environments, `pentad` shows when each was last changed | a key is a year old ("Give Pentad a new key") |
+| Key age | the deploy token is looked at with the live version (`docs/70-ops-monitoring.md`). The other keys: GitHub, Settings, Environments, `pentad` shows when each was last changed | a key is a year old ("Give Pentad a new key") |
 | Dependencies | `pnpm outdated -r`, one small pull request; a hole is told to the Planner and never written here | never |
 | Central-bank dates | against the page named in `config/economic-events.json`: next year's in December, and whether one of this year's has moved; the report says when they are missing | never |
 | Spending | the weekly reports' lines against `docs/60-capacity-and-budgets.md` | a trigger there has fired |

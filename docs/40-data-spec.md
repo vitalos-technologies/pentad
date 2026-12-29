@@ -59,7 +59,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
   The one host is `cdn.benzinga.com`, from Alpaca's documentation; a picture from elsewhere is not shown until its host is added to
   `providers/picture.ts`.
 - **DAT-024** · P3 · One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise or lower a price target, upgrade or downgrade among them, and counts them; Sentiment's sentence says how many news reports there are, and never that it is so. A headline that asks, denies, hopes or speaks of somebody else counts for nothing; the list has tests.
-- **DAT-025** · P7 · Only the headline, a summary of at most 300 characters and the link are stored and shown; full article text is never stored or displayed.
+- **DAT-025** · P7 · Of a story's text only the headline and a summary of at most 300 characters are stored, with its link, source and picture address; full article text is never asked for, stored or displayed. The screen shows the headline, the source and the link; the summary is for the fact sheets.
 
 ## 5. Company facts (SEC EDGAR)
 
@@ -81,7 +81,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 Kept as a specified, switched-off module so turning it on later is a decision, not a project (ADR-008).
 
 - **DAT-050** · P3 · With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X.
-- **DAT-051** · P3 · If enabled, code picks up to 20 posts per priority name (pinned names and open positions): last 24 hours, the name's cashtag, English, originals only, at most three cashtags, near-duplicates dropped, ranked by likes plus reposts, at most two per account; spend is checked against `X_DAILY_BUDGET_USD` before every request.
+- **DAT-051** · P3 · Off by decision (ADR-008); proved only if it is ever switched on. If enabled, code picks up to 20 posts per priority name (pinned names and open positions): last 24 hours, the name's cashtag, English, originals only, at most three cashtags, near-duplicates dropped, ranked by likes plus reposts, at most two per account; spend is checked against `X_DAILY_BUDGET_USD` before every request.
 
 ## 8. Storage and retention
 
