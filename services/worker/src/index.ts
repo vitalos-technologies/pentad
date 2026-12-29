@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { callerOf } from './access.ts';
 import { configProblems, type App } from './env.ts';
 import { idempotent, stopsTrading } from './idempotency.ts';
+import { deskFor } from './broker/desk.ts';
 import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
 import { demoChanges } from './routes/demo-changes.ts';
@@ -11,6 +12,7 @@ import { menu } from './routes/menu.ts';
 import { exportOrders, order, orders } from './routes/orders.ts';
 import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
+import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
 import { today } from './routes/today.ts';
 
@@ -52,6 +54,7 @@ app.use('*', async (c, next) => {
 });
 app.use('/api/*', idempotent);
 app.get('/api/today', today);
+app.route('/api/proposals', proposalChanges(deskFor));
 app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio);
 app.get('/api/positions/:symbol', position);
