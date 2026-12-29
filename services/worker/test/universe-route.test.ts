@@ -6,7 +6,6 @@ import type { Env } from '../src/env.ts';
 import { keepWaiting, type Waiting } from '../src/run/let-in.ts';
 import type { Member } from '../src/run/universe.ts';
 import { membersOfVersion } from '../src/storage/members.ts';
-import { notice } from '../src/storage/notify.ts';
 import { duePushes } from '../src/storage/push.ts';
 import { openMembers, saveUniverse, versionOn } from '../src/storage/universe.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
@@ -107,12 +106,15 @@ test('the Worker says which list may come in: an older, an unknown, a changed, a
   await nothing();
 });
 
-test('when another list came in at the same moment, nothing is told', async () => {
-  const told = (id: string): D1PreparedStatement => notice(DB, { accountId: account(), kind: 'list_let_in', category: 'research', title: id, body: 'b', link: '/agents', dedupeKey: `${account()}:${id}` }, new Date().toISOString(), 'changes() > 0');
-  await inForce('AAA');
-  await DB.batch([DB.prepare("UPDATE universe_members SET valid_to = 'x' WHERE symbol = 'nobody'"), told('nothing changed')]);
-  await DB.batch([DB.prepare("UPDATE universe_members SET valid_to = '2099-01-01' WHERE symbol = 'AAA'"), told('changed')]);
-  expect((await DB.prepare('SELECT title FROM notifications').all()).results).toEqual([{ title: 'changed' }]);
+test('when another list comes in just before the write, nothing changes, nothing is written down and nothing is told', async () => {
+  const was = await inForce('AAA', 'BBB'), name = await kept(['AAA', 'DDD'], was);
+  let raced = false;
+  const slow = new Proxy(DB, { get: (t, k) => {
+    if (k !== 'batch') return (Reflect.get(t, k) as (...a: unknown[]) => unknown).bind(t);
+    return async (all: D1PreparedStatement[]) => { if (!raced) { raced = true; await saveUniverse(DB, TODAY, [member('AAA'), member('ZZZ')], `${TODAY}T11:59:59.000Z`); } return t.batch(all); };
+  } });
+  expect(await code(await send('let-in', { name }, live({ DB: slow })))).toEqual([409, 'list_moved']);
+  expect([raced, await names(), await done(), await DB.prepare('SELECT COUNT(*) AS n FROM notifications').first('n')]).toEqual([true, ['AAA', 'ZZZ'], [], 0]);
 });
 
 test('a run that has begun keeps the list it began with', async () => {
