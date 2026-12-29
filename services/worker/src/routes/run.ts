@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import { demoRun } from '@pentad/shared/demo';
+import { ROSE_TOO_FAST } from '@pentad/core/candidates';
 import { ukWhen } from '@pentad/core/format';
 import type { Run } from '@pentad/shared/schemas';
 import type { ProposalStatus } from '../broker/ledger.ts';
@@ -48,9 +49,12 @@ function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[], pr
   ];
 }
 
-function whyNoTrade(jobs: readonly Job[], eligible: { all: number; ok: number }): string | null {
+/** The names of a run: all, those that could be bought, those that only the chase guard held back, and those that passed two checks. */
+interface Picks { all: number; ok: number; chased: number; agreed: number }
+function whyNoTrade(jobs: readonly Job[], names: Picks): string | null {
   if (jobs.some(j => j.step === 'publish' && j.note?.includes('trading is stopped'))) return 'Trading was stopped.';
-  return eligible.all > 0 && eligible.ok === 0 ? 'No name passed two checks.' : null;
+  if (names.all === 0 || names.ok > 0) return null;
+  return names.chased > 0 ? 'The names that could be bought rose too fast: waiting.' : names.agreed === 0 ? 'No name passed two checks.' : 'No name could be bought.';
 }
 
 /** Screen 14: `latest`, or one run by its id. Three trips to the database. */
@@ -67,7 +71,7 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
     db.prepare('SELECT step, ok, finished_at AS at, note FROM job_runs WHERE run_id = ? ORDER BY rowid').bind(head.id),
     db.prepare(`SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, s.status, s.since, p.initial_status AS initial, p.created_at AS madeAt FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
       WHERE p.run_id = ? AND p.mode = ? ORDER BY p.initial_status = 'blocked', k.score DESC, p.weight_bps DESC, p.symbol`).bind(head.id, mode),
-    db.prepare('SELECT COUNT(*) AS "all", COALESCE(SUM(eligible), 0) AS ok FROM candidates WHERE run_id = ?').bind(head.id),
+    db.prepare('SELECT COUNT(*) AS "all", COALESCE(SUM(eligible), 0) AS ok, COALESCE(SUM(ineligible_reason = ?2), 0) AS chased, COALESCE(SUM(agree >= 2), 0) AS agreed FROM candidates WHERE run_id = ?1').bind(head.id, ROSE_TOO_FAST),
     db.prepare("SELECT run_id AS id FROM run_events WHERE status = 'complete' AND substr(run_id, 1, length(?1)) = ?1 ORDER BY rowid DESC LIMIT 1").bind(`daily-${account!}-`),
     db.prepare("SELECT 1 FROM proposals WHERE run_id = ? AND mode = 'dry' LIMIT 1").bind(head.id),
   ]);
@@ -81,6 +85,6 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
     missing: [...deaf, ...(head.status === 'complete' ? [] : new Set(bad))], last_good_id: head.status === 'failed' ? (good!.results[0] as { id: string } | undefined)?.id ?? null : null,
     timeline: timeline(head, jobs, made, practised),
     proposals: made.map(p => ({ id: p.id, ...named(p.symbol, p.name), side: p.side, weight_bps: p.weight, status: statusNow(p, new Date(now).toISOString()) })),
-    no_trade: made.length || head.finishedAt === null ? null : practised ? `${PRACTICE}.` : whyNoTrade(jobs, picks!.results[0] as { all: number; ok: number }),
+    no_trade: made.length || head.finishedAt === null ? null : practised ? `${PRACTICE}.` : whyNoTrade(jobs, picks!.results[0] as Picks),
   });
 }

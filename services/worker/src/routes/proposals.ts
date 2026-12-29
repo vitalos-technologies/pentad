@@ -11,7 +11,7 @@ import type { App, Env } from '../env.ts';
 import { fail } from '../respond.ts';
 import { coinCredit } from '../storage/company.ts';
 import { nameOf } from '../storage/members.ts';
-import { WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
+import { LATEST, WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
 
 interface Row {
   id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; notional: number | null; qty: string; type: 'limit' | 'market';
@@ -45,9 +45,6 @@ const shape = (r: Row, now: string): Proposal => ({
 /** An order the broker says it never got may go again, while its proposal stands and the Owner has not cancelled it (decide.ts holds the same). */
 export const canSendAgain = async (db: D1Database, order: JournalOrder | undefined, proposal: ProposalStatus, old: boolean): Promise<boolean> =>
   order?.status === 'not_sent' && proposal === 'confirmed' && !old && !(await isCancelWanted(db, order.id));
-
-/** The newest evening run that finished. */
-const LATEST = "(SELECT e.run_id FROM run_events e JOIN runs r ON r.id = e.run_id WHERE r.account_id = ?1 AND r.kind = 'daily' AND e.status IN ('complete', 'degraded') ORDER BY e.rowid DESC LIMIT 1)";
 
 type C = Context<App>;
 type DeskFor = (env: Env) => Desk | null;
