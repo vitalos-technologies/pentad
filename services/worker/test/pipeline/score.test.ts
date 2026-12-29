@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import { scoreOf, sharePct, unsaid } from '../../src/pipeline/score.ts';
+import { sayYes } from '../passkeys.ts';
 
 const db = env.DB;
 let n = 0, account = '';
@@ -17,7 +18,7 @@ const call = async (day: string, symbol: string, says: string | null, status: st
   if (says) await grade('call', id, symbol, says, days);
   if (status) {
     await insert('proposals', { id: `${id}:p`, run_id: `${account}:${day}`, account_id: account, call_id: id, symbol, side: 'buy', qty: '1', order_type: 'limit', limit_price: '1', stop_price: '1', max_cost_cents: 1, reference_price: '1', initial_status: status === 'blocked' ? 'blocked' : 'awaiting_approval', mode: 'paper', created_at: 't' });
-    for (const s of status === 'filled' ? ['approved', 'confirmed'] : ['skipped', 'expired', 'approved'].includes(status) ? [status] : []) await insert('proposal_events', { id: `${id}:${s}`, proposal_id: `${id}:p`, status: s, created_at: 't' });
+    for (const s of status === 'filled' ? ['approved', 'confirmed'] : ['skipped', 'expired', 'approved'].includes(status) ? [status] : []) { if (s === 'confirmed') await sayYes(db, `${id}:p`, 't'); await insert('proposal_events', { id: `${id}:${s}`, proposal_id: `${id}:p`, status: s, created_at: 't' }); }
   }
   return id;
 };
