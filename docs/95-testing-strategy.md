@@ -26,7 +26,7 @@ quick."). "After" is on the default branch, before any deploy.
 | anything | quick set: pack, core tests, schema, copy, secrets | quick set |
 | docs, design references, `.pulse/` | nothing more | nothing more |
 | the mockup's measurements, and the design reference's source, pages and styles | design match, browser tests | the same |
-| what only the browser job runs: `apps/web/test/app.browser.mjs`, `pictures.mjs` and `screens.ts`, the scripts of the design check, the accessibility gate and the first load, `gates/repo.mjs`, `gates/phase-6.yaml`, the Makefile | lint, types, unit tests and the browser job | the same |
+| what only the browser job runs: `apps/web/test/app.browser.mjs`, `pictures.mjs` and `screens.ts`, the scripts of the design check, the app's gates and the first load, `gates/repo.mjs`, `gates/phase-6.yaml`, the Makefile | lint, types, unit tests and the browser job | the same |
 | `apps/web`, and the tokens, icons and fonts it is built from | lint, types, app unit tests | the same, design match, browser tests |
 | `services/worker`, `config` | lint, types, Worker tests | the same, design match, browser tests |
 | `packages/core` | lint, types, Worker and app unit tests | the same, design match, browser tests |

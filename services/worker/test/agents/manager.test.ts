@@ -10,6 +10,7 @@ import { fakeModel, fakeReply, readSheet } from '../../src/agents/fake-model.ts'
 import { managerSheet, managerStep, validateManager, type CandidateRow, type ManagerSheet, type VerdictRow } from '../../src/agents/manager.ts';
 import { ModelFailure, type Model, type ModelRequest } from '../../src/agents/model.ts';
 import { researchStep, sheetsStep } from '../../src/agents/research.ts';
+import { CONFIRMED } from '../../src/agents/sources.ts';
 import type { Broker } from '../../src/broker/broker.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 import { rules } from './sheets.ts';
@@ -175,10 +176,17 @@ describe('the step', () => {
   });
 
   test('on live data nothing worked out from Alpaca prices is sent: the manager is not asked while Alpaca is not confirmed', async () => {
-    const run = await ready(), model = spy();
-    expect(await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, rules, clock }))).toMatchObject({ answer: null, costMicroUsd: 0, note: expect.stringContaining('was not asked') });
+    const run = await ready(), model = spy(), why = CONFIRMED.alpaca!;
+    delete CONFIRMED.alpaca;
+    try { expect(await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, rules, clock }))).toMatchObject({ answer: null, costMicroUsd: 0, note: expect.stringContaining('was not asked') }); } finally { CONFIRMED.alpaca = why; }
     expect(model.seen).toHaveLength(0);
     expect(await rows(run)).toEqual([]);
+  });
+
+  test('on live data the manager is asked, now that Alpaca is confirmed', async () => {
+    const run = await ready(), model = spy();
+    expect((await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, rules, clock }))).answer).not.toBeNull();
+    expect(model.seen.length).toBeGreaterThan(0);
   });
 
   test('a cut before the calls are on record asks again, within the cap; after that the stored answer is used', async () => {

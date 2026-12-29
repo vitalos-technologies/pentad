@@ -17,8 +17,9 @@ import { objects, signed } from '../cloudflare/r2.mjs';
 import { leak, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
-import { healthProblems } from '../gate_health.mjs';
+import { healthProblems, untilWell } from '../gate_health.mjs';
 
+process.env.PAUSE = '0'; // between two tries
 const ACCOUNT = 'a'.repeat(32);
 const ENV = { CLOUDFLARE_API_TOKEN: 'fake-token', CLOUDFLARE_ACCOUNT_ID: ACCOUNT, HEALTH_TOKEN_APPROVED: 'true', ...Object.fromEntries(COPIED.map(n => [n, `value-of-${n}`])), OWNER_EMAIL: 'owner@example.invalid' };
 
@@ -786,4 +787,32 @@ test('a deploy that stops after the upload still looks at the sign-in from outsi
     assert.deepEqual([run('migrations').status, run('migrations').last], [3, all.slice(0, 2)]); // nothing was uploaded
     assert.deepEqual([run('gate_access').status, run('gate_access').last], [3, all.slice(0, 4)]);
   } finally { rmSync(dir, { recursive: true }); }
+});
+
+test('a question Cloudflare was too busy for is asked again, three times in all; a refusal and a write never are', async () => {
+  const asks = async (method, answers) => {
+    let n = 0;
+    const cf = client(ENV, async () => { const a = answers[Math.min(n++, answers.length - 1)]; if (!a) throw new Error('no line'); return new Response(JSON.stringify({ success: a < 300, result: 'yes', errors: [] }), { status: a }); });
+    return [await cf.request(method, 'access/apps').catch(e => e.message.split(': ').at(-1)), n];
+  };
+  assert.deepEqual(await asks('GET', [504, 200]), ['yes', 2]);
+  assert.deepEqual(await asks('GET', [null, 502, 200]), ['yes', 3]);
+  assert.deepEqual(await asks('GET', [503]), ['HTTP 503, code none', 3]);
+  assert.deepEqual(await asks('GET', [null]), ['no answer', 3]);
+  for (const status of [400, 403, 404, 429, 500]) assert.deepEqual(await asks('GET', [status, 200]), [`HTTP ${status}, code none`, 1]);
+  for (const method of ['POST', 'PUT']) for (const status of [504, null]) assert.equal((await asks(method, [status, 200]))[1], 1);
+});
+
+test('the health gate waits three minutes for a new secret to be known, and says who refused', async () => {
+  const well = { status: 200, body: { secrets: { A: true } }, by: 'the Worker' }, no = { status: 401, body: null, by: "Cloudflare's sign-in" };
+  const wait = async (answers, judge = () => []) => {
+    let n = 0, paused = 0;
+    const { problems } = await untilWell(async () => { const a = answers[Math.min(n++, answers.length - 1)]; if (a instanceof Error) throw a; return a; }, judge, async () => { paused++; });
+    return [problems, n, paused];
+  };
+  assert.deepEqual(await wait([well]), [[], 1, 0]);
+  assert.deepEqual(await wait([new Error('no line'), ...Array(34).fill(no), well]), [[], 36, 35]);
+  assert.deepEqual(await wait([no]), [["it answered 401 without a health report (from Cloudflare's sign-in)"], 36, 35]);
+  assert.deepEqual(await wait([{ ...no, by: 'the Worker' }]), [['it answered 401 without a health report (from the Worker)'], 36, 35]);
+  assert.deepEqual(await wait([well], () => ['an older build answered']), [['an older build answered'], 36, 35]);
 });

@@ -2,7 +2,7 @@ import type { Asset as Data, Verdict } from '@pentad/shared/schemas';
 import { plainPct, ukDay } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon } from '../components/icon.tsx';
-import { AgentIcon, AGENTS, CallPill, Cta, Heading, Logo } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, CallPill, CoinCredit, Cta, Heading, Logo } from '../components/parts.tsx';
 import { LastPrice, priceWords } from '../components/last-price.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
@@ -44,6 +44,7 @@ const Ready = ({ data }: { data: Data }) => {
       <Heading right={agree.of > 0 && <span className="agree"><span className={agree.count === agree.of ? 'c-mint' : 'muted'}><Icon name="circle-check" /></span><b>{`${agree.count} of ${agree.of} agree`}</b></span>}>Research</Heading>
       <Research data={data} />
       {p && <Cta icon="file-text" to="/proposals" title={`${what({ side: p.side, symbol })}${p.weight_bps === null ? '' : ` · ${plainPct(BigInt(p.weight_bps))} of portfolio`}`} sub={data.mode === 'paper' ? 'Review paper proposal' : 'Review proposal'} />}
+      <CoinCredit names={[symbol]} />
     </>
   );
 };

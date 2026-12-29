@@ -67,15 +67,13 @@ How the client applies this (`services/worker/src/agents/`):
 How the builder fills it (`services/worker/src/agents/build.ts`):
 
 - **Only sources whose terms allow it go to the model** (`services/worker/src/agents/sources.ts`). A live run uses the
-  confirmed list and nothing else: SEC alone today. Adding a source is a change of that list with the reason beside it.
-  Until Alpaca's news and CoinGecko are confirmed, a live run therefore has no news and no coin figures: Sentiment reads
-  "No data" for every name, and so does Fundamentals for coins. On sample or recorded data, where the fake answers and
-  nothing leaves the Worker, those two are used as well.
+  confirmed list and nothing else: SEC and, since the Owner's decision of 29 Dec 2026, Alpaca's prices and news for his own
+  use (`docs/reports/provider-terms.md`, question 4). Adding a source is a change of that list with the reason beside it.
+  Until CoinGecko is confirmed, a live run has no coin figures: Fundamentals for a coin rests on its news alone. On sample or
+  recorded data, where the fake answers and nothing leaves the Worker, they are used as well.
 - **What our code works out from Alpaca's prices counts as Alpaca's.** The manager's sheet rests on it: Technicals,
-  eligibility, the portfolio's value and the weights. Until Alpaca is confirmed, a live run does not ask the manager; held
-  names hold, and nothing is bought or sold on its word. This is the strict reading, kept until Alpaca answers in writing:
-  NYSE's agreement counts "all information that derives from any such information" as market data, and the Owner is asking
-  whether it applies to Alpaca's free plan and to a processor that works only for him.
+  eligibility, the portfolio's value and the weights. Should Alpaca ever leave the confirmed list, a live run does not ask the
+  manager; held names hold, and nothing is bought or sold on its word.
 - **Finnhub is on neither list.** It allows personal use only and forbids passing its data to a third party without written
   approval. Until the Owner has that, a sheet holds no earnings dates or surprises, no recommendation counts, no backup
   news, no market value of a company and no company name taken from its profile
