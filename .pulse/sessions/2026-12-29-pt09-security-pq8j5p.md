@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2026-12-29T07:54Z
+updated: 2026-12-29T08:03Z
 prs:
 ---
 
@@ -47,3 +47,4 @@ pt09 Security
 - 2026-12-29 07:42Z: Read the gates and CI change, latest prices, and the order watcher; answers sent to the Planner
 - 2026-12-29 07:49Z: ADR-018 now has the recovery code; read six more pull requests and answered the Planner
 - 2026-12-29 07:54Z: First part of the sweep of main done; answers sent to the Planner
+- 2026-12-29 08:03Z: Rules for passkeys after a restore written; four more pull requests read
