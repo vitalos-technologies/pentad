@@ -5,7 +5,10 @@
 set -euo pipefail
 TARGET="${1:?usage: deploy.sh preview|production}"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-node scripts/cloudflare/prepare_deploy.mjs "$TARGET"
+OVERTAKEN=0
+node scripts/cloudflare/prepare_deploy.mjs "$TARGET" || OVERTAKEN=$?
+if [ "$OVERTAKEN" = 75 ]; then echo "overtaken=true" >> "${GITHUB_OUTPUT:-/dev/null}"; exit 0; fi # main has moved on, and nothing was touched
+[ "$OVERTAKEN" = 0 ] || exit "$OVERTAKEN"
 wrangler() { (cd services/worker && node ../../scripts/cloudflare/wrangler.mjs "$@" --config wrangler.deploy.json --env "$TARGET"); }
 wrangler d1 migrations apply DB --remote
 if [ "$TARGET" = preview ]; then
