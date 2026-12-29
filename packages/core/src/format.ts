@@ -12,6 +12,9 @@ export function money(cents: bigint, whole = false): string {
   return `${neg ? MINUS : ''}$${grouped}${tail}`;
 }
 
+/** Cents to "+$440.80", "−$93.00" or "$0.00": a gain or a loss, never a balance. */
+export const signedMoney = (cents: bigint): string => `${cents > 0n ? '+' : ''}${money(cents)}`;
+
 /** Basis points to "+2.42%" / "−2.9%" with `dp` decimals (1 or 2), half away from zero. */
 export function signedPct(bps: bigint, dp: 1 | 2): string {
   const abs = bps < 0n ? -bps : bps;
@@ -65,6 +68,7 @@ export function plainPct(bps: bigint): string {
 
 const london = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...options });
 const CLOCK = london({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const WEEKDAY = london({ weekday: 'long' });
 const PARTS = london({ day: 'numeric', month: 'short', year: 'numeric' });
 const dateParts = (iso: string): { day: string; month: string; year: string } => {
   const p = Object.fromEntries(PARTS.formatToParts(new Date(iso)).map(({ type, value }) => [type, value]));
@@ -73,6 +77,15 @@ const dateParts = (iso: string): { day: string; month: string; year: string } =>
 
 /** UTC time to the UK clock: "21:42". */
 export const ukClock = (iso: string): string => CLOCK.format(new Date(iso));
+
+/** UTC time to its UK day: "28 Dec". */
+export function ukDay(iso: string): string {
+  const { day, month } = dateParts(iso);
+  return `${day} ${month}`;
+}
+
+/** UTC time to its UK day in full: "Tuesday, 12 Jan". */
+export const ukLongDay = (iso: string): string => `${WEEKDAY.format(new Date(iso))}, ${ukDay(iso)}`;
 
 /** UTC time to "Today, 21:42", "28 Dec, 21:42", or "28 Dec 2026, 21:42" when the year is not the year of `asOf`. */
 export function ukWhen(iso: string, asOf: string): string {

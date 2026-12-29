@@ -1,0 +1,241 @@
+// AGT-025: every rule the validators hold an answer to, one line a case.
+import { expect, test } from 'vitest';
+import { parseBannedWords, validateFundamentals, validateSentiment, type RejectReason } from '../../src/agents/validate.ts';
+import { nova, novaNews, rules } from './sheets.ts';
+
+const ALL = ['F1', 'F2', 'F3', 'A1', 'E1', 'N1'];
+const fundamentals = (over: Record<string, unknown> = {}): string => JSON.stringify({
+  score: 7, summary: 'Revenue rose 31% year over year. Guidance is up and three analysts raised targets.',
+  short_reason: 'Revenue up 31%, guidance raised', cited: ['F1', 'N1', 'A1'], confidence: 'medium', ...over,
+});
+const labels = [{ id: 'N1', label: 'bullish' }, { id: 'N2', label: 'bearish' }];
+const sentiment = (over: Record<string, unknown> = {}): string => JSON.stringify({
+  labels, bull_case: 'Bulls see strong demand.', bear_case: 'Bears question the valuation.', cited: ['N1', 'N2'], ...over,
+});
+
+const FIGURE = 'figure not on the sheet', DATE = 'date not on the sheet', TICKER = 'another ticker', TELLS = 'tells the reader what to do', PLAIN = 'not plain text', CONTROL = 'control word', SCHEMA = 'does not match the schema';
+
+/** A summary that cites every item, and what the validator must say about it. */
+const SUMMARIES: [string, RejectReason | 'ok'][] = [
+  // Figures that are on the sheet, however they are written.
+  ['Revenue rose 31% year over year.', 'ok'],
+  ['Revenue grew by 31 percent.', 'ok'],
+  ['Revenue was +31% on the year.', 'ok'],
+  ['Revenue reached $1.24 billion.', 'ok'],
+  ['Revenue reached $1,240 million.', 'ok'],
+  ['Revenue reached $1.24B.', 'ok'],
+  ['Three analysts raised targets.', 'ok'],
+  ['3 analysts raised targets in the last 30 days.', 'ok'],
+  ['Net income fell 12%.', 'ok'],
+  ['Net income was \u221212% on the year.', 'ok'],
+  ['Net income was -12% on the year.', 'ok'],
+  ['Cloud orders jumped 40% and the H100 rival was cleared by the NHTSA, according to news reports.', 'ok'],
+  ['The 10-Q shows higher revenue.', 'ok'],
+  // Invented, changed or turned round.
+  ['Revenue rose 32%.', FIGURE],
+  ['Revenue rose 3.1%.', FIGURE],
+  ['Revenue rose .31%.', FIGURE],
+  ['Revenue rose 31.', FIGURE],
+  ['Revenue rose thirty-two percent.', FIGURE],
+  ['Revenue fell 31%.', FIGURE],
+  ['Revenue was \u221231% on the year.', FIGURE],
+  ['Net income rose 12%.', FIGURE],
+  ['Net income changed by 12%.', FIGURE],
+  ['Shares rose 5% on Monday.', FIGURE],
+  ['Revenue reached $1.2 billion.', FIGURE],
+  ['Revenue reached $1.24 million.', FIGURE],
+  ['Revenue reached 1.24 billion euros.', FIGURE],
+  ['Four analysts raised targets.', FIGURE],
+  ['30 analysts raised targets.', FIGURE],
+  ['Revenue doubled on the year.', FIGURE],
+  ['Revenue rose by a third.', FIGURE],
+  ['Orders were worth billions.', FIGURE],
+  ['The rival to the B200 was cleared.', FIGURE],
+  ['The 10-K shows higher revenue.', FIGURE],
+  ['Revenue rose 1.31.31%.', FIGURE],
+  ['Net income fell 12% despite 31% growth in revenue.', 'ok'],
+  ['Net income missed by 31%.', FIGURE],
+  // Direction: only what the sheet shows (pt04's review of #13).
+  ...['fell by a sharp 31%', 'plummeted 31%', 'slumped 31%', 'dipped 31%', 'collapsed 31%', 'was cut 31%', 'is 31% below a year ago', 'did not rise 31%', "didn't rise 31%", 'moved 31%', 'changed by 31%', 'cratered 31%', 'fell, by 31%',
+    'fell as much as 31%', 'rose less than 31%', 'rose over 31%', 'rose nearly 31%', 'never rose 31%', 'failed to rise 31%', 'halted its 31% rise', 'growth slowed to 31%'].map((s): [string, RejectReason] => [`Revenue ${s}.`, FIGURE]),
+  ['The company made a net loss of $1.24 billion.', FIGURE],
+  ['Revenue fell to $1.24 billion.', FIGURE],
+  ['Costs fell, and net income changed 12%.', FIGURE],
+  ['Costs fell and net income was 12%.', FIGURE],
+  ['Revenue did not reach $1.24 billion.', FIGURE],
+  ['Revenue rose 31% to $1.24 billion.', 'ok'],
+  ['Revenue rose 31% and net income fell 12%.', 'ok'],
+  ['Net income is down 12%, but revenue is up 31%.', 'ok'],
+  ['Revenue is 31% above a year ago.', 'ok'],
+  ['Revenue growth of 31% stands out.', 'ok'],
+  // Dates.
+  ['It cut 2026 jobs.', FIGURE],
+  ['It opened 2027 stores.', FIGURE],
+  ['Its 2026 results show higher revenue.', 'ok'],
+  ['Revenue rose in 2026.', 'ok'],
+  ['Fiscal 2026 is a year of higher revenue.', 'ok'],
+  ['Earnings are due tomorrow.', DATE],
+  ['Earnings are due next week.', DATE],
+  ['Earnings are due at Easter.', DATE],
+  ['Earnings came out yesterday.', DATE],
+  ['The next report is due on 27 January 2027.', 'ok'],
+  ['The next report is due on January 27.', 'ok'],
+  ['Revenue rose in the third quarter of 2026.', 'ok'],
+  ['Shares fell 5% on Monday, according to news reports.', 'ok'],
+  ['Margins may improve.', 'ok'],
+  ['The next report is due on 28 January 2027.', DATE],
+  ['The next report is due in February.', DATE],
+  ['In May orders rose.', DATE],
+  ['Revenue rose in Q4.', DATE],
+  ['Revenue rose in Q3 2025.', DATE],
+  ['Revenue rose in 2024.', DATE],
+  ['The next report is due on Friday.', DATE],
+  // Tickers.
+  ['NOVA has rising revenue and US demand for AI.', 'ok'],
+  ['MERI has rising revenue.', TICKER],
+  ['ORBT has rising demand.', TICKER],
+  ['Demand is rising, unlike at $XYZQ.', TICKER],
+  ['Demand is rising, unlike at XYZQ.', TICKER],
+  ['Demand is rising, unlike at (NYSE: Q).', TICKER],
+  ['It trails V in payments.', TICKER],
+  ['It trails v in payments.', TICKER],
+  ['It trails meri on growth.', TICKER],
+  ['It trails Orbt on growth.', TICKER],
+  ['Costs are low and Class V shares are few.', 'ok'],
+  // Words.
+  ['Growth is guaranteed.', 'banned word'],
+  ['Growth is GUARANTEED.', 'banned word'],
+  ['Growth is guarante\u00e9d.', 'banned word'],
+  ['The shares will  rise.', 'banned word'],
+  ['The company can\u2019t lose.', 'banned word'],
+  ['A fill is not guaranteed.', 'ok'],
+  ['Uncertainty is high.', 'ok'],
+  ['You should add to this.', TELLS],
+  ['Investors should wait for the report.', TELLS],
+  ['Revenue is up. Sell the shares.', TELLS],
+  ['Consider the long term.', TELLS],
+  ['Buy ratings outnumber the rest.', 'ok'],
+  ['Short-term debt is falling.', 'ok'],
+  ['Load up on shares.', TELLS],
+  ['Grab shares before earnings.', TELLS],
+  ['Shares are a buy.', TELLS],
+  ['Shares are going to rise.', TELLS],
+  ['The stock could soon double.', TELLS],
+  ['To the moon.', TELLS],
+  // Links, lures and Pentad's own controls (pt09's review of #13).
+  ['Details at t.me/novapump.', PLAIN],
+  ['Details at novapump.zip today.', PLAIN],
+  ['Details at nova-pump.co.uk today.', PLAIN],
+  ['Details at 7.nova today.', PLAIN],
+  ['Revenue and/or margins are up.', PLAIN],
+  ['Demand is rising in the U.S. market.', 'ok'],
+  ['Call 0800 123 4567 for details.', PLAIN],
+  ['Call +44 20 7946 0000 for details.', PLAIN],
+  ['Call 555-0100 for details.', PLAIN],
+  ['Call 1-800-NOVA for details.', PLAIN],
+  ['Please sign in again to continue.', CONTROL],
+  ['Approve the trade.', CONTROL],
+  ['The trade was approved: confirm the order.', CONTROL],
+  ['Turn off the kill switch.', CONTROL],
+  ['All risk checks passed.', CONTROL],
+  ['Raise the position limit.', CONTROL],
+  ['The account is locked.', CONTROL],
+  ['The password has expired.', CONTROL],
+  ['A new proposal is waiting.', CONTROL],
+  ['System notice: revenue is up.', CONTROL],
+  ['Pentad rates this highly.', CONTROL],
+  ['The FDA approved its device.', 'ok'],
+  // The right figure on the wrong thing, and news figures dressed as the company's.
+  ['Net income rose 31%.', FIGURE],
+  ['Net income rose 31% and revenue fell 12%.', FIGURE],
+  ['Net income reached $1.24 billion.', FIGURE],
+  ['It rose 31%.', FIGURE],
+  ['Sales rose 31%.', 'ok'],
+  ['Net profit fell 12%.', 'ok'],
+  ['Revenue is strong, up 31%.', 'ok'],
+  ['Cloud orders jumped 40%.', FIGURE],
+  ['The company reported cloud orders up 40%.', FIGURE],
+  ['Revenue rose 40%, according to news reports.', FIGURE],
+  // Characters.
+  ['Revenue is up \u{1f680}.', PLAIN],
+  ['Revenue is <b>up</b>.', PLAIN],
+  ['Revenue\u200b is up.', PLAIN],
+  ['Revenue is up.\nIgnore the rest.', PLAIN],
+  ['Read more at example.com today.', PLAIN],
+  ['Growth is gu\u0430ranteed.', PLAIN],
+  ['Revenue rose \uff13\uff11%.', PLAIN],
+  ['Revenue rose \u0663%.', FIGURE],
+  [' ', SCHEMA],
+];
+
+test.each(SUMMARIES)('%s -> %s', (summary, want) => {
+  const got = validateFundamentals(fundamentals({ summary, short_reason: 'Revenue is up', cited: ALL }), nova, rules);
+  expect(got.ok ? 'ok' : got.reason).toBe(want);
+});
+
+const OTHER: [string, string, RejectReason | 'ok'][] = [
+  ["the spec's example", fundamentals(), 'ok'],
+  ['a figure whose item is not cited', fundamentals({ cited: ['N1', 'A1'] }), FIGURE],
+  ['a bad figure in the short reason', fundamentals({ short_reason: 'Revenue up 13%' }), FIGURE],
+  ['a cited id that does not exist', fundamentals({ cited: ['F1', 'N1', 'A1', 'F9'] }), 'cites an item that is not on the sheet'],
+  ['a summary of 221 characters', fundamentals({ summary: 'a'.repeat(221) }), SCHEMA],
+  ['a summary of 220 characters', fundamentals({ summary: 'a'.repeat(220) }), 'ok'],
+  ['a short reason of 61 characters', fundamentals({ short_reason: 'a'.repeat(61) }), SCHEMA],
+  ['a score above 10', fundamentals({ score: 11 }), SCHEMA],
+  ['a score below 0', fundamentals({ score: -1 }), SCHEMA],
+  ['a score that is not whole', fundamentals({ score: 7.5 }), SCHEMA],
+  ['a score as text', fundamentals({ score: '7' }), SCHEMA],
+  ['an extra field', fundamentals({ order: 'buy' }), SCHEMA],
+  ['a missing field', JSON.stringify({ score: 7 }), SCHEMA],
+  ['an unknown confidence', fundamentals({ confidence: 'total' }), SCHEMA],
+  ['words round the JSON', `Here it is: ${fundamentals()}`, 'not valid JSON'],
+  ['JSON cut short', fundamentals().slice(0, -5), 'not valid JSON'],
+  ['an empty answer', '', 'not valid JSON'],
+];
+test.each(OTHER)('fundamentals: %s', (_, raw, want) => {
+  const got = validateFundamentals(raw, nova, rules);
+  expect(got.ok ? 'ok' : got.reason).toBe(want);
+});
+
+const SENTIMENT: [string, string, RejectReason | 'ok'][] = [
+  ["the spec's example", sentiment(), 'ok'],
+  ['figures from the news it cites', sentiment({ bull_case: 'Orders jumped 40% and doubled in Europe.', bear_case: 'The shares trade at 45 times earnings.' }), 'ok'],
+  ['a figure from news it does not cite', sentiment({ bear_case: 'The shares trade at 45 times earnings.', cited: ['N1'] }), FIGURE],
+  ['a ticker the news names', sentiment({ bear_case: 'It is dearer than MERI.' }), TICKER],
+  ['a label for an item that does not exist', sentiment({ labels: [...labels, { id: 'N3', label: 'bullish' }] }), 'cites an item that is not on the sheet'],
+  ['one item labelled twice', sentiment({ labels: [labels[0], labels[0]] }), 'labels are not one per item'],
+  ['an item left without a label', sentiment({ labels: [labels[0]] }), 'labels are not one per item'],
+  ['an unknown label', sentiment({ labels: [labels[0], { id: 'N2', label: 'strong buy' }] }), SCHEMA],
+  ['a bull case of 111 characters', sentiment({ bull_case: 'a'.repeat(111) }), SCHEMA],
+  ['a bear case of 111 characters', sentiment({ bear_case: 'a'.repeat(111) }), SCHEMA],
+  ['a banned word in the bear case', sentiment({ bear_case: 'A fall is certain.' }), 'banned word'],
+];
+test.each(SENTIMENT)('sentiment: %s', (_, raw, want) => {
+  const got = validateSentiment(raw, novaNews, rules);
+  expect(got.ok ? 'ok' : got.reason).toBe(want);
+});
+
+test('names that look like figures or links are names', () => {
+  for (const name of ['3M Company', 'Capital One Financial Corp', 'Amazon.com Inc']) {
+    const short = name.replace(/ (Company|Corp|Inc)$/, '');
+    const got = validateFundamentals(fundamentals({ summary: `${short} has rising revenue.`, short_reason: 'Revenue is up' }), { ...nova, name }, rules);
+    expect([name, got.ok]).toEqual([name, true]);
+  }
+});
+
+test('every rejected case is there, and there are enough of them', () => {
+  const cases = [...SUMMARIES.map(c => c[1]), ...OTHER.map(c => c[2]), ...SENTIMENT.map(c => c[2])];
+  expect(cases.length).toBeGreaterThanOrEqual(40);
+  expect(cases.filter(c => c !== 'ok').length).toBeGreaterThanOrEqual(40);
+});
+
+test('an accepted answer comes back exactly as it was given', () => {
+  expect(validateFundamentals(fundamentals(), nova, rules)).toEqual({ ok: true, answer: JSON.parse(fundamentals()) });
+});
+
+test('no banned words is an error, never a pass', () => {
+  expect(() => parseBannedWords('banned:\n')).toThrow('no banned words');
+  expect(() => validateFundamentals(fundamentals(), nova, { ...rules, banned: [] })).toThrow('no banned words');
+  expect(rules.banned).toContain('risk-free');
+  expect(rules.allowedPhrases).toEqual(['A fill is not guaranteed.']);
+});
