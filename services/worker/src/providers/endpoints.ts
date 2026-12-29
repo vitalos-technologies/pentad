@@ -12,6 +12,8 @@ export const ENDPOINTS = {
   'alpaca.stock_bars': 'https://data.alpaca.markets/v2/stocks/bars',
   'alpaca.coin_bars': 'https://data.alpaca.markets/v1beta3/crypto/us/bars',
   'alpaca.corporate_actions': 'https://data.alpaca.markets/v1/corporate-actions',
+  'alpaca.stock_snapshots': 'https://data.alpaca.markets/v2/stocks/snapshots',
+  'alpaca.coin_snapshots': 'https://data.alpaca.markets/v1beta3/crypto/us/snapshots',
   'alpaca.news': 'https://data.alpaca.markets/v1beta1/news',
   'finnhub.company_news': 'https://finnhub.io/api/v1/company-news',
   'finnhub.profile': 'https://finnhub.io/api/v1/stock/profile2',
