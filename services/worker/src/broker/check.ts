@@ -8,7 +8,7 @@ import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
 import { CENT, singleStep } from '@pentad/core/sizing';
 import type { BrokerClock } from './broker.ts';
 import { paidFor, type Proposal } from './ledger.ts';
-import { FRESH_MS, MIN_ORDER_CENTS, leastOfCoin, orNull, readGateState, type Desk } from './state.ts';
+import { FRESH_MS, MIN_ORDER_CENTS, accountFor, leastOfCoin, orNull, readGateState, type Desk } from './state.ts';
 
 export interface Checked {
   risk: RiskReview;
@@ -48,7 +48,7 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
     qtyStep: coin ? (asset?.qtyStep ?? null) : rules.sizing.shareQtyStep, heldQty: held && held.qty, paidPrice: paid, maxCostCents: p.maxCostCents,
     sellValueCents: p.side === 'sell' && last ? (p.qty * last.price) / (ONE * CENT) : null,
     minOrderValueCents: coin ? leastOfCoin(asset, priceFor) : MIN_ORDER_CENTS.us_equity,
-    availableCashCents, hasOpenOrder: state.busySymbols && state.stopSymbols && (state.busySymbols.has(p.symbol) || (p.side === 'buy' && state.stopSymbols.has(p.symbol))), accountMode: state.mode, tradingMode: desk.tradingMode,
+    availableCashCents, hasOpenOrder: state.busySymbols && state.stopSymbols && (state.busySymbols.has(p.symbol) || (p.side === 'buy' && state.stopSymbols.has(p.symbol))), accountMode: accountFor(state, p.side), tradingMode: desk.tradingMode,
   };
   const riskReview = reviewRisk(risk, rules.limits), precheckReview = precheck(prechecks, rules.limitSanityBps);
   const bare = p.side === 'sell' ? [] : state.withoutStop === null ? ['Whether every holding has a stop-loss could not be read.'] : state.withoutStop.map(symbol => `${symbol} has no working stop-loss, so buying waits.`);

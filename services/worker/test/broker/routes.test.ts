@@ -96,14 +96,14 @@ test('in the Worker itself: signed in and with a key only, and with no broker co
   expect((await ask('/api/proposals/x/confirm', { method: 'POST', headers: { origin: ORIGIN } })).status).toBe(400);
   expect((await ask('/api/proposals/x/confirm', { method: 'POST', headers: { 'idempotency-key': 'k'.repeat(16), origin: 'https://example.invalid' } })).status).toBe(403);
   const res = await ask('/api/proposals/x/confirm', { method: 'POST', headers, body: JSON.stringify(BODY) });
-  expect([res.status, deskFor()]).toEqual([404, null]); // passed on to the sample answers, which do not know it
+  expect([res.status, deskFor(makeEnv())]).toEqual([404, null]); // passed on to the sample answers, which do not know it
 });
 
 test('with every setting as it would be with the real broker on, none can be reached', async () => {
   const env = makeEnv({ BROKER: 'alpaca', DATA_SOURCE: 'live' });
   for (const what of ['approve', 'confirm']) {
     const res = await ask(`/api/proposals/x/${what}`, { method: 'POST', headers: { 'idempotency-key': 'k'.repeat(16), origin: ORIGIN }, body: JSON.stringify(BODY), env });
-    expect([res.status, deskFor()]).toEqual([503, null]);
+    expect([res.status, deskFor(env)]).toEqual([503, null]);
   }
   for (const [input] of vi.mocked(fetch).mock.calls) expect(String(input instanceof Request ? input.url : input)).not.toContain('alpaca');
 });

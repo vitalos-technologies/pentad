@@ -3,12 +3,12 @@
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { Difference, MissingOrder } from '@pentad/shared/schemas';
-import type { BrokerActivity, BrokerOrder } from './broker.ts';
+import type { BrokerAccount, BrokerActivity, BrokerOrder } from './broker.ts';
 import { ENDED, LOST, MAY_FILL, SEEN, UNLISTED, insertIf, journalJson, loadOrders, newId, writeIf, type JournalOrder } from './ledger.ts';
 import { notify } from './notify.ts';
 import { cancelReturned } from './returned.ts';
 import { addDays } from '../run/collect.ts';
-import { LATE_MS, UNANSWERED, listedAtStart, needsStop, once, orNull, type Desk } from './state.ts';
+import { LATE_MS, UNANSWERED, isSafe, listedAtStart, needsStop, once, orNull, type Desk } from './state.ts';
 import { turnOn } from './switch.ts';
 import { lossCheck, snapshotRow, takeSnapshot } from './value.ts';
 import { nearestCents, watch } from './watch.ts';
@@ -63,11 +63,11 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
     const now = desk.now();
     return writeIf(desk.db, 'job_runs', { id: newId(now), run_id: null, step: 'reconcile', agent: accountId, started_at: startedAt, finished_at: now, ok: ok ? 1 : 0, items: null, dropped: note?.differences.length ?? null, note: note && JSON.stringify(note), created_at: now }, '1 = 1');
   };
-  let clock, differences: string[], held: boolean, coins: boolean, account: Omit<Compared, 'at'>, returned: Map<string, BrokerOrder>;
+  let clock, differences: string[], held: boolean, coins: boolean, account: Omit<Compared, 'at'>, returned: Map<string, BrokerOrder>, alpaca: BrokerAccount;
   try {
     await watch(desk, accountId); // so that what the broker has already done is in the journal
     clock = await desk.broker.clock();
-    ({ differences, held, coins, account, returned } = await compare(desk, accountId, last));
+    ({ differences, held, coins, account, returned, alpaca } = await compare(desk, accountId, last));
   } catch (error) {
     logError('reconcile', error);
     // Keep what the last round knew: a close that passes meanwhile is still noticed, and a difference is not forgotten because the broker fell silent.
@@ -79,6 +79,7 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
   // The same thing differs in two finished rounds running, by whatever amount, or something or other in three: nothing that was on its way explains that.
   const still = rounds >= 3 ? names : names.filter(n => twice.has(n));
   if (still.length) await turnOn(desk.db, accountId, 'reconciliation', `The account does not match Pentad's records: ${still.join(', ')}.`, desk.now());
+  await tellOfSettings(desk, accountId, alpaca);
   // Now, and not after what follows, which can fail. Its own failure is told at the end: the round is no good one, and the next tries again.
   const cancelled = cancelReturned(desk, accountId, returned);
   await cancelled.catch(() => undefined);
@@ -88,10 +89,18 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
   return differences;
 }
 
+/** What changed on the account itself, and what goes on all the same (RSK-021). Once a day while it is so. */
+async function tellOfSettings(desk: Desk, accountId: string, a: BrokerAccount): Promise<void> {
+  if (a.canTrade && isSafe(a)) return;
+  const [what, title, body] = !a.canTrade ? ['blocked', 'Alpaca has blocked the account', "No order goes out, not even a stop-loss. Look in Alpaca's own app."]
+    : ['settings', 'A setting at Alpaca has changed', "The account may sell short or borrow now, so buying waits. Stop-losses and sales go on. Change it back in Alpaca's own app."];
+  await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title, body, symbol: null, link: '/agents', key: `account-${what}:${desk.now().slice(0, 10)}` }, desk.now());
+}
+
 /** The value at the US close, taken in the first round after it. The daily loss is measured from it. The close is the broker's own, so half days are right. */
 const closeSnapshot = (desk: Desk, accountId: string, closedAt: string): Promise<void> => takeSnapshot(desk, accountId, `close-${accountId}-${closedAt}`, 'close', closedAt, closedAt.slice(0, 10));
 
-async function compare(desk: Desk, accountId: string, last: Round): Promise<{ differences: string[]; held: boolean; coins: boolean; account: Omit<Compared, 'at'>; returned: Map<string, BrokerOrder> }> {
+async function compare(desk: Desk, accountId: string, last: Round): Promise<{ differences: string[]; held: boolean; coins: boolean; account: Omit<Compared, 'at'>; returned: Map<string, BrokerOrder>; alpaca: BrokerAccount }> {
   const { db, broker } = desk;
   const [account, allPositions] = await Promise.all([broker.account(), broker.positions()]), positions = once(allPositions, p => p.symbol);
   const start = await startOf(desk, accountId);
@@ -148,6 +157,8 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
     cash += BigInt(e.cents ?? 0);
     const { change, day } = JSON.parse(e.detail) as { change: string | null; day?: string };
     if (e.symbol !== null && change !== null) add(e.symbol, BigInt(change));
+    // A coin traded in Alpaca's own app has its fee to come as well.
+    if (e.kind === 'trade' && e.symbol?.includes('/') && change !== null && e.at.slice(0, 10) >= recent) fee(...(BigInt(change) > 0n ? [e.symbol, highest(BigInt(change))] as const : ['cash', highest(BigInt(e.cents ?? 0))] as const));
     if (e.kind === 'fee' && e.symbol?.includes('/') && (day ?? e.at.slice(0, 10)) >= recent) { fee(e.symbol, BigInt(change ?? 0)); fee('cash', BigInt(e.cents ?? 0)); }
   }
 
@@ -173,7 +184,7 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
   const holdings = await Promise.all(coins.map(async p => needsStop(p, {
     quote: quotes?.get(p.symbol) ?? null, now: desk.now(), asset: await orNull(broker.asset(p.symbol)), paid: mine.filter(o => o.symbol === p.symbol && o.purpose === 'entry' && o.filledQty > 0n).at(-1)?.avgFillPrice ?? null,
   }))), someCoin = holdings.includes(true);
-  return { differences, held: someCoin || positions.some(p => p.assetClass !== 'crypto' && p.qty > 0n), coins: coins.length > 0, returned, account: { figures, orders: missing, whole: !unsure && late.length === 0, events: newest } };
+  return { differences, held: someCoin || positions.some(p => p.assetClass !== 'crypto' && p.qty > 0n), coins: coins.length > 0, returned, alpaca: account, account: { figures, orders: missing, whole: !unsure && late.length === 0, events: newest } };
 }
 
 /**
@@ -202,10 +213,12 @@ async function startOf(desk: Desk, accountId: string): Promise<{ at: string; cas
 /** BRK-032, BRK-033: something the broker lists that Pentad did not do. Dividends, fees and splits explain themselves; anything else might not be the Owner. */
 async function outside(desk: Desk, accountId: string, a: BrokerActivity): Promise<void> {
   const change = a.qty === null ? null : a.kind === 'fill' && a.side === 'sell' ? -a.qty : a.qty;
+  // Alpaca lists a fill without what it moved in cash, so that is worked out as for Pentad's own fills.
+  const cents = a.amountCents ?? (a.kind === 'fill' && a.qty !== null && a.price !== null ? (a.side === 'sell' ? 1n : -1n) * nearestCents(a.qty, a.price) : null);
   // Without a time of its own it stands at the moment Pentad saw it, and its day is kept beside it.
   const detail = { activity: a.kind, side: a.side, price: a.price, change, ...(a.dated ? { day: a.at.slice(0, 10) } : {}) }, at = a.dated ? null : a.at;
-  if (a.kind === 'dividend' || a.kind === 'fee' || a.kind === 'split') await put(desk, accountId, `activity-${a.id}`, a.kind, a.symbol, a.amountCents, detail, at);
-  else await ask(desk, accountId, `activity-${a.id}`, a.kind === 'fill' ? 'trade' : a.kind === 'other' ? 'other' : 'transfer', a.symbol, a.amountCents, detail, at);
+  if (a.kind === 'dividend' || a.kind === 'fee' || a.kind === 'split') await put(desk, accountId, `activity-${a.id}`, a.kind, a.symbol, cents, detail, at);
+  else await ask(desk, accountId, `activity-${a.id}`, a.kind === 'fill' ? 'trade' : a.kind === 'other' ? 'other' : 'transfer', a.symbol, cents, detail, at);
 }
 
 const put = (desk: Desk, accountId: string, ref: string, kind: string, symbol: string | null, cents: bigint | null, detail: object, at: string | null): Promise<boolean> =>

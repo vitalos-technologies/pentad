@@ -168,6 +168,14 @@ test('Price alert: a target already passed is refused before it is sent, and non
   expect(sent).toEqual([]);
 });
 
+test.each([[false, 'This name has left the list Pentad covers.'], [true, 'There is no price for this name now']] as const)('Price alert without a form (covered: %s): what is set can be removed, and no new one is offered', async (covered, says) => {
+  open('/asset/NOVA/alert', { '/api/alerts': { ...demo.demoAlerts('paper', 'NOVA')!, covered, form: null, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'always', push: true }] } satisfies Alerts });
+  await screen.findByText(new RegExp(says));
+  expect(screen.queryByRole('button', { name: 'Create alert' })).toBeNull();
+  tap(/^Remove/);
+  await vi.waitFor(() => expect(sent.map(s => [s.method, s.path])).toEqual([['DELETE', '/api/alerts/a1']]));
+});
+
 test('Price alert: the alerts already set are listed, and Remove removes that one', async () => {
   const a = demo.demoAlerts('paper', 'NOVA')!;
   open('/asset/NOVA/alert', { '/api/alerts': { ...a, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'daily', push: true }] } satisfies Alerts }, () => answer({}));

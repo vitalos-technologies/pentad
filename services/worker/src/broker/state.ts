@@ -4,7 +4,7 @@ import { londonDate, previousCloseValue } from '@pentad/core/days';
 import { ONE } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { TradingRules } from '@pentad/core/rules';
-import { CENT, costCents, isLeftover } from '@pentad/core/sizing';
+import { CENT, costCents, isLeftover, type Side } from '@pentad/core/sizing';
 import { isOpen, type Broker, type BrokerAccount, type BrokerActivity, type BrokerAsset, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
 import { isProtectiveStop } from '../pipeline/state.ts';
 import { BIG_MOVE_BPS } from '../run/history.ts';
@@ -41,8 +41,9 @@ export const orNull = <T>(read: Promise<T>): Promise<T | null> => read.catch(() 
 export const once = <T>(rows: readonly T[], key: (row: T) => string): T[] => [...new Map(rows.map(r => [key(r), r])).values()];
 
 export interface GateState {
-  /** The kind of account it is. Null also for one that could sell what it does not hold or buy with borrowed money: Pentad does not trade with it (BRK-014). */
   mode: 'paper' | 'live' | null;
+  /** Whether it can neither sell what it does not hold nor buy with borrowed money. Pentad buys with no other (BRK-014); it sells and protects what is held with any (RSK-021). */
+  isSafe: boolean | null;
   canTrade: boolean | null;
   clock: BrokerClock | null;
   cashCents: bigint | null;
@@ -97,7 +98,7 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
   const unanswered = await orNull(countUnanswered(db, accountId));
   const withoutStop = positions && allOpen && await orNull(namesWithoutStop(desk, accountId, positions, allOpen, clock, quotes));
   return {
-    mode: account && isSafe(account) ? account.mode : null, canTrade: account && account.canTrade, clock, cashCents: account && account.cashCents, reservedCents, positions, openOrders, busySymbols, stopSymbols,
+    mode: account && account.mode, isSafe: account && isSafe(account), canTrade: account && account.canTrade, clock, cashCents: account && account.cashCents, reservedCents, positions, openOrders, busySymbols, stopSymbols,
     portfolioValueCents: account && positions && quotes && portfolioValue(account, positions, quotes, clock, now), previousCloseValueCents: loss?.closeValueCents ?? null, netFlowsCents: loss?.netFlowsCents ?? null,
     buysStopped, killSwitchOn, approvedBuyIdsToday, withoutStop, unanswered, strangers,
   };
@@ -113,7 +114,9 @@ export async function readGateStateAgain(desk: Desk, accountId: string): Promise
   for (let k = 1; k < READS && Object.values(state).includes(null); k++) state = await readGateState(desk, accountId);
   return state;
 }
-const isSafe = (a: BrokerAccount): boolean => a.noShorting && a.marginMultiplier === ONE;
+/** The kind of account, as an order of this side has to know it. */
+export const accountFor = (state: Pick<GateState, 'mode' | 'isSafe'>, side: Side): GateState['mode'] => (side === 'sell' || state.isSafe ? state.mode : null);
+export const isSafe = (a: BrokerAccount): boolean => a.noShorting && a.marginMultiplier === ONE;
 
 /** While a name trades, a price older than this is not fresh. */
 export const FRESH_MS = 15 * 60_000;
