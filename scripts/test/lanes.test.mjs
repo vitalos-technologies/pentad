@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { JOBS, changed, deployExpected, jobsFor } from '../lanes.mjs';
+import { JOBS, changed, choose, deployExpected, jobsFor, lastGreen } from '../lanes.mjs';
 import { redReasons } from '../gate_result.mjs';
 
 for (const [files, before, after] of [
@@ -80,4 +80,28 @@ test('a deploy asked for by hand obeys the line too, and runs every check', () =
     assert.deepEqual(ask('off'), { said: true, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=false\n` });
     assert.deepEqual(ask('on'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=true\n` });
   } finally { fs.rmSync(dir, { recursive: true }); }
+});
+
+const DOCS = 'docs/a.md', APP = 'apps/web/src/app.tsx';
+test('on main a run looks back to the last green commit, not to the last push', async () => {
+  // The last push touched only documents; the red one before it touched the app.
+  const diff = (from, to) => { assert.equal(to, 'HEAD'); return from === 'green' ? [APP, DOCS] : [DOCS]; };
+  assert.deepEqual(await choose('push', { green: async () => 'green', diff, line: 'on' }), { jobs: ['quick', 'lint', 'web', 'browser'], deploy: true, held: false });
+  assert.deepEqual(await choose('push', { green: async () => 'green', diff: () => [DOCS], line: 'on' }), { jobs: ['quick'], deploy: false, held: false });
+});
+test('with no green commit, or one that is not here, everything runs', async () => {
+  const gone = () => { throw new Error('bad object'); };
+  for (const green of [async () => undefined, async () => 'gone']) assert.deepEqual((await choose('push', { green, diff: gone, line: 'on' })).jobs, JOBS);
+});
+test('the last green commit is asked for by branch, event and success, and a refusal is an error', async () => {
+  const env = { GITHUB_REF_NAME: 'main', GITHUB_REPOSITORY: 'acme/app', GITHUB_TOKEN: 'x' };
+  let asked;
+  const answer = runs => async url => { asked = new URL(url).searchParams; return Response.json({ workflow_runs: runs }); };
+  assert.equal(await lastGreen(env, answer([{ head_sha: 'abc' }])), 'abc');
+  assert.deepEqual([asked.get('branch'), asked.get('event'), asked.get('status')], ['main', 'push', 'success']);
+  assert.equal(await lastGreen(env, answer([])), undefined);
+  await assert.rejects(lastGreen(env, async () => new Response('', { status: 403 })), /403/);
+});
+test('a pull request and the nightly run never deploy', async () => {
+  for (const event of ['pull_request', 'schedule']) assert.equal((await choose(event, { diff: () => [APP], line: 'on' })).deploy, false);
 });

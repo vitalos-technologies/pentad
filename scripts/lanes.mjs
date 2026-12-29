@@ -50,31 +50,35 @@ export const changed = (from, to, run = git) => run('diff', '--name-only', '--no
 
 /** The newest commit of this branch whose whole run was green. What came after it has never been proved, so a run looks
  *  back to there and not only to the last push: a small green change cannot cover for a red one before it. */
-async function lastGreen(env) {
+export async function lastGreen(env, fetcher = fetch) {
   const q = new URLSearchParams({ branch: env.GITHUB_REF_NAME, event: 'push', status: 'success', per_page: '1' });
-  const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?${q}`, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'pentad-ci' } });
+  const res = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?${q}`, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'pentad-ci' } });
   if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
   return (await res.json()).workflow_runs[0]?.head_sha;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { env } = process;
-  let jobs = JOBS, deploy = false;
-  if (env.GITHUB_EVENT_NAME === 'pull_request') {
+/** What this event needs. `green` finds the last proved commit, `diff` lists the paths between two commits, and `line` is
+ *  the text of .github/deploy-expected. */
+export async function choose(event, { green, diff, line }) {
+  let jobs = JOBS, deploy = event === 'workflow_dispatch';
+  if (event === 'pull_request') {
     // CI checks out the merge of the pull request into its base, so its first parent is the base.
-    jobs = jobsFor(changed('HEAD^1', 'HEAD'), false);
-  } else if (env.GITHUB_EVENT_NAME === 'push') {
+    jobs = jobsFor(diff('HEAD^1', 'HEAD'), false);
+  } else if (event === 'push') {
     deploy = true;
-    const green = await lastGreen(env);
+    const from = await green();
     let files = null;
-    try { if (green) files = changed(green, 'HEAD'); } catch { /* that commit is not here: run everything */ }
+    try { if (from) files = diff(from, 'HEAD'); } catch { /* that commit is not here: run everything */ }
     if (files) { jobs = jobsFor(files, true); deploy = jobs.length > 1; }
   }
-  if (env.GITHUB_EVENT_NAME === 'workflow_dispatch') deploy = true;
-  if (deploy && !deployExpected(fs.readFileSync('.github/deploy-expected', 'utf8'))) {
-    deploy = false;
-    console.log('::notice title=Not deployed::Not deployed: waiting for the Owner (.github/deploy-expected says off). The health and access gates still fail.');
-  }
+  const held = deploy && !deployExpected(line);
+  return { jobs, deploy: deploy && !held, held };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { env } = process;
+  const { jobs, deploy, held } = await choose(env.GITHUB_EVENT_NAME, { green: () => lastGreen(env), diff: changed, line: fs.readFileSync('.github/deploy-expected', 'utf8') });
+  if (held) console.log('::notice title=Not deployed::Not deployed: waiting for the Owner (.github/deploy-expected says off). The health and access gates still fail.');
   console.log(`needed: ${jobs.join(', ')}${deploy ? '; then a deploy' : ''}`);
   if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `jobs=${JSON.stringify(jobs)}\ndeploy=${deploy}\n`);
 }
