@@ -41,18 +41,25 @@ never starts by itself, and it needs live data with 470 sessions of prices.
 
 ## Put the previous version back
 
-When a deploy went through and the app is wrong. This puts the code back and nothing else: the database keeps its data and
-its newer shape, which the code before it can still use (OPS-012). If orders are at risk, stop everything first.
-That holds only while each migration leaves room for the code before it. From the first deploy on, a rule that refuses rows
-written the old way comes one release after the code that writes them the new way. Migration 0007, from before it, does not
-keep to this: the code before it cannot publish proposals.
+When a deploy went through and the app is wrong. This puts the code back and the plain settings that belong to that version,
+such as the names of the models. The database keeps its data and its newer shape, which the code before it can still
+use (OPS-012). If orders are at risk, stop everything first.
+That holds only while each migration leaves room for the code before it. From the first deploy on, `make schema-check` refuses
+one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it.
 
 **First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
 pull request while the Owner does step 1; until it is merged, nobody merges anything else.
 
-1. **At once, by the Owner:** Cloudflare dashboard, Workers & Pages, `pentad`, Deployments, the three dots beside the version
-   before, **Rollback**. Then open the app and check `GET /api/health`: `build` is the older commit. Cloudflare does not say
-   whether timers, Workflows and secrets go back too, so look at the Worker's Settings.
+1. **At once:** GitHub, Actions, **rollback**, Run workflow, `production`. Or in one command:
+   `gh workflow run rollback.yml -f target=production`. It puts the newest other commit back, then checks the sign-in and the
+   health. Then open the app. It goes back once, and never to a commit that was taken away before.
+   - It stops when `TRADING_MODE`, `BROKER` or `DATA_SOURCE` is not the same in that version, so it is never a way from paper to
+     live. Do step 2 instead.
+   - It stops when a secret has changed since that version. Going back would bring the old secret back, so do step 2 instead.
+     **Never use `wrangler rollback` in a script:** with nobody there to ask, it says yes to exactly that.
+   - Without GitHub: Cloudflare dashboard, Workers & Pages, `pentad`, Deployments, the three dots beside the version before,
+     **Rollback**. If it names secrets that have changed, stop there.
+   - Cloudflare does not say whether timers and Workflows go back too, so look at the Worker's Settings.
 2. **For good:** a pull request that takes the change out, through every check, with `.github/deploy-expected` back to `on`.
 
 The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
@@ -213,9 +220,10 @@ To replace a pair that may have leaked, delete all three and do steps 2 and 3.
 
 ## The lock on the journal's files
 
-**provision** puts a lock called `pentad-journal` on the folder `journal/` in both buckets. A file there can then be neither
-overwritten nor deleted, whoever asks, and the lock has no end. It is there because whoever may replace the Worker's code can
-write to its bucket. Every run looks at the lock and puts it right if it is gone or weaker.
+**provision** puts a lock called `pentad-journal` on the folder `journal/` in both buckets. By Cloudflare's documentation a
+file there can then be neither overwritten nor deleted, and the lock has no end. It is there because whoever may replace the
+Worker's code can write to its bucket. **Not proven yet: that it also holds against the Worker itself.** That is tried in preview
+after the first deploy: overwriting and deleting a file under `journal/` must both be refused. Every run looks at the lock and puts it right if it is gone or weaker.
 
 Only the Owner lifts it: Cloudflare dashboard, R2, the bucket, Settings, the three dots beside the rule, Delete. There are two
 reasons to: an older copy of the database was put back, and the files made since have to be moved out of `journal/`; or the whole

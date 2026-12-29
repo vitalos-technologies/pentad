@@ -15,6 +15,7 @@ import { check } from '../cloudflare/check_deploy_token.mjs';
 import { COPIED, JOURNAL_LOCK, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
 import { objects, signed } from '../cloudflare/r2.mjs';
 import { leak, untilAccessAnswers } from '../gate_access.mjs';
+import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
 import { healthProblems } from '../gate_health.mjs';
 
@@ -660,6 +661,54 @@ test('a request to R2 is signed as AWS documents it, and an error never holds th
   assert.match(authorization, /SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41$/);
   const store = await objects({ cf: client(ENV, fakeCloudflare().fetcher), account: ACCOUNT, token: 't', fetcher: async url => { throw new Error(url); } });
   await assert.rejects(store.there('b', 'k'), e => e.message === 'R2 could not be reached for HEAD b/k: no answer');
+});
+
+const A = 'a'.repeat(40), B = 'b'.repeat(40), C = 'c'.repeat(40);
+const PAPER = { TRADING_MODE: 'paper', BROKER: 'fake', DATA_SOURCE: 'demo' };
+/** A Worker's deployments, newest first. Each is the commit it runs, or null where there is none, or { build, back, by, set, split }. */
+const deployed = (list, { refuse } = {}) => {
+  const all = list.map(x => (x && typeof x === 'object' ? x : { build: x })), sent = [];
+  const answer = (result, status = 200, code) => new Response(JSON.stringify({ success: status < 300, result, errors: code ? [{ code, message: 'names a secret' }] : [] }), { status });
+  const fetcher = async (url, { method, body }) => {
+    const p = url.split('/workers/scripts/')[1];
+    if (method === 'POST') { sent.push([p, JSON.parse(body)]); return refuse ? answer(null, 400, refuse) : answer({ id: 'new' }); }
+    if (p.endsWith('/deployments')) return answer({ deployments: all.map((d, k) => ({ id: `d${k}`, versions: d.split ? [{ version_id: `v${k}`, percentage: 50 }, { version_id: 'x', percentage: 50 }] : [{ version_id: `v${k}`, percentage: 100 }], annotations: { ...(d.back && { 'workers/message': 'Back to the version before' }), ...(d.by && { 'workers/triggered_by': d.by }) } })) });
+    const { build, set } = all[Number(p.split('/versions/v')[1])], vars = { ...PAPER, ...set, ...(build && { BUILD: build }) };
+    return answer({ resources: { bindings: [{ name: 'DB', type: 'd1' }, ...Object.entries(vars).filter(([, text]) => text !== undefined).map(([name, text]) => ({ name, type: 'plain_text', text }))] } });
+  };
+  return { cf: client(ENV, fetcher), sent };
+};
+test('going back puts the newest other commit in place, and a new secret of the same code is not another commit', async () => {
+  for (const [list, id] of [
+    [[B, A], 'v1'], [[C, B, A], 'v1'], [[B, { build: B, by: 'secret' }, null, A], 'v3'], [[C, { build: B, split: true }, A], 'v2'],
+    // B was taken away once, by us or by hand: it is never put back, however much came after.
+    [[C, { build: A, back: true }, B, A], 'v1'], [[C, A, { build: A, back: true }, { build: B, by: 'secret' }, B, A], 'v1'], [[C, { build: A, by: 'rollback' }, B, A], 'v1'], [[C, B, { build: A, back: true }, B, A], 'v2'],
+  ]) {
+    const { cf, sent } = deployed(list), { build, instead } = await rollback(cf, 'production');
+    assert.deepEqual([build, instead], [typeof list[id[1]] === 'object' ? list[id[1]].build : list[id[1]], list[0]]);
+    assert.deepEqual(sent, [['pentad/deployments', { strategy: 'percentage', versions: [{ version_id: id, percentage: 100 }], annotations: { 'workers/message': 'Back to the version before' } }]]);
+  }
+  const { cf, sent } = deployed([B, A]);
+  await rollback(cf, 'preview');
+  assert.equal(sent[0][0], 'pentad-preview/deployments');
+});
+test('going back changes nothing when it is not sure, and never brings an old secret or another setting back', async () => {
+  const live = { build: A, set: { TRADING_MODE: 'live' } };
+  for (const [list, says] of [
+    [[], /never deployed/], [[A], /no version before/], [[A, A], /no version before/], [[A, null], /no version before/], [[null, A], /which commit/], [[{ build: B, split: true }, A], /more than one version at once/],
+    // Once back, and once back with a new secret since: the fault stands behind it in the list.
+    [[{ build: A, back: true }, B, A], /already went back once/], [[{ build: A, by: 'secret' }, { build: A, back: true }, B, A], /already went back once/], [[{ build: A, by: 'rollback' }, B, A], /already went back once/],
+    [[B, live], /TRADING_MODE is not the same/], [[{ build: B, set: { TRADING_MODE: 'live' } }, A], /TRADING_MODE is not the same/], [[B, { build: A, set: { BROKER: 'alpaca', DATA_SOURCE: 'live' } }], /BROKER, DATA_SOURCE are not the same/],
+    [[B, { build: A, set: { TRADING_MODE: undefined } }], /TRADING_MODE is not/], [[{ build: B, set: { BROKER: undefined } }, { build: A, set: { BROKER: undefined } }], /BROKER is not/],
+  ]) {
+    const { cf, sent } = deployed(list);
+    await assert.rejects(rollback(cf, 'production'), says);
+    assert.deepEqual(sent, []);
+  }
+  const { cf, sent } = deployed([B, A], { refuse: 10220 });
+  await assert.rejects(rollback(cf, 'production'), e => /a secret of pentad has changed/.test(e.message) && !e.message.includes('names a secret'));
+  assert.equal(sent.length, 1); // asked once, and never again with force
+  await assert.rejects(rollback(deployed([B, A], { refuse: 10000 }).cf, 'production'), /HTTP 400, code 10000/);
 });
 
 test("the journal's files are locked in both buckets, last of all, and every other lock stays as it was", async () => {

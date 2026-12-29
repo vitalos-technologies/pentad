@@ -34,3 +34,52 @@ export function journalChanges(sql, tables, guards) {
   if (/\bwritable_schema\b/i.test(text)) problems.push('writes to the schema itself');
   return problems;
 }
+
+/** In the first deploy, so no code ran before them. This list never grows once that has happened. */
+export const BEFORE_FIRST_DEPLOY = [
+  '0001_init.sql', '0002_idempotency_keys.sql', '0003_journal_guard.sql', '0004_loss_days_views_news.sql', '0005_ai_spend.sql', '0006_name_source.sql', '0007_passkeys_rounds.sql',
+  '0008_quantity_above_zero.sql', '0009_listed_splits.sql', '0010_publications.sql', '0011_events_and_guards.sql', '0014_value_lines.sql', '0015_indexes.sql',
+];
+
+/** A table's definition up to its last bracket, without the differences that mean nothing. SQLite writes a new column at its end. */
+const plain = sql => sql.replace(/--[^\n]*/g, ' ').replace(/^(\s*CREATE\s+TABLE\s+)"(\w+)"/i, '$1$2').replace(/\s+/g, ' ').replace(/ ?\)[^)]*$/, '').trim();
+
+/** What the code can see of a database: each table and view with its real columns, its keys and its triggers. */
+export function shapeOf(db) {
+  const rows = db.prepare("SELECT type, name, tbl_name AS on_, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").all();
+  return {
+    things: new Map(rows.filter(r => r.type === 'table' || r.type === 'view').map(r => [r.name, {
+      type: r.type, sql: plain(r.sql), columns: new Map(db.prepare(`PRAGMA table_xinfo("${r.name}")`).all().map(c => [c.name, c])),
+      unique: new Set(r.type === 'view' ? [] : db.prepare(`PRAGMA index_list("${r.name}")`).all().filter(x => x.unique).map(x => `${x.partial ? x.name : ''}(${db.prepare(`PRAGMA index_info("${x.name}")`).all().map(c => c.name).join()})`)),
+    }])),
+    triggers: new Map(rows.filter(r => r.type === 'trigger').map(r => [r.name, r])),
+  };
+}
+
+/**
+ * What a migration did that the code before it may not survive (OPS-012): that code runs on the new database for a moment at
+ * every deploy, and for longer after a way back. Read from the database before and after, not from the words of the file. Taking
+ * away or renaming what was there is never right in the same release. A new rule on an old table can be, if that code already
+ * keeps to it: then the file says why, on a line of its own that begins with "-- The code before:".
+ */
+export function breaksTheCodeBefore(before, after, sql) {
+  const problems = [], rules = new Set();
+  for (const [name, old] of before.things) {
+    const now = after.things.get(name);
+    if (now?.type !== old.type) { problems.push(`takes away ${name}`); continue; }
+    for (const [column, c] of old.columns) {
+      const d = now.columns.get(column);
+      if (!d) problems.push(`takes the column ${column} away from ${name}`);
+      else if (old.type === 'table' && ((d.notnull && !c.notnull) || (d.hidden && !c.hidden) || d.type !== c.type || (d.dflt_value === null && c.dflt_value !== null))) problems.push(`changes the column ${column} of ${name}`);
+    }
+    if (old.type === 'view') continue;
+    for (const [column, d] of now.columns) if (!old.columns.has(column) && d.notnull && (d.dflt_value === null || /^\(*null\)*$/i.test(d.dflt_value))) problems.push(`adds the column ${column} to ${name}, which the code before does not fill`);
+    // Any other change of the definition than columns at its end can hold a new CHECK, and so can such a column. A unique key that
+    // was not there refuses rows as well.
+    const added = now.sql.startsWith(old.sql) ? now.sql.slice(old.sql.length) : null;
+    if (added === null || /\b(?:CHECK|REFERENCES|GENERATED)\b/i.test(added) || [...now.unique].some(k => !old.unique.has(k))) rules.add(name);
+  }
+  for (const [name, t] of after.triggers) if (before.things.has(t.on_) && before.triggers.get(name)?.sql !== t.sql) rules.add(t.on_);
+  if (rules.size && !/^-- The code before: \S.{19,}$/m.test(sql)) problems.push(`has a new rule on ${[...rules].join(', ')} and no line "-- The code before: <why it still runs>"`);
+  return problems;
+}
