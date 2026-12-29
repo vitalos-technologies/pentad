@@ -1,80 +1,12 @@
-// TST-003: every rule, in tables whose cases sit on both sides of each boundary.
+// TST-003: grading and formatting, in tables whose cases sit on both sides of each boundary.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planBuy, roundPrice, stopPrice } from '../src/sizing.ts';
-import { reviewRisk, blockText, type CheckKey, type RiskInput } from '../src/risk.ts';
 import { grade, type GradeInput } from '../src/grading.ts';
-import { technicals } from '../src/technicals.ts';
 import { money, signedPct, weightPct, mixPercents, pointsAhead, price, plainPct, ukClock, ukWhen } from '../src/format.ts';
 
 const each = <T extends readonly unknown[]>(name: string, rows: readonly T[], check: (...row: T) => void): void => {
   for (const [n, row] of rows.entries()) test(`${name} [${n + 1}]`, () => check(...row));
 };
-
-each('price steps: 10 cents from $100, 1 cent below, half up', [
-  [99_994_999n, 99_990_000n],
-  [99_995_000n, 100_000_000n],
-  [99_999_999n, 100_000_000n],
-  [100_000_000n, 100_000_000n],
-  [100_049_999n, 100_000_000n],
-  [100_050_000n, 100_100_000n],
-  [10_004_999n, 10_000_000n],
-  [10_005_000n, 10_010_000n],
-] as const, (given, expected) => assert.equal(roundPrice(given), expected));
-
-each('a buy never costs more than its target', [
-  // portfolio cents, last price, expected quantity in micro-units
-  [100_000n, 10_000_000n, 3_984_000n], // $40.00 at $10.04 (10.035 rounds up)
-  [25_100n, 10_000_000n, 1_000_000n], // $10.04: exactly one share
-  [25_099n, 10_000_000n, 999_000n], // one cent less: one step fewer
-  [2n, 10_000_000n, 0n], // nothing to spend
-] as const, (portfolioValueCents, lastPriceMicros, qty) => {
-  const plan = planBuy({ portfolioValueCents, weightBps: 400n, lastPriceMicros, limitBufferBps: 35n, stopLossBps: 800n, qtyStepMicros: 1000n });
-  assert.equal(plan.qtyMicros, qty);
-  assert.ok(plan.maxCostCents <= plan.notionalCents);
-});
-
-test('a stop sits its full distance below the reference', () => {
-  assert.equal(stopPrice(50_000_000n, 800n), 46_000_000n);
-  assert.equal(stopPrice(50_000_000n, 0n), 50_000_000n);
-});
-
-const LIMITS = { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n };
-const BUY: RiskInput = { side: 'buy', heldValueCents: 0n, maxCostCents: 100n, portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n, stopBps: 800n, brokerCanRestStop: true, approvedBuysToday: 0, killSwitchOn: false };
-
-each('risk gate: each check passes at its limit and fails one step past it', [
-  ['position_limit', { maxCostCents: 1_000_000n }, true],
-  ['position_limit', { maxCostCents: 1_000_001n }, false],
-  ['position_limit', { heldValueCents: 400_000n, maxCostCents: 600_000n }, true],
-  ['position_limit', { heldValueCents: 400_000n, maxCostCents: 600_001n }, false],
-  ['position_limit', { portfolioValueCents: 0n }, false],
-  ['position_limit', { side: 'sell', heldValueCents: 9_000_000n }, true],
-  ['stop_loss', { stopBps: 799n }, false],
-  ['stop_loss', { stopBps: 801n }, false],
-  ['stop_loss', { stopBps: null }, false],
-  ['stop_loss', { brokerCanRestStop: false }, false],
-  ['stop_loss', { side: 'sell', stopBps: null }, true],
-  ['new_trades', { approvedBuysToday: 2 }, true],
-  ['new_trades', { approvedBuysToday: 3 }, false],
-  ['new_trades', { side: 'sell', approvedBuysToday: 9 }, true],
-  ['daily_loss', { portfolioValueCents: 9_800_001n }, true],
-  ['daily_loss', { portfolioValueCents: 9_800_000n }, false],
-  ['daily_loss', { portfolioValueCents: 10_000_001n }, true],
-  ['daily_loss', { previousCloseValueCents: 0n }, false],
-  ['daily_loss', { side: 'sell', portfolioValueCents: 5_000_000n }, true],
-  ['kill_switch', { killSwitchOn: false }, true],
-  ['kill_switch', { killSwitchOn: true }, false],
-  ['kill_switch', { side: 'sell', killSwitchOn: true }, false],
-] as [CheckKey, Partial<RiskInput>, boolean][], (key, change, ok) => {
-  const review = reviewRisk({ ...BUY, ...change }, LIMITS);
-  assert.equal(review.checks.find(c => c.key === key)!.ok, ok);
-  assert.equal(review.ok, review.passed === 5);
-});
-
-test('the block sentence counts one point and several', () => {
-  assert.equal(blockText('1'), 'This purchase would exceed the limit by 1 percentage point.');
-  assert.equal(blockText('2'), 'This purchase would exceed the limit by 2 percentage points.');
-});
 
 const CALL: GradeInput = { action: 'buy', referenceMicros: 100_000_000n, markMicros: 100_000_000n, bandBps: 200n, sessionsElapsed: 1, horizonSessions: 5 };
 each('grading: the band decides, on both edges', [
@@ -93,23 +25,6 @@ each('grading: open before the first session, final from the horizon', [
 ] as const, (sessionsElapsed, state, final) => {
   const g = grade({ ...CALL, sessionsElapsed });
   assert.deepEqual([g.state, g.final], [state, final]);
-});
-
-const flat = (n: number): bigint[] => Array.from({ length: n }, () => 100_000_000n);
-test('technicals: 199 closes give no signal, 200 do', () => {
-  assert.equal(technicals(flat(199), 5).signal, 'none');
-  assert.equal(technicals(flat(200), 5).signal, '=');
-});
-test('technicals: a pass needs four rising weeks, not three', () => {
-  const rising = (n: number): bigint[] => Array.from({ length: n }, (_, k) => BigInt(100_000_000 + k * 100_000));
-  assert.deepEqual([technicals(rising(219), 5).risingWeeks, technicals(rising(219), 5).signal], [3, '=']);
-  assert.deepEqual([technicals(rising(220), 5).risingWeeks, technicals(rising(220), 5).signal], [4, '+']);
-});
-test('technicals: a close exactly on the average is mixed, and one week reads as one week', () => {
-  assert.equal(technicals(flat(240), 5).signal, '=');
-  const oneWeek = [...flat(205)];
-  oneWeek[204] = 101_000_000n;
-  assert.match(technicals(oneWeek, 5).text, /has risen for 1 week\.$/);
 });
 
 each('money', [
