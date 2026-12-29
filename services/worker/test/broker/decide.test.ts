@@ -5,7 +5,7 @@ import { check } from '../../src/broker/check.ts';
 import { portfolioValue } from '../../src/broker/state.ts';
 import { loadOrders, loadProposal, writeOrderEvent } from '../../src/broker/ledger.ts';
 import { clearOrder, sendOrder } from '../../src/broker/send.ts';
-import { EVENING, all, bench, pid, quoted, type Bench } from './bench.ts';
+import { EVENING, all, bench, db, pid, quoted, type Bench } from './bench.ts';
 import { d } from './market.ts';
 
 const orders = (b: Bench): Promise<unknown[]> => all('SELECT client_order_id FROM orders WHERE account_id = ?', b.account);
@@ -135,13 +135,21 @@ test.each(LATER)('RSK-003: approved, and then %s: nothing is sent', async (_, ke
   expect(await confirm(b.desk, id, shown)).toEqual({ refused: 'not_approved' }); // it takes a new approval
 });
 
-test('a name that has left the universe is not bought, and one that joined later was not in it yet', async () => {
-  for (const [from, to, is] of [['2026-12-01', null, true], ['2026-12-01', '2026-12-29', false], ['2026-12-01', '2026-12-30', true], ['2027-01-02', null, false]] as const) {
-    const symbol = `M${pid().replace(/\W/g, '')}`, b = await bench(EVENING, { assets: [{ symbol, assetClass: 'us_equity', tradable: true, fractionable: true, qtyStep: null, priceStep: null, minQty: null }], prices: { [symbol]: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }] } }, { from, to });
+test('a name that has left the universe is not bought but still known, and one that joined later was not in it yet', async () => {
+  const symbol = `M${pid().replace(/\W/g, '')}`;
+  const over = { assets: [{ symbol, assetClass: 'us_equity', tradable: true, fractionable: true, qtyStep: null, priceStep: null, minQty: null }], prices: { [symbol]: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }] } } as const;
+  // `next` is the day a version without the name replaces the one with it.
+  for (const [from, next, bought, known] of [['2026-12-01', null, true, true], ['2026-12-01', '2026-12-29', false, true], ['2026-12-01', '2026-12-30', true, true], ['2027-01-02', null, false, false]] as const) {
+    await db.prepare('DELETE FROM universe_members').run();
+    const b = await bench(EVENING, over, { from, to: next });
+    if (next) await db.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('other', 'v2', 'OTHER', 'OTHER', 'us_equity', 'us', 1, '0.001', ?)").bind(next).run();
     const id = pid();
     await b.propose(id, { symbol });
-    expect(failed(await approve(b.desk, id)).includes('universe'), `${from} ${to}`).toBe(!is);
+    // A holding of it can be sold only while its class is known.
+    expect(await loadProposal(db, id, EVENING, '21:15'), `${from} ${next}`).toMatchObject({ inUniverseNow: bought, assetClass: known ? 'us_equity' : null });
+    expect(failed(await approve(b.desk, id)).includes('universe'), `${from} ${next}`).toBe(!bought);
   }
+  await db.prepare('DELETE FROM universe_members').run(); // the next bench builds its own
 });
 
 test('the portfolio\'s value is worked out here, and is unknown when a holding, its price or the broker\'s own figure does not fit', () => {
