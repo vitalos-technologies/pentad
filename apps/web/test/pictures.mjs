@@ -30,6 +30,17 @@ const NEWS = { notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: P
 const STOPPED = { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' };
 const asks = p => p.route('**/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: new URL(app.base).hostname, passkey_ids: [] })));
 /** Trading stopped by a difference with Alpaca: what differs, and what is done with it. */
+/** Agents while a new list of names waits. The names are the sample's and made-up ones. */
+const names = (count, from = 0) => Array.from({ length: count }, (_, k) => ({ symbol: `N${String.fromCharCode(65 + ((k + from) % 26))}${String.fromCharCode(65 + Math.floor((k + from) / 26))}`, name: 'A name' }));
+const withList = (over, then) => async p => {
+  const waiting = { name: 'x', built_on: at(-24).slice(0, 10), first: false, counts: { us: 100, global: 30, crypto: 20 }, comes_in: names(9), goes_out: [{ symbol: 'MERI', name: 'Meridian Cloud', held: true }, ...names(8, 40).map(n => ({ ...n, held: false }))],
+    left_out: [{ reason: 'no address at SEC', symbols: ['QRS', 'TUV'] }, { reason: 'not in the list of what Alpaca trades', symbols: ['WXY'] }], can_use: true, building: false, builds_left: 2, ...over };
+  await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false })));
+  await p.route('**/api/universe/waiting', r => r.fulfill(json(200, { as_of: at(0), mode: 'paper', sample: false, waiting })));
+  await p.reload();
+  await p.getByRole('heading', { name: 'A list of names is ready' }).waitFor();
+  await then?.(p);
+};
 const withDifference = (over, then) => async p => {
   let left = { as_of: at(0), mode: 'paper', sample: false, compared_at: at(-0.01), can_accept: true, orders: [], settled: false, differences: [{ kind: 'cash', alpaca_cents: 999_999, pentad_cents: 1_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '11', pentad_qty: '10' }], ...over };
   await p.addInitScript(() => { const b = new Uint8Array([1]).buffer; navigator.credentials.get = () => (window.never ? new Promise(() => {}) : Promise.resolve({ rawId: b, response: { clientDataJSON: b, authenticatorData: b, signature: b } })); });
@@ -52,7 +63,7 @@ const TAPS = {
   },
   '06-watchlist': { reorder: async p => { await p.getByRole('button', { name: 'Reorder' }).click(); await p.getByRole('button', { name: 'MERI up' }).click(); } },
   '07-market-news': { saved: async p => { await p.getByRole('button', { name: 'Saved', exact: true }).click(); await p.getByText('Nothing saved yet.').waitFor(); } },
-  '08-calendar': { 'another-day': p => p.getByRole('button', { name: /^Thursday/ }).click(), 'reminder-set': async p => { await p.getByRole('button', { name: 'Remind me: US inflation' }).click(); await p.getByText('2 reminders set').waitFor(); } },
+  '08-calendar': { 'another-day': p => p.getByRole('button', { name: /^Thu / }).click(), 'reminder-set': async p => { await p.getByRole('button', { name: 'Remind me: US inflation' }).click(); await p.getByText('2 reminders set').waitFor(); } },
   '12-notifications': { alerts: p => p.getByRole('button', { name: 'Alerts', exact: true }).click() },
   '20-scorecard': { '30-days': async p => { await p.getByRole('button', { name: '30 days' }).click(); await p.getByText('Pentad +2.42%').waitFor({ state: 'detached' }); } },
   '10-advanced-chart': {
@@ -70,6 +81,13 @@ const TAPS = {
     passkeys: withKeys({}, showKeys),
     'passkeys-none-left': withKeys({ passkeys: [] }, showKeys),
     'ask-remove-passkey': withKeys({ passkeys: demoPasskeys('paper').passkeys.slice(0, 1) }, async p => { await showKeys(p); await p.getByRole('button', { name: 'Remove Phone' }).click(); }),
+    'new-list': withList({}),
+    'new-list-left-out': withList({}, p => p.getByRole('button', { name: 'Who was left out, and why' }).click()),
+    'new-list-asked': withList({}, p => p.getByRole('button', { name: 'Use this list' }).click()),
+    'new-list-first': withList({ first: true, comes_in: names(150), goes_out: [] }),
+    'new-list-first-names': withList({ first: true, comes_in: names(150), goes_out: [] }, p => p.getByRole('button', { name: 'All names, and who was left out' }).click()),
+    'new-list-too-old': withList({ can_use: false }),
+    'new-list-building': withList({ building: true, builds_left: 1 }),
     difference: withDifference({}),
     'difference-order-gone': withDifference({ differences: [], orders: [{ id: 'o', symbol: 'NOVA', open_at: 'pentad' }] }),
     'difference-order-with-figures': withDifference({ orders: [{ id: 'o', symbol: 'NOVA', open_at: 'pentad' }] }),

@@ -131,7 +131,7 @@ test('a renewed list says who changed country; one that would replace too many n
     // The very first list waits for a person, who is told who is not in it.
     expect(await build('renewed-0', yesterday)).toEqual({ outcome: 'refused' });
     expect(await row('renewed-0')).toMatchObject({ ok: 0, note: expect.stringMatching(/^150 names, not in force: the first list waits until it has been read; /) as string });
-    expect(await DB.prepare("SELECT title, body FROM notifications WHERE kind = 'universe_first' AND account_id = ?").bind(account()).first()).toEqual({ title: 'The first list of names is ready to read', body: expect.stringMatching(/^150 names\. 1 was left out\. Not a common share: ETN\. No daily run starts before this list, \d{4}-\d\d-\d\d-[0-9a-f]{16}, is let in by hand\.$/) as string });
+    expect(await DB.prepare("SELECT title, body FROM notifications WHERE kind = 'universe_first' AND account_id = ?").bind(account()).first()).toEqual({ title: 'The first list of names is ready to read', body: expect.stringMatching(/^150 names\. 1 was left out\. Not a common share: ETN\. No daily run starts before you use this list, on Agents\.$/) as string });
     expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members').first('n')).toBe(0);
   } catch (error) { for (const s of spies) s.mockRestore(); throw error; }
   // The list in force: the 100 largest American companies, 30 others and 20 coins, as the figures above rank them.
@@ -143,7 +143,7 @@ test('a renewed list says who changed country; one that would replace too many n
     expect(await build('renewed-1', yesterday)).toEqual({ outcome: 'refused' });
     const refused = await row('renewed-1') as { ok: number; note: string }, why = /^refused: (it would replace \d+% of the names, because they are ranked in another way now); the one in force stays; it waits as (\S+); \d+ of 34 coins had a usual day$/.exec(refused.note)?.slice(1);
     expect([refused.ok, why]).toEqual([0, [expect.any(String), expect.any(String)]]);
-    expect((await DB.prepare("SELECT body FROM notifications WHERE kind = 'universe_refused' AND account_id = ?").bind(account()).all()).results).toEqual([{ body: `Building a new list was stopped: ${why![0]!}. The new list waits as ${why![1]!}. Pentad goes on with the list it has.` }]);
+    expect((await DB.prepare("SELECT body FROM notifications WHERE kind = 'universe_refused' AND account_id = ?").bind(account()).all()).results).toEqual([{ body: `Building a new list was stopped: ${why![0]!}. The new list waits for you on Agents. Pentad goes on with the list it has.` }]);
     expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL AND universe_version = ?').bind('v1').first('n')).toBe(150);
     // The change of the ranking is let through by hand, and by nothing else.
     expect(await build('renewed-2', yesterday, why![1])).toEqual({ outcome: 'saved' });
