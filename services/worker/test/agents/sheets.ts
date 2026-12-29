@@ -1,26 +1,24 @@
-// The sheets and rules the agent tests share. Invented names only.
+// The sheets the agent tests share, and the banned words. Invented names only.
 import yaml from '../../../../scripts/banned_words.yaml?raw';
-import { parseBannedWords, type TextRules } from '../../src/agents/validate.ts';
-import type { FactSheet } from '../../src/agents/sheet.ts';
+import type { FactItem, FactSheet } from '../../src/agents/sheet.ts';
 
-export const rules: TextRules = { ...parseBannedWords(yaml), tickers: new Set(['NOVA', 'MERI', 'ORBT/USD', 'LOW', 'V']) };
+/** The first list of scripts/banned_words.yaml. */
+export const BANNED: readonly string[] = [...yaml.split(/^\w+:/m)[1]!.matchAll(/^\s+-\s*"(.+)"\s*$/gm)].map(m => m[1]!);
 
+const q3 = 'quarter to 30 September 2026';
+export const item = (id: string, fact: string, value: string, over: Partial<FactItem> = {}): FactItem => ({ id, kind: 'metric', fact, label: fact, value, period: q3, source: 'SEC 10-Q, filed 2026-11-04', date: '2026-11-04', ...over });
 export const nova: FactSheet = {
   symbol: 'NOVA', name: 'Novaline Systems', asset_class: 'us_equity', as_of: '2026-12-28T21:20:00Z',
   items: [
-    { id: 'F1', kind: 'metric', label: 'Revenue, latest quarter vs a year earlier', value: '+31%', period: 'Q3 2026', source: 'SEC 10-Q, filed 2026-11-04', date: '2026-11-04' },
-    { id: 'F2', kind: 'metric', label: 'Revenue', value: '$1.24 billion', period: 'Q3 2026', source: 'SEC 10-Q, filed 2026-11-04', date: '2026-11-04' },
-    { id: 'F3', kind: 'metric', label: 'Net income, latest quarter vs a year earlier', value: '\u221212%', period: 'Q3 2026', source: 'SEC 10-Q, filed 2026-11-04', date: '2026-11-04' },
-    { id: 'A1', kind: 'analyst', label: 'Analysts who raised price targets in the last 30 days', value: '3', source: 'Finnhub', date: '2026-12-28' },
-    { id: 'E1', kind: 'event', label: 'Next earnings date', value: '2027-01-27', source: 'Finnhub', date: '2026-12-28' },
-    { id: 'N1', kind: 'news', headline: 'Novaline raises guidance as cloud orders jump 40%', summary: 'The NHTSA cleared its H100 rival. Shares fell 5% on Monday.', published: '2026-12-28T19:05:00Z', source: 'Benzinga via Alpaca' },
+    item('F1', 'revenue_yoy', '+31%', { period: `${q3} against quarter to 30 September 2025` }), item('F2', 'gross_margin', '62%'), item('F3', 'net_income', '\u2212$12 million'), item('F4', 'revenue', '$1.24 billion'),
+    item('F5', 'debt', '$810 million', { period: 'at 30 September 2026' }), item('S1', 'filing', '8-K', { kind: 'filing', date: '2026-12-28' }),
   ],
 };
 
 export const novaNews: FactSheet = {
   ...nova,
-  items: [
-    { id: 'N1', kind: 'news', headline: 'Novaline raises guidance as cloud orders jump 40%', summary: 'Orders doubled in Europe.', published: '2026-12-28T19:05:00Z', source: 'Benzinga via Alpaca' },
-    { id: 'N2', kind: 'news', headline: 'Is Novaline too expensive?', summary: 'The shares trade at 45 times earnings, above rival MERI.', published: '2026-12-27T10:00:00Z', source: 'Finnhub' },
-  ],
+  items: ([
+    ['Novaline raises guidance as cloud orders jump 40%', 'Orders doubled in Europe.'], ['Novaline wins a large cloud contract', 'The customer signed for several years.'], ['Novaline warns of rising costs', 'Suppliers are asking for more.'],
+    ['Is Novaline too expensive?', 'The shares trade at 45 times earnings.'], ['Alphabank raises Novaline price target', 'It points to orders.'], ['Betabank lifts its Novaline price target to $90', 'It points to margins.'], ['Regulator opens a probe into Novaline', 'It covers its contracts.'],
+  ] as const).map(([headline, summary], k) => ({ id: `N${k + 1}`, kind: 'news', headline, summary, published: '2026-12-28T19:05:00Z', source: 'Benzinga via Alpaca' })),
 };

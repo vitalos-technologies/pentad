@@ -9,15 +9,19 @@ import { d1Ledger, memoryLedger, type Ledger } from '../../src/agents/ledger.ts'
 import { MAX_PROMPT_BYTES, Meter, type Reservation } from '../../src/agents/meter.ts';
 import { anthropicModel, ModelFailure, type Model, type ModelRequest } from '../../src/agents/model.ts';
 import { FundamentalsAnswer, ManagerAnswer, SentimentAnswer } from '../../src/agents/schemas.ts';
-import { validateFundamentals } from '../../src/agents/validate.ts';
-import { nova, rules } from './sheets.ts';
+import { validateFundamentals, type FundamentalsVerdict } from '../../src/agents/validate.ts';
+import { tradingRules } from '@pentad/core/rules';
+import { nova } from './sheets.ts';
 
+const SIGNALS = tradingRules(trading).signals;
 const HAIKU = 'claude-haiku-5-5';
 const setup: AgentSetup<FundamentalsAnswer> = {
   agent: 'fundamentals', model: HAIKU, system: 'The fixed prompt.', promptVersion: 'v1', schema: FundamentalsAnswer, maxTokens: 700, thinking: false, timeoutMs: 1000, keepMicro: 0,
 };
-const good = { score: 7, summary: 'Revenue rose 31%.', short_reason: 'Revenue up 31%', cited: ['F1'], confidence: 'high' };
-const bad = { ...good, summary: 'Revenue rose 99%.' };
+const good = { score: 7, facts: ['F1'], confidence: 'high' };
+/** What code makes of it. */
+const made = expect.objectContaining({ score: 7, short_reason: 'Revenue up 31%' });
+const bad = { ...good, facts: ['F99'] };
 
 /** Plays the given replies in order; a failure is thrown. */
 const script = (...steps: unknown[]): Model & { seen: ModelRequest[] } => {
@@ -29,19 +33,19 @@ const script = (...steps: unknown[]): Model & { seen: ModelRequest[] } => {
     return typeof step === 'object' && step !== null && 'stop' in step ? (step as Awaited<ReturnType<Model>>) : fakeReply(r, step);
   }, { seen });
 };
-const run = async (model: Model, over: { ledger?: Ledger; marker?: () => string } = {}): Promise<Asked<FundamentalsAnswer> & { waits: number[]; spent: number }> => {
+const run = async (model: Model, over: { ledger?: Ledger; marker?: () => string } = {}): Promise<Asked<FundamentalsVerdict> & { waits: number[]; spent: number }> => {
   const waits: number[] = [];
   let now = 0;
   const ledger = over.ledger ?? memoryLedger();
   const clock = { now: () => (now += 5), sleep: async (ms: number) => { waits.push(ms); } };
-  const asked = await ask(setup, 'run:NOVA:fundamentals', nova, 'hash', raw => validateFundamentals(raw, nova, rules), { model, clock, ...(over.marker ? { marker: over.marker } : {}), meter: new Meter(1, ledger, prices) });
+  const asked = await ask(setup, 'run:NOVA:fundamentals', nova, 'hash', raw => validateFundamentals(raw, nova, SIGNALS), { model, clock, ...(over.marker ? { marker: over.marker } : {}), meter: new Meter(1, ledger, prices) });
   return { ...asked, waits, spent: await ledger.spentMicro() };
 };
 
 describe('asking', () => {
   test('a good answer is one call, fully recorded', async () => {
     const got = await run(script(good));
-    expect(got.answer).toEqual(good);
+    expect(got.answer).toEqual(made);
     expect(got.calls).toEqual([{
       id: 'run:NOVA:fundamentals:1', agent: 'fundamentals', model: HAIKU, prompt_version: 'v1', sheet_hash: 'hash', outcome: 'ok', reject_reason: null, latency_ms: 5,
       tokens_in: expect.any(Number), tokens_out: expect.any(Number), cost_micro_usd: got.spent,
@@ -52,8 +56,8 @@ describe('asking', () => {
   test('a rejected answer gets one clean retry with the same input, and no hint', async () => {
     const model = script(bad, good);
     const got = await run(model);
-    expect(got.answer).toEqual(good);
-    expect(got.calls.map(c => [c.outcome, c.reject_reason])).toEqual([['rejected', 'figure not on the sheet: 99%'], ['ok', null]]);
+    expect(got.answer).toEqual(made);
+    expect(got.calls.map(c => [c.outcome, c.reject_reason])).toEqual([['rejected', 'an id that is not on the sheet'], ['ok', null]]);
     const same = (r: ModelRequest): ModelRequest => ({ ...r, user: r.user.replace(/sheet-[0-9a-f]+/g, 'sheet') });
     expect(same(model.seen[1]!)).toEqual(same(model.seen[0]!));
     expect(await run(script(bad, bad))).toMatchObject({ answer: null, why: 'rejected', calls: [{ outcome: 'rejected' }, { outcome: 'rejected' }] });
@@ -61,7 +65,7 @@ describe('asking', () => {
 
   const timeout = new ModelFailure('timed out', { retry: true, maybeBilled: true });
   test('an error is tried twice more with backoff, then given up', async () => {
-    expect(await run(script(timeout, timeout, good))).toMatchObject({ answer: good, waits: [1000, 4000] });
+    expect(await run(script(timeout, timeout, good))).toMatchObject({ answer: made, waits: [1000, 4000] });
     expect(await run(script(timeout, timeout, timeout))).toMatchObject({ answer: null, why: 'error', waits: [1000, 4000], calls: [{ reject_reason: 'timed out' }, {}, {}] });
   });
   test('it waits as long as it is told to, up to 30 seconds', async () => {

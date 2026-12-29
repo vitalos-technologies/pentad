@@ -1,5 +1,6 @@
 // Proposals and what became of them: screens 15, 16 and 17, from the journal. Only Review order asks the broker, once, for
 // the cash and the market's hours; what it does not answer is null.
+import { byCode } from '../agents/setups.ts';
 import type { Context } from 'hono';
 import { orderTerms } from '@pentad/core/sizing';
 import { demoProposal, demoProposals } from '@pentad/shared/demo';
@@ -19,7 +20,7 @@ interface Row {
   checks: string; limits: string; reasons: string | null; f: string | null; s: string | null; t: string | null;
 }
 /** One line of each check: the short reason, or what the check wrote when it had none. */
-const why = (check: string, orElse: 'label' | 'text'): string => `(SELECT COALESCE(v.short_reason, v.${orElse}) FROM verdicts v WHERE v.run_id = p.run_id AND v.symbol = p.symbol AND v.check_name = '${check}')`;
+const why = (check: string, orElse: 'label' | 'text'): string => `(SELECT COALESCE(CASE WHEN v.check_name = 'technicals' OR ${byCode('(SELECT o.prompt_version FROM runs o WHERE o.id = v.run_id)')} THEN v.short_reason END, v.${orElse}) FROM verdicts v WHERE v.run_id = p.run_id AND v.symbol = p.symbol AND v.check_name = '${check}')`;
 /** Strongest first. `where` is written here in code; the account is ?1 and the mode ?2. */
 const select = (db: D1Database, where: string, ...values: string[]): D1PreparedStatement => db.prepare(`
   SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, p.notional_cents AS notional, p.qty, p.order_type AS type, p.limit_price, p.stop_price, p.max_cost_cents AS cost,
