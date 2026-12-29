@@ -5,11 +5,11 @@ import { ProviderClient } from '../providers/client.ts';
 import { FinnhubEvents, FinnhubNews } from '../providers/finnhub.ts';
 import { ProviderReference } from '../providers/reference.ts';
 import { REPORTS, SecFacts } from '../providers/sec.ts';
-import type { Bar, NewsItem, Stored } from '../providers/types.ts';
+import type { Bar, NewsItem, PriceChange, Stored } from '../providers/types.ts';
 import { addBars, addHistory, barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { addCoinFigures, addEarnings, addFacts, addFilings, addRecommendations, companyIds, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, surpriseFacts } from '../storage/company.ts';
 import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
-import { COIN_DAYS, SHARE_SESSIONS, gaps, historiesDue, utcDays } from './history.ts';
+import { COIN_DAYS, SHARE_SESSIONS, gaps, historiesDue, notAdjusted, utcDays } from './history.ts';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
@@ -53,25 +53,29 @@ export interface Priced { /** Names with no bar for the session. */ missing: str
  * back until its whole history is in, because old and new prices side by side would be wrong. If the step runs again, or the
  * history fails, the difference is still there to be seen.
  */
-async function storeNew(db: D1Database, symbols: readonly string[], fresh: readonly (Bar & Stored)[], held: readonly StoredBar[], session: string): Promise<{ due: string[]; lost: number }> {
+async function storeNew(db: D1Database, symbols: readonly string[], fresh: readonly (Bar & Stored)[], held: readonly StoredBar[], session: string, hold: readonly string[] = []): Promise<{ due: string[]; lost: number }> {
   // A bar fetched before its day was over was not the last word on it: it is neither a known day nor a changed past.
   const final = held.filter(b => b.fetchedAt >= finalAt(b));
   const due = historiesDue(symbols, held, fresh.filter(b => final.some(h => h.symbol === b.symbol && h.sessionDate === b.sessionDate)), [], session);
-  const back = new Set(due), known = new Map(final.map(b => [`${b.symbol} ${b.sessionDate}`, b.source]));
+  const back = new Set([...due, ...hold]), known = new Map(final.map(b => [`${b.symbol} ${b.sessionDate}`, b.source]));
   // One exchange's bar gives way to the consolidated one, never the other way round.
   const wanted = (b: Bar): boolean => { const has = known.get(`${b.symbol} ${b.sessionDate}`); return has === undefined || (has === 'iex' && b.source === 'sip'); };
   const added = await addBars(db, fresh.filter(b => !back.has(b.symbol) && wanted(b)));
   return { due, lost: added.lost };
 }
 
-/** One try at the shares' bars. `feed` 'iex' is the fall back for names the consolidated feed has no bar for. */
-export async function sharePrices({ db, client, now }: Collect, symbols: readonly string[], market: Market, feed: 'sip' | 'iex'): Promise<Outcome<Priced>> {
+/**
+ * One try at the shares' bars. `feed` 'iex' is the fall back for names the consolidated feed has no bar for. `hold` are names
+ * with a price change: nothing of theirs is stored before their history.
+ */
+export async function sharePrices({ db, client, now }: Collect, symbols: readonly string[], market: Market, feed: 'sip' | 'iex', hold: readonly string[] = []): Promise<Outcome<Priced>> {
   const days = market.sessions.slice(-RECENT), session = days.at(-1)!;
   const held = await barsAsOf(db, symbols, days[0]!, session, new Date(now()).toISOString());
   const got = await new AlpacaPrices(client).shares(symbols, feed === 'sip' ? days[0]! : session, delayed(now()), feed);
-  const { due, lost } = await storeNew(db, symbols, got.rows, held, session);
+  const { due, lost } = await storeNew(db, symbols, got.rows, held, session, hold);
   const have = new Set([...held, ...got.rows].filter(b => b.sessionDate === session).map(b => b.symbol));
-  const missing = symbols.filter(s => !have.has(s));
+  // On the last try a name held back has no price either: no history will come after this one.
+  const missing = symbols.filter(s => !have.has(s) || (feed === 'iex' && due.includes(s)));
   return { value: { missing, due }, items: symbols.length - missing.length, dropped: missing.length + got.bad + lost, note: notes(missing.length > 0 && `no bar for ${session}: ${few(missing)}`, got.bad > 0 && `${got.bad} bad rows`, lost > 0 && `${lost} rows not stored`) };
 }
 
@@ -86,22 +90,27 @@ export async function coinDays({ db, client, now }: Collect, symbols: readonly s
 }
 
 /** Names with a split, dividend or the like whose ex-date has come (DAT-013). Alpaca lists them by a later date, and late. */
-export async function priceChanges({ db, client, now }: Collect, symbols: readonly string[], market: Market): Promise<Outcome<string[]>> {
+export async function priceChanges({ db, client, now }: Collect, symbols: readonly string[], market: Market): Promise<Outcome<{ due: string[]; changes: PriceChange[] }>> {
   const session = market.sessions.at(-1)!;
   const got = await new AlpacaPrices(client).changes(symbols, addDays(session, -30), addDays(session, 120));
   const held = await barsAsOf(db, symbols, addDays(session, -45), session, new Date(now()).toISOString());
   const due = historiesDue(symbols, held, [], got.rows, session).filter(s => got.rows.some(c => c.symbol === s));
-  return { value: due, items: got.rows.length, dropped: got.bad, note: notes(due.length > 0 && `history to fetch again: ${few(due)}`, !got.complete && 'the list of changes was not whole') };
+  const changes = got.rows.filter(c => c.exDate <= session).map(({ symbol, kind, exDate, factor }) => ({ symbol, kind, exDate, factor }));
+  return { value: { due, changes }, items: got.rows.length, dropped: got.bad, note: notes(due.length > 0 && `history to fetch again: ${few(due)}`, !got.complete && 'the list of changes was not whole') };
 }
 
-/** The whole history of a few names, all or nothing: a cut-off answer would leave a name half old and half new. */
-export async function history({ db, client, now }: Collect, symbols: readonly string[], market: Market, kind: 'shares' | 'coins'): Promise<Outcome> {
+/**
+ * The whole history of a few names, all or nothing: a cut-off answer would leave a name half old and half new. Gives the
+ * names that were left as they are, because their split is not in the provider's past prices yet.
+ */
+export async function history({ db, client, now }: Collect, symbols: readonly string[], market: Market, kind: 'shares' | 'coins', changes: readonly PriceChange[] = []): Promise<Outcome<string[]>> {
   const prices = new AlpacaPrices(client);
   const days = kind === 'shares' ? market.sessions : utcDays(addDays(market.coinSession, 1 - COIN_DAYS), market.coinSession);
   const got = kind === 'shares' ? await prices.shares(symbols, days[0]!, delayed(now()), 'sip') : await prices.coins(symbols, days[0]!, days.at(-1)!);
   if (!got.complete) throw new Error('a history came only in part');
-  const { lost } = await addHistory(db, got.rows);
-  return { value: null, items: symbols.length - got.missing.length, dropped: got.missing.length + got.bad + lost, note: notes(got.missing.length > 0 && `no history: ${few(got.missing)}`, got.bad > 0 && `${got.bad} bad rows`) };
+  const early = notAdjusted(got.rows, changes, days.at(-1)!);
+  const { lost } = await addHistory(db, got.rows.filter(b => !early.includes(b.symbol)));
+  return { value: early, items: symbols.length - got.missing.length - early.length, dropped: got.missing.length + early.length + got.bad + lost, note: notes(early.length > 0 && `split not in the past prices yet, so no price tonight: ${few(early)}`, got.missing.length > 0 && `no history: ${few(got.missing)}`, got.bad > 0 && `${got.bad} bad rows`) };
 }
 
 /** Days missing from what is stored, the middle included. A hole would shift every average that spans it, unseen. */

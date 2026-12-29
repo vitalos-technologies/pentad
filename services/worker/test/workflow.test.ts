@@ -2,9 +2,10 @@
 // every provider is refused before any call: the run must still reach its end and say what was missing.
 import { introspectWorkflowInstance } from 'cloudflare:test';
 import { env as bindings } from 'cloudflare:workers';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import wranglerText from '../wrangler.jsonc?raw';
 import type { Env } from '../src/env.ts';
+import { AlpacaPrices } from '../src/providers/alpaca.ts';
 import worker from '../src/index.ts';
 import { onSchedule, startUniverse } from '../src/run/workflow.ts';
 import { london } from '../src/run/schedule.ts';
@@ -38,6 +39,24 @@ test('the evening run goes to its end in the real runtime, degraded, with a row 
   expect(jobs.get('technicals')).toMatchObject({ ok: 1 });
   expect(await DB.prepare("SELECT label FROM verdicts WHERE run_id = ? AND symbol = 'AAA'").bind(runId).first('label')).toBe('Not enough history');
   expect((await DB.prepare('SELECT status FROM run_events WHERE run_id = ? ORDER BY rowid').bind(runId).all()).results).toEqual([{ status: 'running' }, { status: 'degraded' }]);
+});
+
+test.each([['three hours ago', -3 * 3_600_000 - 20 * 60_000, false], ['in two seconds', -20 * 60_000 + 2000, true]])('prices that can be had %s: the real engine goes on, with its sleeps on', async (_, closed, waits) => {
+  await member();
+  const londonDate = TODAY, id = `daily-close-${waits ? 'ahead' : 'past'}`;
+  // A calendar whose only session is today and closed when the case says, whatever the time is now.
+  const calendar = vi.spyOn(AlpacaPrices.prototype, 'sessions').mockImplementation(async () => ({ rows: [{ date: londonDate, opensAt: '', closesAt: new Date(Date.now() + closed).toISOString(), rawId: 'r', fetchedAt: '' }], bad: 0, complete: true }));
+  const none = { rows: [], bad: 0, complete: true };
+  const changes = vi.spyOn(AlpacaPrices.prototype, 'changes').mockResolvedValue(none);
+  const shares = vi.spyOn(AlpacaPrices.prototype, 'shares').mockImplementation(async (symbols, _start, _end, source) => ({ ...none, missing: [], rows: symbols.map(symbol => ({ symbol, sessionDate: londonDate, open: '1', high: '1', low: '1', close: '1', volume: '1', source, rawId: 'r', fetchedAt: new Date().toISOString() })) }));
+  try {
+    await using instance = await introspectWorkflowInstance(bindings.DAILY_RUN, id);
+    await instance.modify(async m => { await m.disableRetryDelays(); });
+    await bindings.DAILY_RUN.create({ id, params: { londonDate } });
+    await instance.waitForStatus('complete');
+    expect(await instance.getOutput()).toMatchObject({ status: 'degraded' }); // the other providers have no key here
+    expect(await DB.prepare("SELECT ok FROM job_runs WHERE run_id = ? AND step = 'prices 1'").bind(`daily-${account()}-${londonDate}`).first('ok')).toBe(1);
+  } finally { for (const spy of [calendar, changes, shares]) spy.mockRestore(); }
 });
 
 test('a universe for another day is refused and nothing is written', async () => {

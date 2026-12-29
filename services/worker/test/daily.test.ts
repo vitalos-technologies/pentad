@@ -9,6 +9,7 @@ import type { Run } from '../src/pipeline/run.ts';
 import { dailyRun, type DailyDeps, type Steps } from '../src/run/daily.ts';
 import { london, mayRunFor, runDate } from '../src/run/schedule.ts';
 import { startDaily } from '../src/run/workflow.ts';
+import { fromNewYork } from '../src/providers/zones.ts';
 import { addBars, barsAsOf } from '../src/storage/bars.ts';
 import { newsAsOf } from '../src/storage/news.ts';
 import { makeEnv } from './helpers.ts';
@@ -31,17 +32,17 @@ const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 const days = (from: string, to: string): string[] => { const all = []; for (let ms = Date.parse(from); ms <= Date.parse(to); ms += DAY) all.push(day(ms)); return all; };
 const isSession = (d: string): boolean => ![0, 6].includes(new Date(d).getUTCDay()) && d !== '2026-12-25';
 type Over = Partial<Record<Endpoint, FakeAnswer>>;
-interface World { price?: (symbol: string, d: string) => number; closed?: string[]; over?: Over; has?: (symbol: string, d: string, feed: string | null, now: number) => boolean }
+interface World { from?: string; closeAt?: string;  price?: (symbol: string, d: string) => number; closed?: string[]; over?: Over; has?: (symbol: string, d: string, feed: string | null, now: number) => boolean }
 
-const world = ({ price = () => 100, closed = [], over = {}, has = () => true }: World, now: () => number): Over => {
+const world = ({ from: first = '2026-10-01', closeAt = '16:00', price = () => 100, closed = [], over = {}, has = () => true }: World, now: () => number): Over => {
   const bars = (coins: boolean): FakeAnswer => url => {
     const q = url.searchParams;
     const [from, to] = [q.get('start')!.slice(0, 10), q.get('end')!.slice(0, 10)];
-    const listed = days(from < '2026-10-01' ? '2026-10-01' : from, to).filter(d => coins || (isSession(d) && !closed.includes(d)));
-    return Response.json({ next_page_token: null, bars: Object.fromEntries(q.get('symbols')!.split(',').map(s => [s, listed.filter(d => has(s, d, q.get('feed'), now())).map(d => { const c = price(s, d); return { t: `${d}T${coins ? '00' : d < '2026-11-01' ? '04' : '05'}:00:00Z`, o: c, h: c, l: c, c, v: 1 }; })])) });
+    const listed = days(from < first ? first : from, to).filter(d => coins || (isSession(d) && !closed.includes(d)));
+    return Response.json({ next_page_token: null, bars: Object.fromEntries(q.get('symbols')!.split(',').map(s => [s, listed.filter(d => has(s, d, q.get('feed'), now())).map(d => { const c = price(s, d); return { t: coins ? `${d}T00:00:00Z` : fromNewYork(d, '00:00'), o: c, h: c, l: c, c, v: 1 }; })])) });
   };
   return {
-    'alpaca.calendar': url => Response.json(days('2026-10-01', url.searchParams.get('end')!).filter(d => isSession(d) && !closed.includes(d)).map(date => ({ date, open: '09:30', close: '16:00' }))),
+    'alpaca.calendar': url => Response.json(days(first, url.searchParams.get('end')!).filter(d => isSession(d) && !closed.includes(d)).map(date => ({ date, open: '09:30', close: date === url.searchParams.get('end') ? closeAt : '16:00' }))),
     'alpaca.stock_bars': bars(false), 'alpaca.coin_bars': bars(true),
     'alpaca.corporate_actions': () => Response.json({ corporate_actions: {}, next_page_token: null }),
     'alpaca.news': () => Response.json({ news: [], next_page_token: null }),
@@ -62,7 +63,8 @@ const evening = async (londonDate: string, w: World = {}, more: Partial<DailyDep
   const kept = new Map<string, unknown>();
   let steps: Steps = {
     do: async (name, work) => { expect(kept.has(name), `two steps are called ${name}`).toBe(false); names.push(name); const got = structuredClone(await work()); expect(JSON.stringify(got ?? null).length).toBeLessThan(500_000); kept.set(name, got); now += 1000; return got; },
-    sleepUntil: async (name, at) => { slept.push(`${name} ${at}`); now = Math.max(now, Date.parse(at)); },
+    // As Cloudflare does: a sleep that is not ahead is an error.
+    sleep: async (name, ms) => { if (!(ms > 0)) throw new Error("You can't sleep until a time in the past"); now += ms; slept.push(`${name} ${new Date(now).toISOString()}`); },
   };
   if (more.wrap) steps = more.wrap(steps);
   let run: Run | null = null;
@@ -93,11 +95,41 @@ test('the point in time comes after the last fetch, and nothing is fetched after
 
 test('prices are asked for only once the closing price can be in the delayed feed', async () => {
   const got = await evening('2026-12-28');
-  expect(got.slept[0]).toBe('wait for the close 2026-12-28T21:20:00.000Z');
+  expect(Date.parse(got.slept[0]!.split(' ').at(-1)!) - Date.parse('2026-12-28T21:20:00.000Z')).toBeLessThan(5000);
+  expect(got.slept[0]).toMatch(/^wait for the close 2026-12-28T21:20:0/);
   const first = got.asked.find(a => a.url.pathname === '/v2/stocks/bars')!;
   expect(Date.parse(first.url.searchParams.get('end')!)).toBeGreaterThan(Date.parse('2026-12-28T21:00:00Z'));
   expect(first.at - Date.parse(first.url.searchParams.get('end')!)).toBeGreaterThanOrEqual(15 * 60_000);
   expect(pricesReadyAt('2026-12-24T18:00:00.000Z')).toBe('2026-12-24T18:20:00.000Z');
+});
+
+test.each<[string, string, World]>([
+  ['on a half day', '2026-12-24', { closeAt: '13:00' }],
+  ['in March, when New York has changed its clocks and London has not', '2026-03-10', { from: '2026-01-05' }],
+])('%s the close is long past: the run does not wait and goes on', async (_, day, w) => {
+  const got = await evening(day, w);
+  expect([got.status, got.slept]).toEqual(['complete', []]);
+  expect(await closes('AAA', day, day)).toEqual([`${day} 100`]);
+});
+
+test('a run started the morning after does not wait either', async () => {
+  const got = await evening('2026-12-28', {}, { startAt: '2026-12-29T09:00:00Z' });
+  expect([got.status, got.slept]).toEqual(['complete', []]);
+});
+
+test('a sleep that throws ends the run as failed, with a row, and never as running', async () => {
+  const got = await evening('2026-12-28', {}, { wrap: s => ({ ...s, sleep: async () => { throw new RangeError('secret detail'); } }) });
+  expect([got.status, got.events]).toEqual(['failed', ['running', 'failed']]);
+  expect(got.jobs.run).toMatchObject({ ok: 0, note: 'broke off (RangeError)' });
+});
+
+test('a run that cannot even start says so', async () => {
+  await DB.prepare('DELETE FROM accounts').run();
+  let now = Date.parse('2026-12-28T21:15:00Z');
+  const clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
+  const env = makeEnv({ OWNER_EMAIL: '' });
+  expect(await dailyRun({ env, steps: { do: (_, work) => work(), sleep: async () => undefined }, londonDate: '2026-12-28', options: { clock, transport: fakeProviders() } })).toEqual({ runId: 'daily-none-2026-12-28', status: 'failed' });
+  expect(await DB.prepare("SELECT ok, note FROM job_runs WHERE run_id = 'daily-none-2026-12-28'").first()).toEqual({ ok: 0, note: 'could not start: is OWNER_EMAIL set?' });
 });
 
 test("today's bar is late for one name: it is asked for again for 20 minutes, then taken from the other feed", async () => {
@@ -148,6 +180,44 @@ test('a split whose history cannot be fetched: nothing new is stored for that na
   expect((await closes('BBB', '2026-12-29', '2026-12-29'))).toEqual(['2026-12-29 100']);
   await evening('2026-12-30', { price });
   expect(new Set((await closes('AAA', '2026-10-01', '2026-12-30')).map(c => c.split(' ')[1]))).toEqual(new Set(['50']));
+});
+
+const splitOf = (symbol: string, exDate: string): Over => ({ 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { forward_splits: [{ symbol, ex_date: exDate, process_date: exDate, new_rate: 2, old_rate: 1 }] }, next_page_token: null }) });
+test('a split the provider has not put into its past prices yet: no price that evening, never a false one, and right the evening after', async () => {
+  await evening('2026-12-28');
+  const early = await evening('2026-12-29', { over: splitOf('AAA', '2026-12-29'), price: (s, d) => (s === 'AAA' && d >= '2026-12-29' ? 50 : 100) });
+  expect(early.status).toBe('degraded');
+  expect(early.jobs['history of shares 1']!.note).toBe('split not in the past prices yet, so no price tonight: AAA');
+  expect(await closes('AAA', '2026-12-28', '2026-12-29')).toEqual(['2026-12-28 100']);
+  expect(await closes('BBB', '2026-12-29', '2026-12-29')).toEqual(['2026-12-29 100']);
+  const next = await evening('2026-12-30', { over: splitOf('AAA', '2026-12-29'), price: s => (s === 'AAA' ? 50 : 100) });
+  expect(next.status).toBe('complete');
+  expect(new Set((await closes('AAA', '2026-10-01', '2026-12-30')).map(c => c.split(' ')[1]))).toEqual(new Set(['50']));
+});
+
+test('a history that came only in part is not stored, and one exchange gives no price to a name whose history failed', async () => {
+  await evening('2026-12-28');
+  const price = (s: string): number => (s === 'AAA' ? 50 : 100);
+  let at = 0;
+  const w: World = { price, over: { ...splitOf('AAA', '2026-12-29'), 'alpaca.stock_bars': url => {
+    const q = url.searchParams;
+    if (q.get('page_token')) return new Response('', { status: 400 });
+    // The long history breaks off after its first page. Today's bar never comes from the consolidated feed.
+    return Promise.resolve(good(url)).then(async r => { const j: { bars: Record<string, { t: string }[]>; next_page_token: string | null } = await r.json(); if (q.get('start')! < '2026-12-01') j.next_page_token = 'more'; return Response.json(j); });
+  } }, has: (s, d, feed) => !(s === 'AAA' && d === '2026-12-29' && feed === 'sip') };
+  const good = world({ price, has: w.has! }, () => at)['alpaca.stock_bars']!;
+  at = 1;
+  const got = await evening('2026-12-29', w);
+  expect(got.status).toBe('degraded');
+  expect(got.jobs['history of shares 1']).toMatchObject({ ok: 0 });
+  expect(new Set((await closes('AAA', '2026-10-01', '2026-12-29')).map(c => c.split(' ')[1]))).toEqual(new Set(['100']));
+  expect(got.asked.filter(a => a.url.searchParams.get('feed') === 'iex')).toEqual([]);
+});
+
+test('a calendar with a bad day in it is not believed', async () => {
+  const got = await evening('2026-12-28', { over: { 'alpaca.calendar': () => Response.json([{ date: '2026-12-24', open: '09:30', close: '16:00' }, { date: '2026-12-28', open: '09:30', close: 'late' }]) } });
+  expect(got.jobs.calendar).toMatchObject({ ok: 0 });
+  expect([got.status, got.run!.usSession]).toEqual(['degraded', null]);
 });
 
 test('a dividend on its ex-date fetches the history again, once', async () => {
@@ -267,7 +337,7 @@ test('an evening over 20 minutes says so, with the wait for prices apart', async
   await evening('2026-12-28');
   expect([await waited(), await note()]).toEqual([5, null]);
   account += 1000; await DB.prepare('UPDATE accounts SET id = ?').bind(`acc${account}`).run();
-  await DB.prepare('DELETE FROM bars_daily').run();
+  await DB.batch(['bars_daily', 'raw_fetches'].map(t => DB.prepare(`DELETE FROM ${t}`))); // the clock goes back, so what was asked must go too
   await evening('2026-12-28', { has: (s, d, feed) => !(s === 'BBB' && d === '2026-12-28' && feed === 'sip') });
   expect(await waited()).toBe(25);
   expect(await note()).toMatch(/^not whole: prices 5; over 20 minutes \(\d\d\), waited 25 minutes for prices$/);

@@ -32,7 +32,7 @@ const thinkingSteps = (env: Env): NonNullable<Parameters<typeof dailyRun>[0]['th
 
 export class DailyRun extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
-    const steps: Steps = { do: doIn(step), sleepUntil: (name, at) => step.sleepUntil(name, new Date(at)) };
+    const steps: Steps = { do: doIn(step), sleep: (name, ms) => step.sleep(name, ms) };
     return dailyRun({ env: this.env, steps, londonDate: event.payload.londonDate, thinking: thinkingSteps(this.env) });
   }
 }

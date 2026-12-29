@@ -14,7 +14,11 @@ export interface Batch<T> { rows: (T & Stored)[]; bad: number; complete: boolean
 export interface Bar { symbol: string; sessionDate: string; open: string; high: string; low: string; close: string; volume: string; source: 'sip' | 'iex' | 'alpaca_us' }
 export interface Session { date: string; opensAt: string; closesAt: string }
 /** Something that changes a name's past prices. */
-export interface PriceChange { symbol: string; kind: string; exDate: string }
+export interface PriceChange {
+  symbol: string; kind: string; exDate: string;
+  /** Shares held after for each one before: 2 for a 2-for-1 split. Null when the kind has no such figure. */
+  factor: number | null;
+}
 /** `missing` are the names asked for that no usable bar came for. */
 export type Bars = Batch<Bar> & { missing: string[] };
 export interface Prices {

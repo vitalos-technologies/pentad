@@ -19,7 +19,8 @@ import { mayRunFor } from './schedule.ts';
 /** What the run needs of a Workflow: a step's result is kept, so a later failure never repeats it. */
 export interface Steps {
   do<T>(name: string, work: () => Promise<T>): Promise<T>;
-  sleepUntil(name: string, at: string): Promise<void>;
+  /** For a length of time above zero. */
+  sleep(name: string, ms: number): Promise<void>;
 }
 
 export interface DailyDeps {
@@ -52,12 +53,22 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
 
   // A step, so that a run that goes past midnight keeps the answer it began with. Nothing is written for a day that is refused.
   if (!(await steps.do('day', () => Promise.resolve(mayRunFor(londonDate, now()))))) return { runId: '', status: 'refused' };
-  const { runId, accountId, startedAt: begun } = await steps.do('start', async () => {
+  const started = await steps.do('start', async () => {
     const accountId = await ensureAccount(env, now());
     const id = runIdOf(accountId, londonDate);
     await event(db, id, 'running', null, at());
     return { runId: id, accountId, startedAt: now() };
-  });
+  }).catch(() => null);
+  if (!started) {
+    // Without an account there is no run to write under, so it is written under none.
+    const runId = runIdOf('none', londonDate);
+    await steps.do('not started', async () => {
+      await recordJob(db, { id: `${runId}:start`, runId, step: 'start', startedAt: at(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: 'could not start: is OWNER_EMAIL set?' });
+      await event(db, runId, 'failed', 'could not start', at());
+    });
+    return { runId, status: 'failed' };
+  }
+  const { runId, accountId, startedAt: begun } = started;
 
   /** One stage. Its row, and the calls it gave up on, are written inside the same step as its work. */
   const stage = async <T>(name: string, work: (c: Collect) => Promise<Outcome<T> & { costMicroUsd?: number }>, ok: (o: Outcome<T>) => boolean = () => true): Promise<T | null> => {
@@ -84,91 +95,114 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     }
   };
 
-  const held = await stage('positions', async () => { const all = await positions?.() ?? null; return { value: all, items: all?.length ?? 0, dropped: 0, note: all ? null : 'not known' }; }, o => o.value !== null);
-  const heldNames = [...new Set((held ?? []).map(h => h.symbol))];
-  const market = await stage('calendar', c => calendar(c, londonDate));
-
-  // The run's own row says which session and which universe it is for, so it is written once both are known. It never changes.
-  const universe = await steps.do('open', async () => {
-    const version = await versionOn(db, londonDate);
-    if (!version) { await event(db, runId, 'failed', 'there is no universe yet', at()); return null; }
-    await appendOnce(db, 'runs', { id: runId, account_id: accountId, london_date: londonDate, us_session_date: market?.usSession ?? null, kind: 'daily', universe_version: version, rules_hash: await hashOfRules(), prompt_version: promptVersion, created_at: at() });
-    const members = await membersOn(db, londonDate, heldNames);
-    // A holding that was never in the universe, bought outside Pentad perhaps, still counts by its value: it needs a price (BRK-032).
-    const of = (assetClass: AssetClass): string[] => [...new Set([...members, ...(held ?? [])].filter(m => m.assetClass === assetClass).map(m => m.symbol))].sort();
-    return { version, shares: of('us_equity'), coins: of('crypto'), names: [...await companyNames(db, members.map(m => m.symbol), londonDate)] };
-  });
-  if (!universe) return { runId, status: 'failed' };
-  const { shares, coins } = universe;
-
-  let waitedMs = 0;
-  if (market) await collectPrices(market);
-  async function collectPrices(market: Market): Promise<void> {
-    const due = new Set<string>(), broken = new Set<string>();
-    let missing: string[] = [];
-    const note = (p: Priced | null): string[] => { for (const s of p?.due ?? []) due.add(s); return p?.missing ?? []; };
-    if (market.usClosesAt && market.usSession) {
-      const ready = pricesReadyAt(market.usClosesAt);
-      waitedMs += Math.max(0, Date.parse(ready) - begun);
-      await steps.sleepUntil('wait for the close', ready);
-      missing = shares;
-      // Only the last try's row says a name is missing: until then it may still come.
-      for (let k = 1; k <= PRICE_TRIES && missing.length; k++) {
-        const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip'), o => k < PRICE_TRIES || o.value.missing.length === 0);
-        if (got) missing = note(got);
-        if (k < PRICE_TRIES && missing.length) {
-          waitedMs += PRICE_WAIT_MS;
-          await steps.sleepUntil(`wait for prices ${k}`, new Date(await steps.do(`time ${k}`, () => Promise.resolve(now())) + PRICE_WAIT_MS).toISOString());
-        }
-      }
-    }
-    // On a closed day a dividend can still have been missed, and a new name can still need its history.
-    for (const s of await stage('price changes', c => priceChanges(c, shares, market)) ?? []) due.add(s);
-    note(await stage('coin days', c => coinDays(c, coins, market.coinSession), o => o.value.missing.length === 0));
-    for (const kind of ['shares', 'coins'] as const) {
-      const names = [...due].filter(s => (kind === 'coins') === s.includes('/')).sort();
-      for (const [k, group] of inGroups(names, HISTORY_NAMES).entries()) {
-        const done = await stage(`history of ${kind} ${k + 1}`, async c => ({ ...await history(c, group, market, kind), value: true }));
-        if (!done) for (const s of group) broken.add(s);
-      }
-    }
-    // After the histories, so that a new name has its past before it gets today's bar. A name whose history failed gets none.
-    const without = missing.filter(s => !broken.has(s));
-    if (without.length) await stage('prices from one exchange', c => sharePrices(c, without, market, 'iex'), o => o.value.missing.length === 0);
-    // A gap is on record and does not make the run degraded: a halted share has one for good.
-    await stage('gaps in shares', c => findGaps(c, shares, market.sessions));
-    await stage('gaps in coins', c => findGaps(c, coins, utcDays(new Date(Date.parse(market.coinSession) - 249 * 86_400_000).toISOString().slice(0, 10), market.coinSession)));
+  try {
+    const status = await body();
+    return { runId, status };
+  } catch (error) {
+    // Whatever got past the stages: the run must not look as if it were still going on.
+    const kind = error instanceof Error ? error.name : 'unknown';
+    await steps.do('broke off', async () => {
+      await recordJob(db, { id: `${runId}:broke-off`, runId, step: 'run', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `broke off (${kind})` });
+      await event(db, runId, 'failed', `broke off (${kind})`, at());
+    });
+    return { runId, status: 'failed' };
   }
 
-  const everyone = [...shares, ...coins];
-  const since = await steps.do('news since', () => lastNewsAt(db, accountId, runId, now()));
-  const quiet = await stage('news', c => news(c, everyone, since)) ?? [];
-  for (const [k, group] of inGroups(quiet, NEWS_NAMES).entries()) await stage(`backup news ${k + 1}`, c => backupNews(c, group));
+  async function body(): Promise<'complete' | 'degraded' | 'failed'> {
+    const held = await stage('positions', async () => { const all = await positions?.() ?? null; return { value: all, items: all?.length ?? 0, dropped: 0, note: all ? null : 'not known' }; }, o => o.value !== null);
+    const heldNames = [...new Set((held ?? []).map(h => h.symbol))];
+    const market = await stage('calendar', c => calendar(c, londonDate));
 
-  const names = new Map(universe.names);
-  const ids = await stage('company ids', c => secIds(c, shares, londonDate)) ?? [];
-  const reports: { symbol: string; cik: string; period: string }[] = [];
-  for (const [k, group] of inGroups(ids, FILING_NAMES).entries()) reports.push(...await stage(`filings ${k + 1}`, c => filings(c, group, names)) ?? []);
-  for (const report of reports) await stage(`facts of ${report.symbol}`, c => facts(c, report));
+    // The run's own row says which session and which universe it is for, so it is written once both are known. It never changes.
+    const universe = await steps.do('open', async () => {
+      const version = await versionOn(db, londonDate);
+      if (!version) { await event(db, runId, 'failed', 'there is no universe yet', at()); return null; }
+      await appendOnce(db, 'runs', { id: runId, account_id: accountId, london_date: londonDate, us_session_date: market?.usSession ?? null, kind: 'daily', universe_version: version, rules_hash: await hashOfRules(), prompt_version: promptVersion, created_at: at() });
+      const members = await membersOn(db, londonDate, heldNames);
+      // A holding that was never in the universe, bought outside Pentad perhaps, still counts by its value: it needs a price (BRK-032).
+      const of = (assetClass: AssetClass): string[] => [...new Set([...members, ...(held ?? [])].filter(m => m.assetClass === assetClass).map(m => m.symbol))].sort();
+      return { version, shares: of('us_equity'), coins: of('crypto'), names: [...await companyNames(db, members.map(m => m.symbol), londonDate)] };
+    });
+    if (!universe) return 'failed';
+    const { shares, coins } = universe;
 
-  await stage('events', c => events(c, shares, coins, londonDate));
-  const weekly = await steps.do('weekly names', () => sweepToday({ db, client: new ProviderClient(env, options), now }, shares, londonDate));
-  for (const [k, group] of inGroups(weekly, SWEEP_NAMES).entries()) await stage(`analysts ${k + 1}`, c => sweep(c, group));
-  await stage('coin prices', c => coinPrices(c, coins));
+    let waitedMs = 0;
+    /**
+     * Sleeps for a length and never until a time: Cloudflare refuses a time that is past, and it can pass between two steps.
+     * How long is worked out from a time a step has kept, so a run that starts again decides the same.
+     */
+    const wait = async (name: string, ms: number): Promise<void> => { waitedMs += ms; await steps.sleep(name, ms); };
+    const waitUntil = async (name: string, until: number): Promise<void> => {
+      const ms = until - await steps.do(`${name}: time`, () => Promise.resolve(now()));
+      if (ms > 0) await wait(name, ms);
+    };
+    if (market) await collectPrices(market);
+    async function collectPrices(market: Market): Promise<void> {
+      const due = new Set<string>(), broken = new Set<string>();
+      let missing: string[] = [];
+      const note = (p: Priced | null): string[] => { for (const s of p?.due ?? []) due.add(s); return p?.missing ?? []; };
+      // First of all: a name with a split today must not have its new price stored beside its old ones. On a closed day too,
+      // because a change can have been missed.
+      const known = await stage('price changes', c => priceChanges(c, shares, market));
+      for (const s of known?.due ?? []) due.add(s);
+      const changes = known?.changes ?? [];
+      if (market.usClosesAt && market.usSession) {
+        const hold = [...due];
+        await waitUntil('wait for the close', Date.parse(pricesReadyAt(market.usClosesAt)));
+        missing = shares;
+        // Only the last try's row says a name is missing: until then it may still come.
+        for (let k = 1; k <= PRICE_TRIES && missing.length; k++) {
+          const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => k < PRICE_TRIES || o.value.missing.length === 0);
+          if (got) missing = note(got);
+          if (k < PRICE_TRIES && missing.length) await wait(`wait for prices ${k}`, PRICE_WAIT_MS);
+        }
+      }
+      note(await stage('coin days', c => coinDays(c, coins, market.coinSession), o => o.value.missing.length === 0));
+      for (const kind of ['shares', 'coins'] as const) {
+        const names = [...due].filter(s => (kind === 'coins') === s.includes('/')).sort();
+        for (const [k, group] of inGroups(names, HISTORY_NAMES).entries()) {
+          const done = await stage(`history of ${kind} ${k + 1}`, c => history(c, group, market, kind, changes), o => o.value.length === 0);
+          for (const s of done ?? group) broken.add(s);
+        }
+      }
+      // After the histories, so that a new name has its past before it gets today's bar. A name whose history failed gets none.
+      const without = missing.filter(s => !broken.has(s));
+      if (without.length) await stage('prices from one exchange', c => sharePrices(c, without, market, 'iex'), o => o.value.missing.length === 0);
+      // A gap is on record and does not make the run degraded: a halted share has one for good.
+      await stage('gaps in shares', c => findGaps(c, shares, market.sessions));
+      await stage('gaps in coins', c => findGaps(c, coins, utcDays(new Date(Date.parse(market.coinSession) - 249 * 86_400_000).toISOString().slice(0, 10), market.coinSession)));
+    }
 
-  // From here on nothing is fetched. Every later step reads what was there at this moment and nothing after it.
-  const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
-  for (const { name, work } of thinking) await stage(name, async () => { const { items, dropped, costMicroUsd, note } = await work(run, heldNames); return { value: null, items, dropped, note, costMicroUsd }; });
+    const everyone = [...shares, ...coins];
+    const since = await steps.do('news since', () => lastNewsAt(db, accountId, runId, now()));
+    const quiet = await stage('news', c => news(c, everyone, since)) ?? [];
+    for (const [k, group] of inGroups(quiet, NEWS_NAMES).entries()) await stage(`backup news ${k + 1}`, c => backupNews(c, group));
 
-  const status = problems.length ? 'degraded' : 'complete';
-  await steps.do('finish', async () => {
-    const waited = Math.round(waitedMs / 60_000), took = (now() - begun) / 60_000;
-    // Its own row, so that waiting for the market is never taken for slow work. `items` is minutes.
-    await recordJob(db, { id: `${runId}:waiting`, runId, step: 'waiting for prices', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: true, items: waited, dropped: 0, costMicroUsd: 0, note: null });
-    const notes = [problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
-    await event(db, runId, status, notes.join('; ').slice(0, 1000) || null, at());
-  });
-  return { runId, status };
+    const names = new Map(universe.names);
+    const ids = await stage('company ids', c => secIds(c, shares, londonDate)) ?? [];
+    const reports: { symbol: string; cik: string; period: string }[] = [];
+    for (const [k, group] of inGroups(ids, FILING_NAMES).entries()) reports.push(...await stage(`filings ${k + 1}`, c => filings(c, group, names)) ?? []);
+    for (const report of reports) await stage(`facts of ${report.symbol}`, c => facts(c, report));
+
+    await stage('events', c => events(c, shares, coins, londonDate));
+    const weekly = await steps.do('weekly names', () => sweepToday({ db, client: new ProviderClient(env, options), now }, shares, londonDate));
+    for (const [k, group] of inGroups(weekly, SWEEP_NAMES).entries()) await stage(`analysts ${k + 1}`, c => sweep(c, group));
+    await stage('coin prices', c => coinPrices(c, coins));
+
+    // From here on nothing is fetched. Every later step reads what was there at this moment and nothing after it.
+    const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
+    for (const { name, work } of thinking) await stage(name, async () => { const { items, dropped, costMicroUsd, note } = await work(run, heldNames); return { value: null, items, dropped, note, costMicroUsd }; });
+
+    const status = problems.length ? 'degraded' : 'complete';
+    await steps.do('finish', async () => {
+      const waited = Math.round(waitedMs / 60_000), took = (now() - begun) / 60_000;
+      // Its own row, so that waiting for the market is never taken for slow work. `items` is minutes.
+      await recordJob(db, { id: `${runId}:waiting`, runId, step: 'waiting for prices', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: true, items: waited, dropped: 0, costMicroUsd: 0, note: null });
+      const notes = [problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
+      await event(db, runId, status, notes.join('; ').slice(0, 1000) || null, at());
+    });
+    return status;
+  }
 }
 
 /** The run's state, one row for each it reaches. The first row of a state stands. */
