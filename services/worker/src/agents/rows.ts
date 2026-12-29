@@ -16,6 +16,9 @@ export async function namesOn(db: D1Database, londonDate: string, held: readonly
   return results.map(({ symbol, name, assetClass, marketCapUsd }) => ({ symbol, name, assetClass, marketCapUsd }));
 }
 
+/** Facts from filings. Anything else in the same table, such as Finnhub's earnings per share, is not SEC's. */
+const SEC_TAXONOMIES = new Set(['us-gaap', 'ifrs-full']);
+
 const DAY = 86_400_000;
 const before = (asOf: string, days: number): string => new Date(Date.parse(asOf) - days * DAY).toISOString();
 
@@ -32,7 +35,7 @@ export async function rowsAsOf(db: D1Database, names: readonly ResearchName[], a
       symbol, name, asset_class: assetClass,
       // The universe takes a share's name from Finnhub's profile and a coin's from CoinGecko.
       name_source: assetClass === 'crypto' ? 'coingecko' : 'finnhub',
-      facts: known.filter(f => f.taxonomy !== 'finnhub').map(f => ({ fact_key: f.key, unit: f.unit, value: f.value, period_start: f.periodStart, period_end: f.periodEnd, form: f.form, filed_at: f.filedAt, fetched_at: f.fetchedAt })),
+      facts: known.filter(f => SEC_TAXONOMIES.has(f.taxonomy)).map(f => ({ fact_key: f.key, unit: f.unit, value: f.value, period_start: f.periodStart, period_end: f.periodEnd, form: f.form, filed_at: f.filedAt, fetched_at: f.fetchedAt })),
       surprises: reported.map(r => {
         const expected = known.find(f => f.key === 'eps_expected' && f.periodEnd === r.periodEnd && f.unit === r.unit);
         return { period_end: r.periodEnd, eps_actual: r.value, eps_estimate: expected?.value ?? null, fetched_at: r.fetchedAt };

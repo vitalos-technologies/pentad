@@ -8,6 +8,7 @@ import type { Model, ModelRequest } from '../../src/agents/model.ts';
 import { fakeModel, fakeReply, plainAnswer, readSheet } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
 import { researchStep, researchSteps, researchSummary, sheetsStep } from '../../src/agents/research.ts';
+import { namesOn, rowsAsOf } from '../../src/agents/rows.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
 import type { Run, StepResult } from '../../src/pipeline/run.ts';
 import { rules } from './sheets.ts';
@@ -180,6 +181,30 @@ test('every verdict that was asked, reused or carried points at a call of its ow
   const asked = await run(account, '2114-06-10'), reused = await run(account, '2114-06-11'), carried = await run(account, '2114-06-12', { usSession: null }), after = await run(account, '2114-06-13', { usSession: null });
   for (const r of [asked, reused, carried, after]) { await sheetsStep(env, r, []); await all(r, fakeModel()); }
   expect([await own(asked), await own(reused), await own(carried), await own(after)]).toEqual([['ok', 'ok'], ['reused', 'reused'], ...Array(2).fill(Array(2).fill('reused carried forward: market closed'))]);
+});
+
+test('no Finnhub data goes from the database to the model, whichever table it sits in', async () => {
+  const { account } = world(), at = '2115-06-09T10:00:00.000Z', s = 'FH';
+  const eps = (key: string, value: string, taxonomy: string): D1PreparedStatement => env.DB.prepare("INSERT INTO company_facts (id, symbol, fact_key, taxonomy, tag, unit, value, period_end, filed_at, fetched_at) VALUES (?1, 'FH', ?2, ?3, ?2, 'per share', ?4, '2115-03-31', '2115-04-20', ?5)").bind(`fh-${key}-${taxonomy}`, key, taxonomy, value, at);
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, country, market_cap_usd, rank, qty_step, valid_from, valid_to) VALUES ('fh', 'u1', 'FH', 'MARKNAME Corp', 'us_equity', 'us', 'MARKSECTOR', 'MARKCOUNTRY', 616161616161, 1, '0.001', '2115-01-01', '2115-12-31')"),
+    revenue(s, '1240000000', '2115-05-01T00:00:00.000Z'), eps('eps_reported', '8.88', 'finnhub'), eps('eps_expected', '7.77', 'finnhub'), eps('eps_diluted', '9.99', 'finnhub'),
+    env.DB.prepare("INSERT INTO earnings_events (id, symbol, event_date, eps_estimate, fetched_at) VALUES ('fh', 'FH', '2115-07-27', '6.66', ?)").bind(at),
+    env.DB.prepare("INSERT INTO analyst_recs (id, symbol, period, strong_buy, buy, hold, sell, strong_sell, fetched_at) VALUES ('fh', 'FH', '2115-06-01', 717, 1, 1, 1, 1, ?)").bind(at),
+    ...story(s, 'own', at, 'Alpaca has this one'),
+    env.DB.prepare("INSERT INTO news_items (id, provider, provider_id, headline, summary, source, url, published_at, headline_key, fetched_at) VALUES ('fh', 'finnhub', 'fh', 'MARKSTORY raises price target', 'MARKSUMMARY', 'MARKWIRE', 'https://news.example', ?1, 'fh', ?1)").bind(at),
+    env.DB.prepare("INSERT INTO news_symbols (news_id, symbol) VALUES ('fh', 'FH')"),
+  ]);
+  // The reader does hand all of it over, so it is the sources rule that keeps it back.
+  const [read] = await rowsAsOf(env.DB, await namesOn(env.DB, '2115-06-10', []), '2115-06-10T21:20:00.000Z');
+  expect([read!.name, read!.surprises.length, read!.earnings.length, read!.recs.length, read!.news.length]).toEqual(['MARKNAME Corp', 1, 1, 1, 2]);
+  const r = await run(account, '2115-06-10'), model = counting();
+  await sheetsStep(env, r, []);
+  await all(r, model);
+  expect(model.seen).toHaveLength(2);
+  const sent = model.seen.map(q => q.system + q.user).join(' ');
+  for (const kept of ['$1.24 billion', 'Alpaca has this one', '"FH"']) expect(sent).toContain(kept);
+  for (const mark of ['MARK', '616', '8.88', '7.77', '9.99', '6.66', '717', '2115-07-27', 'Finnhub', 'finnhub']) expect([mark, sent.includes(mark)]).toEqual([mark, false]);
 });
 
 test('held names first, then pins in their order, then by market value', async () => {
