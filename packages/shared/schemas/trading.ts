@@ -1,6 +1,6 @@
 // Proposals, orders and the switch: screens 13 and 15 to 19.
 import { z } from 'zod';
-import { Check, bps, cents, decimal, envelope, named, time } from './common.ts';
+import { Check, bps, cents, decimal, envelope, named, time, credit } from './common.ts';
 import { WATCHED } from './watched.ts';
 
 const side = z.enum(['buy', 'sell']);
@@ -27,7 +27,7 @@ export const Proposal = z.strictObject({
 export type Proposal = z.infer<typeof Proposal>;
 
 export const Proposals = z.strictObject({
-  ...envelope,
+  ...envelope, credit,
   switch_on: z.boolean(),
   /** Strongest first: `awaiting_approval`, `approved` but not confirmed, and `failed_recheck`, which may be approved again. */
   waiting: z.array(Proposal),
@@ -38,7 +38,7 @@ export type Proposals = z.infer<typeof Proposals>;
 
 /** Screens 16 and 17. */
 export const ProposalDetail = z.strictObject({
-  ...envelope,
+  ...envelope, credit,
   proposal: Proposal,
   position_limit_bps: bps,
   /** `always` for a coin. Null: the broker did not say. */

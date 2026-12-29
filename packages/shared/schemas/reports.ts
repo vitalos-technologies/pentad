@@ -1,6 +1,6 @@
 // What Pentad did and what is coming: screens 07, 08, 12, 14 and 20.
 import { z } from 'zod';
-import { Call, bps, cents, envelope, named, runStatus, time } from './common.ts';
+import { Call, bps, cents, envelope, named, runStatus, time, credit } from './common.ts';
 
 /** A London day: "2027-01-12". */
 export const Day = z.iso.date();
@@ -9,7 +9,7 @@ const date = Day;
 const place = z.string().regex(/^\/(?!\/)(?:[\w./?=&-]|(?<=[A-Z0-9])%2F(?=[A-Z0-9]))*$/);
 
 export const Run = z.strictObject({
-  ...envelope,
+  ...envelope, credit,
   next_run_at: time,
   /** Null before the first one. */
   run: z.strictObject({

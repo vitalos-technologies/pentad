@@ -9,6 +9,7 @@ import { LOST, loadOrders } from '../broker/ledger.ts';
 import type { Desk } from '../broker/state.ts';
 import type { App, Env } from '../env.ts';
 import { fail, noDataYet } from '../respond.ts';
+import { coinCredit } from '../storage/company.ts';
 import { nameRow, type NameRow } from '../storage/names.ts';
 import { finalDays, within } from './assets.ts';
 import { costsOf, holdingsOf } from './holdings.ts';
@@ -25,9 +26,10 @@ export const position = (deskFor: (env: Env) => Desk | null) => async (c: Contex
   if (!all) return noDataYet(c);
   const h = all.held.find(p => p.symbol === symbol);
   if (!h) return notHeld();
-  const [costs, stops, days, [name, call]] = await Promise.all([
+  const [costs, stops, days, [name, call], credit] = await Promise.all([
     costsOf(db, account!, mode, [h]), loadOrders(db, "o.account_id = ? AND o.mode = ? AND o.symbol = ? AND o.purpose = 'stop'", account!, mode, symbol), finalDays(db, symbol, now),
     db.batch([nameRow(db, symbol), db.prepare('SELECT action AS call, reason AS view FROM calls WHERE account_id = ? AND symbol = ? ORDER BY created_at DESC, rowid DESC LIMIT 1').bind(account, symbol)]),
+    coinCredit(c.env, [symbol], now),
   ]);
   const cost = costs.get(symbol), change = changeBps(h.valueCents, cost?.cents), weight = h.valueCents === null || !all.valueCents ? null : (h.valueCents * 10_000n + all.valueCents / 2n) / all.valueCents;
   // As the journal last heard of it, and not when the broker has just shown otherwise.
@@ -35,7 +37,7 @@ export const position = (deskFor: (env: Env) => Desk | null) => async (c: Contex
   const since = cost ? days.filter(b => b.sessionDate >= londonDate(cost.since)) : [];
   const known = name!.results[0] as NameRow | undefined;
   return c.json({
-    as_of: now, mode, sample: false, ...named(symbol, known?.name ?? null), valued_at: all.at, name: known?.name ?? symbol, unit: symbol.includes('/') ? 'units' : 'shares', qty: formatDecimal(h.qty),
+    as_of: now, mode, sample: false, credit, ...named(symbol, known?.name ?? null), valued_at: all.at, name: known?.name ?? symbol, unit: symbol.includes('/') ? 'units' : 'shares', qty: formatDecimal(h.qty),
     value_cents: h.valueCents === null ? null : Number(h.valueCents), return_cents: h.valueCents === null || !cost ? null : Number(h.valueCents - cost.cents), return_bps: change === null ? null : Number(change),
     avg_cost: cost ? formatDecimal(cost.average) : null, last_price: h.price === null ? null : formatDecimal(h.price), weight_bps: weight === null ? null : Number(weight), stop_loss: stop ? formatDecimal(stop.stopPrice!) : null,
     manager: (call!.results[0] as { call: Action; view: string } | undefined) ?? null,
