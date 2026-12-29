@@ -32,7 +32,7 @@ export interface Scan {
   figures: Figure[];
   dates: DateMention[];
   /** Names with digits in them and words that stand for a figure: "8-k", "h100", "double". */
-  words: { word: string; sentence: string }[];
+  words: { word: string; /** With its capitals. */ written: string; sentence: string }[];
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -52,8 +52,9 @@ const NEGATIVE = /\b(?:negative|minus|loss|losses|deficit)(?: (?:of|at|was|is|we
 const BREAK = /[.;:!?()](?!\d)|,(?!\d)| - |\b(?:and|but|or|while|whereas|although|though|despite|as|after|before|with|when|because|since|even|amid|versus|against|which)\b/gi;
 const QUALIFIER = /\b(over|under|above|below|nearly|almost|about|around|roughly|approximately|some|(?:more|less|fewer|greater|higher|lower) than|at least|at most|up to|as much as|as many as|close to|just|only)(?: an?)?\s*$/i;
 
-const SCALE = '(?:[ -]?(hundred|thousand|million|billion|trillion|mn|bn|tn|[kmbt])(?![A-Za-z]))?';
-const UNIT = '(?: ?(%)|[ -]?(percentage points?|basis points?|per ?cent|pct|points?|pts|pp|bps|times|x|dollars?|euros?|pounds?)(?![A-Za-z]))?';
+const SCALE_WORDS = 'hundred|thousand|million|billion|trillion|mn|bn|tn|[kmbt]', UNIT_WORDS = 'percentage points?|basis points?|per ?cent|pct|points?|pts|pp|bps|times|x|dollars?|euros?|pounds?';
+const SCALE = `(?:[ -]?(${SCALE_WORDS})(?![A-Za-z]))?`;
+const UNIT = `(?: ?(%)|[ -]?(${UNIT_WORDS})(?![A-Za-z]))?`;
 const UNITS: [RegExp, string][] = [
   [/^(%|per ?cent|pct)$/, '%'], [/^(percentage points?|points?|pts|pp)$/, 'pts'], [/^(basis points?|bps)$/, 'bps'],
   [/^(times|x)$/, 'x'], [/^dollars?$/, '$'], [/^euros?$/, '€'], [/^pounds?$/, '£'],
@@ -135,9 +136,9 @@ export function scan(source: string): Scan {
 
   take(/\b(?:today|tonight|tomorrow|yesterday|weekend|(?:next|last|this|past|coming|previous|current) (?:week|month|quarter|half|(?:fiscal |financial )?year)|Christmas|Easter|Thanksgiving|New Year(?:'s)?)\b/gi, m => date(m, { said: m[0].toLowerCase() }));
 
-  const word = (m: RegExpMatchArray): void => { out.words.push({ word: m[0].toLowerCase(), sentence: sentenceAt(m.index!) }); };
+  const word = (m: RegExpMatchArray): void => { out.words.push({ word: m[0].toLowerCase(), written: m[0], sentence: sentenceAt(m.index!) }); };
   take(/\b(?:8-K|10-K|10-Q|6-K|20-F|40-F)\b/gi, word);
-  take(/\b(?=[A-Za-z]*\d)[A-Za-z][A-Za-z0-9]*(?:-\d+)?\b/g, word); // "H100", "B2B"
+  take(/\b(?=[A-Za-z]*\d)[A-Za-z][A-Za-z0-9]*(?:-\d+)?(?:%|\b)/g, word); // "H100", "B2B"
 
   take(new RegExp(`(?<![A-Za-z0-9.])([+-](?=[$£€¥\\d.]))?(?:US)?([$£€¥])?([+-](?=[\\d.]))?(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?(?![\\d])|\\d+(?:\\.\\d+)?|\\.\\d+)${SCALE}${UNIT}([A-Za-z][A-Za-z0-9]*)?`, 'gi'), m => {
     const [, sign1, currency, sign2, digits, scale, percent, named, tail] = m;
@@ -159,16 +160,32 @@ export function scan(source: string): Scan {
   const multiple: [RegExp, string][] = [
     [/\b(?:doubl(?:e|es|ed|ing)|twofold|twice)\b/gi, 'double'], [/\b(?:tripl(?:e|es|ed|ing)|threefold|thrice)\b/gi, 'triple'],
     [/\b(?:quadrupl(?:e|es|ed|ing)|fourfold)\b/gi, 'quadruple'], [/\b(?:half|halv(?:e|es|ed|ing))\b/gi, 'half'],
-    [new RegExp(`\\b(?:${WORD_NUMBER}|hundred)fold\\b`, 'gi'), ''],
+    [/\b(?:quintupl|sextupl|septupl|octupl)(?:e|es|ed|ing)\b/gi, ''], [new RegExp(`\\b(?:${WORD_NUMBER}|hundred)fold\\b`, 'gi'), ''],
     [/\ba quarter of (?=its|the|all|total|revenue|sales|profit)/gi, 'a quarter of'],
     [/\b(?:dozen|hundred|thousand|million|billion|trillion)s?\b/gi, ''],
   ];
-  for (const [re, name] of multiple) take(re, m => { out.words.push({ word: name || singular(m[0]), sentence: sentenceAt(m.index!) }); });
+  for (const [re, name] of multiple) take(re, m => { out.words.push({ word: name || singular(m[0]), written: m[0], sentence: sentenceAt(m.index!) }); });
 
   // Anything numeric that no rule above understood: a stray digit, or a digit that is not 0 to 9.
   for (const m of left.matchAll(/\p{N}+/gu)) out.figures.push({ text: m[0], key: `unread ${m[0]}`, direction: null, clause: 0, clauseText: '', sentence: '', negative: false, moved: false, qualifier: '', next: '' });
   return out;
 }
+
+const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
+/**
+ * Whether a word with digits is a name, like "H100" or "8-K", and not a figure stuck to letters, like "SEK900m", "x10" or
+ * "about900". A name is capitals and digits, with no scale after the digits and no "X" or currency code before them.
+ */
+export const isName = (written: string): boolean => /^(?:\d{1,2}-[KQF]|[A-Z][A-Z0-9]*(?:-\d+)?)$/.test(written) && /\d/.test(written)
+  && !/(?:\d(?:M|MN|BN|K|T|TN)|\d\dB)$/.test(written) && !/^(?:X|US|RS)\d/.test(written) && !(/^[A-Z]{3,}\d/.test(written) && CURRENCIES.has(written.slice(0, 3)));
+
+/** What makes the number before it an amount: a scale, a unit or a sign, however much space there is between. */
+const AMOUNT_AFTER = new RegExp(`^(?:[\\p{L}\\p{N}\\p{Pd}\\u2212]|[.,]\\d|\\s*[%\u2030\u2031\\p{Sc}]|\\s*\\p{Pd}?\\s*(?:${SCALE_WORDS}|${UNIT_WORDS}|cents?|fold|(?:per|a|each) share)(?![A-Za-z]))`, 'iu');
+const AMOUNT_BEFORE = /(?:[\p{L}\p{N}\p{Pd}.,]|[\p{Sc}+\u2212]\s*|(?<![A-Za-z])x\s*)$/iu;
+const isCode = (word: string | undefined): boolean => word !== undefined && CURRENCIES.has(word);
+/** Whether a listed name ("iPhone 17") stands between `before` and `after` as a name: nothing beside it makes its number an amount. */
+export const standsAsName = (before: string, after: string): boolean => !AMOUNT_BEFORE.test(before) && !AMOUNT_AFTER.test(after)
+  && !isCode(/([A-Z]{3})\s*$/.exec(before)?.[1]) && !isCode(/^\s*([A-Z]{3})(?![A-Za-z])/.exec(after)?.[1]);
 
 /** True when `claim` says nothing the other date does not. */
 export function sameDate(claim: DateMention, on: DateMention): boolean {

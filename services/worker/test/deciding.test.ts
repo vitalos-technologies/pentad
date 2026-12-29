@@ -162,6 +162,21 @@ test('a broker that fails for a moment costs neither the loss check nor the prop
   expect(got.results).toMatchObject({ loss_check: { whole: true }, publish: { note: '1 waiting for approval; 0 blocked' } });
 });
 
+test.each(['account', 'openOrders'] as const)('the broker does not give its %s: publish waits for a later try, and buys nothing only when the last one fails too', async call => {
+  const down = async (tries: number): Promise<{ got: Evening; w: Awaited<ReturnType<typeof world>> }> => {
+    const w = await world(), real = w.b.broker[call].bind(w.b.broker) as () => Promise<never>;
+    let asked = false, n = 0;
+    w.b.broker[call] = async () => { if (asked && ++n <= 3 + tries * 3) throw new Error('down'); return real(); }; // the loss check asks three times, and each try of publish
+    return { got: await evening(w, { model: r => { asked = true; return fakeModel()(r); } }), w };
+  };
+  const back = await down(3);
+  expect([back.got.tries.publish, back.got.results.publish]).toMatchObject([4, { note: '1 waiting for approval; 0 blocked' }]);
+  const gone = await down(99);
+  expect([gone.got.tries.publish, gone.got.broken]).toEqual([4, call === 'account' ? ['line: down'] : []]); // no close can be taken without the account
+  expect(await decided(gone.w)).toMatchObject({ calls: [{ symbol: 'NOVA', action: 'buy' }], proposals: [], refused: [{ reason: call === 'account' ? 'The cash could not be read.' : 'The open orders could not be read.' }] });
+  expect(await all("SELECT ok FROM job_runs WHERE run_id = ? AND step = 'publish_waits'", gone.w.run.runId)).toHaveLength(3);
+});
+
 test.each<[string, (b: Bench) => Promise<unknown>, string]>([
   ['trading is stopped', b => turnOn(db, b.account, 'owner', 'x', NOW), '0 waiting for approval; 0 blocked; trading is stopped: no proposals'],
   ['a loss day is written', b => b.lossDay(DAY), '0 waiting for approval; 1 blocked'],

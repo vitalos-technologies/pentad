@@ -1,7 +1,8 @@
 // What Pentad is worth at each close beside buy and hold (SCR-001 to SCR-004). The evening works the whole line out again from
 // the journal and the provider's lists, and stores it: the screens read the newest one and work nothing out.
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
-import { correctedLine, type LineInput } from '@pentad/core/line';
+import { londonDate } from '@pentad/core/days';
+import { correctedLine, type CorrectionKind, type LineInput } from '@pentad/core/line';
 import { basketValueCents, equalBasket } from '@pentad/core/scorecard';
 import type { Env } from '../env.ts';
 import { barsAsOf } from '../storage/bars.ts';
@@ -14,11 +15,19 @@ import type { Run, StepResult } from './run.ts';
 export interface StoredLine {
   /** From this close on both lines can be compared: the trial's first day, or the first close there is. */
   startedOn: string;
-  /** Oldest first. `benchmark_cents` is null before a trial has fixed its basket, and `raw_cents` is the account's own figure. */
+  /**
+   * Oldest first. `value_cents` goes from the first close by each day's return without what was paid in or out, so for "since start"
+   * and the drawdown; `raw_cents` is what the account is worth. `benchmark_cents` is null before a trial has fixed its basket.
+   */
   points: { date: string; value_cents: number; raw_cents: number; benchmark_cents: number | null }[];
-  /** Days on which a figure could not be explained, and names that cannot be compared since a day. Nothing is corrected for them. */
-  marks: { date: string; symbol: string; kind: 'not_explained' | 'not_comparable' }[];
+  /** Days on which a figure could not be explained, names that cannot be compared since a day, and days with a payment (`symbol` is USD, or the shares that came). */
+  marks: { date: string; symbol: string; kind: Mark }[];
+  /** Members of the basket that buy and hold goes without, because they had no price on the first day. */
+  left_out: string[];
 }
+
+type Mark = 'not_explained' | 'not_comparable' | 'paid_in' | 'paid_out';
+const isMark = (kind: CorrectionKind): kind is Mark => ['not_explained', 'not_comparable', 'paid_in', 'paid_out'].includes(kind);
 
 interface Basket { members: string[] }
 /**
@@ -51,11 +60,11 @@ export async function lineStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepResu
 
   const line = correctedLine(input);
   const held = trial ? await buyAndHold(db, run, (JSON.parse(trial.benchmark_basket_json) as Basket).members, BigInt(trial.starting_cash_cents), line.points.map(p => p.date)) : null;
-  const benchmark = Array.isArray(held) ? held : null, without = held && !Array.isArray(held) ? held.without : [];
   const stored: StoredLine = {
     startedOn,
-    points: line.points.map((p, k) => ({ date: p.date, value_cents: Number(p.valueCents), raw_cents: Number(p.rawCents), benchmark_cents: benchmark ? Number(benchmark[k]) : null })),
-    marks: line.corrections.flatMap(({ date, symbol, kind }) => (kind === 'not_explained' || kind === 'not_comparable' ? [{ date, symbol, kind }] : [])),
+    points: line.points.map((p, k) => ({ date: p.date, value_cents: Number(p.valueCents), raw_cents: Number(p.rawCents), benchmark_cents: held?.values ? Number(held.values[k]) : null })),
+    marks: line.corrections.flatMap(({ date, symbol, kind }) => (isMark(kind) ? [{ date, symbol, kind }] : [])),
+    left_out: held?.leftOut ?? [],
   };
   const now = new Date().toISOString();
   // A correction's id is its content: one that comes out the same again is the row that is there, and another figure is a new row.
@@ -68,21 +77,38 @@ export async function lineStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepResu
       .bind(run.runId, run.accountId, run.londonDate, startedOn, JSON.stringify(stored), now),
   ]);
   const names = (kind: string): string => [...new Set(stored.marks.filter(m => m.kind === kind).map(m => m.symbol))].join(', ');
-  return done(stored.points.length, [without.length && `no buy and hold yet, no first price: ${without.join(', ')}`, names('not_explained') && `not explained: ${names('not_explained')}`, names('not_comparable') && `not comparable: ${names('not_comparable')}`].filter(Boolean).join('; ') || null);
+  return done(stored.points.length, [stored.left_out.length && `buy and hold goes without, no first price: ${stored.left_out.join(', ')}`, names('not_explained') && `not explained: ${names('not_explained')}`, names('not_comparable') && `not comparable: ${names('not_comparable')}`].filter(Boolean).join('; ') || null);
 }
 
 async function inputOf(db: D1Database, run: Run, from: string): Promise<LineInput> {
-  const { results: closes } = await db.prepare(`SELECT session_date AS date, taken_at AS at, value_cents AS value, positions_json AS positions FROM equity_snapshots s
-    WHERE account_id = ?1 AND reason = 'close' AND session_date BETWEEN ?2 AND ?3 AND rowid = (SELECT MAX(rowid) FROM equity_snapshots WHERE account_id = ?1 AND reason = 'close' AND session_date = s.session_date) ORDER BY session_date`)
-    .bind(run.accountId, from, run.londonDate).all<{ date: string; at: string; value: number; positions: string }>();
+  // The round and the evening can each have taken one for the same session. The first after the close counts, by when it was read and
+  // not by the time it is for; one read on another day is no close, because coins have moved on.
+  const { results: all } = await db.prepare(`SELECT session_date AS date, created_at AS at, value_cents AS value, positions_json AS positions FROM equity_snapshots
+    WHERE account_id = ? AND reason = 'close' AND session_date BETWEEN ? AND ? ORDER BY session_date, created_at, rowid`).bind(run.accountId, from, run.londonDate).all<{ date: string; at: string; value: number; positions: string }>();
+  const closes = all.filter(c => londonDate(c.at) === c.date).filter((c, k, own) => c.date !== own[k - 1]?.date);
   const { results: fills } = await db.prepare('SELECT o.symbol, o.side, f.qty, f.price, f.filled_at AS at FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ? ORDER BY f.filled_at').bind(run.accountId).all<{ symbol: string; side: 'buy' | 'sell'; qty: string; price: string; at: string }>();
-  // The broker gives a dividend a day and no time, and the day is in the row's details.
-  const { results: paid } = await db.prepare("SELECT id, symbol, amount_cents AS cents, COALESCE(broker_time, detail_json ->> 'day', created_at) AS at FROM external_events WHERE account_id = ? AND kind = 'dividend' AND symbol IS NOT NULL AND amount_cents IS NOT NULL ORDER BY at").bind(run.accountId).all<{ id: string; symbol: string; cents: number; at: string }>();
-  const parsed = closes.map(c => ({ date: c.date, at: iso(c.at), valueCents: BigInt(c.value), positions: (JSON.parse(c.positions) as { symbol: string; qty: string; price: string }[]).map(p => ({ symbol: p.symbol, qty: parseDecimal(p.qty), price: parseDecimal(p.price) })) }));
-  const names = [...new Set([...parsed.flatMap(c => c.positions.map(p => p.symbol)), ...fills.map(f => f.symbol)])];
+  // The broker gives a dividend or a payment a day and no time, and the day is in the row's details. Quantities and prices there are
+  // whole numbers of 1e-9, as broker/reconcile.ts writes them.
+  const { results: outside } = await db.prepare("SELECT id, kind, symbol, amount_cents AS cents, COALESCE(broker_time, detail_json ->> 'day', created_at) AS at, detail_json ->> 'change' AS change, detail_json ->> 'price' AS price FROM external_events WHERE account_id = ? AND kind IN ('dividend', 'trade', 'transfer', 'other') ORDER BY at")
+    .bind(run.accountId).all<{ id: string; kind: string; symbol: string | null; cents: number | null; at: string; change: string | null; price: string | null }>();
+  const paid = outside.flatMap(e => (e.kind === 'dividend' && e.symbol !== null && e.cents !== null ? [{ id: e.id, symbol: e.symbol, cents: e.cents, at: e.at }] : []));
+  // A trade made in Alpaca's own app is a trade of the account.
+  const trades = outside.flatMap(e => {
+    const qty = BigInt(e.change ?? 0);
+    return e.kind === 'trade' && e.symbol !== null && e.price !== null && qty !== 0n ? [{ symbol: e.symbol, side: qty > 0n ? 'buy' as const : 'sell' as const, qty: qty > 0n ? qty : -qty, price: BigInt(e.price), at: iso(e.at) }] : [];
+  });
+  const payments = outside.flatMap(e => {
+    if (e.kind !== 'transfer' && e.kind !== 'other') return [];
+    const change = BigInt(e.change ?? 0), shares = e.symbol !== null && change !== 0n ? { symbol: e.symbol, qty: change } : null;
+    if (shares === null && e.cents === null) return [];
+    return [{ id: e.id, at: iso(e.at), cents: e.cents === null ? null : BigInt(e.cents), shares, certain: e.kind === 'transfer' && shares === null }];
+  });
+  const parsed = closes.map(c => ({ date: c.date, at: iso(c.at), valueCents: BigInt(c.value), positions: (JSON.parse(c.positions) as { symbol: string; qty: string; price: string | null }[]).map(p => ({ symbol: p.symbol, qty: parseDecimal(p.qty), price: p.price === null ? null : parseDecimal(p.price) })) }));
+  const names = [...new Set([...parsed.flatMap(c => c.positions.map(p => p.symbol)), ...fills.map(f => f.symbol), ...trades.map(f => f.symbol)])];
   return {
     closes: parsed,
-    fills: fills.map(f => ({ ...f, at: iso(f.at), qty: parseDecimal(f.qty), price: parseDecimal(f.price) })),
+    fills: [...fills.map(f => ({ ...f, at: iso(f.at), qty: parseDecimal(f.qty), price: parseDecimal(f.price) })), ...trades],
+    payments,
     paid: paid.map(p => ({ ...p, at: iso(p.at), cents: BigInt(p.cents) })),
     splits: (await splitsAsOf(db, names, run.asOf)).map(s => ({ symbol: s.symbol, kind: s.kind, exDate: s.exDate, newRate: parseDecimal(s.newRate), oldRate: parseDecimal(s.oldRate) })),
     // No currency means that the provider gave none, which it does for US dollars. An amount in another one is never added as dollars.
@@ -95,21 +121,23 @@ const NAMES_A_QUERY = 50;
 /**
  * The starting cash in equal parts in every member at the first close, and never touched. Read at prices the provider has
  * adjusted for splits and dividends, on both ends alike, so neither changes it. A name without a price that day keeps its last one.
- * `without`: names with no price on the first day. A coin's comes with the day after, and until then there is no line.
+ * A name that had no price on the first day is left out, and the others share its part. A coin's price comes with the evening after,
+ * so on the first evening nobody is left out yet: what was bought at that close is worth what it cost.
  */
-async function buyAndHold(db: D1Database, run: Run, members: readonly string[], cashCents: bigint, dates: readonly string[]): Promise<bigint[] | { without: string[] }> {
+async function buyAndHold(db: D1Database, run: Run, members: readonly string[], cashCents: bigint, dates: readonly string[]): Promise<{ values: bigint[] | null; leftOut: string[] }> {
   const closes = new Map<string, Map<string, bigint>>(dates.map(d => [d, new Map()]));
   for (let k = 0; k < members.length; k += NAMES_A_QUERY) {
     const names = members.slice(k, k + NAMES_A_QUERY), last = new Map<string, bigint>();
     const bars = (await barsAsOf(db, names, dates[0]!, dates.at(-1)!, run.asOf)).filter(b => isWholeDay(b));
     for (const date of dates) {
-      for (const b of bars.filter(x => x.sessionDate === date)) last.set(b.symbol, parseDecimal(b.close));
+      for (const b of bars.filter(x => x.sessionDate === date)) { const price = parseDecimal(b.close); if (price > 0n) last.set(b.symbol, price); }
       for (const [symbol, price] of last) closes.get(date)!.set(symbol, price);
     }
   }
-  const first = closes.get(dates[0]!)!, without = members.filter(m => !first.has(m));
-  if (without.length) return { without };
-  const basket = equalBasket(cashCents, members.map(symbol => ({ symbol, price: first.get(symbol)! })));
-  return dates.map(d => basketValueCents(basket, closes.get(d)!));
+  const first = closes.get(dates[0]!)!, bought = members.filter(m => first.has(m)), leftOut = members.filter(m => !first.has(m));
+  if (dates.length === 1) return { values: [cashCents], leftOut: [] };
+  if (bought.length === 0) return { values: null, leftOut };
+  const basket = equalBasket(cashCents, bought.map(symbol => ({ symbol, price: first.get(symbol)! })));
+  return { values: dates.map(d => basketValueCents(basket, closes.get(d)!)), leftOut };
 }
 

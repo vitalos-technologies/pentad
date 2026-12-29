@@ -6,13 +6,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { journalChanges } from './migration_rules.mjs';
+import { BEFORE_FIRST_DEPLOY, breaksTheCodeBefore, journalChanges, shapeOf } from './migration_rules.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
 // Every table is a journal table unless it is named here (docs/46-database.md section 2), so a new one without its
 // triggers fails.
-const KNOWN_JOURNAL = ['publications', 'value_lines', 'value_corrections', 'runs', 'run_events', 'job_runs', 'fact_sheets', 'agent_calls', 'verdicts', 'candidates', 'calls', 'rejected_actions', 'proposals', 'proposal_events', 'risk_reviews', 'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'trial_segments', 'grades', 'switch_events', 'loss_days', 'listed_splits', 'listed_events', 'journal_manifests', 'passkeys', 'passkey_challenges', 'passkey_uses', 'passkey_removals'];
+const { tables: MANIFESTED, manifests } = JSON.parse(fs.readFileSync(path.join(root, 'config/journal-tables.json'), 'utf8'));
+const KNOWN_JOURNAL = [...MANIFESTED, manifests];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats'];
 const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'idempotency_keys', 'ai_spend', 'broker_rounds'];
 
@@ -32,6 +33,7 @@ const fails = [];
     const sql = fs.readFileSync(path.join(dir, f), 'utf8');
     const guards = old.prepare("SELECT name, tbl_name FROM sqlite_master WHERE type = 'trigger'").all().filter(t => isJournal(t.tbl_name)).map(t => t.name);
     for (const what of journalChanges(sql, journal(), guards)) fails.push(`${f}: ${what}`);
+    const shape = shapeOf(old);
     old.exec('PRAGMA ignore_check_constraints = ON');
     const before = journal().map(t => {
       const cols = old.prepare(`PRAGMA table_info(${t})`).all();
@@ -41,6 +43,7 @@ const fails = [];
     });
     old.exec('PRAGMA ignore_check_constraints = OFF');
     try { old.exec(sql); } catch (e) { fails.push(`${f}: does not apply to a database that holds a journal (${e.message})`); }
+    if (!BEFORE_FIRST_DEPLOY.includes(f)) for (const what of breaksTheCodeBefore(shape, shapeOf(old), sql)) fails.push(`${f}: ${what}. The code before it still has to run (OPS-012)`);
     for (const { t, read, rows } of before) {
       let after = [];
       try { after = old.prepare(read).all().map(r => JSON.stringify(r)); } catch { /* the table or a column is gone: every row is missing */ }

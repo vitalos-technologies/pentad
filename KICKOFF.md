@@ -16,7 +16,7 @@ The build never blocks on a missing item below: it works against fakes and opens
 | 7 | Make the **one-day token** (below) | `CLOUDFLARE_PROVISION_TOKEN` |
 | 8 | GitHub, Actions, **provision**, Run workflow, tick the box (you agreed to ADR-014), Run. It looks first, and if something is missing it lists it all and creates nothing. To look only, leave the box unticked: it lists the six permissions and what is missing, creates nothing and ends red. If it warns that the health check's pass is waiting, give the one-day token **Access: Service Tokens**, Edit, and run it again before step 9. Wait for the green tick and read any warning under it; it can be run again safely | creates the databases, buckets, sign-in and both Workers' secrets |
 | 9 | Make the **deploy token** (below). It can only be made now, because it names things step 8 created. Then GitHub, Actions, **check-deploy-token**, tick the box, Run workflow: within a minute it says whether a permission is missing. It deploys nothing | `CLOUDFLARE_API_TOKEN` |
-| 10 | Tell the build that 1 to 9 are done and that it may go live, on paper money and behind your sign-in | it sets `.github/deploy-expected` to `on`, and the next merge deploys |
+| 10 | Tell the build that 1 to 9 are done and that it may go live, on paper money and behind your sign-in | it sets `.github/deploy-expected` to `preview`, looks at what that deploy made, and only then to `on`, which goes on to production |
 | 11 | After the first deploy to production: open the app's address on your phone, sign in with the code sent to your email, then Share, Add to Home Screen | your phone |
 
 Never paste a key into a chat or an issue: issues here are public. Put each one in GitHub, then reply "done" on the
@@ -37,7 +37,7 @@ differently, and may say Write where this says Edit.)
 | --- | --- | --- |
 | Workers | Admin | making the two Workers and setting their secrets (on some screens: Workers Scripts, Edit) |
 | D1 | Edit | making the databases |
-| Workers R2 Storage | Edit | making the buckets |
+| Workers R2 Storage | Edit | making the buckets, and the lock on the journal's files |
 | Access: Apps and Policies | Edit | the sign-in in front of every address |
 | Access: Service Tokens | Edit | the pass for the health check (ADR-014) |
 | Access: Organizations, Identity Providers, and Groups | Read | finding your sign-in address and the one-time code method |

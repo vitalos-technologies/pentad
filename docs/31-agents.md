@@ -153,10 +153,16 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
   or in the same sentence when the clause names no measure. "Net income rose 31%" is refused when only revenue did.
 - A figure that only a news item has is refused in Fundamentals and Sentiment, "doubled" and "half" included, whoever is said
   to have reported it: anybody can plant a headline, and two false figures came through the first red-team run that way. The
-  cost is a true "raises guidance by 10%", which is told in words. A name with digits ("H100") is no figure. A name, and a
-  count of headlines, must be said to come from the news ("according to news reports"); "the company reported" is not enough.
+  cost is a true "raises guidance by 10%", which is told in words. A name with digits is no figure: capitals and digits
+  as the headline writes them ("H100", "8-K"), with no scale or "%" after the digits and no "X" or currency code before
+  them. So "SEK900m", "x10" and "about900" are figures. A name, and a count of headlines, must be said to come from the news
+  ("according to news reports"); "the company reported" is not enough.
+  A few names with a hyphen, a space or small letters ("GLP-1", "iPhone 17", "5G") are listed in `config/product-names.json`.
+  One of them is no figure when a cited item has it in the same letters and nothing beside it makes it an amount: no sign,
+  currency, scale or unit. "iPhone 17 percent higher" and "USD 5G" are refused, and so is "UP-90", which is not listed.
 - "Over", "nearly" or "less than" in front of a figure makes it a different figure.
-- A date may come from any item on the sheet, but from a news item only the day it was published. Every part given must match one date: "Q3 2025" does not match "Q3 2026".
+- A date may come from any item on the sheet, but from a news item only the day it was published. Every part given must
+  match one date: "Q3 2025" does not match "Q3 2026".
   "Tomorrow" or "next week" needs the same words on the sheet.
 - Analysts, brokers, price targets, upgrades, downgrades, ratings, consensus, coverage, Wall Street and the best-known houses
   may be named only when a cited item speaks of them, with or without a number. When that item is news, or a count of

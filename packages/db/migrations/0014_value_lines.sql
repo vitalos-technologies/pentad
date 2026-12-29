@@ -11,10 +11,10 @@ CREATE TRIGGER value_lines_no_replace BEFORE INSERT ON value_lines WHEN EXISTS (
 CREATE TRIGGER value_lines_rowid AFTER INSERT ON value_lines WHEN NEW.rowid < 1 BEGIN SELECT RAISE(ABORT, 'journal is immutable: value_lines'); END;
 
 -- `source` names what explains it: the split, the provider's event, the fill or the broker's activity. `qty` is shares, `cents` cash,
--- counted beside the account's own figure from `session_date` on.
+-- counted beside the account's own figure from `session_date` on. For a payment, `cents` is what that day's return leaves out.
 CREATE TABLE value_corrections (
   id TEXT PRIMARY KEY NOT NULL, run_id TEXT NOT NULL, account_id TEXT NOT NULL, symbol TEXT NOT NULL, session_date TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('split','split_followed','sold','dividend','dividend_paid','not_explained','not_comparable')),
+  kind TEXT NOT NULL CHECK (kind IN ('split','split_followed','sold','dividend','dividend_paid','paid_in','paid_out','not_explained','not_comparable')),
   ex_date TEXT, source TEXT NOT NULL, qty TEXT NOT NULL, cents INTEGER NOT NULL, created_at TEXT NOT NULL
 );
 CREATE TRIGGER value_corrections_no_update BEFORE UPDATE ON value_corrections BEGIN SELECT RAISE(ABORT, 'journal is immutable: value_corrections'); END;

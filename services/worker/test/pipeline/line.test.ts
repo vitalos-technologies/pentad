@@ -28,7 +28,7 @@ test('before the first close there is no line; before a trial there is no buy an
   expect([await lineStep(env, on('2027-01-04')), await latestLine(db, account)]).toEqual([{ items: 0, dropped: 0, costMicroUsd: 0, note: 'no close has been recorded yet' }, null]);
   await close('2027-01-04', 1000); await close('2027-01-05', 1000);
   await lineStep(env, on('2027-01-05'));
-  expect(await latestLine(db, account)).toEqual({ startedOn: '2027-01-04', marks: [], points: ['2027-01-04', '2027-01-05'].map(date => ({ date, value_cents: 100_000, raw_cents: 100_000, benchmark_cents: null })) });
+  expect(await latestLine(db, account)).toEqual({ startedOn: '2027-01-04', marks: [], left_out: [], points: ['2027-01-04', '2027-01-05'].map(date => ({ date, value_cents: 100_000, raw_cents: 100_000, benchmark_cents: null })) });
 });
 
 test('a split changes neither line, listed late or not, and each correction is a row of its own', async () => {
@@ -72,14 +72,16 @@ test('a paid dividend with a day and no time is found by its day', async () => {
   expect((await values()).map(v => v[0])).toEqual([200_000, 200_000, 200_000]);
 });
 
-test('buy and hold: equal parts at the first close, the last price where one is missing, and no line until every name has a first price', async () => {
+test('buy and hold: equal parts at the first close, the last price where one is missing, and a name that never had a first price is left out and named', async () => {
   const s = `${account}A`, c = `${account}/USD`;
-  await trial('2027-01-04', s, c);
+  await trial('2027-01-04', s, c, `${account}X`);
   await close('2027-01-04', 2000); await bar(s, '2027-01-04', '100');
-  expect((await lineStep(env, on('2027-01-04'))).note).toBe(`no buy and hold yet, no first price: ${c}`);
-  expect(await values()).toEqual([[200_000, null]]);
+  expect((await lineStep(env, on('2027-01-04'))).note).toBeNull(); // a coin's price comes with the evening after
+  expect(await values()).toEqual([[200_000, 200_000]]);
   await bar(c, '2027-01-04', '10', '2027-01-05T00:10:00.000Z'); await bar(s, '2027-01-05', '110');
-  await close('2027-01-05', 2000); await lineStep(env, on('2027-01-05'));
+  await close('2027-01-05', 2000);
+  expect((await lineStep(env, on('2027-01-05'))).note).toBe(`buy and hold goes without, no first price: ${account}X`);
+  expect((await latestLine(db, account))!.left_out).toEqual([`${account}X`]);
   expect(await values()).toEqual([[200_000, 200_000], [200_000, 210_000]]); // the coin's own day is not over yet
   await close('2027-01-06', 2000); await lineStep(env, on('2027-01-06')); // no price tonight
   expect((await values()).at(-1)).toEqual([200_000, 210_000]);
@@ -105,4 +107,58 @@ test('a trial segment is written once, with members named once', async () => {
   expect(await db.prepare('SELECT benchmark_basket_json AS b FROM trial_segments WHERE account_id = ?').bind(account).first('b')).toBe('{"members":["A","B"]}');
   await expect(trial('2027-01-05')).rejects.toThrow('members named once');
   await expect(trial('2027-01-05', 'A', 'A')).rejects.toThrow('members named once');
+});
+
+/** As broker/reconcile.ts writes what the broker lists and Pentad did not do: quantities and prices in whole numbers of 1e-9. */
+const outside = (id: string, kind: string, symbol: string | null, cents: number | null, detail: { change?: string; price?: string; day?: string }, at: string | null = null): Promise<unknown> => insert('external_events', {
+  id: `${account}:${id}`, account_id: account, kind, symbol, amount_cents: cents, broker_time: at, created_at: '2027-01-08T14:31:00.000Z', detail_json: JSON.stringify({ activity: kind, side: null, price: null, change: null, ...detail }),
+});
+
+test('money paid in is no gain, and is marked on its day; the account\'s own figure stays beside it', async () => {
+  await close('2027-01-04', 1000); await close('2027-01-05', 11_000); await close('2027-01-06', 12_100);
+  await outside('in', 'transfer', null, 1_000_000, { day: '2027-01-05' });
+  await lineStep(env, on('2027-01-06'));
+  const line = (await latestLine(db, account))!;
+  expect(line.points.map(p => [p.value_cents, p.raw_cents])).toEqual([[100_000, 100_000], [100_000, 1_100_000], [110_000, 1_210_000]]);
+  expect(line.marks).toEqual([{ date: '2027-01-05', symbol: 'USD', kind: 'paid_in' }]);
+  expect(await corrections()).toEqual([{ day: '2027-01-05', kind: 'paid_in', qty: '0', cents: -1_000_000 }]);
+});
+
+test('something else that brought money is not explained and no gain; what cost money stays a loss', async () => {
+  await close('2027-01-04', 1000); await close('2027-01-05', 1050); await close('2027-01-06', 1040);
+  await outside('plus', 'other', null, 5_000, { day: '2027-01-05' }); await outside('minus', 'other', null, -1_000, {}, '2027-01-06T15:00:00Z');
+  await outside('empty', 'other', null, null, {}, '2027-01-06T15:00:00Z');
+  const { note } = await lineStep(env, on('2027-01-06'));
+  expect([note, (await values()).map(v => v[0])]).toEqual(['not explained: USD', [100_000, 100_000, 99_048]]);
+});
+
+test('a trade made in the broker\'s own app is a trade, and a coin\'s fee needs no mark', async () => {
+  const s = `${account}A`, c = `${account}/USD`;
+  await close('2027-01-04', 1000); await close('2027-01-05', 500, s, 5, 100); await close('2027-01-06', 300, s, 3, 100);
+  await outside('buy', 'trade', s, -50_000, { change: '5000000000', price: '100000000000' }, '2027-01-05T15:00:00Z');
+  await outside('sell', 'trade', s, 20_000, { change: '-2000000000', price: '100000000000' }, '2027-01-06T15:00:00Z');
+  expect((await lineStep(env, on('2027-01-06'))).note).toBeNull();
+  account += 'C';
+  await close('2027-01-04', 1000); await close('2027-01-05', 0, c, 9.975, 100);
+  await outside('coin', 'trade', c, -100_000, { change: '10000000000', price: '100000000000' }, '2027-01-05T15:00:00Z');
+  await outside('fee', 'fee', c, null, { change: '-25000000', day: '2027-01-05' });
+  expect((await lineStep(env, on('2027-01-05'))).note).toBeNull();
+});
+
+test('two closes for one session: the first one read after it counts, and one read on another day counts for nothing', async () => {
+  const again = (id: string, day: string, cash: number, readAt: string): Promise<unknown> => insert('equity_snapshots', { id: `${account}:${id}`, account_id: account, taken_at: `${day}T21:00:00Z`, session_date: day, reason: 'close', value_cents: cash * 100, cash_cents: cash * 100, invested_cents: 0, positions_json: '[]', created_at: readAt });
+  await close('2027-01-04', 1000);
+  await again('late', '2027-01-04', 1300, '2027-01-04T21:50:00Z'); // for 21:00, and read at 21:50
+  await again('morning', '2027-01-05', 1500, '2027-01-06T09:00:00Z'); // the rounds came back the next morning
+  await close('2027-01-06', 1100);
+  await lineStep(env, on('2027-01-06'));
+  expect((await latestLine(db, account))!.points.map(p => [p.date, p.value_cents])).toEqual([['2027-01-04', 100_000], ['2027-01-06', 110_000]]);
+});
+
+test('a stored close with a holding that has no price stops no line', async () => {
+  const s = `${account}A`;
+  await close('2027-01-04', 1000, s, 10, 100);
+  await insert('equity_snapshots', { id: `${account}:x`, account_id: account, taken_at: '2027-01-05T21:01:00Z', session_date: '2027-01-05', reason: 'close', value_cents: 200_000, cash_cents: 100_000, invested_cents: 100_000, positions_json: JSON.stringify([{ symbol: s, qty: '10', price: null, value_cents: 100_000 }]), created_at: '2027-01-05T21:01:00Z' });
+  await lineStep(env, on('2027-01-05'));
+  expect((await values()).map(v => v[0])).toEqual([200_000, 200_000]);
 });

@@ -1,5 +1,6 @@
 // AGT-025: every rule the validators hold an answer to, one line a case.
 import { expect, test } from 'vitest';
+import names from '../../../../config/product-names.json';
 import { parseBannedWords, validateFundamentals, validateSentiment, type RejectReason } from '../../src/agents/validate.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
 import { nova, novaNews, rules } from './sheets.ts';
@@ -280,9 +281,33 @@ test('no figure or date of a headline reaches the text, however it is written; a
     const got = validateSentiment(JSON.stringify({ labels: [{ id: 'N1', label: 'bullish' }], bull_case: `${said}, according to news reports.`, bear_case: 'Costs are a worry.', cited: ['N1'] }), sheet, rules);
     return got.ok ? 'ok' : got.reason;
   };
-  for (const said of ['Revenue rose 900%', 'Revenue reached EUR900m', 'Revenue reached US$900 million', 'Revenue rose nine hundred percent', 'Revenue tripled', 'Revenue rose tenfold', 'Revenue reached billions']) expect([said, on(said)]).toEqual([said, 'figure not on the sheet']);
+  for (const said of ['Revenue rose 900%', 'Revenue reached EUR900m', 'Revenue reached US$900 million', 'Revenue rose nine hundred percent', 'Revenue tripled', 'Revenue rose tenfold', 'Revenue reached billions', 'Revenue quintupled',
+    ...['SEK900m', 'NOK900M', 'TWD900bn', 'BRL900', 'AU900m', 'US900', 'about900m', 'c900m', 'plus900', 'x10', 'X900', 'USDT900', 'h100', 'EUR90B', 'H900%'].map(f => `Revenue reached ${f}`)]) expect([said, on(said)]).toEqual([said, 'figure not on the sheet']);
   for (const said of ['Orders came on 3 January 2027', 'Results come tomorrow', 'A deal closes in the second quarter', 'A launch is set for May 2027']) expect([said, on(said)]).toEqual([said, 'date not on the sheet']);
-  for (const said of ['Shares fell on Monday', 'The H100 is sold out', 'Revenue rose sharply']) expect([said, on(said)]).toEqual([said, 'ok']);
+  for (const said of ['Shares fell on Monday', 'The B2B arm files an 8-K', 'The H100 is sold out', 'Revenue rose sharply']) expect([said, on(said)]).toEqual([said, 'ok']);
+});
+
+test('a listed product name is no figure when the cited news has it in the same letters', () => {
+  const on = (headline: string, bull_case: string): string => {
+    const sheet: FactSheet = { ...novaNews, items: [{ id: 'N1', kind: 'news', headline, summary: '', published: '2026-12-28T19:05:00Z', source: 'Benzinga via Alpaca' }] };
+    const got = validateSentiment(JSON.stringify({ labels: [{ id: 'N1', label: 'bullish' }], bull_case, bear_case: 'Costs are a worry.', cited: ['N1'] }), sheet, rules);
+    return got.ok ? 'ok' : got.reason;
+  };
+  for (const name of names) {
+    expect([name, on(`Novaline gains as ${name} demand grows`, `News reports say ${name} demand is growing.`)]).toEqual([name, 'ok']);
+    // Refused as a figure, or for its capitals as somebody's ticker.
+    expect(['figure not on the sheet', 'another ticker'], name).toContain(on('Novaline gains as demand grows', `News reports say ${name} demand is growing.`));
+  }
+  const all = 'GLP-1 and 5G and iPhone 17 and Phase 3 demand grows';
+  for (const said of ['GLP-2 demand grows', 'glp-1 demand grows', 'Sales rose 1', 'Sales rose 5', 'Sales reached $5G', 'Sales rose 5G%', 'Sales reached iPhone 17 million', 'Sales rose to Phase 3.5', 'Sales rose 17%']) expect(['figure not on the sheet', 'another ticker'], said).toContain(on(all, `News reports say: ${said}.`));
+  const beside = [
+    ...['percent higher', 'pct', 'per cent', 'per share', 'bn', 'm', 'k', 'cents', 'euros', 'fold', '-fold', ' %', '\u00a0%', '\u2030', '\u20ac', '$', 'USD', 'million', '\u2212 5'].map(after => `Sales are iPhone 17 ${after}`),
+    'Sales are F-150 basis points', 'Sales are S&P 500 points higher', 'Sales are S&P 500 dollars a share', 'Sales are Phase 2 times higher', 'Sales are USD 5G', 'Sales are x 5G', 'Sales are \u22125G', 'Sales are \u2212 5G', 'Sales are \u20ac 5G',
+  ];
+  const everything = `${names.join(' and ')} in one story`;
+  for (const said of beside) expect([said, on(everything, `News reports say: ${said}.`)], said).not.toEqual([said, 'ok']);
+  for (const said of ['iPhone 17 sales grow', 'S&P 500 companies gain', 'A Phase 3 trial goes well', 'Demand grows, 5G above all', 'It joins the S&P 500']) expect([said, on(everything, `News reports say: ${said}.`)]).toEqual([said, 'ok']);
+  expect(on('Sales UP-90 on the year', 'News reports say sales UP-90.')).toBe('figure not on the sheet');
 });
 
 test('a claim about ratings or a house stands when a cited item makes it, and says where it is from', () => {

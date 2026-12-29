@@ -220,7 +220,7 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
     const propose = (m: ReplayMember, risk: Pick<RiskInput, 'side' | 'heldQty' | 'qty' | 'limitPrice' | 'referencePrice' | 'stopPrice' | 'priceSteps'>, pre: Pick<PrecheckInput, 'qty' | 'heldQty' | 'maxCostCents' | 'sellValueCents' | 'availableCashCents'>, order: Order): void => {
       const checked = precheck({
         stage: 'propose', side: risk.side, assetClass: m.assetClass, inUniverse: true, tradable: true, fractionable: true, priceFresh: day.evening.get(m.symbol)!.fresh,
-        limitPrice: risk.limitPrice, lastTradePrice: null, priceSteps: m.priceSteps, qtyStep: m.qtyStep, minOrderValueCents, hasOpenOrder: orders.has(m.symbol),
+        limitPrice: risk.limitPrice, lastTradePrice: null, priceSteps: m.priceSteps, qtyStep: m.qtyStep, minOrderValueCents, paidPrice: null, hasOpenOrder: orders.has(m.symbol),
         accountMode: 'paper', tradingMode: 'paper', ...pre,
       }, rules.limitSanityBps);
       const gate = reviewRisk({ ...common, ...risk, proposalId: `${date}:${m.symbol}`, approvedBuyIdsToday: proposed }, limits);

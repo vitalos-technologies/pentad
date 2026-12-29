@@ -9,7 +9,7 @@ import { Chevron, Heading, LinkRow, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
-import { account, nameLink, ORDER_STATES, TYPES, what } from '../words.ts';
+import { account, nameLink, orderState, TYPES, what } from '../words.ts';
 
 type Step = Data['timeline'][number];
 const MARKS: Record<Step['state'], readonly [IconName, string]> = { done: ['circle-check', 'c-mint'], waiting: ['clock', 'c-amber'], todo: ['circle', 'muted'] };
@@ -19,10 +19,10 @@ const STEPS: Record<Step['step'], string> = {
 };
 const ENDED = new Set<Step['step']>(['cancelled', 'expired', 'rejected']);
 
-const Row = ({ s, reason }: { s: Step; reason: string | null }) => {
+const Row = ({ s, reason, part }: { s: Step; reason: string | null; part: boolean }) => {
   const [icon, colour] = s.step === 'rejected' ? (['circle-x', 'c-coral'] as const) : ENDED.has(s.step) ? (['circle-x', 'muted'] as const) : MARKS[s.state];
   const note = s.step === 'rejected' ? reason : s.opens_at && `Next US session · ${ukClock(s.opens_at)} UK`;
-  const body = <><span className={colour}><Icon name={icon} size={24} /></span><div className="row-main"><div className={`tl-title ${s.state === 'todo' ? 'dim' : ''}`}>{STEPS[s.step]}</div>{note && <div className="sub">{note}</div>}</div>{s.at && <span className="tl-time">{ukClock(s.at)}</span>}</>;
+  const body = <><span className={colour}><Icon name={icon} size={24} /></span><div className="row-main"><div className={`tl-title ${s.state === 'todo' ? 'dim' : ''}`}>{part && s.step === 'expired' ? 'The rest was not filled today' : part && ENDED.has(s.step) ? `${STEPS[s.step]}: the rest` : STEPS[s.step]}</div>{note && <div className="sub">{note}</div>}</div>{s.at && <span className="tl-time">{ukClock(s.at)}</span>}</>;
   const look = `tl-row ${note ? 'has-note' : ''}`;
   return <li>{s.step === 'checks_passed' ? <Link className={look} to="/agents">{body}</Link> : <div className={look}>{body}</div>}</li>;
 };
@@ -34,19 +34,20 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const amount = useAmount();
   const close = useCallback(() => ask(false), []);
   const { order: o, mode } = data;
-  const [label, look] = ORDER_STATES[o.status];
+  const [label, look] = orderState(o);
   const paper = mode === 'paper' ? 'paper ' : '';
   return (
     <>
       <Link className="card ordercard status" to={nameLink(o)}>
         <div className="prop-top"><Logo symbol={o.symbol} mark={o.logo} size={36} /><div className="row-main"><div className="prop-title sm">{what(o)}</div><div className="sub">{`${TYPES[o.order_type]} order · ${account(mode)}`}</div></div><span className={`state ${look}`}>{o.status === 'queued' && <Icon name="clock" size={22} />}<span className={`call ${look}`}>{label}</span></span></div>
-        <div className="prop-grid nob"><div><span className="lbl">{`Filled ${o.unit}`}</span><b>{`${data.filled_qty} of ${o.qty}`}</b></div><div><span className="lbl">{data.stop_price === null ? 'Limit price' : 'Stop price'}</span><b>{data.stop_price !== null ? price(data.stop_price) : data.limit_price === null ? 'Market' : price(data.limit_price)}</b></div></div>
-        <div className="progress" aria-hidden="true"><i style={{ width: `${(Number(data.filled_qty) / Number(o.qty)) * 100}%` }} /></div>
+        <div className="prop-grid nob"><div><span className="lbl">{`Filled ${o.unit}`}</span><b>{`${o.filled_qty} of ${o.qty}`}</b></div><div><span className="lbl">{data.stop_price === null ? 'Limit price' : 'Stop price'}</span><b>{data.stop_price !== null ? price(data.stop_price) : data.limit_price === null ? 'Market' : price(data.limit_price)}</b></div></div>
+        <div className="progress" aria-hidden="true"><i style={{ width: `${(Number(o.filled_qty) / Number(o.qty)) * 100}%` }} /></div>
         <div className="reserved"><span>Cash reserved</span><b>{data.cash_reserved_cents === null ? '—' : amount(data.cash_reserved_cents)}</b></div>
       </Link>
       <Heading right={<span className="muted">UK time</span>}>Order timeline</Heading>
-      <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} reason={data.reason} />)}</ol>
+      <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} reason={data.reason} part={o.filled_qty !== '0'} />)}</ol>
       {data.can_cancel && data.limit_price !== null && <p className="plain">{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}.`}</p>}
+      {o.status === 'cancelling' && <p className="plain" role="status">You cancelled this order. Pentad keeps asking Alpaca until it says so. Until then it can still fill.</p>}
       {data.stop_resting && <p className="note passline"><Icon name="shield-check" size={22} /><b>{`Stop-loss resting at ${price(data.stop_resting)}`}</b></p>}
       {said && <p className={`plain ${said.outcome === 'cancelled' ? '' : 'c-amber'}`} role="alert">{said.message}</p>}
       {data.unsent_proposal && <><p className="strongline">Alpaca did not get this order.</p><Link className="btn outline block left" to={`/proposals/${data.unsent_proposal}/review`}>Send it again<Chevron /></Link></>}

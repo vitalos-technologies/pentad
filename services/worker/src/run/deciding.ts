@@ -9,11 +9,25 @@ import { whyNoBuys, type Env } from '../env.ts';
 import { candidatesStep } from '../pipeline/candidates.ts';
 import { lineStep } from '../pipeline/line.ts';
 import { publishStep } from '../pipeline/publish.ts';
+import type { Run } from '../pipeline/run.ts';
 import type { Held, ThinkingStep } from './daily.ts';
 
 /** What is held, for the research. A kind of holding Pentad does not know has no research and counts by its value in the limits. */
 export const heldAt = async (desk: Desk): Promise<Held[]> =>
   (await desk.broker.positions()).flatMap(({ symbol, assetClass, qty }) => (qty === 0n || assetClass === 'other' ? [] : [{ symbol, assetClass }]));
+
+/** The Workflow tries a step four times, 20, 40 and 80 seconds apart (run/workflow.ts). */
+const TRIES = 4;
+/**
+ * Writes down one more try of publish that could not read the account, and says whether another will come. It is kept in the
+ * journal, because a try knows nothing of the one before, and so that the Owner can see what the evening waited for.
+ */
+async function waited(db: D1Database, run: Run): Promise<boolean> {
+  const row = 'publish_waits', at = new Date().toISOString();
+  const { meta } = await db.prepare(`INSERT INTO job_runs (id, run_id, step, started_at, finished_at, ok, items, dropped, cost_micro_usd, note, created_at)
+    SELECT ?1 || ':${row}:' || COUNT(*), ?1, '${row}', ?2, ?2, 0, 0, 0, 0, 'the account could not be read whole', ?2 FROM job_runs WHERE run_id = ?1 AND step = '${row}' HAVING COUNT(*) < ?3`).bind(run.runId, at, TRIES - 1).run();
+  return meta.changes === 1;
+}
 
 /** `deps` is asked for inside the step, because without a key on live data it is an error. */
 export function decidingSteps(env: Env, desk: Desk | null, deps: () => ResearchDeps): ThinkingStep[] {
@@ -28,7 +42,7 @@ export function decidingSteps(env: Env, desk: Desk | null, deps: () => ResearchD
       work: async run => {
         // Read from where the manager's step stored it, so a restart finds the same. No usable answer and not asked are the
         // same here: every holding holds and nothing is bought.
-        return publishStep(desk, run, { answer: await storedAnswer(env, run) ?? null, whyNoBuys: () => whyNoBuys(env) });
+        return publishStep(desk, run, { answer: await storedAnswer(env, run) ?? null, whyNoBuys: () => whyNoBuys(env), mayTryLater: () => waited(env.DB, run) });
       },
     },
     {

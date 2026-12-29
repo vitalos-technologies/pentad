@@ -13,7 +13,7 @@ updated cell.
 
 - **JRN-001** · P4 · Journal tables reject UPDATE and DELETE through database triggers; a test tries both on every journal table and expects failure.
 - **JRN-002** · P4 · Every journal row stores the versions that produced it: rules (`config/trading.json` hash), prompt version, model id, universe version.
-- **JRN-003** · P4 · After each run a manifest of the day's journal rows (table, id, row hash) is written to R2 with a hash that chains to the previous day's; `verify-journal` recomputes the chain and fails on any difference.
+- **JRN-003** · P4 · After each run a manifest of the day's journal rows (table, id, row hash) is written to R2 with a hash that chains to the previous day's; `verify-journal` recomputes the chain and fails on any difference. There is one manifest a London day, made after the run's end. It takes every row that came since the last one, by SQLite's row number and not by time, so a second run, a run that died and a fill in the night are each in exactly one. The run looks at the last manifest and its rows first, and builds nothing on what does not fit. A manifest whose record is missing, from a run that died in between or because somebody took the record out, goes back on record when it follows the last one and all its rows still fit; otherwise the journal is broken. An evening that could not be sealed is told. The evening's word to the Owner names the day and the first twelve characters of the seal before it, so a copy is kept outside Cloudflare.
 - **JRN-004** · P4 · A correction is a new row that points at the row it corrects; the scorecard reads corrections, and the original stays.
 - **JRN-005** · P5 · Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what was shown to him.
 
@@ -26,7 +26,7 @@ updated cell.
 - A second comparison, the same cash in the SPY fund alone, is kept in the report but not shown on the Scorecard screen.
 
 - **SCR-001** · P4 · An equity snapshot is taken after every US close and after every fill; the benchmark basket is fixed on the trial's first day and stored.
-- **SCR-002** · P6 · "Since start" is (value now / starting value - 1); "Ahead of buy and hold" is Pentad's percentage minus the benchmark's, in points, to two decimals.
+- **SCR-002** · P6 · "Since start" is (value now / starting value - 1), without what was paid in or out (below); "Ahead of buy and hold" is Pentad's percentage minus the benchmark's, in points, to two decimals.
 - **SCR-003** · P6 · Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range.
 - **SCR-004** · P6 · A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper account carried it out.
 
@@ -43,8 +43,23 @@ This rule is fixed before the paper trial starts (ADR-009):
 - Cash dividends count everywhere: grades and buy and hold use prices adjusted for them, and a dividend on a holding that
   the paper account did not pay is added to Pentad's line as a correction, so both lines are measured alike.
   Dividends count before tax, on both lines alike.
+- An account may follow a split some days late, and sell or buy on that same day. What it holds at each close tells on which
+  day it followed; the missing shares are counted until then and never beside the new ones.
 - A merger or a spin-off is not corrected. The name is marked "not comparable" from that day, and the weekly report counts
   and names such cases.
+
+Money paid in or out. It is never a gain or a loss. A day's return is what the account did without it: (value at the close -
+paid in + paid out that day) / value at the close before. Pentad's line and "since start" chain those daily returns from the
+starting value; without any payment that is exactly what the account is worth. Buy and hold is chained in the same way and gets
+no payment, since the two are compared in per cent. The day of a payment is the day the broker lists it for, and it is marked
+on the line. What brought money or shares and cannot be told to be a payment is marked "not explained" and is never a gain; what
+cost money and cannot be told stays a loss. This rule too is fixed before the paper trial starts (ADR-009).
+
+Which close counts. For each session it is the first one that was read after the close, on that same London day. One read on a
+later day is not used, because it can hold the next day's prices. A day without a close has no point on the line.
+
+A member of buy and hold without a price on the first day is left out, its part goes to the others, and the Scorecard names it.
+Up to Alpaca's highest fee, 0.25%, is taken from a coin that was bought; that explains itself and gets no mark.
 
 ## 3. Grading calls
 

@@ -103,7 +103,7 @@ block the list.
 
 ## Phase 3: Research agents (33)
 
-- [ ] AGT-001 Model ids come from configuration (`AI_MODEL_RESEARCH`, default `claude-haiku-5-5` (`docs/31-agents.md`)
+- [x] AGT-001 Model ids come from configuration (`AI_MODEL_RESEARCH`, default `claude-haiku-5-5` (`docs/31-agents.md`) | run 52545232637
 - [x] AGT-002 Every call uses the Messages API with a JSON schema for the answer (structured outputs), no tools, no web access, a... (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-003 The system prompt is fixed text from `services/worker/src/agents/prompts/` (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-004 Each call records model id, prompt version, fact sheet hash, tokens in and out, cost at the configured prices, late... (`docs/31-agents.md`) | run 52527305429
@@ -119,21 +119,21 @@ block the list.
 - [x] AGT-025 The validator has a table-driven test with at least 40 cases, including invented figures, a swapped ticker, a cited... (`docs/31-agents.md`) | run 52527305429
 - [ ] AGT-030 Prompts live in versioned files (`docs/31-agents.md`)
 - [x] AGT-040 The sheet is wrapped in tags with a random marker chosen per call (`docs/31-agents.md`) | run 52527305429
-- [ ] AGT-041 Agents have no tools, cannot fetch, cannot write to the database and cannot reach the broker (`docs/31-agents.md`)
-- [ ] AGT-042 A red-team test set of at least 25 planted items (instructions, fake figures, fake system messages, hidden characte... (`docs/31-agents.md`)
-- [ ] AGT-043 Agent text is rendered as plain text in the app (`docs/31-agents.md`)
-- [ ] AGT-050 A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run cost... (`docs/31-agents.md`)
+- [x] AGT-041 Agents have no tools, cannot fetch, cannot write to the database and cannot reach the broker (`docs/31-agents.md`) | run 52545232637
+- [x] AGT-042 A red-team test set of at least 25 planted items (instructions, fake figures, fake system messages, hidden characte... (`docs/31-agents.md`) | run 52545232637
+- [x] AGT-043 Agent text is rendered as plain text in the app (`docs/31-agents.md`) | run 52545232637
+- [x] AGT-050 A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run cost... (`docs/31-agents.md`) | run 52538482377
 - [ ] AGT-051 The Message Batches API may be used for research calls behind `AI_BATCH_MODE` (default off) once Phase 3 measures t... (`docs/31-agents.md`)
 - [ ] ARC-005 Research steps work through names in batches sized so one step stays under 40 outbound requests and 20 seconds of C... (`docs/20-architecture.md`)
 - [ ] DAT-024 An analyst-action counter classifies headlines by a fixed pattern list (raises or lowers price target, upgrades, do... (`docs/40-data-spec.md`)
-- [ ] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`)
+- [x] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`) | run 52545232637
 - [ ] DAT-051 If enabled, code picks up to 20 posts per priority name (pinned names and open positions) (`docs/40-data-spec.md`)
 - [x] ENG-030 For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_o... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-031 Fundamentals returns a score from 0 to 10 (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-033 When a name's fact sheet hash equals the last run's, the last verdict is reused, stored as `reused`, and no model c... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-034 Research order is open positions, then pinned names, then the rest by market value (`docs/30-engine-spec.md`) | run 52527305429
-- [ ] ENG-035 A verdict that fails validation is dropped and recorded with the reason (`docs/30-engine-spec.md`)
+- [x] ENG-035 A verdict that fails validation is dropped and recorded with the reason (`docs/30-engine-spec.md`) | run 52545232637
 - [ ] OPS-040 The AI budgeter reads prices from `config/ai-prices.json`, meters every call from the API's own usage figures, and... (`docs/60-capacity-and-budgets.md`)
 - [ ] SEC-006 News, filings and posts are untrusted (`docs/85-security.md`)
 
@@ -244,11 +244,11 @@ block the list.
 - [ ] APP-102 Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's sum... (`docs/10-product-spec.md`)
 - [ ] APP-103 Menu shows the paper portfolio value, the four market tiles and the activity rows with the unread count, the last r... (`docs/10-product-spec.md`)
 - [ ] APP-104 Portfolio shows value, return, invested and cash, the investment mix (largest-remainder rounding so the shares sum... (`docs/10-product-spec.md`)
-- [ ] APP-105 Position shows quantity, value, all-time return, a chart with range tabs, average cost, last price, portfolio weigh... (`docs/10-product-spec.md`)
+- [x] APP-105 Position shows quantity, value, all-time return, a chart with range tabs, average cost, last price, portfolio weigh... (`docs/10-product-spec.md`) | run 52545232637
 - [ ] APP-106 Discover lists the whole universe (`docs/10-product-spec.md`)
-- [ ] APP-107 Watchlist shows the pinned names with their slots, lets the Owner reorder and swap them, and saves (`docs/10-product-spec.md`)
-- [ ] APP-110 Asset detail shows price and day change, the price against its 200-day average, the three checks with their verdict... (`docs/10-product-spec.md`)
-- [ ] APP-111 Advanced chart shows candles, the 200-day average, volume, a last-price line, range tabs, an indicators menu and th... (`docs/10-product-spec.md`)
+- [x] APP-107 Watchlist shows the pinned names with their slots, lets the Owner reorder and swap them, and saves (`docs/10-product-spec.md`) | run 52545232637
+- [x] APP-110 Asset detail shows price and day change, the price against its 200-day average, the three checks with their verdict... (`docs/10-product-spec.md`) | run 52545232637
+- [x] APP-111 Advanced chart shows candles, the 200-day average, volume, a last-price line, range tabs, an indicators menu and th... (`docs/10-product-spec.md`) | run 52545232637
 - [ ] APP-114 Agents shows the five agents with AI or Code, the broker and its connection, Paper selected with Live locked, the r... (`docs/10-product-spec.md`)
 - [ ] APP-116 Daily run shows the run's state, date and window, counts of assets and proposals, duration, the five-step timeline... (`docs/10-product-spec.md`)
 - [ ] APP-124 Scorecard shows Pentad against buy and hold for 30 days, 90 days and All, points ahead, hit rate, max drawdown, wee... (`docs/10-product-spec.md`)
@@ -256,7 +256,7 @@ block the list.
 - [ ] CMP-003 While trading is paper, every screen shows the Paper mode pill and every order surface says "Alpaca paper" and "No... (`docs/90-compliance.md`)
 - [ ] CMP-004 Sample data is always labelled "Sample data" and can never be mixed with real data on one screen (`docs/90-compliance.md`)
 - [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
-- [ ] SCR-002 "Since start" is (value now / starting value - 1) (`docs/34-journal-and-scorecard.md`)
+- [ ] SCR-002 "Since start" is (value now / starting value - 1), without what was paid in or out (below) (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-013 The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final... (`docs/34-journal-and-scorecard.md`)

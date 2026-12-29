@@ -19,8 +19,9 @@ import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { decidingSteps, heldAt } from './deciding.ts';
+import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
-import { recordJob } from './record.ts';
+import { recordDrops, recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 
@@ -42,18 +43,29 @@ const thinkingSteps = (env: Env, desk: Desk | null): ThinkingStep[] => [
   { name: 'grading', work: run => gradeStep(env, run) },
 ];
 
+const sealIn = ({ DB, RAW }: Env, date: string, now: string): ReturnType<typeof sealJournal> => sealJournal({
+  query: onD1(DB), files: onR2(RAW), put: async (key, text) => { await RAW.put(key, text, { httpMetadata: { contentType: 'application/json' } }); },
+  add: async row => { await DB.prepare(`INSERT INTO journal_manifests (${Object.keys(row).join(', ')}) SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM journal_manifests WHERE london_date = ?)`).bind(...Object.values(row), row.london_date!).run(); },
+}, date, now);
+
 export class DailyRun extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
     const steps: Steps = { do: doIn(step), sleep: (name, ms) => step.sleep(name, ms) };
     const desk = deskFor();
-    return dailyRun({ env: this.env, steps, londonDate: event.payload.londonDate, ...(desk && { positions: () => heldAt(desk) }), thinking: thinkingSteps(this.env, desk), promptVersion: PROMPT_VERSION });
+    return dailyRun({ env: this.env, steps, londonDate: event.payload.londonDate, ...(desk && { positions: () => heldAt(desk) }), thinking: thinkingSteps(this.env, desk), promptVersion: PROMPT_VERSION, seal: (date, now) => sealIn(this.env, date, now) });
   }
 }
 
 export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
     const { londonDate } = event.payload;
-    const inStep = doIn(step), id = `universe-${londonDate}`;
+    const plain = doIn(step), id = `universe-${londonDate}`;
+    const made: ProviderClient[] = [];
+    /** Every call a step gave up on is on record, also when the step then failed (DAT-004). */
+    const inStep = <T>(name: string, work: () => Promise<T>): Promise<T> => plain(name, async () => {
+      const before = made.length;
+      try { return await work(); } finally { await recordDrops(this.env.DB, id, name, made.slice(before).flatMap(c => c.drops), at()); }
+    });
     const at = (): string => new Date().toISOString();
     if (!(await inStep('day', () => Promise.resolve(mayRunFor(londonDate, Date.now()))))) return { outcome: 'refused day' };
     const startedAt = await inStep('start', () => Promise.resolve(at()));
@@ -61,6 +73,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
       recordJob(this.env.DB, { id, runId: id, step: 'universe', startedAt, finishedAt: at(), ok, items, dropped, costMicroUsd: 0, note });
     const sources = (): ReturnType<Parameters<typeof buildUniverse>[0]['sources']> => {
       const client = new ProviderClient(this.env);
+      made.push(client);
       return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), prices: new AlpacaPrices(client), drops: client.drops };
     };
     /** The Owner hears of it in the app: a public issue is not the place (ADR-013). */

@@ -38,7 +38,7 @@ const proposalEvent = (p: Proposal, status: ProposalStatus, note: string | null,
   ['proposal_events', { id: newId(now), proposal_id: p.id, status, note, created_at: now }];
 const review = (desk: Desk, p: Proposal, stage: 'approved' | 'confirmed', c: Checked, now: string): [string, Row] => ['risk_reviews', {
   id: newId(now), proposal_id: p.id, stage, passed: c.risk.passed, checks_json: JSON.stringify(c.risk.checks), limits_json: journalJson(desk.rules.limits),
-  portfolio_json: journalJson({ ...c.inputs, prechecks_result: c.prechecks.checks }), created_at: now,
+  portfolio_json: journalJson({ ...c.inputs, prechecks_result: c.prechecks.checks, reasons: c.reasons }), created_at: now,
 }];
 const failures = (c: Checked): string => [...c.risk.checks.flatMap(x => (x.ok ? [] : [x.key])), ...c.prechecks.checks.flatMap(x => (x.ok ? [] : [x.key])), ...(c.ok || !c.risk.ok || !c.prechecks.ok ? [] : ['no_stop'])].join(', ');
 const terms = (p: Proposal): Shown => ({ qty: p.qty, limitPrice: p.limitPrice, stopPrice: p.stopPrice, maxCostCents: p.maxCostCents });

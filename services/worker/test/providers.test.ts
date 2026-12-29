@@ -45,6 +45,16 @@ test('the fake refuses an address that is not in the list', async () => {
   await expect(fakeProviders()(new Request('https://data.alpaca.markets/v2/orders'))).rejects.toThrow('not an address');
 });
 
+test('only the client in providers/ calls out: nothing else in the Worker knows how, or names an endpoint', () => {
+  const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
+  const outside = Object.entries(files).filter(([name]) => !name.startsWith('../src/providers/'));
+  // The app's own files, the Worker's entry, and the model, which has a client of its own (docs/31).
+  const code = (text: string): string => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/\bASSETS\.fetch\(|\bapp\.fetch\b/g, '');
+  expect(outside.filter(([, text]) => /(?<![\w.])fetch\(|globalThis\.fetch/.test(code(text))).map(([name]) => name)).toEqual([]);
+  expect(outside.filter(([, text]) => new RegExp(`\\.get\\(\\s*['"\`](${[...new Set((Object.keys(ENDPOINTS) as Endpoint[]).map(providerOf))].join('|')})\\.`).test(code(text))).map(([name]) => name)).toEqual([]);
+  expect(outside.length).toBeGreaterThan(50);
+});
+
 test('an address takes its parts from the parameters, and nothing that could change where it goes', () => {
   expect(addressOf('sec.concept', { cik: '0000000001', taxonomy: 'us-gaap', tag: 'Revenues' }).href).toBe('https://data.sec.gov/api/xbrl/companyconcept/CIK0000000001/us-gaap/Revenues.json');
   expect(addressOf('alpaca.news', { symbols: 'BRK.B,BTC/USD' }).searchParams.get('symbols')).toBe('BRK.B,BTC/USD');

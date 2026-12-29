@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ONE, parseDecimal as d } from '../src/decimal.ts';
-import { CENT, SHARE_PRICE_STEPS, costCents, isOnPriceStep, orderTerms, planBuy, roundPrice, sellQty, singleStep, stopPrice, type BuyInput } from '../src/sizing.ts';
+import { CENT, SHARE_PRICE_STEPS, costCents, isLeftover, isOnPriceStep, orderTerms, planBuy, roundPrice, sellQty, singleStep, stopPrice, type BuyInput } from '../src/sizing.ts';
 
 const BASE: BuyInput = {
   portfolioValueCents: 10_000_000n, weightBps: 400n, referencePrice: d('50'), limitBufferBps: 35n, stopLossBps: 800n,
@@ -107,6 +107,21 @@ test('order terms (ENG-061)', () => {
   assert.deepEqual(orderTerms('sell', 'us_equity'), { type: 'market', timeInForce: 'day' });
   assert.deepEqual(orderTerms('buy', 'crypto'), { type: 'limit', timeInForce: 'gtc' });
   assert.deepEqual(orderTerms('sell', 'crypto'), { type: 'market', timeInForce: 'gtc' });
+});
+
+test('a leftover is a coin worth less than the smallest order, and never $10 or more', () => {
+  const at = (held: string, price: string, min: bigint, assetClass: 'crypto' | 'us_equity' = 'crypto'): boolean => isLeftover(d(held), assetClass, d(price), min);
+  assert.equal(at('0.0999', '100', 1_000n), true); // $9.99
+  assert.equal(at('0.099900001', '100', 1_000n), false); // a hair over $9.99 is rounded up to $10
+  assert.equal(at('0.1', '100', 1_000n), false);
+  assert.equal(at('0.000000001', '100', 1n), false); // rounded up to a cent, which is not under a cent
+  assert.equal(at('0.000000001', '100', 1_000n), true);
+  assert.equal(at('0.000000001', '100', 1_001n), false); // a smallest order above $10 is a wrong setting: nothing is a leftover
+  assert.equal(at('0.000000001', '100', 1_000n, 'us_equity'), false);
+  for (const [held, price] of [['0', '100'], ['0.01', '0']] as const) assert.equal(at(held, price, 1_000n), false);
+  assert.equal(isLeftover(-1n, 'crypto', d('100'), 1_000n), false);
+  assert.equal(isLeftover(1n, 'crypto', null, 1_000n), false); // no fresh price: a holding
+  assert.equal(isLeftover(1n, 'crypto', d('100'), null), false);
 });
 
 test('a coin sale never sells more than is held, and leaves less than one step', () => {
