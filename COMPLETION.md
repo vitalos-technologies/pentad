@@ -224,7 +224,7 @@ block the list.
 - [ ] SEC-015 A passkey is added only with a proof from an existing one, except the very first, and after a reset that takes the... (`docs/85-security.md`)
 - [ ] TST-005 Money paths have property tests (`docs/95-testing-strategy.md`)
 
-## Phase 6: The app (35)
+## Phase 6: The app (36)
 
 - [ ] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`)
 - [ ] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`)
@@ -258,6 +258,7 @@ block the list.
 - [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
 - [ ] SCR-002 "Since start" is (value now / starting value - 1) (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`)
+- [ ] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-013 The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final... (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-014 Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can s... (`docs/34-journal-and-scorecard.md`)
 - [ ] TST-006 Each screen has a test per state (loading, empty, error, offline) and a test that its "Sample data" label shows onl... (`docs/95-testing-strategy.md`)
@@ -325,4 +326,4 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 285 requirements.
+Total: 286 requirements.

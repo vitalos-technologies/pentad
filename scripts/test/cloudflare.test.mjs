@@ -1,7 +1,11 @@
 // The Cloudflare scripts, against a fake API: no test calls the real one (TST-001).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { check } from '../cloudflare/check_deploy_token.mjs';
@@ -372,17 +376,40 @@ test('the access gate waits for a new address, and never waits out a leak', asyn
   assert.deepEqual(await wait([new Error(`https://pentad.someone.workers.dev`)]), ['nothing answered', 12, 11]);
 });
 
-test("Wrangler's output is shown without the account, an address or an id", () => {
+test("only known lines of Wrangler's output are shown, and the rest is counted", () => {
   const id = 'ab12'.repeat(8), uuid = '0a1b2c3d-1111-4222-8333-444455556666', person = 'someone' + '@' + 'gmail.com';
-  const shown = mayShow([
-    '\u001b[31mUploaded pentad (0.25 sec)\u001b[0m', 'Deployed pentad triggers (0.03 sec)', '  https://pentad.private-name.workers.dev', '  schedule: 15 20 * * *', '  workflow: pentad-daily-run', '', `Current Version ID: ${uuid}`,
-    `A request to the Cloudflare API (/accounts/${id}/workflows/pentad-daily-run) failed.`, '  no [code: 10000]', `reach pentad.private-name.workers.dev or ${person}`, '    at file.js:1:2', 'Logs were written to "/root/x.log"',
-    '\ud83d\udcce It looks like you are authenticating Wrangler via a custom API token set in an environment variable.', 'Getting User settings...', `Private Name's Account ${id}`,
-  ].join('\n'));
-  for (const what of ['Uploaded pentad (0.25 sec)', '  schedule: 15 20 * * *', '  workflow: pentad-daily-run', '(/accounts/<id>/workflows/pentad-daily-run) failed.', '[code: 10000]', 'not shown here']) assert.ok(shown.includes(what), what);
-  for (const what of [id, uuid, person, 'private-name', 'Private Name', '\u001b', 'at file.js', '/root/']) assert.ok(!shown.includes(what), what);
-  // Whichever line about the account comes first ends it.
-  for (const first of ["\ud83d\udc4b You are logged in with an Account API Token.", '\u2502 Account Name \u2502 Account ID \u2502', '(error handler also failed: APIError', '\ud83c\udfa2 Membership roles in "Private Name":']) assert.ok(!mayShow(`fine\n${first}\nPrivate Name`).includes('Private Name'), first);
+  const known = [
+    ['│ 0006_name_source.sql          │ ✅     │'], ['│ 0006_name_source.sql          │ 🕒️    │'], ['│ 0006_name_source.sql          │'], ['No migrations to apply!'], ['🚣 Executed 1 command in 1.00ms'],
+    ['Uploaded 16 of 16 assets'], ['✨ Success! Uploaded 16 files (0.02 sec)'], ['Total Upload: 1102.30 KiB / gzip: 212.07 KiB'], ['Worker Startup Time: 5 ms'],
+    ['\u001b[31mUploaded pentad (0.25 sec)\u001b[0m', 'Uploaded pentad (0.25 sec)'], ['Deployed pentad-preview triggers (0.03 sec)'], ['  schedule: */5 20 * * 1,6'], ['  workflow: pentad-preview-daily-run'], [`Current Version ID: ${uuid}`, 'Current Version ID: <id>'],
+    [`✘ [ERROR] A request to the Cloudflare API (/accounts/${id}/d1/database/${uuid}/query) failed.`, '✘ [ERROR] A request to the Cloudflare API (/accounts/<id>/d1/database/<id>/query) failed.'],
+    [`    - Workflow "pentad-daily-run": A request to the Cloudflare API (/accounts/${id}/workflows/pentad-daily-run) failed.`, '    - Workflow "pentad-daily-run": A request to the Cloudflare API (/accounts/<id>/workflows/pentad-daily-run) failed.'],
+    ['✘ [ERROR] Migration 0007_x.sql failed with the following errors:'], [`near "${person}": syntax error [code: 7500]`, '  [code: 7500]'],
+  ];
+  for (const [line, want = line] of known) assert.equal(mayShow(line), want);
+  // Every way of naming the account, those Wrangler has today and invented ones.
+  const private_ = [
+    `Signed in as Private Name`, `Account: Private Name (${id})`, `👋 You are logged in with an User API Token, associated with the email ${person}.`, `│ Private Name's Account │ ${id} │`, '🎢 Membership roles in "Private Name":',
+    '  https://pentad.private-name.workers.dev', 'Uploaded private-app (0.1 sec)', 'Uploaded pentad (0.1 sec) for Private Name', '  workflow: private-flow', '  schedule: Private Name', 'Deployed pentad triggers (0.1 sec) https://private-name.workers.dev',
+    '✘ [ERROR] Private Name may not do this', `A request to the Cloudflare API (/accounts/${id}/x) failed. Private Name`, 'No migrations to apply! Private Name', '│ Private Name │ ✅     │', 'Total Upload: Private Name',
+  ];
+  for (const line of private_) assert.equal(mayShow(line), '(1 line not shown)', line);
+  assert.equal(mayShow(['Uploaded pentad (0.25 sec)', ...private_, '', 'Current Version ID: null'].join('\r\n')), `Uploaded pentad (0.25 sec)\nCurrent Version ID: null\n(${private_.length} lines not shown)`);
+  assert.equal(mayShow(''), '');
+});
+
+test('a failure in words the filter does not know is still a failure, and is said', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'wrangler-'));
+  try {
+    const run = (text, status) => {
+      writeFileSync(path.join(dir, 'pnpm'), `#!/bin/sh\nprintf '%s\\n' '${text}'\nexit ${status}\n`, { mode: 0o755 });
+      return spawnSync(process.execPath, [fileURLToPath(new URL('../cloudflare/wrangler.mjs', import.meta.url)), 'deploy'], { encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } });
+    };
+    const lost = run('Private Name may not do this', 3), well = run('Uploaded pentad (0.25 sec)', 0);
+    assert.equal(lost.status, 3);
+    assert.match(lost.stdout, /^\(1 line not shown\)\nWrangler failed, in words this filter does not know/);
+    assert.deepEqual([well.status, well.stdout, well.stderr], [0, 'Uploaded pentad (0.25 sec)\n', '']);
+  } finally { rmSync(dir, { recursive: true }); }
 });
 
 test('every deploy command goes through that filter', () => {

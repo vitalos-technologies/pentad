@@ -7,6 +7,22 @@ import { basketValueCents, equalBasket, maxDrawdownBps, sinceStartBps } from './
 /** Sessions looked ahead, for "what followed". Used only after the run, never by it. */
 const AFTER = 5;
 
+/** The history gate's own floor (`history_coverage_min_pct` in gates/phase-1.yaml). Below it no figure of a report may be used. */
+export const COVERAGE_MIN_PCT = 95;
+
+/** What the replay had prices for. A holding whose prices stop keeps its last one, so the books balance and only this tells. */
+export interface Coverage {
+  /** Every name asked for, those left out included. */
+  names: number;
+  /** Of all names on all sessions, how many had a fresh price and enough history to be judged. Whole percent, rounded down. */
+  judgedPct: number;
+  usable: boolean;
+  /** Names that could not be judged on any session. */
+  neverJudged: string[];
+  /** Sessions on which a name was held without a price for the day. Its value is then the last one known. */
+  heldWithoutPrice: { symbol: string; sessions: number }[];
+}
+
 export interface Followed { /** Cases with enough later sessions to say. */ cases: number; rose: number; averageBps: bigint | null }
 export interface ReplayResult { sinceStartBps: bigint; maxDrawdownBps: bigint; trades: number; stopsHit: number; feesCents: bigint }
 export interface ComparisonRow extends ReplayResult {
@@ -24,6 +40,8 @@ export interface ReplayReport {
   from: string;
   to: string;
   sessions: number;
+  /** To be read before any result. */
+  coverage: Coverage;
   result: ReplayResult;
   benchmark: { sinceStartBps: bigint; maxDrawdownBps: bigint; /** Members with no price on the first day, so not in the basket. */ leftOut: string[] };
   /** One point per session. */
@@ -42,8 +60,9 @@ export interface ReplayReport {
   notes: string[];
 }
 
-/** The first three are the limits to know before reading any figure. */
+/** The first four are the limits to know before reading any figure. */
 export const REPLAY_NOTES: readonly string[] = [
+  'This is a replay of the past by the rules of today. It does not say what is going to happen.',
   'With no Fundamentals or Sentiment, a name in a rising trend is bought and a held name whose trend fails is sold. The live rules need two checks to agree.',
   'The count of refused coin buys compares each limit with the price 24 hours after the one it was set from. A real approval usually comes sooner, so the true count would be lower. The replay itself sends every order.',
   'A name sold by its stop can be bought again the same evening if its trend still passes, because no rule sets a waiting time. One table shows what waiting would have done.',
@@ -55,6 +74,23 @@ export const REPLAY_NOTES: readonly string[] = [
   'Coins are judged on the last completed UTC day. Their live orders use a fresh price, which daily bars cannot give.',
   'Trades are charged the cost model in the evaluation protocol. Buy and hold is not charged.',
 ];
+
+export function replayCoverage(history: ReplayHistory, run: Pick<ReplayRun, 'days'>): Coverage {
+  const { members, leftOut = [] } = history.input;
+  const sessions = history.days.filter(d => d.isSession);
+  const judged = new Map(members.map(({ symbol }) => [symbol, sessions.filter(d => { const e = d.evening.get(symbol); return e?.fresh === true && e.signal !== 'none'; }).length]));
+  const without = new Map<string, number>();
+  run.days.forEach((day, k) => {
+    for (const { symbol } of day.positions) if (sessions[k]!.evening.get(symbol)?.fresh !== true) without.set(symbol, (without.get(symbol) ?? 0) + 1);
+  });
+  const names = members.length + leftOut.length;
+  const done = [...judged.values()].reduce((a, b) => a + b, 0), all = names * sessions.length;
+  return {
+    names, judgedPct: Math.floor((100 * done) / all), usable: 100 * done >= COVERAGE_MIN_PCT * all,
+    neverJudged: [...leftOut, ...[...judged].filter(([, n]) => n === 0).map(([symbol]) => symbol)].sort(),
+    heldWithoutPrice: [...without].map(([symbol, n]) => ({ symbol, sessions: n })).sort((a, b) => (a.symbol < b.symbol ? -1 : 1)),
+  };
+}
 
 export function followed(moves: readonly (bigint | null)[]): Followed {
   const known = moves.filter(m => m !== null);
@@ -118,8 +154,9 @@ export function replayReport(input: ReplayInput, tables = { dailyLossBps: [200, 
   const blocked = new Map<string, number>();
   for (const check of run.blocked.flatMap(b => b.checks)) blocked.set(check, (blocked.get(check) ?? 0) + 1);
 
+  const coverage = replayCoverage(history, run);
   return {
-    from: first.date, to: sessions.at(-1)!.date, sessions: sessions.length,
+    coverage, from: first.date, to: sessions.at(-1)!.date, sessions: sessions.length,
     result: result(run, input.startingCashCents),
     benchmark: {
       sinceStartBps: sinceStartBps(market.at(-1)!, input.startingCashCents), maxDrawdownBps: maxDrawdownBps(market),
@@ -134,6 +171,6 @@ export function replayReport(input: ReplayInput, tables = { dailyLossBps: [200, 
     stopLosses: compare(history, tables.stopLossBps, Number(input.rules.limits.stopLossBps), bps => ({ stopLossBps: BigInt(bps) }), run, market),
     stopWaits: compare(history, tables.stopWaitSessions, 0, stopWaitSessions => ({ stopWaitSessions }), run, market),
     bookProblems: checkBooks(run, input.startingCashCents),
-    notes: [...REPLAY_NOTES],
+    notes: [...(coverage.usable ? [] : [`Not usable: only ${coverage.judgedPct}% of the universe could be judged, and at least ${COVERAGE_MIN_PCT}% is needed. No figure here may be used.`]), ...REPLAY_NOTES],
   };
 }
