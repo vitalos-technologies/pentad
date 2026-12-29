@@ -29,8 +29,12 @@ that Pentad places itself need none. Paper and live are the same. No setting tur
    also when a check blocks the order. A unique key in the database holds "used once", not only the code.
 5. A repeated confirm that only asks what became of an order needs no new proof. Anything that can send needs one, so
    sending again after "the broker did not get this order" takes a new challenge.
-6. If the Worker dies between using up the proof and sending, the order is in the journal as `created`. Nothing sends it by
-   itself. The next look asks the broker: either the order is there, or the Owner may send it again, with a new proof.
+6. An order leaves later than its confirm in one case only: a sale of a share confirmed while the US market is closed waits
+   in Pentad and leaves when it opens. It is the same order on the same terms, so the proof given at confirm covers it and no
+   new touch is needed. The gate and the pre-checks run again just before it leaves, and Stop or a cancel ends the wait.
+7. If the Worker dies between using up the proof and sending, the order is in the journal as `created`. That one is never
+   sent by itself. The next look asks the broker: either the order is there, or the Owner may send it again, with a new
+   proof. The journal must tell the two apart: a waiting sale has a state of its own.
 
 What it does not prove: the phone's own question does not show the order's figures, and Android accepts the screen lock's
 PIN in place of a finger or a face. Expect the same of an iPhone and its passcode. Whoever knows that code and holds the
@@ -113,6 +117,7 @@ it as one: the passkey is the proof. SEC-010 now says this.
 - a second passkey without a proof; a first one when there has ever been one; a reset at 23:59, at 24:00 and after 48 hours;
 - Stop, skip, cancel, removing and cancelling a reset, all with no passkey at all; cancelling a protective stop is refused;
 - the Worker dies after the proof is used up: nothing is sent by itself, and sending again needs a new proof;
+- a sale confirmed at night leaves once at the opening, without a new proof; not when a check fails by then, after Stop, or after a cancel;
 - in a browser with a virtual passkey: approve, confirm and add; and once by hand on the Owner's own phone.
 
 **Consequences.** Someone who only reads the Owner's email can look, but cannot trade. Each order costs the Owner one touch.
