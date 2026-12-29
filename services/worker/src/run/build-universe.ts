@@ -13,25 +13,26 @@ export type Do = <T extends Rpc.Serializable<T>>(name: string, work: () => Promi
 /** `drops` is the client's own list of the calls it gave up on. */
 export interface Sources { assets: Assets; reference: Reference; companies: Pick<SecFacts, 'companies' | 'company'>; prices: Prices; drops: readonly Drop[] }
 /** `sources` makes them afresh, because each step needs its own client. */
-export interface BuildDeps { db: D1Database; sources: () => Sources; step: Do; londonDate: string; now: () => string; sizes?: Partial<Sizes>; rankBy?: RankBy; /** More of SEC's records than this, in percent, without an address or an industry code: the format has changed, and nothing is built from it. */ unreadMaxPct?: number; /** By hand only: the one rebuild after the ranking has changed may replace more than ENG-006 allows. */ letThrough?: boolean }
+export interface BuildDeps { db: D1Database; sources: () => Sources; step: Do; londonDate: string; now: () => string; sizes?: Partial<Sizes>; rankBy?: RankBy; /** More than this, in percent, of SEC's records without an address or an industry code, or of the names without a price in 30 days: something is wrong with the answers, and nothing is built from them. */ unreadMaxPct?: number; /** By hand only: the one rebuild after the ranking has changed may replace more than ENG-006 allows. */ letThrough?: boolean }
 interface Sizes { us: number; global: number; crypto: number }
 
 /** A company whose country is not what it was, so it may have changed group. The run records it. */
 export interface Moved { symbol: string; from: string; to: string }
 
 export type Built =
-  | { outcome: 'saved'; version: string; members: number; changedPct: number; dropped: Dropped[]; moved: Moved[]; renamed: Renamed[]; rankBy: RankBy; /** More was replaced than a rebuild may on its own. */ letThrough: boolean; /** Without a whole record at SEC: left out without an address, in "Other" without an industry. */ unread: string[] }
+  | { outcome: 'saved'; version: string; members: number; changedPct: number; dropped: Dropped[]; moved: Moved[]; renamed: Renamed[]; rankBy: RankBy; /** More was replaced than a rebuild may on its own. */ letThrough: boolean; /** Without a whole record at SEC: left out without an address, in "Other" without an industry. */ unread: string[]; /** No price in 30 days, so left out when that is what ranks. */ unpriced: string[] }
   /** Nothing was changed: the universe in force stays, and the Owner is asked. */
-  | { outcome: 'refused'; reason: string; changedPct: number; dropped: Dropped[]; unread: string[] };
+  | { outcome: 'refused'; reason: string; changedPct: number; dropped: Dropped[]; unread: string[]; unpriced: string[] };
 
 const PROFILES_A_STEP = 30, UNREAD_MAX_PCT = 3;
 const DAY = 86_400_000;
+export const NOT_LISTED = 'not in the list of what Alpaca trades';
 const dayBefore = (date: string, days: number): string => new Date(Date.parse(date) - days * DAY).toISOString().slice(0, 10);
-/** Dollars traded on a usual day, by name. */
-function perDay(bars: readonly { symbol: string; close: string; volume: string }[]): [string, number][] {
-  const sums = new Map<string, { dollars: number; days: number }>();
-  for (const b of bars) { const s = sums.get(b.symbol) ?? { dollars: 0, days: 0 }; sums.set(b.symbol, { dollars: s.dollars + Number(b.close) * Number(b.volume), days: s.days + 1 }); }
-  return [...sums].map(([symbol, s]) => [symbol, s.dollars / s.days]);
+/** Dollars traded over all these days together, by name: one very large day is not taken for a usual one. */
+function dollarsIn(bars: readonly { symbol: string; close: string; volume: string }[]): [string, number][] {
+  const sums = new Map<string, number>();
+  for (const b of bars) sums.set(b.symbol, (sums.get(b.symbol) ?? 0) + Number(b.close) * Number(b.volume));
+  return [...sums];
 }
 const { UNIVERSE_US, UNIVERSE_GLOBAL, UNIVERSE_CRYPTO, UNIVERSE_ALLOW_OTC, REBUILD_MAX_CHANGE_PCT } = trading.universe;
 
@@ -111,8 +112,10 @@ export async function buildUniverse({ db, sources, step, londonDate, now, sizes,
   const volumes = new Map(await step('universe volumes', async () => {
     const got = await sources().prices.shares(listed.map(a => a.symbol), dayBefore(londonDate, 30), lastDay, 'sip');
     need(got.complete, 'the traded volumes');
-    return perDay(got.rows);
+    return dollarsIn(got.rows);
   }));
+  /** When market values rank, the volume only decides between share classes. */
+  const unpriced = rankBy === 'dollars_traded' ? listed.map(a => a.symbol).filter(s => !volumes.has(s)) : [];
 
   const coins = await step('universe coins', async () => {
     const { assets, reference, prices } = sources();
@@ -125,7 +128,7 @@ export async function buildUniverse({ db, sources, step, londonDate, now, sizes,
     const bars = await prices.coins(pool.map(a => a.symbol), byValue ? lastDay : dayBefore(londonDate, 30), lastDay);
     need(bars.complete, "the coins' prices");
     const value = new Map(figures?.rows.map(f => [f.symbol, f.marketCapUsd]));
-    const priced = new Set(bars.rows.filter(b => b.sessionDate === lastDay).map(b => b.symbol)), traded = new Map(perDay(bars.rows));
+    const priced = new Set(bars.rows.filter(b => b.sessionDate === lastDay).map(b => b.symbol)), traded = new Map(dollarsIn(bars.rows));
     return pool.map(a => ({ symbol: a.symbol, name: a.name, tradable: a.tradable, marketCapUsd: value.get(a.symbol) ?? null, dollarVolume: traded.get(a.symbol) ?? 0, priced: priced.has(a.symbol), qtyStep: a.qtyStep!, priceStep: a.priceStep! }));
   });
 
@@ -134,19 +137,23 @@ export async function buildUniverse({ db, sources, step, londonDate, now, sizes,
     const crypto = selectCoins(coins, size.crypto, seed.exclude_always, rankBy);
     const members = [...shares.members, ...crypto.members];
     const seen = new Set([...listed, ...coins].map(a => a.symbol));
-    const dropped = [...[...seed.stocks, ...seed.coins].filter(s => !seen.has(s)).map(symbol => ({ symbol, reason: 'not in the list of what Alpaca trades' })), ...shares.dropped, ...crypto.dropped];
+    const dropped = [...[...seed.stocks, ...seed.coins].filter(s => !seen.has(s)).map(symbol => ({ symbol, reason: NOT_LISTED })), ...shares.dropped, ...crypto.dropped];
 
-    if (unread.length * 100 > listed.length * unreadMaxPct) return { outcome: 'refused', reason: `SEC's record of ${unread.length} of ${listed.length} companies could not be read whole`, changedPct: 0, dropped, unread };
+    if (unread.length * 100 > listed.length * unreadMaxPct) return { outcome: 'refused', reason: `SEC's record of ${unread.length} of ${listed.length} companies could not be read whole`, changedPct: 0, dropped, unread, unpriced };
+    if (unpriced.length * 100 > listed.length * unreadMaxPct) return { outcome: 'refused', reason: `${unpriced.length} of ${listed.length} companies had no price in 30 days`, changedPct: 0, dropped, unread, unpriced };
+    // Without its country a company is in no group. One that is traded enough for either could be missing from the list.
+    const least = Math.min(...shares.members.map(m => volumes.get(m.symbol) ?? 0)), lost = rankBy === 'dollars_traded' ? unread.filter(s => !companies.get(s) && (volumes.get(s) ?? 0) >= least) : [];
+    if (lost.length) return { outcome: 'refused', reason: `SEC's record of a company that may belong in the list could not be read: ${lost.join(', ')}`, changedPct: 0, dropped, unread, unpriced };
     const current = await openMembers(db);
     const was = new Map(current.map(m => [m.symbol, m.country]));
     // Two sources write a country in two ways, so they are compared only within one.
     const moved = current.length && rankedBy(current[0]!.version) !== rankBy ? [] : shares.members.flatMap(({ symbol, country }): Moved[] => { const from = was.get(symbol); return from && country && from !== country ? [{ symbol, from, to: country }] : []; });
     const changedPct = changePct(current.map(m => m.symbol), members.map(m => m.symbol));
     const short = (['us', 'global', 'crypto'] as const).filter(g => members.filter(m => m.group === g).length < size[g]);
-    if (short.length) return { outcome: 'refused', reason: `not enough names for: ${short.join(', ')}`, changedPct, dropped, unread };
+    if (short.length) return { outcome: 'refused', reason: `not enough names for: ${short.join(', ')}`, changedPct, dropped, unread, unpriced };
     const tooMuch = changedPct > REBUILD_MAX_CHANGE_PCT, otherRank = current.length > 0 && rankedBy(current[0]!.version) !== rankBy;
-    if (tooMuch && !(letThrough && otherRank)) return { outcome: 'refused', reason: `it would replace ${Math.round(changedPct)}% of the names${otherRank ? ', because they are ranked in another way now' : ''}`, changedPct, dropped, unread };
+    if (tooMuch && !(letThrough && otherRank)) return { outcome: 'refused', reason: `it would replace ${Math.round(changedPct)}% of the names${otherRank ? ', because they are ranked in another way now' : ''}`, changedPct, dropped, unread, unpriced };
     const { version } = await saveUniverse(db, londonDate, members, now(), rankBy);
-    return { outcome: 'saved', version, members: members.length, changedPct, dropped, moved, renamed: shares.renamed, rankBy, letThrough: tooMuch, unread };
+    return { outcome: 'saved', version, members: members.length, changedPct, dropped, moved, renamed: shares.renamed, rankBy, letThrough: tooMuch, unread, unpriced };
   });
 }

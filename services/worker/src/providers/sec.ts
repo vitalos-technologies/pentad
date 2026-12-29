@@ -91,11 +91,12 @@ export class SecFacts implements Facts {
 }
 
 const US = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR'.split(' '));
-/** "US", or the country or province in SEC's own words. SEC has its own code for each place abroad; a US state has the one the post uses. */
+/** "US", or the country or province in SEC's own words. SEC has its own code for each place abroad; a US state has the one the post uses.
+ * Many foreign companies have the country in a newer field, and then the older two are empty; where those are filled, the newer one is empty. */
 function countryOf(address: Record<string, unknown>): string | null {
-  const { stateOrCountry: code, stateOrCountryDescription: words } = address;
+  const { stateOrCountry: code, stateOrCountryDescription: words, country } = address;
   if (typeof code === 'string' && US.has(code)) return 'US';
-  const name = typeof words === 'string' ? properName(words) : null;
+  const name = [words, country].map(w => (typeof w === 'string' && w.trim() ? properName(w) : null)).find(w => w !== null) ?? null;
   return name && /^united states/i.test(name) ? 'US' : name;
 }
 /** By the four digits of its industry code. Null when that is no code. */

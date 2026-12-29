@@ -76,8 +76,10 @@ export async function open(file: ReadFile, s: Stored): Promise<Manifest | string
 const keyOf = (date: string, hash: string): string => `${FOLDER}${date}-${hash.slice(0, 16)}.json`;
 const whole = (date: string, what: string): Fault => ({ date, table: null, what, id: null });
 const dayIn = (key: string): string => /\d{4}-\d{2}-\d{2}/.exec(key)?.[0] ?? 'no day';
+/** The one file here that is no manifest: every night the Worker tries to change it, to see that the lock holds (../ops/lock.ts). */
+export const LOCK_TEST = `${FOLDER}lock-test.txt`;
 /** The files that no record names. */
-const unnamed = async (files: Files, stored: readonly Stored[]): Promise<string[]> => { const known = new Set(stored.map(s => s.key)); return (await files.list()).filter(k => !known.has(k)).sort(); };
+const unnamed = async (files: Files, stored: readonly Stored[]): Promise<string[]> => { const known = new Set(stored.map(s => s.key)); return (await files.list()).filter(k => !known.has(k) && k !== LOCK_TEST).sort(); };
 
 /** What the file says of itself, when it is a manifest under its own name. */
 async function described(files: Files, key: string): Promise<Stored | null> {

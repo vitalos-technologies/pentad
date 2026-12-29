@@ -115,7 +115,7 @@ against the live service; if the live service disagrees, the live service wins a
 | Finnhub free: about 60 calls a minute; company news, earnings calendar, surprises, recommendation trends, profile | checked | P1 |
 | Finnhub company news covers North American companies only, a year back; there is also a limit of 30 calls a second on every plan | checked | P1 |
 | Finnhub's market value is in the company's filing currency (`currency` in its profile) | not proven: its page does not say. The build converts to dollars on this reading and ranks no company whose currency is missing or has no rate | P1, with the first key |
-| SEC's company record gives the business address (`addresses.business`, a US state's own two letters or SEC's code with the country in words) and the industry code (`sic`) | not proven: written from SEC's published format and tried on made-up answers only. A company whose address can't be read is left out, with the reason | P1 |
+| SEC's company record gives the business address (`addresses.business`, a US state's own two letters, or SEC's code with the country in words, or for many foreign companies the word in `country` alone) and the industry code (`sic`) | checked on 58 companies' real records on 29 Dec 2026; the whole pool only at the first build. A company whose address can't be read is left out, with the reason | P1 |
 | Finnhub price targets and upgrade lists are paid | checked: design uses headlines instead | P1 |
 | FRED: free key, release-date endpoints | checked | P7 |
 | CoinGecko demo plan: 100 calls a minute | checked | P1 |
