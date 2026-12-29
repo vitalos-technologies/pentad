@@ -82,6 +82,8 @@ test('the Discover screen of a moment has no price that came later', async () =>
 
 /** These take a universe version or a day, which says as well what was known. */
 const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'hadUniverse', 'countOf'];
+/** These answer with a screen as it was at a moment: notices.test.ts. */
+const SCREENS = ['readNews', 'readCalendar', 'setReminder', 'tellReminders'];
 /** These want the newest on purpose. Nothing that feeds a fact sheet, a check, a proposal, a grade, the line or the replay may be here. */
 const NEWEST: Record<string, string> = {
   openMembers: 'the monthly build compares its result with the list in force; the Saturday cron asks whether there is one',
@@ -92,6 +94,8 @@ const NEWEST: Record<string, string> = {
   nameRow: "screens: one name's heading, and whether it is covered now",
   anyName: 'screens: whether there is any list yet',
   coveredOf: 'the watchlist: only a name that is covered now can be pinned',
+  shownNames: 'screens: what the names of stories, events and notices are called',
+  hasAny: 'screens: whether there is anything real to show yet',
 };
 /** The exports of storage/ whose SQL, or that of something they use in the same file, selects from a provider table. */
 function readersIn(code: string): string[] {
@@ -105,7 +109,7 @@ test('every reader of provider data takes a moment and is tested above, or is on
   const files = import.meta.glob<string>('../src/storage/*.ts', { query: '?raw', import: 'default', eager: true });
   // The export copies whole tables, and the journal's own files read the journal.
   const found = Object.entries(files).filter(([name]) => !/\/(?:export|manifest|journal)\.ts$/.test(name)).flatMap(([, code]) => readersIn(code)).filter(name => !/^(?:add|save)[A-Z]/.test(name)); // writers look at what is there
-  const known = [...Object.keys(READERS), 'discoverAsOf', ...PINNED, ...Object.keys(NEWEST)];
+  const known = [...Object.keys(READERS), 'discoverAsOf', ...SCREENS, ...PINNED, ...Object.keys(NEWEST)];
   expect(found.filter(name => !known.includes(name))).toEqual([]);
   expect(known.filter(name => !found.includes(name))).toEqual([]);
   expect(readersIn('const Q = `SELECT 1 FROM bars_daily`;\nconst one = () => Q;\nexport const planted = () => one();\nexport const other = () => 1;')).toEqual(['planted']);
