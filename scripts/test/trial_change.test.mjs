@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { changesBetween, labelsOf, main, startOf, verdict } from '../trial_change.mjs';
+
+/** A small repository with the four files the check reads: the base is its first commit, and `change` makes the second. */
+async function tried(started, change, labels = []) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trial-test-')), git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, stdio: 'pipe' });
+  const put = (p, text) => { fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true }); fs.writeFileSync(path.join(dir, p), text); };
+  const product = (prompt, limit) => `export const settingsOf = async v => ({ config: '${limit}', rules: 1, prompt: '${prompt}', research_model: v.AI_MODEL_RESEARCH, manager_model: v.AI_MODEL_MANAGER });\n`;
+  const models = (research = 'small') => `{\n  // a comment\n  "env": { "production": { "vars": { "AI_MODEL_RESEARCH": "${research}", "AI_MODEL_MANAGER": "large" } } }\n}`;
+  const start = day => { put('config/trial.json', JSON.stringify({ started: day })); };
+  let asked = 0;
+  try {
+    git('init', '-q'); put('package.json', '{"type":"module"}');
+    put('services/worker/src/run/trial-settings.ts', product('v1', 'a')); put('services/worker/wrangler.jsonc', models());
+    if (started !== undefined) start(started);
+    git('add', '-A'); git('commit', '-qm', 'base');
+    change({ prompt: () => put('services/worker/src/run/trial-settings.ts', product('v2', 'a')), limit: () => put('services/worker/src/run/trial-settings.ts', product('v1', 'b')), model: () => put('services/worker/wrangler.jsonc', models('other')), start, other: () => put('docs/x.md', 'x') });
+    git('add', '-A'); git('commit', '-qm', 'change');
+    const said = await main({}, { cwd: dir, install: () => {}, labels: async () => { asked++; return labels; } }).catch(e => `RED ${e.message}`);
+    assert.equal(git('worktree', 'list').toString().trim().split('\n').length, 1); // nothing is left behind
+    return [said, asked];
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+test('before the trial everything passes, the pull request that sets the start too', async () => {
+  for (const started of [undefined, null]) for (const change of [c => c.prompt(), c => c.limit(), c => c.start('2027-02-01')]) assert.deepEqual(await tried(started, change), ['the paper trial has not begun, so nothing has to be labelled', 0]);
+});
+
+test('from the start on a prompt, a limit, a model or the start itself needs the label, and nothing else does', async () => {
+  const day = '2027-02-01';
+  for (const [change, what] of [[c => c.prompt(), 'the prompts'], [c => c.limit(), 'a rule or limit in config/trading.json'], [c => c.model(), 'the research model'], [c => c.start(null), 'the start in config/trial.json'], [c => c.start('2027-03-01'), 'the start in config/trial.json']]) {
+    const [red] = await tried(day, change, ['bug']);
+    assert.ok(red.startsWith(`RED the paper trial has begun, and this changes ${what}.`), red);
+    assert.deepEqual(await tried(day, change, ['bug', 'trial-change']), [`labelled trial-change: ${what}`, 1]);
+  }
+  assert.deepEqual(await tried(day, c => c.other()), ['nothing the paper trial measures is changed', 0]);
+  const [both] = await tried(day, c => { c.start(null); c.model(); }); // taking the start out hides nothing
+  assert.match(both, /^RED .*the research model, the start in config\/trial\.json\./);
+});
+
+test('a slip in the file is red and does not switch the check off', async () => {
+  for (const bad of ['{}', '{"started":""}', '{"started":"soon"}', '{"started":"2027-13-40"}', '{"started":false}', 'x']) assert.throws(() => startOf(bad), undefined, bad);
+  assert.match((await tried('2027-02-01', c => c.start('soon')))[0], /^RED .*neither null nor a day/);
+  assert.match((await tried('soon', c => c.other()))[0], /^RED .*neither null nor a day/);
+});
+
+test('a part only one side knows has changed too, and the labels are asked for afresh', async () => {
+  assert.deepEqual(changesBetween({ a: 1 }, { a: 1, b: 2 }), ['b']);
+  assert.equal(verdict([], []), null);
+  const file = path.join(os.tmpdir(), `event-${process.pid}.json`), env = { GITHUB_EVENT_PATH: file, GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 't' };
+  fs.writeFileSync(file, JSON.stringify({ pull_request: { number: 7, labels: [{ name: 'trial-change' }] } }));
+  try {
+    assert.deepEqual(await labelsOf(env, async url => { assert.match(url, /repos\/o\/r\/issues\/7\/labels/); return Response.json([{ name: 'bug' }]); }), ['bug']);
+    await assert.rejects(labelsOf(env, async () => new Response('', { status: 403 })), /GitHub answered 403/);
+  } finally { fs.rmSync(file); }
+});
+
+test('the real repository: its file can be read, and the check runs for every pull request that can change what counts', () => {
+  assert.doesNotThrow(() => startOf(fs.readFileSync(new URL('../../config/trial.json', import.meta.url), 'utf8')));
+  const flow = fs.readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  assert.match(flow.slice(flow.indexOf('\n  lint:\n'), flow.indexOf('\n  worker:\n')), /fetch-depth: 2[\s\S]*if: github\.event_name == 'pull_request'\n +run: node scripts\/trial_change\.mjs/);
+});
