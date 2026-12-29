@@ -1,15 +1,16 @@
 import type { Context } from 'hono';
 import { demoRun } from '@pentad/shared/demo';
 import type { Run } from '@pentad/shared/schemas';
+import type { ProposalStatus } from '../broker/ledger.ts';
 import type { Env } from '../env.ts';
 import { fail } from '../respond.ts';
-import { accountOf, headOf, named, nextRunAt, runHead, type RunHead } from './rows.ts';
+import { accountOf, headOf, named, nextRunAt, runHead, statusNow, type RunHead } from './rows.ts';
 import { nameOf } from '../storage/members.ts';
 
 type Shown = NonNullable<Run['run']>;
 type Agent = Shown['timeline'][number]['agent'];
 interface Job { step: string; ok: number; at: string | null; note: string | null }
-interface Made { id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; status: Shown['proposals'][number]['status']; initial: 'awaiting_approval' | 'blocked' }
+interface Made { id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; status: ProposalStatus; since: string; initial: 'awaiting_approval' | 'blocked'; madeAt: string }
 
 /** What a step that did not go well means for the Owner. The step's own note is for the log: it names providers and addresses. The first that fits counts. */
 const MISSING: readonly (readonly [step: RegExp, says: string])[] = [
@@ -56,7 +57,7 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
   if (!head) return answer(null);
   const [steps, proposals, picks, good] = await db.batch([
     db.prepare('SELECT step, ok, finished_at AS at, note FROM job_runs WHERE run_id = ? ORDER BY rowid').bind(head.id),
-    db.prepare(`SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, s.status, p.initial_status AS initial FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
+    db.prepare(`SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, s.status, s.since, p.initial_status AS initial, p.created_at AS madeAt FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
       WHERE p.run_id = ? AND p.mode = ? ORDER BY p.initial_status = 'blocked', k.score DESC, p.weight_bps DESC, p.symbol`).bind(head.id, mode),
     db.prepare('SELECT COUNT(*) AS "all", COALESCE(SUM(eligible), 0) AS ok FROM candidates WHERE run_id = ?').bind(head.id),
     db.prepare("SELECT run_id AS id FROM run_events WHERE status = 'complete' AND substr(run_id, 1, length(?1)) = ?1 ORDER BY rowid DESC LIMIT 1").bind(`daily-${account!}-`),
@@ -68,7 +69,7 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
     id: head.id, status: head.status, started_at: head.startedAt, finished_at: head.finishedAt, done: head.done, total: head.total, coins_only: head.coinsOnly,
     missing: head.status === 'complete' ? [] : [...new Set(bad)], last_good_id: head.status === 'failed' ? (good!.results[0] as { id: string } | undefined)?.id ?? null : null,
     timeline: timeline(head, jobs, made),
-    proposals: made.map(p => ({ id: p.id, ...named(p.symbol, p.name), side: p.side, weight_bps: p.weight, status: p.status })),
+    proposals: made.map(p => ({ id: p.id, ...named(p.symbol, p.name), side: p.side, weight_bps: p.weight, status: statusNow(p, new Date(now).toISOString()) })),
     no_trade: made.length || head.finishedAt === null ? null : whyNoTrade(jobs, picks!.results[0] as { all: number; ok: number }),
   });
 }
