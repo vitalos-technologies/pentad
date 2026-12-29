@@ -44,6 +44,8 @@ const all = async (r: Run, model: Model, held: string[] = []): Promise<StepResul
 const verdicts = async (r: Run) => (await env.DB.prepare('SELECT symbol, check_name, signal, label, reused_from, text, short_reason FROM verdicts WHERE run_id = ? ORDER BY symbol, check_name').bind(r.runId).all<Record<string, string | null>>()).results;
 const outcomes = async (r: Run) => (await env.DB.prepare("SELECT symbol || ' ' || agent || ' ' || outcome AS o FROM agent_calls WHERE run_id = ? ORDER BY id").bind(r.runId).all<{ o: string }>()).results.map(x => x.o);
 
+const carriedFor = async (r: Run) => (await env.DB.prepare('SELECT c.reject_reason AS w FROM verdicts v JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ? AND v.reused_from IS NOT NULL ORDER BY v.id').bind(r.runId).all<{ w: string | null }>()).results.map(x => x.w);
+
 describe('one name', () => {
   /** One share with one fact and one story, and its run. `year` keeps each test's universe apart. */
   const single = async (year: number, day = `${year}-06-10`) => {
@@ -79,6 +81,8 @@ describe('one name', () => {
     await sheetsStep(env, next, []);
     expect(await all(next, model)).toMatchObject([{ items: 2, costMicroUsd: 0 }]);
     expect(model.seen).toHaveLength(0);
+    expect(await carriedFor(next)).toEqual([null, null]);
+    expect(await researchSummary(env.DB, next, [])).toMatchObject({ researched: 2, reused: 2, carried: 0 });
     expect(await outcomes(next)).toEqual([`${tag} fundamentals reused`, `${tag} sentiment reused`]);
     expect((await verdicts(next)).map(v => v.reused_from)).toEqual([`${first.runId}:${tag}:fundamentals`, `${first.runId}:${tag}:sentiment`]);
 
@@ -134,6 +138,8 @@ describe('one name', () => {
       await sheetsStep(env, r, []);
       const [step] = await all(r, model);
       expect([day, step!.items, step!.dropped]).toEqual([day, want, 2 - want]);
+      expect(await carriedFor(r)).toEqual(Array(want).fill('carried forward: AI budget'));
+      expect(await researchSummary(env.DB, r, [])).toMatchObject({ researched: 0, reused: 0, carried: want });
       expect((await verdicts(r)).map(v => v.reused_from)).toEqual(want ? [`${first.runId}:${tag}:fundamentals`, `${first.runId}:${tag}:sentiment`] : []);
     }
     expect(model.seen).toHaveLength(0);
@@ -149,6 +155,7 @@ describe('one name', () => {
     expect(await sheetsStep(env, closed, [])).toMatchObject({ items: 2 });
     await all(closed, model);
     expect(new Set(model.seen.map(r => (readSheet(r.user) as FactSheet).symbol))).toEqual(new Set([coin]));
+    expect(await carriedFor(closed)).toEqual(['carried forward: market closed', 'carried forward: market closed']);
     expect((await verdicts(closed)).map(v => [v.symbol, v.reused_from !== null])).toEqual([[tag, true], [tag, true], [coin, false], [coin, false]]);
   });
 });

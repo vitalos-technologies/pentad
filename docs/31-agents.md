@@ -29,7 +29,7 @@ second wall against anything planted in a news story.
 - **AGT-002** · P3 · Every call uses the Messages API with a JSON schema for the answer (structured outputs), no tools, no web access, and a `max_tokens` of 700 for research and 8,000 for the manager.
 - **AGT-003** · P3 · The system prompt is fixed text from `services/worker/src/agents/prompts/`; the fact sheet goes in the user turn inside a data block; nothing from a provider is ever placed in the system prompt.
 - **AGT-004** · P3 · Each call records model id, prompt version, fact sheet hash, tokens in and out, cost at the configured prices, latency and outcome in `agent_calls`.
-- **AGT-005** · P3 · A call that errors or times out is retried twice with backoff; after that the name carries forward and the drop is recorded. A refusal or an empty answer counts as a failed call, not a verdict.
+- **AGT-005** · P3 · A call that errors or times out is retried twice with backoff; after that the check has no verdict and the drop is recorded. A refusal or an empty answer counts as a failed call, not a verdict.
 - **AGT-006** · P3 · Before each call the budgeter checks spend so far today against `AI_DAILY_BUDGET_USD`; a call that would pass the cap is not made.
 
 How the client applies this (`services/worker/src/agents/`):
@@ -101,7 +101,7 @@ Limits: `summary` 220 characters, `short_reason` 60, `bull_case` and `bear_case`
 - **AGT-020** · P3 · The answer must parse against its schema, and every id in `cited` or `labels` must exist on the sheet.
 - **AGT-021** · P3 · Every figure in any text field (a number with or without %, $, a decimal or a multiplier word) must appear in the value of a cited item, after the documented normalisation ("31%" matches "+31%"; "three" matches "3"); otherwise the answer is rejected as "figure not on the sheet".
 - **AGT-022** · P3 · No ticker other than the sheet's own may appear; no date that is not on the sheet; no banned word (`scripts/banned_words.yaml`); no instruction to the reader ("buy now", "you should").
-- **AGT-023** · P3 · A rejected answer is stored with the reason and is never repaired, trimmed or re-asked with hints; one clean retry with the same input is allowed, then the name carries forward.
+- **AGT-023** · P3 · A rejected answer is stored with the reason and is never repaired, trimmed or re-asked with hints; one clean retry with the same input is allowed, then the check has no verdict.
 - **AGT-024** · P4 · The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is stored as a call.
 - **AGT-025** · P3 · The validator has a table-driven test with at least 40 cases, including invented figures, a swapped ticker, a cited id that does not exist, an overlong field and a banned word.
 
@@ -133,6 +133,18 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
 - Sentiment gives exactly one label for each item, because a missing or repeated one would move the bullish share.
 - When the reading is in doubt the answer is rejected. That costs one verdict; the other mistake shows the Owner an
   invented figure.
+
+What a check shows when there is no fresh answer:
+
+| Case | Stored | May support |
+| --- | --- | --- |
+| The sheet has not changed (ENG-033) | the last verdict again, `reused` | anything: nothing changed |
+| The AI budget ran out, or the US market is closed (ENG-034, ARC-004) | the last verdict again, `carried forward`, with its date, for at most 7 days; then nothing | a hold or a sell, never a new buy |
+| The call failed, or the answer was refused twice (AGT-005, AGT-023, ENG-035) | no row: "No verdict" | nothing: the name cannot be bought |
+| The sheet has no items (AGT-012) | `=`, "No data" | counts as `=` |
+
+A reused verdict's `agent_calls` row has the outcome `reused`. A carried one has that too, and a `reject_reason` that
+starts with "carried forward".
 
 ## 6. Prompts (version 1; kept in the repo, changed only with a version bump)
 

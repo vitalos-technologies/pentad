@@ -27,6 +27,11 @@ const BATCH = 10, IN_FLIGHT = trading.run.RESEARCH_CONCURRENCY, MOST_CALLS = 39;
 /** A verdict older than this is not carried forward. */
 const CARRY_DAYS = 7;
 const SHEET_GROUP = 25;
+/**
+ * How a verdict that was carried forward is told from one that was reused because nothing changed: its call has the outcome
+ * `reused` and a `reject_reason` that starts with this. It may support a hold or a sell, never a new buy.
+ */
+export const CARRIED = 'carried forward';
 
 const now = (): string => new Date().toISOString();
 const sheetKey = (run: Run, symbol: string, check: Check): string => `sheets/${run.londonDate}/${run.runId}/${symbol.replace('/', '-')}/${check}.json`;
@@ -131,22 +136,22 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
       });
       items++;
     };
-    /** The last verdict again, under this run (ENG-033, ENG-034). It points at the run whose answer it was. */
-    const carry = async (from: Earlier): Promise<void> => {
-      const callId = await storeCalls([{ agent: check, model: from.model, prompt_version: from.prompt_version, sheet_hash: from.sheet_hash, tokens_in: 0, tokens_out: 0, cost_micro_usd: 0, latency_ms: 0, outcome: 'reused', reject_reason: null }]);
+    /** The last verdict again, under this run. It points at the run whose answer it was. `why` is null when the sheet has not changed. */
+    const again = async (from: Earlier, why: 'AI budget' | 'market closed' | null): Promise<void> => {
+      const callId = await storeCalls([{ agent: check, model: from.model, prompt_version: from.prompt_version, sheet_hash: from.sheet_hash, tokens_in: 0, tokens_out: 0, cost_micro_usd: 0, latency_ms: 0, outcome: 'reused', reject_reason: why && `${CARRIED}: ${why}` }]);
       await storeVerdict(from, callId, from.reused_from ?? from.id);
     };
     // Counted from the run whose answer it was: a verdict cannot stay young by being carried.
     const recent = earlier && Date.parse(run.londonDate) - Date.parse(earlier.since) <= CARRY_DAYS * 86_400_000 ? earlier : null;
 
     if (!researched(run, name)) {
-      if (recent) await carry(recent); else left.push(`${symbol} ${check}: market closed, nothing recent to carry forward`);
+      if (recent) await again(recent, 'market closed'); else left.push(`${symbol} ${check}: market closed, nothing recent to carry forward`);
       return;
     }
     const stored = await db.prepare('SELECT sheet_hash, item_count, r2_key FROM fact_sheets WHERE id = ?').bind(base).first<{ sheet_hash: string; item_count: number; r2_key: string }>();
     if (!stored) throw new Error(`no sheet for ${symbol} ${check}: the sheets step has not finished`);
     if (stored.item_count === 0) { await storeVerdict(NO_DATA, null); return; }
-    if (earlier?.sheet_hash === stored.sheet_hash && earlier.model === setup.model && earlier.prompt_version === setup.promptVersion) { await carry(earlier); return; }
+    if (earlier?.sheet_hash === stored.sheet_hash && earlier.model === setup.model && earlier.prompt_version === setup.promptVersion) { await again(earlier, null); return; }
 
     const body = await env.RAW.get(stored.r2_key);
     if (!body) throw new Error(`the sheet of ${symbol} ${check} is missing from storage`);
@@ -159,7 +164,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     if (got.verdict) { await storeVerdict(got.verdict, callId); return; }
     const why = 'why' in got.asked ? got.asked.why : 'error';
     // Not reached for want of budget: the last verdict stands in. A call that failed or was refused leaves no verdict.
-    if (why === 'budget' && recent) await carry(recent);
+    if (why === 'budget' && recent) await again(recent, 'AI budget');
     else left.push(`${symbol} ${check}: ${{ budget: 'the AI budget is used up', rejected: 'the answer was refused', error: 'the call failed' }[why]}`);
   };
 
@@ -174,10 +179,12 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
 }
 
 export interface ResearchSummary {
-  /** Checks with a verdict of this run's own, out of all the checks there were to do: "N of M researched" (ENG-034). */
+  /** Checks with a verdict on today's sheet, asked or reused, out of all the checks there were to do: "N of M researched" (ENG-034). */
   researched: number;
   total: number;
   reused: number;
+  /** Carried forward because the budget ran out or the market is closed. Not in `reused`. */
+  carried: number;
   noData: number;
   costMicroUsd: number;
   /** One line an agent, for the dry run's report (AGT-050). */
@@ -189,13 +196,13 @@ export interface ResearchSummary {
 export async function researchSummary(db: D1Database, run: Run, held: readonly string[]): Promise<ResearchSummary> {
   const [names, verdicts, agents, refused] = await Promise.all([
     namesOn(db, run.londonDate, held),
-    db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(reused_from IS NOT NULL), 0) AS reused, COALESCE(SUM(label = 'No data'), 0) AS noData FROM verdicts WHERE run_id = ? AND check_name <> 'technicals'").bind(run.runId).first<{ n: number; reused: number; noData: number }>(),
+    db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(v.reused_from IS NOT NULL AND c.reject_reason IS NULL), 0) AS reused, COALESCE(SUM(v.reused_from IS NOT NULL AND c.reject_reason IS NOT NULL), 0) AS carried, COALESCE(SUM(v.label = 'No data'), 0) AS noData FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ? AND v.check_name <> 'technicals'").bind(run.runId).first<{ n: number; reused: number; carried: number; noData: number }>(),
     db.prepare("SELECT agent, COUNT(*) AS calls, COALESCE(SUM(tokens_in), 0) AS tokensIn, COALESCE(SUM(tokens_out), 0) AS tokensOut, COALESCE(SUM(cost_micro_usd), 0) AS costMicroUsd FROM agent_calls WHERE run_id = ? AND outcome NOT IN ('reused', 'skipped_budget') GROUP BY agent ORDER BY agent").bind(run.runId).all<ResearchSummary['agents'][number]>(),
     db.prepare("SELECT CASE WHEN instr(reject_reason, ': ') > 0 THEN substr(reject_reason, 1, instr(reject_reason, ': ') - 1) ELSE reject_reason END AS reason, COUNT(*) AS n FROM agent_calls WHERE run_id = ? AND outcome = 'rejected' GROUP BY 1 ORDER BY 1").bind(run.runId).all<{ reason: string; n: number }>(),
   ]);
-  const { n, reused, noData } = verdicts!;
+  const { n, reused, carried, noData } = verdicts!;
   return {
-    researched: n - reused, total: names.length * CHECKS.length, reused, noData, agents: agents.results,
+    researched: n - carried, total: names.length * CHECKS.length, reused, carried, noData, agents: agents.results,
     costMicroUsd: agents.results.reduce((sum, a) => sum + a.costMicroUsd, 0), refused: Object.fromEntries(refused.results.map(r => [r.reason, r.n])),
   };
 }
