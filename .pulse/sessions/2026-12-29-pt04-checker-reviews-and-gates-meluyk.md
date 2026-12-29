@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T13:10Z
+updated: 2026-12-29T13:19Z
 prs:
 ---
 
@@ -56,3 +56,4 @@ pt04 Checker: reviews and gates
 - 2026-12-29 12:58Z: Checked #71 at 5eb075f: not yet. One P1, a share sold whole at its split price when another share's list of splits cannot be read, and three P2s
 - 2026-12-29 13:07Z: Checked #72 at 3ba724f: can be merged. 508 cut-off cases and the real Workflow engine; two P2s for before the desk is connected
 - 2026-12-29 13:10Z: Checked #71 at 14f8c0d: can be merged, the P1 is closed
+- 2026-12-29 13:19Z: Checked #74 at 0cc38c8: not yet. A broker that goes missing passes as complete, and evenings end without a word; 92 of 92 cut-off cases hold
