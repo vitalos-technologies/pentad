@@ -192,7 +192,7 @@ block the list.
 - [x] BRK-010 Every order carries a `client_order_id` derived from the proposal id and the purpose, with no attempt number (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-011 An order is sent only by the confirm action after the second gate pass (`docs/33-risk-gate.md`) (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-012 If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else (`docs/45-broker-spec.md`) | run 52571945063
-- [x] BRK-013 A Day limit buy that is not filled by the close ends as expired (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-013 A Day limit buy that is not filled by the close of its session ends as expired (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-014 Pentad never sends short sales, margin orders, options, or extended-hours orders (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-015 A coin limit buy that is not filled is cancelled when the next evening run is due, whether or not that run finishes (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-020 Order state is learned by polling (`docs/45-broker-spec.md`) | run 52571945063
@@ -297,7 +297,7 @@ block the list.
 - [ ] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`)
 - [ ] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`)
 - [ ] OPS-004 Errors are reported with their run id and step to Workers' own logs and analytics (`docs/70-ops-monitoring.md`)
-- [ ] OPS-005 Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, and the weekly report's headline... (`docs/70-ops-monitoring.md`)
+- [ ] OPS-005 Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, without any figure of the account (`docs/70-ops-monitoring.md`)
 - [ ] OPS-010 D1 is exported to R2 daily (`docs/70-ops-monitoring.md`)
 - [ ] OPS-011 The recovery order is documented and drilled (`docs/70-ops-monitoring.md`)
 - [ ] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`)

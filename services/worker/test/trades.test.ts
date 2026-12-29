@@ -7,7 +7,7 @@ import { answerOutside, reconcile } from '../src/broker/reconcile.ts';
 import { timeline } from '../src/broker/timeline.ts';
 import { cancel, tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
-import { agents } from '../src/routes/agents.ts';
+import { agentsWith } from '../src/routes/agents.ts';
 import { exportOrders, order, orders } from '../src/routes/orders.ts';
 import { proposal, proposals } from '../src/routes/proposals.ts';
 import { all, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
@@ -166,7 +166,7 @@ test('trading stopped: both lists say so', async () => {
 });
 
 test('Agents: an open order that nobody has looked at for ten minutes is not "Connected"', async () => {
-  const b = await start(), app = new Hono<App>().get('/agents', agents);
+  const b = await start(), app = new Hono<App>().get('/agents', agentsWith(async () => ({ at: '2026-12-29T22:30:00.000Z', stands: 'ok' })));
   const connected = async (): Promise<boolean> => Agents.parse(await (await app.request('/agents', {}, makeEnv({ DATA_SOURCE: 'live', BROKER: 'alpaca' }))).json()).broker.connected;
   vi.useFakeTimers({ now: new Date('2026-12-29T22:30:00Z'), toFake: ['Date'] });
   try {

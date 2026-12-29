@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import type { Health } from '@pentad/shared/schemas';
+import { checkAccount, type Check } from '../broker/connect.ts';
 import { configProblems, secretNamesFor, type Env } from '../env.ts';
 import { logError } from '../log.ts';
 import { stands, type Stands } from '../ops/watchdog.ts';
@@ -16,7 +17,7 @@ const PROVIDERS = ['alpaca', 'anthropic', 'coingecko', 'finnhub', 'fred', 'sec']
 const NOT_NEEDED = new Set([...SWITCHED_OFF].flatMap(p => ({ finnhub: ['FINNHUB_API_KEY'], coingecko: ['COINGECKO_API_KEY'], fred: ['FRED_API_KEY'] } as Record<string, string[]>)[p] ?? []));
 
 /** FND-005: the build, the migration level, each secret by name and each provider's last success. Never a value. */
-export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
+export const healthWith = (check: Check) => async (c: Context<{ Bindings: Env }>): Promise<Response> => {
   const { env } = c;
   const problems = await configProblems(env);
   const secrets = Object.fromEntries(secretNamesFor(env).map(n => [n, Boolean(env[n])]));
@@ -50,11 +51,16 @@ export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
     logError('health spend', error);
   }
 
+  const account = (await check(env))?.stands ?? null;
+  // A deploy's log is public and prints what is here, so it says no more than this: Agents has the reason. No deploy waits for it either, a fix least of all.
+  if (account !== null && account !== 'ok') warnings.push("the broker's account needs a look: the app, Agents");
+
   const body: Health = {
     as_of: now, mode: env.TRADING_MODE, sample: env.DATA_SOURCE === 'demo',
     ok: problems.length === 0 && migration !== null,
     build: env.BUILD, app_env: env.APP_ENV, data_source: env.DATA_SOURCE, broker: env.BROKER,
-    migration, secrets, providers, last_round_at: lastRound, signals: watched.signals, watched_at: watched.watchedAt, journal: watched.journal, lock: watched.lock, export_check: exported, evenings, spend, warnings, problems,
+    migration, secrets, providers, last_round_at: lastRound, broker_account: account, signals: watched.signals, watched_at: watched.watchedAt, journal: watched.journal, lock: watched.lock, export_check: exported, evenings, spend, warnings, problems,
   };
   return c.json(body, body.ok ? 200 : 503);
-}
+};
+export const health = healthWith(checkAccount);

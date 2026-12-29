@@ -17,6 +17,7 @@ import { listedEventsAsOf } from '../src/storage/events.ts';
 import type { Sealed } from '../src/storage/manifest.ts';
 import { newsAsOf } from '../src/storage/news.ts';
 import { splitsAsOf } from '../src/storage/splits.ts';
+import { sec } from '../../../config/providers.json';
 import { makeEnv, noSeals } from './helpers.ts';
 
 const DB = bindings.DB;
@@ -606,6 +607,24 @@ test('a new report becomes a filing, a news item and facts; the next evening doe
   const next = await evening('2026-12-29', { over });
   expect(next.names).not.toContain('facts of AAA');
   expect(next.asked.some(a => a.url.pathname.includes('company_tickers'))).toBe(true); // BBB has never filed, so its id is not known from a filing
+});
+
+test("when SEC's calls of the day are used up in the middle of a company, none of its facts is kept, the evening ends and says so, and the next one fetches them all", async () => {
+  const report = (n: number): object => ({ form: ['10-Q'], accessionNumber: [`000000000${n}-26-000010`], acceptanceDateTime: ['2026-12-28T20:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['10-Q'] });
+  const over: Over = {
+    'sec.submissions': url => Response.json({ filings: { recent: report(Number(/CIK0*(\d+)/.exec(url.pathname)![1])) } }),
+    'sec.concept': url => (/\/us-gaap\/(Revenues|GrossProfit|OperatingIncomeLoss)\.json$/.test(url.pathname) ? Response.json({ units: { USD: [{ start: '2026-07-01', end: '2026-09-30', val: 5, filed: '2026-12-28', form: '10-Q', fp: 'Q3', accn: 'x' }] } }) : new Response('', { status: 404 })),
+  };
+  // SEC's list and two lists of filings are three calls. The next three bring a figure of AAA, and then the day is over.
+  await DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < ?) SELECT 'used' || n, 'sec', 'x', 'x', 200, 0, '2026-12-28T06:30:00.000Z' FROM k").bind(sec.per_day - 6).run();
+  const facts = async (): Promise<unknown[]> => (await DB.prepare('SELECT DISTINCT symbol, fact_key AS key FROM company_facts ORDER BY symbol, key').all()).results.map(r => Object.values(r).join(' '));
+  const got = await evening('2026-12-28', { over });
+  expect([got.status, got.events, await facts()]).toEqual(['degraded', ['running', 'degraded'], []]);
+  expect(got.asked.filter(a => a.url.hostname.endsWith('sec.gov'))).toHaveLength(6);
+  expect(got.jobs['facts of AAA']).toMatchObject({ ok: 0, note: 'the facts of AAA did not all come, so none is kept' });
+  expect(got.jobs['facts of BBB: dropped']!.note).toBe('sec.concept allowance');
+  expect(got.jobs).toHaveProperty('technicals');
+  expect([(await evening('2026-12-29', { over })).status, await facts()]).toEqual(['complete', ['AAA', 'BBB'].flatMap(s => ['gross_profit', 'operating_income', 'revenue'].map(k => `${s} ${k}`))]);
 });
 
 // ---- when a provider is down (DAT-005) ----

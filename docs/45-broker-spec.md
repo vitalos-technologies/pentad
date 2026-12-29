@@ -12,8 +12,8 @@ start if the keys do not belong to that host's kind of account.
 
 - **BRK-001** · P5 · The `Broker` interface has: account, positions, clock, asset, place order, get order, list open orders, cancel order, list activities; the engine uses nothing else.
 - **BRK-002** · P5 · A `FakeBroker` implements the same interface with deterministic fills from recorded prices; every engine and API test runs against it.
-- **BRK-003** · P5 · At start-up and on `/api/health` the adapter confirms the account is the kind `TRADING_MODE` says (paper or live) and reports its status without revealing keys.
-- **BRK-004** · P5 · The Agents screen's "Connected" comes from a real account call no older than 5 minutes; on failure it reads "Not connected" with the reason.
+- **BRK-003** · P5 · At start-up and on `/api/health` the adapter confirms the account is the kind `TRADING_MODE` says (paper or live) and reports its status without revealing keys. A Worker has no start of its own, so it is asked before the first order each time one is built, and when health is read. Health says how the account stands in one word: right, not of that kind, keys refused, blocked, or able to sell short or borrow; never a figure or its number. All but the first are one and the same warning, "needs a look", because a deploy's log is public and prints it; Agents has the reason. None of them holds up a deploy. While no broker is connected nothing is asked.
+- **BRK-004** · P5 · The Agents screen's "Connected" comes from a real account call no older than 5 minutes; on failure it reads "Not connected" with the reason. The screen asks the account itself, and a good answer is kept for a minute. With an order open or something held, the last good round must also be under 10 minutes old, or nobody is watching.
 
 ## 2. Orders Pentad sends
 
@@ -36,7 +36,7 @@ again in the next round. That Alpaca holds the shares back is for the probe to c
 - **BRK-010** · P5 · Every order carries a `client_order_id` derived from the proposal id and the purpose, with no attempt number; sending the same proposal twice returns the first order and never creates a second.
 - **BRK-011** · P5 · An order is sent only by the confirm action after the second gate pass (`docs/33-risk-gate.md`); no other code path can place a buy.
 - **BRK-012** · P5 · If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else; one "not found" straight after a time-out proves nothing, so only a "not found" at least a minute later lets the Owner try again, with the same id.
-- **BRK-013** · P5 · A Day limit buy that is not filled by the close ends as expired; the proposal is closed as "not filled" and graded as a call.
+- **BRK-013** · P5 · A Day limit buy that is not filled by the close of its session ends as expired; the proposal is closed as "not filled" and graded as a call. Its session is the first to close after it was sent, so one confirmed on a Friday evening or before a holiday waits for the next trading day, and no evening run in between ends it. One that Alpaca still shows as open an hour after that close is cancelled, and the Owner is told if it stays open.
 - **BRK-015** · P5 · A coin limit buy that is not filled is cancelled when the next evening run is due, whether or not that run finishes; the proposal is closed as "not filled" and graded as a call. An order that never reached the broker ends at the same time and frees its name and its cash.
 - **BRK-014** · P5 · Pentad never sends short sales, margin orders, options, or extended-hours orders.
 

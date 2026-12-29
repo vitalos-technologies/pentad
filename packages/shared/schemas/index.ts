@@ -101,6 +101,8 @@ export const Health = z.strictObject({
   providers: z.record(z.string(), time.nullable()),
   /** When the round over the orders last went well, or null when it never has: before a broker is connected (docs/45-broker-spec.md section 3). */
   last_round_at: time.nullable(),
+  /** How the broker's account answers now, never a figure of it (BRK-003). `wrong_kind`: not the kind that `mode` says. Null while no broker is connected. */
+  broker_account: z.enum(['ok', 'wrong_kind', 'keys_refused', 'blocked', 'not_safe', 'no_answer']).nullable(),
   /** How each thing that is watched stands and since when, by the last look (OPS-002). Empty before the first one, and on sample data but for the round. */
   signals: z.partialRecord(z.enum(WATCHED), z.strictObject({ state: z.enum(['ok', 'bad', 'off', 'unknown']), since: time })),
   /** The last look itself, and the last one at the whole journal: counts only. */

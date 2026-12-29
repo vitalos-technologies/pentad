@@ -65,6 +65,26 @@ test('RSK-031: a share\'s stop ends with the day, and the next one is there befo
   expect(await titles(b)).toEqual(['NOVA order filled']); // the evening's change of stops is no news
 });
 
+test('RSK-030: a name that has left the list while it is held keeps its stop, gets the next session\'s, and can still be sold', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-31T14:59:00Z', price: d('412.6') }]));
+  await db.prepare("UPDATE universe_members SET valid_to = '2026-12-30' WHERE valid_to IS NULL").run();
+  await db.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('other', 'v2', 'OTHER', 'OTHER', 'us_equity', 'us', 1, '0.001', '2026-12-30')").run();
+  try {
+    await wait(b, 15);
+    expect(await stops(b)).toMatchObject([{ status: 'accepted', qty: '9.895', stop: '379.6' }]);
+    b.clock.now = '2026-12-30T21:00:00Z';
+    await tick(b.desk, b.account);
+    expect(await stops(b)).toMatchObject([{ status: 'expired' }, { status: 'accepted', qty: '9.895', stop: '379.6' }]);
+    b.clock.now = '2026-12-31T15:00:00Z';
+    await b.insert('equity_snapshots', { id: `left-${b.account}`, account_id: b.account, taken_at: '2026-12-30T21:00:00Z', session_date: '2026-12-30', reason: 'close', value_cents: 10_000_000, cash_cents: 10_000_000, invested_cents: 0, positions_json: '[]', created_at: '2026-12-30T21:00:30Z' });
+    expect(await order(b, { side: 'sell', madeAt: '2026-12-30T21:42:00Z' })).toMatchObject({ outcome: 'accepted' });
+    await wait(b, 2);
+    expect([await b.broker.positions(), await b.broker.openOrders(), await isStopped(b)]).toEqual([[], [], undefined]);
+  } finally {
+    await db.prepare('DELETE FROM universe_members').run(); // the next bench builds its own
+  }
+});
+
 test('a stop that is reached sells everything once, and the Owner is told', async () => {
   const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-30T15:01:30Z', price: d('379') }]));
   await wait(b, 5);
@@ -323,6 +343,7 @@ test('RSK-030: a fill of the buy that the journal learns of after the stop was p
   await wait(b, 1);
   expect(vi.mocked(b.broker.placeOrder).mock.calls.map(([o]) => o)).toMatchObject([{ purpose: 'stop', qty: d('11.895') }]);
   expect((await titles(b)).filter(t => t.includes('stop-loss'))).toEqual([]); // nobody changed it, and it was replaced within the minute
+  expect(await all("SELECT s.note FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE o.account_id = ? AND o.purpose = 'stop' AND s.status = 'cancelled'", b.account)).toEqual([{ note: 'its size or price had changed' }]); // by Pentad, and not one of the two that somebody may change at Alpaca
 });
 
 test('RSK-033, RSK-032: after a split the stop follows in number and price; otherwise it never moves down', async () => {
@@ -1098,10 +1119,11 @@ test('RSK-022: a real holding whose stop is turned down twice stops trading at o
 });
 
 /** NOVA held on the evening before a listed split, its last close known, in an account that will go on holding the old number. */
-const uncarried = async (factor: number): Promise<{ b: Bench; at: (price: string | null) => void; shown: () => Promise<unknown> }> => {
+const uncarried = async (factor: number, partSold = false): Promise<{ b: Bench; at: (price: string | null) => void; shown: () => Promise<unknown> }> => {
   await db.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) SELECT 'NOVA', '2026-12-30', '412.6', '412.6', '412.6', '412.6', '1', 'sip', '2026-12-30T21:16:00.000Z' WHERE NOT EXISTS (SELECT 1 FROM bars_daily WHERE symbol = 'NOVA' AND session_date = '2026-12-30')").run();
-  const b = await holding({ ...flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]), sessions: ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-04', '2027-01-05'].map(s => ({ open: `${s}T14:30:00Z`, close: `${s}T21:00:00Z` })) });
+  const b = await holding({ ...flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, ...(partSold ? [{ at: '2026-12-30T15:01:30Z', price: d('379') }] : [])]), sessions: ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-04', '2027-01-05'].map(s => ({ open: `${s}T14:30:00Z`, close: `${s}T21:00:00Z` })) });
   b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ exDate: '2026-12-31', factor, kind: factor < 1 ? 'reverse_split' : 'forward_split' }] }) };
+  if (partSold) { b.broker.fillAtMost((await b.broker.openOrders())[0]!.clientOrderId, d('4')); await wait(b, 3); }
   taken(b);
   const at = (price: string | null): void => { b.desk.prices = price === null ? { latest: () => Promise.reject(new Error('x')) } : quoted(d(price), () => b.clock.now); };
   at(null);
@@ -1137,6 +1159,62 @@ test('RSK-033: the shares come after all, days later: the stop follows in number
     await wait(b, 1);
     expect(await shown(), String(times)).toEqual(right ? [['stop', d('19.79'), d('189.8')]] : []);
   }
+});
+
+test('RSK-033: the shares come later for a holding that was partly sold before the split: the stop follows for twice what was left, not for twice what was bought', async () => {
+  const { b, at, shown } = await uncarried(2, true);
+  vi.mocked(b.broker.placeOrder).mockRestore();
+  at('206.3');
+  await wait(b, 1);
+  expect((await b.broker.openOrders()).map(o => [o.qty, o.stopPrice])).toEqual([[d('5.895'), d('189.8')]]);
+  const positions = b.broker.positions.bind(b.broker);
+  b.broker.positions = async () => (await positions()).map(p => ({ ...p, qty: p.qty * 2n }));
+  taken(b);
+  await wait(b, 1);
+  expect(await shown()).toEqual([['stop', d('11.79'), d('189.8')]]);
+});
+
+test('RSK-033: on the split\'s day the price decides only while the number is the old one: another number, that the list does not give, gets no stop', async () => {
+  const { b, at, shown } = await uncarried(2), positions = b.broker.positions.bind(b.broker);
+  b.broker.positions = async () => (await positions()).map(p => ({ ...p, qty: p.qty * 3n }));
+  at('206.3');
+  await wait(b, 2);
+  expect([await shown(), await last(b)]).toEqual([[], 'NOVA splits on Thursday']);
+});
+
+test('RSK-033: what was settled once stays so on the days after, whatever the price says then', async () => {
+  for (const [first, later, title, stop] of [['300', '405', 'NOVA: was there a split?', '189.8'], ['405', '300', 'NOVA has not split after all', '379.6']] as const) {
+    const { b, at, shown } = await uncarried(2);
+    vi.mocked(b.broker.placeOrder).mockRestore();
+    at(first);
+    await wait(b, 1);
+    b.clock.now = '2027-01-04T14:30:30Z';
+    await wait(b, 1);
+    expect((await b.broker.openOrders()).map(o => o.stopPrice), first).toEqual([d(stop)]);
+    at(null);
+    taken(b);
+    b.clock.now = '2027-01-04T21:00:30Z'; // the day's stop has ended, and the next day's goes out in the evening
+    await wait(b, 1);
+    at(later);
+    b.clock.now = '2027-01-05T14:30:30Z';
+    await wait(b, 1);
+    expect(await shown(), first).toEqual([['stop', d('9.895'), d(stop)]]);
+    expect((await titles(b)).filter(t => t.includes('split')).slice(-1)).toEqual([title]); // told once, and nothing else after it
+  }
+});
+
+test('RSK-033: the journal moves between settling an unclear split and placing its stop: the next round places the lower stop all the same', async () => {
+  const { b, at, shown } = await uncarried(2);
+  at('300');
+  await wait(b, 1);
+  await db.prepare("CREATE TRIGGER moves AFTER INSERT ON notifications WHEN NEW.title = 'NOVA: was there a split?' BEGIN INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('moves', 'none', 'skipped', 'x'); END").run();
+  try {
+    b.clock.now = '2027-01-04T14:30:30Z';
+    await wait(b, 1);
+  } finally { await db.prepare('DROP TRIGGER moves').run(); }
+  expect([await shown(), await last(b)]).toEqual([[], 'NOVA: was there a split?']);
+  await wait(b, 1);
+  expect(await shown()).toEqual([['stop', d('9.895'), d('189.8')]]);
 });
 
 test('RSK-033: the price has not moved on the listed day: no stop for that session, then the old one is back and stays, whatever the price does later', async () => {
