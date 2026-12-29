@@ -109,6 +109,7 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 1. **At once:** GitHub, Actions, **rollback**, Run workflow, `production`. Or in one command:
    `gh workflow run rollback.yml -f target=production`. It puts the newest other commit back, then checks the sign-in and the
    health. Then open the app. It goes back once, and never to a commit that was taken away before.
+   - It takes only a version we deployed: one on record, as the hourly look knows them ("The live version is not ours").
    - It stops when `TRADING_MODE`, `BROKER` or `DATA_SOURCE` is not the same in that version, so it is never a way from paper to
      live. Do step 2 instead.
    - It stops when a secret has changed since that version. Going back would bring the old secret back, so do step 2 instead.
@@ -120,6 +121,28 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 
 The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
 in front of it, and on `demo` data nothing runs.
+
+## The live version is not ours
+
+The workflow `live version` is red, or the issue "Needs you: look at the deploy check" is open. Nothing about it goes into an issue or a
+commit until it is explained.
+
+1. Read the lines of that run. "has no record" or "could not be read" is a gap and not a find: run `ci` by hand for that environment, which
+   deploys and writes down, then start `live version` once more.
+2. "is not the one we deployed" or "not as in the repository": first ask whether somebody changed something in Cloudflare's dashboard, a
+   setting or a secret counts too, or whether a deploy ended red after its upload.
+3. If nobody did, take it as somebody else's, in this order:
+   1. Do not open Pentad, do not sign in and do not use the passkey: the page may not be ours. For the same reason its own "Stop all trading" counts
+      for nothing now.
+   2. From the day a broker is connected: in Alpaca's own app, cancel the open orders and make new API keys, which ends the old ones.
+   3. Write down who made the version and when: Workers & Pages, the Worker, Deployments. Then do steps 1 to 3 of "A Cloudflare token leaked or is
+      suspected".
+   4. **The right code comes before any new key.** Steps 4 to 7 there, in that order.
+   5. New keys for everything the Worker held ("Another key leaked or is suspected"), now that our code is up.
+   6. End the sessions: Zero Trust, Access controls, the application `pentad`, revoke existing tokens. In Pentad, look at the passkeys and devices for any you
+      did not make. A session of the build compares the database's tables and guards with the migrations.
+   7. Check the data as in step 8 there.
+4. The look must be green after it. Then the issue is closed.
 
 ## Check that the journal adds up
 
@@ -212,12 +235,15 @@ secret the Worker holds. `CLOUDFLARE_PROVISION_TOKEN` can also change who may si
    applications and policies, and for new tokens. Delete any token you did not make.
 3. If the log shows anything you cannot explain, treat every secret the Worker holds as leaked: first Alpaca (the section
    above), then the others (the section below).
-4. Put the sign-in rules and secrets back by running **provision**, as in "Give Pentad a new key", steps 2 to 4. If it
-   stops because of an Access application you did not make, remove that application in the dashboard and run it again.
+4. Put the sign-in rules back by running **provision**, as in "Give Pentad a new key", steps 2 to 4. If it stops because of an Access
+   application you did not make, remove that application in the dashboard and run it again. When the code that is live is not ours, it sets no
+   secret and ends red with "Now run ci by hand": that is right, go on.
 5. Make a new deploy token (`KICKOFF.md`, step 9) and save it as `CLOUDFLARE_API_TOKEN` in the `pentad` environment.
 6. Put the right code back: GitHub, Actions, **ci**, Run workflow, branch `main`, `production`. It runs every check first,
-   and it refuses while `.github/deploy-expected` says `off` or the sign-in is not as it should be.
-7. Check the data: `pnpm ops verify-journal`, and compare journal and broker ("An order looks wrong", step 2). If the
+   and it refuses while `.github/deploy-expected` says `off` or the sign-in is not as it should be. Its health check at the end can still be
+   red here, when a secret is not right yet.
+7. If provision set no secret in step 4, run it again now, and then **ci** once more. Both must end green.
+8. Check the data: `pnpm ops verify-journal`, and compare journal and broker ("An order looks wrong", step 2). If the
    journal does not verify, restore the database.
 
 ## Another key leaked or is suspected
