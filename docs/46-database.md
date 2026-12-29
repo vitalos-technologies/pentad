@@ -29,6 +29,8 @@ Rules about approval are held by triggers as well as by code (RSK-002):
   app, is free.
 - A `confirmed` event needs a proposal that exists, was not blocked and is not closed, and whose newest event is not
   `failed_recheck` or `blocked`.
+- A quantity in `proposals`, `orders` and `fills` is plain decimal text above zero, with at most nine places
+  (migration 0008).
 - A proposal ends once and sends one order at most. The confirmation and its order may go in one batch, in that order.
 
 `v_order_status` puts `filled` above every other end and takes the filled quantity and price from the newest event that

@@ -159,3 +159,13 @@ test('a corrected news item is a second row; the same fetch twice is not', async
   await add('n2', T(2));
   await expect(add('n3', T(2))).rejects.toThrow('UNIQUE');
 });
+
+test('a quantity is plain decimal text above zero, in a proposal, an order and a fill', async () => {
+  const fill = (id: string, qty: string): Promise<boolean> => appendOnce(env.DB, 'fills', { id, order_id: 'o', broker_fill_id: `b-${id}`, qty, price: '1', amount_cents: 1, filled_at: T(0), created_at: T(0) });
+  let n = 0;
+  const all = (qty: string): (() => Promise<boolean>)[] => { n++; return [() => propose(`size-${n}`, { qty }), () => order(`size-${n}`, 'stop', null, { qty }), () => fill(`size-${n}`, qty)]; };
+  for (const qty of ['1', '0.000000001', '9.895', '212.379', '100000', '10', '0.1']) for (const write of all(qty)) expect(await write(), qty).toBe(true);
+  for (const qty of ['0', '0.0', '0.000000000', '-1', '+1', 'abc', '', ' ', ' 1', '1 ', '1e3', '1,5', '.5', '5.', '1.2.3', '0x1', 'NaN', '1.0000000001', '1a']) for (const [k, write] of all(qty).entries()) {
+    await expect(write(), `"${qty}"`).rejects.toThrow(`quantity refused: ${['proposals', 'orders', 'fills'][k]}`);
+  }
+});

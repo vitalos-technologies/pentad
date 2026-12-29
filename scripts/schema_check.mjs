@@ -34,7 +34,8 @@ const refusedFor = (reason, t, what, sql, ...values) => {
 for (const t of JOURNAL) {
   const cols = db.prepare(`PRAGMA table_info(${t})`).all();
   const names = cols.map(c => c.name);
-  const row = tag => cols.map(c => (/INT/i.test(c.type) ? tag : `v${tag}`));
+  // A quantity has to be one (migration 0008).
+  const row = tag => cols.map(c => (/INT/i.test(c.type) ? tag : c.name === 'qty' ? String(tag) : `v${tag}`));
   const insert = (verb, extra = []) => `${verb} INTO ${t} (${[...extra, ...names].join(', ')}) VALUES (${[...extra, ...names].map(() => '?').join(', ')})`;
   // Any value is accepted here: this is about the triggers.
   db.exec('PRAGMA ignore_check_constraints = ON');
@@ -66,7 +67,7 @@ for (const t of JOURNAL) {
     const second = (from, value) => row(7).map((v, k) => (names[k] === column ? value : own.has(names[k]) ? v : from[k]));
     db.exec('SAVEPOINT partial');
     // Orders and confirmations need a proposal the Owner said yes to (migration 0004).
-    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, created_at) VALUES ('v6', 'r', 'v6', 'c', 'v6', 'buy', '1', 'limit', '1', 'awaiting_approval', 't')`);
+    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, created_at) VALUES ('v6', 'r', 'v6', 'c', 'v6', 'buy', '9', 'limit', '1', 'awaiting_approval', 't')`);
     if (t !== 'proposal_events') db.exec("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('yes', 'v6', 'confirmed', 't')");
     const old = first(values[0]);
     db.prepare(insert('INSERT')).run(...old);
