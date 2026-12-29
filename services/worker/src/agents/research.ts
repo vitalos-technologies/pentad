@@ -10,7 +10,8 @@ import type { Run, StepResult } from '../pipeline/run.ts';
 import { appendOnce } from '../storage/journal.ts';
 import { ask, type Asked, type CallRecord, type Clock } from './ask.ts';
 import { fundamentalsSheet, sentimentSheet, sheetHash } from './build.ts';
-import { Meter, spentOn } from './meter.ts';
+import { d1Ledger } from './ledger.ts';
+import { Meter } from './meter.ts';
 import { ModelFailure, type Model } from './model.ts';
 import { namesOn, rowsAsOf, type ResearchName } from './rows.ts';
 import type { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
@@ -112,7 +113,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
   const rules: TextRules = { ...deps.rules, tickers };
   const setups = agentSetups(deps.models);
   const clock = deps.clock ?? { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) };
-  const meter = new Meter(trading.budgets.AI_DAILY_BUDGET_USD, await spentOn(db, run.londonDate), prices);
+  const meter = new Meter(trading.budgets.AI_DAILY_BUDGET_USD, d1Ledger(db, run.londonDate), prices);
   let made = 0;
   const model: Model = r => (++made > MOST_CALLS ? Promise.reject(new ModelFailure('too many calls in one step')) : deps.model(r));
 
@@ -126,13 +127,12 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
        FROM verdicts v JOIN runs r ON r.id = v.run_id JOIN agent_calls c ON c.id = v.agent_call_id
        WHERE r.account_id = ?1 AND v.symbol = ?2 AND v.check_name = ?3 AND v.run_id <> ?4 AND r.london_date <= ?5 ORDER BY r.london_date DESC, v.rowid DESC LIMIT 1`,
     ).bind(run.accountId, symbol, check, run.runId, run.londonDate).first<Earlier>();
-    let calls = (await db.prepare('SELECT COUNT(*) AS n FROM agent_calls WHERE run_id = ? AND symbol = ? AND agent = ?').bind(run.runId, symbol, check).first<{ n: number }>())!.n;
 
     const storeCalls = async (records: readonly (Omit<CallRecord, 'outcome'> & { outcome: string })[]): Promise<string | null> => {
       let id: string | null = null;
       for (const c of records) {
-        id = `${base}:${++calls}`;
-        await appendOnce(db, 'agent_calls', { id, run_id: run.runId, symbol, ...c, created_at: now() });
+        id = c.id;
+        await appendOnce(db, 'agent_calls', { run_id: run.runId, symbol, ...c, created_at: now() });
         cost += c.cost_micro_usd ?? 0;
       }
       return id;
@@ -146,7 +146,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     };
     /** The last verdict again, under this run. It points at the run whose answer it was. `why` is null when the sheet has not changed. */
     const again = async (from: Earlier, why: 'AI budget' | 'market closed' | null): Promise<void> => {
-      const callId = await storeCalls([{ agent: check, model: from.model, prompt_version: from.prompt_version, sheet_hash: from.sheet_hash, tokens_in: 0, tokens_out: 0, cost_micro_usd: 0, latency_ms: 0, outcome: 'reused', reject_reason: why && `${CARRIED}: ${why}` }]);
+      const callId = await storeCalls([{ id: `${base}:again`, agent: check, model: from.model, prompt_version: from.prompt_version, sheet_hash: from.sheet_hash, tokens_in: 0, tokens_out: 0, cost_micro_usd: 0, latency_ms: 0, outcome: 'reused', reject_reason: why && `${CARRIED}: ${why}` }]);
       await storeVerdict(from, callId, from.reused_from ?? from.id);
     };
     // Counted from the run whose answer it was: a verdict cannot stay young by being carried.
@@ -158,7 +158,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     }
     const stored = await db.prepare('SELECT sheet_hash, item_count, r2_key FROM fact_sheets WHERE id = ?').bind(base).first<{ sheet_hash: string; item_count: number; r2_key: string }>();
     if (!stored) {
-      await storeCalls([{ agent: check, model: setup.model, prompt_version: setup.promptVersion, sheet_hash: '', tokens_in: null, tokens_out: null, cost_micro_usd: null, latency_ms: null, outcome: 'error', reject_reason: 'no sheet could be built' }]);
+      await storeCalls([{ id: `${base}:not-made`, agent: check, model: setup.model, prompt_version: setup.promptVersion, sheet_hash: '', tokens_in: null, tokens_out: null, cost_micro_usd: null, latency_ms: null, outcome: 'error', reject_reason: 'no sheet could be built' }]);
       left.push(`${symbol} ${check}: no sheet could be built`);
       return;
     }
@@ -170,8 +170,8 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     const sheet = await body.json<FactSheet>();
     const askDeps = { model, meter, clock };
     const got: { asked: Asked<unknown>; verdict: Verdict | null } = check === 'fundamentals'
-      ? await ask(setups.fundamentals, sheet, stored.sheet_hash, raw => validateFundamentals(raw, sheet, rules), askDeps).then(a => ({ asked: a, verdict: a.answer && fromFundamentals(a.answer) }))
-      : await ask(setups.sentiment, sheet, stored.sheet_hash, raw => validateSentiment(raw, sheet, rules), askDeps).then(a => ({ asked: a, verdict: a.answer && fromSentiment(a.answer) }));
+      ? await ask(setups.fundamentals, base, sheet, stored.sheet_hash, raw => validateFundamentals(raw, sheet, rules), askDeps).then(a => ({ asked: a, verdict: a.answer && fromFundamentals(a.answer) }))
+      : await ask(setups.sentiment, base, sheet, stored.sheet_hash, raw => validateSentiment(raw, sheet, rules), askDeps).then(a => ({ asked: a, verdict: a.answer && fromSentiment(a.answer) }));
     const callId = await storeCalls(got.asked.calls);
     if (got.verdict) { await storeVerdict(got.verdict, callId); return; }
     const why = 'why' in got.asked ? got.asked.why : 'error';
