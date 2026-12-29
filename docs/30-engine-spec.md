@@ -85,21 +85,24 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 
 ## 7. Sizing and prices (integers; `packages/core/sizing`)
 
-For a buy of `weight_pct` (default 4) of a portfolio worth `V`, with last close `P`:
+For a buy of `weight_pct` (default 4) of a portfolio worth `V`, with reference price `P` (the last close for shares; a
+fresh price for coins, whose last close can be most of a day old):
 
 | Quantity | Rule | Mockup example |
 | --- | --- | --- |
 | notional | `weight_pct` x `V`, rounded down to the cent | 4% x $102,420.00 = $4,096.80 (shown as "$4,097") |
 | limit price | `P` x (1 + `LIMIT_BUFFER_BPS` / 10,000), rounded to the price step | $412.60 x 1.0035 = $414.04, step $0.10, so $414.00 |
 | quantity | notional / limit, rounded down to the quantity step | 9.895 shares |
-| maximum cost | quantity x limit | $4,096.53 |
+| maximum cost | quantity x limit, rounded up to the cent | $4,096.53 |
 | stop-loss (proposal) | `P` x (1 - `STOP_LOSS_PCT` / 100), rounded to the price step | $412.60 x 0.92 = $379.59, so $379.60 |
 | stop-loss (after the fill) | average fill price x (1 - `STOP_LOSS_PCT` / 100), rounded | $185.00 x 0.92 = $170.20 |
 
 Price step: $0.10 at $100 or more, $0.01 below (A-007; chosen because it reproduces the mockup's figures and every
-value is a valid price). Quantity step: 0.001 shares; for coins, the asset's own minimum increment from Alpaca.
+value is a valid price). Quantity step: 0.001 shares. Coins use the asset's own price and quantity increments from
+Alpaca at every price: a $0.01 step would turn the stop on a very cheap coin into zero. A coin buy is a market order, so
+its "limit price" is only a price cap: what its maximum cost is worked out at (Q-012).
 
-- **ENG-060** · P4 · Sizing uses integer arithmetic (cents, basis points, micro-units) and a test reproduces every figure in the table above from the mockup's inputs.
+- **ENG-060** · P4 · Sizing uses integer arithmetic (cents, basis points, units of 1e-9 for prices and quantities) and a test reproduces every figure in the table above from the mockup's inputs.
 - **ENG-061** · P4 · Sells and coin orders are market orders; share buys are limit orders with time in force Day (`docs/45-broker-spec.md`).
 
 ## 8. Run life cycle

@@ -32,10 +32,10 @@ The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered
 
 ## 3. Alpaca market data
 
-- **DAT-010** · P1 · Daily bars for all stock members are fetched with the multi-symbol bars endpoint, adjusted for splits and dividends, in pages; a first backfill loads 420 trading days so the 200-day average and its weekly trend exist from day one.
+- **DAT-010** · P1 · Daily bars for all stock members are fetched with the multi-symbol bars endpoint, adjusted for splits and dividends, in pages; a first backfill loads 500 trading days, so the 200-day average and its weekly trend exist from day one and the replay has its 250 sessions after the 220 closes a Pass or Fail needs.
 - **DAT-011** · P1 · The price step asks for the consolidated feed with an end time 16 minutes in the past; if today's bar is missing or the plan refuses, it retries for up to 20 minutes, then falls back to the single-exchange feed and marks `price_source`.
-- **DAT-012** · P1 · Coin bars come from the crypto bars endpoint by UTC day.
-- **DAT-013** · P1 · On a split or symbol change (corporate actions endpoint), the name's whole history is refetched and stored as new rows.
+- **DAT-012** · P1 · Coin bars come from the crypto bars endpoint by UTC day; a first backfill loads 700 days, because a coin's Pass or Fail needs 228 closes and the replay's 250 US sessions span more than a year.
+- **DAT-013** · P1 · On a split, dividend or symbol change (corporate actions endpoint), the name's whole history is refetched and stored as new rows.
 - **DAT-014** · P5 · Latest prices for the app, alerts and the software stop come from the multi-symbol snapshot endpoint, one call per poll, cached for 60 seconds.
 - **DAT-015** · P1 · The market calendar and clock decide session dates, the next open ("Next US session · 14:30 UK") and whether today is a trading day.
 
