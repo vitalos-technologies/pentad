@@ -4,7 +4,7 @@ import type { Mode } from './api.ts';
 import { assetPath, positionPath } from './routes.ts';
 
 export const SIDES = { buy: 'Buy', sell: 'Sell' } as const;
-export const TYPES = { limit: 'Limit', market: 'Market' } as const;
+export const TYPES = { limit: 'Limit', market: 'Market', stop: 'Stop-loss' } as const;
 export const what = (o: Pick<Order, 'side' | 'symbol'>): string => `${SIDES[o.side]} ${o.symbol}`;
 export const account = (mode: Mode): string => (mode === 'paper' ? 'Alpaca paper' : 'Alpaca');
 /** A buy is of a name that may not be held, a sale of one that is. */
