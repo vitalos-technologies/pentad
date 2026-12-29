@@ -4,6 +4,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { price } from '@pentad/core/format';
 import { AlertChange, Day, NewsTab, type AlertSaved, type Alerts, type Calendar, type Marked, type News, type Notifications, type ReadAll } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
+import { fetchPicture } from '../providers/picture.ts';
 import { fail, noDataYet } from '../respond.ts';
 import { alerts } from './markets.ts';
 import { newestOf } from './quotes.ts';
@@ -14,7 +15,7 @@ import { addAlert, readAlerts, removeAlert, type Latest } from '../storage/alert
 import { ulid } from '../storage/ids.ts';
 import { hasAny } from '../storage/names.ts';
 import { readCalendar, setReminder } from '../storage/read-calendar.ts';
-import { readNews, saveNews } from '../storage/read-news.ts';
+import { pictureOf, readNews, saveNews } from '../storage/read-news.ts';
 import { markAllRead, readNotices } from '../storage/read-notices.ts';
 
 type C = Context<{ Bindings: Env }>;
@@ -46,6 +47,11 @@ export const notices = new Hono<{ Bindings: Env }>()
     return c.json({ ...envelope(c, now), tab: tab.data, ...await readNews(c.env, accountId, tab.data, now) } satisfies News);
   }, news))
   .post('/news/:id/save', save(true)).delete('/news/:id/save', save(false))
+  // By the story's id and never by an address, so nobody can have Pentad fetch something else.
+  .get('/pictures/:id', async c => {
+    const address = c.env.DATA_SOURCE === 'demo' ? null : await pictureOf(c.env.DB, c.req.param('id')), picture = address && await fetchPicture(address);
+    return picture ? c.body(picture.bytes, 200, { 'content-type': picture.type, 'cache-control': 'private, max-age=86400' }) : fail(c, 404, 'not_found', 'There is no such picture.');
+  })
   .get('/calendar', onLive(async (c, accountId, now) => {
     const week = c.req.query('week');
     if (week !== undefined && !Day.safeParse(week).success) return fail(c, 400, 'bad_week', 'There is no such week.');

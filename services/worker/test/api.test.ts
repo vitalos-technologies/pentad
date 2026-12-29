@@ -24,11 +24,13 @@ const ROUTES = [
 ] as const;
 /** The one read that is not JSON. */
 const CSV = '/api/orders/export.csv';
+/** Bytes and no JSON: pictures.test.ts. */
+const PICTURE = '/api/pictures/:id';
 const READS = [...ROUTES.map(([, path]) => path), CSV];
 
 test('API-004: every read has a schema here, and its answer matches it', async () => {
   const routes = app.routes.filter(r => r.method === 'GET' && r.path.startsWith('/api/')).map(r => r.path);
-  expect(routes.sort()).toEqual([...ROUTES.map(([route]) => route), CSV].sort());
+  expect(routes.sort()).toEqual([...ROUTES.map(([route]) => route), CSV, PICTURE].sort());
   for (const [, path, schema] of ROUTES) {
     const body = schema.parse(await (await ask(path)).json());
     expect(body.mode).toBe('paper'); // API-003

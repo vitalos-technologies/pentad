@@ -6,6 +6,7 @@ import { Budget, type Clock } from '../src/providers/budget.ts';
 import { ProviderClient, SWITCHED_OFF, hashOf, read, type ClientOptions, type Transport } from '../src/providers/client.ts';
 import { ENDPOINTS, addressOf, providerOf, type Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders } from '../src/providers/fake.ts';
+import { fetchPicture } from '../src/providers/picture.ts';
 import { send } from '../src/providers/push.ts';
 import { ulid } from '../src/storage/ids.ts';
 import { usageOf } from '../src/storage/raw.ts';
@@ -70,13 +71,15 @@ test('nothing but reading leaves for a data provider: Alpaca\'s key for prices c
     const sent = out.mock.calls.map(([r]) => r as Request);
     expect(sent.map(r => [r.method, r.body])).toEqual(alpaca.map(() => ['GET', null]));
   } finally { out.mockRestore(); }
-  // One door for data. The other way out is for messages to a phone: it has no provider's key, and goes to the browsers' push services only.
+  // One door for data. The other ways out have no provider's key: messages to a phone go to the browsers' push services only, and a
+  // story's picture is read from its own short list of hosts (pictures.test.ts).
   const files = import.meta.glob<string>('../src/providers/*.ts', { query: '?raw', import: 'default', eager: true });
   const calls = Object.entries(files).flatMap(([name, text]) => [...text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').matchAll(/(?<![\w.])fetch\(|globalThis\.fetch/g)].map(() => name));
-  expect(calls.sort()).toEqual(['../src/providers/client.ts', '../src/providers/push.ts']);
+  expect(calls.sort()).toEqual(['../src/providers/client.ts', '../src/providers/picture.ts', '../src/providers/push.ts']);
   const push = vi.fn<typeof fetch>();
   for (const host of ['paper-api.alpaca.markets', 'api.alpaca.markets', 'data.alpaca.markets']) {
     expect(await send({ endpoint: `https://${host}/v2/orders`, p256dh: '', auth: '' }, { text: '', topic: 't', ttl: 1 }, { publicKey: '', privateKey: '', subject: '' }, START, push)).toEqual({ failed: 'not a push service' });
+    expect(await fetchPicture(`https://${host}/v2/orders`, push)).toBeNull();
   }
   expect(push).not.toHaveBeenCalled();
 });

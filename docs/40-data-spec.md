@@ -56,6 +56,8 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 - **DAT-021** · P1 · For a member with no Alpaca item in 3 days, Finnhub company news is fetched for those days; items are de-duplicated by URL and by normalised headline.
 - **DAT-022** · P1 · New SEC filings of types 8-K, 10-Q, 10-K, 6-K, 20-F and 40-F become news items with the form type as the kind and a link to the filing.
 - **DAT-023** · P7 · Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache; an item without a picture uses the drawn placeholder; the source is credited on the item.
+  The one host is `cdn.benzinga.com`, from Alpaca's documentation; a picture from elsewhere is not shown until its host is added to
+  `providers/picture.ts`.
 - **DAT-024** · P3 · An analyst-action counter classifies headlines by a fixed pattern list (raises or lowers price target, upgrades, downgrades, initiates) and puts counts on the Fundamentals sheet labelled "from headlines"; the patterns have tests.
 - **DAT-025** · P7 · Only the headline, a summary of at most 300 characters and the link are stored and shown; full article text is never stored or displayed.
 
