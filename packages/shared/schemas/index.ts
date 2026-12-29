@@ -7,6 +7,7 @@ import { Call, ChartRange, Signal, bps, cents, decimal, envelope, named, runStat
 export { Call, ChartRange, Check, Signal } from './common.ts';
 export * from './changes.ts';
 export * from './markets.ts';
+export * from './reports.ts';
 export * from './trading.ts';
 
 export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string(), message: z.string() }) });

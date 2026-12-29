@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Agents, AlertSaved, Alerts, Asset, Bars, Discover, Watchlist, ApproveResult, CancelResult, ConfirmResult, ErrorBody, Health, Menu, OrderStatus, Orders, Portfolio, Position, ProposalDetail, Proposals, PushState, SkipResult, Switched, Today } from '@pentad/shared/schemas';
+import { Agents, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, OrderStatus, Orders, Portfolio, Position, ProposalDetail, Proposals, PushState, ReadAll, Run, Scorecard, SkipResult, Switched, Today, Watchlist } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -18,6 +18,8 @@ const ROUTES = [
   ['/api/agents', '/api/agents', Agents], ['/api/proposals', '/api/proposals', Proposals], ['/api/proposals/:id', '/api/proposals/prop_demo_nova', ProposalDetail],
   ['/api/discover', '/api/discover?period=week', Discover], ['/api/watchlist', '/api/watchlist?add=LUMA', Watchlist], ['/api/alerts', '/api/alerts?symbol=NOVA', Alerts],
   ['/api/assets/:symbol', '/api/assets/NOVA', Asset], ['/api/assets/:symbol/bars', '/api/assets/NOVA/bars?range=3M', Bars],
+  ['/api/runs/:id', '/api/runs/latest', Run], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
+  ['/api/calendar', '/api/calendar?week=2027-02-03', Calendar], ['/api/notifications', '/api/notifications', Notifications],
   ['/api/orders', '/api/orders', Orders], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
 ] as const;
 /** The one read that is not JSON. */
@@ -69,7 +71,8 @@ test('Position: a name that is not held is 404, and a range that does not exist 
 /** Every change the app can send, the shape of its answer, and one that is about nothing. */
 const CHANGES = [
   ['POST', '/api/proposals/prop_demo_nova/approve', ApproveResult], ['POST', '/api/proposals/prop_demo_nova/confirm', ConfirmResult], ['POST', '/api/proposals/prop_demo_nova/skip', SkipResult],
-  ['POST', '/api/orders/demo/cancel', CancelResult], ['POST', '/api/switch', Switched], ['POST', '/api/push/subscribe', PushState], ['DELETE', '/api/push/subscribe', PushState],
+  ['POST', '/api/orders/demo/cancel', CancelResult], ['POST', '/api/switch', Switched], ['POST', '/api/news/news_demo_1/save', Marked], ['DELETE', '/api/news/news_demo_1/save', Marked], ['POST', '/api/reminders/event_demo_2027-01-12_0', Marked], ['DELETE', '/api/reminders/event_demo_2027-01-12_0', Marked],
+  ['POST', '/api/notifications/read', ReadAll], ['POST', '/api/push/subscribe', PushState], ['DELETE', '/api/push/subscribe', PushState],
 ] as const;
 /** What Review order shows for the two sample proposals. */
 const ORDERS_SHOWN = { nova: { qty: '9.895', limit_price: '414.00', stop_price: '379.60', max_cost_cents: 409_653 }, orbt: { qty: '212.379', limit_price: '57.87', stop_price: '52.72', max_cost_cents: 1_229_037 } };
@@ -131,6 +134,22 @@ test('saving the watchlist and an alert: what is taken, what is refused, and not
   for (const [more, status] of [[{ target: '-1' }, 400], [{ direction: 'sideways' }, 400], [{ frequency: 'hourly' }, 400], [{ symbol: 'ZZZ' }, 422]] as const) expect((await post({ ...alert, ...more })).status, JSON.stringify(more)).toBe(status);
   for (const res of [await put(['NOVA'], 'live'), await post(alert, 'live')]) expect(res.status).toBe(503);
   for (const table of ['watchlist_items', 'price_alerts']) expect(await bindings.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first('n'), table).toBe(0);
+});
+
+test('the report screens: what is refused, and the figures against each other', async () => {
+  for (const [path, status] of [['/api/runs/none', 404], ['/api/scorecard?range=7', 400], ['/api/news?tab=all', 400], ['/api/calendar?week=2027-02-31', 400], ['/api/calendar?week=soon', 400], ['/api/calendar?week=', 400]] as const) {
+    const res = await ask(path);
+    expect([path, res.status]).toEqual([path, status]);
+    ErrorBody.parse(await res.json());
+  }
+  for (const path of ['/api/news/none/save', '/api/reminders/none']) expect((await change1('POST', path)).status, path).toBe(404);
+  const { days } = Calendar.parse(await (await ask('/api/calendar?week=2027-02-28')).json());
+  expect([days[0]!.date, days[6]!.date]).toEqual(['2027-02-22', '2027-02-28']); // a Sunday belongs to the week before it
+  const all = Scorecard.parse(await (await ask('/api/scorecard')).json());
+  expect([all.pentad_bps, all.benchmark_bps]).toEqual([242, 110]);
+  const seen = Notifications.parse(await (await ask('/api/notifications')).json());
+  expect(seen.items.filter(n => n.unread)).toHaveLength(seen.unread);
+  expect(seen.unread).toBe(Menu.parse(await (await ask('/api/menu')).json()).unread);
 });
 
 test('confirm refuses an order that is not the one proposed', async () => {

@@ -164,6 +164,16 @@ test('Discover: movers, groups, search, filters and the period', async () => {
   await vi.waitFor(() => expect(vi.mocked(fetch)).toHaveBeenLastCalledWith('/api/discover?period=month', expect.anything()));
 });
 
+test('Discover: a provider\'s credit shows with its link when its figures are there, and only an https one', async () => {
+  const d = demo.demoDiscover('paper', 'week');
+  for (const [url, shown] of [['https://www.coingecko.com/', 1], ['http://www.coingecko.com/', 0]] as const) {
+    open('/discover', { '/api/discover': { ...d, credit: { text: 'Powered by CoinGecko API', url } } satisfies Discover });
+    await screen.findByText('$84.20');
+    expect(screen.queryAllByRole('link', { name: 'Powered by CoinGecko API' })).toHaveLength(shown);
+    cleanup();
+  }
+});
+
 test('Discover: the bookmark unpins, pins into a free slot, and with none free asks which name gives way', async () => {
   open('/discover', {}, () => answer(demo.demoWatchlist('paper')));
   await screen.findByText('$84.20');

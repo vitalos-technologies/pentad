@@ -1,0 +1,74 @@
+import type { Run as Data } from '@pentad/shared/schemas';
+import { plainPct, ukClock, ukDay } from '@pentad/core/format';
+import { Icon, type IconName } from '../components/icon.tsx';
+import { AgentIcon, AGENTS, ArrowButton, Heading, Logo, type Agent } from '../components/parts.tsx';
+import { Screen, Skeleton } from '../components/screen.tsx';
+import { Link } from '../router.tsx';
+import { what } from '../words.ts';
+
+type Run = NonNullable<Data['run']>;
+const STATES: Record<Run['status'], readonly [title: string, icon: IconName, tone: string]> = {
+  scheduled: ['Run scheduled', 'clock', 'muted'], running: ['Run in progress', 'clock', 'c-lime'], complete: ['Run complete', 'circle-check', 'c-mint'],
+  degraded: ['Run incomplete', 'info', 'c-amber'], failed: ['Run failed', 'circle-x', 'c-coral'],
+};
+const RESULT: Record<Run['proposals'][number]['status'], string> = {
+  awaiting_approval: 'Awaiting approval', approved: 'Approved by you', blocked: 'Blocked', skipped: 'Skipped by you', expired: 'Expired: a newer run replaced it', confirmed: 'Sent', failed_recheck: 'A check failed at approval', closed: 'Closed',
+};
+const DAY = 86_400_000;
+
+/** "Tomorrow, 21:15 UK": the day in words when it is near. */
+const nextRun = (at: string, asOf: string): string => {
+  const day = ukDay(at, asOf);
+  const near = day === ukDay(asOf, asOf) ? 'Today' : day === ukDay(new Date(Date.parse(asOf) + DAY).toISOString(), asOf) ? 'Tomorrow' : day;
+  return `${near}, ${ukClock(at)} UK`;
+};
+
+const Result = ({ run }: { run: Run }) => {
+  const [first, ...more] = run.proposals;
+  if (!first) return <p className="plain">{run.status === 'running' || run.status === 'scheduled' ? 'Not decided yet.' : `No trade today${run.no_trade ? `. ${run.no_trade}` : ''}`}</p>;
+  return (
+    <Link className="card cta slim" to={first.status === 'blocked' ? `/proposals/${first.id}/risk` : '/proposals'}>
+      <Logo symbol={first.symbol} mark={first.logo} size={38} />
+      <div className="cta-text"><div className="cta-title">{more.length ? `${run.proposals.length} proposals` : what(first)}</div><div className="cta-sub">{more.length ? run.proposals.map(what).join(', ') : `${first.weight_bps === null ? '' : `${plainPct(BigInt(first.weight_bps))} of portfolio · `}${RESULT[first.status]}`}</div></div>
+      <ArrowButton />
+    </Link>
+  );
+};
+
+const Ready = ({ data: { run, next_run_at, as_of } }: { data: Data }) => {
+  const next = <div className="nextrun"><Icon name="clock" /><b>Next run</b><span className="muted">{nextRun(next_run_at, as_of)}</span></div>;
+  if (!run) return <><p className="plain">The first run is tonight at 21:15 UK.</p>{next}</>;
+  const [title, icon, tone] = STATES[run.status];
+  const minutes = run.finished_at === null ? null : Math.max(1, Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 60_000));
+  const chart = run.proposals[0] ? `/asset/${run.proposals[0].symbol}/chart` : '/discover';
+  // Sentiment has no place of its own to open (design/navigation.md).
+  const places: Record<Agent, string | null> = { fundamentals: '/news', sentiment: null, technicals: chart, manager: '/proposals', risk: '/agents' };
+  return (
+    <>
+      <div className="card runcard">
+        <div className="run-top"><span className={tone}><Icon name={icon} size={36} weight={1.8} /></span><div><h2 className="run-title">{title}</h2><div className="sub">{`${ukDay(run.started_at, as_of)} · ${ukClock(run.started_at)}${run.finished_at ? `–${ukClock(run.finished_at)}` : ''} UK`}</div></div></div>
+        <div className="stats3"><div><b>{`${run.done}/${run.total}`}</b><span>Assets</span></div><i className="vr" /><div><b>{minutes === null ? '—' : `${minutes} min`}</b><span>Duration</span></div><i className="vr" /><div><b>{run.proposals.length}</b><span>{run.proposals.length === 1 ? 'Proposal' : 'Proposals'}</span></div></div>
+      </div>
+      {run.coins_only && <p className="plain">US market closed: this run covered coins only.</p>}
+      {run.status === 'failed' && run.last_good_id && <p className="plain"><Link className="c-lime" to={`/runs/${run.last_good_id}`}>Open the last good run</Link></p>}
+      <Heading>Run timeline</Heading>
+      <ol className="timeline icons">
+        {run.timeline.map(t => {
+          const row = <><AgentIcon agent={t.agent} size={24} /><div className="row-main"><div className="tl-title">{AGENTS[t.agent].name}</div><div className="sub">{t.note}</div></div><span className="tl-time">{t.at ? ukClock(t.at) : ''}</span></>;
+          const to = places[t.agent];
+          return <li key={t.agent}>{to ? <Link className="tl-row" to={to}>{row}</Link> : <div className="tl-row">{row}</div>}</li>;
+        })}
+      </ol>
+      {run.missing.length > 0 && <ul className="missing">{run.missing.map(m => <li key={m} className="plain c-amber">{m}</li>)}</ul>}
+      <Heading>Result</Heading>
+      <Result run={run} />
+      {next}
+    </>
+  );
+};
+
+export const DailyRun = ({ id }: { id: string }) => (
+  <Screen<Data> id="14-daily-run" path={`/api/runs/${id}`} back={{ label: 'Agents', to: '/agents' }} title={{ text: 'Daily run' }} missing="There is no such run." loading={<Skeleton blocks={[[121, 4], [23, 15], [208, 6], [23, 15], [59, 6], [32, 14]]} />}>
+    {data => <Ready data={data} />}
+  </Screen>
+);

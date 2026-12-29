@@ -7,7 +7,7 @@ import { Reason } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { Chips, Cta, Heading, Logo, Pick, Spark, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { go, Link } from '../router.tsx';
+import { go, Link, secure } from '../router.tsx';
 
 const GROUPS = { All: null, 'US stocks': 'us', Crypto: 'crypto' } as const;
 const PERIODS = { today: 'Today', week: 'Week', month: 'Month' } as const;
@@ -86,6 +86,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
       {names.length === 0 ? <p className="plain">No major name matches. Pentad covers the 150 largest it can trade.</p>
         : <ul className="card list wide">{names.map(n => <Row key={n.symbol} n={n} data={data} offline={offline} busy={busy} onPin={symbols => void change('/api/watchlist', { method: 'PUT', body: { symbols } })} />)}</ul>}
       <Reason offline={offline} problem={problem} />
+      {data.credit && secure(data.credit.url) && <p className="foot"><a className="credit" href={data.credit.url} target="_blank" rel="noopener noreferrer">{data.credit.text}</a></p>}
       <Cta icon="star" to="/watchlist" title="Research watchlist" sub={`${used} of ${data.slots} slots in use`} />
     </>
   );

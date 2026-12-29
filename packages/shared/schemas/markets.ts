@@ -62,6 +62,8 @@ export const Discover = z.strictObject({
   names: z.array(DiscoverName),
   /** The largest moves of the period, largest first. */
   movers: z.array(z.string()),
+  /** A provider's credit in its own words, with its link, when its figures are among these (DAT-043). */
+  credit: z.strictObject({ text: z.string(), url: z.url({ protocol: /^https$/ }) }).nullable(),
 });
 export type Discover = z.infer<typeof Discover>;
 
