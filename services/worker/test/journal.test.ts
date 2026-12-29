@@ -23,8 +23,15 @@ test('a row cannot be replaced, ignored over, changed or removed', async () => {
 test('a step that runs twice writes one row; a different row under its id is an error', async () => {
   const row = { ...on, id: 'twice' };
   expect([await appendOnce(env.DB, 'switch_events', row), await appendOnce(env.DB, 'switch_events', row)]).toEqual([true, false]);
+  expect(await appendOnce(env.DB, 'switch_events', { ...row, created_at: '2026-12-29T00:00:01Z' })).toBe(false);
+  expect(await env.DB.prepare("SELECT created_at FROM switch_events WHERE id = 'twice'").first('created_at')).toBe(on.created_at);
   await expect(appendOnce(env.DB, 'switch_events', { ...row, state: 'off' })).rejects.toThrow('a different row');
   expect((await all()).filter(r => (r as { id: string }).id === 'twice')).toHaveLength(1);
+});
+
+test('a rowid below one is refused, so it cannot block the table for good', async () => {
+  for (const rowid of [-1, 0, -2]) for (const verb of ['INSERT', 'INSERT OR REPLACE']) await expect(env.DB.prepare(`${verb} INTO switch_events (rowid, id, account_id, state, cause, created_at) VALUES (?, 'low', 'a', 'on', 'x', 't')`).bind(rowid).run()).rejects.toThrow('journal is immutable');
+  expect(await appendOnce(env.DB, 'switch_events', { ...on, id: 'after' })).toBe(true);
 });
 
 test('a clash on another key is refused, not taken for a repeat', async () => {

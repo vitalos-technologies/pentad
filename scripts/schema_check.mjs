@@ -10,6 +10,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
 // Every table is a journal table unless it is named here (docs/46-database.md section 2), so a new one without its
 // triggers fails.
+const KNOWN_JOURNAL = ['runs', 'run_events', 'job_runs', 'fact_sheets', 'agent_calls', 'verdicts', 'candidates', 'calls', 'rejected_actions', 'proposals', 'proposal_events', 'risk_reviews', 'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'trial_segments', 'grades', 'switch_events', 'journal_manifests'];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats'];
 const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'idempotency_keys'];
 
@@ -21,7 +22,8 @@ for (const f of files) db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
 const fails = [];
 const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name);
 const JOURNAL = tables.filter(t => !PROVIDER.includes(t) && !ORDINARY.includes(t) && !t.startsWith('sqlite_'));
-if (JOURNAL.length < 22) fails.push(`only ${JOURNAL.length} journal tables: one was dropped or renamed`);
+for (const t of KNOWN_JOURNAL) if (!JOURNAL.includes(t)) fails.push(`journal table ${t} is gone`);
+for (const t of JOURNAL) if (!KNOWN_JOURNAL.includes(t)) fails.push(`${t} is a new table: name it in this script as journal, provider data or ordinary rows`);
 for (const t of [...PROVIDER, ...ORDINARY]) if (!tables.includes(t)) fails.push(`${t} is listed as not a journal table and does not exist`);
 
 const refused = (t, what, sql, ...values) => {
@@ -47,6 +49,7 @@ for (const t of JOURNAL) {
     for (const verb of ['INSERT OR REPLACE', 'REPLACE']) refused(t, `${verb} on ${key.join(' and ')}`, insert(verb), ...clash);
   }
   refused(t, 'INSERT OR REPLACE on rowid', insert('INSERT OR REPLACE', ['rowid']), 1, ...row(4));
+  for (const rowid of [-1, 0]) refused(t, `INSERT with rowid ${rowid}`, insert('INSERT', ['rowid']), rowid, ...row(5));
   if (JSON.stringify(db.prepare(`SELECT * FROM ${t}`).all()) !== before) fails.push(`${t}: its rows changed`);
   db.exec('PRAGMA ignore_check_constraints = OFF');
 }

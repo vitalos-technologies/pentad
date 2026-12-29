@@ -10,6 +10,7 @@ export async function appendOnce(db: D1Database, table: string, row: { id: strin
     .bind(...Object.values(row), row.id).run();
   if (added.meta.changes > 0) return true;
   const there = await db.prepare(`SELECT ${names.join(', ')} FROM ${table} WHERE id = ?`).bind(row.id).first<Record<string, Value>>();
-  if (!there || names.some(n => there[n] !== row[n])) throw new Error(`the journal already holds a different row with this id in ${table}`);
+  // `created_at` is when the row was written, and a repeat is written later: the first time stands.
+  if (!there || names.some(n => n !== 'created_at' && there[n] !== row[n])) throw new Error(`the journal already holds a different row with this id in ${table}`);
   return false;
 }

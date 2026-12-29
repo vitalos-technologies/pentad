@@ -18,6 +18,8 @@ const check = extra => {
 test('the schema as it is passes', () => assert.equal(check('').status, 0));
 for (const [what, sql, says] of [
   ['a new table without triggers', 'CREATE TABLE extra (id TEXT PRIMARY KEY, note TEXT);', /extra: UPDATE of note was allowed/],
+  ['one journal table swapped for another', 'DROP TABLE fills; CREATE TABLE fills2 (id TEXT PRIMARY KEY);', /journal table fills is gone/],
+  ['the guard on low rowids taken away', 'DROP TRIGGER calls_rowid;', /calls: INSERT with rowid -1 was allowed/],
   ['a guard against REPLACE taken away', 'DROP TRIGGER switch_events_no_replace;', /switch_events: INSERT OR REPLACE on id was allowed/],
   ['a new UNIQUE key the guard does not know', 'CREATE UNIQUE INDEX u ON fills(filled_at);', /fills: INSERT OR REPLACE on filled_at was allowed/],
   ['an update trigger that watches one column', "DROP TRIGGER runs_no_update; CREATE TRIGGER runs_no_update BEFORE UPDATE OF id ON runs BEGIN SELECT RAISE(ABORT, 'journal is immutable: runs'); END;", /runs: UPDATE of kind was allowed/],
