@@ -8,9 +8,10 @@ import { CallPill, Chevron, Heading, KeyValues, Logo, RANGES, RangeTabs, Tile, t
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
+import { assetPath } from '../routes.ts';
 
 const HEIGHT = 96;
-const address = (symbol: string, range: ChartRange): string => `/api/positions/${symbol}?range=${range}`;
+const address = (symbol: string, range: ChartRange): string => `/api/positions/${encodeURIComponent(symbol)}?range=${range}`;
 
 const Line = ({ data }: { data: Data }) => {
   const { range, prices } = data.series;
@@ -47,7 +48,7 @@ const Ready = ({ data }: { data: Data }) => {
         data.stop_loss === null ? ['Stop-loss', 'Not working', 'c-coral'] : ['Stop-loss', price(data.stop_loss)],
       ]} />
       {manager && <Link className="card cta slim" to="/runs/latest"><Tile icon="briefcase-business" size={38} /><div className="cta-text"><div className="cta-title sm">Manager view</div><div className="cta-sub">{manager.view}</div></div><Chevron /></Link>}
-      <div className="btn-row"><Link className="btn primary" to={`/asset/${symbol}/alert`}><Icon name="bell" />Set alert</Link><Link className="btn outline" to={`/orders?q=${symbol}`}><Icon name="clock" />History</Link></div>
+      <div className="btn-row"><Link className="btn primary" to={assetPath(symbol, '/alert')}><Icon name="bell" />Set alert</Link><Link className="btn outline" to={`/orders?q=${encodeURIComponent(symbol)}`}><Icon name="clock" />History</Link></div>
     </>
   );
 };

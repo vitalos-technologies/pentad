@@ -25,6 +25,10 @@ const TAPS = {
     swap: async p => { await p.goto(`${app.base}/discover?swap=NOVA`); await p.getByText("takes NOVA's place").waitFor(); },
   },
   '06-watchlist': { reorder: async p => { await p.getByRole('button', { name: 'Reorder' }).click(); await p.getByRole('button', { name: 'MERI up' }).click(); } },
+  '07-market-news': { saved: async p => { await p.getByRole('button', { name: 'Saved', exact: true }).click(); await p.getByText('Nothing saved yet.').waitFor(); } },
+  '08-calendar': { 'another-day': p => p.getByRole('button', { name: /^Thursday/ }).click(), 'reminder-set': async p => { await p.getByRole('button', { name: 'Remind me: US inflation' }).click(); await p.getByText('2 reminders set').waitFor(); } },
+  '12-notifications': { alerts: p => p.getByRole('button', { name: 'Alerts', exact: true }).click() },
+  '20-scorecard': { '30-days': async p => { await p.getByRole('button', { name: '30 days' }).click(); await p.getByText('Pentad +2.42%').waitFor({ state: 'detached' }); } },
   '10-advanced-chart': {
     indicators: p => p.getByRole('button', { name: 'Indicators' }).click(),
     'full-screen': p => p.getByRole('button', { name: 'Full screen' }).click(),
