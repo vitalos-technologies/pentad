@@ -99,7 +99,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: 
     }
     const names = (all: { symbol: string }[]): string => all.map(n => n.symbol).join(', ');
     const unread = built.unread.length > 0 && `${built.unread.length} without a whole record at SEC: ${few(built.unread)}`;
-    const unpriced = built.unpriced.length > 0 && `${built.unpriced.length} without a price in 30 days: ${few(built.unpriced)}`;
+    const unpriced = built.unpriced.length > 0 && `${built.unpriced.length} without a price on most of the last 30 days: ${few(built.unpriced)}`;
     const unlisted = built.dropped.filter(d => d.reason === NOT_LISTED), notListed = unlisted.length > 0 && `${unlisted.length} not in Alpaca's list: ${few(unlisted.map(d => d.symbol))}`;
     await inStep('record', () => (built.outcome === 'refused'
       ? write(false, 0, built.dropped.length, [`refused: ${built.reason}; the one in force stays`, unread, unpriced, notListed].filter(Boolean).join('; '))
