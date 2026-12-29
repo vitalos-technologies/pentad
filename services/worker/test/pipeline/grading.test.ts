@@ -246,3 +246,19 @@ test('the first price comes an evening late, with a split in it: the fill has th
   expect((await gradeStep(env, on('2026-12-14'))).note).toBe('prices missing or unreadable: ODD'); // nothing lists its split
   expect((await grades()).map(g => [g.symbol, g.ref, g.mark, g.move, g.final])).toEqual([['LATE', '50', '52', 400, 1]]);
 });
+
+test('only a split after the day of the fill, and in the prices when they were first heard, moves the fill; what is within a tenth of the day fits', async () => {
+  const split = (symbol: string, day: string, at: string): Promise<unknown> => env.DB.prepare("INSERT INTO listed_splits (id, symbol, kind, ex_date, new_rate, old_rate, fetched_at) VALUES (?1, ?1, 'forward_split', ?2, '2', '1', ?3)").bind(symbol, day, at).run();
+  const late = '2026-12-09T21:16:00.000Z';
+  // On the day of the fill itself, the fill was already at the new price. After the price was heard, the split is not in that price.
+  for (const [s, paid] of [['SAME', '50'], ['AFTER', '50'], ['LOW', '45'], ['TOO', '44.9']] as const) {
+    await member(s); await filled(await call(s, 'buy'), s, 'buy', 'filled', paid);
+    await bar(s, '2026-12-08', '50', '50', late); for (const day of NEXT.slice(1)) await bar(s, day, '50', '52');
+  }
+  await split('SAME', '2026-12-08', '2026-12-08T21:10:00.000Z');
+  // The day is fetched again at half the price once the split of the 10th is there.
+  await split('AFTER', '2026-12-10', '2026-12-10T21:10:00.000Z');
+  for (const day of NEXT) await bar('AFTER', day, '25', '26', '2026-12-14T21:17:00.000Z');
+  expect((await gradeStep(env, on('2026-12-14'))).note).toBe('prices missing or unreadable: TOO');
+  expect((await grades()).map(g => [g.symbol, g.ref, g.mark, g.move, g.final])).toEqual([['AFTER', '25', '26', 400, 1], ['LOW', '45', '52', 1556, 1], ['SAME', '50', '52', 400, 1]]);
+});

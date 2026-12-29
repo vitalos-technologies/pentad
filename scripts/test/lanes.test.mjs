@@ -77,9 +77,9 @@ test('the result is red when the lanes failed or say nothing useful', () => {
   for (const r of ['failure', 'cancelled', 'skipped']) assert.ok(redReasons(needs(['quick'], { lanes: r }), false).length);
   for (const jobs of [undefined, '', '[]', '["lint"]', '["quick","nothing"]', '{}']) assert.ok(redReasons({ ...needs(['quick']), lanes: { result: 'success', outputs: { jobs } } }, false).length, String(jobs));
 });
-test('the deploy line says on or off and nothing else', () => {
-  assert.deepEqual([deployExpected('on\n'), deployExpected('off\n')], [true, false]);
-  for (const bad of ['', 'yes', 'ON', 'on off']) assert.throws(() => deployExpected(bad));
+test('the deploy line says off, preview or on and nothing else', () => {
+  assert.deepEqual(['off\n', 'preview\n', 'on\n'].map(deployExpected), [[], ['preview'], ['preview', 'production']]);
+  for (const bad of ['', 'yes', 'ON', 'on off', 'production', 'constructor']) assert.throws(() => deployExpected(bad));
 });
 test('a deploy asked for by hand obeys the line too, and runs every check', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'by-hand-'));
@@ -92,8 +92,9 @@ test('a deploy asked for by hand obeys the line too, and runs every check', () =
     return { said: stdout.includes('waiting for the Owner'), out: fs.readFileSync(out, 'utf8') };
   };
   try {
-    assert.deepEqual(ask('off'), { said: true, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=false\n` });
-    assert.deepEqual(ask('on'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=true\n` });
+    assert.deepEqual(ask('off'), { said: true, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=false\nproduction=false\n` });
+    assert.deepEqual(ask('preview'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=true\nproduction=false\n` });
+    assert.deepEqual(ask('on'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=true\nproduction=true\n` });
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
 
@@ -101,8 +102,11 @@ const DOCS = 'docs/a.md', APP = 'apps/web/src/app.tsx';
 test('on main a run looks back to the last green commit, not to the last push', async () => {
   // The last push touched only documents; the red one before it touched the app.
   const diff = (from, to) => { assert.equal(to, 'HEAD'); return from === 'green' ? [APP, DOCS] : [DOCS]; };
-  assert.deepEqual(await choose('push', { green: async () => 'green', diff, line: 'on' }), { jobs: ['quick', 'lint', 'web', 'browser'], deploy: true, held: false });
-  assert.deepEqual(await choose('push', { green: async () => 'green', diff: () => [DOCS], line: 'on' }), { jobs: ['quick'], deploy: false, held: false });
+  assert.deepEqual(await choose('push', { green: async () => 'green', diff, line: 'on' }), { jobs: ['quick', 'lint', 'web', 'browser'], deploy: true, production: true, held: false });
+  assert.deepEqual(await choose('push', { green: async () => 'green', diff: () => [DOCS], line: 'on' }), { jobs: ['quick'], deploy: false, production: false, held: false });
+});
+test('with the word preview a merge deploys there alone', async () => {
+  assert.deepEqual(await choose('push', { green: async () => 'green', diff: () => [APP], line: 'preview' }), { jobs: ['quick', 'lint', 'web', 'browser'], deploy: true, production: false, held: false });
 });
 test('with no green commit, or one that is not here, everything runs', async () => {
   const gone = () => { throw new Error('bad object'); };
@@ -119,7 +123,7 @@ test('the last green commit is asked for by branch, event and success, and a ref
 });
 test('the merge queue runs every check, without asking what changed', async () => {
   const never = () => { throw new Error('asked'); };
-  assert.deepEqual(await choose('merge_group', { green: never, diff: never, line: 'on' }), { jobs: JOBS, deploy: false, held: false });
+  assert.deepEqual(await choose('merge_group', { green: never, diff: never, line: 'on' }), { jobs: JOBS, deploy: false, production: false, held: false });
 });
 test('a pull request, the merge queue and the nightly run never deploy', async () => {
   for (const event of ['pull_request', 'merge_group', 'schedule']) assert.equal((await choose(event, { diff: () => [APP], line: 'on' })).deploy, false);

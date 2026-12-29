@@ -123,6 +123,21 @@ test('Daily run in progress, and one that was not whole: in words for the Owner,
   expect(JSON.stringify(got)).not.toMatch(/alpaca\.|http|500/);
 });
 
+test('publish on the Daily run: a wait that worked is no fault, an account that stayed away is said, and so is a step that failed', async () => {
+  await account();
+  const shown = async (k: number, ok: number, note: string): Promise<unknown[]> => {
+    const id = runId(day(k));
+    await began(id, 'running', `${day(k)}T21:15:00Z`); await opened(id);
+    await job(id, 'news', 0); await job(id, 'manager'); await job(id, 'publish_waits', 1, 'the account could not be read whole'); await job(id, 'publish', ok, note);
+    await began(id, 'degraded', `${day(k)}T21:42:00Z`);
+    const got = (await run(id)).run!;
+    return [got.missing.slice(1), got.timeline[3]!.note];
+  };
+  expect(await shown(3, 1, '0 waiting for approval; 0 blocked')).toEqual([[], 'Selected nothing']);
+  expect(await shown(2, 0, '0 waiting for approval; 0 blocked; the account could not be read whole')).toEqual([['Your account could not be read in full, so a trade may be missing.'], 'Nothing put forward']);
+  expect(await shown(1, 0, 'gave up after its retries (Error)')).toEqual([['The calls could not be turned into proposals.'], 'Nothing put forward']);
+});
+
 test('a run that failed before it opened names the last good one; no trade says why', async () => {
   await account();
   const good = runId(day(2)), bad = runId(day(1));

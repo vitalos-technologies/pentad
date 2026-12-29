@@ -1,6 +1,6 @@
 // The Cloudflare side of the long work: Workflows with the London date in their id, so that a day has one run however often it
 // is started; and the crons that start two of them. The replay is started by hand only.
-import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from 'cloudflare:workers';
+import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig, type WorkflowStepContext } from 'cloudflare:workers';
 import trading from '../../../../config/trading.json';
 import { agentDeps } from '../agents/deps.ts';
 import { PROMPT_VERSION } from '../agents/setups.ts';
@@ -18,18 +18,18 @@ import { notify } from '../storage/notify.ts';
 import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
-import { decidingSteps, heldAt } from './deciding.ts';
+import { TRIES, decidingSteps, heldAt } from './deciding.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
-import { recordJob } from './record.ts';
+import { recordDrops, recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 
 type Day = { londonDate: string };
-const CONFIG: WorkflowStepConfig = { retries: { limit: 3, delay: '20 seconds', backoff: 'exponential' }, timeout: '10 minutes' };
+const CONFIG: WorkflowStepConfig = { retries: { limit: TRIES - 1, delay: '20 seconds', backoff: 'exponential' }, timeout: '10 minutes' };
 /** Every result of a step here is plain data; Cloudflare's type cannot see that through a generic. */
-const doIn = (step: WorkflowStep) => <T>(name: string, work: () => Promise<T>): Promise<T> =>
-  (step as unknown as { do(n: string, c: WorkflowStepConfig, w: () => Promise<T>): Promise<T> }).do(name, CONFIG, work);
+const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) => Promise<T>): Promise<T> =>
+  (step as unknown as { do(n: string, c: WorkflowStepConfig, w: (ctx: WorkflowStepContext) => Promise<T>): Promise<T> }).do(name, CONFIG, ctx => work(ctx.attempt));
 
 /**
  * The steps that think, in the agreed order:
@@ -59,7 +59,13 @@ export class DailyRun extends WorkflowEntrypoint<Env, Day> {
 export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
     const { londonDate } = event.payload;
-    const inStep = doIn(step), id = `universe-${londonDate}`;
+    const plain = doIn(step), id = `universe-${londonDate}`;
+    const made: ProviderClient[] = [];
+    /** Every call a step gave up on is on record, also when the step then failed (DAT-004). */
+    const inStep = <T>(name: string, work: () => Promise<T>): Promise<T> => plain(name, async () => {
+      const before = made.length;
+      try { return await work(); } finally { await recordDrops(this.env.DB, id, name, made.slice(before).flatMap(c => c.drops), at()); }
+    });
     const at = (): string => new Date().toISOString();
     if (!(await inStep('day', () => Promise.resolve(mayRunFor(londonDate, Date.now()))))) return { outcome: 'refused day' };
     const startedAt = await inStep('start', () => Promise.resolve(at()));
@@ -67,6 +73,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
       recordJob(this.env.DB, { id, runId: id, step: 'universe', startedAt, finishedAt: at(), ok, items, dropped, costMicroUsd: 0, note });
     const sources = (): ReturnType<Parameters<typeof buildUniverse>[0]['sources']> => {
       const client = new ProviderClient(this.env);
+      made.push(client);
       return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), prices: new AlpacaPrices(client), drops: client.drops };
     };
     /** The Owner hears of it in the app: a public issue is not the place (ADR-013). */

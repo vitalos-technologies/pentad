@@ -536,7 +536,9 @@ test('a deploy is prepared only past both locks, and Cloudflare is not asked bef
   const now = 'a'.repeat(40);
   const ok = { line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher) };
   for (const bad of [{ line: 'off' }, { newest: () => 'b'.repeat(40) }]) await assert.rejects(prepare('preview', { ...ok, ...bad }), /not deployed/);
+  await assert.rejects(prepare('production', { ...ok, line: 'preview' }), /does not allow it here/);
   assert.deepEqual(fake.log, []);
+  await prepare('preview', { ...ok, line: 'preview' });
   const config = await prepare('preview', ok);
   assert.deepEqual([config.env.preview.d1_databases[0].database_id, config.env.preview.vars.BUILD], ['uuid-pentad-preview', now]);
   fake.rows['d1/database'] = [];

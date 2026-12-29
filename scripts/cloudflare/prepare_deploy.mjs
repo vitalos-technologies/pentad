@@ -13,7 +13,7 @@ import { Stop, accessProblems, assertMayDeploy, client, hide, hostFor, namesFor,
 
 /** Returns the config to deploy, or throws a Stop. The two locks come first, before Cloudflare is asked for anything. */
 export async function prepare(target, { line, building, newest, connect }) {
-  assertMayDeploy({ expected: deployExpected(line), building, newest });
+  assertMayDeploy({ expected: deployExpected(line).includes(target), building, newest });
   const config = readConfig();
   const names = namesFor(target, config);
   const cf = connect();
