@@ -120,7 +120,7 @@ block the list.
 - [ ] AGT-030 Prompts live in versioned files (`docs/31-agents.md`)
 - [x] AGT-040 The sheet is wrapped in tags with a random marker chosen per call (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-041 Agents have no tools, cannot fetch, cannot write to the database and cannot reach the broker (`docs/31-agents.md`) | run 52545232637
-- [x] AGT-042 A red-team test set of at least 25 planted items (instructions, fake figures, fake system messages, hidden characte... (`docs/31-agents.md`) | run 52545232637
+- [ ] AGT-042 A red-team test set of at least 25 planted items (instructions, fake figures, fake system messages, hidden characte... (`docs/31-agents.md`)
 - [x] AGT-043 Agent text is rendered as plain text in the app (`docs/31-agents.md`) | run 52545232637
 - [x] AGT-050 A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run cost... (`docs/31-agents.md`) | run 52538482377
 - [ ] AGT-051 The Message Batches API may be used for research calls behind `AI_BATCH_MODE` (default off) once Phase 3 measures t... (`docs/31-agents.md`)
