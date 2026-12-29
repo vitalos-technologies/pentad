@@ -186,6 +186,8 @@ export interface Source {
   /** The words that name what it measures. */
   subject: ReadonlySet<string>;
   isNews: boolean;
+  /** Counted by code from headlines: about its label, but only as good as the news. "3 times" is its plain 3. */
+  counted: boolean;
 }
 
 /** Words of a label or a sentence that could name a measure, in one form: "Sales" and "revenue" are the same. */
@@ -221,9 +223,10 @@ export function unsupported(claims: readonly Figure[], sources: readonly Source[
     const clause = measures(c.clauseText);
     return shares(clause, s.subject) || ((s.isNews || !shares(clause, known)) && shares(measures(c.sentence), s.subject));
   };
-  const usable = (c: Figure): Source[] => sources.filter(s => (!s.isNews || !newsNeedsSource || ATTRIBUTED.test(c.sentence)) && about(c, s));
+  const same = (c: Figure, on: Figure, s: Source): boolean => sameValue(c, on) || (s.counted && c.key === `${on.key}x` && sameValue({ ...c, key: on.key }, on));
+  const usable = (c: Figure): Source[] => sources.filter(s => (!(s.isNews || s.counted) || !newsNeedsSource || ATTRIBUTED.test(c.sentence)) && about(c, s));
   const passed = claims.filter(c => c.direction !== 'mixed' && (
-    usable(c).some(s => s.values.some(v => v.figures.some(on => sameValue(c, on) && on.direction === c.direction && (c.direction !== null || !c.moved || on.moved))))
+    usable(c).some(s => s.values.some(v => v.figures.some(on => same(c, on, s) && on.direction === c.direction && (c.direction !== null || !c.moved || on.moved))))
     || (c.next !== '' && sources.some(s => s.labels.some(l => l.figures.some(on => on.next === c.next && c.key === on.key))))));
   const beside = (c: Figure): boolean => sided(c.direction) && usable(c).some(s => s.values.some(v => v.figures.some(on => sameValue(c, on) && on.direction === null) && (
     passed.some(p => p.clause === c.clause && p.direction === c.direction)

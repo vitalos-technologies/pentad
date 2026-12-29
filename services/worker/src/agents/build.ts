@@ -4,11 +4,11 @@ import { parseDecimal } from '@pentad/core/decimal';
 import { ACTION_LABELS, analystActions, type AnalystAction } from './analyst-actions.ts';
 import { cleanText } from './clean.ts';
 import { factItems, longDate, surprise, type FactConfig, type FactRow } from './facts.ts';
-import type { FactItem, FactSheet, NewsItem, SheetItem } from './sheet.ts';
+import { FROM_HEADLINES, type FactItem, type FactSheet, type NewsItem, type SheetItem } from './sheet.ts';
 import { amount, givenPercent, quantity } from './values.ts';
 
 export interface NewsRow {
-  provider: string; kind: string; headline: string; summary: string | null; source: string | null;
+  provider: string; /** The story's own id: a corrected story is a newer row with the same one. */ provider_id: string; kind: string; headline: string; summary: string | null; source: string | null;
   published_at: string; headline_key: string; fetched_at: string;
 }
 export interface FilingRow { form: string; filed_at: string; title: string | null; accession: string; fetched_at: string }
@@ -42,10 +42,24 @@ const millis = (utc: string): number => {
 const known = <T extends { fetched_at: string }>(rows: readonly T[], asOf: string): T[] => rows.filter(r => millis(r.fetched_at) <= millis(asOf));
 const newestFirst = <T extends { fetched_at: string }>(rows: readonly T[]): T[] => [...rows].sort((a, b) => millis(b.fetched_at) - millis(a.fetched_at));
 
+/** An outlet that calls itself one of our own sources could pass for it. Its stories are left out. */
+const POSING = /\b(?:SEC|EDGAR|Finnhub|Alpaca|CoinGecko|Pentad)\b|headlines/i;
+const poses = (r: NewsRow): boolean => { const source = cleanText(r.source, 40); return source !== VIA[r.provider] && POSING.test(source); };
+
+/** The newest version of each story that was known by then: a correction takes the place of what it corrects. */
+function versions(rows: readonly NewsRow[]): NewsRow[] {
+  const newest = new Map<string, NewsRow>();
+  for (const r of rows) {
+    const key = `${r.provider} ${r.provider_id}`, seen = newest.get(key);
+    if (!seen || millis(r.fetched_at) > millis(seen.fetched_at)) newest.set(key, r);
+  }
+  return [...newest.values()];
+}
+
 /** News from the last `days`, newest first, one item a headline. SEC filings are listed on their own, not as news. */
 function recentNews(rows: readonly NewsRow[], asOf: string, days: number): NewsRow[] {
   const now = millis(asOf);
-  const inWindow = known(rows, asOf).filter(r => r.kind === 'news' && r.provider in VIA && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
+  const inWindow = versions(known(rows, asOf)).filter(r => r.kind === 'news' && r.provider in VIA && !poses(r) && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
   const order = (r: NewsRow): string => `${r.provider === 'alpaca' ? 0 : 1}${r.headline}`;
   inWindow.sort((a, b) => millis(b.published_at) - millis(a.published_at) || (order(a) < order(b) ? -1 : 1));
   const seen = new Set<string>();
@@ -70,7 +84,7 @@ function analystItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
   for (const r of recentNews(n.news, asOf, ACTION_DAYS)) for (const a of analystActions(cleanText(r.headline, HEADLINE))) seen.set(a, [...(seen.get(a) ?? []), r]);
   for (const action of Object.keys(ACTION_LABELS) as AnalystAction[]) {
     const rows = seen.get(action);
-    if (rows) items.push({ kind: 'analyst', label: `${ACTION_LABELS[action]} in the last ${ACTION_DAYS} days`, value: String(rows.length), source: 'from headlines', date: rows[0]!.published_at.slice(0, 10) });
+    if (rows) items.push({ kind: 'analyst', label: `${ACTION_LABELS[action]} in the last ${ACTION_DAYS} days`, value: String(rows.length), source: FROM_HEADLINES, date: rows[0]!.published_at.slice(0, 10) });
   }
   return items;
 }
