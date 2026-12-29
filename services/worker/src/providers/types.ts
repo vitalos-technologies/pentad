@@ -56,6 +56,14 @@ export interface Events {
   recommendations(symbol: string): Promise<Batch<Recommendations>>;
 }
 
+/** Something Alpaca lists. The steps are the smallest change in quantity and in price; `priceStep` is null for shares, which follow the rule in config/trading.json. */
+export interface Asset { symbol: string; name: string; exchange: string; tradable: boolean; fractionable: boolean; qtyStep: string | null; priceStep: string | null }
+export interface Assets {
+  /** One exchange at a time: the whole list is too large to read at once. */
+  shares(exchange: string, symbols: readonly string[]): Promise<Batch<Asset>>;
+  coins(): Promise<Batch<Asset>>;
+}
+
 /** `name` is null when what came is not plainly a name. */
 export interface Profile { symbol: string; name: string | null; country: string; sector: string; currency: string; /** In `currency`, whole units. */ marketCap: bigint }
 export interface CoinFigures { symbol: string; marketCapUsd: number; supply: string; change7d: string | null; change30d: string | null }

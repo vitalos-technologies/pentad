@@ -10,14 +10,14 @@ The Owner's decision (29 Dec 2026): cover all the major stocks and coins, and gl
 
 | Group | Default size | Rule |
 | --- | --- | --- |
-| US companies | 100 | US-incorporated common stocks on NYSE or Nasdaq, largest by market value |
-| Global companies | 30 | non-US companies whose shares or ADRs are listed on NYSE or Nasdaq, largest by market value |
+| US companies | 100 | common stocks of companies with headquarters in the US (the country in Finnhub's profile) on NYSE or Nasdaq, largest by market value |
+| Global companies | 30 | companies with headquarters elsewhere whose shares or ADRs are listed on NYSE or Nasdaq, largest by market value |
 | Coins | 20 | coins Alpaca trades against USD, largest by market value, stablecoins and wrapped coins excluded |
 
 - **ENG-001** · P1 · The universe is built by code from Alpaca's asset list (active, tradable; fractionable for stocks), ranked by market value from Finnhub (stocks) and CoinGecko (coins), using `config/universe.seed.json` only as the candidate pool to rank, never as the answer.
 - **ENG-002** · P1 · Funds, ETFs, preferred shares, warrants, units and second share classes of a company already included (the more liquid class is kept) are excluded.
 - **ENG-003** · P1 · Over-the-counter symbols are excluded unless `UNIVERSE_ALLOW_OTC` is true, and it may only be set true after a Phase 1 test proves daily prices arrive for them.
-- **ENG-004** · P1 · The universe is versioned: each member has `valid_from` and `valid_to`; a rebuild closes and opens rows and never edits one; any past run can be replayed with the universe as it was.
+- **ENG-004** · P1 · The universe is versioned: each member has `valid_from` and `valid_to`; a rebuild closes and opens rows and never edits one, apart from filling an empty `valid_to` once; a company whose country changes is recorded; any past run can be replayed with the universe as it was.
 - **ENG-005** · P1 · The universe is rebuilt on the first Saturday of each month and on demand; a name that leaves while it is held stays researched until the position is closed.
 - **ENG-006** · P1 · Group sizes come from `UNIVERSE_US`, `UNIVERSE_GLOBAL` and `UNIVERSE_CRYPTO`; a rebuild that would change more than 20% of members stops and opens a needs-you issue instead.
 - **ENG-007** · P1 · Each member carries its sector (from Finnhub's profile) so Discover can group names; coins use the sector "Crypto".
