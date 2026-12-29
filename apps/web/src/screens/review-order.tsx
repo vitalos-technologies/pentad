@@ -57,7 +57,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const skipping = useSkipping(p.id);
   const buy = p.side === 'buy';
   const checks = refused ? (refused.risk?.checks ?? []) : p.checks;
-  const failed = refused !== null || (p.status !== 'confirmed' && checks.some(c => !c.ok));
+  const failed = refused !== null || (p.status !== 'confirmed' && (p.status === 'failed_recheck' || checks.some(c => !c.ok)));
   const shown: ConfirmBody = { qty: p.qty, limit_price: p.limit_price, stop_price: p.stop_loss, max_cost_cents: p.max_cost_cents };
   const value = buy ? p.max_cost_cents : p.notional_cents;
   return (
@@ -72,7 +72,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         ['Order type', `${TYPES[p.order_type]} ${SIDES[p.side].toLowerCase()}`], ['Limit price', p.limit_price === null ? 'None' : price(p.limit_price)],
         ['Stop-loss', p.stop_loss === null ? 'None' : price(p.stop_loss)], ['Time in force', FORCE[p.time_in_force]], ['Account', account(mode)],
       ]} />
-      {unclear ? <>{unclear.message && <p className="plain">{unclear.message}</p>}<p className="strongline" role="alert">Check Order history: it may have been sent.</p><Link className="btn outline block left" to="/orders">Open Order history<Chevron /></Link></> : skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : failed ? <Failed checks={checks} message={refused?.message ?? 'Nothing was sent.'} reasons={refused?.reasons ?? []} orderId={refused?.order_id ?? null} /> : lapsed ? (
+      {unclear ? <>{unclear.message && <p className="plain">{unclear.message}</p>}<p className="strongline" role="alert">Check Order history: it may have been sent.</p><Link className="btn outline block left" to="/orders">Open Order history<Chevron /></Link></> : skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : failed ? <Failed checks={checks} message={refused?.message ?? 'Nothing was sent.'} reasons={refused?.reasons ?? p.reasons} orderId={refused?.order_id ?? null} /> : lapsed ? (
         <>
           <p className="strongline">{NOT_NOW.awaiting_approval}</p>
           <Action look="primary" busy={again.busy} offline={offline} problem={again.problem} onClick={() => void again.change(`/api/proposals/${p.id}/approve`)}>Review it again</Action>
