@@ -79,7 +79,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           <p className="sub">{`The ${plainPct(BigInt(data.limits.daily_loss_bps))} daily loss limit was reached. You can still sell. Buying starts again when ${ukDay(`${data.buys_stopped}T12:00:00Z`) === ukDay(data.as_of) ? "tomorrow's" : "tonight's"} evening run has finished.`}</p>
         </section>
       )}
-      {data.not_normal.length > 0 && <p className="foot c-amber" role="status">{`Not normal: ${data.not_normal.map(n => PARTS[n]).join(', ')}.`}</p>}
+      {data.not_normal.length > 0 && <p className="plain c-amber" role="status">{`Not normal: ${data.not_normal.map(n => PARTS[n]).join(', ')}.`}</p>}
       <div className="card aglist">
         {LIST.map(([agent, note, kind, to]) => (
           <Link key={agent} className="ag-row" to={to(data)}><AgentIcon agent={agent} size={28} /><div className="row-main"><div className="ag-title">{AGENTS[agent].name}</div><div className="sub">{note(data)}</div></div><span className={`kind ${kind.toLowerCase()}`}>{kind}</span></Link>
