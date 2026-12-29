@@ -50,7 +50,7 @@ const fakeCloudflare = (setup = {}) => {
     if (/^d1\/database\/[^/]+\/query$/.test(p)) { log[log.length - 1] = `ASK ${p}`; return answer(setup.asked ?? [{ success: true, results: (setup.tables ?? []).map(name => ({ name })) }]); }
     if (p === 'workers/scripts') return answer([...Array.from({ length: setup.workers ?? 11 }, (_, k) => ({ id: `private-worker-${k}` })), ...(setup.taken ?? []).map(id => ({ id }))]);
     if (/^workers\/scripts\/[^/]+\/(settings|schedules)$/.test(p)) return answer({ bindings: [] });
-    if (/^workers\/scripts\/[^/]+\/secrets$/.test(p)) { const names = setup.secrets?.[p.split('/')[2]]; return names ? answer(names.map(name => ({ name, type: 'secret_text' }))) : answer(null, 404); }
+    if (/^workers\/scripts\/[^/]+\/secrets$/.test(p)) { const w = p.split('/')[2], names = setup.secrets ? setup.secrets[w] : setup.taken?.includes(w) && ['OWNER_EMAIL']; return names ? answer(names.map(name => ({ name, type: 'secret_text' }))) : answer(null, 404); }
     if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
     if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
@@ -120,6 +120,11 @@ test('notification keys that are there are never replaced, and half a set is not
     await assert.rejects(go(fake), says);
     assert.ok(!fake.log.some(l => l.startsWith('secrets ')), 'a secret was set');
   }
+  // "Not found" for the secrets of a Worker that is there.
+  const first = fakeCloudflare(); await go(first);
+  const there404 = fakeCloudflare({ ...first, taken: ['pentad-preview', 'pentad'], secrets: {} });
+  await assert.rejects(go(there404), /could not tell whether pentad-preview/);
+  assert.ok(!there404.log.some(l => l.startsWith('secrets ')));
   const refused = fakeCloudflare({ fail: 'workers/scripts/pentad-preview/secrets' });
   await assert.rejects(go(refused), /HTTP 403/);
   assert.ok(!refused.log.some(l => l.startsWith('secrets ')));

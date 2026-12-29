@@ -65,12 +65,12 @@ export function pushPair() {
 
 /**
  * The pair for a Worker that has none, or nothing. It is made once and never replaced: with another pair every phone would
- * have to turn its alerts on again. A list without the secret every run sets is not believed: a token without the right
- * can be shown an empty one.
+ * have to turn its alerts on again. Two answers are not believed: a list without the secret every run sets, because a token
+ * without the right can be shown an empty one, and "not found" for a Worker that is in the list of Workers.
  */
 async function pushSecrets({ cf, worker, host }) {
   const names = await cf.request('GET', `workers/scripts/${worker}/secrets`).then(rows => rows.map(r => r.name), e => { if (e.status === 404) return null; throw e; });
-  if (names && !names.includes('OWNER_EMAIL')) throw new Stop(`could not tell whether ${worker} already has the notification keys, so its secrets were not set. Run this again`);
+  if (names ? !names.includes('OWNER_EMAIL') : (await cf.list('workers/scripts')).some(w => w.id === worker)) throw new Stop(`could not tell whether ${worker} already has the notification keys, so its secrets were not set. Run this again`);
   const there = PUSH.filter(n => names?.includes(n));
   if (there.length === PUSH.length) { say(`exists   notification keys of ${worker}, left as they are`); return {}; }
   if (there.length) throw new Stop(`${worker} has only ${there.join(' and ')} of the notification keys. They are not made again by themselves: read docs/80-runbook.md, "The notification keys are incomplete"`);

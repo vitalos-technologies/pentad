@@ -47,6 +47,7 @@ for (const [what, sql, says] of [
 ]) test(`caught, with rows in the journal: ${what}`, () => { const { status, stderr } = check(sql); assert.equal(status, 1); assert.match(stderr, says); });
 test('a migration may add a column, a guard and rows, and may change what is not the journal', () => {
   const { status, stderr } = check(`-- DROP TRIGGER runs_no_update; UPDATE runs
+-- The code before: it never changes a fill, the guard of 0001 already refuses it.
     ALTER TABLE runs ADD COLUMN note TEXT; UPDATE watchlist_items SET slot = 2; DELETE FROM reminders;
     CREATE TRIGGER fills_extra BEFORE UPDATE ON fills BEGIN SELECT RAISE(ABORT, 'journal is immutable: UPDATE fills'); END;`);
   assert.equal(stderr.replace(/^.*(ExperimentalWarning|trace-warnings).*\n/gm, ''), '');
