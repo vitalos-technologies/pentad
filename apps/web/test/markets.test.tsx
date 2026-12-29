@@ -1,0 +1,230 @@
+// Screens 05, 06, 09, 10 and 11 (APP-106, 107, 110, 111, 112).
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
+import * as demo from '@pentad/shared/demo';
+import type { Alerts, Asset, Bar, ChartRange, Discover, Period, Watchlist } from '@pentad/shared/schemas';
+import { App } from '../src/app.tsx';
+import { weekly } from '../src/components/candles.tsx';
+
+const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
+let sent: { path: string; method: string; body: unknown }[] = [];
+const open = (path: string, reads: Record<string, object> = {}, changed: () => Response = () => answer({ error: { code: 'x', message: 'unexpected' } }, 500)): void => {
+  sent = [];
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const url = new URL(input as string, 'http://x');
+    if (init?.method) { sent.push({ path: url.pathname, method: init.method, body: JSON.parse(init.body as string) }); return changed(); }
+    const [, , kind, symbol, more] = url.pathname.split('/');
+    const body = reads[url.pathname] ?? (kind === 'discover' ? demo.demoDiscover('paper', url.searchParams.get('period') as Period)
+      : kind === 'watchlist' ? demo.demoWatchlist('paper', url.searchParams.get('add') ?? undefined)
+      : kind === 'alerts' ? demo.demoAlerts('paper', url.searchParams.get('symbol')!)
+      : kind === 'assets' ? (more ? demo.demoBars('paper', symbol!, url.searchParams.get('range') as ChartRange) : demo.demoAsset('paper', symbol!))
+      : kind === 'today' ? demo.demoToday('paper') : null);
+    return answer(body, body ? 200 : 404);
+  });
+  window.history.replaceState(null, '', path);
+  render(<App />);
+};
+const button = (name: string | RegExp): HTMLButtonElement => screen.getByRole('button', { name });
+const tap = (name: string | RegExp): void => { fireEvent.click(button(name)); };
+const href = (name: string | RegExp): string | null => screen.getAllByRole('link', { name })[0]!.getAttribute('href');
+const at = (): string => window.location.pathname + window.location.search;
+const rows = (): string[] => [...document.querySelectorAll('.list .tk')].map(e => e.textContent);
+
+test('Asset detail: every tap goes where the mockup goes', async () => {
+  open('/asset/NOVA');
+  await screen.findByText('Positive · 7/10');
+  expect([href('Watchlist'), href('Advanced chart'), href(/Fundamentals/), href(/Technicals/), href(/Buy NOVA/), href('Today')]).toEqual(['/watchlist', '/asset/NOVA/chart', '/news', '/asset/NOVA/chart', '/proposals', '/']);
+  expect(screen.getByText('3 of 3 agree')).toBeTruthy();
+  expect(screen.queryByText('Paper mode')).toBeNull(); // as in the mockup, on the sample only
+});
+
+test('Asset detail: a name not pinned can be added, no proposal shows no card, and a verdict that is missing says why', async () => {
+  open('/asset/LUMA');
+  await screen.findByText('$84.20');
+  expect(href('Add to watchlist')).toBe('/watchlist?add=LUMA');
+  expect(screen.queryByText(/of portfolio/)).toBeNull();
+  expect(screen.getAllByText('No verdict')).toHaveLength(3);
+  expect(screen.queryByText(/agree/)).toBeNull();
+  cleanup();
+  const a = demo.demoAsset('paper', 'NOVA')!;
+  open('/asset/NOVA', { '/api/assets/NOVA': { ...a, research: { ...a.research, fundamentals: { ...a.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' } } } satisfies Asset });
+  await screen.findByText(/Unchanged since 27 Dec\.$/);
+});
+
+test('a name Pentad does not cover says so', async () => {
+  open('/asset/ZZZ');
+  await screen.findByText('Pentad does not cover this name.');
+});
+
+test('Advanced chart: ranges, candles or a line, each indicator, and a line drawn by hand', async () => {
+  open('/asset/NOVA/chart');
+  await screen.findByRole('img', { name: 'Novaline Systems, 3M: last price $412.60, 200-day average $368.39.' });
+  expect([href('Set price alert'), href(/Novaline Systems/), href('NOVA')]).toEqual(['/asset/NOVA/alert', '/asset/NOVA', '/asset/NOVA']);
+  const svg = (): Element => document.querySelector('.candles')!;
+  const marks = (): [candles: number, volume: number, average: number] => [svg().querySelectorAll('rect[rx="0.6"]').length, svg().querySelectorAll('rect[opacity]').length, svg().querySelectorAll('path[stroke="var(--purple)"]').length];
+  expect(marks()).toEqual([44, 44, 1]);
+  tap('Indicators');
+  fireEvent.click(screen.getByRole('checkbox', { name: '200-day average' }));
+  expect(marks()).toEqual([44, 44, 0]);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Volume' }));
+  tap('Show a line');
+  expect(marks()).toEqual([0, 0, 0]);
+  tap('Show candles');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Each candle' }), { target: { value: '1W' } });
+  expect(marks()[0]).toBeGreaterThan(5);
+  expect(marks()[0]).toBeLessThan(12);
+  tap('1M');
+  await screen.findByRole('img', { name: /, 1M:/ });
+  tap('Draw a line');
+  svg().getBoundingClientRect = () => ({ top: 0, height: 213 }) as DOMRect;
+  fireEvent.pointerDown(svg(), { clientY: 100 });
+  expect(svg().querySelectorAll('line[stroke="var(--amber)"]')).toHaveLength(1);
+  tap('Draw a line');
+  expect(svg().querySelectorAll('line[stroke="var(--amber)"]')).toHaveLength(0);
+  tap('Full screen');
+  expect(document.querySelector('.full .paper')?.textContent).toBe('Paper mode'); // it covers the header, so it says the mode itself
+  tap('Close');
+  expect(document.querySelector('.full')).toBeNull();
+});
+
+test('weekly candles: the first open, the extremes, the last close and all the volume, Monday to Sunday', () => {
+  const bar = (at: string, open: string, high: string, low: string, close: string): Bar => ({ at: `${at}T12:00:00Z`, open, high, low, close, volume: 10 });
+  expect(weekly([bar('2026-12-18', '9', '9.5', '8', '9'), bar('2026-12-21', '10', '12', '9', '11'), bar('2026-12-23', '11', '15', '10', '14'), bar('2026-12-27', '14', '14', '100', '13')], ['1', '2', null, '4'])).toEqual({
+    bars: [bar('2026-12-18', '9', '9.5', '8', '9'), { ...bar('2026-12-27', '10', '15', '9', '13'), volume: 30 }], average: ['1', '4'],
+  });
+});
+
+test('Price alert: steps, turning round, typing, and what is sent', async () => {
+  open('/asset/NOVA/alert', {}, () => answer(demo.demoSaveAlert('paper', { symbol: 'NOVA', direction: 'below', target: '400.00', frequency: 'daily', push: false }), 201));
+  await screen.findByText('+1.79% from last price');
+  tap('Higher');
+  expect(screen.getByText('$420.10')).toBeTruthy();
+  tap('Lower'); tap('Lower');
+  expect(screen.getByText('$419.90')).toBeTruthy();
+  tap('Falls below');
+  expect(screen.getByText('$405.30')).toBeTruthy(); // as far under the price as it was over
+  expect(screen.getByText('\u22121.77% from last price')).toBeTruthy();
+  tap(/^Target \$405\.30/);
+  const box = screen.getByRole('textbox', { name: 'Target price' });
+  fireEvent.change(box, { target: { value: '399.97' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(screen.getByText('$400.00')).toBeTruthy(); // the nearest price it can trade at
+  fireEvent.change(screen.getByRole('combobox', { name: 'Frequency' }), { target: { value: 'daily' } });
+  fireEvent.click(screen.getByRole('switch', { name: 'Push notification' }));
+  tap('Create alert');
+  await vi.waitFor(() => expect(at()).toBe('/notifications'));
+  expect(sent).toEqual([{ path: '/api/alerts', method: 'POST', body: { symbol: 'NOVA', direction: 'below', target: '400.00', frequency: 'daily', push: false } }]);
+});
+
+test('Price alert: a target already passed is refused before it is sent, and nonsense changes nothing', async () => {
+  open('/asset/NOVA/alert');
+  await screen.findByText('+1.79% from last price');
+  for (const [typed, words] of [['410', 'NOVA is already above $410.00.'], ['abc', 'NOVA is already above $410.00.'], ['0', 'NOVA is already above $410.00.']] as const) {
+    tap(/^Target /);
+    const box = screen.getByRole('textbox', { name: 'Target price' });
+    fireEvent.change(box, { target: { value: typed } });
+    fireEvent.blur(box);
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(button('Create alert').disabled).toBe(true);
+  }
+  expect(sent).toEqual([]);
+});
+
+test('Price alert: the alerts already set are listed, and Remove removes that one', async () => {
+  const a = demo.demoAlerts('paper', 'NOVA')!;
+  open('/asset/NOVA/alert', { '/api/alerts': { ...a, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'daily', push: true }] } satisfies Alerts }, () => answer({}));
+  await screen.findByText('Rises above $410.00');
+  tap('Remove');
+  await vi.waitFor(() => expect(sent.map(s => [s.method, s.path])).toEqual([['DELETE', '/api/alerts/a1']]));
+});
+
+test('Discover: movers, groups, search, filters and the period', async () => {
+  open('/discover');
+  await screen.findByText('$84.20');
+  expect(rows()).toEqual(['LUMA', 'KITE', 'NOVA', 'VOLT', 'ORBT']);
+  expect([href(/NOVA/), href(/ORBT/), href(/Research watchlist/)]).toEqual(['/asset/NOVA', '/portfolio/ORBT', '/watchlist']);
+  tap('Crypto');
+  expect(rows()).toEqual(['ORBT']);
+  tap('All');
+  const box = screen.getByRole('searchbox');
+  fireEvent.change(box, { target: { value: 'meri' } });
+  expect(rows()).toEqual(['MERI']); // the whole universe, not only the movers
+  fireEvent.change(box, { target: { value: 'zzz' } });
+  screen.getByText('No major name matches. Pentad covers the 150 largest it can trade.');
+  fireEvent.change(box, { target: { value: '' } });
+  tap(/^Energy, /);
+  expect(rows()).toEqual(['KITE', 'VOLT']);
+  tap(/^Energy, /);
+  tap('Sort and filter');
+  tap('Held');
+  expect(rows()).toEqual(['MERI', 'HELX', 'ORBT']);
+  tap('A to Z');
+  expect(rows()).toEqual(['HELX', 'MERI', 'ORBT']);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Period' }), { target: { value: 'month' } });
+  await vi.waitFor(() => expect(vi.mocked(fetch)).toHaveBeenLastCalledWith('/api/discover?period=month', expect.anything()));
+});
+
+test('Discover: the bookmark unpins, pins into a free slot, and with none free asks which name gives way', async () => {
+  open('/discover', {}, () => answer(demo.demoWatchlist('paper')));
+  await screen.findByText('$84.20');
+  tap('KITE in your watchlist');
+  await vi.waitFor(() => expect(sent).toEqual([{ path: '/api/watchlist', method: 'PUT', body: { symbols: ['NOVA', 'MERI', 'ORBT', 'HELX'] } }]));
+  cleanup();
+  const d = demo.demoDiscover('paper', 'today');
+  open('/discover', { '/api/discover': { ...d, names: d.names.map(n => (n.symbol === 'KITE' ? { ...n, pinned: false } : n)) } satisfies Discover }, () => answer({}));
+  await screen.findByText('4 of 5 slots in use');
+  tap('LUMA in your watchlist');
+  await vi.waitFor(() => expect(sent[0]?.body).toEqual({ symbols: ['NOVA', 'MERI', 'ORBT', 'HELX', 'LUMA'] }));
+  cleanup();
+  open('/discover');
+  await screen.findByText('$84.20');
+  tap('LUMA in your watchlist');
+  expect(at()).toBe('/watchlist?add=LUMA');
+  await screen.findByText('Every slot is in use. Choose the name LUMA replaces.');
+  expect(sent).toEqual([]);
+});
+
+test('Watchlist: Swap goes to Discover and back with the choice in that place, and nothing is saved until Save', async () => {
+  open('/watchlist', {}, () => answer(demo.demoWatchlist('paper')));
+  await screen.findByText('Meridian Cloud');
+  expect([href(/^NOVA/), href(/^MERI/), href(/Discover assets/)]).toEqual(['/asset/NOVA', '/portfolio/MERI', '/discover']);
+  tap('Swap MERI');
+  await screen.findByText("Choose the name that takes MERI's place.");
+  tap('LUMA in your watchlist');
+  await screen.findByText('Not saved yet.');
+  expect(rows()).toEqual(['NOVA', 'LUMA', 'ORBT', 'HELX', 'KITE']);
+  tap('Reorder');
+  tap('LUMA up');
+  fireEvent.keyDown(button(/^Move KITE/), { key: 'ArrowUp' });
+  expect(rows()).toEqual(['LUMA', 'NOVA', 'ORBT', 'KITE', 'HELX']);
+  expect(button('LUMA up').disabled).toBe(true);
+  expect(sent).toEqual([]);
+  tap('Save watchlist');
+  await vi.waitFor(() => expect(at()).toBe('/'));
+  expect(sent).toEqual([{ path: '/api/watchlist', method: 'PUT', body: { symbols: ['LUMA', 'NOVA', 'ORBT', 'KITE', 'HELX'] } }]);
+});
+
+test('Watchlist: a row is dragged by its handle', async () => {
+  open('/watchlist', {}, () => answer(demo.demoWatchlist('paper')));
+  await screen.findByText('Meridian Cloud');
+  const list = document.querySelector('ul.list')!;
+  list.getBoundingClientRect = () => ({ top: 0, height: 250 }) as DOMRect;
+  const grip = button(/^Move NOVA/);
+  grip.setPointerCapture = () => {};
+  fireEvent.pointerDown(grip, { pointerId: 1 });
+  fireEvent.pointerMove(grip, { clientY: 130 });
+  fireEvent.pointerUp(grip);
+  fireEvent.pointerMove(grip, { clientY: 240 });
+  expect(rows()).toEqual(['MERI', 'ORBT', 'NOVA', 'HELX', 'KITE']);
+  tap('Save watchlist');
+  await vi.waitFor(() => expect(at()).toBe('/'));
+});
+
+test('Watchlist: free slots invite a name; more than five are "Your watchlist"', async () => {
+  const w = demo.demoWatchlist('paper');
+  open('/watchlist', { '/api/watchlist': { ...w, slots: 8 } satisfies Watchlist });
+  await screen.findByText('Your watchlist');
+  expect(within(document.querySelector('ul.list')!).getAllByRole('link', { name: 'Add a name' })).toHaveLength(3);
+  expect(screen.getByText('5 of 8')).toBeTruthy();
+  await act(async () => {});
+});
