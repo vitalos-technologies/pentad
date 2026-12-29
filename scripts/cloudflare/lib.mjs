@@ -117,8 +117,10 @@ export async function readApps(cf) {
  * Why Access is not safe to deploy behind, or an empty list. Read from what Cloudflare says, not from what we sent.
  * `pass: false` is for provisioning alone, when Cloudflare refused the health check's service token: the health
  * application must then let in the Owner and nobody else. A deploy always wants the token.
+ * `pin` is the id of the one-time code sign-in. A deploy may not read it, and checks that there is one method and no more:
+ * an application that names none offers every method the account has.
  */
-export function accessProblems(apps, worker, host, { pass = true } = {}) {
+export function accessProblems(apps, worker, host, { pass = true, pin } = {}) {
   const want = accessApps(worker, host);
   const problems = [];
   const main = apps.find(a => a.name === want.main.name);
@@ -134,6 +136,10 @@ export function accessProblems(apps, worker, host, { pass = true } = {}) {
     if (uris(health).join() !== want.health.uris.join()) problems.push(`the health application for ${worker} must cover /api/health and nothing else`);
     const p = health.policies ?? [];
     if (p.length !== (pass ? 2 : 1) || !p.some(ownerOnly) || (pass && !p.some(tokenOnly))) problems.push(`the health application for ${worker} must allow one email${pass ? ' and one service token' : ''}, nothing else`);
+  }
+  for (const a of [main, health]) {
+    const ways = a?.allowed_idps ?? [];
+    if (a && (ways.length !== 1 || (pin && ways[0] !== pin))) problems.push(`the Access application ${a.name} must have One-time PIN as its only way to sign in`);
   }
   for (const a of [main, health]) if (a && hasHole(a)) problems.push(`the Access application ${a.name} lets some requests past its policies`);
   // Another application on one of our addresses, by name or by wildcard, could be more specific than ours and let someone

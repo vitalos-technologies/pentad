@@ -19,7 +19,8 @@ set. Letting a machine into the whole app would put a second key on the Owner's 
 - The service token's secret is not stored anywhere. `gate:health` asks Cloudflare for a fresh one each time, which
   cancels the one before it, and uses it inside one process. The same step renews the token's year.
 - The health answer holds no value, only names, dates and a build id.
-- A deploy is refused unless Cloudflare itself reports exactly these applications and policies.
+- A deploy is refused unless Cloudflare itself reports exactly these applications and policies, with one way to sign in.
+  `provision` checks that this way is the one-time code.
 
 **When Cloudflare refuses the service token** (an account's set-up can be unfinished), `provision` makes everything else, the
 health application lets in the Owner alone, and the health check waits. Nothing is deployed until the token is there.

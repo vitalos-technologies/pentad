@@ -29,7 +29,7 @@ const fakeCloudflare = (setup = {}) => {
     const listed = area === 'access/apps' && setup.idsOnly ? rows[area].map(a => ({ ...a, policies: a.policies.map(({ id: only }) => ({ id: only, precedence: 1 })) })) : rows[area];
     if (method === 'GET') return answer(!query || /page=1&/.test(query) ? listed : []);
     const policies = sent.policies?.map(x => ({ ...rows['access/policies'].find(r => r.id === x.id) }));
-    const row = { ...sent, ...(policies && { policies }), id: id ?? `id-${++n}`, ...(area === 'access/apps' && { aud: `aud-${sent.name}` }), ...(area === 'access/service_tokens' && { client_id: `client-${sent.name}`, client_secret: 'shown-once' }) };
+    const row = { ...sent, ...(policies && { policies, ...(setup.ways && { allowed_idps: setup.ways }) }), id: id ?? `id-${++n}`, ...(area === 'access/apps' && { aud: `aud-${sent.name}` }), ...(area === 'access/service_tokens' && { client_id: `client-${sent.name}`, client_secret: 'shown-once' }) };
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
     return answer(row);
   };
@@ -135,6 +135,16 @@ test('without the pass, the health application may let in the Owner alone and no
   assert.equal(accessProblems(a, 'pentad', HOST).length, 1);
 });
 
+test('provisioning stops when Cloudflare keeps another way to sign in than the one-time code', async () => {
+  for (const ways of [['cloudflare'], ['idp', 'cloudflare'], []]) {
+    const fake = fakeCloudflare({ ways });
+    await assert.rejects(go(fake), /must have One-time PIN as its only way to sign in/);
+    assert.deepEqual(fake.rows['d1/database'], []);
+  }
+  assert.deepEqual(accessProblems(good(), 'pentad', HOST, { pin: 'pin' }), []);
+  assert.equal(accessProblems(good(), 'pentad', HOST, { pin: 'another' }).length, 2);
+});
+
 test('keys that can trade or spend go to production and never to preview', async () => {
   const { set } = await go(fakeCloudflare());
   for (const n of ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'ANTHROPIC_API_KEY']) assert.deepEqual([n in set.preview, n in set.production], [false, true], n);
@@ -158,8 +168,8 @@ const HOST = 'pentad.someone.workers.dev';
 const owner = { decision: 'allow', include: [{ email: { email: 'o' } }] };
 const token = { decision: 'non_identity', include: [{ service_token: { token_id: 't' } }] };
 const good = () => [
-  { name: 'pentad', domain: HOST, destinations: [{ type: 'public', uri: HOST }, { type: 'public', uri: `*-${HOST}` }], policies: [owner] },
-  { name: 'pentad health', destinations: [{ type: 'public', uri: `${HOST}/api/health` }], policies: [token, owner] },
+  { name: 'pentad', allowed_idps: ['pin'], domain: HOST, destinations: [{ type: 'public', uri: HOST }, { type: 'public', uri: `*-${HOST}` }], policies: [owner] },
+  { name: 'pentad health', allowed_idps: ['pin'], destinations: [{ type: 'public', uri: `${HOST}/api/health` }], policies: [token, owner] },
 ];
 test('Access as provisioned has no problems, beside other applications', () => assert.deepEqual(accessProblems([...good(), { name: 'x', destinations: [{ type: 'public', uri: 'pentad-preview.someone.workers.dev' }, { type: 'public', uri: 'pentadXsomeone.workers.dev' }, { type: 'all_workers' }] }], 'pentad', HOST), []));
 for (const [what, change] of [
@@ -172,6 +182,9 @@ for (const [what, change] of [
   ['a bypass', a => { a[0].policies = [{ ...owner, decision: 'bypass' }]; }],
   ['the service token on the whole app', a => { a[0].policies = [token]; }],
   ['the health application widened', a => { a[1].destinations = [{ uri: `${HOST}/api` }]; }],
+  ['every way to sign in', a => { a[0].allowed_idps = []; }],
+  ['no word on the ways to sign in', a => { delete a[1].allowed_idps; }],
+  ['a second way to sign in', a => a[0].allowed_idps.push('cloudflare')],
   ['a public path', a => { a[0].destinations[0].overrides = [{ behavior: 'public', path_pattern: '/*' }]; }],
   ['unchecked preflights', a => { a[1].options_preflight_bypass = true; }],
   ['a wildcard application over ours', a => a.push({ name: 'x', destinations: [{ type: 'public', uri: 'pentad*.someone.workers.dev/api' }], policies: [] })],

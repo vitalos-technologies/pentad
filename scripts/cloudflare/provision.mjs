@@ -110,7 +110,7 @@ export async function provision({ connect, env, putSecrets }) {
     });
     const main = await ensureExact('Access application', 'access/apps', app(want.main, [owner]));
     const health = await ensureExact('Access application', 'access/apps', { ...app(want.health, ci ? [ci, owner] : [owner]), service_auth_401_redirect: true });
-    const problems = accessProblems(await readApps(cf), names.worker, host, { pass: Boolean(token) });
+    const problems = accessProblems(await readApps(cf), names.worker, host, { pass: Boolean(token), pin: pin.id });
     if (problems.length) throw new Stop(`Access is not right, so nothing more was created: ${problems.join('; ')}`);
 
     await ensure('D1 database', 'd1/database', names.database, { name: names.database });
