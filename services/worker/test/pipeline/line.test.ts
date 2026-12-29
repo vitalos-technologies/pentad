@@ -1,7 +1,7 @@
 // SCR-001 to SCR-004 on the local database. The corrections themselves are tested in packages/core.
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
-import { latestLine, lineStep } from '../../src/pipeline/line.ts';
+import { latestLine, lineStep, startSegment } from '../../src/pipeline/line.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 
 const db = env.DB;
@@ -15,7 +15,7 @@ const close = (day: string, cash: number, symbol = '', qty = 0, price = 0): Prom
   id: `${account}:${day}`, account_id: account, taken_at: `${day}T21:01:00Z`, session_date: day, reason: 'close', value_cents: (cash + qty * price) * 100, cash_cents: cash * 100, invested_cents: qty * price * 100,
   positions_json: JSON.stringify(qty ? [{ symbol, qty: String(qty), price: String(price), value_cents: qty * price * 100 }] : []), created_at: `${day}T21:01:00Z`,
 });
-const trial = (day: string, ...members: string[]): Promise<unknown> => insert('trial_segments', { id: `${account}:trial`, account_id: account, started_on: day, starting_cash_cents: 200_000, baseline_json: '{}', benchmark_basket_json: JSON.stringify({ members }), reason: 'x', created_at: 't' });
+const trial = (startedOn: string, ...members: string[]): Promise<boolean> => startSegment(db, { accountId: account, startedOn, startingCashCents: 200_000n, members, baseline: {}, reason: 'x' });
 const bar = (symbol: string, day: string, price: string, fetchedAt = `${day}T21:10:00.000Z`): Promise<unknown> =>
   insert('bars_daily', { symbol, session_date: day, open: price, high: price, low: price, close: price, volume: '1', price_source: symbol.includes('/') ? 'alpaca_us' : 'sip', fetched_at: fetchedAt });
 const split = (symbol: string, exDate: string, fetchedAt: string): Promise<unknown> => insert('listed_splits', { id: `${account}:${symbol}:${fetchedAt}`, symbol, kind: 'forward_split', ex_date: exDate, new_rate: '2', old_rate: '1', fetched_at: fetchedAt });
@@ -85,4 +85,11 @@ test('a publication is of a run that exists, on its own account and day', async 
   const row = { id: `${account}:r`, account_id: account, london_date: '2027-01-04', attempt: 'a', note: '', created_at: 't' };
   for (const wrong of [{ id: 'none' }, { id: null }, { london_date: '9999-01-01' }, { account_id: 'x' }]) await expect(insert('publications', { ...row, ...wrong }), JSON.stringify(wrong)).rejects.toThrow('publication refused');
   await insert('publications', row);
+});
+
+test('a trial segment is written once, with members named once', async () => {
+  expect([await trial('2027-01-04', 'B', 'A'), await trial('2027-01-04', 'B', 'A')]).toEqual([true, false]);
+  expect(await db.prepare('SELECT benchmark_basket_json AS b FROM trial_segments WHERE account_id = ?').bind(account).first('b')).toBe('{"members":["A","B"]}');
+  await expect(trial('2027-01-05')).rejects.toThrow('members named once');
+  await expect(trial('2027-01-05', 'A', 'A')).rejects.toThrow('members named once');
 });

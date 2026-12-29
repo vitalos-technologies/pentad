@@ -6,6 +6,7 @@ import { basketValueCents, equalBasket } from '@pentad/core/scorecard';
 import type { Env } from '../env.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import { listedEventsAsOf } from '../storage/events.ts';
+import { appendOnce } from '../storage/journal.ts';
 import { splitsAsOf } from '../storage/splits.ts';
 import { isWholeDay } from './bars.ts';
 import type { Run, StepResult } from './run.ts';
@@ -17,6 +18,20 @@ export interface StoredLine {
   points: { date: string; value_cents: number; raw_cents: number; benchmark_cents: number | null }[];
   /** Days on which a figure could not be explained, and names that cannot be compared since a day. Nothing is corrected for them. */
   marks: { date: string; symbol: string; kind: 'not_explained' | 'not_comparable' }[];
+}
+
+interface Basket { members: string[] }
+/**
+ * Writes the first day of a trial segment (SCR-001, EVL-001): what buy and hold holds from that day's close on, in equal
+ * parts. Nobody calls it yet: the paper trial starts on the Owner's word (docs/50-phases.md, Phase 9). A second call for the same day adds nothing.
+ */
+export async function startSegment(db: D1Database, s: { accountId: string; startedOn: string; startingCashCents: bigint; members: readonly string[]; baseline: object; reason: string }): Promise<boolean> {
+  if (s.startingCashCents <= 0n || s.members.length === 0 || new Set(s.members).size !== s.members.length) throw new RangeError('a segment needs cash, and members named once');
+  const basket: Basket = { members: [...s.members].sort() };
+  return appendOnce(db, 'trial_segments', {
+    id: `${s.accountId}:${s.startedOn}`, account_id: s.accountId, started_on: s.startedOn, starting_cash_cents: Number(s.startingCashCents), baseline_json: JSON.stringify(s.baseline),
+    benchmark_basket_json: JSON.stringify(basket), reason: s.reason, created_at: new Date().toISOString(),
+  });
 }
 
 /** For the Today and Scorecard screens: the newest line, or null while there is none ("not known yet"). */
@@ -35,7 +50,7 @@ export async function lineStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepResu
   if (startedOn === undefined) return done(0, 'no close has been recorded yet');
 
   const line = correctedLine(input);
-  const held = trial ? await buyAndHold(db, run, (JSON.parse(trial.benchmark_basket_json) as { members: string[] }).members, BigInt(trial.starting_cash_cents), line.points.map(p => p.date)) : null;
+  const held = trial ? await buyAndHold(db, run, (JSON.parse(trial.benchmark_basket_json) as Basket).members, BigInt(trial.starting_cash_cents), line.points.map(p => p.date)) : null;
   const benchmark = Array.isArray(held) ? held : null, without = held && !Array.isArray(held) ? held.without : [];
   const stored: StoredLine = {
     startedOn,
