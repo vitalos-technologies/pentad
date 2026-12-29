@@ -89,7 +89,10 @@ answer it took 35, and 69 in SEC's worst case. The research took 2 minutes on in
 note, and at 22:15 UK the app says "Daily run incomplete: It had not finished by 22:15 UK." On the first evening neither is a fault: the run
 goes on. The second evening is an ordinary one, about 10 minutes.
 
-Three builds of the list, as many as the app allows in a day, and an evening at its worst make about 4,650 calls to SEC. That stays inside its day, with little to spare: a second evening's run on the same day would not fit.
+**When SEC's day runs short, the list gives way and never the evening.** Builds may use the first 1,000 calls of the 5,000, enough for three; the other
+4,000 are kept for the evening, which needs about 3,800 at worst. A build that would not fit is refused in the app before it begins: "The calls to
+SEC that are left today are kept for the evening run. Try again tomorrow." One that is running stops there. So build the list before the evening:
+after a first evening there is no room for another until the next day. A second evening's run on the same day might not fit either.
 
 ### Looking round afterwards (step 10)
 
@@ -112,6 +115,7 @@ None of what is seen goes into an issue, a commit or a picture for this reposito
 | Step 2: a problem is named | a setting or a secret | way back, then put it right |
 | Step 4: "The list of names was not renewed", could not be finished | a provider did not answer, or SEC refuses us because of the contact address | the row of the build in `job_runs` names the step. Build once more. Twice the same: way back or wait; nothing is lost |
 | Step 4: refused, "SEC's record of … could not be read whole" or "… had no usual price" | more than 3% of the names are unknown | the same. The limit is not loosened for it |
+| Step 4: "The calls to SEC that are left today are kept for the evening run." | builds that failed and tried again used up the list's part of the day | the day waits until tomorrow. The evening still runs if a list is in force |
 | Step 5: a large company is missing | it is not in the pool, or its record could not be read | the reason stands beside it. Do not let the list in; the build looks into it |
 | Step 6: "This list has waited too long.", or "This is not the newest list any more." | older than three days, or a newer one is there | build again, or read the newer one |
 | Step 8: nothing at 21:25, "Daily run incomplete: It had not started by 21:25 UK." | the list is not in force, or the cron did not start it | look at the list first. The next evening tries again by itself |

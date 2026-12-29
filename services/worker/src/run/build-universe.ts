@@ -1,9 +1,11 @@
 // Building the universe (ENG-001 to 007): the pool, ranked by what the providers say today. Run once a month and on demand.
 import trading from '../../../../config/trading.json';
 import seed from '../../../../config/universe.seed.json';
+import { sec } from '../../../../config/providers.json';
+import type { Env } from '../env.ts';
 import type { SecFacts } from '../providers/sec.ts';
 import type { Assets, Prices, Reference } from '../providers/types.ts';
-import type { Drop } from '../providers/client.ts';
+import { ProviderClient, type ClientOptions, type Drop } from '../providers/client.ts';
 import { inDollars } from '../providers/reference.ts';
 import { openMembers, rankedBy, saveUniverse } from '../storage/universe.ts';
 import { few } from './collect.ts';
@@ -31,6 +33,12 @@ export type Built =
 
 const PROFILES_A_STEP = 30, UNREAD_MAX_PCT = 3, FIRST = 10;
 const DAY = 86_400_000;
+/** What one build asks SEC for: its list of companies, and a record for each share of the pool. */
+export const BUILD_CALLS = seed.stocks.length + 1;
+/** When SEC's day runs short the build gives way, never the evening run: this client stops at the list's own part of the day (config/providers.json). */
+export const listClient = (env: Env, options: ClientOptions = {}): ProviderClient => new ProviderClient(env, { ...options, within: { sec: sec.list_per_day } });
+/** Whether a whole build still fits into that part. */
+export const buildFits = (callsToday: number): boolean => callsToday + BUILD_CALLS <= sec.list_per_day;
 export const NOT_LISTED = 'not in the list of what Alpaca trades', FIRST_LIST = 'the first list waits until it has been read';
 /** Left out by the rules themselves; anything else is a name the Owner may miss. */
 const BY_RULE = /^(below the |another share class|a stablecoin)/;

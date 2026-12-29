@@ -9,7 +9,7 @@ import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { ProviderReference } from '../src/providers/reference.ts';
 import { SecFacts, sectorOf } from '../src/providers/sec.ts';
 import { keepWaiting, letIn } from '../src/run/let-in.ts';
-import { NOT_LISTED, buildUniverse, leftOut, type BuildDeps, type Built, type Do } from '../src/run/build-universe.ts';
+import { NOT_LISTED, buildUniverse, leftOut, listClient, type BuildDeps, type Built, type Do } from '../src/run/build-universe.ts';
 import seed from '../../../config/universe.seed.json';
 import trading from '../../../config/trading.json';
 import { rankedBy, saveUniverse } from '../src/storage/universe.ts';
@@ -40,7 +40,7 @@ const build = async (over: Over = market(), londonDate = '2026-12-29', step: Do 
   let now = Date.parse(`${londonDate}T09:00:00Z`);
   const clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
   const got = await buildUniverse({ ...more, keep: w => keepWaiting(RAW, w), db: DB, londonDate, step, sizes, now: () => new Date(now).toISOString(), sources: () => {
-    const client = new ProviderClient(makeEnv(), { off: more.rankBy === 'market_value' ? new Set() : SWITCHED_OFF, transport: fakeProviders(over), clock });
+    const client = listClient(makeEnv(), { off: more.rankBy === 'market_value' ? new Set() : SWITCHED_OFF, transport: fakeProviders(over), clock });
     return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), companies: new SecFacts(client), prices: new AlpacaPrices(client), drops: client.drops };
   } });
   if (got.outcome !== 'refused' || !got.waits || !(more.letIn ?? got.waits.first)) return got;
@@ -357,12 +357,16 @@ test('a record we could not ask for stops the build; it never drops the company'
   await expect(build(traded({ 'sec.tickers': () => new Response('', { status: 503 }) }), '2026-12-29', undefined, three, byTrade)).rejects.toThrow("SEC's list of companies could not be read");
   expect(await rows()).toEqual([]);
 });
-test("when SEC's calls of the day are used up half-way, there is no half list: the build fails, nothing waits, and the list in force stays", async () => {
+test("when a build reaches the calls that SEC's day keeps for the evening run, it stops there: no half list, nothing waits, the list in force stays, and the evening can still ask", async () => {
   await build(traded(), '2026-12-29', undefined, three, byTrade);
   const before = await rows(), kept = async (): Promise<number> => (await RAW.list({ prefix: 'universe/' })).objects.length, waiting = await kept();
-  await DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < ?) SELECT 'used' || n, 'sec', 'x', 'x', 200, 0, '2026-12-30T06:30:00.000Z' FROM k").bind(sec.per_day - 3).run();
+  await DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < ?) SELECT 'used' || n, 'sec', 'x', 'x', 200, 0, '2026-12-30T06:30:00.000Z' FROM k").bind(sec.list_per_day - 3).run();
   await expect(build(traded(), '2026-12-30', undefined, three, byTrade)).rejects.toThrow(/^\d company records could not be read$/);
   expect([await rows(), await kept()]).toEqual([before, waiting]);
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM raw_fetches WHERE provider = 'sec' AND fetched_at LIKE '2026-12-30%'").first('n')).toBe(sec.list_per_day);
+  let now = Date.parse('2026-12-30T21:15:00Z');
+  const evening = new ProviderClient(makeEnv(), { transport: fakeProviders(traded()), clock: { now: () => now, sleep: async ms => { now += ms; } } });
+  expect((await evening.get('sec.tickers')).ok).toBe(true);
 });
 test('the change of the ranking is stopped like any other, is let through by hand only, and that word works for no other rebuild', async () => {
   await build(traded(), '2026-12-29', undefined, three, byTrade);

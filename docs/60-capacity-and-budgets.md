@@ -52,7 +52,7 @@ for every answer of the first evening, and the fake model. Research, the practic
 | | First evening | First evening, SEC's worst case | A busy second evening | Limit | |
 | --- | --- | --- | --- | --- | --- |
 | Requests of one run, D1 and R2 included | 9,543 | 11,990 | 5,893 | 10,000 by default | **raised to 50,000** in `wrangler.jsonc`: the run would have ended before its end |
-| Calls to SEC in a day | 1,690 | 3,771 | 609 | 5,000, our own | **within a third** in the worst case; the three builds of the list that the app allows in a day add about 870 |
+| Calls to SEC in a day | 1,690 | 3,771 | 609 | 5,000, our own | **within a third** in the worst case; the three builds of the list that the app allows in a day add 861, and never more than 1,000 |
 | Calls to SEC in a minute | 60 | 60 | 195 | 400, our own | |
 | Calls to Alpaca in a day, in a minute | 59, 56 | the same | 43, 40 | 5,000 and 150, our own | |
 | Minutes, without the model's own time | 35 | 69 | 8 | 60 before the Owner is told that it is late | **over it** in the worst case: "It had not finished by 22:15 UK." The run goes on and ends |
@@ -78,6 +78,8 @@ The other long jobs, against the same limit:
 **What the limit counts.** Cloudflare's Workflows page says "Maximum number of subrequests per Workflow instance", 10,000, "configurable up to 10 million" on the paid plan by
 `limits.subrequests`; its Wrangler page says "The maximum number of subrequests allowed per invocation". Neither says whether the count begins again when a
 run wakes up. We take the stricter reading, one count for the whole run, and 50,000 is enough for that. Both pages count calls to D1 and R2 (all read on 29 December 2026).
+
+**The evening run comes first.** Builds of the list may use the first 1,000 of SEC's 5,000 calls a day, whoever made those, and 4,000 stay for the evening, which needs 3,771 at worst. The app refuses a build with a sentence before it begins when it would not fit whole; one that is running, the month's own too, stops at the thousandth call. After a first evening no list can be built until the next day.
 
 **When SEC's day is used up** the budgeter makes no further call and writes the drop down as `allowance`. A build then fails whole: no half list, nothing waits, the list in force
 stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again. One file that fails in the same way on three evenings running is left out then, by name, and the company's other figures are kept.
