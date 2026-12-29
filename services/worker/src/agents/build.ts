@@ -64,7 +64,8 @@ function versions(rows: readonly NewsRow[]): NewsRow[] {
 
 const HARMLESS = new Set(['the', 'a', 'an', 'says', 'update']);
 /**
- * Two headlines with the same key are copies of one story, and the newest stands for them. Only words that change nothing are
+ * Two headlines with the same key are copies of one story, and the oldest stands for them, because a copy comes after
+ * the real one and could carry another summary. A publisher's own correction has the story's id and is settled before this. Only words that change nothing are
  * left out, and a number in brackets at the end. Any other difference keeps both, above all a figure, a sign or a "not":
  * "cuts its outlook" must never push out "raises its outlook".
  */
@@ -79,8 +80,13 @@ function recentNews(rows: readonly NewsRow[], asOf: string, days: number): NewsR
   const inWindow = versions(known(rows, asOf)).filter(r => r.kind === 'news' && r.provider in VIA && !poses(r) && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
   const order = (r: NewsRow): string => `${r.provider === 'alpaca' ? 0 : 1}${r.headline}`;
   inWindow.sort((a, b) => millis(b.published_at) - millis(a.published_at) || (order(a) < order(b) ? -1 : 1));
-  const seen = new Set<string>();
-  return inWindow.filter(r => { const key = sameStory(r.headline); return key !== '' && !seen.has(key) && seen.add(key); });
+  const oldest = new Map<string, NewsRow>();
+  for (const r of inWindow) {
+    const key = sameStory(r.headline), kept = oldest.get(key);
+    if (key && (!kept || millis(r.published_at) < millis(kept.published_at))) oldest.set(key, r);
+  }
+  const stand = new Set(oldest.values());
+  return inWindow.filter(r => stand.has(r));
 }
 
 /** The first `places` stories, but no outlet gets more than `each` while another outlet has one waiting. In the order given. */

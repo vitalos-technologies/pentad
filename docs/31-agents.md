@@ -83,7 +83,8 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
 - News is the newest 20 items of 3 days for Sentiment and the newest 8 of 7 days for Fundamentals, one per headline.
   SEC filings are listed as filings, not as news. A corrected story takes the place of the first version. A story whose
   outlet calls itself one of our own sources is left out.
-- Copies of a headline count as one story, the newest. Two are copies only when the words that differ change nothing: "the",
+- Copies of a headline count as one story, the oldest, because a copy comes after the real one and could carry another
+  summary. A publisher's own correction has the story's id and takes its place first. Two are copies only when the words that differ change nothing: "the",
   "a", "an", "says", "update", or a number in brackets at the end. Any other difference keeps both, a figure, a sign or a
   "not" above all, so "cuts its outlook" never pushes out "raises its outlook". On the Fundamentals sheet no outlet gets more
   than three of the eight places while another outlet has a story waiting.
