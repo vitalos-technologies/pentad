@@ -73,6 +73,18 @@ export function shapeOf(db) {
 }
 
 /**
+ * DBS-006: a journal table gains only columns that are empty in the rows from before. A default would say something of them that
+ * nobody recorded.
+ */
+export function filledColumns(before, after, journal) {
+  return journal.flatMap(name => {
+    const old = before.things.get(name), now = after.things.get(name);
+    if (!old || !now) return [];
+    return [...now.columns].filter(([column, c]) => !old.columns.has(column) && (c.notnull || c.hidden || (c.dflt_value !== null && !/^\(*null\)*$/i.test(c.dflt_value)))).map(([column]) => `adds the column ${column} to the journal table ${name}, which may only gain columns that are empty in its old rows (DBS-006)`);
+  });
+}
+
+/**
  * What a migration did that the code before it may not survive (OPS-012): that code runs on the new database for a moment at
  * every deploy, and for longer after a way back. Read from the database before and after, not from the words of the file. Taking
  * away or renaming what was there is never right in the same release. A new rule on an old table can be, if that code already

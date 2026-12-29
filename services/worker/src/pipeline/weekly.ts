@@ -86,7 +86,7 @@ export async function weeklyReport(db: D1Database, accountId: string, to: string
 
 /** Every London day since the start is a scheduled run. One is a result when it is complete, or degraded and published. */
 async function runsOf(db: D1Database, accountId: string, from: string, to: string): Promise<{ day: string; status: string; result: boolean }[]> {
-  const { results } = await db.prepare(`SELECT r.london_date AS day, (SELECT e.status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) AS status, EXISTS (SELECT 1 FROM publications p WHERE p.id = r.id) AS published
+  const { results } = await db.prepare(`SELECT r.london_date AS day, (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) AS status, EXISTS (SELECT 1 FROM publications p WHERE p.id = r.id) AS published
     FROM runs r WHERE r.account_id = ? AND r.kind = 'daily' AND r.london_date BETWEEN ? AND ?`).bind(accountId, from, to).all<{ day: string; status: string | null; published: number }>();
   const found = new Map(results.map(r => [r.day, r])), days: { day: string; status: string; result: boolean }[] = [];
   for (let day = from; day <= to; day = daysAfter(day, 1)) {
@@ -214,7 +214,10 @@ export function inWords(w: Weekly): string {
   ].join('\n');
 }
 
-/** Writes the report of the week that ended on `to`, once. A second start of the same Saturday finds its row and does nothing. */
+/** The last Friday before a day: the end of the newest week whose report was due by that day's evening. */
+export const weekEndBefore = (londonDate: string): string => new Date(Date.parse(londonDate) - (((new Date(londonDate).getUTCDay() + 1) % 7) + 1) * 86_400_000).toISOString().slice(0, 10);
+
+/** Writes the report of the week that ended on `to`, once: on Saturday morning, or when that failed after the next evening's run. Whoever comes later finds its row and does nothing. */
 export async function writeWeekly(env: Pick<Env, 'DB' | 'RAW'>, to: string, now: () => string): Promise<string | null> {
   const db = env.DB, accountId = await theAccount(db), startedAt = now();
   if (accountId === null) return null;

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { BEFORE_FIRST_DEPLOY, breaksTheCodeBefore, grownSinceDeploy, journalChanges, shapeOf } from './migration_rules.mjs';
+import { BEFORE_FIRST_DEPLOY, breaksTheCodeBefore, filledColumns, grownSinceDeploy, journalChanges, shapeOf } from './migration_rules.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
@@ -52,6 +52,7 @@ const removalsLast = (a, b) => (a === 'passkey_removals') - (b === 'passkey_remo
     });
     old.exec('PRAGMA ignore_check_constraints = OFF');
     try { old.exec(sql); } catch (e) { fails.push(`${f}: does not apply to a database that holds a journal (${e.message})`); }
+    for (const what of filledColumns(shape, shapeOf(old), before.map(b => b.t))) fails.push(`${f}: ${what}`);
     if (!BEFORE_FIRST_DEPLOY.includes(f)) for (const what of breaksTheCodeBefore(shape, shapeOf(old), sql)) fails.push(`${f}: ${what}. The code before it still has to run (OPS-012)`);
     for (const { t, read, rows } of before) {
       let after = [];
