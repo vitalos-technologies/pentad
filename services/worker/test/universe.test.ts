@@ -25,6 +25,15 @@ test('a name Finnhub does not know, a bad profile and a failed call are all "no 
   expect(await reference({ 'finnhub.profile': () => new Response('', { status: 403 }) }).from.profile('X')).toBeNull();
 });
 
+test('a company whose currency is not given has no profile, so it is never ranked', async () => {
+  for (const currency of [undefined, '', 'usd', 'DOLLARS']) expect(await reference({ 'finnhub.profile': () => Response.json({ name: 'X', country: 'JP', currency, finnhubIndustry: 'T', marketCapitalization: 5 }) }).from.profile('X')).toBeNull();
+});
+
+test('three meme coins stay out of the pool until the Owner says otherwise, and no coin is in it twice', () => {
+  expect(seed.coins.filter(c => ['WIF/USD', 'BONK/USD', 'TRUMP/USD'].includes(c))).toEqual([]);
+  expect(new Set(seed.coins).size).toBe(34);
+});
+
 test('a value in another currency is turned into dollars, and one we cannot turn is never guessed', async () => {
   const rates = (await reference().from.perDollar())!;
   expect(rates.get('TWD')).toBe(32);
