@@ -44,11 +44,19 @@ export async function switchState(db: D1Database, accountId: string): Promise<{ 
   return row?.state === 'on' ? { on: true, event: row.id, cause: row.cause, at: row.at } : { on: false, event: null, cause: null, at: null };
 }
 
-/** RSK-022: two orders in a row turned down by the broker, or a buy that cost more than its maximum. Only what happened since the switch was last turned off counts. */
+/** Far enough back to see past the tries of one stop. */
+const LAST_ORDERS = 50;
+/**
+ * RSK-022: two orders in a row turned down by the broker, or a buy that cost more than its maximum. Only what happened
+ * since the switch was last turned off counts. The same stop tried again is one order, however often: it has ten minutes of its own (RSK-030), and
+ * the Owner is told so.
+ */
 export async function tripwires(db: D1Database, accountId: string, now: string): Promise<void> {
   const off = await db.prepare("SELECT MAX(created_at) AS at FROM switch_events WHERE account_id = ? AND state = 'off'").bind(accountId).first<string>('at') ?? '';
-  const { results: last } = await db.prepare(`SELECT s.status, s.since FROM orders o JOIN v_order_status s ON s.order_id = o.id
-    WHERE o.account_id = ? AND s.status IN ('accepted', 'partially_filled', 'filled', 'cancelled', 'expired', 'rejected') AND o.purpose <> 'external' ORDER BY o.rowid DESC LIMIT 2`).bind(accountId).all<{ status: string; since: string }>();
+  const { results } = await db.prepare(`SELECT s.status, s.since, o.parent_order_id AS parent FROM orders o JOIN v_order_status s ON s.order_id = o.id
+    WHERE o.account_id = ? AND s.status IN ('accepted', 'partially_filled', 'filled', 'cancelled', 'expired', 'rejected') AND o.purpose <> 'external' ORDER BY o.rowid DESC LIMIT ${LAST_ORDERS}`).bind(accountId).all<{ status: string; since: string; parent: string | null }>();
+  const isRetry = (o: { status: string; parent: string | null }, newer: typeof o | undefined): boolean => o.parent !== null && o.parent === newer?.parent && o.status === 'rejected' && newer.status === 'rejected';
+  const last = results.filter((o, i) => !isRetry(o, results[i - 1])).slice(0, 2);
   if (last.length === 2 && last.every(o => o.status === 'rejected' && o.since > off)) await turnOn(db, accountId, 'broker', 'The broker turned down two orders in a row.', now);
   const dear = await db.prepare(`SELECT o.symbol FROM orders o JOIN fills f ON f.order_id = o.id WHERE o.account_id = ? AND o.purpose = 'entry' AND o.created_at > ?
     GROUP BY o.id HAVING SUM(f.amount_cents) > o.max_cost_cents LIMIT 1`).bind(accountId, off).first<string>('symbol');

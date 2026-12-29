@@ -938,3 +938,19 @@ test('a share\'s price from before the opening sells nothing', async () => {
   expect(await stops(b)).toMatchObject([{ type: 'stop', stop: '379.6' }]);
   expect((await b.broker.positions()).map(p => p.qty)).toEqual([d('9.895')]);
 });
+
+test('RSK-022: a stop that is turned down again and again is one order: it has its ten minutes, and another refused order beside it stops trading at once', async () => {
+  for (const other of [false, true]) {
+    const b = await bench('2026-12-29T21:46:00Z', flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+    await order(b);
+    b.clock.now = MORNING;
+    b.broker.placeOrder = () => Promise.reject(new BrokerError('refused', 'no'));
+    await wait(b, 5);
+    expect(await isStopped(b)).toBeUndefined();
+    if (!other) { await wait(b, 6); expect(await isStopped(b)).toEqual({ state: 'on', cause: 'no_stop' }); continue; }
+    await b.insert('orders', { id: pid(), account_id: b.account, client_order_id: pid(), broker: 'fake', mode: 'paper', symbol: 'WHOL', side: 'sell', purpose: 'stop', order_type: 'stop', time_in_force: 'day', qty: '1', created_at: b.clock.now });
+    await b.desk.db.prepare("INSERT INTO order_events (id, order_id, status, created_at) SELECT 'e-' || id, id, 'rejected', created_at FROM orders WHERE account_id = ? AND symbol = 'WHOL'").bind(b.account).run();
+    await tick(b.desk, b.account);
+    expect(await isStopped(b)).toEqual({ state: 'on', cause: 'broker' });
+  }
+});
