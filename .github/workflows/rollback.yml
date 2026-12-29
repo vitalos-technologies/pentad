@@ -22,6 +22,9 @@ jobs:
     environment: pentad
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,8 +32,28 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: node scripts/cloudflare/rollback.mjs "$TARGET"
+      - id: back
+        run: node scripts/cloudflare/rollback.mjs "$TARGET"
         env:
           TARGET: ${{ inputs.target }}
+          GITHUB_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Keep which version is live in preview
+        if: always() && steps.back.outputs.live-preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.back.outputs.live-preview }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      - name: Keep which version is live in production
+        if: always() && steps.back.outputs.live-production
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.back.outputs.live-production }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true

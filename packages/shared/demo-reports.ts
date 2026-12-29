@@ -16,7 +16,7 @@ export function demoRun(mode: Mode, id: string): Run | null {
   if (id !== 'latest' && id !== 'demo') return null;
   const r = demo.run;
   return {
-    ...envelope(mode), next_run_at: '2026-12-29T21:15:00Z',
+    ...envelope(mode), credit: null, next_run_at: '2026-12-29T21:15:00Z',
     run: {
       id: 'demo', status: r.status as 'complete', started_at: today('21:15'), finished_at: demo.meta.as_of, done: r.researched.done, total: r.researched.total,
       coins_only: false, missing: [], last_good_id: null, no_trade: null,

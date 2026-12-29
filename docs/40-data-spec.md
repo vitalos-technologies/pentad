@@ -30,7 +30,7 @@ A provider named in `switched_off` in `config/providers.json` is not asked at al
 DAT-043 wait for as long as theirs is there. An evening without it is complete when nothing else is missing.
 
 - **DAT-005** · P1 · When a provider is down, the run continues with what it has: names without a fresh price are `stale` and cannot be bought; names without fresh news or facts carry forward; the Daily run screen lists what was missing.
-- **DAT-006** · P1 · Provider keys are Worker secrets; a key is never logged, never stored in D1 or R2, and never sent to the app.
+- **DAT-006** · P1 · Provider keys are Worker secrets; a key is never logged, never stored in D1 or R2, and never sent to the app. Nothing but a GET ever leaves for a data provider, and the one place that sends holds it: Alpaca's paper key gives prices and could place orders too.
 - **DAT-007** · P1 · Every parsed value is validated (type, range, unit, date) before storage; a row that fails is kept in R2 only and counted.
 
 ## 3. Alpaca market data
@@ -70,7 +70,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 - **DAT-040** · P1 · Finnhub's earnings calendar is fetched daily for the next 30 days in one call and stored; earnings surprises are fetched for a member after it reports and in a weekly sweep; recommendation counts weekly.
 - **DAT-041** · P1 · Finnhub's company profile supplies market value, sector and country for the monthly universe build.
 - **DAT-042** · P7 · FRED release dates for the releases in `config/economic-events.json` are fetched weekly; each event takes its usual UK time from the config, and central-bank meeting dates come from the config alone.
-- **DAT-043** · P1 · CoinGecko's markets endpoint is fetched once a day for coin market value, supply and 7 and 30 day change; "Powered by CoinGecko API", with a link to CoinGecko, appears wherever those figures show.
+- **DAT-043** · P1 · CoinGecko's markets endpoint is fetched once a day for coin market value, supply and 7 and 30 day change; "Powered by CoinGecko API", with a link to CoinGecko, appears wherever those figures show, and where an agent wrote of a coin while it could have them. While CoinGecko is not asked, or its data may not go to the model, no such text has them and nothing is credited there.
 
 ## 7. X posts (off)
 

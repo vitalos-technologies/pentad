@@ -6,7 +6,7 @@ import { settled, useChange } from '../change.ts';
 import { letGo, useConfirm } from '../passkey.ts';
 import { Action } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
-import { Checks, Chevron, CoinCredit, Heading, KeyValues, Logo, passed } from '../components/parts.tsx';
+import { Checks, Chevron, Credit, Heading, KeyValues, Logo, passed } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { go, Link } from '../router.tsx';
@@ -88,7 +88,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           <p className="foot">{mode === 'paper' ? 'No real money moves.' : 'This uses real money.'}</p>
         </>
       )}
-      <CoinCredit names={[p.symbol]} />
+      <Credit of={data.credit} />
     </>
   );
 };
