@@ -196,6 +196,6 @@ export function validateSentiment(raw: string, sheet: FactSheet, rules: TextRule
   const stranger = labels.find(l => !items.has(l.id));
   if (stranger) return fail('cites an item that is not on the sheet', stranger.id);
   if (labels.length !== items.size || new Set(labels.map(l => l.id)).size !== labels.length) return fail('labels are not one per item', `${labels.length} labels for ${items.size} items`);
-  const failure = check([bull_case, bear_case], cited, sheet, rules);
+  const failure = check([bull_case, bear_case], cited, sheet, rules, { newsNeedsSource: true });
   return failure ? fail(failure.reason, failure.detail) : got;
 }
