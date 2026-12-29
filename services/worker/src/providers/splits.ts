@@ -10,7 +10,8 @@ export interface Split { exDate: string; factor: number }
 export interface SplitList { /** Just before Alpaca was asked, so never later than its answer. A kept copy keeps its own. */ readAt: string; splits: readonly Split[] }
 
 const KEEP_MS = 60_000, DAY = 86_400_000;
-export const SPLIT_KINDS = ['forward_split', 'reverse_split', 'unit_split'];
+/** What changes the number of shares held. A stock dividend does it as a split does, by a few percent. */
+export const SPLIT_KINDS = ['forward_split', 'reverse_split', 'unit_split', 'stock_dividend'];
 
 export class ListedSplits {
   readonly #client: () => ProviderClient;

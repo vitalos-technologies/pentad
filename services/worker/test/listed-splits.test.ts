@@ -20,6 +20,11 @@ test('a split is stored once with both its rates, and the same list again adds n
   expect(await splitsAsOf(DB, ['A1'], END)).toEqual([{ symbol: 'A1', kind: 'reverse_split', exDate: '2027-01-11', newRate: '1', oldRate: '3', fetchedAt: '2026-12-28T21:20:00.000Z' }]);
 });
 
+test('a stock dividend is stored like a split', async () => {
+  await hear('2026-12-28', ['A7'], [split('A7', ['1.05', '1'], { kind: 'stock_dividend' })]);
+  expect(await seen('A7')).toEqual(['2027-01-11 1.05:1']);
+});
+
 test('a split that moves to another day or changes its rate is told as it is now, and as it was then', async () => {
   await hear('2026-12-28', ['A2'], [split('A2', ['2', '1'])]);
   await hear('2026-12-29', ['A2'], [split('A2', ['3', '1'], { exDate: '2027-01-12' })]);

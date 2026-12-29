@@ -135,6 +135,14 @@ test('a calendar with a bad day in it is not complete', async () => {
 });
 
 // ---- changes to past prices (DAT-013) ----
+test.each<[string, object, readonly [string, string] | null]>([
+  ['5% more', { rate: 1.05, additional_rate: 0.05 }, ['1.05', '1']], ['a third more', { rate: 1.333333, additional_rate: 0.333333 }, ['1.333333', '1']], ['no second figure', { rate: 1.05 }, ['1.05', '1']], ['an empty one', { rate: 1.05, additional_rate: null }, ['1.05', '1']],
+  ['the additional shares in place of all', { rate: 0.05 }, null], ['no change', { rate: 1 }, null], ['two that disagree', { rate: 1.05, additional_rate: 1.05 }, null], ['a second one that is no figure', { rate: 1.05, additional_rate: 'x' }, null], ['no rate', { additional_rate: 0.05 }, null],
+])('a stock dividend with %s', async (_, figures, rates) => {
+  const { client } = using({ 'alpaca.corporate_actions': () => Response.json({ next_page_token: null, corporate_actions: { stock_dividends: [{ symbol: 'AAA', ex_date: '2026-12-23', ...figures }] } }) });
+  const got = await new AlpacaPrices(client).changes(['AAA'], '2026-11-29', '2027-03-29');
+  expect([got.rows.map(r => r.rates), got.bad]).toEqual(rates ? [[rates], 0] : [[], 1]);
+});
 test('each kind of change gives its name and the day its price moved, which for a dividend is not the day it is processed', async () => {
   const { client, asked } = using({ 'alpaca.corporate_actions': () => Response.json({ next_page_token: null, corporate_actions: {
     cash_dividends: [{ symbol: 'AAA', ex_date: '2026-12-28', process_date: '2027-01-12' }],
@@ -147,7 +155,7 @@ test('each kind of change gives its name and the day its price moved, which for 
   const got = await new AlpacaPrices(client).changes(['AAA'], '2026-11-29', '2027-03-29');
   expect(got.rows.map(r => [r.symbol, r.kind, r.exDate])).toEqual([['AAA', 'cash_dividend', '2026-12-28'], ['AAA', 'reverse_split', '2026-12-27'], ['AAA', 'spin_off', '2026-12-26'], ['AAA', 'name_change', '2026-12-25'], ['AAA', 'unit_split', '2026-12-24'], ['AAA', 'stock_dividend', '2026-12-23']]);
   expect(got.rows.map(r => r.factor)).toEqual([null, 0.02, null, null, 1, 1.05]);
-  expect(got.rows.map(r => r.rates)).toEqual([null, ['1', '50'], null, null, ['1', '1'], null]);
+  expect(got.rows.map(r => r.rates)).toEqual([null, ['1', '50'], null, null, ['1', '1'], ['1.05', '1']]);
   expect(got.bad).toBe(2);
   expect(query(asked[0]!)).toMatchObject({ start: '2026-11-29', end: '2027-03-29', types: 'forward_split,reverse_split,unit_split,cash_dividend,stock_dividend,spin_off,name_change' });
 });
