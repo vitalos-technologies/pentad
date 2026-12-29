@@ -48,12 +48,19 @@ export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLA
   hide(env[tokenName], env.CLOUDFLARE_ACCOUNT_ID);
   const whole = async (method, p, body) => {
     const what = `${method} ${p.split('?')[0].replace(/[0-9a-f-]{32,36}/g, '<id>')}`;
-    const res = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/${p}`, {
+    const ask = () => fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/${p}`, {
       method,
       headers: { authorization: `Bearer ${env[tokenName]}`, 'content-type': 'application/json', 'user-agent': UA },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       // A network error can quote the address, and the account's id is in it.
-    }).catch(() => { throw new Error(`Cloudflare could not be reached for ${what}: no answer`); });
+    }).catch(() => null);
+    let res = await ask();
+    // Cloudflare busy for a moment is no reason to stop. Only a question is asked again: a write may have worked all the same.
+    for (let tries = 1; tries < 3 && method === 'GET' && (!res || [502, 503, 504].includes(res.status)); tries++) {
+      await new Promise(done => setTimeout(done, Number(process.env.PAUSE ?? 5) * 1000));
+      res = await ask();
+    }
+    if (!res) throw new Error(`Cloudflare could not be reached for ${what}: no answer`);
     const answer = await res.json().catch(() => ({}));
     if (!res.ok || answer.success === false) {
       // Cloudflare's own message can quote what was sent, so only its number is shown.

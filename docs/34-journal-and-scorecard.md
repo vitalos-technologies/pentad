@@ -44,9 +44,15 @@ This rule is fixed before the paper trial starts (ADR-009):
 - A stock dividend is corrected by the same rule as a split.
 - Cash dividends count everywhere: grades and buy and hold use prices adjusted for them, and a dividend on a holding that
   the paper account did not pay is added to Pentad's line as a correction, so both lines are measured alike.
-  Dividends count before tax, on both lines alike.
+  Dividends count before tax, on both lines alike. Alpaca's paper accounts pay none (its answer of 29 December 2026), so on
+  paper every one is added by Pentad, from the provider's list and for the shares held the evening before the ex-date; the
+  Scorecard and the weekly report say how much was added. In an account that does pay, the amount is taken off again when
+  the cash comes, so it never counts twice.
 - An account may follow a split some days late, and sell or buy on that same day. What it holds at each close tells on which
-  day it followed; the missing shares are counted until then and never beside the new ones.
+  day it followed; the missing shares are counted until then and never beside the new ones. Paper accounts do not apply
+  splits as live ones do, so the list says that there was a split and the number held only how far the account has followed.
+  The explanation that ends nearest to that number counts. When none ends within one share of it, or two that end alike are
+  worth different things, the day is marked "not explained".
 - A merger or a spin-off is not corrected. The name is marked "not comparable" from that day, and the weekly report counts
   and names such cases.
 

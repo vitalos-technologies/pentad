@@ -12,6 +12,7 @@ import { publishStep } from '../pipeline/publish.ts';
 import type { Run } from '../pipeline/run.ts';
 import type { Held, ThinkingStep } from './daily.ts';
 import { recordJob } from './record.ts';
+import { segmentStep, settingsOf } from './settings.ts';
 
 /** What is held, for the research. A kind of holding Pentad does not know has no research and counts by its value in the limits. */
 export const heldAt = async (desk: Desk): Promise<Held[]> =>
@@ -54,7 +55,9 @@ export function decidingSteps(env: Env, desk: Desk | null, deps: () => ResearchD
         // A run that gets here after midnight takes none: coins have moved on, and it would be no close.
         const taken = await env.DB.prepare("SELECT 1 FROM equity_snapshots WHERE account_id = ? AND reason = 'close' AND session_date = ?").bind(run.accountId, run.usSession).first();
         if (run.usSession && !taken && londonDate(desk.now()) === run.londonDate) await takeSnapshot(desk, run.accountId, `${run.accountId}:close:${run.usSession}`, 'close', desk.now(), run.usSession);
-        return lineStep(env, run);
+        // Before the line, because a new segment begins at this close.
+        const begun = await segmentStep(env.DB, run, await settingsOf(env)), line = await lineStep(env, run);
+        return begun === null ? line : { ...line, note: [`a new segment of the trial: ${begun}`, line.note].filter(Boolean).join('; ') };
       },
     },
   ];

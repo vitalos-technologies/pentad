@@ -13,14 +13,21 @@ what a solicitor would have to look at first.
 | 3 | Know that ending Finnhub means deleting its data | "All data must be deleted should your subscription to that data ends." Pentad keeps everything it stores (`docs/40-data-spec.md` section 8), so ending it means a deletion that only the Owner orders. No agent and no job does it |
 
 Decided on 29 Dec 2026, until Finnhub has answered in writing: its data stays out of what the model reads, and the live data
-is not switched on (`docs/80-runbook.md`). There are no keys yet, and no agent has been sent any provider's data.
+is not switched on (`docs/80-runbook.md`). No agent has been sent any provider's data yet.
 
-### Two more questions, open before live data
+### Two more questions: one decided, one open before live data
 
 | # | Question | What the terms say | Until it is answered |
 | --- | --- | --- | --- |
-| 4 | To Alpaca: may prices, figures worked out from them, and news text be sent to a service that only processes them for the Owner, such as the Claude API? | Alpaca's customer agreement (section 30): not to "reproduce, distribute, sell or commercially exploit the market data in any manner without written consent". It takes its meaning of "non-professional" from two exchange agreements. NYSE's says the subscriber "shall not furnish Market Data to any other person or entity", and counts "all information that derives from" it. Nasdaq's forbids providing "access to the Information to any other Person". Whether they bind a user of the free plan in full, and whether a processor counts as another person, is not said. No sentence about Benzinga or AI was found | Live data waits. The build goes on with fakes |
+| 4 | To Alpaca: may prices, figures worked out from them, and news text be sent to a service that only processes them for the Owner, such as the Claude API? | Alpaca's customer agreement (section 30): not to "reproduce, distribute, sell or commercially exploit the market data in any manner without written consent". It takes its meaning of "non-professional" from two exchange agreements. NYSE's says the subscriber "shall not furnish Market Data to any other person or entity", and counts "all information that derives from" it. Nasdaq's forbids providing "access to the Information to any other Person". Whether they bind a user of the free plan in full, and whether a processor counts as another person, is not said. No sentence about Benzinga or AI was found | Decided by the Owner on 29 Dec 2026: Alpaca's reply is enough, for his own use only. See below |
 | 5 | To CoinGecko: may a history of its figures be kept? | Its API terms (version of 5 Sept 2025, read through a page reader, not word for word on the page) do not encourage storing. Stored data should be refreshed at least every 24 hours and protected by strong encryption, and be deleted at the end. Otherwise no copying, storing or deriving. They do not mention AI | Live data waits. Nothing of theirs is stored today |
+
+**What was decided on question 4.** Alpaca has answered the Owner in writing. He has seen the reply and passed on what it
+says; whoever wrote this page has not read it. By that account its market data may be used for the customer's own trading,
+research and analysis. It names no rule that a personal summary needs written consent, and none that gives it either. Not
+allowed is showing or passing the data to others, or a product for customers. What the exchanges' own subscriber agreements
+(NYSE, Nasdaq) say to this was not answered. The Owner has decided that this is enough for his own use: the Claude API may
+read Alpaca's prices and news for him. It is his decision and not a finding that every agreement allows it.
 
 **What question 5 means for Pentad.** Every day adds a new row of coin figures and a raw file, and neither is ever removed,
 so all but the newest are older than 24 hours. The smallest change, if CoinGecko says no: do not store its raw files, and

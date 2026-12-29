@@ -3,12 +3,13 @@ import { expect, test, vi } from 'vitest';
 import { approve } from '../../src/broker/decide.ts';
 import { BrokerError } from '../../src/broker/broker.ts';
 import type { FakeMarket } from '../../src/broker/fake.ts';
+import { paidFor } from '../../src/broker/ledger.ts';
 import { reconcile } from '../../src/broker/reconcile.ts';
 import { minute } from '../../src/broker/round.ts';
-import { keepStops, settlePartFilledBuys } from '../../src/broker/stops.ts';
+import { keepStops, minutesWithout, settlePartFilledBuys, type StopEvent } from '../../src/broker/stops.ts';
 import { needsStop, readGateState } from '../../src/broker/state.ts';
 import { cancel, tick, watch } from '../../src/broker/watch.ts';
-import { MORNING, all, bench, pid, quoted, type Bench, type Proposed, confirm } from './bench.ts';
+import { MORNING, all, bench, db, pid, quoted, type Bench, type Proposed, confirm } from './bench.ts';
 import { d } from './market.ts';
 
 const COIN = { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' };
@@ -678,6 +679,30 @@ test('RSK-030: a few minutes without a price of ours, or in which nothing can be
   expect(await isStopped(b)).toBeUndefined();
   await wait(b, 4);
   expect(await isStopped(b)).toMatchObject({ state: 'on' });
+});
+
+test('what was paid is the price of the last buy, and not of the first, nor of a sale', async () => {
+  const b = await bench(NIGHT, flat([], [{ at: NIGHT, price: d('183.5') }, { at: '2026-12-29T23:09:00Z', price: d('190') }, { at: '2026-12-29T23:14:00Z', price: d('174') }]));
+  const paid = (): Promise<bigint | null> => paidFor(db, b.account, 'COIN/USD');
+  await order(b, COIN);
+  await wait(b, 1);
+  expect(await paid()).toBe(d('183.5'));
+  b.broker.outside({ kind: 'fill', symbol: 'COIN/USD', side: 'sell', price: d('183.5'), amountCents: 0n, qty: d('1.96') });
+  await wait(b, 5);
+  await order(b, { ...COIN, limit: '191.9', reference: '190', stop: '174.8' });
+  await wait(b, 1);
+  expect(await paid()).toBe(d('190'));
+  await wait(b, 5); // its stop sells at 174
+  expect(await b.broker.positions()).toEqual([]);
+  expect(await all("SELECT avg_fill_price AS at FROM v_order_status s JOIN orders o ON o.id = s.order_id WHERE o.account_id = ? AND o.purpose = 'stop' AND s.status = 'filled'", b.account)).toEqual([{ at: '174' }]);
+  expect(await paid()).toBe(d('190'));
+});
+
+test('RSK-030: time as a crumb counts as protected, and ends when it has grown, whatever the state of the stop that carries the note', () => {
+  const min = 60_000, event = (k: number, note: string): StopEvent => ({ stop: 's', status: 'accepted', note, at: new Date(k * min).toISOString() });
+  const notes = [event(0, 'too little is left to need a stop'), event(5, 'enough is held again to need a stop')];
+  expect(minutesWithout(notes.slice(0, 1), 12 * min, 0, 0).ms).toBe(0);
+  expect(minutesWithout(notes, 12 * min, 0, 0).ms).toBe(8 * min); // protected to the round before it had grown
 });
 
 test('RSK-030: minutes as a crumb are not minutes without a stop: a crumb that grows starts its own ten minutes', async () => {
