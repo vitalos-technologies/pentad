@@ -5,6 +5,7 @@ import { refresh } from '../api.ts';
 import { useChange, useSwitch } from '../change.ts';
 import { Action, Confirm, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
+import { PasskeyCard } from '../components/passkeys.tsx';
 import { Sending, STOP, StopAll } from '../components/stop.tsx';
 import { AgentIcon, AGENTS, Heading, KeyValues, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
@@ -71,6 +72,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Reason offline={false} problem={push.problem} />
       {now.on ? <button type="button" className="btn danger block" disabled><Icon name="octagon" size={22} />Trading is stopped</button>
         : <><Action look="danger" busy={false} offline={offline} problem={trading.problem} onClick={() => ask(true)}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={trading.busy} /></>}
+      <PasskeyCard />
       {asking && <Confirm ask={now.on ? resume(paper) : STOP} onNo={close} onYes={() => { close(); void trading.change('/api/switch', { body: now.on && now.event ? { state: 'off', ends: now.event } : { state: 'on' } }); }} />}
     </>
   );

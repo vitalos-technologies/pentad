@@ -1,7 +1,7 @@
 // Screens 13 and 15 to 19 from the mockup's sample data, and what their buttons answer while it is served. Nothing here
 // is kept and nothing is sent: the next read is the mockup again.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Proposal, ProposalDetail, Proposals, PushState, SkipResult, Switched } from './schemas/index.ts';
+import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Passkeys, Proposal, ProposalDetail, Proposals, PushState, SkipResult, Switched } from './schemas/index.ts';
 import { assetOf, bps, cents, envelope, named, type Mode } from './demo-common.ts';
 
 const at = (day: number, clock: string): string => `2026-12-${day}T${clock}:00Z`;
@@ -106,4 +106,9 @@ export const demoAgents = (mode: Mode): Agents => ({
   chart_symbol: demo.watchlist.items[0]?.symbol ?? null, blocked_id: demo.proposals.find(p => p.status === 'blocked')?.id ?? null,
 });
 export const demoSwitch = (mode: Mode, on: boolean): Switched => ({ ...envelope(mode), done: true, switch: on ? { on, event: 'stop_demo', cause: 'owner', at: demo.meta.as_of } : { on, event: null, cause: null, at: null } });
+/** Two invented devices. A real passkey is never made for the sample: nothing would keep it. */
+export const demoPasskeys = (mode: Mode): Passkeys => ({
+  ...envelope(mode), ever: true, notices: [], reset: null,
+  passkeys: [{ id: 'sample-phone', name: 'Phone', created_at: at(10, '18:20') }, { id: 'sample-computer', name: 'Computer', created_at: at(10, '18:26') }],
+});
 export const demoPush = (mode: Mode, on: boolean): PushState => ({ ...envelope(mode), proposal_alerts: on });

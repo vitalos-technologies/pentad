@@ -2,6 +2,7 @@
 // After approve, skip and cancel the app reads the screen again: the reads alone know a name, its reasons and its state.
 import { z } from 'zod';
 import { Check, cents, decimal, envelope, time } from './common.ts';
+import { Proof } from './passkeys.ts';
 
 /** Stricter than a price in an answer: the Worker's exact arithmetic refuses more. */
 const exact = z.string().regex(/^\d{1,12}(\.\d{1,9})?$/);
@@ -9,6 +10,9 @@ const exact = z.string().regex(/^\d{1,12}(\.\d{1,9})?$/);
 /** The figures on the Review order screen. The Worker sends nothing when one differs from the stored proposal. */
 export const ConfirmBody = z.strictObject({ qty: exact, limit_price: exact.nullable(), stop_price: exact.nullable(), max_cost_cents: cents.nullable() });
 export type ConfirmBody = z.infer<typeof ConfirmBody>;
+/** The body of confirm: the figures, and the passkey's proof for them. Without one the Worker only looks for an order that was already made. */
+export const ConfirmSent = ConfirmBody.extend({ proof: Proof.nullable() });
+export type ConfirmSent = z.infer<typeof ConfirmSent>;
 
 /** The five risk checks, and the reasons of the other checks that failed. */
 const Checks = {

@@ -1,10 +1,11 @@
 // The Owner's standing rule: a picture of every screen in every state, and one beside its mockup. Sample data only.
 //   node test/pictures.mjs <folder> [screen number ...]
+/* global DOMException */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { serveApp } from '../../../scripts/serve_app.mjs';
-import { demoConfirm } from '@pentad/shared/demo';
+import { demoConfirm, demoPasskeys, demoProposal } from '@pentad/shared/demo';
 import { SCREENS } from './screens.ts';
 
 const root = path.join(import.meta.dirname, '../../..');
@@ -16,6 +17,15 @@ const json = (status, body) => ({ status, contentType: 'application/json', body:
 const app = await serveApp();
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROME_PATH || undefined });
 
+const at = h => new Date(Date.now() + h * 3_600_000).toISOString();
+/** The same screen with other passkeys: everything else stays the sample. */
+const withKeys = (over, then) => async p => {
+  await p.route('**/api/passkeys', r => r.fulfill(json(200, { ...demoPasskeys('paper'), sample: false, ...over })));
+  await p.reload();
+  await then(p);
+};
+const showKeys = p => p.getByRole('button', { name: /set up$|^None left$/i }).click();
+const RESET = { reset: { asked_at: at(-1), opens_at: at(23), closes_at: at(47) }, notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at: at(-30) }] };
 const hideCash = async p => { await p.evaluate(() => window.localStorage.setItem('pentad:hide-amounts', '1')); await p.reload(); await p.getByText('••••').first().waitFor(); };
 /** Pictures that need a tap first. */
 const TAPS = {
@@ -39,12 +49,26 @@ const TAPS = {
     refused: async p => { await p.getByRole('button', { name: /^Target / }).click(); await p.getByRole('textbox').fill('410'); await p.getByRole('textbox').press('Enter'); },
   },
   '13-agents': {
+    'passkeys-sample': showKeys,
+    'passkeys-first': withKeys({ passkeys: [], ever: false }, showKeys),
+    passkeys: withKeys({}, showKeys),
+    'passkeys-none-left': withKeys({ passkeys: [] }, showKeys),
+    'ask-remove-passkey': withKeys({ passkeys: demoPasskeys('paper').passkeys.slice(0, 1) }, async p => { await showKeys(p); await p.getByRole('button', { name: 'Remove Phone' }).click(); }),
+    'passkey-reset': withKeys(RESET, p => p.getByText('A passkey reset is running.').waitFor()),
     'ask-stop': p => p.getByRole('button', { name: 'Stop all trading' }).click(),
     'stop-not-confirmed': async p => { await p.route('**/switch', r => r.abort()); await p.getByRole('button', { name: 'Stop all trading' }).click(); await p.getByRole('button', { name: 'Stop trading' }).click(); await p.getByText('confirm it. Tap again.').waitFor(); },
   },
   '15-proposals': { skipping: async p => { await p.getByRole('button', { name: 'Skip' }).click(); await p.getByRole('button', { name: 'Undo' }).waitFor(); await p.getByText('Watchlist').first().waitFor(); },
     'skip-waiting': async p => { await p.getByRole('button', { name: 'Skip' }).click(); await p.getByRole('link', { name: 'Proposals' }).click(); await p.getByText('Skipping NOVA', { exact: true }).waitFor(); } },
-  '17-review-order': { 'cash-hidden': hideCash, refused: async p => {
+  '17-review-order': { 'cash-hidden': hideCash, ...Object.fromEntries([['passkey-asked', null, /^Use your passkey/], ['passkey-cancelled', 'NotAllowedError', /^Nothing was sent/], ['no-passkey', 'none', /^Set up a passkey first/]].map(([name, how, words]) => [name, async p => {
+    // The phone's own question is drawn by the phone, so these show the screen behind it.
+    await p.addInitScript(e => { navigator.credentials.get = () => (e ? Promise.reject(new DOMException('', e)) : new Promise(() => {})); }, how);
+    await p.route('**/api/proposals/prop_demo_nova', r => r.fulfill(json(200, { ...demoProposal('paper', 'prop_demo_nova'), sample: false })));
+    await p.route('**/challenge', r => r.fulfill(how === 'none' ? json(409, { error: { code: 'no_passkey', message: 'Set up a passkey first. Nothing was sent.' } }) : json(200, { challenge: 'eA', rp_id: 'localhost', passkey_ids: [] })));
+    await p.reload();
+    await p.getByRole('button', { name: 'Confirm paper order' }).click();
+    await p.getByText(words).first().waitFor();
+  }])), refused: async p => {
     const b = demoConfirm('paper', 'prop_demo_nova');
     await p.route('**/confirm', r => r.fulfill(json(200, { ...b, order_id: null, outcome: 'blocked', message: 'Nothing was sent.', risk: { passed: 4, of: 5, checks: b.risk.checks.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, value: '2.1% of 2%', title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c)) } })));
     await p.getByRole('button', { name: 'Confirm paper order' }).click();

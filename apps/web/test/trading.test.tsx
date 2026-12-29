@@ -52,7 +52,7 @@ test('Approve sends one approval with a key, then opens Review order; Confirm se
   await screen.findByText('0 of 9.895');
   expect(at()).toBe('/orders/demo');
   expect(sent.map(s => s.path)).toEqual(['/api/proposals/prop_demo_nova/approve', '/api/proposals/prop_demo_nova/confirm']);
-  expect(sent[1]!.body).toEqual({ qty: '9.895', limit_price: '414.00', stop_price: '379.60', max_cost_cents: 409_653 }); // what the screen showed
+  expect(sent[1]!.body).toEqual({ qty: '9.895', limit_price: '414.00', stop_price: '379.60', max_cost_cents: 409_653, proof: null }); // what the screen showed; the sample asks for no passkey
   for (const s of sent) expect(s.key).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
   expect(sent[0]!.key).not.toBe(sent[1]!.key);
 });
@@ -298,7 +298,7 @@ test('an unanswered Confirm keeps its key when the app is put away and brought b
   await screen.findByText(/^No answer came back/);
   const first = vi.mocked(fetch).getMockImplementation()!;
   let read = 0;
-  vi.mocked(fetch).mockImplementation(async (url, init) => { if (init?.method) return first(url, init); read++; return answer({ ...(url === '/api/orders/demo' ? demo.demoOrder('paper', 'demo') : demo.demoProposal('paper', 'prop_demo_nova')), as_of: '2026-12-28T21:55:00Z' }); });
+  vi.mocked(fetch).mockImplementation(async (url, init) => { if (init?.method) return first(url, init); if (url !== '/api/passkeys') read++; return answer({ ...(url === '/api/orders/demo' ? demo.demoOrder('paper', 'demo') : demo.demoProposal('paper', 'prop_demo_nova')), as_of: '2026-12-28T21:55:00Z' }); });
   await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
   await vi.waitFor(() => expect(read).toBe(1));
   tap('Confirm paper order');

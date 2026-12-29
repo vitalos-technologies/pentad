@@ -3,6 +3,7 @@ import type { ApproveResult, Check, ConfirmBody, ConfirmResult, ProposalDetail a
 import { money, price } from '@pentad/core/format';
 import { refresh } from '../api.ts';
 import { settled, useChange } from '../change.ts';
+import { letGo, useConfirm } from '../passkey.ts';
 import { Action } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Checks, Chevron, Heading, KeyValues, Logo, passed } from '../components/parts.tsx';
@@ -36,14 +37,18 @@ const Failed = ({ checks, message, reasons, orderId }: { checks: readonly Check[
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const { proposal: p, mode, market } = data;
   const [refused, setRefused] = useState<Pick<ConfirmResult, 'message' | 'risk' | 'reasons' | 'order_id'> | null>(null);
-  const { change, busy, problem, code, clear } = useChange(useCallback((r: ConfirmResult) => { if (r.order_id && r.outcome !== 'blocked') go(`/orders/${r.order_id}`); else setRefused(r); }, []));
+  /** The broker never got it. It may be sent again, with a new touch. */
+  const [unsent, setUnsent] = useState<string | null>(null);
+  const { confirm, busy, touching, problem, code, clear } = useConfirm(p.id, data.sample, useCallback((r: ConfirmResult) => {
+    if (r.outcome === 'not_sent') { setUnsent(r.message); refresh(); } else if (r.order_id && r.outcome !== 'blocked') go(`/orders/${r.order_id}`); else setRefused(r);
+  }, []));
   const again = useChange(useCallback((a: ApproveResult) => {
     if (a.approved) { clear(); refresh(); } else setRefused({ message: 'Not approved. Nothing was sent.', risk: a.risk, reasons: a.reasons, order_id: null });
   }, [clear]));
   // The proposal is not what this screen drew: draw it as it is now, under the Worker's reason, and ask again.
   useEffect(() => { if (code === 'screen_differs') refresh(); }, [code]);
   // A read that shows the proposal has moved on settles what an unanswered tap did. While it still reads `approved`, a Confirm may be on its way.
-  useEffect(() => { if (p.status !== 'approved') settled(`/api/proposals/${p.id}`); }, [data, p.id, p.status]);
+  useEffect(() => { if (p.status !== 'approved') { settled(`/api/proposals/${p.id}`); letGo(p.id); } }, [data, p.id, p.status]);
   const lapsed = code === 'approval_lapsed' || p.status === 'awaiting_approval';
   const amount = useAmount(); // the Owner's cash; what the order costs always shows
   const skipping = useSkipping(p.id);
@@ -73,7 +78,9 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <>
           <Link className="note passline" to="/agents"><Icon name="shield-check" size={22} /><b>{passed(checks).replace('passed', 'risk checks passed')}</b></Link>
           <p className="note small"><Icon name="clock" size={16} /><span>{market === 'closed' ? 'Queues for the next US session. A fill is not guaranteed.' : 'A fill is not guaranteed.'}</span></p>
-          <Action look="primary" busy={busy} offline={offline} problem={problem} onClick={() => void change(`/api/proposals/${p.id}/confirm`, { body: shown })}>{mode === 'paper' ? 'Confirm paper order' : 'Confirm order'}</Action>
+          <Action look="primary" busy={busy} offline={offline} problem={problem ?? unsent} onClick={() => { setUnsent(null); void confirm(shown); }}>{mode === 'paper' ? 'Confirm paper order' : 'Confirm order'}</Action>
+          {touching && <p className="foot" role="status">Use your passkey. Nothing is sent until you do.</p>}
+          {code === 'no_passkey' && <Link className="btn outline block left" to="/agents">Set up a passkey<Chevron /></Link>}
           <p className="foot">{mode === 'paper' ? 'No real money moves.' : 'This uses real money.'}</p>
         </>
       )}
