@@ -16,6 +16,10 @@ const READERS: Record<string, { plant: () => Promise<unknown>; read: () => Promi
     plant: async () => { for (const b of both({ symbol: 'AAA', sessionDate: '2026-12-29', open: '1', high: '1', low: '1', close: '1', volume: '1', source: 'sip' as const }, { close: '9', high: '9' })) await bars.addBars(DB, [b]); },
     read: () => bars.barsAsOf(DB, ['AAA'], '2026-12-01', '2026-12-31', AS_OF), sees: { close: '1' },
   },
+  shareDaysAsOf: {
+    plant: async () => { await DB.prepare('DELETE FROM bars_daily').run(); for (const b of both({ symbol: 'AAA', sessionDate: '2026-12-28', open: '1', high: '1', low: '1', close: '1', volume: '1', source: 'sip' as const }, { sessionDate: '2026-12-29' })) await bars.addBars(DB, [b]); },
+    read: async () => [{ ...await bars.shareDaysAsOf(DB, AS_OF), fetchedAt: AS_OF }], sees: { first: '2026-12-28', last: '2026-12-28' }, // two days, not rows
+  },
   newsAsOf: {
     plant: async () => { for (const n of both({ provider: 'alpaca', providerId: '1', kind: 'news', headline: 'Early', summary: null, source: null, author: null, url: 'https://n.example/1', imageUrl: null, publishedAt: '2026-12-29T12:00:00.000Z', updatedAt: null, symbols: ['AAA'] }, { headline: 'Late' })) await news.addNews(DB, [n]); },
     read: () => news.newsAsOf(DB, ['AAA'], '2026-12-01T00:00:00Z', AS_OF), sees: { headline: 'Early' },
