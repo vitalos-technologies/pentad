@@ -19,20 +19,21 @@ const say = text => console.log(redact(text));
 /** Cloudflare said no, as opposed to being slow, busy or broken. */
 const refused = e => e.status >= 400 && e.status < 500 && ![408, 429].includes(e.status);
 
-/** What the script reads before it makes anything, and what the Owner does when Cloudflare will not show it. */
-const LOOKS = [
-  ['access/organizations', 'the token needs "Access: Organizations, Identity Providers, and Groups", Read'],
-  ['access/identity_providers', 'the token needs "Access: Organizations, Identity Providers, and Groups", Read'],
-  ['access/policies', 'the token needs "Access: Apps and Policies", Edit'],
-  ['access/apps', 'the token needs "Access: Apps and Policies", Edit'],
-  ['workers/subdomain', 'the token needs "Workers", Admin, and Workers & Pages must have been opened once in the dashboard'],
-  ['d1/database', 'the token needs "D1", Edit'],
-  ['r2/buckets', 'the token needs "Workers R2 Storage", Edit, and R2 must be turned on for this account'],
+/** What the token must be allowed, in the words of Cloudflare's own screen and of KICKOFF.md, and what shows it. */
+const PERMISSIONS = [
+  { name: 'Workers', level: 'Admin', reads: ['workers/subdomain'], or: 'Workers & Pages was never opened in the dashboard' },
+  { name: 'D1', level: 'Edit', reads: ['d1/database'] },
+  { name: 'Workers R2 Storage', level: 'Edit', reads: ['r2/buckets'], or: 'R2 is not turned on for this account' },
+  { name: 'Access: Apps and Policies', level: 'Edit', reads: ['access/apps', 'access/policies'] },
+  // Without this one the rest is still made, so it is told and does not stop the run.
+  { name: 'Access: Service Tokens', level: 'Edit', reads: ['access/service_tokens'], optional: true },
+  { name: 'Access: Organizations, Identity Providers, and Groups', level: 'Read', reads: ['access/organizations', 'access/identity_providers'] },
 ];
 
 /**
  * Everything that is missing, found before anything is created and told in one go, so that the Owner puts it right once.
- * It only reads. That the token may read a thing does not prove it may make one: that shows when the first is made.
+ * It only reads, and says for each permission whether it could read, was refused or could not tell. Reading does not
+ * prove that the token may also make things: that shows when the first is made.
  */
 async function lookFirst({ connect, env }) {
   const missing = [];
@@ -42,20 +43,26 @@ async function lookFirst({ connect, env }) {
   try { cf = connect(); } catch (e) { if (!(e instanceof Stop)) throw e; missing.push(e.message.replace(/^waiting: /, '')); }
   const seen = {};
   if (cf) {
-    const answers = await Promise.all(LOOKS.map(async ([p, need]) => {
+    const look = async p => {
       try { seen[p] = await cf.request('GET', p); return null; } catch (e) {
-        if (!refused(e)) throw e;
         // Zero Trust that was never turned on is "not found" here.
-        return p === 'access/organizations' && e.status === 404 ? null : { need, said: e.message };
+        return p === 'access/organizations' && e.status === 404 ? null : e;
       }
+    };
+    const found = await Promise.all(PERMISSIONS.map(async p => {
+      const errors = (await Promise.all(p.reads.map(look))).filter(Boolean);
+      const no = errors.find(refused) ?? errors[0];
+      return { ...p, no, state: !no ? 'read' : refused(no) ? 'refused' : 'could not tell' };
     }));
-    const no = answers.filter(Boolean);
-    if (no.length === LOOKS.length) missing.push(`Cloudflare refused CLOUDFLARE_PROVISION_TOKEN for everything: it has expired (it lasts a day), or CLOUDFLARE_ACCOUNT_ID is another account's (${no[0].said})`);
-    else for (const need of new Set(no.map(n => n.need))) missing.push(`${need} (${no.find(n => n.need === need).said})`);
-    const readable = p => !no.some(n => n.need === LOOKS.find(l => l[0] === p)[1]);
-    if (readable('access/organizations') && !seen['access/organizations']?.auth_domain) missing.push('Zero Trust is not turned on for this Cloudflare account: the Owner opens https://one.dash.cloudflare.com, chooses the free plan and finishes its set-up');
-    else if (readable('access/identity_providers') && !seen['access/identity_providers']?.some(p => p.type === 'onetimepin')) missing.push('the one-time code sign-in is off: the Owner adds One-time PIN under Zero Trust, Integrations, Identity providers, Add new identity provider');
-    if (readable('workers/subdomain') && !seen['workers/subdomain']?.subdomain) missing.push('this account has no workers.dev address yet: the Owner opens Workers & Pages once in the dashboard');
+    say('What the one-day token may do, as far as reading shows:');
+    for (const p of found) say(`  ${p.state.padEnd(15)} ${p.name}, ${p.level}${p.no ? ` (${p.no.message})` : p.level === 'Read' ? '' : ' (whether it may also make things shows when the first is made)'}`);
+    if (found.every(p => p.state === 'refused')) missing.push('Cloudflare refused CLOUDFLARE_PROVISION_TOKEN for everything: it has none of the permissions, it has expired (it lasts a day), or CLOUDFLARE_ACCOUNT_ID is another account\'s. Make a new token with every permission in KICKOFF.md');
+    else for (const p of found.filter(x => x.no && !x.optional)) missing.push(p.state === 'refused' ? `the token was refused "${p.name}", ${p.level}${p.or ? `, or ${p.or}` : ''} (${p.no.message.split(': ').at(-1)})` : `could not tell whether the token has "${p.name}", ${p.level}: Cloudflare did not answer properly. Run this again`);
+    if (found.at(-1).state === 'read') {
+      if (!seen['access/organizations']?.auth_domain) missing.push('Zero Trust is not turned on for this Cloudflare account: the Owner opens https://one.dash.cloudflare.com, chooses the free plan and finishes its set-up');
+      if (!seen['access/identity_providers']?.some(p => p.type === 'onetimepin')) missing.push('the one-time code sign-in is off: the Owner adds One-time PIN under Zero Trust, Integrations, Identity providers, Add new identity provider');
+    }
+    if (found[0].state === 'read' && !seen['workers/subdomain']?.subdomain) missing.push('this account has no workers.dev address yet: the Owner opens Workers & Pages once in the dashboard');
   }
   if (missing.length) throw new Stop(`waiting for ${missing.length === 1 ? 'one thing' : `${missing.length} things`}. Nothing was created. Put ${missing.length === 1 ? 'it' : 'them all'} right, then run this again:\n${missing.map(m => `  - ${m}`).join('\n')}`);
   return { cf, org: seen['access/organizations'], pin: seen['access/identity_providers'].find(p => p.type === 'onetimepin') };

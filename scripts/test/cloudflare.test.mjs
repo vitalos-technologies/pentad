@@ -1,6 +1,7 @@
 // The Cloudflare scripts, against a fake API: no test calls the real one (TST-001).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { COPIED, provision } from '../cloudflare/provision.mjs';
@@ -85,18 +86,39 @@ test('everything that is missing is told in one go, and nothing is made', async 
   const fake = fakeCloudflare({ noSubdomain: true, fail: ['d1/database', 'r2/buckets'], rows: { 'access/identity_providers': [{ id: 'x', type: 'cloudflare' }] } });
   await assert.rejects(go(fake, { ...ENV, OWNER_EMAIL: '', HEALTH_TOKEN_APPROVED: '' }), e => {
     assert.match(e.message, /waiting for 6 things\. Nothing was created/);
-    for (const what of [/ADR-014/, /OWNER_EMAIL/, /"D1", Edit \(.*HTTP 403, code 1000\)/, /R2 must be turned on/, /One-time PIN under Zero Trust, Integrations, Identity providers/, /workers\.dev address/]) assert.match(e.message, what);
+    for (const what of [/ADR-014/, /OWNER_EMAIL/, /refused "D1", Edit/, /refused "Workers R2 Storage", Edit, or R2 is not turned on/, /One-time PIN under Zero Trust, Integrations, Identity providers/, /workers\.dev address/]) assert.match(e.message, what);
     return true;
   });
   assert.ok(fake.log.every(l => l.startsWith('GET')));
 });
 test('missing Cloudflare keys are told with the rest; a token refused for everything is told once', async () => {
   await assert.rejects(go(fakeCloudflare(), { ...ENV, OWNER_EMAIL: '', CLOUDFLARE_API_TOKEN: '' }), /2 things[\s\S]*OWNER_EMAIL[\s\S]*CLOUDFLARE_API_TOKEN not set/);
-  const all = ['access/organizations', 'access/identity_providers', 'access/policies', 'access/apps', 'workers/subdomain', 'd1/database', 'r2/buckets'];
+  const all = ['access/organizations', 'access/identity_providers', 'access/policies', 'access/apps', 'access/service_tokens', 'workers/subdomain', 'd1/database', 'r2/buckets'];
   await assert.rejects(go(fakeCloudflare({ fail: all })), /one thing\.[\s\S]*refused CLOUDFLARE_PROVISION_TOKEN for everything/);
 });
+test('each permission is named as on the screen, with whether it could be read, was refused or could not be told', async () => {
+  const lines = async setup => {
+    const printed = [], real = console.log;
+    console.log = t => printed.push(t);
+    try { await provision({ connect: () => client(ENV, fakeCloudflare({ ...setup, noSubdomain: true }).fetcher), env: ENV, putSecrets: () => {} }); } catch { /* it stops: the address is missing */ } finally { console.log = real; }
+    return printed.filter(l => /^ {2}(read|refused|could not tell) /.test(l));
+  };
+  const kickoff = readFileSync(new URL('../../KICKOFF.md', import.meta.url), 'utf8');
+  const read = await lines({});
+  assert.equal(read.length, 6);
+  for (const l of read) {
+    const [, name, level] = /^ {2}read +(.+), (Admin|Edit|Read)( \(|$)/.exec(l);
+    assert.ok(kickoff.includes(`| ${name} | ${level} |`), `${name}, ${level} is not in KICKOFF.md`);
+  }
+  // One of the two reads refused is enough, and a refused service token is told although it stops nothing.
+  const no = await lines({ fail: ['access/policies', 'access/service_tokens'] });
+  assert.deepEqual(no.filter(l => l.startsWith('  refused')).map(l => /refused +(.+), Edit \(.*HTTP 403, code 1000\)$/.exec(l)[1]), ['Access: Apps and Policies', 'Access: Service Tokens']);
+  assert.match((await lines({ fail: 'r2/buckets', status: 502 })).find(l => l.includes('R2')), /^ {2}could not tell +Workers R2 Storage, Edit \(.*HTTP 502/);
+});
 test('Cloudflare being down is not told as something the Owner must put right', async () => {
-  await assert.rejects(go(fakeCloudflare({ fail: 'd1/database', status: 500 })), e => /HTTP 500/.test(e.message) && !/waiting/.test(e.message));
+  const fake = fakeCloudflare({ fail: 'd1/database', status: 500 });
+  await assert.rejects(go(fake), e => /could not tell whether the token has "D1", Edit.*Run this again/.test(e.message) && !/refused/.test(e.message));
+  assert.ok(fake.log.every(l => l.startsWith('GET')));
   await assert.rejects(go(fakeCloudflare({ fail: 'POST access/service_tokens', status: 503 })), /HTTP 503/);
 });
 
