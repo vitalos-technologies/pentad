@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Agents, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, Run, Scorecard, SkipResult, Switched, Today, Watchlist } from '@pentad/shared/schemas';
+import { Agents, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, Differences, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, Run, Scorecard, SkipResult, Switched, Today, Watchlist } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -15,7 +15,7 @@ beforeEach(async () => { vi.restoreAllMocks(); serveKeys(); await bindings.DB.pr
 const ROUTES = [
   ['/api/health', '/api/health', Health], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu],
   ['/api/portfolio', '/api/portfolio', Portfolio], ['/api/positions/:symbol', '/api/positions/MERI?range=1M', Position],
-  ['/api/agents', '/api/agents', Agents], ['/api/passkeys', '/api/passkeys', Passkeys], ['/api/proposals', '/api/proposals', Proposals], ['/api/proposals/:id', '/api/proposals/prop_demo_nova', ProposalDetail],
+  ['/api/agents', '/api/agents', Agents], ['/api/passkeys', '/api/passkeys', Passkeys], ['/api/differences', '/api/differences', Differences], ['/api/proposals', '/api/proposals', Proposals], ['/api/proposals/:id', '/api/proposals/prop_demo_nova', ProposalDetail],
   ['/api/discover', '/api/discover?period=week', Discover], ['/api/watchlist', '/api/watchlist?add=LUMA', Watchlist], ['/api/alerts', '/api/alerts?symbol=NOVA', Alerts],
   ['/api/assets/:symbol', '/api/assets/NOVA', Asset], ['/api/assets/:symbol/bars', '/api/assets/NOVA/bars?range=3M', Bars],
   ['/api/runs/:id', '/api/runs/latest', Run], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
@@ -199,7 +199,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/passkeys', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
+const REAL = ['/api/differences', '/api/passkeys', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
@@ -234,6 +234,14 @@ test('a change that does not come from our own page is refused before anything i
     for (const method of ['POST', 'PUT', 'DELETE']) expect((await ask('/api/probe', { method, headers, app: probe })).status, `${method} ${origin}`).toBe(403);
   }
   expect(ran()).toBe(0);
+});
+
+test('on our own address a change from a neighbour is refused as well: the browser counts them as the same site', async () => {
+  const { app: probe, ran } = counting(), own = 'https://pentad.vitalos.co.uk';
+  const from = async (origin: string): Promise<number> => (await ask('/api/probe', { method: 'POST', origin: own, headers: { 'Idempotency-Key': KEY, origin }, app: probe })).status;
+  for (const origin of ['https://vitalos.co.uk', 'https://x.vitalos.co.uk', 'https://x.pentad.vitalos.co.uk', 'http://pentad.vitalos.co.uk', ORIGIN]) expect(await from(origin), origin).toBe(403);
+  expect(ran()).toBe(0);
+  expect(await from(own)).not.toBe(403);
 });
 
 test('API-002: a change without a key is refused', async () => {
