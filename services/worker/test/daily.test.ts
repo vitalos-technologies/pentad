@@ -12,6 +12,7 @@ import { london, mayRunFor, runDate } from '../src/run/schedule.ts';
 import { startDaily } from '../src/run/workflow.ts';
 import { fromNewYork } from '../src/providers/zones.ts';
 import { addBars, barsAsOf } from '../src/storage/bars.ts';
+import { listedEventsAsOf } from '../src/storage/events.ts';
 import { newsAsOf } from '../src/storage/news.ts';
 import { splitsAsOf } from '../src/storage/splits.ts';
 import { makeEnv } from './helpers.ts';
@@ -19,9 +20,9 @@ import { makeEnv } from './helpers.ts';
 const DB = bindings.DB;
 /** Journal rows cannot be removed, so each test runs under an account of its own. */
 let account = 0;
-const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications', 'listed_splits'];
-// These tests live the same evening many times over, so here alone the listed splits can be cleared between them.
-beforeAll(async () => { await DB.prepare('DROP TRIGGER listed_splits_no_delete').run(); });
+const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events'];
+// These tests live the same evening many times over, so here alone what was listed can be cleared between them.
+beforeAll(async () => { for (const t of ['listed_splits', 'listed_events']) await DB.prepare(`DROP TRIGGER ${t}_no_delete`).run(); });
 beforeEach(async () => {
   await DB.batch(TABLES.map(t => DB.prepare(`DELETE FROM ${t}`)));
   account++;
@@ -276,6 +277,13 @@ test('a listed split is stored the evening it is heard of, and is gone the eveni
   expect([got.status, await known()]).toEqual(['complete', [['BBB', '2027-01-11', '3', '2']]]);
   await evening('2026-12-29', listed(false));
   expect(await known()).toEqual([]);
+});
+
+test('a dividend and a merger are stored with the evening, and one that cannot be read is counted', async () => {
+  const more: World = { over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { cash_dividends: [{ id: 'd1', symbol: 'BBB', ex_date: '2027-01-11', process_date: '2027-01-29', rate: 0.25 }, { symbol: 'BBB', ex_date: '2027-01-12', process_date: '2027-01-29', rate: 0.5 }], cash_mergers: [{ id: 'm1', acquiree_symbol: 'AAA', effective_date: '2027-01-20', process_date: '2027-01-20', rate: 5 }] }, next_page_token: null }) } };
+  const got = await evening('2026-12-28', more);
+  expect(got.jobs['price changes']).toMatchObject({ dropped: 1, note: 'dividends or mergers not clear: 1; history to fetch again: AAA, BBB' });
+  expect((await listedEventsAsOf(DB, ['AAA', 'BBB'], '2027-12-31T00:00:00Z')).map(e => [e.symbol, e.kind, e.exDate, e.amount])).toEqual([['AAA', 'cash_merger', '2027-01-20', null], ['BBB', 'cash_dividend', '2027-01-11', '0.25']]);
 });
 
 test("a coin's bar from a day that was still running is replaced, and is not taken for a changed past", async () => {

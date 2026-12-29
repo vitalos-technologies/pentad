@@ -143,6 +143,20 @@ test.each<[string, object, readonly [string, string] | null]>([
   const got = await new AlpacaPrices(client).changes(['AAA'], '2026-11-29', '2027-03-29');
   expect([got.rows.map(r => r.rates), got.bad]).toEqual(rates ? [[rates], 0] : [[], 1]);
 });
+test('a dividend gives its amount and currency, and one that cannot be read has none and is still a change', async () => {
+  const item = { id: 'e1', symbol: 'AAA', ex_date: '2026-12-28', rate: 0.125 };
+  const { client } = using({ 'alpaca.corporate_actions': () => Response.json({ next_page_token: null, corporate_actions: { cash_dividends: [item, { ...item, currency: '' }, { ...item, currency: 'CAD' }, { ...item, currency: 'usd' }, { ...item, rate: 0 }, { ...item, id: undefined }] } }) });
+  const got = await new AlpacaPrices(client).changes(['AAA'], '2026-11-29', '2027-03-29');
+  expect([got.rows.map(r => [r.id, r.amount, r.currency]), got.bad]).toEqual([[['e1', '0.125', null], ['e1', '0.125', null], ['e1', '0.125', 'CAD'], ['e1', null, null], ['e1', null, null], [null, '0.125', null]], 0]);
+});
+test('a merger is told for the name that goes, not for the one that buys it', async () => {
+  const item = { id: 'm1', acquiree_symbol: 'AAA', acquirer_symbol: 'BBB', effective_date: '2027-01-20', process_date: '2027-01-20' };
+  const { client, asked } = using({ 'alpaca.corporate_actions': () => Response.json({ next_page_token: null, corporate_actions: { cash_mergers: [{ ...item, rate: 5.37 }], stock_mergers: [{ ...item, acquirer_rate: 0.9, acquiree_rate: 1 }], stock_and_cash_mergers: [item, { ...item, acquiree_symbol: 'ZZZ', acquirer_symbol: 'AAA' }] } }) });
+  const got = await new AlpacaPrices(client).changes(['AAA', 'BBB'], '2026-11-29', '2027-03-29');
+  expect(got.rows.map(r => [r.symbol, r.kind, r.exDate, r.amount, r.factor])).toEqual(['cash_merger', 'stock_merger', 'stock_and_cash_merger'].map(k => ['AAA', k, '2027-01-20', null, null]));
+  expect(asked[0]!.searchParams.get('types')).toContain('cash_merger,stock_merger,stock_and_cash_merger');
+});
+
 test('each kind of change gives its name and the day its price moved, which for a dividend is not the day it is processed', async () => {
   const { client, asked } = using({ 'alpaca.corporate_actions': () => Response.json({ next_page_token: null, corporate_actions: {
     cash_dividends: [{ symbol: 'AAA', ex_date: '2026-12-28', process_date: '2027-01-12' }],
@@ -157,7 +171,7 @@ test('each kind of change gives its name and the day its price moved, which for 
   expect(got.rows.map(r => r.factor)).toEqual([null, 0.02, null, null, 1, 1.05]);
   expect(got.rows.map(r => r.rates)).toEqual([null, ['1', '50'], null, null, ['1', '1'], ['1.05', '1']]);
   expect(got.bad).toBe(2);
-  expect(query(asked[0]!)).toMatchObject({ start: '2026-11-29', end: '2027-03-29', types: 'forward_split,reverse_split,unit_split,cash_dividend,stock_dividend,spin_off,name_change' });
+  expect(query(asked[0]!)).toMatchObject({ start: '2026-11-29', end: '2027-03-29', types: 'forward_split,reverse_split,unit_split,cash_dividend,stock_dividend,spin_off,cash_merger,stock_merger,stock_and_cash_merger,name_change' });
 });
 
 // ---- storing bars (DAT-003) ----
@@ -324,7 +338,7 @@ test('checks', () => {
 // ---- reading only as of a moment (DBS-003) ----
 test('no code outside storage/ selects from the provider tables', () => {
   const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
-  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|listed_splits';
+  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|listed_splits|listed_events';
   const found = Object.entries(files).filter(([, code]) => new RegExp(`\\b(FROM|JOIN)\\s+(${tables})\\b`).test(code)).map(([name]) => name.replace('../src/', ''));
   // The health check shows each provider's last answer: it is about now, and no run reads it.
   expect(found.filter(f => !f.startsWith('storage/'))).toEqual(['routes/health.ts']);

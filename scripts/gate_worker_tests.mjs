@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const AS_OF = ['barsAsOf', 'shareDaysAsOf', 'splitsAsOf', 'newsAsOf', 'filingsAsOf', 'factsAsOf', 'nextEarningsAsOf', 'recommendationsAsOf', 'coinFiguresAsOf'];
+const AS_OF = ['barsAsOf', 'shareDaysAsOf', 'splitsAsOf', 'listedEventsAsOf', 'newsAsOf', 'filingsAsOf', 'factsAsOf', 'nextEarningsAsOf', 'recommendationsAsOf', 'coinFiguresAsOf'];
 export const CHECKS = {
   'point-in-time': {
     files: ['test/point-in-time.test.ts', 'test/daily.test.ts', 'test/alpaca.test.ts'],
