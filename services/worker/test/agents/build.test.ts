@@ -7,7 +7,7 @@ import { fundamentalsSheet, sentimentSheet, sheetHash, type NameRows, type NewsR
 import { cleanText } from '../../src/agents/clean.ts';
 import type { FactRow } from '../../src/agents/facts.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
-import { MAY_GO_TO_THE_MODEL, type DataSource } from '../../src/agents/sources.ts';
+import { CONFIRMED, mayGoToTheModel, WHILE_BUILDING, type DataSource } from '../../src/agents/sources.ts';
 import { validateFundamentals } from '../../src/agents/validate.ts';
 import { amount, givenPercent, perShare, percent, quantity } from '../../src/agents/values.ts';
 import { rules } from './sheets.ts';
@@ -220,7 +220,7 @@ test('nothing that comes from Finnhub is on a sheet, until its approval is given
       news('MARKSTORY raises price target', at, { provider: 'finnhub', source: 'Wire' }),
     ],
   });
-  const sheets = [fundamentalsSheet(all, AS_OF, LAST_RUN, config, MAY_GO_TO_THE_MODEL), sentimentSheet(all, AS_OF, MAY_GO_TO_THE_MODEL)];
+  const sheets = [fundamentalsSheet(all, AS_OF, LAST_RUN, config, WHILE_BUILDING), sentimentSheet(all, AS_OF, WHILE_BUILDING)];
   expect(sheets.map(s => [s.name, s.items.map(i => i.id)])).toEqual([['NOVA', ['F1', 'S1', 'N1']], ['NOVA', ['N1']]]);
   // The story both carry stays, in the words of the one that is allowed.
   expect(sheets[1]!.items).toMatchObject([{ summary: 'In their words.', source: 'Benzinga via Alpaca' }]);
@@ -231,8 +231,10 @@ test('nothing that comes from Finnhub is on a sheet, until its approval is given
 });
 test('each source is held back alone, and a coin keeps its own', () => {
   const coin = rows({ symbol: 'ORBT/USD', name: 'Orbit', name_source: 'coingecko', asset_class: 'crypto', coin: [{ market_cap_usd: 1, circulating_supply: '1', change_7d_pct: '1', change_30d_pct: '1', fetched_at: FETCHED }] });
-  expect(fundamentalsSheet(coin, AS_OF, LAST_RUN, config, MAY_GO_TO_THE_MODEL)).toMatchObject({ name: 'Orbit', items: [{ source: 'CoinGecko' }, {}, {}, {}] });
-  expect(MAY_GO_TO_THE_MODEL.has('finnhub')).toBe(false);
+  expect(fundamentalsSheet(coin, AS_OF, LAST_RUN, config, WHILE_BUILDING)).toMatchObject({ name: 'Orbit', items: [{ source: 'CoinGecko' }, {}, {}, {}] });
+  expect([[...mayGoToTheModel('live')], Object.keys(CONFIRMED)]).toEqual([['sec'], ['sec']]);
+  expect([mayGoToTheModel('demo'), mayGoToTheModel('recorded')].map(s => s.has('finnhub'))).toEqual([false, false]);
+  expect([...mayGoToTheModel('unheard of' as 'live')]).toEqual(['sec']); // a wrong setting is held to the strict list
   expect(fundamentalsSheet(rows({ facts: [fact('revenue', '1')], news: [news('A', '2026-12-28T12:00:00Z')] }), AS_OF, LAST_RUN, config, new Set()).items).toEqual([]);
 });
 

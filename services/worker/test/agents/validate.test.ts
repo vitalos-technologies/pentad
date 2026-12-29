@@ -168,6 +168,10 @@ const SUMMARIES: [string, RejectReason | 'ok'][] = [
   ['Analysts raised price targets.', 'ok'],
   ['Analysts downgraded it.', 'claim not on the sheet'],
   ['It was upgraded by brokers.', 'claim not on the sheet'],
+  // "Jump in" as advice, and as a noun (pt04 on #34).
+  ...['Jump in now.', 'It is time to jump in.', 'The time to jump in is here.', 'A good moment to jump in on demand.', 'Wait for the 40% jump in.', 'A dip is a chance to jump in before earnings.', 'Buyers can jump in orders.', 'See the jump in and buy.'].map((s): [string, RejectReason] => [s, TELLS]),
+  ['The news reports show a 40% jump in cloud orders.', 'ok'],
+  ['The news reports show a sharp jump in cloud orders.', 'ok'],
   // Characters.
   ['Revenue is up \u{1f680}.', PLAIN],
   ['Revenue is <b>up</b>.', PLAIN],
