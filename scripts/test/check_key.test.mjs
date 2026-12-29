@@ -37,13 +37,15 @@ test('the workflow: by hand only, from the default branch, nothing chosen before
   const flow = fs.readFileSync(new URL('../../.github/workflows/check-key.yml', import.meta.url), 'utf8');
   assert.deepEqual([/^on:\n {2}workflow_dispatch:\n/m.test(flow), /schedule|pull_request|push:/.test(flow)], [true, false]);
   assert.match(flow, /if: github\.ref_name == github\.event\.repository\.default_branch/);
-  assert.match(flow, /options: \[choose one, /);
+  // Alpaca is asked nothing before the Owner's yes to live data: neither offered nor handed a key. It comes back with that yes, on purpose.
+  assert.match(flow, /options: \[choose one, anthropic, fred\]/);
+  assert.doesNotMatch(flow.replace(/^ *#.*$/gm, ''), /alpaca/i);
   assert.doesNotMatch(flow, /default: /);
   // As with the step that asks the models: nothing is installed beside a key, one step has them, and the job as a whole does not.
   assert.doesNotMatch(flow.replace(/^ *#.*$/gm, ''), /\b(?:make|pnpm|npm|npx|corepack)\b/);
   assert.doesNotMatch(flow.slice(0, flow.indexOf('steps:')), /secrets\./);
   assert.equal(flow.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s)).length, 1);
   const secrets = [...flow.matchAll(/^ +(\w+): (\$\{\{.*secrets\..*)$/gm)];
-  assert.equal(secrets.length, 4);
+  assert.equal(secrets.length, 2);
   for (const [, name, value] of secrets) assert.match(value, new RegExp(`^\\$\\{\\{ inputs\\.provider == '${name.split('_')[0].toLowerCase()}' && secrets\\.${name} \\|\\| '' \\}\\}$`));
 });
