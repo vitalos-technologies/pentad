@@ -46,6 +46,9 @@ app's window only.
 | degraded | "141 of 150 researched" (amber) | "Run incomplete" with what was missing | Incomplete |
 | failed | "Last run failed" (coral) | "Run failed" with the step and a link to the last good run | Failed |
 
+While the newest evening was a practice one (ADR-020), Today has one line under the run's row: "Practice evening: real prices and
+news, a pretend account. Nothing to approve." It is not drawn in the mockup, and nothing else moves.
+
 Results on the Daily run screen: "Buy NOVA", "2 proposals", "No trade today" with one reason ("No name passed two
 checks", "Daily trade limit reached", "Trading is stopped", "US market closed: coins only").
 

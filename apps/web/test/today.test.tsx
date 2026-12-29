@@ -39,8 +39,18 @@ test('empty: no run, no pins, nothing to review', async () => {
 test.each([
   ['scheduled', 'Next run today, 21:15 UK'], ['running', 'Researching: 64 of 150'], ['degraded', '64 of 150 researched'], ['failed', 'Last run failed'],
 ] as const)('run state %s', async (status, text) => {
-  show({ run: { status, done: 64, total: 150, finished_at: null } });
+  show({ run: { status, done: 64, total: 150, finished_at: null, practice: false } });
   await screen.findByText(text);
+});
+
+test('a practice evening is said in one line under the run, and only then', async () => {
+  const run = { status: 'complete', done: 150, total: 150, finished_at: null } as const, line = 'Practice evening: real prices and news, a pretend account. Nothing to approve.';
+  show({ run: { ...run, practice: true } });
+  expect((await screen.findByText(line)).previousElementSibling!.textContent).toContain('150 of 150 researched');
+  document.body.innerHTML = '';
+  show({ run: { ...run, practice: false } });
+  await screen.findByText('150 of 150 researched');
+  expect(screen.queryByText(line)).toBeNull();
 });
 
 test('several proposals are counted', async () => {
