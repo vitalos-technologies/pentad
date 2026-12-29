@@ -57,10 +57,13 @@ own pair, because that one is whole.
 
 The first real walk happens before Alpaca is connected. It is the walk for the two keys preview doesn't have:
 
-- **Alpaca:** at the weekend, or right after the evening run on a day when no share is held; and with no order open. New pair, GitHub,
-  **provision** within the same half hour, then look at `/api/health` and at the card on Agents. If anything goes wrong in between, a coin's
-  stop holds. A share's ends when the US market closes: before the next session either Pentad has its key, or the Owner places the stop in
-  Alpaca's own app. Look once more after a few minutes whether the old key is refused: nobody has seen yet how soon it is.
+- **Alpaca:** after 22:15 UK or at the weekend, with no order open but the stops. By then Pentad has normally placed the next session's stops.
+  Look in Alpaca's own app first that every share held has one: then the shares are covered until the close of the next session, and that is the
+  time there is to put things right. Easiest is a day when no share is held.
+  1. New pair, GitHub, **provision** within the same half hour. Then look at `/api/health` and at the card on Agents.
+  2. See that the old pair is refused, and look again after a few minutes: nobody has seen yet how soon it ends.
+  3. If anything goes wrong in between: a coin's stop stays. A share's ends at that close, and until Pentad has its new key the Owner places
+     the next one in Alpaca's own app before each session.
 - **Anthropic:** the new key first, **provision**, one evening, then delete the old one and look at its last use in the Console.
 
 What is written down afterwards: the day, which key, "works" and "old one deleted". No value, no part of one, no spend.
