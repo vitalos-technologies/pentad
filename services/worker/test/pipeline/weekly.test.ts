@@ -170,7 +170,7 @@ test('the calls once more after 7 days, from the next open to the last close by 
   expect((await report())!.reviews).toEqual([{ days: 7, calls: 3, right: 2, without_price: 1 }, { days: 14, calls: 0, right: 0, without_price: 0 }, { days: 30, calls: 0, right: 0, without_price: 0 }]);
 });
 
-test('the file: written once, both to read and for the gate, and its row says only where it is', async () => {
+test('the file: written once, both to read and for the gate, and its row says where it is and what the gates need', async () => {
   await segment(); await line(FRIDAY, [[START, 100_000, 100_000], [FRIDAY, 123_400, 100_000]]);
   await insert('switch_events', { id: `${account}s`, account_id: account, state: 'on', cause: 'no_stop', created_at: '2027-01-12T10:00:00Z' });
   const now = (): string => '2027-01-16T06:30:00.000Z', key = await writeWeekly(env, FRIDAY, now);
@@ -182,7 +182,11 @@ test('the file: written once, both to read and for the gate, and its row says on
   await line('2027-01-15T', [[START, 100_000, 100_000]]);
   expect(await writeWeekly(env, FRIDAY, now)).toBe(key);
   const { results } = await db.prepare("SELECT ok, note FROM job_runs WHERE step = 'weekly report' AND run_id = ?").bind(`weekly:${account}:${FRIDAY}`).all();
-  expect(results).toEqual([{ ok: 1, note: `report: ${key!}` }]);
+  expect(results).toHaveLength(1);
+  const note = results[0]!.note as string;
+  expect(note.length).toBeLessThan(900); // a longer one is cut (run/record.ts), and the gates could not read it
+  expect(JSON.parse(note)).toEqual({ report: key, to: FRIDAY, segment: START, measured: json.conditions.map(c => Number(c.measured)).join(''), met: json.conditions.map(c => Number(c.met)).join(''), limits: json.limits });
+  expect(note).not.toMatch(/23\.40|123_?400/);
 });
 test('one that cannot be written leaves a row that says so, and may be tried again', async () => {
   await segment();

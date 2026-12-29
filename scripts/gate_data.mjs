@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Gate checks of Phases 1 and 2 that are about data: what a live run left in the database of `preview`.
 //   node scripts/gate_data.mjs universe | history | collect | technicals | discover | replay-balance | trial-baseline | benchmark-basket | weekly-report | go-live-conditions     (through `make gate PHASE=n`, where the secrets are)
-// Counts and names of public companies only are printed: this log is public (ADR-013). Of the replay's and the weekly report, which
-// hold results, nothing is printed but whether it passed and which of the fixed sentences below says why not.
+// Counts and names of public companies only are printed: this log is public (ADR-013). Of the replay and the weekly report
+// nothing is printed but whether it passed and which of the fixed sentences below says why not. Both reports are in R2, which this token
+// cannot open and is not meant to: their rows in job_runs say what a gate needs.
 // The last four are about the paper trial, which runs in production.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -28,19 +29,20 @@ const no = why => ({ problems: [why], said: '' });
 const segments = query => query('SELECT started_on, starting_cash_cents AS cash, baseline_json AS baseline, benchmark_basket_json AS basket FROM trial_segments ORDER BY started_on, rowid');
 const parsed = text => { try { return JSON.parse(text); } catch { return null; } };
 
-/** The newest weekly report, when it is of this trial's segment, whole and no older than a week and a day. Otherwise why not. */
-async function newestReport(query, file, now) {
+const CONDITIONS = ['Length', 'Sample', 'Result', 'Drawdown', 'Hit rate', 'Discipline', 'Reliability', 'Spend'];
+const EIGHT = /^[01]{8}$/;
+
+/** What the newest weekly report's own row says of it (services/worker/src/pipeline/weekly.ts), when it is of the running segment and no older than a week and a day. Otherwise why not. */
+async function newestReport(query, now) {
   const [segment] = (await segments(query)).slice(-1);
   if (!segment) return 'the trial has not begun';
   const [last] = await query("SELECT ok, note FROM job_runs WHERE step = 'weekly report' ORDER BY rowid DESC LIMIT 1");
   if (!last) return 'no weekly report has been written yet';
-  const key = /^report: (reports\/weekly\/\d{4}-\d{2}-\d{2}\.json)$/.exec(last.note ?? '')?.[1];
-  if (last.ok !== 1 || !key) return 'the newest weekly report could not be written';
-  const bytes = await file(key), report = bytes && parsed(bytes.toString());
-  if (!bytes) return 'the newest weekly report is not in R2';
-  if (!report || !DAY.test(report.to ?? '') || !Array.isArray(report.conditions) || report.conditions.map(c => c?.n).join() !== '1,2,3,4,5,6,7,8' || typeof report.limits !== 'object') return 'the newest weekly report is not in the shape this check knows';
+  if (last.ok !== 1) return 'the newest weekly report could not be written';
+  const report = parsed(last.note);
+  if (!DAY.test(report?.to ?? '') || !EIGHT.test(report.measured ?? '') || !EIGHT.test(report.met ?? '') || typeof (report.limits ?? null) !== 'object' || !report.limits) return 'the row of the newest weekly report is not in the shape this check knows';
   if (!(now - Date.parse(report.to) <= 9 * 86_400_000)) return 'the newest weekly report is more than a week old';
-  if (report.segment?.started_on !== segment.started_on) return 'the newest weekly report is not of the segment that is running';
+  if (report.segment !== segment.started_on) return 'the newest weekly report is not of the segment that is running';
   return report;
 }
 
@@ -52,7 +54,7 @@ const limitsFromGate = () => ({
   ...Object.fromEntries(Object.entries(TRIAL).map(([k, v]) => [`GATE_${k.toUpperCase()}`, v])), GATE_CONDITIONS_REQUIRED: process.env.GATE_CONDITIONS_REQUIRED,
 });
 
-/** `query(sql)` gives rows, `file(key)` a file from R2 as bytes or null. Each check gives what is wrong; nothing wrong is a pass, and no data at all is wrong. */
+/** `query(sql)` gives rows. Each check gives what is wrong; nothing wrong is a pass, and no data at all is wrong. */
 export const CHECKS = {
   async universe(query, limits) {
     const members = await query(`SELECT symbol, name, grp, exchange, sector, price_step FROM universe_members WHERE ${OPEN}`);
@@ -152,37 +154,33 @@ export const CHECKS = {
   },
 
   /** That the report measures every condition against the figures of this gate. How it measures them is tested in code. */
-  async 'weekly-report'(query, limits, file, now = Date.now()) {
-    const wanted = Object.keys(TRIAL).map(k => [k, need(limits, `GATE_${k.toUpperCase()}`)]), report = await newestReport(query, file, now);
+  async 'weekly-report'(query, limits, now = Date.now()) {
+    const wanted = Object.keys(TRIAL).map(k => [k, need(limits, `GATE_${k.toUpperCase()}`)]), report = await newestReport(query, now);
     if (typeof report === 'string') return no(report);
-    const other = wanted.filter(([k, v]) => report.limits[k] !== v).map(([k]) => k), unmeasured = report.conditions.filter(c => c.measured !== true || typeof c.value !== 'string' || c.value === '').map(c => c.name);
+    const other = wanted.filter(([k, v]) => report.limits[k] !== v).map(([k]) => k), unmeasured = CONDITIONS.filter((_, k) => report.measured[k] !== '1');
     return { problems: [...(other.length ? [`the report measures against another figure than the gate: ${other.join(', ')}`] : []), ...(unmeasured.length ? [`not measured yet: ${unmeasured.join(', ')}`] : [])], said: 'passed' };
   },
 
   /** Reads and opens nothing. Which condition is not met is a result, so only the report says it (ADR-013). */
-  async 'go-live-conditions'(query, limits, file, now = Date.now()) {
-    const required = need(limits, 'GATE_CONDITIONS_REQUIRED'), report = await newestReport(query, file, now);
+  async 'go-live-conditions'(query, limits, now = Date.now()) {
+    const required = need(limits, 'GATE_CONDITIONS_REQUIRED'), report = await newestReport(query, now);
     if (typeof report === 'string') return no(report);
     const frozen = json('config/go-live.json');
     if (Object.keys(TRIAL).some(k => report.limits[k] !== frozen[k])) return no('the report measured against other figures than config/go-live.json');
-    return report.conditions.filter(c => c.measured === true && c.met === true).length >= required ? { problems: [], said: 'passed' } : no('not every go-live condition is met: the weekly report says which');
+    return CONDITIONS.filter((_, k) => report.measured[k] === '1' && report.met[k] === '1').length >= required ? { problems: [], said: 'passed' } : no('not every go-live condition is met: the weekly report says which');
   },
 
-  /** The newest replay: its books balance on every day, over as many sessions as the gate asks for. Two figures are read, and neither is said. */
-  async 'replay-balance'(query, limits, file) {
+  /**
+   * The newest replay, by its own row: `ok` only when its books balance on every day (services/worker/src/pipeline/replay.ts).
+   */
+  async 'replay-balance'(query, limits) {
     const want = need(limits, 'GATE_REPLAY_MIN_SESSIONS');
     const [last] = await query("SELECT ok, note FROM job_runs WHERE step = 'replay' ORDER BY rowid DESC LIMIT 1");
     if (!last) return no('no replay has run yet');
-    const key = /^report: (reports\/replay\/replay-[0-9T-]+\.json)(;|$)/.exec(last.note ?? '')?.[1];
-    if (last.ok !== 1 || !key) return no('the newest replay did not come to a good end');
-    const bytes = await file(key);
-    if (!bytes) return no('the newest replay has no report in R2');
-    let report;
-    try { report = JSON.parse(bytes.toString()); } catch { return no('the report of the newest replay cannot be read'); }
-    const { sessions, line, bookProblems } = report ?? {};
-    if (!Number.isInteger(sessions) || !Array.isArray(line) || line.length !== sessions || !Array.isArray(bookProblems)) return no('the report of the newest replay is not in the shape this check knows');
-    if (sessions < want) return no('the newest replay is shorter than the gate asks for');
-    return bookProblems.length ? no("the newest replay's books do not balance on every day") : { problems: [], said: 'passed' };
+    const sessions = /^report: reports\/replay\/replay-[0-9T-]+\.json; sessions: (\d+)(; |$)/.exec(last.note ?? '')?.[1];
+    if (last.ok !== 1 || sessions === undefined) return no('the newest replay did not come to a good end, or its books do not balance');
+    if (Number(sessions) < want) return no('the newest replay is shorter than the gate asks for');
+    return last.note.includes('the report is not usable') ? no('the newest replay had prices for too little of the universe') : { problems: [], said: 'passed' };
   },
 };
 
@@ -199,10 +197,10 @@ export const reader = (cf, databaseId) => async sql => {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const check = CHECKS[process.argv[2]];
   if (!check) throw new Stop(`usage: gate_data.mjs ${Object.keys(CHECKS).join(' | ')}`);
-  const cf = client(), { database, bucket } = namesFor(targetOf(process.argv[2]));
+  const cf = client(), { database } = namesFor(targetOf(process.argv[2]));
   const found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}. Run the provision workflow first.`);
-  const { problems, said } = await check(reader(cf, found.uuid), limitsFromGate(), key => cf.object(bucket, key));
+  const { problems, said } = await check(reader(cf, found.uuid), limitsFromGate());
   if (problems.length) throw new Stop(problems.join('\n'));
   console.log(`${process.argv[2]}: ${said}`);
 });

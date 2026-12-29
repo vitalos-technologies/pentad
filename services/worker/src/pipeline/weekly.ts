@@ -1,6 +1,6 @@
 // The weekly report (SCR-020, EVL-004, EVL-005, EVL-010, OPS-041): what the trial's current segment has come to, and where each go-live
 // condition stands, measured as docs/55-evaluation-protocol.md section 4 says. It holds results, so it goes to R2 and nowhere
-// else (ADR-013): its job row says only that it is there.
+// else (ADR-013). Its job row says where it is and which conditions were measured and met, for the gates, which cannot open R2.
 import LIMITS from '../../../../config/go-live.json';
 import PROVIDERS from '../../../../config/providers.json';
 import config from '../../../../config/trading.json';
@@ -226,7 +226,9 @@ export async function writeWeekly(env: Pick<Env, 'DB' | 'RAW'>, to: string, now:
     if (!report) return null;
     await env.RAW.put(`${key}.md`, inWords(report), { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } });
     await env.RAW.put(`${key}.json`, JSON.stringify(report), { httpMetadata: { contentType: 'application/json' } });
-    await write(id, true, `report: ${key}.json`);
+    const eight = (is: (c: Condition) => boolean): string => report.conditions.map(c => (is(c) ? '1' : '0')).join('');
+    // Read by scripts/gate_data.mjs. In the database, which is private; a gate's public log never says which one is not met.
+    await write(id, true, JSON.stringify({ report: `${key}.json`, to, segment: report.segment.started_on, measured: eight(c => c.measured), met: eight(c => c.met), limits: report.limits }));
     return `${key}.json`;
   } catch (error) {
     await write(`${id}:failed:${startedAt}`, false, `could not be written (${error instanceof Error ? error.name : 'unknown'})`);
