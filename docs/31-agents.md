@@ -67,7 +67,8 @@ How the client applies this (`services/worker/src/agents/`):
 How the builder fills it (`services/worker/src/agents/build.ts`):
 
 - **Only sources whose terms allow it go to the model** (`services/worker/src/agents/sources.ts`): SEC, Alpaca and
-  CoinGecko. Finnhub allows personal use only and forbids passing its data to a third party without written approval, so
+  CoinGecko. Only SEC is settled: the terms of Alpaca's news (Benzinga) and of CoinGecko must be read and found to allow it
+  before live data goes to the model, or they come off the list. Finnhub allows personal use only and forbids passing its data to a third party without written approval, so
   until the Owner has that approval nothing from Finnhub is on a sheet: no earnings dates or surprises, no recommendation
   counts, no backup news, no market value of a company, and no company name taken from its profile (the ticker stands in).
   A story that two sources carry stays in the words of the one that is allowed.

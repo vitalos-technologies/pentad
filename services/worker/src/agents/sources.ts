@@ -7,6 +7,8 @@ export type DataSource = 'sec' | 'alpaca' | 'coingecko' | 'finnhub';
 /**
  * Finnhub is not here: its terms allow personal use only and forbid passing its data, or anything made from it, to a third
  * party without written approval. It goes on this list only when the Owner has that approval in writing.
+ * NOT CONFIRMED YET: 'alpaca' (its news is Benzinga's) and 'coingecko' are here for building and tests only. Before live
+ * data goes to the model, each needs its terms read and found to allow it, or comes off.
  */
 export const MAY_GO_TO_THE_MODEL: ReadonlySet<DataSource> = new Set(['sec', 'alpaca', 'coingecko']);
 
