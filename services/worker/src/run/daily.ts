@@ -5,6 +5,7 @@ import trading from '../../../../config/trading.json';
 import type { Env } from '../env.ts';
 import type { Run, StepResult } from '../pipeline/run.ts';
 import type { ClientOptions } from '../providers/client.ts';
+import { credentialsFor } from '../providers/endpoints.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { ensureAccount } from '../storage/account.ts';
 import { instant } from '../storage/asof.ts';
@@ -41,6 +42,8 @@ export interface ThinkingStep { name: string; /** It chooses or publishes, so it
 export interface Held { symbol: string; assetClass: AssetClass }
 
 const inGroups = <T>(all: readonly T[], size: number): T[][] => Array.from({ length: Math.ceil(all.length / size) }, (_, k) => all.slice(k * size, (k + 1) * size));
+/** The providers every evening asks. */
+const EVENING = ['alpaca', 'finnhub', 'sec', 'coingecko'] as const, NAMES = { alpaca: 'Alpaca', finnhub: 'Finnhub', coingecko: 'CoinGecko' };
 const PRICE_TRIES = 5, PRICE_WAIT_MS = 5 * 60_000;
 const HISTORY_NAMES = 10, NEWS_NAMES = 30, FILING_NAMES = 30, SWEEP_NAMES = 15;
 
@@ -53,6 +56,9 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   const now = (): number => (clock ? clock.now() : Date.now());
   const at = (): string => new Date(now()).toISOString();
   const problems: string[] = [];
+  /** What the run goes without until somebody sets it up: a state and no fault. */
+  const lasting: string[] = EVENING.flatMap(p => (credentialsFor(p, env) ? [] : [p === 'sec' ? 'SEC is not asked: it has no contact address from us.' : `${NAMES[p]} is not asked: there is no key for it.`]));
+  let incomplete = false;
 
   // A step, so that a run that goes past midnight keeps the answer it began with. Nothing is written for a day that is refused.
   if (!(await steps.do('day', () => Promise.resolve(mayRunFor(londonDate, now()))))) return { runId: '', status: 'refused' };
@@ -74,12 +80,12 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   const { runId, accountId, startedAt: begun } = started;
 
   /** One stage. Its row, and the calls it gave up on, are written inside the same step as its work. */
-  const stage = async <T>(name: string, work: (c: Collect) => Promise<Outcome<T> & { costMicroUsd?: number }>, ok: (o: Outcome<T>) => boolean = () => true): Promise<T | null> => {
+  const stage = async <T>(name: string, work: (c: Collect) => Promise<Outcome<T> & { costMicroUsd?: number; lasting?: string | undefined }>, ok: (o: Outcome<T>) => boolean = () => true): Promise<T | null> => {
     try {
       return await steps.do(name, async () => {
         const startedAt = at();
         const client = new ProviderClient(env, options);
-        let got: Outcome<T> & { costMicroUsd?: number };
+        let got: Outcome<T> & { costMicroUsd?: number; lasting?: string | undefined };
         try {
           got = await work({ db, client, now });
         } finally {
@@ -87,13 +93,24 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
         }
         const fine = ok(got) && client.drops.length === 0;
         await recordJob(db, { id: `${runId}:${name}`, runId, step: name, startedAt, finishedAt: at(), ok: fine, items: got.items, dropped: got.dropped + client.drops.length, costMicroUsd: got.costMicroUsd ?? 0, note: got.note });
-        return { value: got.value, fine };
-      }).then(({ value, fine }) => { if (!fine) problems.push(name); return value; });
+        const keyless = client.drops.length > 0 && client.drops.every(d => d.reason === 'no_key');
+        return { value: got.value, fine, lasting: got.lasting ?? null, state: keyless || got.lasting !== undefined };
+      }).then(({ value, fine, lasting: cause, state }) => {
+        if (cause) lasting.push(cause);
+        if (!fine && !state) problems.push(name);
+        incomplete ||= !fine;
+        return value;
+      });
     } catch (error) {
-      problems.push(name);
+      incomplete = true;
       // The kind of error only: a message can hold data (SEC-013).
       const kind = error instanceof Error ? error.name : 'unknown';
-      await steps.do(`${name}: failed`, () => recordJob(db, { id: `${runId}:${name}:failed`, runId, step: name, startedAt: at(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `gave up after its retries (${kind})` }));
+      const keyless = await steps.do(`${name}: failed`, async () => {
+        await recordJob(db, { id: `${runId}:${name}:failed`, runId, step: name, startedAt: at(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `gave up after its retries (${kind})` });
+        const drops = (await db.prepare('SELECT note FROM job_runs WHERE run_id = ? AND step = ?').bind(runId, `${name}: dropped`).all<{ note: string }>()).results;
+        return drops.length > 0 && drops.every(d => d.note.endsWith(' no_key'));
+      });
+      if (!keyless) problems.push(name);
       return null;
     }
   };
@@ -117,7 +134,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       const { results } = await db.prepare(`SELECT DISTINCT run_id AS id FROM run_events e WHERE run_id >= ?1 AND run_id < ?2 AND NOT EXISTS (SELECT 1 FROM run_events x WHERE x.run_id = e.run_id AND x.status <> 'running')`).bind(runIdOf(accountId, ''), runId).all<{ id: string }>();
       for (const { id } of results) await end(db, accountId, id, 'failed', 'never came to its end', 'It never came to its end.', at());
     });
-    const held = await stage('positions', async () => { const all = await positions?.() ?? null; return { value: all, items: all?.length ?? 0, dropped: 0, note: all ? null : 'not known' }; }, o => o.value !== null);
+    const held = await stage('positions', async () => { const all = await positions?.() ?? null; return { value: all, items: all?.length ?? 0, dropped: 0, note: all ? null : positions ? 'not known' : 'the broker is not connected', ...(!positions && { lasting: 'The broker is not connected.' }) }; }, o => o.value !== null || !positions);
     const heldNames = [...new Set((held ?? []).map(h => h.symbol))];
     const market = await stage('calendar', c => calendar(c, londonDate));
 
@@ -205,17 +222,17 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
     for (const { name, decides = false, work } of thinking) await stage(name, async () => {
       if (decides && nextRunIsDue(londonDate, trading.run.RUN_TIME_LONDON, now())) return { value: false, items: 0, dropped: 0, note: "not done: the next evening's run is due", costMicroUsd: 0 };
-      const { items, dropped, costMicroUsd, note, whole = true } = await work(run, heldNames);
-      return { value: whole, items, dropped, note, costMicroUsd };
+      const { items, dropped, costMicroUsd, note, lasting: cause, whole = true } = await work(run, heldNames);
+      return { value: whole, items, dropped, note, costMicroUsd, lasting: cause };
     }, o => o.value);
 
-    const status = problems.length ? 'degraded' : 'complete';
+    const status = incomplete ? 'degraded' : 'complete';
     await steps.do('finish', async () => {
       const waited = Math.round(waitedMs / 60_000), took = (now() - begun) / 60_000;
       // Its own row, so that waiting for the market is never taken for slow work. `items` is minutes.
       await recordJob(db, { id: `${runId}:waiting`, runId, step: 'waiting for prices', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: true, items: waited, dropped: 0, costMicroUsd: 0, note: null });
-      const notes = [moves.size > 0 && `no price after a big move: ${[...moves.values()].map(m => `${m.symbol} (${m.pct}%)`).join(', ')}`, problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
-      await end(db, accountId, runId, status, notes.join('; ').slice(0, 1000) || null, status === 'complete' ? `All ${shares.length + coins.length} assets reviewed` : `Not whole: ${missing(problems)}.`, at());
+      const notes = [moves.size > 0 && `no price after a big move: ${[...moves.values()].map(m => `${m.symbol} (${m.pct}%)`).join(', ')}`, lasting.length > 0 && lasting.join(' '), problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
+      await end(db, accountId, runId, status, notes.join('; ').slice(0, 1000) || null, problems.length ? `Not whole: ${missing(problems)}.` : lasting.length ? null : `All ${shares.length + coins.length} assets reviewed`, at(), lasting.join(' '));
     });
     return status;
   }
@@ -227,12 +244,18 @@ function missing(problems: readonly string[]): string {
   return names.length > 4 ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more` : names.join(', ');
 }
 
-/** The run's end and the word to the Owner about it, in one batch: told once a run, whatever is tried again. */
-async function end(db: D1Database, accountId: string, runId: string, status: 'complete' | 'degraded' | 'failed', note: string | null, body: string, at: string): Promise<void> {
-  const well = status === 'complete';
+const WHOLE = 'Nothing is missing any more.';
+/**
+ * The run's end and the word to the Owner about it, in one batch: told once a run, whatever is tried again. `body` null is an
+ * evening with no news. `lasting`, where it is known, is told when it differs from what was told last.
+ */
+async function end(db: D1Database, accountId: string, runId: string, status: 'complete' | 'degraded' | 'failed', note: string | null, body: string | null, at: string, lasting?: string): Promise<void> {
+  const well = status === 'complete', cause = lasting === undefined ? null : lasting || WHOLE;
+  const told = await db.prepare("SELECT body FROM notifications WHERE account_id = ? AND kind = 'run_goes_without' ORDER BY created_at DESC, id DESC LIMIT 1").bind(accountId).first<string>('body') ?? WHOLE;
   await db.batch([
     eventRow(db, runId, status, note, at),
-    notice(db, { accountId, kind: well ? 'research_complete' : 'run_problem', category: 'research', title: well ? 'Research complete' : 'Daily run incomplete', body, link: `/runs/${runId}`, dedupeKey: `run:${runId}` }, at),
+    ...(body === null ? [] : [notice(db, { accountId, kind: well ? 'research_complete' : 'run_problem', category: 'research', title: well ? 'Research complete' : 'Daily run incomplete', body, link: `/runs/${runId}`, dedupeKey: `run:${runId}` }, at)]),
+    ...(cause === null || cause === told ? [] : [notice(db, { accountId, kind: 'run_goes_without', category: 'research', title: cause === WHOLE ? 'The daily run is whole again' : 'What the daily run goes without', body: cause, link: `/runs/${runId}`, dedupeKey: `run:${runId}:without` }, at)]),
   ]);
 }
 

@@ -154,7 +154,7 @@ with restarts.
 
 **After publish**
 
-14. The Owner is told once a run how it ended, from what is stored: perhaps later, never twice and never not at all. A run's end and the word about it are one batch; a run that died without an end is told by the next one.
+14. The Owner is told once a run how it ended, from what is stored: perhaps later, never twice and never not at all. A run's end and the word about it are one batch; a run that died without an end is told by the next one. What a run goes without until somebody sets it up (no broker, a provider's key, a source not confirmed for the model) is told once, when it appears, changes or goes; the run's record names it every evening. No broker does not make a run degraded; the others do.
 15. The run's end says what was missing.
 
 ## 9. Replay (walk-forward, code-only)
