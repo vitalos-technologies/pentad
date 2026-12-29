@@ -280,7 +280,7 @@ block the list.
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291
 - [ ] APP-108 Market news shows a feature story and the latest items for Watchlist, Markets or Saved, each with its ticker, age a... (`docs/10-product-spec.md`)
-- [ ] APP-109 Calendar shows a week strip and the earnings and economic events of each day in UK time, with a bell that sets or c... (`docs/10-product-spec.md`)
+- [x] APP-109 Calendar shows a week strip and the earnings and economic events of each day in UK time, with a bell that sets or c... (`docs/10-product-spec.md`) | run 52603579828
 - [ ] APP-112 Price alert lets the Owner choose rises above or falls below, a target, a frequency and push delivery (`docs/10-product-spec.md`)
 - [ ] APP-113 Notifications lists Today and Earlier, filters by All, Trades, Research and Alerts, marks all read, and each row op... (`docs/10-product-spec.md`)
 - [ ] CMP-005 News is shown as headline, short summary and a link to the source, with the source credited (`docs/90-compliance.md`)

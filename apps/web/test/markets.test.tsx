@@ -134,6 +134,7 @@ test('weekly candles: the first open, the extremes, the last close and all the v
 test('Price alert: steps, turning round, typing, and what is sent', async () => {
   open('/asset/NOVA/alert', {}, () => answer(demo.demoSaveAlert('paper', { symbol: 'NOVA', direction: 'below', target: '400.00', frequency: 'daily', push: false }), 201));
   await screen.findByText('+1.79% from last price');
+  screen.getByText('This alert only sends a notification. It won’t place an order.'); // APP-112
   tap('Higher');
   expect(screen.getByText('$420.10')).toBeTruthy();
   tap('Lower'); tap('Lower');
