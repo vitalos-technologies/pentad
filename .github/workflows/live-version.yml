@@ -1,6 +1,8 @@
-# Is the version that is live the one we deployed? Every hour, for preview and production (scripts/cloudflare/live.mjs). It asks Cloudflare
+# Is the version that is live the one we deployed? For preview and production (scripts/cloudflare/live.mjs). It asks Cloudflare
 # with the deploy token and changes nothing but the health check's own pass, whose secret it makes new each time (ADR-014). This log is public: it says "ours" or "not ours" and nothing of what Cloudflare answers.
 # When it is not ours, one issue tells the Owner, in words that give nothing away. The nightly ci run is red when this has stopped.
+# MEANT FOR EVERY HOUR, BY HAND TODAY: up to the evening of 29 December 2026 GitHub's timer had started nothing in this repository, and the nightly
+# ci run hangs on the same timer. Until it has started this once, a look is made only by Actions, live version, Run workflow.
 name: live version
 on:
   schedule:
