@@ -25,7 +25,7 @@ const file = path.join(process.env.GATES_DIR || here, `phase-${phase}.yaml`);
 if (!fs.existsSync(file)) { console.error(`no gate file: ${file}`); process.exit(2); }
 
 /** Only the two checks that ask Cloudflare get its keys. */
-const envFor = (run, all) => (/^pnpm run gate:(health|access)$/.test(run) ? all : Object.fromEntries(Object.entries(all).filter(([k]) => !k.startsWith('CLOUDFLARE_'))));
+const envFor = (run, all) => (/^pnpm run gate:(health|access|universe|history|collect)$/.test(run) ? all : Object.fromEntries(Object.entries(all).filter(([k]) => !k.startsWith('CLOUDFLARE_'))));
 
 const spec = readGate(file);
 const env = { ...process.env };

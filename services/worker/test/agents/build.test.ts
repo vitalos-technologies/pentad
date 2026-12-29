@@ -190,12 +190,19 @@ describe('news', () => {
     const copies = Array.from({ length: 9 }, (_, i) => news(`Novaline orders are set to soar this year (${i})`, at(i + 1), { source: `Outlet ${i % 5}` }));
     const real = news('Regulator opens a probe into Novaline', at(30));
     for (const s of [sentimentSheet(rows({ news: [...copies, real] }), AS_OF, ALL), build({ news: [...copies, real] })]) {
-      expect(s.items.map(i => 'headline' in i && i.headline)).toEqual(['Novaline orders are set to soar this year (0)', 'Regulator opens a probe into Novaline']);
+      expect(s.items.map(i => 'headline' in i && i.headline)).toEqual(['Novaline orders are set to soar this year (8)', 'Regulator opens a probe into Novaline']);
     }
     // Two banks doing the same thing are two stories.
     const banks = build({ news: ['Alphabank', 'Betabank'].map((b, i) => news(`${b} keeps its rating and raises Novaline price target`, at(i + 1))) });
     expect(banks.items.map(i => i.id)).toEqual(['A1', 'N1', 'N2']);
     expect(values(banks)).toEqual({ 'Headlines saying a price target was raised in the last 30 days': '2' });
+  });
+  test('the oldest copy stands for the story, so a later one cannot change its summary', () => {
+    const real = news('Novaline recalls a product', at(5), { summary: 'A fault was found.' }), copy = news('Novaline recalls a product', at(1), { provider_id: 'x', summary: 'It was a false alarm.' });
+    for (const order of [[real, copy], [copy, real]]) for (const s of [sentimentSheet(rows({ news: order }), AS_OF, ALL), build({ news: order })]) expect(s.items).toMatchObject([{ summary: 'A fault was found.' }]);
+    // The publisher's own correction of the real one still counts.
+    const fixed = { ...real, summary: 'A fault was found in one batch.', fetched_at: '2026-12-28T21:18:00Z' };
+    expect(sentimentSheet(rows({ news: [real, copy, fixed] }), AS_OF, ALL).items).toMatchObject([{ summary: 'A fault was found in one batch.' }]);
   });
   test('only words that change nothing make a copy; a figure, a sign or a "not" keeps both', () => {
     const both = (a: string, b: string): number => sentimentSheet(rows({ news: [news(a, at(1)), news(b, at(2))] }), AS_OF, ALL).items.length;

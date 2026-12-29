@@ -6,7 +6,8 @@ import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '.
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { check } from '../cloudflare/check_deploy_token.mjs';
 import { COPIED, provision } from '../cloudflare/provision.mjs';
-import { leak } from '../gate_access.mjs';
+import { leak, untilAccessAnswers } from '../gate_access.mjs';
+import { mayShow } from '../cloudflare/wrangler.mjs';
 import { healthProblems } from '../gate_health.mjs';
 
 const ACCOUNT = 'a'.repeat(32);
@@ -26,7 +27,8 @@ const fakeCloudflare = (setup = {}) => {
     if ([setup.fail].flat().includes(p) || [setup.fail].flat().includes(`${method} ${p}`)) return answer(null, setup.status ?? 403);
     if (p === 'access/organizations') return setup.noOrg ? answer(null, 404) : answer({ auth_domain: 'team.cloudflareaccess.com' });
     if (p === 'workers/scripts') return answer([...Array.from({ length: setup.workers ?? 11 }, (_, k) => ({ id: `private-worker-${k}` })), ...(setup.taken ?? []).map(id => ({ id }))]);
-    if (/^workers\/scripts\/[^/]+\/settings$/.test(p)) return answer({ bindings: [] });
+    if (/^workers\/scripts\/[^/]+\/(settings|schedules)$/.test(p)) return answer({ bindings: [] });
+    if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
     if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
     if (p === 'r2/buckets') { if (method === 'POST') buckets.push(sent); return answer({ buckets }); }
@@ -360,6 +362,35 @@ test('the access gate accepts only a refusal or the sign-in page, from Access it
   for (const r of [res(401), res(403), res(200), res(404), res(500), res(302), res(302, { location: '/login' }), res(302, { location: 'https://cloudflareaccess.com.evil.example/' }), res(401, { 'pentad-worker': '1' })]) assert.ok(leak(r));
 });
 
+test('the access gate waits for a new address, and never waits out a leak', async () => {
+  const wait = async answers => { let asked = 0, paused = 0; const why = await untilAccessAnswers(async () => { const a = answers[Math.min(asked++, answers.length - 1)]; if (a instanceof Error) throw a; return a; }, async () => { paused++; }); return [why, asked, paused]; };
+  const access = res(302, { location: 'https://team.cloudflareaccess.com/x' });
+  assert.deepEqual(await wait([access]), [null, 1, 0]);
+  assert.deepEqual(await wait([new Error('ENOTFOUND'), res(404), res(522), access]), [null, 4, 3]);
+  assert.deepEqual(await wait([res(404), res(200, { 'pentad-worker': '1' }), access]), ['it reached the Worker', 2, 1]);
+  assert.deepEqual(await wait([res(200)]), ['it was answered with 200', 12, 11]);
+  assert.deepEqual(await wait([new Error(`https://pentad.someone.workers.dev`)]), ['nothing answered', 12, 11]);
+});
+
+test("Wrangler's output is shown without the account, an address or an id", () => {
+  const id = 'ab12'.repeat(8), uuid = '0a1b2c3d-1111-4222-8333-444455556666', person = 'someone' + '@' + 'gmail.com';
+  const shown = mayShow([
+    '\u001b[31mUploaded pentad (0.25 sec)\u001b[0m', 'Deployed pentad triggers (0.03 sec)', '  https://pentad.private-name.workers.dev', '  schedule: 15 20 * * *', '  workflow: pentad-daily-run', '', `Current Version ID: ${uuid}`,
+    `A request to the Cloudflare API (/accounts/${id}/workflows/pentad-daily-run) failed.`, '  no [code: 10000]', `reach pentad.private-name.workers.dev or ${person}`, '    at file.js:1:2', 'Logs were written to "/root/x.log"',
+    '\ud83d\udcce It looks like you are authenticating Wrangler via a custom API token set in an environment variable.', 'Getting User settings...', `Private Name's Account ${id}`,
+  ].join('\n'));
+  for (const what of ['Uploaded pentad (0.25 sec)', '  schedule: 15 20 * * *', '  workflow: pentad-daily-run', '(/accounts/<id>/workflows/pentad-daily-run) failed.', '[code: 10000]', 'not shown here']) assert.ok(shown.includes(what), what);
+  for (const what of [id, uuid, person, 'private-name', 'Private Name', '\u001b', 'at file.js', '/root/']) assert.ok(!shown.includes(what), what);
+  // Whichever line about the account comes first ends it.
+  for (const first of ["\ud83d\udc4b You are logged in with an Account API Token.", '\u2502 Account Name \u2502 Account ID \u2502', '(error handler also failed: APIError', '\ud83c\udfa2 Membership roles in "Private Name":']) assert.ok(!mayShow(`fine\n${first}\nPrivate Name`).includes('Private Name'), first);
+});
+
+test('every deploy command goes through that filter', () => {
+  const sh = readFileSync(new URL('../cloudflare/deploy.sh', import.meta.url), 'utf8');
+  assert.match(sh, /^wrangler\(\) \{ \(cd services\/worker && node \.\.\/\.\.\/scripts\/cloudflare\/wrangler\.mjs "\$@"/m);
+  assert.doesNotMatch(sh, /exec wrangler/);
+});
+
 test('the health gate names what is wrong and passes only when nothing is', () => {
   const body = { ok: true, mode: 'paper', build: 'abc', migration: '0002.sql', secrets: { A: true, B: true }, problems: [] };
   const want = { migration: '0002.sql', build: 'abc' };
@@ -392,7 +423,7 @@ test('the Worker config: private addresses only, paper only, and a bare deploy c
     assert.equal(c.env[t].vars.APP_ENV, t);
     assert.notEqual(c.env[t].preview_urls, true);
   }
-  assert.deepEqual(namesFor('production', c), { worker: 'pentad', database: 'pentad-prod', bucket: 'pentad-prod', healthToken: 'pentad-health' });
+  assert.deepEqual(namesFor('production', c), { worker: 'pentad', database: 'pentad-prod', bucket: 'pentad-prod', healthToken: 'pentad-health', workflows: ['pentad-daily-run', 'pentad-build-universe'] });
 });
 
 test('a deploy needs the line to say on and the newest commit on main', () => {
@@ -441,6 +472,7 @@ test('a deploy token that can do its work passes, and only our own two health to
 test('the check of the deploy token only reads unless it is asked to renew, and renews nothing while a right is missing', async () => {
   const look = await checkToken({}, false);
   assert.equal(look.error, null);
+  assert.equal((await checkToken({ workflows: ['pentad-daily-run', 'pentad-build-universe'] }, false)).error, null); // not there yet, or there: both are fine
   assert.match(look.printed, /Not tried: renewing the health tokens/);
   const missing = await checkToken({ fail: 'access/apps' });
   assert.match(missing.printed, /Nothing was renewed/);
@@ -450,6 +482,8 @@ for (const [what, setup, says] of [
   ['the renewal refused', { noRefresh: true }, /renewing pentad-health \(HTTP 403, code 1000\): .*"Individual Access Service Token", Admin, on pentad-health; if it has that, .*"Access: Service Tokens", Edit/],
   ['the address refused', { fail: 'workers/subdomain' }, /the Worker's address \(HTTP 403.*Metadata Read-only/],
   ['a Worker refused', { fail: 'workers/scripts/pentad/settings' }, /the Worker pentad \(HTTP 403.*"Individual Workers", Editor, on pentad/],
+  ['the timers refused', { fail: 'workers/scripts/pentad/schedules' }, /its timers \(HTTP 403.*"Individual Workers", Editor, on pentad/],
+  ['a Workflow refused', { fail: 'workflows/pentad-daily-run' }, /the Workflow pentad-daily-run \(HTTP 403.*"Workers", Editor, on the Entire Account/],
   ['the applications refused', { fail: 'access/apps' }, /the sign-in in front of it \(HTTP 403.*"Access: Apps and Policies", Read/],
   ['the applications hidden', { rows: { 'access/apps': [] } }, /the sign-in in front of it: Access has no application/],
   ['the database hidden', { rows: { 'd1/database': [] } }, /the database pentad-prod: it is not in the list/],

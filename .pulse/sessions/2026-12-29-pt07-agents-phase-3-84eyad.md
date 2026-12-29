@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:52Z
+updated: 2026-12-29T07:59Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -45,3 +45,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 07:23Z: PR 34: pt04's three mismatches between prompts and validators
 - 2026-12-29 07:42Z: PR 4 (prompts) merged; PR 5 (red-team set) goes up; the live run waits for the Anthropic key
 - 2026-12-29 07:52Z: PR 5: a story and its opposite both stay on the sheet; ratings and banks need a source
+- 2026-12-29 07:59Z: PR 5 merged; PR 6 goes up: research and its place in the evening run

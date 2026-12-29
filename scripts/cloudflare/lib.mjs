@@ -15,7 +15,7 @@ export const readConfig = () => JSON.parse(fs.readFileSync(path.join(root, 'serv
 export function namesFor(target, config = readConfig()) {
   const env = config.env[target];
   if (!env) throw new Error(`no environment called ${target}`);
-  return { worker: env.name, database: env.d1_databases[0].database_name, bucket: env.r2_buckets[0].bucket_name, healthToken: `${env.name}-health` };
+  return { worker: env.name, database: env.d1_databases[0].database_name, bucket: env.r2_buckets[0].bucket_name, healthToken: `${env.name}-health`, workflows: (env.workflows ?? []).map(w => w.name) };
 }
 
 const hidden = new Set();
