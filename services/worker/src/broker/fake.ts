@@ -35,7 +35,7 @@ export type Fault = 'refused' | 'rejected' | 'lost_request' | 'lost_answer' | 'l
 /** A share's price is in whole cents from $1, and in hundredths of a cent below. */
 const SHARE_STEPS: PriceSteps = { high: CENT, low: CENT / 100n, threshold: ONE };
 /** The least a share order may be worth. */
-const MIN_SHARE_CENTS = 100n;
+const MIN_SHARE_CENTS = 100n, MIN_COIN_CENTS = 1_000n;
 
 type Held = BrokerOrder & { assetClass: AssetClass; expiresAt: string | null; triggered: boolean; /** Sum of quantity times price over its fills. */ paid: bigint };
 
@@ -127,6 +127,13 @@ export class FakeBroker implements Broker {
     });
   }
 
+  getOrderById(brokerOrderId: string): Promise<BrokerOrder | null> {
+    return this.#answer('getOrderById', () => {
+      const order = this.#orders.find(o => o.brokerOrderId === brokerOrderId);
+      return order ? show(order) : null;
+    });
+  }
+
   openOrders(): Promise<BrokerOrder[]> { return this.#list('openOrders', () => this.#orders.filter(o => isOpen(o.status)).map(show)); }
 
   async cancelOrder(brokerOrderId: string): Promise<void> {
@@ -194,6 +201,9 @@ export class FakeBroker implements Broker {
     const steps = asset.priceStep === null ? SHARE_STEPS : singleStep(asset.priceStep);
     for (const price of [form.limitPrice, form.stopPrice]) if (price !== null && !isOnPriceStep(price, steps)) throw new BrokerError('refused', 'invalid price');
     if (asset.assetClass === 'us_equity' && form.limitPrice !== null && costCents(order.qty, form.limitPrice) < MIN_SHARE_CENTS) throw new BrokerError('refused', 'order value is too small');
+    // As Alpaca probably does with a stop as well: a coin's order is worth $10 or more (the probe confirms it, BRK-050).
+    const at = form.limitPrice ?? this.#price(order.symbol, this.#now());
+    if (asset.assetClass === 'crypto' && at !== null && costCents(order.qty, at) < MIN_COIN_CENTS) throw new BrokerError('refused', 'order value is too small');
     if (!asset.fractionable && order.qty % ONE !== 0n) throw new BrokerError('refused', 'asset is not fractionable');
 
     const open = this.#orders.filter(o => isOpen(o.status));

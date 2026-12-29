@@ -1,0 +1,34 @@
+// What a holding cost (APP-104, APP-105): the average-cost method over its fills, in cents.
+import { ONE } from './decimal.ts';
+import type { AssetClass } from './indicators.ts';
+import { CENT, type Side } from './sizing.ts';
+
+export interface Fill { side: Side; qty: bigint; /** What moved, without a sign. */ cents: bigint; at: string }
+export interface Cost { cents: bigint; /** For one share or unit, in units of 1e-9. */ average: bigint; /** The buy that opened the holding. */ since: string }
+
+/** A coin's fee may be taken in the coin, so a little less is held than was bought. */
+const COIN_FEE_BPS = 100n;
+
+const round = (value: bigint, step: bigint): bigint => ((value + step / 2n) / step) * step;
+
+/**
+ * Null when the fills do not add up to what is held, as after a split or a trade made elsewhere: the cost is then not known.
+ * `fills` are oldest first. A sale takes its share of the cost with it, and one that sells everything ends the holding.
+ */
+export function costOf(fills: readonly Fill[], held: bigint, assetClass: AssetClass): Cost | null {
+  let qty = 0n, cents = 0n, since = '';
+  for (const f of fills) {
+    if (f.side === 'buy') {
+      if (qty === 0n) since = f.at;
+      qty += f.qty; cents += f.cents;
+    } else {
+      if (f.qty > qty) return null;
+      cents = (cents * (qty - f.qty) + qty / 2n) / qty;
+      qty -= f.qty;
+    }
+  }
+  const missing = qty - held;
+  if (held <= 0n || missing < 0n || (assetClass === 'crypto' ? missing * 10_000n > qty * COIN_FEE_BPS : missing !== 0n)) return null;
+  const average = (2n * cents * CENT * ONE + held) / (2n * held);
+  return { cents, average: average >= ONE ? round(average, CENT) : average, since };
+}

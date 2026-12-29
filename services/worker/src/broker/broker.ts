@@ -129,6 +129,8 @@ export interface Broker {
   placeOrder(order: OrderRequest): Promise<BrokerOrder>;
   /** Null only when the broker answered that it has no such order. No answer is an error, never null (BRK-012). */
   getOrder(clientOrderId: string): Promise<BrokerOrder | null>;
+  /** The same by the broker's own id, for an order whose other id is not ours. */
+  getOrderById(brokerOrderId: string): Promise<BrokerOrder | null>;
   openOrders(): Promise<BrokerOrder[]>;
   /** Asks. Whether it worked is learned by reading the order again (BRK-022). */
   cancelOrder(brokerOrderId: string): Promise<void>;

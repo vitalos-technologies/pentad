@@ -214,7 +214,7 @@ test('partly filled, then the rest at another price: two fills and their average
 test('silent, and saying everything twice', async () => {
   const { broker } = at(OPEN);
   await broker.placeOrder(entry());
-  const reads = { account: () => broker.account(), positions: () => broker.positions(), clock: () => broker.clock(), asset: () => broker.asset('NOVA'), getOrder: () => broker.getOrder('p1-entry'), openOrders: () => broker.openOrders(), activities: () => broker.activities(OPEN) };
+  const reads = { account: () => broker.account(), positions: () => broker.positions(), clock: () => broker.clock(), asset: () => broker.asset('NOVA'), getOrder: () => broker.getOrder('p1-entry'), getOrderById: async () => broker.getOrderById((await broker.getOrder('p1-entry'))!.brokerOrderId), openOrders: () => broker.openOrders(), activities: () => broker.activities(OPEN) };
   for (const [call, read] of Object.entries(reads)) {
     broker.misbehave(call as keyof typeof reads, 'lost_answer');
     await expect(read(), call).rejects.toMatchObject(NO_ANSWER);

@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T14:03Z
+updated: 2026-12-29T14:27Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15 https://github.com/vitalos-technologies/pentad/pull/30
 ---
 
@@ -60,3 +60,4 @@ pt06 Data: Phase 1
 - 2026-12-29 13:26Z: Every evening tells the Owner how many names were reviewed; a day without a run is told too; checks green, #74 ready
 - 2026-12-29 13:54Z: The journal is sealed every evening and can be verified (JRN-003); PR going up
 - 2026-12-29 14:03Z: Journal seals: every file and the order of rows are checked, an unsealed evening is told, the newest seal is in the evening's message
+- 2026-12-29 14:27Z: The two evening tests that failed once in CI: one cause, reproduced and closed; the seal check lists the last ten seals

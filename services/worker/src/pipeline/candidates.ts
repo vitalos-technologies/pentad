@@ -8,7 +8,7 @@ import type { Signal } from '@pentad/core/technicals';
 import type { Broker } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
 import { closesOf } from './bars.ts';
-import { heldSymbols, orderedSymbols } from './state.ts';
+import { heldSymbols, orderedSymbols, positionSymbols } from './state.ts';
 import { membersOf, sessionOf, type Run, type StepResult } from './run.ts';
 
 const RULES = tradingRules(config);
@@ -34,15 +34,16 @@ const stored = async (db: D1Database, run: Run): Promise<boolean> => (await db.p
 
 /** Returns what the broker holds or has on order that Pentad does not know, for the step's note. */
 async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<string[]> {
-  const held = heldSymbols(await broker.positions());
-  const waiting = orderedSymbols(await broker.openOrders());
+  const positions = await broker.positions();
+  const held = await heldSymbols(db, run, positions, RULES.sizing.minOrderValueCents.crypto);
+  const open = await broker.openOrders(), waiting = orderedSymbols(open);
   const pinned = new Set((await db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ?').bind(run.accountId).all<{ symbol: string }>()).results.map(r => r.symbol));
   const verdicts = new Map((await db.prepare(`SELECT v.symbol, v.check_name, v.signal, v.score, v.bullish_pct, v.above_200d_pct, ${TODAYS} AS todays FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ?`).bind(run.runId).all<VerdictRow>())
     .results.map(v => [`${v.symbol} ${v.check_name}`, v]));
 
   const names: NameState[] = [];
   const { members } = await membersOf(db, run, [...held]);
-  const strange = (await membersOf(db, run, [...new Set([...held, ...waiting])])).outside; // publish refuses the buys
+  const strange = (await membersOf(db, run, [...new Set([...positionSymbols(positions), ...waiting])])).outside; // publish refuses the buys
   for (const assetClass of ['us_equity', 'crypto'] as const) {
     const closes = await closesOf(db, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), assetClass, sessionOf(run, assetClass), run.asOf);
     for (const [symbol, found] of closes) {
@@ -58,7 +59,8 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
         roseTooFast: readable && roseTooFast(readable.closes, RULES.chaseGuard.limitBps[assetClass], RULES.chaseGuard.sessions),
         // On a day the US market is closed no share is bought (ARC-004).
         priceFresh: readable !== null && !readable.stale && (assetClass === 'crypto' || run.usSession !== null),
-        tradable: true, held: held.has(symbol), hasOpenOrder: waiting.has(symbol), pinned: pinned.has(symbol),
+        tradable: true, held: held.has(symbol), hasOpenOrder: open.some(o => o.symbol === symbol), // a stop too: beside nothing, or beside a crumb, it is an old one
+         pinned: pinned.has(symbol),
       });
     }
   }

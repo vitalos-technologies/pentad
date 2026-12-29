@@ -91,7 +91,8 @@ async function described(files: Files, key: string): Promise<Stored | null> {
   } catch { return null; }
 }
 
-export type Sealed = { state: 'sealed'; rows: number } | { state: 'already today' } | { state: 'broken'; faults: Fault[] };
+/** `putBack`: the days whose manifest was in R2 without a record, and is on record again. */
+export type Sealed = { state: 'sealed'; rows: number; putBack?: string[] } | { state: 'already today'; putBack?: string[] } | { state: 'broken'; faults: Fault[] };
 
 /**
  * One a London day. A second run on the same day leaves its rows for the next one. The last manifest and its rows are looked at
@@ -113,13 +114,15 @@ export async function sealJournal({ query, files, put, add }: { query: Query; fi
     if (faults.length) return { state: 'broken', faults };
     before = m;
   }
+  const putBack: string[] = [];
   for (const key of await unnamed(files, stored)) {
     const s = await described(files, key), m = s && await open(files.read, s);
     if (!s || !m || typeof m === 'string' || s.previous !== (last?.hash ?? null) || s.date <= (last?.date ?? '') || s.date > london(Date.parse(now)).date || !followsOn(m, before) || (await faultsIn(query, m)).length) return broken(dayIn(key), UNNAMED);
     await record(s);
-    last = s; before = m;
+    last = s; before = m; putBack.push(s.date);
   }
-  if (last && last.date >= date) return { state: 'already today' };
+  const healed = putBack.length ? { putBack } : {};
+  if (last && last.date >= date) return { state: 'already today', ...healed };
   // All at one moment. Rows that come while this one is made are for the next.
   const [upto] = await query<Record<string, number>>(`SELECT ${TABLES.map(t => `(SELECT COALESCE(MAX(rowid), 0) FROM ${t}) AS ${t}`).join(', ')}`);
   const manifest: Manifest = { version: 1, date, previous: last?.hash ?? null, after: Object.fromEntries(TABLES.map(t => [t, before?.upto[t] ?? 0])), upto: upto!, rows: [] };
@@ -130,7 +133,7 @@ export async function sealJournal({ query, files, put, add }: { query: Query; fi
   if (there !== null && there !== text) return broken(date, 'another file stands where the manifest belongs');
   if (there === null) await put(key, text);
   await record({ date, count: manifest.rows.length, hash, previous: manifest.previous, key });
-  return { state: 'sealed', rows: manifest.rows.length };
+  return { state: 'sealed', rows: manifest.rows.length, ...healed };
 }
 
 const LATER = 'the manifest is dated later than today';
@@ -139,7 +142,7 @@ export const UNNAMED = 'a manifest is in R2 and not on record', UNSEALED = 'a ru
 /** Where one manifest ends the next begins, or a row could be in none or in two. */
 const followsOn = (m: Manifest, before: Manifest | null): boolean => TABLES.every(t => (m.after[t] ?? 0) === (before?.upto[t] ?? 0));
 
-export interface Verified { manifests: number; /** Those looked at. */ rows: number; /** The newest manifest's day and the start of its hash: the evening's message to the Owner names the same. */ newest: { date: string; start: string } | null; /** Rows that wait for the next manifest. */ waiting: number; faults: Fault[] }
+export interface Verified { manifests: number; /** Those looked at. */ rows: number; /** The newest manifest's day and the start of its hash: the evening's message to the Owner names the same. */ newest: { date: string; start: string } | null; /** The same for the last ten, newest first. */ seals: { date: string; start: string }[]; /** Rows that wait for the next manifest. */ waiting: number; faults: Fault[] }
 
 /**
  * Works the whole chain out again, from the first manifest on, and every row with it. With `newest`, only that many of the last
@@ -167,10 +170,10 @@ export async function verifyJournal(query: Query, files: Files, now: string, new
   // Every evening ends with a manifest. A run that ended more than a day ago and is in none was never sealed.
   const [late] = await query<{ at: string | null }>("SELECT MIN(created_at) AS at FROM run_events WHERE rowid > ? AND status IN ('complete', 'degraded', 'failed') AND created_at < ?", upto?.run_events ?? 0, new Date(Date.parse(now) - DAY).toISOString());
   if (late?.at) faults.push(whole(late.at.slice(0, 10), UNSEALED));
-  const last = stored.at(-1);
+  const seals = stored.slice(-10).reverse().map(s => ({ date: s.date, start: s.hash.slice(0, 12) }));
   let waiting = 0;
   for (const t of TABLES) waiting += (await query<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE rowid > ?`, upto?.[t] ?? 0))[0]!.n;
-  return { manifests: stored.length, rows, newest: last ? { date: last.date, start: last.hash.slice(0, 12) } : null, waiting, faults };
+  return { manifests: stored.length, rows, newest: seals[0] ?? null, seals, waiting, faults };
 }
 
 export const onD1 = (db: D1Database): Query => async <T>(sql: string, ...values: Value[]) => (await db.prepare(sql).bind(...values).all<T>()).results;

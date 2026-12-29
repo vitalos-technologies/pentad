@@ -197,6 +197,18 @@ test('a fill that is never listed: after ten minutes the round is no longer good
   }
 });
 
+test('what has been held for ten minutes counts from its first round, not from the last comparison', async () => {
+  const b = await started();
+  later(b, 60);
+  b.broker.outside({ kind: 'other', symbol: 'NOVA', side: null, qty: d('5'), price: null, amountCents: null });
+  await reconcile(b.desk, b.account);
+  later(b, 8);
+  await reconcile(b.desk, b.account);
+  expect(await look(b)).toBe(false);
+  later(b, 3);
+  expect(await look(b)).toBe(true); // no good round since it is held, eleven minutes ago
+});
+
 test('cash alone, and a comparison that fails for an hour: the Owner is told then', async () => {
   const b = await started();
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -207,3 +219,40 @@ test('cash alone, and a comparison that fails for an hour: the Owner is told the
   expect(await look(b)).toBe(true);
   expect(await told(b)).toBe(1);
 }, 30_000);
+
+test('a coin\'s crumb is no holding: the round looks at it once an hour, and every minute while our own price is missing', async () => {
+  const b = await started({ prices: { 'COIN/USD': [{ at: '2026-12-29T21:40:00Z', price: d('183.5') }] } }), id = pid();
+  b.desk.prices = quoted(d('183.5'), () => b.clock.now);
+  const shown = await b.propose(id, { symbol: 'COIN/USD', qty: '0.1', limit: '185.34', stop: '168.82', reference: '183.5' });
+  await approve(b.desk, id);
+  expect(await confirm(b.desk, id, shown)).toMatchObject({ outcome: 'accepted' });
+  later(b, 1);
+  expect(await run(b)).toBe('good');
+  b.broker.outside({ kind: 'fee', symbol: 'COIN/USD', side: null, qty: d('-0.09'), price: null, amountCents: null }); // $1.84 is left
+  for (let i = 0; i < 3; i++) { later(b, 1); await run(b); }
+  await reconcile(b.desk, b.account);
+  expect(await b.broker.openOrders()).toEqual([]);
+  later(b, 1);
+  expect(await run(b)).toBe('nothing to do');
+  later(b, 58);
+  expect([await run(b), await look(b)]).toEqual(['nothing to do', false]);
+  later(b, 1);
+  expect(await run(b)).toBe('good');
+  later(b, 1);
+  expect(await run(b)).toBe('nothing to do');
+  // On a weekend as well: it is worth more than the smallest order by the next look, and gets its stop a minute after.
+  const positions = b.broker.positions.bind(b.broker);
+  b.broker.positions = async () => (await positions()).map(p => ({ ...p, price: d('1100') }));
+  b.desk.prices = quoted(d('1100'), () => b.clock.now);
+  later(b, 60);
+  for (let i = 0; i < 2; i++) { await run(b); later(b, 1); }
+  expect(await run(b)).not.toBe('nothing to do');
+  b.broker.positions = positions;
+  b.desk.prices = quoted(d('183.5'), () => b.clock.now);
+  for (let i = 0; i < 3; i++) { later(b, 1); await reconcile(b.desk, b.account); }
+
+  b.desk.prices = { latest: () => Promise.reject(new Error('down')) };
+  await reconcile(b.desk, b.account);
+  later(b, 1);
+  expect(await run(b)).not.toBe('nothing to do');
+});

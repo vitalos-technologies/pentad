@@ -67,6 +67,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const target = process.argv[2];
   const { build, instead } = await rollback(client(), target);
   console.log(`${target} is back on ${build.slice(0, 7)} instead of ${instead.slice(0, 7)}`);
-  if (deployExpected(fs.readFileSync(path.join(root, '.github/deploy-expected'), 'utf8'))) console.log('::warning title=Merge nothing yet::.github/deploy-expected says on, so the next merge puts the fault straight back. Set it to off first.');
+  if (deployExpected(fs.readFileSync(path.join(root, '.github/deploy-expected'), 'utf8')).includes(target)) console.log('::warning title=Merge nothing yet::.github/deploy-expected allows it, so the next merge puts the fault straight back. Set it to off first.');
   for (const gate of ['gate_access', 'gate_health']) execFileSync(process.execPath, [`scripts/${gate}.mjs`, target], { cwd: root, stdio: 'inherit', env: { ...process.env, BUILD_SHA: build } });
 });
