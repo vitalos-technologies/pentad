@@ -1,6 +1,7 @@
 // Screens 09 and 10: one name, from stored rows. The price is the last close that is final, with the day it is of.
 import type { Context } from 'hono';
 import { agreement } from '@pentad/core/agreement';
+import { ROSE_TOO_FAST } from '@pentad/core/candidates';
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
 import type { Action } from '@pentad/core/grading';
@@ -13,7 +14,7 @@ import { WAITING, type ProposalStatus } from '../broker/ledger.ts';
 import { fail, noDataYet } from '../respond.ts';
 import { barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { anyName, nameRow, type NameRow } from '../storage/names.ts';
-import { WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
+import { LATEST, WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
 import { signalsOf, verdictReads, verdictsOf } from './verdicts.ts';
 
 type C<P extends string> = Context<{ Bindings: Env }, P>;
@@ -55,9 +56,10 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
     db.prepare('SELECT 1 AS found FROM watchlist_items WHERE account_id = ? AND symbol = ?').bind(account, symbol),
     db.prepare('SELECT action, run_id AS run FROM calls WHERE account_id = ? AND symbol = ? ORDER BY created_at DESC, rowid DESC LIMIT 1').bind(account, symbol),
     db.prepare(`SELECT p.side, p.weight_bps AS weight, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ? AND p.symbol = ? AND p.mode = ? AND p.created_at >= ? AND s.status IN ${WAITS} ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1`).bind(account, symbol, mode, stillOpen(now)),
+    db.prepare(`SELECT ineligible_reason AS reason FROM candidates WHERE symbol = ?2 AND ineligible_reason = ?3 AND run_id = ${LATEST}`).bind(account, symbol, ROSE_TOO_FAST),
     ...verdictReads(db, account, symbol),
   ];
-  const [[row, any, pin, call, waiting, made, asked], history] = await Promise.all([db.batch([nameRow(db, symbol), anyName(db), ...mine]), historyOf(db, symbol, now)]);
+  const [[row, any, pin, call, waiting, chased, made, asked], history] = await Promise.all([db.batch([nameRow(db, symbol), anyName(db), ...mine]), historyOf(db, symbol, now)]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const last = call?.results[0] as { action: Action; run: string } | undefined, p = waiting?.results[0] as Waiting | undefined;
@@ -69,6 +71,7 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
     // Only a call of the same evening can agree with these checks.
     research, agree: agreement(last && last.run === run ? last.action : null, signalsOf(made?.results ?? [])),
     proposal: p && WAITING.includes(statusNow(p, now)) ? { side: p.side, weight_bps: p.weight } : null,
+    waiting: (chased?.results[0] as { reason: string } | undefined)?.reason ?? null,
   } satisfies Asset);
 }
 
