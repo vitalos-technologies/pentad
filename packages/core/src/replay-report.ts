@@ -31,6 +31,8 @@ export interface ReplayReport {
   chaseGuard: { fired: number; followed: Followed };
   blocked: { check: string; times: number }[];
   notFilled: number;
+  /** Times a coin fell straight through its stop, which then rested unsold. */
+  coinStopsPassed: number;
   /** Coin buys the live check on the last trade would have refused at send, and what the other rule would have refused. */
   coinSends: { orders: number; refused: number; /** Refused although the coin had become cheaper. */ refusedCheaper: number; refusedByAlternative: number };
   dailyLossLimits: ComparisonRow[];
@@ -50,6 +52,7 @@ export const REPLAY_NOTES: readonly string[] = [
   'This replay covers the code-only rules: the trend check, sizing, the pre-checks, the risk gate and stops. The AI agents are not replayed, because a model may already know what happened next. Their worth is measured only on fresh paper days.',
   "Today's universe is applied to the past. That favours companies that did well since, for Pentad and for buy and hold alike, so both results look better than they would have been.",
   'Every proposal counts as approved. Fills are worked out from daily bars: a buy fills at the open when that is within its limit, else only if the price trades below the limit; a stop fills at its price, or at the open when the day opens below it.',
+  "A coin's bar runs past the evening run, so before the run only its open counts, and a coin buy fills at the open or not at all. A coin's stop is a stop-limit 1% below the stop: it is taken to sell at that limit, and rests unsold when the price falls straight through both.",
   'A loss during a day is seen only at its evening run, so buys that filled earlier that day stand. The kill switch is taken as off throughout.',
   'Coins are judged on the last completed UTC day. Their live orders use a fresh price, which daily bars cannot give.',
   'Trades are charged the cost model in the evaluation protocol. Buy and hold is not charged.',
@@ -128,6 +131,7 @@ export function replayReport(input: ReplayInput, tables = { dailyLossBps: [200, 
     chaseGuard: { fired: run.guarded.length, followed: followed(guardMoves) },
     blocked: [...blocked].map(([check, times]) => ({ check, times })).sort((a, b) => b.times - a.times || (a.check < b.check ? -1 : 1)),
     notFilled: run.notFilled.length,
+    coinStopsPassed: run.stopsPassed.length,
     coinSends: coinSendCounts(run, input.rules.limitSanityBps),
     dailyLossLimits: compare(history, tables.dailyLossBps, Number(input.rules.limits.dailyLossLimitBps), bps => ({ dailyLossLimitBps: BigInt(bps) }), run, market),
     stopLosses: compare(history, tables.stopLossBps, Number(input.rules.limits.stopLossBps), bps => ({ stopLossBps: BigInt(bps) }), run, market),

@@ -249,14 +249,97 @@ test('the replay reads no future data (ENG-081)', () => {
     }));
     const other = runReplay(prepareReplay({ ...BIG, members: planted }));
     const upTo = <T extends { date: string }>(rows: T[]): T[] => rows.filter(r => r.date <= cut);
-    for (const key of ['days', 'trades', 'blocked', 'notFilled', 'guarded', 'coinSends'] as const) {
+    for (const key of ['days', 'trades', 'blocked', 'notFilled', 'guarded', 'coinSends', 'stopsPassed'] as const) {
       assert.deepEqual(upTo<{ date: string }>(other[key]), upTo<{ date: string }>(RUN[key]), `${key} up to ${cut}`);
     }
     assert.notDeepEqual(other.days.at(-1), RUN.days.at(-1)); // the planted prices were really there
   }
 });
 
-test('a coin\'s bar for the day still running decides nothing that evening', () => {
+/** What was known, decided and done by the evening run of a day: everything before it, without what came later that night. */
+const byEvening = (run: ReplayRun, date: string) => ({
+  days: run.days.filter(x => x.date <= date), trades: run.trades.filter(t => t.date < date || (t.date === date && !t.afterRun)),
+  ...Object.fromEntries((['blocked', 'notFilled', 'guarded', 'coinSends', 'stopsPassed'] as const).map(key => [key, run[key].filter(x => x.date <= date)])),
+});
+
+test('of a coin\'s bar for the day, only the open is known that evening: its high, low and close change nothing (ENG-081)', () => {
+  let later = 0;
+  const few = { ...BIG, members: MEMBERS.filter((m, k) => m.assetClass === 'crypto' || k < 4) };
+  const base = runReplay(prepareReplay(few));
+  for (const cut of HISTORY.days.filter((_, k) => k % 23 === 5).map(x => x.date)) {
+    for (const [up, down] of [[3n, 1n], [1n, 50n], [3n, 50n]] as const) {
+      const planted = few.members.map(m => (m.assetClass !== 'crypto' ? m : { ...m, bars: m.bars.map(b => (b.date !== cut ? b : { ...b, high: b.high * up, low: b.low / down, close: down > 1n ? b.low / down : b.high * up })) }));
+      const other = runReplay(prepareReplay({ ...few, members: planted }));
+      assert.deepEqual(byEvening(other, cut), byEvening(base, cut), `${cut} x${up} /${down}`);
+      if (other.trades.some(t => t.date === cut && t.afterRun)) later++;
+      assert.deepEqual(checkBooks(other, START), []);
+    }
+  }
+  assert.ok(later > 5, `the planted lows hit a stop after the run only ${later} times`);
+});
+
+// A coin bought on Friday the 5th at $50: its stop is $46.00 and its stop's limit $45.54. Then one bar a day.
+const coinAfter = (...bars: [string, string, string, string][]): ReplayRun => {
+  const friday = '2026-06-05';
+  const days = allDays(plus(friday, -340), 341 + bars.length);
+  const history = [...creep(days.filter(x => x < friday)), bar(friday, '50', '50', '50', '50'), ...bars.map((b, k) => bar(plus(friday, k + 1), ...b))];
+  return runReplay(prepareReplay(input([coin('C', history)], days, plus(friday, -1))));
+};
+const coinSales = (run: ReplayRun) => run.trades.filter(t => t.side === 'sell').map(t => [t.date, t.price, t.afterRun ?? false]);
+
+test('a coin\'s stop: after the run, at its limit, or not at all', () => {
+  const quiet: [string, string, string, string] = ['50', '50', '49.99', '50'];
+  const cases: [why: string, bars: [string, string, string, string][], sales: unknown[], passed: string[]][] = [
+    ['a cent above the stop', [['50', '50', '46.01', '48'], quiet], [], []],
+    ['at the stop: sold at the limit, after that evening\'s run', [['50', '50', '46', '48'], quiet], [['2026-06-06', d('45.54'), true]], []],
+    ['opens between the stop and its limit', [quiet, ['45.6', '46', '45', '46'], quiet], [['2026-06-07', d('45.6'), false]], []],
+    ['opens at the limit', [quiet, ['45.54', '46', '45', '46'], quiet], [['2026-06-07', d('45.54'), false]], []],
+    ['opens a cent below the limit and stays there: unsold', [['45.53', '45.54', '40', '41'], ['41', '42', '40', '41'], quiet], [['2026-06-08', d('50'), false]], ['2026-06-06']],
+    ['falls through, then trades back above the limit', [['40', '45.55', '40', '45'], quiet], [['2026-06-06', d('45.54'), true]], ['2026-06-06']],
+  ];
+  for (const [why, bars, sales, passed] of cases) {
+    const run = coinAfter(...bars);
+    assert.deepEqual(coinSales(run), sales, why);
+    assert.deepEqual(run.stopsPassed.map(x => x.date), passed, why);
+    assert.deepEqual(checkBooks(run, START), [], why);
+  }
+});
+
+test('nothing after the last evening run is counted', () => {
+  const run = coinAfter(['50', '50', '40', '41']);
+  assert.deepEqual([coinSales(run), run.days.at(-1)!.positions.length], [[], 1]);
+});
+
+test('a coin buy fills at the open or not at all; its low may have come after the run that cancels it', () => {
+  const friday = '2026-06-05';
+  const days = allDays(plus(friday, -340), 342);
+  const at = (open: string, low: string) => runReplay(prepareReplay(input([coin('C', [...creep(days.filter(x => x < friday)), bar(friday, open, '53', low, '52')])], days.slice(0, 341), plus(friday, -1))));
+  assert.deepEqual(at('50.45', '50').trades.map(t => t.price), [d('50.45')]); // the limit: $49.95 plus 1%
+  for (const run of [at('52', '50.40'), at('50.46', '49')]) assert.deepEqual([run.trades, run.notFilled], [[], [{ date: friday, symbol: 'C' }]]);
+});
+
+test('a sale ordered on the evening a stop is hit is not made twice', () => {
+  // Creep up, buy, then a slow fall until the trend fails; on that evening the coin also falls to its stop.
+  const days = allDays('2024-01-01', 700);
+  const loose = { ...rules, limits: { ...rules.limits, stopLossBps: 4000n } };
+  let price = 10_000n;
+  const bars = days.map((date, k) => {
+    if (k >= 200 && k < 260) price += 20n;
+    if (k >= 260) price -= 6n;
+    const p = price * (ONE / 100n);
+    return { date, open: p, high: p, low: p, close: p };
+  });
+  const go = (list: ReplayBar[]) => runReplay(prepareReplay({ ...input([coin('C', list)], days, days[235]!), rules: loose }));
+  const plain = go(bars);
+  const sale = plain.trades.find(t => t.side === 'sell')!;
+  assert.equal(sale.why, 'signal');
+  const evening = plus(sale.date, -1);
+  const both = go(bars.map(b => (b.date === evening ? { ...b, low: b.low / 10n } : b)));
+  assert.deepEqual(both.trades.filter(t => t.side === 'sell').map(t => [t.date, t.why, t.afterRun]), [[evening, 'stop', true]]);
+  assert.deepEqual(checkBooks(both, START), []);
+});
+
+test('a coin\'s close for the day still running decides nothing that evening', () => {
   const cut = SESSIONS[300]!;
   const C = coin('C', walk('C', CALENDAR, 5000, 500));
   const evening = (members: ReplayMember[]) => prepareReplay(input(members, SESSIONS, FROM)).days.find(x => x.date === cut)!;
@@ -290,6 +373,7 @@ test('the check on the books finds every kind of damage', () => {
     ['a lost trade', r => { r.trades.splice(3, 1); }, /cash is|holdings differ/],
     ['a quantity', r => { [...r.days].reverse().find(x => x.positions.length > 0)!.positions[0]!.qty += 1n; }, /holdings differ/],
     ['a sale of what was never held', r => { r.trades.unshift({ ...r.trades.find(t => t.side === 'sell')!, date: FROM }); }, /sold more/],
+    ['a coin\'s stop moved to before the run', r => { delete r.trades.find(t => t.afterRun && r.days.some(x => x.date === t.date))!.afterRun; }, /cash is|holdings differ/],
     ['a trade after the end', r => { r.trades.push({ ...r.trades[0]!, date: '2099-01-01' }); }, /after the last day/],
   ];
   for (const [why, harm, expected] of damage) {
@@ -306,6 +390,7 @@ test('the report', () => {
   const r = REPORT;
   assert.deepEqual([r.from, r.to, r.sessions, r.line.length], [FROM, SESSIONS.at(-1), 270, 270]);
   assert.deepEqual(r.bookProblems, []);
+  assert.equal(r.coinStopsPassed, RUN.stopsPassed.length);
   assert.equal(r.line.at(-1)!.valueCents, RUN.days.at(-1)!.valueCents);
   assert.equal(r.line[0]!.benchmarkCents, START); // buy and hold starts at exactly the same cash
   assert.equal(r.chaseGuard.fired, RUN.guarded.length);
