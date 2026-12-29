@@ -21,12 +21,13 @@ const fakeCloudflare = (setup = {}) => {
     const [, p, query] = /accounts\/[^/]+\/([^?]+)\??(.*)$/.exec(url);
     const sent = body && JSON.parse(body);
     log.push(`${method} ${p}`);
-    if (setup.fail === p) return answer(null, 403);
+    if ([setup.fail].flat().includes(p) || [setup.fail].flat().includes(`${method} ${p}`)) return answer(null, setup.status ?? 403);
     if (p === 'access/organizations') return setup.noOrg ? answer(null, 404) : answer({ auth_domain: 'team.cloudflareaccess.com' });
-    if (p === 'workers/subdomain') return answer({ subdomain: 'someone' });
+    if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
     if (p === 'r2/buckets') { if (method === 'POST') buckets.push(sent); return answer({ buckets }); }
     const [area, id] = rows[p] ? [p] : [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1)];
-    if (method === 'GET') return answer(/page=1&/.test(query) ? rows[area] : []);
+    const listed = area === 'access/apps' && setup.idsOnly ? rows[area].map(a => ({ ...a, policies: a.policies.map(({ id: only }) => ({ id: only, precedence: 1 })) })) : rows[area];
+    if (method === 'GET') return answer(!query || /page=1&/.test(query) ? listed : []);
     const policies = sent.policies?.map(x => ({ ...rows['access/policies'].find(r => r.id === x.id) }));
     const row = { ...sent, ...(policies && { policies }), id: id ?? `id-${++n}`, ...(area === 'access/apps' && { aud: `aud-${sent.name}` }), ...(area === 'access/service_tokens' && { client_id: `client-${sent.name}`, client_secret: 'shown-once' }) };
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
@@ -39,7 +40,7 @@ const fakeCloudflare = (setup = {}) => {
 const go = async (fake, env = ENV) => {
   const set = {}, printed = [], real = console.log;
   console.log = t => printed.push(t);
-  try { return { ...(await provision({ cf: client(env, fake.fetcher), env, putSecrets: (t, s) => { fake.log.push(`secrets ${t}`); set[t] = s; } })), set, printed: printed.join('\n') }; } finally { console.log = real; }
+  try { return { ...(await provision({ connect: () => client(env, fake.fetcher), env, putSecrets: (t, s) => { fake.log.push(`secrets ${t}`); set[t] = s; } })), set, printed: printed.join('\n') }; } finally { console.log = real; }
 };
 
 test('creates everything once, and nothing the second time', async () => {
@@ -78,6 +79,60 @@ test('stops before creating anything when Zero Trust, the code sign-in or the Ow
     await assert.rejects(go(fake, env), /Nothing was created/);
     assert.ok(fake.log.every(l => l.startsWith('GET')));
   }
+});
+
+test('everything that is missing is told in one go, and nothing is made', async () => {
+  const fake = fakeCloudflare({ noSubdomain: true, fail: ['d1/database', 'r2/buckets'], rows: { 'access/identity_providers': [{ id: 'x', type: 'cloudflare' }] } });
+  await assert.rejects(go(fake, { ...ENV, OWNER_EMAIL: '', HEALTH_TOKEN_APPROVED: '' }), e => {
+    assert.match(e.message, /waiting for 6 things\. Nothing was created/);
+    for (const what of [/ADR-014/, /OWNER_EMAIL/, /"D1", Edit \(.*HTTP 403, code 1000\)/, /R2 must be turned on/, /One-time PIN under Zero Trust, Integrations, Identity providers/, /workers\.dev address/]) assert.match(e.message, what);
+    return true;
+  });
+  assert.ok(fake.log.every(l => l.startsWith('GET')));
+});
+test('missing Cloudflare keys are told with the rest; a token refused for everything is told once', async () => {
+  await assert.rejects(go(fakeCloudflare(), { ...ENV, OWNER_EMAIL: '', CLOUDFLARE_API_TOKEN: '' }), /2 things[\s\S]*OWNER_EMAIL[\s\S]*CLOUDFLARE_API_TOKEN not set/);
+  const all = ['access/organizations', 'access/identity_providers', 'access/policies', 'access/apps', 'workers/subdomain', 'd1/database', 'r2/buckets'];
+  await assert.rejects(go(fakeCloudflare({ fail: all })), /one thing\.[\s\S]*refused CLOUDFLARE_PROVISION_TOKEN for everything/);
+});
+test('Cloudflare being down is not told as something the Owner must put right', async () => {
+  await assert.rejects(go(fakeCloudflare({ fail: 'd1/database', status: 500 })), e => /HTTP 500/.test(e.message) && !/waiting/.test(e.message));
+  await assert.rejects(go(fakeCloudflare({ fail: 'POST access/service_tokens', status: 503 })), /HTTP 503/);
+});
+
+for (const fail of ['access/service_tokens', 'POST access/service_tokens']) test(`service tokens refused (${fail}): the rest is made, the Owner's sign-in covers it all, and health waits`, async () => {
+  const fake = fakeCloudflare({ fail });
+  const { waiting, set, printed } = await go(fake);
+  assert.deepEqual(waiting, ['health check']);
+  assert.match(printed, /::warning::waiting for the health check's pass: .*HTTP 403.*nothing is deployed/);
+  assert.deepEqual(fake.rows['d1/database'].map(d => d.name), ['pentad-preview', 'pentad-prod']);
+  assert.deepEqual(fake.rows['access/apps'].map(a => a.name), ['pentad-preview', 'pentad-preview health', 'pentad', 'pentad health']);
+  for (const a of fake.rows['access/apps']) assert.deepEqual(a.policies.map(p => [p.decision, p.include]), [['allow', [{ email: { email: ENV.OWNER_EMAIL } }]]], a.name);
+  assert.ok(set.production.ACCESS_HEALTH_AUD && !('ACCESS_HEALTH_CLIENT_ID' in set.production));
+  // A deploy is refused as it stands, and once the token is allowed a second run puts everything right.
+  const now = 'a'.repeat(40), deploy = f => prepare('production', { line: 'on', building: now, newest: () => now, connect: () => client(ENV, f.fetcher) });
+  await assert.rejects(deploy(fake), /one service token/);
+  const later = fakeCloudflare({ rows: fake.rows });
+  assert.deepEqual((await go(later)).waiting, []);
+  assert.deepEqual(later.rows['access/apps'].at(-1).policies.map(p => p.decision), ['non_identity', 'allow']);
+  await deploy(later);
+});
+test('policies listed by id alone are looked up, and one that is not there is a problem', async () => {
+  const fake = fakeCloudflare({ idsOnly: true });
+  assert.deepEqual((await go(fake)).waiting, []);
+  const now = 'a'.repeat(40), deploy = () => prepare('preview', { line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher) });
+  await deploy();
+  fake.rows['access/policies'].find(p => p.name === 'pentad owner').include = [{ everyone: {} }];
+  await assert.rejects(deploy(), /one policy that allows one email/);
+  fake.rows['access/policies'] = [];
+  await assert.rejects(deploy(), /not deployed/);
+});
+test('without the pass, the health application may let in the Owner alone and nobody else', () => {
+  const apps = policies => { const a = good(); a[1].policies = policies; return accessProblems(a, 'pentad', HOST, { pass: false }).length; };
+  assert.equal(apps([owner]), 0);
+  for (const p of [[], [token], [owner, token], [owner, owner], [{ decision: 'allow', include: [{ everyone: {} }] }]]) assert.equal(apps(p), 1);
+  const a = good(); a[1].policies = [owner];
+  assert.equal(accessProblems(a, 'pentad', HOST).length, 1);
 });
 
 test('keys that can trade or spend go to production and never to preview', async () => {

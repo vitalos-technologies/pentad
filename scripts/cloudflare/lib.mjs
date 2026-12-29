@@ -105,8 +105,20 @@ const covers = (uri, host) => {
   return pattern.test(host) || pattern.test(`x-${host}`);
 };
 
-/** Why Access is not safe to deploy behind, or an empty list. Read from what Cloudflare says, not from what we sent. */
-export function accessProblems(apps, worker, host) {
+/** Every Access application with its policies' rules. Cloudflare may list a reusable policy by its id alone. */
+export async function readApps(cf) {
+  const apps = await cf.list('access/apps');
+  if (apps.every(a => (a.policies ?? []).every(p => p.include))) return apps;
+  const rules = new Map((await cf.list('access/policies')).map(p => [p.id, p]));
+  return apps.map(a => ({ ...a, policies: (a.policies ?? []).map(p => (p.include ? p : rules.get(p.id ?? p) ?? p)) }));
+}
+
+/**
+ * Why Access is not safe to deploy behind, or an empty list. Read from what Cloudflare says, not from what we sent.
+ * `pass: false` is for provisioning alone, when Cloudflare refused the health check's service token: the health
+ * application must then let in the Owner and nobody else. A deploy always wants the token.
+ */
+export function accessProblems(apps, worker, host, { pass = true } = {}) {
   const want = accessApps(worker, host);
   const problems = [];
   const main = apps.find(a => a.name === want.main.name);
@@ -121,7 +133,7 @@ export function accessProblems(apps, worker, host) {
   else {
     if (uris(health).join() !== want.health.uris.join()) problems.push(`the health application for ${worker} must cover /api/health and nothing else`);
     const p = health.policies ?? [];
-    if (p.length !== 2 || !p.some(ownerOnly) || !p.some(tokenOnly)) problems.push(`the health application for ${worker} must allow one email and one service token, nothing else`);
+    if (p.length !== (pass ? 2 : 1) || !p.some(ownerOnly) || (pass && !p.some(tokenOnly))) problems.push(`the health application for ${worker} must allow one email${pass ? ' and one service token' : ''}, nothing else`);
   }
   for (const a of [main, health]) if (a && hasHole(a)) problems.push(`the Access application ${a.name} lets some requests past its policies`);
   // Another application on one of our addresses, by name or by wildcard, could be more specific than ours and let someone

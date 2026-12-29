@@ -21,6 +21,9 @@ set. Letting a machine into the whole app would put a second key on the Owner's 
 - The health answer holds no value, only names, dates and a build id.
 - A deploy is refused unless Cloudflare itself reports exactly these applications and policies.
 
+**When Cloudflare refuses the service token** (an account's set-up can be unfinished), `provision` makes everything else, the
+health application lets in the Owner alone, and the health check waits. Nothing is deployed until the token is there.
+
 **Consequences.** "One email" still holds for people and for every screen and figure. The Cloudflare token in Actions
 secrets needs `Access: Service Tokens Edit` as well. Two health checks of one environment at the same moment can cancel
 each other's secret; deploys of one environment run one at a time, so in practice they do not meet.
