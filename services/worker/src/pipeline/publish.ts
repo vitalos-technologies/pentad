@@ -12,7 +12,7 @@ import { tradingRules } from '@pentad/core/rules';
 import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } from '@pentad/core/sizing';
 import type { BrokerAsset, BrokerPosition } from '../broker/broker.ts';
 import { VERSION, journalJson as json, journalVersion, newId } from '../broker/ledger.ts';
-import { readGateState, type Desk, type GateState } from '../broker/state.ts';
+import { readGateStateAgain, type Desk, type GateState } from '../broker/state.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import { isWholeDay } from './bars.ts';
 import { membersOf, type Run, type StepResult } from './run.ts';
@@ -43,7 +43,7 @@ interface Proposal {
  * Reads the account, decides, and writes only if nothing in the journal changed in between: a switch turned on, an order
  * that filled or a tap of the Owner's starts it over, as at approve and confirm. `read` is handed in only by tests.
  */
-export async function publishStep(desk: Desk, run: Run, input: PublishInput, read = (): Promise<GateState> => readGateState(desk, run.accountId)): Promise<StepResult> {
+export async function publishStep(desk: Desk, run: Run, input: PublishInput, read = (): Promise<GateState> => readGateStateAgain(desk, run.accountId)): Promise<StepResult> {
   for (let i = 0; i < TRIES; i++) {
     const done = await published(desk.db, run);
     if (done) return done;
@@ -107,7 +107,7 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
 
   const count = (status: Proposal['status']): number => proposals.filter(p => p.status === status).length;
   const note = [
-    `${count('awaiting_approval')} waiting for approval`, `${count('blocked')} blocked`, ...(answer ? [] : ['no answer from the manager']), ...(stop === null ? [] : [`no buys: ${stop}`]),
+    `${count('awaiting_approval')} waiting for approval`, `${count('blocked')} blocked`, ...(answer || list.length === 0 ? [] : ['no answer from the manager']), ...(stop === null ? [] : [`no buys: ${stop}`]),
     ...(state.killSwitchOn === false ? [] : [state.killSwitchOn ? 'trading is stopped: no proposals' : 'the kill switch could not be read: no proposals']),
   ].join('; ');
 
