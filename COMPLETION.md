@@ -141,8 +141,8 @@ block the list.
 
 - [x] AGT-024 The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is... (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-044 The manager's sheet is built only from validated verdict fields and code-built numbers (`docs/31-agents.md`) | run 52527305429
-- [ ] DBS-005 Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events (`docs/46-database.md`)
-- [ ] DBS-006 A journal table gains columns only by a new migration that adds nullable columns (`docs/46-database.md`)
+- [x] DBS-005 Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events (`docs/46-database.md`) | run 52595194073
+- [x] DBS-006 A journal table gains columns only by a new migration that adds nullable columns (`docs/46-database.md`) | run 52595194073
 - [x] ENG-040 Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and co... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-041 The manager's shortlist is every open position, every pinned name and the top `MANAGER_SHORTLIST` (default 12) elig... (`docs/30-engine-spec.md`) | run 52571945063
 - [ ] ENG-042 Chase guard (the Owner (`docs/30-engine-spec.md`)
@@ -161,11 +161,11 @@ block the list.
 - [x] JRN-001 Journal tables reject UPDATE and DELETE through database triggers (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [ ] JRN-002 Every journal row stores the versions that produced it, or points at the run that does (`docs/34-journal-and-scorecard.md`)
 - [x] JRN-003 After each run a manifest of the day's journal rows (table, id, row hash) is written to R2 with a hash that chains... (`docs/34-journal-and-scorecard.md`) | run 52571945063
-- [ ] JRN-004 A correction is a new row that points at the row it corrects (`docs/34-journal-and-scorecard.md`)
+- [x] JRN-004 A correction is a new row that points at the row it corrects (`docs/34-journal-and-scorecard.md`) | run 52595194073
 - [x] RSK-001 The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-002 A proposal is created as `awaiting_approval` only if all five pass (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-004 The block reason shown to the Owner is built by code from the numbers ("This purchase would exceed the limit by 2 p... (`docs/33-risk-gate.md`) | run 52571945063
-- [ ] RSK-010 Pre-checks are a second pure function with its own tests, and their outcome is stored for every proposed action (`docs/33-risk-gate.md`)
+- [x] RSK-010 Pre-checks are a second pure function with its own tests, and their outcome is stored for every proposed action (`docs/33-risk-gate.md`) | run 52595194073
 - [x] RSK-040 The limits in force are stored with every risk review, so a past decision can always be explained with the limits o... (`docs/33-risk-gate.md`) | run 52571945063
 - [x] SCR-001 An equity snapshot is taken after every US close and after every fill (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [x] SCR-010 Grading is a pure function in `packages/core/grading` with tests that reproduce the mockup's three rows (Open (`docs/34-journal-and-scorecard.md`) | run 52571945063
