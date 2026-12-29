@@ -179,7 +179,12 @@ const SCRIPT: [at: string, what: string, act: () => Promise<void> | void][] = [
   ['2026-12-31T21:50', 'NOVA is to be sold after New Year', async () => { await take('NOVA', 'waiting'); }],
 ];
 
-/** What has to become of every order but the stops that only rested. The three of Christmas Eve wait through a closed Friday and a weekend. */
+/**
+ * What has to become of every order but the stops that only rested. The three of Christmas Eve wait through a closed Friday and a weekend.
+ * FALL by hand: 4% of what the account is worth on the evening of the 29th, at the limit of $60.24 + 0.35% = $60.45. Since they were bought NOVA
+ * has gained 9.652 x $1.00, PART 30 x $0.15, the coin 21.561 x $0.54, SPLT 19.9 x $0.10, DIVI 39.801 x $0.05 and LEFT 49.752 x $0.04: $31.77 in all,
+ * so 4% of $100,031.77 is $4,001.27, which buys 66.191. Without the three of Christmas Eve, which were once cancelled, it was 66.187.
+ */
 const BECAME = [
   '2026-12-23 entry NOVA: filled 9.652 of 9.652', '2026-12-23 entry PART: cancelled 30 of 79.617', '2026-12-23 entry COIN/USD: filled 21.561 of 21.561', '2026-12-23 stop COIN/USD: filled 21.561 of 21.561',
   '2026-12-24 entry SPLT: filled 19.9 of 19.9', '2026-12-24 entry DIVI: filled 39.801 of 39.801', '2026-12-24 entry LEFT: filled 49.752 of 49.752',
