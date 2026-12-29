@@ -72,7 +72,7 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
     db.prepare(`SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, s.status, s.since, p.initial_status AS initial, p.created_at AS madeAt FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
       WHERE p.run_id = ? AND p.mode = ? ORDER BY p.initial_status = 'blocked', k.score DESC, p.weight_bps DESC, p.symbol`).bind(head.id, mode),
     db.prepare('SELECT COUNT(*) AS "all", COALESCE(SUM(eligible), 0) AS ok, COALESCE(SUM(ineligible_reason = ?2), 0) AS chased, COALESCE(SUM(agree >= 2), 0) AS agreed FROM candidates WHERE run_id = ?1').bind(head.id, ROSE_TOO_FAST),
-    db.prepare("SELECT run_id AS id FROM run_events WHERE status = 'complete' AND substr(run_id, 1, length(?1)) = ?1 ORDER BY rowid DESC LIMIT 1").bind(`daily-${account!}-`),
+    db.prepare("SELECT run_id AS id FROM v_run_status WHERE status = 'complete' AND substr(run_id, 1, length(?1)) = ?1 ORDER BY run_id DESC LIMIT 1").bind(`daily-${account!}-`),
     db.prepare("SELECT 1 FROM proposals WHERE run_id = ? AND mode = 'dry' LIMIT 1").bind(head.id),
   ]);
   const jobs = steps!.results as unknown as Job[], made = proposals!.results as unknown as Made[], practised = practice!.results.length > 0;

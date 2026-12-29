@@ -56,7 +56,7 @@
     "gate:notification-dedupe": "node scripts/not_built.mjs gate:notification-dedupe 7",
     "gate:push-content": "node scripts/not_built.mjs gate:push-content 7",
     "gate:image-proxy": "node scripts/gate_worker_tests.mjs image-proxy",
-    "gate:drill-kill-switch": "node scripts/not_built.mjs gate:drill-kill-switch 8",
+    "gate:drill-kill-switch": "node scripts/gate_worker_tests.mjs drill-kill-switch",
     "gate:drill-restore": "node scripts/not_built.mjs gate:drill-restore 8 'the weekly check of the newest export in the Worker, and its result in /api/health'",
     "gate:drill-missed-run": "node scripts/gate_worker_tests.mjs missed-run",
     "gate:unattended-runs": "node scripts/gate_unattended.mjs",
