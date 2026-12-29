@@ -91,7 +91,7 @@ block the list.
 
 - [x] ENG-010 The watchlist is an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members (`docs/30-engine-spec.md`) | run 52571945063
 - [ ] ENG-011 A swap or reorder is saved at once and applies from the next run (`docs/30-engine-spec.md`)
-- [ ] ENG-012 On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001) (`docs/30-engine-spec.md`)
+- [x] ENG-012 On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001) (`docs/30-engine-spec.md`) | run 52615099895
 - [x] ENG-013 Discover's data is computed by code after each run (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-020 Technicals is computed for every universe member in every run by `packages/core/indicators`, with the three numbers... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-021 The sentence shown to the Owner is built by code from the numbers ("12% above the 200-day average, which has risen... (`docs/30-engine-spec.md`) | run 52571945063
@@ -271,8 +271,8 @@ block the list.
 - [ ] ALR-002 Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-003 A push shows the title and body above and nothing else (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-004 A push never carries an action that trades (`docs/62-alerts-and-notifications.md`) | run 52545829291
-- [ ] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`)
-- [ ] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`)
+- [x] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`) | run 52615099895
+- [x] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`) | run 52615099895
 - [ ] ALR-007 Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-008 A subscription that the push service reports as gone is removed (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-009 Safety notifications (trading that stops by itself, reconciliation difference, position without a stop (`docs/62-alerts-and-notifications.md`)
@@ -287,7 +287,7 @@ block the list.
 - [ ] DAT-023 Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache (`docs/40-data-spec.md`)
 - [ ] DAT-025 Of a story's text only the headline and a summary of at most 300 characters are stored, with its link, source and p... (`docs/40-data-spec.md`)
 - [ ] DAT-042 FRED release dates for the releases in `config/economic-events.json` are fetched weekly (`docs/40-data-spec.md`)
-- [ ] SEC-008 The image proxy fetches only from an allowlist of provider image hosts, enforces type and size, and strips everythi... (`docs/85-security.md`)
+- [x] SEC-008 The image proxy fetches only from an allowlist of provider image hosts, enforces type and size, and strips everythi... (`docs/85-security.md`) | run 52615099895
 
 ## Phase 8: Ops (17)
 
