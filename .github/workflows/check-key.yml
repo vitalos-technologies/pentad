@@ -1,15 +1,16 @@
 # Does the key that GitHub holds for one provider work? Started by hand (Actions, check-key, Run workflow), from the default branch only,
 # one provider at a time. It asks one free question and says "works", "refused" or "no answer": this log is public (ADR-013).
-# NOT FOR ALPACA before the Owner has said yes to live data: asking Alpaca anything with the Owner's key comes with that word.
+# Alpaca is not in the list on purpose, and its keys are not handed over: asking Alpaca anything with the Owner's key comes with the Owner's
+# yes to live data. The script knows the question already; the option and the two keys come back with that yes (docs/reports/key-walk.md).
 name: check-key
 on:
   workflow_dispatch:
     inputs:
       provider:
-        description: Which one. Alpaca only once the Owner has said yes to live data
+        description: Which one
         required: true
         type: choice
-        options: [choose one, anthropic, fred, alpaca] # GitHub preselects the first, and that one asks nobody
+        options: [choose one, anthropic, fred] # GitHub preselects the first, and that one asks nobody
 permissions:
   contents: read
 concurrency:
@@ -33,7 +34,5 @@ jobs:
       - run: node scripts/check_key.mjs
         env:
           PROVIDER: ${{ inputs.provider }}
-          ALPACA_KEY_ID: ${{ inputs.provider == 'alpaca' && secrets.ALPACA_KEY_ID || '' }}
-          ALPACA_SECRET_KEY: ${{ inputs.provider == 'alpaca' && secrets.ALPACA_SECRET_KEY || '' }}
           ANTHROPIC_API_KEY: ${{ inputs.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || '' }}
           FRED_API_KEY: ${{ inputs.provider == 'fred' && secrets.FRED_API_KEY || '' }}

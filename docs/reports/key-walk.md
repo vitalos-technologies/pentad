@@ -35,7 +35,7 @@ nothing needs the key.
 
 **What preview can't show.** On sample data it never asks a provider, so there a new data key can be seen to be *there* and not to *work*.
 That is what GitHub, Actions, **check-key**, Run workflow is for: choose one provider, and it asks one free question with GitHub's copy and says "works",
-"refused" or "no answer". "No answer" says nothing about the key: try again later. **Not for Alpaca before the Owner has said yes to live data.** Finnhub and
+"refused" or "no answer". "No answer" says nothing about the key: try again later. **Alpaca is not in the list** before the Owner has said yes to live data. Finnhub and
 CoinGecko are not in it while they are switched off (ADR-019).
 
 ## The walk on preview, step by step
@@ -61,8 +61,12 @@ The first real walk happens before Alpaca is connected. It is the walk for the t
 - **Alpaca:** after 22:15 UK or at the weekend, with no order open but the stops. By then Pentad has normally placed the next session's stops.
   Look in Alpaca's own app first that every share held has one: then the shares are covered until the close of the next session, and that is the
   time there is to put things right. Easiest is a day when no share is held.
-  1. New pair, GitHub, **provision** within the same half hour. Then look at `/api/health` and at the card on Agents.
-  2. See that the old pair is refused, and look again after a few minutes: nobody has seen yet how soon it ends.
+  0. Before that day: Alpaca is put into **check-key** (`.github/workflows/check-key.yml`: the option, and its two keys for the step). That is a
+     pull request of its own, which goes with the Owner's yes to live data and is read by the Security seat. Without it steps 1 and 2 can't be seen.
+  1. Make the new pair at Alpaca, and keep the page open. GitHub still has the old one, so now **check-key** for Alpaca shows whether the old
+     pair is dead: it has to say "refused". If it says "works", try again after a few minutes: nobody has seen yet how soon it ends.
+  2. Save the new pair in GitHub. **check-key** says "works". Then **provision**, and a look at `/api/health` and at the card on Agents.
+     All of it within an hour.
   3. If anything goes wrong in between: a coin's stop stays. A share's ends at that close, and until Pentad has its new key the Owner places
      the next one in Alpaca's own app before each session.
 - **Anthropic:** the new key first, **provision**, one evening, then delete the old one and look at its last use in the Console.
