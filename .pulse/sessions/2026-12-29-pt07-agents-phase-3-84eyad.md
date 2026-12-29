@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T19:32Z
+updated: 2026-12-29T20:24Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -61,3 +61,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 19:02Z: Agents: the reading of headlines made stricter, ready locally; it waits for pull request 166
 - 2026-12-29 19:09Z: Agents: the review's points on ADR-021 are in; checking before the push
 - 2026-12-29 19:32Z: Agents: pull request 166 has the review's points and the newest main; waiting for the two readings
+- 2026-12-29 20:24Z: Agents: ADR-021 is in main; the follow-up is on its way

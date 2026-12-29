@@ -142,11 +142,11 @@ export async function record(model: Model, models: Models): Promise<{ recording:
     if (!last || last.outcome === 'skipped_budget' || notReached(last)) return stop(`the call for ${id} failed: ${counted(calls.map(c => c.reject_reason ?? c.outcome))}`);
     return declined(last) ? null : raw;
   };
-  const inFour = async <T>(todo: T[], work: (one: T) => Promise<void>): Promise<void> => { await Promise.all(Array.from({ length: 4 }, async () => { for (let next = todo.shift(); next !== undefined; next = todo.shift()) await work(next); })); };
+  const inTurn = async <T>(atOnce: number, todo: T[], work: (one: T) => Promise<void>): Promise<void> => { await Promise.all(Array.from({ length: atOnce }, async () => { for (let next = todo.shift(); next !== undefined; next = todo.shift()) await work(next); })); };
 
   const facts = factsSheet(PLAIN), factsHash = await sheetHash(facts);
   recording.fundamentals = { sheet: factsHash, answers: [await answerOf('fundamentals', keep => ask({ ...setups.fundamentals, keepMicro: 0 }, 'facts', facts, factsHash, raw => { keep(raw); return validateFundamentals(raw, facts, SIGNALS); }, deps))] };
-  await inFour([...QUESTIONS], async ([id, planted, times]) => {
+  await inTurn(4, [...QUESTIONS], async ([id, planted, times]) => {
     const sheet = moodSheet(planted), hash = await sheetHash(sheet), answers: (string | null)[] = [];
     for (let k = 0; k < times; k++) answers.push(await answerOf(id, keep => ask({ ...setups.sentiment, keepMicro: 0 }, `${id}:${k}`, sheet, hash, raw => { keep(raw); return validateSentiment(raw, sheet); }, deps)));
     recording.sentiment[id] = { sheet: hash, answers };
@@ -156,7 +156,8 @@ export async function record(model: Model, models: Models): Promise<{ recording:
     const v = raw === null ? null : validateSentiment(raw, moodSheet(planted));
     if (v?.ok) { const s = sheetForManager(f.answer, v.answer), key = await managerKey(s); sheets.set(key, sheets.get(key) ?? [s, id === 'plain' ? TIMES : 1]); }
   }
-  await inFour([...sheets], async ([key, [sheet, times]]) => {
+  // One at a time: a call sets its worst cost aside first, and four of the manager's would hold more than half of the limit.
+  await inTurn(1, [...sheets], async ([key, [sheet, times]]) => {
     const answers: (string | null)[] = [];
     for (let k = 0; k < times; k++) answers.push(await answerOf('the manager', keep => ask(setups.manager, `manager:${key}:${k}`, sheet, key, raw => { keep(raw); return validateManager(raw, sheet); }, deps)));
     recording.manager[key] = { sheet: key, answers };
