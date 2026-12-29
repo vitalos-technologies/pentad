@@ -29,7 +29,7 @@ const asset = (over: Record<string, Partial<BrokerAsset> | null> = {}): PublishI
   asset: async symbol => (over[symbol] === null ? null : { symbol, assetClass: 'us_equity', tradable: true, fractionable: true, qtyStep: null, priceStep: null, minQty: null, ...over[symbol] }),
 });
 const say = (symbol: string, action: ManagerDecision['action'], weight_pct?: number): ManagerDecision => ({ symbol, action, reason: `Reason for ${symbol}.`, cited: [`${symbol}.T`], ...(weight_pct ? { weight_pct } : {}) });
-const input = (decisions: ManagerDecision[] | null, state: Partial<GateState> = {}, assets = asset()): PublishInput => ({ decisions, state: { ...STATE, ...state }, broker: assets, minOrderValueCents: { us_equity: 100n, crypto: 1000n } });
+const input = (decisions: ManagerDecision[] | null, state: Partial<GateState> = {}, assets = asset()): PublishInput => ({ decisions, state: { ...STATE, ...state }, broker: assets });
 const all = async (sql: string, ...values: string[]): Promise<Record<string, unknown>[]> => (await env.DB.prepare(sql).bind(...values).all()).results;
 const proposals = (run: Run) => all('SELECT * FROM proposals WHERE run_id = ? ORDER BY symbol', run.runId);
 const refusals = async (run: Run) => Object.fromEntries((await all('SELECT symbol, reason FROM rejected_actions WHERE run_id = ?', run.runId)).map(r => [r.symbol, r.reason]));

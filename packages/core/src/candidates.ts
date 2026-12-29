@@ -13,6 +13,11 @@ export interface NameState {
   symbol: string;
   /** 'none' for a dropped or missing verdict, or for Technicals without enough history. A check with no data is '='. */
   signals: { fundamentals: Signal; sentiment: Signal; technicals: Signal };
+  /**
+   * A check's verdict was carried forward from an earlier day, because the budget ran out or the market was closed. It still
+   * counts for a hold or a sell, but never for a new buy. One reused because nothing changed is not carried.
+   */
+  carried: boolean;
   /** 0 to 10, or null when there is none. */
   fundamentalsScore: number | null;
   /** 0 to 100, or null when there is none. */
@@ -64,6 +69,7 @@ export function assess(n: NameState, r: CandidateRules): Candidate {
     technicals === 'none' ? 'Not enough history' :
     !n.priceFresh ? 'No fresh price' :
     fundamentals === 'none' || sentiment === 'none' ? 'No verdict' :
+    n.carried ? 'A check is from an earlier day' :
     minuses > r.maxMinuses ? 'A check is negative' :
     pluses < r.minPluses ? 'Too few checks agree' :
     n.roseTooFast === true ? 'Rose too fast: waiting' :

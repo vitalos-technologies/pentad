@@ -66,7 +66,8 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 
 - `agree` = how many of the three signals are `+` ("3 of 3 agree").
 - A name is **eligible to buy** when: at least two signals are `+`; none is `-`; it has a Technicals signal; its price
-  is fresh; it is tradable; it is not already held; no order for it is open.
+  is fresh; it is tradable; it is not already held; no order for it is open; none of its verdicts was carried forward from
+  an earlier day (a verdict reused because its fact sheet did not change counts in full).
 - Candidate score (higher first; ties by symbol): `100 x (pluses - minuses) + 3 x fundamentals score + (bullish share
   - 50) / 5 + min(above_pct, 25) / 5`. It is stored as a whole number of thousandths of a point, which is exact.
 
@@ -137,6 +138,7 @@ published). The Daily run screen shows the state, the five agent steps with thei
 | `DAILY_LOSS_LIMIT_PCT` | 2 | risk gate: daily loss |
 | `LIMIT_BUFFER_BPS` | 35 | shares: limit price above the last close |
 | `COIN_LIMIT_BUFFER_BPS` | 100 | coins: limit price above the reference price |
+| `MIN_ORDER_VALUE_USD` | 1 shares, 10 coins | the smallest order the broker takes; a holding worth less is a leftover (to be confirmed in Phase 5) |
 | `CHASE_GUARD_PCT` | 15 shares, 25 coins | no buy after a rise this large in 5 sessions |
 | `APPROVAL_MODE` | manual | every order needs the Owner's tap |
 | `AI_DAILY_BUDGET_USD` | 1.00 | hard cap on model spend per run day |

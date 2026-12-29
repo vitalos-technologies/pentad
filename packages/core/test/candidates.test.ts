@@ -5,7 +5,7 @@ import type { Signal } from '../src/technicals.ts';
 
 const R: CandidateRules = { minPluses: 2, maxMinuses: 0, shortlistSize: 12 };
 const GOOD: NameState = {
-  symbol: 'NOVA', signals: { fundamentals: '+', sentiment: '+', technicals: '+' }, fundamentalsScore: 7, bullishPct: 62, aboveBps: 1200n,
+  symbol: 'NOVA', signals: { fundamentals: '+', sentiment: '+', technicals: '+' }, carried: false, fundamentalsScore: 7, bullishPct: 62, aboveBps: 1200n,
   roseTooFast: false, priceFresh: true, tradable: true, held: false, hasOpenOrder: false, pinned: false,
 };
 
@@ -32,6 +32,7 @@ test('each other condition on its own', () => {
     [{ hasOpenOrder: true }, 'An order is already open'],
     [{ tradable: false }, 'Not tradable at the broker'],
     [{ priceFresh: false }, 'No fresh price'],
+    [{ carried: true }, 'A check is from an earlier day'],
     [{ roseTooFast: true }, 'Rose too fast: waiting'],
     [{ roseTooFast: null }, 'Not enough history'],
     [{ signals: { ...GOOD.signals, technicals: 'none' } }, 'Not enough history'],
