@@ -12,9 +12,9 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
 // Every table is a journal table unless it is named here (docs/46-database.md section 2), so a new one without its
 // triggers fails.
-const KNOWN_JOURNAL = ['runs', 'run_events', 'job_runs', 'fact_sheets', 'agent_calls', 'verdicts', 'candidates', 'calls', 'rejected_actions', 'proposals', 'proposal_events', 'risk_reviews', 'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'trial_segments', 'grades', 'switch_events', 'loss_days', 'listed_splits', 'listed_events', 'journal_manifests'];
+const KNOWN_JOURNAL = ['runs', 'run_events', 'job_runs', 'fact_sheets', 'agent_calls', 'verdicts', 'candidates', 'calls', 'rejected_actions', 'proposals', 'proposal_events', 'risk_reviews', 'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'trial_segments', 'grades', 'switch_events', 'loss_days', 'listed_splits', 'listed_events', 'journal_manifests', 'passkeys', 'passkey_challenges', 'passkey_uses', 'passkey_removals'];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats'];
-const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'idempotency_keys', 'ai_spend'];
+const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'idempotency_keys', 'ai_spend', 'broker_rounds'];
 
 const db = new DatabaseSync(':memory:');
 const files = fs.readdirSync(dir).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
@@ -94,7 +94,9 @@ for (const t of JOURNAL) {
     const second = (from, value) => row(7).map((v, k) => (names[k] === column ? value : own.has(names[k]) ? v : from[k]));
     db.exec('SAVEPOINT partial');
     // Orders and confirmations need a proposal the Owner said yes to (migration 0004).
-    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, created_at) VALUES ('v6', 'r', 'v6', 'c', 'v6', 'buy', '1', 'limit', '1', 'awaiting_approval', 't')`);
+    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at) VALUES ('v6', 'r', 'v6', 'c', 'v6', 'buy', 'v6', 'limit', 'v6', 'v6', 6, '1', 'awaiting_approval', 'v6', 't')`);
+    // The newest event has to be an approval (migration 0007).
+    db.exec("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('approved', 'v6', 'approved', 't')");
     if (t !== 'proposal_events') db.exec("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('yes', 'v6', 'confirmed', 't')");
     const old = first(values[0]);
     db.prepare(insert('INSERT')).run(...old);
@@ -138,6 +140,23 @@ db.exec("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_a
 for (const bad of ['-1', '0.5', "'x'"]) refusedFor(/CHECK constraint/, 'ai_spend', `a cost of ${bad}`, `UPDATE ai_spend SET settled_micro = ${bad}`);
 try { db.exec('UPDATE ai_spend SET settled_micro = 3'); } catch (e) { fails.push(`ai_spend should be settled once (${e.message})`); }
 for (const again of ['4', 'NULL']) refusedFor(/settled once/, 'ai_spend', 'a second settling', `UPDATE ai_spend SET settled_micro = ${again}`);
+// And a row stays, with what was set aside for it.
+refusedFor(/rows stay/, 'ai_spend', 'DELETE', 'DELETE FROM ai_spend');
+for (const c of ['id', 'london_date', 'model', 'reserved_micro', 'created_at']) refusedFor(/keeps what was reserved/, 'ai_spend', `UPDATE of ${c}`, `UPDATE ai_spend SET ${c} = ${c}`);
+for (const verb of ['INSERT OR REPLACE', 'REPLACE', 'INSERT OR IGNORE']) refusedFor(/has this call already/, 'ai_spend', verb, `${verb} INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES ('a', 'd', 'm', 0, 't')`);
+
+// A proposal says whether it is for paper or live.
+const proposal = mode => `INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES ('m', 'r', 'a', 'c', 's', 'buy', '1', 'limit', '1', 'awaiting_approval', ${mode}, 't')`;
+refusedFor(/paper or live/, 'proposals', 'one without a mode', proposal('NULL'));
+
+// The first passkey needs no proof, and there is one first (ADR-018), also after it was removed.
+const passkey = (id, account, via, generation = 1) => `INSERT INTO passkeys (id, account_id, host, public_key, name, via, generation, created_at) VALUES ('${id}', '${account}', 'h', 'k', 'n', ${via}, ${generation}, 't')`;
+try { for (const sql of [passkey('one', 'a', 'NULL'), passkey('two', 'a', "'c'"), passkey('other', 'b', 'NULL')]) db.exec(sql); } catch (e) { fails.push(`passkeys: a passkey that is allowed was refused (${e.message})`); }
+db.exec("INSERT INTO passkey_removals (id, passkey_id, created_at) VALUES ('r', 'other', 't')");
+for (const account of ['a', 'b']) refusedFor(/has had one/, 'passkeys', 'a second first one', passkey('three', account, 'NULL'));
+for (const bad of ['0', '-1', '1.5', "'x'"]) refusedFor(/CHECK constraint/, 'passkeys', `generation ${bad}`, passkey('five', 'c', 'NULL', bad));
+refusedFor(/NOT NULL constraint/, 'passkeys', 'one without a generation', passkey('six', 'c', 'NULL', 'NULL'));
+refusedFor(IMMUTABLE, 'passkeys', 'a second one with the same proof', passkey('four', 'a', "'c'"));
 
 function report() {
   console.error(`schema check FAILED (${fails.length}):`);

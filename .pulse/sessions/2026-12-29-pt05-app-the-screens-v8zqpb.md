@@ -9,7 +9,7 @@ branch: claude/pt05-app
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:47Z
+updated: 2026-12-29T08:13Z
 prs: https://github.com/vitalos-technologies/pentad/pull/18
 ---
 
@@ -31,3 +31,4 @@ pt05 App: the screens
 - 2026-12-29 06:37Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/18
 - 2026-12-29 07:10Z: Discover, Watchlist, Asset detail, Advanced chart and Price alert built; candles and lines read off the mockups
 - 2026-12-29 07:47Z: Screens 07, 08, 12, 14 and 20 are in #43 with both findings on #35 fixed; the passkey's app side (Confirm, Resume, set up, remove, notices) is built on claude/pt05-passkeys
+- 2026-12-29 08:13Z: Confirm and Resume ask for a passkey (#59 merged); the recovery code and the reset are up next

@@ -57,12 +57,25 @@ const TAPS = {
     'resume-passkey-asked': async p => {
       await p.addInitScript(() => { navigator.credentials.get = () => new Promise(() => {}); });
       await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false, switch: { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' } })));
-      await p.route('**/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: 'localhost', passkey_ids: [] })));
+      await p.route('**/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: new URL(app.base).hostname, passkey_ids: [] })));
       await p.reload();
       await p.getByRole('button', { name: 'Resume trading' }).click();
       await p.getByRole('button', { name: 'Resume', exact: true }).click();
       await p.getByText(/^Use your passkey/).waitFor();
     },
+    'passkey-reset': withKeys({ reset: { asked_at: at(-1), opens_at: at(23), closes_at: at(47) } }, p => p.getByText('A passkey reset is running.').waitFor()),
+    'passkey-reset-open': withKeys({ passkeys: [], reset: { asked_at: at(-25), opens_at: at(-1), closes_at: at(23) } }, showKeys),
+    'passkeys-restored': withKeys({ standing: 'restored', passkeys: [], code: false }, p => p.getByRole('button', { name: 'None counts' }).click()),
+    'passkey-lost': withKeys({}, async p => { await showKeys(p); await p.getByRole('button', { name: 'Lost every device?' }).click(); }),
+    'no-recovery-code': withKeys({ code: false }, p => p.getByText('You have no recovery code.').waitFor()),
+    'recovery-code': withKeys({}, async p => {
+      await p.evaluate(() => { const b = new Uint8Array([1]).buffer; navigator.credentials.get = async () => ({ rawId: b, response: { clientDataJSON: b, authenticatorData: b, signature: b } }); });
+      await p.route('**/api/passkeys/code/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: new URL(app.base).hostname, passkey_ids: [] })));
+      await p.route('**/api/passkeys/code', r => r.fulfill(json(200, { new_code: 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23' })));
+      await showKeys(p);
+      await p.getByRole('button', { name: 'New recovery code' }).click();
+      await p.getByText('Type the code back').or(p.getByRole('textbox', { name: 'Type the code back' })).first().waitFor();
+    }),
     'passkey-added': withKeys(NEWS, p => p.getByText(/^A passkey was added/).waitFor()),
     'ask-stop': p => p.getByRole('button', { name: 'Stop all trading' }).click(),
     'stop-not-confirmed': async p => { await p.route('**/switch', r => r.abort()); await p.getByRole('button', { name: 'Stop all trading' }).click(); await p.getByRole('button', { name: 'Stop trading' }).click(); await p.getByText('confirm it. Tap again.').waitFor(); },
@@ -73,7 +86,7 @@ const TAPS = {
     // The phone's own question is drawn by the phone, so these show the screen behind it.
     await p.addInitScript(e => { navigator.credentials.get = () => (e ? Promise.reject(new DOMException('', e)) : new Promise(() => {})); }, how);
     await p.route('**/api/proposals/prop_demo_nova', r => r.fulfill(json(200, { ...demoProposal('paper', 'prop_demo_nova'), sample: false })));
-    await p.route('**/challenge', r => r.fulfill(how === 'none' ? json(409, { error: { code: 'no_passkey', message: 'Set up a passkey first. Nothing was sent.' } }) : json(200, { challenge: 'eA', rp_id: 'localhost', passkey_ids: [] })));
+    await p.route('**/challenge', r => r.fulfill(how === 'none' ? json(409, { error: { code: 'no_passkey', message: 'Set up a passkey first. Nothing was sent.' } }) : json(200, { challenge: 'eA', rp_id: new URL(app.base).hostname, passkey_ids: [] })));
     await p.reload();
     await p.getByRole('button', { name: 'Confirm paper order' }).click();
     await p.getByText(words).first().waitFor();
@@ -121,7 +134,7 @@ async function shoot({ id, path: address, states }) {
       await page.getByText(/^Offline\./).waitFor();
     }],
     ...Object.entries(TAPS[id] ?? {}).map(([name, tap]) => [name, undefined, tap]),
-    ...Object.entries(states).map(([name, body]) => [name, r => r.fulfill(json(200, body))]),
+    ...Object.entries(states).map(([name, body]) => [name, r => (r.request().url().endsWith('/api/passkeys') ? r.continue() : r.fulfill(json(200, body)))]),
   ];
   await Promise.all(ways.map(w => take(...w)));
 
