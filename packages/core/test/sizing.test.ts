@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ONE, parseDecimal as d } from '../src/decimal.ts';
-import { CENT, SHARE_PRICE_STEPS, costCents, isLeftover, isOnPriceStep, orderTerms, planBuy, roundPrice, sellQty, singleStep, stopPrice, type BuyInput } from '../src/sizing.ts';
+import { CENT, SHARE_PRICE_STEPS, costCents, isOnPriceStep, orderTerms, planBuy, roundPrice, sellQty, singleStep, stopPrice, type BuyInput } from '../src/sizing.ts';
 
 const BASE: BuyInput = {
   portfolioValueCents: 10_000_000n, weightBps: 400n, referencePrice: d('50'), limitBufferBps: 35n, stopLossBps: 800n,
@@ -117,14 +117,11 @@ test('a coin sale never sells more than is held, and leaves less than one step',
     const step = 10n ** BigInt(pick(10));
     const held = BigInt(pick(2_000_000_000)) * BigInt(1 + pick(50));
     const price = BigInt(1 + pick(2_000_000_000)) * BigInt(1 + pick(50));
-    const smallest = BigInt(1 + pick(2000));
     const sold = sellQty(held, 'crypto', step);
     const left = held - sold;
     assert.ok(sold >= 0n && sold <= held && sold % step === 0n && left < step);
     if (left > 0n) odd++;
-    // What stays is a leftover, or the step alone is worth the smallest order: never more than one step plus that order.
-    if (!isLeftover(left, costCents(left, price), smallest) && left > 0n) assert.ok(costCents(step, price) >= smallest);
-    assert.ok(costCents(left, price) <= costCents(step, price) + smallest);
+    assert.ok(costCents(left, price) <= costCents(step, price));
   }
   assert.ok(odd > 1000);
   assert.equal(sellQty(d('1.000000001'), 'us_equity', d('0.001')), d('1.000000001')); // a share is sold exactly

@@ -26,8 +26,10 @@ for (const t of KNOWN_JOURNAL) if (!JOURNAL.includes(t)) fails.push(`journal tab
 for (const t of JOURNAL) if (!KNOWN_JOURNAL.includes(t)) fails.push(`${t} is a new table: name it in this script as journal, provider data or ordinary rows`);
 for (const t of [...PROVIDER, ...ORDINARY]) if (!tables.includes(t)) fails.push(`${t} is listed as not a journal table and does not exist`);
 
-const refused = (t, what, sql, ...values) => {
-  try { db.prepare(sql).run(...values); fails.push(`${t}: ${what} was allowed`); } catch (e) { if (!/journal is immutable/.test(e.message)) fails.push(`${t}: ${what} failed for the wrong reason (${e.message})`); }
+const IMMUTABLE = /journal is immutable/;
+const refused = (t, what, sql, ...values) => refusedFor(IMMUTABLE, t, what, sql, ...values);
+const refusedFor = (reason, t, what, sql, ...values) => {
+  try { db.prepare(sql).run(...values); fails.push(`${t}: ${what} was allowed`); } catch (e) { if (!reason.test(e.message)) fails.push(`${t}: ${what} failed for the wrong reason (${e.message})`); }
 };
 for (const t of JOURNAL) {
   const cols = db.prepare(`PRAGMA table_info(${t})`).all();
@@ -58,11 +60,17 @@ for (const t of JOURNAL) {
     if (!column) { fails.push(`${t}: this script cannot read the rule of ${name}`); continue; }
     const values = list.split(',').map(v => v.trim().slice(1, -1));
     const key = db.prepare(`PRAGMA index_info(${name})`).all().map(c => c.name);
-    const make = (tag, value, from) => row(tag).map((v, k) => (names[k] === column ? value : from && key.includes(names[k]) ? from[k] : v));
+    const own = new Set(unique.flat());
+    // The second row is the first again under its own ids, so only the partial key can clash.
+    const first = value => row(6).map((v, k) => (names[k] === column ? value : names[k] === 'side' ? 'buy' : v));
+    const second = (from, value) => row(7).map((v, k) => (names[k] === column ? value : own.has(names[k]) ? v : from[k]));
     db.exec('SAVEPOINT partial');
-    const old = make(6, values[0]);
+    // Orders and confirmations need a proposal the Owner said yes to (migration 0004).
+    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, created_at) VALUES ('v6', 'r', 'v6', 'c', 'v6', 'buy', '1', 'limit', '1', 'awaiting_approval', 't')`);
+    if (t !== 'proposal_events') db.exec("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('yes', 'v6', 'confirmed', 't')");
+    const old = first(values[0]);
     db.prepare(insert('INSERT')).run(...old);
-    for (const value of values) for (const verb of ['INSERT OR REPLACE', 'REPLACE']) refused(t, `${verb} on ${key.join(' and ')} with ${column} ${value}`, insert(verb), ...make(7, value, old));
+    for (const value of values) for (const verb of ['INSERT OR REPLACE', 'REPLACE']) refusedFor(value === values[0] ? IMMUTABLE : /journal is immutable|order refused/, t, `${verb} on ${key.join(' and ')} with ${column} ${value}`, insert(verb), ...second(old, value));
     db.exec('ROLLBACK TO partial; RELEASE partial');
   }
   if (JSON.stringify(db.prepare(`SELECT * FROM ${t}`).all()) !== before) fails.push(`${t}: its rows changed`);

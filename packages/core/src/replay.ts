@@ -205,7 +205,7 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
     const common = { portfolioValueCents, previousCloseValueCents: previousClose, netFlowsCents: 0n, buysStopped: false, brokerCanRestStop: true, killSwitchOn: false } as const;
     // Asked of the gate itself, so that this can never differ from what the gate does. A loss is seen only here, at the
     // evening run, which is also what ends the stop of the day before: so `buysStopped` has nothing to add.
-    const probe = reviewRisk({ ...common, side: 'buy', proposalId: 'probe', heldValueCents: 0n, qty: ONE, limitPrice: ONE, referencePrice: null, stopPrice: null, priceSteps: null, approvedBuyIdsToday: [] }, limits);
+    const probe = reviewRisk({ ...common, side: 'buy', proposalId: 'probe', heldQty: 0n, qty: ONE, limitPrice: ONE, referencePrice: null, stopPrice: null, priceSteps: null, approvedBuyIdsToday: [] }, limits);
     const buysStopped = !probe.checks.find(c => c.key === 'daily_loss')!.ok;
     if (buysStopped) {
       for (const [symbol, order] of orders) {
@@ -215,7 +215,7 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
       }
     }
     const proposed: string[] = [];
-    const propose = (m: ReplayMember, risk: Pick<RiskInput, 'side' | 'heldValueCents' | 'qty' | 'limitPrice' | 'referencePrice' | 'stopPrice' | 'priceSteps'>, pre: Pick<PrecheckInput, 'qty' | 'heldQty' | 'heldValueCents' | 'maxCostCents' | 'sellValueCents' | 'availableCashCents'>, order: Order): void => {
+    const propose = (m: ReplayMember, risk: Pick<RiskInput, 'side' | 'heldQty' | 'qty' | 'limitPrice' | 'referencePrice' | 'stopPrice' | 'priceSteps'>, pre: Pick<PrecheckInput, 'qty' | 'heldQty' | 'maxCostCents' | 'sellValueCents' | 'availableCashCents'>, order: Order): void => {
       const checked = precheck({
         stage: 'propose', side: risk.side, assetClass: m.assetClass, inUniverse: true, tradable: true, fractionable: true, priceFresh: day.evening.get(m.symbol)!.fresh,
         limitPrice: risk.limitPrice, lastTradePrice: null, priceSteps: m.priceSteps, qtyStep: m.qtyStep, minOrderValueCents, hasOpenOrder: orders.has(m.symbol),
@@ -234,9 +234,8 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
     // A held name whose trend has failed is sold, whole.
     for (const { symbol, qty, mark } of lines) {
       if (day.evening.get(symbol)?.signal !== '-' || orders.has(symbol)) continue;
-      const heldValueCents = valueCents([{ symbol, qty }], marks);
-      propose(bySymbol.get(symbol)!, { side: 'sell', heldValueCents, qty, limitPrice: null, referencePrice: null, stopPrice: null, priceSteps: null },
-        { qty, heldQty: qty, heldValueCents, maxCostCents: null, sellValueCents: (qty * mark) / (ONE * CENT), availableCashCents: null }, { side: 'sell', qty });
+      propose(bySymbol.get(symbol)!, { side: 'sell', heldQty: qty, qty, limitPrice: null, referencePrice: null, stopPrice: null, priceSteps: null },
+        { qty, heldQty: qty, maxCostCents: null, sellValueCents: (qty * mark) / (ONE * CENT), availableCashCents: null }, { side: 'sell', qty });
     }
 
     // Names in a rising trend, strongest first. Only one of the three checks exists here, so one plus is enough; every
@@ -265,9 +264,9 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
       });
       const reserved = [...orders.values()].reduce((sum, o) => (o.side === 'buy' ? sum + o.reservedCents : sum), 0n);
       const reservedCents = plan.maxCostCents + fee(plan.maxCostCents, m.assetClass);
-      propose(m, { side: 'buy', heldValueCents: 0n, qty: plan.qty, limitPrice: plan.limitPrice, referencePrice: reference, stopPrice: plan.stopPrice, priceSteps: m.priceSteps },
+      propose(m, { side: 'buy', heldQty: 0n, qty: plan.qty, limitPrice: plan.limitPrice, referencePrice: reference, stopPrice: plan.stopPrice, priceSteps: m.priceSteps },
         // The fee is set aside too, so that cash can never go below zero.
-        { qty: plan.qty, heldQty: 0n, heldValueCents: 0n, maxCostCents: plan.maxCostCents, sellValueCents: null, availableCashCents: cash - reserved - (reservedCents - plan.maxCostCents) },
+        { qty: plan.qty, heldQty: 0n, maxCostCents: plan.maxCostCents, sellValueCents: null, availableCashCents: cash - reserved - (reservedCents - plan.maxCostCents) },
         { side: 'buy', qty: plan.qty, limit: plan.limitPrice, reservedCents });
     }
 
