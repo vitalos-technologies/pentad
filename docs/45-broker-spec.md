@@ -50,7 +50,7 @@ accepted, queued and partially filled.
 
 ## 4. Reconciliation
 
-- **BRK-030** · P5 · After every action and every 15 minutes in market hours, positions, cash and open orders at the broker are compared with the journal; cash and quantities must match to the cent and the quantity step.
+- **BRK-030** · P5 · After every action and every 15 minutes in market hours, positions, cash and open orders at the broker are compared with the journal; cash and quantities must match to the cent and the quantity step; the same job looks for the daily loss limit (RSK-025), then also every hour outside market hours while a coin is held.
 - **BRK-031** · P5 · A difference that the journal cannot explain within two polls raises an alert, turns on the kill switch and opens a needs-you issue with both sides of the difference.
 - **BRK-032** · P5 · Something done in Alpaca's own app (a manual trade, a deposit) is recorded as an external event, shown in Order history marked "Outside Pentad", and does not trip the switch when the broker's activity log explains it.
 - **BRK-033** · P5 · Dividends, splits and fees from the activity log are journalled and included in equity.

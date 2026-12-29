@@ -57,9 +57,16 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 
 ## Kill switch on
 
-Agents: a card above the list, "Trading is stopped", with the cause ("You stopped it at 21:50", "Daily loss limit
-reached", "A position did not match Alpaca") and "Resume trading". Proposals: "Trading is stopped. Proposals resume
+Agents: a card above the list, "Trading is stopped", with the cause ("You stopped it at 21:50", "A position
+did not match Alpaca") and "Resume trading". Proposals: "Trading is stopped. Proposals resume
 when you turn it back on." Review order and Confirm are unavailable.
+
+## Buys stopped after a loss day (ADR-016)
+
+Agents: a card above the list, "Buys are stopped", with "The 2% daily loss limit was reached. You can still sell. Buying
+starts again when tomorrow's evening run has finished." There is no button: only that run ends it. Proposals: waiting buys
+show as expired; sells work as usual. The 2% is the limit in force. After midnight the card says "tonight's" for
+"tomorrow's".
 
 ## Wording that follows the data sources (APP-014)
 
