@@ -2,7 +2,8 @@
 import sectors from '../../../../config/sectors.json';
 import concepts from '../../../../config/sec-concepts.json';
 import { BadRow, clip, date, decimal, isObject, object, plain, properName, rowsOf, text, time } from './check.ts';
-import type { ProviderClient } from './client.ts';
+import type { Drop, ProviderClient } from './client.ts';
+import type { Params } from './endpoints.ts';
 import type { Batch, Fact, Facts, Filing } from './types.ts';
 
 /** The forms that become news and that can bring new facts. An amendment ("10-K/A") is not one of them. */
@@ -67,14 +68,15 @@ export class SecFacts implements Facts {
     return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: true };
   }
 
-  async facts(symbol: string, cik: string, period: string): Promise<Batch<Fact>> {
-    const all: Batch<Fact> = { rows: [], bad: 0, complete: true };
+  /** `failed`: the files that could not be read, each with what was asked. */
+  async facts(symbol: string, cik: string, period: string): Promise<Batch<Fact> & { failed: { tag: string; params: Params; drop: Drop }[] }> {
+    const all: Awaited<ReturnType<SecFacts['facts']>> = { rows: [], bad: 0, complete: true, failed: [] };
     for (const concept of concepts.facts) {
       for (const taxonomy of ['us-gaap', 'ifrs-full'] as const) {
         let found = false;
         for (const tag of concept[taxonomy]) {
-          const got = await this.#client.get('sec.concept', { cik, taxonomy, tag }, { mayBeMissing: true });
-          if (!got.ok) { if (got.drop.status !== 404) all.complete = false; continue; }
+          const params = { cik, taxonomy, tag }, got = await this.#client.get('sec.concept', params, { mayBeMissing: true });
+          if (!got.ok) { if (got.drop.status !== 404) { all.complete = false; all.failed.push({ tag, params, drop: got.drop }); } continue; }
           const { rows, bad } = readConcept(got.json, { symbol, key: concept.key, taxonomy, tag }, concept.unit, period, got.fetchedAt.slice(0, 10));
           all.bad += bad;
           // The first tag with a figure for this period wins. One the company stopped using has only old ones.

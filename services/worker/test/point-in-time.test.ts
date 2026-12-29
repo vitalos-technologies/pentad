@@ -96,6 +96,7 @@ const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'tradingTerms',
 const SCREENS = ['readNews', 'readCalendar', 'setReminder', 'tellReminders'];
 /** These want the newest on purpose. Nothing that feeds a fact sheet, a check, a proposal, a grade, the line or the replay may be here. */
 const NEWEST: Record<string, string> = {
+  sameAnswerFor: 'the evening run: whether a file failed in the same way on the last evenings; it gives a yes or a no and no figure',
   releasesHeard: 'the evening run: when each economic release was last asked about, so that it asks once a week',
   pictureOf: 'the address of one story\'s picture, by the id of that version of it',
   openMembers: 'the monthly build compares its result with the list in force; the Saturday cron asks whether there is one',

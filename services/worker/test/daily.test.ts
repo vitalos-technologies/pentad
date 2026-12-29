@@ -632,6 +632,26 @@ test("when SEC's calls of the day are used up in the middle of a company, none o
   expect([(await evening('2026-12-29', { over })).status, await facts()]).toEqual(['complete', ['AAA', 'BBB'].flatMap(s => ['gross_profit', 'operating_income', 'revenue'].map(k => `${s} ${k}`))]);
 });
 
+/** AAA has a new report. What the file for gross profit answers is up to the test; the others are there. */
+const oneBad = (bad: () => Response): Over => ({
+  'sec.submissions': url => Response.json({ filings: { recent: url.pathname.includes('0000000001') ? { form: ['10-Q'], accessionNumber: ['0000000001-26-000010'], acceptanceDateTime: ['2026-12-28T20:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['10-Q'] } : { form: [] } } }),
+  'sec.concept': url => (url.pathname.endsWith('/us-gaap/GrossProfit.json') ? bad() : url.pathname.endsWith('/us-gaap/Revenues.json') ? Response.json({ units: { USD: [{ start: '2026-07-01', end: '2026-09-30', val: 5, filed: '2026-12-28', form: '10-Q', fp: 'Q3', accn: 'x' }] } }) : new Response('', { status: 404 })),
+});
+const held = async (): Promise<unknown[]> => (await DB.prepare('SELECT DISTINCT fact_key AS key FROM company_facts ORDER BY key').all()).results.map(r => r.key);
+test.each<[string, () => Response]>([['is no JSON', () => new Response('<html>')], ['breaks SEC', () => new Response('', { status: 500 })], ['is refused', () => new Response('', { status: 400 })]])('one file that %s costs the company all its figures for two evenings, and from the third on only its own', async (_, bad) => {
+  const over = oneBad(bad), kept: unknown[] = [];
+  for (const day of ['2026-12-28', '2026-12-29', '2026-12-30']) { const got = await evening(day, { over }); kept.push([await held(), got.jobs['facts of AAA']!.note, got.status]); }
+  const none = [[], 'the facts of AAA did not all come, so none is kept', 'degraded'];
+  expect(kept).toEqual([none, none, [['revenue'], 'AAA without GrossProfit, which failed on 3 evenings running', 'degraded']]);
+  expect((await evening('2026-12-31', { over })).names).not.toContain('facts of AAA'); // held now, and the evening is whole again
+});
+test('a file that fails each evening in another way, or was read well on one of them, is not given up', async () => {
+  for (const [day, status] of [['2026-12-28', 500], ['2026-12-29', 503], ['2026-12-30', 500]] as const) await evening(day, { over: oneBad(() => new Response('', { status })) });
+  expect(await held()).toEqual([]);
+  expect((await evening('2026-12-31', { over: oneBad(() => new Response('', { status: 404 })) })).status).toBe('complete');
+  expect(await held()).toEqual(['revenue']);
+});
+
 // ---- when a provider is down (DAT-005) ----
 const PROVIDERS: Record<string, RegExp> = { alpaca: /^alpaca\./, finnhub: /^finnhub\./, sec: /^sec\./, coingecko: /^coingecko\./ };
 test.each(Object.keys(PROVIDERS))('%s is down: the run goes on, says what is missing, and is degraded', async provider => {

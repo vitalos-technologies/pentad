@@ -64,7 +64,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 ## 5. Company facts (SEC EDGAR)
 
 - **DAT-030** · P1 · Tickers map to SEC company ids through SEC's ticker file, refreshed monthly; every request carries the `User-Agent` header with `SEC_CONTACT_EMAIL` and stays under 8 requests a second.
-- **DAT-031** · P1 · New filings are detected daily from each member's submissions file; a new annual or quarterly report triggers a fetch of that company's facts by concept (`companyconcept`), never the whole-company facts file.
+- **DAT-031** · P1 · New filings are detected daily from each member's submissions file; a new annual or quarterly report triggers a fetch of that company's facts by concept (`companyconcept`), never the whole-company facts file. The new figures of a company are kept all or none, and asked for again the next evening; a single file that has failed in the same way on three evenings running is left out, and the evening's note names it.
 - **DAT-032** · P1 · A concept map (`config/sec-concepts.json`) lists, for each fact on the sheet, the US GAAP tags to try in order and the IFRS tags for foreign filers; a fact with no matching tag is left off the sheet, never estimated.
 - **DAT-033** · P1 · Derived figures (year-over-year change, margins) are computed by code from two stored facts with matching periods and units, and the sheet names both.
 - **DAT-034** · P1 · Foreign filers report yearly (and sometimes half-yearly); the sheet states the period and filing date of every fact so an old figure is visibly old.
