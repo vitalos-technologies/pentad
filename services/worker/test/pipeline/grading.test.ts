@@ -24,7 +24,7 @@ const check = (symbol: string, name: string, signal: string, date = '2026-12-07'
 const member = (symbol: string, assetClass = 'us_equity'): Promise<unknown> =>
   env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES (?1, 'v1', ?1, ?1, ?2, ?3, 1, '0.001', '2026-01-01')").bind(symbol, assetClass, assetClass === 'crypto' ? 'crypto' : 'us').run();
 const bar = (symbol: string, date: string, open: string, close: string, fetchedAt = `${date}T21:16:00.000Z`): Promise<unknown> =>
-  env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, ?2, ?3, ?3, ?4, ?4, '1', 'sip', ?5)").bind(symbol, date, open, close, fetchedAt).run();
+  env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, ?2, ?3, ?3, ?4, ?4, '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), ?5)").bind(symbol, date, open, close, fetchedAt).run();
 /** The first open is 100, and these are the closes from the 8th on. */
 const closes = (symbol: string, ...given: (number | null)[]): Promise<unknown> => Promise.all(given.flatMap((c, k) => (c === null ? [] : [bar(symbol, NEXT[k]!, '100', String(c))])));
 const filled = async (callId: string, symbol: string, side: string, status: string, price: string | null): Promise<void> => {

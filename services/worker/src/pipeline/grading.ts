@@ -11,7 +11,7 @@ import { tradingRules } from '@pentad/core/rules';
 import type { Signal } from '@pentad/core/technicals';
 import type { Env } from '../env.ts';
 import { barsAsOf, type StoredBar } from '../storage/bars.ts';
-import { membersOn } from '../storage/members.ts';
+import { membersOfVersion } from '../storage/members.ts';
 import { isWholeDay } from './bars.ts';
 import { sessionOf, type Run, type StepResult } from './run.ts';
 
@@ -34,7 +34,7 @@ interface Due {
 export async function gradeStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepResult> {
   const db = env.DB;
   const due = await dueOn(db, run);
-  const classOf = new Map((await membersOn(db, run.universeVersion, [...new Set(due.map(d => d.symbol))])).map(m => [m.symbol, m.assetClass]));
+  const classOf = new Map((await membersOfVersion(db, run.universeVersion, [...new Set(due.map(d => d.symbol))])).map(m => [m.symbol, m.assetClass]));
   const grades: Record<string, string | number>[] = [];
   const missing = new Set(due.filter(d => !classOf.has(d.symbol)).map(d => d.symbol));
 
@@ -43,7 +43,7 @@ export async function gradeStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepRes
     const mine = due.filter(d => classOf.get(d.symbol) === assetClass && (d.kind === 'call' || assetClass === 'crypto' || d.usOpen));
     if (mine.length === 0) continue;
     const from = mine.reduce((a, d) => (d.madeOn < a ? d.madeOn : a), run.londonDate);
-    const bars = (await barsAsOf(db, [...new Set(mine.map(d => d.symbol))], from, sessionOf(run, assetClass), run.asOf)).filter(b => isWholeDay(b, assetClass));
+    const bars = (await barsAsOf(db, [...new Set(mine.map(d => d.symbol))], from, sessionOf(run, assetClass), run.asOf)).filter(b => isWholeDay(b));
     // The sessions there have been are the days that any name has a bar for, so that a hole in one name's prices shows.
     const sessions = [...new Set(bars.map(b => b.sessionDate))].sort();
     const barOf = new Map(bars.map(b => [`${b.symbol} ${b.sessionDate}`, b]));

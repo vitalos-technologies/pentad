@@ -48,6 +48,16 @@ when the action for a name changes (or the name appears for the first time); rep
 Before the first session after the call has closed, the grade is "Open". Until the horizon, the Scorecard's recent
 calls show the grade so far ("Right · fell 5.4%"). The hit rate counts final grades only.
 
+How grades are stored:
+
+- A call gets a grade row each day until its horizon. A check gets one row, at the horizon: no screen shows how a check
+  stands before that.
+- When a name has no price for a session, its grade waits for that price. A later day never stands in for it. After 30
+  days without the price there is no grade, and the step names the name every evening until then.
+- An order that ended part filled counts as executed, at its average fill price. When a split or a dividend changes past
+  prices, the fill price moves by as much as the open of its day.
+- On a day the US market is closed a share's checks are those of the session before, and are not graded again.
+
 - **SCR-010** · P4 · Grading is a pure function in `packages/core/grading` with tests that reproduce the mockup's three rows (Open; Sell graded Right on a 5.4% fall; Hold graded Wrong on a 2.0% rise).
 - **SCR-011** · P4 · Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every name, and "Check accuracy" is the share of final grades that were right.
 - **SCR-012** · P4 · Grades are journal rows; a final grade is never changed.
