@@ -16,7 +16,7 @@ import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
 import { backupNews, calendar, coinDays, coinPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
-import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed } from './end.ts';
+import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
 import { rulesHash, settingsOf } from './settings.ts';
 
@@ -243,11 +243,14 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
 
     // From here on nothing is fetched. Every later step reads what was there at this moment and nothing after it.
     const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
-    for (const { name, decides = false, work } of thinking) await stage(name, async (_, attempt) => {
-      if (decides && nextRunIsDue(londonDate, trading.run.RUN_TIME_LONDON, now())) return { value: false, items: 0, dropped: 0, note: "not done: the next evening's run is due", costMicroUsd: 0 };
-      const { items, dropped, costMicroUsd, note, lasting: cause, whole = true } = await work(run, heldNames, attempt);
-      return { value: whole, items, dropped, note, costMicroUsd, lasting: cause };
-    }, o => o.value);
+    for (const { name, decides = false, work } of thinking) {
+      await stage(name, async (_, attempt) => {
+        if (decides && nextRunIsDue(londonDate, trading.run.RUN_TIME_LONDON, now())) return { value: false, items: 0, dropped: 0, note: "not done: the next evening's run is due", costMicroUsd: 0 };
+        const { items, dropped, costMicroUsd, note, lasting: cause, whole = true } = await work(run, heldNames, attempt);
+        return { value: whole, items, dropped, note, costMicroUsd, lasting: cause };
+      }, o => o.value);
+      if (name === 'publish') await steps.do('tell of proposals', () => tellProposals(db, accountId, runId, at()));
+    }
 
     const status = incomplete ? 'degraded' : 'complete';
     await steps.do('finish', async () => {

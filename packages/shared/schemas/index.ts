@@ -100,6 +100,8 @@ export const Health = z.strictObject({
   /** The last look itself, and the last one at the whole journal: counts only. */
   watched_at: time.nullable(),
   journal: z.strictObject({ at: time, manifests: z.int(), rows: z.int(), faults: z.int() }).nullable(),
+  /** What the Owner should know and no deploy waits for: a safety notice that has reached no phone (ALR-009). */
+  warnings: z.array(z.string()),
   problems: z.array(z.string()),
 });
 export type Health = z.infer<typeof Health>;

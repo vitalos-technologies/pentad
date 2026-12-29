@@ -38,11 +38,12 @@ test.each([0, 1, MAX_PARSED_BYTES - 1, MAX_PARSED_BYTES])('%i bytes: stored whol
   await stored(`small-${size}`, size);
 });
 
+// 30 seconds: packing and unpacking 16 MB is all work for the processor, and a machine that runs four suites at once took over 5.
 test.each([MAX_PARSED_BYTES + 1, 2 * MAX_PARSED_BYTES, 2 * MAX_PARSED_BYTES + 1])('%i bytes: stored whole, never handed back', async size => {
   expect(await storePayload(env.RAW, `large-${size}`, stream(size))).toEqual({ parsed: false, bytes: size });
   await stored(`large-${size}`, size);
   if (size >= 2 * MAX_PARSED_BYTES) expect((await env.RAW.head(`large-${size}`))!.size).toBeGreaterThan(MAX_PARSED_BYTES); // really in more than one part
-});
+}, 30_000);
 
 test('a stream that breaks half way leaves nothing behind', async () => {
   let sent = 0;
