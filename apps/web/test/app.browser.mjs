@@ -1,4 +1,4 @@
-/* global Event, getComputedStyle, getSelection, requestAnimationFrame */
+/* global Event, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import nodeTest, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ import { SCREENS } from './screens.ts';
 const [half, halves] = (process.env.HALF || '1/1').split('/').map(Number);
 if (!(half >= 1 && half <= halves)) throw new Error('HALF is not one part of so many, as in 1/2');
 let count = 0;
-const test = (name, run) => { if (count++ % halves === half - 1) nodeTest(name, run); };
+const test = (...told) => { if (count++ % halves === half - 1) nodeTest(...told); };
 
 const { chromium } = createRequire(new URL('../../../package.json', import.meta.url))('playwright');
 // The whole browser, as in CI: the small headless one that Playwright takes by itself refuses every notification.
@@ -74,7 +74,7 @@ test('opens with no connection and says so', async () => {
   await context.close();
 });
 
-test('the first passkey, its recovery code, a second device, and Resume with the passkey, all against the real Worker and database', async () => {
+test('the first passkey, its recovery code, a second device, Resume and accepting Alpaca’s figures with the passkey, all against the real Worker and database', async () => {
   const real = await serveApp({ source: 'recorded', build: false }), base = real.base.replace('127.0.0.1', 'localhost'); // a passkey belongs to a name, never to a number
   const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true });
   try {
@@ -125,7 +125,121 @@ test('the first passkey, its recovery code, a second device, and Resume with the
     await button('Resume trading').waitFor({ state: 'detached' });
     const { results } = await real.db.prepare("SELECT c.purpose, k.name FROM passkey_uses u JOIN passkey_challenges c ON c.id = u.challenge_id JOIN passkeys k ON k.id = u.passkey_id ORDER BY u.rowid DESC LIMIT 1").all();
     assert.deepEqual([results, await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], [[{ purpose: 'resume', name: 'Computer in the study with a long name' }], 'off', []]);
+
+    // A difference with Alpaca stops trading: two rounds found that a cent and a share are off. It is accepted with the passkey, and Resume is a touch of its own.
+    const plant = (table, row) => real.db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).bind(...Object.values(row)).run();
+    const figures = [{ kind: 'cash', alpaca_cents: 9_999_999, pentad_cents: 10_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '0' }], differences = ['cash: off', 'NOVA: off'];
+    const compared = (id, at) => plant('job_runs', { id, step: 'reconcile', agent: 'acc', started_at: at, finished_at: at, ok: 0, created_at: at, note: JSON.stringify({ open: false, next_open: at, next_close: at, held_since: null, coins: false, differences, rounds: 2, account: { at, figures, whole: true, events: 0 } }) });
+    await compared('old', new Date(Date.now() - 180_000).toISOString());
+    await plant('switch_events', { id: 'stop-apart', account_id: 'acc', state: 'on', cause: 'reconciliation', created_at: new Date().toISOString() });
+    await page.reload();
+    await says('NOVA: Alpaca has 1 share more.');
+    await says(/^These figures are not fresh/);
+    await compared('new', new Date().toISOString());
+    await button('Look again').click();
+    await says('Cash: Alpaca has $0.01 less.');
+    await button("Accept Alpaca's figures").click();
+    await says('Accepted. You can resume trading now.');
+    assert.deepEqual([(await real.db.prepare("SELECT symbol, amount_cents FROM external_events WHERE kind = 'accepted' ORDER BY rowid").all()).results, await real.db.prepare('SELECT state FROM v_switch_state').first('state')], [[{ symbol: null, amount_cents: -1 }, { symbol: 'NOVA', amount_cents: null }], 'on']);
+    await button('Resume trading').click();
+    await button('Resume').click();
+    await button('Resume trading').waitFor({ state: 'detached' });
+    assert.deepEqual([await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], ['off', []]);
   } finally { await context.close(); await real.close(); }
+});
+
+/** A phone in the hand: what a computer's window does not show. */
+const inHand = async ({ width = 390, height = 844, top = 0, bottom = 0 } = {}) => {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true }), page = await context.newPage();
+  await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
+  return { context, page, see: text => page.getByText(text).first().waitFor(), path: () => page.evaluate(() => location.pathname) };
+};
+
+test("the phone's back never leads into the screen that its own way back has just left", async () => {
+  const { context, page, see, path } = await inHand();
+  await page.goto(app.base);
+  await see('$102,420');
+  await page.getByRole('link', { name: 'Proposals', exact: true }).click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).click();
+  await page.getByRole('button', { name: 'Confirm paper order' }).waitFor();
+  await page.locator('a.back').click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  assert.equal(await path(), '/proposals');
+  await page.goBack();
+  await see('$102,420');
+  assert.equal(await path(), '/');
+  // Opened from a notification, there is no list to go back to: the list takes the screen's place.
+  await page.goto(`${app.base}/proposals/prop_demo_nova/review`);
+  await page.locator('a.back').click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  await page.goBack();
+  await see('$102,420');
+  assert.equal(await path(), '/');
+  await context.close();
+});
+
+test("the full-screen chart: the phone's back closes it and stays on the chart, and so does Close", async () => {
+  const { context, page, see, path } = await inHand(), full = page.locator('.chartcard.full'), open = page.getByRole('button', { name: 'Full screen' });
+  await page.goto(`${app.base}/asset/NOVA`);
+  await see('Research');
+  await page.locator('a[href="/asset/NOVA/chart"]').first().click();
+  for (const close of [() => page.goBack(), () => page.getByRole('button', { name: 'Close' }).click()]) {
+    await open.click();
+    await full.waitFor();
+    await close();
+    await full.waitFor({ state: 'detached' });
+    assert.equal(await path(), '/asset/NOVA/chart');
+  }
+  await page.goBack();
+  await see('Research');
+  assert.equal(await path(), '/asset/NOVA');
+  await context.close();
+});
+
+for (const [name, room] of [['an iPhone', { top: 47, bottom: 34 }], ['a larger iPhone', { width: 393, height: 852, top: 59, bottom: 34 }], ['a small Android', { width: 360, height: 640 }], ['one lying on its side', { width: 844, height: 390, bottom: 21 }]]) test(`the full-screen chart keeps its ranges clear of the edge on ${name}`, async () => {
+  const { context, page } = await inHand(room);
+  await page.goto(`${app.base}/asset/NOVA/chart`);
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  const ranges = page.locator('.chartcard.full .ranges');
+  await ranges.evaluate(e => { const f = e.closest('.full'); f.scrollTop = f.scrollHeight; }); // too low for all of it, it scrolls
+  const { bottom, height } = await ranges.evaluate(e => ({ bottom: e.getBoundingClientRect().bottom, height: innerHeight }));
+  assert.ok(bottom <= height - (room.bottom ?? 0), `the ranges end at ${bottom} of ${height}, with ${room.bottom ?? 0} for the home bar`);
+  await context.close();
+});
+
+test('a long name of a company is there to its last letter where he confirms money and on the screens of the name', async () => {
+  const { context, page, see } = await inHand(), long = 'Taiwan Semiconductor Manufacturing Company Limited';
+  await page.route('**/api/**', async r => { const answer = await r.fetch(); await r.fulfill({ response: answer, body: (await answer.text()).replaceAll('Novaline Systems', long).replaceAll('Meridian Cloud', long) }); });
+  for (const path of ['/proposals/prop_demo_nova/review', '/asset/NOVA', '/portfolio/MERI', '/asset/NOVA/alert']) {
+    await page.goto(app.base + path);
+    await see(long);
+    assert.deepEqual([path, await page.getByText(long).first().evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= innerWidth)], [path, true]);
+  }
+  await context.close();
+});
+
+test("the keyboard's own key: it closes over a search, and under a passkey's name it goes on", async () => {
+  const { context, page } = await inHand(), onField = () => page.evaluate(() => document.activeElement.tagName === 'INPUT');
+  for (const path of ['/discover', '/orders']) {
+    await page.goto(app.base + path);
+    await page.getByRole('searchbox').fill('n');
+    assert.equal(await onField(), true);
+    await page.getByRole('searchbox').press('Enter');
+    assert.deepEqual([path, await onField(), await page.getByRole('searchbox').inputValue()], [path, false, 'n']);
+  }
+  const asked = [];
+  await page.route('**/api/passkeys', r => r.fulfill({ json: { as_of: new Date().toISOString(), mode: 'paper', sample: false, passkeys: [], ever: false, notices: [], code: false, reset: null, standing: 'ok' } }));
+  await page.route('**/api/passkeys/challenge', r => { asked.push(r.request().method()); return r.fulfill({ status: 409, json: { error: { code: 'x', message: 'Asked.' } } }); });
+  await page.goto(`${app.base}/agents`);
+  await page.getByRole('button', { name: 'Set up', exact: true }).click();
+  const name = page.getByLabel('Name of this device');
+  await name.fill('');
+  await name.press('Enter'); // the button is off
+  await name.fill('Phone');
+  await name.press('Enter');
+  await page.getByText('Asked.').waitFor();
+  assert.deepEqual(asked, ['POST']);
+  await context.close();
 });
 
 test('a push shows its title and text and nothing else, a repeat takes its place, and a tap opens the screen it is about', async () => {

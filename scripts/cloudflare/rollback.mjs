@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deployExpected } from '../lanes.mjs';
 import { Stop, client, namesFor, root, run } from './lib.mjs';
+import { github, isOnMain, wasOurs, writeDown } from './live.mjs';
 
 const SECRET_CHANGED = 'code 10220';
 const BACK = 'Back to the version before';
@@ -18,8 +19,9 @@ const BACK = 'Back to the version before';
 /** Plain settings are part of a version and go back with it. These decide what is real, so they must be the same in both. */
 const SETTINGS = ['TRADING_MODE', 'BROKER', 'DATA_SOURCE'];
 
-/** Puts the newest other build back and returns its commit. Anything it is not sure of stops it before a change. */
-export async function rollback(cf, target) {
+/** Puts the newest other build back and returns its commit. `trusted` says whether a version was ours: its commit alone proves nothing,
+ *  because anybody can copy that setting. One that was not is passed over. Anything it is not sure of stops it before a change. */
+export async function rollback(cf, target, trusted) {
   const { worker } = namesFor(target), at = `workers/scripts/${worker}`;
   const { deployments } = await cf.request('GET', `${at}/deployments`); // the newest first
   if (!deployments.length) throw new Stop(`${worker} was never deployed`);
@@ -48,7 +50,7 @@ export async function rollback(cf, target) {
     const one = await ran(d);
     still &&= one.build === now.build;
     if (still && isBack(d)) throw new Stop(`${worker} already went back once. Going further is a choice for a person: Workers & Pages, ${worker}, Deployments`);
-    if (one.build && one.build !== now.build && !gone.has(one.build)) { found = one; break; }
+    if (one.build && one.build !== now.build && !gone.has(one.build) && await trusted(target, { id: one.id, build: one.build, at: d.created_on })) { found = one; break; }
   }
   if (!found) throw new Stop(`${worker} has no version before this one that it could go back to`);
 
@@ -60,12 +62,13 @@ export async function rollback(cf, target) {
     if (!e.message.includes(SECRET_CHANGED)) throw e;
     throw new Stop(`not put back: a secret of ${worker} has changed since that version, and going back would bring the old one back. Take the change out with a pull request instead`);
   }
-  return { build: found.build, instead: now.build };
+  return { build: found.build, instead: now.build, id: found.id };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const target = process.argv[2];
-  const { build, instead } = await rollback(client(), target);
+  const { build, instead, id } = await rollback(client(), target, wasOurs({ gh: github(), repository: process.env.GITHUB_REPOSITORY, onMain: isOnMain(github(process.env, fetch, 'compare')) }));
+  writeDown(target, id); // the hourly look has to know it again (live.mjs)
   console.log(`${target} is back on ${build.slice(0, 7)} instead of ${instead.slice(0, 7)}`);
   if (deployExpected(fs.readFileSync(path.join(root, '.github/deploy-expected'), 'utf8')).includes(target)) console.log('::warning title=Merge nothing yet::.github/deploy-expected allows it, so the next merge puts the fault straight back. Set it to off first.');
   for (const gate of ['gate_access', 'gate_health']) execFileSync(process.execPath, [`scripts/${gate}.mjs`, target], { cwd: root, stdio: 'inherit', env: { ...process.env, BUILD_SHA: build } });

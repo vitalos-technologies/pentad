@@ -47,8 +47,9 @@ export const lastMode = (): Mode | null => {
 export async function read<T extends { mode: Mode }>(path: string): Promise<Loaded<T>> {
   let res: Response;
   try {
+    // Whether somebody can see the page: a tab left open behind others must not end the repeats of a safety notice (ALR-009).
     // An expired sign-in is answered with a redirect to Cloudflare Access, which a page cannot follow in the background.
-    res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json' } });
+    res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json', 'pentad-visible': document.visibilityState === 'visible' ? '1' : '0' } });
   } catch {
     const last = saved<T>(path);
     if (last) return { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()) };
