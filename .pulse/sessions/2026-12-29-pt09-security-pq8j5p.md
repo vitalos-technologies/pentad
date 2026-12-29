@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2026-12-29T07:22Z
+updated: 2026-12-29T07:27Z
 prs:
 ---
 
@@ -39,3 +39,4 @@ pt09 Security
 - 2026-12-29 07:13Z: Read #26 to #34; ADR-018 corrected
 - 2026-12-29 07:17Z: Read #26, #30 and #35; ADR-018 names the waiting sale
 - 2026-12-29 07:22Z: Read #30 again; reported
+- 2026-12-29 07:27Z: Read #31, #37 and #38; ADR-018: a waiting sale has an end

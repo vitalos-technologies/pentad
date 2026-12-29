@@ -32,6 +32,8 @@ that Pentad places itself need none. Paper and live are the same. No setting tur
 6. An order leaves later than its confirm in one case only: a sale of a share confirmed while the US market is closed waits
    in Pentad and leaves when it opens. It is the same order on the same terms, so the proof given at confirm covers it and no
    new touch is needed. The gate and the pre-checks run again just before it leaves, and Stop or a cancel ends the wait.
+   The wait covers one session, the first after the confirm. If it could not leave by that session's close, it ends as not
+   sent and the Owner is told; selling later takes a new touch.
 7. If the Worker dies between using up the proof and sending, the order is in the journal as `created`. That one is never
    sent by itself. The next look asks the broker: either the order is there, or the Owner may send it again, with a new
    proof. The journal must tell the two apart: a waiting sale has a state of its own.
@@ -117,7 +119,8 @@ it as one: the passkey is the proof. SEC-010 now says this.
 - a second passkey without a proof; a first one when there has ever been one; a reset at 23:59, at 24:00 and after 48 hours;
 - Stop, skip, cancel, removing and cancelling a reset, all with no passkey at all; cancelling a protective stop is refused;
 - the Worker dies after the proof is used up: nothing is sent by itself, and sending again needs a new proof;
-- a sale confirmed at night leaves once at the opening, without a new proof; not when a check fails by then, after Stop, or after a cancel;
+- a sale confirmed at night leaves once at the opening, without a new proof; not when a check fails by then, after Stop, or
+  after a cancel; and never after the close of that first session;
 - in a browser with a virtual passkey: approve, confirm and add; and once by hand on the Owner's own phone.
 
 **Consequences.** Someone who only reads the Owner's email can look, but cannot trade. Each order costs the Owner one touch.
