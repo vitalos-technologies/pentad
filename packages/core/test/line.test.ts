@@ -107,7 +107,8 @@ test('nothing before the start counts, and a split listed late corrects the days
 
 test('bad input is refused', () => {
   assert.throws(() => line([close(1, '10', '100'), close(0, '10', '100')]), /not in order/);
-  assert.throws(() => line([close(0, '10', '100'), close(1, '10', '50')], { splits: [split(1, '0')] }), /above zero/);
+  assert.throws(() => line([close(1, '10', '100'), close(1, '10', '100')]), /not in order/);
+  for (const [to, from] of [['0', '1'], ['1', '0']] as const) assert.throws(() => line([close(0, '10', '100'), close(1, '10', '50')], { splits: [split(1, to, from)] }), /above zero/);
 });
 
 test('a split followed late and a trade on that same day: a flat account stays flat, both ways round', () => {
@@ -179,6 +180,8 @@ test('money paid in or out is no gain and no loss: each day counts without it, a
   assert.deepEqual(out.rows, [[DAYS[1], 'paid_in', 0n, -1_000_000n], [DAYS[3], 'paid_out', 0n, 500_000n]]);
   assert.deepEqual(out.raw, [200_000n, 1_200_000n, 1_210_000n, 700_000n]);
   assert.deepEqual(line(closes, { payments: [paidIn(0, 5n)] }).rows, []); // before the start
+  // At the very moment of a close it is in that close, and not in the next one as well.
+  assert.deepEqual(line(closes, { payments: [paidIn(1, 1_000_000n, { at: closes[1]!.at })] }).rows, [[DAYS[1], 'paid_in', 0n, -1_000_000n]]);
 });
 
 test('all of it paid out and some paid in again; shares that come in; and what may be no payment is never a gain', () => {
@@ -211,6 +214,18 @@ test('an account that shows an odd number after a listed split is marked, and th
     const out = line([close(0, '10', '100'), close(1, shows, '50')], { splits: [split(1)] });
     assert.deepEqual([out.values[1], out.rows.filter(r => r[1] === 'not_explained').length], [worth, 1], shows);
   }
+});
+
+test('shares that come in under a name without any price are marked, and count for nothing', () => {
+  const bare = (k: number, qty: string): LineClose => ({ ...close(k, qty, '1', 100_000n), valueCents: 100_000n, positions: qty === '0' ? [] : [{ symbol: 'A', qty: d(qty), price: null }] });
+  const out = line([bare(0, '0'), bare(1, '5')], { payments: [paidIn(1, null, { shares: { symbol: 'A', qty: d('5') }, clear: false })] });
+  assert.deepEqual([out.values, out.rows], [[100_000n, 100_000n], [[DAYS[1], 'not_explained', 0n, 0n]]]);
+});
+
+test('a sale written down when the account shows nothing any more: the day is marked and the line goes on', () => {
+  const out = line([close(0, '10', '100'), close(1, '10', '50'), close(2, '0', '0'), close(3, '0', '0')], { splits: [split(1)], fills: [fill(3, 'sell', '1', '50')] });
+  assert.equal(out.values.length, 4);
+  assert.ok(out.rows.some(r => r[0] === DAYS[3] && r[1] === 'not_explained'));
 });
 
 test('two explanations as near as each other mark the day, and a small change that no split explains is not taken for a rest', () => {
