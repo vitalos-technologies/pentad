@@ -12,7 +12,7 @@ import { tryLock } from './lock.ts';
 import { runIdOf, tellMissed } from '../run/end.ts';
 import { london } from '../run/schedule.ts';
 import { UNNAMED, UNSEALED, onD1, onR2, verifyJournal } from '../storage/manifest.ts';
-import { recordJob } from '../run/record.ts';
+import { lastExportCheck, recordJob } from '../run/record.ts';
 import { theAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { silentProviders } from '../storage/raw.ts';
@@ -28,6 +28,10 @@ const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const STARTED_BY = 10, ENDED_BY = 60, SILENT_MS = 5 * MINUTE, WATCH_LATE_MS = 15 * MINUTE;
 /** The look at the whole journal comes once a day, so a second one that is missed shows. */
 const JOURNAL_LATE_MS = 26 * HOUR;
+/** One export a day, so this long without one is more than a night that was missed by an hour. */
+const EXPORT_LATE_MS = 36 * HOUR;
+/** The newest export is looked at once a week, so this long without a look is two Sundays that were missed. */
+const EXPORT_CHECK_LATE_MS = 15 * 24 * HOUR;
 /** So many nights without a clear answer are told as well. */
 const UNCLEAR_NIGHTS = 3;
 /** So long without its seal, an evening was not just interrupted. */
@@ -123,7 +127,15 @@ async function journal({ db, accountId, now }: Look): Promise<Stand> {
   return { state: open || last?.state === 'bad' ? 'bad' : late ? 'unknown' : last ? 'ok' : 'off' };
 }
 
-const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orders, round, stops, reconciliation, providers, spend, journal };
+/** The last export that can be restored, and the weekly look at one; before the first of either, since there is an account. Told by an issue (scripts/needs_you.mjs), not by a push. */
+async function backups({ db, now }: Look): Promise<Stand> {
+  const last = await db.prepare("SELECT COALESCE((SELECT MAX(finished_at) FROM job_runs WHERE step = 'export' AND ok = 1), (SELECT MIN(created_at) FROM accounts)) AS at").first<string>('at');
+  const check = await lastExportCheck(db), looked = check?.at ?? await db.prepare('SELECT MIN(created_at) AS at FROM accounts').first<string>('at');
+  const since = (at: string | null): number => utcMillis(now) - Date.parse(at ?? '');
+  return { state: since(last) <= EXPORT_LATE_MS && check?.ok !== false && since(looked) <= EXPORT_CHECK_LATE_MS ? 'ok' : 'bad' };
+}
+
+const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orders, round, stops, reconciliation, providers, spend, journal, backups };
 
 const keep = (db: D1Database, name: string, { state, about = null }: Stand, now: string): D1PreparedStatement =>
   db.prepare(`INSERT INTO signals (name, state, since, about, checked_at) VALUES (?1, ?2, ?3, ?4, ?3)

@@ -1,6 +1,7 @@
 // Screens 09 and 10: one name, from stored rows. The price is the last close that is final, with the day it is of.
 import type { Context } from 'hono';
 import { agreement } from '@pentad/core/agreement';
+import { ROSE_TOO_FAST } from '@pentad/core/candidates';
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
 import type { Action } from '@pentad/core/grading';
@@ -14,8 +15,9 @@ import { fail, noDataYet } from '../respond.ts';
 import { barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { coinCredit } from '../storage/company.ts';
 import { anyName, nameRow, type NameRow } from '../storage/names.ts';
-import { WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
+import { LATEST, WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
 import { signalsOf, verdictReads, verdictsOf } from './verdicts.ts';
+import { newestOf, quoteOf, type Close } from './quotes.ts';
 
 type C<P extends string> = Context<{ Bindings: Env }, P>;
 const DAY = 86_400_000;
@@ -31,19 +33,21 @@ export const within = (days: readonly StoredBar[], range: ChartRange): number =>
   return days.findIndex(b => b.sessionDate >= from);
 };
 
-interface History { days: StoredBar[]; closes: bigint[]; average: (string | null)[]; price: string | null; change_bps: number | null; priced_on: string | null }
+interface History { days: StoredBar[]; closes: bigint[]; average: (string | null)[]; close: Close | undefined }
 /** Every stored day that is final, oldest first. */
 export const finalDays = async (db: D1Database, symbol: string, now: string): Promise<StoredBar[]> => (await barsAsOf(db, [symbol], '2000-01-01', now.slice(0, 10), now)).filter(b => b.fetchedAt >= finalAt(b));
 /** The same with the 200-day average at each. */
 async function historyOf(db: D1Database, symbol: string, now: string): Promise<History> {
   const days = await finalDays(db, symbol, now);
-  const closes = days.map(b => parseDecimal(b.close)), move = changeBps(closes.at(-1), closes.at(-2));
+  const closes = days.map(b => parseDecimal(b.close)), move = changeBps(closes.at(-1), closes.at(-2)), last = days.at(-1);
   return {
     days, closes, average: averageSeries(closes, DEFAULT_TECHNICALS_RULES.window).map(v => (v === null ? null : formatDecimal(v))),
-    price: days.at(-1)?.close ?? null, change_bps: move === null ? null : Number(move), priced_on: days.at(-1)?.sessionDate ?? null,
+    close: last && { price: last.close, changeBps: move === null ? null : Number(move), day: last.sessionDate },
   };
 }
-const quoteOf = ({ price, change_bps, priced_on }: History): Pick<Asset, 'price' | 'change_bps' | 'priced_on'> => ({ price, change_bps, priced_on });
+
+/** Alpaca is asked only for a name Pentad covers: `reads` finds it first. */
+const newestIfCovered = async (c: C<string>, reads: Promise<D1Result[]>, symbol: string): ReturnType<typeof newestOf> => newestOf(c.env, (await reads)[0]?.results.length ? [symbol] : []);
 
 interface Waiting { side: 'buy' | 'sell'; weight: number | null; status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string }
 
@@ -56,20 +60,23 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
     db.prepare('SELECT 1 AS found FROM watchlist_items WHERE account_id = ? AND symbol = ?').bind(account, symbol),
     db.prepare('SELECT action, run_id AS run FROM calls WHERE account_id = ? AND symbol = ? ORDER BY created_at DESC, rowid DESC LIMIT 1').bind(account, symbol),
     db.prepare(`SELECT p.side, p.weight_bps AS weight, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ? AND p.symbol = ? AND p.mode = ? AND p.created_at >= ? AND s.status IN ${WAITS} ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1`).bind(account, symbol, mode, stillOpen(now)),
+    db.prepare(`SELECT ineligible_reason AS reason FROM candidates WHERE symbol = ?2 AND ineligible_reason = ?3 AND run_id = ${LATEST}`).bind(account, symbol, ROSE_TOO_FAST),
     ...verdictReads(db, account, symbol),
   ];
-  const [[row, any, pin, call, waiting, made, asked], history, credit] = await Promise.all([db.batch([nameRow(db, symbol), anyName(db), ...mine]), historyOf(db, symbol, now), coinCredit(c.env, [symbol], now)]);
+  const reads = db.batch([nameRow(db, symbol), anyName(db), ...mine]);
+  const [[row, any, pin, call, waiting, chased, made, asked], history, newest, credit] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol), coinCredit(c.env, [symbol], now)]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const last = call?.results[0] as { action: Action; run: string } | undefined, p = waiting?.results[0] as Waiting | undefined;
   const { run, research } = verdictsOf(made?.results ?? [], asked?.results ?? [], now), from = within(history.days, '3M');
   return c.json({
-    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(history), credit,
+    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.get(symbol)), credit,
     pinned: (pin?.results.length ?? 0) > 0, call: last?.action ?? null,
     series: { prices: history.days.slice(from).map(b => b.close), average: history.average.slice(from) },
     // Only a call of the same evening can agree with these checks.
     research, agree: agreement(last && last.run === run ? last.action : null, signalsOf(made?.results ?? [])),
     proposal: p && WAITING.includes(statusNow(p, now)) ? { side: p.side, weight_bps: p.weight } : null,
+    waiting: (chased?.results[0] as { reason: string } | undefined)?.reason ?? null,
   } satisfies Asset);
 }
 
@@ -80,12 +87,13 @@ export async function bars(c: C<'/api/assets/:symbol/bars'>): Promise<Response> 
   const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, symbol = c.req.param('symbol');
   if (DATA_SOURCE === 'demo') { const found = demoBars(mode, symbol, range.data); return found ? c.json(found) : notCovered(c); }
   const now = new Date().toISOString();
-  const [[row, any], history] = await Promise.all([db.batch([nameRow(db, symbol), anyName(db)]), historyOf(db, symbol, now)]);
+  const reads = db.batch([nameRow(db, symbol), anyName(db)]);
+  const [[row, any], history, newest] = await Promise.all([reads, historyOf(db, symbol, now), newestIfCovered(c, reads, symbol)]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const t = technicals(history.closes, WEEK_CLOSES[symbol.includes('/') ? 'crypto' : 'us_equity']), from = within(history.days, range.data);
   return c.json({
-    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(history), range: range.data,
+    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.get(symbol)), range: range.data,
     bars: history.days.slice(from).map(b => ({ at: `${b.sessionDate}T12:00:00.000Z`, open: b.open, high: b.high, low: b.low, close: b.close, volume: Number(b.volume) })), average: history.average.slice(from),
     trend: t.aboveBps === undefined ? null : { result: t.signal === '+' ? 'pass' : t.signal === '-' ? 'fail' : 'mixed', above_bps: Number(t.aboveBps), rising_weeks: t.risingWeeks ?? 0 },
   } satisfies Bars);

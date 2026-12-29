@@ -1,4 +1,4 @@
-/* global Event, getComputedStyle, getSelection, requestAnimationFrame */
+/* global Event, history, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import nodeTest, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -126,6 +126,35 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     const { results } = await real.db.prepare("SELECT c.purpose, k.name FROM passkey_uses u JOIN passkey_challenges c ON c.id = u.challenge_id JOIN passkeys k ON k.id = u.passkey_id ORDER BY u.rowid DESC LIMIT 1").all();
     assert.deepEqual([results, await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], [[{ purpose: 'resume', name: 'Computer in the study with a long name' }], 'off', []]);
 
+    await real.db.prepare('DELETE FROM idempotency_keys').run(); // ten changes a minute are enough for a person
+    // The paper is lost: another code with a passkey alone. Then the reset, which takes the newest code and no other, and can be called off.
+    await button('New recovery code').click();
+    const newest = await typeBack();
+    assert.notEqual(newest, old);
+    await button('Lost every device?').click();
+    await page.getByLabel('Recovery code', { exact: true }).fill(old);
+    await button('Start the reset').click();
+    await says('That is not your recovery code. Nothing was changed.');
+    await page.getByLabel('Recovery code', { exact: true }).fill(newest);
+    await button('Start the reset').click();
+    await says(/^A passkey reset is running\./);
+    await button('Cancel reset').click();
+    await page.getByText('Cancel the passkey reset?').waitFor();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel reset' }).click();
+    await page.getByText(/^A passkey reset is running\./).waitFor({ state: 'detached' });
+
+    // The way back by hand, from the runbook word for word: its lines in this page's console, then its two statements in the database.
+    const runbook = readFileSync(new URL('../../../docs/80-runbook.md', import.meta.url), 'utf8'), lines = kind => new RegExp(`\`\`\`${kind}\\n([\\s\\S]*?)\`\`\``).exec(runbook)[1];
+    const [printed] = await Promise.all([page.waitForEvent('console', m => m.text().includes('hash:')), page.evaluate(`(async () => { ${lines('js')} })()`)]);
+    const [, byHand, hash] = /^code: ([0-9A-Z-]+) \s*hash: ([0-9a-f]{64})$/.exec(printed.text());
+    assert.equal(createHash('sha256').update(byHand.replaceAll('-', '')).digest('hex'), hash);
+    for (const sql of lines('sql').trim().split('\n')) assert.equal((await real.db.prepare(sql.trim().replaceAll('HASH', hash).replaceAll('GENERATION', '1')).run()).meta.changes, 1);
+    await button('Lost every device?').click();
+    await page.getByLabel('Recovery code', { exact: true }).fill(byHand);
+    await button('Start the reset').click();
+    await says(/^A passkey reset is running\./);
+    await real.db.prepare('DELETE FROM idempotency_keys').run();
+
     // A difference with Alpaca stops trading: two rounds found that a cent and a share are off. It is accepted with the passkey, and Resume is a touch of its own.
     const plant = (table, row) => real.db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).bind(...Object.values(row)).run();
     const figures = [{ kind: 'cash', alpaca_cents: 9_999_999, pentad_cents: 10_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '0' }], differences = ['cash: off', 'NOVA: off'];
@@ -146,6 +175,171 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await button('Resume trading').waitFor({ state: 'detached' });
     assert.deepEqual([await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], ['off', []]);
   } finally { await context.close(); await real.close(); }
+});
+
+/** A phone in the hand: what a computer's window does not show. */
+const inHand = async ({ width = 390, height = 844, top = 0, bottom = 0 } = {}) => {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true }), page = await context.newPage();
+  await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
+  return { context, page, see: text => page.getByText(text).first().waitFor(), path: () => page.evaluate(() => location.pathname) };
+};
+
+test("the phone's back never leads into the screen that its own way back has just left", async () => {
+  const { context, page, see, path } = await inHand();
+  await page.goto(app.base);
+  await see('$102,420');
+  await page.getByRole('link', { name: 'Proposals', exact: true }).click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).click();
+  await page.getByRole('button', { name: 'Confirm paper order' }).waitFor();
+  await page.locator('a.back').click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  assert.equal(await path(), '/proposals');
+  await page.goBack();
+  await see('$102,420');
+  assert.equal(await path(), '/');
+  // Opened from a notification, there is no list to go back to: the list takes the screen's place.
+  await page.goto(`${app.base}/proposals/prop_demo_nova/review`);
+  await page.locator('a.back').click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  await page.goBack();
+  await see('$102,420');
+  assert.equal(await path(), '/');
+  await context.close();
+});
+
+test("the full-screen chart: the phone's back closes it and stays on the chart, and so does Close", async () => {
+  const { context, page, see, path } = await inHand(), full = page.locator('.chartcard.full'), open = page.getByRole('button', { name: 'Full screen' });
+  await page.goto(`${app.base}/asset/NOVA`);
+  await see('Research');
+  await page.locator('a[href="/asset/NOVA/chart"]').first().click();
+  for (const close of [() => page.goBack(), () => page.getByRole('button', { name: 'Close' }).click()]) {
+    await open.click();
+    await full.waitFor();
+    await close();
+    await full.waitFor({ state: 'detached' });
+    assert.equal(await path(), '/asset/NOVA/chart');
+  }
+  await page.goBack();
+  await see('Research');
+  assert.equal(await path(), '/asset/NOVA');
+  await context.close();
+});
+
+for (const [name, room] of [['an iPhone', { top: 47, bottom: 34 }], ['a larger iPhone', { width: 393, height: 852, top: 59, bottom: 34 }], ['a small Android', { width: 360, height: 640 }], ['one lying on its side', { width: 844, height: 390, bottom: 21 }]]) test(`the full-screen chart keeps its ranges clear of the edge on ${name}`, async () => {
+  const { context, page } = await inHand(room);
+  await page.goto(`${app.base}/asset/NOVA/chart`);
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  const ranges = page.locator('.chartcard.full .ranges');
+  await ranges.evaluate(e => { const f = e.closest('.full'); f.scrollTop = f.scrollHeight; }); // too low for all of it, it scrolls
+  const { bottom, height } = await ranges.evaluate(e => ({ bottom: e.getBoundingClientRect().bottom, height: innerHeight }));
+  assert.ok(bottom <= height - (room.bottom ?? 0), `the ranges end at ${bottom} of ${height}, with ${room.bottom ?? 0} for the home bar`);
+  await context.close();
+});
+
+test('a long name of a company is there to its last letter where he confirms money and on the screens of the name', async () => {
+  const { context, page, see } = await inHand(), long = 'Taiwan Semiconductor Manufacturing Company Limited';
+  await page.route('**/api/**', async r => { const answer = await r.fetch(); await r.fulfill({ response: answer, body: (await answer.text()).replaceAll('Novaline Systems', long).replaceAll('Meridian Cloud', long) }); });
+  for (const path of ['/proposals/prop_demo_nova/review', '/asset/NOVA', '/portfolio/MERI', '/asset/NOVA/alert']) {
+    await page.goto(app.base + path);
+    await see(long);
+    assert.deepEqual([path, await page.getByText(long).first().evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= innerWidth)], [path, true]);
+  }
+  await context.close();
+});
+
+/** What nobody could read: text that is cut, or that runs off the screen. */
+const unread = page => page.evaluate(() => [...document.querySelectorAll('.content *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest('.unseen')).flatMap(e => {
+  const words = document.createRange();
+  words.selectNodeContents(e);
+  return (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || words.getBoundingClientRect().right > innerWidth + 1 ? [e.textContent.slice(0, 60)] : [];
+}));
+test('texts as long as providers and Pentad write them can be read to the end on Market news, Calendar and Notifications, at every size', async () => {
+  const name = 'Taiwan Semiconductor Manufacturing Company Limited', headline = 'Example Semiconductor raises its full-year revenue forecast for the third time as orders for advanced packaging outpace the capacity it can add';
+  const long = {
+    '07-market-news': a => ({ ...a, feature: { ...a.feature, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' }, latest: a.latest.map(n => ({ ...n, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' })) }),
+    '08-calendar': a => ({ ...a, days: a.days.map(d => ({ ...d, events: d.events.map(e => ({ ...e, title: `${name} earnings`, note: 'US Bureau of Economic Analysis · Personal Income and Outlays' })) })) }),
+    '12-notifications': a => ({ ...a, items: a.items.map((n, k) => ({ ...n, title: k % 2 ? `${name} earnings` : 'Trading stopped', body: "The account does not match Pentad's records: cash, GOOGL, BRK.B and SHIB/USD. Open Agents to see what differs." })) }),
+  };
+  for (const width of [390, 360, 277, 180]) {
+    const { context, page } = await inHand({ width });
+    for (const s of SCREENS.filter(x => x.id in long)) {
+      await page.unrouteAll();
+      await page.route(u => u.pathname + u.search === s.api, r => r.fulfill({ json: long[s.id](s.answer) }));
+      await page.goto(app.base + s.path);
+      await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+      await page.evaluate(() => document.fonts.ready);
+      assert.deepEqual([width, s.id, await unread(page)], [width, s.id, []]);
+    }
+    await context.close();
+  }
+});
+
+test("the keyboard's own key: it closes over a search, and under a passkey's name it goes on", async () => {
+  const { context, page } = await inHand(), onField = () => page.evaluate(() => document.activeElement.tagName === 'INPUT');
+  for (const path of ['/discover', '/orders']) {
+    await page.goto(app.base + path);
+    await page.getByRole('searchbox').fill('n');
+    assert.equal(await onField(), true);
+    await page.getByRole('searchbox').press('Enter');
+    assert.deepEqual([path, await onField(), await page.getByRole('searchbox').inputValue()], [path, false, 'n']);
+  }
+  const asked = [];
+  await page.route('**/api/passkeys', r => r.fulfill({ json: { as_of: new Date().toISOString(), mode: 'paper', sample: false, passkeys: [], ever: false, notices: [], code: false, reset: null, standing: 'ok' } }));
+  await page.route('**/api/passkeys/challenge', r => { asked.push(r.request().method()); return r.fulfill({ status: 409, json: { error: { code: 'x', message: 'Asked.' } } }); });
+  await page.goto(`${app.base}/agents`);
+  await page.getByRole('button', { name: 'Set up', exact: true }).click();
+  const name = page.getByLabel('Name of this device');
+  await name.fill('');
+  await name.press('Enter'); // the button is off
+  await name.fill('Phone');
+  await name.press('Enter');
+  await page.getByText('Asked.').waitFor();
+  assert.deepEqual(asked, ['POST']);
+  await context.close();
+});
+
+test('what was searched and chosen is there when he comes back, and a screen opened anew begins as it is drawn', async () => {
+  const { context, page, see, path } = await inHand(), box = page.getByRole('searchbox'), on = name => page.getByRole('button', { name, exact: true }).and(page.locator('[aria-pressed=true]')).waitFor();
+  await page.goto(`${app.base}/discover`);
+  await box.fill('nov');
+  await page.getByRole('button', { name: 'US stocks', exact: true }).click();
+  await page.locator('a[href="/asset/NOVA"]').first().click();
+  await see('Research');
+  await page.goBack();
+  await on('US stocks');
+  assert.deepEqual([await box.inputValue(), await page.locator('a[href^="/asset/"]').count()], ['nov', 1]);
+  await page.reload();
+  await on('US stocks');
+  await page.goto(`${app.base}/orders`);
+  await box.fill('NOVA');
+  await page.getByRole('button', { name: 'Pending', exact: true }).click();
+  await page.locator('a[href^="/orders/"]').first().click();
+  await page.locator('a.back').waitFor();
+  await page.goBack();
+  await on('Pending');
+  assert.deepEqual([await path(), await box.inputValue()], ['/orders', 'NOVA']);
+  await page.goto(`${app.base}/news`);
+  await page.getByRole('button', { name: 'Markets', exact: true }).click();
+  await on('Markets');
+  await page.locator('a[href="/calendar"]').click();
+  await see('Calendar');
+  await page.locator('a.back').click(); // the way back at the top is the same step
+  await on('Markets');
+  // By a link it is another visit.
+  await page.locator('.nav a').first().click();
+  await see('$102,420');
+  await page.goto(`${app.base}/orders`);
+  await on('All');
+  assert.equal(await box.inputValue(), '');
+  await context.close();
+});
+
+test('the eye that hides the amounts has its whole 44 by 44 px under the thumb', async () => {
+  const { context, page } = await inHand();
+  await page.goto(app.base);
+  const eye = page.getByRole('button', { name: 'Hide amounts' });
+  assert.deepEqual(await eye.evaluate(e => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [[0, -21], [0, 21], [-21, 0], [21, 0]].map(([a, b]) => e.contains(document.elementFromPoint(x + a, y + b))); }), [true, true, true, true]);
+  await context.close();
 });
 
 test('a push shows its title and text and nothing else, a repeat takes its place, and a tap opens the screen it is about', async () => {
@@ -511,7 +705,9 @@ for (const s of SCREENS) test(`no dead control: every button of ${s.id} does som
   let body = null;
   await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
   // Everything the page asks for by itself has come and is drawn, so that what happens next is the button's doing.
+  // Opened anew: the same address again would keep what the button before had chosen.
   const start = async () => {
+    await page.evaluate(() => history.replaceState(null, ''));
     await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/passkeys')), page.goto(app.base + s.path)]);
     await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
     await page.evaluate(() => new Promise(done => { setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 30); }));

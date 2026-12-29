@@ -2,7 +2,7 @@
 import type { Calendar, CalendarEvent } from '@pentad/shared/schemas';
 import config from '../../../../config/economic-events.json';
 import { ukClock } from '@pentad/core/format';
-import { fromLondon } from '../providers/zones.ts';
+import { fromLondon, fromNewYork } from '../providers/zones.ts';
 import { notice } from './notify.ts';
 import { heldNames, named, pinnedNames, shownNames, type ShownName } from './names.ts';
 import { ownerDidIfChanged } from './owner.ts';
@@ -26,11 +26,13 @@ async function eventsOf(db: D1Database, from: string, to: string, now: string, n
     .bind(from, to, now).all<{ symbol: string; date: string; hour: string | null }>()).results;
   const releases = (await db.prepare(`SELECT DISTINCT t.event_key AS key, t.title, t.event_date AS date, t.time_london AS clock FROM economic_events t WHERE t.event_date BETWEEN ?1 AND ?2 AND ${heard('economic_events', 'event_key')}`)
     .bind(from, to, now).all<{ key: string; title: string; date: string; clock: string | null }>()).results;
-  const fixed = (config.fixed as { key: string; title: string; note: string; time_london: string; dates: string[] }[]).flatMap(f => f.dates.filter(d => d >= from && d <= to).map(date => ({ key: f.key, title: f.title, note: f.note, date, clock: f.time_london })));
+  // By New York's clock: for some weeks in March and in autumn the UK is an hour nearer to it.
+  const fixed = config.fixed.flatMap(f => f.dates.filter(d => d >= from && d <= to).map((date): Found => ({ id: `economy:${f.key}:${date}`, kind: 'economy', date, at: fromNewYork(date, f.time_new_york), title: f.title, note: `${f.note}${f.tentative ? ', date not confirmed' : ''}`, symbol: null })));
   const noteOf = new Map(config.releases.map(r => [r.key, r.note]));
   return [
     ...earnings.map((e): Found => ({ id: `earnings:${e.symbol}:${e.date}`, kind: 'earnings', date: e.date, at: null, title: names.get(e.symbol)?.name ?? e.symbol, note: WHEN[e.hour ?? ''] ?? 'Earnings', symbol: e.symbol })),
-    ...[...releases.map(r => ({ ...r, note: noteOf.get(r.key) ?? 'Economic release' })), ...fixed].map((r): Found => ({ id: `economy:${r.key}:${r.date}`, kind: 'economy', date: r.date, at: r.clock ? fromLondon(r.date, r.clock) : null, title: r.title, note: r.note, symbol: null })),
+    ...fixed,
+    ...releases.map(r => ({ ...r, note: noteOf.get(r.key) ?? 'Economic release' })).map((r): Found => ({ id: `economy:${r.key}:${r.date}`, kind: 'economy', date: r.date, at: r.clock ? fromLondon(r.date, r.clock) : null, title: r.title, note: r.note, symbol: null })),
   ];
 }
 

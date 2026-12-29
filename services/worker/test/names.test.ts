@@ -36,7 +36,7 @@ const verdict = (id: string, symbol: string, check: string, signal: string, over
 const asked = (id: string, symbol: string, check: string, outcome: string, reason: string | null, n = '1'): Promise<unknown> => add('agent_calls', { id: `${id}:${symbol}:${check}:${n}`, run_id: id, symbol, agent: check, model: 'm', prompt_version: 'p', sheet_hash: 'h', outcome, reject_reason: reason, created_at: 'x' });
 const call = (id: string, symbol: string, action: string, who = me): Promise<unknown> => add('calls', { id: `${id}:${symbol}`, run_id: id, account_id: who, symbol, action, reason: 'r', held: 0, opened: 1, created_at: `${id.slice(-10)}T21:39:00Z` });
 const proposal = (id: string, symbol: string, over: Row = {}): Promise<unknown> => add('proposals', { id: `${id}:${symbol}:p`, run_id: id, account_id: me, call_id: 'c', symbol, side: 'buy', weight_bps: 400, qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: `${id.slice(-10)}T21:40:00Z`, ...over });
-const live = (over: Partial<Env> = {}): Env => makeEnv({ DATA_SOURCE: 'live', ...over });
+const live = (over: Partial<Env> = {}): Env => makeEnv({ DATA_SOURCE: 'live', /* The newest price has its own tests (quotes.test.ts): the clock stands still here, and a call would wait on it for ever. */ ALPACA_KEY_ID: '', ...over });
 const get = (path: string): Promise<Response> => ask(path, { env: live() });
 const asset = async (symbol: string): Promise<Asset> => Asset.parse(await (await get(`/api/assets/${encodeURIComponent(symbol)}`)).json());
 const bars = async (symbol: string, range: string): Promise<Bars> => Bars.parse(await (await get(`/api/assets/${encodeURIComponent(symbol)}/bars?range=${range}`)).json());
@@ -55,7 +55,7 @@ test('the first day: no list of names is "no data yet", a name without a price o
   const nothing = { state: 'none', label: 'No verdict', text: 'No run has looked at it yet.', bullish_bps: null, unchanged_since: null };
   expect(await asset('NOVA')).toMatchObject({
     sample: false, symbol: 'NOVA', name: 'NOVA Inc.', logo: null, price: null, change_bps: null, priced_on: null, pinned: false, call: null, series: { prices: [], average: [] },
-    research: { fundamentals: nothing, sentiment: nothing, technicals: nothing }, agree: { count: 0, of: 0 }, proposal: null,
+    research: { fundamentals: nothing, sentiment: nothing, technicals: nothing }, agree: { count: 0, of: 0 }, proposal: null, waiting: null,
   });
   expect(await bars('NOVA', '3M')).toMatchObject({ price: null, bars: [], average: [], trend: null });
   for (const path of ['/api/assets/ZZZ', '/api/assets/ZZZ/bars']) expect((await get(path)).status, path).toBe(404);
@@ -179,4 +179,15 @@ test('what the watchlist refuses changes nothing; a name that left the list may 
   expect((await save(['GONE', 'B'])).status).toBe(200);
   expect((await save(['B'])).status).toBe(200);
   expect((await save(['B', 'GONE'])).status).toBe(422);
+});
+
+test('a name that only the chase guard held back says so, for the newest finished run and for no other reason (ENG-042)', async () => {
+  await account(); await member('NOVA'); await member('OTHER');
+  const picked = (id: string, symbol: string, reason: string | null): Promise<unknown> => add('candidates', { id: `${id}:${symbol}`, run_id: id, symbol, agree: 2, eligible: reason ? 0 : 1, ineligible_reason: reason, score: 1, shortlisted: 0, created_at: 'x' });
+  const first = await run(day(3)); await picked(first, 'NOVA', 'Rose too fast: waiting'); await picked(first, 'OTHER', 'Already held');
+  expect([(await asset('NOVA')).waiting, (await asset('OTHER')).waiting]).toEqual(['Rose too fast: waiting', null]);
+  await picked(await run(day(2), null), 'NOVA', null); // not finished yet: the one before still counts
+  expect((await asset('NOVA')).waiting).toBe('Rose too fast: waiting');
+  await picked(await run(day(1)), 'NOVA', null);
+  expect((await asset('NOVA')).waiting).toBeNull();
 });

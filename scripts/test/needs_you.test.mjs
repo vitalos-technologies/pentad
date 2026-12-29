@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { answer, endsSoon, missedTwice, needs } from '../needs_you.mjs';
+
+const NOW = Date.parse('2027-01-11T09:00:00Z'), ago = hours => new Date(NOW - hours * 3_600_000).toISOString();
+const evening = (date, status = 'complete') => ({ date, began: `${date}T21:15:03.000Z`, ended: status === 'running' ? null : `${date}T21:50:00.000Z`, status });
+const well = { problems: [], watched_at: ago(0.05), signals: { run: { state: 'ok', since: ago(500) } }, evenings: [evening('2027-01-10'), evening('2027-01-09'), evening('2027-01-08')] };
+const but = over => needs({ ...well, ...over }, NOW), signal = (name, state, hours) => but({ signals: { [name]: { state, since: ago(hours) } } });
+
+test('an app that is well needs nobody, and so does one on sample data that has watched nothing yet but its own mark', () => {
+  assert.deepEqual(needs(well, NOW), []);
+  assert.deepEqual(but({ signals: {}, evenings: [] }), []);
+});
+
+test('an app that says nothing, has a setting wrong or does not watch itself needs the Owner', () => {
+  assert.deepEqual(needs(null, NOW), ['no answer']);
+  assert.deepEqual(but({ problems: ['secret X is missing'] }), ['problems']);
+  assert.deepEqual([but({ watched_at: ago(0.9) }), but({ watched_at: ago(1.1) }), but({ watched_at: null })], [[], ['watchdog'], ['watchdog']]);
+});
+
+test('the run: one evening missed is only told by the app, two in a row need the Owner, however they were missed', () => {
+  const [last, before, first] = well.evenings;
+  assert.deepEqual(but({ evenings: [evening(last.date, 'failed'), before, first] }), []);
+  assert.deepEqual(but({ evenings: [evening(last.date, 'degraded'), evening(before.date, 'failed'), first] }), []);
+  for (const evenings of [[evening(last.date, 'failed'), evening(before.date, 'failed'), first], [evening(before.date, 'failed'), first], [first], [evening(last.date, 'running'), evening(before.date, 'running'), first]]) assert.deepEqual(but({ evenings }), ['run']);
+  // The very first evening went wrong: nothing came before it.
+  assert.deepEqual(but({ evenings: [evening(last.date, 'failed')] }), []);
+  // At 21:30 tonight's run is not over yet, so the two before it count; at 22:15 it is missed.
+  assert.deepEqual([missedTwice([evening('2027-01-10', 'failed'), evening('2027-01-09')], Date.parse('2027-01-11T21:30:00Z')), missedTwice([evening('2027-01-10', 'failed'), evening('2027-01-09')], Date.parse('2027-01-11T22:15:00Z'))], [false, true]);
+});
+
+test('reconciliation and the backups at once; a provider and the budget only when it goes on past the next evening', () => {
+  for (const name of ['reconciliation', 'backups']) assert.deepEqual([signal(name, 'bad', 0), signal(name, 'ok', 90), signal(name, 'unknown', 90)], [[name], [], []]);
+  for (const name of ['providers', 'spend']) assert.deepEqual([signal(name, 'bad', 24), signal(name, 'bad', 25), signal(name, 'ok', 90)], [[], [name], []]);
+  // These stop trading by themselves and are told by push at once.
+  for (const name of ['stops', 'journal', 'orders', 'round', 'quality']) assert.deepEqual(signal(name, 'bad', 90), []);
+});
+
+test('the deploy token: thirty days before it ends', () => {
+  const at = days => ({ expires_on: new Date(NOW + days * 86_400_000).toISOString() });
+  assert.deepEqual([at(31), at(29), at(-1), {}, null].map(t => endsSoon(t, NOW)), [false, true, true, false, false]);
+});
+
+test('a look that cannot be made needs the Owner the third time in a row, and not the first or the second', async () => {
+  const refused = async () => { throw new Error('Cloudflare said something private'); }, runs = (...c) => async () => c.map(conclusion => ({ conclusion }));
+  const after = async (...c) => (await answer(refused, runs(...c))).owner;
+  assert.deepEqual([await after(), await after('failure'), await after('failure', 'success', 'failure'), await after('success', 'failure', 'failure')], [false, false, false, false]);
+  assert.deepEqual([await after('failure', 'failure'), await after('failure', 'cancelled', 'failure', 'success')], [true, true]);
+  // The run stays red, or it would not count the next time; and the reason is not said.
+  const { failed, said } = await answer(refused, runs('failure', 'failure'));
+  assert.equal(failed, true);
+  assert.doesNotMatch(said.join(), /private/);
+  assert.deepEqual(await answer(async () => ({ owner: true, said: ['x'] }), refused), { owner: true, said: ['x'], failed: false });
+});

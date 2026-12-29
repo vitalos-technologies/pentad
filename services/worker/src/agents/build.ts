@@ -50,7 +50,7 @@ const newestFirst = <T extends { fetched_at: string }>(rows: readonly T[]): T[] 
 
 /** An outlet that calls itself one of our own sources could pass for it. Its stories are left out. */
 const POSING = /\b(?:SEC|EDGAR|Finnhub|Alpaca|CoinGecko|Pentad)\b|headlines/i;
-const poses = (r: NewsRow): boolean => { const source = cleanText(r.source, 40); return source !== VIA[r.provider] && POSING.test(source); };
+export const poses = (r: { source: string | null; provider: string }): boolean => { const source = cleanText(r.source, 40); return source !== VIA[r.provider] && POSING.test(source); };
 
 /** The newest version of each story that was known by then: a correction takes the place of what it corrects. */
 function versions(rows: readonly NewsRow[]): NewsRow[] {

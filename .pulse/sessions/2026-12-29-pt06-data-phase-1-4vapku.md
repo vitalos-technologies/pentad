@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T17:57Z
+updated: 2026-12-29T19:25Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15 https://github.com/vitalos-technologies/pentad/pull/30
 ---
 
@@ -68,3 +68,7 @@ pt06 Data: Phase 1
 - 2026-12-29 16:28Z: Universe and evenings without Finnhub and CoinGecko: ranked by dollars traded, SEC for country and sector (ADR-019)
 - 2026-12-29 17:12Z: Devices: a new one is told to the others, and any can be removed
 - 2026-12-29 17:57Z: The first list of names waits for a person; pins outside the list stay researched; the Owner's changes are in the journal
+- 2026-12-29 18:14Z: Exactly the list of names that was read comes into force
+- 2026-12-29 18:37Z: Market news, Calendar, Price alert and Notifications on the real database, with alert checks and reminders
+- 2026-12-29 19:07Z: SPY for the weekly comparison; the newest price on Asset, the chart and Today
+- 2026-12-29 19:25Z: Weekly look at the newest export: joined with the newest prices, repeated nightly after a fault, two missed weeks count as a fault

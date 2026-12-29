@@ -3,11 +3,11 @@ import type { Order, Orders as Data, OutsideAnswered, Question } from '@pentad/s
 import { money, ukDay, ukWhen } from '@pentad/core/format';
 import { refresh } from '../api.ts';
 import { useSwitch } from '../change.ts';
-import { Confirm, Reason } from '../components/action.tsx';
+import { Confirm, Reason, onEnter } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Chevron, Chips, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { Link } from '../router.tsx';
+import { Link, useKept, isSet, isText, oneOf } from '../router.tsx';
 import { apiPath, orderPath, positionPath } from '../routes.ts';
 import { isPart, orderQty, orderState, TYPES, what } from '../words.ts';
 
@@ -59,11 +59,11 @@ const Asked = ({ q, asOf, stopped, offline }: { q: Question; asOf: string; stopp
 };
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const [q, search] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
-  const [state, showState] = useState<State>('All');
-  const [more, showMore] = useState(false);
-  const [side, showSide] = useState<keyof typeof SIDES>('Buys and sells');
-  const [dates, showDates] = useState<keyof typeof DATES>('Any date');
+  const [q, search] = useKept('q', new URLSearchParams(window.location.search).get('q') ?? '', isText);
+  const [state, showState] = useKept<State>('state', 'All', oneOf(Object.keys(STATES)));
+  const [more, showMore] = useKept('more', false, isSet);
+  const [side, showSide] = useKept<keyof typeof SIDES>('side', 'Buys and sells', oneOf(Object.keys(SIDES)));
+  const [dates, showDates] = useKept<keyof typeof DATES>('dates', 'Any date', oneOf(Object.keys(DATES)));
   const since = DATES[dates] === null ? 0 : Date.parse(data.as_of) - DATES[dates] * 86_400_000;
   const days = new Map<string, Order[]>();
   for (const o of data.orders) {
@@ -78,7 +78,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       {data.switch_on && <Stopped />}
       {data.questions.map(q => <Asked key={q.id} q={q} asOf={data.as_of} stopped={data.switch_on} offline={offline} />)}
       <div className="field slim">
-        <Icon name="search" size={22} /><input type="search" value={q} onChange={e => search(e.target.value)} placeholder="Search by ticker" aria-label="Search by ticker" autoComplete="off" autoCapitalize="characters" /><i className="vr" />
+        <Icon name="search" size={22} /><input type="search" value={q} onChange={e => search(e.target.value)} onKeyDown={onEnter()} enterKeyHint="search" placeholder="Search by ticker" aria-label="Search by ticker" autoComplete="off" autoCapitalize="characters" /><i className="vr" />
         <button type="button" aria-expanded={more} aria-label="Date and side" onClick={() => showMore(!more)}><Icon name="settings-2" size={22} /></button>
       </div>
       {more && <><Chips label="Side" chips={Object.keys(SIDES) as (keyof typeof SIDES)[]} value={side} onChange={showSide} /><Chips label="Dates" chips={Object.keys(DATES) as (keyof typeof DATES)[]} value={dates} onChange={showDates} /></>}

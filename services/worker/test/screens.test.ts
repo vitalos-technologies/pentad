@@ -19,7 +19,7 @@ beforeEach(async () => {
 afterAll(() => { vi.useRealTimers(); });
 const account = (id = me): Promise<unknown> => add('accounts', { id, owner_email: `${id}@example.invalid`, created_at: '2026-12-01T00:00:00Z' });
 const add = (table: string, row: Record<string, string | number | null>): Promise<unknown> => DB.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
-const get = async (path: string, over: Partial<Env> = {}): Promise<Response> => ask(path, { env: makeEnv({ DATA_SOURCE: 'live', ...over }) });
+const get = async (path: string, over: Partial<Env> = {}): Promise<Response> => ask(path, { env: makeEnv({ ALPACA_KEY_ID: '', DATA_SOURCE: 'live', ...over }) });
 const today = async (): Promise<Today> => Today.parse(await (await get('/api/today')).json());
 const menu = async (): Promise<Menu> => Menu.parse(await (await get('/api/menu')).json());
 const agents = async (over: Partial<Env> = {}): Promise<Agents> => Agents.parse(await (await get('/api/agents', over)).json());
@@ -191,6 +191,27 @@ test('Discover on the first day says that there is no data, and makes no account
 test('Agents says which sources are in use from the settings, with the budget that goes with them', async () => {
   const { X_ENABLED: on, X_DAILY_BUDGET_USD: x, AI_DAILY_BUDGET_USD: ai } = trading.budgets;
   expect(await agents()).toMatchObject({ x_on: on, limits: { daily_budget_cents: (on ? x : ai) * 100 } });
+});
+
+test.each([
+  ['The names that could be bought rose too fast: waiting.', 2, 'Rose too fast: waiting'], ['No name passed two checks.', 1, 'Too few checks agree'], ['No name could be bought.', 2, 'Already held'],
+])('a run without a trade says why, and only what is true: %s', async (says, agree, reason) => {
+  await account();
+  const id = runId();
+  await began(id, 'running', '2026-12-28T21:15:00Z'); await opened(id); await began(id, 'complete', '2026-12-28T21:40:00Z'); await job(id, 'publish');
+  await add('candidates', { id: `${id}:A`, run_id: id, symbol: 'A', agree, eligible: 0, ineligible_reason: reason, score: 1, shortlisted: 1, created_at: 'x' });
+  await add('candidates', { id: `${id}:B`, run_id: id, symbol: 'B', agree: 1, eligible: 0, ineligible_reason: 'Too few checks agree', score: 1, shortlisted: 1, created_at: 'x' });
+  expect((await run(id)).run).toMatchObject({ no_trade: says });
+});
+
+test('Today says that the newest evening was a practice one, whether it proposed something or not, and stops when a real one comes', async () => {
+  await account();
+  const evening = async (back: number, after?: (id: string) => Promise<unknown>): Promise<boolean | undefined> => { const id = runId(day(back)); await opened(id); await began(id, 'complete', `${day(back)}T21:45:00Z`); await after?.(id); return (await today()).run?.practice; };
+  expect(await evening(5, id => job(id, 'report', 1, 'report: reports/weekly/x.md'))).toBe(false); // another report
+  expect(await evening(4, id => proposal(id, 'NOVA', { mode: 'dry' }))).toBe(true);
+  expect((await today()).proposals).toEqual({ waiting: 0, first: null });
+  expect(await evening(3, id => job(id, 'report', 1, 'report: reports/practice/2026-12-26.md'))).toBe(true); // it proposed nothing
+  expect(await evening(2, id => proposal(id, 'KITE'))).toBe(false);
 });
 
 test('DAT-043: CoinGecko is credited where an agent may have had its figures of a coin, and nowhere else', async () => {

@@ -30,6 +30,12 @@ switch stays off and the reason stands under it: notifications are off for Penta
 an iPhone: add Pentad to the Home Screen first), or "Pentad cannot send notifications yet." When alerts are on and this phone does
 not get them, the row below says "This phone does not get them yet." with "Turn on here". None of this shows on the sample.
 
+## Coming back to a screen
+
+A search, a filter, a tab, a range and the chosen day are still there when the Owner comes back to a screen with the phone's back or
+the back link, or loads it again. Opened anew, by a link or the bottom bar, a screen begins as it is drawn. They are kept in the
+app's window only.
+
 ## Run states (Today, Menu, Daily run)
 
 | State | Today's run row | Daily run card | Menu |
@@ -39,6 +45,9 @@ not get them, the row below says "This phone does not get them yet." with "Turn 
 | complete | "150 of 150 researched" | "Run complete" | Complete |
 | degraded | "141 of 150 researched" (amber) | "Run incomplete" with what was missing | Incomplete |
 | failed | "Last run failed" (coral) | "Run failed" with the step and a link to the last good run | Failed |
+
+While the newest evening was a practice one (ADR-020), Today has one line under the run's row: "Practice evening: real prices and
+news, a pretend account. Nothing to approve." It is not drawn in the mockup, and nothing else moves.
 
 Results on the Daily run screen: "Buy NOVA", "2 proposals", "No trade today" with one reason ("No name passed two
 checks", "Daily trade limit reached", "Trading is stopped", "US market closed: coins only").
@@ -66,6 +75,11 @@ The Scorecard counts one trial segment at a time and only final grades.
 | a name that Buy & hold cannot hold | "Buy & hold goes without" and the name |
 | dividends that the account has not paid and Pentad added | "Pentad includes $20.00 of dividends that Alpaca has not paid. Alpaca's own figure leaves them out." |
 | a new segment | its reason, under the week |
+
+## A name that waits (Asset detail)
+
+When only its fast rise kept a name from being bought in the newest finished run (ENG-042), a line with a clock stands where its
+proposal would: "Rose too fast: waiting".
 
 ## A check without a verdict (Asset detail)
 
@@ -143,7 +157,7 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | No code typed back yet, on every screen | "You have no recovery code. Without one, losing every device locks you out. Make one in Agents, under Passkeys." |
 | "Lost every device?" | "Type your recovery code to start a reset. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app." and "Start the reset" |
 | A reset, on every screen | "A passkey reset is running. From 30 Dec, 09:00 UK a new passkey can be made with the recovery code. Your passkeys work as before. If you did not start it, cancel it." and "Cancel reset", which asks once more |
-| Added or removed, on every screen for 7 days | the Worker's own sentence and its time; it cannot be put away |
+| Added or removed, on every screen for 7 days | the Worker's own sentence and its time; it cannot be put away. A code: "Your recovery code is in force. Keep it away from your devices." for the first one ever, "A new recovery code is in force. The one before no longer works." for every later one |
 | Sample data | orders ask for no passkey, and none can be made: nothing would keep it |
 
 ## Something done outside Pentad

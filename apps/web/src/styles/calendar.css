@@ -12,5 +12,6 @@
 .events { padding: 0 12px 0 13px; list-style: none; }
 .ev-row { display: flex; align-items: center; gap: 12px; min-height: 45px; } .ev-row:not(:last-child) { border-bottom: 1px solid var(--divider); }
 .ev-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.ev-main .row-main { padding: 4px 0; } .ev-main .sub { white-space: normal; } .ev-title, .ev-main .sub { overflow-wrap: anywhere; }
 .ev-time { width: 49px; font-size: 14.5px; } .ev-title { font-family: var(--font-display); font-size: 14px; font-weight: 700; } .ev-globe { display: inline-flex; width: 30px; justify-content: center; }
 .frame[data-screen='calendar'] .cta.slim { margin-top: 16px; min-height: 57px; padding-left: 13px; }

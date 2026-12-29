@@ -2,6 +2,7 @@
 // Companies, stories and figures are invented.
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { ukClock } from '@pentad/core/format';
 import { AlertSaved, Alerts, Calendar, ErrorBody, Marked, News, Notifications, ReadAll } from '@pentad/shared/schemas';
 import type { NewsItem as Story, Stored } from '../src/providers/types.ts';
 import { tellProposals } from '../src/run/end.ts';
@@ -57,6 +58,13 @@ test('the kind comes from the headline; a filing is a filing; the source is cred
   expect(JSON.stringify(all)).not.toMatch(/Its summary|pictures\.example|A Writer/);
 });
 
+test('a story of an outlet that calls itself one of our sources, or us, is not shown, on no tab', async () => {
+  await name('AAA', 'Alpha Inc.'); await pin('AAA');
+  await addNews(DB, [story('1', { source: 'Pentad' }), story('2', { source: 'SEC' }), story('3', { source: 'Alpaca Headlines' }), story('4')]);
+  const seen = async (tab: 'watchlist' | 'markets' | 'saved'): Promise<string[]> => { const got = await readNews({ DB, RAW }, account, tab, NOW); return [got.feature, ...got.latest].flatMap(s => (s ? [s.headline] : [])); };
+  await DB.prepare("INSERT INTO saved_news (account_id, news_id, saved_at) SELECT ?, id, 'x' FROM news_items").bind(account).run();
+  for (const tab of ['watchlist', 'markets', 'saved'] as const) expect(await seen(tab), tab).toEqual(['Story 4']);
+});
 test('the feature says which check cited it, and only when its newest verdict did', async () => {
   await name('AAA', 'Alpha Inc.'); await hold();
   await addNews(DB, [story('1', { headline: 'Alpha &amp; Beta sign' }), story('2', { headline: 'Another' })]);
@@ -110,9 +118,14 @@ test('a date that moved is gone; a day that is over shows what was planned for i
   await earnings('AAA', '2027-01-07', null, '2027-01-02T21:30:00.000Z');
   expect(await week('2027-01-04', '2027-01-03T10:00:00.000Z')).toEqual([['2027-01-07', null, 'Alpha Inc.', 'Earnings', false]]);
   expect(await week('2027-01-04', '2027-01-20T10:00:00.000Z')).toEqual([['2027-01-07', null, 'Alpha Inc.', 'Earnings', false]]);
-  expect(await week('2027-01-25', '2027-01-20T10:00:00.000Z')).toEqual([]);
+  expect(await week('2027-01-25', '2027-01-20T10:00:00.000Z')).toEqual([['2027-01-27', '2027-01-27T19:00:00.000Z', 'US interest rate decision', 'Federal Reserve, date not confirmed', false]]); // its own event, and no earnings
 });
 
+test('the Federal Reserve\u2019s decisions of 2027 stand at New York\u2019s time, also while only its clocks have changed, and say that the date is not confirmed', async () => {
+  const seen: string[] = [];
+  for (let day = '2027-01-04'; day < '2028'; day = new Date(Date.parse(day) + 7 * 86_400_000).toISOString().slice(0, 10)) for (const d of (await readCalendar(DB, account, day, '2026-12-29', NOW)).days) for (const e of d.events) { seen.push(`${e.at!} ${ukClock(e.at!)}`); expect([e.title, e.note, e.name]).toEqual(['US interest rate decision', 'Federal Reserve, date not confirmed', null]); }
+  expect(seen).toEqual(['2027-01-27T19:00:00.000Z 19:00', '2027-03-17T18:00:00.000Z 18:00', '2027-04-28T18:00:00.000Z 19:00', '2027-06-09T18:00:00.000Z 19:00', '2027-07-28T18:00:00.000Z 19:00', '2027-09-15T18:00:00.000Z 19:00', '2027-11-17T19:00:00.000Z 19:00']);
+});
 test('in summer the UK clock is an hour ahead of UTC', async () => {
   await release('us_cpi', '2027-07-13', '13:30');
   expect((await week('2027-07-13'))[0]).toEqual(['2027-07-13', '2027-07-13T12:30:00.000Z', 'US inflation', 'Economic release', false]);

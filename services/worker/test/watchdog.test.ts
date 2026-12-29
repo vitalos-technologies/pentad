@@ -8,7 +8,7 @@ import type { Env } from '../src/env.ts';
 import { notNormal, readSignals, stands, watchTheWatchdog, watchdog } from '../src/ops/watchdog.ts';
 import { runIdOf } from '../src/run/end.ts';
 import { all } from './broker/bench.ts';
-import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { ask, makeEnv, serveKeys, noExports } from './helpers.ts';
 
 const db = bindings.DB, A = 'acc', live = (over: Partial<Env> = {}): Env => makeEnv({ DATA_SOURCE: 'live', ...over });
 const put = (table: string, row: Record<string, unknown>): Promise<unknown> => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
@@ -31,6 +31,7 @@ let year = 2030;
 const day = (md: string): string => `${year}-${md}`;
 beforeEach(async () => {
   year++;
+  await noExports(db);
   await db.batch(['signals', 'notifications', 'accounts', 'broker_rounds'].map(t => db.prepare(`DELETE FROM ${t}`)));
   await put('accounts', { id: A, owner_email: 'owner@example.invalid', created_at: '2026-01-01T00:00:00.000Z' });
 });
@@ -172,4 +173,29 @@ test('on sample data only the round is looked at, and nothing is told', async ()
   await look(day('01-05T22:30:00.000Z'), makeEnv());
   expect([Object.keys((await stands(db)).signals), await told()]).toEqual([['round'], []]);
   await everyMinute(makeEnv(), null);
+});
+
+test('no export that can be restored for 36 hours is bad; before the first one the age of the account counts', async () => {
+  await member('2030-01-01');
+  await db.prepare('UPDATE accounts SET created_at = ?').bind(day('01-05T00:00:00.000Z')).run();
+  const looked = async (at: string): Promise<string | undefined> => { await look(day(at)); return state('backups'); };
+  expect([await looked('01-06T12:00:00.000Z'), await looked('01-06T12:01:00.000Z')]).toEqual(['ok', 'bad']);
+  const job = (id: string, at: string, ok: number): Promise<unknown> => put('job_runs', { id, run_id: id, step: 'export', started_at: at, finished_at: at, ok, created_at: at });
+  await job(`export-${year}-1`, day('01-07T03:21:00.000Z'), 1);
+  // One that cannot be restored is none.
+  await job(`export-${year}-2`, day('01-08T03:21:00.000Z'), 0);
+  expect([await looked('01-08T15:20:00.000Z'), await looked('01-08T15:22:00.000Z')]).toEqual(['ok', 'bad']);
+  expect(await told()).not.toContainEqual(expect.stringMatching(/copy|export/i));
+});
+
+test('a fault in the newest export is bad until a look finds none; so are two weekly looks that did not come', async () => {
+  await member('2030-01-01');
+  await db.prepare('UPDATE accounts SET created_at = ?').bind(day('01-05T00:00:00.000Z')).run();
+  const job = (id: string, step: string, at: string, ok: number): Promise<unknown> => put('job_runs', { id, run_id: id, step, started_at: at, finished_at: at, ok, created_at: at });
+  const looked = async (at: string): Promise<string | undefined> => { await job(`export-${at}`, 'export', day(at), 1); await look(day(at)); return state('backups'); };
+  expect([await looked('01-20T00:00:00.000Z'), await looked('01-20T00:01:00.000Z')]).toEqual(['ok', 'bad']); // never looked at
+  const check = (on: string, ok: number): Promise<unknown> => job(`export-check-${year}-${on}`, 'export check', day(`${on}T03:21:00.000Z`), ok);
+  await check('01-21', 0); expect(await looked('01-21T04:00:00.000Z')).toBe('bad');
+  await check('01-22', 1); expect(await looked('01-22T04:00:00.000Z')).toBe('ok');
+  expect([await looked('02-06T03:21:00.000Z'), await looked('02-06T03:22:00.000Z')]).toEqual(['ok', 'bad']);
 });

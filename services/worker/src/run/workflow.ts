@@ -9,6 +9,7 @@ import { deskFor } from '../broker/desk.ts';
 import type { Desk } from '../broker/state.ts';
 import type { Env } from '../env.ts';
 import { gradeStep } from '../pipeline/grading.ts';
+import { writeWeekly } from '../pipeline/weekly.ts';
 import { technicalsStep } from '../pipeline/technicals.ts';
 import { AlpacaAssets, AlpacaPrices } from '../providers/alpaca.ts';
 import { ProviderClient } from '../providers/client.ts';
@@ -21,6 +22,7 @@ import { NOT_LISTED, buildUniverse, leftOut, type Built } from './build-universe
 import { few } from './collect.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
+import { keepWaiting, letIn } from './let-in.ts';
 import { checkJournal, checkLock } from '../ops/watchdog.ts';
 import { together } from '../together.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
@@ -64,10 +66,10 @@ export class DailyRun extends WorkflowEntrypoint<Env, Day> {
   }
 }
 
-/** `letThrough` is given by hand and never by the cron: docs/80-runbook.md (ADR-019). */
-export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: boolean }> {
-  override async run(event: Readonly<WorkflowEvent<Day & { letThrough?: boolean }>>, step: WorkflowStep): Promise<unknown> {
-    const { londonDate } = event.payload, letThrough = event.payload.letThrough === true;
+/** `letIn` is the name of a list that waits, given by hand and never by the cron: docs/80-runbook.md (ADR-019). Then nothing is built. */
+export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: string }> {
+  override async run(event: Readonly<WorkflowEvent<Day & { letIn?: string }>>, step: WorkflowStep): Promise<unknown> {
+    const { londonDate, letIn: name } = event.payload;
     // Each build has a row and a notice of its own, also the second one of a day.
     const plain = doIn(step), id = event.instanceId;
     const made: ProviderClient[] = [];
@@ -91,9 +93,17 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: 
       accountId: await ensureAccount(this.env), kind: 'universe_refused', category: 'research', title: 'The list of names was not renewed',
       body: `The monthly rebuild ${why}. Pentad goes on with the list it has.`, link: '/agents', dedupeKey: id,
     }, at());
+    if (name !== undefined) {
+      const done = await inStep('let in', async () => letIn({ db: this.env.DB, bucket: this.env.RAW, name, londonDate, now: startedAt, accountId: await ensureAccount(this.env) }));
+      await inStep('record', () => (done.outcome === 'saved' ? write(true, done.members, 0, `let in by hand: the list ${name}`) : write(false, 0, 0, `not let in: ${done.reason}`)));
+      if (done.outcome === 'refused') await inStep('tell', async () => notify(this.env.DB, {
+        accountId: await ensureAccount(this.env), kind: 'universe_refused', category: 'research', title: 'The list of names was not let in', body: `${done.reason[0]!.toUpperCase()}${done.reason.slice(1)}. Nothing was changed.`, link: '/agents', dedupeKey: id,
+      }, at()));
+      return { outcome: done.outcome };
+    }
     let built: Built;
     try {
-      built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep, letThrough, accountId: await inStep('account', () => ensureAccount(this.env)) });
+      built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep, keep: w => keepWaiting(this.env.RAW, w) });
     } catch (error) {
       logError('universe', error, { run: id });
       await inStep('record', () => write(false, 0, 0, `could not be built (${nameOf(error)}); the one in force stays`));
@@ -106,15 +116,15 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: 
     const coinDays = built.coinDays && `${built.coinDays.usual} of ${built.coinDays.of} coins had a usual day`;
     const unlisted = built.dropped.filter(d => d.reason === NOT_LISTED), notListed = unlisted.length > 0 && `${unlisted.length} not in Alpaca's list: ${few(unlisted.map(d => d.symbol))}`;
     await inStep('record', () => (built.outcome === 'refused'
-      ? write(false, 0, built.dropped.length, [built.first ? `${built.first.members} names, not in force: ${built.reason}` : `refused: ${built.reason}; the one in force stays`, unread, unpriced, coinDays, notListed].filter(Boolean).join('; '))
-      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.letThrough && 'more than a rebuild may on its own: let through by hand', built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, unpriced, coinDays, notListed, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
-    if (built.outcome === 'refused' && built.first) {
-      const { count, words } = leftOut(built.dropped), { members } = built.first;
+      ? write(false, 0, built.dropped.length, [built.waits?.first ? `${built.waits.members} names, not in force: ${built.reason}` : `refused: ${built.reason}; the one in force stays`, built.waits && `it waits as ${built.waits.name}`, unread, unpriced, coinDays, notListed].filter(Boolean).join('; '))
+      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, unpriced, coinDays, notListed, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
+    if (built.outcome === 'refused' && built.waits?.first) {
+      const { count, words } = leftOut(built.dropped), { members, name: list } = built.waits;
       await inStep('tell', async () => notify(this.env.DB, {
         accountId: await ensureAccount(this.env), kind: 'universe_first', category: 'research', title: 'The first list of names is ready to read', link: '/agents', dedupeKey: id,
-        body: `${members} names. ${count ? `${count} ${count === 1 ? 'was' : 'were'} left out. ${words[0]!.toUpperCase()}${words.slice(1)}.` : 'None was left out for want of an answer.'} No daily run starts before the list is let in by hand.`,
+        body: `${members} names. ${count ? `${count} ${count === 1 ? 'was' : 'were'} left out. ${words[0]!.toUpperCase()}${words.slice(1)}.` : 'None was left out for want of an answer.'} No daily run starts before this list, ${list}, is let in by hand.`,
       }, at()));
-    } else if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
+    } else if (built.outcome === 'refused') { const { reason, waits } = built; await inStep('tell', () => tell(`was stopped: ${reason}${waits ? `. The new list waits as ${waits.name}` : ''}`)); }
     return { outcome: built.outcome };
   }
 }
@@ -126,21 +136,23 @@ export class Replay extends WorkflowEntrypoint<Env> {
   }
 }
 
-/** On Sundays, and the first time: whether the newest export is one that can be trusted. The Owner is told when it is not. Never throws for what it finds. */
+/** On Sundays, the first time, and every night after one that found a fault or was missed: whether the newest export is one that can be trusted. The Owner is told when it is not. Never throws for what it finds. */
 async function checkWeekly(env: Env, londonDate: string, key: string): Promise<void> {
-  if (new Date(londonDate).getUTCDay() !== 0 && await lastExportCheck(env.DB)) return;
+  const last = await lastExportCheck(env.DB);
+  if (last?.ok && new Date(londonDate).getUTCDay() !== 0 && Date.parse(londonDate) - Date.parse(last.night) < 7 * 86_400_000) return;
   const startedAt = new Date().toISOString(), id = `${EXPORT_CHECK}${londonDate}`;
   const got = await checkExport(env.RAW, key).catch((error: unknown) => ({ tables: 0, rows: 0, evenings: 0, faults: [`it could not be read (${error instanceof Error ? error.name : 'unknown'})`] }));
   await recordJob(env.DB, { id, runId: id, step: 'export check', startedAt, finishedAt: new Date().toISOString(), ok: !got.faults.length, items: got.rows, dropped: got.faults.length, costMicroUsd: 0,
     note: got.faults.length ? `${key}: ${got.faults.join('; ')}` : `${key}: ${got.tables} tables; the last ${got.evenings} evenings fit their manifests` });
   const accountId = await theAccount(env.DB);
-  if (got.faults.length && accountId) await notify(env.DB, { accountId, kind: 'export_broken', category: 'research', title: 'The backup has a fault', body: 'The weekly check found that the newest backup may not be complete. Pentad itself goes on as before.', link: '/agents', dedupeKey: id }, startedAt);
+  if (got.faults.length && accountId) await notify(env.DB, { accountId, kind: 'export_broken', category: 'research', title: 'The backup has a fault', body: 'The check of it found that the newest backup may not be complete. Pentad itself goes on as before.', link: '/agents', dedupeKey: id }, startedAt);
 }
 
 /** Every day, on sample data too: the Owner's pins, passkeys and settings are real either way. */
 export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
-    const { londonDate } = event.payload, inStep = doIn(step), id = `export-${londonDate}`;
+    // By the timer `export-<day>`. One started by hand after it failed has an id of its own, so that its result counts too.
+    const { londonDate } = event.payload, inStep = doIn(step), id = event.instanceId;
     const startedAt = await inStep('start', () => Promise.resolve(new Date().toISOString()));
     const write = (ok: boolean, items: number, note: string): Promise<void> =>
       recordJob(this.env.DB, { id, runId: id, step: 'export', startedAt, finishedAt: new Date().toISOString(), ok, items, dropped: 0, costMicroUsd: 0, note });
@@ -213,6 +225,17 @@ export async function startNight(env: Env, scheduledMs: number): Promise<Started
   return exported;
 }
 
+/** Saturday's jobs: one that fails never keeps the other from being done. The report is of the week that ended last night (SCR-020). */
+export async function startSaturday(env: Env, scheduledMs: number): Promise<Started> {
+  const [universe, report] = await Promise.allSettled([
+    startUniverse(env, scheduledMs),
+    env.DATA_SOURCE === 'live' ? writeWeekly({ DB: env.DB, RAW: env.RAW }, london(scheduledMs - 86_400_000).date, () => new Date().toISOString()) : null,
+  ]);
+  if (universe.status === 'rejected') throw universe.reason;
+  if (report.status === 'rejected') throw report.reason;
+  return universe.value;
+}
+
 const SATURDAY = '30 6 * * 6', NIGHT = '20 3 * * *';
 export const onSchedule = (cron: string, scheduledMs: number, env: Env): Promise<Started> =>
-  (cron === SATURDAY ? startUniverse(env, scheduledMs) : cron === NIGHT ? startNight(env, scheduledMs) : startDaily(env, scheduledMs));
+  (cron === SATURDAY ? startSaturday(env, scheduledMs) : cron === NIGHT ? startNight(env, scheduledMs) : startDaily(env, scheduledMs));

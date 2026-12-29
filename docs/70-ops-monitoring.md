@@ -15,23 +15,35 @@ Pentad runs unattended. This page is how it notices trouble, tells the Owner, an
 | Providers | a provider failing for two runs | line in the weekly report; needs-you issue after three |
 | Spend | AI cap reached; Cloudflare alert | line on the Daily run; needs-you issue if repeated |
 | Journal | manifest chain does not verify | safety push, kill switch on |
-| Backups | no export for 36 hours | needs-you issue |
+| Backups | no export for 36 hours, the last weekly look at one found a fault, or no such look for 15 days | needs-you issue |
 
-How it stands: `services/worker/src/ops/watchdog.ts` looks at every row but the backups, on the five-minute cron, and at the whole
+How it stands: `services/worker/src/ops/watchdog.ts` looks at every row on the five-minute cron, and at the whole
 journal once a night at 03:20 UTC. The every-minute cron looks whether the watchdog itself still runs. What stops trading does so
 where it is found. A journal record that was changed stops trading; an evening that was not sealed, or a file that is not on record,
 can also come from a step that was cut off, so it is told every day until it is put right and stops nothing. A nightly look that
 stays away for more than a day is told every day, and so is a watchdog that has never once finished. In the
 same night the Worker tries to change and to delete a file made for that under the lock on `journal/`; when it can, the Owner is
-told and the journal counts as not normal. Still to come: the
-backups (OPS-010), the needs-you issues, and a look from outside Cloudflare, for the day when no cron runs there at all.
+told and the journal counts as not normal. A Cloudflare spending alert is Cloudflare's own, set in its dashboard.
 
 **From outside, every hour at 23 minutes past:** the workflow `live version` asks Cloudflare whether the version that is live is the one
 we deployed, for preview and production, and whether the settings that belong to no version are as `services/worker/wrangler.jsonc`
 has them: who else may read the log, the addresses, the timers. Which one is ours is written down on GitHub by whatever makes a new one:
 a deploy, provision and a rollback. Its log says "ours" or "not ours" and nothing else; when it is not ours, one needs-you issue is opened, in
-words that give nothing away. A setting the deploy token may not read is said as "not looked at". The nightly ci run is red when the last
-look is older than six hours. What to do: `docs/80-runbook.md`, "The live version is not ours".
+words that give nothing away. A setting the deploy token may not read is said as "not looked at". The nightly ci run is red when no look
+ended well in the last six hours. What to do: `docs/80-runbook.md`, "The live version is not ours".
+
+**The needs-you issues** are opened by the same hourly run (`scripts/needs_you.mjs`), because it runs outside Cloudflare and so also
+notices the day when nothing runs there. It reads production's `/api/health` and opens one issue when
+- the app gives no report for three minutes, or says that a setting is wrong;
+- the watchdog has not looked for an hour;
+- two evenings in a row had no run that ended with a result;
+- the comparison with the broker is bad, or the backups are: no export for 36 hours, a fault found in the newest, or two weekly looks missed;
+- a provider or the AI budget is still bad a day after it turned bad, which is its third evening;
+- the deploy token ends within thirty days;
+- the look itself could not be made three times in a row, for example because that token is gone.
+
+The issue is public, so it always says the same: open Pentad and look at Agents. There is one at a time, and at most one a day. While a
+deploy is on its way it is not asked; the next hour does it. What to do: `docs/80-runbook.md`, "Pentad asks you to look at Agents".
 
 - **OPS-001** · P8 · A watchdog cron checks each row of the table every 5 minutes and acts as it says; the watchdog's own heartbeat is checked by a second scheduled trigger so a dead cron is noticed.
 - **OPS-002** · P8 · `/api/health` shows each signal's state; the Agents screen shows a single line when anything is not normal.
@@ -47,7 +59,7 @@ which only the Owner's Cloudflare account can open.
 ## 2. Backups and recovery
 
 - **OPS-010** · P8 · D1 is exported to R2 daily; the Phase 8 gate restores the latest export into a scratch database and verifies row counts and the journal chain.
-  On Sundays the night's export job also looks at the file it has just made: whether it is whole, holds as many rows of each table as it
+  On Sundays, and every night after a fault until it holds again, the night's export job also looks at the file it has just made: whether it is whole, holds as many rows of each table as it
   says, and has the last ten evenings' journal rows as their manifests name them. `/api/health` shows the result (`export_check`), and
   the Owner is told of a fault. That look builds no database, so it does not stand in for the restore of the gate: `docs/80-runbook.md`.
 - **OPS-011** · P8 · The recovery order is documented and drilled: turn the kill switch on, restore the database, reconcile with the broker (the broker is the truth for positions and cash), verify the journal, turn the switch off.

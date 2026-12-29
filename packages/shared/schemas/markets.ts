@@ -4,8 +4,8 @@ import { Call, ChartRange, bps, decimal, envelope, named, time, credit } from '.
 
 const symbol = z.string().regex(/^[A-Z0-9][A-Z0-9./-]{0,14}$/);
 const quote = { price: decimal, change_bps: bps };
-/** One name's last close and the day it is of. Null: not known, for example before its prices were collected. */
-const lastClose = { price: decimal.nullable(), change_bps: bps.nullable(), priced_on: z.iso.date().nullable() };
+/** One name's newest price and the day it is of. `priced_at` is when it was made, or null for a day's close. Null: not known, for example before its prices were collected. */
+const lastClose = { price: decimal.nullable(), change_bps: bps.nullable(), priced_on: z.iso.date().nullable(), priced_at: time.nullable() };
 
 /** One check's verdict in words, written by code from the stored verdict. */
 export const Verdict = z.strictObject({
@@ -32,6 +32,8 @@ export const Asset = z.strictObject({
   /** How many of the checks with a verdict point the same way as the call. */
   agree: z.strictObject({ count: z.int().min(0), of: z.int().min(0).max(3) }),
   proposal: z.strictObject({ side: z.enum(['buy', 'sell']), weight_bps: bps.nullable() }).nullable(),
+  /** "Rose too fast: waiting" when only the chase guard kept the name from being bought in the newest finished run, else null (ENG-042). */
+  waiting: z.string().nullable(),
 });
 export type Asset = z.infer<typeof Asset>;
 

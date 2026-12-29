@@ -7,7 +7,7 @@ import { checkExport } from '../src/run/check-export.ts';
 import { writeExport } from '../src/run/export.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { onD1, onR2, sealJournal } from '../src/storage/manifest.ts';
-import { ask, makeEnv, noSeals, serveKeys } from './helpers.ts';
+import { ask, makeEnv, noExports, noSeals, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB, RAW = bindings.RAW, KEY = 'exports/daily/2027-02-07.ndjson.gz';
 let n = 0;
@@ -18,7 +18,7 @@ const change = async (from: string | RegExp, to: string): Promise<void> => { con
 
 const clean = async (): Promise<void> => {
   for (const k of (await RAW.list()).objects) await RAW.delete(k.key);
-  await noSeals(DB);
+  await noSeals(DB); await noExports(DB);
   await DB.prepare('DELETE FROM notifications').run();
 };
 afterAll(clean);
@@ -76,4 +76,9 @@ test('it is made on Sundays, inside the night\u2019s own Workflow, and /api/heal
   const ill = await health();
   expect([ill.export_check?.ok, ill.problems]).toEqual([false, []]); // no deploy waits for it
   expect((await DB.prepare("SELECT title, category FROM notifications WHERE kind = 'export_broken'").all()).results).toEqual([{ title: 'The backup has a fault', category: 'research' }]);
+  // Every night until it holds, and then weekly again.
+  expect(await night('2027-02-22')).toMatchObject({ ok: 0 });
+  await noSeals(DB);
+  expect(await night('2027-02-23')).toMatchObject({ ok: 1 });
+  expect(await night('2027-02-24')).toBeNull();
 });

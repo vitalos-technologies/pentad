@@ -39,6 +39,18 @@ export const serveKeys = (): void => {
   });
 };
 
+/** After serveKeys: Alpaca answers this, for a test of a screen on live data. As it stands it gives no price, and is not asked twice. */
+export const alpacaSays = (answer: (url: string) => Response = () => new Response('', { status: 403 })): string[] => {
+  const asked: string[] = [], mock = vi.mocked(globalThis.fetch), others = mock.getMockImplementation()!;
+  mock.mockImplementation(async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!url.startsWith('https://data.alpaca.markets/')) return others(input, init);
+    asked.push(url);
+    return answer(url);
+  });
+  return asked;
+};
+
 export interface TokenOptions { claims?: Record<string, unknown>; aud?: string; iss?: string; exp?: number | null; wrongKey?: boolean }
 export const token = async ({ claims = { type: 'app', email: OWNER }, aud = MAIN, iss = `https://${TEAM}`, exp = 3600, wrongKey }: TokenOptions = {}): Promise<string> => {
   const now = Math.floor(Date.now() / 1000);
@@ -60,9 +72,12 @@ export const ask = async (path: string, init: RequestInit & { env?: Env; jwt?: s
 };
 
 /** No seals: those of another test file would be named in this one's messages. Nothing outside a test can do this. */
-export async function noSeals(db: D1Database): Promise<void> {
-  const guard = await db.prepare("SELECT sql FROM sqlite_master WHERE name = 'journal_manifests_no_delete'").first<string>('sql');
-  await db.batch([db.prepare('DROP TRIGGER journal_manifests_no_delete'), db.prepare('DELETE FROM journal_manifests'), db.prepare(guard!)]);
+export const noSeals = (db: D1Database): Promise<void> => without(db, 'journal_manifests', '1');
+/** No export and no look at one: the last of each counts, whichever test file wrote it. */
+export const noExports = (db: D1Database): Promise<void> => without(db, 'job_runs', "step IN ('export', 'export check')");
+async function without(db: D1Database, table: string, which: string): Promise<void> {
+  const guard = await db.prepare('SELECT sql FROM sqlite_master WHERE name = ?').bind(`${table}_no_delete`).first<string>('sql');
+  await db.batch([db.prepare(`DROP TRIGGER ${table}_no_delete`), db.prepare(`DELETE FROM ${table} WHERE ${which}`), db.prepare(guard!)]);
 }
 
 /** Changes a row of provider data to set a case up. Nothing outside a test can: the guard is off for this one statement (migration 0011). */

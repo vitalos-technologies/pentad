@@ -50,9 +50,11 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
     empty: { ...today, run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } } satisfies Today,
     'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
-    running: { ...today, run: { status: 'running', done: 64, total: 150, finished_at: null } } satisfies Today,
-    incomplete: { ...today, run: { status: 'degraded', done: 141, total: 150, finished_at: today.as_of } } satisfies Today,
-    failed: { ...today, run: { status: 'failed', done: 0, total: 150, finished_at: null } } satisfies Today,
+    running: { ...today, run: { status: 'running', done: 64, total: 150, finished_at: null, practice: false } } satisfies Today,
+    incomplete: { ...today, run: { status: 'degraded', done: 141, total: 150, finished_at: today.as_of, practice: false } } satisfies Today,
+    failed: { ...today, run: { status: 'failed', done: 0, total: 150, finished_at: null, practice: false } } satisfies Today,
+    // The evenings before a broker is connected (ADR-020).
+    practice: { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: { ...today.run!, practice: true }, proposals: { waiting: 0, first: null }, watchlist: today.watchlist.map(w => ({ ...w, held: false })) } satisfies Today,
   } },
   { id: '02-menu', path: '/menu', api: '/api/menu', answer: menu, figure: '$102,420.00', states: {
     empty: { ...menu, unread: 0, run_status: null, alerts_symbol: null } satisfies Menu,
@@ -82,7 +84,7 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
   { id: '07-market-news', path: '/news', api: '/api/news?tab=watchlist', answer: news, figure: 'Meridian adds two cloud regions', states: {
     empty: { ...news, feature: null, latest: [] } satisfies News,
-    'no-pictures': { ...news, feature: { ...news.feature!, image: null }, latest: news.latest.map(n => ({ ...n, image: null })) } satisfies News,
+    'no-pictures': { ...news, feature: { ...news.feature!, image: null }, latest: news.latest.map((n, k) => ({ ...n, image: null, ...(k === 1 && { kind: 'economy' as const }) })) } satisfies News,
   } },
   { id: '08-calendar', path: '/calendar', api: '/api/calendar', answer: calendar, figure: 'US inflation', states: {
     empty: { ...calendar, days: calendar.days.map(d => ({ ...d, events: [] })), reminders_set: 0 } satisfies Calendar,
@@ -90,6 +92,7 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '09-asset', path: '/asset/NOVA', api: '/api/assets/NOVA', answer: asset, figure: '$412.60', pill: false, states: {
     'no-verdict': demo.demoAsset('paper', 'LUMA')!,
     unchanged: { ...asset, proposal: null, research: { ...asset.research, fundamentals: { ...asset.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' }, technicals: { ...asset.research.technicals, state: 'none', label: 'No verdict', text: 'Not enough history.' } }, agree: { count: 1, of: 2 } } satisfies Asset,
+    waiting: { ...asset, call: 'hold', agree: { count: 0, of: 3 }, proposal: null, waiting: 'Rose too fast: waiting' } satisfies Asset,
     'an-older-close': { ...asset, priced_on: '2026-12-24' } satisfies Asset,
     'first-day': { ...asset, ...NO_PRICE, call: null, pinned: false, proposal: null, series: { prices: [], average: [] }, research: { fundamentals: NOT_YET, sentiment: NOT_YET, technicals: NOT_YET }, agree: { count: 0, of: 0 } } satisfies Asset,
   } },
@@ -110,7 +113,7 @@ export const SCREENS: readonly ScreenCase[] = [
     stopped: { ...agents, switch: { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' } } satisfies Agents,
     // On real data only: alerts are on, and this phone is not among those that get them.
     'not-on-this-phone': { ...agents, sample: false } satisfies Agents,
-    'not-normal': { ...agents, not_normal: ['run', 'quality', 'orders', 'round', 'stops', 'reconciliation', 'providers', 'spend', 'journal', 'watchdog'] } satisfies Agents,
+    'not-normal': { ...agents, not_normal: ['run', 'quality', 'orders', 'round', 'stops', 'reconciliation', 'providers', 'spend', 'journal', 'backups', 'watchdog'] } satisfies Agents,
     'buys-stopped': { ...agents, buys_stopped: '2026-12-28' } satisfies Agents,
     'not-connected': { ...agents, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: '2026-12-28T21:31:00Z' } } satisfies Agents,
     'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 100 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,

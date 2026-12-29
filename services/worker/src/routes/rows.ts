@@ -8,6 +8,7 @@ import { london } from '../run/schedule.ts';
 import { WAITING, isLive, isOld, type ProposalStatus } from '../broker/ledger.ts';
 import { barsAsOf, finalAt } from '../storage/bars.ts';
 import { countOf } from '../storage/members.ts';
+import type { Close } from './quotes.ts';
 
 const DAY = 86_400_000;
 const { RUN_TIME_LONDON } = trading.run;
@@ -35,8 +36,8 @@ export const stillOpen = (now: string): string => new Date(Date.parse(now) - 26 
 export const WAITS = `(${WAITING.map(s => `'${s}'`).join(', ')})`;
 export const firstPin = (db: D1Database, account: string): D1PreparedStatement => db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ? ORDER BY slot LIMIT 1').bind(account);
 
-export interface RunHead { id: string; status: RunStatus; note: string | null; startedAt: string; finishedAt: string | null; coinsOnly: boolean; total: number; done: number }
-interface HeadRow { id: string; status: RunStatus; note: string | null; since: string; started: string; opened: number; session: string | null; total: number; done: number }
+export interface RunHead { id: string; status: RunStatus; note: string | null; startedAt: string; finishedAt: string | null; coinsOnly: boolean; total: number; done: number; practice: boolean }
+interface HeadRow { id: string; status: RunStatus; note: string | null; since: string; started: string; opened: number; session: string | null; total: number; done: number; practice: number }
 /**
  * One evening run, or the newest. A run is known by its events: one that could not start has no row of its own. A name counts
  * as researched when all three checks were made in this run; one carried over from an earlier day does not.
@@ -44,15 +45,18 @@ interface HeadRow { id: string; status: RunStatus; note: string | null; since: s
 export const runHead = (db: D1Database, account: string, id: string | null): D1PreparedStatement => db.prepare(
   `SELECT e.run_id AS id, e.status, e.note, e.created_at AS since, (SELECT MIN(f.created_at) FROM run_events f WHERE f.run_id = e.run_id) AS started, r.id IS NOT NULL AS opened, r.us_session_date AS session,
      ${countOf('r.universe_version')} AS total,
-     (SELECT COUNT(*) FROM (SELECT v.symbol FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = e.run_id GROUP BY v.symbol HAVING COUNT(*) = 3 AND SUM(v.reused_from IS NOT NULL AND c.reject_reason IS NOT NULL) = 0)) AS done
+     (SELECT COUNT(*) FROM (SELECT v.symbol FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = e.run_id GROUP BY v.symbol HAVING COUNT(*) = 3 AND SUM(v.reused_from IS NOT NULL AND c.reject_reason IS NOT NULL) = 0)) AS done,
+     ${PRACTICE} AS practice
    FROM run_events e LEFT JOIN runs r ON r.id = e.run_id
    WHERE substr(e.run_id, 1, length(?1)) = ?1 AND (?2 IS NULL OR e.run_id = ?2) ORDER BY e.rowid DESC LIMIT 1`,
 ).bind(`daily-${account}-`, id);
+/** Whether an evening was a practice one (ADR-020): it made proposals that can never become an order, or wrote the practice report, which an evening without proposals does too. */
+export const PRACTICE = "(EXISTS (SELECT 1 FROM proposals d WHERE d.run_id = e.run_id AND d.mode = 'dry') OR EXISTS (SELECT 1 FROM job_runs j WHERE j.run_id = e.run_id AND j.step = 'report' AND j.note LIKE 'report: reports/practice/%'))";
 export const headOf = (row: unknown): RunHead | null => {
   const r = row as HeadRow | undefined;
   if (!r) return null;
   const over = r.status !== 'running' && r.status !== 'scheduled';
-  return { id: r.id, status: r.status, note: r.note, startedAt: r.started, finishedAt: over ? r.since : null, coinsOnly: r.opened === 1 && r.session === null, total: r.total, done: Math.min(r.done, r.total) };
+  return { id: r.id, status: r.status, note: r.note, startedAt: r.started, finishedAt: over ? r.since : null, coinsOnly: r.opened === 1 && r.session === null, total: r.total, done: Math.min(r.done, r.total), practice: r.practice === 1 };
 };
 
 /** The next time it is 21:15 in London, whatever the clocks do. */
@@ -64,19 +68,21 @@ export function nextRunAt(now: number): string {
   }
 }
 
-export interface Quote { price: string; changeBps: number | null }
 /** The last close that is final and the move from the one before it. A name without a close is left out. */
-export async function lastCloses(db: D1Database, symbols: readonly string[], now: string): Promise<Map<string, Quote>> {
-  const quotes = new Map<string, Quote>();
+export async function lastCloses(db: D1Database, symbols: readonly string[], now: string): Promise<Map<string, Close>> {
+  const quotes = new Map<string, Close>();
   if (!symbols.length) return quotes;
   // Two weeks reach over any run of holidays.
   const bars = (await barsAsOf(db, symbols, new Date(Date.parse(now) - 14 * DAY).toISOString().slice(0, 10), now.slice(0, 10), now)).filter(b => b.fetchedAt >= finalAt(b));
   for (const symbol of symbols) {
     const [before, last] = [undefined, ...bars.filter(b => b.symbol === symbol)].slice(-2);
     const move = last && before ? changeBps(parseDecimal(last.close), parseDecimal(before.close)) : null;
-    if (last) quotes.set(symbol, { price: last.close, changeBps: move === null ? null : Number(move) });
+    if (last) quotes.set(symbol, { price: last.close, changeBps: move === null ? null : Number(move), day: last.sessionDate });
   }
   return quotes;
 }
 
 export type Mark = Today['watchlist'][number]['signals']['F'];
+
+/** The newest evening run that finished, for the account at ?1. */
+export const LATEST = "(SELECT e.run_id FROM run_events e JOIN runs r ON r.id = e.run_id WHERE r.account_id = ?1 AND r.kind = 'daily' AND e.status IN ('complete', 'degraded') ORDER BY e.rowid DESC LIMIT 1)";

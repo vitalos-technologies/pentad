@@ -1,5 +1,5 @@
 # Is the version that is live the one we deployed? Every hour, for preview and production (scripts/cloudflare/live.mjs). It asks Cloudflare
-# with the deploy token and changes nothing. This log is public: it says "ours" or "not ours" and nothing of what Cloudflare answers.
+# with the deploy token and changes nothing but the health check's own pass, whose secret it makes new each time (ADR-014). This log is public: it says "ours" or "not ours" and nothing of what Cloudflare answers.
 # When it is not ours, one issue tells the Owner, in words that give nothing away. The nightly ci run is red when this has stopped.
 name: live version
 on:
@@ -24,6 +24,7 @@ jobs:
       actions: read
     outputs:
       foreign: ${{ steps.look.outputs.foreign }}
+      owner: ${{ steps.app.outputs.owner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,11 +38,20 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # Whether production itself says that something needs the Owner, or says nothing at all (OPS-001). Not asked of code that is not ours,
+      # and asked when the first look could not find out: a token that is gone must not silence both.
+      - id: app
+        if: ${{ always() && steps.look.outputs.foreign != 'true' }}
+        run: node scripts/needs_you.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
   issue:
     name: tell the Owner
     needs: look
-    if: ${{ always() && needs.look.outputs.foreign == 'true' }}
+    if: ${{ always() && (needs.look.outputs.foreign == 'true' || needs.look.outputs.owner == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -49,11 +59,22 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       ASSIGNEE: Isaacpyo
-      TITLE: 'Needs you: look at the deploy check'
-      BODY: 'Please write to pentad-02 in the private chat: "look at the deploy check". Nothing needs to be answered here. The issue is closed when it is done.'
     steps:
       # One at a time: while one of ours is open, no second is made.
-      - run: |
+      - if: needs.look.outputs.foreign == 'true'
+        env:
+          TITLE: 'Needs you: look at the deploy check'
+          BODY: 'Please write to pentad-02 in the private chat: "look at the deploy check". Nothing needs to be answered here. The issue is closed when it is done.'
+        run: |
           OPEN="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE)] | length")"
           [ "$OPEN" = 0 ] || { echo "there is one already"; exit 0; }
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url
+      # The same, and after one is closed the next comes a day after it was opened at the earliest: some things take an evening to show as well again.
+      - if: needs.look.outputs.owner == 'true'
+        env:
+          TITLE: 'Needs you: open Pentad and look at Agents'
+          BODY: 'Please open Pentad on your phone and look at Agents, then write to pentad-02 in the private chat what it says there, or that it does not open. Nothing needs to be answered here. The issue is closed when it is done.'
+        run: |
+          MADE="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=all&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE and (.state == \"open\" or now - (.created_at | fromdateiso8601) < 86400))] | length")"
+          [ "$MADE" = 0 ] || { echo "there is one already"; exit 0; }
           gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url
