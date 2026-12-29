@@ -43,7 +43,7 @@ export const changesBetween = (before, now) => [...new Set([...Object.keys(befor
 
 /** Null when it may pass, or why not. */
 export const verdict = (changes, labels) => changes.length && !labels.includes(LABEL)
-  ? `the paper trial has begun, and this changes ${changes.join(', ')}. That needs the Owner's word and starts a new segment. With both, set the label ${LABEL} and run this again` : null;
+  ? `the paper trial has begun, and this changes ${changes.join(', ')}. That needs the Owner's yes first. With it, set the label ${LABEL} and run this again` : null;
 
 /** The labels as they are now, not as they were when the run was started: so a label that is set later counts when the job is run again. */
 export async function labelsOf(env, fetcher = fetch) {
