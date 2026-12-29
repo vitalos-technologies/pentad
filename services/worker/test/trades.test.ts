@@ -2,14 +2,15 @@
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { Agents, OrderStatus, Orders, ProposalDetail, Proposals, type Check } from '@pentad/shared/schemas';
-import { approve, confirm, skip } from '../src/broker/decide.ts';
+import { approve, skip } from '../src/broker/decide.ts';
+import { answerOutside, reconcile } from '../src/broker/reconcile.ts';
 import { timeline } from '../src/broker/timeline.ts';
 import { cancel, tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
 import { agents } from '../src/routes/agents.ts';
 import { exportOrders, order, orders } from '../src/routes/orders.ts';
 import { proposal, proposals } from '../src/routes/proposals.ts';
-import { all, bench, db, pid, type Bench, type Proposed } from './broker/bench.ts';
+import { all, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
 import { makeEnv } from './helpers.ts';
 
@@ -56,7 +57,7 @@ test('the first day: no account, no broker, nothing to review and no orders', as
   expect(await r.list()).toMatchObject({ sample: false, mode: 'paper', switch_on: false, waiting: [], blocked: [] });
   expect(await r.history()).toMatchObject({ sample: false, switch_on: false, questions: [], orders: [] });
   for (const path of ['/proposals/x', '/orders/x']) expect((await r.get(path)).status).toBe(404);
-  expect(await (await r.get('/orders/export.csv')).text()).toBe('date_utc,order_id,symbol,side,type,quantity,filled_quantity,unit,status,amount_usd\r\n');
+  expect(await (await r.get('/orders/export.csv')).text()).toBe('date_utc,id,kind,symbol,side,type,quantity,filled_quantity,unit,status,amount_usd\r\n');
 });
 
 test('Proposals: the strongest first, each with its figures, its three reasons and its latest checks', async () => {
@@ -136,7 +137,7 @@ test('an order from queued to filled: its cash, its timeline, its stop, and its 
   expect(filled.timeline.at(-1)).toMatchObject({ step: 'filled', state: 'done' });
   const { orders: list } = await r.history(); // its stop rests, so it is not in the list
   expect(list).toEqual([filled.order]);
-  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n')[1]).toBe(`${filled.order.created_at},${id},NOVA,buy,limit,9.895,9.895,shares,filled,4086.64`);
+  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n')[1]).toBe(`${filled.order.created_at},${id},order,NOVA,buy,limit,9.895,9.895,shares,filled,4086.64`);
 
   b.clock.now = '2026-12-30T16:01:00Z'; // the price has fallen through the stop
   for (let i = 0; i < 3; i++) await tick(b.desk, b.account);
@@ -189,7 +190,7 @@ test('a buy that filled in part: what was bought is said while it is open and af
   await cancel(b.desk, id);
   for (let i = 0; i < 2; i++) await tick(b.desk, b.account);
   expect((await r.history()).orders).toMatchObject([{ status: 'cancelled', qty: '9.895', filled_qty: '4', amount_cents: moved, held: true }]);
-  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n')[1]).toMatch(/,NOVA,buy,limit,9\.895,4,shares,cancelled,1652\.00$/);
+  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n')[1]).toMatch(/,order,NOVA,buy,limit,9\.895,4,shares,cancelled,1652\.00$/);
 });
 
 test('a stop that sold a part before the close says how much', async () => {
@@ -240,4 +241,26 @@ test('a proposal about a coin is found by its id, as publish makes it, with a sl
   await b.insert('risk_reviews', { id: `${id}:proposed`, proposal_id: id, stage: 'proposed', passed: 5, checks_json: JSON.stringify(CHECKS), limits_json: '{"maxPositionBps":"1000","stopLossBps":"800"}', portfolio_json: '{}', created_at: '2026-12-29T21:42:00Z' });
   expect((await r.list()).waiting.map(p => p.id)).toEqual([id]);
   expect((await r.one(encodeURIComponent(id))).proposal).toMatchObject({ id, symbol: 'COIN/USD' });
+});
+
+test('what was done outside Pentad: asked about, then a trade in the history, and everything in the activity file', async () => {
+  const b = await start(), r = reads(b), none = { symbol: null, side: null, qty: null, price: null, amountCents: null } as const;
+  await reconcile(b.desk, b.account); // from here on Pentad knows what was there
+  b.clock.now = '2026-12-29T21:46:30Z';
+  b.broker.outside({ kind: 'fill', symbol: 'WHOL', side: 'buy', qty: d('3'), price: d('10'), amountCents: -3_000n });
+  b.broker.outside({ ...none, kind: 'deposit', amountCents: 50_000n });
+  b.broker.outside({ ...none, kind: 'dividend', symbol: 'WHOL', amountCents: 247n });
+  b.broker.outside({ ...none, kind: 'fee', symbol: 'COIN/USD', qty: d('-0.005'), amountCents: null });
+  await b.broker.placeOrder({ clientOrderId: 'their-own', symbol: 'WHOL', assetClass: 'us_equity', qty: d('1'), purpose: 'entry', limitPrice: d('9'), maxCostCents: 100_000n });
+  b.clock.now = '2026-12-29T21:47:00Z';
+  await reconcile(b.desk, b.account);
+  const { questions, orders: list } = await r.history();
+  expect(questions.map(q => [q.kind, q.symbol, q.amount_cents, q.text]).sort()).toEqual([
+    ['order', 'WHOL', null, 'An order in WHOL was made outside Pentad.'], ['trade', 'WHOL', -3_000, 'A trade in WHOL was made outside Pentad.'], ['transfer', null, 50_000, 'A transfer was made outside Pentad.'],
+  ]);
+  expect(list).toMatchObject([{ symbol: 'WHOL', side: 'buy', order_type: null, unit: 'shares', qty: '3', filled_qty: '3', status: 'filled', amount_cents: 3_000, outside: true }]);
+  const lines = (await (await r.get('/orders/export.csv')).text()).trimEnd().split('\r\n').slice(1).map(l => l.split(',').slice(2).join(','));
+  expect(lines.sort()).toEqual(['dividend,WHOL,in,,,,shares,,2.47', 'fee,COIN/USD,out,,0.005,0.005,units,,', 'order_outside,WHOL,buy,,1,,shares,,', 'trade_outside,WHOL,buy,,3,3,shares,filled,30.00', 'transfer,,in,,,,,,500.00']);
+  for (const q of questions) await answerOutside(db, b.account, q.id, true, b.clock.now);
+  expect(await r.history()).toMatchObject({ questions: [], orders: [{ outside: true }] }); // answered, and still in the history
 });

@@ -11,6 +11,7 @@ import { proposalChanges } from '../../src/routes/proposal-changes.ts';
 import { readGateState } from '../../src/broker/state.ts';
 import { tick } from '../../src/broker/watch.ts';
 import { ask, makeEnv, serveKeys } from '../helpers.ts';
+import { ownPhone, tapping } from '../passkeys.ts';
 import { all, bench, db, type Bench } from './bench.ts';
 
 const ORIGIN = 'https://pentad-preview.example.workers.dev';
@@ -41,10 +42,11 @@ async function evening(decisions: ManagerDecision[]): Promise<{ b: Bench; propos
   await publishStep(b.desk, { runId: run, accountId: b.account, londonDate: day, asOf: '2026-12-29T21:40:00.000Z', usSession: day, coinSession: '2026-12-28', universeVersion: 'v1' }, { answer: { decisions, refused: [] }, whyNoBuys: () => Promise.resolve(null) }, () => readGateState(b.desk, b.account));
   const rows = await all<Row>('SELECT * FROM proposals WHERE run_id = ?', run), refused = await all<{ symbol: string }>('SELECT symbol FROM rejected_actions WHERE run_id = ?', run);
   const app = new Hono<App>().use('*', async (c, next) => { c.set('tokenIssuedAt', new Date()); await next(); }).use('*', idempotent).route('/api/proposals', proposalChanges(() => b.desk));
+  const post = tapping((path, body) => ask(`/api/proposals/${path}`, { app, method: 'POST', headers: { 'idempotency-key': `chain-${++keys}`.padEnd(16, 'x'), origin: ORIGIN }, body: JSON.stringify(body), env: makeEnv() }), () => ownPhone(db, makeEnv().RAW, b.account, ORIGIN));
   return {
     b, proposals: Object.fromEntries(rows.map(r => [r.symbol, r])), refused: refused.map(r => r.symbol),
     at: t => { b.clock.now = t; vi.setSystemTime(new Date(t)); },
-    post: (id, what, body = {}) => ask(`/api/proposals/${encodeURIComponent(id)}/${what}`, { app, method: 'POST', headers: { 'idempotency-key': `chain-${++keys}`.padEnd(16, 'x'), origin: ORIGIN }, body: JSON.stringify(body), env: makeEnv() }),
+    post: (id, what, body = {}) => post(`${encodeURIComponent(id)}/${what}`, body),
   };
 }
 const orders = (b: Bench): Promise<Record<string, unknown>[]> => all(`SELECT o.symbol, o.purpose, o.qty, o.limit_price, o.stop_price, s.status FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE o.account_id = ? ORDER BY o.rowid`, b.account);
