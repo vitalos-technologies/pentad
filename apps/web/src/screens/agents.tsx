@@ -6,6 +6,7 @@ import { useChange, useSwitch } from '../change.ts';
 import { Action, Confirm, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { DifferenceCard } from '../components/differences.tsx';
+import { NewListCard } from '../components/new-list.tsx';
 import { PasskeyCard } from '../components/passkeys.tsx';
 import { Sending, STOP, StopAll } from '../components/stop.tsx';
 import { AgentIcon, AGENTS, Heading, KeyValues, type Agent } from '../components/parts.tsx';
@@ -81,6 +82,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           <p className="sub">{`The ${plainPct(BigInt(data.limits.daily_loss_bps))} daily loss limit was reached. You can still sell. Buying starts again when ${ukDay(`${data.buys_stopped}T12:00:00Z`) === ukDay(data.as_of) ? "tomorrow's" : "tonight's"} evening run has finished.`}</p>
         </section>
       )}
+      {!data.sample && <NewListCard />}
       {data.not_normal.length > 0 && <p className="plain c-amber" role="status">{`Not normal: ${data.not_normal.map(n => PARTS[n]).join(', ')}.`}</p>}
       <div className="card aglist">
         {LIST.map(([agent, note, kind, to]) => (

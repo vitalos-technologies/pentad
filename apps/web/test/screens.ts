@@ -1,5 +1,6 @@
 // Every screen built so far, with the answers that put it in each of its own states. The state tests and the pictures
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
+import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
 import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
 
@@ -88,6 +89,7 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
   { id: '08-calendar', path: '/calendar', api: '/api/calendar', answer: calendar, figure: 'US inflation', states: {
     empty: { ...calendar, days: calendar.days.map(d => ({ ...d, events: [] })), reminders_set: 0 } satisfies Calendar,
+    credit: { ...calendar, credit: FRED } satisfies Calendar,
   } },
   { id: '09-asset', path: '/asset/NOVA', api: '/api/assets/NOVA', answer: asset, figure: '$412.60', pill: false, states: {
     'no-verdict': demo.demoAsset('paper', 'LUMA')!,

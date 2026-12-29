@@ -536,6 +536,53 @@ test('the buttons work against the real Worker: approve, confirm, cancel, stop a
 });
 
 // The Worker's own check comes with the Broker's routes. Until then this stands in for it, with the checks of ADR-018 section 1.
+test('a new list of names, against the real Worker, database and files: the first one, the next with a held name that goes out, and one that a newer has overtaken', async () => {
+  // On live data, as nothing else has lists. BROKER is the fake one here, and the last line holds that no provider was asked.
+  const real = await serveApp({ source: 'live', build: false }), context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true });
+  try {
+    const page = await context.newPage(), broken = [], now = new Date().toISOString(), day = now.slice(0, 10);
+    page.on('pageerror', e => broken.push(String(e)));
+    page.on('response', r => r.status() >= 500 && broken.push(`${r.status()} ${r.url()}`));
+    await real.db.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES ('acc', 'owner@example.invalid', '2026-12-01T00:00:00Z')").run();
+    /** As the build keeps one (run/let-in.ts): under a name made from the day and from what it holds. */
+    const keep = async (symbols, replaces, dropped = []) => {
+      const members = symbols.map((symbol, k) => ({ symbol, name: `${symbol} Inc`, group: 'us', sector: 'Other', country: 'US', exchange: 'NYSE', marketCapUsd: null, rank: k + 1, qtyStep: '1', priceStep: null, nameSource: 'alpaca' }));
+      const text = JSON.stringify({ londonDate: day, rankBy: 'dollars_traded', replaces, members, dropped });
+      await real.files.put(`lists/${day}-${createHash('sha256').update(text).digest('hex').slice(0, 16)}.json`, text);
+    };
+    const inForce = async () => (await real.db.prepare('SELECT symbol, universe_version AS version FROM universe_members WHERE valid_to IS NULL ORDER BY symbol').all()).results;
+    const button = name => page.getByRole('button', { name, exact: true }), says = text => page.getByText(text).first().waitFor();
+    const use = async () => { await button('Use this list').click(); await page.getByRole('alertdialog').getByRole('button', { name: 'Use this list' }).click(); };
+
+    await keep(['AAA', 'BBB', 'CCC'], null);
+    await page.goto(`${real.base}/agents`);
+    await says('Until you use it, Pentad has no names to research.');
+    await use();
+    await says('The new list is in force.');
+    const first = await inForce();
+    assert.deepEqual(first.map(m => m.symbol), ['AAA', 'BBB', 'CCC']);
+
+    await real.db.prepare("INSERT INTO equity_snapshots (id, account_id, taken_at, reason, value_cents, cash_cents, invested_cents, positions_json, created_at) VALUES ('s', 'acc', ?1, 'close', 1, 1, 0, ?2, ?1)").bind(now, JSON.stringify([{ symbol: 'CCC', qty: '1', price: '1', value_cents: 1 }])).run();
+    await keep(['AAA', 'DDD'], first[0].version, [{ symbol: 'EEE', reason: 'no address at SEC' }]);
+    await page.reload();
+    await says('1 name comes in, 2 names go out.');
+    await says('You hold CCC, which goes out. It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it.');
+    await says('Out: CCC, BBB');
+    await button('Who was left out, and why').click();
+    await says('No address at SEC:');
+    // A newer one is kept while this one is on the screen: nothing comes in, and the newer one is there to read.
+    await keep(['AAA', 'FFF'], first[0].version);
+    await use();
+    await says('This is not the newest list any more. Look at it again. Nothing was changed.');
+    await says('In: FFF');
+    assert.deepEqual(await inForce(), first);
+    await use();
+    await says('The new list is in force.');
+    assert.deepEqual((await inForce()).map(m => m.symbol), ['AAA', 'FFF']);
+    assert.deepEqual([broken, await real.db.prepare('SELECT COUNT(*) AS n FROM raw_fetches').first('n')], [[], 0]);
+  } finally { await context.close(); await real.close(); }
+});
+
 test('a virtual passkey: made on Agents, then an order is confirmed with a proof that holds, and without the phone\'s check nothing is sent', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 845 } });
   const page = await context.newPage();
