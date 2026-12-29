@@ -1,6 +1,7 @@
 // Screen 08 (APP-109): earnings dates and economic releases of one week, and the reminders on them (ALR-007).
 import type { Calendar, CalendarEvent } from '@pentad/shared/schemas';
 import config from '../../../../config/economic-events.json';
+import { FRED } from '@pentad/shared/credits';
 import { ukClock } from '@pentad/core/format';
 import { fromLondon, fromNewYork } from '../providers/zones.ts';
 import { notice } from './notify.ts';
@@ -14,7 +15,7 @@ export const mondayOf = (day: string): string => plus(day, -((new Date(day).getU
 const KEEP_DAYS = 9;
 const WHEN: Record<string, string> = { bmo: 'Earnings, before the US market opens', amc: 'Earnings, after the US market closes', dmh: 'Earnings, during US market hours' };
 
-interface Found { id: string; kind: 'earnings' | 'economy'; date: string; at: string | null; title: string; note: string; symbol: string | null }
+interface Found { id: string; kind: 'earnings' | 'economy'; date: string; at: string | null; title: string; note: string; symbol: string | null; /** FRED gave its day. */ fred?: true }
 
 /**
  * What was, or is, planned for these days. Each day is told as it was last heard by the end of that day: a date that has moved is
@@ -32,11 +33,11 @@ async function eventsOf(db: D1Database, from: string, to: string, now: string, n
   return [
     ...earnings.map((e): Found => ({ id: `earnings:${e.symbol}:${e.date}`, kind: 'earnings', date: e.date, at: null, title: names.get(e.symbol)?.name ?? e.symbol, note: WHEN[e.hour ?? ''] ?? 'Earnings', symbol: e.symbol })),
     ...fixed,
-    ...releases.map(r => ({ ...r, note: noteOf.get(r.key) ?? 'Economic release' })).map((r): Found => ({ id: `economy:${r.key}:${r.date}`, kind: 'economy', date: r.date, at: r.clock ? fromLondon(r.date, r.clock) : null, title: r.title, note: r.note, symbol: null })),
+    ...releases.map(r => ({ ...r, note: noteOf.get(r.key) ?? 'Economic release' })).map((r): Found => ({ id: `economy:${r.key}:${r.date}`, kind: 'economy', date: r.date, at: r.clock ? fromLondon(r.date, r.clock) : null, title: r.title, note: r.note, symbol: null, fred: true })),
   ];
 }
 
-export async function readCalendar(db: D1Database, accountId: string, week: string | undefined, today: string, now: string): Promise<Pick<Calendar, 'selected' | 'days' | 'reminders_set'>> {
+export async function readCalendar(db: D1Database, accountId: string, week: string | undefined, today: string, now: string): Promise<Pick<Calendar, 'selected' | 'days' | 'reminders_set' | 'credit'>> {
   const monday = mondayOf(week ?? today), names = await shownNames(db), held = await heldNames(db, accountId), own = [...new Set([...await pinnedNames(db, accountId), ...held])];
   const set = new Set((await db.prepare("SELECT event_id AS id FROM reminders WHERE account_id = ? AND status = 'set'").bind(accountId).all<{ id: string }>()).results.map(r => r.id));
   const all = await eventsOf(db, monday, plus(monday, 6), now, names);
@@ -46,7 +47,7 @@ export async function readCalendar(db: D1Database, accountId: string, week: stri
   const days = Array.from({ length: 7 }, (_, k) => plus(monday, k)).map(date => ({
     date, events: all.filter(e => e.date === date).map((e): CalendarEvent => ({ id: e.id, kind: e.kind, at: e.at, title: e.title, note: e.note, name: e.symbol === null ? null : { ...named(names, e.symbol), held: held.has(e.symbol) }, reminder: set.has(e.id) })),
   }));
-  return { selected: days.some(d => d.date === today) ? today : days.find(d => d.events.length)?.date ?? monday, days, reminders_set: set.size };
+  return { selected: days.some(d => d.date === today) ? today : days.find(d => d.events.length)?.date ?? monday, days, reminders_set: set.size, credit: all.some(e => e.fred) ? FRED : null };
 }
 
 /** 'unknown' when there is no such event, 'late' when its reminder would lie in the past. */
