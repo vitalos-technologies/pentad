@@ -6,7 +6,7 @@
   "checks": [
     { "name": "all earlier checks still pass", "run": "make test" },
     { "name": "price-alert crossing logic and frequencies", "run": "pnpm run gate:alerts" },
-    { "name": "no duplicate notification over repeated replays of one event", "run": "pnpm run gate:notification-dedupe" },
+    { "name": "no duplicate notification over repeated replays of one event", "run": "pnpm run gate:notification-dedupe", "reads": ["duplicate_replays", "duplicates_max"] },
     { "name": "a push carries no balance and no trading action", "run": "pnpm run gate:push-content" },
     { "name": "the image proxy only serves allowlisted hosts", "run": "pnpm run gate:image-proxy" },
     { "name": "each notification kind delivered once to the Owner's phone", "evidence": "phase-7-phone-delivery" },
