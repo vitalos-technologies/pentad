@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T07:46Z
+updated: 2026-12-29T07:55Z
 prs:
 ---
 
@@ -49,3 +49,4 @@ pt04 Checker: reviews and gates
 - 2026-12-29 07:30Z: Checked PR 30 and 34 again, 35 and 31: 30, 34 and 35 may merge; 31 waits for its last push
 - 2026-12-29 07:36Z: Checked PR 37, 34 and 31: no P1; ADR-018 read, findings sent privately
 - 2026-12-29 07:46Z: Checked PR 43: may merge, one P2. PR 38: not yet, one P1 (a missing stop can go unnoticed), three P2s
+- 2026-12-29 07:55Z: Checked PR 47, 44 and 51: no P1; 44 waits for the Owner. ADR-018 section 3 read again
