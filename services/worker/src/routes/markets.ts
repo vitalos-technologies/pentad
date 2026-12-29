@@ -3,8 +3,8 @@ import { demoAlerts, demoAsset, demoBars, demoDiscover, demoWatchlist } from '@p
 import { ChartRange, Period, type Discover } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { fail, noDataYet } from '../respond.ts';
-import { ensureAccount } from '../storage/account.ts';
 import { discoverAsOf } from '../storage/discover.ts';
+import { accountOf } from './rows.ts';
 import trading from '../../../../config/trading.json';
 
 type C<P extends string = string> = Context<{ Bindings: Env }, P>;
@@ -15,7 +15,7 @@ export async function discover(c: C): Promise<Response> {
   const period = Period.safeParse(c.req.query('period') ?? 'today');
   if (!period.success) return fail(c, 400, 'bad_period', 'There is no such period.');
   if (c.env.DATA_SOURCE === 'demo') return c.json(demoDiscover(c.env.TRADING_MODE, period.data));
-  const found = await discoverAsOf(c.env.DB, await ensureAccount(c.env), period.data, new Date().toISOString());
+  const found = await discoverAsOf(c.env.DB, await accountOf(c.env.DB) ?? '', period.data, new Date().toISOString());
   return found ? c.json({ ...found, mode: c.env.TRADING_MODE, sample: false, period: period.data, slots: trading.watchlist.WATCHLIST_SLOTS } satisfies Discover) : noDataYet(c);
 }
 /** Screen 06. */

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { Agents as Data, PushState, SwitchChange, Switched } from '@pentad/shared/schemas';
-import { money, plainPct, ukWhen } from '@pentad/core/format';
+import { money, plainPct, ukDay, ukWhen } from '@pentad/core/format';
 import { refresh } from '../api.ts';
 import { useChange, useSwitch } from '../change.ts';
 import { Action, Confirm, Reason } from '../components/action.tsx';
@@ -52,6 +52,12 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           {resuming.touching && <p className="foot" role="status">Use your passkey. Trading stays stopped until you do.</p>}
         </section>
       )}
+      {data.buys_stopped && (
+        <section className="card stopped" role="status">
+          <h2>Buys are stopped</h2>
+          <p className="sub">{`The ${plainPct(BigInt(data.limits.daily_loss_bps))} daily loss limit was reached. You can still sell. Buying starts again when ${ukDay(`${data.buys_stopped}T12:00:00Z`) === ukDay(data.as_of) ? "tomorrow's" : "tonight's"} evening run has finished.`}</p>
+        </section>
+      )}
       <div className="card aglist">
         {LIST.map(([agent, note, kind, to]) => (
           <Link key={agent} className="ag-row" to={to(data)}><AgentIcon agent={agent} size={28} /><div className="row-main"><div className="ag-title">{AGENTS[agent].name}</div><div className="sub">{note(data)}</div></div><span className={`kind ${kind.toLowerCase()}`}>{kind}</span></Link>
@@ -60,7 +66,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Heading>Broker</Heading>
       <div className="card broker">
         <Link className="broker-top" to="/portfolio"><span className="logo alpaca"><Icon name="alpaca" size={24} /></span><div className="row-main"><div className="ag-title">Alpaca</div><div className="sub">{data.broker.connected ? 'US stocks & crypto' : data.broker.reason}</div></div>{data.broker.connected ? <span className="c-mint conn"><Icon name="circle-check" /><b>Connected</b></span> : <span className="c-coral conn"><Icon name="circle-x" /><b>Not connected</b></span>}</Link>
-        {!data.broker.connected && <button type="button" className="btn outline block" onClick={refresh}>Try again</button>}
+        {data.broker.set_up && !data.broker.connected && <button type="button" className="btn outline block" onClick={refresh}>Try again</button>}
         <div className="seg2 flat"><span className={paper ? 'on' : ''}>Paper</span><span className={paper ? '' : 'on'}>{data.live_locked && <Icon name="lock" size={16} />}{data.live_locked ? 'Live locked' : 'Live'}</span></div>
         {data.live_locked && <p className="cta-sub">Live trading needs your approval after the paper trial.</p>}
       </div>
