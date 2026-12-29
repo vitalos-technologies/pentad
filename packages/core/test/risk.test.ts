@@ -27,6 +27,8 @@ const CASES: Case[] = [
   ['held value and cost together at 10%', BUY, { heldValueCents: 600_000n }, null],
   ['held value and cost together a cent over', BUY, { heldValueCents: 600_001n }, 'position_limit'],
   ['a portfolio one cent too small for the cost', BUY, { maxCostCents: 1_000_000n, portfolioValueCents: 9_999_999n }, 'position_limit'],
+  ['a weight of 4.499%, rounded once', BUY, { maxCostCents: 449_900n }, null, '4% of 10%'],
+  ['a weight of 4.5%', BUY, { maxCostCents: 450_000n }, null, '5% of 10%'],
   ['a cost bigger than the portfolio', BUY, { maxCostCents: 20_000_000n }, 'position_limit'],
   ['a cost of nothing', BUY, { maxCostCents: 0n }, 'position_limit', 'Unknown'],
   ['a cost of one cent', BUY, { maxCostCents: 1n }, null, '0% of 10%'],
@@ -54,6 +56,9 @@ const CASES: Case[] = [
   ['a reference price of zero', BUY, { referencePrice: 0n }, 'stop_loss', 'Unknown'],
   ['no price step', BUY, { priceSteps: null }, 'stop_loss', 'Unknown'],
   ['a price step of zero', BUY, { priceSteps: singleStep(0n) }, 'stop_loss', 'Unknown'],
+  ['only the high price step missing', BUY, { priceSteps: { ...SHARE_PRICE_STEPS, high: 0n } }, 'stop_loss', 'Unknown'],
+  ['only the low price step missing', BUY, { priceSteps: { ...SHARE_PRICE_STEPS, low: 0n } }, 'stop_loss', 'Unknown'],
+  ['only the price step threshold missing', BUY, { priceSteps: { ...SHARE_PRICE_STEPS, threshold: undefined } }, 'stop_loss', 'Unknown'],
   ['a broker that cannot rest the stop', BUY, { brokerCanRestStop: false }, 'stop_loss', 'Failed'],
   ['a broker that might not rest the stop', BUY, { brokerCanRestStop: null }, 'stop_loss'],
   ['a broker answer that is only truthy', BUY, { brokerCanRestStop: 1 }, 'stop_loss'],
@@ -132,6 +137,12 @@ test('a missing or impossible limit blocks', () => {
     const r = reviewRisk(BUY, { ...LIMITS, ...change } as RiskLimits);
     assert.deepEqual(r.checks.filter(c => !c.ok).map(c => c.key), [key], key);
   }
+});
+
+test('the edges of a usable limit', () => {
+  assert.equal(reviewRisk({ ...BUY, maxCostCents: 10_000_000n }, { ...LIMITS, maxPositionBps: 10_000n }).ok, true); // 100% is a limit
+  const value = (maxNewTradesPerDay: number) => reviewRisk(BUY, { ...LIMITS, maxNewTradesPerDay }).checks[2]!.value;
+  assert.deepEqual([0, -1, NaN, 2.5].map(value), ['1 of 0', 'Unknown', 'Unknown', 'Unknown']);
 });
 
 test('the reasons are built from the numbers (RSK-004)', () => {

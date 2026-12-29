@@ -84,7 +84,7 @@ function positionLimit(i: RiskInput, l: RiskLimits): Outcome {
   // Compared exactly (cross-multiplied), never on a rounded percentage.
   const exposure = (held + cost) * 10_000n;
   const over = exposure - l.maxPositionBps * value;
-  if (over <= 0n) return { ok: true, value: `${pct((exposure + value / 2n) / value)} of ${limitPct(l.maxPositionBps)}` };
+  if (over <= 0n) return { ok: true, value: `${(exposure + 50n * value) / (100n * value)}% of ${limitPct(l.maxPositionBps)}` };
   return failed('Failed', title, blockText((over + 50n * value) / (100n * value)));
 }
 
