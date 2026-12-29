@@ -18,3 +18,32 @@ self.addEventListener('fetch', e => {
   if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).catch(() => caches.match('/')));
   else if (FILES.includes(url.pathname) && url.pathname !== '/') e.respondWith(caches.match(url.pathname).then(hit => hit ?? fetch(e.request)));
 });
+
+/** Where a tap leads: a page of this app, or the start (ALR-004). An address of anyone else's is never opened. */
+const inside = link => {
+  try { const url = new URL(link, self.location.origin); return typeof link === 'string' && link.startsWith('/') && url.origin === self.location.origin ? url.href : self.location.origin; } catch { return self.location.origin; }
+};
+
+// The title and the text the Worker wrote, and nothing else: no buttons (ALR-003, ALR-004). A browser wants every push shown,
+// so one that cannot be read still says something true.
+self.addEventListener('push', e => {
+  let said = {};
+  try { said = e.data?.json() ?? {}; } catch { /* shown without its words */ }
+  const known = typeof said.title === 'string' && typeof said.body === 'string';
+  e.waitUntil(self.registration.showNotification(known ? said.title : 'Pentad', {
+    body: known ? said.body : 'Open the app to see what is new.', icon: '/icons/icon-192.png', data: { link: said.link },
+    // The same notice again takes the place of the first and is heard again: a safety notice repeats until it is seen (ALR-009).
+    ...(typeof said.id === 'string' && said.id && { tag: said.id, renotify: true }),
+  }));
+});
+
+// The page itself is opened, not only drawn: with an expired sign-in the browser then goes through it and comes back here (ALR-012).
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const to = inside(e.notification.data?.link);
+  e.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: 'window' });
+    if (open) try { await open.focus(); if (await open.navigate(to)) return; } catch { /* that window cannot be moved: a new one can */ }
+    await self.clients.openWindow(to);
+  })());
+});
