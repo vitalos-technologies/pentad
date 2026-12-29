@@ -49,3 +49,35 @@ export function pointsAhead(pentadBps: bigint, benchmarkBps: bigint): string {
   const abs = d < 0n ? -d : d;
   return `${d < 0n ? MINUS : '+'}${abs / 100n}.${(abs % 100n).toString().padStart(2, '0')} pts`;
 }
+
+/** A decimal price as text ("412.6") to "$412.60": at least two decimals, never fewer than it was given. */
+export function price(decimal: string): string {
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(decimal);
+  if (!m) throw new Error('not a decimal price');
+  return `$${m[1]!.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${(m[2] ?? '').padEnd(2, '0')}`;
+}
+
+/** Basis points as a plain weight: "4%", "4.5%". */
+export function plainPct(bps: bigint): string {
+  const text = `${bps / 100n}.${(bps % 100n).toString().padStart(2, '0')}`;
+  return `${text.replace(/\.?0+$/, '') || '0'}%`;
+}
+
+const london = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...options });
+const CLOCK = london({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const PARTS = london({ day: 'numeric', month: 'short', year: 'numeric' });
+const dateParts = (iso: string): { day: string; month: string; year: string } => {
+  const p = Object.fromEntries(PARTS.formatToParts(new Date(iso)).map(({ type, value }) => [type, value]));
+  return { day: p.day!, month: p.month!.slice(0, 3), year: p.year! };
+};
+
+/** UTC time to the UK clock: "21:42". */
+export const ukClock = (iso: string): string => CLOCK.format(new Date(iso));
+
+/** UTC time to "Today, 21:42", "28 Dec, 21:42", or "28 Dec 2026, 21:42" when the year is not the year of `asOf`. */
+export function ukWhen(iso: string, asOf: string): string {
+  const d = dateParts(iso), now = dateParts(asOf);
+  const sameYear = d.year === now.year;
+  const day = sameYear && d.month === now.month && d.day === now.day ? 'Today' : `${d.day} ${d.month}${sameYear ? '' : ` ${d.year}`}`;
+  return `${day}, ${ukClock(iso)}`;
+}

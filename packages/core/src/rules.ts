@@ -52,11 +52,18 @@ const whole = (value: unknown, name: string, min = 0): number => {
   return value as number;
 };
 
-export function tradingRules(config: any): TradingRules {
-  const risk = config?.risk ?? {};
-  const sizing = config?.sizing ?? {};
-  const signals = config?.signals ?? {};
-  const grading = config?.grading ?? {};
+/** Parsed JSON: any part may be missing or of the wrong kind, and every value is checked before it is used. */
+type Unchecked = Partial<Record<string, unknown>>;
+const part = (of: unknown, key: string): Unchecked => ((of as Unchecked | null | undefined)?.[key] ?? {});
+
+export function tradingRules(config: unknown): TradingRules {
+  const risk = part(config, 'risk');
+  const sizing = part(config, 'sizing');
+  const signals = part(config, 'signals');
+  const grading = part(config, 'grading');
+  const priceStep = part(sizing, 'PRICE_STEP');
+  const chaseGuard = part(signals, 'CHASE_GUARD_PCT');
+  const gradeBand = part(grading, 'GRADE_BAND_PCT');
   return {
     limits: {
       maxPositionBps: percentToBps(risk.MAX_POSITION_PCT),
@@ -74,9 +81,9 @@ export function tradingRules(config: any): TradingRules {
         crypto: BigInt(whole(sizing.COIN_LIMIT_BUFFER_BPS, 'COIN_LIMIT_BUFFER_BPS')),
       },
       sharePriceSteps: {
-        high: units(sizing.PRICE_STEP?.at_or_above, 'PRICE_STEP.at_or_above'),
-        low: units(sizing.PRICE_STEP?.below, 'PRICE_STEP.below'),
-        threshold: units(sizing.PRICE_STEP?.threshold_usd, 'PRICE_STEP.threshold_usd'),
+        high: units(priceStep.at_or_above, 'PRICE_STEP.at_or_above'),
+        low: units(priceStep.below, 'PRICE_STEP.below'),
+        threshold: units(priceStep.threshold_usd, 'PRICE_STEP.threshold_usd'),
       },
       shareQtyStep: units(sizing.QTY_STEP_SHARES, 'QTY_STEP_SHARES'),
     },
@@ -90,14 +97,14 @@ export function tradingRules(config: any): TradingRules {
     candidates: {
       minPluses: whole(signals.BUY_MIN_PLUSES, 'BUY_MIN_PLUSES', 1),
       maxMinuses: whole(signals.BUY_MAX_MINUSES, 'BUY_MAX_MINUSES'),
-      shortlistSize: whole(config?.run?.MANAGER_SHORTLIST, 'MANAGER_SHORTLIST', 1),
+      shortlistSize: whole(part(config, 'run').MANAGER_SHORTLIST, 'MANAGER_SHORTLIST', 1),
     },
     chaseGuard: {
-      limitBps: { us_equity: percentToBps(signals.CHASE_GUARD_PCT?.us_equity), crypto: percentToBps(signals.CHASE_GUARD_PCT?.crypto) },
+      limitBps: { us_equity: percentToBps(chaseGuard.us_equity), crypto: percentToBps(chaseGuard.crypto) },
       sessions: whole(signals.CHASE_GUARD_SESSIONS, 'CHASE_GUARD_SESSIONS', 1),
     },
     grading: {
-      bandBps: { us_equity: percentToBps(grading.GRADE_BAND_PCT?.us_equity), crypto: percentToBps(grading.GRADE_BAND_PCT?.crypto) },
+      bandBps: { us_equity: percentToBps(gradeBand.us_equity), crypto: percentToBps(gradeBand.crypto) },
       horizonSessions: whole(grading.GRADE_HORIZON_DAYS, 'GRADE_HORIZON_DAYS', 1),
     },
   };

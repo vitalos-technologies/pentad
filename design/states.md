@@ -12,6 +12,10 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 | Error | only the block that failed; the rest stays usable | "Could not load. Try again." |
 | Offline | last saved data, marked with its time; changing actions disabled | "Offline. Saved at 21:42." and, on a disabled action, "Needs a connection." |
 
+When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. Until a
+later phase builds a screen, its address shows its name and "This screen is not built yet."; an address that belongs to
+no screen shows "There is no screen at this address."
+
 ## Run states (Today, Menu, Daily run)
 
 | State | Today's run row | Daily run card | Menu |

@@ -115,7 +115,7 @@ function newTrades(i: RiskInput, l: RiskLimits): Outcome {
   if (!Number.isInteger(max) || max < 0 || !Array.isArray(ids) || !i.proposalId || !ids.every(id => typeof id === 'string' && id !== '')) {
     return failed(UNKNOWN, title, UNKNOWN_TEXT);
   }
-  const nth = new Set([...ids, i.proposalId]).size;
+  const nth = new Set([...(ids as readonly string[]), i.proposalId]).size;
   const value = `${nth} of ${max}`;
   return nth <= max ? { ok: true, value } : failed(value, title, `This would be new trade ${nth} today. The limit is ${max}.`);
 }

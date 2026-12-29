@@ -1,0 +1,23 @@
+// What must never be in this repository. SECRETS is also run over every answer the Worker gives (SEC-003).
+const NAME = '[\\w-]*(?:secret|token|passw(?:or)?d|api[_-]?key|private[_-]?key|access[_-]?key|key[_-]?id|credential)[\\w-]*';
+// A value counts when it mixes letters and digits: a name or a word does not.
+const MIXED = min => `(?=[A-Za-z+/_=-]*\\d)(?=[\\d+/_=-]*[A-Za-z])[A-Za-z0-9+/_=-]{${min},}`;
+
+export const RULES = [
+  ['Anthropic API key', /sk-ant-[A-Za-z0-9_-]{20,}/],
+  ['private key block', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ['AWS access key id', /\bAKIA[0-9A-Z]{16}\b/],
+  ['GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,})/],
+  ['Alpaca key id', /\b(PK|AK|CK)[A-Z0-9]{18}\b/],
+  ['Cloudflare token or service token secret', /\bcf[a-z]{1,4}_[A-Za-z0-9]{40,}/],
+  ['bearer token', /\bBearer\s+[A-Za-z0-9._-]{30,}/],
+  ['secret in an assignment', new RegExp(`["']?\\b${NAME}["']?\\s*(?::\\s*string\\s*)?[=:]\\s*["'\`]?${MIXED(20)}`, 'i')],
+  ['secret in quotes', new RegExp(`["']?\\b${NAME}["']?\\s*(?::\\s*string\\s*)?[=:]\\s*["'\`]${MIXED(12)}["'\`]`, 'i')],
+];
+
+/** Addresses that belong to nobody: reserved example names, no-reply senders, git remotes and the licence files' authors. */
+const NOBODY = /@(?:[\w-]+\.)*(?:example(?:\.\w+)?|invalid|test|localhost)$|^(?:git|noreply|no-reply)@|@users\.noreply\.github\.com$/i;
+export const emailsIn = line => (line.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/gi) ?? []).filter(a => !NOBODY.test(a));
+
+/** What a line looks like it gives away, or null. */
+export const givesAway = line => RULES.find(([, rule]) => rule.test(line))?.[0] ?? (emailsIn(line).length ? 'email address' : null);

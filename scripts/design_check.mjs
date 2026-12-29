@@ -5,7 +5,7 @@
 //   node scripts/design_check.mjs                         all screens, the reference
 //   node scripts/design_check.mjs 01 15                   two screens
 //   node scripts/design_check.mjs --base http://localhost:5173   the app (DATA_SOURCE=demo)
-// Needs the `playwright` package (Phase 0). Set PW_CHROME_PATH to use an installed Chrome.
+// Set PW_CHROME_PATH to use an installed Chrome.
 // Thresholds: GATE_DESIGN_TOLERANCE_PX (default 6), GATE_DESIGN_ANCHOR_PASS_MIN_PCT (default 95).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,7 +57,7 @@ for (const [id, spec] of Object.entries(anchors.screens)) {
   if (only.length && !only.includes(id.slice(0, 2))) continue;
   const page = await browser.newPage({ viewport: { width: 390, height: spec.frame[1] } });
   const url = base ? base.replace(/\/$/, '') + ROUTES[id] : pathToFileURL(path.join(root, 'design/reference/screens', id + '.html')).href;
-  await page.goto(url);
+  await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForTimeout(400);
   const dom = await page.evaluate(COLLECT);
   await page.close();
