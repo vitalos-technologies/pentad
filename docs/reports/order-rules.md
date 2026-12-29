@@ -32,8 +32,8 @@ where nothing is named, the Broker session chose it. Nothing here has been tried
 | Such a sale waits for one session only: if a check fails until that day's close it ends, and the Owner is told | the first close after his confirm (Security) | it must not leave days later |
 | If the stop-loss cannot be moved out of the way for a sale, nothing is sent and the Owner has to send it again; only a sale that waited for the market goes on trying by itself | (Security) | no order leaves later without his touch |
 | While a holding that is trading has no working stop-loss, nothing new can be bought | at once (Planner) | mend first, then buy |
-| After that long without one, all trading stops | 10 minutes (already in the risk gate) | |
-| A stop-loss counts as working only while Alpaca shows it as open | read every minute (Checker) | Alpaca may take an order and turn it down a moment later |
+| After that long without one, all trading stops. Short gaps add up; a stop-loss that has worked for ten minutes on end sets the sum back to zero | 10 minutes (already in the risk gate); adding up (Planner) | Alpaca may drop each stop-loss a moment after taking it |
+| A stop-loss counts as working only while Alpaca shows it as open, on the terms it was sent with and for all that is held | read every minute (Checker, Security) | an order can be changed at Alpaca |
 | The same stop-loss that Alpaca turns down is sent again | after 1, 2 and 4 minutes, then every 5 | a readable journal, and still soon |
 | A confirmed order that turns out never to have reached Alpaca: the Owner is told, and only his tap sends it again | about a minute after | he believes it is on its way |
 | No stop-loss is placed for a share, and none is acted on, while a split may be under way (see below) | the number of shares changed without a reason on either list, or the price is more than a quarter below the last close (Security) | a stop at the price from before a split would sell everything |

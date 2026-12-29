@@ -5,7 +5,7 @@ import { ONE } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { TradingRules } from '@pentad/core/rules';
 import { CENT, costCents } from '@pentad/core/sizing';
-import type { Broker, BrokerAccount, BrokerClock, BrokerOrder, BrokerPosition } from './broker.ts';
+import { isOpen, type Broker, type BrokerAccount, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
 import { ENDED, isLive, loadOrders, type JournalOrder } from './ledger.ts';
 
 export interface Quote { price: bigint; at: string }
@@ -81,7 +81,7 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
     for (const o of openOrders) if (o.side === 'buy') reservedCents += o.limitPrice === null ? account.cashCents : costCents(o.qty - o.filledQty, o.limitPrice);
     for (const o of journal.orders) if (o.side === 'buy' && !listed.has(o.clientOrderId)) reservedCents += o.maxCostCents ?? account.cashCents;
   }
-  const withoutStop = positions && allOpen && await orNull(namesWithoutStop(db, accountId, positions, allOpen, clock));
+  const withoutStop = positions && allOpen && await orNull(namesWithoutStop(desk, accountId, positions, allOpen, clock));
   return {
     mode: account && isSafe(account) ? account.mode : null, canTrade: account && account.canTrade, clock, cashCents: account && account.cashCents, reservedCents, positions, openOrders, busySymbols,
     portfolioValueCents: account && positions && quotes && portfolioValue(account, positions, quotes, clock, now), previousCloseValueCents: loss?.closeValueCents ?? null, netFlowsCents: loss?.netFlowsCents ?? null,
@@ -132,15 +132,27 @@ async function ordersInPlay(db: D1Database, accountId: string, except: string | 
  */
 export const needsStop = (p: BrokerPosition): boolean => p.qty > 0n;
 
-async function namesWithoutStop(db: D1Database, accountId: string, positions: readonly BrokerPosition[], open: readonly BrokerOrder[], clock: BrokerClock | null): Promise<string[]> {
-  const { results } = await db.prepare(`
-    SELECT o.symbol, json_group_array(o.client_order_id) FILTER (WHERE o.side = 'sell') AS sales, MAX(o.purpose = 'entry' AND e.status = 'partially_filled') AS half
-    FROM orders o JOIN v_order_status e ON e.order_id = o.id WHERE o.account_id = ? GROUP BY o.symbol HAVING MAX(o.purpose = 'entry')`).bind(accountId).all<{ symbol: string; sales: string; half: number }>();
-  const trades = (symbol: string): boolean => positions.some(p => p.symbol === symbol && needsStop(p) && (p.assetClass === 'crypto' || clock?.isOpen !== false));
-  // What the broker shows as open now, not what the journal last heard.
-  const working = new Set(open.map(o => o.clientOrderId));
-  const covered = (sales: string): boolean => (JSON.parse(sales) as string[]).some(id => working.has(id));
-  return results.filter(r => r.half || (!covered(r.sales) && trades(r.symbol))).map(r => r.symbol);
+/**
+ * Whether what the broker shows as open is the sale that Pentad wrote, on the same terms, and covers all of `qty`. Its id
+ * alone proves nothing: an order can be changed at the broker.
+ */
+export const covers = (shown: BrokerOrder | undefined, o: JournalOrder, qty: bigint): boolean => shown !== undefined && isOpen(shown.status) && shown.clientOrderId === o.clientOrderId
+  && shown.side === 'sell' && o.side === 'sell' && shown.symbol === o.symbol && shown.type === o.type && shown.limitPrice === o.limitPrice
+  && (o.type === 'market' || shown.stopPrice === o.stopPrice) && shown.qty - shown.filledQty >= qty;
+
+async function namesWithoutStop(desk: Desk, accountId: string, positions: readonly BrokerPosition[], open: readonly BrokerOrder[], clock: BrokerClock | null): Promise<string[]> {
+  const mine = await loadOrders(desk.db, 'o.account_id = ?', accountId), names: string[] = [];
+  for (const symbol of new Set(mine.filter(o => o.purpose === 'entry').map(o => o.symbol))) {
+    const its = mine.filter(o => o.symbol === symbol), held = positions.find(p => p.symbol === symbol && needsStop(p));
+    const trades = held !== undefined && (held.assetClass === 'crypto' || clock?.isOpen !== false);
+    if (its.some(o => o.purpose === 'entry' && o.status === 'partially_filled')) names.push(symbol);
+    // What the broker shows as open now counts, not what the journal last heard.
+    else if (trades) {
+      const step = held.assetClass === 'crypto' ? (await desk.broker.asset(symbol))?.qtyStep : 1n;
+      if (!step || !its.some(o => covers(open.find(x => x.clientOrderId === o.clientOrderId), o, held.qty - (held.qty % step)))) names.push(symbol);
+    }
+  }
+  return names;
 }
 
 /** Off until it is first turned on. */

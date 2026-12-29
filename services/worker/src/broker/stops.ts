@@ -4,12 +4,12 @@
 import { ONE, formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import { roundPrice, sellQty, singleStep, stopPrice, type PriceSteps } from '@pentad/core/sizing';
-import type { BrokerClock, BrokerPosition } from './broker.ts';
+import type { BrokerClock, BrokerOrder, BrokerPosition } from './broker.ts';
 import { check, type Checked } from './check.ts';
 import { fromNewYork } from '../providers/zones.ts';
 import { addDays } from '../run/collect.ts';
 import { barsAsOf } from '../storage/bars.ts';
-import { FRESH_MS, needsStop, once, type Desk } from './state.ts';
+import { FRESH_MS, covers, needsStop, once, type Desk } from './state.ts';
 import { ENDED, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
@@ -21,7 +21,7 @@ const COIN_STOP_LIMIT_BPS = 9_900n;
 /** RSK-030: how long a position may be without a working stop while it trades. */
 const NO_STOP_MS = 10 * 60_000;
 /** Rounds are a minute apart, give or take. */
-const ROUND_SLACK_MS = 10_000;
+const ROUND_MS = 60_000, ROUND_SLACK_MS = 10_000;
 const WORKING: readonly JournalOrderStatus[] = ['accepted', 'partially_filled', 'other'];
 
 const ordersFor = (desk: Desk, accountId: string, symbol: string): Promise<JournalOrder[]> => loadOrders(desk.db, 'o.account_id = ? AND o.symbol = ?', accountId, symbol);
@@ -40,12 +40,12 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
   if (!(await desk.db.prepare(buys).bind(accountId).first<number>('any_buy'))) return result;
   // What the broker shows as open in this very round. The journal's last word on a stop may be old, so it counts for nothing here.
   // Read before the positions: a stop that sells in between has then taken its position with it.
-  const round: Round = { at: desk.now(), open: new Set((await desk.broker.openOrders().catch(() => [])).map(o => o.clientOrderId)) };
+  const round: Round = { at: desk.now(), open: new Map((await desk.broker.openOrders().catch(() => [])).map(o => [o.clientOrderId, o])) };
   const positions = once(await desk.broker.positions(), p => p.symbol);
   // A stop for something that is held no longer, because it was sold in the broker's own app, could only sell short.
   for (const stop of await loadOrders(desk.db, `o.account_id = ? AND o.purpose = 'stop' AND e.status NOT IN (${ENDED.map(() => '?').join(', ')})`, accountId, ...ENDED)) {
     if (positions.some(p => p.symbol === stop.symbol && p.qty > 0n)) continue;
-    await follow(desk, stop, 'nothing is held any more').catch(() => { result.missing.push(stop.symbol); });
+    await follow(desk, stop, OURS.gone).catch(() => { result.missing.push(stop.symbol); });
   }
   for (const position of positions) {
     if (!needsStop(position) || position.assetClass === 'other') continue;
@@ -70,13 +70,15 @@ export async function settlePartFilledBuys(desk: Desk, run: { accountId: string 
   return { items: kept, dropped: missing.length, costMicroUsd: 0, note: missing.length ? `no working stop-loss: ${missing.join(', ')}` : null };
 }
 
-interface Round { at: string; open: ReadonlySet<string> }
+interface Round { at: string; open: ReadonlyMap<string, BrokerOrder> }
 /** Another round is at work on the same name at this moment. It is not protected yet, and nothing is wrong. */
 const BUSY = 'its stop is being placed';
 /** The broker took a stop just now. Whether it keeps it, only a later round can say. */
 const PLACED = 'the broker took its stop and did not keep it';
-/** The note on the event that says a later round found the stop open. */
-const SEEN = 'seen open at the broker';
+/** Notes on a stop's events: a later round found it open and right, or found it so no longer. */
+const SEEN = 'seen open at the broker', LOST = 'no longer open at the broker as it was placed';
+/** Why Pentad itself ends a stop. Anything else that closes one is the broker's doing. */
+const OURS = { gone: 'nothing is held any more', fell: 'the price fell through its limit', changed: 'its size or price had changed', sale: 'making way for a sale' } as const;
 
 /** Null when this round has seen the position's stop or its sale open at the broker, or it needs none; otherwise why not. */
 async function protect(desk: Desk, accountId: string, held: BrokerPosition, round: Round): Promise<string | null> {
@@ -86,7 +88,7 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, roun
   const { entry, sales } = mine;
   // A sale that is waiting for the market, or that never reached the broker, protects nothing.
   const sale = sales.find(o => o.purpose === 'exit' && !ENDED.includes(o.status) && o.status !== 'waiting' && o.status !== 'not_sent');
-  if (sale) return round.open.has(sale.clientOrderId) ? null : sale.statusAt >= round.at || utcMillis(round.at) - utcMillis(sale.statusAt) < SETTLE_MS ? BUSY : 'the broker does not show its sale as open';
+  if (sale) return covers(round.open.get(sale.clientOrderId), sale, 1n) ? null : sale.statusAt >= round.at || utcMillis(round.at) - utcMillis(sale.statusAt) < SETTLE_MS ? BUSY : 'the broker does not show its sale as open';
 
   // The broker's word on the buy when the journal has not caught up with it: the stop does not wait for the paperwork.
   const bought = ENDED.includes(entry.status) ? entry : await desk.broker.getOrder(entry.clientOrderId);
@@ -108,9 +110,9 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, roun
 
   const resting = stops.find(o => !ENDED.includes(o.status));
   // What the newest stop, or the buy, still covers after what was sold since.
-  const base = stops.at(-1) ?? null, covers = base ? base.qty - base.filledQty : bought.filledQty;
+  const base = stops.at(-1) ?? null, covered = base ? base.qty - base.filledQty : bought.filledQty;
   const sold = sales.slice(base ? sales.indexOf(base) + 1 : 0).reduce((sum, o) => (o.purpose === 'exit' ? sum + o.filledQty : sum), 0n);
-  const left = covers - sold;
+  const left = covered - sold;
   if (resting && left !== qty) {
     const now = await desk.broker.getOrder(resting.clientOrderId).catch(() => null);
     // It has sold more than the journal knows. Open, it is selling at this moment; closed, it protects nothing until its fills can be read.
@@ -127,8 +129,10 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, roun
   }
   /** The journal's word that it works, held against what the broker showed in this round. */
   const working = async (o: JournalOrder): Promise<string | null> => {
-    if (round.open.has(o.clientOrderId)) { await markSeen(desk, accountId, entry, o); return null; }
-    return utcMillis(o.createdAt) >= utcMillis(round.at) ? BUSY : 'the broker does not show its stop as open';
+    const shown = round.open.get(o.clientOrderId), right = covers(shown, o, qty);
+    if (!right && !shown && utcMillis(o.createdAt) >= utcMillis(round.at)) return BUSY;
+    if (right) { await mark(desk, o, SEEN); return null; }
+    return shown ? 'the broker shows its stop on other terms' : 'the broker does not show its stop as open';
   };
   if (resting) {
     if (resting.status === 'created' && utcMillis(desk.now()) - utcMillis(resting.statusAt) < SETTLE_MS) return BUSY;
@@ -138,7 +142,7 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, roun
     const right = resting.type === 'market' || (left === qty && resting.stopPrice === wanted && !fellThrough);
     if (right && resting.status === 'not_sent') return after(await sendOrder(desk, clearStop(resting)), 'its stop did not reach the broker');
     if (right) return WORKING.includes(resting.status) ? working(resting) : 'the broker has not answered its stop';
-    await follow(desk, resting, fellThrough ? 'the price fell through its limit' : 'its size or price had changed');
+    await follow(desk, resting, fellThrough ? OURS.fell : OURS.changed);
     return protectAgain(desk, accountId, held.symbol, resting.id, round);
   }
 
@@ -214,41 +218,58 @@ async function lastKnown(desk: Desk, h: Holding, session: string): Promise<bigin
   return bars.length ? parseDecimal(bars.at(-1)!.close) : h.average;
 }
 
-/** How often a later round has found a stop of this buy open after a time without one, and the key of the notice for the time now. */
-async function lapses(desk: Desk, accountId: string, entry: JournalOrder): Promise<{ last: number; key: string; toldAt: string | null }> {
-  const { n, last } = (await desk.db.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(e.rowid), 0) AS last FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.parent_order_id = ? AND e.note = ?').bind(entry.id, SEEN).first<{ n: number; last: number }>())!;
-  const key = `no-stop:${entry.id}:${n}`;
-  return { last, key, toldAt: await desk.db.prepare('SELECT created_at FROM notifications WHERE dedupe_key = ?').bind(`${accountId}:${key}`).first<string>('created_at') };
-}
-
-/** Writes down that a round after the one that placed it found this stop open. That alone ends a time without a stop. */
-async function markSeen(desk: Desk, accountId: string, entry: JournalOrder, stop: JournalOrder): Promise<void> {
-  const known = await desk.db.prepare('SELECT 1 AS found FROM order_events WHERE order_id = ? AND note = ?').bind(stop.id, SEEN).first();
-  if (known && (await lapses(desk, accountId, entry)).toldAt === null) return;
+/** Writes down that a round found this stop open and right, or no longer. Only a change is written. */
+async function mark(desk: Desk, stop: JournalOrder, note: typeof SEEN | typeof LOST): Promise<void> {
+  const last = await desk.db.prepare('SELECT note FROM order_events WHERE order_id = ? AND note IN (?, ?) ORDER BY rowid DESC LIMIT 1').bind(stop.id, SEEN, LOST).first<string>('note');
+  if (last === note || (last === null && note === LOST)) return;
   const now = desk.now();
-  await writeOrderEvent(desk.db, stop.seen, { id: newId(now), order_id: stop.id, status: stop.status, note: SEEN, created_at: now });
+  await writeOrderEvent(desk.db, stop.seen, { id: newId(now), order_id: stop.id, status: stop.status, note, created_at: now });
 }
 
+/** One stop's event, oldest first. */
+export interface StopEvent { stop: string; status: JournalOrderStatus; note: string | null; at: string }
 /**
- * RSK-030: says so at once, and stops all trading when it has lasted ten minutes while the name trades. They run from the
- * first stop that no later round has found open, so a broker that takes each one and turns it down cannot start them again.
+ * How long a holding has been without a working stop, added up over the gaps (RSK-030). A stop works from the round that
+ * found it open to the last round before one that did not. Only one that has worked for ten minutes on end sets the sum back
+ * to zero, so a broker that drops each stop after a minute cannot start the count again. `last` names that one time.
+ * `from` is when the holding was first found without one, for when it never had any.
  */
+export function minutesWithout(events: readonly StopEvent[], now: number, opened: number, from: number): { ms: number; last: string | null; droppedByBroker: boolean } {
+  const works: { stop: string; from: number; to: number; open: boolean }[] = [];
+  for (const e of events) {
+    const at = utcMillis(e.at), last = works.at(-1), open = last?.open && last.stop === e.stop ? last : null;
+    if (e.note === SEEN && !open) works.push({ stop: e.stop, from: at, to: now, open: true });
+    // It was there in the round before this one, and nobody knows for how long after.
+    else if (open && (e.note === LOST || ENDED.includes(e.status))) { open.to = Math.max(open.from, at - ROUND_MS); open.open = false; }
+  }
+  const held = works.filter(w => w.to - w.from >= NO_STOP_MS).at(-1);
+  const start = Math.max(held ? held.to : Math.min(from, ...events.slice(0, 1).map(e => utcMillis(e.at))), opened);
+  const worked = works.reduce((sum, w) => sum + Math.max(0, w.to - Math.max(w.from, start)), 0);
+  const after = held ? events.filter(e => utcMillis(e.at) > held.to) : events;
+  const ours: readonly (string | null)[] = [...Object.values(OURS), SPLIT];
+  return { ms: Math.max(0, now - start - worked), last: held ? `${held.stop}:${held.from}` : null, droppedByBroker: after.some(e => e.status === 'rejected' || e.note === LOST || (e.status === 'cancelled' && !ours.includes(e.note))) };
+}
+
+/** RSK-030: says so at once, and stops all trading when it adds up to ten minutes while the name trades. */
 async function withoutStop(desk: Desk, accountId: string, held: BrokerPosition, why: string): Promise<void> {
   const clock = held.assetClass === 'us_equity' ? await desk.broker.clock().catch(() => null) : null;
   if (clock?.isOpen === false) return;
   const mine = behind(await ordersFor(desk, accountId, held.symbol));
   if (!mine) return;
-  const { last, key, toldAt } = await lapses(desk, accountId, mine.entry);
-  const { results: tried } = await desk.db.prepare(`SELECT o.created_at AS at, s.status FROM orders o JOIN v_order_status s ON s.order_id = o.id
-    WHERE o.parent_order_id = ? AND (SELECT MIN(rowid) FROM order_events WHERE order_id = o.id) > ? ORDER BY o.rowid`).bind(mine.entry.id, last).all<{ at: string; status: JournalOrderStatus }>();
-  // The first one is on its way, and that is no news.
-  if ((why === PLACED || why === BUSY) && toldAt === null && !tried.some(o => o.status === 'rejected' || o.status === 'cancelled')) return;
-  const now = desk.now();
-  if (toldAt === null) await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: `${held.symbol} has no stop-loss`, body: `No stop is working: ${why}. Pentad keeps trying.`, symbol: held.symbol, link: '/agents', key }, now);
+  // Whatever the reason, this round has not seen its stop at work.
+  const resting = mine.sales.find(o => o.purpose === 'stop' && !ENDED.includes(o.status));
+  if (resting) await mark(desk, resting, LOST);
+  const { results: events } = await desk.db.prepare('SELECT o.id AS stop, e.status, e.note, e.created_at AS at FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.parent_order_id = ? ORDER BY e.rowid').bind(mine.entry.id).all<StopEvent>();
   // Only the time while the name trades counts.
-  const from = Math.min(utcMillis(toldAt ?? now), ...tried.slice(0, 1).map(o => utcMillis(o.at)));
-  const since = clock ? Math.max(from, utcMillis(fromNewYork(clock.nextClose.slice(0, 10), '09:30'))) : from;
-  if (utcMillis(now) - since >= NO_STOP_MS) await turnOn(desk.db, accountId, 'no_stop', `${held.symbol} had no working stop-loss for 10 minutes.`, now);
+  const opened = clock ? utcMillis(fromNewYork(clock.nextClose.slice(0, 10), '09:30')) : 0, now = desk.now();
+  const first = minutesWithout(events, utcMillis(now), opened, utcMillis(now));
+  const key = `no-stop:${mine.entry.id}:${first.last ?? 'never'}`;
+  const toldAt = await desk.db.prepare('SELECT created_at FROM notifications WHERE dedupe_key = ?').bind(`${accountId}:${key}`).first<string>('created_at');
+  // The next one is on its way, and that is no news unless the broker did away with the one before.
+  if ((why === PLACED || why === BUSY) && toldAt === null && !first.droppedByBroker) return;
+  if (toldAt === null) await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: `${held.symbol} has no stop-loss`, body: `No stop is working: ${why}. Pentad keeps trying.`, symbol: held.symbol, link: '/agents', key }, now);
+  const { ms } = minutesWithout(events, utcMillis(now), opened, utcMillis(toldAt ?? now));
+  if (ms >= NO_STOP_MS) await turnOn(desk.db, accountId, 'no_stop', `${held.symbol} had no working stop-loss for 10 minutes.`, now);
 }
 
 /**
@@ -259,7 +280,7 @@ async function withoutStop(desk: Desk, accountId: string, held: BrokerPosition, 
  */
 export async function sendSale(desk: Desk, sale: JournalOrder, checked: Checked, otherwise: 'waiting' | 'not_sent'): Promise<JournalOrderStatus> {
   const stops = (await ordersFor(desk, sale.accountId, sale.symbol)).filter(o => o.purpose === 'stop' && !ENDED.includes(o.status));
-  for (const stop of stops) await follow(desk, stop, 'making way for a sale').catch(() => undefined);
+  for (const stop of stops) await follow(desk, stop, OURS.sale).catch(() => undefined);
   const back = (): Promise<JournalOrderStatus> => note(desk, sale.id, otherwise, 'its stop could not be moved out of the way');
   for (const stop of stops) if (!ENDED.includes((await loadOrders(desk.db, 'o.id = ?', stop.id))[0]!.status)) return back();
   const positions = await desk.broker.positions().catch(() => null);

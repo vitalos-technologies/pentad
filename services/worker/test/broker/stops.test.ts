@@ -109,13 +109,13 @@ test('a buy filled in part: the rest is cancelled first, then what was bought ge
 
 test('RSK-030: no working stop: said at once, tried again every minute, and after ten minutes trading stops', async () => {
   const b = await holding(), place = b.broker.placeOrder.bind(b.broker);
-  await wait(b, 1); // a later round has seen the stop open
+  await wait(b, 11); // it has worked for ten minutes
   for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId); // in the broker's own app
   b.broker.placeOrder = async () => { throw Object.assign(new Error('x'), { name: 'BrokerError' }); };
   b.broker.getOrder = ((get) => async (id: string) => (id.endsWith('stop-2') ? null : get(id)))(b.broker.getOrder.bind(b.broker));
   await wait(b, 1);
   expect(await titles(b)).toContain('NOVA has no stop-loss');
-  await wait(b, 9);
+  await wait(b, 8);
   expect(await isStopped(b)).toBeUndefined();
   await wait(b, 1);
   expect(await isStopped(b)).toEqual({ state: 'on', cause: 'no_stop' });
@@ -166,10 +166,41 @@ test('RSK-030: a stop closed at the broker that cannot be read does not count as
   }
 });
 
-test('RSK-030: once a later round sees the stop open, the next time without one starts a new count and a new notice', async () => {
+test('RSK-030: a stop changed at the broker under its own name protects nothing: told, no new buy, and trading stops after ten minutes', async () => {
+  const other = [{ qty: d('4.9475') }, { qty: d('1') }, { stopPrice: d('1') }, { side: 'buy' }, { type: 'stop_limit', limitPrice: d('900') }, { type: 'limit', stopPrice: null, limitPrice: d('900') }, { symbol: 'WHOL' }, { status: 'cancelled' }] as const;
+  for (const change of other) {
+    const b = await holding(), open = b.broker.openOrders.bind(b.broker), what = JSON.stringify(change, (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v));
+    await wait(b, 1);
+    b.broker.openOrders = async () => (await open()).map(o => ({ ...o, ...change }));
+    await wait(b, 1);
+    expect([await alarms(b), (await readGateState(b.desk, b.account)).withoutStop], what).toEqual([1, ['NOVA']]);
+    await wait(b, 11);
+    expect(await isStopped(b), what).toEqual({ state: 'on', cause: 'no_stop' });
+  }
+});
+
+/** The broker drops whatever stop rests, at each of these minutes. */
+const dropping = async (b: Bench, minutes: number, drops: (minute: number) => boolean): Promise<void> => {
+  for (let i = 1; i <= minutes; i++) { if (drops(i)) for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId); await wait(b, 1); }
+};
+test('RSK-030: a broker that drops each stop soon after it was seen: the minutes add up, the Owner is told once, and trading stops', async () => {
+  for (const every of [2, 3, 5]) {
+    const b = await holding();
+    await dropping(b, 40, i => i % every === 0);
+    expect([await alarms(b), await isStopped(b)], String(every)).toEqual([1, { state: 'on', cause: 'no_stop' }]);
+  }
+});
+
+test('RSK-030: a gap of a minute with a good stop after it is forgotten once that stop has worked for ten minutes', async () => {
+  const b = await holding();
+  await dropping(b, 240, i => i % 15 === 0); // sixteen gaps
+  expect(await isStopped(b)).toBeUndefined();
+});
+
+test('RSK-030: the next time without a stop, after one that worked for ten minutes, starts a new count and a new notice', async () => {
   const b = await holding(), open = b.broker.openOrders.bind(b.broker);
   for (let i = 0; i < 2; i++) {
-    await wait(b, 1);
+    await wait(b, 12);
     b.broker.openOrders = () => Promise.reject(new Error('down'));
     await wait(b, 8);
     b.broker.openOrders = open;
