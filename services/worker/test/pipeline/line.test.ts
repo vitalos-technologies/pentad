@@ -63,7 +63,11 @@ test('a paid dividend with a day and no time is found by its day', async () => {
   const s = `${account}A`;
   await close('2027-01-04', 1000, s, 10, 100); await close('2027-01-05', 1000, s, 10, 98); await close('2027-01-06', 1020, s, 10, 98);
   await event(s, 'cash_dividend', '2027-01-05', '2', null);
-  await insert('external_events', { id: `${account}:paid`, account_id: account, kind: 'dividend', symbol: s, amount_cents: 2_000, detail_json: '{"day":"2027-01-06"}', broker_time: null, created_at: '2027-02-01T00:00:00Z' });
+  await insert('external_events', {
+    // As broker/reconcile.ts writes it: the broker gives the day, and `created_at` is when Pentad saw it.
+    id: `${account}:activity-1`, account_id: account, kind: 'dividend', symbol: s, amount_cents: 2_000, broker_time: null, created_at: '2027-01-07T14:31:00Z',
+    detail_json: JSON.stringify({ activity: 'dividend', side: null, price: null, change: null, day: '2027-01-06' }),
+  });
   await lineStep(env, on('2027-01-06'));
   expect((await values()).map(v => v[0])).toEqual([200_000, 200_000, 200_000]);
 });
