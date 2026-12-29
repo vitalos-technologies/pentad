@@ -34,21 +34,32 @@ comes before everything else.
 
 ## Part B: preview runs on the restored database
 
-Preview has sample data and a pretend broker, so no order can come of it. It finds its database by name, in
-`services/worker/wrangler.jsonc`. The old one, `pentad-preview`, stays as it is throughout.
+On sample data the screens answer from the sample and not from the database, so they would look good on an empty one too. For the drill
+preview therefore runs on `DATA_SOURCE` `recorded`: the screens read the database, no provider is asked, and the broker stays the
+pretend one, which preview can't change. No order can come of it. The old database, `pentad-preview`, stays as it is after step B4.
+
+**What has to be found again** are two marks. The first is set before the export and must be there afterwards; the second is set after it
+and must be gone. Only the right database shows both.
 
 | Step | Do | Good when | Way back |
 | --- | --- | --- | --- |
-| B1 | The Owner opens preview, Agents, "Stop all trading" | it says trading is stopped | not needed: preview trades nothing real. "Resume" asks for a passkey |
-| B2 | **The Owner raises preview's passkey number by one:** Cloudflare, R2, `pentad-preview`, `passkeys/state.json`, download, change only `generation`, upload under the same name | the file shows the new number | **none.** The number never goes down (ADR-018). Passkeys and codes made on preview before no longer count. Production has a file of its own and isn't touched |
-| B3 | A session's pull request: `database_name` for preview becomes `pentad-restore`, and so does the database's name in five lines of `scripts/test/cloudflare.test.mjs`, which hold it so that nobody switches by accident. Merged like any other | the deploy to preview is green | B6 |
-| B4 | Open preview: Today, Portfolio, Agents | the pages open; Agents says trading is stopped, though step B1 was after the export: the restore stops it by itself | B6 |
-| B5 | Try to resume with an old passkey, if preview had one | refused | nothing was changed |
-| B6 | A pull request that takes B3 back | the deploy is green, and preview shows what it showed before B3 | not needed |
-| B7 | Delete `pentad-restore` and the token in the dashboard | they are gone | none; nothing uses them any more. Never delete `pentad-preview` or `pentad-prod` |
+| B1 | A session's pull request: `DATA_SOURCE` for preview becomes `recorded` | the deploy to preview is green; the Watchlist opens and shows five names | B9 |
+| B2 | The Owner, on preview: **mark one**, swap the first two names of the Watchlist. Then make a passkey and write its recovery code down. Don't stop trading | both are there after the page is loaded again | swap them back |
+| B3 | The export now, not at night: Cloudflare, Workflows, `pentad-preview-export-database`, start it with `{"londonDate": "<today>"}`. Then steps A2 to A6 with that export | as in part A; row by row the same count, `owner_actions` and `passkeys` included | as in part A |
+| B4 | The Owner, on preview: **mark two**, swap the last two names of the Watchlist | they are swapped | swap them back |
+| B5 | **The Owner raises preview's passkey number by one:** Cloudflare, R2, `pentad-preview`, `passkeys/state.json`, download, change only `generation`, upload under the same name | the file shows the new number | **none.** The number never goes down (ADR-018). See "What it costs" |
+| B6 | A session's pull request: `database_name` for preview becomes `pentad-restore`, and so does the database's name in five lines of `scripts/test/cloudflare.test.mjs`, which hold it so that nobody switches by accident | the deploy to preview is green | B9 |
+| B7 | Open preview's Watchlist and Agents | **the first two names are swapped and the last two are not.** Agents says that trading is stopped, although nobody stopped it: the restore did | B9 |
+| B8 | Agents, "Resume", with the passkey of step B2 | refused, and trading stays stopped | nothing was changed |
+| B9 | A pull request that takes B1 and B6 back | the deploy is green, and preview shows the sample again | not needed |
+| B10 | Delete `pentad-restore` and the token in the dashboard | they are gone | none; nothing uses them any more. Never delete `pentad-preview` or `pentad-prod` |
 
-What is done on preview between B3 and B6 is lost at B6. While preview's deploy is red, production isn't deployed either: if B3 is red,
-do B6 at once and look for the cause afterwards. The merge in B3 also deploys production, with its own database and no change to it.
+- **Portfolio** answers with an error on preview while it runs on `recorded`: the sample's row of holdings has no prices in it. It is not
+  part of the drill and says nothing about the restore.
+- **What it costs:** the passkey of step B2 and its recovery code stop counting. The next passkey on preview then needs the repair by hand
+  ("No passkey left, and no recovery code" in the runbook), which takes a day. Production has a file of its own and isn't touched.
+- While preview's deploy is red, production isn't deployed either: if B1 or B6 is red, do B9 at once and look for the cause afterwards. Each of
+  these merges also deploys production, with its own database and no change to it.
 
 ## What the drill does not prove
 
@@ -60,5 +71,11 @@ do B6 at once and look for the cause afterwards. The merge in B3 also deploys pr
 
 ## The Owner's decision
 
-May preview's passkey number be raised for part B? It costs preview's passkeys, if there are any, and nothing in production. Without
-a yes, part A is done alone and part B waits.
+May preview's passkey number be raised for part B? The Owner is asked when the drill has a date. Without a yes, part A is done alone and part B waits.
+
+## Tried so far
+
+On the build's own machine, in Cloudflare's test runtime, with preview's settings, `recorded` and preview's sample rows: the settings are
+accepted; Today, Watchlist, Agents, Orders and the passkeys answer from the database; mark one is saved and survives the sample rows that
+each deploy writes again; and an export made after it, built up again, holds the swapped names and stops all trading. The two changes of B1
+and B6 pass the script tests. Nothing was done at Cloudflare.
