@@ -29,6 +29,8 @@ export interface SizingRules {
   limitBufferBps: Record<AssetClass, bigint>;
   sharePriceSteps: PriceSteps;
   shareQtyStep: bigint;
+  /** MIN_ORDER_VALUE_USD, in cents. */
+  minOrderValueCents: Record<AssetClass, bigint>;
 }
 
 /** CHASE_GUARD_PCT and CHASE_GUARD_SESSIONS. */
@@ -66,6 +68,7 @@ export function tradingRules(config: unknown): TradingRules {
   const signals = part(config, 'signals');
   const grading = part(config, 'grading');
   const priceStep = part(sizing, 'PRICE_STEP');
+  const minOrder = part(sizing, 'MIN_ORDER_VALUE_USD');
   const chaseGuard = part(signals, 'CHASE_GUARD_PCT');
   const gradeBand = part(grading, 'GRADE_BAND_PCT');
   const costModel = part(grading, 'COST_MODEL_BPS');
@@ -91,6 +94,10 @@ export function tradingRules(config: unknown): TradingRules {
         threshold: units(priceStep.threshold_usd, 'PRICE_STEP.threshold_usd'),
       },
       shareQtyStep: units(sizing.QTY_STEP_SHARES, 'QTY_STEP_SHARES'),
+      minOrderValueCents: {
+        us_equity: units(minOrder.us_equity, 'MIN_ORDER_VALUE_USD.us_equity') / 10_000_000n,
+        crypto: units(minOrder.crypto, 'MIN_ORDER_VALUE_USD.crypto') / 10_000_000n,
+      },
     },
     signals: {
       scorePlusMin: whole(signals.FUNDAMENTALS_PLUS_MIN, 'FUNDAMENTALS_PLUS_MIN'),
