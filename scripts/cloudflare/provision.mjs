@@ -6,7 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, namesFor, readApps, redact, root, run } from './lib.mjs';
+import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, inTheWay, namesFor, readApps, redact, root, run } from './lib.mjs';
 
 /** Secrets the Worker holds, copied from the `pentad` environment's secrets of the same name. */
 export const COPIED = ['OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY'];
@@ -24,10 +24,10 @@ const PERMISSIONS = [
   { name: 'Workers', level: 'Admin', reads: ['workers/subdomain'], or: 'Workers & Pages was never opened in the dashboard' },
   { name: 'D1', level: 'Edit', reads: ['d1/database'] },
   { name: 'Workers R2 Storage', level: 'Edit', reads: ['r2/buckets'], or: 'R2 is not turned on for this account' },
-  { name: 'Access: Apps and Policies', level: 'Edit', reads: ['access/apps', 'access/policies'] },
+  { name: 'Access: Apps and Policies', level: 'Edit', reads: ['access/apps', 'access/policies'], or: 'Zero Trust was never turned on' },
   // Without this one the rest is still made, so it is told and does not stop the run.
   { name: 'Access: Service Tokens', level: 'Edit', reads: ['access/service_tokens'], optional: true },
-  { name: 'Access: Organizations, Identity Providers, and Groups', level: 'Read', reads: ['access/organizations', 'access/identity_providers'] },
+  { name: 'Access: Organizations, Identity Providers, and Groups', level: 'Read', reads: ['access/organizations', 'access/identity_providers'], or: 'Zero Trust was never turned on' },
 ];
 
 /** A token without the right can be given an empty list here instead of a refusal, so an empty one proves nothing. */
@@ -71,6 +71,10 @@ async function lookFirst({ connect, env }) {
       else if (!seen['access/identity_providers'].some(p => p.type === 'onetimepin')) missing.push('the one-time code sign-in is off: the Owner adds One-time PIN under Zero Trust, Integrations, Identity providers, Add new identity provider');
     }
     if (found[0].state === 'read' && !seen['workers/subdomain']?.subdomain) missing.push('this account has no workers.dev address yet: the Owner opens Workers & Pages once in the dashboard');
+    else if (found[0].state === 'read' && !found.find(p => p.reads.includes('access/apps')).no) {
+      const apps = await cf.list('access/apps');
+      for (const { worker } of TARGETS.map(t => namesFor(t))) for (const what of inTheWay(apps, worker, await hostFor(cf, worker))) missing.push(`${what}: put that right in Zero Trust, Access controls, Applications`);
+    }
   }
   if (missing.length) throw new Stop(`waiting for ${missing.length === 1 ? 'one thing' : `${missing.length} things`}. Nothing was created. Put ${missing.length === 1 ? 'it' : 'them all'} right, then run this again:\n${missing.map(m => `  - ${m}`).join('\n')}`);
   return { cf, org: seen['access/organizations'], pin: seen['access/identity_providers'].find(p => p.type === 'onetimepin') };
@@ -84,7 +88,7 @@ export async function provision({ connect, env, putSecrets }) {
   /** Finds a row by name, or creates it. Two rows with one name means someone else made one: stop, do not guess. */
   const ensure = async (what, p, name, body) => {
     const found = (await cf.list(p)).filter(r => r.name === name);
-    if (found.length > 1) throw new Stop(`there are ${found.length} ${what}s called ${name}: remove the wrong one in the dashboard`);
+    if (found.length > 1) throw new Stop(`there are ${found.length} of ${what} called ${name}: remove the wrong one in the dashboard`);
     if (found[0]) { say(`exists   ${what} ${name}`); return { row: found[0], created: false }; }
     const row = await cf.request('POST', p, body);
     say(`created  ${what} ${name}`);
