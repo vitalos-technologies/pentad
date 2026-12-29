@@ -4,7 +4,7 @@
 // The Worker marks everything it answers with a `pentad-worker` header, so its presence means the request got through.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TARGETS, Stop, UA, client, hostFor, namesFor, run } from './cloudflare/lib.mjs';
+import { TARGETS, Stop, UA, addresses, client, run } from './cloudflare/lib.mjs';
 
 /** Why this answer does not prove the request was stopped at Access, or null when it does. */
 export function leak(res) {
@@ -20,6 +20,13 @@ export function leak(res) {
     return host.endsWith('.cloudflareaccess.com') ? null : 'it was sent somewhere other than the sign-in page';
   }
   return `it was answered with ${res.status}`;
+}
+
+/** The same for a request over http. Sent on to https on the same host is well too: nothing was answered, and there Access stands. */
+export function httpLeak(res, host) {
+  let to = null;
+  try { to = new URL(res.headers.get('location')); } catch { /* no usable address */ }
+  return !res.headers.get('pentad-worker') && [301, 302, 307, 308].includes(res.status) && to?.protocol === 'https:' && to.host === host ? null : leak(res);
 }
 
 /**
@@ -40,16 +47,26 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const targets = process.argv[2] ? [process.argv[2]] : TARGETS;
   const cf = client();
   let bad = 0;
+  const ask = (url, method = 'GET', more = {}) => fetch(url, { method, redirect: 'manual', headers: { 'user-agent': UA, ...more } });
   for (const target of targets) {
-    const host = await hostFor(cf, namesFor(target).worker);
-    const early = await untilAccessAnswers(() => fetch(`https://${host}/`, { redirect: 'manual', headers: { 'user-agent': UA } }));
-    if (early) throw new Stop(`${target}: ${early}`);
-    for (const [method, p] of TRIES) for (const forged of [false, true]) {
-      const res = await fetch(`https://${host}${p}`, { method, redirect: 'manual', headers: { 'user-agent': UA, ...(forged ? { 'cf-access-jwt-assertion': 'forged', cookie: 'CF_Authorization=forged' } : {}) } });
-      const why = leak(res);
-      if (why) { bad++; console.error(`FAIL  ${target}  ${method} ${p}${forged ? ' with a forged token' : ''}: ${why}`); }
+    const { host, used, own } = await addresses(cf, target), on = h => (h === own ? ` on ${own}` : '');
+    if (own && !used.includes(own)) console.log(`${target}: ${own} is not there yet`);
+    for (const h of used) {
+      const early = await untilAccessAnswers(() => ask(`https://${h}/`));
+      if (early) throw new Stop(`${target}: ${early}${on(h)}`);
+      const tell = (what, why) => { if (why) { bad++; console.error(`FAIL  ${target}  ${what}${on(h)}: ${why}`); } };
+      for (const [method, p] of TRIES) {
+        for (const forged of [false, true]) tell(`${method} ${p}${forged ? ' with a forged token' : ''}`, leak(await ask(`https://${h}${p}`, method, forged ? { 'cf-access-jwt-assertion': 'forged', cookie: 'CF_Authorization=forged' } : {})));
+        tell(`${method} ${p} over http`, httpLeak(await ask(`http://${h}${p}`, method), h));
+      }
+      console.log(`${target}: ${TRIES.length * 3} requests without a sign-in tried${on(h)}`);
     }
-    console.log(`${target}: ${TRIES.length * 2} requests without a sign-in tried`);
+    if (!used.includes(host)) {
+      let through = 0;
+      for (const [method, p] of TRIES) if ((await ask(`https://${host}${p}`, method).catch(() => null))?.headers.get('pentad-worker')) through++;
+      if (through) { bad += through; console.error(`FAIL  ${target}: Cloudflare's address is switched off, and ${through} request(s) reached the Worker there`); }
+      else console.log(`${target}: Cloudflare's address is switched off, and nothing reached the Worker there`);
+    }
   }
   if (bad) throw new Stop(`${bad} request(s) were not stopped at Access`);
 });
