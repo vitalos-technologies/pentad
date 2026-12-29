@@ -24,11 +24,14 @@ export const readerOf = (cf, database) => async (sql, ...params) => {
   return (await cf.request('POST', `d1/database/${database}/query`, { sql, params }))[0].results;
 };
 
+/** The manifests' files, in R2. */
+export const manifestsOf = (cf, bucket) => ({ read: async key => (await cf.object(bucket, key))?.toString('utf8') ?? null, list: () => cf.objects(bucket, FOLDER) });
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const target = process.argv[2];
   if (!TARGETS.includes(target)) throw new Stop(`usage: verify_journal.mjs ${TARGETS.join(' | ')}`);
   const cf = client(), { database, bucket } = namesFor(target);
   const found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}. Run the provision workflow first.`);
-  console.log(verdict(await verifyJournal(readerOf(cf, found.uuid), { read: key => cf.object(bucket, key), list: () => cf.objects(bucket, FOLDER) }, new Date().toISOString())));
+  console.log(verdict(await verifyJournal(readerOf(cf, found.uuid), manifestsOf(cf, bucket), new Date().toISOString())));
 });

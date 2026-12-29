@@ -7,7 +7,7 @@ const PART_BYTES = 8 * 1024 * 1024;
 
 export type Payload = { parsed: true; bytes: number; text: string } | { parsed: false; bytes: number };
 
-const gzip = (body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> => body.pipeThrough(new CompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
+export const gzip = (body: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> => body.pipeThrough(new CompressionStream('gzip') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
 
 export async function storePayload(bucket: R2Bucket, key: string, body: ReadableStream<Uint8Array>, max = MAX_PARSED_BYTES): Promise<Payload> {
   const reader = body.getReader();
@@ -41,7 +41,7 @@ export async function storePayload(bucket: R2Bucket, key: string, body: Readable
   return { parsed: false, bytes: total };
 }
 
-async function storeInParts(bucket: R2Bucket, key: string, body: ReadableStream<Uint8Array>): Promise<void> {
+export async function storeInParts(bucket: R2Bucket, key: string, body: ReadableStream<Uint8Array>): Promise<void> {
   const reader = body.getReader();
   const upload = await bucket.createMultipartUpload(key);
   try {

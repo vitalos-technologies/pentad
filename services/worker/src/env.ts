@@ -20,6 +20,7 @@ export interface Env {
   BUILD_UNIVERSE?: Workflow<{ londonDate: string }>;
   /** Started by hand only. */
   REPLAY?: Workflow;
+  EXPORT_DATABASE?: Workflow<{ londonDate: string }>;
 
   OWNER_EMAIL?: string;
   SEC_CONTACT_EMAIL?: string;

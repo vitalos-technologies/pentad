@@ -8,7 +8,10 @@ import { type Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { fromNewYork } from '../src/providers/zones.ts';
 import { dailyRun } from '../src/run/daily.ts';
+import concepts from '../../../config/sec-concepts.json';
 import { makeEnv } from './helpers.ts';
+
+const unitOf = (path: string): string => concepts.facts.find(f => [...f['us-gaap'], ...f['ifrs-full']].some(tag => path.endsWith(`/${tag}.json`)))!.unit;
 
 const DB = bindings.DB, DAY = 86_400_000, CALL_MS = 300;
 const SHARES = seed.stocks.slice(0, 130), COINS = seed.coins.slice(0, 20);
@@ -46,7 +49,7 @@ const market = (today: string, { quiet, reporting, paying }: Shape): Partial<Rec
       const all = [...(k < reporting ? [one(today.slice(2).replaceAll('-', ''), today, reported(today))] : []), one('000001', '2026-10-30', '2026-09-30')];
       return Response.json({ filings: { recent: { form: all.map(() => '10-Q'), accessionNumber: all.map(a => a[0]), filingDate: all.map(a => a[1]), acceptanceDateTime: all.map(a => `${a[1]}T12:00:00.000Z`), reportDate: all.map(a => a[2]), primaryDocument: all.map(() => 'a.htm'), primaryDocDescription: all.map(() => '10-Q') } } });
     },
-    'sec.concept': () => Response.json({ units: { USD: ['2026-09-30', reported(today)].map(end => ({ start: day(Date.parse(end) - 91 * DAY), end, val: 5, accn: '0000001000-26-000001', fy: 2026, fp: 'Q3', form: '10-Q', filed: end === '2026-09-30' ? '2026-10-30' : today })) } }),
+    'sec.concept': url => Response.json({ units: { [unitOf(url.pathname)]: ['2026-09-30', reported(today)].map(end => ({ start: day(Date.parse(end) - 91 * DAY), end, val: 5, accn: '0000001000-26-000001', fy: 2026, fp: 'Q3', form: '10-Q', filed: end === '2026-09-30' ? '2026-10-30' : today })) } }),
   };
 };
 

@@ -1,5 +1,6 @@
 // Shared by the Cloudflare scripts. No dependencies. The logs of this repository are public (ADR-013), so nothing here
 // prints an id, an address, an email or a value: only names from services/worker/wrangler.jsonc.
+import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -72,12 +73,12 @@ export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLA
       if (rows.size === before) return [...rows.values()];
     }
   };
-  /** A file from R2 as text, or null when it is not there. */
+  /** A file from R2 as bytes, or null when it is not there. */
   const object = async (bucket, key) => {
     const res = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/r2/buckets/${bucket}/objects/${key}`, { headers: { authorization: `Bearer ${env[tokenName]}`, 'user-agent': UA } }).catch(() => { throw new Error('Cloudflare could not be reached for a file in R2: no answer'); });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`Cloudflare refused a file in R2: HTTP ${res.status}`);
-    return res.text();
+    return Buffer.from(await res.arrayBuffer());
   };
   /** Every key in R2 that begins so. */
   const objects = async (bucket, prefix) => {
