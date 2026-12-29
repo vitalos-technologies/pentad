@@ -67,7 +67,7 @@ export async function tellProposals(db: D1Database, accountId: string, runId: st
   if (!results.length) return;
   await db.batch(results.map(p => {
     const blocked = p.status === 'blocked', size = p.weight === null || p.side === 'sell' ? '' : ` · ${plainPct(BigInt(p.weight))} of portfolio`;
-    return notice(db, { accountId, kind: blocked ? 'proposal_blocked' : 'proposal_ready', category: 'trades', symbol: p.symbol, dedupeKey: `proposal:${p.id}`, link: `/proposals/${p.id}/${blocked ? 'risk' : 'review'}`,
+    return notice(db, { accountId, kind: blocked ? 'proposal_blocked' : 'proposal_ready', category: 'trades', symbol: p.symbol, dedupeKey: `proposal:${p.id}`, link: blocked ? `/proposals/${p.id}/risk` : '/proposals',
       ...(blocked ? { title: `${p.symbol} proposal blocked`, body: p.why ?? 'A check stopped it' } : { title: 'Proposal ready', body: `${p.side === 'buy' ? 'Buy' : 'Sell'} ${p.symbol}${size}` }) }, at);
   }));
 }
