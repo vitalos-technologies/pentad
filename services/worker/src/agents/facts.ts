@@ -89,11 +89,11 @@ export function factItems(rows: readonly FactRow[], config: FactConfig, asOf: st
   return items;
 }
 
-/** "$2.10 against $2.02 expected (+4%)". Null when either figure is missing or unreadable. */
+/** "$2.10 against an estimate of $2.02 (+4%)". Null when either figure is missing or unreadable. */
 export function surprise(actual: string | null, estimate: string | null): string | null {
   if (actual === null || estimate === null) return null;
   const a = parseDecimal(actual, 'round'), e = parseDecimal(estimate, 'round');
   const size = e < 0n ? -e : e;
   // Against a tiny estimate a percentage means nothing.
-  return `${perShare(a)} against ${perShare(e)} expected${size * 20n >= ONE ? ` (${percent(a - e, size, true)})` : ''}`;
+  return `${perShare(a)} against an estimate of ${perShare(e)}${size * 20n >= ONE ? ` (${percent(a - e, size, true)})` : ''}`;
 }

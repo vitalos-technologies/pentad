@@ -46,7 +46,7 @@ any of them.
 6. Work on a branch and open a pull request. `gate-result` must be green before a merge. Nothing is pushed straight to `main`.
    CI runs what the change needs, and everything for a database change (the Owner, 29 Dec 2026, for speed;
    `docs/95-testing-strategy.md`). A draft runs nothing.
-   Every P1 finding from the review bot is fixed or answered before the merge (`REVIEW.md`).
+   Every P1 finding of a review (the Checker's or the Security session's) is fixed or answered before the merge (`REVIEW.md`).
 7. **Needs-you loop.** When only the Owner can resolve something (a key, a sign-in, a decision, an approval), do not
    stop: open a GitHub issue labelled `needs-you`, assigned to the repo owner, titled `Needs you: <short what>`, saying
    what happened, the exact error, what you need and how to give it. Keep working on anything not blocked.

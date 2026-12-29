@@ -114,6 +114,10 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
 - Direction must be shown, not just left uncontradicted. "+31%" supports "rose 31%" and "+31%"; it does not support
   "fell 31%", "moved 31%" or "did not rise 31%". An amount with no direction of its own takes one only from beside it, as in
   "rose 31% to $1.24 billion".
+- An amount below zero has its minus sign, or "negative", "minus" or "loss of" right before it. "Lower costs lifted net
+  income to $310 million" is refused when it was -$310 million.
+- "Could", "may" or "expected" in the clause makes it a guess, and "to" or "from" before an amount makes it a move: neither
+  is supported by a bare figure.
 - A figure must stand beside its own measure: a word of the cited item's label ("revenue", "margin") is in the same clause,
   or in the same sentence when the clause names no measure. "Net income rose 31%" is refused when only revenue did.
 - In a Fundamentals answer, a figure that only a news item has must be said to come from the news ("according to news
