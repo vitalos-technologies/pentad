@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2026-12-29T07:33Z
+updated: 2026-12-29T07:42Z
 prs:
 ---
 
@@ -18,6 +18,7 @@ pt09 Security
 
 ## Next
 - Review each merge the Planner names; full sweep before the phase ends
+- Read the next pull requests as they come, then a full sweep before the phase ends
 
 ## Needs Temitope
 
@@ -42,3 +43,4 @@ pt09 Security
 - 2026-12-29 07:27Z: Read #31, #37 and #38; ADR-018: a waiting sale has an end
 - 2026-12-29 07:30Z: ADR-018: Resume needs the passkey too; the address stays
 - 2026-12-29 07:33Z: Read #31 and #39; reported
+- 2026-12-29 07:42Z: Read the gates and CI change, latest prices, and the order watcher; answers sent to the Planner
