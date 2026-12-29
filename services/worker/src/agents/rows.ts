@@ -30,6 +30,8 @@ export async function rowsAsOf(db: D1Database, names: readonly ResearchName[], a
     const known = of(facts, symbol), reported = known.filter(f => f.key === 'eps_reported');
     return {
       symbol, name, asset_class: assetClass,
+      // The universe takes a share's name from Finnhub's profile and a coin's from CoinGecko.
+      name_source: assetClass === 'crypto' ? 'coingecko' : 'finnhub',
       facts: known.filter(f => f.taxonomy !== 'finnhub').map(f => ({ fact_key: f.key, unit: f.unit, value: f.value, period_start: f.periodStart, period_end: f.periodEnd, form: f.form, filed_at: f.filedAt, fetched_at: f.fetchedAt })),
       surprises: reported.map(r => {
         const expected = known.find(f => f.key === 'eps_expected' && f.periodEnd === r.periodEnd && f.unit === r.unit);

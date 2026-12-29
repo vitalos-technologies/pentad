@@ -17,6 +17,7 @@ import { namesOn, rowsAsOf, type ResearchName } from './rows.ts';
 import type { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
 import { agentSetups, type Models } from './setups.ts';
 import type { FactSheet } from './sheet.ts';
+import { MAY_GO_TO_THE_MODEL } from './sources.ts';
 import { validateFundamentals, validateSentiment, type TextRules } from './validate.ts';
 
 const CHECKS = ['fundamentals', 'sentiment'] as const;
@@ -48,18 +49,19 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held: r
   ).bind(run.accountId, run.asOf).all<{ symbol: string; at: string }>()).results.map(r => [r.symbol, r.at]));
   const weekAgo = new Date(Date.parse(run.asOf) - 7 * 86_400_000).toISOString();
   let items = 0;
-  const bad: string[] = [];
+  const bad: string[] = [], thin: string[] = [];
   for (let k = 0; k < names.length; k += SHEET_GROUP) {
     for (const rows of await rowsAsOf(env.DB, names.slice(k, k + SHEET_GROUP), run.asOf)) {
       const since = last.get(rows.symbol) ?? weekAgo;
       let sheets: Record<Check, FactSheet>;
       try {
-        sheets = { fundamentals: fundamentalsSheet(rows, run.asOf, since > weekAgo ? since : weekAgo, concepts), sentiment: sentimentSheet(rows, run.asOf) };
+        sheets = { fundamentals: fundamentalsSheet(rows, run.asOf, since > weekAgo ? since : weekAgo, concepts, MAY_GO_TO_THE_MODEL), sentiment: sentimentSheet(rows, run.asOf, MAY_GO_TO_THE_MODEL) };
       } catch (error) {
         // An unreadable row or an unsafe name costs this name and not the run. Its message is ours and holds no provider text.
         bad.push(`${rows.symbol}: ${error instanceof RangeError ? 'a stored row could not be read' : error instanceof Error ? error.message : 'unknown'}`);
         continue;
       }
+      if (!sheets.fundamentals.items.some(i => i.kind === 'metric')) thin.push(rows.symbol);
       for (const check of CHECKS) {
         const key = sheetKey(run, rows.symbol, check);
         await env.RAW.put(key, JSON.stringify(sheets[check]), { httpMetadata: { contentType: 'application/json' } });
@@ -71,7 +73,8 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held: r
       }
     }
   }
-  return { items, dropped: bad.length, costMicroUsd: 0, note: bad.join('; ') || null };
+  const notes = [...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
+  return { items, dropped: bad.length, costMicroUsd: 0, note: notes.join('; ') || null };
 }
 
 export interface ResearchDeps { model: Model; models: Models; rules: Omit<TextRules, 'tickers'>; clock?: Clock }

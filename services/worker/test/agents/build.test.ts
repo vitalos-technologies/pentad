@@ -7,10 +7,13 @@ import { fundamentalsSheet, sentimentSheet, sheetHash, type NameRows, type NewsR
 import { cleanText } from '../../src/agents/clean.ts';
 import type { FactRow } from '../../src/agents/facts.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
+import { MAY_GO_TO_THE_MODEL, type DataSource } from '../../src/agents/sources.ts';
 import { validateFundamentals } from '../../src/agents/validate.ts';
 import { amount, givenPercent, perShare, percent, quantity } from '../../src/agents/values.ts';
 import { rules } from './sheets.ts';
 
+/** Most of these tests are about what a sheet does with each kind of row, so they allow every source. */
+const ALL: ReadonlySet<DataSource> = new Set(['sec', 'alpaca', 'coingecko', 'finnhub']);
 const AS_OF = '2026-12-28T21:20:00Z', LAST_RUN = '2026-12-27T21:20:00Z', FETCHED = '2026-12-28T21:16:00Z', LATER = '2026-12-28T21:20:01Z';
 
 const fact = (fact_key: string, value: string, over: Partial<FactRow> = {}): FactRow => ({
@@ -21,9 +24,9 @@ const news = (headline: string, published_at: string, over: Partial<NewsRow> = {
   provider: 'alpaca', provider_id: headline, kind: 'news', headline, summary: 'A summary.', source: 'Benzinga', published_at, headline_key: headline.toLowerCase(), fetched_at: FETCHED, ...over,
 });
 const rows = (over: Partial<NameRows> = {}): NameRows => ({
-  symbol: 'NOVA', name: 'Novaline Systems', asset_class: 'us_equity', news: [], facts: [], filings: [], earnings: [], surprises: [], recs: [], coin: [], ...over,
+  symbol: 'NOVA', name: 'Novaline Systems', name_source: 'finnhub', asset_class: 'us_equity', news: [], facts: [], filings: [], earnings: [], surprises: [], recs: [], coin: [], ...over,
 });
-const build = (over: Partial<NameRows>): FactSheet => fundamentalsSheet(rows(over), AS_OF, LAST_RUN, config);
+const build = (over: Partial<NameRows>): FactSheet => fundamentalsSheet(rows(over), AS_OF, LAST_RUN, config, ALL);
 /** Label to value, for the items that are not news. */
 const values = (s: FactSheet): Record<string, string> => Object.fromEntries(s.items.flatMap(i => ('label' in i ? [[i.label, i.value]] : [])));
 
@@ -154,11 +157,11 @@ test.each(['Amazon.com, Inc.', 'AT&T Inc.', 'Moody\u2019s Corporation', 'Nestl\u
 });
 test.each(['Novaline t.me/pump', 'Novaline pump.zip', 'https://novaline.example', 'www.novaline.example', '<b>Novaline</b>', 'Nova\u200bline', 'Novaline [link]', 'N\u043evaline', '', 'N'.repeat(81)])('the name %s gets none', name => {
   expect(() => build({ name })).toThrow('could hold a link or markup');
-  expect(() => sentimentSheet(rows({ name }), AS_OF)).toThrow('could hold a link or markup');
+  expect(() => sentimentSheet(rows({ name }), AS_OF, ALL)).toThrow('could hold a link or markup');
 });
 
 test('coins', () => {
-  const s = fundamentalsSheet(rows({ symbol: 'ORBT/USD', name: 'Orbit', asset_class: 'crypto', coin: [{ market_cap_usd: 1_900_000_000_000, circulating_supply: '19800000.5', change_7d_pct: '3.4182', change_30d_pct: '-7.05', fetched_at: FETCHED }] }), AS_OF, LAST_RUN, config);
+  const s = fundamentalsSheet(rows({ symbol: 'ORBT/USD', name: 'Orbit', asset_class: 'crypto', coin: [{ market_cap_usd: 1_900_000_000_000, circulating_supply: '19800000.5', change_7d_pct: '3.4182', change_30d_pct: '-7.05', fetched_at: FETCHED }] }), AS_OF, LAST_RUN, config, ALL);
   expect(values(s)).toEqual({ 'Market value': '$1.9 trillion', 'Coins in circulation': '19.8 million', 'Price change over 7 days': '+3.4%', 'Price change over 30 days': '\u22127.1%' });
 });
 
@@ -167,27 +170,27 @@ describe('news', () => {
   test('Sentiment gets the newest 20 of the last 3 days, Fundamentals the newest 8', () => {
     const many = Array.from({ length: 30 }, (_, i) => news(`Story ${i}`, at(i + 1)));
     expect(build({ news: [...many, news('Older, from another outlet', at(60), { source: 'Wire' })] }).items.at(-1)).toMatchObject({ id: 'N8', headline: 'Older, from another outlet' });
-    expect(sentimentSheet(rows({ news: many }), AS_OF).items).toHaveLength(20);
+    expect(sentimentSheet(rows({ news: many }), AS_OF, ALL).items).toHaveLength(20);
     expect(build({ news: many }).items.map(i => i.id)).toEqual(['N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8']);
-    expect(sentimentSheet(rows({ news: [news('In', at(71.9)), news('Out', at(72))] }), AS_OF).items).toMatchObject([{ headline: 'In' }]);
+    expect(sentimentSheet(rows({ news: [news('In', at(71.9)), news('Out', at(72))] }), AS_OF, ALL).items).toMatchObject([{ headline: 'In' }]);
   });
   test('one item a headline, Alpaca before Finnhub, no SEC filings, and the source is named', () => {
     const s = sentimentSheet(rows({ news: [
       news('Same', at(2), { provider: 'finnhub', source: 'Finnhub' }), news('Same', at(2)), news('8-K', at(1), { provider: 'sec', kind: '8-K' }), news('Other', at(3), { provider: 'finnhub', source: 'Wire' }),
-    ] }), AS_OF);
+    ] }), AS_OF, ALL);
     expect(s.items.map(i => i.source)).toEqual(['Benzinga via Alpaca', 'Wire via Finnhub']);
   });
   test('a correction takes the place of the story, from when it was fetched', () => {
     const story = news('Merger agreed', at(5), { provider_id: 's1', fetched_at: '2026-12-28T17:00:00Z' }), fixed = news('CORRECTION: no merger', at(5), { provider_id: 's1' });
-    for (const order of [[story, fixed], [fixed, story]]) for (const s of [sentimentSheet(rows({ news: order }), AS_OF), build({ news: order })]) expect(s.items).toMatchObject([{ headline: 'CORRECTION: no merger' }]);
-    expect(sentimentSheet(rows({ news: [story, fixed] }), '2026-12-28T18:00:00Z').items).toMatchObject([{ headline: 'Merger agreed' }]);
+    for (const order of [[story, fixed], [fixed, story]]) for (const s of [sentimentSheet(rows({ news: order }), AS_OF, ALL), build({ news: order })]) expect(s.items).toMatchObject([{ headline: 'CORRECTION: no merger' }]);
+    expect(sentimentSheet(rows({ news: [story, fixed] }), '2026-12-28T18:00:00Z', ALL).items).toMatchObject([{ headline: 'Merger agreed' }]);
     // Corrected to a date outside the window, the story is gone: the old version does not come back.
-    expect(sentimentSheet(rows({ news: [story, { ...fixed, published_at: '2026-12-01T00:00:00Z' }] }), AS_OF).items).toEqual([]);
+    expect(sentimentSheet(rows({ news: [story, { ...fixed, published_at: '2026-12-01T00:00:00Z' }] }), AS_OF, ALL).items).toEqual([]);
   });
   test('copies of a headline are one story, on both sheets, and leave room for the others', () => {
     const copies = Array.from({ length: 9 }, (_, i) => news(`Novaline orders are set to soar this year (${i})`, at(i + 1), { source: `Outlet ${i % 5}` }));
     const real = news('Regulator opens a probe into Novaline', at(30));
-    for (const s of [sentimentSheet(rows({ news: [...copies, real] }), AS_OF), build({ news: [...copies, real] })]) {
+    for (const s of [sentimentSheet(rows({ news: [...copies, real] }), AS_OF, ALL), build({ news: [...copies, real] })]) {
       expect(s.items.map(i => 'headline' in i && i.headline)).toEqual(['Novaline orders are set to soar this year (0)', 'Regulator opens a probe into Novaline']);
     }
     // Two banks doing the same thing are one story here, and still two in the count of headlines.
@@ -196,14 +199,41 @@ describe('news', () => {
     expect(values(banks)).toEqual({ 'Headlines saying a price target was raised in the last 30 days': '2' });
   });
   test('an outlet that calls itself one of our sources is left out', () => {
-    const from = (source: string | null, provider = 'alpaca'): number => sentimentSheet(rows({ news: [news('Story', at(1), { source, provider })] }), AS_OF).items.length;
+    const from = (source: string | null, provider = 'alpaca'): number => sentimentSheet(rows({ news: [news('Story', at(1), { source, provider })] }), AS_OF, ALL).items.length;
     expect(['SEC EDGAR', 'Finnhub', 'Pentad research', 'from headlines', '<b>S\u200bEC</b> filings'].map(s => from(s))).toEqual([0, 0, 0, 0, 0]);
     expect([from('Finnhub', 'finnhub'), from('Benzinga'), from('Sector Watch'), from(null)]).toEqual([1, 1, 1, 1]);
   });
   test('capped at 160 and 300 characters', () => {
-    const [i] = sentimentSheet(rows({ news: [news('word '.repeat(90), at(1), { summary: 'word '.repeat(90) })] }), AS_OF).items;
+    const [i] = sentimentSheet(rows({ news: [news('word '.repeat(90), at(1), { summary: 'word '.repeat(90) })] }), AS_OF, ALL).items;
     expect(i && 'headline' in i && [i.headline.length <= 160, i.summary.length <= 300, i.summary.length > 280]).toEqual([true, true, true]);
   });
+});
+
+test('nothing that comes from Finnhub is on a sheet, until its approval is given', () => {
+  const at = '2026-12-28T12:00:00Z';
+  const all = rows({
+    name: 'MARKNAME Corp', facts: [fact('revenue', '1240000000')], filings: [{ form: '8-K', filed_at: '2026-12-28', title: null, accession: 'a', fetched_at: FETCHED }],
+    earnings: [{ event_date: '2027-01-27', eps_actual: null, fetched_at: FETCHED }], surprises: [{ period_end: '2026-09-30', eps_estimate: '7.77', eps_actual: '8.88', fetched_at: FETCHED }],
+    recs: [{ period: '2026-12-01', strong_buy: 717, buy: 1, hold: 1, sell: 1, strong_sell: 1, fetched_at: FETCHED }],
+    news: [
+      news('Same story here', '2026-12-28T13:00:00Z', { provider: 'finnhub', source: 'Wire', summary: 'MARKSUMMARY', headline_key: 'same' }), news('Same story here', at, { headline_key: 'same', summary: 'In their words.' }),
+      news('MARKSTORY raises price target', at, { provider: 'finnhub', source: 'Wire' }),
+    ],
+  });
+  const sheets = [fundamentalsSheet(all, AS_OF, LAST_RUN, config, MAY_GO_TO_THE_MODEL), sentimentSheet(all, AS_OF, MAY_GO_TO_THE_MODEL)];
+  expect(sheets.map(s => [s.name, s.items.map(i => i.id)])).toEqual([['NOVA', ['F1', 'S1', 'N1']], ['NOVA', ['N1']]]);
+  // The story both carry stays, in the words of the one that is allowed.
+  expect(sheets[1]!.items).toMatchObject([{ summary: 'In their words.', source: 'Benzinga via Alpaca' }]);
+  const text = JSON.stringify(sheets);
+  for (const mark of ['MARK', 'Wire', 'Finnhub', '717', '7.77', '8.88', '2027-01-27']) expect([mark, text.includes(mark)]).toEqual([mark, false]);
+  // The same rows with every source allowed do hold them, or this would prove nothing.
+  expect(JSON.stringify([fundamentalsSheet(all, AS_OF, LAST_RUN, config, ALL), sentimentSheet(all, AS_OF, ALL)])).toMatch(/MARKNAME.*717.*2027-01-27.*8\.88.*MARKSTORY/s);
+});
+test('each source is held back alone, and a coin keeps its own', () => {
+  const coin = rows({ symbol: 'ORBT/USD', name: 'Orbit', name_source: 'coingecko', asset_class: 'crypto', coin: [{ market_cap_usd: 1, circulating_supply: '1', change_7d_pct: '1', change_30d_pct: '1', fetched_at: FETCHED }] });
+  expect(fundamentalsSheet(coin, AS_OF, LAST_RUN, config, MAY_GO_TO_THE_MODEL)).toMatchObject({ name: 'Orbit', items: [{ source: 'CoinGecko' }, {}, {}, {}] });
+  expect(MAY_GO_TO_THE_MODEL.has('finnhub')).toBe(false);
+  expect(fundamentalsSheet(rows({ facts: [fact('revenue', '1')], news: [news('A', '2026-12-28T12:00:00Z')] }), AS_OF, LAST_RUN, config, new Set()).items).toEqual([]);
 });
 
 test('nothing fetched after as_of is read, from any table', () => {
@@ -214,8 +244,8 @@ test('nothing fetched after as_of is read, from any table', () => {
     recs: [{ period: '2026-12-01', strong_buy: 1, buy: 1, hold: 1, sell: 1, strong_sell: 1, ...late }], coin: [{ market_cap_usd: 1, circulating_supply: '1', change_7d_pct: '1', change_30d_pct: '1', ...late }],
   };
   expect(build(future).items).toEqual([]);
-  expect(sentimentSheet(rows(future), AS_OF).items).toEqual([]);
-  expect(fundamentalsSheet(rows({ ...future, asset_class: 'crypto' }), AS_OF, LAST_RUN, config).items).toEqual([]);
+  expect(sentimentSheet(rows(future), AS_OF, ALL).items).toEqual([]);
+  expect(fundamentalsSheet(rows({ ...future, asset_class: 'crypto' }), AS_OF, LAST_RUN, config, ALL).items).toEqual([]);
   expect(() => build({ news: [news('x', '2026-12-28T20:00:00Z', { fetched_at: '2026-12-28 20:00' })] })).toThrow('not a UTC time');
 });
 
@@ -224,7 +254,7 @@ test('the hash changes with what the sheet says, not with the clock or the order
   const first = await sheetHash(build(some));
   const next = { ...some, facts: [...some.facts].reverse(), earnings: [...some.earnings, { ...some.earnings[0]!, fetched_at: '2026-12-29T21:16:00Z' }] };
   expect(first).toMatch(/^[0-9a-f]{64}$/);
-  expect(await sheetHash(fundamentalsSheet(rows(next), '2026-12-29T21:20:00Z', AS_OF, config))).toBe(first);
+  expect(await sheetHash(fundamentalsSheet(rows(next), '2026-12-29T21:20:00Z', AS_OF, config, ALL))).toBe(first);
   expect(await sheetHash(build({ ...some, facts: [fact('revenue', '11')] }))).not.toBe(first);
 });
 

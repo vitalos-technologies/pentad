@@ -5,6 +5,7 @@ import { ACTION_LABELS, analystActions, type AnalystAction } from './analyst-act
 import { cleanText } from './clean.ts';
 import { factItems, longDate, surprise, type FactConfig, type FactRow } from './facts.ts';
 import { FROM_HEADLINES, type FactItem, type FactSheet, type NewsItem, type SheetItem } from './sheet.ts';
+import { permitted, type DataSource } from './sources.ts';
 import { amount, givenPercent, quantity } from './values.ts';
 
 export interface NewsRow {
@@ -22,6 +23,7 @@ export interface CoinRow { market_cap_usd: number | null; circulating_supply: st
 export interface NameRows {
   symbol: string;
   name: string;
+  name_source: DataSource;
   asset_class: 'us_equity' | 'crypto';
   news: readonly NewsRow[];
   facts: readonly FactRow[];
@@ -176,8 +178,9 @@ function safeName(raw: string): string {
 }
 const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: safeName(n.name), asset_class: n.asset_class, as_of: asOf, items });
 
-/** A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. */
-export function fundamentalsSheet(n: NameRows, asOf: string, lastRun: string, config: FactConfig): FactSheet {
+/** A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. `may` is MAY_GO_TO_THE_MODEL. */
+export function fundamentalsSheet(all: NameRows, asOf: string, lastRun: string, config: FactConfig, may: ReadonlySet<DataSource>): FactSheet {
+  const n = permitted(all, may);
   const news = newsItems(shared(stories(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS)), FUNDAMENTALS_NEWS, OUTLET_PLACES));
   if (n.asset_class === 'crypto') return sheet(n, asOf, [...numbered('F', coinItems(n, asOf)), ...news]);
   return sheet(n, asOf, [
@@ -186,8 +189,10 @@ export function fundamentalsSheet(n: NameRows, asOf: string, lastRun: string, co
   ]);
 }
 
-export const sentimentSheet = (n: NameRows, asOf: string): FactSheet =>
-  sheet(n, asOf, newsItems(stories(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS)).slice(0, SENTIMENT_NEWS)));
+export function sentimentSheet(all: NameRows, asOf: string, may: ReadonlySet<DataSource>): FactSheet {
+  const n = permitted(all, may);
+  return sheet(n, asOf, newsItems(stories(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS)).slice(0, SENTIMENT_NEWS)));
+}
 
 /** Two sheets that say the same thing have the same hash. `as_of` is left out, or no sheet would ever be reused (ENG-033). */
 export async function sheetHash(s: FactSheet): Promise<string> {
