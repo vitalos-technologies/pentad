@@ -1,5 +1,5 @@
 // Finnhub: earnings dates and results, recommendation counts, and news for names Alpaca has none for (DAT-021, DAT-040).
-import { BadRow, clip, date, decimal, isObject, link, object, plain, rowsOf, text } from './check.ts';
+import { BadRow, clip, date, decimal, isObject, link, object, orNull, plain, rowsOf, text } from './check.ts';
 import type { ProviderClient } from './client.ts';
 import type { Endpoint, Params } from './endpoints.ts';
 import type { Batch, Earnings, Events, News, NewsItem, Recommendations, Surprise } from './types.ts';
@@ -7,12 +7,14 @@ import type { Batch, Earnings, Events, News, NewsItem, Recommendations, Surprise
 const maybe = (v: unknown): string | null => (v === null || v === undefined ? null : decimal(v));
 const count = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1000 ? v : (() => { throw new BadRow('not a count'); })());
 
-async function one<T>(client: ProviderClient, endpoint: Endpoint, params: Params, list: (json: unknown) => unknown, read: (item: unknown) => T): Promise<Batch<T>> {
+const past = (v: unknown, today: string): string => { const day = date(v); if (day > today) throw new BadRow('a period still to come'); return day; };
+
+async function one<T>(client: ProviderClient, endpoint: Endpoint, params: Params, list: (json: unknown) => unknown, read: (item: unknown, today: string) => T): Promise<Batch<T>> {
   const got = await client.get(endpoint, params);
   if (!got.ok) return { rows: [], bad: 0, complete: false };
   const items = list(got.json);
   if (!Array.isArray(items)) return { rows: [], bad: 1, complete: false };
-  const { rows, bad } = rowsOf(items, read);
+  const { rows, bad } = rowsOf(items, item => read(item, got.fetchedAt.slice(0, 10)));
   return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: true };
 }
 
@@ -26,24 +28,26 @@ export class FinnhubEvents implements Events {
       json => (isObject(json) && Array.isArray(json.earningsCalendar) ? json.earningsCalendar.filter(e => isObject(e) && typeof e.symbol === 'string' && ours.has(e.symbol)) : null),
       item => {
         const e = object(item);
+        const day = date(e.date);
+        if (day < start || day > end) throw new BadRow('not one of the days asked for');
         return {
-          symbol: text(e.symbol, 20), date: date(e.date), hour: ['bmo', 'amc', 'dmh'].includes(String(e.hour)) ? String(e.hour) : null,
+          symbol: text(e.symbol, 20), date: day, hour: ['bmo', 'amc', 'dmh'].includes(String(e.hour)) ? String(e.hour) : null,
           epsEstimate: maybe(e.epsEstimate), epsActual: maybe(e.epsActual), revenueEstimate: maybe(e.revenueEstimate), revenueActual: maybe(e.revenueActual),
         };
       });
   }
 
   surprises(symbol: string): Promise<Batch<Surprise>> {
-    return one(this.#client, 'finnhub.earnings', { symbol }, json => json, item => {
+    return one(this.#client, 'finnhub.earnings', { symbol }, json => json, (item, today) => {
       const s = object(item);
-      return { symbol, period: date(s.period), epsActual: decimal(s.actual), epsEstimate: maybe(s.estimate) };
+      return { symbol, period: past(s.period, today), epsActual: decimal(s.actual), epsEstimate: maybe(s.estimate) };
     });
   }
 
   recommendations(symbol: string): Promise<Batch<Recommendations>> {
-    return one(this.#client, 'finnhub.recommendations', { symbol }, json => json, item => {
+    return one(this.#client, 'finnhub.recommendations', { symbol }, json => json, (item, today) => {
       const r = object(item);
-      return { symbol, period: date(r.period), strongBuy: count(r.strongBuy), buy: count(r.buy), hold: count(r.hold), sell: count(r.sell), strongSell: count(r.strongSell) };
+      return { symbol, period: past(r.period, today), strongBuy: count(r.strongBuy), buy: count(r.buy), hold: count(r.hold), sell: count(r.sell), strongSell: count(r.strongSell) };
     });
   }
 }
@@ -77,6 +81,6 @@ function newsItem(item: unknown, symbol: string, to: number): NewsItem {
   return {
     // The id is Finnhub's own; the same story about two names is one item for each, told apart by the name.
     provider: 'finnhub', providerId: `${n.id}:${symbol}`, kind: 'news', headline, summary: words(n.summary, 300), source: words(n.source, 80), author: null, url: link(n.url),
-    imageUrl: typeof n.image === 'string' && n.image.startsWith('https://') ? link(n.image) : null, publishedAt: new Date(ms).toISOString(), symbols: [symbol], updatedAt: null,
+    imageUrl: orNull(() => link(n.image)), publishedAt: new Date(ms).toISOString(), symbols: [symbol], updatedAt: null,
   };
 }
