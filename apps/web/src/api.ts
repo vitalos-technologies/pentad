@@ -75,14 +75,15 @@ const readers = new Set<() => void>();
 /** Asks again for everything on the screen, after a change that another screen's answer depends on. */
 export const refresh = (): void => { for (const r of readers) r(); };
 
-export function useApi<T extends { mode: Mode }>(path: string): [Loaded<T>, retry: () => void] {
+/** A new `along` asks again and keeps what is there until the new answer comes. */
+export function useApi<T extends { mode: Mode }>(path: string, along?: string): [Loaded<T>, retry: () => void] {
   const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let current = true;
     void read<T>(path).then(l => { if (current) set(l); });
     return () => { current = false; };
-  }, [path, tries]);
+  }, [path, tries, along]);
   // An app brought back from the background shows what is true now, not what was true when it was put away.
   useEffect(() => {
     const again = (): void => setTries(n => n + 1);

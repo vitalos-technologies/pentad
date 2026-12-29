@@ -28,16 +28,29 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 
+## Replay the stored history
+
+A replay tests the rules on the prices we hold. It costs no model call and one call to Alpaca, for the market's calendar. It
+never starts by itself, and it needs live data with 470 sessions of prices.
+
+1. `cd services/worker`, then `npx wrangler workflows trigger pentad-preview-replay --id replay-2027-01-04`, with today's date in
+   London (`pentad-replay` in production). Any other id is refused, so there is one replay at a time.
+2. Its `job_runs` row, step `replay`, says whether it worked and where the report is: `reports/replay/` in R2. The report holds
+   results, so it stays there: never into an issue, a log or this repository (ADR-013).
+3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays.
+
 ## Put the previous version back
 
 When a deploy went through and the app is wrong. This puts the code back and nothing else: the database keeps its data and
 its newer shape, which the code before it can still use (OPS-012). If orders are at risk, stop everything first.
 
+**First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
+pull request while the Owner does step 1; until it is merged, nobody merges anything else.
+
 1. **At once, by the Owner:** Cloudflare dashboard, Workers & Pages, `pentad`, Deployments, the three dots beside the version
    before, **Rollback**. Then open the app and check `GET /api/health`: `build` is the older commit. Cloudflare does not say
    whether timers, Workflows and secrets go back too, so look at the Worker's Settings.
-2. **Hold merges:** the next merge to `main` deploys again, and with it the fault. Set `.github/deploy-expected` to `off`.
-3. **For good:** a pull request that takes the change out, through every check, with `.github/deploy-expected` back to `on`.
+2. **For good:** a pull request that takes the change out, through every check, with `.github/deploy-expected` back to `on`.
 
 The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
 in front of it, and on `demo` data nothing runs.

@@ -10,7 +10,9 @@ import { demoChanges } from './routes/demo-changes.ts';
 import { health } from './routes/health.ts';
 import { alerts, asset, bars, discover, watchlist } from './routes/markets.ts';
 import { menu } from './routes/menu.ts';
+import { orderChanges } from './routes/order-changes.ts';
 import { exportOrders, order, orders } from './routes/orders.ts';
+import { passkeys } from './routes/passkeys.ts';
 import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
@@ -59,10 +61,12 @@ app.use('/api/*', async (c, next) => {
 app.use('/api/*', idempotent);
 app.get('/api/today', today);
 app.route('/api/proposals', proposalChanges(deskFor));
+app.route('/api/orders', orderChanges(deskFor));
 app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio);
 app.get('/api/positions/:symbol', position);
 app.get('/api/agents', agents);
+app.get('/api/passkeys', passkeys);
 app.get('/api/proposals', proposals);
 app.get('/api/proposals/:id', proposal);
 app.get('/api/orders', orders);
@@ -99,7 +103,7 @@ app.onError((error, c) => {
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
-export { BuildUniverse, DailyRun } from './run/workflow.ts';
+export { BuildUniverse, DailyRun, Replay } from './run/workflow.ts';
 
 export default {
   fetch: app.fetch,

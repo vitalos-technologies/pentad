@@ -98,12 +98,23 @@ test('the universe is built on the first Saturday, and on any other only while t
   expect(await startUniverse(makeEnv({ BUILD_UNIVERSE: workflow }), at('2027-03-06'))).toBe('off');
 });
 
+test('a replay in the real runtime: only today\'s id is taken, and what stops it is on record', async () => {
+  for (const [id, outcome] of [['replay-2026-01-03', 'refused id'], [`replay-${TODAY}`, 'failed']] as const) {
+    await using instance = await introspectWorkflowInstance(bindings.REPLAY, id);
+    await instance.modify(async m => { await m.disableRetryDelays(); });
+    await bindings.REPLAY.create({ id });
+    await instance.waitForStatus('complete');
+    expect(await instance.getOutput()).toEqual({ outcome });
+  }
+  expect((await DB.prepare("SELECT ok, note FROM job_runs WHERE step = 'replay'").all()).results).toEqual([{ ok: 0, note: 'there is no universe yet' }]);
+});
+
 test('every cron in the config leads to its own work, in each environment', async () => {
   const config = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] }; workflows: { binding: string; name: string }[]; env: Record<string, { workflows: { binding: string; name: string }[]; triggers?: unknown }> };
   expect(config.triggers.crons).toEqual(['15 20 * * *', '15 21 * * *', '30 6 * * 6']);
   const all = [config, ...Object.values(config.env)];
-  expect(all.map(e => e.workflows.map(w => w.binding))).toEqual(all.map(() => ['DAILY_RUN', 'BUILD_UNIVERSE']));
-  expect(new Set(all.flatMap(e => e.workflows.map(w => w.name))).size).toBe(6); // a name is the account's, not the Worker's
+  expect(all.map(e => e.workflows.map(w => w.binding))).toEqual(all.map(() => ['DAILY_RUN', 'BUILD_UNIVERSE', 'REPLAY']));
+  expect(new Set(all.flatMap(e => e.workflows.map(w => w.name))).size).toBe(9); // a name is the account's, not the Worker's
   const daily = fakeWorkflow(), universe = fakeWorkflow();
   const env = makeEnv({ DATA_SOURCE: 'live', DAILY_RUN: daily.workflow, BUILD_UNIVERSE: universe.workflow });
   await onSchedule('15 20 * * *', Date.parse('2027-01-02T20:15:00Z'), env);

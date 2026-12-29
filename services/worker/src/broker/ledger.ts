@@ -7,7 +7,7 @@ import { utcMillis, type AssetClass } from '@pentad/core/indicators';
 import { ulid } from '../storage/ids.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import { versionOn } from '../storage/universe.ts';
-import type { OrderStatus } from './broker.ts';
+import type { OrderStatus, OrderType } from './broker.ts';
 
 export type ProposalStatus = 'awaiting_approval' | 'blocked' | 'approved' | 'skipped' | 'expired' | 'confirmed' | 'failed_recheck' | 'closed';
 /** Still up to the Owner. A failed re-check may pass later: a price moves back, a broker answers again. */
@@ -23,11 +23,14 @@ function evening(utc: string, runTimeLondon: string): string {
 }
 
 /**
- * What the journal knows of an order. Beyond the broker's own states: `created` is written before anything is sent,
+ * What the journal knows of an order. Beyond the broker's own states: `waiting` is a share sale held here until the US
+ * market opens, `created` is written before anything is sent,
  * `unknown` means the broker did not answer, `not_sent` means it answered that it has no such order.
  */
-export type JournalOrderStatus = 'created' | 'unknown' | 'not_sent' | OrderStatus;
+export type JournalOrderStatus = 'waiting' | 'created' | 'unknown' | 'not_sent' | OrderStatus;
 export const ENDED: readonly JournalOrderStatus[] = ['filled', 'cancelled', 'expired', 'rejected'];
+/** Whether another evening run has been due since a proposal was made, finished or not. */
+export const isOld = (madeAt: string, now: string, runTimeLondon: string): boolean => evening(madeAt, runTimeLondon) < evening(now, runTimeLondon);
 
 export interface Proposal {
   id: string;
@@ -76,7 +79,7 @@ export async function loadProposal(db: D1Database, id: string, now: string, runT
     id: row.id, accountId: row.account_id, symbol: row.symbol, side: row.side, assetClass: named.find(is)?.assetClass ?? null, inUniverseNow: members.some(is), sessionDate: row.session_date,
     qty: parseDecimal(row.qty), limitPrice: units(row.limit_price), stopPrice: units(row.stop_price), maxCostCents: row.max_cost_cents === null ? null : BigInt(row.max_cost_cents),
     referencePrice: parseDecimal(row.reference_price),
-    status: approvalLapsed ? 'awaiting_approval' : status, approvalLapsed, old: evening(row.created_at, runTimeLondon) < evening(now, runTimeLondon),
+    status: approvalLapsed ? 'awaiting_approval' : status, approvalLapsed, old: isOld(row.created_at, now, runTimeLondon),
   };
 }
 
@@ -84,9 +87,14 @@ export interface JournalOrder {
   id: string;
   accountId: string;
   clientOrderId: string;
+  /** Null until the broker has named it. */
+  brokerOrderId: string | null;
   proposalId: string | null;
+  /** For a stop: the buy it protects. */
+  parentOrderId: string | null;
   symbol: string;
   side: Side;
+  type: OrderType;
   purpose: 'entry' | 'exit' | 'stop' | 'external';
   qty: bigint;
   limitPrice: bigint | null;
@@ -95,7 +103,9 @@ export interface JournalOrder {
   assetClass: AssetClass;
   status: JournalOrderStatus;
   statusAt: string;
+  createdAt: string;
   filledQty: bigint;
+  avgFillPrice: bigint | null;
   /** The newest event's rowid, for writing the next one only if nothing came between. */
   seen: number;
 }
@@ -103,17 +113,19 @@ export interface JournalOrder {
 /** Orders with their newest event. `where` is written here in code, never taken from input. */
 export async function loadOrders(db: D1Database, where: string, ...values: (string | number)[]): Promise<JournalOrder[]> {
   const { results } = await db.prepare(`
-    SELECT o.id, o.account_id, o.client_order_id, o.proposal_id, o.symbol, o.side, o.purpose, o.time_in_force, o.qty, o.limit_price, o.stop_price, o.max_cost_cents,
-      e.status, e.since AS status_at, e.filled_qty, (SELECT MAX(rowid) FROM order_events x WHERE x.order_id = o.id) AS seen
+    SELECT o.id, o.account_id, o.created_at, o.client_order_id,
+      (SELECT broker_order_id FROM order_events b WHERE b.order_id = o.id AND b.broker_order_id IS NOT NULL ORDER BY b.rowid DESC LIMIT 1) AS broker_order_id,
+      o.proposal_id, o.symbol, o.side, o.purpose, o.parent_order_id, o.order_type, o.time_in_force, o.qty, o.limit_price, o.stop_price, o.max_cost_cents,
+      e.status, e.since AS status_at, e.filled_qty, e.avg_fill_price, (SELECT MAX(rowid) FROM order_events x WHERE x.order_id = o.id) AS seen
     FROM orders o JOIN v_order_status e ON e.order_id = o.id WHERE ${where} ORDER BY o.rowid`).bind(...values).all<{
-    id: string; account_id: string; client_order_id: string; proposal_id: string | null; symbol: string; side: Side; purpose: JournalOrder['purpose']; time_in_force: string; qty: string;
-    limit_price: string | null; stop_price: string | null; max_cost_cents: number | null; status: JournalOrderStatus; status_at: string; filled_qty: string | null; seen: number;
+    id: string; account_id: string; created_at: string; client_order_id: string; broker_order_id: string | null; proposal_id: string | null; parent_order_id: string | null; order_type: OrderType; symbol: string; side: Side; purpose: JournalOrder['purpose']; time_in_force: string; qty: string;
+    limit_price: string | null; stop_price: string | null; max_cost_cents: number | null; status: JournalOrderStatus; status_at: string; filled_qty: string | null; avg_fill_price: string | null; seen: number;
   }>();
   return results.map(r => ({
-    id: r.id, accountId: r.account_id, clientOrderId: r.client_order_id, proposalId: r.proposal_id, symbol: r.symbol, side: r.side, purpose: r.purpose, qty: parseDecimal(r.qty),
+    id: r.id, accountId: r.account_id, createdAt: r.created_at, clientOrderId: r.client_order_id, brokerOrderId: r.broker_order_id, proposalId: r.proposal_id, parentOrderId: r.parent_order_id, type: r.order_type, symbol: r.symbol, side: r.side, purpose: r.purpose, qty: parseDecimal(r.qty),
     limitPrice: units(r.limit_price), stopPrice: units(r.stop_price), maxCostCents: r.max_cost_cents === null ? null : BigInt(r.max_cost_cents),
     assetClass: r.time_in_force === 'day' ? 'us_equity' : 'crypto', // docs/45-broker-spec.md section 2: Day for every share order, gtc for every coin order
-    status: r.status, statusAt: r.status_at, filledQty: units(r.filled_qty) ?? 0n, seen: r.seen,
+    status: r.status, statusAt: r.status_at, filledQty: units(r.filled_qty) ?? 0n, avgFillPrice: units(r.avg_fill_price), seen: r.seen,
   }));
 }
 
@@ -123,7 +135,7 @@ const insertIf = (db: D1Database, table: string, row: Row, condition: string, ..
   db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) SELECT ${Object.keys(row).map(() => '?').join(', ')} WHERE ${condition}`).bind(...Object.values(row), ...values);
 
 /** Everything a decision rests on in the journal. Any new row in one of these tables gives another version. */
-const VERSION = `(SELECT ${['proposal_events', 'orders', 'order_events', 'switch_events', 'loss_days'].map(t => `COALESCE((SELECT MAX(rowid) FROM ${t}), 0)`).join(" || '.' || ")})`;
+const VERSION = `(SELECT ${['proposal_events', 'orders', 'order_events', 'owner_actions', 'switch_events', 'loss_days'].map(t => `COALESCE((SELECT MAX(rowid) FROM ${t}), 0)`).join(" || '.' || ")})`;
 export const journalVersion = async (db: D1Database): Promise<string> => (await db.prepare(`SELECT ${VERSION} AS v`).first<string>('v'))!;
 
 /**
@@ -158,3 +170,19 @@ export const newId = (now: string): string => ulid(utcMillis(now));
 
 /** JSON for the journal: exact numbers as text. */
 export const journalJson = (value: unknown): string => JSON.stringify(value, (_key, v: unknown) => (typeof v === 'bigint' ? v.toString() : v));
+
+/** One row, unless `condition` finds it is not wanted. True when it was written. */
+export const writeIf = async (db: D1Database, table: string, row: Row, condition: string, ...values: (string | number)[]): Promise<boolean> =>
+  (await insertIf(db, table, row, condition, ...values).run()).meta.changes === 1;
+
+/**
+ * The statements that expire proposals still waiting for the Owner, for the evening run to put into the batch that
+ * publishes the new ones (ENG-072). Read before that batch is made, so the new proposals are not among them. One that is
+ * confirmed or skipped meanwhile is left alone.
+ */
+export async function expireProposals(db: D1Database, accountId: string, now: string, which: { side?: Side; onlyOld?: { runTimeLondon: string }; note?: string } = {}): Promise<D1PreparedStatement[]> {
+  const waiting = `p.initial_status <> 'blocked' AND (SELECT status FROM v_proposal_status s WHERE s.proposal_id = p.id) IN (${WAITING.map(s => `'${s}'`).join(', ')})`;
+  const { results } = await db.prepare(`SELECT p.id, p.side, p.created_at AS at FROM proposals p WHERE p.account_id = ? AND ${waiting}`).bind(accountId).all<{ id: string; side: Side; at: string }>();
+  return results.filter(r => (which.side === undefined || r.side === which.side) && (!which.onlyOld || isOld(r.at, now, which.onlyOld.runTimeLondon))).map(r =>
+    insertIf(db, 'proposal_events', { id: newId(now), proposal_id: r.id, status: 'expired', note: which.note ?? 'a newer run took its place', created_at: now }, `EXISTS (SELECT 1 FROM proposals p WHERE p.id = ? AND ${waiting})`, r.id));
+}

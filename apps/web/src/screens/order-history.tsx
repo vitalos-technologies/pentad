@@ -33,8 +33,10 @@ const Row = ({ o }: { o: Order }) => {
 const NOT_ME = { title: 'Stop all trading?', body: 'If this was not you, someone else may be in your Alpaca account. Pentad cancels open orders and sends nothing new. Stop-losses stay in place.', yes: 'Not me: stop trading', no: 'Go back', danger: true };
 const nothing = (): void => { /* the read below says what is still open */ };
 
+const Stopped = () => <p className="strongline" role="status">Trading is stopped. <Link className="c-lime" to="/agents">Open Agents</Link></p>;
+
 /** Buying waits for this answer. "No" stops all trading, so like the switch every tap goes at once, and it asks once more. */
-const Asked = ({ q, asOf, offline }: { q: Question; asOf: string; offline: boolean }) => {
+const Asked = ({ q, asOf, stopped, offline }: { q: Question; asOf: string; stopped: boolean; offline: boolean }) => {
   const [asking, ask] = useState(false);
   const [answered, setAnswered] = useState<OutsideAnswered | null>(null);
   const { change, busy, problem } = useSwitch(useCallback((a: OutsideAnswered) => { setAnswered(a); refresh(); }, []), nothing);
@@ -44,7 +46,7 @@ const Asked = ({ q, asOf, offline }: { q: Question; asOf: string; offline: boole
       <h2>Was this you?</h2>
       <p className="plain">{q.text}</p>
       <p className="sub">{`${ukWhen(q.at, asOf)} UK · Outside Pentad. Buying waits for your answer.`}</p>
-      {answered ? <p className="strongline" role="status">{answered.switch.on ? 'Trading is stopped. ' : 'Thank you. '}{answered.switch.on && <Link className="c-lime" to="/agents">Open Agents</Link>}</p> : (
+      {answered ? (answered.switch.on ? !stopped && <Stopped /> : <p className="strongline" role="status">Thank you.</p>) : (
         <div className="btn-row"><button type="button" className="btn outline" disabled={busy || offline} onClick={() => say(true)}>Yes, it was me</button><button type="button" className="btn danger" disabled={offline} onClick={() => ask(true)}>No</button></div>
       )}
       <Reason offline={offline} problem={problem} />
@@ -69,7 +71,9 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   }
   return (
     <>
-      {data.questions.map(q => <Asked key={q.id} q={q} asOf={data.as_of} offline={offline} />)}
+      {/* From the read, so that it stays when the answered question has left the list, until trading is on again. */}
+      {data.switch_on && <Stopped />}
+      {data.questions.map(q => <Asked key={q.id} q={q} asOf={data.as_of} stopped={data.switch_on} offline={offline} />)}
       <div className="field slim">
         <Icon name="search" size={22} /><input type="search" value={q} onChange={e => search(e.target.value)} placeholder="Search by ticker" aria-label="Search by ticker" autoComplete="off" autoCapitalize="characters" /><i className="vr" />
         <button type="button" aria-expanded={more} aria-label="Date and side" onClick={() => showMore(!more)}><Icon name="settings-2" size={22} /></button>

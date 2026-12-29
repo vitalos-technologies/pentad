@@ -1,5 +1,5 @@
-// The Cloudflare side of the scheduled work: two Workflows, each with the London date in its id, so that a day has one run
-// however often it is started; and the crons that start them.
+// The Cloudflare side of the long work: Workflows with the London date in their id, so that a day has one run however often it
+// is started; and the crons that start two of them. The replay is started by hand only.
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from 'cloudflare:workers';
 import trading from '../../../../config/trading.json';
 import { PROMPT_VERSION } from '../agents/setups.ts';
@@ -15,6 +15,7 @@ import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps } from './daily.ts';
 import { recordJob } from './record.ts';
+import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 
 type Day = { londonDate: string };
@@ -72,6 +73,13 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
       : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
     if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
     return { outcome: built.outcome };
+  }
+}
+
+/** By hand: `wrangler workflows trigger pentad-preview-replay --id replay-<today's date in London>`. */
+export class Replay extends WorkflowEntrypoint<Env> {
+  override run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<Replayed> {
+    return replayRun({ env: this.env, steps: { do: doIn(step) }, id: event.instanceId, now: () => Date.now(), client: () => new ProviderClient(this.env) });
   }
 }
 

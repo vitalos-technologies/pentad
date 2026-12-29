@@ -22,6 +22,17 @@ export function wallSeconds(jobs) {
   return (Math.max(...ran.map(j => Date.parse(j.completed_at))) - Math.min(...ran.map(j => Date.parse(j.started_at)))) / 1000;
 }
 
+/** The two halves of a run told apart, in seconds: the checks, up to gate-result, and what comes after. Only told: the budget is for the whole. */
+export function halves(jobs) {
+  const last = jobs.filter(j => j.run_attempt === Math.max(...jobs.map(x => x.run_attempt)) && j.status === 'completed' && j.conclusion !== 'skipped');
+  const after = last.filter(j => /^(deploy$|the app's files)/.test(j.name)), checks = last.filter(j => !after.includes(j));
+  const steps = after.filter(j => j.name === 'deploy').flatMap(j => j.steps ?? []).filter(s => /^(Preview|Production)/.test(s.name) && s.conclusion !== 'skipped' && s.completed_at);
+  return {
+    checks: checks.length ? wallSeconds(checks) : null, deploy: after.length ? wallSeconds(after) : null,
+    steps: steps.map(s => [s.name.split(',')[0], (Date.parse(s.completed_at) - Date.parse(s.started_at)) / 1000]),
+  };
+}
+
 const main = async () => {
   const limit = Number(process.env.GATE_CI_MAX_SECONDS || 300);
   const repo = execFileSync('bash', [path.join(here, 'repo_name.sh')], { encoding: 'utf8' }).trim();
@@ -42,6 +53,8 @@ const main = async () => {
   const { jobs } = await api(`actions/runs/${id}/jobs?per_page=100`);
   const took = longestAttempt(jobs);
   for (const j of jobs) if (j.completed_at && j.conclusion !== 'skipped') console.log(`${String((Date.parse(j.completed_at) - Date.parse(j.started_at)) / 1000).padStart(5)} s  ${j.name}`);
+  const { checks, deploy, steps } = halves(jobs);
+  if (deploy !== null) console.log(`the checks took ${checks} s; building and deploying took ${deploy} s${steps.map(([name, s]) => `, ${name} ${s} s of it`).join('')}`);
   console.log(`${took} s from first start to last end; the budget is ${limit} s`);
   process.exit(took <= limit ? 0 : 1);
 };

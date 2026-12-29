@@ -15,6 +15,8 @@ const MIN_ORDER_CENTS = { us_equity: 100n, crypto: 1_000n };
 export interface Checked {
   risk: RiskReview;
   prechecks: PrecheckReview;
+  /** Why not, beside the five risk checks: the pre-checks that failed, and a holding without a working stop. */
+  reasons: string[];
   ok: boolean;
   availableCashCents: bigint | null;
   clock: BrokerClock | null;
@@ -53,7 +55,9 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
     availableCashCents, hasOpenOrder: state.busySymbols && state.busySymbols.has(p.symbol), accountMode: state.mode, tradingMode: desk.tradingMode,
   };
   const riskReview = reviewRisk(risk, rules.limits), precheckReview = precheck(prechecks, rules.limitSanityBps);
-  return { risk: riskReview, prechecks: precheckReview, ok: riskReview.ok && precheckReview.ok, availableCashCents, clock, inputs: { risk, prechecks } };
+  const bare = p.side === 'sell' ? [] : state.withoutStop === null ? ['Whether every holding has a stop-loss could not be read.'] : state.withoutStop.map(symbol => `${symbol} has no working stop-loss, so buying waits.`);
+  const reasons = [...precheckReview.reasons, ...bare];
+  return { risk: riskReview, prechecks: precheckReview, reasons, ok: riskReview.ok && reasons.length === 0, availableCashCents, clock, inputs: { risk, prechecks } };
 }
 
 /** While a name trades, its last trade is recent. While the US market is closed, it is from the session the proposal was made from, or later. */

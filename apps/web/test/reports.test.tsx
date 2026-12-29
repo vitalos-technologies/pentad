@@ -14,7 +14,7 @@ const open = (path: string, reads: Record<string, object> = {}, changed: (method
   vi.mocked(fetch).mockImplementation(async (input, init) => {
     const url = new URL(input as string, 'http://x');
     if (init?.method) { sent.push(`${init.method} ${url.pathname}`); return changed(init.method, url.pathname); }
-    asked.push(input as string);
+    if (input !== '/api/passkeys') asked.push(input as string); // every screen reads that one
     const [, , kind, id] = url.pathname.split('/');
     const body = reads[url.pathname] ?? (kind === 'runs' ? demo.demoRun('paper', id!) : kind === 'scorecard' ? demo.demoScorecard('paper', url.searchParams.get('range') as ScoreRange)
       : kind === 'news' ? demo.demoNews('paper', url.searchParams.get('tab') as NewsTab) : kind === 'calendar' ? demo.demoCalendar('paper', url.searchParams.get('week') ?? undefined)
