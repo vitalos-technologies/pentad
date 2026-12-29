@@ -142,6 +142,23 @@ for (const [name, base, change, fails, value] of CASES) {
   });
 }
 
+test('a missing figure has a title of its own: no limit is called reached, and nothing is said to be so that nobody could read', () => {
+  const titles: [CheckKey, Bad, string][] = [
+    ['position_limit', { heldQty: null }, 'Position size not known'],
+    ['position_limit', { limitPrice: null }, 'Position size not known'],
+    ['stop_loss', { referencePrice: null }, 'Stop-loss not known'],
+    ['new_trades', { approvedBuyIdsToday: null }, 'Daily trades not known'],
+    ['daily_loss', { previousCloseValueCents: null }, 'Daily loss not known'],
+    ['daily_loss', { buysStopped: null }, 'Daily loss not known'],
+    ['daily_loss', { netFlowsCents: -10_000_000n }, 'Daily loss not known'],
+    ['kill_switch', { killSwitchOn: null }, 'Kill switch not known'],
+  ];
+  for (const [key, change, title] of titles) {
+    const failed = reviewRisk({ ...BUY, ...change } as RiskInput, LIMITS).checks.filter(c => !c.ok);
+    assert.deepEqual(failed.map(c => [c.key, c.title, c.text]), [[key, title, 'A figure this check needs is missing, so the order is blocked.']]);
+  }
+});
+
 test('an unknown portfolio value fails both checks that need it', () => {
   for (const portfolioValueCents of [null, 0n, -1n]) {
     const r = reviewRisk({ ...BUY, portfolioValueCents }, LIMITS);
