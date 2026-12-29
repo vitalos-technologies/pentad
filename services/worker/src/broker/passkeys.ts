@@ -68,7 +68,8 @@ async function asked(db: D1Database, at: Place, about: About, generation: number
 
 /** A right proof, not used yet. `use` is the row that uses it up: it goes into the same write as what the proof is for, no later than `until`. */
 export interface Proven { until: string; use: (now: string) => Row & { challenge_id: string } }
-export type Prover = (accountId: string, about: About, now: string) => Promise<Proven | { refused: ProofRefusal }>;
+/** `used`: the proof is right and was used already, with the question it answered. */
+export type Prover = (accountId: string, about: About, now: string) => Promise<Proven | { refused: ProofRefusal; used?: string }>;
 
 /** Section 1, point 3. What the proof has to be about is said by the code that is about to act on it, never by the proof. */
 export const prover = (db: D1Database, raw: R2Bucket, here: Here, proof: Proof | null): Prover => async (accountId, about, now) => {
@@ -81,7 +82,8 @@ export const prover = (db: D1Database, raw: R2Bucket, here: Here, proof: Proof |
   // One that was used already is told apart from a wrong one, so its counter, which was counted then, is not held against it.
   const checked = await checkProof({ challenge: ours.id, origin: at.origin, host: at.host }, { clientData: proof.client_data, authenticatorData: proof.authenticator_data, signature: proof.signature }, { publicKey: key.public_key, signCount: ours.used ? 0 : key.sign_count });
   if (!checked.ok) return { refused: 'proof_wrong' };
-  if (ours.used || now > ours.until) return { refused: 'proof_needed' };
+  if (ours.used) return { refused: 'proof_needed', used: ours.id };
+  if (now > ours.until) return { refused: 'proof_needed' };
   return { until: ours.until, use: time => ({ id: newId(time), challenge_id: ours.id, passkey_id: key.id, sign_count: checked.signCount, created_at: time }) };
 };
 
