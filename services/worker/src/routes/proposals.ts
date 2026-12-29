@@ -37,7 +37,8 @@ const shape = (r: Row, now: string): Proposal => ({
   time_in_force: orderTerms(r.side, isCoin(r.symbol) ? 'crypto' : 'us_equity').timeInForce,
   stop_loss: r.stop_price, stop_below_bps: r.stop_price === null ? null : Number(limitsOf(r).stopLossBps), max_cost_cents: r.cost,
   why: { fundamentals: r.f, sentiment: r.s, technicals: r.t }, checks: JSON.parse(r.checks) as Check[],
-  reasons: r.reasons !== null && statusNow(r, now) === 'failed_recheck' ? JSON.parse(r.reasons) as string[] : [],
+  // Why the last check failed, or what to look at before approving a sale.
+  reasons: r.reasons !== null && ['failed_recheck', 'awaiting_approval'].includes(statusNow(r, now)) ? JSON.parse(r.reasons) as string[] : [],
 });
 
 /** An order the broker says it never got may go again, while its proposal stands and the Owner has not cancelled it (decide.ts holds the same). */
