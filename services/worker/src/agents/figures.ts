@@ -2,23 +2,25 @@
 // same reading is used on both sides. When in doubt it reports a figure: a wrong "not on the sheet" costs one verdict, a
 // missed one puts an invented number in front of the Owner.
 
-export type Direction = 'up' | 'down' | null;
+/** 'mixed' is a clause that says both, or says "not": it supports nothing and is supported by nothing. */
+export type Direction = 'up' | 'down' | 'mixed' | null;
 
 export interface Figure {
   /** As written, for the reject reason. */
   text: string;
   /** Value and unit in one normal form: "$1,240 million" and "$1.24 billion" are the same key. */
   key: string;
-  sign: '+' | '-' | '';
-  /** From the sign, or from the words beside it: "fell 5%" is down. */
+  /** From the sign and the words of its clause. */
   direction: Direction;
-  /** The sentence holds a word such as "loss" or "fell". */
-  downSentence: boolean;
+  /** Which clause it is in, so the figures of one clause can be read together. */
+  clause: number;
+  /** "over", "nearly", "less than": a figure said with one is not the bare figure. */
+  qualifier: string;
   /** The word after it, singular: a figure in a label counts only with its word ("30 days"). */
   next: string;
 }
 
-export interface DateMention { text: string; year?: number; month?: number; day?: number; quarter?: number; half?: number; weekday?: number }
+export interface DateMention { text: string; year?: number; month?: number; day?: number; quarter?: number; half?: number; weekday?: number; /** "next week": only the same words support it. */ said?: string }
 
 export interface Scan {
   figures: Figure[];
@@ -35,8 +37,12 @@ const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'e
 const TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 const SCALES: Record<string, number> = { hundred: 2, thousand: 3, k: 3, million: 6, mn: 6, m: 6, billion: 9, bn: 9, b: 9, trillion: 12, tn: 12, t: 12 };
 
-const UP = /^(up|rose|rises?|risen|rising|grew|grows?|grown|growth|gain(s|ed)?|climb(s|ed)?|jump(s|ed)?|surg(e|es|ed)|soar(s|ed)?|increas(e|es|ed)|higher|improv(e|es|ed)|expand(s|ed)?|accelerat(es|ed)|beats?)$/;
-const DOWN = /^(down|fell|falls?|fallen|falling|drop(s|ped)?|declin(e|es|ed)|decreas(e|es|ed)|lower|shrank|shrinks?|lost|loss|losses|slid|slips?|slipped|contract(s|ed)|negative|minus|plung(es|ed)|tumbl(es|ed)|sank|miss(es|ed)?)$/;
+const UP = /^(?:up|upward|rose|rises?|risen|rising|grew|grows?|grown|growing|growth|gain(?:s|ed|ing)?|climb(?:s|ed|ing)?|jump(?:s|ed|ing)?|surg(?:e|es|ed|ing)|soar(?:s|ed|ing)?|rall(?:y|ies|ied)|increas(?:e|es|ed|ing)|higher|improv(?:e|es|ed|ing|ement)|expand(?:s|ed|ing)?|expansion|accelerat(?:e|es|ed|ing)|beats?|above|ahead|stronger|better)$/;
+const DOWN = /^(?:down|downward|fell|falls?|fallen|falling|drop(?:s|ped|ping)?|declin(?:e|es|ed|ing)|decreas(?:e|es|ed|ing)|lower|shrank|shrinks?|shrunk|shrinking|lost|los(?:e|es|ing)|loss|losses|slid|slides?|slip(?:s|ped)?|slump(?:s|ed)?|dip(?:s|ped)?|plummet(?:s|ed)?|collaps(?:e|es|ed)|contract(?:s|ed|ion)|negative|minus|deficits?|plung(?:e|es|ed)|tumbl(?:e|es|ed)|sank|sinks?|miss(?:es|ed)?|below|behind|weaker|worse|slow(?:s|ed|er|ing)?|eas(?:es|ed|ing)|cool(?:s|ed|ing)?)$/;
+const NOT = /^(?:not|no|never|none|nor|neither|without|cannot|hardly|barely|scarcely|fail(?:s|ed)?|unlike|instead|rather|denie[sd]|false|untrue|halt(?:s|ed)?|end(?:s|ed|ing)?|stop(?:s|ped)?|paus(?:es|ed)|stall(?:s|ed)?|revers(?:al|es|ed)|snapp?(?:s|ed)?|eras(?:es|ed)|wip(?:es|ed)|.*n't)$/;
+/** Where one statement ends and the next begins. A comma inside a number is not one. */
+const BREAK = /[.;:!?()](?!\d)|,(?!\d)| - |\b(?:and|but|or|while|whereas|although|though|despite|as|after|before|with|when|because|since|even|amid|versus|against|which)\b/gi;
+const QUALIFIER = /\b(over|under|above|below|nearly|almost|about|around|roughly|approximately|some|(?:more|less|fewer|greater|higher|lower) than|at least|at most|up to|as much as|as many as|close to|just|only)(?: an?)?\s*$/i;
 
 const SCALE = '(?:[ -]?(hundred|thousand|million|billion|trillion|mn|bn|tn|[kmbt])(?![A-Za-z]))?';
 const UNIT = '(?: ?(%)|[ -]?(percentage points?|basis points?|per ?cent|pct|points?|pts|pp|bps|times|x|dollars?|euros?|pounds?)(?![A-Za-z]))?';
@@ -77,18 +83,18 @@ export function scan(source: string): Scan {
   const date = (m: RegExpMatchArray, parts: Omit<DateMention, 'text'>): void => { out.dates.push({ text: m[0], ...parts }); };
   const month = (name: string): number => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
 
-  const figure = (m: RegExpMatchArray, key: string, sign: Figure['sign'] = ''): void => {
+  const breaks = [...text.matchAll(BREAK)].map(m => [m.index, m.index + m[0].length] as const);
+  const figure = (m: RegExpMatchArray, key: string, sign: '+' | '-' | '' = ''): void => {
     const start = m.index!, end = start + m[0].length;
-    // The three words before it, back to the last stop, bracket or other figure.
-    const before = /[^.;,!?()\d%]*$/.exec(text.slice(0, start))![0].trim().toLowerCase().split(/\s+/).slice(-3).reverse();
+    const clause = breaks.filter(([, to]) => to <= start).length;
+    const from = clause ? breaks[clause - 1]![1] : 0;
+    const qualifier = QUALIFIER.exec(text.slice(0, start))?.[1]?.toLowerCase() ?? '';
+    const lead = text.slice(from, start).replace(new RegExp(`${qualifier}\\s*$`, 'i'), ' ');
+    const words = `${lead} ${text.slice(end, breaks[clause]?.[0] ?? text.length)}`.toLowerCase().split(/[^a-z']+/);
+    const up = sign === '+' || words.some(w => UP.test(w)), down = sign === '-' || words.some(w => DOWN.test(w));
+    const direction = (up && down) || words.some(w => NOT.test(w)) ? 'mixed' : up ? 'up' : down ? 'down' : null;
     const next = /^[\s-]*([A-Za-z]+)/.exec(text.slice(end))?.[1] ?? '';
-    // "up from 12%" says nothing about which way 12% itself went.
-    const relative = before[0] === 'from' || before[0] === 'to';
-    const beside = relative ? undefined : [...before, next.toLowerCase()].find(w => UP.test(w) || DOWN.test(w));
-    const direction = sign === '+' ? 'up' : sign === '-' ? 'down' : beside === undefined ? null : UP.test(beside) ? 'up' : 'down';
-    const sentence = `${/(?:(?![.!?]\s).)*$/s.exec(text.slice(0, start))![0]} ${text.slice(end).split(/[.!?](?:\s|$)/)[0]!}`;
-    const downSentence = sentence.toLowerCase().split(/[^a-z]+/).some(w => DOWN.test(w));
-    out.figures.push({ text: m[0].trim(), key, sign, direction, downSentence, next: singular(next) });
+    out.figures.push({ text: m[0].trim(), key, direction, clause, qualifier, next: singular(next) });
   };
 
   // Dates and periods first, or "Q3 2026" would read as two figures.
@@ -105,7 +111,12 @@ export function scan(source: string): Scan {
   take(new RegExp(`(?<=\\b(?:[Ii]n|[Bb]y|[Ss]ince|[Uu]ntil|[Ff]rom|[Oo]n|of|[Nn]ext|[Ll]ast|[Ee]arly|[Ll]ate|[Mm]id|[Bb]efore|[Aa]fter|through)[ -])${MONTH}`, 'g'), m => date(m, { month: month(m[1]!) }));
   take(/\b(?:January|February|April|June|July|August|September|October|November|December)\b/g, m => date(m, { month: month(m[0]) }));
   take(new RegExp(`\\b(${DAYS.join('|')})s?\\b`, 'gi'), m => date(m, { weekday: DAYS.indexOf(m[1]!.toLowerCase()) }));
-  take(/(?<![\d.,$£€¥+-])(19\d{2}|20\d{2})(?![\d%]|[.,]\d|[A-Za-z]| ?(?:%|percent|per cent|hundred|thousand|million|billion|trillion|dollars|points|bps|basis))/g, m => date(m, { year: +m[1]! }));
+  // A bare year needs a word that makes it one: "in 2026", "2026 results". "It cut 2026 jobs" is a figure.
+  const YEAR = '(?<![\\d.,$£€¥+-])(19\\d{2}|20\\d{2})(?![\\d%]|[.,]\\d|[A-Za-z])';
+  take(new RegExp(`${YEAR}(?=[ -](?:results?|guidance|earnings|revenue|sales|outlook|forecasts?|profits?|targets?|estimates?|growth|margins?|budget|fiscal|financial|annual|report)\\b)`, 'g'), m => date(m, { year: +m[1]! }));
+  take(new RegExp(`(?<=\\b(?:[Ii]n|[Dd]uring|[Ss]ince|[Uu]ntil|[Tt]hrough|[Ff]iscal|[Yy]ear|[Ee]arly|[Ll]ate|[Mm]id|of|for|by|from|before|after|to)[ -])${YEAR}(?!${SCALE.slice(0, -1)}| ?%|[ -](?!(?:is|was|has|its|as|this|versus|across)\\b)[a-z]+s\\b)`, 'g'), m => date(m, { year: +m[1]! }));
+
+  take(/\b(?:today|tonight|tomorrow|yesterday|weekend|(?:next|last|this|past|coming|previous|current) (?:week|month|quarter|half|(?:fiscal |financial )?year)|Christmas|Easter|Thanksgiving|New Year(?:'s)?)\b/gi, m => date(m, { said: m[0].toLowerCase() }));
 
   const word = (m: RegExpMatchArray): void => { out.words.push(m[0].toLowerCase()); };
   take(/\b(?:8-K|10-K|10-Q|6-K|20-F|40-F)\b/gi, word);
@@ -114,7 +125,7 @@ export function scan(source: string): Scan {
   take(new RegExp(`(?<![A-Za-z0-9.])([+-](?=[$£€¥\\d.]))?(?:US)?([$£€¥])?([+-](?=[\\d.]))?(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?(?![\\d])|\\d+(?:\\.\\d+)?|\\.\\d+)${SCALE}${UNIT}([A-Za-z][A-Za-z0-9]*)?`, 'gi'), m => {
     const [, sign1, currency, sign2, digits, scale, percent, named, tail] = m;
     // A hyphen after a digit is a range, not a minus sign.
-    const sign = /[\d%]$/.test(text.slice(0, m.index)) ? '' : ((sign1 ?? sign2 ?? '') as Figure['sign']);
+    const sign = /[\d%]$/.test(text.slice(0, m.index)) ? '' : ((sign1 ?? sign2 ?? '') as '+' | '-' | '');
     const suffix = tail?.toLowerCase() ?? '';
     const unit = [currency ?? '', unitOf(percent ?? named ?? ''), /^(st|nd|rd|th)$/.test(suffix) ? 'ordinal' : suffix];
     figure(m, `${numberKey(digits!, scale ? SCALES[scale.toLowerCase()]! : 0)} ${[...new Set(unit)].join('')}`, sign);
@@ -138,12 +149,13 @@ export function scan(source: string): Scan {
   for (const [re, name] of multiple) take(re, m => { out.words.push(name || singular(m[0])); });
 
   // Anything numeric that no rule above understood: a stray digit, or a digit that is not 0 to 9.
-  for (const m of left.matchAll(/\p{N}+/gu)) out.figures.push({ text: m[0], key: `unread ${m[0]}`, sign: '', direction: null, downSentence: false, next: '' });
+  for (const m of left.matchAll(/\p{N}+/gu)) out.figures.push({ text: m[0], key: `unread ${m[0]}`, direction: null, clause: 0, qualifier: '', next: '' });
   return out;
 }
 
 /** True when `claim` says nothing the other date does not. */
 export function sameDate(claim: DateMention, on: DateMention): boolean {
+  if (claim.said !== undefined) return on.said === claim.said;
   if (claim.weekday !== undefined) {
     if (on.weekday !== undefined) return on.weekday === claim.weekday;
     return on.year !== undefined && on.month !== undefined && on.day !== undefined && new Date(Date.UTC(on.year, on.month - 1, on.day)).getUTCDay() === claim.weekday;
@@ -151,10 +163,22 @@ export function sameDate(claim: DateMention, on: DateMention): boolean {
   return (['year', 'month', 'day', 'quarter', 'half'] as const).every(k => claim[k] === undefined || claim[k] === on[k]);
 }
 
-/** True when the sheet's figure supports the claim: same value and unit, and not the other way round. */
-export function sameFigure(claim: Figure, on: Figure): boolean {
-  if (claim.key !== on.key) return false;
-  if (claim.sign !== '') return claim.direction === on.direction;
-  if (claim.direction !== null && on.direction !== null) return claim.direction === on.direction;
-  return on.sign !== '-' || claim.direction === 'down' || claim.downSentence;
+/** The same value, unit and wording, whatever way each says it went. */
+const sameValue = (claim: Figure, on: Figure): boolean => claim.key === on.key && claim.qualifier === on.qualifier;
+
+/**
+ * Which of an answer's figures the sheet does not support. `values` holds one scan a field. A figure passes only when the
+ * sheet shows the direction the answer gives it: "+31%" supports "rose 31%" and "+31%", and not "fell 31%", "moved 31%" or
+ * "did not rise 31%". A level with no direction ("$1.24 billion") takes one only from beside it: from a supported figure
+ * in the same clause of the answer ("rose 31% to $1.24 billion"), or from its own field on the sheet.
+ */
+export function unsupported(claims: readonly Figure[], values: readonly Scan[], labels: readonly Scan[]): Figure[] {
+  const sided = (d: Direction): boolean => d === 'up' || d === 'down';
+  const exact = (c: Figure): boolean => c.direction !== 'mixed' && (
+    values.some(s => s.figures.some(on => sameValue(c, on) && on.direction === c.direction))
+    || (c.next !== '' && labels.some(s => s.figures.some(on => on.next === c.next && c.key === on.key))));
+  const passed = claims.filter(exact);
+  return claims.filter(c => !passed.includes(c) && !(sided(c.direction) && values.some(s => s.figures.some(on => sameValue(c, on) && on.direction === null
+    && (passed.some(p => p.clause === c.clause && p.direction === c.direction)
+      || (s.figures.some(f => f.direction === c.direction) && !s.figures.some(f => sided(f.direction) && f.direction !== c.direction)))))));
 }
