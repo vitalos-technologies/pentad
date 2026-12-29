@@ -7,8 +7,9 @@ import { utcMillis } from '@pentad/core/indicators';
 import { CENT, roundPrice, singleStep } from '@pentad/core/sizing';
 import { isOpen, type BrokerActivity, type BrokerOrder } from './broker.ts';
 import { areBuysStopped, isSwitchOn, once, type Desk } from './state.ts';
-import { ENDED, UNLISTED, expireProposals, isOld, journalJson, loadOrders, newId, writeIf, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
+import { ENDED, NEVER_CAME, UNLISTED, expireProposals, isOld, journalJson, loadOrders, newId, writeIf, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
+import { followTakenOff } from './returned.ts';
 import { SETTLE_MS, end, filledInJournal, lookUp, record } from './send.ts';
 import { keepStops, sendWaiting } from './stops.ts';
 import { tripwires } from './switch.ts';
@@ -21,11 +22,11 @@ const UNHEARD: readonly JournalOrderStatus[] = ['created', 'unknown', 'not_sent'
 export async function tick(desk: Desk, accountId: string): Promise<boolean> {
   const expired = await expireProposals(desk.db, accountId, desk.now(), { onlyOld: desk, note: 'not confirmed in time' });
   if (expired.length) await desk.db.batch(expired);
-  const allRead = await watch(desk, accountId);
+  const allRead = await watch(desk, accountId), known = await followTakenOff(desk, accountId);
   await sendWaiting(desk, accountId);
   const { unread } = await keepStops(desk, accountId);
   await tripwires(desk.db, accountId, desk.now());
-  return allRead && unread === 0;
+  return allRead && known && unread === 0;
 }
 
 /** False when an order could not be read. */
@@ -87,7 +88,7 @@ export async function follow(desk: Desk, order: JournalOrder, because: string | 
     // The broker has just said again that it has no such order. Once the Owner can no longer send it, it is over: it frees its name and its cash.
     why ??= await isPastSending(desk, order) ? 'not sent in time' : null;
     if (status !== 'not_sent') return;
-    if (why) { await tellEnd(desk, order, null, why); await end(desk, order, { status: 'cancelled', filledQty: 0n, text: `${why}; it never reached the broker` }); }
+    if (why) { await tellEnd(desk, order, null, why); await end(desk, order, { status: 'cancelled', filledQty: 0n, text: `${why}; ${NEVER_CAME}` }); }
     // The Owner confirmed it and believes it is on its way. Only his next tap sends it (ADR-018).
     else if (order.status !== 'not_sent' && order.purpose !== 'stop') await notify(desk.db, order.accountId, { kind: 'order_ended', category: 'trades', title: `${order.symbol} ${order.side === 'buy' ? 'buy' : 'sale'} was not sent`, body: 'Alpaca did not get it. Open the order to send it again.', symbol: order.symbol, link: `/orders/${order.id}`, key: `unsent:${order.id}:${order.seen}` }, desk.now());
     return;
@@ -108,7 +109,7 @@ export async function follow(desk: Desk, order: JournalOrder, because: string | 
 }
 
 /** Writes the fills that are not in the journal yet (BRK-021). False while the broker's list does not add up to the order. */
-async function takeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): Promise<boolean> {
+export async function takeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): Promise<boolean> {
   if ((await filledInJournal(desk.db, order.id)) !== found.filledQty) await writeFills(desk, order, found);
   await snapshotOf(desk, order);
   return (await filledInJournal(desk.db, order.id)) === found.filledQty;
@@ -117,7 +118,7 @@ async function takeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): P
 /** The most a list of fills may lag. After that nobody can call the round a good one. */
 const UNLISTED_MS = 10 * 60_000;
 /** The broker says it filled and does not list all of it. Counted from the first round that saw so since the last fill came; after ten minutes the Owner is told and the round has failed. */
-async function unlisted(desk: Desk, order: JournalOrder): Promise<void> {
+export async function unlisted(desk: Desk, order: JournalOrder): Promise<void> {
   const now = desk.now(), since = await desk.db.prepare("SELECT MAX(e.created_at) AS at FROM order_events e WHERE e.order_id = ?1 AND e.note = ?2 AND e.created_at >= COALESCE((SELECT MAX(created_at) FROM fills WHERE order_id = ?1), '')").bind(order.id, UNLISTED).first<string>('at');
   if (since === null) { await writeOrderEvent(desk.db, order.seen, { id: newId(now), order_id: order.id, status: order.status, note: UNLISTED, created_at: now }); return; }
   if (utcMillis(now) - utcMillis(since) < UNLISTED_MS) return;
