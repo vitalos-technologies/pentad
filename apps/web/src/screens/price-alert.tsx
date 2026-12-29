@@ -61,6 +61,12 @@ const Closed = ({ data, offline }: { data: Data; offline: boolean }) => (
   </>
 );
 
+/** Without a form no new alert can be set, and why is in the answer. One that a phone saved before it said so cannot be drawn, and claims nothing. */
+const Screened = ({ data, offline }: { data: Data; offline: boolean }) => {
+  if ((data as Partial<Data>).form === undefined) throw new Error('an answer from before the form stood by itself');
+  return data.form ? <Ready data={data} form={data.form} offline={offline} /> : <Closed data={data} offline={offline} />;
+};
+
 const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['form']>; offline: boolean }) => {
   const [draft, set] = useState<Draft>(form.suggested);
   const [text, setText] = useState<string | null>(null);
@@ -119,6 +125,6 @@ const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['fo
 
 export const PriceAlert = ({ symbol }: { symbol: string }) => (
   <Screen<Data> id="11-price-alert" path={`/api/alerts?symbol=${encodeURIComponent(symbol)}`} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Price alert', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[37, 13], [258, 12, 'wide'], [23, 17], [88, 9, 'wide'], [18, 12], [44, 17]]} />} without={<p className="plain"><Link className="c-lime" to="/discover">Open Discover</Link></p>}>
-    {(data, offline) => (data.form ? <Ready data={data} form={data.form} offline={offline} /> : <Closed data={data} offline={offline} />)}
+    {(data, offline) => <Screened data={data} offline={offline} />}
   </Screen>
 );
