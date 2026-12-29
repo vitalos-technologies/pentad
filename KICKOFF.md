@@ -5,36 +5,58 @@ The build never blocks on a missing item below: it works against fakes and opens
 
 ## 1. By hand, once (the Owner)
 
-| # | Do | Why | Where it goes |
-| --- | --- | --- | --- |
-| 1 | Create the public repo `vitalos-technologies/pentad` (ADR-013) and push this pack | the build's home | GitHub |
-| 2 | Sign up at Alpaca; in the **paper** dashboard create an API key | the broker, prices and news | Actions secrets `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY`; the agent copies them to the Worker's secrets |
-| 3 | In Cloudflare (the account that has Workers Paid): turn on Zero Trust (the free plan) if it is off, then create the API token described below | sign-in and deploys | Actions secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
-| 4 | In the Anthropic Console: create an API key named `pentad` with a monthly limit (suggested $40) | the three AI agents | Actions secret `ANTHROPIC_API_KEY` |
-| 5 | Free keys: Finnhub, FRED, CoinGecko (demo plan) | earnings dates, economic dates, coin sizes | `FINNHUB_API_KEY`, `FRED_API_KEY`, `COINGECKO_API_KEY` |
-| 6 | Decide the email for sign-in and for the SEC contact header (default: your Vitalos work address) | Access policy; SEC asks for a contact | Actions **secrets** `OWNER_EMAIL`, `SEC_CONTACT_EMAIL` (logs are public, and only secrets are masked) |
-| 7 | Connect the repo to Claude Code on your Team seat | the build | claude.ai/code |
-| 8 | When 2 to 6 are in and you agree with ADR-014: Actions, **provision**, tick the box, Run workflow | creates the databases, buckets, sign-in and the Worker's secrets; safe to run again | GitHub |
-| 9 | After the first deploy to production: open the app's address on your phone, sign in with the code sent to your email, then Share, Add to Home Screen | the app is on your phone | your phone |
-
-**The Cloudflare token.** My Profile, API Tokens, Create Token, Custom token. Limit it to this one account, with these
-account permissions and no others (names checked against Cloudflare's documentation on 29 Dec 2026):
-
-| Permission | Level | Used for |
+| # | Do | Where it goes |
 | --- | --- | --- |
-| Workers Scripts | Edit | the Worker, its secrets and its address |
-| D1 | Edit | the databases and their migrations |
-| Workers R2 Storage | Edit | the buckets |
+| 1 | In GitHub, this repo: Settings, Environments. If `pentad` already exists, open it; if not, New environment, name it `pentad`. **Before typing any key**, check that Deployment branches says Selected branches, `main` only, and untick "Allow administrators to bypass configured protection rules" | every secret below is an environment secret of `pentad`: open it, Add environment secret |
+| 2 | Sign up at Alpaca; in the **paper** dashboard create an API key | `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` |
+| 3 | In the Anthropic Console create an API key named `pentad` with a monthly limit (suggested $40) | `ANTHROPIC_API_KEY` |
+| 4 | Free keys: Finnhub, FRED, CoinGecko (demo plan) | `FINNHUB_API_KEY`, `FRED_API_KEY`, `COINGECKO_API_KEY` |
+| 5 | Choose the email for sign-in and the one SEC asks for as a contact (default: your Vitalos work address). They are secrets because logs here are public | `OWNER_EMAIL`, `SEC_CONTACT_EMAIL` |
+| 6 | In Cloudflare (the account that has Workers Paid): open Zero Trust once and choose the free plan if it is off; open Workers & Pages once. Copy the account id from the address bar: the long code after `dash.cloudflare.com/` | `CLOUDFLARE_ACCOUNT_ID` |
+| 7 | Make the **one-day token** (below) | `CLOUDFLARE_PROVISION_TOKEN` |
+| 8 | GitHub, Actions, **provision**, Run workflow, tick the box (you agreed to ADR-014), Run. Wait for the green tick; it can be run again safely | creates the databases, buckets, sign-in and both Workers' secrets |
+| 9 | Make the **deploy token** (below). It can only be made now, because it names things step 8 created | `CLOUDFLARE_API_TOKEN` |
+| 10 | Tell the build that 1 to 9 are done and that it may go live, on paper money and behind your sign-in | it sets `.github/deploy-expected` to `on`, and the next merge deploys |
+| 11 | After the first deploy to production: open the app's address on your phone, sign in with the code sent to your email, then Share, Add to Home Screen | your phone |
+
+Never paste a key into a chat or an issue: issues here are public. Put each one in GitHub, then reply "done" on the
+needs-you issue that asks for it. If you rename the default branch, change its name in the `pentad` environment too, or
+nothing can deploy.
+
+### The two Cloudflare tokens
+
+Two, because the wide one is needed for a few minutes and the everyday one can then be narrow. On a phone, in the
+browser: dash.cloudflare.com, your account, Manage account, Settings, Account API tokens, **Create token**, Start from
+scratch. (Names are from Cloudflare's documentation, read on 29 Dec 2026; the screen may word one slightly differently.)
+
+**The one-day token**, for step 7. One policy, scope **Entire Account**:
+
+| Permission | Level | For |
+| --- | --- | --- |
+| Workers | Admin | making the two Workers and setting their secrets (on some screens: Workers Scripts, Edit) |
+| D1 | Edit | making the databases |
+| Workers R2 Storage | Edit | making the buckets |
 | Access: Apps and Policies | Edit | the sign-in in front of every address |
-| Access: Service Tokens | Edit | the pass that lets CI read the health check and nothing else (ADR-014) |
-| Access: Organizations, Identity Providers, and Groups | Read | finding the sign-in address and the one-time code method |
+| Access: Service Tokens | Edit | the pass for the health check (ADR-014) |
+| Access: Organizations, Identity Providers, and Groups | Read | finding your sign-in address and the one-time code method |
+
+Token expiration: **Custom**, tomorrow. Review, Create, copy it into GitHub straight away: it is shown once. If you run
+**provision** again later, make a new one.
+
+**The deploy token**, for step 9. Three policies (Add policy after each):
+
+| Scope | Permission | Level | For |
+| --- | --- | --- | --- |
+| Specified Workers: `pentad` and `pentad-preview` | Individual Workers | Editor | replacing the code of these two Workers and no others |
+| Specified Access Service Tokens: `pentad-health` and `pentad-preview-health` | Individual Access Service Token | Admin | a fresh pass for each health check |
+| Entire Account | Workers | Metadata Read-only | the Workers' address |
+| Entire Account | D1 | Edit | database changes; Cloudflare cannot limit this to one database |
+| Entire Account | Access: Apps and Policies | Read | refusing to deploy unless the sign-in is in place |
+| Entire Account | Access: Service Tokens | Read | finding the two passes; it shows no secret |
+
+Token expiration: 1 year. It cannot make or delete a Worker, open a bucket, or change who may sign in.
 
 The app's address is on the Worker's page in Cloudflare (Workers & Pages, `pentad`). Public logs hide it.
-
-Never paste a key into a chat or an issue: issues here are public. Put each one in GitHub (Settings, Secrets and
-variables, Actions), then reply "done" on the needs-you issue that asks for it.
-
-`CLAUDE_CODE_OAUTH_TOKEN` is one more Actions secret: the review bot uses it once the care kit is in.
 
 Not needed on day 0: live Alpaca keys (Phase 10 at the earliest), an X API account (off), a domain (the Workers default
 address is used until you choose one; DNS is yours to change).

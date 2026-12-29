@@ -8,7 +8,7 @@ const code = ['packages/*/{src,schemas,test}/**/*.ts', 'packages/shared/*.ts', '
 export default defineConfig(
   globalIgnores(['**/dist/', '**/.wrangler/', '**/coverage/', 'design/', 'docs/', '.pulse/']),
   js.configs.recommended,
-  { languageOptions: { globals: Object.fromEntries(['process', 'console', 'fetch', 'URL', 'Response', 'Request', 'Headers', 'setTimeout', 'document', 'window', 'self', 'caches', 'NodeFilter', 'navigator', 'Image', 'innerWidth'].map(g => [g, 'readonly'])) } },
+  { languageOptions: { globals: Object.fromEntries(['process', 'console', 'fetch', 'URL', 'URLSearchParams', 'Response', 'Request', 'Headers', 'setTimeout', 'document', 'window', 'self', 'caches', 'NodeFilter', 'navigator', 'Image', 'innerWidth'].map(g => [g, 'readonly'])) } },
   { files: code, extends: [ts.configs.strictTypeChecked], languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } }, rules: {
     '@typescript-eslint/no-non-null-assertion': 'off', // the code says why at the few places that need one, and tests lean on it
     '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true, }],
