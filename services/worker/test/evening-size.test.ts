@@ -11,7 +11,7 @@ import { dailyRun } from '../src/run/daily.ts';
 import { makeEnv } from './helpers.ts';
 
 const DB = bindings.DB, DAY = 86_400_000, CALL_MS = 300;
-const SHARES = seed.stocks.slice(0, 130).map(s => (typeof s === 'string' ? s : (s as { symbol: string }).symbol)), COINS = seed.coins.slice(0, 20).map(c => (typeof c === 'string' ? c : (c as { symbol: string }).symbol));
+const SHARES = seed.stocks.slice(0, 130), COINS = seed.coins.slice(0, 20);
 const day = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 const days = (from: string, to: string): string[] => { const all: string[] = []; for (let ms = Date.parse(from); ms <= Date.parse(to); ms += DAY) all.push(day(ms)); return all; };
 const isSession = (d: string): boolean => new Date(d).getUTCDay() % 6 !== 0 && d !== '2026-12-25';
@@ -27,8 +27,9 @@ const market = (today: string, { quiet, reporting, paying }: Shape): Partial<Rec
     for (const [s, item] of page) (by[s] ??= []).push(item);
     return Response.json({ [key]: key === 'news' ? page.map(([, item]) => item) : by, next_page_token: from + size < all.length ? String(from + size) : null });
   };
+  // Prices since December only. A whole history of ten names fits on one page as well, so the calls are the same and the test is quick.
   const bars = (coins: boolean): FakeAnswer => url => {
-    const q = url.searchParams, listed = days(q.get('start')!.slice(0, 10), q.get('end')!.slice(0, 10)).filter(d => coins || isSession(d));
+    const q = url.searchParams, start = q.get('start')!.slice(0, 10), listed = days(start < '2026-12-01' ? '2026-12-01' : start, q.get('end')!.slice(0, 10)).filter(d => coins || isSession(d));
     return paged('bars', q.get('symbols')!.split(',').flatMap(s => listed.map((d): [string, unknown] => [s, { t: coins ? `${d}T00:00:00Z` : fromNewYork(d, '00:00'), o: 100, h: 100, l: 100, c: 100, v: 1 }])), 10_000, url);
   };
   return {
