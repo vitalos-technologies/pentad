@@ -36,7 +36,7 @@ const fails = [];
     old.exec('PRAGMA ignore_check_constraints = ON');
     const before = journal().map(t => {
       const cols = old.prepare(`PRAGMA table_info(${t})`).all();
-      try { old.prepare(`INSERT INTO ${t} VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => (/INT/i.test(c.type) ? k : `before ${f}`))); } catch (e) { fails.push(`${t}: could not hold a row before ${f} (${e.message})`); }
+      try { old.prepare(`INSERT INTO ${t} VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => (/INT/i.test(c.type) ? k : c.name === 'qty' ? String(k + 1) : `before ${f}`))); } catch (e) { fails.push(`${t}: could not hold a row before ${f} (${e.message})`); }
       const read = `SELECT rowid AS row, ${cols.map(c => c.name).join(', ')} FROM ${t} ORDER BY rowid`;
       return { t, read, rows: old.prepare(read).all().map(r => JSON.stringify(r)) };
     });
@@ -65,7 +65,8 @@ const refusedFor = (reason, t, what, sql, ...values) => {
 for (const t of JOURNAL) {
   const cols = db.prepare(`PRAGMA table_info(${t})`).all();
   const names = cols.map(c => c.name);
-  const row = tag => cols.map(c => (/INT/i.test(c.type) ? tag : `v${tag}`));
+  // A quantity has to be one, here as above (migration 0008).
+  const row = tag => cols.map(c => (/INT/i.test(c.type) ? tag : c.name === 'qty' ? String(tag) : `v${tag}`));
   const insert = (verb, extra = []) => `${verb} INTO ${t} (${[...extra, ...names].join(', ')}) VALUES (${[...extra, ...names].map(() => '?').join(', ')})`;
   // Any value is accepted here: this is about the triggers.
   db.exec('PRAGMA ignore_check_constraints = ON');
@@ -97,7 +98,7 @@ for (const t of JOURNAL) {
     const second = (from, value) => row(7).map((v, k) => (names[k] === column ? value : own.has(names[k]) ? v : from[k]));
     db.exec('SAVEPOINT partial');
     // Orders and confirmations need a proposal the Owner said yes to (migration 0004).
-    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at) VALUES ('v6', 'r', 'v6', 'c', 'v6', 'buy', 'v6', 'limit', 'v6', 'v6', 6, '1', 'awaiting_approval', 'v6', 't')`);
+    db.exec(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at) VALUES ('v6', 'r', 'v6', 'c', 'v6', 'buy', '6', 'limit', 'v6', 'v6', 6, '1', 'awaiting_approval', 'v6', 't')`);
     // The newest event has to be an approval (migration 0007).
     db.exec("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('approved', 'v6', 'approved', 't')");
     if (t !== 'proposal_events') db.exec("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES ('yes', 'v6', 'confirmed', 't')");
