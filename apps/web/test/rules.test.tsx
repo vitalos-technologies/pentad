@@ -94,3 +94,16 @@ describe('paper and live (APP-012)', () => {
     await show(s.path, { ...s.answer, mode: 'live' }); screen.getByText(live); expect(screen.queryByText(paper)).toBeNull();
   });
 });
+
+test.each([
+  ['15-proposals', ['Alpaca paper', 'Paper mode \u00b7 No real money moves']], ['17-review-order', ['Alpaca paper', 'No real money moves.']], ['18-order-status', ['Alpaca paper']],
+] as const)('%s: wherever an order can be approved, sent or followed, it says what the mockup says about paper (CMP-003)', async (id, words) => {
+  const s = SCREENS.find(x => x.id === id)!;
+  for (const [name, body] of all(s)) {
+    await show(s.path, { ...body, mode: 'paper' });
+    // A state with no order on it has nothing to say this about.
+    if (id === '18-order-status' || screen.queryAllByRole('button', { name: /^(Approve|Confirm) paper / }).length) for (const w of words) expect(document.body.textContent, `${name}: ${w}`).toContain(w);
+  }
+  await show(s.path, s.answer);
+  for (const w of words) expect(document.body.textContent).toContain(w);
+});

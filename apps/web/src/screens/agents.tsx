@@ -16,7 +16,7 @@ import { Link } from '../router.tsx';
 import { assetPath, proposalPath } from '../routes.ts';
 
 const LIST: readonly (readonly [agent: Agent, note: (d: Data) => string, kind: 'AI' | 'Code', to: (d: Data) => string])[] = [
-  ['fundamentals', () => 'Earnings, analyst changes and news', 'AI', () => '/news'],
+  ['fundamentals', d => (d.filings_only ? 'Earnings and company filings' : 'Earnings, analyst changes and news'), 'AI', () => '/news'],
   ['sentiment', d => (d.x_on ? 'X posts, bull and bear cases' : 'News, bull and bear cases'), 'AI', () => '/runs/latest'],
   ['technicals', () => 'Price vs rising 200-day average', 'Code', d => (d.chart_symbol ? assetPath(d.chart_symbol, '/chart') : '/discover')],
   ['manager', () => 'Buy, hold or sell with position size', 'AI', () => '/proposals'],

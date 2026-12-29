@@ -1,10 +1,10 @@
 {
-  "_about": "Economic events for the Calendar (DAT-042). Release dates come from FRED; the UK time shown is each release's usual time and is config, because FRED gives dates only. FRED release ids were written from memory: Phase 7 must confirm each id against FRED before use. Central-bank meeting dates are filled by hand each December from the Federal Reserve's published calendar (runbook, monthly chores): the second day of each meeting, when the decision comes at 2 p.m. in New York. The meeting of 26 and 27 October 2027 is about strategy and brings no decision, so it is not here. That page calls every date tentative until the meeting before it, and the schedule of 2027 was revised once, on 12 November 2026.",
+  "_about": "Economic events for the Calendar (DAT-042). Release dates come from FRED; the time is each release's usual one by New York's clock and is config, because FRED gives dates only. Each FRED release id was confirmed on 29 December 2026 by the name on its page, fred.stlouisfed.org/release?rid=<id> (fred_name). Central-bank meeting dates are filled by hand each December from the Federal Reserve's published calendar (runbook, monthly chores): the second day of each meeting, when the decision comes at 2 p.m. in New York. The meeting of 26 and 27 October 2027 is about strategy and brings no decision, so it is not here. That page calls every date tentative until the meeting before it, and the schedule of 2027 was revised once, on 12 November 2026.",
   "releases": [
-    { "key": "us_cpi", "title": "US inflation", "note": "Economic release", "fred_release_id": 10, "time_london": "13:30", "verify": "P7" },
-    { "key": "us_jobs", "title": "US jobs report", "note": "Economic release", "fred_release_id": 50, "time_london": "13:30", "verify": "P7" },
-    { "key": "us_gdp", "title": "US growth", "note": "Economic release", "fred_release_id": 53, "time_london": "13:30", "verify": "P7" },
-    { "key": "us_pce", "title": "US spending and prices", "note": "Economic release", "fred_release_id": 54, "time_london": "13:30", "verify": "P7" }
+    { "key": "us_cpi", "title": "US inflation", "note": "Economic release", "fred_release_id": 10, "fred_name": "Consumer Price Index", "time_new_york": "08:30" },
+    { "key": "us_jobs", "title": "US jobs report", "note": "Economic release", "fred_release_id": 50, "fred_name": "Employment Situation", "time_new_york": "08:30" },
+    { "key": "us_gdp", "title": "US growth", "note": "Economic release", "fred_release_id": 53, "fred_name": "Gross Domestic Product", "time_new_york": "08:30" },
+    { "key": "us_pce", "title": "US spending and prices", "note": "Economic release", "fred_release_id": 54, "fred_name": "Personal Income and Outlays", "time_new_york": "08:30" }
   ],
   "fixed": [
     { "key": "fed_decision", "title": "US interest rate decision", "note": "Federal Reserve", "time_new_york": "14:00", "tentative": true,

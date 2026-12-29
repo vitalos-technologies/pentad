@@ -1,13 +1,18 @@
 // The collect steps of the daily run (docs/20-architecture.md section 2). Each fetches, stores and says what is missing. Each can
 // be repeated: what is already stored is not stored twice.
+import economy from '../../../../config/economic-events.json';
+import { ukClock } from '@pentad/core/format';
 import { AlpacaNews, AlpacaPrices } from '../providers/alpaca.ts';
-import { ProviderClient } from '../providers/client.ts';
+import { ProviderClient, hashOf } from '../providers/client.ts';
 import { FinnhubEvents, FinnhubNews } from '../providers/finnhub.ts';
+import { FredReleases } from '../providers/fred.ts';
 import { ProviderReference } from '../providers/reference.ts';
 import { REPORTS, SecFacts } from '../providers/sec.ts';
+import { fromNewYork } from '../providers/zones.ts';
 import type { Bar, NewsItem, PriceChange, Stored } from '../providers/types.ts';
 import { addBars, addHistory, barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
-import { addCoinFigures, addEarnings, addFacts, addFilings, addRecommendations, companyIds, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, surpriseFacts } from '../storage/company.ts';
+import { addCoinFigures, addEarnings, addFacts, addFilings, addRecommendations, addReleases, companyIds, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, releasesHeard, surpriseFacts } from '../storage/company.ts';
+import { sameAnswerFor } from '../storage/raw.ts';
 import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
 import { addEvents } from '../storage/events.ts';
 import { addSplits } from '../storage/splits.ts';
@@ -218,11 +223,16 @@ export async function filings({ db, client, now }: Collect, ids: readonly (reado
   return { value: reports, items: added, dropped, note: notes(dropped > 0 && `${dropped} filings or lists could not be read`) };
 }
 
-export async function facts({ db, client }: Collect, report: { symbol: string; cik: string; period: string }): Promise<Outcome> {
+/** A file that fails in the same way for so many evenings is taken for one that never reads well. */
+const EVENINGS_FAILED = 3;
+export async function facts({ db, client, now }: Collect, report: { symbol: string; cik: string; period: string }): Promise<Outcome> {
   const got = await new SecFacts(client).facts(report.symbol, report.cik, report.period);
   // All or none: `filings` takes a report with any figure for held, so half of them would stay half until the next report. The next evening asks again.
-  const { added, lost } = await addFacts(db, got.complete ? got.rows : []);
-  return { value: null, items: added, dropped: got.bad + lost, note: notes(!got.complete && `the facts of ${report.symbol} did not all come, so none is kept`, got.complete && !got.rows.length && `${report.symbol} has no figure under a tag we know`) };
+  // But one file that never reads well must not cost a company all the others for good. A call that was not made at all says nothing about its file.
+  const never = await Promise.all(got.failed.map(async ({ params, drop }) => drop.tries > 0 && sameAnswerFor(db, { ...drop, paramsHash: await hashOf(params) }, EVENINGS_FAILED, now())));
+  const whole = never.every(Boolean), left = whole ? got.failed.map(f => f.tag) : [];
+  const { added, lost } = await addFacts(db, whole ? got.rows : []);
+  return { value: null, items: added, dropped: got.bad + lost, note: notes(!whole && `the facts of ${report.symbol} did not all come, so none is kept`, left.length > 0 && `${report.symbol} without ${left.join(', ')}, which failed on ${EVENINGS_FAILED} evenings running`, whole && !got.rows.length && `${report.symbol} has no figure under a tag we know`) };
 }
 
 // ---- events ----
@@ -235,6 +245,22 @@ export async function events({ db, client }: Collect, shares: readonly string[] 
   const two = await addCoinFigures(db, figures.rows);
   const none = (coins ?? []).filter(s => !figures.rows.some(f => f.symbol === s));
   return { value: null, items: one.added + two.added, dropped: dates.bad + figures.bad + none.length, note: notes(!dates.complete && 'no earnings dates', none.length > 0 && `no figures: ${few(none)}`) };
+}
+
+/** Six days and a bit: an evening that begins a little earlier than last week's still counts as a week later. */
+const RELEASES_AFTER = 6.5 * DAY, RELEASES_AHEAD = 120;
+/** The days of the economic releases ahead, each once a week (DAT-042). One that brought nothing is asked for again the next evening. */
+export async function releases({ db, client, now }: Collect, londonDate: string): Promise<Outcome> {
+  const heard = await releasesHeard(db), due = economy.releases.filter(r => !(now() - Date.parse(heard.get(r.key) ?? '') < RELEASES_AFTER)), from = new FredReleases(client);
+  let items = 0, dropped = 0;
+  const none: string[] = [];
+  for (const { key, title, fred_release_id: id, time_new_york: clock } of due) {
+    const got = await from.days(id, londonDate, addDays(londonDate, RELEASES_AHEAD));
+    const { added, lost } = await addReleases(db, got.rows.map(r => ({ ...r, key, title, timeLondon: ukClock(fromNewYork(r.date, clock)) })));
+    items += added; dropped += got.bad + lost;
+    if (!got.rows.length) none.push(key);
+  }
+  return { value: null, items, dropped, note: notes(none.length > 0 && `no day ahead for: ${none.join(', ')}`) };
 }
 
 /** Who gets the weekly look today: every name once a week, spread over the days. And whoever's earnings day has just passed. */

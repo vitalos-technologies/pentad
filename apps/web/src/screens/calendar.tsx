@@ -2,7 +2,7 @@ import type { Calendar as Data, CalendarEvent } from '@pentad/shared/schemas';
 import { ukClock, ukDay, ukLongDay } from '@pentad/core/format';
 import { Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
-import { ArrowButton, Chips, Heading, Logo, Pick, Tile } from '../components/parts.tsx';
+import { ArrowButton, Chips, Credit, Heading, Logo, Pick, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useMarks } from '../marks.ts';
 import { Link, useKept, isDay, oneOf } from '../router.tsx';
@@ -60,6 +60,7 @@ const Ready = ({ data, offline, onWeek }: { data: Data; offline: boolean; onWeek
       ))}
       <Reason offline={offline} problem={marks.problem} />
       <Link className="card cta slim" to="/notifications"><Tile icon="bell" size={38} /><div className="cta-text"><div className="cta-title sm">{set === 0 ? 'No reminders set' : `${set} reminder${set === 1 ? '' : 's'} set`}</div></div><ArrowButton /></Link>
+      <Credit of={data.credit} />
     </>
   );
 };

@@ -119,8 +119,8 @@ How grades are stored:
 - **SCR-020** · P8 · Every Saturday a report is written to R2, never to this public repository (ADR-013): equity against both benchmarks, drawdown, hit rates by call and by check, costs, runs completed, orders, incidents, and the state of each go-live condition.
   It is written at 06:30 UTC on Saturday, or after the next evening's run when that failed, for the week that ended the night before: `reports/weekly/<date>.md` to read and the same
   as `.json`. Its row in `job_runs` says which conditions were measured and met, for the gates, which cannot open R2
-  (`services/worker/src/pipeline/weekly.ts`). The comparison with SPY is not in it yet: its prices are
-  not collected.
+  (`services/worker/src/pipeline/weekly.ts`). SPY runs from the line's first close to its last,
+  and is "not known" when its price of either day is missing.
 
 ## 5. Honest limits (shown in the report, not hidden)
 
