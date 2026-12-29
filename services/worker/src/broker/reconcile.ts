@@ -11,6 +11,7 @@ import { LATE_MS, UNANSWERED, listedAtStart, needsStop, once, orNull, type Desk 
 import { turnOn } from './switch.ts';
 import { lossCheck, snapshotRow, takeSnapshot } from './value.ts';
 import { nearestCents, watch } from './watch.ts';
+import { logError } from '../log.ts';
 
 const MARKET_HOURS_MS = 15 * 60_000, COIN_HOURS_MS = 60 * 60_000;
 /** Alpaca's highest fee for a coin. It is taken from what was received, the coin or the dollars, and is listed at the end of the day. */
@@ -63,7 +64,7 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
     clock = await desk.broker.clock();
     ({ differences, held, coins, account } = await compare(desk, accountId, last));
   } catch (error) {
-    console.error(JSON.stringify({ at: 'reconcile', error: error instanceof Error ? error.name : 'unknown' }));
+    logError('reconcile', error);
     // Keep what the last round knew: a close that passes meanwhile is still noticed, and a difference is not forgotten because the broker fell silent.
     await write(false, last.note);
     return null;
