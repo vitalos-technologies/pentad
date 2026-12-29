@@ -6,6 +6,7 @@ import { CallPill, Cta, Logo, Signals, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
 import { Link } from '../router.tsx';
+import { namePath } from '../routes.ts';
 
 type Run = NonNullable<Data['run']>;
 const RUN: Record<Run['status'], { icon: IconName; tone: string; text: (r: Run) => string }> = {
@@ -42,7 +43,7 @@ const Watchlist = ({ items }: { items: Data['watchlist'] }) => (
     {items.length === 0 ? <p className="plain">Pin up to five names from Discover.</p> : (
       <div className="card list wide">
         {items.map(w => (
-          <Link key={w.symbol} className="row wl" to={w.held ? `/portfolio/${w.symbol}` : `/asset/${w.symbol}`}>
+          <Link key={w.symbol} className="row wl" to={namePath(w)}>
             <Logo symbol={w.symbol} mark={w.logo} />
             <div className="row-main"><div className="tk">{w.symbol}</div><div className="sub">{w.sub}</div></div>
             <Signals signals={w.signals} />

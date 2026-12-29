@@ -7,6 +7,7 @@ import { AGENTS, Chevron, Chips, Heading, Logo, nameTone, Tile } from '../compon
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useMarks } from '../marks.ts';
 import { Link, secure } from '../router.tsx';
+import { namePath } from '../routes.ts';
 
 const TABS = { Watchlist: 'watchlist', Markets: 'markets', Saved: 'saved' } as const satisfies Record<string, NewsTab>;
 const KINDS: Record<NewsItem['kind'], string> = { company: 'Company update', earnings: 'Earnings', analyst: 'Analyst', filing: 'Filing', economy: 'Economy' };
@@ -19,7 +20,7 @@ const age = (at: string, asOf: string): string => {
 
 /** To the story itself, in a new tab, when there is one: https only, whatever the answer says. Otherwise to the name. */
 const Story = ({ n, className, children }: { n: NewsItem; className: string; children: ReactNode }) =>
-  n.url && secure(n.url) ? <a className={className} href={n.url} target="_blank" rel="noopener noreferrer">{children}</a> : <Link className={className} to={n.held ? `/portfolio/${n.symbol}` : `/asset/${n.symbol}`}>{children}</Link>;
+  n.url && secure(n.url) ? <a className={className} href={n.url} target="_blank" rel="noopener noreferrer">{children}</a> : <Link className={className} to={namePath(n)}>{children}</Link>;
 
 /** A picture that does not come leaves its space empty, and nothing moves. */
 const Picture = ({ src, height }: { src: string | null; height: number }) => <span className="picture" style={{ height }}>{src && <img src={src} alt="" height={height} onError={e => { e.currentTarget.hidden = true; }} />}</span>;

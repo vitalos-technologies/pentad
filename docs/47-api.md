@@ -13,6 +13,8 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 - **API-005** · P5 · Changing routes are rate limited (10 a minute) and logged to `owner_actions`.
 - **API-006** · P6 · With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup.
 
+A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/asset/BTC%2FUSD` in the app and in the `link` of a notification.
+
 ## 2. Reads
 
 | Route | Screen | Returns |

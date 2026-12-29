@@ -103,6 +103,13 @@ test('a change about nothing is 404, one that makes no sense is 400, and a block
   expect(ConfirmResult.parse(await (await change1('POST', '/api/proposals/prop_demo_orbt/confirm')).json()).order_id).toBeNull();
 });
 
+test('a coin\'s name, slash and all, reaches its route when it is encoded', async () => {
+  for (const [path, code] of [['/api/assets/BTC%2FUSD', 'not_in_universe'], ['/api/assets/BTC%2FUSD/bars', 'not_in_universe'], ['/api/alerts?symbol=BTC%2FUSD', 'not_in_universe'], ['/api/positions/BTC%2FUSD', 'not_held'], ['/api/assets/BTC/USD', 'not_found']] as const) {
+    expect([path, ErrorBody.parse(await (await ask(path)).json()).error.code]).toEqual([path, code]);
+  }
+  expect((await ask('/api/assets/%4EOVA')).status).toBe(200); // the route reads the name decoded
+});
+
 test('the market screens: a wrong range or period is 400, a name Pentad does not cover is 404', async () => {
   for (const [path, status] of [['/api/assets/NOVA/bars?range=5Y', 400], ['/api/discover?period=year', 400], ['/api/assets/ZZZ', 404], ['/api/assets/ZZZ/bars', 404], ['/api/alerts?symbol=ZZZ', 404], ['/api/alerts', 404], ['/api/assets/constructor', 404]] as const) {
     const res = await ask(path);
