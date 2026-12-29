@@ -1,7 +1,7 @@
 // SCR-020, EVL-004, EVL-005, EVL-010: the weekly report on the local database. The conditions themselves are tested in packages/core.
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
-import { inWords, weeklyReport, writeWeekly, type Weekly } from '../../src/pipeline/weekly.ts';
+import { inWords, weekEndBefore, weeklyReport, writeWeekly, type Weekly } from '../../src/pipeline/weekly.ts';
 import { sayYes } from '../passkeys.ts';
 
 const db = env.DB;
@@ -196,4 +196,7 @@ test('one that cannot be written leaves a row that says so, and may be tried aga
   expect(await rows()).toEqual([{ ok: 0, note: 'could not be written (TypeError)' }]);
   expect(await writeWeekly(env, FRIDAY, () => '2027-01-16T07:30:00.000Z')).not.toBeNull();
   expect(await rows()).toHaveLength(2);
+});
+test('the week whose report was due by an evening ended on the Friday before it, over a new year too', () => {
+  for (const [day, friday] of [['2027-01-15', '2027-01-08'], ['2027-01-16', '2027-01-15'], ['2027-01-17', '2027-01-15'], ['2027-01-21', '2027-01-15'], ['2027-01-22', '2027-01-15'], ['2027-01-01', '2026-12-25'], ['2027-01-02', '2027-01-01']] as const) expect(weekEndBefore(day), day).toBe(friday);
 });
