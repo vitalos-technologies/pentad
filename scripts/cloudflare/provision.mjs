@@ -30,6 +30,52 @@ const PERMISSIONS = [
   { name: 'Access: Organizations, Identity Providers, and Groups', level: 'Read', reads: ['access/organizations', 'access/identity_providers'], or: 'Zero Trust was never turned on' },
 ];
 
+const OWNER_POLICY = 'pentad owner';
+
+/**
+ * What the account already holds under our names, and why the run must not go on with it. Our Access application is
+ * always made before our database, bucket and Worker, so one of those without it is somebody else's, and would be given
+ * our secrets or our data. It prints our own names, which are public, and never another project's.
+ */
+async function alreadyThere(cf, subdomain) {
+  const problems = [], here = [], unread = [], empty = [];
+  const read = async (kind, ask, silent) => {
+    try {
+      const rows = await ask();
+      if (silent && !rows.length) empty.push(kind);
+      return rows;
+    } catch { unread.push(kind); return null; }
+  };
+  const [workers, databases, buckets, apps, policies, tokens] = await Promise.all([
+    read('Worker', () => cf.list('workers/scripts'), true),
+    read('D1 database', () => cf.list('d1/database')),
+    read('R2 bucket', async () => (await cf.request('GET', 'r2/buckets?per_page=1000')).buckets),
+    read('Access application', () => cf.list('access/apps'), true),
+    read('Access policy', () => cf.list('access/policies'), true),
+    read('service token', () => cf.list('access/service_tokens'), true),
+  ]);
+  // Is this the account it should be? Said without a name or a number, because this log is public.
+  say(`More than ten Workers in this account: ${workers?.length ? (workers.length > 10 ? 'yes' : 'no') : 'could not tell'} (expected: yes)`);
+  if (!workers?.length) problems.push('the list of Workers could not be read, so it cannot be ruled out that another project has one of our names: the token needs "Workers", Admin');
+
+  const note = (kind, rows, name) => { const is = (rows ?? []).some(r => (r.name ?? r.id) === name); if (is) here.push(`${kind} ${name}`); return is; };
+  note('Access policy', policies, OWNER_POLICY);
+  for (const target of TARGETS) {
+    const names = namesFor(target);
+    const ours = Object.values(accessApps(names.worker, '')).map(a => note('Access application', apps, a.name))[0];
+    note('Access policy', policies, names.healthToken);
+    note('service token', tokens, names.healthToken);
+    for (const [kind, rows, name] of [['Worker', workers, names.worker], ['D1 database', databases, names.database], ['R2 bucket', buckets, names.bucket]]) {
+      if (note(kind, rows, name) && apps && !ours) problems.push(`${kind} ${name} already exists, and no Access application of ours that would have come before it, so it is not ours. Look at it in the dashboard, and rename or remove it only if you know what it is`);
+    }
+    if (apps && subdomain) for (const what of inTheWay(apps, names.worker, await hostFor(cf, names.worker))) problems.push(`${what}: put that right in Zero Trust, Access controls, Applications`);
+  }
+  say(`Already there under our names: ${here.join(', ') || 'none'}`);
+  if (unread.length) say(`  could not be read: ${unread.join(', ')}`);
+  if (empty.length) say(`  the list was empty, which proves nothing: ${empty.join(', ')}`);
+  return { problems, unread };
+}
+
 /** A token without the right can be given an empty list here instead of a refusal, so an empty one proves nothing. */
 const SILENT = ['access/apps', 'access/policies', 'access/service_tokens', 'access/identity_providers'];
 
@@ -60,9 +106,6 @@ async function lookFirst({ connect, env }) {
     }));
     say('What the one-day token may do, as far as reading shows:');
     for (const p of found) say(`  ${p.state.padEnd(15)} ${p.name}, ${p.level}${p.no ? ` (${p.no.message})` : p.empty ? ' (the list is empty, which it also is for a token that may not see it)' : p.level === 'Read' ? '' : ' (whether it may also make things shows when the first is made)'}`);
-    // Is this the account it should be? Said without a name or a number, because this log is public.
-    const workers = await cf.request('GET', 'workers/scripts').catch(e => { if (refused(e)) return null; throw e; });
-    say(`More than ten Workers in this account: ${workers ? (workers.length > 10 ? 'yes' : 'no') : 'could not tell'} (expected: yes)`);
     if (found.every(p => p.state === 'refused')) missing.push('Cloudflare refused CLOUDFLARE_PROVISION_TOKEN for everything: it has none of the permissions, it has expired (it lasts a day), or CLOUDFLARE_ACCOUNT_ID is another account\'s. Make a new token with every permission in KICKOFF.md');
     else for (const p of found.filter(x => x.no && !x.optional)) missing.push(p.state === 'refused' ? `the token was refused "${p.name}", ${p.level}${p.or ? `, or ${p.or}` : ''} (${p.no.message.split(': ').at(-1)})` : `could not tell whether the token has "${p.name}", ${p.level}: Cloudflare did not answer properly. Run this again`);
     if (!found.at(-1).no) {
@@ -71,9 +114,12 @@ async function lookFirst({ connect, env }) {
       else if (!seen['access/identity_providers'].some(p => p.type === 'onetimepin')) missing.push('the one-time code sign-in is off: the Owner adds One-time PIN under Zero Trust, Integrations, Identity providers, Add new identity provider');
     }
     if (found[0].state === 'read' && !seen['workers/subdomain']?.subdomain) missing.push('this account has no workers.dev address yet: the Owner opens Workers & Pages once in the dashboard');
-    else if (found[0].state === 'read' && !found.find(p => p.reads.includes('access/apps')).no) {
-      const apps = await cf.list('access/apps');
-      for (const { worker } of TARGETS.map(t => namesFor(t))) for (const what of inTheWay(apps, worker, await hostFor(cf, worker))) missing.push(`${what}: put that right in Zero Trust, Access controls, Applications`);
+    if (!found.every(p => p.state === 'refused')) {
+      const { problems, unread } = await alreadyThere(cf, seen['workers/subdomain']?.subdomain);
+      missing.push(...problems);
+      // Read a moment ago and not now: without these lists nobody can say what is ours. A service token may be missing.
+      const lost = unread.filter(kind => kind !== 'service token');
+      if (!missing.length && lost.length) missing.push(`could not read these lists a second time: ${lost.join(', ')}. Run this again`);
     }
   }
   if (missing.length) throw new Stop(`waiting for ${missing.length === 1 ? 'one thing' : `${missing.length} things`}. Nothing was created. Put ${missing.length === 1 ? 'it' : 'them all'} right, then run this again:\n${missing.map(m => `  - ${m}`).join('\n')}`);
@@ -111,7 +157,7 @@ export async function provision({ connect, env: given, putSecrets }) {
     return created ? row : cf.request('PUT', `${p}/${row.id}`, body);
   };
 
-  const owner = await ensureExact('Access policy', 'access/policies', { name: 'pentad owner', decision: 'allow', include: [{ email: { email: env.OWNER_EMAIL } }], exclude: [], require: [], session_duration: '24h' });
+  const owner = await ensureExact('Access policy', 'access/policies', { name: OWNER_POLICY, decision: 'allow', include: [{ email: { email: env.OWNER_EMAIL } }], exclude: [], require: [], session_duration: '24h' });
 
   const missing = COPIED.filter(n => !env[n]);
   let noPass = null;
