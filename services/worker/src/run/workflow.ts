@@ -115,7 +115,7 @@ export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
       recordJob(this.env.DB, { id, runId: id, step: 'export', startedAt, finishedAt: new Date().toISOString(), ok, items, dropped: 0, costMicroUsd: 0, note });
     try {
       const done = await inStep('export', () => writeExport({ db: this.env.DB, bucket: this.env.RAW }, londonDate, startedAt));
-      await inStep('record', () => write(true, done.rows, `${done.key}; file ${done.bytes} bytes; database ${done.databaseBytes} bytes`));
+      await inStep('record', () => write(!done.unfit.length, done.rows, `${done.key}; file ${done.bytes} bytes; database ${done.databaseBytes} bytes${done.unfit.length ? `; cannot be restored: a row that is too long or has a zero byte in ${done.unfit.join(', ')}` : ''}`));
       return { outcome: 'done' };
     } catch (error) {
       await inStep('record failure', () => write(false, 0, `no export today (${error instanceof Error ? error.name : 'unknown'}); the ones before it stay`));

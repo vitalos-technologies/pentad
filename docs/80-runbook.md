@@ -186,7 +186,10 @@ in chat, and no value goes into an issue (issues are public, ADR-013).
 ## Restore the database
 
 Only the Owner can do this: it needs a Cloudflare token of its own. To practise, do steps 2 and 3 with `preview` in place of
-`production`. Practising changes nothing that is in use.
+`production`. Practising changes nothing that is in use. It works also when the live database is gone: the export is found in R2 alone.
+
+An export holds the Owner's email address, the phones' push addresses and the passkeys' public keys, and no secret. It stays in the
+private bucket for 35 days, and that of the first of a month for up to a year.
 
 1. Kill switch on: in the app, Agents, "Stop all trading". Not when you practise.
 2. Get ready, on your own computer:
@@ -199,9 +202,12 @@ Only the Owner can do this: it needs a Cloudflare token of its own. To practise,
      `export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID`.
 3. Build the newest export up beside the live database:
    - `node scripts/restore_export.mjs check production` builds it on your own computer first. When all is well it says "the export
-     of <time> restores: <n> tables, <n> rows. After it, the journal adds up". Go on only then. Anything else is a fault: stop, and
+     of <time> restores: <n> tables, <n> rows. All trading is stopped in it. After it, the journal adds up". Go on only then. Anything else is a fault: stop, and
      read what it names. "There is no export yet" means that the job at 03:20 UTC has never finished.
-   - `node scripts/restore_export.mjs sql production /tmp/pentad.sql` tries it again and writes it as SQL. The file holds
+   - If the newest is damaged, or from after the fault, put a day behind it: `… check production 2027-01-30`, or `2027-01` for that
+     month's. Do the same in the next command.
+   - `node scripts/restore_export.mjs sql production /tmp/pentad.sql` tries it again and writes it as SQL, with
+     "Stop all trading" as its last row: an export from before you stopped trading would otherwise bring trading back. The file holds
      everything the database holds: keep it out of the repository, and delete it when you are done (`rm /tmp/pentad.sql`).
    - `cd services/worker`, then `npx wrangler d1 create pentad-restore`. It has to be new: if that name is taken, use another.
    - `npx wrangler d1 execute pentad-restore --remote --file /tmp/pentad.sql`. It asks once; answer yes. It must end without an error.
@@ -210,7 +216,8 @@ Only the Owner can do this: it needs a Cloudflare token of its own. To practise,
    - After practising, write in `PROGRESS.md` the day, the export's time and that the counts agreed, and no figure (this repository
      is public). Delete the practice database and the token in the dashboard yourself.
    An older export: `exports/daily/` holds the last 35 and `exports/monthly/` the last 12. For the last 30 days D1's own Time
-   Travel is finer, to the minute, but it writes over the live database.
+   Travel is finer, to the minute, but it writes over the live database. **It takes the kill switch back in time as well: open the
+   app and press "Stop all trading" right after it, before anything else.**
 4. **Before production uses it:** the Owner raises the passkey generation by one, by hand: Cloudflare dashboard, R2,
    `pentad-prod`, `passkeys/state.json`, download, change only the number, upload under the same name (ADR-018, section 2,
    once passkeys are built). The same goes for D1's own Time Travel. Never lower it, and never delete the object;

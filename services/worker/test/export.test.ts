@@ -55,6 +55,19 @@ test('the first export of a month is kept as that month\'s; later ones are not',
   expect(await read('exports/monthly/2027-02.ndjson.gz')).toBe(await read('exports/daily/2027-02-01.ndjson.gz'));
 });
 
+test('an export with a row that cannot be put back is on record as not good, and takes no other\'s place', async () => {
+  await RAW.put('exports/daily/2026-01-01.ndjson.gz', 'old');
+  await DB.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES ('zero', 1, 'a' || char(0) || 'b', 'x')").run();
+  try {
+    await using instance = await introspectWorkflowInstance(bindings.EXPORT_DATABASE, 'export-2027-03-01');
+    await bindings.EXPORT_DATABASE.create({ id: 'export-2027-03-01', params: { londonDate: '2027-03-01' } });
+    await instance.waitForStatus('complete');
+    const row = (await DB.prepare("SELECT ok, note FROM job_runs WHERE id = 'export-2027-03-01'").first<{ ok: number; note: string }>())!;
+    expect([row.ok, row.note.split('; ').at(-1)]).toEqual([0, 'cannot be restored: a row that is too long or has a zero byte in watchlist_items']);
+    expect(await keys('exports/')).toEqual(['exports/daily/2026-01-01.ndjson.gz', 'exports/daily/2027-03-01.ndjson.gz']); // no monthly one
+  } finally { await DB.prepare("DELETE FROM watchlist_items WHERE account_id = 'zero'").run(); }
+});
+
 test('35 daily and 12 monthly ones are kept, by number and not by age, and nothing else is touched', async () => {
   const old = (n: number): string => new Date(Date.UTC(2026, 9, 1) + n * 86_400_000).toISOString().slice(0, 10); // months before: an export that had stopped
   for (let k = 0; k < 36; k++) await RAW.put(`exports/daily/${old(k)}.ndjson.gz`, 'x');

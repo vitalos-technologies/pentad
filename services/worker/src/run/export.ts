@@ -7,29 +7,30 @@ import { gzip, storeInParts } from '../storage/payload.ts';
 const KEEP = { daily: 35, monthly: 12 } as const;
 const PATTERN = { daily: /^exports\/daily\/\d{4}-\d{2}-\d{2}\.ndjson\.gz$/, monthly: /^exports\/monthly\/\d{4}-\d{2}\.ndjson\.gz$/ } as const;
 
-export interface Exported { key: string; rows: number; bytes: number; /** What D1 says the database takes. */ databaseBytes: number }
+export interface Exported { key: string; /** Tables with a row that cannot be put back. */ unfit: string[]; rows: number; bytes: number; /** What D1 says the database takes. */ databaseBytes: number }
 
 export async function writeExport({ db, bucket }: { db: D1Database; bucket: R2Bucket }, londonDate: string, now: string): Promise<Exported> {
   const lines = exportLines(onD1(db), now), text = new TextEncoder();
-  let last = '';
+  let last = '', unfit: string[] = [];
   // The next page is read only when the one before it has gone to R2, so the database is never in memory whole.
   const body = new ReadableStream<Uint8Array>({
     async pull(c) {
       const next = await lines.next();
-      if (next.done) { c.close(); return; }
+      if (next.done) { unfit = next.value; c.close(); return; }
       last = next.value;
       c.enqueue(text.encode(`${last}\n`));
     },
-    async cancel() { await lines.return(undefined); },
+    async cancel() { await lines.return([]); },
   });
   const key = `exports/daily/${londonDate}.ndjson.gz`, month = `exports/monthly/${londonDate.slice(0, 7)}.ndjson.gz`;
   await storeInParts(bucket, key, gzip(body));
   const stored = await bucket.get(key);
   if (!stored) throw new Error('the export is not there after it was written');
-  if (await bucket.head(month) === null) await bucket.put(month, stored.body);
+  // One that cannot be restored takes no other's place.
+  if (!unfit.length && await bucket.head(month) === null) await bucket.put(month, stored.body);
   const { counts } = JSON.parse(last) as { counts: Record<string, number> };
-  for (const kind of ['daily', 'monthly'] as const) await prune(bucket, kind);
-  return { key, rows: Object.values(counts).reduce((a, b) => a + b, 0), bytes: stored.size, databaseBytes: (await db.prepare('SELECT 1').run()).meta.size_after };
+  if (!unfit.length) for (const kind of ['daily', 'monthly'] as const) await prune(bucket, kind);
+  return { key, unfit, rows: Object.values(counts).reduce((a, b) => a + b, 0), bytes: stored.size, databaseBytes: (await db.prepare('SELECT 1').run()).meta.size_after };
 }
 
 /** Takes away the oldest beyond the number that is kept. Only files with exactly an export's name are ever looked at. */
