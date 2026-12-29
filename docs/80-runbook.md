@@ -71,7 +71,7 @@ The first day, with its times, what good looks like at each step and the way bac
 4. As soon as that deploy is green, before anything else: the Owner opens the app, makes the two passkeys and writes the recovery
    code on paper (ADR-018). It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
    first one needs no other passkey, only the sign-in.
-5. The list of names is built by the next Saturday cron (06:30 UTC), because there is none yet, or by hand at once, and waits to be read:
+5. The list of names is built by the next Saturday cron (06:30 UTC), because there is none yet, or at once from the app (Agents) or by hand, and waits to be read:
    "Let a list of names in". Without a list the evening run stops and says so.
 6. On the phone, turn "Proposal alerts" on, and see that the evening's first
    notification arrives and opens the right screen. It cannot be tried before: on sample data none is asked for and none is sent.

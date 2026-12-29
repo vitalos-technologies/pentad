@@ -52,7 +52,7 @@ for every answer of the first evening, and the fake model. Research, the practic
 | | First evening | First evening, SEC's worst case | A busy second evening | Limit | |
 | --- | --- | --- | --- | --- | --- |
 | Requests of one run, D1 and R2 included | 9,543 | 11,990 | 5,893 | 10,000 by default | **raised to 50,000** in `wrangler.jsonc`: the run would have ended before its end |
-| Calls to SEC in a day | 1,690 | 3,771 | 609 | 5,000, our own | **within a third** in the worst case; two builds of the list the same day add about 600 |
+| Calls to SEC in a day | 1,690 | 3,771 | 609 | 5,000, our own | **within a third** in the worst case; the three builds of the list that the app allows in a day add about 870 |
 | Calls to SEC in a minute | 60 | 60 | 195 | 400, our own | |
 | Calls to Alpaca in a day, in a minute | 59, 56 | the same | 43, 40 | 5,000 and 150, our own | |
 | Minutes, without the model's own time | 35 | 69 | 8 | 60 before the Owner is told that it is late | **over it** in the worst case: "It had not finished by 22:15 UK." The run goes on and ends |

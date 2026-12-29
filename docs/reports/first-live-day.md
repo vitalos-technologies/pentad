@@ -15,7 +15,7 @@ suite on made-up answers and the way back at the end of this page.
 | **YES** | "Turn live data on" | before step 1 |
 | **HANDS** | two passkeys and the recovery code on paper | step 3, at once |
 | **HANDS** | read the list of names, and say yes to it | step 5 |
-| **HANDS** | a computer with this repository, and a one-day Cloudflare token made and later deleted by the Owner | steps 4 and 6 |
+| **HANDS** | two taps in the app, on Agents: "Build it again" and "Use this list" | steps 4 and 6 |
 | **HANDS** | "Proposal alerts" on, on the phone | step 7 |
 
 No money is spent beyond what is there: the data costs nothing, and the model stops at $1.00 a day (`docs/60-capacity-and-budgets.md`).
@@ -59,20 +59,21 @@ Times marked "about" are worked out from the number of calls and made-up answers
 | 2 | a session | look at `/api/health` | a minute | well, and `data_source` is `live` | the deploy's log |
 | 3 | **the Owner**, at once | open the app, make two passkeys, write the recovery code on paper (runbook, "Going live with the data", step 4) | 5 minutes | both are listed | the app, Agents |
 | | | Meanwhile the sample is gone | | "There is no real data here yet." on most screens. That is right | the app |
-| 4 | **the Owner**, on a computer, with a session | build the list of names: runbook, "Let a list of names in", the command of its step 2, with a new `--id` | about 3 minutes, about 290 calls to SEC and 10 to Alpaca | the notice "The first list of names is ready to read" | Notifications |
+| 4 | **the Owner** | Agents, the card for the list of names: build it | about 3 minutes, about 290 calls to SEC and 10 to Alpaca | the notice "The first list of names is ready to read" | Notifications; Agents |
 | 5 | **the Owner** and the Planner | read it: how many names (150), who was left out and why | as long as it takes, within three days | nobody is missing who should be there | the same notice |
-| 6 | **the Owner**, on a computer, **after a YES to the list** | let it in: the same section, its step 3 | a minute | its row in `job_runs` says "let in by hand". The app has no word for this one | in Watchlist the names can be found and pinned; they have no price yet |
+| 6 | **the Owner**, **after a YES to the list** | the same card: "Use this list" | seconds | the notice "A new list of names is in use", on every device | Notifications; in Watchlist the names can be found and pinned, without a price yet |
 | 7 | **the Owner** | pin the names to follow; Agents, "Proposal alerts" on, and say yes to the phone's question | 5 minutes | the phone is in the list of devices | Notifications, at the end |
 | 8 | nobody | 21:15 UK: the first evening begins by itself | about 20 to 75 minutes, see below | "Run in progress" | Daily run |
 | 9 | nobody | the evening ends | | "Research complete" on the phone, and a tap opens the run. "Daily run finished" with fewer than 150 is good too when the reasons are | the phone; Daily run |
 | 10 | **the Owner** and a session | look round, by the list below | 15 minutes | | the app |
 | 11 | nobody | 03:20 UTC: the export, and the look at the whole journal | minutes | no notice about either | Agents: no line "Not normal" |
-| 12 | **the Owner** | delete the one-day token | a minute | it is gone | Cloudflare |
 
-### Steps 4 and 6 without a computer
+### Steps 4 and 6: the card on Agents
 
-*Being looked into by the Platform seat: a workflow on GitHub that is started by hand, so that neither a computer nor a token of the Owner's
-is needed. Until it is written here, both steps need them.*
+The Worker's side is in place (`docs/47-api.md`, `/api/universe`). **The card itself is being built by the App seat, and it has to be there before the day.**
+It has to show also when no list is waiting yet, because the very first one has to be asked for. Three builds a day are allowed, and none from
+15 minutes before the evening run until that has ended. Without the card both steps need a computer and a one-day Cloudflare token: the
+runbook, "Let a list of names in". Nobody has tried which rights that token needs.
 
 ### What the first evening fetches
 
@@ -88,7 +89,7 @@ answer it took 35, and 69 in SEC's worst case. The research took 2 minutes on in
 note, and at 22:15 UK the app says "Daily run incomplete: It had not finished by 22:15 UK." On the first evening neither is a fault: the run
 goes on. The second evening is an ordinary one, about 10 minutes.
 
-Two builds of the list and an evening at its worst stay inside SEC's day. A third build that day would not be wise.
+Three builds of the list, as many as the app allows in a day, and an evening at its worst make about 4,650 calls to SEC. That stays inside its day, with little to spare: a second evening's run on the same day would not fit.
 
 ### Looking round afterwards (step 10)
 
@@ -109,10 +110,10 @@ None of what is seen goes into an issue, a commit or a picture for this reposito
 | What is seen | Most likely | What to do |
 | --- | --- | --- |
 | Step 2: a problem is named | a setting or a secret | way back, then put it right |
-| Step 4: "The list of names was not renewed", could not be finished | a provider did not answer, or SEC refuses us because of the contact address | the row of the build in `job_runs` names the step. Build once more, with another `--id`. Twice the same: way back or wait; nothing is lost |
+| Step 4: "The list of names was not renewed", could not be finished | a provider did not answer, or SEC refuses us because of the contact address | the row of the build in `job_runs` names the step. Build once more. Twice the same: way back or wait; nothing is lost |
 | Step 4: refused, "SEC's record of … could not be read whole" or "… had no usual price" | more than 3% of the names are unknown | the same. The limit is not loosened for it |
 | Step 5: a large company is missing | it is not in the pool, or its record could not be read | the reason stands beside it. Do not let the list in; the build looks into it |
-| Step 6: "The list of names was not let in" | older than three days, or a name mistyped | read the notice, build again |
+| Step 6: "The list of names was not let in" | older than three days, or a newer one is there | read the notice, build again |
 | Step 8: nothing at 21:25, "Daily run incomplete: It had not started by 21:25 UK." | the list is not in force, or the cron did not start it | look at the list first. The next evening tries again by itself |
 | "It had not finished by 22:15 UK." | a slow first evening | wait for its end; the runbook only when it still runs at midnight |
 | Step 9: "Daily run incomplete" | one part did not come | Daily run says which. One missing part is no reason to go back: the evening after fetches it |
@@ -142,5 +143,4 @@ Go back between evenings if it can wait: not between 21:15 and the end of the ru
 - Whether SEC answers the Worker with our contact address. The build session was refused by SEC's site, so its answers were
   never seen; the readers follow SEC's documentation.
 - How long the real providers take, and so whether the first evening ends in 20 or in 75 minutes.
-- Which rights the one-day token needs for `wrangler workflows trigger`. The deploy token was not tried for it. The Owner tries it at step 4.
 - Whether the pictures come from the host that Alpaca's documentation shows.
