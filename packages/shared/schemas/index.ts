@@ -24,7 +24,11 @@ export const Today = z.strictObject({
   /** Daily closing values, oldest first, and buy and hold on the same days. */
   equity: z.strictObject({ pentad_cents: z.array(cents), benchmark_cents: z.array(cents) }),
   run: z
-    .strictObject({ status: runStatus, done: z.int().min(0), total: z.int().min(0), finished_at: time.nullable() })
+    .strictObject({
+      status: runStatus, done: z.int().min(0), total: z.int().min(0), finished_at: time.nullable(),
+      /** It worked with a pretend account, before a broker was connected (ADR-020): nothing of it can be approved. */
+      practice: z.boolean(),
+    })
     .nullable(),
   proposals: z.strictObject({
     waiting: z.int().min(0),
@@ -102,6 +106,8 @@ export const Health = z.strictObject({
   journal: z.strictObject({ at: time, manifests: z.int(), rows: z.int(), faults: z.int() }).nullable(),
   /** Last night's try at the lock on the journal's files in R2, and what came of it in words of our own. */
   lock: z.strictObject({ at: time, state: z.enum(['ok', 'bad', 'unknown']), why: z.string() }).nullable(),
+  /** The last ten evenings that had a run, newest first: when it began, when it ended or null, and how (OPS-030). */
+  evenings: z.array(z.strictObject({ date: z.iso.date(), began: time, ended: time.nullable(), status: z.enum(['running', 'complete', 'degraded', 'failed']) })),
   /** What the Owner should know and no deploy waits for: a safety notice that has reached no phone (ALR-009). */
   warnings: z.array(z.string()),
   problems: z.array(z.string()),

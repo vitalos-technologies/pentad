@@ -75,6 +75,7 @@ const Ready = ({ data }: { data: Data }) => {
         : <div className="legend"><span className="lg c-lime"><i className="ln" /><b>{sinceStart}</b></span>{buyAndHold && <span className="lg"><i className="ln dash" />{`Buy & hold\u00a0 ${buyAndHold}`}</span>}</div>}
       {data.equity.pentad_cents.length > 1 && <Link className="chart" to="/scorecard" aria-label="Scorecard"><AreaChart values={data.equity.pentad_cents} compare={data.equity.benchmark_cents} label={`Value over time: ${sinceStart}. Buy and hold ${buyAndHold ?? 'not known'}.`} /></Link>}
       <RunRow run={data.run} asOf={data.as_of} />
+      {data.run?.practice && <p className="plain">Practice evening: real prices and news, a pretend account. Nothing to approve.</p>}
       <ProposalCard proposals={data.proposals} />
       <Watchlist items={data.watchlist} />
     </>

@@ -15,10 +15,12 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Run problem | Research | "Daily run incomplete" and what was missing, or "Daily run finished", "148 of 150 assets reviewed"; a day without a run too | Daily run |
 | Goes without | Research | "What the daily run goes without", "The broker is not connected."; later "The daily run is whole again". Told when a lasting cause appears, changes or goes, and not every evening | Daily run |
 | Big move | Research | "NOVA has no price tonight", "NOVA moved 52% in a day and no listed split explains it. It has no price tonight." | Asset detail |
+| First list | Research | "The first list of names is ready to read", how many names, who was left out and why, and that no daily run starts before it is let in by hand | Agents |
 | List not renewed | Research | "The list of names was not renewed", why, and that the old list goes on | Agents |
 | Price alert | Alerts | "NOVA crossed $410", "Price alert triggered" | Asset detail |
 | Reminder | Alerts | "Meridian Cloud: Q4 earnings", "Today, 21:15 UK" | Calendar |
 | Safety | Trades | "Trading stopped", the cause | Agents |
+| Device | Trades | "A device was added", "iPhone. It gets your notifications now. Not you? See the devices at the end of Notifications."; the same when one was removed. To every other device, as a safety notice | Notifications |
 | Passkey | Trades | "A passkey was added", "A passkey reset is running", to every device that ever subscribed and whatever the settings say (ADR-018, section 2) | Settings |
 
 ## 2. Requirements
@@ -45,8 +47,15 @@ and goes to the push service of its browser only. The app shows it under its `id
 - What fails is tried again after 1 minute, 4, 9, 16, 25 and then every 30, for a day. A safety
   notice goes before all others and is tried again after 1 minute, 2, 3, 4 and then every 5, until a phone has it or it is seen.
   Each kind of failure is one `job_runs` row an hour, with the push service's name and never the device's address.
+- Safety, journal, passkey and device notices go to each device once also when they were already read in the app.
+- A round sends at most 40 messages, shared out between the devices, so one that keeps failing never keeps a notice from another. At
+  most three devices are sent to at once, those that took a message last first, and one that gives no answer gets a single try a round:
+  the calls to the broker run beside it, and Cloudflare lets only six wait together.
 - With "Proposal alerts" off, these still go out: safety, passkeys, the journal, price alerts and reminders.
-- "Opens the app" (ALR-009) is any answer the app reads while the Owner is signed in.
+- "Opens the app" (ALR-009) is any answer the app reads while the Owner is signed in and the page can be seen. A tab behind others counts
+  for nothing.
+- A new device is told to all others, as a safety notice, and so is a removed one. The removed one gets a last message itself, "This device was removed". At most 10 are kept. The devices stand at the end of
+  the Notifications screen, each with its Remove; while there is none, nothing is shown. A device that asks again is no news.
 - A safety notice that no phone has taken after 30 minutes is said on the Daily run screen and in the `warnings` of `/api/health`,
   for a week or until a phone takes a later message. Opening the app does not end it: the phone still gets nothing.
 - Without the three `VAPID_` secrets nothing is sent and the app is given no key, so it does not ask for permission.

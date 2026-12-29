@@ -59,7 +59,9 @@ const nav = ['# Navigation: every tap in the Owner\'s walkthrough', '',
   'honour every row (gate: Phase 6, "every tap in the navigation map works"). A tap target named by position has no text',
   'inside it in the mockup (a chart, an icon).', '',
   '## Rules that hold on every screen', '',
-  '- The Pentad wordmark opens Menu. On other screens the back link returns to the parent named beside it.',
+  '- The Pentad wordmark opens Menu. On other screens the back link returns to the parent named beside it. When the screen was',
+  '  opened from there, that is one step back; otherwise the parent takes the screen\'s place. So the phone\'s own back never leads',
+  '  into a screen that was just left. The full-screen chart is a step of its own: the phone\'s back closes it.',
   '- The Paper mode pill opens Agents. The bell opens Notifications.',
   '- The bottom bar opens Today, Proposals, Scorecard and Agents.', ''];
 for (const s of meta) {

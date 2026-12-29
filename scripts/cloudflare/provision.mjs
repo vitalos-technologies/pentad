@@ -19,6 +19,8 @@ const PRODUCTION_ONLY = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KE
 
 const say = text => console.log(redact(text));
 
+const words = text => (text ?? '').split(' ').filter(Boolean);
+
 /** Cloudflare said no, as opposed to being slow, busy or broken. */
 const refused = e => e.status >= 400 && e.status < 500 && ![408, 429].includes(e.status);
 
@@ -121,7 +123,7 @@ async function pushSecrets({ cf, worker, host }) {
  * always made before our database, bucket and Worker, so one of those without it is somebody else's, and would be given
  * our secrets or our data. It prints our own names, which are public, and never another project's.
  */
-async function alreadyThere(cf, subdomain) {
+async function alreadyThere(cf, subdomain, onRecord) {
   const problems = [], here = [], unread = [], empty = [];
   const read = async (kind, ask, silent) => {
     try {
@@ -150,7 +152,8 @@ async function alreadyThere(cf, subdomain) {
     note('Access policy', policies, names.healthToken);
     note('service token', tokens, names.healthToken);
     for (const [kind, rows, name] of [['Worker', workers, names.worker], ['D1 database', databases, names.database], ['R2 bucket', buckets, names.bucket]]) {
-      if (note(kind, rows, name) && apps && !ours) problems.push(`${kind} ${name} already exists, and no Access application of ours that would have come before it, so it is not ours. Look at it in the dashboard, and rename or remove it only if you know what it is`);
+      // What we once deployed there is ours, also when somebody took the application away: then it has to be made again.
+      if (note(kind, rows, name) && apps && !ours && !onRecord.includes(target)) problems.push(`${kind} ${name} already exists, and no Access application of ours that would have come before it, so it is not ours. Look at it in the dashboard, and rename or remove it only if you know what it is`);
     }
     if (apps && subdomain) for (const what of inTheWay(apps, names.worker, await hostFor(cf, names.worker))) problems.push(`${what}: put that right in Zero Trust, Access controls, Applications`);
   }
@@ -200,7 +203,7 @@ async function lookFirst({ connect, env, openStore }) {
     }
     if (found[0].state === 'read' && !seen['workers/subdomain']?.subdomain) missing.push('this account has no workers.dev address yet: the Owner opens Workers & Pages once in the dashboard');
     if (!found.every(p => p.state === 'refused')) {
-      const { problems, unread } = await alreadyThere(cf, seen['workers/subdomain']?.subdomain);
+      const { problems, unread } = await alreadyThere(cf, seen['workers/subdomain']?.subdomain, words(env.ON_RECORD));
       missing.push(...problems);
       // Read a moment ago and not now: without these lists nobody can say what is ours. A service token may be missing.
       const lost = unread.filter(kind => kind !== 'service token');
@@ -290,6 +293,8 @@ export async function provision({ connect, env: given, putSecrets, openStore }) 
     else { await cf.request('POST', 'r2/buckets', { name: names.bucket }); say(`created  R2 bucket ${names.bucket}`); }
     await writePasskeyState({ cf, store, names, database });
 
+    // The code that is live there is not ours (live.mjs), so it gets nothing new. The sign-in above is right again, and with that a deploy goes.
+    if (words(env.FOREIGN).includes(target)) { say(`waiting  Worker secrets of ${target}: the live version is not the one we deployed`); continue; }
     const secrets = { ACCESS_TEAM_DOMAIN: org.auth_domain, ACCESS_AUD: main.aud, ACCESS_HEALTH_AUD: health.aud, ...(token && { ACCESS_HEALTH_CLIENT_ID: token.client_id }) };
     for (const n of COPIED) if (env[n] && (target === 'production' || !PRODUCTION_ONLY.includes(n))) secrets[n] = env[n];
     Object.assign(secrets, await pushSecrets({ cf, worker: names.worker, host }));
@@ -305,12 +310,14 @@ export async function provision({ connect, env: given, putSecrets, openStore }) 
   }
   const noFlows = [];
   for (const target of TARGETS) {
+    if (words(env.FOREIGN).includes(target)) continue;
     try { await makeWorkflows(cf, target); } catch (e) { noFlows.push(target); say(`waiting  Workflows of ${target} (${e.message})`); }
   }
   if (noFlows.length) say(`\n::warning::the Workflows are not all made in ${noFlows.join(' and ')}. Everything else is made. Run this again; if it stays, tell the build.`);
   if (unlocked.length) say(`\n::warning::the journal's files are not locked in ${unlocked.join(' and ')}. Everything else is made. Run this again; if it stays, tell the build.`);
   if (missing.length) say(`\n::warning::waiting for Actions secrets: ${missing.join(', ')}. Add them, then run this again.`);
   if (noPass) say(`\n::warning::waiting for the health check's pass: ${noPass}. Everything else is made, and every page, /api/health included, lets in the Owner alone. The Owner finishes Zero Trust's set-up in the dashboard, or gives the token "Access: Service Tokens", Edit; then run this again. Until then the health check does not pass and nothing is deployed.`);
+  if (words(env.FOREIGN).length) throw new Stop(`\nThe sign-in is right, and no secret was set for ${words(env.FOREIGN).join(' and ')}, because the live version is not ours. Now run ci by hand, which puts our code back, then run this again (docs/80-runbook.md, "The live version is not ours")`);
   return { missing, waiting: [...(noPass ? ['health check'] : []), ...(unlocked.length ? ['journal lock'] : []), ...(noFlows.length ? ['Workflows'] : [])] };
 }
 

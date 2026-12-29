@@ -123,39 +123,38 @@ test('a renewed list says who changed country; one that would replace too many n
     await instance.waitForStatus('complete');
     return await instance.getOutput();
   };
-  const row = (d: string, by = ''): Promise<unknown> => DB.prepare("SELECT ok, items, note FROM job_runs WHERE run_id = ? AND step = 'universe' ORDER BY rowid DESC LIMIT 1").bind(`universe-${d}${by}`).first();
-  /** One list a day has one row in the journal, and only today and yesterday can be built: a test takes the row away, nothing else can. */
-  const forget = async (): Promise<void> => {
-    const guard = await DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'job_runs_no_delete'").first<string>('sql');
-    await DB.batch([DB.prepare('DROP TRIGGER job_runs_no_delete'), DB.prepare('DELETE FROM job_runs WHERE run_id IN (?1, ?1 || ?2)').bind(`universe-${yesterday}`, '-by-hand'), DB.prepare(guard!)]);
-  };
+  const row = (id: string): Promise<unknown> => DB.prepare("SELECT ok, items, note FROM job_runs WHERE run_id = ? AND step = 'universe'").bind(id).first();
+  try {
+    // The very first list waits for a person, who is told who is not in it.
+    expect(await build('renewed-0', yesterday)).toEqual({ outcome: 'refused' });
+    expect(await row('renewed-0')).toMatchObject({ ok: 0, note: expect.stringMatching(/^150 names, not in force: the first list waits until it has been read; /) as string });
+    expect(await DB.prepare("SELECT title, body FROM notifications WHERE kind = 'universe_first' AND account_id = ?").bind(account()).first()).toEqual({ title: 'The first list of names is ready to read', body: '150 names. 1 was left out. Not a common share: ETN. No daily run starts before the list is let in by hand.' });
+    expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members').first('n')).toBe(0);
+  } catch (error) { for (const s of spies) s.mockRestore(); throw error; }
   // The list in force: the 100 largest American companies, 30 others and 20 coins, as the figures above rank them.
   const add = (symbol: string, cls: string, grp: string, from: string | null): D1PreparedStatement => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, country, qty_step, valid_from) VALUES (?1, 'v1', ?1, ?1, ?2, ?3, 1, ?4, '1', '2026-01-01')").bind(symbol, cls, grp, from);
   await DB.batch([...seed.stocks.flatMap((s, k) => (k < (k % 2 ? 60 : 200) ? [add(s, 'us_equity', k % 2 ? 'global' : 'us', country(k))] : [])), ...coins.slice(0, 20).map(s => add(s, 'crypto', 'crypto', null))]);
   try {
     // Another set of companies is the largest now: too many names would go.
     cap = k => BigInt(k + 1);
-    await forget();
     expect(await build('renewed-1', yesterday)).toEqual({ outcome: 'refused' });
-    const refused = await row(yesterday) as { ok: number; note: string }, why = /^refused: (it would replace \d+% of the names, because they are ranked in another way now); the one in force stays$/.exec(refused.note)?.[1];
+    const refused = await row('renewed-1') as { ok: number; note: string }, why = /^refused: (it would replace \d+% of the names, because they are ranked in another way now); the one in force stays; \d+ of 34 coins had a usual day$/.exec(refused.note)?.[1];
     expect([refused.ok, why]).toEqual([0, expect.any(String)]);
     expect((await DB.prepare("SELECT body FROM notifications WHERE kind = 'universe_refused' AND account_id = ?").bind(account()).all()).results).toEqual([{ body: `The monthly rebuild was stopped: ${why!}. Pentad goes on with the list it has.` }]);
     expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL AND universe_version = ?').bind('v1').first('n')).toBe(150);
     // The change of the ranking is let through by hand, and by nothing else.
     expect(await build('renewed-2', yesterday, true)).toEqual({ outcome: 'saved' });
-    expect(await row(yesterday)).toMatchObject({ ok: 0 }); // the refusal stays on record beside it
-    expect(await row(yesterday, '-by-hand')).toMatchObject({ ok: 1, items: 150, note: expect.stringMatching(/^\d+% changed; more than a rebuild may on its own: let through by hand; ranked by dollars traded/) as string });
+    expect(await row('renewed-1')).toMatchObject({ ok: 0 }); // the refusal of the same day stays on record beside it
+    expect(await row('renewed-2')).toMatchObject({ ok: 1, items: 150, note: expect.stringMatching(/^\d+% changed; more than a rebuild may on its own: let through by hand; ranked by dollars traded; .*\d+ of 34 coins had a usual day/) as string });
     // Once only: the next rebuild is ranked the same way, and the same word changes nothing.
     cap = k => BigInt(1000 - k);
-    await forget();
     expect(await build('renewed-3', yesterday, true)).toEqual({ outcome: 'refused' });
-    expect(await row(yesterday, '-by-hand')).toMatchObject({ ok: 0, note: expect.stringMatching(/^refused: it would replace \d+% of the names; the one in force stays$/) as string });
+    expect(await row('renewed-3')).toMatchObject({ ok: 0, note: expect.stringMatching(/^refused: it would replace \d+% of the names; the one in force stays; \d+ of 34 coins had a usual day$/) as string });
     // The same order, and one company was German and is American now.
     const one = seed.stocks.length - (seed.stocks.length % 2 ? 2 : 1);
     cap = k => BigInt(k + 1); country = k => (k % 2 && k !== one ? 'DE' : 'US');
-    await forget();
     expect(await build('renewed-4', yesterday)).toEqual({ outcome: 'saved' });
-    expect(await row(yesterday)).toMatchObject({ ok: 1, items: 150, note: expect.stringContaining(`changed country: ${seed.stocks[one]!}`) as string });
+    expect(await row('renewed-4')).toMatchObject({ ok: 1, items: 150, note: expect.stringContaining(`changed country: ${seed.stocks[one]!}`) as string });
   } finally { for (const s of spies) s.mockRestore(); }
 });
 
@@ -225,7 +224,7 @@ test('a weekly report that is missing is written after the next evening run, onc
     await instance.modify(async m => { await m.disableSleeps(); await m.disableRetryDelays(); });
     await bindings.DAILY_RUN.create({ id, params: { londonDate: TODAY } });
     await instance.waitForStatus('complete');
-    return instance.getOutput();
+    return await instance.getOutput();
   };
   const rows = async (): Promise<unknown[]> => (await DB.prepare("SELECT ok FROM job_runs WHERE step = 'weekly report' AND run_id = ? ORDER BY rowid").bind(`weekly:${account()}:${to}`).all()).results;
   const put = vi.spyOn(Object.getPrototypeOf(bindings.RAW) as R2Bucket, 'put').mockImplementation(async () => { throw new Error('down'); });

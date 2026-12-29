@@ -67,7 +67,7 @@ export async function tellProposals(db: D1Database, accountId: string, runId: st
   if (!results.length) return;
   await db.batch(results.map(p => {
     const blocked = p.status === 'blocked', size = p.weight === null || p.side === 'sell' ? '' : ` · ${plainPct(BigInt(p.weight))} of portfolio`;
-    return notice(db, { accountId, kind: blocked ? 'proposal_blocked' : 'proposal_ready', category: 'trades', symbol: p.symbol, dedupeKey: `proposal:${p.id}`, link: `/proposals/${p.id}/${blocked ? 'risk' : 'review'}`,
+    return notice(db, { accountId, kind: blocked ? 'proposal_blocked' : 'proposal_ready', category: 'trades', symbol: p.symbol, dedupeKey: `proposal:${p.id}`, link: blocked ? `/proposals/${p.id}/risk` : '/proposals',
       ...(blocked ? { title: `${p.symbol} proposal blocked`, body: p.why ?? 'A check stopped it' } : { title: 'Proposal ready', body: `${p.side === 'buy' ? 'Buy' : 'Sell'} ${p.symbol}${size}` }) }, at);
   }));
 }
@@ -81,6 +81,14 @@ export async function tellMissed(db: D1Database, londonDate: string, body: strin
   const accountId = await db.prepare('SELECT id FROM accounts ORDER BY created_at, id LIMIT 1').first<string>('id');
   if (accountId) await notify(db, { accountId, kind: 'run_problem', category: 'research', title: 'Daily run incomplete', body, link: '/runs/latest', dedupeKey: `run:${runIdOf(accountId, londonDate)}:missed` }, at);
 }
+
+export interface Evening { date: string; began: string; ended: string | null; status: 'running' | End }
+/** The last evenings that had a run, newest first. One that could not even start stands under no account and counts; of two ends for
+ *  one evening the worse is told, which is the later one in the alphabet. */
+export const lastEvenings = async (db: D1Database, n: number): Promise<Evening[]> =>
+  (await db.prepare(`SELECT substr(run_id, -10) AS date, MIN(started) AS began, MAX(CASE WHEN status <> 'running' THEN since END) AS ended,
+      COALESCE(MAX(CASE WHEN status <> 'running' THEN status END), 'running') AS status
+    FROM v_run_status WHERE run_id LIKE 'daily-%' GROUP BY 1 ORDER BY 1 DESC LIMIT ?`).bind(n).all<Evening>()).results;
 
 /** For the night's cron and the next run. A day before there was a universe is not missed. */
 export async function tellIfNoRun(db: D1Database, londonDate: string, at: string): Promise<void> {

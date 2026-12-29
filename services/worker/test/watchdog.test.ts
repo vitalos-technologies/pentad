@@ -160,6 +160,14 @@ test('health and the Agents screen show how it stands, without a name that is he
   expect(Agents.parse(await (await ask('/api/agents', { env: live() })).json()).not_normal).toEqual(['watchdog']);
 });
 
+test('without an account it looks at nothing and tells nothing, and that it runs still shows', async () => {
+  await db.prepare('DELETE FROM accounts').run();
+  await look(day('01-05T10:00:00.000Z'));
+  expect(await stands(db)).toMatchObject({ signals: {}, watchedAt: day('01-05T10:00:00.000Z') });
+  expect(await watchTheWatchdog(db, day('01-05T11:00:00.000Z'))).toBe(true);
+  expect(await told()).toEqual([]);
+});
+
 test('on sample data only the round is looked at, and nothing is told', async () => {
   await look(day('01-05T22:30:00.000Z'), makeEnv());
   expect([Object.keys((await stands(db)).signals), await told()]).toEqual([['round'], []]);

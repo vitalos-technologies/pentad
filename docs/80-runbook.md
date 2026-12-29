@@ -83,6 +83,16 @@ never starts by itself, and it needs live data with 470 sessions of prices.
 3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays. The gate of Phase 2
    reads the newest replay's row, and never the report.
 
+## Let the first list of names in
+
+The first build never comes into force by itself, because there is no list yet that would show a large name missing (ADR-019). Until
+then every evening says that there is no list of names yet.
+
+1. Read the notice "The first list of names is ready to read", with the Owner. It says who was left out and why. The row of step
+   `universe` in `job_runs` says the same, and how many coins had a usual day.
+2. When nobody is missing who should be there, run the command of the next section. It builds the list again and puts it in force.
+   When somebody is, find out why first, and build it again without `"letThrough":true`: that costs nothing.
+
 ## Let a rebuild through
 
 A rebuild that would replace more than 20% of the names is stopped (ENG-006), and the list in force stays. One such rebuild can be
@@ -91,7 +101,8 @@ let through: the first after `RANK_BY` has changed (ADR-019). It is the Owner's 
 1. Read the row of step `universe` in `job_runs`. It has to say "because they are ranked in another way now".
 2. `cd services/worker`, then, with today's date in London in both places (`pentad-preview-build-universe` in preview):
    `npx wrangler workflows trigger pentad-build-universe '{"londonDate":"2027-01-04","letThrough":true}' --id universe-by-hand-2027-01-04`
-3. A row of its own (`universe-<date>-by-hand`) says "let through by hand", and how much changed.
+3. Its row in `job_runs` has the `--id` you gave and says "let through by hand", and how much changed. A second build on one day needs
+   another `--id`.
 
 ## Put the previous version back
 
@@ -109,6 +120,7 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 1. **At once:** GitHub, Actions, **rollback**, Run workflow, `production`. Or in one command:
    `gh workflow run rollback.yml -f target=production`. It puts the newest other commit back, then checks the sign-in and the
    health. Then open the app. It goes back once, and never to a commit that was taken away before.
+   - It takes only a version we deployed: one on record, as the hourly look knows them ("The live version is not ours").
    - It stops when `TRADING_MODE`, `BROKER` or `DATA_SOURCE` is not the same in that version, so it is never a way from paper to
      live. Do step 2 instead.
    - It stops when a secret has changed since that version. Going back would bring the old secret back, so do step 2 instead.
@@ -120,6 +132,28 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 
 The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
 in front of it, and on `demo` data nothing runs.
+
+## The live version is not ours
+
+The workflow `live version` is red, or the issue "Needs you: look at the deploy check" is open. Nothing about it goes into an issue or a
+commit until it is explained.
+
+1. Read the lines of that run. "has no record" or "could not be read" is a gap and not a find: run `ci` by hand for that environment, which
+   deploys and writes down, then start `live version` once more.
+2. "is not the one we deployed" or "not as in the repository": first ask whether somebody changed something in Cloudflare's dashboard, a
+   setting or a secret counts too, or whether a deploy ended red after its upload.
+3. If nobody did, take it as somebody else's, in this order:
+   1. Do not open Pentad, do not sign in and do not use the passkey: the page may not be ours. For the same reason its own "Stop all trading" counts
+      for nothing now.
+   2. From the day a broker is connected: in Alpaca's own app, cancel the open orders and make new API keys, which ends the old ones.
+   3. Write down who made the version and when: Workers & Pages, the Worker, Deployments. Then do steps 1 to 3 of "A Cloudflare token leaked or is
+      suspected".
+   4. **The right code comes before any new key.** Steps 4 to 7 there, in that order.
+   5. New keys for everything the Worker held ("Another key leaked or is suspected"), now that our code is up.
+   6. End the sessions: Zero Trust, Access controls, the application `pentad`, revoke existing tokens. In Pentad, look at the passkeys and devices for any you
+      did not make. A session of the build compares the database's tables and guards with the migrations.
+   7. Check the data as in step 8 there.
+4. The look must be green after it. Then the issue is closed.
 
 ## Check that the journal adds up
 
@@ -174,21 +208,44 @@ Do these from another device, in this order. The first two matter most: the sign
    anything you did not do.
 5. If Alpaca, Cloudflare or GitHub was signed in on the phone, sign out its sessions and change its password too.
 6. Remove the phone's passkey and every other one you did not make, and cancel any passkey reset you did not start
-   (ADR-018, once passkeys are built). Then, from a device that still has a passkey, add the new phone's, or ask for a new
+   (ADR-018). Then, from a device that still has a passkey, add the new phone's, or ask for a new
    recovery code if there is no new phone yet. Either way write the new code down and throw the old paper away. With no
    passkey left, start the reset with the recovery code on paper; it takes a day.
-7. Turn the switch off when everything is accounted for.
+7. In Pentad, Notifications, at the end: remove the phone from the devices, and every other one you do not know. It would go on showing
+   your trades on its locked screen. The devices that stay are told.
+8. Turn the switch off when everything is accounted for.
 
 ## No passkey left, and no recovery code
 
-Only the Owner does this, by hand, once passkeys are built (ADR-018, section 3). No agent and no script does it for you.
+Only the Owner does this, by hand (ADR-018, section 3). No agent and no script does it for you.
 
 1. Secure the email account and end the sessions first ("The phone is lost or stolen", steps 2 and 3).
-2. Cloudflare dashboard, Storage & databases, D1, `pentad-prod`, Console. Add the hash of a new recovery code, with the
-   generation that `passkeys/state.json` in the R2 bucket `pentad-prod` shows, with the one statement that this page will
-   show here. pt08 writes it together with the code, and tries it on preview.
-3. In Pentad, start the reset with that code. The 24 hours and the notices are the same as for any reset.
-4. Afterwards make two passkeys, on two devices, and write the newest recovery code on paper.
+2. Make a code on your own computer: open Pentad and sign in, then the browser's developer tools (F12), Console, and paste
+   this. It works on a secure page only, so not in an empty tab. Chrome may first ask you to type `allow pasting`. It prints the
+   code and its hash. Write the code on paper and close the tab.
+
+   ```js
+   const L = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', b = crypto.getRandomValues(new Uint8Array(16));
+   let n = b.reduce((a, x) => (a << 8n) | BigInt(x), 0n), c = '';
+   for (let i = 0; i < 26; i++, n >>= 5n) c = L[Number(n & 31n)] + c;
+   const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c)))].map(x => x.toString(16).padStart(2, '0')).join('');
+   console.log('code:', c.match(/.{1,4}/g).join('-'), '\nhash:', h);
+   ```
+
+3. Cloudflare dashboard, R2, `pentad-prod`, `passkeys/state.json`: note the number behind `generation`.
+4. Storage & databases, D1, `pentad-prod`, Console. Run these two, one after the other, with the hash (not the code) and the
+   number from step 3 in place of `HASH` and `GENERATION`:
+
+   ```sql
+   INSERT INTO passkey_codes (id, account_id, code_hash, generation, created_at) SELECT 'by-hand-' || hex(randomblob(8)), id, 'HASH', GENERATION, strftime('%Y-%m-%dT%H:%M:%fZ') FROM accounts LIMIT 1;
+   INSERT INTO passkey_codes_typed (id, code_id, created_at) SELECT id, id, strftime('%Y-%m-%dT%H:%M:%fZ') FROM passkey_codes WHERE code_hash = 'HASH';
+   ```
+
+   Each says that one row was written. A wrong `GENERATION` cannot be put right with the same code, because its hash can be there
+   only once and no row can be changed: make a new code and begin again at step 2.
+5. In Pentad, Agents, Passkeys, "Lost every device?": start the reset with that code. The 24 hours and the notices are the same as for
+   any reset.
+6. Afterwards make two passkeys, on two devices, and write the newest recovery code on paper.
 
 ## The Alpaca key leaked or is suspected
 
@@ -212,12 +269,16 @@ secret the Worker holds. `CLOUDFLARE_PROVISION_TOKEN` can also change who may si
    applications and policies, and for new tokens. Delete any token you did not make.
 3. If the log shows anything you cannot explain, treat every secret the Worker holds as leaked: first Alpaca (the section
    above), then the others (the section below).
-4. Put the sign-in rules and secrets back by running **provision**, as in "Give Pentad a new key", steps 2 to 4. If it
-   stops because of an Access application you did not make, remove that application in the dashboard and run it again.
+4. Put the sign-in rules back by running **provision**, as in "Give Pentad a new key", steps 2 to 4. If it stops because of an Access
+   application you did not make, remove that application in the dashboard and run it again. When the code that is live is not ours, it sets no
+   secret and ends red with "Now run ci by hand": that is right, go on.
 5. Make a new deploy token (`KICKOFF.md`, step 9) and save it as `CLOUDFLARE_API_TOKEN` in the `pentad` environment.
 6. Put the right code back: GitHub, Actions, **ci**, Run workflow, branch `main`, `production`. It runs every check first,
-   and it refuses while `.github/deploy-expected` says `off` or the sign-in is not as it should be.
-7. Check the data: `pnpm ops verify-journal`, and compare journal and broker ("An order looks wrong", step 2). If the
+   and it refuses while `.github/deploy-expected` says `off` or the sign-in is not as it should be. Its health check at the end can still be
+   red here, when a secret is not right yet.
+7. If provision set no secret in step 4, run it again now, and then **ci** once more. While preview is not healthy, ci stops there and
+   does not reach production in that round. So go on with provision, then ci, until both end green: once or twice more.
+8. Check the data: `pnpm ops verify-journal`, and compare journal and broker ("An order looks wrong", step 2). If the
    journal does not verify, restore the database.
 
 ## Another key leaked or is suspected
@@ -276,8 +337,8 @@ private bucket for 35 days, and that of the first of a month for up to a year.
    Travel is finer, to the minute, but it writes over the live database. **It takes the kill switch back in time as well: open the
    app and press "Stop all trading" right after it, before anything else.**
 4. **Before production uses it:** the Owner raises the passkey generation by one, by hand: Cloudflare dashboard, R2,
-   `pentad-prod`, `passkeys/state.json`, download, change only the number, upload under the same name (ADR-018, section 2,
-   once passkeys are built). The same goes for D1's own Time Travel. Never lower it, and never delete the object;
+   `pentad-prod`, `passkeys/state.json`, download, change only the number, upload under the same name (ADR-018, section 2).
+   The same goes for D1's own Time Travel. Never lower it, and never delete the object;
    if it is gone, see "The passkey state is gone" below.
 5. Point production at the restored database only on the Owner's word (it replaces data).
 6. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
