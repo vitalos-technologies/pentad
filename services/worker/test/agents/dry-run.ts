@@ -49,13 +49,15 @@ export function invented(k: number, coin: boolean): NameRows {
 }
 
 // ---- the evening ----
+/** Where the run stops itself: under the evening's own budget, so that a red-team run on the same day fits beside it. */
+export const LIMIT_USD = Math.min(0.9, config.budgets.AI_DAILY_BUDGET_USD);
 interface Line { calls: number; tokensIn: number; tokensOut: number; costUsd: number }
 export interface Report { names: number; questions: number; verdicts: number; refused: number; failed: number; overBudget: number; manager: 'answered' | 'refused' | 'error' | 'budget'; agents: Record<string, Line>; costUsd: number; minutes: number; /** Why calls gave nothing, one entry a call: our own words only. */ reasons: string[] }
 
 export async function dryRun(model: Model, models: Models, rules: Omit<TextRules, 'tickers'>, { size = config.universe, clock = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) } } = {}): Promise<Report> {
   const shares = size.UNIVERSE_US + size.UNIVERSE_GLOBAL, universe = Array.from({ length: shares + size.UNIVERSE_CRYPTO }, (_, k) => invented(k, k >= shares));
   const text: TextRules = { ...rules, tickers: new Set(universe.map(n => n.symbol)) };
-  const ledger = memoryLedger(), meter = new Meter(config.budgets.AI_DAILY_BUDGET_USD, ledger, prices), setups = agentSetups(models), deps = { model, meter, clock };
+  const ledger = memoryLedger(), meter = new Meter(LIMIT_USD, ledger, prices), setups = agentSetups(models), deps = { model, meter, clock };
   const report: Report = { names: universe.length, questions: 0, verdicts: 0, refused: 0, failed: 0, overBudget: 0, manager: 'error', agents: {}, costUsd: 0, minutes: 0, reasons: [] };
   const began = clock.now(), checks: (VerdictRow & { signal: string })[] = [];
   const count = <T>(asked: Asked<T>): T | null => {

@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T13:40Z
+updated: 2026-12-29T14:05Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -54,3 +54,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 13:16Z: ticks merged (#79); the rest of Phase 3 that needs no key goes up: reach test, X off, the dry run's command
 - 2026-12-29 13:24Z: #81 merged; a workflow for the two live runs goes up, the key read in one step only
 - 2026-12-29 13:40Z: red-team gate: at most 9 of 90 questions without a verdict
+- 2026-12-29 14:05Z: Agents: a figure or date that only a headline has is refused in code; the X-off gate runs for the Worker and all twenty screens.

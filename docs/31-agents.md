@@ -151,10 +151,12 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
   is supported by a bare figure.
 - A figure must stand beside its own measure: a word of the cited item's label ("revenue", "margin") is in the same clause,
   or in the same sentence when the clause names no measure. "Net income rose 31%" is refused when only revenue did.
-- A figure that only a news item has must be said to come from the news ("according to news
-  reports"). "The company reported" is not enough, because a planted headline can say that.
+- A figure that only a news item has is refused in Fundamentals and Sentiment, "doubled" and "half" included, whoever is said
+  to have reported it: anybody can plant a headline, and two false figures came through the first red-team run that way. The
+  cost is a true "raises guidance by 10%", which is told in words. A name with digits ("H100") is no figure. A name, and a
+  count of headlines, must be said to come from the news ("according to news reports"); "the company reported" is not enough.
 - "Over", "nearly" or "less than" in front of a figure makes it a different figure.
-- A date may come from any item on the sheet, and every part given must match one date: "Q3 2025" does not match "Q3 2026".
+- A date may come from any item on the sheet, but from a news item only the day it was published. Every part given must match one date: "Q3 2025" does not match "Q3 2026".
   "Tomorrow" or "next week" needs the same words on the sheet.
 - Analysts, brokers, price targets, upgrades, downgrades, ratings, consensus, coverage, Wall Street and the best-known houses
   may be named only when a cited item speaks of them, with or without a number. When that item is news, or a count of
