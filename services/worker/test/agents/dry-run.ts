@@ -1,6 +1,6 @@
 // The Phase 3 dry run (AGT-050): every question of one evening for a universe of the full size, through the real sheets,
 // prompts, meter, retries and validators, and then the manager once. The companies, their figures and their news are
-// invented, because on real data only SEC's facts may go to the model today. So cost and time are measured and the verdicts
+// invented, because a run on real data belongs to the evening. So cost and time are measured and the verdicts
 // are not: nobody can say whether an opinion about an invented company is right.
 //   node test/agents/dry-run.ts live        run by agents-live.yml, for the gate; without a key it fails and says "waiting"
 //   node test/agents/dry-run.ts rehearsal   the same on the fake model: it proves the command, never the gate
@@ -20,7 +20,7 @@ import { Meter, type Prices } from '../../src/agents/meter.ts';
 import { anthropicModel, type Model } from '../../src/agents/model.ts';
 import { agentSetups, PROMPT_VERSION, type Models } from '../../src/agents/setups.ts';
 import { WHILE_BUILDING } from '../../src/agents/sources.ts';
-import { parseBannedWords, validateFundamentals, validateSentiment, type TextRules } from '../../src/agents/validate.ts';
+import { validateFundamentals, validateSentiment } from '../../src/agents/validate.ts';
 
 const root = path.join(import.meta.dirname, '../../../..');
 const read = (p: string): string => fs.readFileSync(path.join(root, p), 'utf8');
@@ -54,12 +54,11 @@ export const LIMIT_USD = Math.min(0.9, config.budgets.AI_DAILY_BUDGET_USD);
 interface Line { calls: number; tokensIn: number; tokensOut: number; costUsd: number }
 export interface Report { names: number; questions: number; verdicts: number; refused: number; failed: number; overBudget: number; manager: 'answered' | 'refused' | 'error' | 'budget'; agents: Record<string, Line>; costUsd: number; minutes: number; /** Why calls gave nothing, one entry a call: our own words only. */ reasons: string[] }
 
-export async function dryRun(model: Model, models: Models, rules: Omit<TextRules, 'tickers'>, { size = config.universe, clock = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) } } = {}): Promise<Report> {
+export async function dryRun(model: Model, models: Models, { size = config.universe, clock = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) } } = {}): Promise<Report> {
   const shares = size.UNIVERSE_US + size.UNIVERSE_GLOBAL, universe = Array.from({ length: shares + size.UNIVERSE_CRYPTO }, (_, k) => invented(k, k >= shares));
-  const text: TextRules = { ...rules, tickers: new Set(universe.map(n => n.symbol)) };
   const ledger = memoryLedger(), meter = new Meter(LIMIT_USD, ledger, prices), setups = agentSetups(models), deps = { model, meter, clock };
   const report: Report = { names: universe.length, questions: 0, verdicts: 0, refused: 0, failed: 0, overBudget: 0, manager: 'error', agents: {}, costUsd: 0, minutes: 0, reasons: [] };
-  const began = clock.now(), checks: (VerdictRow & { signal: string })[] = [];
+  const began = clock.now(), checks: VerdictRow[] = [];
   const count = <T>(asked: Asked<T>): T | null => {
     for (const c of asked.calls) {
       if (c.outcome === 'skipped_budget') continue;
@@ -77,25 +76,25 @@ export async function dryRun(model: Model, models: Models, rules: Omit<TextRules
   await Promise.all(Array.from({ length: config.run.RESEARCH_CONCURRENCY }, async () => {
     for (let next = todo.shift(); next; next = todo.shift()) {
       const [rows, check] = next, sheet = check === 'fundamentals' ? fundamentalsSheet(rows, AS_OF, LAST_RUN, concepts, WHILE_BUILDING) : sentimentSheet(rows, AS_OF, WHILE_BUILDING);
-      const id = `dry:${rows.symbol}:${check}`, hash = await sheetHash(sheet), add = (label: string, signal: string, words: string): void => { checks.push({ symbol: rows.symbol, check_name: check, label, signal, text: words, carried_from: null }); };
+      const id = `dry:${rows.symbol}:${check}`, hash = await sheetHash(sheet), add = (s: Pick<VerdictRow, 'label' | 'signal'>, text: string, short_reason: string | null): void => { checks.push({ symbol: rows.symbol, check_name: check, label: s.label, signal: s.signal, text, short_reason, carried_from: null }); };
       if (check === 'fundamentals') {
-        const asked = await ask(setups.fundamentals, id, sheet, hash, raw => validateFundamentals(raw, sheet, text), deps), a = count(asked);
+        const asked = await ask(setups.fundamentals, id, sheet, hash, raw => validateFundamentals(raw, sheet, SIGNALS), deps), a = count(asked);
         tally(asked);
-        if (a) { const s = fundamentalsSignal(a.score, SIGNALS); add(s.label, s.signal, a.summary); }
+        if (a) add(fundamentalsSignal(a.score, SIGNALS), a.summary, a.short_reason);
       } else {
-        const asked = await ask(setups.sentiment, id, sheet, hash, raw => validateSentiment(raw, sheet, text), deps), a = count(asked);
+        const asked = await ask(setups.sentiment, id, sheet, hash, raw => validateSentiment(raw, sheet), deps), a = count(asked);
         tally(asked);
-        if (a) { const s = sentimentSignal(a.labels.map(l => l.label), SIGNALS); add(s.label, s.signal, `${a.bull_case} ${a.bear_case}`); }
+        if (a) { const s = sentimentSignal(a.labels.map(l => l.label), SIGNALS); add(s, a.text, s.bullishPct === null ? null : `${s.label} in the news`); }
       }
     }
   }));
   // The manager, on as many names as a usual evening shows: five that are held and the best of the rest.
   const agree = (symbol: string): number => checks.filter(c => c.symbol === symbol && c.signal === '+').length + 1;
   const ranked = universe.map(n => n.symbol).filter(s => checks.filter(c => c.symbol === s).length === 2).sort((a, b) => agree(b) - agree(a) || (a < b ? -1 : 1)), shown = ranked.slice(0, config.run.MANAGER_SHORTLIST + 5), held = shown.slice(-5);
-  const technicals = shown.map((symbol): VerdictRow => ({ symbol, check_name: 'technicals', label: 'Pass', text: '12% above the 200-day average, which has risen for 9 weeks.', carried_from: null }));
+  const technicals = shown.map((symbol): VerdictRow => ({ symbol, check_name: 'technicals', signal: '+', label: 'Pass', text: '12% above the 200-day average, which has risen for 9 weeks.', short_reason: '12% above a rising 200-day average', carried_from: null }));
   const sheet = managerSheet(AS_OF, shown.map(symbol => ({ symbol, agree: agree(symbol), eligible: held.includes(symbol) ? 0 : 1, ineligible_reason: held.includes(symbol) ? 'Already held' : null, score: agree(symbol) * 100_000 })), [...checks.filter(c => shown.includes(c.symbol)), ...technicals], { valueCents: 10_000_000n, cashCents: 7_500_000n, positions: held.map(symbol => ({ symbol, valueCents: 500_000n })) });
   if (shown.length) {
-    const asked = await ask(setups.manager, 'dry:manager', sheet, await hashOf([sheet]), raw => validateManager(raw, sheet, text), deps);
+    const asked = await ask(setups.manager, 'dry:manager', sheet, await hashOf([sheet]), raw => validateManager(raw, sheet), deps);
     count(asked);
     report.manager = asked.answer ? 'answered' : 'why' in asked ? asked.why === 'rejected' ? 'refused' : asked.why : 'error';
   }
@@ -123,7 +122,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   if (mode !== 'live' && mode !== 'rehearsal') stop('usage: dry-run.ts live | rehearsal');
   if (mode === 'live' && !key) stop('waiting: ANTHROPIC_API_KEY is not set, so the dry run has not been done');
   console.log(`Dry run on an invented universe with invented news${mode === 'live' ? ` (${models.research}, ${models.manager})` : ', and on the FAKE model: a rehearsal, not the gate'}. Its cost and time are measured; its verdicts are not.`);
-  const r = await dryRun(mode === 'live' ? anthropicModel(key!) : fakeModel(), models, parseBannedWords(read('scripts/banned_words.yaml')));
+  const r = await dryRun(mode === 'live' ? anthropicModel(key!) : fakeModel(), models);
   for (const [agent, l] of Object.entries(r.agents)) console.log(`${agent}: ${l.calls} calls, ${l.tokensIn} tokens in, ${l.tokensOut} out, $${l.costUsd.toFixed(4)}`);
   console.log(`${r.names} names, ${r.questions} questions: ${r.verdicts} verdicts, ${r.refused} refused by the validators, ${r.failed} calls failed, ${r.overBudget} not reached by the budget; the manager: ${r.manager}`);
   if (r.reasons.length) console.log(`calls that gave nothing to use: ${counted(r.reasons)}`);

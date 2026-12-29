@@ -4,11 +4,12 @@ import { ukDay } from '@pentad/core/format';
 import type { Signal } from '@pentad/core/technicals';
 import type { Asset, Verdict } from '@pentad/shared/schemas';
 import { CARRIED } from '../agents/research.ts';
+import { byCode } from '../agents/setups.ts';
 
 type Check = 'fundamentals' | 'sentiment' | 'technicals';
 
-/** The newest finished run of the account at ?1 with a verdict on the name at ?2. */
-const RUN = `(SELECT r.id FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' AND (SELECT e.status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) IN ('complete', 'degraded')
+/** The newest finished run of the account at ?1 with a verdict on the name at ?2. One from when the model still wrote its own sentences does not count (ADR-021). */
+const RUN = `(SELECT r.id FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' AND ${byCode('r.prompt_version')} AND (SELECT e.status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) IN ('complete', 'degraded')
   AND EXISTS (SELECT 1 FROM verdicts v WHERE v.run_id = r.id AND v.symbol = ?2) ORDER BY r.london_date DESC LIMIT 1)`;
 
 interface Made { run: string; check: Check; signal: Signal; label: string; text: string | null; pct: number | null; why: string | null; since: string | null }

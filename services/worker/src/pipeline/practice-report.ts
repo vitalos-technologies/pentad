@@ -68,7 +68,7 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
       `- Research: Fundamentals ${x.f ?? 'none'}, Sentiment ${x.s ?? 'none'}, Technicals ${x.t ?? 'none'}`, `- The manager: ${x.reason.replace(/\s+/g, ' ')}`,
       ...(JSON.parse(x.checks) as CheckResult[]).map(c => `- ${c.ok ? 'Passed' : 'Failed'}: ${c.label}, ${c.value}`), '',
     ]),
-    '## What was dropped', '', 'An answer of the AI with a figure, name or date that is not in its facts is dropped and never mended.', '',
+    '## What was dropped', '', 'An answer of the AI that does not hold against its own facts is dropped and never mended.', '',
     ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(dropped, x.id), c => `${c.what}: ${c.n}`, 'No answer was dropped.'), ...of(refused, x.id).map(a => `- ${a.action} ${a.symbol} became no proposal: ${a.reason.replace(/\s+/g, ' ')}`), '']),
     '## What was missing', '', ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(missing, x.id), j => `${j.step}: ${(j.note ?? 'no reason kept').replace(/\s+/g, ' ')}`, 'Nothing.'), '']),
   ].join('\n');
