@@ -99,7 +99,7 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 .ident { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
 .priceline { display: flex; align-items: baseline; gap: 13px; margin-top: 14px; font-size: 17px; }
 .ident-main { flex: 1; min-width: 0; }
-.ident-name { font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ident-name { font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 
 .ranges { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; padding: 0 1px 0 13px; color: var(--text-2); font-size: 13px; }
 .ranges button { position: relative; min-width: 30px; height: 23px; border-radius: var(--r-pill); font-weight: 700; }
