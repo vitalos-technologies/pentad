@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import type { Bars as Data, ChartRange } from '@pentad/shared/schemas';
-import { plainPct, price, signedPct } from '@pentad/core/format';
+import { plainPct, price } from '@pentad/core/format';
 import { useApi } from '../api.ts';
 import { Candles, weekly, type Shown } from '../components/candles.tsx';
 import { Icon } from '../components/icon.tsx';
-import { AgentIcon, Logo, Pick, RANGES, RangeTabs, tone } from '../components/parts.tsx';
+import { AgentIcon, Logo, Pick, RANGES, RangeTabs } from '../components/parts.tsx';
+import { LastPrice } from '../components/last-price.tsx';
 import { ModePill } from '../components/shell.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
@@ -17,6 +18,8 @@ const EACH = { '1D': '1D', '1W': '1W' } as const;
 
 interface View { shown: Shown; each: keyof typeof EACH; height: number; drawn: number | null; onDraw?: ((price: number) => void) | undefined }
 const Chart = ({ data, view }: { data: Data; view: View }) => {
+  // No price means no candle either.
+  if (data.price === null) return <p className="plain">No prices yet.</p>;
   const { bars, average } = view.each === '1W' ? weekly(data.bars, data.average) : data;
   return <Candles bars={bars} average={average} last={data.price} shown={view.shown} height={view.height} drawn={view.drawn} onDraw={view.onDraw} label={`${data.name}, ${data.range}: last price ${price(data.price)}${data.average.at(-1) ? `, 200-day average ${price(data.average.at(-1)!)}` : ''}.`} />;
 };
@@ -27,9 +30,10 @@ const OtherRange = ({ symbol, range, view }: { symbol: string; range: ChartRange
   return loaded.state === 'loading' ? <Skeleton blocks={[[view.height, 0]]} /> : <Failed retry={retry} />;
 };
 
+const RESULTS = { pass: ['Pass', 'c-mint'], mixed: ['Mixed', 'muted'], fail: ['Fail', 'c-coral'] } as const;
 const Trend = ({ trend }: { trend: Data['trend'] }) => (
   <div className="card trend wide">
-    <div className="trend-top"><AgentIcon agent="technicals" size={26} /><b>Trend check</b><b className={trend ? (trend.pass ? 'c-mint' : 'c-coral') : 'muted'}>{trend ? (trend.pass ? 'Pass' : 'Fail') : 'Not enough history'}</b></div>
+    <div className="trend-top"><AgentIcon agent="technicals" size={26} /><b>Trend check</b><b className={trend ? RESULTS[trend.result][1] : 'muted'}>{trend ? RESULTS[trend.result][0] : 'Not enough history'}</b></div>
     {trend && <dl><div className="kv-row"><dt>{trend.above_bps < 0 ? 'Below 200-day average' : 'Above 200-day average'}</dt><dd>{plainPct(BigInt(Math.abs(trend.above_bps)))}</dd></div><div className="kv-row"><dt>Average rising for</dt><dd>{trend.rising_weeks === 0 ? 'Not rising' : `${trend.rising_weeks} week${trend.rising_weeks === 1 ? '' : 's'}`}</dd></div></dl>}
   </div>
 );
@@ -51,9 +55,9 @@ const Ready = ({ data }: { data: Data }) => {
         <Link className="hit" to={assetPath(symbol, '/alert')} aria-label="Set price alert"><Icon name="bell" size={22} /></Link>
         <button type="button" className="hit" aria-label="Full screen" onClick={() => setFull(true)}><Icon name="maximize" /></button>
       </div>
-      <div className="priceline tight"><span className="hero xs">{price(data.price)}</span><b className={tone(data.change_bps)}>{`${signedPct(BigInt(data.change_bps), 1)} today`}</b></div>
+      <LastPrice quote={data} look="xs" tight />
       <div className={`card chartcard wide ${full ? 'full' : ''}`}>
-        {full && <div className="full-top"><b>{`${symbol} ${price(data.price)}`}</b><ModePill mode={data.mode} /><button type="button" className="btn outline" onClick={() => setFull(false)}>Close</button></div>}
+        {full && <div className="full-top"><b>{data.price === null ? symbol : `${symbol} ${price(data.price)}`}</b><ModePill mode={data.mode} /><button type="button" className="btn outline" onClick={() => setFull(false)}>Close</button></div>}
         <div className="toolbar">
           <Pick label="Each candle" options={EACH} value={each} onChange={setEach} /><i />
           <button type="button" className="hit" aria-label={shown.type === 'candles' ? 'Show a line' : 'Show candles'} onClick={() => setShown({ ...shown, type: shown.type === 'candles' ? 'line' : 'candles' })}><Icon name={shown.type === 'candles' ? 'chart-candlestick' : 'trending-up'} /></button><i />

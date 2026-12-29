@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
-import type { Alerts, Asset, Bar, ChartRange, Discover, Period, Watchlist } from '@pentad/shared/schemas';
+import type { Alerts, Asset, Bar, Bars, ChartRange, Discover, Period, Watchlist } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 import { weekly } from '../src/components/candles.tsx';
 
@@ -49,6 +49,28 @@ test('Asset detail: a name not pinned can be added, no proposal shows no card, a
   const a = demo.demoAsset('paper', 'NOVA')!;
   open('/asset/NOVA', { '/api/assets/NOVA': { ...a, research: { ...a.research, fundamentals: { ...a.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' } } } satisfies Asset });
   await screen.findByText(/Unchanged since 27 Dec\.$/);
+});
+
+test('a last close says which day it is of, a name without prices says so, and an agent\'s text is only text', async () => {
+  const a = demo.demoAsset('paper', 'NOVA')!, b = demo.demoBars('paper', 'NOVA', '3M')!;
+  const real = { ...a, sample: false, priced_on: '2026-12-26', research: { ...a.research, sentiment: { ...a.research.sentiment, text: '<b>Buy now</b> at http://x.example' } } } satisfies Asset;
+  open('/asset/NOVA', { '/api/assets/NOVA': real });
+  await screen.findByText('+1.8% on 26 Dec');
+  expect(screen.queryByText(/today/)).toBeNull();
+  const said = screen.getByText('<b>Buy now</b> at http://x.example'); // AGT-043: no tag and no link of it
+  expect([said.children.length, said.closest('a')]).toEqual([0, null]);
+  cleanup();
+  const none = { price: null, change_bps: null, priced_on: null };
+  open('/asset/NOVA', { '/api/assets/NOVA': { ...real, ...none, series: { prices: [], average: [] } } satisfies Asset });
+  await screen.findByText('No price yet');
+  expect(document.body.textContent).not.toMatch(/\$0|0\.0%|null/);
+  cleanup();
+  open('/asset/NOVA/chart', { '/api/assets/NOVA/bars': { ...b, ...none, bars: [], average: [], trend: null } satisfies Bars });
+  await screen.findByText('No prices yet.');
+  expect(screen.getByText('Not enough history')).toBeTruthy();
+  cleanup();
+  open('/asset/NOVA/chart', { '/api/assets/NOVA/bars': { ...b, change_bps: null, trend: { result: 'mixed', above_bps: 120, rising_weeks: 2 } } satisfies Bars });
+  await screen.findByText('Mixed'); // neither a pass nor a fail
 });
 
 test('a name Pentad does not cover says so', async () => {
