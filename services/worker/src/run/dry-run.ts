@@ -44,7 +44,7 @@ const readsOf = (db: D1Database): Pick<Broker, 'account' | 'positions' | 'openOr
 
 /** The account is worth what it was at the last close, because nothing is held. The switch and a loss day are the real ones. */
 const stateOf = async (db: D1Database, accountId: string): Promise<GateState> => ({
-  mode: 'paper', canTrade: true, clock: null, cashCents: CASH, reservedCents: 0n, positions: [], openOrders: [], busySymbols: new Set(), stopSymbols: new Set(), portfolioValueCents: CASH, previousCloseValueCents: CASH, netFlowsCents: 0n,
+  mode: 'paper', isSafe: true, canTrade: true, clock: null, cashCents: CASH, reservedCents: 0n, positions: [], openOrders: [], busySymbols: new Set(), stopSymbols: new Set(), portfolioValueCents: CASH, previousCloseValueCents: CASH, netFlowsCents: 0n,
   approvedBuyIdsToday: [], withoutStop: [], unanswered: 0, strangers: [], killSwitchOn: await isSwitchOn(db, accountId), buysStopped: await areBuysStopped(db, accountId),
 });
 
