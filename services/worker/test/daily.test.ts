@@ -1,6 +1,6 @@
 // ARC-001 to 004, ENG-070, DAT-004, DAT-005, DAT-011 to 013, DAT-021, DAT-022: the evening run on fakes, from the clock to the last row.
 import { env as bindings } from 'cloudflare:workers';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeAll, beforeEach, expect, test } from 'vitest';
 import type { Env } from '../src/env.ts';
 import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
@@ -13,12 +13,15 @@ import { startDaily } from '../src/run/workflow.ts';
 import { fromNewYork } from '../src/providers/zones.ts';
 import { addBars, barsAsOf } from '../src/storage/bars.ts';
 import { newsAsOf } from '../src/storage/news.ts';
+import { splitsAsOf } from '../src/storage/splits.ts';
 import { makeEnv } from './helpers.ts';
 
 const DB = bindings.DB;
 /** Journal rows cannot be removed, so each test runs under an account of its own. */
 let account = 0;
-const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications'];
+const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications', 'listed_splits'];
+// These tests live the same evening many times over, so here alone the listed splits can be cleared between them.
+beforeAll(async () => { await DB.prepare('DROP TRIGGER listed_splits_no_delete').run(); });
 beforeEach(async () => {
   await DB.batch(TABLES.map(t => DB.prepare(`DELETE FROM ${t}`)));
   account++;
@@ -264,6 +267,15 @@ test('a dividend on its ex-date fetches the history again, once', async () => {
   const dividend: World = { over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { cash_dividends: [{ symbol: 'BBB', ex_date: '2026-12-29', process_date: '2027-01-14' }] }, next_page_token: null }) } };
   expect((await evening('2026-12-29', dividend)).names).toContain('history of shares 1');
   expect((await evening('2026-12-30', dividend)).names).not.toContain('history of shares 1');
+});
+
+test('a listed split is stored the evening it is heard of, and is gone the evening it is off the list', async () => {
+  const listed = (on: boolean): World => ({ over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: on ? { forward_splits: [{ symbol: 'BBB', new_rate: 3, old_rate: 2, ex_date: '2027-01-11', process_date: '2027-01-11' }] } : {}, next_page_token: null }) } });
+  const known = async (): Promise<unknown[]> => (await splitsAsOf(DB, ['AAA', 'BBB'], '2027-12-31T00:00:00Z')).map(s => [s.symbol, s.exDate, s.newRate, s.oldRate]);
+  const got = await evening('2026-12-28', listed(true));
+  expect([got.status, await known()]).toEqual(['complete', [['BBB', '2027-01-11', '3', '2']]]);
+  await evening('2026-12-29', listed(false));
+  expect(await known()).toEqual([]);
 });
 
 test("a coin's bar from a day that was still running is replaced, and is not taken for a changed past", async () => {

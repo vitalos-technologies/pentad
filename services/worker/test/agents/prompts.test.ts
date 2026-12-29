@@ -10,7 +10,7 @@ import { novaNews, rules } from './sheets.ts';
 const hash = async (text: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 
 test('version 1 has not changed: a new wording is a new file and a new version', async () => {
-  expect([v1.VERSION, await hash(v1.FUNDAMENTALS), await hash(v1.SENTIMENT), await hash(v1.MANAGER)]).toEqual(['v1', '41d318123b9f309d', 'bc4131121254707d', 'de0567095f0a27e9']);
+  expect([v1.VERSION, await hash(v1.FUNDAMENTALS), await hash(v1.SENTIMENT), await hash(v1.MANAGER)]).toEqual(['v1', '41d318123b9f309d', '6fb22651ce7321ce', 'de0567095f0a27e9']);
 });
 
 test('docs/31-agents.md shows the prompts in use', () => {

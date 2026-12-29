@@ -51,12 +51,23 @@ phone counts as the Owner. So does whoever can change Pentad's code or database;
 
 ## 2. Making a passkey
 
-- **The first one** can be made only while the account has never had one, by a signed-in Owner. It is part of setting up,
+- **The first one** can be made only while the account has never had one, by a signed-in Owner. "Never" means never: when
+  every passkey has been removed, the next one is not a first one, and only the reset makes it. It is part of setting up,
   before Alpaca is connected. The Owner then checks that the list shows his devices and no other.
 - **Another one** needs a fresh proof from a passkey he has, with a challenge made for adding. Signing in is never enough.
 - Set up two at the start, on the phone and on the computer. Then a lost phone needs no reset.
 - Making one also uses a 32-byte challenge, once, for 5 minutes, with "user verified" required. Attestation is `none`: it
   would name the phone's maker and prove nothing we need.
+- **The generation.** A small object in R2, `passkeys/state.json`, stands beside the database and holds two things: whether a
+  passkey has ever existed, and a generation, a whole number that only goes up. Setting up writes it once, with "no" and 1.
+  - Every passkey, recovery code, reset and challenge carries the `generation` it was made in, and counts only when that is
+    equal to the object's.
+  - Making the first passkey writes "has existed" there first, on condition that it still said "no", and then the passkey. If
+    the second step fails, the way on is the repair by hand.
+  - It is read afresh each time a passkey is made or used. When it is missing or cannot be read, nothing is made, nothing is
+    confirmed and nothing is resumed. Stop, the stops at the broker and a sale that already waits do not need it.
+  - Every restore of the database raises it (`docs/80-runbook.md`). After that no passkey and no code counts, and the way
+    back is the repair by hand of section 3. The Worker itself never raises it.
 - **The recovery code.** Each new passkey brings one: 128 random bits from the Worker, shown once, for paper. The database
   keeps only its hash (SHA-2, 256 bits); a random code of that length needs no slow one. One code is valid at a time, the newest.
   The app asks the Owner to type the new code back, and only then does it replace the old one; the screen says "The code you
@@ -84,7 +95,7 @@ phone counts as the Owner. So does whoever can change Pentad's code or database;
 4. **A wrong code shuts nothing.** 128 random bits cannot be guessed, so there is no limit on tries and the right code always
    works. Wrong tries are counted, and the first of each day sends a notice.
 5. **No device and no paper: the repair by hand.** The Owner, signed in to Cloudflare, puts the hash of a new code into the
-   database (`docs/80-runbook.md`). Nobody else does it and no script offers it. The reset then runs as above, with its 24
+   database, with the generation now in force (`docs/80-runbook.md`). Nobody else does it and no script offers it. The reset then runs as above, with its 24
    hours and its notices.
 
 The recovery code is never enough by itself, and neither is the sign-in. There is no emailed link, no question to answer
@@ -92,7 +103,8 @@ and no workflow on GitHub for any of this. While the Owner waits, stops stay in 
 Alpaca's own app.
 
 After a theft the runbook comes first: securing the email and ending the sessions shuts the thief out within the 24 hours.
-Then the Owner removes the phone's passkey and cancels any reset he did not start.
+Then the Owner removes the phone's passkey and every other one he did not make, cancels any reset he did not start, and
+makes a new recovery code, so that only the newest paper counts.
 
 The price of this: somebody who can only read the email cannot trade, but can remove the passkeys and cancel each reset,
 and so keep the Owner from ordering. That is the safe side. The way out is the runbook's order: secure the email, end the
@@ -156,6 +168,10 @@ The Owner has, and says so once in a needs-you reply, without any detail:
 - a proof with the "user verified" flag off;
 - the answer is lost: a repeat finds the order and needs no proof; sending again needs a new one;
 - a second passkey without a proof; a first one when there has ever been one; a reset at 23:59, at 24:00 and after 48 hours;
+- every passkey removed, then an attempt at a "first" one: refused;
+- the object in R2: missing, unreadable, or with another generation, lower or higher: no passkey and no code counts, nothing is
+  made, sent or resumed, and Stop works; two first passkeys at the same moment: one is made; an older copy of the database
+  put back after the generation was raised: nothing in it counts;
 - a reset without the code, with a wrong one, with a replaced one and with a used one; the new passkey without the code; a
   hundred wrong codes and then the right one, which works; the same code after a cancelled reset, which works; a new code
   never typed back, after which the old one still works; Confirm with an old passkey while a reset runs;

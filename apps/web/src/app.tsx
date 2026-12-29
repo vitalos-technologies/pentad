@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import type { Passkeys } from '@pentad/shared/schemas';
+import { useApi } from './api.ts';
+import { PasskeysRead } from './components/passkeys.tsx';
 import { usePath } from './router.tsx';
 import { routeFor } from './routes.ts';
 import { dismiss, undo, useSkip } from './skip.ts';
@@ -51,6 +54,8 @@ const SCREENS: Record<string, (part: string) => ReactNode> = {
   '20-scorecard': () => <Scorecard />,
 };
 
+const UNREAD = { state: 'error', message: null } as const;
+
 /** A skip that can still be undone, over whichever screen is open. */
 function SkipNotice() {
   const now = useSkip();
@@ -66,5 +71,9 @@ function SkipNotice() {
 export function App() {
   const path = usePath();
   const route = routeFor(path);
-  return <>{(route && SCREENS[route.id]?.(path.split('/')[2] ?? '')) ?? <NotFound />}<SkipNotice /></>;
+  // Asked again at every screen: a passkey that somebody else added must not wait for the app to be opened anew.
+  const [passkeys] = useApi<Passkeys>('/api/passkeys', path);
+  // An answer kept by an older version may not fit, and nothing here may take the whole app down.
+  const fits = passkeys.state !== 'ready' || (Array.isArray(passkeys.data.notices) && Array.isArray(passkeys.data.passkeys));
+  return <PasskeysRead value={fits ? passkeys : UNREAD}>{(route && SCREENS[route.id]?.(path.split('/')[2] ?? '')) ?? <NotFound />}<SkipNotice /></PasskeysRead>;
 }

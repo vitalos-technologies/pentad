@@ -75,9 +75,10 @@ Do these from another device, in this order. The first two matter most: the sign
 4. Sign in on another device and turn on "Stop all trading". Check Order history, and Alpaca's own activity page, for
    anything you did not do.
 5. If Alpaca, Cloudflare or GitHub was signed in on the phone, sign out its sessions and change its password too.
-6. Remove the phone's passkey, and cancel any passkey reset you did not start (ADR-018, once passkeys are built). Then add
-   the new phone's from a device that still has one. With none left, start the reset with the recovery code on paper; it
-   takes a day. If the paper was with the phone, ask for a new code from a device that still has a passkey.
+6. Remove the phone's passkey and every other one you did not make, and cancel any passkey reset you did not start
+   (ADR-018, once passkeys are built). Then, from a device that still has a passkey, add the new phone's, or ask for a new
+   recovery code if there is no new phone yet. Either way write the new code down and throw the old paper away. With no
+   passkey left, start the reset with the recovery code on paper; it takes a day.
 7. Turn the switch off when everything is accounted for.
 
 ## No passkey left, and no recovery code
@@ -85,8 +86,9 @@ Do these from another device, in this order. The first two matter most: the sign
 Only the Owner does this, by hand, once passkeys are built (ADR-018, section 3). No agent and no script does it for you.
 
 1. Secure the email account and end the sessions first ("The phone is lost or stolen", steps 2 and 3).
-2. Cloudflare dashboard, Storage & databases, D1, `pentad-prod`, Console. Add the hash of a new recovery code with the one
-   statement that this page will show here. pt08 writes it together with the code, and tries it on preview.
+2. Cloudflare dashboard, Storage & databases, D1, `pentad-prod`, Console. Add the hash of a new recovery code, with the
+   generation that `passkeys/state.json` in the R2 bucket `pentad-prod` shows, with the one statement that this page will
+   show here. pt08 writes it together with the code, and tries it on preview.
 3. In Pentad, start the reset with that code. The 24 hours and the notices are the same as for any reset.
 4. Afterwards make two passkeys, on two devices, and write the newest recovery code on paper.
 
@@ -141,8 +143,13 @@ in chat, and no value goes into an issue (issues are public, ADR-013).
 
 1. Kill switch on.
 2. `pnpm ops restore --from <r2 key> --to <scratch db>`; verify row counts and `pnpm ops verify-journal`.
-3. Point production at the restored database only on the Owner's word (it replaces data).
-4. Reconcile with Alpaca, then switch off.
+3. **Before production uses it:** the Owner raises the passkey generation by one, by hand: Cloudflare dashboard, R2,
+   `pentad-prod`, `passkeys/state.json`, download, change only the number, upload under the same name (ADR-018, section 2,
+   once passkeys are built). The same goes for D1's own Time Travel. Never lower it, and never delete the object.
+4. Point production at the restored database only on the Owner's word (it replaces data).
+5. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
+   all the time, and so do the stops at Alpaca.
+6. Reconcile with Alpaca, then switch off, which needs the new passkey.
 
 ## Change a limit or a rule
 

@@ -27,7 +27,7 @@ const refuse = (c: Ctx, why: Refusal): Response => fail(c, REFUSALS[why][0], why
 const envelope = (c: Ctx, desk: Desk): { as_of: string; mode: 'paper' | 'live'; sample: boolean } => ({ as_of: desk.now(), mode: desk.tradingMode, sample: c.env.DATA_SOURCE === 'demo' });
 const text = (v: bigint | null): string | null => (v === null ? null : formatDecimal(v));
 const cents = (v: bigint | null): number | null => (v === null ? null : Number(v));
-const checks = ({ risk, prechecks }: Checked): Pick<ApproveResult, 'risk' | 'reasons'> => ({ risk: { passed: risk.passed, of: risk.of, checks: risk.checks }, reasons: prechecks.reasons });
+const checks = ({ risk, reasons }: Checked): Pick<ApproveResult, 'risk' | 'reasons'> => ({ risk: { passed: risk.passed, of: risk.of, checks: risk.checks }, reasons });
 
 /**
  * The one place for a further proof that it is the Owner who confirms (a passkey, if he decides on one). Today the
@@ -41,6 +41,7 @@ function told({ outcome, orderId }: Confirmed): Pick<ConfirmResult, 'outcome' | 
     case 'blocked': return { outcome, message: orderId === null ? 'A check failed. Nothing was sent.' : 'A check failed, so the order was not sent again.' };
     case 'rejected': return { outcome, message: 'The broker turned this order down.' };
     case 'not_sent': return { outcome, message: 'The broker did not get this order. If you send it again, it can still only become one order.' };
+    case 'waiting': return { outcome, message: 'This sale goes to the broker when the name next trades, or not at all if that day ends first. Its stop-loss stays in place until then.' };
     case 'created': case 'unknown': return { outcome: 'checking', message: 'The broker has not answered yet, so this order may have been sent. Pentad is checking.' };
     default: return { outcome: 'sent', message: 'The broker has this order.' };
   }

@@ -18,6 +18,8 @@ export interface PriceChange {
   symbol: string; kind: string; exDate: string;
   /** Shares held after for each one before: 2 for a 2-for-1 split. Null when the kind has no such figure. */
   factor: number | null;
+  /** For a split, as Alpaca gives them: shares after, and shares before. */
+  rates?: readonly [string, string] | null;
 }
 /** `missing` are the names asked for that no usable bar came for. */
 export type Bars = Batch<Bar> & { missing: string[] };

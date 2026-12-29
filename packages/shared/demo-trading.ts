@@ -1,7 +1,7 @@
 // Screens 13 and 15 to 19 from the mockup's sample data, and what their buttons answer while it is served. Nothing here
 // is kept and nothing is sent: the next read is the mockup again.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Proposal, ProposalDetail, Proposals, PushState, SkipResult, Switched } from './schemas/index.ts';
+import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Passkeys, Proposal, ProposalDetail, Proposals, PushState, SkipResult, Switched } from './schemas/index.ts';
 import { assetOf, bps, cents, envelope, named, type Mode } from './demo-common.ts';
 
 const at = (day: number, clock: string): string => `2026-12-${day}T${clock}:00Z`;
@@ -35,7 +35,7 @@ export function demoProposal(mode: Mode, id: string): ProposalDetail | null {
   const before = cents(demo.portfolio.cash);
   return {
     ...envelope(mode), proposal: { ...p, status: waiting ? 'approved' : p.status },
-    position_limit_bps: 1000, market: p.unit === 'units' ? 'always' : 'closed', cash_before_cents: before, cash_after_cents: before - p.max_cost_cents!,
+    position_limit_bps: 1000, market: p.unit === 'units' ? 'always' : 'closed', cash_before_cents: before, cash_after_cents: before - p.max_cost_cents!, unsent: false,
   };
 }
 const risk = (checks: readonly Check[]): NonNullable<ConfirmResult['risk']> => ({ passed: checks.filter(c => c.ok).length, of: 5, checks: [...checks] });
@@ -73,7 +73,7 @@ const ORDERS: readonly Order[] = demo.orders.flatMap(day => day.items.map(o => {
 }));
 
 /** Screen 19. */
-export const demoOrders = (mode: Mode): Orders => ({ ...envelope(mode), questions: [], orders: [...ORDERS] });
+export const demoOrders = (mode: Mode): Orders => ({ ...envelope(mode), switch_on: false, questions: [], orders: [...ORDERS] });
 
 /** Screen 18. The mockup draws NOVA's queued order; the others show how a finished one looks. */
 export function demoOrder(mode: Mode, id: string): OrderStatus | null {
@@ -86,7 +86,7 @@ export function demoOrder(mode: Mode, id: string): OrderStatus | null {
   return {
     ...envelope(mode), order, filled_qty: filled ? order.qty : '0',
     limit_price: queued ? demo.order_status.limit_price.toFixed(2) : order.order_type === 'limit' && holding ? holding.avg_cost.toFixed(2) : null,
-    cash_reserved_cents: queued ? cents(demo.order_status.cash_reserved) : 0, stop_resting: filled && holding ? holding.stop_loss.toFixed(2) : null, can_cancel: queued, reason: null,
+    cash_reserved_cents: queued ? cents(demo.order_status.cash_reserved) : 0, stop_resting: filled && holding ? holding.stop_loss.toFixed(2) : null, can_cancel: queued, unsent_proposal: null, reason: null,
     timeline: queued ? [...start, step('waiting_open', null, 'waiting', at(29, '14:30')), step('awaiting_fill', null, 'todo')] : [...start, step(filled ? 'filled' : 'cancelled', order.created_at)],
   };
 }
@@ -106,4 +106,9 @@ export const demoAgents = (mode: Mode): Agents => ({
   chart_symbol: demo.watchlist.items[0]?.symbol ?? null, blocked_id: demo.proposals.find(p => p.status === 'blocked')?.id ?? null,
 });
 export const demoSwitch = (mode: Mode, on: boolean): Switched => ({ ...envelope(mode), done: true, switch: on ? { on, event: 'stop_demo', cause: 'owner', at: demo.meta.as_of } : { on, event: null, cause: null, at: null } });
+/** Two invented devices. A real passkey is never made for the sample: nothing would keep it. */
+export const demoPasskeys = (mode: Mode): Passkeys => ({
+  ...envelope(mode), ever: true, notices: [],
+  passkeys: [{ id: 'sample-phone', name: 'Phone', created_at: at(10, '18:20') }, { id: 'sample-computer', name: 'Computer', created_at: at(10, '18:26') }],
+});
 export const demoPush = (mode: Mode, on: boolean): PushState => ({ ...envelope(mode), proposal_alerts: on });
