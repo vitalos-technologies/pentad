@@ -3,7 +3,7 @@
 // rules those of packages/core), and every one named here must have run and passed. A test that was renamed, removed or skipped fails the
 // gate; it never passes by being absent.
 //   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | source-wording |
-//     discover | risk | eligibility | money-paths | order-call-sites | kill-switch | replay-no-lookahead | missed-run
+//     discover | risk | eligibility | money-paths | order-call-sites | kill-switch | replay-no-lookahead | missed-run | image-proxy
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,6 +27,11 @@ export const CHECKS = {
   'payload-guard': {
     files: ['test/payload.test.ts', 'test/providers.test.ts'],
     must: ['8388608 bytes: stored whole and handed back', '8388609 bytes: stored whole, never handed back', 'an answer over 8 MB is kept and never parsed'],
+  },
+  'image-proxy': {
+    files: ['test/pictures.test.ts', 'test/notices.test.ts', 'test/providers.test.ts'],
+    must: ['only the picture host of our news provider, by https and nothing beside it', 'the other side is asked without a cookie, a key or a word about us, and no redirect is followed', 'too large, broken, refused and what is no picture are all no picture',
+      'the route gives a stored story\u2019s picture by the story\u2019s id, with our own headers and none of theirs', 'a picture is named by its story and only when it is on the news provider\u2019s own host', 'nothing but reading leaves for a data provider: Alpaca\'s key for prices could place paper orders too'],
   },
   'x-off': {
     files: ['test/agents/x-off.test.ts'],
