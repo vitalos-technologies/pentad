@@ -11,7 +11,7 @@ test('config/trading.json becomes exact integers', () => {
   assert.deepEqual(tradingRules(config()), {
     limits: { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n },
     limitSanityBps: 200n,
-    sizing: { defaultWeightBps: 400n, minWeightBps: 200n, maxWeightBps: 500n, limitBufferBps: 35n, sharePriceSteps: SHARE_PRICE_STEPS, shareQtyStep: ONE / 1000n },
+    sizing: { defaultWeightBps: 400n, minWeightBps: 200n, maxWeightBps: 500n, limitBufferBps: { us_equity: 35n, crypto: 100n }, sharePriceSteps: SHARE_PRICE_STEPS, shareQtyStep: ONE / 1000n },
     signals: { scorePlusMin: 7, scoreMinusMax: 3, bullishPlusMinPct: 60, bullishMinusMaxPct: 40, minLabelled: 4 },
     candidates: { minPluses: 2, maxMinuses: 0, shortlistSize: 12 },
     chaseGuard: { limitBps: { us_equity: 1500n, crypto: 2500n }, sessions: 5 },
@@ -32,7 +32,7 @@ test('a missing or bad setting is an error, never a default', () => {
     signals: ['FUNDAMENTALS_PLUS_MIN', 'FUNDAMENTALS_MINUS_MAX', 'SENTIMENT_PLUS_MIN_PCT', 'SENTIMENT_MINUS_MAX_PCT', 'SENTIMENT_MIN_LABELLED', 'BUY_MIN_PLUSES', 'BUY_MAX_MINUSES', 'CHASE_GUARD_PCT', 'CHASE_GUARD_SESSIONS'],
     run: ['MANAGER_SHORTLIST'],
     grading: ['GRADE_BAND_PCT', 'GRADE_HORIZON_DAYS'],
-    sizing: ['DEFAULT_POSITION_PCT', 'MIN_POSITION_PCT', 'MAX_PROPOSED_POSITION_PCT', 'LIMIT_BUFFER_BPS', 'PRICE_STEP', 'QTY_STEP_SHARES'],
+    sizing: ['DEFAULT_POSITION_PCT', 'MIN_POSITION_PCT', 'MAX_PROPOSED_POSITION_PCT', 'LIMIT_BUFFER_BPS', 'COIN_LIMIT_BUFFER_BPS', 'PRICE_STEP', 'QTY_STEP_SHARES'],
   })) {
     for (const key of keys) {
       for (const bad of [undefined, null, '3', -1]) {

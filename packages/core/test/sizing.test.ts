@@ -63,6 +63,17 @@ test('cost rounds up to the cent, never down', () => {
   for (const [qty, price, cents] of cases) assert.equal(costCents(d(qty), d(price)), cents, `${qty} at ${price}`);
 });
 
+test('a coin buy is sized from its own limit: the reference plus 1%, on its own step (ADR-014)', () => {
+  // The mockup's ORBT at $57.30, with a $4,000 notional: 57.873 on a $0.01 step is $57.87, and 4,000 / 57.87 = 69.1204.
+  const plan = planBuy({ ...BASE, referencePrice: d('57.30'), limitBufferBps: 100n, qtyStep: d('0.0001'), priceSteps: singleStep(d('0.01')) });
+  assert.deepEqual([plan.limitPrice, plan.qty, plan.maxCostCents, plan.stopPrice], [d('57.87'), d('69.1204'), 400_000n, d('52.72')]);
+});
+
+test('a share under $100 is priced to the cent', () => {
+  const plan = planBuy({ ...BASE, referencePrice: d('50.01') });
+  assert.deepEqual([plan.limitPrice, plan.stopPrice], [d('50.19'), d('46.01')]);
+});
+
 test('a plan never costs more than its notional, and one more step would', () => {
   for (const price of ['0.37', '7.77', '23.75', '99.99', '100', '412.6', '7031.4']) {
     for (const portfolioValueCents of [250_013n, 10_242_000n, 98_765_432_199n]) {
@@ -94,6 +105,6 @@ test('bad sizing input is refused', () => {
 test('order terms (ENG-061)', () => {
   assert.deepEqual(orderTerms('buy', 'us_equity'), { type: 'limit', timeInForce: 'day' });
   assert.deepEqual(orderTerms('sell', 'us_equity'), { type: 'market', timeInForce: 'day' });
-  assert.deepEqual(orderTerms('buy', 'crypto'), { type: 'market', timeInForce: 'gtc' });
+  assert.deepEqual(orderTerms('buy', 'crypto'), { type: 'limit', timeInForce: 'gtc' });
   assert.deepEqual(orderTerms('sell', 'crypto'), { type: 'market', timeInForce: 'gtc' });
 });

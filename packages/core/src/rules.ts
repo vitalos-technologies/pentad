@@ -25,7 +25,8 @@ export interface SizingRules {
   defaultWeightBps: bigint;
   minWeightBps: bigint;
   maxWeightBps: bigint;
-  limitBufferBps: bigint;
+  /** LIMIT_BUFFER_BPS and COIN_LIMIT_BUFFER_BPS. */
+  limitBufferBps: Record<AssetClass, bigint>;
   sharePriceSteps: PriceSteps;
   shareQtyStep: bigint;
 }
@@ -68,7 +69,10 @@ export function tradingRules(config: any): TradingRules {
       defaultWeightBps: percentToBps(sizing.DEFAULT_POSITION_PCT),
       minWeightBps: percentToBps(sizing.MIN_POSITION_PCT),
       maxWeightBps: percentToBps(sizing.MAX_PROPOSED_POSITION_PCT),
-      limitBufferBps: BigInt(whole(sizing.LIMIT_BUFFER_BPS, 'LIMIT_BUFFER_BPS')),
+      limitBufferBps: {
+        us_equity: BigInt(whole(sizing.LIMIT_BUFFER_BPS, 'LIMIT_BUFFER_BPS')),
+        crypto: BigInt(whole(sizing.COIN_LIMIT_BUFFER_BPS, 'COIN_LIMIT_BUFFER_BPS')),
+      },
       sharePriceSteps: {
         high: units(sizing.PRICE_STEP?.at_or_above, 'PRICE_STEP.at_or_above'),
         low: units(sizing.PRICE_STEP?.below, 'PRICE_STEP.below'),

@@ -51,7 +51,7 @@ export interface BuyInput {
   weightBps: bigint;
   /** The last close for shares; a fresh price for coins, whose last close can be most of a day old. */
   referencePrice: bigint;
-  /** How far above the reference the order may cost, in basis points (LIMIT_BUFFER_BPS). */
+  /** Limit price above the reference, in basis points: LIMIT_BUFFER_BPS for shares, COIN_LIMIT_BUFFER_BPS for coins. */
   limitBufferBps: bigint;
   /** Stop distance below the reference, in basis points (8% = 800). */
   stopLossBps: bigint;
@@ -63,7 +63,7 @@ export interface BuyInput {
 
 export interface BuyPlan {
   notionalCents: bigint;
-  /** The limit of a limit order. For a market order, the price cap its maximum cost is worked out at. */
+  /** Every buy is a limit order, so it can never cost more than `maxCostCents`. */
   limitPrice: bigint;
   /** Zero when the notional does not buy one step: the pre-checks reject that. */
   qty: bigint;
@@ -86,8 +86,8 @@ export function planBuy(i: BuyInput): BuyPlan {
 
 export interface OrderTerms { type: 'limit' | 'market'; timeInForce: 'day' | 'gtc' }
 
-/** ENG-061: share buys are limit orders for the day; sells and coin orders are market orders. */
+/** ENG-061, ADR-014: buys are limit orders and sells are market orders; for the day for shares, until cancelled for coins. */
 export const orderTerms = (side: Side, assetClass: AssetClass): OrderTerms => ({
-  type: side === 'buy' && assetClass === 'us_equity' ? 'limit' : 'market',
+  type: side === 'buy' ? 'limit' : 'market',
   timeInForce: assetClass === 'us_equity' ? 'day' : 'gtc',
 });
