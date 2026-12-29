@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
+import { check } from '../cloudflare/check_deploy_token.mjs';
 import { COPIED, provision } from '../cloudflare/provision.mjs';
 import { leak } from '../gate_access.mjs';
 import { healthProblems } from '../gate_health.mjs';
@@ -25,6 +26,8 @@ const fakeCloudflare = (setup = {}) => {
     if ([setup.fail].flat().includes(p) || [setup.fail].flat().includes(`${method} ${p}`)) return answer(null, setup.status ?? 403);
     if (p === 'access/organizations') return setup.noOrg ? answer(null, 404) : answer({ auth_domain: 'team.cloudflareaccess.com' });
     if (p === 'workers/scripts') return answer([...Array.from({ length: setup.workers ?? 11 }, (_, k) => ({ id: `private-worker-${k}` })), ...(setup.taken ?? []).map(id => ({ id }))]);
+    if (/^workers\/scripts\/[^/]+\/settings$/.test(p)) return answer({ bindings: [] });
+    if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
     if (p === 'r2/buckets') { if (method === 'POST') buckets.push(sent); return answer({ buckets }); }
     const [area, id] = rows[p] ? [p] : [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1)];
@@ -406,4 +409,45 @@ test('a deploy is prepared only past both locks, and Cloudflare is not asked bef
   fake.rows['d1/database'] = [];
   await assert.rejects(prepare('preview', ok), /there is no D1 database/);
   assert.ok(!fake.log.some(l => l.startsWith('POST')));
+});
+
+/** Runs the check of the deploy token on an account that was provisioned, and returns what it said and asked. */
+const checkToken = async (setup, renew = true) => {
+  const made = fakeCloudflare();
+  await go(made);
+  const fake = fakeCloudflare({ rows: { ...made.rows, ...setup?.rows }, buckets: made.buckets, taken: ['pentad', 'pentad-preview'], ...setup, ...(setup?.rows && { rows: { ...made.rows, ...setup.rows } }) });
+  const printed = [], real = console.log;
+  console.log = t => printed.push(t);
+  let error = null;
+  try { await check(client(ENV, fake.fetcher), { renew }); } catch (e) { error = e.message; } finally { console.log = real; }
+  return { error, printed: printed.join('\n'), log: fake.log, rows: fake.rows };
+};
+test('a deploy token that can do its work passes, and only our own two health tokens are renewed', async () => {
+  const { error, printed, log, rows } = await checkToken();
+  assert.equal(error, null);
+  assert.match(printed, /proved by the first deploy/);
+  const ids = rows['access/service_tokens'].map(t => t.id);
+  assert.deepEqual(log.filter(l => !l.startsWith('GET')).sort(), ids.map(id => `POST access/service_tokens/${id}/refresh`).sort());
+  for (const v of ['someone', ACCOUNT, 'fake-token']) assert.ok(!printed.includes(v), v);
+});
+test('the check of the deploy token only reads unless it is asked to renew, and renews nothing while a right is missing', async () => {
+  const look = await checkToken({}, false);
+  assert.equal(look.error, null);
+  assert.match(look.printed, /Not tried: renewing the health tokens/);
+  const missing = await checkToken({ fail: 'access/apps' });
+  assert.match(missing.printed, /Nothing was renewed/);
+  for (const { log } of [look, missing]) assert.ok(log.every(l => l.startsWith('GET ')));
+});
+for (const [what, setup, says] of [
+  ['the renewal refused', { noRefresh: true }, /renewing pentad-health \(HTTP 403, code 1000\): .*"Individual Access Service Token", Admin, on pentad-health; if it has that, .*"Access: Service Tokens", Edit/],
+  ['the address refused', { fail: 'workers/subdomain' }, /the Worker's address \(HTTP 403.*Metadata Read-only/],
+  ['a Worker refused', { fail: 'workers/scripts/pentad/settings' }, /the Worker pentad \(HTTP 403.*"Individual Workers", Editor, on pentad/],
+  ['the applications refused', { fail: 'access/apps' }, /the sign-in in front of it \(HTTP 403.*"Access: Apps and Policies", Read/],
+  ['the applications hidden', { rows: { 'access/apps': [] } }, /the sign-in in front of it: Access has no application/],
+  ['the database hidden', { rows: { 'd1/database': [] } }, /the database pentad-prod: it is not in the list/],
+  ['the service tokens hidden', { rows: { 'access/service_tokens': [] } }, /the service token pentad-health: it is not in the list/],
+]) test(`the check of the deploy token says what is missing: ${what}`, async () => {
+  const { error } = await checkToken(setup);
+  assert.match(error, /^\nThe deploy token is not ready/);
+  assert.match(error, says);
 });

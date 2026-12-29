@@ -29,7 +29,7 @@ trade.
 - **SEC-012** · P8 · A key-rotation walk-through for every secret is in the runbook and was performed once in preview.
 - **SEC-013** · P0 · Logs, reports, Pulse files and GitHub issues never contain secret values; a secret posted in an issue counts as leaked: the comment is deleted and the key replaced at the provider (ADR-013).
 - **SEC-014** · P5 · No order from a proposal, to buy or to sell, is sent without a passkey proof made for that one order (the stops that Pentad places itself need none): our challenge, used once, 5 minutes at most, tied to the proposal and the figures shown, with "user verified" set. "Resume trading" needs a proof made for it, tied to the stop it ends; stopping never needs one (ADR-018).
-- **SEC-015** · P5 · A passkey is added only with a proof from an existing one, except the very first, and after a reset that the Owner starts on GitHub and that waits 24 hours in plain sight. Stop, skip, removing a passkey and cancelling an order never need one; a protective stop cannot be cancelled by hand at all (ADR-018).
+- **SEC-015** · P5 · A passkey is added only with a proof from an existing one, except the very first, and after a reset that takes the sign-in, the recovery code from paper and 24 hours in plain sight. Wrong codes never shut the reset; passkeys that exist work on while it runs; every step is told to every device. Stop, skip, removing a passkey and cancelling an order never need one; a protective stop cannot be cancelled by hand at all (ADR-018).
 
 Sign-in: Cloudflare Access sends a one-time code to the Owner's email (no password to keep, no identity provider to
 set up). The app's token and Cloudflare's own session last 24 hours each (SEC-010); the Owner can change the method or the length in Access.
