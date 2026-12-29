@@ -19,6 +19,21 @@ const browser = await chromium.launch({ executablePath: process.env.PW_CHROME_PA
 const hideCash = async p => { await p.evaluate(() => window.localStorage.setItem('pentad:hide-amounts', '1')); await p.reload(); await p.getByText('••••').first().waitFor(); };
 /** Pictures that need a tap first. */
 const TAPS = {
+  '05-discover': {
+    filters: p => p.getByRole('button', { name: 'Sort and filter' }).click(),
+    'no-match': async p => { await p.getByRole('searchbox').fill('zzz'); },
+    swap: async p => { await p.goto(`${app.base}/discover?swap=NOVA`); await p.getByText("takes NOVA's place").waitFor(); },
+  },
+  '06-watchlist': { reorder: async p => { await p.getByRole('button', { name: 'Reorder' }).click(); await p.getByRole('button', { name: 'MERI up' }).click(); } },
+  '10-advanced-chart': {
+    indicators: p => p.getByRole('button', { name: 'Indicators' }).click(),
+    'full-screen': p => p.getByRole('button', { name: 'Full screen' }).click(),
+    'line-and-weeks': async p => { await p.getByRole('button', { name: 'Show a line' }).click(); await p.getByRole('combobox', { name: 'Each candle' }).selectOption('1W'); },
+  },
+  '11-price-alert': {
+    below: p => p.getByRole('button', { name: 'Falls below' }).click(),
+    refused: async p => { await p.getByRole('button', { name: /^Target / }).click(); await p.getByRole('textbox').fill('410'); await p.getByRole('textbox').press('Enter'); },
+  },
   '13-agents': {
     'ask-stop': p => p.getByRole('button', { name: 'Stop all trading' }).click(),
     'stop-not-confirmed': async p => { await p.route('**/switch', r => r.abort()); await p.getByRole('button', { name: 'Stop all trading' }).click(); await p.getByRole('button', { name: 'Stop trading' }).click(); await p.getByText('confirm it. Tap again.').waitFor(); },
@@ -60,6 +75,7 @@ async function shoot({ id, path: address, states }) {
     ['ready'],
     ['loading', () => new Promise(() => {})],
     ['error', r => r.fulfill(json(503, { error: { code: 'x', message: 'x' } }))],
+    ['not-configured', r => r.fulfill(json(503, { error: { code: 'not_configured', message: 'Pentad is not set up correctly: BROKER is not one of fake, alpaca.' } }))],
     ['signed-out', r => r.fulfill(json(401, {}))],
     ['offline', undefined, async (page, context) => {
       await page.evaluate(() => navigator.serviceWorker.ready);

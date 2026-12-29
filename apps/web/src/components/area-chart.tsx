@@ -5,13 +5,15 @@ type Point = readonly [x: number, y: number];
 const line = (points: readonly Point[]): string => points.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
 
 /** A value over time as a lime area with a ring on the latest point, and a dashed line to compare it with. `fill` is how much of the height the lines use. */
-export function AreaChart({ values, compare, label, height = 90, fill = 0.605 }: { values: readonly number[]; compare: readonly number[]; label: string; height?: number; fill?: number }) {
+export function AreaChart({ values, compare, label, height = 90, fill = 0.605 }: { values: readonly number[]; compare: readonly (number | null)[]; label: string; height?: number; fill?: number }) {
   const id = useId();
   if (values.length < 2) return <svg className="area" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} />;
-  const all = [...values, ...compare];
+  const known = compare.filter(v => v !== null);
+  const all = [...values, ...known];
   const min = Math.min(...all), span = Math.max(...all) - min || 1;
   const top = 6, room = height * fill;
-  const place = (series: readonly number[]): Point[] => series.map((v, k) => [(k / (series.length - 1)) * (W - INSET), top + (1 - (v - min) / span) * room]);
+  /** A shorter series is the end of a longer one: a 200-day average starts late. */
+  const place = (series: readonly number[], of = series.length): Point[] => series.map((v, k) => [((k + of - series.length) / (of - 1)) * (W - INSET), top + (1 - (v - min) / span) * room]);
   const points = place(values);
   const [endX, endY] = points.at(-1)!;
   return (
@@ -22,7 +24,7 @@ export function AreaChart({ values, compare, label, height = 90, fill = 0.605 }:
         </linearGradient>
       </defs>
       <path d={`${line(points)} L${endX} ${height} L0 ${height} Z`} fill={`url(#${id})`} />
-      {compare.length > 1 && <path d={line(place(compare))} fill="none" stroke="var(--text-3)" strokeWidth="1.4" strokeDasharray="6 5" />}
+      {known.length > 1 && <path d={line(place(known, compare.length))} fill="none" stroke="var(--text-3)" strokeWidth="1.4" strokeDasharray="6 5" />}
       <path d={line(points)} fill="none" stroke="var(--lime)" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={endX} cy={endY} r="4" fill="var(--bg)" stroke="var(--lime)" strokeWidth="2.2" />
     </svg>
