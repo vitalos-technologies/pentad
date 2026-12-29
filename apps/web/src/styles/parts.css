@@ -117,3 +117,4 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 .sk { display: block; border-radius: var(--r-tile); background: var(--surface-2); }
 /* A row that opens something answers over the edge of one that does not. */
 a.tl-row { z-index: 1; }
+.credit { text-decoration: underline; }

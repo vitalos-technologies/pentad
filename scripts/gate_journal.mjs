@@ -6,7 +6,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Stop, run } from './cloudflare/lib.mjs';
-import { healthOf } from './gate_health.mjs';
+import { healthOf, untilWell } from './gate_health.mjs';
 
 /** It comes once a day, at 03:20 UTC. */
 const OLD_MS = 26 * 3_600_000;
@@ -22,8 +22,8 @@ export function journalProblem(body, now) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
-  const target = process.argv[2] ?? 'preview', { status, body } = await (await healthOf(target))();
-  if (!body?.secrets) throw new Stop(`${target} answered ${status} without a health report`);
+  const target = process.argv[2] ?? 'preview', { body, problems } = await untilWell(await healthOf(target), () => []);
+  if (problems.length) throw new Stop(`${target}: ${problems[0]}`);
   const why = journalProblem(body, Date.now());
   if (why) throw new Stop(why);
   console.log(`the journal of ${target} adds up: ${body.journal.manifests} manifests, ${body.journal.rows} rows, looked at ${body.journal.at}`);

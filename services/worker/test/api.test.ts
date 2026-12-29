@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Agents, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, Differences, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushState, ReadAll, Run, Scorecard, SkipResult, Switched, Today, Watchlist } from '@pentad/shared/schemas';
+import { Agents, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, Differences, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushKey, PushState, ReadAll, Run, Scorecard, SkipResult, Switched, Today, Watchlist } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -20,7 +20,7 @@ const ROUTES = [
   ['/api/assets/:symbol', '/api/assets/NOVA', Asset], ['/api/assets/:symbol/bars', '/api/assets/NOVA/bars?range=3M', Bars],
   ['/api/runs/:id', '/api/runs/latest', Run], ['/api/scorecard', '/api/scorecard?range=30', Scorecard], ['/api/news', '/api/news?tab=markets', News],
   ['/api/calendar', '/api/calendar?week=2027-02-03', Calendar], ['/api/notifications', '/api/notifications', Notifications],
-  ['/api/orders', '/api/orders', Orders], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
+  ['/api/orders', '/api/orders', Orders], ['/api/push/key', '/api/push/key', PushKey], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
 ] as const;
 /** The one read that is not JSON. */
 const CSV = '/api/orders/export.csv';
@@ -89,8 +89,8 @@ test('on the sample data every change answers in its shape, and the journal stay
 });
 
 test('on any other data every change is refused and says nothing was changed', async () => {
-  // The switch is built: test/broker/reconcile.test.ts.
-  for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const [k, [method, path]] of CHANGES.filter(c => c[1] !== '/api/switch').entries()) {
+  // The switch and the phones are built: test/broker/reconcile.test.ts and push.test.ts.
+  for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const [k, [method, path]] of CHANGES.filter(c => c[1] !== '/api/switch' && !c[1].startsWith('/api/push/')).entries()) {
     if (k === 0) await bindings.DB.prepare('DELETE FROM idempotency_keys').run(); // a minute later: ten changes a minute (API-005)
     const res = await change1(method, path, DATA_SOURCE);
     expect([path, res.status, ErrorBody.parse(await res.json()).error.message]).toEqual([path, 503, 'This is not built yet. Nothing was changed.']);
@@ -199,7 +199,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/differences', '/api/passkeys', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
+const REAL = ['/api/differences', '/api/passkeys', '/api/push/key', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
