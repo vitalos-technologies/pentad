@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T17:07Z
+updated: 2026-12-29T17:31Z
 prs:
 ---
 
@@ -79,3 +79,4 @@ pt04 Checker: reviews and gates
 - 2026-12-29 16:39Z: #125 checked: can be merged; one small finding, the balance gate passes a replay its own report calls not usable
 - 2026-12-29 16:47Z: #135 checked: not yet, SEC's real records keep many foreign addresses in fields the build does not read
 - 2026-12-29 17:07Z: #126 and #135 checked: both can be merged
+- 2026-12-29 17:31Z: #137 checked: can be merged; two small gaps in the gate for the ten evenings
