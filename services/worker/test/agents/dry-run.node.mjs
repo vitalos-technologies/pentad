@@ -50,6 +50,7 @@ test('the live runs use the models production uses, and tell a model that declin
   assert.deepEqual([none.every(notReached), none.some(declined)], [true, false]);
   assert.deepEqual([call('error', 'refusal'), call('rejected', 'not plain text'), call('ok', null)].map(c => [notReached(c), declined(c)]), [[false, true], [false, false], [false, false]]);
   assert.equal(counted(['HTTP 429', 'timed out', 'HTTP 429']), 'HTTP 429: 2; timed out: 1');
+  for (const order of [['b', 'a', 'c', 'c'], ['a', 'c', 'b', 'c']]) assert.equal(counted(order), 'c: 2; a: 1; b: 1');
 });
 
 test('a live run judges by the thresholds of the gate', () => {
