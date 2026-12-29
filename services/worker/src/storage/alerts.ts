@@ -6,7 +6,7 @@ import type { LatestPrice } from '../providers/latest.ts';
 import { newYorkClock } from '../providers/zones.ts';
 import { barsAsOf, finalAt } from './bars.ts';
 import { named, shownNames } from './names.ts';
-import { noticeIfChanged } from './notify.ts';
+import { notice } from './notify.ts';
 import { ownerDidIfChanged } from './owner.ts';
 import { splitsAsOf } from './splits.ts';
 
@@ -62,7 +62,7 @@ export async function addAlert(db: D1Database, accountId: string, a: Omit<Alert,
 
 /** The alert it was, or null when there is none. */
 export async function removeAlert(db: D1Database, accountId: string, id: string, now: string): Promise<Alert | null> {
-  const [removed] = await db.batch<Row>([db.prepare(`UPDATE price_alerts SET status = 'removed' WHERE id = ? AND account_id = ? AND status = 'active' RETURNING ${COLUMNS}`).bind(id, accountId), ownerDidIfChanged(db, accountId, 'alert_removed', { kind: 'alert', id }, {}, now)]);
+  const [removed] = await db.batch<Row>([db.prepare(`UPDATE price_alerts SET status = 'removed' WHERE id = ? AND account_id = ? AND status = 'active' RETURNING ${COLUMNS}`).bind(id, accountId), ownerDidIfChanged(db, accountId, 'alert_removed', { kind: 'alert', id }, {}, now, 'changes() > 0')]);
   const row = removed?.results[0];
   return row ? alertOf(row) : null;
 }
@@ -96,7 +96,7 @@ export async function checkAlerts(db: D1Database, all: readonly Waiting[], price
     if (split) {
       await db.batch([
         db.prepare("UPDATE price_alerts SET status = 'split' WHERE id = ?1 AND status = 'active' AND last_price_at IS ?2").bind(a.id, a.lastPriceAt),
-        noticeIfChanged(db, { ...about, title: `${a.symbol} split ${split.newRate} for ${split.oldRate}`, body: `Your alert at ${shown(a.target)} has ended. Set a new one.`, link: `/asset/${encodeURIComponent(a.symbol)}/alert`, dedupeKey: `alert:${a.id}:split` }, now),
+        notice(db, { ...about, title: `${a.symbol} split ${split.newRate} for ${split.oldRate}`, body: `Your alert at ${shown(a.target)} has ended. Set a new one.`, link: `/asset/${encodeURIComponent(a.symbol)}/alert`, dedupeKey: `alert:${a.id}:split` }, now, 'changes() > 0'),
       ]);
       continue;
     }
@@ -108,7 +108,7 @@ export async function checkAlerts(db: D1Database, all: readonly Waiting[], price
       WHERE id = ?1 AND status = 'active' AND last_price_at IS ?6`).bind(a.id, formatDecimal(newest.price), newest.at, fire ? 1 : 0, now, a.lastPriceAt);
     if (!fire) { await look.run(); continue; }
     // Its key holds the look before, so two that look at once tell it once.
-    const [looked] = await db.batch([look, noticeIfChanged(db, { ...about, title: `${a.symbol} crossed ${shown(a.target)}`, body: 'Price alert triggered', link: `/asset/${encodeURIComponent(a.symbol)}`, dedupeKey: `alert:${a.id}:${a.lastPriceAt ?? ''}` }, now)]);
+    const [looked] = await db.batch([look, notice(db, { ...about, title: `${a.symbol} crossed ${shown(a.target)}`, body: 'Price alert triggered', link: `/asset/${encodeURIComponent(a.symbol)}`, dedupeKey: `alert:${a.id}:${a.lastPriceAt ?? ''}` }, now, 'changes() > 0')]);
     fired += looked!.meta.changes;
   }
   return fired;

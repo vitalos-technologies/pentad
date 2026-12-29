@@ -117,7 +117,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: strin
     /** The Owner hears of it in the app: a public issue is not the place (ADR-013). */
     const tell = async (why: string): Promise<void> => notify(this.env.DB, {
       accountId: await ensureAccount(this.env), kind: 'universe_refused', category: 'research', title: 'The list of names was not renewed',
-      body: `The monthly rebuild ${why}. Pentad goes on with the list it has.`, link: '/agents', dedupeKey: id,
+      body: `Building a new list ${why}. Pentad goes on with the list it has.`, link: '/agents', dedupeKey: id,
     }, at());
     if (name !== undefined) {
       const done = await inStep('let in', async () => letIn({ db: this.env.DB, bucket: this.env.RAW, name, londonDate, now: startedAt, accountId: await ensureAccount(this.env) }));
@@ -199,7 +199,7 @@ export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
 }
 
 export type Started = 'started' | 'exists' | 'not now' | 'off';
-async function startOnce(workflow: Workflow<Day>, id: string, londonDate: string): Promise<Started> {
+export async function startOnce(workflow: Workflow<Day>, id: string, londonDate: string): Promise<Started> {
   try {
     await workflow.create({ id, params: { londonDate } });
     return 'started';
