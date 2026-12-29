@@ -17,22 +17,27 @@ export class ListedSplits {
   readonly #now: Clock['now'];
   readonly #known = new Map<string, SplitList>();
 
+  /** `client` as for LatestPrices: a new one each time, with a limit when the caller runs every minute. */
   constructor(client: () => ProviderClient, now: Clock['now'] = () => Date.now()) {
     this.#client = client;
     this.#now = now;
   }
 
-  /** Null when the list could not be read whole, today's share of the calls being used up included. A failed answer is not kept, and an old one never stands in for it. */
-  async of(symbol: string): Promise<SplitList | null> {
-    const now = this.#now(), known = this.#known.get(symbol);
+  /**
+   * From 30 days back, or from `since` (YYYY-MM-DD) when that is earlier: the day a holding was bought, so that none of its splits
+   * is missed. To 120 days ahead. Null when the list could not be read whole, today's share of the calls being used up included.
+   * A failed answer is not kept, and an old one never stands in for it.
+   */
+  async of(symbol: string, since?: string): Promise<SplitList | null> {
+    const now = this.#now(), day = (n: number): string => new Date(now + n * DAY).toISOString().slice(0, 10);
+    const from = since !== undefined && since < day(-30) ? since : day(-30), key = `${symbol} ${from}`, known = this.#known.get(key);
     if (known && now - Date.parse(known.readAt) < KEEP_MS) return known;
-    this.#known.delete(symbol);
-    const day = (n: number): string => new Date(now + n * DAY).toISOString().slice(0, 10);
-    const got = await new AlpacaPrices(this.#client()).changes([symbol], day(-30), day(120), KINDS, { onlyWithin: allowances.alpaca.splits_per_day });
+    this.#known.delete(key);
+    const got = await new AlpacaPrices(this.#client()).changes([symbol], from, day(120), KINDS, { onlyWithin: allowances.alpaca.splits_per_day });
     if (!got.complete || got.bad > 0) return null;
     const splits = got.rows.flatMap(({ kind, exDate, factor }) => (KINDS.includes(kind) && factor !== null ? [{ exDate, factor }] : []));
     const list = { readAt: new Date(now).toISOString(), splits };
-    this.#known.set(symbol, list);
+    this.#known.set(key, list);
     return list;
   }
 }

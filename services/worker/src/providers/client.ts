@@ -38,7 +38,14 @@ export interface CallOptions {
   /** Not made once the endpoint has had this many calls today, whoever made them. For a caller that must leave room for others. */
   onlyWithin?: number;
 }
-export interface ClientOptions { transport?: Transport; clock?: Clock; random?: () => number }
+export interface ClientOptions {
+  transport?: Transport; clock?: Clock; random?: () => number;
+  /**
+   * How long this client may take over all its calls together, from when it is made: waits, tries and answers. For a round that
+   * runs every minute. A silent provider is given up on after half of it, so that there is time for a second try.
+   */
+  patienceMs?: number;
+}
 
 /** One per Workflow step or cron. */
 export class ProviderClient {
@@ -47,16 +54,20 @@ export class ProviderClient {
   readonly #transport: Transport;
   readonly #clock: Clock;
   readonly #random: () => number;
+  readonly #until: number;
+  readonly #timeoutMs: number;
   readonly #budgets = new Map<Provider, Promise<Budget>>();
   readonly #failed = new Map<Provider, number>();
 
-  constructor(env: Env, { transport, clock = realClock, random = Math.random }: ClientOptions = {}) {
+  constructor(env: Env, { transport, clock = realClock, random = Math.random, patienceMs = Infinity }: ClientOptions = {}) {
     this.#env = env;
     // Only a live Pentad reaches a real provider. Anywhere else an answer has to be handed in, or this is a mistake.
     if (!transport && env.DATA_SOURCE !== 'live') throw new Error('no real provider is called unless DATA_SOURCE is live');
     this.#transport = transport ?? (request => fetch(request));
     this.#clock = clock;
     this.#random = random;
+    this.#until = clock.now() + patienceMs;
+    this.#timeoutMs = Math.min(TIMEOUT_MS, patienceMs / 2);
   }
 
   async get(endpoint: Endpoint, params: Params = {}, { mayBeMissing = false, onlyWithin }: CallOptions = {}): Promise<Answer> {
@@ -77,7 +88,8 @@ export class ProviderClient {
     let status = 0, used = 0;
     for (let tries = 1; tries <= TRIES; tries++) {
       if ((this.#failed.get(provider) ?? 0) >= DOWN_AFTER) return giveUp('down', status, tries - 1);
-      const turn = await budget.take();
+      if (this.#left() <= 0) return giveUp('failing', status, tries - 1);
+      const turn = await budget.take(this.#until);
       if (turn !== 'go') return giveUp(turn === 'held' ? 'down' : 'allowance', status, tries - 1);
 
       const got = await this.#once(provider, endpoint, url, credentials, paramsHash, budget);
@@ -101,12 +113,14 @@ export class ProviderClient {
       if (tries === TRIES) break;
       // 1, 2, 4 seconds, each cut by up to half at random, or what the provider asked for when that is longer.
       const backoff = 1000 * 2 ** (tries - 1) * (1 - this.#random() / 2);
-      if (got.retryAfterMs > MAX_HOLD_MS) break;
+      if (got.retryAfterMs > MAX_HOLD_MS || Math.max(backoff, got.retryAfterMs) >= this.#left()) break;
       if (got.retryAfterMs < backoff) await this.#clock.sleep(backoff); // otherwise the budget does the waiting
     }
     this.#fail(provider);
     return giveUp('failing', status, used);
   }
+
+  #left(): number { return this.#until - this.#clock.now(); }
 
   #fail(provider: Provider): void {
     this.#failed.set(provider, (this.#failed.get(provider) ?? 0) + 1);
@@ -126,7 +140,7 @@ export class ProviderClient {
     const address = new URL(url);
     for (const [name, value] of Object.entries(credentials.query ?? {})) address.searchParams.set(name, value);
     // Redirects are not followed: the headers hold a key, and it goes only to the address in our list.
-    const request = new Request(address, { headers: { accept: 'application/json', ...credentials.headers }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const request = new Request(address, { headers: { accept: 'application/json', ...credentials.headers }, redirect: 'manual', signal: AbortSignal.timeout(Math.ceil(Math.max(1, Math.min(this.#timeoutMs, this.#left())))) });
 
     const rawId = ulid(this.#clock.now());
     const key = `raw/${provider}/${new Date(this.#clock.now()).toISOString().slice(0, 10).replaceAll('-', '/')}/${rawId}.json.gz`;

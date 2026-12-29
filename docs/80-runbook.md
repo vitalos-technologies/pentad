@@ -60,8 +60,19 @@ Do these from another device, in this order. The first two matter most: the sign
    anything you did not do.
 5. If Alpaca, Cloudflare or GitHub was signed in on the phone, sign out its sessions and change its password too.
 6. Remove the phone's passkey, and cancel any passkey reset you did not start (ADR-018, once passkeys are built). Then add
-   the new phone's from a device that still has one. With none left, start the reset; it takes a day.
+   the new phone's from a device that still has one. With none left, start the reset with the recovery code on paper; it
+   takes a day. If the paper was with the phone, ask for a new code from a device that still has a passkey.
 7. Turn the switch off when everything is accounted for.
+
+## No passkey left, and no recovery code
+
+Only the Owner does this, by hand, once passkeys are built (ADR-018, section 3). No agent and no script does it for you.
+
+1. Secure the email account and end the sessions first ("The phone is lost or stolen", steps 2 and 3).
+2. Cloudflare dashboard, Storage & databases, D1, `pentad-prod`, Console. Add the hash of a new recovery code with the one
+   statement that this page will show here. pt08 writes it together with the code, and tries it on preview.
+3. In Pentad, start the reset with that code. The 24 hours and the notices are the same as for any reset.
+4. Afterwards make two passkeys, on two devices, and write the newest recovery code on paper.
 
 ## The Alpaca key leaked or is suspected
 
