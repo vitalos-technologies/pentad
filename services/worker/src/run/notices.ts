@@ -4,7 +4,7 @@ import type { Env } from '../env.ts';
 import { ProviderClient, type ClientOptions } from '../providers/client.ts';
 import { LatestPrices } from '../providers/latest.ts';
 import { newYorkClock } from '../providers/zones.ts';
-import { send, type Keys } from '../providers/push.ts';
+import { send, type Device, type Keys } from '../providers/push.ts';
 import { checkAlerts, waiting as alertsToCheck } from '../storage/alerts.ts';
 import { tellReminders } from '../storage/read-calendar.ts';
 import { duePushes, forget, notPushed, pushed, type Due } from '../storage/push.ts';
@@ -45,6 +45,20 @@ export async function sendPushes(env: Env, now: string, transport?: typeof fetch
     for (let due = waiting.shift(); due; due = waiting.shift()) for (const d of due) if (!(await one(d))) break;
   }));
   return done;
+}
+
+/** The last message to a device that was just removed, straight to it: it is in no list any more. Tried three times. */
+export async function sendLast(env: Env, device: Device, id: string, { transport, pauses = [2000, 5000] }: { transport?: typeof fetch; pauses?: readonly number[] } = {}): Promise<boolean> {
+  const keys = keysOf(env);
+  if (!keys) return false;
+  const text = JSON.stringify({ id: `removed-${id}`, title: 'This device was removed', body: 'It gets no more notifications. Not you? Open Pentad and stop all trading, then follow the runbook.', link: '/agents' });
+  for (const pause of [0, ...pauses]) {
+    if (pause) await new Promise(done => { setTimeout(done, pause); });
+    const got = await send(device, { text, topic: id, ttl: 12 * HOURS }, keys, Date.now(), transport);
+    if (got === 'ok') return true;
+    if (got === 'gone') return false;
+  }
+  return false;
 }
 
 /** US market hours by New York's clock. On a holiday or after an early close no newer price comes, and nothing fires. */

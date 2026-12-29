@@ -17,7 +17,7 @@ import { SecFacts } from '../providers/sec.ts';
 import { ensureAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { openMembers } from '../storage/universe.ts';
-import { NOT_LISTED, buildUniverse, type Built } from './build-universe.ts';
+import { NOT_LISTED, buildUniverse, leftOut, type Built } from './build-universe.ts';
 import { few } from './collect.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
@@ -29,6 +29,7 @@ import { writeExport } from './export.ts';
 import { recordDrops, recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
+import { logError, nameOf } from '../log.ts';
 
 type Day = { londonDate: string };
 const CONFIG: WorkflowStepConfig = { retries: { limit: TRIES - 1, delay: '20 seconds', backoff: 'exponential' }, timeout: '10 minutes' };
@@ -65,8 +66,8 @@ export class DailyRun extends WorkflowEntrypoint<Env, Day> {
 export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: boolean }> {
   override async run(event: Readonly<WorkflowEvent<Day & { letThrough?: boolean }>>, step: WorkflowStep): Promise<unknown> {
     const { londonDate } = event.payload, letThrough = event.payload.letThrough === true;
-    // Its own row: it comes on the day of the refusal, which has one already.
-    const plain = doIn(step), id = `universe-${londonDate}${letThrough ? '-by-hand' : ''}`;
+    // Each build has a row and a notice of its own, also the second one of a day.
+    const plain = doIn(step), id = event.instanceId;
     const made: ProviderClient[] = [];
     /** Every call a step gave up on is on record, also when the step then failed (DAT-004). */
     const inStep = <T>(name: string, work: () => Promise<T>): Promise<T> => plain(name, async () => {
@@ -90,9 +91,10 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: 
     }, at());
     let built: Built;
     try {
-      built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep, letThrough });
+      built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep, letThrough, accountId: await inStep('account', () => ensureAccount(this.env)) });
     } catch (error) {
-      await inStep('record', () => write(false, 0, 0, `could not be built (${error instanceof Error ? error.name : 'unknown'}); the one in force stays`));
+      logError('universe', error, { run: id });
+      await inStep('record', () => write(false, 0, 0, `could not be built (${nameOf(error)}); the one in force stays`));
       await inStep('tell', () => tell('could not be finished'));
       return { outcome: 'failed' };
     }
@@ -102,9 +104,15 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: 
     const coinDays = built.coinDays && `${built.coinDays.usual} of ${built.coinDays.of} coins had a usual day`;
     const unlisted = built.dropped.filter(d => d.reason === NOT_LISTED), notListed = unlisted.length > 0 && `${unlisted.length} not in Alpaca's list: ${few(unlisted.map(d => d.symbol))}`;
     await inStep('record', () => (built.outcome === 'refused'
-      ? write(false, 0, built.dropped.length, [`refused: ${built.reason}; the one in force stays`, unread, unpriced, coinDays, notListed].filter(Boolean).join('; '))
+      ? write(false, 0, built.dropped.length, [built.first ? `${built.first.members} names, not in force: ${built.reason}` : `refused: ${built.reason}; the one in force stays`, unread, unpriced, coinDays, notListed].filter(Boolean).join('; '))
       : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.letThrough && 'more than a rebuild may on its own: let through by hand', built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, unpriced, coinDays, notListed, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
-    if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
+    if (built.outcome === 'refused' && built.first) {
+      const { count, words } = leftOut(built.dropped), { members } = built.first;
+      await inStep('tell', async () => notify(this.env.DB, {
+        accountId: await ensureAccount(this.env), kind: 'universe_first', category: 'research', title: 'The first list of names is ready to read', link: '/agents', dedupeKey: id,
+        body: `${members} names. ${count ? `${count} ${count === 1 ? 'was' : 'were'} left out. ${words[0]!.toUpperCase()}${words.slice(1)}.` : 'None was left out for want of an answer.'} No daily run starts before the list is let in by hand.`,
+      }, at()));
+    } else if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
     return { outcome: built.outcome };
   }
 }

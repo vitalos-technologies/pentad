@@ -130,6 +130,14 @@ test('what the broker holds or has on order that is not in the universe is noted
   expect(await candidatesStep(env, run, b)).toEqual({ items: 1, dropped: 0, costMicroUsd: 0, note: '1 eligible to buy, 1 shown to the manager; held or on order under a name that was never in the universe, so no buys: BTCUSD, GHOST' });
 });
 
+test('ENG-011: a pinned name that has left the list is researched and is no candidate, however good its signals', async () => {
+  const run = fresh();
+  await env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from, valid_to) VALUES ('gone', 'v0', 'GONE', 'GONE', 'us_equity', 'us', 1, '0.001', '2025-01-01', '2026-01-01')").run();
+  await name('AAA'); await verdicts(run, 'AAA', '+ + +'); await verdicts(run, 'GONE', '+ + +');
+  await env.DB.prepare("INSERT INTO watchlist_items VALUES ('a', 1, 'GONE', 't')").run();
+  await candidatesStep(env, run, broker());
+  expect(Object.keys(await rows(run))).toEqual(['AAA']);
+});
 test('pinned names are always shown; the top twelve and no more', async () => {
   const run = fresh();
   const names = Array.from({ length: 15 }, (_, k) => `N${String(k).padStart(2, '0')}`);

@@ -3,6 +3,7 @@ import type { PushDevices } from '@pentad/shared/schemas';
 import type { Device } from '../providers/push.ts';
 import { sha256 } from './manifest.ts';
 import { notice } from './notify.ts';
+import { ownerDid } from './owner.ts';
 
 export interface Due extends Device { noticeId: string; deviceId: string; kind: string; title: string; body: string; link: string; tries: number }
 
@@ -10,9 +11,12 @@ export interface Due extends Device { noticeId: string; deviceId: string; kind: 
 const ALWAYS = "('safety', 'journal_broken', 'passkey', 'price_alert', 'reminder', 'device')";
 /** In one round, over all devices. Each device's own turn comes round by round, so one that keeps failing never fills it. */
 const AT_ONCE = 40;
+/** Each device gets these once, whether or not they were read in the app before the round came: they say that something about the account changed. */
+const FIRST_ANYWAY = "('safety', 'journal_broken', 'passkey', 'device')";
 
 /**
- * What a device has not had yet: a notice of the last day that came after the device did and was not read in the app meanwhile. And
+ * What a device has not had yet: a notice of the last day that came after the device did and was not read in the app meanwhile, which
+ * for some kinds makes no difference (FIRST_ANYWAY). And
  * a safety notice again, half an hour after it last went out, until the Owner has the app open. What failed is tried again after 1
  * minute, 4, 9, 16, 25 and then every 30. A safety notice goes before all others, a new one before one that repeats, and is tried again
  * after 1 minute, 2, 3, 4 and then every 5, for as long as it takes. One that was never tried goes before those that failed. The device
@@ -24,7 +28,7 @@ export async function duePushes(db: D1Database, now: string): Promise<Due[]> {
       ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY n.kind = 'safety' DESC, d.ok_at IS NULL DESC, COALESCE(d.tries, 0) = 0 DESC, n.created_at, n.id) AS turn
     FROM notifications n JOIN push_subscriptions s ON s.account_id = n.account_id AND s.created_at <= n.created_at
     LEFT JOIN push_deliveries d ON d.notification_id = n.id AND d.subscription_id = s.id
-    WHERE n.silent = 0 AND n.read_at IS NULL AND (s.proposal_alerts = 1 OR n.kind IN ${ALWAYS})
+    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR n.kind IN ${ALWAYS})
       AND (COALESCE(d.tries, 0) = 0 OR (julianday(?3) - julianday(d.tried_at)) * 1440 >= CASE n.kind WHEN 'safety' THEN MIN(d.tries, 5) ELSE MIN(d.tries * d.tries, 30) END - 0.1)
       AND ((d.ok_at IS NULL AND (n.created_at > ?1 OR (n.kind = 'safety' AND n.seen_at IS NULL))) OR (n.kind = 'safety' AND n.seen_at IS NULL AND d.ok_at <= ?2))
     ) ORDER BY turn, heard DESC, deviceId LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now).all<Due>()).results;
@@ -50,14 +54,15 @@ const MOST_DEVICES = 10;
  * stays as it is: the Owner only asked for a price alert. Gives how the switch is then, or null when there are too many devices.
  */
 export async function subscribe(db: D1Database, accountId: string, id: string, device: Device, alertsOnly: boolean, userAgent: string | null, now: string): Promise<boolean | null> {
-  const known = await db.prepare('SELECT 1 AS found FROM push_subscriptions WHERE endpoint = ?').bind(device.endpoint).first();
+  const known = await db.prepare('SELECT id FROM push_subscriptions WHERE endpoint = ?').bind(device.endpoint).first<{ id: string }>();
   const { meta } = await db.prepare(`INSERT INTO push_subscriptions (id, account_id, endpoint, p256dh, auth, user_agent, proposal_alerts, created_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, EXISTS (SELECT 1 FROM push_subscriptions WHERE account_id = ?2 AND proposal_alerts = 1), ?7
     WHERE EXISTS (SELECT 1 FROM push_subscriptions WHERE endpoint = ?3) OR (SELECT COUNT(*) FROM push_subscriptions WHERE account_id = ?2) < ${MOST_DEVICES}
     ON CONFLICT (endpoint) DO UPDATE SET account_id = ?2, p256dh = ?4, auth = ?5, user_agent = ?6`).bind(id, accountId, device.endpoint, device.p256dh, device.auth, userAgent?.slice(0, 200) ?? null, now).run();
   if (!meta.changes) return null;
   // Dated just before the device itself, so that it goes to the others.
   if (!known) await tellOthers(db, accountId, id, 'added', nameOfDevice(userAgent), new Date(Date.parse(now) - 1).toISOString());
-  if (!alertsOnly) await db.prepare('UPDATE push_subscriptions SET proposal_alerts = 1 WHERE account_id = ?').bind(accountId).run();
+  // A device that sends its address again by itself has done nothing for the Owner.
+  if (!known || !alertsOnly) await db.batch([ownerDid(db, accountId, known ? 'alerts_on' : 'device_added', { kind: 'device', id: known?.id ?? id }, { device: nameOfDevice(userAgent), proposal_alerts: !alertsOnly }, now), ...(alertsOnly ? [] : [db.prepare('UPDATE push_subscriptions SET proposal_alerts = 1 WHERE account_id = ?').bind(accountId)])]);
   return (await db.prepare('SELECT MAX(proposal_alerts) AS isOn FROM push_subscriptions WHERE account_id = ?').bind(accountId).first<number>('isOn')) === 1;
 }
 /** What kind of device it is, from what its browser says. That is for the eye only: a browser can say anything. */
@@ -80,16 +85,24 @@ export async function devicesOf(db: D1Database, accountId: string): Promise<Push
   return Promise.all(results.map(async r => ({ id: r.id, name: nameOfDevice(r.agent), added_at: r.addedAt, reached_at: r.reachedAt, mark: (await sha256(r.endpoint)).slice(0, 16) })));
 }
 
-/** False when there is no such device. The others are told. */
-export async function removeDevice(db: D1Database, accountId: string, id: string, now: string): Promise<boolean> {
-  const gone = await db.prepare('DELETE FROM push_subscriptions WHERE id = ? AND account_id = ? RETURNING user_agent AS agent').bind(id, accountId).first<{ agent: string | null }>();
-  if (!gone) return false;
+/** The device as it was, so that it can be told itself, or null when there is no such device. The others are told by a notice. */
+export async function removeDevice(db: D1Database, accountId: string, id: string, now: string): Promise<Device | null> {
+  const known = await db.prepare('SELECT user_agent AS agent FROM push_subscriptions WHERE id = ? AND account_id = ?').bind(id, accountId).first<{ agent: string | null }>();
+  if (!known) return null;
+  const [, removed] = await db.batch<Device & { agent: string | null }>([
+    ownerDid(db, accountId, 'device_removed', { kind: 'device', id }, { device: nameOfDevice(known.agent) }, now),
+    db.prepare('DELETE FROM push_subscriptions WHERE id = ? AND account_id = ? RETURNING user_agent AS agent, endpoint, p256dh, auth').bind(id, accountId),
+  ]);
+  const gone = removed?.results[0];
+  if (!gone) return null;
   await tellOthers(db, accountId, id, 'removed', nameOfDevice(gone.agent), now);
-  return true;
+  return { endpoint: gone.endpoint, p256dh: gone.p256dh, auth: gone.auth };
 }
 
 /** Turns "Proposal alerts" off. The devices are kept: safety and passkey notices still reach them (ALR-009, ADR-018). */
-export const mute = async (db: D1Database, accountId: string): Promise<void> => { await db.prepare('UPDATE push_subscriptions SET proposal_alerts = 0 WHERE account_id = ?').bind(accountId).run(); };
+export const mute = async (db: D1Database, accountId: string, now: string): Promise<void> => {
+  await db.batch([ownerDid(db, accountId, 'alerts_off', { kind: 'device' }, {}, now), db.prepare('UPDATE push_subscriptions SET proposal_alerts = 0 WHERE account_id = ?').bind(accountId)]);
+};
 
 /**
  * Since when a safety notice has reached no phone, or null. It counts from half an hour after it was written, for a week, also when no

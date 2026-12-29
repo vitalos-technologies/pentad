@@ -32,7 +32,7 @@ export function Devices({ offline }: { offline: boolean }) {
         ))}
       </div>
       <Reason offline={offline} problem={problem} />
-      {asking && <Confirm ask={{ title: 'Remove this device?', body: `${asking.mark === mine ? 'This device' : asking.name} gets no more notifications, not even about safety. Your other devices are told.`, yes: 'Remove', no: 'Go back', danger: true }} onNo={close} onYes={() => { close(); void change(apiPath('push/devices', asking.id), { method: 'DELETE' }); }} />}
+      {asking && <Confirm ask={{ title: 'Remove this device?', body: `${asking.mark === mine ? 'This device' : asking.name} gets no more notifications, not even about safety. ${devices.length > 1 ? 'It is told, and so are your other devices.' : 'It is told. No device will get safety notices then.'}`, yes: 'Remove', no: 'Go back', danger: true }} onNo={close} onYes={() => { close(); void change(apiPath('push/devices', asking.id), { method: 'DELETE' }); }} />}
     </>
   );
 }

@@ -1,6 +1,7 @@
 // The one account (ADR-007). There is no sign-up: the row is made from OWNER_EMAIL the first time anything needs it.
 import type { Env } from '../env.ts';
 import { ulid } from './ids.ts';
+import { logWarning } from '../log.ts';
 
 /** The account's id, or null while there is none. */
 export const theAccount = (db: D1Database): Promise<string | null> => db.prepare('SELECT id FROM accounts ORDER BY created_at, id LIMIT 1').first<string>('id');
@@ -16,6 +17,6 @@ export async function ensureAccount(env: Pick<Env, 'DB' | 'OWNER_EMAIL'>, now = 
     if (!row) throw new Error('the account could not be made');
   }
   // Said without the address: the log is not the place for it (SEC-013).
-  if (env.OWNER_EMAIL && env.OWNER_EMAIL.trim().toLowerCase() !== row.email.trim().toLowerCase()) console.warn(JSON.stringify({ at: 'account', note: 'OWNER_EMAIL is not the address the account was made with' }));
+  if (env.OWNER_EMAIL && env.OWNER_EMAIL.trim().toLowerCase() !== row.email.trim().toLowerCase()) logWarning('account', { note: 'OWNER_EMAIL is not the address the account was made with' });
   return row.id;
 }
