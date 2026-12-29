@@ -31,7 +31,8 @@ export interface ReplayRequest {
   sessions: readonly string[];
 }
 
-export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, universeVersion, sessions }: ReplayRequest): Promise<StepResult & { sessions: number; key: string }> {
+/** `make` is handed in only by the test that needs books which do not balance. */
+export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, universeVersion, sessions }: ReplayRequest, make = replayReport): Promise<StepResult & { sessions: number; key: string }> {
   const from = sessions[WARM_UP], last = sessions.at(-1);
   if (!from || !last) throw new Error(`a replay needs more than ${WARM_UP} sessions`);
   const members = await membersOfVersion(env.DB, universeVersion, []);
@@ -56,7 +57,7 @@ export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, unive
   }
 
   const smallest = RULES.sizing.minOrderValueCents;
-  const report = replayReport({
+  const report = make({
     members: ready, sessions, from, rules: RULES, startingCashCents: BigInt(config.trial.STARTING_CASH_USD) * 100n,
     // The replay has one smallest order for all: the larger, which is the strict side.
     minOrderValueCents: smallest.crypto > smallest.us_equity ? smallest.crypto : smallest.us_equity,
