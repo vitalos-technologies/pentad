@@ -16,7 +16,7 @@ const MISSING: readonly (readonly [step: RegExp, says: string])[] = [
   [/^start/, 'The run could not start.'], [/^positions/, 'What you hold at Alpaca could not be read.'], [/^calendar/, 'The market calendar could not be read.'],
   [/^(price|coin|history|gaps)/, 'Some prices could not be collected.'], [/^(news|backup news)/, 'News could not be collected for some names.'],
   [/^(company|filings|facts|events|analysts)/, 'Some company figures could not be collected.'], [/^technicals/, 'Some price trends could not be checked.'],
-  [/^(sheets|research)/, 'Some names were not researched.'], [/^manager/, 'The portfolio manager gave no answer.'], [/^run/, 'The run broke off.'],
+  [/^(sheets|research)/, 'Some names were not researched.'], [/^manager/, 'The portfolio manager gave no answer.'], [/^loss_check/, 'The loss of the day could not be measured.'], [/^run/, 'The run broke off.'],
 ];
 const says = (step: string): string => MISSING.find(([is]) => is.test(step))?.[1] ?? 'A step of the run did not finish.';
 
