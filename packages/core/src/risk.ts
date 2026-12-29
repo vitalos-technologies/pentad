@@ -26,6 +26,11 @@ export interface RiskInput {
   previousCloseValueCents: bigint | null;
   /** Deposits less withdrawals since that close, in cents. They are neither a loss nor a gain. */
   netFlowsCents: bigint | null;
+  /**
+   * True from when the daily loss limit was reached until the next day's evening run, also when the value has recovered.
+   * It stops buys beside the live calculation: either one is enough. Not read for a sell.
+   */
+  buysStopped: boolean | null;
   /** The reference price stored on the proposal, also at approve and confirm: the stop was worked out from it. */
   referencePrice: bigint | null;
   /** The stop price the order carries. */
@@ -121,9 +126,15 @@ function newTrades(i: RiskInput, l: RiskLimits): Outcome {
 }
 
 function dailyLoss(i: RiskInput, l: RiskLimits): Outcome {
+  // A loss day stops buying, never getting out (ADR-015).
+  if (i.side === 'sell') return { ok: true, value: 'n/a' };
   const title = 'Daily loss limit reached';
   const { portfolioValueCents: value, previousCloseValueCents: previous, netFlowsCents: flows } = i;
   if (!isLimitBps(l.dailyLossLimitBps) || !isPositive(value) || !isPositive(previous) || !isBig(flows)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  if (i.buysStopped === true) {
+    return failed('Stopped', title, `The ${limitPct(l.dailyLossLimitBps)} daily loss limit was reached. Buys are stopped until the next day's evening run.`);
+  }
+  if (i.buysStopped !== false) return failed(UNKNOWN, title, UNKNOWN_TEXT);
   // Measured against the smaller of the money before and after deposits and withdrawals, so neither loosens the limit.
   const base = flows < 0n ? previous + flows : previous;
   if (base <= 0n) return failed(UNKNOWN, title, UNKNOWN_TEXT);

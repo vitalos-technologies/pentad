@@ -9,7 +9,7 @@ branch: claude/pt03-engine
 title: pt03 Engine: rules of Phases 2 and 4
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T05:58Z
+updated: 2026-12-29T05:59Z
 prs: https://github.com/vitalos-technologies/pentad/pull/1 https://github.com/vitalos-technologies/pentad/pull/2
 ---
 
@@ -20,6 +20,7 @@ pt03 Engine: rules of Phases 2 and 4
 - Candidates, shortlist, manager checks and Discover maths (PR 3)
 
 ## Needs Temitope
+- Confirm that a 2% loss day should stop buys only, so you can still sell that day (ADR-015, Q-011)
 
 ## Blockers
 
@@ -32,3 +33,4 @@ pt03 Engine: rules of Phases 2 and 4
 - 2026-12-29 05:50Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/2
 - 2026-12-29 05:54Z: PR 2: the gate and pre-checks work an order's cost out themselves; stricter daily loss; coin price cap
 - 2026-12-29 05:58Z: PR 2 merged; coin buys become limit orders (ADR-014)
+- 2026-12-29 05:59Z: Loss-day rule (ADR-015) drafted; must not merge before the Owner's own word

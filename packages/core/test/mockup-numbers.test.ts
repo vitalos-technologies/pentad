@@ -16,7 +16,7 @@ const costing = (cents: bigint) => ({ qty: cents * CENT, limitPrice: ONE });
 /** What every risk case below shares: a clean day, with NOVA's prices from screen 17. */
 const CLEAN: RiskInput = {
   side: 'buy', proposalId: 'p1', heldValueCents: 0n, ...costing(100n), portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n,
-  netFlowsCents: 0n, referencePrice: usd('412.60'), stopPrice: usd('379.60'), priceSteps: SHARE_PRICE_STEPS, brokerCanRestStop: true,
+  netFlowsCents: 0n, buysStopped: false, referencePrice: usd('412.60'), stopPrice: usd('379.60'), priceSteps: SHARE_PRICE_STEPS, brokerCanRestStop: true,
   approvedBuyIdsToday: [], killSwitchOn: false,
 };
 
