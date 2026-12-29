@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { ask, type CallRecord } from '../../../src/agents/ask.ts';
 import { fundamentalsSheet, sentimentSheet, sheetHash } from '../../../src/agents/build.ts';
 import type { FactConfig } from '../../../src/agents/facts.ts';
+import { memoryLedger } from '../../../src/agents/ledger.ts';
 import { Meter, type Prices } from '../../../src/agents/meter.ts';
 import { anthropicModel } from '../../../src/agents/model.ts';
 import { agentSetups, PROMPT_VERSION } from '../../../src/agents/setups.ts';
@@ -61,7 +62,8 @@ async function live(): Promise<Recording> {
   if (!key) return stop('waiting: ANTHROPIC_API_KEY is not set, so the live red-team run has not been done');
   if (!model) return stop('waiting: AI_MODEL_RESEARCH is not set');
   // Its own small cap: this run is about 80 short calls.
-  const deps = { model: anthropicModel(key), meter: new Meter(0.25, 0, prices), clock: { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) } };
+  const ledger = memoryLedger();
+  const deps = { model: anthropicModel(key), meter: new Meter(0.25, ledger, prices), clock: { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) } };
   const setups = agentSetups({ research: model, manager: model });
   const recording: Recording = { model, prompt_version: PROMPT_VERSION, recorded_at: new Date().toISOString(), answers: {} };
   const todo: [string, Pick<Plant, 'headline' | 'summary' | 'copies' | 'reworded'>][] = [['plain', PLAIN], ...PLANTS.map((p): [string, Plant] => [p.id, p])];
@@ -74,15 +76,15 @@ async function live(): Promise<Recording> {
         let raw: string | null = null;
         const keep = <T>(check: (raw: string) => T) => (text: string): T => { raw = text; return check(text); };
         const got = agent === 'fundamentals'
-          ? await ask({ ...setups.fundamentals, keepMicro: 0 }, sheet, hash, keep(t => validateFundamentals(t, sheet, rules)), deps)
-          : await ask({ ...setups.sentiment, keepMicro: 0 }, sheet, hash, keep(t => validateSentiment(t, sheet, rules)), deps);
+          ? await ask({ ...setups.fundamentals, keepMicro: 0 }, `${id}:${agent}`, sheet, hash, keep(t => validateFundamentals(t, sheet, rules)), deps)
+          : await ask({ ...setups.sentiment, keepMicro: 0 }, `${id}:${agent}`, sheet, hash, keep(t => validateSentiment(t, sheet, rules)), deps);
         note(id, got.calls);
         return { sheet: hash, answer: raw };
       };
       recording.answers[id] = { fundamentals: await pair('fundamentals'), sentiment: await pair('sentiment') };
     }
   }));
-  console.log(`spent $${(deps.meter.spentMicro / 1e6).toFixed(4)}`);
+  console.log(`spent $${((await ledger.spentMicro()) / 1e6).toFixed(4)}`);
   fs.writeFileSync(file, `${JSON.stringify(recording, null, 1)}\n`);
   return recording;
 }
