@@ -435,6 +435,12 @@ test('an alert that is removed while its price is being asked for tells nothing;
   const now = at(0), t = '2026-12-29T11:59:59.000Z', all = await waiting(DB, false);
   await DB.prepare("UPDATE price_alerts SET status = 'removed'").run();
   expect([await checked(all, 'NOVA/USD', '105', t, now), await notes()]).toEqual([0, []]);
+  await splitOn('2026-12-29'); await share('cut', '300', '412', '2026-12-28T20:55:00.000Z');
+  const split = await waiting(DB, true);
+  await DB.prepare("UPDATE price_alerts SET status = 'removed'").run();
+  await checked(split, splitting, '103', '2026-12-29T14:35:00.000Z', '2026-12-29T14:35:01.000Z');
+  expect(await notes()).toEqual([]); // nor that it has ended by a split
+  await DB.prepare("DELETE FROM price_alerts WHERE id = 'cut'").run();
   await DB.prepare("UPDATE price_alerts SET status = 'active'").run();
   const stale = '2026-12-29T10:00:00.000Z'; // the last look had one of an hour before noon
   await DB.prepare("UPDATE price_alerts SET last_price_at = '2026-12-29T11:00:00.000Z'").run();

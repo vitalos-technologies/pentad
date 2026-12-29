@@ -13,9 +13,10 @@ import { membersOfVersion } from '../storage/members.ts';
 import type { Sealed } from '../storage/manifest.ts';
 import { notify } from '../storage/notify.ts';
 import { pinnedNames } from '../storage/names.ts';
+import { sharesWithAlerts } from '../storage/alerts.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
-import { backupNews, calendar, coinDays, coinPrices, comparedPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
+import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
@@ -174,10 +175,11 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       const own = new Set((await membersOfVersion(db, version, [])).map(m => m.symbol)), pinned = (await pinnedNames(db, accountId)).filter(s => !own.has(s)), members = await membersOfVersion(db, version, [...heldNames, ...pinned]);
       // A holding that was never in the universe, bought outside Pentad perhaps, still counts by its value: it needs a price (BRK-032).
       const of = (assetClass: AssetClass): string[] => [...new Set([...members, ...(held ?? [])].filter(m => m.assetClass === assetClass).map(m => m.symbol))].sort();
-      return { version, pinned: pinned.filter(s => members.some(m => m.symbol === s)), shares: of('us_equity'), coins: of('crypto'), names: [...await companyNames(db, members.map(m => m.symbol), londonDate)] };
+      const shares = of('us_equity'), alerted = (await sharesWithAlerts(db)).filter(s => !shares.includes(s));
+      return { version, alerted, pinned: pinned.filter(s => members.some(m => m.symbol === s)), shares, coins: of('crypto'), names: [...await companyNames(db, members.map(m => m.symbol), londonDate)] };
     });
     if (!universe) return 'failed';
-    const { shares, coins } = universe;
+    const { shares, coins, alerted } = universe;
     /** Researched whether or not they are in the list: what is held, and a pinned name that has left it (ENG-005, ENG-011). Only a member is ever bought. */
     const also = [...new Set([...heldNames, ...universe.pinned])];
 
@@ -202,6 +204,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       const known = await stage('price changes', c => priceChanges(c, shares, market));
       for (const s of known?.due ?? []) due.add(s);
       const changes = known?.changes ?? [];
+      if (alerted.length) await stage('splits for alerts', c => alertSplits(c, alerted, market), o => o.dropped === 0 && o.note === null, true);
       if (market.usClosesAt && market.usSession) {
         const hold = [...due];
         await waitUntil('wait for the close', Date.parse(pricesReadyAt(market.usClosesAt)));
