@@ -33,7 +33,7 @@ export function demoAsset(mode: Mode, symbol: string): Asset | null {
   const p = demo.proposals.find(x => x.symbol === symbol && x.status === 'awaiting_approval');
   const { agree } = demo.research.NOVA;
   return {
-    ...envelope(mode), ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10),
+    ...envelope(mode), credit: null, ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10),
     pinned: pinned.has(symbol), call: pin ? callOf(pin.call) : null,
     series: { prices: charts.asset_NOVA.map(v => scaled(symbol, v)), average: charts.asset_NOVA_average.map(v => scaled(symbol, v)) },
     research: { fundamentals: verdict(symbol, 'fundamentals', 'F'), sentiment: verdict(symbol, 'sentiment', 'S'), technicals: verdict(symbol, 'technicals', 'T') },
@@ -86,7 +86,7 @@ export function demoDiscover(mode: Mode, period: Period): Discover {
         trend: SPARKS[symbol] ?? (change(symbol) > 0 ? charts.spark_NOVA : charts.spark_KITE), call: pin ? callOf(pin.call) : null, held: held.has(symbol), pinned: pinned.has(symbol),
       };
     }),
-    movers: demo.discover.movers.map(m => m.symbol), credit: null, // no provider's figure is in the sample
+    movers: demo.discover.movers.map(m => m.symbol), ranked_by: 'market_value', credit: null, // no provider's figure is in the sample
   };
 }
 

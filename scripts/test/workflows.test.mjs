@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { JOBS } from '../lanes.mjs';
+import { JOBS, PROVED } from '../lanes.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.github/workflows');
 const flows = fs.readdirSync(dir).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
@@ -43,8 +43,22 @@ test('a deploy waits for the result, runs on main only, and preview goes first',
   assert.doesNotMatch(build, /secrets\.|environment:/);
   assert.doesNotMatch(deploy, /run build/);
   assert.match(build, /if: \$\{\{ !cancelled\(\) && needs\.gate-result\.result == 'success' && github\.ref == 'refs\/heads\/main' && needs\.lanes\.outputs\.deploy == 'true' \}\}/);
-  assert.match(deploy, /if: inputs\.deploy == 'production' \|\| \(!inputs\.deploy && needs\.lanes\.outputs\.production == 'true'\)\n\s+run: scripts\/cloudflare\/deploy\.sh production/);
+  assert.match(deploy, /if: steps\.preview\.outputs\.overtaken != 'true' && \(inputs\.deploy == 'production' \|\| \(!inputs\.deploy && needs\.lanes\.outputs\.production == 'true'\)\)\n\s+run: scripts\/cloudflare\/deploy\.sh production/);
   assert.ok(deploy.indexOf('deploy.sh preview') < deploy.indexOf('deploy.sh production'));
+});
+test('a commit counts as proved only after its checks and its own deploy, and never when main overtook the run', () => {
+  const proved = job('ci.yml', 'proved'), deploy = job('ci.yml', 'deploy');
+  assert.ok(proved.includes(`\n    name: '${PROVED}'\n`));
+  assert.match(proved, /needs: \[lanes, gate-result, deploy\]\n/);
+  const rule = /\n {4}if: \$\{\{ (.+) \}\}\n/.exec(proved)[1].replace(/needs\.gate-result\./g, "needs['gate-result'].");
+  const says = (o = {}) => new Function('needs', 'github', 'cancelled', `return ${rule}`)( // the rule itself, as GitHub reads it
+    { lanes: { outputs: { deploy: 'true', overtaken: 'false', ...o.lanes } }, 'gate-result': { result: o.result ?? 'success' }, deploy: { result: 'success', outputs: {}, ...o.deploy } }, { event_name: o.event ?? 'push' }, () => Boolean(o.cancelled));
+  assert.equal(says(), true);
+  assert.equal(says({ lanes: { deploy: 'false' }, deploy: { result: 'skipped' } }), true); // documents alone
+  for (const no of [{ result: 'failure' }, { event: 'workflow_dispatch' }, { cancelled: true }, { lanes: { overtaken: 'true', deploy: 'false' } }, { lanes: { overtaken: '' } }, { lanes: { deploy: '' }, deploy: { result: 'skipped' } }, { deploy: { result: 'failure' } }, { deploy: { result: 'skipped' } }, { deploy: { outputs: { overtaken: 'true' } } }]) assert.equal(says(no), false, JSON.stringify(no));
+  assert.match(deploy, /overtaken: \$\{\{ steps\.preview\.outputs\.overtaken \|\| steps\.production\.outputs\.overtaken \}\}/);
+  for (const id of ['preview', 'production']) assert.match(deploy, new RegExp(`\\n {8}id: ${id}\\n`));
+  assert.match(job('ci.yml', 'lanes'), /overtaken: \$\{\{ steps\.choose\.outputs\.overtaken \}\}/);
 });
 test('the result waits for every job and always runs', () => {
   assert.match(job('ci.yml', 'gate-result'), new RegExp(`needs: \\[lanes, ${JOBS.join(', ')}\\]\\n\\s+if: always\\(\\)\\n`));
@@ -56,6 +70,31 @@ test('the Worker tests run in every part they are cut into, and one part failing
   assert.ok(whole(worker)); assert.match(worker, /fail-fast: false/); assert.doesNotMatch(worker, /exclude:|continue-on-error/);
   for (const less of ['[1]', '[2]', '[1, 1]', '[1, 2, 3]']) assert.equal(whole(worker.replace('[1, 2]', less)), false, less);
   assert.equal(whole(worker.replace('}}/2', '}}/3')), false);
+});
+test('the browser tests run in both halves beside the design check, the app in every time zone, and one part failing does not stop another', () => {
+  const browser = job('ci.yml', 'browser'), web = job('ci.yml', 'web'), root = path.join(dir, '../..');
+  assert.match(browser, /\n {8}part: \[design, 1\/2, 2\/2\]\n/);
+  assert.match(browser, /- if: matrix\.part == 'design'\n +run: make design-check\n +- if: matrix\.part != 'design'\n +run: make test-browser HALF=\$\{\{ matrix\.part \}\}/);
+  const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'apps/web/package.json'), 'utf8'));
+  const zones = [...scripts.test.matchAll(/TZ=(\S+) vitest run/g)].map(m => m[1]);
+  assert.equal(zones.length, 3);
+  assert.deepEqual(/\n {8}zone: \[([^\]]+)\]\n/.exec(web)[1].split(', '), zones);
+  assert.match(web, /run: make test-web-unit ZONE=\$\{\{ matrix\.zone \}\}/);
+  for (const text of [browser, web]) { assert.match(text, /fail-fast: false/); assert.doesNotMatch(text, /exclude:|continue-on-error/); }
+  const told = (...args) => execFileSync('make', ['-n', '-C', root, ...args], { encoding: 'utf8' });
+  assert.match(told('test-browser', 'HALF=2/2'), /^HALF=2\/2 pnpm --filter @pentad\/web run test:browser$/m);
+  assert.match(told('test-browser'), /^pnpm --filter @pentad\/web run test:browser$/m); // by itself, and in a gate, all of them
+  assert.match(told('test-web-unit', 'ZONE=Europe/London'), /TZ=Europe\/London pnpm exec vitest run$/m);
+  assert.match(told('test-web-unit'), /^pnpm --filter @pentad\/web run test$/m);
+});
+test('each browser test is in exactly one half, whatever comes later', () => {
+  const text = fs.readFileSync(path.join(dir, '../../apps/web/test/app.browser.mjs'), 'utf8');
+  const [, take] = /const test = \(name, run\) => \{ if \((.+)\) nodeTest\(name, run\); \};/.exec(text);
+  assert.equal(text.match(/\bnodeTest\b/g).length, 2); // the import and that one line: nothing goes round it
+  const taken = (half, halves) => new Function('half', 'halves', `let count = 0; return Array.from({ length: 91 }, () => ${take});`)(half, halves);
+  assert.ok(taken(1, 1).every(Boolean));
+  const [one, two] = [taken(1, 2), taken(2, 2)];
+  assert.ok(one.every((is, k) => is !== two[k]));
 });
 test('every plain Node test of the Worker is run, by make and by the package alike', () => {
   const root = path.join(dir, '../..'), worker = path.join(root, 'services/worker');

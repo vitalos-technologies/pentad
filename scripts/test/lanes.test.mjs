@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { JOBS, changed, choose, deployExpected, jobsFor, lastGreen } from '../lanes.mjs';
+import { JOBS, PROVED, changed, choose, deployExpected, jobsFor, lastGreen, movedOn } from '../lanes.mjs';
 import { redReasons } from '../gate_result.mjs';
 
 for (const [files, before, after] of [
@@ -92,9 +92,9 @@ test('a deploy asked for by hand obeys the line too, and runs every check', () =
     return { said: stdout.includes('waiting for the Owner'), out: fs.readFileSync(out, 'utf8') };
   };
   try {
-    assert.deepEqual(ask('off'), { said: true, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=false\nproduction=false\n` });
-    assert.deepEqual(ask('preview'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=true\nproduction=false\n` });
-    assert.deepEqual(ask('on'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=true\nproduction=true\n` });
+    assert.deepEqual(ask('off'), { said: true, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=false\nproduction=false\novertaken=false\n` });
+    assert.deepEqual(ask('preview'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=true\nproduction=false\novertaken=false\n` });
+    assert.deepEqual(ask('on'), { said: false, out: `jobs=${JSON.stringify(JOBS)}\ndeploy=true\nproduction=true\novertaken=false\n` });
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
 
@@ -102,28 +102,44 @@ const DOCS = 'docs/a.md', APP = 'apps/web/src/app.tsx';
 test('on main a run looks back to the last green commit, not to the last push', async () => {
   // The last push touched only documents; the red one before it touched the app.
   const diff = (from, to) => { assert.equal(to, 'HEAD'); return from === 'green' ? [APP, DOCS] : [DOCS]; };
-  assert.deepEqual(await choose('push', { green: async () => 'green', diff, line: 'on' }), { jobs: ['quick', 'lint', 'web', 'browser'], deploy: true, production: true, held: false });
-  assert.deepEqual(await choose('push', { green: async () => 'green', diff: () => [DOCS], line: 'on' }), { jobs: ['quick'], deploy: false, production: false, held: false });
+  assert.deepEqual(await choose('push', { green: async () => 'green', diff, line: 'on' }), { jobs: ['quick', 'lint', 'web', 'browser'], deploy: true, production: true, held: false, overtaken: false });
+  assert.deepEqual(await choose('push', { green: async () => 'green', diff: () => [DOCS], line: 'on' }), { jobs: ['quick'], deploy: false, production: false, held: false, overtaken: false });
 });
 test('with the word preview a merge deploys there alone', async () => {
-  assert.deepEqual(await choose('push', { green: async () => 'green', diff: () => [APP], line: 'preview' }), { jobs: ['quick', 'lint', 'web', 'browser'], deploy: true, production: false, held: false });
+  assert.deepEqual(await choose('push', { green: async () => 'green', diff: () => [APP], line: 'preview' }), { jobs: ['quick', 'lint', 'web', 'browser'], deploy: true, production: false, held: false, overtaken: false });
 });
 test('with no green commit, or one that is not here, everything runs', async () => {
   const gone = () => { throw new Error('bad object'); };
   for (const green of [async () => undefined, async () => 'gone']) assert.deepEqual((await choose('push', { green, diff: gone, line: 'on' })).jobs, JOBS);
 });
-test('the last green commit is asked for by branch, event and success, and a refusal is an error', async () => {
-  const env = { GITHUB_REF_NAME: 'main', GITHUB_REPOSITORY: 'acme/app', GITHUB_TOKEN: 'x' };
-  let asked;
-  const answer = runs => async url => { asked = new URL(url).searchParams; return Response.json({ workflow_runs: runs }); };
-  assert.equal(await lastGreen(env, answer([{ head_sha: 'abc' }])), 'abc');
-  assert.deepEqual([asked.get('branch'), asked.get('event'), asked.get('status')], ['main', 'push', 'success']);
+test('the commit to look back to is the newest that was proved: green alone is not enough, and a refusal is an error', async () => {
+  const env = { GITHUB_REF_NAME: 'main', GITHUB_REPOSITORY: 'acme/app', GITHUB_TOKEN: 'x' }, asked = [];
+  const answer = runs => async url => {
+    asked.push(new URL(url));
+    const id = /runs\/(\d+)\/jobs/.exec(url)?.[1];
+    return Response.json(id ? { jobs: [{ name: 'gate-result', conclusion: 'success' }, ...(runs[id] === undefined ? [] : [{ name: PROVED, conclusion: runs[id] }])] } : { workflow_runs: runs.map((_, k) => ({ id: k, head_sha: `sha${k}` })) });
+  };
+  assert.equal(await lastGreen(env, answer(['success', 'success'])), 'sha0');
+  assert.deepEqual(['branch', 'event', 'status'].map(k => asked[0].searchParams.get(k)), ['main', 'push', 'success']);
+  // Overtaken, from before there was such a job, cut off: each is passed over.
+  assert.equal(await lastGreen(env, answer(['skipped', undefined, 'cancelled', 'success'])), 'sha3');
+  assert.equal(await lastGreen(env, answer(['skipped', undefined])), undefined);
   assert.equal(await lastGreen(env, answer([])), undefined);
   await assert.rejects(lastGreen(env, async () => new Response('', { status: 403 })), /403/);
 });
+test('a run that main has overtaken runs the quick checks alone and deploys nothing; nobody else is ever taken for one', async () => {
+  const never = () => { throw new Error('asked'); };
+  assert.deepEqual(await choose('push', { green: never, diff: never, line: 'on', overtaken: true }), { jobs: ['quick'], deploy: false, production: false, held: false, overtaken: true });
+  for (const event of ['workflow_dispatch', 'schedule', 'merge_group']) assert.deepEqual((await choose(event, { line: 'on', overtaken: true })).jobs, JOBS);
+  const env = { GITHUB_REF_NAME: 'main', GITHUB_SHA: 'a'.repeat(40) }, says = text => movedOn(env, (...args) => { assert.deepEqual(args, ['ls-remote', 'origin', 'refs/heads/main']); return text; });
+  assert.equal(says(`${'b'.repeat(40)}\trefs/heads/main\n`), true);
+  // The same commit, or no answer that can be read: everything runs.
+  for (const text of [`${'a'.repeat(40)}\trefs/heads/main\n`, '', 'error']) assert.equal(says(text), false, text);
+  assert.equal(movedOn(env, () => { throw new Error('no line'); }), false);
+});
 test('the merge queue runs every check, without asking what changed', async () => {
   const never = () => { throw new Error('asked'); };
-  assert.deepEqual(await choose('merge_group', { green: never, diff: never, line: 'on' }), { jobs: JOBS, deploy: false, production: false, held: false });
+  assert.deepEqual(await choose('merge_group', { green: never, diff: never, line: 'on' }), { jobs: JOBS, deploy: false, production: false, held: false, overtaken: false });
 });
 test('a pull request, the merge queue and the nightly run never deploy', async () => {
   for (const event of ['pull_request', 'merge_group', 'schedule']) assert.equal((await choose(event, { diff: () => [APP], line: 'on' })).deploy, false);

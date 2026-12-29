@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T15:24Z
+updated: 2026-12-29T16:28Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15 https://github.com/vitalos-technologies/pentad/pull/30
 ---
 
@@ -65,3 +65,4 @@ pt06 Data: Phase 1
 - 2026-12-29 14:54Z: Phase 1's tests merged (#107); the nightly export with its restore goes up
 - 2026-12-29 15:05Z: The restore starts with all trading stopped, needs no live database, and never prints a piece of a damaged file
 - 2026-12-29 15:24Z: Nightly export merged (#111); messages to the phone and migration 0013 go up
+- 2026-12-29 16:28Z: Universe and evenings without Finnhub and CoinGecko: ranked by dollars traded, SEC for country and sector (ADR-019)

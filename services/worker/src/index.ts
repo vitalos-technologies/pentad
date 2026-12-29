@@ -7,6 +7,7 @@ import { EVERY_FIVE, EVERY_MINUTE, everyMinute } from './broker/cron.ts';
 import { watchTheWatchdog, watchdog } from './ops/watchdog.ts';
 import { together } from './together.ts';
 import { deskFor } from './broker/desk.ts';
+import { logError, nameOf } from './log.ts';
 import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
 import { demoChanges } from './routes/demo-changes.ts';
@@ -23,10 +24,11 @@ import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
-import { calendar, news, notifications, scorecard } from './routes/reports.ts';
+import { calendar, news, notifications } from './routes/reports.ts';
 import { run } from './routes/run.ts';
 import { push } from './routes/push.ts';
 import { safety } from './routes/safety.ts';
+import { scorecard } from './routes/scorecard.ts';
 import { today } from './routes/today.ts';
 import { onSchedule } from './run/workflow.ts';
 import { noticesRound } from './run/notices.ts';
@@ -59,6 +61,10 @@ app.use('*', async (c, next) => {
   const res = new Response(c.res.body, c.res);
   for (const [name, value] of Object.entries(HEADERS)) res.headers.set(name, value);
   if (!res.headers.has('cache-control') || c.req.path.startsWith('/api/')) res.headers.set('cache-control', 'no-store');
+  // Cloudflare can write into a page on its way, a script of its own for one, and leaves one alone that says this. Pages only: it
+  // would also stop the app's files from being compressed.
+  if (res.headers.get('content-type')?.startsWith('text/html')) res.headers.set('cache-control', 'no-store, no-transform');
+  c.res = undefined; // or Hono writes the old headers over the new ones
   c.res = res;
 });
 
@@ -118,8 +124,7 @@ app.get('*', async c => {
 app.all('*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 
 app.onError((error, c) => {
-  // The name only: a message can quote data or a key (SEC-013).
-  console.error(JSON.stringify({ at: 'request', path: c.req.path, error: error.name }));
+  logError('request', error, { path: c.req.path });
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
@@ -128,10 +133,17 @@ export { BuildUniverse, DailyRun, ExportDatabase, Replay } from './run/workflow.
 export default {
   fetch: app.fetch,
   async scheduled(event, env) {
-    const now = new Date(event.scheduledTime).toISOString();
-    // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
-    if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor()), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
-    else if (event.cron === EVERY_FIVE) await watchdog(env, now);
-    else await onSchedule(event.cron, event.scheduledTime, env);
+    try {
+      const now = new Date(event.scheduledTime).toISOString();
+      // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
+      if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor()), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
+      else if (event.cron === EVERY_FIVE) await watchdog(env, now);
+      else await onSchedule(event.cron, event.scheduledTime, env);
+    } catch (error) {
+      logError('cron', error, { cron: event.cron });
+      // It has to be thrown, or the cron counts as done. Cloudflare writes down what is thrown, so it says no more than the line above.
+      // eslint-disable-next-line preserve-caught-error -- as its cause, the first error would be written down with its message
+      throw new Error(`the cron ${event.cron} failed: ${nameOf(error)}`);
+    }
   },
 } satisfies ExportedHandler<Env>;

@@ -32,6 +32,11 @@ backups (OPS-010), the needs-you issues, and a look from outside Cloudflare, for
 - **OPS-004** · P8 · Errors are reported with their run id and step to Workers' own logs and analytics; no third-party error service is added without the Owner's word.
 - **OPS-005** · P8 · Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, and the weekly report's headline is posted as a Pulse note.
 
+Every line in the Worker's logs goes through `services/worker/src/log.ts`: one JSON object that says which part speaks, with the run
+and the step where there is one, and an error's name without its message. Lint refuses any other way to write one. What ends a
+Workflow's step for good is in the log with its run and step; each single try is in Cloudflare's own list of the Workflow's steps,
+which only the Owner's Cloudflare account can open.
+
 ## 2. Backups and recovery
 
 - **OPS-010** · P8 · D1 is exported to R2 daily; the Phase 8 gate restores the latest export into a scratch database and verifies row counts and the journal chain.

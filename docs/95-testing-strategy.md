@@ -33,11 +33,16 @@ quick."). "After" is on the default branch, before any deploy.
 | `packages/db` | everything | everything |
 | all other paths | lint, types, Worker and app unit tests | the same, design match, browser tests |
 
+The slow ones run in parts, side by side: the Worker tests and the browser tests in two halves each, the design match by itself, and
+the app's unit tests with one machine a time zone. Every test is in exactly one part, and all parts have to be green.
+
 In the merge queue, once main has one, each pull request is tried on top of main and of those before it: everything runs,
 and nothing deploys.
 
-A run on the default branch looks at everything since its last green run, so a small green change cannot cover for a red
-one before it. A draft runs nothing and is not green: its run is red and reports no `gate-result`, so it can neither pass
+A run on the default branch looks at everything since the last commit that was proved: tested, and deployed where it had to be.
+So a small green change cannot cover for a red one before it. When several merges come at once, only the newest commit's run
+tests everything and deploys. One that finds main moved on runs the quick set, says "Overtaken", ends without red and does not count
+as proved. So red on main is always a fault. A draft runs nothing and is not green: its run is red and reports no `gate-result`, so it can neither pass
 for a tested one nor stand in its way. Aims: quick set under 1 minute, an ordinary change under 2.
 
 ## 2. Rules

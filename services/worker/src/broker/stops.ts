@@ -18,6 +18,7 @@ import { notify } from './notify.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
 import { turnOn } from './switch.ts';
 import { follow, isWaitOver, watch } from './watch.ts';
+import { logError } from '../log.ts';
 
 /** docs/45-broker-spec.md section 2: a coin's stop-limit has its limit 1% below the stop. */
 const COIN_STOP_LIMIT_BPS = 9_900n;
@@ -71,7 +72,7 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
     } catch (error) {
       result.missing.push(position.symbol);
       result.unread++;
-      console.error(JSON.stringify({ at: 'stops', symbol: position.symbol, error: error instanceof Error ? error.name : 'unknown' }));
+      logError('stops', error, { symbol: position.symbol });
       await withoutStop(desk, accountId, position, 'it could not be checked');
     }
   }

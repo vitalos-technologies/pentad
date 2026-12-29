@@ -1,5 +1,8 @@
 // Filings, facts, events and coin figures: append-only, read as of a moment (DAT-003, DAT-022, DAT-031, DAT-040, DAT-043).
 import type { CoinFigures, Earnings, Fact, Filing, NewsItem, Recommendations, Stored, Surprise } from '../providers/types.ts';
+import { COINGECKO } from '@pentad/shared/credits';
+import { mayGoToTheModel } from '../agents/sources.ts';
+import type { Env } from '../env.ts';
 import { instant } from './asof.ts';
 import { ulid } from './ids.ts';
 import { countLost, distinct, noteSlow, writeRows, type Written } from './write.ts';
@@ -93,6 +96,16 @@ export const recommendationsAsOf = (db: D1Database, symbols: readonly string[], 
 
 export const coinFiguresAsOf = (db: D1Database, symbols: readonly string[], asOf: string): Promise<(CoinFigures & { fetchedAt: string })[]> =>
   read(db, `SELECT t.symbol, t.market_cap_usd AS marketCapUsd, t.circulating_supply AS supply, t.change_7d_pct AS change7d, t.change_30d_pct AS change30d, t.fetched_at AS fetchedAt FROM coin_stats t WHERE ${NAMES} AND ${newest('coin_stats', '', '?2')} ORDER BY t.symbol`, JSON.stringify(symbols), instant(asOf));
+
+/**
+ * CoinGecko's credit, when what an agent wrote of one of these names may hold a figure of it (DAT-043): its data may go to the model, and
+ * there is some of a coin among them. The sheets ask no more than that either, however old it is. For shares nothing is read.
+ */
+export async function coinCredit(env: Pick<Env, 'DB' | 'DATA_SOURCE'>, symbols: readonly string[], asOf: string): Promise<typeof COINGECKO | null> {
+  const coins = symbols.filter(s => s.includes('/'));
+  if (!coins.length || !mayGoToTheModel(env.DATA_SOURCE).has('coingecko')) return null;
+  return (await coinFiguresAsOf(env.DB, coins, asOf)).length ? COINGECKO : null;
+}
 
 /** The company ids we have learned from filings, by name. */
 export async function companyIds(db: D1Database, symbols: readonly string[]): Promise<Map<string, string>> {

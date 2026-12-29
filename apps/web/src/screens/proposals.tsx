@@ -5,7 +5,7 @@ import { refresh, type Mode } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
-import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, CoinCredit, Heading, Logo } from '../components/parts.tsx';
+import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Credit, Heading, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { go, Link } from '../router.tsx';
 import { apiPath, assetPath, proposalPath } from '../routes.ts';
@@ -71,7 +71,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => (
     {!data.switch_on && data.waiting.map(p => <Waiting key={p.id} p={p} mode={data.mode} offline={offline} />)}
     {data.waiting.length > 0 && <p className="foot">{data.mode === 'paper' ? 'Paper mode · No real money moves' : 'Live · Real money'}</p>}
     {data.blocked.length > 0 && <><Heading>Blocked</Heading><div className="card list wide">{data.blocked.map(p => <Blocked key={p.id} p={p} asOf={data.as_of} />)}</div></>}
-    <CoinCredit names={[...data.waiting, ...data.blocked].map(p => p.symbol)} />
+    <Credit of={data.credit} />
   </>
 );
 

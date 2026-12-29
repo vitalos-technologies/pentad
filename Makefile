@@ -68,11 +68,11 @@ test-worker: ## Worker tests in the Workers runtime, then those in plain Node
 
 test-web: test-web-unit test-browser ## all of the app's tests
 
-test-web-unit: ## the app's unit tests, in three time zones
-	pnpm --filter @pentad/web run test
+test-web-unit: ## the app's unit tests, in three time zones, or in the one of ZONE=
+	$(if $(ZONE),cd apps/web && TZ=$(ZONE) pnpm exec vitest run,pnpm --filter @pentad/web run test)
 
-test-browser: ## the built app in a browser
-	pnpm --filter @pentad/web run test:browser
+test-browser: ## the built app in a browser; HALF=1/2 for a part of it
+	$(if $(HALF),HALF=$(HALF) )pnpm --filter @pentad/web run test:browser
 
 audit: ## known holes in dependencies, high or worse
 	pnpm audit --audit-level high

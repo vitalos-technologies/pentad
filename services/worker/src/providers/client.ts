@@ -10,6 +10,7 @@ import { Budget, MAX_HOLD_MS, realClock, type Clock } from './budget.ts';
 import { addressOf, credentialsFor, providerOf, type Credentials, type Endpoint, type Params, type Provider } from './endpoints.ts';
 
 export type DropReason =
+  | 'off' // switched off by choice in config/providers.json (ADR-019)
   | 'no_key' // a setting this provider needs is missing
   | 'allowance' // today's calls are used up
   | 'down' // earlier calls in this step already failed, or the provider asked for a long wait: not tried
@@ -45,7 +46,12 @@ export interface ClientOptions {
    * runs every minute. A silent provider is given up on after half of it, so that there is time for a second try.
    */
   patienceMs?: number;
+  /** Providers that are not asked at all. The setting's, unless a test says otherwise. */
+  off?: ReadonlySet<Provider>;
 }
+
+/** Switched off by choice, whether there is a key or not. */
+export const SWITCHED_OFF: ReadonlySet<Provider> = new Set(allowances.switched_off as Provider[]);
 
 /** One per Workflow step or cron. */
 export class ProviderClient {
@@ -56,15 +62,17 @@ export class ProviderClient {
   readonly #random: () => number;
   readonly #until: number;
   readonly #timeoutMs: number;
+  readonly #off: ReadonlySet<Provider>;
   readonly #budgets = new Map<Provider, Promise<Budget>>();
   readonly #failed = new Map<Provider, number>();
 
-  constructor(env: Env, { transport, clock = realClock, random = Math.random, patienceMs = Infinity }: ClientOptions = {}) {
+  constructor(env: Env, { transport, clock = realClock, random = Math.random, patienceMs = Infinity, off = SWITCHED_OFF }: ClientOptions = {}) {
     this.#env = env;
     // Only a live Pentad reaches a real provider. Anywhere else an answer has to be handed in, or this is a mistake.
     if (!transport && env.DATA_SOURCE !== 'live') throw new Error('no real provider is called unless DATA_SOURCE is live');
     this.#transport = transport ?? (request => fetch(request));
     this.#clock = clock;
+    this.#off = off;
     this.#random = random;
     this.#until = clock.now() + patienceMs;
     this.#timeoutMs = Math.min(TIMEOUT_MS, patienceMs / 2);
@@ -79,6 +87,7 @@ export class ProviderClient {
       return { ok: false, drop };
     };
 
+    if (this.#off.has(provider)) return giveUp('off');
     const credentials = credentialsFor(provider, this.#env);
     if (!credentials) return giveUp('no_key');
     if (onlyWithin !== undefined && await callsTo(this.#env.DB, provider, endpoint, this.#clock.now()) >= onlyWithin) return giveUp('allowance');

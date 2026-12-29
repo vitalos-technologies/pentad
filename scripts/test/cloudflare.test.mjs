@@ -17,7 +17,7 @@ import { objects, signed } from '../cloudflare/r2.mjs';
 import { httpLeak, leak, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
-import { asking, healthProblems, untilWell } from '../gate_health.mjs';
+import { alsoSeen, asking, healthProblems, untilWell } from '../gate_health.mjs';
 
 process.env.PAUSE = '0'; // between two tries
 const ACCOUNT = 'a'.repeat(32);
@@ -324,7 +324,7 @@ for (const fail of ['access/service_tokens', 'POST access/service_tokens']) test
   for (const a of fake.rows['access/apps']) assert.deepEqual(a.policies.map(p => [p.decision, p.include]), [['allow', [{ email: { email: ENV.OWNER_EMAIL } }]]], a.name);
   assert.ok(set.production.ACCESS_HEALTH_AUD && !('ACCESS_HEALTH_CLIENT_ID' in set.production));
   // A deploy is refused as it stands, and once the token is allowed a second run puts everything right.
-  const now = 'a'.repeat(40), deploy = f => prepare('production', { line: 'on', building: now, newest: () => now, connect: () => client(ENV, f.fetcher) });
+  const now = 'a'.repeat(40), deploy = f => prepare('production', { line: 'on', building: now, newest: () => now, connect: () => client(ENV, f.fetcher), lookup: known });
   await assert.rejects(deploy(fake), /one service token/);
   const later = fakeCloudflare({ rows: fake.rows });
   assert.deepEqual((await go(later)).waiting, []);
@@ -396,7 +396,7 @@ test('a policy someone widened by hand is put back', async () => {
 });
 
 const HOST = 'pentad.someone.workers.dev';
-const unknown = async () => { throw Object.assign(new Error('x'), { code: 'ENOTFOUND' }); }; // no test asks for a name
+const unknown = async () => { throw Object.assign(new Error('x'), { code: 'ENOTFOUND' }); }, known = async () => ({ address: '192.0.2.1' }); // no test asks for a name
 const owner = { decision: 'allow', include: [{ email: { email: 'o' } }] };
 const token = { decision: 'non_identity', include: [{ service_token: { token_id: 't' } }] };
 const good = () => [
@@ -540,7 +540,7 @@ test('a deploy is prepared only past both locks, and Cloudflare is not asked bef
   fake.rows['d1/database'].forEach(d => { d.uuid = `uuid-${d.name}`; });
   fake.log.length = 0;
   const now = 'a'.repeat(40);
-  const ok = { line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher), lookup: unknown };
+  const ok = { line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher), lookup: known };
   for (const bad of [{ line: 'off' }, { newest: () => 'b'.repeat(40) }]) await assert.rejects(prepare('preview', { ...ok, ...bad }), /not deployed/);
   await assert.rejects(prepare('production', { ...ok, line: 'preview' }), /does not allow it here/);
   assert.deepEqual(fake.log, []);
@@ -560,7 +560,7 @@ const checkToken = async (setup, renew = true) => {
   const printed = [], real = console.log;
   console.log = t => printed.push(t);
   let error = null;
-  try { await check(client(ENV, fake.fetcher), { renew, lookup: unknown }); } catch (e) { error = e.message; } finally { console.log = real; }
+  try { await check(client(ENV, fake.fetcher), { renew, lookup: known }); } catch (e) { error = e.message; } finally { console.log = real; }
   return { error, printed: printed.join('\n'), log: fake.log, rows: fake.rows };
 };
 test('a deploy token that can do its work passes, and only our own two health tokens are renewed', async () => {
@@ -790,6 +790,11 @@ test('a deploy that stops after the upload still looks at the sign-in from outsi
     assert.match(half.stdout, /Wrangler did not finish \(3\)\. New code may be up all the same/);
     assert.deepEqual([run('migrations').status, run('migrations').last], [3, all.slice(0, 2)]); // nothing was uploaded
     assert.deepEqual([run('gate_access').status, run('gate_access').last], [3, all.slice(0, 4)]);
+    // Overtaken: nothing after the first look, no red, and the workflow is told.
+    const out = path.join(dir, 'out'); writeFileSync(out, '');
+    writeFileSync(path.join(dir, 'bin/node'), '#!/bin/sh\necho "$*" >> "$CALLS"\nexit 75\n', { mode: 0o755 });
+    const late = spawnSync('bash', [path.join(at, 'deploy.sh'), 'preview'], { encoding: 'utf8', env: { PATH: `${dir}/bin:${process.env.PATH}`, CALLS: path.join(dir, 'calls2'), GITHUB_OUTPUT: out } });
+    assert.deepEqual([late.status, readFileSync(out, 'utf8'), readFileSync(path.join(dir, 'calls2'), 'utf8').trim().split('\n').length], [0, 'overtaken=true\n', 1]);
   } finally { rmSync(dir, { recursive: true }); }
 });
 
@@ -846,23 +851,23 @@ test('an own address counts once its name is known, and Access has to cover it b
   const uris = name => fake.rows['access/apps'].find(a => a.name === name).destinations.map(d => d.uri);
   assert.deepEqual([uris('pentad'), uris('pentad health')], [[HOST, `*-${HOST}`, 'pentad.vitalos.co.uk'], [`${HOST}/api/health`, 'pentad.vitalos.co.uk/api/health']]);
   assert.ok(!uris('pentad-preview').join().includes('vitalos'));
-  const cf = client(ENV, fake.fetcher), known = async () => ({ address: '192.0.2.1' }), closed = readConfig();
-  closed.env.production.workers_dev = false;
+  const cf = client(ENV, fake.fetcher), closed = readConfig(), open = readConfig();
+  assert.equal(closed.env.production.workers_dev, false);
+  open.env.production.workers_dev = true;
   const used = async (target, over) => (await addresses(cf, target, over)).used;
-  assert.deepEqual(await used('production', { lookup: unknown }), [HOST]);
-  assert.deepEqual(await used('production', { lookup: known }), [HOST, OWN.pentad]);
+  assert.deepEqual(await used('production', { lookup: unknown, config: open }), [HOST]);
+  assert.deepEqual(await used('production', { lookup: known, config: open }), [HOST, OWN.pentad]);
   assert.deepEqual(await used('production', { lookup: known, config: closed }), [OWN.pentad]);
   assert.deepEqual(await used('preview', { lookup: async () => assert.fail('preview has none') }), ['pentad-preview.someone.workers.dev']);
   await assert.rejects(used('production', { lookup: unknown, config: closed }), /pentad has no address/);
   await assert.rejects(used('production', { lookup: async () => { throw Object.assign(new Error('busy'), { code: 'EAI_AGAIN' }); } }), /could not tell whether/);
 
-  // As the account stands today, from before the own address: a deploy goes on until the name is known, and not a moment longer.
+  // Access that does not cover it is refused, whether the name is known or not, and provision puts that right on what is there.
   for (const a of fake.rows['access/apps']) a.destinations = a.destinations.filter(d => !d.uri.startsWith(OWN.pentad));
   fake.rows['d1/database'].forEach(d => { d.uuid = 'u'; });
   const now = 'a'.repeat(40), ok = { line: 'on', building: now, newest: () => now, connect: () => cf };
-  await prepare('production', { ...ok, lookup: unknown });
-  await assert.rejects(prepare('production', { ...ok, lookup: known }), /does not cover exactly its addresses/);
-  await go(fake); // and provision puts that right on the applications that are there
+  for (const over of [{ lookup: known }, { lookup: unknown, config: open }]) await assert.rejects(prepare('production', { ...ok, ...over }), /does not cover exactly its addresses/);
+  await go(fake);
   await prepare('production', { ...ok, lookup: known });
   assert.equal(fake.rows['access/apps'].length, 4);
 });
@@ -873,4 +878,14 @@ test('over http only a way to https on the same host, or a refusal by Access, is
   assert.equal(says(302, { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login/x' }), null);
   assert.equal(says(403, { 'cf-access-domain': OWN.pentad }), null);
   for (const [status, headers] of [[200], [404], [301, { location: `http://${OWN.pentad}/x` }], [301, { location: 'https://vitalos.co.uk/' }], [301], [401], [200, { location: `https://${OWN.pentad}/` }], [301, { location: `https://${OWN.pentad}/`, 'pentad-worker': '1' }]]) assert.ok(says(status, headers), `${status} ${JSON.stringify(headers)}`);
+});
+
+test('the health gate tells what only the real thing shows, in words of its own', () => {
+  const now = Date.parse('2026-12-30T08:00:00Z'), lock = (state, why = 'words of the Worker') => ({ at: '2026-12-30T03:20:00.000Z', state, why });
+  assert.deepEqual(alsoSeen({ watched_at: '2026-12-30T07:55:00.000Z', lock: lock('ok') }, now), ['the watchdog looked 5 minutes ago', "the lock on the journal's files, tried 5 hours ago: it holds"]);
+  assert.match(alsoSeen({ watched_at: null, lock: null }, now).join(), /has not looked yet.*has not been tried yet/);
+  // Public: a lock that does not hold reads as one that could not be tried, and nothing says what went wrong.
+  const look = "the lock on the journal's files, tried 5 hours ago: needs a look: the app, Agents";
+  for (const state of ['bad', 'unknown', 'other']) for (const why of ['overwriting: went through, deleting: locked', 'the file made for the test is gone', 'the file made for the test was changed', 'https://x.example/?key=1', undefined]) assert.equal(alsoSeen({ lock: lock(state, why) }, now)[1], look);
+  assert.equal(alsoSeen({ lock: lock('unknown', 'overwriting: no clear answer (10001), deleting: no clear answer (10001)') }, now)[1], `${look} (10001)`);
 });
