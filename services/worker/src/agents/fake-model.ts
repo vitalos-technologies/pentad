@@ -1,5 +1,6 @@
 // A model that costs nothing and always says the same about the same sheet. For tests and for runs without a key: its
 // verdicts mean nothing, and its answers go through the same validators as real ones.
+import type { ManagerSheet } from './manager.ts';
 import type { FactSheet } from './sheet.ts';
 import { ModelFailure, type Model, type ModelReply, type ModelRequest } from './model.ts';
 
@@ -24,6 +25,9 @@ export const fakeModel = (answer: (sheet: FactSheet, r: ModelRequest) => unknown
   Promise.resolve().then(() => fakeReply(r, answer(readSheet(r.user) as FactSheet, r)));
 
 export function plainAnswer(sheet: FactSheet, r: ModelRequest): unknown {
+  if (r.schema.safeParse({ decisions: [] }).success) {
+    return { decisions: (sheet as unknown as ManagerSheet).names.map(n => ({ symbol: n.symbol, action: n.eligible ? 'buy' : 'hold', ...(n.eligible ? { weight_pct: 4 } : {}), reason: 'Sample decision written without a model.', cited: n.checks.slice(0, 1).map(c => c.id) })) };
+  }
   const ids = sheet.items.map(i => i.id);
   // Which agent is asking shows in the answer format, not in the prompt's wording.
   if (r.schema.safeParse({ labels: [], bull_case: 'x', bear_case: 'x', cited: [] }).success) {

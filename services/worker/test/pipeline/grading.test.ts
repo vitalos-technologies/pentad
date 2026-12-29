@@ -30,7 +30,8 @@ const closes = (symbol: string, ...given: (number | null)[]): Promise<unknown> =
 const filled = async (callId: string, symbol: string, side: string, status: string, price: string | null): Promise<void> => {
   await env.DB.batch([
     env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ':p', 'r', ?2, ?1, ?3, ?4, '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(callId, account, symbol, side),
-    ...['approved', 'confirmed'].map(status => env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ':' || ?2, ?1 || ':p', ?2, 't')").bind(callId, status)),
+    env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ':a', ?1 || ':p', 'approved', 't')").bind(callId),
+    env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ':c', ?1 || ':p', 'confirmed', 't')").bind(callId),
     env.DB.prepare("INSERT INTO orders (id, account_id, proposal_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, created_at) VALUES (?1 || ':o', ?2, ?1 || ':p', ?1, 'fake', 'paper', ?3, ?4, ?5, 'limit', 'day', '1', 't')").bind(callId, account, symbol, side, side === 'buy' ? 'entry' : 'exit'),
     env.DB.prepare("INSERT INTO order_events (id, order_id, status, filled_qty, avg_fill_price, created_at) VALUES (?1 || ':e', ?1 || ':o', ?2, ?3, ?4, 't')").bind(callId, status, price && '1', price),
   ]);

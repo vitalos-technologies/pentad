@@ -12,7 +12,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
 // Every table is a journal table unless it is named here (docs/46-database.md section 2), so a new one without its
 // triggers fails.
-const KNOWN_JOURNAL = ['publications', 'runs', 'run_events', 'job_runs', 'fact_sheets', 'agent_calls', 'verdicts', 'candidates', 'calls', 'rejected_actions', 'proposals', 'proposal_events', 'risk_reviews', 'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'trial_segments', 'grades', 'switch_events', 'loss_days', 'listed_splits', 'journal_manifests', 'passkeys', 'passkey_challenges', 'passkey_uses', 'passkey_removals'];
+const KNOWN_JOURNAL = ['publications', 'runs', 'run_events', 'job_runs', 'fact_sheets', 'agent_calls', 'verdicts', 'candidates', 'calls', 'rejected_actions', 'proposals', 'proposal_events', 'risk_reviews', 'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'trial_segments', 'grades', 'switch_events', 'loss_days', 'listed_splits', 'listed_events', 'journal_manifests', 'passkeys', 'passkey_challenges', 'passkey_uses', 'passkey_removals'];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats'];
 const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'idempotency_keys', 'ai_spend', 'broker_rounds'];
 
@@ -21,10 +21,12 @@ const files = fs.readdirSync(dir).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
 if (!files.length) { console.error('no migrations found'); process.exit(1); }
 const fails = [];
 
-// Each migration by itself, on a database that already holds a row in every journal table.
+// Each migration by itself, on a database that already holds a row in every journal table and in every provider table that has
+// its guards by then (from 0011 on). A universe's last day is set by the app, never by a migration.
 {
   const old = new DatabaseSync(':memory:');
-  const isJournal = t => !PROVIDER.includes(t) && !ORDINARY.includes(t) && !t.startsWith('sqlite_');
+  const guarded = t => old.prepare("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = ?").get(`${t}_no_delete`) !== undefined;
+  const isJournal = t => (PROVIDER.includes(t) ? guarded(t) : !ORDINARY.includes(t) && !t.startsWith('sqlite_'));
   const journal = () => old.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name).filter(isJournal);
   files.forEach((f, k) => {
     const sql = fs.readFileSync(path.join(dir, f), 'utf8');
@@ -106,6 +108,31 @@ for (const t of JOURNAL) {
   if (JSON.stringify(db.prepare(`SELECT * FROM ${t}`).all()) !== before) fails.push(`${t}: its rows changed`);
   db.exec('PRAGMA ignore_check_constraints = OFF');
 }
+// Provider data is kept as it came: no change, no removal, and a clash is refused (migration 0011).
+const KEPT = /provider data is kept/;
+db.exec('PRAGMA ignore_check_constraints = ON');
+for (const t of PROVIDER.filter(p => tables.includes(p))) {
+  const cols = db.prepare(`PRAGMA table_info(${t})`).all(), names = cols.map(c => c.name);
+  const row = tag => cols.map(c => (c.name === 'valid_to' ? null : /INT/i.test(c.type) ? tag : `v${tag}`));
+  for (const tag of [1, 2]) db.prepare(`INSERT INTO ${t} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`).run(...row(tag));
+  const all = () => JSON.stringify(db.prepare(`SELECT rowid AS place, * FROM ${t} ORDER BY rowid`).all()), before = all();
+  for (const c of names) refusedFor(KEPT, t, `UPDATE of ${c}`, `UPDATE ${t} SET ${c} = ${c}`);
+  refusedFor(KEPT, t, 'DELETE', `DELETE FROM ${t}`);
+  const keys = db.prepare(`PRAGMA index_list(${t})`).all().filter(x => x.unique).map(x => db.prepare(`PRAGMA index_info(${x.name})`).all().map(c => c.name));
+  if (!keys.length) fails.push(`${t} has no key`);
+  const sqlFor = (verb, extra = []) => `${verb} INTO ${t} (${[...extra, ...names].join(', ')}) VALUES (${[...extra, ...names].map(() => '?').join(', ')})`;
+  for (const verb of ['INSERT OR REPLACE', 'REPLACE', 'INSERT OR IGNORE', 'INSERT']) {
+    for (const key of keys) refusedFor(KEPT, t, `${verb} on ${key.join(' and ')}`, sqlFor(verb), ...row(3).map((v, k) => (key.includes(names[k]) ? row(1)[k] : v)));
+    refusedFor(KEPT, t, `${verb} on rowid`, sqlFor(verb, ['rowid']), 1, ...row(4));
+  }
+  for (const rowid of [-1, 0]) refusedFor(KEPT, t, `INSERT with rowid ${rowid}`, `INSERT INTO ${t} (rowid, ${names.join(', ')}) VALUES (?, ${names.map(() => '?').join(', ')})`, rowid, ...row(5));
+  if (all() !== before) fails.push(`${t}: its rows changed`);
+}
+db.exec('PRAGMA ignore_check_constraints = OFF');
+// A universe that ends gets its last day once, and nothing else of it changes.
+try { db.exec("UPDATE universe_members SET valid_to = '2027-01-02'"); } catch (e) { fails.push(`a universe should end once (${e.message})`); }
+for (const again of ["'2027-02-06'", 'NULL']) refusedFor(KEPT, 'universe_members', 'a second end', `UPDATE universe_members SET valid_to = ${again}`);
+
 // A table that is not in the journal list must still be changeable (the triggers are not too broad).
 db.exec("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES ('a', 1, 'AAA', 't')");
 try { db.exec("UPDATE watchlist_items SET symbol = 'BBB' WHERE slot = 1"); db.exec('DELETE FROM watchlist_items'); } catch (e) { fails.push(`watchlist_items should be changeable (${e.message})`); }
@@ -139,4 +166,4 @@ function report() {
   process.exit(1);
 }
 if (fails.length) report();
-console.log(`schema check passed: ${files.length} migration(s), ${tables.length} tables, ${JOURNAL.length} journal tables immutable`);
+console.log(`schema check passed: ${files.length} migration(s), ${tables.length} tables, ${JOURNAL.length} journal tables immutable, ${PROVIDER.length} provider tables kept`);

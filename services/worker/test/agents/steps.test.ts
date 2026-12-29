@@ -17,16 +17,17 @@ const names = async (version: string, count: number): Promise<Run> => {
 
 test('there are steps for the largest universe the settings allow, each with its own name', () => {
   const steps = researchSteps(makeEnv({ DATA_SOURCE: 'recorded' }));
-  expect(steps.map(s => s.name)).toEqual(['sheets', ...Array.from({ length: RESEARCH_STEPS }, (_, k) => `research ${k + 1}`)]);
+  expect(steps.map(s => s.name)).toEqual(['sheets', ...Array.from({ length: RESEARCH_STEPS }, (_, k) => `research ${k + 1}`), 'research result']);
   expect(RESEARCH_STEPS * BATCH).toBeGreaterThanOrEqual(UNIVERSE_US + UNIVERSE_GLOBAL + UNIVERSE_CRYPTO);
 });
 
-test('names that no step reached are counted by the last one, and the run is not whole', async () => {
+test('names that no step reached are counted in the result, and the run is not whole', async () => {
   const run = await names('sa', BATCH + 2), steps = researchSteps(makeEnv({ DATA_SOURCE: 'recorded' }));
   await steps[0]!.work(run, []);
-  expect(await steps.at(-1)!.work(run, [])).toMatchObject({ items: 2 * BATCH, dropped: 2, note: '2 names were not reached', whole: false });
-  const second = await steps.at(-1)!.work(run, []);
-  expect([second.items, second.dropped, second.whole]).toEqual([4, 0, undefined]);
+  expect(await steps.at(-2)!.work(run, [])).toMatchObject({ items: 2 * BATCH, dropped: 0 });
+  expect(await steps.at(-1)!.work(run, [])).toMatchObject({ items: 2 * BATCH, dropped: 4, note: `${2 * BATCH} of ${2 * BATCH + 4} researched; 2 names were not reached`, whole: false });
+  await steps.at(-2)!.work(run, []);
+  expect(await steps.at(-1)!.work(run, [])).toMatchObject({ items: 2 * BATCH + 4, dropped: 0, whole: true });
 });
 
 test('live data without a key: one step that says so, and no verdict', async () => {
