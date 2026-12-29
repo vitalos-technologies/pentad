@@ -26,7 +26,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 
 ## 2. Requirements
 
-- **ALR-001** · P7 · Every notification is first a row in `notifications` with a `dedupe_key`; the same event can never create two.
+- **ALR-001** · P7 · Every notification is first a row in `notifications` with a `dedupe_key`; the same event can never create two. One message has no row: the last one to a device that was just removed, which says only that.
 - **ALR-002** · P7 · Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never replaced by a later run; the app asks for permission only after the Owner turns on "Proposal alerts" or creates an alert, never on first load.
 - **ALR-003** · P7 · A push shows the title and body above and nothing else: no balances, no quantities beyond the body text, no account numbers.
 - **ALR-004** · P7 · A push never carries an action that trades; tapping it opens the screen in the table, where approval still takes two taps.

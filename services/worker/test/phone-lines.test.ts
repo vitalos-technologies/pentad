@@ -11,6 +11,7 @@ import { notify } from '../src/storage/notify.ts';
 import { setReminder, tellReminders } from '../src/storage/read-calendar.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 import phase7 from '../../../gates/phase-7.yaml';
+import sw from '../../../apps/web/src/sw.js?raw';
 
 const DB = bindings.DB, NOW = '2026-12-29T12:00:00.000Z', REPLAYS = Number(/"duplicate_replays": (\d+)/.exec(phase7)?.[1]);
 const env = makeEnv({ DATA_SOURCE: 'recorded' });
@@ -87,4 +88,10 @@ test('for an event with only a day the reminder comes at eight in London, in sum
   await DB.prepare("INSERT INTO earnings_events (id, symbol, event_date, hour, raw_id, fetched_at) VALUES ('s', 'AAA', '2027-07-01', 'amc', 'r', '2027-06-30T21:20:00.000Z')").run();
   expect(await setReminder(DB, account, 'earnings:AAA:2027-07-01', true, '2027-06-30T22:00:00.000Z', 'x')).toBe('done');
   expect(await DB.prepare('SELECT fire_at FROM reminders').first('fire_at')).toBe('2027-07-01T07:00:00.000Z');
+});
+
+test('the phone shows a message without a button', () => {
+  const shown = /showNotification\(([\s\S]*?)\n {2}\}\)\);/.exec(sw)![1]!;
+  expect([...shown.matchAll(/said\.(\w+)/g)].map(m => m[1]).filter((k, at, all) => all.indexOf(k) === at).sort()).toEqual(['body', 'id', 'link', 'title']);
+  expect(sw.replace(/\/\/.*$/gm, '')).not.toMatch(/\bactions?\b|\.\.\.said/);
 });

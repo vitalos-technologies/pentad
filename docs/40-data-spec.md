@@ -59,7 +59,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
   The one host is `cdn.benzinga.com`, from Alpaca's documentation; a picture from elsewhere is not shown until its host is added to
   `providers/picture.ts`.
 - **DAT-024** · P3 · An analyst-action counter classifies headlines by a fixed pattern list (raises or lowers price target, upgrades, downgrades, initiates) and puts counts on the Fundamentals sheet labelled "from headlines"; the patterns have tests.
-- **DAT-025** · P7 · Only the headline, a summary of at most 300 characters and the link are stored and shown; full article text is never stored or displayed.
+- **DAT-025** · P7 · Of a story's text only the headline and a summary of at most 300 characters are stored, with its link, source and picture address; full article text is never asked for, stored or displayed. The screen shows the headline, the source and the link; the summary is for the fact sheets.
 
 ## 5. Company facts (SEC EDGAR)
 

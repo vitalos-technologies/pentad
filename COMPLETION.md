@@ -283,9 +283,9 @@ block the list.
 - [ ] APP-109 Calendar shows a week strip and the earnings and economic events of each day in UK time, with a bell that sets or c... (`docs/10-product-spec.md`)
 - [ ] APP-112 Price alert lets the Owner choose rises above or falls below, a target, a frequency and push delivery (`docs/10-product-spec.md`)
 - [ ] APP-113 Notifications lists Today and Earlier, filters by All, Trades, Research and Alerts, marks all read, and each row op... (`docs/10-product-spec.md`)
-- [ ] CMP-005 News is shown as headline, short summary and a link to the source, with the source credited (`docs/90-compliance.md`)
+- [ ] CMP-005 News is shown as headline and a link to the source, with the source credited (`docs/90-compliance.md`)
 - [ ] DAT-023 Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache (`docs/40-data-spec.md`)
-- [ ] DAT-025 Only the headline, a summary of at most 300 characters and the link are stored and shown (`docs/40-data-spec.md`)
+- [ ] DAT-025 Of a story's text only the headline and a summary of at most 300 characters are stored, with its link, source and p... (`docs/40-data-spec.md`)
 - [ ] DAT-042 FRED release dates for the releases in `config/economic-events.json` are fetched weekly (`docs/40-data-spec.md`)
 - [ ] SEC-008 The image proxy fetches only from an allowlist of provider image hosts, enforces type and size, and strips everythi... (`docs/85-security.md`)
 
