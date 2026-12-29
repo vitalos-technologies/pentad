@@ -65,7 +65,7 @@ Times marked "about" are worked out from the number of calls and made-up answers
 | 5 | **the Owner** and the Planner | read it: how many names (150), who was left out and why | as long as it takes, within three days | nobody is missing who should be there | the same notice |
 | 6 | **the Owner**, on a computer, **after a YES to the list** | let it in: the same section, its step 3 | a minute | its row in `job_runs` says "let in by hand". The app has no word for this one | in Watchlist the names can be found and pinned; they have no price yet |
 | 7 | **the Owner** | pin the names to follow; Agents, "Proposal alerts" on, and say yes to the phone's question | 5 minutes | the phone is in the list of devices | Notifications, at the end |
-| 8 | nobody | 21:15 UK: the first evening begins by itself | about 15 to 45 minutes, see below | "Run in progress" | Daily run |
+| 8 | nobody | 21:15 UK: the first evening begins by itself | about 20 to 75 minutes, see below | "Run in progress" | Daily run |
 | 9 | nobody | the evening ends | | "Research complete" on the phone, and a tap opens the run. "Daily run finished" with fewer than 150 is good too when the reasons are | the phone; Daily run |
 | 10 | **the Owner** and a session | look round, by the list below | 15 minutes | | the app |
 | 11 | nobody | 03:20 UTC: the export, and the look at the whole journal | minutes | no notice about either | Agents: no line "Not normal" |
@@ -85,9 +85,10 @@ is needed. Until it is written here, both steps need them.*
 | FRED | 4 | 500 | the days of four economic releases |
 | Claude | at most about 300 | $1.00 | the last run on 150 invented names cost $0.16 |
 
-On made-up answers that take 0.3 s each, collecting took 13 minutes, with 5 of them spent waiting for the closing prices. SEC's worst case would
-add about 17. The research took 2 minutes on invented names. An evening over 20 minutes says so in its note: on the first one that is
-expected. The second evening is an ordinary one, about 10 minutes.
+On made-up answers that take 0.3 s each, collecting took 13 minutes, 5 of them spent waiting for the closing prices. With a second for each
+answer it took 35, and 69 in SEC's worst case. The research took 2 minutes on invented names. An evening over 20 minutes says so in its
+note, and at 22:15 UK the app says "Daily run incomplete: It had not finished by 22:15 UK." On the first evening neither is a fault: the run
+goes on. The second evening is an ordinary one, about 10 minutes.
 
 Two builds of the list and an evening at its worst stay inside SEC's day. A third build that day would not be wise.
 
@@ -115,6 +116,7 @@ None of what is seen goes into an issue, a commit or a picture for this reposito
 | Step 5: a large company is missing | it is not in the pool, or its record could not be read | the reason stands beside it. Do not let the list in; the build looks into it |
 | Step 6: "The list of names was not let in" | older than three days, or a name mistyped | read the notice, build again |
 | Step 8: nothing at 21:25, "Daily run incomplete: It had not started by 21:25 UK." | the list is not in force, or the cron did not start it | look at the list first. The next evening tries again by itself |
+| "It had not finished by 22:15 UK." | a slow first evening | wait for its end; the runbook only when it still runs at midnight |
 | Step 9: "Daily run incomplete" | one part did not come | Daily run says which. One missing part is no reason to go back: the evening after fetches it |
 | A name "has no price tonight" | it moved by more than a quarter in a day | nothing: it is stored the evening after |
 | Step 9: no push, but the notice is in the app | the phone's permission, or its push service | runbook, "The notification keys are incomplete"; Agents and Notifications say what this phone gets |
@@ -141,6 +143,6 @@ Go back between evenings if it can wait: not between 21:15 and the end of the ru
 
 - Whether SEC answers the Worker with our contact address. The build session was refused by SEC's site, so its answers were
   never seen; the readers follow SEC's documentation.
-- How long the real providers take, and so whether the first evening ends in 15 or in 45 minutes.
+- How long the real providers take, and so whether the first evening ends in 20 or in 75 minutes.
 - Which rights the one-day token needs for `wrangler workflows trigger`. The deploy token was not tried for it. The Owner tries it at step 4.
 - Whether the pictures come from the host that Alpaca's documentation shows.
