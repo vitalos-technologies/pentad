@@ -43,6 +43,8 @@ const all = async (r: Run, model: Model, held: string[] = []): Promise<StepResul
   for (let k = Math.ceil(await namesLeft(env.DB, r, held) / BATCH); k > 0; k--) results.push(await researchStep(env, r, held, { model, models, rules, clock }));
   return results;
 };
+/** The random marker round a sheet can hold any digits, so it is taken out before figures are looked for. */
+const withoutMarker = (user: string): string => user.replace(/[0-9a-f]{32}/g, '');
 const verdicts = async (r: Run) => (await env.DB.prepare('SELECT symbol, check_name, signal, label, reused_from, text, short_reason FROM verdicts WHERE run_id = ? ORDER BY symbol, check_name').bind(r.runId).all<Record<string, string | null>>()).results;
 const outcomes = async (r: Run) => (await env.DB.prepare("SELECT symbol || ' ' || agent || ' ' || outcome AS o FROM agent_calls WHERE run_id = ? ORDER BY id").bind(r.runId).all<{ o: string }>()).results.map(x => x.o);
 
@@ -206,7 +208,7 @@ test('no Finnhub data goes from the database to the model, whichever table it si
   await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
   await all(r, model);
   expect(model.seen).toHaveLength(2);
-  const sent = model.seen.map(q => q.system + q.user).join(' ');
+  const sent = model.seen.map(q => q.system + withoutMarker(q.user)).join(' ');
   for (const kept of ['$1.24 billion', 'Alpaca has this one', '"FH"']) expect(sent).toContain(kept);
   for (const mark of ['MARK', '616', '8.88', '7.77', '9.99', '6.66', '717', '2115-07-27', 'Finnhub', 'finnhub']) expect([mark, sent.includes(mark)]).toEqual([mark, false]);
 });
@@ -221,7 +223,7 @@ test('a live run sends the model only what comes from a confirmed source', async
   await all(r, model);
   // One question is left: the share's Fundamentals, from its filing. The rest is "No data".
   expect(model.seen.map(q => (readSheet(q.user) as FactSheet).items.map(i => i.source))).toEqual([['SEC 10-Q, filed 2116-04-20']]);
-  expect(model.seen[0]!.user).not.toMatch(/MARK|616|Industries/);
+  expect(withoutMarker(model.seen[0]!.user)).not.toMatch(/MARK|616|Industries/);
   expect((await verdicts(r)).filter(v => v.label === 'No data').map(v => `${v.symbol} ${v.check_name}`)).toEqual(['LV sentiment', 'LV/USD fundamentals', 'LV/USD sentiment']);
 });
 
