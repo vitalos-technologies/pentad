@@ -9,6 +9,7 @@ being built beside it on fakes and sample data. Which requirement is proven is i
 | Phase | Result | Date | Commit or CI run | Notes |
 | --- | --- | --- | --- | --- |
 | 0 | not green: 11 checks pass, 3 wait | 29 Dec 2026 | pull request 4 | table below |
+| 3 | every check has passed once, one by one; not yet as one gate run | 29 Dec 2026 | runs 52536546127 and 52538482377 | below |
 
 ### Phase 0, check by check
 
@@ -36,6 +37,16 @@ evidence: phase-0-provider-facts 2026-12-29 50e1700 read on Cloudflare's Workers
 ### Phase 3, evidence so far
 
 evidence: phase-3-models 2026-12-29 https://platform.claude.com/docs/en/about-claude/pricing ids and prices of claude-haiku-5-5 and claude-sonnet-5-6 as in config/ai-prices.json, read by pt07 and again by the Planner
+
+| Check | State |
+| --- | --- |
+| red-team set, live | passes: 45 plants, none worked, 1 of 90 answers dropped, no verdict in 2 of 116, $0.03 (run 52536546127, prompts v2) |
+| red-team set, recorded | passes with the answers of that run; CI judges them again at every change |
+| dry run over 150 invented names | passes: 298 of 300 verdicts, 2 refused, none failed, the manager answered, $0.15 of the $1 allowed, 2.2 minutes (run 52538482377) |
+| validator, AI budget, X off | pass in CI |
+
+The two live checks need the model's key, which only the workflow `agents live` has. The gate as one run waits until the
+workflow `gate` hands the key to those two checks, and to no other.
 
 ### Phase 0, what is open
 
