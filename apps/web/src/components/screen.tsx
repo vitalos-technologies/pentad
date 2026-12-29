@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { lastMode, useApi, type Mode } from '../api.ts';
+import { Link } from '../router.tsx';
 import { ROUTES } from '../routes.ts';
 import { StopAll } from './stop.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
@@ -12,7 +13,7 @@ interface Props<T> {
   /** The parent the back link names. A tab's own screen has none. */
   back?: { label: string; to: string };
   /** Left out on Today, which has no title. */
-  title?: { text: string; look?: string; sub?: (data: T) => string };
+  title?: { text: string; look?: string; sub?: (data: T) => string; /** Where a tap on `sub` leads. */ subTo?: string };
   /** What stands at the right of the header, given the mode pill. */
   right?: (data: T | null, pill: ReactNode) => ReactNode;
   loading: ReactNode;
@@ -33,7 +34,7 @@ export function Screen<T extends Answer>({ id, path, back, title, right, loading
   return (
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
       {back ? <BackHeader {...back} mode={mode} right={right && (pill => right(data, pill))} /> : <TabHeader mode={mode} />}
-      {title && <div className={`title ${title.look ?? ''}`}><div><h1>{title.text}</h1>{title.sub && <p className="title-sub">{(data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
+      {title && <div className={`title ${title.look ?? ''}`}><div><h1>{title.text}</h1>{title.sub && <p className="title-sub">{title.subTo && data ? <Link to={title.subTo}>{attempt(title.sub, data)}</Link> : (data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
       {loaded.state === 'loading' && loading}
       {loaded.state === 'ready' && (
         <>
