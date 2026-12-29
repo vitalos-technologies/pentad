@@ -12,7 +12,7 @@ so nothing here needs a machine he runs.
 | `services/worker` crons | Cron Triggers | start the daily run; poll order state; check price alerts; re-arm stops; monthly universe refresh; daily backup |
 | `services/worker` daily run | Cloudflare Workflow | collect, check, research, manage, gate, propose, notify |
 | D1 | Cloudflare | everything the app reads and the journal |
-| R2 | Cloudflare | raw provider payloads, daily journal manifests, D1 exports |
+| R2 | Cloudflare | raw provider payloads, daily journal manifests, D1 exports, the passkey generation (ADR-018) |
 | Access | Cloudflare Zero Trust | one policy: the Owner's email. Nothing is reachable without it |
 | `packages/core` | wherever it is imported | pure rules: indicators, signals, sizing, risk gate, grading, validators, formatting |
 
