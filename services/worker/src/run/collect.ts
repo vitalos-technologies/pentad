@@ -213,13 +213,14 @@ export async function facts({ db, client }: Collect, report: { symbol: string; c
 }
 
 // ---- events ----
-/** The market's earnings dates for 30 days, and the coins' figures (DAT-040, DAT-043). */
-export async function events({ db, client }: Collect, shares: readonly string[], coins: readonly string[], londonDate: string): Promise<Outcome> {
-  const dates = await new FinnhubEvents(client).earnings(shares, londonDate, addDays(londonDate, 30));
+/** The market's earnings dates for 30 days, and the coins' figures (DAT-040, DAT-043). Null for what is not asked for. */
+export async function events({ db, client }: Collect, shares: readonly string[] | null, coins: readonly string[] | null, londonDate: string): Promise<Outcome> {
+  const nothing = { rows: [], bad: 0, complete: true };
+  const dates = shares ? await new FinnhubEvents(client).earnings(shares, londonDate, addDays(londonDate, 30)) : nothing;
   const one = await addEarnings(db, dates.rows);
-  const figures = await new ProviderReference(client).coins(coins);
+  const figures = coins ? await new ProviderReference(client).coins(coins) : nothing;
   const two = await addCoinFigures(db, figures.rows);
-  const none = coins.filter(s => !figures.rows.some(f => f.symbol === s));
+  const none = (coins ?? []).filter(s => !figures.rows.some(f => f.symbol === s));
   return { value: null, items: one.added + two.added, dropped: dates.bad + figures.bad + none.length, note: notes(!dates.complete && 'no earnings dates', none.length > 0 && `no figures: ${few(none)}`) };
 }
 

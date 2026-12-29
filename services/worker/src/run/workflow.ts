@@ -13,6 +13,7 @@ import { technicalsStep } from '../pipeline/technicals.ts';
 import { AlpacaAssets, AlpacaPrices } from '../providers/alpaca.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { ProviderReference } from '../providers/reference.ts';
+import { SecFacts } from '../providers/sec.ts';
 import { ensureAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { openMembers } from '../storage/universe.ts';
@@ -57,10 +58,12 @@ export class DailyRun extends WorkflowEntrypoint<Env, Day> {
   }
 }
 
-export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
-  override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
-    const { londonDate } = event.payload;
-    const plain = doIn(step), id = `universe-${londonDate}`;
+/** `letThrough` is given by hand and never by the cron: docs/80-runbook.md (ADR-019). */
+export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: boolean }> {
+  override async run(event: Readonly<WorkflowEvent<Day & { letThrough?: boolean }>>, step: WorkflowStep): Promise<unknown> {
+    const { londonDate } = event.payload, letThrough = event.payload.letThrough === true;
+    // Its own row: it comes on the day of the refusal, which has one already.
+    const plain = doIn(step), id = `universe-${londonDate}${letThrough ? '-by-hand' : ''}`;
     const made: ProviderClient[] = [];
     /** Every call a step gave up on is on record, also when the step then failed (DAT-004). */
     const inStep = <T>(name: string, work: () => Promise<T>): Promise<T> => plain(name, async () => {
@@ -75,7 +78,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
     const sources = (): ReturnType<Parameters<typeof buildUniverse>[0]['sources']> => {
       const client = new ProviderClient(this.env);
       made.push(client);
-      return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), prices: new AlpacaPrices(client), drops: client.drops };
+      return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), companies: new SecFacts(client), prices: new AlpacaPrices(client), drops: client.drops };
     };
     /** The Owner hears of it in the app: a public issue is not the place (ADR-013). */
     const tell = async (why: string): Promise<void> => notify(this.env.DB, {
@@ -84,7 +87,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
     }, at());
     let built: Built;
     try {
-      built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep });
+      built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep, letThrough });
     } catch (error) {
       await inStep('record', () => write(false, 0, 0, `could not be built (${error instanceof Error ? error.name : 'unknown'}); the one in force stays`));
       await inStep('tell', () => tell('could not be finished'));
@@ -93,7 +96,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
     const names = (all: { symbol: string }[]): string => all.map(n => n.symbol).join(', ');
     await inStep('record', () => (built.outcome === 'refused'
       ? write(false, 0, built.dropped.length, `refused: ${built.reason}; the one in force stays`)
-      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
+      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.letThrough && 'more than a rebuild may on its own: let through by hand', built.rankBy === 'dollars_traded' && 'ranked by dollars traded', built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
     if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
     return { outcome: built.outcome };
   }
