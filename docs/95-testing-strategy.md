@@ -33,7 +33,8 @@ quick."). "After" is on the default branch, before any deploy.
 | all other paths | lint, types, Worker and app unit tests | the same, design match, browser tests |
 
 A run on the default branch looks at everything since its last green run, so a small green change cannot cover for a red
-one before it. A draft runs nothing and is not green. Aims: quick set under 1 minute, an ordinary change under 2.
+one before it. A draft runs nothing and is not green: its run is red and reports no `gate-result`, so it can neither pass
+for a tested one nor stand in its way. Aims: quick set under 1 minute, an ordinary change under 2.
 
 ## 2. Rules
 
@@ -47,6 +48,9 @@ one before it. A draft runs nothing and is not green. Aims: quick set under 1 mi
 - **TST-008** · P0 · Coverage is reported for `packages/core` and must stay at or above 95% of lines; other packages report but do not gate.
 
 ## 3. What a gate adds over CI
+
+The design match holds in two ways: 95% of the mockup's texts are in their place over all screens, and no screen by itself
+has more than one out of place. On 29 Dec 2026 every screen meets that. The floor may be tightened, never loosened.
 
 Gates run CI's checks plus the phase's proofs: dry runs, the broker probe, drills, cost and time measurements, the
 design match over all 20 screens. Thresholds are in `gates/phase-N.yaml`.

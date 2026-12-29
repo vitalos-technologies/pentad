@@ -105,6 +105,24 @@ const covers = (uri, host) => {
   return pattern.test(host) || pattern.test(`x-${host}`);
 };
 
+/**
+ * What stands in the way before our applications are made, or beside them after: another application on one of our
+ * addresses, by name or by wildcard, could be more specific than ours and let someone in. (One made for a whole Worker
+ * or the whole account is always less specific than ours.) Our own names are told; another application's never is.
+ */
+export function inTheWay(apps, worker, host) {
+  const ours = Object.values(accessApps(worker, host));
+  const problems = [];
+  for (const a of apps) {
+    const own = ours.find(w => w.name === a.name);
+    if (unreadable(a)) problems.push('an Access application has a destination this check cannot read');
+    if (own && uris(a).some(u => !own.uris.includes(u))) problems.push(`an Access application called ${a.name} covers an address that is not ours`);
+    if (!own && uris(a).some(u => covers(u, host))) problems.push(`another Access application also covers ${worker}`);
+  }
+  for (const w of ours) if (apps.filter(a => a.name === w.name).length > 1) problems.push(`there is more than one Access application called ${w.name}`);
+  return [...new Set(problems)];
+}
+
 /** Every Access application with its policies' rules. Cloudflare may list a reusable policy by its id alone. */
 export async function readApps(cf) {
   const apps = await cf.list('access/apps');
@@ -142,20 +160,15 @@ export function accessProblems(apps, worker, host, { pass = true, pin } = {}) {
     if (a && (ways.length !== 1 || (pin && ways[0] !== pin))) problems.push(`the Access application ${a.name} must have One-time PIN as its only way to sign in`);
   }
   for (const a of [main, health]) if (a && hasHole(a)) problems.push(`the Access application ${a.name} lets some requests past its policies`);
-  // Another application on one of our addresses, by name or by wildcard, could be more specific than ours and let someone
-  // in. (One made for a whole Worker or the whole account is always less specific than ours.)
-  for (const a of apps) {
-    if (unreadable(a)) problems.push('an Access application has a destination this check cannot read');
-    if (a === main || a === health) continue;
-    if (uris(a).some(u => covers(u, host))) problems.push(`another Access application also covers ${worker}`);
-  }
+  problems.push(...inTheWay(apps, worker, host));
   return problems;
 }
 
 /** Runs a script's main function: a Stop is a plain message, anything else is redacted. Never a stack with values in it. */
 export async function run(main) {
   try { await main(); } catch (e) {
-    console.error(redact(e instanceof Stop ? e.message : `failed: ${e.message}`));
+    // On the same output as the lines before it, or a log can show it above them.
+    console.log(redact(e instanceof Stop ? e.message : `failed: ${e.message}`));
     process.exit(1);
   }
 }

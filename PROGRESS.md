@@ -29,7 +29,7 @@ A check that waits is not a pass. It fails until what it waits for is there.
 | provider facts marked P0 re-checked | passes, evidence below |
 | the app is installed on the Owner's phone and shows Today | waiting: the first production deploy, then the Owner's phone |
 
-evidence: phase-0-provider-facts read on 29 Dec 2026 on Cloudflare's Workers, Workflows, D1 and pricing pages, GitHub's Actions billing page and Alpaca's paper trading page; results in `docs/40-data-spec.md` section 9
+evidence: phase-0-provider-facts 2026-12-29 50e1700 read on Cloudflare's Workers, Workflows, D1 and pricing pages, GitHub's Actions billing page and Alpaca's paper trading page; results in `docs/40-data-spec.md` section 9
 
 Checklist lines of Phase 0 not ticked: FND-003, FND-004, SEC-001 and OPS-020 wait for a real deploy; FND-006 for the
 Owner's phone; FND-008 for the care kit; TST-003 for
