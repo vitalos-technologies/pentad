@@ -49,7 +49,7 @@ deploy is on its way it is not asked; the next hour does it. What to do: `docs/8
 - **OPS-002** · P8 · `/api/health` shows each signal's state; the Agents screen shows a single line when anything is not normal.
 - **OPS-003** · P8 · Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provider payload.
 - **OPS-004** · P8 · Errors are reported with their run id and step to Workers' own logs and analytics; no third-party error service is added without the Owner's word.
-- **OPS-005** · P8 · Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, and the weekly report's headline is posted as a Pulse note.
+- **OPS-005** · P8 · Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, without any figure of the account. The weekly report stays in R2 (ADR-013), and the Owner hears of it in the app.
 
 Every line in the Worker's logs goes through `services/worker/src/log.ts`: one JSON object that says which part speaks, with the run
 and the step where there is one, and an error's name without its message. Lint refuses any other way to write one. What ends a

@@ -297,7 +297,7 @@ block the list.
 - [ ] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`)
 - [ ] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`)
 - [ ] OPS-004 Errors are reported with their run id and step to Workers' own logs and analytics (`docs/70-ops-monitoring.md`)
-- [ ] OPS-005 Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, and the weekly report's headline... (`docs/70-ops-monitoring.md`)
+- [ ] OPS-005 Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, without any figure of the account (`docs/70-ops-monitoring.md`)
 - [ ] OPS-010 D1 is exported to R2 daily (`docs/70-ops-monitoring.md`)
 - [ ] OPS-011 The recovery order is documented and drilled (`docs/70-ops-monitoring.md`)
 - [ ] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`)
