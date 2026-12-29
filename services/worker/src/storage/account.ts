@@ -2,6 +2,9 @@
 import type { Env } from '../env.ts';
 import { ulid } from './ids.ts';
 
+/** The account's id, or null while there is none. */
+export const theAccount = (db: D1Database): Promise<string | null> => db.prepare('SELECT id FROM accounts ORDER BY created_at, id LIMIT 1').first<string>('id');
+
 /** The account's id. A row is only ever added to an empty table, so a changed address never makes a second account. */
 export async function ensureAccount(env: Pick<Env, 'DB' | 'OWNER_EMAIL'>, now = Date.now()): Promise<string> {
   const read = (): Promise<{ id: string; email: string } | null> => env.DB.prepare('SELECT id, owner_email AS email FROM accounts ORDER BY created_at, id LIMIT 1').first<{ id: string; email: string }>();

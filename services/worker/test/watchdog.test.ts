@@ -1,0 +1,167 @@
+// The watchdog (OPS-001, OPS-002): each signal's good and bad side, what is told and how often, and who watches the watchdog.
+import { env as bindings } from 'cloudflare:workers';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { Agents, Health } from '@pentad/shared/schemas';
+import { everyMinute } from '../src/broker/cron.ts';
+import { turnOn } from '../src/broker/switch.ts';
+import type { Env } from '../src/env.ts';
+import { notNormal, readSignals, stands, watchTheWatchdog, watchdog } from '../src/ops/watchdog.ts';
+import { runIdOf } from '../src/run/end.ts';
+import { all } from './broker/bench.ts';
+import { ask, makeEnv, serveKeys } from './helpers.ts';
+
+const db = bindings.DB, A = 'acc', live = (over: Partial<Env> = {}): Env => makeEnv({ DATA_SOURCE: 'live', ...over });
+const put = (table: string, row: Record<string, unknown>): Promise<unknown> => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
+const told = async (): Promise<string[]> => (await all<{ t: string }>("SELECT title || ': ' || body AS t FROM notifications ORDER BY rowid")).map(r => r.t);
+const state = async (name: string): Promise<string | undefined> => (await stands(db)).signals[name as 'run']?.state;
+const look = (at: string, e = live()): Promise<void> => watchdog(e, at);
+
+let n = 0;
+const member = (from: string): Promise<unknown> => put('universe_members', { id: `m${++n}`, universe_version: `v${n}`, symbol: `S${n}`, name: 'x', asset_class: 'us_equity', grp: 'us', rank: 1, qty_step: '1', valid_from: from, valid_to: null });
+const run = async (date: string, ...events: [status: string, at: string][]): Promise<string> => {
+  const id = runIdOf(A, date);
+  await put('runs', { id, account_id: A, london_date: date, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: `${date}T21:15:00.000Z` });
+  for (const [status, at] of events) await put('run_events', { id: `${id}:${status}`, run_id: id, status, note: null, created_at: at });
+  return id;
+};
+const finished = (date: string, status = 'complete'): Promise<string> => run(date, ['running', `${date}T21:15:01.000Z`], [status, `${date}T21:40:00.000Z`]);
+
+// Each test has days of its own year, because the journal keeps every row.
+let year = 2030;
+const day = (md: string): string => `${year}-${md}`;
+beforeEach(async () => {
+  year++;
+  await db.batch(['signals', 'notifications', 'accounts', 'broker_rounds'].map(t => db.prepare(`DELETE FROM ${t}`)));
+  await put('accounts', { id: A, owner_email: 'owner@example.invalid', created_at: '2026-01-01T00:00:00.000Z' });
+});
+
+test('a run that has not started by 21:25 UK is told once, in summer time too, and not a minute early', async () => {
+  await member('2030-01-01');
+  for (const [date, early, late] of [[day('01-05'), '21:24', '21:25'], [day('07-05'), '20:24', '20:25']] as const) { // July: an hour ahead of UTC
+    await db.prepare('DELETE FROM notifications').run();
+    await finished(new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10));
+    await look(`${date}T${early}:00.000Z`);
+    expect([await state('run'), await told()], date).toEqual(['ok', []]);
+    await look(`${date}T${late}:00.000Z`);
+    await look(`${date}T21:55:00.000Z`);
+    expect([await state('run'), await told()], date).toEqual(['bad', ['Daily run incomplete: It had not started by 21:25 UK.']]);
+  }
+});
+
+test('a run still going at 22:15 UK is told once; one that ends in time, or late, is not told twice', async () => {
+  await member('2030-01-01');
+  const date = day('01-05'), id = await run(date, ['running', `${date}T21:15:01.000Z`]);
+  await look(`${date}T22:14:00.000Z`);
+  expect([await state('run'), await told()]).toEqual(['ok', []]);
+  await look(`${date}T22:15:00.000Z`);
+  await look(`${date}T22:20:00.000Z`);
+  expect([await state('run'), await told()]).toEqual(['bad', ['Daily run incomplete: It had not finished by 22:15 UK.']]);
+  await put('run_events', { id: `${id}:complete`, run_id: id, status: 'complete', note: null, created_at: `${date}T22:30:00.000Z` });
+  await look(`${date}T22:35:00.000Z`);
+  expect([await state('run'), (await told()).length]).toEqual(['ok', 1]);
+});
+
+test('a failed run stands as bad until the next one, and says so nowhere twice: the run told it itself', async () => {
+  await member('2030-01-01');
+  await finished(day('01-05'), 'failed');
+  await look(day('01-06T09:00:00.000Z'));
+  expect([await state('run'), await told()]).toEqual(['bad', []]);
+  await finished(day('01-06'));
+  await look(day('01-06T21:45:00.000Z'));
+  expect(await state('run')).toBe('ok');
+});
+
+test('prices, the budget and the providers are judged once for each run that ended', async () => {
+  await member('2030-01-01');
+  const verdicts = async (id: string, none: number): Promise<void> => { for (let k = 0; k < 20; k++) await put('verdicts', { id: `${id}-${k}`, run_id: id, symbol: `S${k}`, check_name: 'technicals', signal: 'none', label: k < none ? 'No data' : 'Above', created_at: day('01-01T00:00:00.000Z') }); };
+  const fetched = (provider: string, status: number, at: string): Promise<unknown> => put('raw_fetches', { id: `f${++n}`, provider, endpoint: 'e', params_hash: 'h', status, bytes: 1, r2_key: null, fetched_at: at });
+  const one = await finished(day('01-05'));
+  await verdicts(one, 2); // exactly a tenth is not more than a tenth
+  await fetched('finnhub', 500, day('01-05T21:20:00.000Z')); await fetched('sec', 500, day('01-05T21:20:00.000Z')); await fetched('fred', 500, day('01-05T21:20:00.000Z'));
+  await look(day('01-05T21:45:00.000Z'));
+  expect([await state('quality'), await state('spend'), await state('providers')]).toEqual(['ok', 'ok', 'ok']); // once is no pattern
+  const two = await finished(day('01-06'));
+  await verdicts(two, 3);
+  await put('agent_calls', { id: `c${++n}`, run_id: two, symbol: null, agent: 'manager', model: 'm', prompt_version: 'p', sheet_hash: 'h', outcome: 'skipped_budget', created_at: day('01-06T21:30:00.000Z') });
+  await fetched('finnhub', 429, day('01-06T21:20:00.000Z')); await fetched('sec', 200, day('01-06T21:20:00.000Z')); await fetched('sec', 500, day('01-06T21:21:00.000Z'));
+  await look(day('01-06T21:45:00.000Z'));
+  expect([await state('quality'), await state('spend'), await state('providers')]).toEqual(['bad', 'bad', 'bad']);
+  // The same run is not counted again: five minutes later nothing of it is read.
+  const read = vi.spyOn(db, 'prepare');
+  await look(day('01-06T21:50:00.000Z'));
+  expect(read.mock.calls.filter(([sql]) => /FROM (verdicts|raw_fetches|agent_calls)\b/.test(sql))).toEqual([]);
+  read.mockRestore();
+  expect(await state('quality')).toBe('bad');
+  await verdicts(await finished(day('01-07')), 0);
+  await fetched('finnhub', 200, day('01-07T21:20:00.000Z'));
+  await look(day('01-07T21:45:00.000Z'));
+  expect([await state('quality'), await state('spend'), await state('providers')]).toEqual(['ok', 'ok', 'ok']);
+});
+
+test('one look that fails leaves the others standing, and says that it could not be made', async () => {
+  await member('2030-01-01');
+  await finished(day('01-05'));
+  const said = vi.spyOn(console, 'error').mockImplementation(() => undefined), prepare = db.prepare.bind(db);
+  const broken = vi.spyOn(db, 'prepare').mockImplementation(sql => { if (sql.includes('FROM switch_events')) throw new Error('secret words'); return prepare(sql); });
+  await look(day('01-05T21:45:00.000Z'));
+  broken.mockRestore();
+  expect([await state('run'), await state('stops'), await state('orders')]).toEqual(['ok', 'unknown', 'ok']);
+  expect(said.mock.calls.flat().join()).not.toContain('secret words');
+  said.mockRestore();
+});
+
+test('a watchdog that is late is told by the other cron, once for each time it stops', async () => {
+  const at = (m: string): string => day(`01-05T${m}:00.000Z`);
+  await look(at('10:00'));
+  expect(await watchTheWatchdog(db, at('10:15'))).toBe(false);
+  expect(await watchTheWatchdog(db, at('10:16'))).toBe(true);
+  expect(await watchTheWatchdog(db, at('10:40'))).toBe(true);
+  expect(await told()).toHaveLength(1);
+  await look(at('10:45'));
+  expect(await watchTheWatchdog(db, at('10:46'))).toBe(false);
+  expect(await watchTheWatchdog(db, at('11:30'))).toBe(true);
+  expect(await told()).toHaveLength(2);
+});
+
+test('a watchdog that never once finished is told as well, 15 minutes after it was due: from its table or from the account, whichever is newer', async () => {
+  const notNormalNow = async (now: string): Promise<string[]> => notNormal((await readSignals(db).all<Parameters<typeof notNormal>[0][number]>()).results, Date.parse(now));
+  const quarter = async (from: string): Promise<void> => {
+    const at = (minutes: number): string => new Date(Date.parse(from) + minutes * 60_000).toISOString();
+    expect([await watchTheWatchdog(db, at(15)), await notNormalNow(at(15))]).toEqual([false, []]);
+    expect([await watchTheWatchdog(db, at(16)), await notNormalNow(at(16))]).toEqual([true, ['watchdog']]);
+    expect(await watchTheWatchdog(db, at(30))).toBe(true);
+    expect(await told()).toEqual(['Pentad is not watching itself: The check of the daily run, the orders and the stops has not worked for 15 minutes. Stop-losses at Alpaca stay in place.']);
+  };
+  // An account far older than the table: a deploy that brings the watchdog to a database in use is no alarm.
+  const [came] = await all<{ at: string }>("SELECT applied_at AS at FROM d1_migrations WHERE name LIKE '%_signals.sql'");
+  await quarter(`${came!.at.replace(' ', 'T')}Z`);
+  // The first account made long after the deploy.
+  await db.batch(['notifications', 'accounts'].map(t => db.prepare(`DELETE FROM ${t}`)));
+  expect(await watchTheWatchdog(db, day('01-04T10:00:00.000Z'))).toBe(false);
+  await put('accounts', { id: A, owner_email: 'owner@example.invalid', created_at: day('01-05T10:00:00.000Z') });
+  await quarter(day('01-05T10:00:00.000Z'));
+  await look(day('01-05T10:31:00.000Z'));
+  expect([await watchTheWatchdog(db, day('01-05T10:32:00.000Z')), (await notNormalNow(day('01-05T10:32:00.000Z'))).includes('watchdog')]).toEqual([false, false]);
+});
+
+test('health and the Agents screen show how it stands, without a name that is held', async () => {
+  serveKeys();
+  await member('2030-01-01');
+  await finished(day('01-05'), 'failed');
+  await turnOn(db, A, 'no_stop', 'NOVA had no working stop-loss for 10 minutes.', day('01-05T22:00:00.000Z'));
+  const now = new Date().toISOString();
+  await look(now);
+  const res = await (await ask('/api/health', { env: live() })).text(), health = Health.parse(JSON.parse(res));
+  expect(health.signals).toMatchObject({ stops: { state: 'bad', since: now }, reconciliation: { state: 'ok' } });
+  expect(health.watched_at).toBe(now);
+  expect(res).not.toContain('NOVA');
+  expect(Agents.parse(await (await ask('/api/agents', { env: live() })).json()).not_normal).toContain('stops');
+  await db.prepare("UPDATE signals SET state = 'ok', checked_at = '2026-01-01T00:00:00.000Z'").run();
+  expect(Agents.parse(await (await ask('/api/agents', { env: live() })).json()).not_normal).toEqual(['watchdog']);
+});
+
+test('on sample data only the round is looked at, and nothing is told', async () => {
+  await look(day('01-05T22:30:00.000Z'), makeEnv());
+  expect([Object.keys((await stands(db)).signals), await told()]).toEqual([['round'], []]);
+  await everyMinute(makeEnv(), null);
+});
