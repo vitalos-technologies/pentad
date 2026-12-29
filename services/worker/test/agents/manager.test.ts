@@ -113,7 +113,7 @@ describe('the step', () => {
       env.DB.prepare('INSERT INTO news_symbols (news_id, symbol) VALUES (?1, ?1)').bind(symbol),
       env.DB.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, title, url, fetched_at) VALUES (?1, ?1, '1', ?1, '8-K', ?2, 'CANARYTITLE', 'https://sec.example', ?2)").bind(symbol, at),
     ]);
-    await sheetsStep(env, run, []);
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, run, []);
     await researchStep(env, run, [], { model: fakeModel(), models, rules, clock });
     await env.DB.batch([
       env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, text, created_at) VALUES (?, ?, ?, 'technicals', '+', 'Pass', '12% above the 200-day average, which has risen for 9 weeks.', ?)").bind(`${run.runId}:t`, run.runId, symbol, at),
