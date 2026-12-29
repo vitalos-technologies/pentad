@@ -15,7 +15,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { comment, commitExists, commitTime, issue, allCode, packageScripts, readGate, repo } from './repo.mjs';
-import { evidenceProblem, specProblems, thresholdProblems } from './rules.mjs';
+import { envFor, evidenceProblem, specProblems, thresholdProblems } from './rules.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -23,9 +23,6 @@ const phase = process.argv[2];
 if (!/^\d+$/.test(phase || '')) { console.error('usage: gate.mjs <phase number>'); process.exit(2); }
 const file = path.join(process.env.GATES_DIR || here, `phase-${phase}.yaml`);
 if (!fs.existsSync(file)) { console.error(`no gate file: ${file}`); process.exit(2); }
-
-/** Only the two checks that ask Cloudflare get its keys. */
-const envFor = (run, all) => (/^pnpm run gate:(health|access|universe|history|collect|journal-verify|drill-restore)$/.test(run) ? all : Object.fromEntries(Object.entries(all).filter(([k]) => !k.startsWith('CLOUDFLARE_'))));
 
 const spec = readGate(file);
 const env = { ...process.env };
