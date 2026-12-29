@@ -210,8 +210,20 @@ said only when one is resting.
 
 When the Agents screen's answer does not come, "Stop all trading" stays, and "Resume trading" is never offered there.
 
-Agents: a card above the list, "Trading is stopped", with the cause ("You stopped it at 21:50", "A position
-did not match Alpaca") and "Resume trading". Proposals: "Trading is stopped. Proposals resume
+Agents: a card above the list, "Trading is stopped", with the cause ("You stopped it at 21:50", "The account
+did not match Alpaca") and "Resume trading". When a difference with Alpaca stopped it, a second card stands under it:
+
+| State | What it says |
+| --- | --- |
+| something differs | "The account does not match Pentad's records", a line for each ("Cash: Alpaca has $0.01 less.", "NOVA: Alpaca has 1 share more."), what accepting does, when they were last compared, and "Accept Alpaca's figures" |
+| the phone asks | "Use your passkey. Nothing is accepted until you do." |
+| accepted | "Accepted. You can resume trading now." Trading stays stopped until then. |
+| the figures moved meanwhile | "The figures have changed. Look at them again. Nothing was accepted.", with the new ones |
+| the last comparison did not finish, is older than two minutes, or was the first to find it | no such button; "These figures are not fresh, or not settled yet, so nothing can be accepted now. Try again in a minute." and "Look again" |
+| nothing differs any more | "Nothing is left that does not match." and when they were last compared |
+| it cannot be read | "This could not be read. Trading stays stopped until you resume it." and "Look again" |
+
+Proposals: "Trading is stopped. Proposals resume
 when you turn it back on." Review order and Confirm are unavailable.
 
 ## Buys stopped after a loss day (ADR-016)
