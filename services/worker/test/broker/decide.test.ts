@@ -2,9 +2,10 @@
 import { expect, test } from 'vitest';
 import { approve, confirm, skip, type Confirmed, type Decided } from '../../src/broker/decide.ts';
 import { check } from '../../src/broker/check.ts';
-import { loadOrders, loadProposal } from '../../src/broker/ledger.ts';
+import { portfolioValue } from '../../src/broker/state.ts';
+import { loadOrders, loadProposal, writeOrderEvent } from '../../src/broker/ledger.ts';
 import { clearOrder, sendOrder } from '../../src/broker/send.ts';
-import { EVENING, all, bench, pid, type Bench } from './bench.ts';
+import { EVENING, all, bench, pid, quoted, type Bench } from './bench.ts';
 import { d } from './market.ts';
 
 const orders = (b: Bench): Promise<unknown[]> => all('SELECT client_order_id FROM orders WHERE account_id = ?', b.account);
@@ -106,12 +107,14 @@ test('once confirmed it can be neither approved again nor skipped', async () => 
 const LATER: [string, string[], (b: Bench) => Promise<unknown>][] = [
   ['the switch is turned on', ['kill_switch'], b => b.insert('switch_events', { id: `s-${b.account}`, account_id: b.account, state: 'on', cause: 'owner', created_at: EVENING })],
   ['a loss day', ['daily_loss'], b => b.lossDay('2026-12-29')],
-  ['the price ran away', ['limit_near_last'], async b => { b.desk.prices = { latest: async () => ({ price: d('423'), at: '2026-12-29T20:59:00Z' }) }; }],
-  ['the price is from an earlier session', ['fresh_price'], async b => { b.desk.prices = { latest: async () => ({ price: d('412'), at: '2026-12-28T20:59:00Z' }) }; }],
+  ['the price ran away', ['limit_near_last'], async b => { b.desk.prices = quoted(d('423'), '2026-12-29T20:59:00Z'); }],
+  ['the price is from an earlier session', ['fresh_price'], async b => { b.desk.prices = quoted(d('412'), '2026-12-28T20:59:00Z'); }],
   ['no price at all', ['fresh_price', 'limit_near_last'], async b => { b.desk.prices = { latest: () => Promise.reject(new Error('down')) }; }],
   ['the broker gives no account', ['position_limit', 'daily_loss', 'tradable', 'cash', 'account'], async b => b.broker.misbehave('account', 'lost_answer')],
   ['the broker gives no positions', ['position_limit', 'daily_loss', 'holding'], async b => b.broker.misbehave('positions', 'lost_answer')],
-  ['a holding of this name has no price', ['position_limit', 'daily_loss', 'holding'], async b => { b.broker.positions = async () => [{ symbol: 'NOVA', assetClass: 'us_equity', qty: d('0.001'), price: null, valueCents: null }]; }],
+  ['another holding has no price', ['position_limit', 'daily_loss'], async b => { b.broker.positions = async () => [{ symbol: 'NONE', assetClass: 'us_equity', qty: d('1'), price: null, valueCents: null }]; }],
+  ['the broker\'s own figure for the account is far from ours', ['position_limit', 'daily_loss'], async b => { const read = b.broker.account.bind(b.broker); b.broker.account = async () => ({ ...(await read()), equityCents: 9_900_000n }); }],
+  ['a holding of this name has no price at the broker', ['position_limit', 'holding'], async b => { b.broker.positions = async () => [{ symbol: 'NOVA', assetClass: 'us_equity', qty: d('0.001'), price: null, valueCents: null }]; }],
   ['the broker gives no open orders', ['cash', 'open_order'], async b => b.broker.misbehave('openOrders', 'lost_answer')],
   ['the broker does not say what was paid in', ['daily_loss'], async b => b.broker.misbehave('activities', 'lost_answer')],
   ['the broker does not know the name', ['stop_loss', 'tradable', 'fractionable'], async b => b.broker.misbehave('asset', 'lost_answer')],
@@ -140,6 +143,25 @@ test('a name that has left the universe is not bought, and one that joined later
   }
 });
 
+test('the portfolio\'s value is worked out here, and is unknown when a holding, its price or the broker\'s own figure does not fit', () => {
+  const now = '2026-12-30T15:00:00Z', closed = { at: now, isOpen: false, nextOpen: now, nextClose: now }, open = { ...closed, isOpen: true };
+  const account = { mode: 'paper', canTrade: true, noShorting: true, marginMultiplier: d('1'), cashCents: 100_000n, equityCents: 200_000n } as const;
+  const share = { symbol: 'NOVA', assetClass: 'us_equity', qty: d('2'), price: null, valueCents: null } as const, coin = { ...share, assetClass: 'crypto' } as const;
+  const at = (iso: string, price = '500'): Map<string, { price: bigint; at: string }> => new Map([['NOVA', { price: d(price), at: iso }]]);
+  const fresh = '2026-12-30T14:45:00Z', old = '2026-12-30T14:44:59Z';
+  expect(portfolioValue(account, [share], at(fresh), open, now)).toBe(200_000n);
+  expect(portfolioValue(account, [share], at(old), open, now)).toBeNull();
+  expect(portfolioValue(account, [share], at('2026-12-26T15:00:00Z'), closed, now)).toBe(200_000n);
+  expect(portfolioValue(account, [share], at('2026-12-26T14:59:59Z'), closed, now)).toBeNull();
+  expect(portfolioValue(account, [share], at(fresh), null, now)).toBeNull();
+  expect(portfolioValue(account, [coin], at(old), closed, now)).toBeNull(); // a coin always trades
+  expect(portfolioValue(account, [share], new Map(), open, now)).toBeNull();
+  for (const wrong of [{ qty: 0n }, { qty: d('-2') }, { assetClass: 'other' }] as const) expect(portfolioValue(account, [{ ...share, ...wrong }], at(fresh), open, now)).toBeNull();
+  // Half a percent of 200,000 is 1,000 cents: 2 shares at 505 are exactly that much more, and at 505.01 too much.
+  for (const [price, value] of [['505', 201_000n], ['505.01', null], ['495', 199_000n], ['494.99', null]] as const) expect(portfolioValue(account, [share], at(fresh, price), open, now), price).toBe(value);
+  expect(portfolioValue({ ...account, cashCents: 0n, equityCents: 0n }, [], new Map(), open, now)).toBeNull();
+});
+
 test('a failed check may pass later: approve again', async () => {
   const b = await bench(), id = pid();
   const shown = await b.propose(id);
@@ -157,7 +179,7 @@ test('no close to measure the day\'s loss from: blocked', async () => {
 
 test('RSK-025: buys start again when the evening run of a later day has completed, and not before', async () => {
   const b = await bench('2026-12-30T21:46:00Z'), run = `later-${b.account}`;
-  b.desk.prices = { latest: async () => ({ price: d('413'), at: '2026-12-30T20:59:00Z' }) };
+  b.desk.prices = quoted(d('413'), '2026-12-30T20:59:00Z');
   await b.lossDay('2026-12-29');
   const lossCheck = (runId: string, ok: number): Promise<void> => b.insert('job_runs', { id: pid(), run_id: runId, step: 'loss_check', ok, started_at: EVENING, created_at: EVENING });
   await b.insert('run_events', { id: `r0-${b.account}`, run_id: `run-${b.account}`, status: 'complete', created_at: EVENING }); // the loss day's own run
@@ -248,6 +270,19 @@ test('sending again passes the checks again', async () => {
   expect(await b.broker.openOrders()).toEqual([]);
 });
 
+test('a rejection and the end of its proposal are written together or not at all', async () => {
+  const b = await bench(), id = pid();
+  await confirm(b.desk, id, await approved(b, id));
+  const [order] = await loadOrders(b.desk.db, 'o.proposal_id = ?', id);
+  const row = { id: pid(), order_id: order!.id, status: 'rejected', created_at: EVENING }, closes = { proposalId: id, note: 'rejected by the broker' };
+  expect(await writeOrderEvent(b.desk.db, order!.seen - 1, row, closes)).toBe(false); // something came between
+  expect(await events(id)).toEqual(['approved', 'confirmed']);
+  await expect(writeOrderEvent(b.desk.db, order!.seen, row, { ...closes, note: undefined as unknown as string })).rejects.toThrow();
+  expect([await events(id), await orderEvents(id)]).toEqual([['approved', 'confirmed'], ['created', 'accepted']]);
+  expect(await writeOrderEvent(b.desk.db, order!.seen, row, closes)).toBe(true);
+  expect([await events(id), await orderEvents(id)]).toEqual([['approved', 'confirmed', 'closed'], ['created', 'accepted', 'rejected']]);
+});
+
 test('the broker says no: closed, and never sent again', async () => {
   const b = await bench(), id = pid();
   const shown = await approved(b, id);
@@ -263,9 +298,9 @@ test('the switch goes on while the checks run: nothing is sent', async () => {
   const shown = await approved(b, id);
   const latest = b.desk.prices.latest.bind(b.desk.prices);
   let first = true;
-  b.desk.prices = { latest: async symbol => {
+  b.desk.prices = { latest: async symbols => {
     if (first) { first = false; await new Promise(r => { setTimeout(r, 20); }); await b.insert('switch_events', { id: `s-${b.account}`, account_id: b.account, state: 'on', cause: 'owner', created_at: EVENING }); }
-    return latest(symbol);
+    return latest(symbols);
   } };
   expect(failed(await confirm(b.desk, id, shown))).toEqual(['kill_switch']);
   expect(await b.broker.openOrders()).toEqual([]);
@@ -275,7 +310,7 @@ test('a journal that never stops moving: busy, and nothing is sent', async () =>
   const b = await bench(), id = pid();
   const shown = await approved(b, id);
   const latest = b.desk.prices.latest.bind(b.desk.prices);
-  b.desk.prices = { latest: async symbol => { await b.insert('switch_events', { id: pid(), account_id: 'someone-else', state: 'on', cause: 'x', created_at: EVENING }); return latest(symbol); } };
+  b.desk.prices = { latest: async symbols => { await b.insert('switch_events', { id: pid(), account_id: 'someone-else', state: 'on', cause: 'x', created_at: EVENING }); return latest(symbols); } };
   expect(await confirm(b.desk, id, shown)).toEqual({ refused: 'busy' });
   expect(await b.broker.openOrders()).toEqual([]);
   expect(await events(id)).toEqual(['approved']);
@@ -343,7 +378,7 @@ test('a coin buy: the coin\'s own steps, a limit order until cancelled, at any h
   b.clock.now = '2026-12-29T23:20:00Z';
   const stale = pid();
   await b.propose(stale, { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' });
-  expect(failed(await approve(b.desk, stale))).toEqual(['fresh_price', 'open_order', 'holding']); // 20 minutes old, held by now, and the journal has not heard of the fill
+  expect(failed(await approve(b.desk, stale))).toEqual(['position_limit', 'daily_loss', 'fresh_price', 'open_order', 'holding']); // 20 minutes old, so its value is unknown too, held by now, and the journal has not heard of the fill
 });
 
 test('a sell: the whole holding at market, also on a loss day', async () => {
@@ -353,7 +388,7 @@ test('a sell: the whole holding at market, also on a loss day', async () => {
   await b.broker.positions();
   await b.desk.db.prepare("INSERT INTO order_events (id, order_id, status, filled_qty, created_at) SELECT ?, id, 'filled', '9.895', ? FROM orders WHERE proposal_id = ?").bind(pid(), b.clock.now, buy).run();
   await b.lossDay('2026-12-30');
-  b.desk.prices = { latest: async () => ({ price: d('413'), at: '2026-12-30T14:59:00Z' }) };
+  b.desk.prices = quoted(d('413'), '2026-12-30T14:59:00Z');
   const part = pid();
   await b.propose(part, { side: 'sell', qty: '5' });
   expect(failed(await approve(b.desk, part))).toEqual(['holding']);

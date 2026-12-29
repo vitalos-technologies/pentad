@@ -4,12 +4,13 @@ import { londonDate, previousCloseValue } from '@pentad/core/days';
 import { ONE } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { TradingRules } from '@pentad/core/rules';
-import { costCents } from '@pentad/core/sizing';
+import { CENT, costCents } from '@pentad/core/sizing';
 import type { Broker, BrokerAccount, BrokerClock, BrokerOrder, BrokerPosition } from './broker.ts';
 import { ENDED, isLive, loadOrders, type JournalOrder } from './ledger.ts';
 
-/** The last trade of a name, from the price provider. Null when it has none. */
-export interface Prices { latest(symbol: string): Promise<{ price: bigint; at: string } | null> }
+export interface Quote { price: bigint; at: string }
+/** The last trade of each name, from the price provider, in one call. A name it has none for is left out. */
+export interface Prices { latest(symbols: readonly string[]): Promise<ReadonlyMap<string, Quote>> }
 
 /** What the trading code works with. Everything outside it is handed in, the time included. */
 export interface Desk {
@@ -40,7 +41,7 @@ export interface GateState {
   openOrders: BrokerOrder[] | null;
   /** Names with an open order other than a protective stop. */
   busySymbols: ReadonlySet<string> | null;
-  /** Cash and positions at the latest prices. */
+  /** Cash and positions at the latest prices, worked out here. Null unless every holding has a fresh price and the broker's own figure agrees. */
   portfolioValueCents: bigint | null;
   previousCloseValueCents: bigint | null;
   netFlowsCents: bigint | null;
@@ -57,6 +58,7 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
     orNull(isSwitchOn(db, accountId)), orNull(areBuysStopped(db, accountId)), orNull(buysApprovedToday(db, accountId, now)), orNull(sinceLastClose(desk, accountId, now)),
   ]);
   const positions = allPositions && once(allPositions, p => p.symbol);
+  const quotes = positions && await orNull(positions.length ? desk.prices.latest(positions.map(p => p.symbol)) : Promise.resolve(new Map<string, Quote>()));
   const openOrders = allOpen && journal && once(allOpen, o => o.brokerOrderId).filter(o => !journal.own.includes(o.clientOrderId));
   // An order the broker lists counts for what is left of it. One only the journal knows counts in full, until the
   // broker's answer has been written down. A buy without a limit, made elsewhere, could take everything.
@@ -73,14 +75,35 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
   }
   return {
     mode: account && isSafe(account) ? account.mode : null, canTrade: account && account.canTrade, clock, cashCents: account && account.cashCents, reservedCents, positions, openOrders, busySymbols,
-    portfolioValueCents: account && positions && worthCents(account, positions), previousCloseValueCents: loss?.closeValueCents ?? null, netFlowsCents: loss?.netFlowsCents ?? null,
+    portfolioValueCents: account && positions && quotes && portfolioValue(account, positions, quotes, clock, now), previousCloseValueCents: loss?.closeValueCents ?? null, netFlowsCents: loss?.netFlowsCents ?? null,
     buysStopped, killSwitchOn, approvedBuyIdsToday,
   };
 }
 const isSafe = (a: BrokerAccount): boolean => a.noShorting && a.marginMultiplier === ONE;
-/** Null when the value of one holding is not known. */
-export const worthCents = (account: BrokerAccount, positions: readonly BrokerPosition[]): bigint | null =>
-  positions.reduce<bigint | null>((sum, p) => (sum === null || p.valueCents === null ? null : sum + p.valueCents), account.cashCents);
+
+/** While a name trades, a price older than this is not fresh. */
+export const FRESH_MS = 15 * 60_000;
+/** While the US market is closed a share's last trade is older: at most from before a long weekend. */
+const CLOSED_MS = 4 * 86_400_000;
+/** How far the value worked out here may be from the broker's own: half a percent, a quarter of the daily loss limit. */
+const VALUE_TOLERANCE_BPS = 50n;
+
+/** Cash and each quantity at its latest price. Null when a quantity, a class or a price is not known, a price is not fresh, or the broker's own figure is too far off. */
+export function portfolioValue(account: BrokerAccount, positions: readonly BrokerPosition[], quotes: ReadonlyMap<string, Quote>, clock: BrokerClock | null, now: string): bigint | null {
+  let value = account.cashCents;
+  for (const p of positions) {
+    const quote = quotes.get(p.symbol);
+    if (!quote || quote.price <= 0n || p.qty <= 0n || p.assetClass === 'other') return null;
+    if (p.assetClass === 'us_equity' && clock === null) return null;
+    const age = utcMillis(now) - utcMillis(quote.at);
+    if (age > (p.assetClass === 'us_equity' && !clock!.isOpen ? CLOSED_MS : FRESH_MS)) return null;
+    value += valueCents(p.qty, quote.price);
+  }
+  const gap = value - account.equityCents;
+  return value > 0n && (gap < 0n ? -gap : gap) * 10_000n <= VALUE_TOLERANCE_BPS * account.equityCents ? value : null;
+}
+/** What a quantity is worth at a price, to the nearest cent. */
+const valueCents = (qty: bigint, price: bigint): bigint => (2n * qty * price + ONE * CENT) / (2n * ONE * CENT);
 
 /** The journal's orders that have not ended and the cash of buys with a live approval and no order yet, leaving out one proposal's own. */
 async function ordersInPlay(db: D1Database, accountId: string, except: string | null, now: string): Promise<{ orders: JournalOrder[]; own: string[]; approvedCents: bigint }> {

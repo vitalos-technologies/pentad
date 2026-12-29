@@ -58,6 +58,10 @@ export const record = (desk: Desk, orderId: string, o: BrokerOrder): Promise<Jou
 /** What only the broker can say. Once it has, our own notes about its silence add nothing. */
 const FROM_BROKER: readonly JournalOrderStatus[] = ['accepted', 'partially_filled', 'other'];
 
+/** How a proposal closed, in the journal. */
+const how = (status: JournalOrderStatus, filled: bigint, qty: bigint): string =>
+  status === 'rejected' ? 'rejected by the broker' : filled === 0n ? 'not filled' : filled < qty ? 'partly filled' : 'filled';
+
 /** Adds an event when it says something new. News older than what the journal holds is left out. */
 async function append(desk: Desk, orderId: string, status: JournalOrderStatus, o: BrokerOrder | null, text: string | null): Promise<JournalOrderStatus> {
   for (;;) {
@@ -69,7 +73,7 @@ async function append(desk: Desk, orderId: string, status: JournalOrderStatus, o
     const written = await writeOrderEvent(desk.db, known.seen, {
       id: newId(now), order_id: orderId, status, broker_order_id: o?.brokerOrderId ?? null, filled_qty: o ? formatDecimal(o.filledQty) : null,
       avg_fill_price: o?.avgFillPrice == null ? null : formatDecimal(o.avgFillPrice), note: text, broker_time: o?.submittedAt ?? null, created_at: now,
-    });
+    }, ENDED.includes(status) && known.proposalId !== null ? { proposalId: known.proposalId, note: how(status, o?.filledQty ?? known.filledQty, known.qty) } : null);
     if (written) return status;
   }
 }

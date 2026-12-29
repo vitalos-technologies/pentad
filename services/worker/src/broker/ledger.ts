@@ -135,9 +135,19 @@ export async function writeDecision(db: D1Database, version: string, rows: reado
   return written!.meta.changes === 1;
 }
 
-/** Writes an order's next event unless another one came since `seen`. */
-export const writeOrderEvent = async (db: D1Database, seen: number, row: Row & { order_id: string }): Promise<boolean> =>
-  (await insertIf(db, 'order_events', row, '(SELECT MAX(rowid) FROM order_events WHERE order_id = ?) = ?', row.order_id, seen).run()).meta.changes === 1;
+/**
+ * Writes an order's next event unless another one came since `seen`. `closes` ends the order's proposal with it, in the
+ * same batch, so there is never an ended order whose proposal still stands.
+ */
+export async function writeOrderEvent(db: D1Database, seen: number, row: Row & { order_id: string }, closes: { proposalId: string; note: string } | null = null): Promise<boolean> {
+  const statements = [insertIf(db, 'order_events', row, '(SELECT MAX(rowid) FROM order_events WHERE order_id = ?) = ?', row.order_id, seen)];
+  if (closes) {
+    statements.push(insertIf(db, 'proposal_events', { id: newId(row.created_at as string), proposal_id: closes.proposalId, status: 'closed', note: closes.note, created_at: row.created_at! },
+      "EXISTS (SELECT 1 FROM order_events WHERE id = ?) AND NOT EXISTS (SELECT 1 FROM proposal_events WHERE proposal_id = ? AND status = 'closed')", row.id, closes.proposalId));
+  }
+  const [written] = await db.batch(statements);
+  return written!.meta.changes === 1;
+}
 
 export const newId = (now: string): string => ulid(utcMillis(now));
 

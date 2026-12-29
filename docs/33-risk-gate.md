@@ -17,7 +17,9 @@ Shown on Proposals, Risk review and Review order, in this order, each with its v
 
 Definitions:
 
-- Portfolio value = cash + positions at the latest prices.
+- Portfolio value = cash + positions at the latest prices, worked out from the broker's cash and quantities. It is unknown,
+  and so blocks, when a holding has no fresh price (15 minutes while it trades, 4 days for a share while the US market is
+  closed) or when the broker's own figure for the account differs by more than 0.5%.
 - The order's maximum cost is worked out by the gate from the quantity and the limit price. The gate is never told a cost, and
   a buy without a limit price is blocked.
 - Today's loss = max(0, (value at the previous US close + deposits - withdrawals since then - value now) / base), where

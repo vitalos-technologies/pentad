@@ -40,7 +40,7 @@ export async function bench(start = EVENING, over: Partial<FakeMarket> = {}, mem
   }
   const desk: Desk = {
     db, broker, brokerName: 'fake', rules: tradingRules(config), tradingMode: 'paper', runTimeLondon: config.run.RUN_TIME_LONDON, now: () => clock.now,
-    prices: { latest: async symbol => (prices[symbol] ?? []).filter(p => p.at <= clock.now).at(-1) ?? null },
+    prices: { latest: async symbols => new Map(symbols.flatMap(s => { const last = (prices[s] ?? []).filter(p => p.at <= clock.now).at(-1); return last ? [[s, last]] : []; })) },
   };
   const propose: Bench['propose'] = async (id, p = {}) => {
     const buy = (p.side ?? 'buy') === 'buy';
@@ -55,6 +55,8 @@ export async function bench(start = EVENING, over: Partial<FakeMarket> = {}, mem
   const lossDay = (date: string): Promise<void> => insert('loss_days', { id: `loss-${date}-${account}`, account_id: account, london_date: date, breached_at: clock.now, baseline_cents: 10_000_000, net_flows_cents: 0, value_cents: 9_790_000 });
   return { desk, broker, clock, account, propose, insert, lossDay };
 }
+/** Every name at one price. */
+export const quoted = (price: bigint, at: string): Desk['prices'] => ({ latest: async symbols => new Map(symbols.map(s => [s, { price, at }])) });
 let ids = 0;
 /** Ids are shared by every test in the database. */
 export const pid = (): string => `p${++ids}-${crypto.randomUUID().slice(0, 8)}`;

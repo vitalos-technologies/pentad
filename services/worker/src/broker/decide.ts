@@ -105,11 +105,6 @@ export async function confirm(desk: Desk, proposalId: string, shown: Shown): Pro
   if ('refused' in result || !result.toSend) return result;
 
   const outcome = await sendOrder(desk, result.toSend);
-  if (outcome === 'rejected') {
-    const now = desk.now();
-    const event = proposalEvent({ id: proposalId } as Proposal, 'closed', 'rejected by the broker', now)[1];
-    await desk.db.prepare('INSERT INTO proposal_events (id, proposal_id, status, note, created_at) VALUES (?, ?, ?, ?, ?)').bind(...Object.values(event)).run();
-  }
   return { outcome, orderId: result.orderId, checked: result.checked };
 }
 

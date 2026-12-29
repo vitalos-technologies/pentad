@@ -7,10 +7,8 @@ import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
 import { CENT, costCents, singleStep } from '@pentad/core/sizing';
 import type { BrokerClock } from './broker.ts';
 import type { Proposal } from './ledger.ts';
-import { orNull, readGateState, type Desk } from './state.ts';
+import { FRESH_MS, orNull, readGateState, type Desk } from './state.ts';
 
-/** While a name trades, a price older than this is not fresh. */
-const FRESH_MS = 15 * 60_000;
 /** Alpaca's smallest order by value, from its documentation; the probe confirms both (BRK-050). A coin has a smallest quantity as well. */
 const MIN_ORDER_CENTS = { us_equity: 100n, crypto: 1_000n };
 
@@ -26,8 +24,8 @@ export interface Checked {
 
 export async function check(desk: Desk, p: Proposal): Promise<Checked> {
   const { rules } = desk;
-  const [state, known, last] = await Promise.all([readGateState(desk, p.accountId, p.id), orNull(desk.broker.asset(p.symbol)), orNull(desk.prices.latest(p.symbol))]);
-  const { clock, positions } = state;
+  const [state, known, quotes] = await Promise.all([readGateState(desk, p.accountId, p.id), orNull(desk.broker.asset(p.symbol)), orNull(desk.prices.latest([p.symbol]))]);
+  const { clock, positions } = state, last = quotes?.get(p.symbol) ?? null;
   const asset = known?.assetClass === p.assetClass ? known : null;
   const held = positions && (positions.find(x => x.symbol === p.symbol) ?? { qty: 0n, valueCents: 0n });
   const coin = p.assetClass === 'crypto';
