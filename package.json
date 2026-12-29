@@ -57,7 +57,7 @@
     "gate:push-content": "node scripts/not_built.mjs gate:push-content 7",
     "gate:image-proxy": "node scripts/not_built.mjs gate:image-proxy 7",
     "gate:drill-kill-switch": "node scripts/not_built.mjs gate:drill-kill-switch 8",
-    "gate:drill-restore": "node scripts/not_built.mjs gate:drill-restore 8",
+    "gate:drill-restore": "node scripts/not_built.mjs gate:drill-restore 8 'the weekly check of the newest export in the Worker, and its result in /api/health'",
     "gate:drill-missed-run": "node scripts/not_built.mjs gate:drill-missed-run 8",
     "gate:unattended-runs": "node scripts/not_built.mjs gate:unattended-runs 8",
     "gate:phases-green": "node scripts/not_built.mjs gate:phases-green 9",

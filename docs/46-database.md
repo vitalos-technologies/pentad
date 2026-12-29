@@ -59,11 +59,11 @@ has them, so a part fill that is then cancelled is still seen.
 
 - **DBS-001** · P0 · Migrations are numbered SQL files applied by `wrangler d1 migrations apply`; a migration is never edited after it has merged, and CI applies all of them to an empty database on every run.
 - **DBS-002** · P0 · A schema test loads the migrations into SQLite and checks every journal table in the list above rejects UPDATE and DELETE.
-- **DBS-003** · P1 · All reads of provider data go through point-in-time helpers that take `as_of`; a lint rule forbids selecting from those tables without one outside the helpers.
-- **DBS-004** · P1 · Writes use D1's batch API in groups of at most 50 statements; no statement runs longer than the documented limit, and a slow-query log records any over 200 ms.
+- **DBS-003** · P1 · Whatever feeds a fact sheet, a check, a proposal, a grade, the value line or the replay reads provider data through helpers in `storage/` that take `as_of`, or a universe version or a day. A test forbids selecting from those tables anywhere else. A helper that wants the newest on purpose, for a screen or a job, is allowed only by name, with its reason, on the list in `services/worker/test/point-in-time.test.ts`.
+- **DBS-004** · P1 · Writes of provider data use D1's batch API in groups of at most 50 statements. What must be written together (publish, approve, confirm, the switch) goes in one batch however long, because half of it would be the worse fault. A slow-query log records any over 200 ms.
 - **DBS-005** · P4 · Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events; the API reads the views, never recomputes status in code.
 - **DBS-006** · P4 · A journal table gains columns only by a new migration that adds nullable columns; it never loses or rewrites one.
-- **DBS-007** · P8 · A daily job exports the database to R2 and records size and row counts; the dashboard shows D1 size against a 2 GB attention line and the 10 GB limit.
+- **DBS-007** · P8 · A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row. The Worker reads its own tables page by page, because Cloudflare's export stops every query while it runs and needs a token that can rewrite the database. The file keeps the row numbers, which the journal's manifests count by; the dashboard shows D1 size against a 2 GB attention line and the 10 GB limit.
 - **DBS-008** · P0 · Seed data for local work and previews comes from `packages/shared/fixtures/demo.json` through one seed script; production is never seeded with sample data.
 
 ## 4. Size

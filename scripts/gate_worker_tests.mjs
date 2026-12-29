@@ -17,7 +17,7 @@ const AS_OF = ['barsAsOf', 'shareDaysAsOf', 'splitsAsOf', 'listedEventsAsOf', 'n
 export const CHECKS = {
   'point-in-time': {
     files: ['test/point-in-time.test.ts', 'test/daily.test.ts', 'test/alpaca.test.ts'],
-    must: [...AS_OF.map(r => `${r} never shows what came later`), 'every reader that takes a moment is in the list above', 'the point in time comes after the last fetch, and nothing is fetched after it', 'no code outside storage/ selects from the provider tables'],
+    must: [...AS_OF.map(r => `${r} never shows what came later`), 'every reader of provider data takes a moment and is tested above, or is on a list with its reason', 'the point in time comes after the last fetch, and nothing is fetched after it', 'no code outside storage/ selects from the provider tables'],
   },
   'provider-down': {
     files: ['test/daily.test.ts', 'test/providers.test.ts'],
