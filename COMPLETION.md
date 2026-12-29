@@ -48,44 +48,44 @@ block the list.
 
 ## Phase 1: Data (38)
 
-- [ ] ARC-001 The daily run is a Cloudflare Workflow whose steps are idempotent and retried independently (`docs/20-architecture.md`)
-- [ ] ARC-002 A run is keyed by its London date (`docs/20-architecture.md`)
-- [ ] ARC-003 The run starts at 21:15 Europe/London all year (`docs/20-architecture.md`)
-- [ ] ARC-004 On a day the US market is closed, the run covers coins only, carries stock verdicts forward, proposes no stock trad... (`docs/20-architecture.md`)
+- [x] ARC-001 The daily run is a Cloudflare Workflow whose steps are idempotent and retried independently (`docs/20-architecture.md`) | run 52545829291
+- [x] ARC-002 A run is keyed by its London date (`docs/20-architecture.md`) | run 52545829291
+- [x] ARC-003 The run starts at 21:15 Europe/London all year (`docs/20-architecture.md`) | run 52545829291
+- [x] ARC-004 On a day the US market is closed, the run covers coins only, carries stock verdicts forward, proposes no stock trad... (`docs/20-architecture.md`) | run 52545829291
 - [ ] CMP-006 Each provider's terms for personal use are noted in `docs/reports/provider-terms.md` in Phase 1, with anything that... (`docs/90-compliance.md`)
-- [ ] DAT-001 Every provider sits behind an adapter with one interface per need (prices, news, facts, events) (`docs/40-data-spec.md`)
-- [ ] DAT-002 Every successful (2xx) response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) wi... (`docs/40-data-spec.md`)
+- [x] DAT-001 Every provider sits behind an adapter with one interface per need (prices, news, facts, events) (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-002 Every successful (2xx) response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) wi... (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-003 Parsed rows are append-only with `fetched_at` (`docs/40-data-spec.md`)
-- [ ] DAT-004 The budgeter holds each provider's per-minute and per-day allowance (section 9), spaces calls, backs off on 429 and... (`docs/40-data-spec.md`)
-- [ ] DAT-005 When a provider is down, the run continues with what it has (`docs/40-data-spec.md`)
-- [ ] DAT-006 Provider keys are Worker secrets (`docs/40-data-spec.md`)
+- [x] DAT-004 The budgeter holds each provider's per-minute and per-day allowance (section 9), spaces calls, backs off on 429 and... (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-005 When a provider is down, the run continues with what it has (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-006 Provider keys are Worker secrets (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-007 Every parsed value is validated (type, range, unit, date) before storage (`docs/40-data-spec.md`)
-- [ ] DAT-010 Daily bars for all stock members are fetched with the multi-symbol bars endpoint, adjusted for splits and dividends... (`docs/40-data-spec.md`)
-- [ ] DAT-011 The price step asks for the consolidated feed with an end time 16 minutes in the past, and not before 20 minutes af... (`docs/40-data-spec.md`)
-- [ ] DAT-012 Coin bars come from the crypto bars endpoint by UTC day (`docs/40-data-spec.md`)
+- [x] DAT-010 Daily bars for all stock members are fetched with the multi-symbol bars endpoint, adjusted for splits and dividends... (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-011 The price step asks for the consolidated feed with an end time 16 minutes in the past, and not before 20 minutes af... (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-012 Coin bars come from the crypto bars endpoint by UTC day (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-013 On a split, dividend or symbol change (corporate actions endpoint), the name's whole history is refetched and store... (`docs/40-data-spec.md`)
 - [ ] DAT-015 The market calendar and clock decide session dates, the next open ("Next US session · 14:30 UK") and whether today... (`docs/40-data-spec.md`)
-- [ ] DAT-020 Alpaca News is fetched since the last run for all members in batches of symbols (`docs/40-data-spec.md`)
-- [ ] DAT-021 For a member with no Alpaca item in 3 days, Finnhub company news is fetched for those days (`docs/40-data-spec.md`)
-- [ ] DAT-022 New SEC filings of types 8-K, 10-Q, 10-K, 6-K, 20-F and 40-F become news items with the form type as the kind and a... (`docs/40-data-spec.md`)
-- [ ] DAT-030 Tickers map to SEC company ids through SEC's ticker file, refreshed monthly (`docs/40-data-spec.md`)
-- [ ] DAT-031 New filings are detected daily from each member's submissions file (`docs/40-data-spec.md`)
-- [ ] DAT-032 A concept map (`config/sec-concepts.json`) lists, for each fact on the sheet, the US GAAP tags to try in order and... (`docs/40-data-spec.md`)
+- [x] DAT-020 Alpaca News is fetched since the last run for all members in batches of symbols (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-021 For a member with no Alpaca item in 3 days, Finnhub company news is fetched for those days (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-022 New SEC filings of types 8-K, 10-Q, 10-K, 6-K, 20-F and 40-F become news items with the form type as the kind and a... (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-030 Tickers map to SEC company ids through SEC's ticker file, refreshed monthly (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-031 New filings are detected daily from each member's submissions file (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-032 A concept map (`config/sec-concepts.json`) lists, for each fact on the sheet, the US GAAP tags to try in order and... (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-033 Derived figures (year-over-year change, margins) are computed by code from two stored facts with matching periods a... (`docs/40-data-spec.md`)
-- [ ] DAT-034 Foreign filers report yearly (and sometimes half-yearly) (`docs/40-data-spec.md`)
-- [ ] DAT-040 Finnhub's earnings calendar is fetched daily for the next 30 days in one call and stored (`docs/40-data-spec.md`)
-- [ ] DAT-041 Finnhub's company profile supplies market value, sector and country for the monthly universe build (`docs/40-data-spec.md`)
+- [x] DAT-034 Foreign filers report yearly (and sometimes half-yearly) (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-040 Finnhub's earnings calendar is fetched daily for the next 30 days in one call and stored (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-041 Finnhub's company profile supplies market value, sector and country for the monthly universe build (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-043 CoinGecko's markets endpoint is fetched once a day for coin market value, supply and 7 and 30 day change (`docs/40-data-spec.md`)
 - [ ] DBS-003 Whatever feeds a fact sheet, a check, a proposal, a grade, the value line or the replay reads provider data through... (`docs/46-database.md`)
 - [ ] DBS-004 Writes of provider data use D1's batch API in groups of at most 50 statements (`docs/46-database.md`)
-- [ ] ENG-001 The universe is built by code from Alpaca's asset list (active, tradable (`docs/30-engine-spec.md`)
-- [ ] ENG-002 Funds, ETFs, preferred shares, warrants, units and second share classes of a company already included (the more liq... (`docs/30-engine-spec.md`)
-- [ ] ENG-003 Over-the-counter symbols are excluded unless `UNIVERSE_ALLOW_OTC` is true, and it may only be set true after a Phas... (`docs/30-engine-spec.md`)
-- [ ] ENG-004 The universe is versioned (`docs/30-engine-spec.md`)
-- [ ] ENG-005 The universe is rebuilt on the first Saturday of each month and on demand (`docs/30-engine-spec.md`)
-- [ ] ENG-006 Group sizes come from `UNIVERSE_US`, `UNIVERSE_GLOBAL` and `UNIVERSE_CRYPTO` (`docs/30-engine-spec.md`)
-- [ ] ENG-007 Each member carries its sector (from Finnhub's profile) so Discover can group names (`docs/30-engine-spec.md`)
-- [ ] ENG-070 Each step writes a `job_runs` row with start, end, counts, cost and any drop (`docs/30-engine-spec.md`)
+- [x] ENG-001 The universe is built by code from Alpaca's asset list (active, tradable (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-002 Funds, ETFs, preferred shares, warrants, units and second share classes of a company already included (the more liq... (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-003 Over-the-counter symbols are excluded unless `UNIVERSE_ALLOW_OTC` is true, and it may only be set true after a Phas... (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-004 The universe is versioned (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-005 The universe is rebuilt on the first Saturday of each month and on demand (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-006 Group sizes come from `UNIVERSE_US`, `UNIVERSE_GLOBAL` and `UNIVERSE_CRYPTO` (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-007 Each member carries its sector (from Finnhub's profile) so Discover can group names (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-070 Each step writes a `job_runs` row with start, end, counts, cost and any drop (`docs/30-engine-spec.md`) | run 52545829291
 
 ## Phase 2: Technicals, Discover and replay (11)
 
