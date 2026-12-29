@@ -3,7 +3,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { z } from 'zod';
-import type { Tokens } from './meter.ts';
+import { isCount, type Tokens } from './meter.ts';
 
 export interface ModelRequest {
   model: string;
@@ -53,10 +53,13 @@ function failure(error: unknown): ModelFailure {
   return new ModelFailure('broken answer', { retry: true, maybeBilled: true });
 }
 
+/** Written here, so that no variable of the environment can send the key anywhere else. */
+const API = 'https://api.anthropic.com';
+
 /** `fetcher` is for tests. The SDK's own retries are off, because every try has to pass the meter first. */
 export function anthropicModel(apiKey: string, fetcher?: typeof fetch): Model {
   if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set');
-  const client = new Anthropic({ apiKey, maxRetries: 0, logLevel: 'off', ...(fetcher ? { fetch: fetcher } : {}) });
+  const client = new Anthropic({ apiKey, authToken: null, baseURL: API, maxRetries: 0, logLevel: 'off', ...(fetcher ? { fetch: fetcher } : {}) });
   return async r => {
     try {
       const m = await client.messages.create({
@@ -66,11 +69,13 @@ export function anthropicModel(apiKey: string, fetcher?: typeof fetch): Model {
       }, { timeout: r.timeoutMs });
       const text = m.content.flatMap(b => (b.type === 'text' ? [b.text] : [])).at(-1) ?? '';
       const { input_tokens, cache_creation_input_tokens, cache_read_input_tokens, output_tokens } = m.usage;
+      const read = [input_tokens, cache_creation_input_tokens ?? 0, cache_read_input_tokens ?? 0];
       return {
         text: m.stop_reason === 'end_turn' && text.trim() ? text : null,
         stop: m.stop_reason === 'end_turn' && !text.trim() ? 'empty answer' : (m.stop_reason ?? 'no stop reason'),
-        // Nothing is cached today; if it ever is, it is counted at the full price and not missed.
-        tokens: { in: input_tokens + (cache_creation_input_tokens ?? 0) + (cache_read_input_tokens ?? 0), out: output_tokens },
+        // Nothing is cached today; if it ever is, it is counted at the full price and not missed. One bad count spoils the
+        // sum, so that it cannot hide in it; the meter then takes the worst cost.
+        tokens: { in: read.every(isCount) ? read.reduce((a, b) => a + b) : NaN, out: output_tokens },
       };
     } catch (error) {
       throw failure(error);

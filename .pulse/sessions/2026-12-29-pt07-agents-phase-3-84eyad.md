@@ -37,3 +37,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 06:51Z: PR 23: pt09's points: corrected stories, counted headlines, posing outlets, one cleaner with pt06
 - 2026-12-29 06:54Z: PR 5: copies count once, outlet places, 42 plants incl. nine reworded; the limit is written down
 - 2026-12-29 06:57Z: PR 23 merged. PR 3 (client, meter, fake) opens with pt04's four small P2s
+- 2026-12-29 07:04Z: PR 28: pt09's points: the cap is held in the database (migration 0005), unusable counts, fixed API address

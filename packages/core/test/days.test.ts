@@ -44,12 +44,12 @@ test('the daily loss is measured from the last close before the London day began
 test('the 21:15 UK run on a day that lost 2%: buys are blocked, sells are not (ADR-016)', () => {
   const now = '2026-12-28T21:15:00Z';
   const buy: RiskInput = {
-    side: 'buy', proposalId: 'p1', heldValueCents: 0n, qty: ONE, limitPrice: usd('50'), portfolioValueCents: 9_800_000n,
+    side: 'buy', proposalId: 'p1', heldQty: 0n, qty: ONE, limitPrice: usd('50'), portfolioValueCents: 9_800_000n,
     previousCloseValueCents: previousCloseValue(CLOSES, now), netFlowsCents: 0n, buysStopped: false, referencePrice: usd('50'), stopPrice: usd('46'),
     priceSteps: SHARE_PRICE_STEPS, brokerCanRestStop: true, approvedBuyIdsToday: [], killSwitchOn: false,
   };
   const limits = { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n };
   assert.deepEqual(reviewRisk(buy, limits).checks.filter(c => !c.ok).map(c => [c.key, c.value]), [['daily_loss', '2.0% of 2%']]);
   assert.equal(reviewRisk({ ...buy, portfolioValueCents: 9_800_001n }, limits).ok, true);
-  assert.equal(reviewRisk({ ...buy, side: 'sell', heldValueCents: 5_000n }, limits).ok, true);
+  assert.equal(reviewRisk({ ...buy, side: 'sell', heldQty: ONE }, limits).ok, true);
 });
