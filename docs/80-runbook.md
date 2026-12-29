@@ -201,8 +201,10 @@ To replace a pair that may have leaked, delete all three and do steps 2 and 3.
 overwritten nor deleted, whoever asks, and the lock has no end. It is there because whoever may replace the Worker's code can
 write to its bucket. Every run looks at the lock and puts it right if it is gone or weaker.
 
-Only the Owner lifts it: Cloudflare dashboard, R2, the bucket, Settings, the three dots beside the rule, Delete. Do it only to
-take the whole bucket away, which cannot be emptied before. Nothing else in the bucket is locked.
+Only the Owner lifts it: Cloudflare dashboard, R2, the bucket, Settings, the three dots beside the rule, Delete. There are two
+reasons to: an older copy of the database was put back, and the files made since have to be moved out of `journal/`; or the whole
+bucket goes, which cannot be emptied before. Afterwards run **provision** again, which puts the lock back. Nothing else in the
+bucket is locked.
 
 ## Change a limit or a rule
 
