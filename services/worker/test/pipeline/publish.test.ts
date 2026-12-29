@@ -6,7 +6,7 @@ import { parseDecimal as d } from '@pentad/core/decimal';
 import type { BrokerAsset, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
 import { publishStep, type PublishInput } from '../../src/pipeline/publish.ts';
 import type { Run } from '../../src/pipeline/run.ts';
-import type { GateState } from '../../src/pipeline/state.ts';
+import { heldSymbols, type GateState } from '../../src/pipeline/state.ts';
 
 const env = { DB: bindings.DB, TRADING_MODE: 'paper' } as const;
 let runs = 0;
@@ -184,8 +184,47 @@ test('what is held is judged now: a stop has sold one name, and a coin may be bo
   expect(await refusals(run)).toEqual({});
   // MERI is held but was not on the list: it holds, and says why.
   expect(await all('SELECT symbol, action, held, note FROM calls WHERE run_id = ? ORDER BY symbol', run.runId)).toEqual([
-    { symbol: 'DUST/USD', action: 'buy', held: 0, note: 'no size given: default used' }, { symbol: 'MERI', action: 'hold', held: 1, note: 'no decision: held by default' }, { symbol: 'SOLD', action: 'sell', held: 0, note: null },
+    { symbol: 'DUST/USD', action: 'buy', held: 0, note: 'no size given: default used' }, { symbol: 'MERI', action: 'hold', held: 1, note: 'no decision: held by default' }, { symbol: 'SOLD', action: 'sell', held: 0, note: 'not held: nothing to sell' },
   ]);
+});
+
+test('a leftover takes two prices that agree: the broker\'s and our own', async () => {
+  const run = fresh();
+  const cases: [why: string, qty: string, broker: string | null, ours: string | null, held: boolean][] = [
+    ['both small', '0.05', '100', '100', false],
+    ['$4,500, the broker a thousand times too low', '45', '0.1', '100', true],
+    ['$4,500, our own a thousand times too low', '45', '100', '0.1', true],
+    ['$9 at the broker, $10.08 at our own', '0.09', '100', '112', true],
+    ['both small, 25% apart', '0.05', '100', '125', false],
+    ['both small, a little over 25% apart', '0.05', '100', '125.01', true],
+    ['the other way round', '0.05', '125.01', '100', true],
+    ['no stored price', '0.05', '100', null, true],
+    ['no price at the broker', '0.05', null, '100', true],
+  ];
+  for (const [why, qty, broker, ours, held] of cases) {
+    await env.DB.prepare('DELETE FROM bars_daily').run();
+    await price('C/USD', '2026-12-27', '100'); // yesterday's is not fresh
+    if (ours) await price('C/USD', '2026-12-28', ours);
+    const p = { ...position('C/USD', qty, '1', 0n, 'crypto'), price: broker === null ? null : d(broker) };
+    expect((await heldSymbols(env.DB, run, [p], 1_000n)).has('C/USD'), why).toBe(held);
+  }
+});
+
+test('a sale that is not made always leaves a reason', async () => {
+  const run = fresh();
+  await candidates(run, ['BIG/USD', false], ['CRUMB/USD', false], ['GONE', false]);
+  await price('BIG/USD', '2026-12-28', '100'); await price('CRUMB/USD', '2026-12-28', '100');
+  const positions = [position('BIG/USD', '45', '0.1', 450n, 'crypto'), position('CRUMB/USD', '0.05', '100', 500n, 'crypto')]; // BIG is really worth $4,500
+  await publishStep(env, run, input(['BIG/USD', 'CRUMB/USD', 'GONE'].map(s => say(s, 'sell')), { positions }, asset({ 'BIG/USD': COIN, 'CRUMB/USD': COIN })));
+  expect(await proposals(run)).toEqual([]);
+  expect(await all('SELECT symbol, held, note FROM calls WHERE run_id = ? ORDER BY symbol', run.runId)).toEqual([
+    { symbol: 'BIG/USD', held: 1, note: null }, { symbol: 'CRUMB/USD', held: 0, note: 'what is held is less than the smallest order: it cannot be sold' }, { symbol: 'GONE', held: 0, note: 'not held: nothing to sell' },
+  ]);
+  expect(await refusals(run)).toEqual({ 'BIG/USD': "Below the broker's minimum order value." });
+  const quiet = fresh(); // and with no decision at all, the real holding holds
+  await candidates(quiet, ['BIG/USD', false]);
+  await publishStep(env, quiet, input([], { positions }));
+  expect(await all('SELECT symbol, action, note FROM calls WHERE run_id = ?', quiet.runId)).toEqual([{ symbol: 'BIG/USD', action: 'hold', note: 'no decision: held by default' }]);
 });
 
 test('a coin holding worth the smallest order blocks a buy, and a leftover under an unknown name still stops the buys', async () => {

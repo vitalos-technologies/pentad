@@ -2,9 +2,8 @@
 // ENG-073, RSK-002, RSK-010, RSK-040). Everything is worked out first and written in one database batch, so a run
 // publishes whole or not at all. Nothing here places an order: a proposal waits for the Owner.
 import config from '../../../../config/trading.json';
-import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
+import { formatDecimal } from '@pentad/core/decimal';
 import { opensCall, type Action } from '@pentad/core/grading';
-import type { AssetClass } from '@pentad/core/indicators';
 import { applyDecisions, type ManagerCall, type ManagerDecision } from '@pentad/core/manager';
 import { precheck, type PrecheckInput } from '@pentad/core/prechecks';
 import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
@@ -12,8 +11,7 @@ import { tradingRules } from '@pentad/core/rules';
 import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } from '@pentad/core/sizing';
 import type { Broker, BrokerAsset, BrokerPosition } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
-import { barsAsOf } from '../storage/bars.ts';
-import { isWholeDay } from './bars.ts';
+import { latestPrice } from './bars.ts';
 import { membersOf, type Run, type StepResult } from './run.ts';
 import { heldSymbols, orderedSymbols, positionSymbols, type GateState } from './state.ts';
 
@@ -48,7 +46,7 @@ export async function publishStep(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Ru
 async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { answer, state, broker }: PublishInput): Promise<void> {
   const db = env.DB;
   const positions = new Map(state.positions.map(p => [p.symbol, p]));
-  const held = heldSymbols(state.positions, RULES.sizing.minOrderValueCents);
+  const held = await heldSymbols(db, run, state.positions, RULES.sizing.minOrderValueCents.crypto);
 
   // Judged on what is held now, not on what the manager was shown: a stop may have sold a name since.
   const shown = (await db.prepare('SELECT symbol, eligible FROM candidates WHERE run_id = ? AND shortlisted = 1 ORDER BY symbol').bind(run.runId).all<{ symbol: string; eligible: number }>()).results;
@@ -62,6 +60,7 @@ async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { answer
     const call = calls.find(c => c.symbol === symbol);
     if (call) call.note = "asked to sell, but the manager's reason failed its check";
   }
+  for (const call of calls) if (call.action === 'sell' && !call.held && positions.get(call.symbol)?.qty) call.note = 'what is held is less than the smallest order: it cannot be sold';
   rejected.push(...refused, ...(answer?.decisions.filter(d => failed.has(d.symbol)) ?? []).map(d => ({ symbol: d.symbol, action: d.action, reason: 'more than one decision for this name' })));
 
   const last = new Map((await db.prepare('SELECT symbol, action FROM calls AS c WHERE account_id = ?1 AND rowid = (SELECT MAX(rowid) FROM calls WHERE account_id = ?1 AND symbol = c.symbol)').bind(run.accountId).all<{ symbol: string; action: Action }>())
@@ -154,18 +153,4 @@ async function propose(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, call: Ma
     { ...gate, side: 'buy', qty: plan.qty, limitPrice: plan.limitPrice, referencePrice: price, stopPrice: plan.stopPrice },
     { side: 'buy', weightBps: Number(call.weightBps), notionalCents: Number(plan.notionalCents), qty: formatDecimal(plan.qty), limitPrice: formatDecimal(plan.limitPrice), stopPrice: formatDecimal(plan.stopPrice), maxCostCents: Number(plan.maxCostCents), referencePrice: formatDecimal(price) },
   );
-}
-
-/** A share's close for today's session; a coin's price in the UTC day still running. Null when there is none: not fresh. */
-async function latestPrice(db: D1Database, run: Run, symbol: string, assetClass: AssetClass): Promise<bigint | null> {
-  const day = assetClass === 'crypto' ? run.asOf.slice(0, 10) : run.usSession;
-  if (!day) return null;
-  const [bar] = await barsAsOf(db, [symbol], day, day, run.asOf);
-  try {
-    // A share's bar from before the close is not today's close. A coin trades on, and its running day is what is wanted.
-    const price = bar && (assetClass === 'crypto' || isWholeDay(bar)) ? parseDecimal(bar.close) : 0n;
-    return price > 0n ? price : null;
-  } catch {
-    return null;
-  }
 }

@@ -1,6 +1,7 @@
 // Stored prices as the rules want them: each name's closes up to its session, as of the run.
 import { parseDecimal } from '@pentad/core/decimal';
 import { closesAsOf, type AssetClass, type ClosesAsOf } from '@pentad/core/indicators';
+import type { Run } from './run.ts';
 import { barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 
 /** Names a query: 700 days of 25 names is about 3 MB, and a Worker has 128. */
@@ -41,4 +42,18 @@ export async function closesOf(db: D1Database, symbols: readonly string[], asset
     }
   }
   return out;
+}
+
+/** A share's close for today's session; a coin's price in the UTC day still running. Null when there is none: not fresh. */
+export async function latestPrice(db: D1Database, run: Pick<Run, 'asOf' | 'usSession'>, symbol: string, assetClass: AssetClass): Promise<bigint | null> {
+  const day = assetClass === 'crypto' ? run.asOf.slice(0, 10) : run.usSession;
+  if (!day) return null;
+  const [bar] = await barsAsOf(db, [symbol], day, day, run.asOf);
+  try {
+    // A share's bar from before the close is not today's close. A coin trades on, and its running day is what is wanted.
+    const price = bar && (assetClass === 'crypto' || isWholeDay(bar)) ? parseDecimal(bar.close) : 0n;
+    return price > 0n ? price : null;
+  } catch {
+    return null;
+  }
 }

@@ -35,7 +35,7 @@ const stored = async (db: D1Database, run: Run): Promise<boolean> => (await db.p
 /** Returns what the broker holds or has on order that Pentad does not know, for the step's note. */
 async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<string[]> {
   const positions = await broker.positions();
-  const held = heldSymbols(positions, RULES.sizing.minOrderValueCents);
+  const held = await heldSymbols(db, run, positions, RULES.sizing.minOrderValueCents.crypto);
   const waiting = orderedSymbols(await broker.openOrders());
   const pinned = new Set((await db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ?').bind(run.accountId).all<{ symbol: string }>()).results.map(r => r.symbol));
   const verdicts = new Map((await db.prepare(`SELECT v.symbol, v.check_name, v.signal, v.score, v.bullish_pct, v.above_200d_pct, ${TODAYS} AS todays FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ?`).bind(run.runId).all<VerdictRow>())

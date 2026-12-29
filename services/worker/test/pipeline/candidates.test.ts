@@ -101,6 +101,14 @@ test.each(['fundamentals', 'sentiment'])('a %s verdict counts for a buy only whe
   expect(r.CARRIED!.agree).toBe(3); // it still counts for a hold or a sell
 });
 
+test('a coin\'s leftover under an unknown name is noted like any other holding', async () => {
+  const run = fresh();
+  await name('A'); await verdicts(run, 'A', '+ + +');
+  await env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES ('AUSD', '2026-12-28', '100', '100', '100', '100', '1', 'alpaca_us', '2026-12-28T21:16:00.000Z')").run();
+  const { note } = await candidatesStep(env, run, { ...broker(), positions: async () => [{ symbol: 'AUSD', assetClass: 'crypto', qty: 1n, price: d('100'), valueCents: 0n }] });
+  expect(note).toMatch(/so no buys: AUSD$/);
+});
+
 test('"No data" needs no call, and only as an equals sign (AGT-012)', async () => {
   const run = fresh();
   for (const [symbol, signal, label, callId] of [['NODATA', '=', 'No data', null], ['PLUS', '+', 'No data', null], ['OTHER', '=', 'Not enough news', null], ['LINKED', '=', 'No data', 'gone']] as const) {
@@ -139,6 +147,7 @@ test('any position is a holding, however small, but for a coin\'s leftover', asy
   const run = fresh();
   const held = [['DUST', '0.001', '10', 'us_equity'], ['LEFT/USD', '0.0999', '100', 'crypto'], ['TEN/USD', '0.1', '100', 'crypto'], ['SHORT/USD', '-0.001', '100', 'crypto']] as const;
   for (const [s, , , assetClass] of held) { await name(s, { assetClass }); await verdicts(run, s, '+ + +'); }
+  for (const s of ['LEFT/USD', 'TEN/USD', 'SHORT/USD']) await env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?, '2026-12-28', '100', '100', '100', '100', '1', 'alpaca_us', '2026-12-28T21:16:00.000Z')").bind(s).run();
   const positions = held.map(([symbol, qty, price, assetClass]) => ({ symbol, assetClass, qty: d(qty), price: d(price), valueCents: 999_999n })); // a stated value is never read
   await candidatesStep(env, run, { ...broker(), positions: async () => positions });
   expect(Object.fromEntries(Object.entries(await rows(run)).map(([s, r]) => [s, r.ineligible_reason]))).toEqual({ DUST: 'Already held', 'LEFT/USD': null, 'TEN/USD': 'Already held', 'SHORT/USD': 'Already held' });

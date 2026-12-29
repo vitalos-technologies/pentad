@@ -69,7 +69,9 @@ and shows in the Daily run's notes.
 - a coin is sold down to its own quantity step, because a fee taken in the coin can leave a quantity the broker will not
   take. What stays behind is a leftover: it counts by its value in the portfolio and in the position limit,
   and the coin may be bought again beside it. It is a leftover only while it is worth less than the smallest order for a
-  coin at the buy's limit price, worked out by the check from the quantity held, and never at $10 or more. Any other
+  coin at the buy's limit price, worked out by the check from the quantity held, and never at $10 or more. The evening run
+  calls it a leftover only when the broker's price and Pentad's own stored one both say so and are no more than a quarter
+  apart, so that one wrong price cannot hide a real holding. A sale that is not made always leaves a reason. Any other
   position, and any share however small, is a holding, so the name is "already held". The Phase 4 report states this rule;
 - a buy's quantity and price are on their steps; the order is at least Alpaca's minimum order value;
 - the account in use matches `TRADING_MODE`.
