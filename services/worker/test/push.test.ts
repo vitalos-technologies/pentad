@@ -354,7 +354,7 @@ test('an address that is no push service, or keys that are none, are refused; so
 
 // ---- price alerts ----
 let made = 0;
-const alert = (symbol: string, direction: string, target: string, frequency: string, last: string | null, push = 1): Promise<unknown> => DB.prepare('INSERT INTO price_alerts (id, account_id, symbol, direction, target, frequency, push, created_at, last_price, last_price_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)').bind(`a${made++}`, account, symbol, direction, target, frequency, push, at(-60), last, last && at(-60)).run();
+const alert = (symbol: string, direction: string, target: string, frequency: string, last: string | null, push = 1): Promise<unknown> => DB.prepare('INSERT INTO price_alerts (id, account_id, symbol, direction, target, frequency, push, created_at, last_price, last_price_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)').bind(`a${String(made++).padStart(4, '0')}`, account, symbol, direction, target, frequency, push, at(-60), last, last && at(-60)).run();
 /** One look, with the coin at this price a moment before. */
 const look = async (minute: number, price: number, from?: string): Promise<string[]> => {
   const now = at(minute, from), t = new Date(Date.parse(now) - 1000).toISOString();
