@@ -60,6 +60,10 @@ app.use('*', async (c, next) => {
   const res = new Response(c.res.body, c.res);
   for (const [name, value] of Object.entries(HEADERS)) res.headers.set(name, value);
   if (!res.headers.has('cache-control') || c.req.path.startsWith('/api/')) res.headers.set('cache-control', 'no-store');
+  // Cloudflare can write into a page on its way, a script of its own for one, and leaves one alone that says this. Pages only: it
+  // would also stop the app's files from being compressed.
+  if (res.headers.get('content-type')?.startsWith('text/html')) res.headers.set('cache-control', 'no-store, no-transform');
+  c.res = undefined; // or Hono writes the old headers over the new ones
   c.res = res;
 });
 

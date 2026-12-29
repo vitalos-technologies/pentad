@@ -388,6 +388,17 @@ test('API answers are never cached; built files are', async () => {
   expect((await ask('/assets/app-1.js')).headers.get('cache-control')).toContain('immutable');
 });
 
+test('a page is never kept nor written into on its way, and the files of the app stay compressible', async () => {
+  const files: Record<string, string> = { '/': 'text/html; charset=utf-8', '/portfolio': 'text/html', '/assets/gone.js': 'text/html', '/assets/app-1.js': 'text/javascript', '/sw.js': 'text/javascript', '/manifest.webmanifest': 'application/manifest+json' };
+  // As Cloudflare's own part hands them over.
+  const env = makeEnv({ ASSETS: { fetch: async (r: Request) => new Response('x', { headers: { 'content-type': files[new URL(r.url).pathname]!, 'cache-control': 'public, max-age=0, must-revalidate' } }) } as unknown as Fetcher });
+  for (const [path, type] of Object.entries(files)) {
+    const says = (await ask(path, { env })).headers.get('cache-control')!;
+    if (type.startsWith('text/html')) expect(says, path).toBe('no-store, no-transform'); else expect(says, path).not.toContain('no-transform');
+  }
+  expect((await ask('/assets/app-1.js', { env })).headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+});
+
 test('FND-005, ARC-007: health names what is missing, never a value', async () => {
   const well = Health.parse(await (await ask('/api/health')).json());
   expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0016_signals.sql', problems: [] });
