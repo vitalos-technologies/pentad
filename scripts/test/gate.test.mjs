@@ -5,26 +5,33 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { evidenceIn, evidenceProblem, plainRun, thresholdProblems } from '../../gates/rules.mjs';
+import { envFor, evidenceIn, evidenceProblem, plainRun, thresholdProblems } from '../../gates/rules.mjs';
 import { designProblems } from '../design_verdict.mjs';
 import { badTicks } from '../gen_completion.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
-test('a gate check that does not ask Cloudflare is not given its keys', () => {
+const runsOf = phase => JSON.parse(fs.readFileSync(path.join(root, `gates/phase-${phase}.yaml`), 'utf8').replace(/^#.*$/gm, '')).checks.flatMap(c => c.run ?? []);
+test('each key goes to the checks that use it, and to no other command of any gate', () => {
+  const all = { CLOUDFLARE_API_TOKEN: 'fake', CLOUDFLARE_ACCOUNT_ID: 'fake', ANTHROPIC_API_KEY: 'fake', GATE_LIMIT: '5' }, given = { CLOUDFLARE_API_TOKEN: [], CLOUDFLARE_ACCOUNT_ID: [], ANTHROPIC_API_KEY: [] };
+  for (let phase = 0; phase <= 10; phase++) for (const run of runsOf(phase)) {
+    const env = envFor(run, all);
+    assert.equal(env.GATE_LIMIT, '5');
+    for (const key of Object.keys(given)) if (key in env) given[key].push(`${phase} ${run.replace('pnpm run gate:', '')}`);
+  }
+  assert.deepEqual(given.ANTHROPIC_API_KEY, []);
+  assert.deepEqual(given.CLOUDFLARE_API_TOKEN, ['0 health', '0 access', '1 universe', '1 history', '1 collect', '2 technicals', '2 discover', '4 journal-verify', '8 journal-verify']);
+  assert.deepEqual(given.CLOUDFLARE_ACCOUNT_ID, given.CLOUDFLARE_API_TOKEN);
+  for (const run of ['make test', 'pnpm run gate:health && env', 'env # pnpm run gate:health', 'pnpm run gate:dry-run', 'pnpm run gate:redteam-live']) assert.deepEqual(envFor(run, all), { GATE_LIMIT: '5' }, run);
+});
+test('the runner itself hands a command only what it may have', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-'));
   try {
-    const show = 'echo "[$CLOUDFLARE_API_TOKEN$CLOUDFLARE_ACCOUNT_ID$GATE_LIMIT]"';
-    fs.writeFileSync(path.join(dir, 'phase-0.yaml'), JSON.stringify({ phase: 0, name: 'x', thresholds: { limit: 5 }, checks: [{ name: 'a', run: show, reads: ['limit'] }, { name: 'b', run: `${show} # pnpm run gate:health` }, { name: 'c', run: `${show} # pnpm run gate:history` }] }));
-    const { stdout, status } = spawnSync(process.execPath, [path.join(root, 'gates/gate.mjs'), '0'], { encoding: 'utf8', env: { ...process.env, GATES_DIR: dir, CLOUDFLARE_API_TOKEN: 'fake', CLOUDFLARE_ACCOUNT_ID: 'fake' } });
+    const show = 'echo "[$CLOUDFLARE_API_TOKEN$CLOUDFLARE_ACCOUNT_ID$ANTHROPIC_API_KEY$GATE_LIMIT]"';
+    fs.writeFileSync(path.join(dir, 'phase-0.yaml'), JSON.stringify({ phase: 0, name: 'x', thresholds: { limit: 5 }, checks: [{ name: 'a', run: show, reads: ['limit'] }, { name: 'b', run: `${show} # pnpm run gate:health` }, { name: 'c', run: `${show} # pnpm run gate:dry-run` }] }));
+    const { stdout, status } = spawnSync(process.execPath, [path.join(root, 'gates/gate.mjs'), '0'], { encoding: 'utf8', env: { ...process.env, GATES_DIR: dir, CLOUDFLARE_API_TOKEN: 'fake', CLOUDFLARE_ACCOUNT_ID: 'fake', ANTHROPIC_API_KEY: 'fake' } });
     assert.equal(status, 0);
     assert.deepEqual(stdout.match(/^\[.*\]$/gm), ['[5]', '[5]', '[5]']);
   } finally { fs.rmSync(dir, { recursive: true }); }
-});
-test('the gate files still name the checks that need the keys exactly so', () => {
-  for (const [phase, names] of [[0, ['health', 'access']], [1, ['universe', 'history', 'collect']], [4, ['journal-verify']]]) {
-    const runs = JSON.parse(fs.readFileSync(path.join(root, `gates/phase-${phase}.yaml`), 'utf8').replace(/^#.*$/gm, '')).checks.map(c => c.run);
-    for (const n of names) assert.ok(runs.includes(`pnpm run gate:${n}`), n);
-  }
 });
 
 const today = '2026-12-29', sha = '50e1700', link = 'https://example.com/report';
