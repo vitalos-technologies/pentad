@@ -30,6 +30,7 @@ const alpaca = (replies: Record<string, Reply | Reply[]> = {}): { broker: Alpaca
   return { broker: new AlpacaReads({ setting: 'alpaca', mode: 'paper', keyId: 'the-key-id', secretKey: 'the-secret', transport }), sent };
 };
 const no = (status: number, body: object = { code: 40310000, message: 'account PA0000000000 has too little' }): Response => Response.json(body, { status });
+const NONE = no(404, { code: 40410000, message: 'order not found for PA0000000000' });
 const BY_ID = 'GET /v2/orders:by_client_order_id';
 
 let logged: string[] = [];
@@ -58,13 +59,31 @@ test('it can only read: no method for an order, and every request of every metho
 test('silence in every form is no answer, and a refused key says so for the account', async () => {
   for (const reply of [new Error('the line dropped'), no(500), no(503), no(429), no(408), new Response(null, { status: 302, headers: { location: 'https://example.invalid/' } }), new Response('<html>'), new Response('{"id":'), Response.json({ id: 1 })]) {
     const { broker, sent } = alpaca({ [BY_ID]: reply });
-    await expect(broker.getOrder('p')).rejects.toMatchObject(NO_ANSWER);
+    await expect(broker.getOrder('pentad-p1-entry')).rejects.toMatchObject(NO_ANSWER);
     expect(sent).toHaveLength(1); // asked once
   }
-  const { broker } = alpaca({ [BY_ID]: [no(404), no(401), no(500)] });
-  expect(await broker.getOrder('p')).toBeNull(); // only this means that there is none
-  for (let i = 0; i < 2; i++) await expect(broker.getOrder('p')).rejects.toMatchObject(NO_ANSWER);
+  const { broker } = alpaca({ [BY_ID]: [NONE, no(401), no(500)] });
+  expect(await broker.getOrder('pentad-p1-entry')).toBeNull(); // only this means that there is none
+  for (let i = 0; i < 2; i++) await expect(broker.getOrder('pentad-p1-entry')).rejects.toMatchObject(NO_ANSWER);
   for (const status of [401, 403]) await expect(alpaca({ 'GET /v2/account': no(status) }).broker.account()).rejects.toMatchObject({ ...REFUSED, message: 'the keys were refused' });
+});
+
+test('"there is none" is believed only in Alpaca\'s own form: any other 404 is no answer, for an order and for an asset', async () => {
+  for (const reply of [new Response('<html>Not Found</html>', { status: 404 }), new Response(null, { status: 404 }), new Response('{"code":404', { status: 404 }), no(404, { code: 40010001, message: 'endpoint not found' }), no(404, { message: 'Not Found' }), no(404, { code: '40410000' }), no(404, [])]) {
+    const { broker } = alpaca({ [BY_ID]: reply, 'GET /v2/orders/x': reply, 'GET /v2/assets/NOVA': reply });
+    for (const ask of [broker.getOrder('pentad-p1-entry'), broker.getOrderById('x'), broker.asset('NOVA')]) await expect(ask).rejects.toMatchObject(NO_ANSWER);
+  }
+});
+
+test('an answer about another order, or without what an order must have, is no answer', async () => {
+  const { broker } = alpaca({ [BY_ID]: ORDER, 'GET /v2/orders/x': ORDER });
+  await expect(broker.getOrder('pentad-p2-entry')).rejects.toMatchObject(NO_ANSWER);
+  await expect(broker.getOrderById('x')).rejects.toMatchObject(NO_ANSWER);
+  for (const odd of [{ qty: null }, { limit_price: null }, { type: 'stop_limit', stop_price: null }, { type: 'stop', stop_price: null }, { status: 'filled' }, { filled_qty: undefined }, { status: 'partially_filled', filled_qty: '4' }]) {
+    await expect(alpaca({ [BY_ID]: { ...ORDER, ...odd } }).broker.getOrder('pentad-p1-entry'), JSON.stringify(odd)).rejects.toMatchObject(NO_ANSWER);
+  }
+  // Made elsewhere for an amount of money: no quantity until it fills.
+  expect(await alpaca({ [BY_ID]: { ...ORDER, type: 'market', limit_price: null, qty: null, notional: '50' } }).broker.getOrder('pentad-p1-entry')).toMatchObject({ qty: 0n });
 });
 
 test('every request goes to the paper host, with the keys in the headers only, and follows no redirect', async () => {
@@ -109,7 +128,7 @@ test('the clock in UTC, and an asset with a coin\'s own steps', async () => {
   const coin = { class: 'crypto', symbol: 'BTC/USD', status: 'active', tradable: true, fractionable: true, min_order_size: '0.0001', min_trade_increment: '0.0001', price_increment: '1' };
   const { broker, sent } = alpaca({
     'GET /v2/clock': { timestamp: '2026-12-29T16:46:00.123456789-05:00', is_open: false, next_open: '2026-12-30T09:30:00-05:00', next_close: '2026-12-30T16:00:00-05:00' },
-    'GET /v2/assets/BTC%2FUSD': coin, 'GET /v2/assets/NOVA': { class: 'us_equity', symbol: 'NOVA', status: 'inactive', tradable: true, fractionable: true }, 'GET /v2/assets/NONE': no(404), 'GET /v2/assets/ODD': { ...coin, symbol: 'ETH/USD' },
+    'GET /v2/assets/BTC%2FUSD': coin, 'GET /v2/assets/NOVA': { class: 'us_equity', symbol: 'NOVA', status: 'inactive', tradable: true, fractionable: true }, 'GET /v2/assets/NONE': NONE, 'GET /v2/assets/ODD': { ...coin, symbol: 'ETH/USD' },
   });
   expect(await broker.clock()).toEqual({ at: '2026-12-29T21:46:00.123Z', isOpen: false, nextOpen: '2026-12-30T14:30:00.000Z', nextClose: '2026-12-30T21:00:00.000Z' });
   expect(await broker.asset('BTC/USD')).toEqual({ symbol: 'BTC/USD', assetClass: 'crypto', tradable: true, fractionable: true, qtyStep: d('0.0001'), priceStep: d('1'), minQty: d('0.0001') });
@@ -120,7 +139,7 @@ test('the clock in UTC, and an asset with a coin\'s own steps', async () => {
 });
 
 test('every state Alpaca lists', async () => {
-  const state = async (status: string, filled = '0'): Promise<string> => (await alpaca({ [BY_ID]: { ...ORDER, status, filled_qty: filled } }).broker.getOrder('p'))!.status;
+  const state = async (status: string, filled = '0'): Promise<string> => (await alpaca({ [BY_ID]: { ...ORDER, status, filled_qty: status === 'filled' ? '9.895' : filled, filled_avg_price: '413' } }).broker.getOrder('pentad-p1-entry'))!.status;
   const of = (names: string[], filled?: string): Promise<string[]> => Promise.all(names.map(n => state(n, filled)));
   expect(await of(['new', 'accepted', 'pending_new', 'pending_cancel', 'accepted_for_bidding', 'held'])).toEqual(Array(6).fill('accepted'));
   expect(await of(['partially_filled', 'pending_cancel', 'new'], '4')).toEqual(Array(3).fill('partially_filled'));
@@ -131,11 +150,11 @@ test('every state Alpaca lists', async () => {
 test('an order changed at Alpaca has ended and the new one names it; one that a corporate action touched has no successor and stays open', async () => {
   const stop = { ...ORDER, side: 'sell', type: 'stop', limit_price: null, stop_price: '379.6' }, next = { ...stop, id: 'new', client_order_id: 'made-by-alpaca', stop_price: '100', replaces: ORDER.id };
   const { broker } = alpaca({ [BY_ID]: [{ ...stop, status: 'replaced', replaced_by: 'new' }, { ...stop, status: 'replaced', replaced_by: null }], 'GET /v2/orders': [[next]] });
-  expect(await broker.getOrder('p')).toMatchObject({ status: 'cancelled', reason: REPLACED });
-  expect(await broker.getOrder('p')).toMatchObject({ status: 'other', reason: null });
+  expect(await broker.getOrder('pentad-p1-entry')).toMatchObject({ status: 'cancelled', reason: REPLACED });
+  expect(await broker.getOrder('pentad-p1-entry')).toMatchObject({ status: 'other', reason: null });
   expect(await broker.openOrders()).toMatchObject([{ clientOrderId: 'made-by-alpaca', replaces: ORDER.id, stopPrice: d('100') }]);
   // Read by Alpaca's own id, for one that was changed in its turn.
-  const by = alpaca({ 'GET /v2/orders/new': [next, no(404), no(500)] }).broker;
+  const by = alpaca({ 'GET /v2/orders/new': [next, NONE, no(500)] }).broker;
   expect(await by.getOrderById('new')).toMatchObject({ replaces: ORDER.id });
   expect(await by.getOrderById('new')).toBeNull();
   await expect(by.getOrderById('new')).rejects.toMatchObject(NO_ANSWER);
@@ -160,14 +179,14 @@ test('activities: every page, oldest first, from the time asked for, and what ea
     ['dividend', 'NOVA', null, 102n], ['fee', 'BTC/USD', d('-0.000195'), 0n], ['deposit', null, null, 50_000n], ['withdrawal', null, null, -2_000n], ['withdrawal', null, null, -750n], ['split', 'NOVA', d('9.895'), null], ['other', 'KITE', d('3'), null], ['fill', 'BTC/USD', d('1'), null]]);
   expect(sent.map(s => [s.query.after, s.query.page_token, s.query.direction])).toEqual([['2026-12-28T23:59:59Z', undefined, 'asc'], ['2026-12-28T23:59:59Z', 'f99', 'asc']]);
   // With a date and no time a row belongs to its day, whatever the time asked for, and says so.
-  const dated = alpaca({ 'GET /v2/account/activities': [[{ id: 'y', activity_type: 'CSD', date: '2026-12-28', net_amount: '1' }, { id: 'z', activity_type: 'CSD', date: '2026-12-29', net_amount: '2' }]] });
+  const dated = alpaca({ 'GET /v2/account/activities': [[{ id: 'y', activity_type: 'CSD', date: '2026-12-28', net_amount: '1' }, { id: 'z', activity_type: 'CSD', date: '2026-12-29', net_amount: '2', status: 'executed' }, { id: 'zz', activity_type: 'DIV', date: '2026-12-29', net_amount: '3', status: 'canceled' }]] });
   expect(await dated.broker.activities('2026-12-29T15:00:00Z')).toEqual([{ id: 'z', kind: 'deposit', at: '2026-12-29T00:00:00.000Z', dated: true, symbol: null, brokerOrderId: null, side: null, qty: null, price: null, amountCents: 200n }]);
   await expect(alpaca({ 'GET /v2/account/activities': [Array.from({ length: 100 }, (_, i) => fill(i))] }).broker.activities('2026-12-29T15:00:00Z')).rejects.toMatchObject(NO_ANSWER); // twenty full pages: not all of it was read
 });
 
 test('SEC-013: a log line holds the status and Alpaca\'s code, and nothing of the answer or the keys', async () => {
-  expect(await alpaca({ [BY_ID]: no(404) }).broker.getOrder('pentad-p1-entry')).toBeNull();
+  expect(await alpaca({ [BY_ID]: NONE }).broker.getOrder('pentad-p1-entry')).toBeNull();
   await expect(alpaca({ 'GET /v2/positions': new Error('PA0000000000') }).broker.positions()).rejects.toBeDefined();
-  expect(logged.map(l => JSON.parse(l) as object)).toEqual([{ at: 'alpaca', part: 'order', answer: 404, code: 40310000 }, { at: 'alpaca', part: 'positions', answer: 0 }]);
+  expect(logged.map(l => JSON.parse(l) as object)).toEqual([{ at: 'alpaca', part: 'order', answer: 404, code: 40410000 }, { at: 'alpaca', part: 'positions', answer: 0 }]);
   expect(logged.join()).not.toMatch(/PA0000000000|the-key-id|the-secret|pentad-p1/);
 });

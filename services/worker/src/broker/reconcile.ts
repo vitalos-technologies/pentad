@@ -79,10 +79,12 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
   // The same thing differs in two finished rounds running, by whatever amount, or something or other in three: nothing that was on its way explains that.
   const still = rounds >= 3 ? names : names.filter(n => twice.has(n));
   if (still.length) await turnOn(desk.db, accountId, 'reconciliation', `The account does not match Pentad's records: ${still.join(', ')}.`, desk.now());
+  // Now, and not after what follows, which can fail. Its own failure is told at the end: the round is no good one, and the next tries again.
+  const cancelled = cancelReturned(desk, accountId, returned);
+  await cancelled.catch(() => undefined);
   if (last.note?.open && utcMillis(startedAt) >= utcMillis(last.note.next_close)) await closeSnapshot(desk, accountId, last.note.next_close);
   await lossCheck(desk, accountId);
-  // Last: what was found is written down by now, whatever becomes of the cancel. When it fails the round is no good one, and the next tries again.
-  await cancelReturned(desk, accountId, returned);
+  await cancelled;
   return differences;
 }
 

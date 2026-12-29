@@ -341,6 +341,15 @@ test('it comes back days later, when nobody asks for it any more: the next compa
   const cancelled = vi.spyOn(b.broker, 'cancelOrder').mockResolvedValue();
   expect(await reconcile(b.desk, b.account)).toEqual([`order for NOVA:${v.order.id}`]);
   expect(cancelled.mock.calls).toEqual([[listed.brokerOrderId]]);
+  // The rest of a round can fail, as the value at the close does here, and the order is cancelled all the same.
+  b.broker.clock = async () => ({ at: b.clock.now, isOpen: true, nextOpen: '2027-01-07T14:30:00Z', nextClose: b.clock.now });
+  await reconcile(b.desk, b.account);
+  later(b, 60);
+  const account = b.broker.account.bind(b.broker);
+  let reads = 0;
+  b.broker.account = async () => { if (++reads > 1) throw new BrokerError('no_answer', 'x'); return account(); };
+  await expect(reconcile(b.desk, b.account)).rejects.toMatchObject({ kind: 'no_answer' });
+  expect([reads > 1, cancelled.mock.calls.length]).toEqual([true, 3]);
 });
 
 test('a returned order whose cancel gets no answer is written down as a difference all the same, and the second time trading stops', async () => {

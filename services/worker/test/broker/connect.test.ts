@@ -51,12 +51,11 @@ test('a good answer counts for a minute, and after any other one the next look a
 });
 
 const stands = (s: AccountCheck['stands'] | null): Check => async () => (s === null ? null : { at: '2026-12-29T09:00:00.000Z', stands: s });
-test('health says how the account stands: what is wrong with it is a problem, its silence only a warning, and no figure is in it', async () => {
+test('health says how the account stands: anything wrong is a warning in the same words, which a public log may print, and no figure is in it', async () => {
   const health = async (check: Check): Promise<Health> => Health.parse(await (await new Hono<App>().get('/h', healthWith(check)).request('/h', {}, env)).json());
   expect(await health(stands(null))).toMatchObject({ ok: true, broker_account: null, problems: [] });
   expect(await health(stands('ok'))).toMatchObject({ ok: true, broker_account: 'ok', problems: [], warnings: [] });
-  expect(await health(stands('no_answer'))).toMatchObject({ ok: true, broker_account: 'no_answer', problems: [], warnings: ['Alpaca did not answer for the account'] });
-  for (const s of ['wrong_kind', 'keys_refused', 'blocked', 'not_safe'] as const) expect(await health(stands(s)), s).toMatchObject({ ok: false, broker_account: s, problems: [expect.any(String)] });
+  for (const s of ['no_answer', 'wrong_kind', 'keys_refused', 'blocked', 'not_safe'] as const) expect(await health(stands(s)), s).toMatchObject({ ok: true, broker_account: s, problems: [], warnings: ["the broker's account needs a look: the app, Agents"] });
   const text = JSON.stringify(await health(checking(() => ({ account: () => Promise.resolve(GOOD) }))));
   expect(text).toContain('"broker_account":"ok"');
   expect(text).not.toMatch(/8444220|84442|10242000|102420/);

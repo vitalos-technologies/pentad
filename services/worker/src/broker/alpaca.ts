@@ -119,14 +119,14 @@ export class AlpacaReads implements BrokerReads {
   }
 
   getOrder(clientOrderId: string): Promise<BrokerOrder | null> {
-    return this.#order(`/v2/orders:by_client_order_id?client_order_id=${encodeURIComponent(clientOrderId)}`);
+    return this.#order(`/v2/orders:by_client_order_id?client_order_id=${encodeURIComponent(clientOrderId)}`, o => o.clientOrderId === clientOrderId);
   }
-  getOrderById(brokerOrderId: string): Promise<BrokerOrder | null> { return this.#order(`/v2/orders/${encodeURIComponent(brokerOrderId)}`); }
-  async #order(path: string): Promise<BrokerOrder | null> {
+  getOrderById(brokerOrderId: string): Promise<BrokerOrder | null> { return this.#order(`/v2/orders/${encodeURIComponent(brokerOrderId)}`, o => o.brokerOrderId === brokerOrderId); }
+  async #order(path: string, isIt: (o: BrokerOrder) => boolean): Promise<BrokerOrder | null> {
     const { status, body } = await this.#get(path, 'order');
     if (status === 404) return null;
     if (status !== 200) throw silent(`the order could not be read (${status})`);
-    return read(() => orderOf(body));
+    return read(() => { const order = orderOf(body); if (!isIt(order)) throw new Error('another order'); return order; });
   }
 
   async openOrders(): Promise<BrokerOrder[]> {
@@ -145,7 +145,7 @@ export class AlpacaReads implements BrokerReads {
     for (let page = 0; page < MAX_PAGES; page++) {
       const rows = await this.#read(`/v2/account/activities?after=${encodeURIComponent(after)}&direction=asc&page_size=${ACTIVITIES_PAGE}${token ? `&page_token=${encodeURIComponent(token)}` : ''}`);
       const found = read(() => list(rows).map(activityOf));
-      all.push(...found);
+      all.push(...found.filter((_, i) => object(list(rows)[i]).status !== 'canceled')); // a dividend or a fee that was taken back moved nothing
       if (found.length < ACTIVITIES_PAGE) return all.filter(a => (a.dated ? a.at.slice(0, 10) >= day : Date.parse(a.at) >= Date.parse(from)));
       token = found.at(-1)!.id;
     }
@@ -177,6 +177,8 @@ export class AlpacaReads implements BrokerReads {
       if (status < 400 || status >= 500) status = 0;
     }
     if (status < 200 || status >= 300) logWarning('alpaca', { part: name, answer: status, code: codeOf(body) });
+    // "There is none" is believed only from Alpaca itself, in its own form: a gateway or a wrong path says 404 as well.
+    if (status === 404 && !String(codeOf(body)).startsWith('404')) throw silent('a 404 that is not of Alpaca');
     if (status === 0 || status === 408 || status === 429 || status >= 500 || (status >= 300 && status < 400)) throw silent(`no answer (${status})`);
     return { status, body };
   }
@@ -195,11 +197,14 @@ function orderOf(v: unknown): BrokerOrder {
   // Changed at Alpaca: this order has ended, and the one that took its place has an id of its own. Alpaca writes `replaced` after a
   // corporate action as well, and then no other order is named: that one stays open here, in a state of its own.
   const gone = o.status === 'replaced' && typeof o.replaced_by === 'string' && o.replaced_by !== '';
+  const qty = unitsOrNull(o.qty), limitPrice = unitsOrNull(o.limit_price), stopPrice = unitsOrNull(o.stop_price), avgFillPrice = unitsOrNull(o.filled_avg_price), type = string(o.type);
+  if ((qty === null && unitsOrNull(o.notional) === null) || (type.endsWith('limit') && limitPrice === null) || (/^stop(_limit)?$/.test(type) && stopPrice === null)
+    || (o.status === 'filled' && filledQty <= 0n) || (filledQty > 0n && avgFillPrice === null)) throw new Error('an order without what it must have');
   return {
     brokerOrderId: string(o.id), clientOrderId: string(o.client_order_id), symbol: symbolOf(o.symbol, o.asset_class === 'crypto'), side: sideOf(o.side),
-    type: oneOf(o.type, ['limit', 'market', 'stop', 'stop_limit']), timeInForce: oneOf(o.time_in_force, ['day', 'gtc']), limitPrice: unitsOrNull(o.limit_price), stopPrice: unitsOrNull(o.stop_price),
-    qty: unitsOrNull(o.qty) ?? filledQty, // an order made elsewhere for an amount of money has no quantity until it fills
-    status: gone ? 'cancelled' : statusOf(o.status, filledQty), filledQty, avgFillPrice: unitsOrNull(o.filled_avg_price), submittedAt: moment(o.submitted_at ?? o.created_at), reason: gone ? REPLACED : null, replaces: typeof o.replaces === 'string' && o.replaces !== '' ? o.replaces : null,
+    type: oneOf(o.type, ['limit', 'market', 'stop', 'stop_limit']), timeInForce: oneOf(o.time_in_force, ['day', 'gtc']), limitPrice, stopPrice,
+    qty: qty ?? filledQty, // an order made elsewhere for an amount of money has no quantity until it fills
+    status: gone ? 'cancelled' : statusOf(o.status, filledQty), filledQty, avgFillPrice, submittedAt: moment(o.submitted_at ?? o.created_at), reason: gone ? REPLACED : null, replaces: typeof o.replaces === 'string' && o.replaces !== '' ? o.replaces : null,
   };
 }
 

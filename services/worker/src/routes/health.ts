@@ -12,9 +12,6 @@ const PROVIDERS = ['alpaca', 'anthropic', 'coingecko', 'finnhub', 'fred', 'sec']
 /** The keys of providers that are switched off by choice (ADR-019): shown as not there, and no problem. */
 const NOT_NEEDED = new Set([...SWITCHED_OFF].flatMap(p => ({ finnhub: ['FINNHUB_API_KEY'], coingecko: ['COINGECKO_API_KEY'], fred: ['FRED_API_KEY'] } as Record<string, string[]>)[p] ?? []));
 
-/** What is wrong with the account, in words of our own. One that does not answer is Alpaca's trouble, and no deploy waits for that. */
-const ACCOUNT = { wrong_kind: "the broker's account is not a paper one", keys_refused: 'Alpaca refused the keys', blocked: "Alpaca has blocked the broker's account", not_safe: "the broker's account may sell short or borrow" } as const;
-
 /** FND-005: the build, the migration level, each secret by name and each provider's last success. Never a value. */
 export const healthWith = (check: Check) => async (c: Context<{ Bindings: Env }>): Promise<Response> => {
   const { env } = c;
@@ -42,8 +39,8 @@ export const healthWith = (check: Check) => async (c: Context<{ Bindings: Env }>
   }
 
   const account = (await check(env))?.stands ?? null;
-  if (account === 'no_answer') warnings.push('Alpaca did not answer for the account');
-  else if (account !== null && account !== 'ok') problems.push(ACCOUNT[account]);
+  // A deploy's log is public and prints what is here, so it says no more than this: Agents has the reason. No deploy waits for it either, a fix least of all.
+  if (account !== null && account !== 'ok') warnings.push("the broker's account needs a look: the app, Agents");
 
   const body: Health = {
     as_of: now, mode: env.TRADING_MODE, sample: env.DATA_SOURCE === 'demo',
