@@ -23,7 +23,7 @@ What only the real thing can show, looked at after the first deploy to preview a
    nothing about a coin works, and the build has to find another sign for it in the API first.
 4. `node scripts/gate_ci_time.mjs` on that commit says how long the deploy took, part by part.
 
-A notification cannot be tried yet: see "Going live with the data", step 5.
+A notification cannot be tried yet: see "Going live with the data", step 6.
 
 ## Going live with the data
 
@@ -35,12 +35,15 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
    The same page has a question to Alpaca (4) and one to CoinGecko (5): their answers come before this step too.
 2. `GET /api/health` shows every provider key and `SEC_CONTACT_EMAIL` as present.
 3. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
-4. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
+4. As soon as that deploy is green, before anything else: the Owner opens the app, makes the two passkeys and writes the recovery
+   code on paper (ADR-018). It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
+   first one needs no other passkey, only the sign-in.
+5. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
    out and why. Without a universe the evening run stops and says so.
-5. On the phone, open preview, turn "Proposal alerts" on, and see that the evening's first
+6. On the phone, open preview, turn "Proposal alerts" on, and see that the evening's first
    notification arrives and opens the right screen. It cannot be tried before: on sample data none is asked for and none is sent.
-6. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
-7. Then the same change for `production`.
+7. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
+8. Then the same change for `production`, and step 4 again there: a passkey counts for one address only.
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 
