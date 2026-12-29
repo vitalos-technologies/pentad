@@ -174,21 +174,39 @@ Do these from another device, in this order. The first two matter most: the sign
    anything you did not do.
 5. If Alpaca, Cloudflare or GitHub was signed in on the phone, sign out its sessions and change its password too.
 6. Remove the phone's passkey and every other one you did not make, and cancel any passkey reset you did not start
-   (ADR-018, once passkeys are built). Then, from a device that still has a passkey, add the new phone's, or ask for a new
+   (ADR-018). Then, from a device that still has a passkey, add the new phone's, or ask for a new
    recovery code if there is no new phone yet. Either way write the new code down and throw the old paper away. With no
    passkey left, start the reset with the recovery code on paper; it takes a day.
 7. Turn the switch off when everything is accounted for.
 
 ## No passkey left, and no recovery code
 
-Only the Owner does this, by hand, once passkeys are built (ADR-018, section 3). No agent and no script does it for you.
+Only the Owner does this, by hand (ADR-018, section 3). No agent and no script does it for you.
 
 1. Secure the email account and end the sessions first ("The phone is lost or stolen", steps 2 and 3).
-2. Cloudflare dashboard, Storage & databases, D1, `pentad-prod`, Console. Add the hash of a new recovery code, with the
-   generation that `passkeys/state.json` in the R2 bucket `pentad-prod` shows, with the one statement that this page will
-   show here. pt08 writes it together with the code, and tries it on preview.
-3. In Pentad, start the reset with that code. The 24 hours and the notices are the same as for any reset.
-4. Afterwards make two passkeys, on two devices, and write the newest recovery code on paper.
+2. Make a code on your own computer: open an empty browser tab, its developer tools (F12), Console, and paste this. It prints
+   the code and its hash. Write the code on paper and close the tab.
+
+   ```js
+   const L = '0123456789ABCDEFGHJKMNPQRSTVWXYZ', b = crypto.getRandomValues(new Uint8Array(16));
+   let n = b.reduce((a, x) => (a << 8n) | BigInt(x), 0n), c = '';
+   for (let i = 0; i < 26; i++, n >>= 5n) c = L[Number(n & 31n)] + c;
+   const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c)))].map(x => x.toString(16).padStart(2, '0')).join('');
+   console.log('code:', c.match(/.{1,4}/g).join('-'), '\nhash:', h);
+   ```
+
+3. Cloudflare dashboard, R2, `pentad-prod`, `passkeys/state.json`: note the number behind `generation`.
+4. Storage & databases, D1, `pentad-prod`, Console. Run these two, one after the other, with the hash (not the code) and the
+   number from step 3 in place of `HASH` and `GENERATION`:
+
+   ```sql
+   INSERT INTO passkey_codes (id, account_id, code_hash, generation, created_at) SELECT 'by-hand-' || hex(randomblob(8)), id, 'HASH', GENERATION, strftime('%Y-%m-%dT%H:%M:%fZ') FROM accounts LIMIT 1;
+   INSERT INTO passkey_codes_typed (id, code_id, created_at) SELECT id, id, strftime('%Y-%m-%dT%H:%M:%fZ') FROM passkey_codes WHERE code_hash = 'HASH';
+   ```
+
+5. In Pentad, Agents, Passkeys, "Lost every device?": start the reset with that code. The 24 hours and the notices are the same as for
+   any reset.
+6. Afterwards make two passkeys, on two devices, and write the newest recovery code on paper.
 
 ## The Alpaca key leaked or is suspected
 
@@ -276,8 +294,8 @@ private bucket for 35 days, and that of the first of a month for up to a year.
    Travel is finer, to the minute, but it writes over the live database. **It takes the kill switch back in time as well: open the
    app and press "Stop all trading" right after it, before anything else.**
 4. **Before production uses it:** the Owner raises the passkey generation by one, by hand: Cloudflare dashboard, R2,
-   `pentad-prod`, `passkeys/state.json`, download, change only the number, upload under the same name (ADR-018, section 2,
-   once passkeys are built). The same goes for D1's own Time Travel. Never lower it, and never delete the object;
+   `pentad-prod`, `passkeys/state.json`, download, change only the number, upload under the same name (ADR-018, section 2).
+   The same goes for D1's own Time Travel. Never lower it, and never delete the object;
    if it is gone, see "The passkey state is gone" below.
 5. Point production at the restored database only on the Owner's word (it replaces data).
 6. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works

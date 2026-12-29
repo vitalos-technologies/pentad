@@ -125,6 +125,24 @@ test('the first passkey, its recovery code, a second device, and Resume with the
     await button('Resume trading').waitFor({ state: 'detached' });
     const { results } = await real.db.prepare("SELECT c.purpose, k.name FROM passkey_uses u JOIN passkey_challenges c ON c.id = u.challenge_id JOIN passkeys k ON k.id = u.passkey_id ORDER BY u.rowid DESC LIMIT 1").all();
     assert.deepEqual([results, await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], [[{ purpose: 'resume', name: 'Computer in the study with a long name' }], 'off', []]);
+
+    await real.db.prepare('DELETE FROM idempotency_keys').run(); // ten changes a minute are enough for a person
+    // The paper is lost: another code with a passkey alone. Then the reset, which takes the newest code and no other, and can be called off.
+    await button('New recovery code').click();
+    const newest = await typeBack();
+    assert.notEqual(newest, old);
+    await button('Lost every device?').click();
+    await page.getByLabel('Recovery code', { exact: true }).fill(old);
+    await button('Start the reset').click();
+    await says('That is not your recovery code. Nothing was changed.');
+    await page.getByLabel('Recovery code', { exact: true }).fill(newest);
+    await button('Start the reset').click();
+    await says(/^A passkey reset is running\./);
+    await button('Cancel reset').click();
+    await page.getByText('Cancel the passkey reset?').waitFor();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel reset' }).click();
+    await page.getByText(/^A passkey reset is running\./).waitFor({ state: 'detached' });
+    assert.deepEqual(broken, []);
   } finally { await context.close(); await real.close(); }
 });
 
