@@ -151,7 +151,7 @@ with restarts.
 11. From the moment the next evening's run is due, a run that is still going chooses and publishes nothing.
 12. An older run never expires a newer run's proposals.
 13. When publish fails for good, last evening's proposals are untouched and the run is not "complete".
-14. When something about the account cannot be read, publish waits for the Workflow's next try, and publishes at the fourth with
+    When something about the account cannot be read, publish waits for the Workflow's next try, and publishes at the fourth with
     what it has: the calls are kept, a buy that needs the missing figure is refused or blocked. The run is then not "complete",
     and the Daily run screen says that the account could not be read in full. A wait that worked is no fault.
 
