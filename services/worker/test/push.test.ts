@@ -212,6 +212,14 @@ test('with ten devices, eight of them silent, three calls wait at most, a silent
   expect(called.slice(0, 2).sort()).toEqual([LAPTOP, PHONE].sort());
   expect(silent.map(d => called.filter(c => c === d).length)).toEqual(silent.map(() => 1));
 });
+test('a full round is shared out evenly, whichever device was heard last', async () => {
+  const then = (m: number): string => at(m, '2026-12-23T12:00:00.000Z');
+  for (const d of [PHONE, LAPTOP]) await device(d, { at: then(-600) });
+  await DB.prepare('UPDATE push_subscriptions SET last_ok_at = ? WHERE id = ?').bind(then(-1), PHONE).run();
+  await DB.batch(Array.from({ length: 45 }, (_, k) => DB.prepare("INSERT INTO notifications (id, account_id, kind, category, title, body, link, dedupe_key, created_at) VALUES (?1, ?2, 'order_filled', 'trades', ?1, 'A body.', '/orders', ?1, ?3)").bind(`even-${k}`, account, then(0))));
+  const s = service(); await sendPushes(env, then(1), s.transport);
+  expect([PHONE, LAPTOP].map(d => s.sent.filter(x => x[0] === d).length)).toEqual([20, 20]);
+});
 test('the cron of every minute sends, also when there is no broker', async () => {
   await device(PHONE); await tell('safety', 'Trading stopped', new Date(Date.now() - 1000).toISOString());
   const called: string[] = [];
@@ -294,6 +302,16 @@ test('a new device is told to the others, never to itself, and each can be remov
   expect(last.sent).toEqual([[LAPTOP, 'This device was removed'], [PHONE, 'This device was removed']]); // each is told itself, the only one too
   expect((await notices()).at(-1)).toEqual(['device', 'A device was removed', 'iPhone. It gets no more notifications. Not you? See the devices at the end of Notifications.']);
   expect(await list()).toEqual([]);
+});
+test('JRN-005: what the Owner does with a device is in the journal, without its address; a device that only sends its address again is not', async () => {
+  answersPushes(service().transport);
+  const from = (await DB.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM owner_actions').first<number>('n'))!;
+  await change('POST', browser(PHONE)); await change('POST', { ...browser(PHONE), alerts_only: true }); await change('DELETE'); await change('POST', browser(PHONE));
+  const [phone] = await devicesOf(DB, account);
+  await ask(`/api/push/devices/${phone!.id}`, { method: 'DELETE', env, headers: { origin: 'https://pentad-preview.example.workers.dev', 'idempotency-key': crypto.randomUUID() } });
+  const rows = (await DB.prepare('SELECT action, subject_kind, subject_id, shown_json FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all<{ action: string; subject_id: string | null; shown_json: string }>()).results;
+  expect(rows.map(r => [r.action, r.subject_id])).toEqual([['device_added', phone!.id], ['alerts_off', null], ['alerts_on', phone!.id], ['device_removed', phone!.id]]);
+  expect(JSON.stringify(rows)).not.toMatch(/push\.apple|BCVx/);
 });
 test('one added and all removed within a minute: each removed one gets its message', async () => {
   const last = service(); answersPushes(last.transport);
