@@ -90,7 +90,7 @@ test('pinned names are always shown; the top twelve and no more', async () => {
 test('any position is a holding, however small', async () => {
   const run = fresh();
   await name('DUST'); await verdicts(run, 'DUST', '+ + +');
-  await candidatesStep(env, run, { ...broker(), positions: async () => [{ symbol: 'DUST', assetClass: 'us_equity', qty: 1n, price: 1n, valueCents: 0n } as BrokerPosition] });
+  await candidatesStep(env, run, { ...broker(), positions: async () => [{ symbol: 'DUST', assetClass: 'us_equity', qty: 1n, price: 1n, valueCents: 0n }] });
   expect((await rows(run)).DUST).toMatchObject({ eligible: 0, ineligible_reason: 'Already held' });
 });
 
