@@ -180,6 +180,9 @@ to about 25 reasons:
   the dropped decision was a sell, the Owner is shown "the manager's reason failed its check", not a plain Hold.
 - The whole answer is refused, with the one clean retry, when it breaks the schema or when more than half of its decisions
   fail. If that fails too, every held name holds and nothing is bought.
+- What came of the first go stands for the whole run, a good answer and none alike: a restart uses it and asks nothing. The
+  answer is kept with its sheet's hash and counts once its call is on record. A cut before that asks again, and the first
+  asking still counts against the day's cap. With no usable answer, or no list of candidates, the run is degraded.
 - A figure or a claim that a check took from the news must still be said to come from the news.
 - How many answers and decisions were dropped, and why, is counted for the Phase 4 report.
 
@@ -197,9 +200,10 @@ starts with "carried forward".
 A name with no sheet, or with nothing recent to carry forward, gets a row with the outcome `error`, no sheet hash and the
 reason, so every name has a verdict or a recorded reason and none is taken up twice in a run.
 
-The evening run has enough research steps for the largest universe the settings allow. After them one
-step writes "N of M researched" from the journal. The run is degraded, with the reason and the number, when calls failed, the
-AI budget ran out, a name had no sheet or was not reached, or more than half of the answers were refused. On live data without a key nobody is asked, one row says so, and the run is degraded.
+The evening run has enough research steps for the largest universe the settings allow. After them one step
+writes "N of M researched" from the journal. The run is degraded, with the reason and the number, when calls failed, the AI
+budget ran out, a name had no sheet or was not reached, or more than half of the answers were refused. On live data without
+a key nobody is asked, one row says so, and the run is degraded.
 
 ## 6. Prompts (version 1; kept in the repo, changed only with a version bump)
 

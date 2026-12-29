@@ -264,6 +264,18 @@ test('each source is held back alone, and a coin keeps its own', () => {
   expect(fundamentalsSheet(rows({ facts: [fact('revenue', '1')], news: [news('A', '2026-12-28T12:00:00Z')] }), AS_OF, LAST_RUN, config, new Set()).items).toEqual([]);
 });
 
+test('every item has an id of its own, a source and a date', () => {
+  const full: Partial<NameRows> = {
+    facts: [fact('revenue', '1240000000'), fact('revenue', '946564885', yearBefore), fact('net_income', '71000000')], filings: [{ form: '8-K', filed_at: '2026-12-28', title: null, accession: 'a', fetched_at: FETCHED }],
+    earnings: [{ event_date: '2027-01-27', eps_actual: null, fetched_at: FETCHED }], news: ['One raises Novaline price target', 'Two wins an order', 'Three opens an office'].map((h, i) => news(h, `2026-12-28T1${i}:00:00Z`)),
+  };
+  for (const s of [build(full), sentimentSheet(rows(full), AS_OF, ALL)]) {
+    expect(s.items.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(s.items.map(i => i.id)).size).toBe(s.items.length);
+    for (const i of s.items) expect([i.source, 'published' in i ? i.published : i.date]).toEqual([expect.stringMatching(/\S/), expect.stringMatching(/^\d{4}-\d{2}-\d{2}/)]);
+  }
+});
+
 test('nothing fetched after as_of is read, from any table', () => {
   const late = { fetched_at: LATER };
   const future: Partial<NameRows> = {
