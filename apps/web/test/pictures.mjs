@@ -10,11 +10,12 @@ import { SCREENS } from './screens.ts';
 
 const root = path.join(import.meta.dirname, '../../..');
 const { chromium } = createRequire(path.join(root, 'package.json'))('playwright');
-const [folder, ...only] = process.argv.slice(2);
+const empty = process.argv.includes('--first-day'); // the real Worker on an empty database, one picture a screen
+const [folder, ...only] = process.argv.slice(2).filter(a => a !== '--first-day');
 if (!folder) { console.error('usage: pictures.mjs <folder> [screen number ...]'); process.exit(2); }
 
 const json = (status, body) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
-const app = await serveApp();
+const app = await serveApp(empty ? { source: 'recorded' } : {});
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROME_PATH || undefined });
 
 const at = h => new Date(Date.now() + h * 3_600_000).toISOString();
@@ -121,6 +122,8 @@ async function shoot({ id, path: address, states }) {
     await page.screenshot({ path: path.join(out, `${name}.png`) });
     await context.close();
   };
+
+  if (empty) { await take('first-day'); console.log(`${id}: first day`); return; }
 
   const ways = [
     ['ready'],

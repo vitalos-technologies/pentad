@@ -1,17 +1,11 @@
 import type { Context } from 'hono';
-import { demoCalendar, demoNews, demoNotifications, demoRun, demoScorecard } from '@pentad/shared/demo';
+import { demoCalendar, demoNews, demoNotifications, demoScorecard } from '@pentad/shared/demo';
 import { Day, NewsTab, ScoreRange } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { fail, noDataYet } from '../respond.ts';
 
-type C<P extends string = string> = Context<{ Bindings: Env }, P>;
+type C = Context<{ Bindings: Env }>;
 
-/** Screen 14: `latest`, or one run by its id. */
-export function run(c: C<'/api/runs/:id'>): Response {
-  if (c.env.DATA_SOURCE !== 'demo') return noDataYet(c);
-  const found = demoRun(c.env.TRADING_MODE, c.req.param('id'));
-  return found ? c.json(found) : fail(c, 404, 'not_found', 'There is no such run.');
-}
 /** Screen 20. */
 export function scorecard(c: C): Response {
   const range = ScoreRange.safeParse(c.req.query('range') ?? 'all');

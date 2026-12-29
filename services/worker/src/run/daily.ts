@@ -8,15 +8,15 @@ import type { ClientOptions } from '../providers/client.ts';
 import { credentialsFor } from '../providers/endpoints.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { ensureAccount } from '../storage/account.ts';
-import { instant } from '../storage/asof.ts';
 import { appendOnce } from '../storage/journal.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import type { Sealed } from '../storage/manifest.ts';
-import { notice, notify } from '../storage/notify.ts';
+import { notify } from '../storage/notify.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
 import { backupNews, calendar, coinDays, coinPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
+import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
 
 /** What the run needs of a Workflow: a step's result is kept, so a later failure never repeats it. */
@@ -45,12 +45,13 @@ export interface ThinkingStep { name: string; /** It chooses or publishes, so it
 export interface Held { symbol: string; assetClass: AssetClass }
 
 const inGroups = <T>(all: readonly T[], size: number): T[][] => Array.from({ length: Math.ceil(all.length / size) }, (_, k) => all.slice(k * size, (k + 1) * size));
+const NO_BROKER = 'the broker is not connected';
+const dayBefore = (day: string): string => new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10);
 /** The providers every evening asks. */
 const EVENING = ['alpaca', 'finnhub', 'sec', 'coingecko'] as const, NAMES = { alpaca: 'Alpaca', finnhub: 'Finnhub', coingecko: 'CoinGecko' };
 const PRICE_TRIES = 5, PRICE_WAIT_MS = 5 * 60_000;
 const HISTORY_NAMES = 10, NEWS_NAMES = 30, FILING_NAMES = 30, SWEEP_NAMES = 15;
 
-export const runIdOf = (accountId: string, londonDate: string): string => `daily-${accountId}-${londonDate}`;
 const hashOfRules = async (): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(trading)))), b => b.toString(16).padStart(2, '0')).join('');
 
 export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
@@ -77,6 +78,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     await steps.do('not started', async () => {
       await recordJob(db, { id: `${runId}:start`, runId, step: 'start', startedAt: at(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: 'could not start: is OWNER_EMAIL set?' });
       await event(db, runId, 'failed', 'could not start', at());
+      await tellMissed(db, londonDate, 'It could not start.', at());
     });
     return { runId, status: 'failed' };
   }
@@ -148,8 +150,13 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     await steps.do('earlier runs', async () => {
       const { results } = await db.prepare(`SELECT DISTINCT run_id AS id FROM run_events e WHERE run_id >= ?1 AND run_id < ?2 AND NOT EXISTS (SELECT 1 FROM run_events x WHERE x.run_id = e.run_id AND x.status <> 'running')`).bind(runIdOf(accountId, ''), runId).all<{ id: string }>();
       for (const { id } of results) await end(db, accountId, id, 'failed', 'never came to its end', 'It never came to its end.', at());
+      await tellIfNoRun(db, dayBefore(londonDate), at());
     });
-    const held = await stage('positions', async () => { const all = await positions?.() ?? null; return { value: all, items: all?.length ?? 0, dropped: 0, note: all ? null : positions ? 'not known' : 'the broker is not connected', ...(!positions && { lasting: 'The broker is not connected.' }) }; }, o => o.value !== null || !positions);
+    // No broker is a state only while there never was one. After that nobody looks after what is held: a fault, told every evening.
+    const held = await stage('positions', async () => {
+      const all = await positions?.() ?? null, never = !positions && !await hadBroker(db, accountId, runIdOf(accountId, ''));
+      return { value: all, items: all?.length ?? 0, dropped: 0, note: all ? null : never ? NO_BROKER : positions ? 'not known' : 'the broker was connected before and is not now', ...(never && { lasting: 'The broker is not connected.' }) };
+    }, o => o.value !== null || o.note === NO_BROKER);
     const heldNames = [...new Set((held ?? []).map(h => h.symbol))];
     const market = await stage('calendar', c => calendar(c, londonDate));
 
@@ -247,37 +254,8 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       // Its own row, so that waiting for the market is never taken for slow work. `items` is minutes.
       await recordJob(db, { id: `${runId}:waiting`, runId, step: 'waiting for prices', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: true, items: waited, dropped: 0, costMicroUsd: 0, note: null });
       const notes = [moves.size > 0 && `no price after a big move: ${[...moves.values()].map(m => `${m.symbol} (${m.pct}%)`).join(', ')}`, lasting.length > 0 && lasting.join(' '), problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
-      await end(db, accountId, runId, status, notes.join('; ').slice(0, 1000) || null, problems.length ? `Not whole: ${missing(problems)}.` : lasting.length ? null : `All ${shares.length + coins.length} assets reviewed`, at(), lasting.join(' '));
+      await end(db, accountId, runId, status, notes.join('; ').slice(0, 1000) || null, await reviewed(db, runId, shares.length + coins.length, problems, !incomplete), at(), lasting.join(' '));
     });
     return status;
   }
-}
-
-/** The steps that were not whole, without their numbers: "research, filings". */
-function missing(problems: readonly string[]): string {
-  const names = [...new Set(problems.map(p => p.replace(/ \d+$/, '').replace(/^facts of .*/, 'company facts')))];
-  return names.length > 4 ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more` : names.join(', ');
-}
-
-const WHOLE = 'Nothing is missing any more.';
-/**
- * The run's end and the word to the Owner about it, in one batch: told once a run, whatever is tried again. `body` null is an
- * evening with no news. `lasting`, where it is known, is told when it differs from what was told last.
- */
-async function end(db: D1Database, accountId: string, runId: string, status: 'complete' | 'degraded' | 'failed', note: string | null, body: string | null, at: string, lasting?: string): Promise<void> {
-  const well = status === 'complete', cause = lasting === undefined ? null : lasting || WHOLE;
-  const told = await db.prepare("SELECT body FROM notifications WHERE account_id = ? AND kind = 'run_goes_without' ORDER BY created_at DESC, id DESC LIMIT 1").bind(accountId).first<string>('body') ?? WHOLE;
-  await db.batch([
-    eventRow(db, runId, status, note, at),
-    ...(body === null ? [] : [notice(db, { accountId, kind: well ? 'research_complete' : 'run_problem', category: 'research', title: well ? 'Research complete' : 'Daily run incomplete', body, link: `/runs/${runId}`, dedupeKey: `run:${runId}` }, at)]),
-    ...(cause === null || cause === told ? [] : [notice(db, { accountId, kind: 'run_goes_without', category: 'research', title: cause === WHOLE ? 'The daily run is whole again' : 'What the daily run goes without', body: cause, link: `/runs/${runId}`, dedupeKey: `run:${runId}:without` }, at)]),
-  ]);
-}
-
-/** The run's state, one row for each it reaches. The first row of a state stands. */
-type RunStatus = 'running' | 'complete' | 'degraded' | 'failed';
-const event = async (db: D1Database, runId: string, status: RunStatus, note: string | null, at: string): Promise<void> => { await eventRow(db, runId, status, note, at).run(); };
-function eventRow(db: D1Database, runId: string, status: RunStatus, note: string | null, at: string): D1PreparedStatement {
-  const id = `${runId}:${status}`;
-  return db.prepare('INSERT INTO run_events (id, run_id, status, note, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM run_events WHERE id = ?1)').bind(id, runId, status, note, instant(at));
 }

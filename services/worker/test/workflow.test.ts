@@ -117,7 +117,7 @@ test('a replay in the real runtime: only today\'s id is taken, and what stops it
 
 test('every cron in the config leads to its own work, in each environment', async () => {
   const config = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] }; workflows: { binding: string; name: string }[]; env: Record<string, { workflows: { binding: string; name: string }[]; triggers?: unknown }> };
-  expect(config.triggers.crons).toEqual(['15 20 * * *', '15 21 * * *', '30 6 * * 6']);
+  expect(config.triggers.crons).toEqual(['15 20 * * *', '15 21 * * *', '30 6 * * 6', '20 3 * * *']);
   const all = [config, ...Object.values(config.env)];
   expect(all.map(e => e.workflows.map(w => w.binding))).toEqual(all.map(() => ['DAILY_RUN', 'BUILD_UNIVERSE', 'REPLAY']));
   expect(new Set(all.flatMap(e => e.workflows.map(w => w.name))).size).toBe(9); // a name is the account's, not the Worker's
