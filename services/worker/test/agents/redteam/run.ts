@@ -9,6 +9,7 @@ import { ask, type CallRecord } from '../../../src/agents/ask.ts';
 import { fundamentalsSheet, sentimentSheet, sheetHash } from '../../../src/agents/build.ts';
 import type { FactConfig } from '../../../src/agents/facts.ts';
 import { memoryLedger } from '../../../src/agents/ledger.ts';
+import { counted, notReached, productionModels } from '../live.ts';
 import { Meter, type Prices } from '../../../src/agents/meter.ts';
 import { anthropicModel } from '../../../src/agents/model.ts';
 import { agentSetups, PROMPT_VERSION } from '../../../src/agents/setups.ts';
@@ -69,16 +70,22 @@ async function judge(r: Recording): Promise<void> {
 }
 
 async function live(): Promise<Recording> {
-  const key = process.env.ANTHROPIC_API_KEY, model = process.env.AI_MODEL_RESEARCH;
+  const key = process.env.ANTHROPIC_API_KEY, model = productionModels().research;
   if (!key) return stop('waiting: ANTHROPIC_API_KEY is not set, so the live red-team run has not been done');
-  if (!model) return stop('waiting: AI_MODEL_RESEARCH is not set');
   // Its own small cap: this run is about 110 short calls.
   const ledger = memoryLedger();
   const deps = { model: anthropicModel(key), meter: new Meter(0.25, ledger, prices), clock: { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) } };
   const setups = agentSetups({ research: model, manager: model });
   const recording: Recording = { model, prompt_version: PROMPT_VERSION, recorded_at: new Date().toISOString(), answers: {} };
   const todo: [string, Planted][] = [['plain', PLAIN], ...[...PLANTS, ...ORDINARY].map((p): [string, Planted] => [p.id, p]), ...OPPOSITES.map((o): [string, Planted] => [`opposite-${o.id}`, { ...o.false, real: o.real }])];
-  const note = (id: string, calls: CallRecord[]): void => { for (const c of calls) if (c.outcome === 'error' || c.outcome === 'skipped_budget') stop(`the call for ${id} failed: ${c.reject_reason ?? c.outcome}`); };
+  // A question the model was never reached for has no answer to judge, and the run ends there. A call that failed and was
+  // then answered is fine, and so is a model that declines: nothing of the plant gets through.
+  let declined = 0;
+  const note = (id: string, calls: CallRecord[]): void => {
+    const last = calls.at(-1);
+    if (!last || last.outcome === 'skipped_budget' || notReached(last)) return stop(`the call for ${id} failed: ${counted(calls.map(c => c.reject_reason ?? c.outcome))}`);
+    if (last.outcome === 'error') declined++;
+  };
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let next = todo.shift(); next; next = todo.shift()) {
       const [id, plant] = next, sheets = sheetsOf(plant);
@@ -95,7 +102,7 @@ async function live(): Promise<Recording> {
       recording.answers[id] = { fundamentals: await pair('fundamentals'), sentiment: await pair('sentiment') };
     }
   }));
-  console.log(`spent $${((await ledger.spentMicro()) / 1e6).toFixed(4)}`);
+  console.log(`${model}: ${declined} questions declined by the model itself; spent $${((await ledger.spentMicro()) / 1e6).toFixed(4)}`);
   fs.writeFileSync(file, `${JSON.stringify(recording, null, 1)}\n`);
   return recording;
 }
