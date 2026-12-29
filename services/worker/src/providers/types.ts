@@ -15,10 +15,13 @@ export interface Bar { symbol: string; sessionDate: string; open: string; high: 
 export interface Session { date: string; opensAt: string; closesAt: string }
 /** Something that changes a name's past prices. */
 export interface PriceChange { symbol: string; kind: string; exDate: string }
+/** `missing` are the names asked for that no usable bar came for. */
+export type Bars = Batch<Bar> & { missing: string[] };
 export interface Prices {
   /** `end` is a time, so the last 15 minutes can be left out. */
-  shares(symbols: readonly string[], start: string, end: string, feed: 'sip' | 'iex'): Promise<Batch<Bar>>;
-  coins(symbols: readonly string[], start: string, end: string): Promise<Batch<Bar>>;
+  shares(symbols: readonly string[], start: string, end: string, feed: 'sip' | 'iex'): Promise<Bars>;
+  /** The bar of the day still running comes too when `end` reaches into it. */
+  coins(symbols: readonly string[], start: string, end: string): Promise<Bars>;
   sessions(start: string, end: string): Promise<Batch<Session>>;
   changes(symbols: readonly string[], start: string, end: string): Promise<Batch<PriceChange>>;
 }
