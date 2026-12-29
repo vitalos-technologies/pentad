@@ -1,6 +1,6 @@
 # PROGRESS: the ledger
 
-Current phase: **0 (code complete; waiting for the Owner's two Cloudflare tokens and the first deploy)**. Phases 1 to 6 are
+Current phase: **0 (code complete; waiting for the Owner's deploy token and the first deploy)**. Phases 1 to 6 are
 being built beside it on fakes and sample data. Which requirement is proven is in `COMPLETION.md`: 93 of 286 on 29 Dec 2026,
 15:00 UTC. Updated by the Planner at the end of every work block.
 
@@ -25,7 +25,7 @@ A check that waits is not a pass. It fails until what it waits for is there.
 | no secrets committed | passes, history included |
 | Worker tests | passes |
 | app unit tests | passes |
-| preview answers /api/health with every secret present by name | waiting: the health check's pass (token 1), then token 2, then a deploy |
+| preview answers /api/health with every secret present by name | waiting: token 2, then a deploy (the health check's pass is there) |
 | an unauthenticated request is refused before the Worker | waiting: the same |
 | Today matches the mockup's text positions in demo mode | passes, 33 of 33 within 6 px |
 | the whole CI run is under the time budget | passes; to be measured again once a deploy runs inside it |
@@ -45,8 +45,9 @@ evidence: phase-3-models 2026-12-29 https://platform.claude.com/docs/en/about-cl
 | dry run over 150 invented names | passes: 298 of 300 verdicts, 2 refused, none failed, the manager answered, $0.15 of the $1 allowed, 2.2 minutes (run 52538482377) |
 | validator, AI budget, X off | pass in CI |
 
-The two live checks need the model's key, which only the workflow `agents live` has. The gate as one run waits until the
-workflow `gate` hands the key to those two checks, and to no other.
+The two live checks need the model's key, which only the workflows `agents live` and `provision` have. The gate never gets
+it: it asks GitHub for the newest live run on `main` and passes only when that run is green and nothing that decides its
+answer has changed since (pull request 112). Runs from before that change don't count, so both are started once more.
 
 ### Phase 0, what is open
 
@@ -68,12 +69,14 @@ name, purpose and the date. Values are never written here: name the variable.
 | Cloudflare | Access policy | `pentad owner` | one email may sign in | 29 Dec 2026 |
 | Cloudflare | Access applications | `pentad-preview`, `pentad-preview health`, `pentad`, `pentad health` | the sign-in in front of every page | 29 Dec 2026 |
 | Cloudflare | R2 objects | `passkeys/state.json` in both buckets | whether a passkey has ever existed, and the generation in force (ADR-018). Never deleted, never lowered | 29 Dec 2026 |
-| Cloudflare | Workers, with secrets and no code yet | `pentad-preview` (8 secrets), `pentad` (11 secrets) | the app | 29 Dec 2026 |
+| Cloudflare | Workers, with secrets and no code yet | `pentad-preview` (12 secrets), `pentad` (15 secrets) | the app | 29 Dec 2026 |
+| Cloudflare | Access service tokens, each with a policy of the same name | `pentad-preview-health`, `pentad-health` | the pass of CI's health check; it opens `/api/health` and nothing else (ADR-014). A year, renewed at each deploy | 29 Dec 2026 |
+| Cloudflare | bucket locks | `journal/` in both buckets | files there can't be changed or deleted; only the Owner can lift it, in the dashboard | 29 Dec 2026 |
+| our own | a key pair for notifications in each Worker | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | push to the Owner's phone | 29 Dec 2026 |
 
-Made by the `provision` workflow, runs 52473710298 and 52529652823 (the R2 objects). Not made: the service tokens `pentad-preview-health` and `pentad-health`
-and the two Access policies of the same names. Cloudflare refused them (HTTP 403, code 1010); until they exist the health
-check waits, nothing is deployed, and `/api/health` lets in the Owner alone. The two Cloudflare tokens are the Owner's:
-`CLOUDFLARE_PROVISION_TOKEN` (one day), and `CLOUDFLARE_API_TOKEN`, still to be made.
+Made by the `provision` workflow, runs 52473710298, 52529652823 (the R2 objects) and 52548601003 (service tokens, their
+policies, the locks, the notification keys). The two Cloudflare tokens are the Owner's: `CLOUDFLARE_PROVISION_TOKEN` (ends
+on 30 Dec 2026, no longer needed), and `CLOUDFLARE_API_TOKEN`, still to be made.
 
 ## Needs approval
 
@@ -81,8 +84,7 @@ Nothing. The Owner approved ADR-014 on 29 Dec 2026.
 
 ## Blockers
 
-- **Token 1** (`CLOUDFLARE_PROVISION_TOKEN`): needs the permission "Access: Service Tokens", Edit. It ends on 30 Dec 2026.
-- **Token 2** (`CLOUDFLARE_API_TOKEN`): the Owner makes it after the health check's pass is there; then the first deploy.
+- **Token 2** (`CLOUDFLARE_API_TOKEN`): the Owner makes it (KICKOFF.md, "The deploy token"); then `check-deploy-token`, then the first deploy to preview.
 - **Alpaca and Finnhub:** the Owner has asked both in writing (29 Dec 2026) whether their data may go to the model. Until a
   written yes, the agents get SEC facts only, or invented data.
 - **The broker** stays unconnected until the passkeys, the open points on stops and reconciliation, and the Owner's three
