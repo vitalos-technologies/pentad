@@ -79,6 +79,13 @@ test('the last close against the average is exact, one unit either side', () => 
   assert.match(at(floor, rising).text, /^0% below /);
 });
 
+test('a close exactly at a rising or a falling average is Mixed', () => {
+  const rising = technicals([...flat(280), ...flat(19, '299'), usd('119')], 5);
+  assert.deepEqual([rising.avg200, rising.risingWeeks, rising.signal], [usd('119'), 4, '=']);
+  const falling = technicals([...flat(280, '200'), ...flat(19, '1'), usd('181')], 5);
+  assert.deepEqual([falling.avg200, falling.signal], [usd('181'), '=']);
+});
+
 test('fail needs both: below the average, and the average lower than four weeks ago', () => {
   const falling = [...flat(280), ...flat(20, '99')];
   assert.deepEqual([technicals(falling, 5).signal, technicals(falling, 5).label], ['-', 'Fail']);

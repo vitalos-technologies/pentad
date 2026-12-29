@@ -46,13 +46,17 @@ export function closesAsOf(rows: readonly DailyClose[], session: string, asOf: s
   for (const row of rows) {
     const at = utcMillis(row.fetchedAt);
     if (at > limit || checkDate(row.sessionDate) > session) continue;
-    if (row.close <= 0n) throw new RangeError(`close is not above zero on ${row.sessionDate}`);
     const seen = newest.get(row.sessionDate);
     if (!seen || at >= seen.at) newest.set(row.sessionDate, { close: row.close, at });
   }
   const sessions = [...newest.keys()].sort();
+  const closes = sessions.map(s => {
+    const { close } = newest.get(s)!; // checked only now: a bad row that has since been corrected does no harm
+    if (close <= 0n) throw new RangeError(`close is not above zero on ${s}`);
+    return close;
+  });
   const lastSession = sessions.at(-1) ?? null;
-  return { closes: sessions.map(s => newest.get(s)!.close), lastSession, stale: lastSession !== session };
+  return { closes, lastSession, stale: lastSession !== session };
 }
 
 /** The last UTC day that has ended at `asOf`: a coin's session (ENG-024). */
