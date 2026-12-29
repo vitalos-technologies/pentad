@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2026-12-29T06:41Z
+updated: 2026-12-29T06:55Z
 prs:
 ---
 
@@ -31,3 +31,4 @@ pt09 Security
 - 2026-12-29 06:22Z: Read the order-path specs; notes sent to the Planner. Runbook pull request waits for the workflow change
 - 2026-12-29 06:38Z: Runbook brought in step with the new workflows
 - 2026-12-29 06:41Z: Runbook pull request merged; waiting for the next changes to read
+- 2026-12-29 06:55Z: Read #25 and #23 again; both reported
