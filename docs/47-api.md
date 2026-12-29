@@ -22,8 +22,8 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
 | `GET /api/positions/:symbol?range=` | 04 | position, series, details, manager view |
-| `GET /api/discover?q=&group=&period=` | 05 | sectors, movers, search results, pin state, slots in use |
-| `GET /api/watchlist` | 06 | slots, pinned names |
+| `GET /api/discover?period=` | 05 | sectors, movers and every name with its pin state; the app searches and filters them |
+| `GET /api/watchlist?add=` | 06 | slots, pinned names, and the name about to take a slot |
 | `GET /api/news?tab=` | 07 | feature item, latest items, saved state |
 | `GET /api/calendar?week=` | 08 | week strip, events by day, reminders |
 | `GET /api/assets/:symbol` | 09 | price, series with average, three verdicts, agreement, waiting proposal |
@@ -53,7 +53,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
 | `POST /api/notifications/read` | marks read | none |
 | `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |
-| `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off" }` resumes it | off needs the Owner's confirm (RSK-023) |
+| `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off", "ends": "<event id>" }` resumes it if that is still the newest stop | off needs the Owner's confirm (RSK-023) |
 
 - **API-010** · P5 · `approve`, `confirm` and `cancel` are covered by tests for: a repeated key, two taps at once, an expired proposal, a proposal blocked on re-check, the switch on, the broker down, and a time-out followed by a lookup.
 - **API-011** · P6 · No route returns a secret, a provider key, raw provider payloads or another account's data; a test scans every response in the contract suite for key-shaped strings.

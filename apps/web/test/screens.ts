@@ -1,7 +1,7 @@
 // Every screen built so far, with the answers that put it in each of its own states. The state tests and the pictures
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import * as demo from '@pentad/shared/demo';
-import type { Agents, Menu, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Today } from '@pentad/shared/schemas';
+import type { Agents, Alerts, Asset, Bars, Discover, Menu, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Today, Watchlist } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -10,6 +10,8 @@ export interface ScreenCase {
   answer: { mode: 'paper' | 'live'; sample: boolean };
   /** Words that only an answer brings: gone while loading, failed or signed out. */
   figure: string;
+  /** False where the mockup has no mode pill on the sample data (09). */
+  pill?: boolean;
   /** States of this screen beyond the ones every screen has: a name, and the answer that shows it. */
   states: Record<string, object>;
 }
@@ -25,6 +27,11 @@ const orbt: ProposalDetail = demo.demoProposal('paper', 'prop_demo_orbt')!;
 const order: OrderStatus = demo.demoOrder('paper', 'demo')!;
 const orders: Orders = demo.demoOrders('paper');
 const rejected: OrderStatus = { ...order, order: { ...order.order, status: 'rejected', amount_cents: null }, can_cancel: false, cash_reserved_cents: 0, reason: 'Insufficient buying power', timeline: [...order.timeline.slice(0, 2), { step: 'rejected', state: 'done', at: order.as_of, opens_at: null }] };
+const discover: Discover = demo.demoDiscover('paper', 'today');
+const watchlist: Watchlist = demo.demoWatchlist('paper');
+const asset: Asset = demo.demoAsset('paper', 'NOVA')!;
+const bars: Bars = demo.demoBars('paper', 'NOVA', '3M')!;
+const alerts: Alerts = demo.demoAlerts('paper', 'NOVA')!;
 
 export const SCREENS: readonly ScreenCase[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
@@ -43,8 +50,27 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '04-position', path: '/portfolio/MERI', api: '/api/positions/MERI?range=All', answer: position, figure: '$7,840.80', states: {
     'no-stop': { ...position, stop_loss: null } satisfies Position,
   } },
+  { id: '05-discover', path: '/discover', api: '/api/discover?period=today', answer: discover, figure: '$84.20', states: {
+    'free-slot': { ...discover, names: discover.names.map(n => (n.symbol === 'KITE' ? { ...n, pinned: false } : n)) } satisfies Discover,
+  } },
+  { id: '06-watchlist', path: '/watchlist', api: '/api/watchlist', answer: watchlist, figure: 'Meridian Cloud', states: {
+    empty: { ...watchlist, items: [] } satisfies Watchlist,
+    'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies Watchlist,
+    'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies Watchlist,
+  } },
+  { id: '09-asset', path: '/asset/NOVA', api: '/api/assets/NOVA', answer: asset, figure: '$412.60', pill: false, states: {
+    'no-verdict': demo.demoAsset('paper', 'LUMA')!,
+    unchanged: { ...asset, proposal: null, research: { ...asset.research, fundamentals: { ...asset.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' }, technicals: { ...asset.research.technicals, state: 'none', label: 'No verdict', text: 'Not enough history.' } }, agree: { count: 1, of: 2 } } satisfies Asset,
+  } },
+  { id: '10-advanced-chart', path: '/asset/NOVA/chart', api: '/api/assets/NOVA/bars?range=3M', answer: bars, figure: '$412.60', states: {
+    'not-enough-history': { ...bars, average: bars.average.map(() => null), trend: null } satisfies Bars,
+    fail: { ...bars, trend: { pass: false, above_bps: -340, rising_weeks: 0 } } satisfies Bars,
+  } },
+  { id: '11-price-alert', path: '/asset/NOVA/alert', api: '/api/alerts?symbol=NOVA', answer: alerts, figure: '$412.60', states: {
+    'alerts-set': { ...alerts, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'daily', push: true }, { id: 'a2', symbol: 'NOVA', direction: 'below', target: '380.00', frequency: 'once', push: false }] } satisfies Alerts,
+  } },
   { id: '13-agents', path: '/agents', api: '/api/agents', answer: agents, figure: 'X data budget', states: {
-    stopped: { ...agents, switch: { on: true, cause: 'owner', at: '2026-12-28T21:50:00Z' } } satisfies Agents,
+    stopped: { ...agents, switch: { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' } } satisfies Agents,
     'not-connected': { ...agents, broker: { connected: false, reason: 'Alpaca did not answer' } } satisfies Agents,
     'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 100 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,
   } },
