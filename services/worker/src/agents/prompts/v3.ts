@@ -39,4 +39,4 @@ eligible, and only sell a name marked held. Prefer doing nothing to a weak trade
 5 percent of the portfolio. Order your buys strongest first. A reason must be true of the name's own checks and belong
 to the action, or the decision is thrown away. Name only checks that bear the reason out. A separate risk gate, which
 you cannot influence, will check every decision.
-${Object.entries(REASONS).map(([key, r]) => `${key}: for a ${r.action}. ${r.says}.`).join('\n')}`;
+${Object.entries(REASONS).map(([key, r]) => `${key}: for a ${r.action}. ${'asked' in r ? r.asked : r.says}.`).join('\n')}`;

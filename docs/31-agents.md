@@ -138,7 +138,9 @@ reports of raised price targets". When a side has no theme: "The AI read 4 of 7 
 
 - A theme is kept only when the story's own headline plainly says it (`themes.ts`): this company, named as the one who did it
   or to whom it was done, one direction, a thing done. The summary is never read, because instructions are planted there.
-- A question, a denial, "could", "hopes", "fails to", "withdrawn", a rival, a second act or a second direction: no theme. So is a
+- A question, a denial, "could", "hopes", "fails to", "withdrawn", a rival, a second act or a second direction: no theme. What may
+  follow is a short list: an amount, a time of this year or the next, a rating, the house that gave it, and why. Anything else
+  behind it could make it another story. So is a
   theme of the bulls from a story labelled bearish, and a second theme from one story.
 - It costs true themes, on purpose: a sentence too few is only less to read.
 - It is always "a news report of", because a headline can be false.

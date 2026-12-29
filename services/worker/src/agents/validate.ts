@@ -57,7 +57,7 @@ export function validateSentiment(raw: string, sheet: FactSheet): Validated<Sent
   if (![...labels, ...themes].every(l => items.has(l.id))) return fail('an id that is not on the sheet');
   // One label for each item: a repeated or missing one would move the bullish share.
   if (labels.length !== items.size || new Set(labels.map(l => l.id)).size !== labels.length) return fail('labels are not one per item', `${labels.length} labels for ${items.size} items`);
-  const names = namesOf(sheet), said = new Map(sheet.items.map(i => [i.id, 'headline' in i ? themesIn(i.headline, names) : []])), labelOf = new Map(labels.map(l => [l.id, l.label]));
+  const names = namesOf(sheet), said = new Map(sheet.items.map(i => [i.id, 'headline' in i ? themesIn(i.headline, names, sheet.as_of) : []])), labelOf = new Map(labels.map(l => [l.id, l.label]));
   const kept: { id: string; theme: ThemeKey }[] = [];
   for (const { id, theme } of themes) {
     const fits = labelOf.get(id) === (THEMES[theme].side === 'bull' ? 'bullish' : 'bearish');

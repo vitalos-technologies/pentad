@@ -8,11 +8,11 @@ type Action = 'buy' | 'hold' | 'sell';
 
 const NAMES: Record<CheckName, string> = { fundamentals: 'Fundamentals', sentiment: 'Sentiment', technicals: 'Technicals' };
 const count = (c: Checks, signal: Signal): number => Object.values(c).filter(x => x.signal === signal).length;
-interface Reason { action: Action; /** For the prompt and for the sentence. */ says: string; holds: (c: Checks) => boolean; /** Which of the checks it can rest on. */ rests: (x: CheckFact) => boolean }
+interface Reason { action: Action; /** For the sentence, and for the prompt unless `asked` is there. */ says: string; /** The prompt's own words: a prompt's text never changes once a model has read it. */ asked?: string; holds: (c: Checks) => boolean; /** Which of the checks it can rest on. */ rests: (x: CheckFact) => boolean }
 export const REASONS = {
   all_agree: { action: 'buy', says: 'All three checks agree', holds: c => count(c, '+') === 3, rests: x => x.signal === '+' },
   two_agree: { action: 'buy', says: 'Two of three checks agree', holds: c => count(c, '+') === 2, rests: x => x.signal === '+' },
-  still_agree: { action: 'hold', says: 'Hold while the checks agree', holds: c => count(c, '+') >= 2, rests: x => x.signal === '+' },
+  still_agree: { action: 'hold', says: 'Hold while two or more checks agree', asked: 'Hold while the checks agree', holds: c => count(c, '+') >= 2, rests: x => x.signal === '+' },
   checks_differ: { action: 'hold', says: 'Hold while the checks point different ways', holds: c => count(c, '+') > 0 && count(c, '-') > 0, rests: x => x.signal === '+' || x.signal === '-' },
   too_little: { action: 'hold', says: 'Hold: fewer than two checks agree', holds: c => count(c, '+') < 2, rests: () => true },
   no_verdict: { action: 'hold', says: 'Hold: not every check has a verdict of today', holds: c => Object.values(c).some(x => x.signal === 'none' || x.from !== undefined), rests: () => true },

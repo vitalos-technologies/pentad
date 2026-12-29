@@ -50,30 +50,54 @@ const ACTS = new RegExp(`\\b(?:${[UP, DOWN, ROSE, FELL, '(?:raise|lift|hike|boos
   '(?:win|won|wins|winning|los(?:e|es|t|ing|s)|beat|beats|miss|misses|missed|tops|topped|launch\\w*|unveil\\w*|introduc\\w*|releas\\w*|approv\\w*|clear(?:s|ed)?|block(?:s|ed)?|ban(?:s|ned)?|sue[sd]?|charg\\w*|fin(?:es|ed)|prob(?:e|es|ed)|investigat\\w*|resign\\w*|quits?|leav\\w*|left|depart\\w*|retir\\w*|fir(?:es|ed)|names|named|appoint\\w*|halt\\w*|recall\\w*|warn\\w*|withhold\\w*|end(?:s|ed)|stop(?:s|ped)?|exit\\w*|keeps?|kept|maintain\\w*|reiterat\\w*|settl\\w*|dismiss\\w*|and|or)',
 ].join('|')})\\b`, 'i');
 /** Up to five words between a verb and its object, none of which can change who did what. */
-const between = (n: number): string => `(?:(?!(?:and|or|of|to|over|after|before|against|on|from|in|into|for|by|with|as|end|vote|fight|case|appeal|right|bid|review)\\b)[\\w$%&.'\u2019-]+ ){0,${n}}`;
+const between = (n: number): string => `(?:(?!(?:and|or|of|to|over|after|before|against|on|from|in|into|for|by|with|as|restraining|gag|stay|court|end|vote|fight|case|appeal|right|bid|review)\\b)[\\w$%&.'\u2019-]+ ){0,${n}}`;
 const OWN = "(?:(?:its|the|full-year|full|year|annual|yearly|quarterly|fiscal|first|second|third|fourth|quarter|half|q[1-4]|h[12]|fy ?\\d{2,4}|20\\d\\d|revenue|sales|profit|earnings|eps|adjusted|financial|long-term|core|own|organic|margin) )*";
-/** What may follow the part that was read: nothing, or where, when, by how much and why. */
-const TAIL = /^(?: [\d.,]+ ?%)?(?: (?:to|from|by|on|at|after|as|following|amid|citing|for|in|with|over|into|of|around)\b.*|, citing\b.*)?$/i;
+/** What may follow the part that was read. Anything that is not here could make it another story, so then the headline says nothing. */
+const N = '\\$?\\d[\\d,]*(?:\\.\\d+)?', AMOUNT = `(?: by)? ${N} ?(?:%|percent|points?|million|billion)|(?: to)? ${N}(?: from ${N})?| from ${N} to ${N}`;
+const TIME = '(?: (?:in|for|on))?(?: the)?(?: (?:first|second|third|fourth|full|fiscal|current|this|next|early|late|holiday))*(?: (?:quarter|half|year|month|week|q[1-4]|h[12]|spring|summer|autumn|winter|january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|today))(?: 20\\d\\d)?|(?: (?:in|for))? 20\\d\\d';
+const PLACE = ' in (?:the )?(?:us|usa|uk|eu|europe|asia|china|india|japan|germany|france|africa|north america|latin america|middle east)';
+const RATING = '(?:a |an )?(?:strong )?(?:buy|sell|hold|neutral|overweight|underweight|equal[- ]?weight|outperform|underperform|(?:market|sector|peer) (?:perform|outperform|underperform)|accumulate|reduce|positive|negative|in[- ]line)(?: rating)?';
+const RATED = `(?: to ${RATING}(?: from ${RATING})?| from ${RATING}(?: to ${RATING})?)`;
+/** Why it happened, and nothing else that happened: the words behind it are looked through as well. */
+const BECAUSE = '(?:,? (?:citing|after|as)\\b .*)?';
+const RATERS = new Set<ThemeKey>(['target_raised', 'target_lowered', 'upgrade', 'downgrade']), PLACED = new Set<ThemeKey>(['strong_demand', 'weak_demand', 'higher_results', 'lower_results']);
 const LEAD = /^(?:(?:breaking|just in|update(?: \d)?)\s*[:-]\s*)/i;
 
+const YEARS = /\b(?:19|20)\d\d\b/g;
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const CORPORATE = /,? (?:inc|corp|corporation|company|co|plc|ltd|limited|holdings?|group|sa|nv|se|ag|the)\.?$/i;
 /** Second words that say what a company is and not which: "Novaline Systems" is called "Novaline". */
 const KIND = /^(?:systems|technolog(?:y|ies)|platforms|software|pharmaceuticals?|therapeutics|semiconductors?|laboratories|networks|entertainment|industries|brands|stores|foods|energy|motors|airlines|communications|bancorp|biosciences)$/i;
 const COMMON = /^(?:general|american|first|united|national|international|global|bank|royal|standard|western|southern|northern|eastern|advanced|applied|capital|consolidated|public|union|digital|air|home|best|super|open|new|old|big)$/i;
 /** How a headline may call the company: its name, the name without its ending, the first word when the second only says what it makes, and the ticker. */
-export function namesOf({ name, symbol }: Pick<FactSheet, 'name' | 'symbol'>): string[] {
+export interface Names { names: string[]; /** Only as it is written, in capitals; one that is a word only where it is marked as a ticker. */ ticker: string }
+export function namesOf({ name, symbol }: Pick<FactSheet, 'name' | 'symbol'>): Names {
   let short = name.trim();
   while (CORPORATE.test(short)) short = short.replace(CORPORATE, '');
-  const words = short.split(' '), first = words.length === 2 && KIND.test(words[1]!) && words[0]!.length >= 4 && !COMMON.test(words[0]!) ? [words[0]!] : [];
-  return [...new Set([name.trim(), short, ...first, symbol.split('/')[0]!])].filter(n => n.length > 1).sort((a, b) => b.length - a.length);
+  const words = short.split(' '), first = words.length === 2 && KIND.test(words[1]!) && words[0]!.length >= 4 && !COMMON.test(words[0]!) ? [words[0]!] : [], ticker = symbol.split('/')[0]!;
+  // A sheet without a safe name has the ticker for one.
+  return { names: [...new Set([name.trim(), short, ...first])].filter(n => n.length > 1 && n !== ticker).sort((a, b) => b.length - a.length), ticker };
+}
+/** Tickers that are words too, also in capitals ("raises IT budget"). They count only where they are marked as one. */
+const WORDS = new Set(('A AI ALL AM AN ARE ARM AS AT BALL BE BIG BY CAN CAR CARE CASH CAT COST DASH DAY DO DOT EV FAST FUND GO GOLD HAS HE IF IN IP IS IT KEY LIFE LINK LOVE LOW ME MY '
+  + 'NEAR NET NEW NEXT NO NOW OF ON ONE OPEN OR OUT PAY PC REAL RING RUN SAND SEA SHOP SNOW SO SPOT SUN TEAM TO TV UK UP US WE WELL').split(' '));
+/** Stands for the company in a headline while it is read. No headline can hold it: it is taken out of the text first. */
+const OURS = 'Zqourcompanyz';
+function named(text: string, { names, ticker }: Names): string {
+  const at = (n: string): string => `(?<![\\w-])${escape(n)}(?![\\w-])`, clean = text.replaceAll(OURS, '');
+  const called = names.length ? clean.replace(new RegExp(names.map(at).join('|'), 'gi'), OURS) : clean;
+  // Marked as a ticker: in brackets, after an exchange or with a dollar sign.
+  const t = escape(ticker), marked = called.replace(new RegExp(`\\((?:[A-Za-z]{3,7}: ?)?${t}\\)|\\$${t}(?![\\w-])`, 'g'), OURS);
+  // In a headline all in capitals every word looks like a ticker.
+  const all = /[a-z]/.test(clean) && ticker.length > 1 && !WORDS.has(ticker) ? marked.replace(new RegExp(at(ticker), 'g'), OURS) : marked;
+  return all.replaceAll(`${OURS} ${OURS}`, OURS); // "Novaline Systems (NOVA)" is one company
 }
 
 /** Somebody who rates shares, as far as a headline shows it: an analyst, a broker, or up to four words with capitals. */
 const RATER = /^(?:(?:an?|one|two|three|four|five|several|more|top) )?(?:analysts?|brokers?|brokerages?|banks?)(?: at [A-Z][\w&.'-]*(?: [A-Z&][\w&.'-]*){0,3})?$/i;
 const HOUSE = /^[A-Z][\w&.'-]*(?: (?:[A-Z&][\w&.'-]*|of|and)){0,4}$/;
 const NO_HOUSE = /\b(?:in|an?|the|this|that|one|no|all|every|some|many|most|few|other|another|fans|shares?|stock|today|yesterday|now|here|there|our|your|my|it|its|they|we|you|people|everyone|nobody|readers?|investors?|traders?|shareholders?|customers?|board|company|co)\b/i;
-const rates = (who: string, own: RegExp): boolean => !own.test(who) && (RATER.test(who) || (HOUSE.test(who) && !NO_HOUSE.test(who)));
+const rates = (who: string): boolean => !who.includes(OURS) && (RATER.test(who) || (HOUSE.test(who) && !NO_HOUSE.test(who)));
 
 type Rule = [ThemeKey, string];
 /** The company does it, or it happens to something of its own. `N` is the company, first in the headline. */
@@ -84,14 +108,14 @@ const OWN_RULES: Rule[] = [
   ['higher_results', `N(?:'s)? ${OWN}${RESULTS} ${ROSE}`], ['higher_results', `N (?:reports|reported|posts|posted) (?:higher|record|rising) ${OWN}${RESULTS}`],
   ['lower_results', `N(?:'s)? ${OWN}${RESULTS} ${FELL}`], ['lower_results', `N (?:reports|reported|posts|posted) (?:lower|falling) ${OWN}${RESULTS}`],
   ['beat_estimates', `N (?:beats|tops|topped) ${OWN}(?:estimates|expectations|forecasts)`], ['missed_estimates', `N (?:misses|missed) ${OWN}(?:estimates|expectations|forecasts)`],
-  ['new_contract', `N (?:wins|won|lands|landed|secures|secured|signs|signed) ${between(5)}(?:contract|contracts|order|supply deal|supply agreement)`],
+  ['new_contract', `N (?:wins|won|lands|landed|secures|secured|signs|signed) ${between(5)}(?:contract|contracts|supply deal|supply agreement|orders worth ${N})`],
   ['lost_customer', `N (?:loses|lost) ${between(5)}(?:customer|client|contract)`],
   ['better_margins', `N(?:'s)? (?:gross |operating |profit |net )?margins? (?:widens?|widened|expands?|expanded|improves?|improved|rises?|rose)`], ['worse_margins', `N(?:'s)? (?:gross |operating |profit |net )?margins? (?:narrows?|narrowed|shrinks?|shrank|falls?|fell|contracts?|contracted)`],
   ['new_product', `N (?:launches|launched|unveils|unveiled|introduces|introduced|releases|released) ${between(5)}(?:product|products|service|model|models|chip|chips|phone|platform|app|drug|device|vehicle|processor)`],
   ['approval', `N (?:wins|won|gets|got|receives|received|secures|secured) ${between(5)}approval`],
   ['rising_costs', `N (?:warns of|warned of|faces|reports|reported) (?:rising|higher|growing) ${between(2)}${COSTS}`], ['rising_costs', `N(?:'s)? ${between(1)}${COSTS} ${ROSE}`],
   ['probe_or_lawsuit', `N (?:is |was )?(?:sued|charged|fined|investigated)`], ['probe_or_lawsuit', `N (?:faces|faced) ${between(4)}(?:probe|investigation|lawsuit|charges)`],
-  ['change_at_the_top', `N(?:'s)? (?:chief executive|chief financial officer|chair(?:man|woman)?|ceo|cfo)(?: [A-Z][\\w'-]+){0,3} (?:resigns|resigned|quits|quit|steps down|stepped down|leaves|departs|departed|retires|retired)`], ['change_at_the_top', `N (?:names|named|appoints|appointed) ${between(4)}(?:chief executive|chief financial officer|chair(?:man|woman)?|ceo|cfo)`],
+  ['change_at_the_top', `N(?:'s)? (?:chief executive|chief financial officer|chair(?:man|woman)?|ceo|cfo)(?: [A-Z][\\w'-]+){0,3} (?:resigns|resigned|quits|quit|steps down|stepped down|leaves|departs|departed|retires|retired)`], ['change_at_the_top', `N (?:names|named|appoints|appointed) (?:(?:[\\w.'-]+ ){1,4}as )?(?:(?:its|the|a|an|new|next|interim|permanent) ){0,3}(?:chief executive|chief financial officer|chair(?:man|woman)?|ceo|cfo)`],
   ['high_valuation', `N(?:'s)? (?:shares |stock )?(?:is|are|looks?) (?:overvalued|too expensive|expensive)`],
 ];
 /** Somebody does it to the company. `W` is who; for the first group it is a body of the state. */
@@ -106,12 +130,12 @@ const RATER_RULES: [ThemeKey, string][] = [
     [key, `W ${verb} (?:its |their |the )?N(?:'s)? ${TARGET}`], [key, `W ${verb} (?:its |their |the )?${TARGET} (?:on|for|of) N${STOCK}`],
     [key, `W (?:maintains?|reiterates?|keeps?) [\\w -]{3,25} on N, ${verb} (?:its |the )?${TARGET}`],
   ]),
-  ['upgrade', `W upgrade[sd]? N${STOCK}(?= (?:to|from)\\b|$)`], ['downgrade', `W downgrade[sd]? N${STOCK}(?= (?:to|from)\\b|$)`],
+  ['upgrade', `W upgrade[sd]? N${STOCK}${RATED}`], ['downgrade', `W downgrade[sd]? N${STOCK}${RATED}`],
 ];
 /** The company comes first, and who did it last or not at all. */
 const PASSIVE: Rule[] = [
   ['target_raised', `N(?:'s)? ${TARGET} (?:is |was )?(?:raised|lifted|hiked|boosted|increased)`], ['target_lowered', `N(?:'s)? ${TARGET} (?:is |was )?(?:lowered|cut|trimmed|reduced|slashed)`],
-  ['upgrade', `N${STOCK} (?:is |was |gets |has been )?upgraded(?= (?:to|from|at|by)\\b|$)`], ['downgrade', `N${STOCK} (?:is |was |gets |has been )?downgraded(?= (?:to|from|at|by)\\b|$)`],
+  ['upgrade', `N${STOCK} (?:is |was |gets |has been )?upgraded(?:${RATED}|(?= (?:at|by)\\b))`], ['downgrade', `N${STOCK} (?:is |was |gets |has been )?downgraded(?:${RATED}|(?= (?:at|by)\\b))`],
 ];
 
 /** The words of a headline that can turn its meaning round, in order: two headlines that differ in one of these are two stories. */
@@ -123,23 +147,26 @@ function turnedRound(text: string, key: ThemeKey): boolean {
   const m = /\bto \$?([\d,.]*\d) from \$?([\d,.]*\d)/i.exec(text), n = /\bfrom \$?([\d,.]*\d) to \$?([\d,.]*\d)/i.exec(text), now = m?.[1] ?? n?.[2], then = m?.[2] ?? n?.[1];
   return now !== undefined && then !== undefined && (THEMES[key].side === 'bull' ? figure(now) <= figure(then) : figure(now) >= figure(then));
 }
-/** Guidance "for" anything but a time is somebody else's, or about something else. */
-const FOR_A_TIME = /^ for (?:the |this |next |its |all )?(?:full |fiscal |second |first |third |fourth |current |rest |whole )*(?:year|quarter|half|q[1-4]|fy|h[12]|20\d\d|spring|summer|autumn|winter)\b/i;
+/** Whether what stands behind the part that was read leaves its sense alone. */
+function harmless(tail: string, key: ThemeKey, years: readonly string[]): boolean {
+  if (key === 'probe_or_lawsuit' && /^ (?:in|over) (?:[\w'-]+ ){0,4}(?:probe|investigation|case)$/i.test(tail)) return true; // "charged in a safety probe" names one thing twice
+  const some = [TIME, ...(key === 'change_at_the_top' ? [] : [AMOUNT]), ...(PLACED.has(key) ? [PLACE] : [])].join('|');
+  const m = new RegExp(`^(?:${some})*(${RATERS.has(key) ? '(?: (?:at|by) .{2,40}?)?' : ''})(?:${some})*(${key === 'change_at_the_top' ? '' : BECAUSE})$`, 'i').exec(tail);
+  if (!m || ACTS.test(m[2] ?? '') || (m[1] && !rates(m[1].replace(/^ (?:at|by) /i, '')))) return false;
+  // Nothing about another year, no fall by a minus, and no change of nothing.
+  return (tail.match(YEARS) ?? []).every(y => years.includes(y)) && !/[-\u2212\u2013] ?\$?\d/.test(tail) && !/(?:^|[ $])0+(?:\.0+)?(?: ?%| percent|$)/.test(tail);
+}
 
-/** Everything on the list that this headline plainly says of this company. Usually nothing. */
-export function themesIn(headline: string, names: readonly string[]): ThemeKey[] {
-  const text = headline.replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim().replace(LEAD, '').replace(/\.$/, '');
-  if (DOUBT.test(text)) return [];
-  const N = `(?:${names.map(escape).join('|')})`, own = new RegExp(`(?<![\\w-])${N}(?![\\w-])`, 'i');
+/** Everything on the list that this headline plainly says of this company. Usually nothing. `asOf` says which year it is. */
+export function themesIn(headline: string, names: Names, asOf: string): ThemeKey[] {
+  const text = named(headline.replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim(), names).replace(LEAD, '').replace(/\.$/, ''), year = Number(asOf.slice(0, 4)), years = [String(year), String(year + 1)];
+  if (!text.includes(OURS) || DOUBT.test(text)) return [];
   const reads = (rules: readonly Rule[], who = ''): ThemeKey[] => rules.flatMap(([key, rule]) => {
-    const m = new RegExp(`^${rule.replace(/\bW\b/, who).replace(/\bN\b/, N)}(?![\\w-])`, 'i').exec(text);
-    if (!m || (who && !rates(m[1]!, own))) return [];
-    // An upgrade or a rating can come with a new target, in a second part that says nothing else.
-    const tail = text.slice(m[0].length), rest = tail.replace(new RegExp(`,? (?:and )?(?:${UP}|${DOWN}|announces) (?:its |the )?${TARGET} (?:to|from|of) \\$?[\\d.,]+$`, 'i'), '');
-    // "Charged in a safety probe" names one thing twice.
-    const others = key === 'probe_or_lawsuit' ? rest.replace(/\b(?:probe|investigation|case|lawsuit)\b/i, '') : rest;
-    if (turnedRound(text, key) || (/guidance/.test(key) && /^ for\b/i.test(rest) && !FOR_A_TIME.test(rest))) return [];
-    return TAIL.test(rest) && !ACTS.test(others) && !/[;:]/.test(rest) ? [key] : [];
+    const m = new RegExp(`^${rule.replace(/\bW\b/, who).replace(/\bN\b/, OURS)}(?![\\w-])`, 'i').exec(text);
+    if (!m || (who && !rates(m[1]!))) return [];
+    // A rating can come with a new target, in a second part that says nothing else.
+    const tail = text.slice(m[0].length), rest = RATERS.has(key) ? tail.replace(new RegExp(`,? (?:and )?(?:${UP}|${DOWN}|announces) (?:its |the )?${TARGET} (?:to|from|of) ${N}$`, 'i'), '') : tail;
+    return !turnedRound(text, key) && harmless(rest, key, years) ? [key] : [];
   });
   const found = [...new Set([...reads(OWN_RULES), ...reads(STATE_RULES), ...reads(PASSIVE), ...reads(RATER_RULES, '(.{2,45}?)')])];
   // "Upgrades to Buy, raises price target" says both.

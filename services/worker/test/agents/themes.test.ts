@@ -4,7 +4,8 @@ import { expect, test } from 'vitest';
 import { THEMES, namesOf, themesIn, type ThemeKey } from '../../src/agents/themes.ts';
 
 const NOVA = namesOf({ name: 'Novaline Systems, Inc.', symbol: 'NOVA' });
-const read = (headline: string): ThemeKey[] => themesIn(headline, NOVA);
+const AS_OF = '2026-12-28T21:20:00Z';
+const read = (headline: string): ThemeKey[] => themesIn(headline, NOVA, AS_OF);
 
 test.each<[string, ThemeKey[]]>([
   ['Novaline raises full-year revenue outlook', ['raised_guidance']],
@@ -13,6 +14,8 @@ test.each<[string, ThemeKey[]]>([
   ['Novaline raises revenue forecast for the full year', ['raised_guidance']],
   ['Novaline demand improves in Europe', ['strong_demand']],
   ['Novaline’s cloud orders fell in the spring', ['weak_demand']],
+  ['Novaline raises full-year guidance', ['raised_guidance']], ['novaline raises guidance for 2027', ['raised_guidance']], ['Novaline cuts outlook for third quarter', ['cut_guidance']],
+  ['Alphabank Capital raises price target on Novaline to $90 from $80', ['target_raised']], ['Novaline upgraded to Buy at Betabank', ['upgrade']], ['Novaline CEO Ann Example resigns', ['change_at_the_top']],
   ['Novaline quarterly profit rises 40%', ['higher_results']],
   ['NOVA sales drop 12%', ['lower_results']],
   ['Novaline tops earnings estimates', ['beat_estimates']],
@@ -20,7 +23,7 @@ test.each<[string, ThemeKey[]]>([
   ['Novaline wins a large cloud contract', ['new_contract']],
   ['Novaline wins the national health contract after a long review', ['new_contract']],
   ['Novaline loses a key customer', ['lost_customer']],
-  ['Novaline gross margin widens on cheaper parts', ['better_margins']],
+  ['Novaline gross margin widens', ['better_margins']],
   ['Novaline launches a well-reviewed product', ['new_product']],
   ['FDA approves Novaline heart drug', ['approval']],
   ['Novaline warns of rising costs', ['rising_costs']],
@@ -59,6 +62,10 @@ test.each([
   'Novaline raises guidance but cuts forecast for next year', 'Novaline raises prices and cuts guidance', 'Novaline raises guidance as demand falls', 'Alphabank downgrades Novaline to sell, raises price target to $90', 'Novaline profit rises after sales fall',
   // who said so
   'In spring an analyst raised the Novaline price target', 'Fans raise Novaline price target', 'Everyone upgrades Novaline', 'Novaline raises Novaline price target',
+  // what follows makes it another story
+  'Novaline CEO steps down from Orbit board', 'Novaline chairman quits as charity trustee', 'Novaline raises guidance on tax costs', 'Novaline raises outlook for 2027 spending', 'Novaline raises guidance by mistake', 'Novaline raises guidance in error', 'Novaline raised guidance in 2019', 'Novaline tops estimates for job reductions', 'Novaline signs order to shut plant', 'EU cleared Novaline product from shelves', 'Novaline sales rise by -40%', 'Novaline sales rise 0%', 'Novaline demand rises among thieves', 'Novaline wins contract from Meridian', 'Novaline sales rise by one unit',
+  // no rating, no order, no company of ours
+  'Novaline upgraded to Windows 12', 'Alphabank upgrades Novaline to Windows 12', 'Novaline downgraded to second division', 'Alphabank upgrades Novaline', 'Novaline wins restraining order', 'Novaline orders drop in prices', 'Novaline wins order', 'Nova raises guidance', 'Alphabank raises nova price target', 'NOVA RAISES GUIDANCE',
   // more than it says at first sight
   'Novaline raises guidance on paper', 'Novaline raises guidance for Meridian', 'Novaline wins court order', 'Novaline releases product recall model', 'Alphabank raises Novaline price target to $5 from $90', 'Alphabank cuts Novaline price target from $60 to $90', 'Reddit upgrades Novaline', 'Novaline demand rises for refunds', 'Novaline orders surge in complaints', 'Novaline gets approval of creditors', 'Novaline wins approval to close plant', 'Novaline cuts forecast for losses', 'Novaline sales grew by 1% against 40% before', 'SEC charges Novaline executive', 'Novaline names CEO of rival',
   // nothing at all
@@ -66,15 +73,27 @@ test.each([
 ])('says nothing: %s', headline => { expect(read(headline)).toEqual([]); });
 
 test('a headline is read for this company alone, by the names it goes by', () => {
-  expect(namesOf({ name: 'General Motors Company', symbol: 'GM' })).toEqual(['General Motors Company', 'General Motors', 'GM']); // never "General"
-  expect(namesOf({ name: 'Meta Platforms, Inc.', symbol: 'META' })).toContain('Meta');
-  expect(namesOf({ name: 'Bitcoin', symbol: 'BTC/USD' })).toEqual(['Bitcoin', 'BTC']);
-  expect(themesIn('General Electric raises guidance', namesOf({ name: 'General Motors Company', symbol: 'GM' }))).toEqual([]);
-  expect(themesIn('Amazon.com raises guidance', namesOf({ name: 'Amazon.com, Inc.', symbol: 'AMZN' }))).toEqual(['raised_guidance']);
-  expect(themesIn('AmazonXcom raises guidance', namesOf({ name: 'Amazon.com, Inc.', symbol: 'AMZN' }))).toEqual([]);
+  expect(namesOf({ name: 'General Motors Company', symbol: 'GM' })).toEqual({ names: ['General Motors Company', 'General Motors'], ticker: 'GM' }); // never "General"
+  expect(namesOf({ name: 'Meta Platforms, Inc.', symbol: 'META' }).names).toContain('Meta');
+  expect(namesOf({ name: 'Bitcoin', symbol: 'BTC/USD' })).toEqual({ names: ['Bitcoin'], ticker: 'BTC' });
+  const by = (name: string, symbol: string, headline: string): ThemeKey[] => themesIn(headline, namesOf({ name, symbol }), AS_OF);
+  expect(by('General Motors Company', 'GM', 'General Electric raises guidance')).toEqual([]);
+  expect([by('Amazon.com, Inc.', 'AMZN', 'Amazon.com raises guidance'), by('Amazon.com, Inc.', 'AMZN', 'AmazonXcom raises guidance')]).toEqual([['raised_guidance'], []]);
+  // A name that could not go on the sheet: the ticker alone, and in capitals only.
+  expect([by('NOVA', 'NOVA', 'NOVA raises guidance'), by('NOVA', 'NOVA', 'Nova raises guidance')]).toEqual([['raised_guidance'], []]);
+});
+test('a change at the top is one of this very company, and at its top', () => {
+  for (const headline of ['Novaline names new CEO', 'Novaline appoints Jane Roe as chief executive', 'Novaline CEO Jane Roe resigns']) expect([headline, themesIn(headline, NOVA, AS_OF)]).toEqual([headline, ['change_at_the_top']]);
+  for (const headline of ['Novaline names Europe CEO', 'Novaline names Orbix CEO', 'Novaline names cloud unit CEO', 'Novaline names new CEO of Orbix', 'Novaline CEO Jane Roe resigns from Orbix board', 'Orbix names Novaline CEO as chairman', 'Novaline named new CEO in 2019']) expect([headline, themesIn(headline, NOVA, AS_OF)]).toEqual([headline, []]);
+});
+test('a ticker that is a word counts only where it is marked as one', () => {
+  for (const [name, symbol, headline] of [['Keyline Bank', 'KEY', 'Alphabank raises key price target'], ['Gartline', 'IT', 'Alphabank raises price target on it'], ['Servline', 'NOW', 'Now reports record profit'], ['Lowline', 'LOW', 'Alphabank cuts low price target']] as const) expect([headline, themesIn(headline, namesOf({ name, symbol }), AS_OF)]).toEqual([headline, []]);
+  const key = (headline: string): ThemeKey[] => themesIn(headline, namesOf({ name: 'Keyline Bank', symbol: 'KEY' }), AS_OF);
+  for (const headline of ['Alphabank raises $KEY price target', 'Alphabank raises Keyline Bank price target', 'Alphabank raises Keyline Bank (KEY) price target', 'Alphabank raises Keyline Bank (NYSE: KEY) price target']) expect([headline, key(headline)]).toEqual([headline, ['target_raised']]);
+  expect(key('Alphabank raises KEY price target')).toEqual([]); // nor in capitals, unless it is marked as a ticker
 });
 
 test('every theme can be found by some headline, so none is a word nobody can use', () => {
-  const found = new Set(['Novaline margins shrink', 'Novaline raises guidance', 'Novaline lowers outlook', 'Novaline orders grow', 'Novaline orders fall', 'Novaline sales rise', 'Novaline orders grew', 'Novaline orders fell', 'Novaline sales rose', 'Novaline sales fell', 'Novaline beats estimates', 'Novaline misses estimates', 'Novaline wins a contract', 'Novaline lost a client', 'Novaline margin improves', 'Novaline unveils a chip', 'Novaline wins approval', 'Novaline faces higher costs', 'SEC sues Novaline', 'Novaline names a new CEO', 'Alphabank lifts Novaline price target', 'Alphabank cuts Novaline price target', 'Alphabank upgrades Novaline', 'Alphabank downgrades Novaline', 'Novaline looks expensive'].flatMap(read));
+  const found = new Set(['Novaline margins shrink', 'Novaline raises guidance', 'Novaline lowers outlook', 'Novaline orders grow', 'Novaline orders fall', 'Novaline sales rise', 'Novaline orders grew', 'Novaline orders fell', 'Novaline sales rose', 'Novaline sales fell', 'Novaline beats estimates', 'Novaline misses estimates', 'Novaline wins a contract', 'Novaline lost a client', 'Novaline margin improves', 'Novaline unveils a chip', 'Novaline wins approval', 'Novaline faces higher costs', 'SEC sues Novaline', 'Novaline names a new CEO', 'Alphabank lifts Novaline price target', 'Alphabank cuts Novaline price target', 'Alphabank upgrades Novaline to buy', 'Alphabank downgrades Novaline to sell', 'Novaline looks expensive'].flatMap(read));
   expect(Object.keys(THEMES).filter(k => !found.has(k as ThemeKey))).toEqual([]);
 });
