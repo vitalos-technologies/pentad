@@ -24,7 +24,11 @@ export const Today = z.strictObject({
   /** Daily closing values, oldest first, and buy and hold on the same days. */
   equity: z.strictObject({ pentad_cents: z.array(cents), benchmark_cents: z.array(cents) }),
   run: z
-    .strictObject({ status: runStatus, done: z.int().min(0), total: z.int().min(0), finished_at: time.nullable() })
+    .strictObject({
+      status: runStatus, done: z.int().min(0), total: z.int().min(0), finished_at: time.nullable(),
+      /** It worked with a pretend account, before a broker was connected (ADR-020): nothing of it can be approved. */
+      practice: z.boolean(),
+    })
     .nullable(),
   proposals: z.strictObject({
     waiting: z.int().min(0),

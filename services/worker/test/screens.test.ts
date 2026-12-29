@@ -192,3 +192,13 @@ test('Agents says which sources are in use from the settings, with the budget th
   const { X_ENABLED: on, X_DAILY_BUDGET_USD: x, AI_DAILY_BUDGET_USD: ai } = trading.budgets;
   expect(await agents()).toMatchObject({ x_on: on, limits: { daily_budget_cents: (on ? x : ai) * 100 } });
 });
+
+test('Today says that the newest evening was a practice one, whether it proposed something or not, and stops when a real one comes', async () => {
+  await account();
+  const evening = async (back: number, after?: (id: string) => Promise<unknown>): Promise<boolean | undefined> => { const id = runId(day(back)); await opened(id); await began(id, 'complete', `${day(back)}T21:45:00Z`); await after?.(id); return (await today()).run?.practice; };
+  expect(await evening(5, id => job(id, 'report', 1, 'report: reports/weekly/x.md'))).toBe(false); // another report
+  expect(await evening(4, id => proposal(id, 'NOVA', { mode: 'dry' }))).toBe(true);
+  expect((await today()).proposals).toEqual({ waiting: 0, first: null });
+  expect(await evening(3, id => job(id, 'report', 1, 'report: reports/practice/2026-12-26.md'))).toBe(true); // it proposed nothing
+  expect(await evening(2, id => proposal(id, 'KITE'))).toBe(false);
+});
