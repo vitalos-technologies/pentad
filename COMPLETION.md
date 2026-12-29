@@ -181,7 +181,7 @@ block the list.
 - [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-118 Skip records the Owner's skip with the time (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-119 Risk review shows a blocked proposal (`docs/10-product-spec.md`) | run 52571945063
-- [ ] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`)
+- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-121 Confirm sends the order once (idempotent), shows Order status, and a failure says what failed and that nothing was... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-122 Order status shows filled quantity, limit, cash reserved, the timeline, and Cancel, which asks once more and report... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-123 Order history lists orders by day with search and the All, Pending, Filled and Cancelled filters, and exports the a... (`docs/10-product-spec.md`) | run 52571945063
@@ -229,34 +229,34 @@ block the list.
 ## Phase 6: The app (36)
 
 - [x] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`) | run 52524811115
-- [ ] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`)
-- [ ] APP-004 The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is... (`docs/10-product-spec.md`)
+- [x] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`) | run 52619008044
+- [x] APP-004 The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-005 The header shows the wordmark (opens Menu), the "Paper mode" pill (opens Agents) and the bell (opens Notifications)... (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`) | run 52524811115
-- [ ] APP-007 Every screen has four states (`docs/10-product-spec.md`)
+- [x] APP-007 Every screen has four states (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-008 Money, percentages, quantities and times are formatted by one module (`packages/core/format`) (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-009 Positive numbers are mint, negative coral, neutral white (`docs/10-product-spec.md`) | run 52603579828
-- [ ] APP-010 The app passes WCAG 2.2 AA for contrast and focus order (`docs/10-product-spec.md`)
-- [ ] APP-011 The first load ships under 170 KB of JavaScript (gzip) (`docs/10-product-spec.md`)
+- [x] APP-010 The app passes WCAG 2.2 AA for contrast and focus order (`docs/10-product-spec.md`) | run 52619008044
+- [x] APP-011 The first load ships under 170 KB of JavaScript (gzip) (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-012 In live mode (after Phase 10) the pill reads "Live" in coral and every paper-only phrase changes as listed in `desi... (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-013 Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol) (`docs/10-product-spec.md`) | run 52524811115
 - [x] APP-014 Wording that names a data source follows the configuration (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-015 The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only (`docs/10-product-spec.md`) | run 52524811115
-- [ ] APP-101 Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run... (`docs/10-product-spec.md`)
+- [x] APP-101 Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-102 Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's sum... (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-103 Menu shows the paper portfolio value, the four market tiles and the activity rows with the unread count, the last r... (`docs/10-product-spec.md`) | run 52603579828
-- [ ] APP-104 Portfolio shows value, return, invested and cash, the investment mix (largest-remainder rounding so the shares sum... (`docs/10-product-spec.md`)
+- [x] APP-104 Portfolio shows value, return, invested and cash, the investment mix (largest-remainder rounding so the shares sum... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-105 Position shows quantity, value, all-time return, a chart with range tabs, average cost, last price, portfolio weigh... (`docs/10-product-spec.md`) | run 52545232637
-- [ ] APP-106 Discover lists the whole universe (`docs/10-product-spec.md`)
+- [x] APP-106 Discover lists the whole universe (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-107 Watchlist shows the pinned names with their slots, lets the Owner reorder and swap them, and saves (`docs/10-product-spec.md`) | run 52545232637
 - [x] APP-110 Asset detail shows price and day change, the price against its 200-day average, the three checks with their verdict... (`docs/10-product-spec.md`) | run 52545232637
 - [x] APP-111 Advanced chart shows candles, the 200-day average, volume, a last-price line, range tabs, an indicators menu and th... (`docs/10-product-spec.md`) | run 52545232637
-- [ ] APP-114 Agents shows the five agents with AI or Code, the broker and its connection, Paper selected with Live locked, the r... (`docs/10-product-spec.md`)
-- [ ] APP-116 Daily run shows the run's state, date and window, counts of assets and proposals, duration, the five-step timeline... (`docs/10-product-spec.md`)
+- [x] APP-114 Agents shows the five agents with AI or Code, the broker and its connection, Paper selected with Live locked, the r... (`docs/10-product-spec.md`) | run 52619008044
+- [x] APP-116 Daily run shows the run's state, date and window, counts of assets and proposals, duration, the five-step timeline... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-124 Scorecard shows Pentad against buy and hold for 30 days, 90 days and All, points ahead, hit rate, max drawdown, wee... (`docs/10-product-spec.md`) | run 52603579828
 - [x] CMP-002 No screen, notification or agent text promises a result (`docs/90-compliance.md`) | run 52603579828
-- [ ] CMP-003 While trading is paper, every screen shows the Paper mode pill and every order surface says "Alpaca paper" and "No... (`docs/90-compliance.md`)
-- [ ] CMP-004 Sample data is always labelled "Sample data" and can never be mixed with real data on one screen (`docs/90-compliance.md`)
+- [x] CMP-003 While trading is paper, every screen shows the Paper mode pill and every order surface says "Alpaca paper" and "No... (`docs/90-compliance.md`) | run 52619008044
+- [x] CMP-004 Sample data is always labelled "Sample data" and can never be mixed with real data on one screen (`docs/90-compliance.md`) | run 52619008044
 - [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
 - [ ] SCR-002 "Since start" is (value now / starting value - 1), without what was paid in or out (below) (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`)
@@ -279,10 +279,10 @@ block the list.
 - [ ] ALR-010 The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears th... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291
-- [ ] APP-108 Market news shows a feature story and the latest items for Watchlist, Markets or Saved, each with its ticker, age a... (`docs/10-product-spec.md`)
+- [x] APP-108 Market news shows a feature story and the latest items for Watchlist, Markets or Saved, each with its ticker, age a... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-109 Calendar shows a week strip and the earnings and economic events of each day in UK time, with a bell that sets or c... (`docs/10-product-spec.md`) | run 52603579828
-- [ ] APP-112 Price alert lets the Owner choose rises above or falls below, a target, a frequency and push delivery (`docs/10-product-spec.md`)
-- [ ] APP-113 Notifications lists Today and Earlier, filters by All, Trades, Research and Alerts, marks all read, and each row op... (`docs/10-product-spec.md`)
+- [x] APP-112 Price alert lets the Owner choose rises above or falls below, a target, a frequency and push delivery (`docs/10-product-spec.md`) | run 52619008044
+- [x] APP-113 Notifications lists Today and Earlier, filters by All, Trades, Research and Alerts, marks all read, and each row op... (`docs/10-product-spec.md`) | run 52619008044
 - [ ] CMP-005 News is shown as headline, short summary and a link to the source, with the source credited (`docs/90-compliance.md`)
 - [ ] DAT-023 Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache (`docs/40-data-spec.md`)
 - [ ] DAT-025 Only the headline, a summary of at most 300 characters and the link are stored and shown (`docs/40-data-spec.md`)
@@ -294,17 +294,17 @@ block the list.
 - [ ] DAT-060 D1 is exported to R2 every day (`docs/40-data-spec.md`)
 - [ ] DBS-007 A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row (`docs/46-database.md`)
 - [ ] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`)
-- [ ] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`)
-- [ ] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`)
-- [ ] OPS-004 Errors are reported with their run id and step to Workers' own logs and analytics (`docs/70-ops-monitoring.md`)
+- [x] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`) | run 52618288819
+- [x] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`) | run 52618288819
+- [x] OPS-004 Errors are reported with their run id and step to Workers' own logs and analytics (`docs/70-ops-monitoring.md`) | run 52618288819
 - [ ] OPS-005 Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, without any figure of the account (`docs/70-ops-monitoring.md`)
 - [ ] OPS-010 D1 is exported to R2 daily (`docs/70-ops-monitoring.md`)
 - [ ] OPS-011 The recovery order is documented and drilled (`docs/70-ops-monitoring.md`)
-- [ ] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`)
-- [ ] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`)
+- [x] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`) | run 52618288819
+- [x] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
 - [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size, Actions minutes) is part of... (`docs/60-capacity-and-budgets.md`)
-- [ ] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`)
+- [x] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`) | run 52618288819
 - [ ] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`)
 - [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
 - [ ] SEC-012 A key-rotation walk-through for every secret is in the runbook and was performed once in preview (`docs/85-security.md`)
