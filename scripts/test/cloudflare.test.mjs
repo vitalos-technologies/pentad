@@ -19,6 +19,7 @@ import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
 import { healthProblems } from '../gate_health.mjs';
 
+process.env.PAUSE = '0'; // between two tries
 const ACCOUNT = 'a'.repeat(32);
 const ENV = { CLOUDFLARE_API_TOKEN: 'fake-token', CLOUDFLARE_ACCOUNT_ID: ACCOUNT, HEALTH_TOKEN_APPROVED: 'true', ...Object.fromEntries(COPIED.map(n => [n, `value-of-${n}`])), OWNER_EMAIL: 'owner@example.invalid' };
 
@@ -786,4 +787,18 @@ test('a deploy that stops after the upload still looks at the sign-in from outsi
     assert.deepEqual([run('migrations').status, run('migrations').last], [3, all.slice(0, 2)]); // nothing was uploaded
     assert.deepEqual([run('gate_access').status, run('gate_access').last], [3, all.slice(0, 4)]);
   } finally { rmSync(dir, { recursive: true }); }
+});
+
+test('a question Cloudflare was too busy for is asked again, three times in all; a refusal and a write never are', async () => {
+  const asks = async (method, answers) => {
+    let n = 0;
+    const cf = client(ENV, async () => { const a = answers[Math.min(n++, answers.length - 1)]; if (!a) throw new Error('no line'); return new Response(JSON.stringify({ success: a < 300, result: 'yes', errors: [] }), { status: a }); });
+    return [await cf.request(method, 'access/apps').catch(e => e.message.split(': ').at(-1)), n];
+  };
+  assert.deepEqual(await asks('GET', [504, 200]), ['yes', 2]);
+  assert.deepEqual(await asks('GET', [null, 502, 200]), ['yes', 3]);
+  assert.deepEqual(await asks('GET', [503]), ['HTTP 503, code none', 3]);
+  assert.deepEqual(await asks('GET', [null]), ['no answer', 3]);
+  for (const status of [400, 403, 404, 429, 500]) assert.deepEqual(await asks('GET', [status, 200]), [`HTTP ${status}, code none`, 1]);
+  for (const method of ['POST', 'PUT']) for (const status of [504, null]) assert.equal((await asks(method, [status, 200]))[1], 1);
 });
