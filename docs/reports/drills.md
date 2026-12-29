@@ -9,7 +9,8 @@ sample data, where no evening's run starts and the switch stores nothing.
 | Kill switch (RSK-024) | A holding with its stop, a buy open at the broker and a proposal that waits. The Owner taps Stop. A minute later the buy is cancelled, the proposal has expired and only the stop is left; a new buy and a new sale are both refused. Resume without the passkey is refused, with it trading goes on: the same kind of buy goes out once, and the stop is the one it was all along | `pnpm run gate:drill-kill-switch` | passes, 29 Dec 2026 |
 | Missed run | The evening's run never starts, or Cloudflare refuses it, in winter and in summer. The phone has to ring within 30 minutes | `make gate PHASE=8`, which gives the limit | passes, 29 Dec 2026: after 10 minutes, and at once when refused |
 | A provider is down, each in turn | Alpaca, Finnhub, SEC and CoinGecko each answer nothing but errors for a whole evening, and so does the model. The run goes on, says what is missing and ends as degraded | `pnpm run gate:provider-down` | passes, 29 Dec 2026 |
-| Restore | The newest export is built up again, compared and used | by hand: `docs/reports/restore-drill.md` | **waiting: not run yet** |
+| Restore, every table | An export with a row in every table the migrations make is built up again, rows and guards | `node --test scripts/test/restore_export.test.mjs`, in CI at every change | passes, 29 Dec 2026 |
+| Restore, the real file | The newest export is built up again, compared and used | by hand: `docs/reports/restore-drill.md` | **waiting: not run yet** |
 
 To see that they can fail, the code was broken on purpose and put back: a watchdog that says nothing; and for the switch, cancels that never
 leave, proposals that stay, a check that lets orders through, a stop that is cancelled too, and a switch that stays on after Resume.
