@@ -13,7 +13,7 @@ const WORKER = 'services/worker';
 /** The file each run starts from. What it imports, and what those files import, decides its answer. */
 export const ENTRIES = { 'red-team': `${WORKER}/test/agents/redteam/run.ts`, 'dry-run': `${WORKER}/test/agents/dry-run.ts` };
 /** Read by name and not imported, or beside the runs; and the agents as a whole. */
-const NAMED = [`${WORKER}/src/agents`, '.github/workflows/agents-live.yml', 'scripts/private_run.mjs', 'config/trading.json', 'config/ai-prices.json', 'config/sec-concepts.json', 'config/product-names.json', 'scripts/banned_words.yaml'];
+const NAMED = [`${WORKER}/src/agents`, '.github/workflows/agents-live.yml', 'scripts/private_run.mjs', 'config/trading.json', 'config/ai-prices.json', 'config/sec-concepts.json'];
 /** Of these files only a part counts. */
 const SDKS = '@anthropic-ai\\/sdk|zod', all = re => text => text.match(re)?.join('\n');
 const PARTS = [

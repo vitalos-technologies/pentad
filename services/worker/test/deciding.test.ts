@@ -9,7 +9,6 @@ import type { Run } from '../src/pipeline/run.ts';
 import { decidingSteps, heldAt } from '../src/run/deciding.ts';
 import { turnOn } from '../src/broker/switch.ts';
 import { latestLine } from '../src/pipeline/line.ts';
-import { rules } from './agents/sheets.ts';
 import { all, bench, db, type Bench } from './broker/bench.ts';
 import { d } from './broker/market.ts';
 import { makeEnv } from './helpers.ts';
@@ -36,7 +35,7 @@ interface Evening { results: Record<string, unknown>; tries: Record<string, numb
 async function evening({ b, run }: { b: Bench; run: Run }, { model = fakeModel(), wrap = x => x, over = {} }: { model?: Model; wrap?: (db: D1Database) => D1Database; over?: Partial<Env> } = {}): Promise<Evening> {
   const out: Evening = { results: {}, tries: {}, broken: [], asked: 0 };
   const DB = wrap(db), env = { ...makeEnv({ DATA_SOURCE: 'recorded', ...over }), DB, RAW: bindings.RAW };
-  const deps = () => ({ model: ((r => { out.asked++; return model(r); }) as Model), models: { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, rules, clock: { now: () => 0, sleep: async () => {} } });
+  const deps = () => ({ model: ((r => { out.asked++; return model(r); }) as Model), models: { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, clock: { now: () => 0, sleep: async () => {} } });
   for (const { name, work } of decidingSteps(env, { ...b.desk, db: DB }, deps)) {
     for (let k = 1; k <= 4; k++) {
       out.tries[name] = k;

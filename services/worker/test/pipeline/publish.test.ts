@@ -108,7 +108,7 @@ test('a gate failure is a blocked proposal, with its reason; the others are not 
   const run = fresh();
   await candidates(run, ['A', true]);
   await price('A', '2026-12-28', '50');
-  for (const [state, title] of [[{ buysStopped: true }, 'Daily loss limit reached'], [{ buysStopped: null }, 'Daily loss limit reached'], [{ approvedBuyIdsToday: ['x', 'y', 'z'] }, 'Daily trade limit reached'], [{ previousCloseValueCents: null }, 'Daily loss limit reached']] as [Partial<GateState>, string][]) {
+  for (const [state, title] of [[{ buysStopped: true }, 'Daily loss limit reached'], [{ buysStopped: null }, 'Daily loss not known'], [{ approvedBuyIdsToday: ['x', 'y', 'z'] }, 'Daily trade limit reached'], [{ previousCloseValueCents: null }, 'Daily loss not known']] as [Partial<GateState>, string][]) {
     const one = fresh();
     await candidates(one, ['A', true]);
     expect((await publishStep(env, one, input([say('A', 'buy')], state))).note).toBe(`0 waiting for approval; 1 blocked${Object.values(state).includes(null) ? '; the account could not be read whole' : ''}`);

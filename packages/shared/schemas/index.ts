@@ -108,6 +108,8 @@ export const Health = z.strictObject({
   journal: z.strictObject({ at: time, manifests: z.int(), rows: z.int(), faults: z.int() }).nullable(),
   /** Last night's try at the lock on the journal's files in R2, and what came of it in words of our own. */
   lock: z.strictObject({ at: time, state: z.enum(['ok', 'bad', 'unknown']), why: z.string() }).nullable(),
+  /** The last weekly look at the newest export: whether it is whole and its journal rows fit their manifests (OPS-010). */
+  export_check: z.strictObject({ at: time, ok: z.boolean() }).nullable(),
   /** The last ten evenings that had a run, newest first: when it began, when it ended or null, and how (OPS-030). */
   evenings: z.array(z.strictObject({ date: z.iso.date(), began: time, ended: time.nullable(), status: z.enum(['running', 'complete', 'degraded', 'failed']) })),
   /** What the last seven days took (OPS-041): AI at its worst cost while a call is open, calls to the model and to data providers, steps of Workflows, and the database's size now. Null when the database did not answer. */

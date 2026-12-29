@@ -17,6 +17,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Big move | Research | "NOVA has no price tonight", "NOVA moved 52% in a day and no listed split explains it. It has no price tonight." | Asset detail |
 | First list | Research | "The first list of names is ready to read", how many names, who was left out and why, the list's own name, and that no daily run starts before it is let in by hand | Agents |
 | List not renewed | Research | "The list of names was not renewed", why, and that the old list goes on | Agents |
+| Backup | Research | "The backup has a fault", "The check of it found that the newest backup may not be complete. Pentad itself goes on as before." | Agents |
 | Price alert | Alerts | "NOVA crossed $410", "Price alert triggered" | Asset detail |
 | Reminder | Alerts | "Meridian Cloud: Q4 earnings", "Today, 21:15 UK" | Calendar |
 | Safety | Trades | "Trading stopped", the cause | Agents |
