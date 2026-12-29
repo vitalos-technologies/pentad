@@ -32,8 +32,8 @@ does not stay. Until step 5 is done, do not put the app on the phone's home scre
 notifications and every passkey belong to one address.
 
 1. **provision** has run with this address in `scripts/cloudflare/lib.mjs`: both Access applications cover it before it exists.
-2. The Owner adds it: Cloudflare, Workers & Pages, `pentad`, Settings, Domains & Routes, Add, Custom Domain. Cloudflare makes the
-   DNS record and the certificate. If it says that a record of that name is there already, stop and tell the build.
+2. The Owner adds it: Cloudflare, Workers & Pages, `pentad`, Settings, Domains & Routes, Add, Custom Domain, with
+   preview addresses off for it. Cloudflare makes the DNS record and the certificate. If it says that a record of that name is there already, stop and tell the build.
 3. `node scripts/gate_access.mjs production` asks both addresses without a sign-in, and `gate_health.mjs` reads the new one.
 4. A pull request sets `workers_dev` to `false` for `production` in `services/worker/wrangler.jsonc`. Its deploy closes the old address.
    Access goes on covering it, so it would not be open if somebody switched it on again.

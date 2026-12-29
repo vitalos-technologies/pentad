@@ -123,7 +123,7 @@ export async function addresses(cf, target, { config = readConfig(), lookup = dn
   const { worker } = namesFor(target, config), host = await hostFor(cf, worker), own = OWN[worker], open = config.env[target].workers_dev !== false;
   const known = own && await lookup(own).then(() => true, e => { if (['ENOTFOUND', 'ENODATA'].includes(e?.code)) return false; throw new Error(`could not tell whether ${own} is there yet`); });
   if (!open && !known) throw new Stop(`${worker} has no address: Cloudflare's is switched off, and ${own ?? 'one of its own'} is not there`);
-  return { host, used: [...(open ? [host] : []), ...(known ? [own] : [])] };
+  return { host, own, used: [...(open ? [host] : []), ...(known ? [own] : [])] };
 }
 
 /**
