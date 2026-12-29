@@ -177,6 +177,20 @@ test('spend: the highest day of AI, open calls at their worst, and each provider
   await spent('2027-01-05', 600_000, null);
   expect(met(await report())).not.toContain(8);
 });
+test('OPS-041: the week\'s spend stands in the report: AI, model calls, provider calls, steps and the database', async () => {
+  await segment(); await run('2027-01-14', 'complete');
+  await insert('ai_spend', { id: `${account}s`, london_date: '2027-01-14', model: 'm', reserved_micro: 2_000_000, settled_micro: 1_230_000, created_at: 't' });
+  for (const [k, outcome] of ['ok', 'error'].entries()) await insert('agent_calls', { id: `${account}c${k}`, run_id: `daily-${account}-2027-01-14`, symbol: 'A', agent: 'manager', model: 'm', prompt_version: 'p', sheet_hash: 'h', outcome, created_at: 't' });
+  for (const [k, day] of ['2027-01-08', '2027-01-09', '2027-01-15', '2027-01-16'].entries()) { // the week is the 9th to the 15th
+    await insert('raw_fetches', { id: `${account}w${k}`, provider: 'sec', endpoint: 'x', params_hash: 'x', status: 200, bytes: 1, fetched_at: `${day}T10:00:00.000Z` });
+    await insert('job_runs', { id: `${account}w${k}`, run_id: 'x', step: 'workflow steps', started_at: 't', finished_at: 't', ok: 1, items: 10 ** k, dropped: 0, created_at: `${day}T10:00:00.000Z` });
+  }
+  const w = (await report())!;
+  expect(w.spend).toMatchObject({ ai_week_micro_usd: 1_230_000, model_calls: 2, provider_calls: 2, workflow_steps: 110 });
+  expect(w.spend.database_bytes).toBeGreaterThan(0);
+  const text = inWords(w);
+  for (const says of ['$1.23 this week for 2 model calls', 'Calls to data providers this week: 2', 'Workflow steps this week: 110', '- Database: ']) expect(text).toContain(says);
+});
 test('a provider that has no allowance is over it with one call', async () => {
   await segment();
   await insert('raw_fetches', { id: `${account}f`, provider: 'stranger', endpoint: 'x', params_hash: 'x', status: 200, bytes: 1, fetched_at: '2027-01-05T10:00:00.000Z' });
@@ -192,6 +206,22 @@ test('the calls once more after 7 days, from the next open to the last close by 
   await bar('UP', START, '200', '200'); await bar('UP', '2027-01-05', '100', '90'); await bar('UP', '2027-01-11', '101', '102'); await bar('UP', '2027-01-12', '1', '1');
   await bar('DOWN', '2027-01-05', '100', '100'); await bar('DOWN', '2027-01-08', '100', '101.9'); await bar('GONE', '2027-01-05', '100', '110'); await bar('FLAT', '2027-01-06', '100', '101');
   expect((await report())!.reviews).toEqual([{ days: 7, calls: 3, right: 2, without_price: 1 }, { days: 14, calls: 0, right: 0, without_price: 0 }, { days: 30, calls: 0, right: 0, without_price: 0 }]);
+});
+
+test('and after 14 and 30 days, each by the last close up to that day and only once it has come, beside the final grade (EVL-005)', async () => {
+  await segment(); const id = await run(START, 'complete');
+  await insert('calls', { id: `${id}:AGED`, run_id: id, account_id: account, symbol: 'AGED', action: 'buy', reason: 'r', held: 0, opened: 1, created_at: 't' });
+  await insert('grades', { id: `${id}:g`, subject_kind: 'call', subject_id: `${id}:AGED`, symbol: 'AGED', action: 'buy', reference_price: '100', mark_price: '101', move_bps: 100, band_bps: 200, horizon_days: 5, days_elapsed: 5, grade: 'wrong', final: 1, created_at: 't' });
+  // Bought at 100: 1% up after 7 days, 3% up on the 14th day, and down again on the 30th.
+  for (const [day, price] of [['2027-01-05', '100'], ['2027-01-11', '101'], ['2027-01-18', '103'], ['2027-01-19', '90'], ['2027-02-03', '99'], ['2027-02-04', '200']] as const) await insert('bars_daily', { symbol: 'AGED', session_date: day, open: price, high: '999', low: '1', close: price, volume: '1', price_source: 'sip', fetched_at: `${day}T21:30:00.000Z` });
+  const none = { calls: 0, right: 0, without_price: 0 }, wrong = { calls: 1, right: 0, without_price: 0 }, right = { calls: 1, right: 1, without_price: 0 };
+  const at = async (to: string): Promise<unknown> => (await report(to))!.reviews;
+  expect(await at('2027-01-17')).toEqual([{ days: 7, ...wrong }, { days: 14, ...none }, { days: 30, ...none }]);
+  expect(await at('2027-01-18')).toEqual([{ days: 7, ...wrong }, { days: 14, ...right }, { days: 30, ...none }]);
+  expect(await at('2027-02-02')).toEqual([{ days: 7, ...wrong }, { days: 14, ...right }, { days: 30, ...none }]);
+  expect(await at('2027-02-05')).toEqual([{ days: 7, ...wrong }, { days: 14, ...right }, { days: 30, ...wrong }]);
+  const text = inWords((await report('2027-02-05'))!);
+  for (const says of ['- Calls: 0% (0 of 1)', '- After 7 days: 0 of 1 right', '- After 14 days: 1 of 1 right', '- After 30 days: 0 of 1 right']) expect(text).toContain(says);
 });
 
 test('the file: written once, both to read and for the gate, and its row says where it is and what the gates need', async () => {

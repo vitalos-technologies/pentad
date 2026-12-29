@@ -2,7 +2,8 @@
 import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { Portfolio, Scorecard, Today } from '@pentad/shared/schemas';
-import { startSegment, type StoredLine } from '../src/pipeline/line.ts';
+import { lineStep, startSegment, type StoredLine } from '../src/pipeline/line.ts';
+import { weeklyReport } from '../src/pipeline/weekly.ts';
 import { returnsOf } from '../src/routes/scorecard.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 
@@ -92,6 +93,34 @@ test('SCR-013: final grades only, those let go counted and shown, each check by 
   expect(got.calls).toEqual({ right: 1, total: 3, let_go: 1 });
   expect(got.accuracy).toEqual([{ check: 'fundamentals', pct: 67 }, { check: 'sentiment', pct: null }, { check: 'technicals', pct: 100 }]);
   expect(got.recent.map(r => [r.symbol, r.action, r.grade, r.move_bps])).toEqual([['E', 'hold', 'open', null], ['D', 'buy', 'wrong', null], ['C', 'sell', 'right', 540], ['B', 'hold', 'wrong', -200], ['A', 'buy', 'right', 540]]);
+});
+
+test('SCR-004: a listed split changes no figure of the Scorecard or the weekly report, whether or not the account carried it out', async () => {
+  const DAYS = ['2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04'];
+  /** 100 shares at $100 and $1,000 in cash; a real fall of 5% on the third day and a rise on the fourth. The split is on the third. */
+  const shown = async (how: 'no split' | 'carried out' | 'left out'): Promise<{ screen: unknown; report: unknown; corrections: number }> => {
+    me = `sc${++n}`; const symbol = `SPL${n}`;
+    await DB.prepare('DELETE FROM accounts').run(); await account();
+    await startSegment(DB, { accountId: me, startedOn: DAYS[0]!, startingCashCents: 1_100_000n, members: [symbol], baseline: {}, reason: 'the paper trial' });
+    if (how !== 'no split') await add('listed_splits', { id: `${me}:split`, symbol, kind: 'forward_split', ex_date: DAYS[2]!, new_rate: '2', old_rate: '1', fetched_at: `${DAYS[0]!}T21:00:00.000Z` });
+    for (const [k, price] of [100, 100, 95, 102].entries()) {
+      const day = DAYS[k]!, halved = how !== 'no split' && k >= 2, now = halved ? price / 2 : price, qty = halved && how === 'carried out' ? 200 : 100, adjusted = String(how === 'no split' ? price : price / 2);
+      await add('equity_snapshots', { id: `${me}:${day}`, account_id: me, taken_at: `${day}T21:01:00Z`, session_date: day, reason: 'close', value_cents: 100_000 + qty * now * 100, cash_cents: 100_000, invested_cents: qty * now * 100, positions_json: JSON.stringify([{ symbol, qty: String(qty), price: String(now), value_cents: qty * now * 100 }]), created_at: `${day}T21:01:00Z` });
+      await add('bars_daily', { symbol, session_date: day, open: adjusted, high: adjusted, low: adjusted, close: adjusted, volume: '1', price_source: 'sip', fetched_at: `${day}T21:10:00.000Z` });
+      await lineStep({ DB }, { runId: `daily-${me}-${day}`, accountId: me, londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession: day, coinSession: DAYS[0]!, universeVersion: 'sc' });
+    }
+    const screen = { ...await card(), as_of: '' }, w = (await weeklyReport(DB, me, '2027-02-05'))!;
+    return { screen, report: { result: w.result, conditions: w.conditions, unsaid: [w.not_comparable, w.not_explained] }, corrections: w.corrections.length };
+  };
+  const plain = await shown('no split');
+  // $11,000, then $10,500 and $11,200; buy and hold moves by the whole 5%.
+  expect(plain.screen).toMatchObject({ pentad_bps: 182, benchmark_bps: 200, max_drawdown_bps: -455, marks: [] });
+  for (const [how, corrections] of [['carried out', 0], ['left out', 1]] as const) {
+    const other = await shown(how);
+    expect(other.screen, how).toEqual(plain.screen);
+    expect(other.report, how).toEqual(plain.report);
+    expect(other.corrections, how).toBe(corrections); // the report says that there was one
+  }
 });
 
 test('a line whose buy and hold is missing somewhere has none to compare', () => {

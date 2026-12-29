@@ -115,6 +115,8 @@ export const Health = z.strictObject({
   export_check: z.strictObject({ at: time, ok: z.boolean() }).nullable(),
   /** The last ten evenings that had a run, newest first: when it began, when it ended or null, and how (OPS-030). */
   evenings: z.array(z.strictObject({ date: z.iso.date(), began: time, ended: time.nullable(), status: z.enum(['running', 'complete', 'degraded', 'failed']) })),
+  /** What the last seven days took (OPS-041): AI at its worst cost while a call is open, calls to the model and to data providers, steps of Workflows, and the database's size now. Null when the database did not answer. */
+  spend: z.strictObject({ from: z.iso.date(), to: z.iso.date(), ai_micro_usd: z.int(), model_calls: z.int(), provider_calls: z.int(), workflow_steps: z.int(), database_bytes: z.int() }).nullable(),
   /** What the Owner should know and no deploy waits for: a safety notice that has reached no phone (ALR-009). */
   warnings: z.array(z.string()),
   problems: z.array(z.string()),
