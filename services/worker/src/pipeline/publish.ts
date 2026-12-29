@@ -12,7 +12,7 @@ import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } 
 import type { BrokerAsset, BrokerPosition } from '../broker/broker.ts';
 import { splitSoon } from '../broker/splits.ts';
 import { VERSION, journalJson as json, journalVersion, newId, paidFor } from '../broker/ledger.ts';
-import { type Desk, type GateState } from '../broker/state.ts';
+import { accountFor, type Desk, type GateState } from '../broker/state.ts';
 import { latestPrice } from './bars.ts';
 import { saleWarning, unexplainedMoves } from '../run/moves.ts';
 import { membersOf, type Run, type StepResult } from './run.ts';
@@ -181,7 +181,7 @@ async function propose(desk: PublishDesk, run: Run, call: ManagerCall, position:
     minOrderValueCents: RULES.sizing.minOrderValueCents[assetClass], availableCashCents: state.cashCents === null || state.reservedCents === null ? null : state.cashCents - state.reservedCents, 
     // An old stop still open could sell what a buy brings in.
     hasOpenOrder: state.busySymbols && state.stopSymbols && (state.busySymbols.has(symbol) || (call.action === 'buy' && state.stopSymbols.has(symbol))),
-    accountMode: state.mode, tradingMode: desk.tradingMode,
+    accountMode: accountFor(state, call.action === 'buy' ? 'buy' : 'sell'), tradingMode: desk.tradingMode,
   } as const satisfies Partial<PrecheckInput>;
   const gate = {
     proposalId: id, heldQty, portfolioValueCents: state.portfolioValueCents, previousCloseValueCents: state.previousCloseValueCents, netFlowsCents: state.netFlowsCents,

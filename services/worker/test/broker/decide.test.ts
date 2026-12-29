@@ -4,6 +4,7 @@ import { approve, skip, type Confirmed, type Decided } from '../../src/broker/de
 import { check } from '../../src/broker/check.ts';
 import { portfolioValue } from '../../src/broker/state.ts';
 import { loadOrders, loadProposal, writeOrderEvent } from '../../src/broker/ledger.ts';
+import { reconcile } from '../../src/broker/reconcile.ts';
 import { clearOrder, sendOrder } from '../../src/broker/send.ts';
 import { tick } from '../../src/broker/watch.ts';
 import { EVENING, all, bench, db, pid, quoted, type Bench, confirm } from './bench.ts';
@@ -417,12 +418,25 @@ test('approved before midnight and confirmed after it: a trade of the new day', 
   expect(await approve(b.desk, next)).toMatchObject({ checked: { risk: { checks: { 2: { value: '2 of 3' } } } } });
 });
 
-test('an account that could sell short or borrow is not traded with', async () => {
+test('an account that could sell short or borrow: no buy, but a sale and the stop-loss go on, and the Owner is told what changed (BRK-014, RSK-021)', async () => {
   for (const unsafe of [{ noShorting: false }, { marginMultiplier: d('2') }]) {
     const b = await bench(), id = pid(), account = b.broker.account.bind(b.broker);
     b.broker.account = async () => ({ ...(await account()), ...unsafe });
     await b.propose(id);
     expect(failed(await approve(b.desk, id))).toEqual(['account']);
+
+    const h = await bench(EVENING, { prices: { NOVA: [{ at: '2026-12-29T20:59:00Z', price: d('412.6') }] } }), buy = pid(), sell = pid(), its = h.broker.account.bind(h.broker);
+    await reconcile(h.desk, h.account);
+    await confirm(h.desk, buy, await approved(h, buy));
+    h.broker.account = async () => ({ ...(await its()), ...unsafe });
+    h.clock.now = '2026-12-30T15:00:00Z';
+    h.desk.prices = quoted(d('412.6'), '2026-12-30T14:59:00Z');
+    await tick(h.desk, h.account);
+    expect((await h.broker.openOrders()).map(o => o.type)).toEqual(['stop']);
+    await reconcile(h.desk, h.account); await reconcile(h.desk, h.account);
+    expect(await all("SELECT title FROM notifications WHERE account_id = ? AND kind = 'safety'", h.account)).toEqual([{ title: 'A setting at Alpaca has changed' }]);
+    const shown = await approved(h, sell, { side: 'sell', madeAt: '2026-12-29T21:42:00Z' });
+    expect(await confirm(h.desk, sell, shown)).toMatchObject({ outcome: 'accepted' });
   }
 });
 
@@ -468,7 +482,16 @@ test('SEC-005: an order leaves from one place, and only confirm leads there', ()
   const files = import.meta.glob<string>('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
   const calls = (pattern: RegExp): string[] => Object.entries(files).flatMap(([file, code]) => Array.from(code.matchAll(pattern), () => file.replace('../../src/', '')));
   expect(Object.keys(files).length).toBeGreaterThan(10);
-  expect(calls(/\bplaceOrder\s*\(/g).sort()).toEqual(['broker/broker.ts', 'broker/fake.ts', 'broker/send.ts']); // the interface, the fake itself, the one caller
+  expect(calls(/\bplaceOrder\s*\(/g).sort()).toEqual(['broker/alpaca-orders.ts', 'broker/broker.ts', 'broker/fake.ts', 'broker/send.ts']); // Alpaca's and the fake one themselves, the interface, the one caller
+  // Alpaca is written to from its own file only, and only the desk makes that one, behind the lock (connect.ts).
+  expect(calls(/\bexchange\([\w.#]+, '(?:POST|DELETE)'/g)).toEqual(['broker/alpaca-orders.ts', 'broker/alpaca-orders.ts']);
+  expect(calls(/new AlpacaBroker\(/g)).toEqual(['broker/desk.ts']);
+  // Whoever opens the lock changes this line too, and that is seen.
+  expect(files['../../src/broker/connect.ts']!.split('\n').filter(l => /\bCONNECTED\b[^!=]*=(?!=)/.test(l) && !/if \(/.test(l))).toEqual(['const CONNECTED: boolean = false;']);
+  // By name, however they are called: who has the way to Alpaca, and who has the keys to it.
+  const importers = (name: string): string[] => Object.entries(files).filter(([, code]) => new RegExp(`(?:import|export)\\s*(?:type\\s*)?\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from`).test(code)).map(([f]) => f.replace('../../src/', ''));
+  expect([importers('exchange'), importers('connection'), importers('optionsFor')]).toEqual([['broker/alpaca-orders.ts'], ['broker/alpaca-orders.ts'], ['broker/desk.ts']]);
+  expect(calls(/import \* as \w+ from '[^']*(?:alpaca|connect)[^']*'/g)).toEqual([]);
   // A buy: only `confirm`. A sale: `confirm`, or the same confirmed sale once the name trades. A stop: the keeper, for a new stop and for one to be sent again.
   expect(calls(/\bsendOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts', 'broker/stops.ts', 'broker/stops.ts', 'broker/stops.ts']);
   expect(calls(/\bclearOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts', 'broker/stops.ts']);
