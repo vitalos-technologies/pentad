@@ -19,7 +19,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 
 | Route | Screen | Returns |
 | --- | --- | --- |
-| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how each watched thing stands (`docs/70-ops-monitoring.md`), the last look at the whole journal in counts, last night's try at the lock on its files, and how the last ten evenings' runs ended |
+| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how each watched thing stands (`docs/70-ops-monitoring.md`), the last look at the whole journal in counts, last night's try at the lock on its files, how the last ten evenings' runs ended, and what the last seven days took (OPS-041). The scripts that read it print into a public log, so they print named fields and never this last one |
 | `GET /api/today` | 01 | portfolio value and returns, equity series, last run summary, waiting proposals summary, pinned names with signals, price, change, call |
 | `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |

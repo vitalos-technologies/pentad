@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { latestLine, lineStep, startSegment } from '../src/pipeline/line.ts';
 import type { Run } from '../src/pipeline/run.ts';
 import { decidingSteps } from '../src/run/deciding.ts';
-import { RULES, rulesHash, segmentStep, settingsOf, type Settings } from '../src/run/settings.ts';
+import { segmentStep } from '../src/run/settings.ts';
+import { RULES, rulesHash, settingsOf, type Settings } from '../src/run/trial-settings.ts';
 import { all, bench, db, type Bench } from './broker/bench.ts';
 import { makeEnv } from './helpers.ts';
 

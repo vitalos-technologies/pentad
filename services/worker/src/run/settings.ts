@@ -1,27 +1,10 @@
 // What an evening is run with: the settings, the prompts, the models and the rules. A change in the paper trial begins a new
 // segment, so that no result is blended out of two systems (AGT-030, EVL-003, ADR-009).
-import trading from '../../../../config/trading.json';
 import { londonDate } from '@pentad/core/days';
-import { PROMPT_VERSION } from '../agents/setups.ts';
-import type { Env } from '../env.ts';
 import { startSegment } from '../pipeline/line.ts';
 import type { Run } from '../pipeline/run.ts';
 import { membersOfVersion } from '../storage/members.ts';
-
-/**
- * The rules in code cannot be compared, so they have a number. Whoever changes one in packages/core, in the validators or in the
- * grading that could change a call, an order or a grade raises it in the same pull request and says why (docs/55-evaluation-protocol.md).
- */
-export const RULES = { version: 1, why: 'the first version' };
-
-/** What a segment's `baseline_json` holds, the first one's of Phase 9 included (EVL-001). */
-export interface Settings { config: string; rules: number; prompt: string; research_model: string; manager_model: string }
-
-const sha256 = async (text: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join('');
-export const settingsOf = async (env: Pick<Env, 'AI_MODEL_RESEARCH' | 'AI_MODEL_MANAGER'>): Promise<Settings> =>
-  ({ config: await sha256(JSON.stringify(trading)), rules: RULES.version, prompt: PROMPT_VERSION, research_model: env.AI_MODEL_RESEARCH, manager_model: env.AI_MODEL_MANAGER });
-/** The `rules_hash` of a run: all of them but the prompt, which has a column of its own. */
-export const rulesHash = ({ config, rules, research_model, manager_model }: Settings): Promise<string> => sha256(JSON.stringify([config, rules, research_model, manager_model]));
+import { RULES, rulesHash, type Settings } from './trial-settings.ts';
 
 const WORDS: Record<keyof Settings, (then: string, now: string) => string> = {
   config: () => 'config/trading.json changed', rules: (then, now) => `rules ${then} to ${now} (${RULES.why})`, prompt: (then, now) => `prompt ${then} to ${now}`,

@@ -182,6 +182,19 @@ test('a call that became an order is graded from what was paid; one that did not
   expect((await grades()).map(g => [g.symbol, g.ref, g.grade])).toEqual([['FILLED', '101', 'wrong'], ['NONE', '100', 'right'], ['OPEN', '100', 'right'], ['PART', '101', 'wrong'], ['SKIPPED', '100', 'right']]);
 });
 
+test('skipped, expired and blocked ones are graded as if nothing had been proposed: from the open, to the same day and by the same rule (SCR-014)', async () => {
+  for (const [s, status] of [['NONE', null], ['SKIP', 'skipped'], ['LAPSE', 'expired'], ['BLOCK', 'blocked']] as const) {
+    await member(s); const id = await call(s, 'buy'); await closes(s, 101, 102, 103, 97, 104);
+    if (status === null) continue;
+    await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ':p', 'r', ?2, ?1, ?3, 'buy', '1', 'limit', '90', ?4, 'paper', 't')").bind(id, account, s, status === 'blocked' ? 'blocked' : 'awaiting_approval').run();
+    if (status !== 'blocked') await env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ':e', ?1 || ':p', ?2, 't')").bind(id, status).run();
+  }
+  for (const day of NEXT) expect((await gradeStep(env, on(day))).items).toBe(4);
+  const all = await grades(), of = (s: string): unknown[] => all.filter(g => g.symbol === s).map(({ symbol, ...g }) => { void symbol; return g; });
+  expect(of('NONE').map(g => [(g as { days: number }).days, (g as { grade: string }).grade, (g as { final: number }).final])).toEqual([[1, 'wrong', 0], [2, 'right', 0], [3, 'right', 0], [4, 'wrong', 0], [5, 'right', 1]]);
+  for (const s of ['SKIP', 'LAPSE', 'BLOCK']) expect(of(s), s).toEqual(of('NONE'));
+});
+
 test('a split since the fill moves the fill with the prices', async () => {
   await member('A'); await filled(await call('A', 'buy'), 'A', 'buy', 'filled', '101');
   await bar('A', '2026-12-08', '100', '102');

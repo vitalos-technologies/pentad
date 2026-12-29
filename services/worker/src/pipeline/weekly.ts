@@ -16,6 +16,7 @@ import { theAccount } from '../storage/account.ts';
 import { busiestDays } from '../storage/raw.ts';
 import { recordJob } from '../run/record.ts';
 import { isWholeDay } from './bars.ts';
+import { spendBetween } from './spend.ts';
 import type { StoredLine } from './line.ts';
 import { scoreOf, sharePct, unsaid, type Score } from './score.ts';
 
@@ -36,7 +37,7 @@ export interface Weekly {
   not_comparable: ReturnType<typeof unsaid>['notComparable']; not_explained: ReturnType<typeof unsaid>['notExplained'];
   corrections: { day: string; symbol: string; kind: string; ex_date: string | null; source: string; qty: string; cents: number }[];
   week: { runs: { complete: number; degraded: number; failed: number; missing: number }; orders: Record<string, number>; incidents: { day: string; what: string }[]; outside_trades: number };
-  spend: { ai_micro_usd: number; ai_week_micro_usd: number; model_calls: number; busiest_days: { provider: string; calls: number; limit: number }[]; database_bytes: number };
+  spend: { ai_micro_usd: number; ai_week_micro_usd: number; model_calls: number; provider_calls: number; workflow_steps: number; busiest_days: { provider: string; calls: number; limit: number }[]; database_bytes: number };
   conditions: Condition[];
   /** The orders that condition 6 counted, so that the Owner can tell what they were. */
   counted_orders: { why: 'outside the gate' | 'more than one at the broker'; day: string; symbol: string; side: string; broker_orders: number }[];
@@ -136,15 +137,12 @@ function stood(rounds: readonly Round[]): number {
 
 async function spendOf(db: D1Database, week: string, from: string, to: string): Promise<{ spend: Weekly['spend']; limits: GoLiveInput['spend'] }> {
   // A call that is not settled yet counts at its worst cost.
-  const [days, calls] = await db.batch([
-    db.prepare('SELECT london_date AS day, SUM(COALESCE(settled_micro, reserved_micro)) AS micro FROM ai_spend WHERE london_date BETWEEN ? AND ? GROUP BY london_date').bind(from, to),
-    db.prepare("SELECT COUNT(*) AS n FROM agent_calls c JOIN runs r ON r.id = c.run_id WHERE r.london_date BETWEEN ? AND ? AND c.outcome IN ('ok', 'rejected', 'error')").bind(week, to),
-  ]);
-  const ai = days!.results as { day: string; micro: number }[], allowed = PROVIDERS as unknown as Record<string, { per_day: number } | undefined>;
+  const { results: ai } = await db.prepare('SELECT london_date AS day, SUM(COALESCE(settled_micro, reserved_micro)) AS micro FROM ai_spend WHERE london_date BETWEEN ? AND ? GROUP BY london_date').bind(from, to).all<{ day: string; micro: number }>();
+  const own = await spendBetween(db, week, to), allowed = PROVIDERS as unknown as Record<string, { per_day: number } | undefined>;
   // A provider with no allowance of its own is over it with its first call.
   const busiest = (await busiestDays(db, from, to)).map(({ provider, calls: n }) => ({ provider, calls: n, limit: allowed[provider]?.per_day ?? 0 }));
   return {
-    spend: { ai_micro_usd: ai.reduce((sum, d) => sum + d.micro, 0), ai_week_micro_usd: ai.reduce((sum, d) => (d.day >= week ? sum + d.micro : sum), 0), model_calls: (calls!.results[0] as { n: number }).n, busiest_days: busiest, database_bytes: calls!.meta.size_after },
+    spend: { ai_micro_usd: ai.reduce((sum, d) => sum + d.micro, 0), ai_week_micro_usd: own.ai_micro_usd, model_calls: own.model_calls, provider_calls: own.provider_calls, workflow_steps: own.workflow_steps, busiest_days: busiest, database_bytes: own.database_bytes },
     limits: {
       ai: { highestMicroUsd: Math.max(0, ...ai.map(d => d.micro)), capMicroUsd: Math.round(config.budgets.AI_DAILY_BUDGET_USD * 1_000_000) }, calls: busiest.map(b => ({ provider: b.provider, highestDay: b.calls, limit: b.limit })),
       paidSources: config.budgets.X_ENABLED ? 1 : 0, // X is the only source that costs money; every other is on a free plan
@@ -209,7 +207,7 @@ export function inWords(w: Weekly): string {
     '## What the figures rest on', '', ...list([...w.not_comparable.map(n => `${n.symbol} is not comparable since ${n.since}: a merger, a spin-off or a dividend in another currency`), ...w.not_explained.map(n => `${n.symbol} is not explained on ${n.days.join(', ')}`), ...w.corrections.map(c => `${c.day} ${c.symbol}: ${c.kind.replaceAll('_', ' ')}${c.ex_date ? ` of ${c.ex_date}` : ''}, ${c.qty} shares, ${cents(c.cents)} (${c.source})`)], 'Nothing was corrected.'), '',
     '## The week', '', `- Runs: ${w.week.runs.complete} complete, ${w.week.runs.degraded} incomplete, ${w.week.runs.failed} failed, ${w.week.runs.missing} missing`, `- Orders: ${Object.entries(w.week.orders).map(([k, n]) => `${n} ${k.replaceAll('_', ' ')}`).join(', ') || 'none'}; made in Alpaca's own app: ${w.week.outside_trades}`,
     ...list(w.week.incidents.map(i => `${i.day}: ${i.what}`), '- No incident'), '',
-    '## Spend', '', `- AI: ${dollars(w.spend.ai_week_micro_usd)} this week for ${w.spend.model_calls} model calls, ${dollars(w.spend.ai_micro_usd)} since the start`, ...w.spend.busiest_days.map(b => `- ${b.provider}: ${b.calls} of ${b.limit} calls on its busiest day`), `- Database: ${(w.spend.database_bytes / 1_000_000).toFixed(1)} MB`, '- Workflow steps and Actions minutes are not counted here', '',
+    '## Spend', '', `- AI: ${dollars(w.spend.ai_week_micro_usd)} this week for ${w.spend.model_calls} model calls, ${dollars(w.spend.ai_micro_usd)} since the start`, `- Calls to data providers this week: ${w.spend.provider_calls}`, ...w.spend.busiest_days.map(b => `- ${b.provider}: ${b.calls} of ${b.limit} calls on its busiest day`), `- Database: ${(w.spend.database_bytes / 1_000_000).toFixed(1)} MB`, `- Workflow steps this week: ${w.spend.workflow_steps}`, '',
     '## Honest limits', '', 'Paper fills are kinder than real ones; the cost model above stands in for that. Eight to twelve weeks cannot prove an edge: passing means that nothing is obviously broken and that it did no worse than doing nothing.', '',
   ].join('\n');
 }

@@ -46,6 +46,9 @@ test('the evening run goes to its end in the real runtime, degraded, with a row 
   expect([jobs.has('events'), results.some(r => r.note?.includes('finnhub'))]).toEqual([false, false]); // switched off by choice
   expect(jobs.get('technicals')).toMatchObject({ ok: 1 });
   expect(jobs.get('grading')).toMatchObject({ ok: 1 });
+  // OPS-041: how many steps it had, itself among them: at least one for each row of a step that went well, and two more to begin.
+  const steps = await DB.prepare("SELECT items FROM job_runs WHERE step = 'workflow steps' AND run_id = ?").bind(`daily-${TODAY}`).first<number>('items');
+  expect(steps).toBeGreaterThan(new Set(results.filter(r => r.ok).map(r => r.step)).size + 2);
   expect(results.slice(-3).map(r => r.step)).toEqual(['grading', 'waiting for prices', 'journal']); // the second is written with the run's end
   expect(jobs.get('journal')).toMatchObject({ ok: 1 });
   // The other runs of today in this file share the day's one manifest.
