@@ -45,6 +45,9 @@ export interface Candidate {
   score: number;
 }
 
+/** What the Owner reads on a name that the chase guard alone keeps from being bought (ENG-042): every other condition is asked before it. */
+export const ROSE_TOO_FAST = 'Rose too fast: waiting';
+
 /**
  * Chase guard (ENG-042): has the close risen more than `limitBps` over the last `sessions` sessions? Null when there are
  * not enough closes to say.
@@ -72,7 +75,7 @@ export function assess(n: NameState, r: CandidateRules): Candidate {
     n.carried ? 'A check is from an earlier day' :
     minuses > r.maxMinuses ? 'A check is negative' :
     pluses < r.minPluses ? 'Too few checks agree' :
-    n.roseTooFast === true ? 'Rose too fast: waiting' :
+    n.roseTooFast === true ? ROSE_TOO_FAST :
     n.roseTooFast !== false ? 'Not enough history' :
     null;
 

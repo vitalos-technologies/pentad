@@ -7,13 +7,14 @@ import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { ProviderReference } from '../src/providers/reference.ts';
 import { SecFacts, sectorOf } from '../src/providers/sec.ts';
+import { keepWaiting, letIn } from '../src/run/let-in.ts';
 import { NOT_LISTED, buildUniverse, leftOut, type BuildDeps, type Built, type Do } from '../src/run/build-universe.ts';
 import seed from '../../../config/universe.seed.json';
 import trading from '../../../config/trading.json';
 import { rankedBy } from '../src/storage/universe.ts';
 import { makeEnv } from './helpers.ts';
 
-const DB = bindings.DB;
+const DB = bindings.DB, RAW = bindings.RAW;
 beforeEach(async () => { await DB.batch(['universe_members', 'raw_fetches', 'watchlist_items'].map(t => DB.prepare(`DELETE FROM ${t}`))); });
 
 const SHARES: Record<string, [exchange: string, country: string, currency: string, millions: number]> = {
@@ -34,15 +35,16 @@ const market = (over: Over = {}, shares = SHARES): Over => ({
   'coingecko.markets': () => Response.json([{ symbol: 'btc', market_cap: 9e11, circulating_supply: 1 }, { symbol: 'eth', market_cap: 2e11, circulating_supply: 1 }]),
   ...over,
 });
-const build = async (over: Over = market(), londonDate = '2026-12-29', step: Do = (_, work) => work(), sizes: Partial<{ us: number; global: number; crypto: number }> = { us: 2, global: 1, crypto: 2 }, more: Partial<BuildDeps> = { rankBy: 'market_value' }): Promise<Built> => {
+const build = async (over: Over = market(), londonDate = '2026-12-29', step: Do = (_, work) => work(), sizes: Partial<{ us: number; global: number; crypto: number }> = { us: 2, global: 1, crypto: 2 }, more: Partial<BuildDeps> & { /** Whether a list that waits is let in at once, as a person would. A first one is, unless a test says no. */ letIn?: boolean; accountId?: string } = { rankBy: 'market_value' }): Promise<Built> => {
   let now = Date.parse(`${londonDate}T09:00:00Z`);
   const clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
-  // A first list comes in by hand only, as a person would let it in here.
-  const letThrough = more.letThrough ?? !(await rows()).length;
-  return buildUniverse({ ...more, letThrough, db: DB, londonDate, step, sizes, now: () => new Date(now).toISOString(), sources: () => {
+  const got = await buildUniverse({ ...more, keep: w => keepWaiting(RAW, w), db: DB, londonDate, step, sizes, now: () => new Date(now).toISOString(), sources: () => {
     const client = new ProviderClient(makeEnv(), { off: more.rankBy === 'market_value' ? new Set() : SWITCHED_OFF, transport: fakeProviders(over), clock });
     return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), companies: new SecFacts(client), prices: new AlpacaPrices(client), drops: client.drops };
   } });
+  if (got.outcome !== 'refused' || !got.waits || !(more.letIn ?? got.waits.first)) return got;
+  const done = await letIn({ db: DB, bucket: RAW, name: got.waits.name, londonDate, now: new Date(now).toISOString(), accountId: more.accountId ?? 'nobody' });
+  return done.outcome === 'saved' ? { ...got, ...done, moved: [], renamed: [], rankBy: more.rankBy ?? 'dollars_traded' } : { ...got, ...done };
 };
 const rows = async (): Promise<Record<string, unknown>[]> => (await DB.prepare('SELECT symbol, grp, rank, asset_class, market_cap_usd, qty_step, price_step, name_source, sector, valid_from, valid_to, universe_version FROM universe_members ORDER BY valid_from, grp DESC, rank').all()).results;
 
@@ -185,7 +187,7 @@ const three = { us: 3, global: 1, crypto: 2 };
 test('the setting in force ranks by dollars traded; no provider that is switched off is asked, and no market value is made up', async () => {
   expect(trading.universe.RANK_BY).toBe('dollars_traded');
   const got = await build(traded(), '2026-12-29', undefined, three, {});
-  expect(got).toMatchObject({ outcome: 'saved', members: 6, rankBy: 'dollars_traded', letThrough: false, coinDays: { usual: 2, of: seed.coins.length } });
+  expect(got).toMatchObject({ outcome: 'saved', members: 6, rankBy: 'dollars_traded', coinDays: { usual: 2, of: seed.coins.length } });
   expect((await DB.prepare('SELECT symbol, grp, rank, country, sector, market_cap_usd AS cap FROM universe_members ORDER BY rowid').all()).results).toEqual([
     { symbol: 'MSFT', grp: 'us', rank: 1, country: 'US', sector: 'Technology', cap: null }, { symbol: 'JPM', grp: 'us', rank: 2, country: 'US', sector: 'Finance', cap: null }, { symbol: 'AAPL', grp: 'us', rank: 3, country: 'US', sector: 'Technology', cap: null },
     { symbol: 'TSM', grp: 'global', rank: 1, country: 'Taiwan, Province of China', sector: 'Technology', cap: null },
@@ -212,18 +214,18 @@ test('a name that was not traded, or that SEC has no record or no address of, is
 });
 test('the first list stays out of force until it is let in by hand, and says who was left out and why; the rules\u2019 own are not named', async () => {
   const records = { ...RECORDS, SAP: ['', '', '7372', 16, 60] } as typeof RECORDS, more = { ...byTrade, unreadMaxPct: 50 };
-  const first = await build(traded({}, records), '2026-12-29', undefined, three, { ...more, letThrough: false });
-  expect(first).toMatchObject({ outcome: 'refused', first: { members: 6 }, reason: 'the first list waits until it has been read' });
+  const first = await build(traded({}, records), '2026-12-29', undefined, three, { ...more, letIn: false });
+  expect(first).toMatchObject({ outcome: 'refused', waits: { members: 6, first: true }, reason: 'the first list waits until it has been read' });
   expect(await rows()).toEqual([]);
   const said = leftOut(first.dropped.filter(d => d.reason !== NOT_LISTED));
   expect(said).toEqual({ count: 1, words: 'no company record: SAP' }); // not GOOGL, below the largest, nor its second share class
-  expect(await build(traded({}, records), '2026-12-29', undefined, three, { ...more, letThrough: true })).toMatchObject({ outcome: 'saved', members: 6 });
-  expect(await build(traded({}, records), '2026-12-29', undefined, three, { ...more, letThrough: false })).toMatchObject({ outcome: 'saved' }); // the ones after it come by themselves
+  expect(await build(traded({}, records), '2026-12-29', undefined, three, { ...more, letIn: true })).toMatchObject({ outcome: 'saved', members: 6 });
+  expect(await build(traded({}, records), '2026-12-29', undefined, three, { ...more, letIn: false })).toMatchObject({ outcome: 'saved' }); // the ones after it come by themselves
 });
 test('ENG-012: the very first list fills the watchlist with the largest American companies, once, and never what the Owner has made of it', async () => {
   const pins = async (): Promise<unknown[]> => (await DB.prepare("SELECT slot, symbol FROM watchlist_items WHERE account_id = 'own' ORDER BY slot").all()).results.map(r => `${String(r.slot)} ${String(r.symbol)}`);
   const again = (): Promise<Built> => build(traded(), '2026-12-29', undefined, three, { ...byTrade, accountId: 'own' });
-  expect(await build(traded(), '2026-12-29', undefined, three, { ...byTrade, accountId: 'own', letThrough: false })).toMatchObject({ outcome: 'refused' });
+  expect(await build(traded(), '2026-12-29', undefined, three, { ...byTrade, accountId: 'own', letIn: false })).toMatchObject({ outcome: 'refused' });
   expect(await pins()).toEqual([]); // not before the list is in force
   await again();
   expect(await pins()).toEqual(['1 MSFT', '2 JPM', '3 AAPL']); // no more than there are; TSM and the coins are none
@@ -231,11 +233,40 @@ test('ENG-012: the very first list fills the watchlist with the largest American
   expect(await again()).toMatchObject({ outcome: 'saved' });
   expect(await pins()).toEqual([]);
 });
+test('ENG-012: no more are pinned than there are slots', async () => {
+  const seven = Object.fromEntries(seed.stocks.slice(0, 7).map((s, k) => [s, ['CA', 'CA', '7372', 100 + k, 1000 - k]])) as typeof RECORDS;
+  await build(traded({}, { ...seven, SAP: RECORDS.SAP! }), '2026-12-29', undefined, { us: 7, global: 1, crypto: 2 }, { ...byTrade, accountId: 'own' });
+  expect((await DB.prepare("SELECT symbol FROM watchlist_items WHERE account_id = 'own' ORDER BY slot").all()).results.map(r => r.symbol)).toEqual(seed.stocks.slice(0, 5));
+});
 test('ENG-012: a watchlist that is there before the first list stays as it is, and only as many are pinned as there are slots', async () => {
   await DB.prepare("INSERT INTO watchlist_items VALUES ('own', 1, 'JPM', 'x')").run();
   for (const accountId of ['own', 'new']) { await DB.prepare('DELETE FROM universe_members').run(); await build(traded(), '2026-12-29', undefined, three, { ...byTrade, accountId }); }
   expect((await DB.prepare('SELECT account_id AS a, COUNT(*) AS n FROM watchlist_items GROUP BY 1 ORDER BY 1').all()).results).toEqual([{ a: 'new', n: 3 }, { a: 'own', n: 1 }]);
   expect(trading.watchlist.WATCHLIST_SLOTS).toBe(5);
+});
+// ---- what comes into force is what was read ----
+const wait = async (over: Over = traded(), day = '2026-12-29', more: Partial<BuildDeps> = byTrade): Promise<string> => { const got = await build(over, day, undefined, three, { ...more, letIn: false }); if (got.outcome !== 'refused' || !got.waits) throw new Error('nothing waits'); return got.waits.name; };
+const enter = (name: string, londonDate = '2026-12-29'): ReturnType<typeof letIn> => letIn({ db: DB, bucket: RAW, name, londonDate, now: `${londonDate}T12:00:00.000Z`, accountId: 'own' });
+test('exactly the list that was read comes into force, whatever a later build would give; twice is once', async () => {
+  const name = await wait();
+  expect(name).toMatch(/^2026-12-29-[0-9a-f]{16}$/);
+  const bars = traded()['alpaca.stock_bars']!, without = { ...traded(), 'alpaca.stock_bars': async (url: URL) => { const got = await (await bars(url)).json<{ bars: Record<string, unknown> }>(); return Response.json({ ...got, bars: Object.fromEntries(Object.entries(got.bars).filter(([s]) => s !== 'MSFT')) }); } } as Over;
+  const other = await wait(without, '2026-12-29', { ...byTrade, unreadMaxPct: 50 });
+  expect([other === name, await wait() === name]).toEqual([false, true]); // the same answers give the same name
+  const done = await enter(name, '2026-12-31');
+  expect(done).toMatchObject({ outcome: 'saved', members: 6 });
+  expect((await rows()).map(r => [r.symbol, r.valid_from])).toEqual(['MSFT', 'JPM', 'AAPL', 'TSM', 'ETH/USD', 'BTC/USD'].map(s => [s, '2026-12-31']));
+  expect(await enter(name, '2026-12-31')).toEqual(done);
+  expect(await rows()).toHaveLength(6);
+  expect(await enter(other)).toEqual({ outcome: 'refused', reason: 'another list has come into force since: build again and read it' });
+});
+test('a list that is not there, was changed, or is older than three days does not come in', async () => {
+  const name = await wait(), key = `lists/${name}.json`, text = await (await RAW.get(key))!.text(), no = (reason: string): object => ({ outcome: 'refused', reason: `${reason}: build again and read it` });
+  for (const bad of ['2026-12-29-0000000000000000', '../journal/x', '', name.slice(0, -1)]) expect(await enter(bad)).toEqual(no('there is no list of that name'));
+  await RAW.put(key, text.replace('MSFT', 'EVIL')); expect(await enter(name)).toEqual(no('the list is not what it was when it was read'));
+  await RAW.put(key, text); expect(await enter(name, '2027-01-02')).toEqual(no('the list is older than 3 days'));
+  expect(await rows()).toEqual([]);
+  expect((await enter(name, '2027-01-01')).outcome).toBe('saved');
 });
 test('SEC gives a foreign address in one of two ways, and both are read', async () => {
   // The two kinds as pt04 found them in real records: the older fields, or the newer ones with the older empty.
@@ -308,10 +339,10 @@ test('a record we could not ask for stops the build; it never drops the company'
 });
 test('the change of the ranking is stopped like any other, is let through by hand only, and that word works for no other rebuild', async () => {
   await build(traded(), '2026-12-29', undefined, three, byTrade);
-  const back = (londonDate: string, more: Partial<BuildDeps>): Promise<Built> => build(market(), londonDate, undefined, { us: 2, global: 1, crypto: 2 }, { rankBy: 'market_value', ...more });
+  const back = (londonDate: string, more: Partial<BuildDeps> & { letIn?: boolean }): Promise<Built> => build(market(), londonDate, undefined, { us: 2, global: 1, crypto: 2 }, { rankBy: 'market_value', ...more });
   expect(await back('2026-12-30', {})).toMatchObject({ outcome: 'refused', reason: 'it would replace 33% of the names, because they are ranked in another way now' });
-  expect(await back('2026-12-30', { letThrough: true })).toMatchObject({ outcome: 'saved', letThrough: true, moved: [] });
+  expect(await back('2026-12-30', { letIn: true })).toMatchObject({ outcome: 'saved', moved: [] });
   const two = { ...SHARES, SAP: ['NYSE', 'DE', 'USD', 1], MSFT: ['NASDAQ', 'US', 'USD', 1] } as typeof SHARES;
-  expect(await build(market({}, two), '2027-01-02', undefined, undefined, { rankBy: 'market_value', letThrough: true })).toMatchObject({ outcome: 'refused', reason: 'it would replace 40% of the names' });
+  expect(await build(market({}, two), '2027-01-02', undefined, undefined, { rankBy: 'market_value', letIn: true })).toMatchObject({ outcome: 'refused', reason: 'it would replace 40% of the names' });
 });
 test.each([['3571', 'Technology'], ['2834', 'Health'], ['2860', 'Chemicals'], ['6021', 'Finance'], ['1311', 'Energy'], ['100', 'Everyday goods'], ['1531', 'Other'], ['', null], [null, null], ['7372x', null]])('industry code %s is %s', (sic, sector) => { expect(sectorOf(sic)).toBe(sector); });

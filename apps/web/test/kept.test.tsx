@@ -1,0 +1,41 @@
+// What a screen takes back from the entry of the history: only what it still knows, and only its own.
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
+import { App } from '../src/app.tsx';
+import { SCREENS } from './screens.ts';
+
+const answers = new Map<string, object>(SCREENS.map(s => [s.api.split('?')[0]!, s.answer]));
+const open = async (path: string, state: object | null, ready: string): Promise<void> => {
+  cleanup();
+  vi.mocked(fetch).mockImplementation(async url => { const body = answers.get((url as string).split('?')[0]!); return new Response(JSON.stringify(body ?? {}), { status: body ? 200 : 404 }); });
+  window.history.replaceState(state, '', path);
+  render(<App />);
+  await screen.findAllByText(ready);
+};
+const chosen = (): (string | null)[] => [...document.querySelectorAll('.content [aria-pressed=true], [role=group] [aria-pressed=true]')].map(e => e.textContent);
+const drawn = (): unknown[] => [chosen(), [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')].map(e => e.value), document.body.textContent];
+
+const LOST = ['gone', 7, {}, ['All'], 'constructor', undefined];
+test.each([
+  ['/discover', 'Market movers', ['q', 'group', 'more', 'sector', 'call', 'held', 'sort', 'period']], ['/orders', '9.895 shares · Limit', ['q', 'state', 'more', 'side', 'dates']], ['/news', 'Latest', ['tab']], ['/notifications', 'Alert settings', ['filter']],
+  ['/calendar', 'Market news', ['day', 'filter', 'week']], ['/scorecard', 'Check accuracy', ['range']], ['/portfolio/MERI', 'Position details', ['range']],
+] as const)('%s with words in the entry that it does not know shows as it is drawn', async (path, ready, names) => {
+  await open(path, null, ready);
+  const before = drawn();
+  for (const word of LOST) for (const name of names) {
+    // Any text is a search, and a sector that no name has is still one to look for.
+    if (typeof word === 'string' && (name === 'q' || name === 'sector')) continue;
+    await open(path, { kept: { [name]: word } }, ready);
+    expect([name, word, drawn()]).toEqual([name, word, before]);
+  }
+});
+
+test('the parent that takes a screen\'s place gets nothing of what was chosen on it, and knows where that was opened from', async () => {
+  await open('/calendar', { from: '/' }, 'Market news');
+  fireEvent.click(screen.getByRole('button', { name: 'Earnings' }));
+  expect(window.history.state).toEqual({ from: '/', kept: { filter: 'Earnings' } });
+  fireEvent.click(document.querySelector('a.back')!);
+  await waitFor(() => expect(window.location.pathname).toBe('/news'));
+  expect(window.history.state).toEqual({ from: '/' });
+  await screen.findByText('Latest');
+});
