@@ -1,0 +1,57 @@
+// Every address Pentad reads data from, in one list, and how each provider is told who is asking. Nothing else in the
+// Worker builds a provider address (DAT-001).
+import type { Env } from '../env.ts';
+
+export type Provider = 'alpaca' | 'finnhub' | 'sec' | 'fred' | 'coingecko';
+
+/** `{name}` is filled from the call's parameters; every other parameter goes in the query. */
+export const ENDPOINTS = {
+  'alpaca.assets': 'https://paper-api.alpaca.markets/v2/assets',
+  'alpaca.calendar': 'https://paper-api.alpaca.markets/v2/calendar',
+  'alpaca.stock_bars': 'https://data.alpaca.markets/v2/stocks/bars',
+  'alpaca.coin_bars': 'https://data.alpaca.markets/v1beta3/crypto/us/bars',
+  'alpaca.corporate_actions': 'https://data.alpaca.markets/v1/corporate-actions',
+  'alpaca.news': 'https://data.alpaca.markets/v1beta1/news',
+  'finnhub.company_news': 'https://finnhub.io/api/v1/company-news',
+  'finnhub.profile': 'https://finnhub.io/api/v1/stock/profile2',
+  'finnhub.earnings_calendar': 'https://finnhub.io/api/v1/calendar/earnings',
+  'finnhub.earnings': 'https://finnhub.io/api/v1/stock/earnings',
+  'finnhub.recommendations': 'https://finnhub.io/api/v1/stock/recommendation',
+  'sec.tickers': 'https://www.sec.gov/files/company_tickers.json',
+  'sec.submissions': 'https://data.sec.gov/submissions/CIK{cik}.json',
+  'sec.concept': 'https://data.sec.gov/api/xbrl/companyconcept/CIK{cik}/{taxonomy}/{tag}.json',
+  'fred.release_dates': 'https://api.stlouisfed.org/fred/release/dates',
+  'coingecko.markets': 'https://api.coingecko.com/api/v3/coins/markets',
+} as const satisfies Record<`${Provider}.${string}`, string>;
+
+export type Endpoint = keyof typeof ENDPOINTS;
+export type Params = Readonly<Record<string, string>>;
+
+export const providerOf = (endpoint: Endpoint): Provider => endpoint.slice(0, endpoint.indexOf('.')) as Provider;
+
+export function addressOf(endpoint: Endpoint, params: Params): URL {
+  const query = new Map(Object.entries(params));
+  const path = ENDPOINTS[endpoint].replace(/\{(\w+)\}/g, (_, name: string) => {
+    const value = query.get(name);
+    if (!value || !/^[A-Za-z0-9-]+$/.test(value)) throw new RangeError(`${endpoint}: ${name} cannot go in an address`);
+    query.delete(name);
+    return value;
+  });
+  const url = new URL(path);
+  for (const [name, value] of query) url.searchParams.set(name, value);
+  return url;
+}
+
+export interface Credentials { headers: Record<string, string>; query?: Record<string, string> }
+
+/** Null when a setting this provider needs is missing: then it is not called at all. */
+export function credentialsFor(provider: Provider, env: Env): Credentials | null {
+  switch (provider) {
+    case 'alpaca': return env.ALPACA_KEY_ID && env.ALPACA_SECRET_KEY ? { headers: { 'APCA-API-KEY-ID': env.ALPACA_KEY_ID, 'APCA-API-SECRET-KEY': env.ALPACA_SECRET_KEY } } : null;
+    case 'finnhub': return env.FINNHUB_API_KEY ? { headers: { 'X-Finnhub-Token': env.FINNHUB_API_KEY } } : null;
+    case 'sec': return env.SEC_CONTACT_EMAIL ? { headers: { 'User-Agent': `Pentad ${env.SEC_CONTACT_EMAIL}` } } : null;
+    // FRED takes its key in the address only. The address is never stored or logged.
+    case 'fred': return env.FRED_API_KEY ? { headers: {}, query: { api_key: env.FRED_API_KEY, file_type: 'json' } } : null;
+    case 'coingecko': return env.COINGECKO_API_KEY ? { headers: { 'x-cg-demo-api-key': env.COINGECKO_API_KEY } } : null;
+  }
+}
