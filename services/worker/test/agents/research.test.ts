@@ -66,6 +66,10 @@ describe('one name', () => {
     expect(step).toMatchObject({ items: 2, dropped: 0, note: null });
     expect(step!.costMicroUsd).toBeGreaterThan(0);
     expect(await outcomes(first)).toEqual([`${tag} fundamentals ok`, `${tag} sentiment ok`]);
+    // Every call is on record with its model, prompt, sheet, tokens, cost and time (AGT-004).
+    const calls = (await env.DB.prepare('SELECT c.model, c.prompt_version, c.sheet_hash = f.sheet_hash AS same, c.tokens_in > 0 AS "in", c.tokens_out > 0 AS "out", c.cost_micro_usd AS cost, c.latency_ms FROM agent_calls c JOIN fact_sheets f ON f.run_id = c.run_id AND f.agent = c.agent WHERE c.run_id = ?').bind(first.runId).all<{ cost: number }>()).results;
+    expect(calls).toEqual(Array(2).fill({ model: models.research, prompt_version: 'v1', same: 1, in: 1, out: 1, cost: expect.any(Number), latency_ms: 0 }));
+    expect(calls.reduce((sum, c) => sum + c.cost, 0)).toBe(step!.costMicroUsd);
     expect((await verdicts(first)).map(v => [v.check_name, v.reused_from])).toEqual([['fundamentals', null], ['sentiment', null]]);
     const sheet = await env.DB.prepare("SELECT r2_key, item_count FROM fact_sheets WHERE run_id = ? AND agent = 'fundamentals'").bind(first.runId).first<{ r2_key: string; item_count: number }>();
     expect(sheet!.item_count).toBe(2);
