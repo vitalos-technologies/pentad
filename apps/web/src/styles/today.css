@@ -2,7 +2,7 @@
 .pv-top { display: flex; justify-content: space-between; align-items: center; padding-left: 4px; }
 .pv-label { display: inline-flex; align-items: center; gap: 9px; color: var(--text-2); font-size: 15px; font-weight: 600; }
 /* A 44 px place to tap around an 18 px eye, without moving anything. */
-.eye { margin: -13px; padding: 13px; }
+.eye { z-index: 1; margin: -13px; padding: 13px; }
 .eye[aria-pressed='true'] { color: var(--text-3); }
 .frame[data-screen='today'] .legend { margin-top: 6px; padding-left: 4px; }
 .frame[data-screen='today'] .h2row { margin: 21.5px 0 14px; }
