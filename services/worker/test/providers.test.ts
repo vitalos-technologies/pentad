@@ -146,7 +146,63 @@ test.each([400, 401, 403, 404])('%i is not tried again', async status => {
   const transport = answers(new Response('{}', { status }));
   expect(await client(transport).get('alpaca.stock_bars')).toMatchObject({ drop: { reason: 'refused', status, tries: 1 } });
   expect(transport.calls()).toBe(1);
-  expect((await rows())[0]!.r2_key).not.toBeNull(); // what it said is kept
+});
+
+test('asked for a long wait, the provider is left alone, and only that one', async () => {
+  const transport = answers(busy({ 'retry-after': '600' }));
+  const c = client(transport);
+  for (let k = 0; k < 3; k++) await c.get('alpaca.news');
+  expect(transport.calls()).toBe(1);
+  expect(c.drops.map(d => d.reason)).toEqual(['failing', 'down', 'down']);
+  await c.get('sec.tickers');
+  expect(transport.calls()).toBe(2);
+});
+
+test('asked for a short wait, every call to that provider waits, not only the one that was told', async () => {
+  const instant = fakeClock();
+  // Time passing lets answers that are on their way arrive, as real time does.
+  const clock: Clock = { now: instant.now, sleep: async ms => { await new Promise(done => { setTimeout(done, 0); }); await instant.sleep(ms); } };
+  const at: number[] = [];
+  const c = client(async () => { at.push(clock.now() - START); return at.length === 1 ? busy({ 'retry-after': '30' }) : Response.json([]); }, { clock });
+  const got = await Promise.all([1, 2, 3].map(() => c.get('alpaca.news')));
+  expect(got.every(a => a.ok)).toBe(true);
+  expect(at[0]).toBe(0);
+  expect(at).toHaveLength(4);
+  expect(Math.min(...at.slice(1))).toBeGreaterThanOrEqual(30_000);
+});
+
+test.each([401, 403])('%i: a refused key ends the calls to that provider at once', async status => {
+  const transport = answers(new Response('no', { status }));
+  const c = client(transport);
+  for (let k = 0; k < 10; k++) await c.get('sec.submissions', { cik: '0000000001' });
+  expect(transport.calls()).toBe(1);
+  expect(c.drops.map(d => d.reason)).toEqual(['refused', ...Array<string>(9).fill('down')]);
+});
+
+test('an error page is not kept: it can repeat the address, and an address can hold a key', async () => {
+  for (const status of [302, 400, 404, 500]) await client(async r => new Response(`you asked for ${r.url}`, { status })).get('fred.release_dates');
+  const kept = await rows();
+  expect(kept).toHaveLength(7); // the 500 was tried four times
+  expect(kept.every(r => r.r2_key === null && r.bytes === 0)).toBe(true);
+});
+
+test('a real provider is only called when the data source is live', () => {
+  for (const DATA_SOURCE of ['demo', 'recorded'] as const) {
+    expect(() => new ProviderClient(makeEnv({ DATA_SOURCE }))).toThrow('unless DATA_SOURCE is live');
+    expect(() => new ProviderClient(makeEnv({ DATA_SOURCE }), { transport: fakeProviders() })).not.toThrow();
+  }
+  expect(() => new ProviderClient(makeEnv({ DATA_SOURCE: 'live' }))).not.toThrow();
+});
+
+test('404 on every name is an answer about the name, not about the provider', async () => {
+  const transport = answers(new Response('no', { status: 404 }));
+  const c = client(transport);
+  for (let k = 0; k < 10; k++) await c.get('sec.submissions', { cik: '0000000001' });
+  expect(transport.calls()).toBe(10);
+});
+
+test('an empty answer is unreadable, not refused', async () => {
+  expect(await client(async () => new Response(null, { status: 200 })).get('alpaca.news')).toMatchObject({ drop: { reason: 'unreadable', status: 200 } });
 });
 
 test('three calls in a row that fail: the rest of the step stops asking that provider, and only that one', async () => {
@@ -184,6 +240,7 @@ test('our own storage failing is an error, not a drop: the step runs again', asy
   const c = client(fakeProviders(), { env: makeEnv({ RAW }) });
   await expect(c.get('alpaca.news')).rejects.toThrow('R2 is down');
   expect(c.drops).toEqual([]);
+  expect(await rows()).toMatchObject([{ status: 200, bytes: 0, r2_key: null }]); // the provider was called, so it counts
 });
 
 test('an answer that is not JSON is kept and dropped', async () => {
@@ -205,7 +262,7 @@ test('an answer over 8 MB is kept and never parsed', async () => {
 const plan = { min_gap_ms: 100, per_minute: 5, per_day: 12 };
 const run = async (budget: Budget, clock: Clock, calls: number): Promise<number[]> => {
   const at: number[] = [];
-  for (let k = 0; k < calls; k++) if (await budget.take()) at.push(clock.now() - START);
+  for (let k = 0; k < calls; k++) if ((await budget.take()) === 'go') at.push(clock.now() - START);
   return at;
 };
 
@@ -232,9 +289,9 @@ test('what was used before this step counts', async () => {
 test('a new UTC day starts from nothing', async () => {
   const clock = fakeClock(Date.parse('2026-12-29T23:59:59.950Z'));
   const budget = new Budget(plan, { today: 11, lastMinute: [] }, clock);
-  expect([await budget.take(), await budget.take()]).toEqual([true, false]);
+  expect([await budget.take(), await budget.take()]).toEqual(['go', 'allowance']);
   await clock.sleep(50);
-  expect([await budget.take(), await budget.take()]).toEqual([true, true]);
+  expect([await budget.take(), await budget.take()]).toEqual(['go', 'go']);
 });
 
 test('the allowance is read back from raw_fetches, for this provider and this UTC day', async () => {
