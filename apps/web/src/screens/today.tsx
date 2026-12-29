@@ -7,6 +7,7 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
 import { Link } from '../router.tsx';
 import { namePath } from '../routes.ts';
+import { nextEvening } from '../words.ts';
 
 type Run = NonNullable<Data['run']>;
 const RUN: Record<Run['status'], { icon: IconName; tone: string; text: (r: Run) => string }> = {
@@ -18,7 +19,7 @@ const RUN: Record<Run['status'], { icon: IconName; tone: string; text: (r: Run) 
 };
 
 const RunRow = ({ run, asOf }: { run: Data['run']; asOf: string }) => {
-  if (!run) return <p className="runrow muted">The first run is tonight at 21:15 UK.</p>;
+  if (!run) return <p className="runrow muted">{`The first run is ${nextEvening(asOf)}.`}</p>;
   const { icon, tone: look, text } = RUN[run.status];
   return (
     <Link className="runrow" to="/runs/latest">

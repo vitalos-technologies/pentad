@@ -10,7 +10,7 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { go, Link } from '../router.tsx';
 import { assetPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
-import { account, nameLink, what } from '../words.ts';
+import { account, nameLink, nextEvening, what } from '../words.ts';
 
 const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
 
@@ -67,7 +67,7 @@ const Blocked = ({ p, asOf }: { p: Proposal; asOf: string }) => (
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => (
   <>
     {data.switch_on && <p className="plain">Trading is stopped. Proposals resume when you turn it back on. <Link className="c-lime" to="/agents">Open Agents</Link></p>}
-    {!data.switch_on && data.waiting.length === 0 && <p className="plain">Nothing to review. The next run is tonight at 21:15 UK.</p>}
+    {!data.switch_on && data.waiting.length === 0 && <p className="plain">{`Nothing to review. The next run is ${nextEvening(data.as_of)}.`}</p>}
     {!data.switch_on && data.waiting.map(p => <Waiting key={p.id} p={p} mode={data.mode} offline={offline} />)}
     {data.waiting.length > 0 && <p className="foot">{data.mode === 'paper' ? 'Paper mode · No real money moves' : 'Live · Real money'}</p>}
     {data.blocked.length > 0 && <><Heading>Blocked</Heading><div className="card list wide">{data.blocked.map(p => <Blocked key={p.id} p={p} asOf={data.as_of} />)}</div></>}

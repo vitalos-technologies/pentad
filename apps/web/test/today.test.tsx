@@ -31,7 +31,7 @@ test('every tap on Today goes where the mockup goes, and a held name opens its p
 
 test('empty: no run, no pins, nothing to review', async () => {
   show({ run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } });
-  await screen.findByText('The first run is tonight at 21:15 UK.');
+  await screen.findByText('The first run is tomorrow at 21:15 UK.');
   expect(screen.getByText('Pin up to five names from Discover.')).toBeTruthy();
   expect(screen.queryByText(/to review/)).toBeNull();
 });

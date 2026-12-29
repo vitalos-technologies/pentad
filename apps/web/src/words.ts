@@ -1,5 +1,6 @@
 // Wording that several trading screens share (design/states.md), so one change changes them all.
 import type { Order, Proposal } from '@pentad/shared/schemas';
+import { ukClock } from '@pentad/core/format';
 import type { Mode } from './api.ts';
 import { assetPath, positionPath } from './routes.ts';
 
@@ -19,3 +20,5 @@ export const isPart = (o: Pick<Order, 'status' | 'filled_qty'>): boolean => o.fi
 export const orderState = (o: Order): readonly [label: string, look: string] => { const [label, look] = ORDER_STATES[o.status]; return isPart(o) ? [`Rest ${label.toLowerCase()}`, look] : [label, look]; };
 /** "9.895 shares", or "4 of 9.895 shares" while or after only a part was filled. */
 export const orderQty = (o: Order): string => `${o.filled_qty !== '0' && o.filled_qty !== o.qty ? `${o.filled_qty} of ` : ''}${o.qty} ${o.unit}`;
+/** When the evening run is next due, on a screen that is not told the time itself: after 21:15 it is no longer "tonight". */
+export const nextEvening = (asOf: string): string => `${ukClock(asOf) < '21:15' ? 'tonight' : 'tomorrow'} at 21:15 UK`;

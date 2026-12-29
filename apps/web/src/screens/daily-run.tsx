@@ -5,7 +5,7 @@ import { AgentIcon, AGENTS, ArrowButton, Heading, Logo, type Agent } from '../co
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { assetPath } from '../routes.ts';
-import { what } from '../words.ts';
+import { nextEvening, what } from '../words.ts';
 
 type Run = NonNullable<Data['run']>;
 const STATES: Record<Run['status'], readonly [title: string, icon: IconName, tone: string]> = {
@@ -38,7 +38,7 @@ const Result = ({ run }: { run: Run }) => {
 
 const Ready = ({ data: { run, next_run_at, as_of } }: { data: Data }) => {
   const next = <div className="nextrun"><Icon name="clock" /><b>Next run</b><span className="muted">{nextRun(next_run_at, as_of)}</span></div>;
-  if (!run) return <><p className="plain">The first run is tonight at 21:15 UK.</p>{next}</>;
+  if (!run) return <><p className="plain">{`The first run is ${nextEvening(as_of)}.`}</p>{next}</>;
   const [title, icon, tone] = STATES[run.status];
   const minutes = run.finished_at === null ? null : Math.max(1, Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 60_000));
   const chart = run.proposals[0] ? assetPath(run.proposals[0].symbol, '/chart') : '/discover';

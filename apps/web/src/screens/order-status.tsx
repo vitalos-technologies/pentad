@@ -47,7 +47,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Heading right={<span className="muted">UK time</span>}>Order timeline</Heading>
       <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} reason={data.reason} part={o.filled_qty !== '0'} />)}</ol>
       {data.can_cancel && data.limit_price !== null && <p className="plain">{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}.`}</p>}
-      {o.status === 'cancelling' && <p className="plain" role="status">You cancelled this order. Pentad keeps asking Alpaca until it says so. Until then it can still fill.</p>}
+      {o.status === 'cancelling' && <p className="plain" role="status">You cancelled this order. Alpaca has not confirmed it yet, and until then the order can still fill.</p>}
       {data.stop_resting && <p className="note passline"><Icon name="shield-check" size={22} /><b>{`Stop-loss resting at ${price(data.stop_resting)}`}</b></p>}
       {said && <p className={`plain ${said.outcome === 'cancelled' ? '' : 'c-amber'}`} role="alert">{said.message}</p>}
       {data.unsent_proposal && <><p className="strongline">Alpaca did not get this order.</p><Link className="btn outline block left" to={`/proposals/${data.unsent_proposal}/review`}>Send it again<Chevron /></Link></>}
