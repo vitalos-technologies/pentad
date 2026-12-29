@@ -18,6 +18,7 @@ import type { Desk } from '../../src/broker/state.ts';
 import type { Env } from '../../src/env.ts';
 import { startSegment } from '../../src/pipeline/line.ts';
 import type { Weekly } from '../../src/pipeline/weekly.ts';
+import { withoutCause } from '../causes.ts';
 import { ownPhone } from '../passkeys.ts';
 import { Sim, isDue } from './clock.ts';
 import { COIN, DIVIDEND, SHARES, SPLIT, addDay, isSession, lastSession, market, providers } from './world.ts';
@@ -248,6 +249,9 @@ async function eveningCheck(day: string, practice: boolean): Promise<void> {
   for (const o of await all<{ symbol: string; purpose: string; status: string | null; ref: string; at: string }>("SELECT o.symbol, o.purpose, s.status, o.client_order_id AS ref, o.created_at AS at FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE COALESCE(s.status, '') NOT IN ('filled', 'cancelled', 'expired', 'rejected')")) {
     if (o.status !== 'waiting' && !(openAtBroker.has(o.ref))) fault(`the ${o.purpose} of ${o.symbol} from ${o.at.slice(0, 16)} is ${o.status ?? 'unheard of'} here and not open at the broker`);
   }
+  // JRN-002: every row of the journal says what made it.
+  const { lost } = await withoutCause(DB);
+  if (Object.keys(lost).length) fault(`rows of the journal without a cause: ${JSON.stringify(lost)}`);
   if (practice) {
     if (day === '2026-12-21') {
       const two = await gate(2, sim.now), three = await gate(3, sim.now);
