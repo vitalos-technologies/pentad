@@ -47,7 +47,7 @@ notifications and every passkey belong to one address.
    sign-in goes round in circles, look at the closed address first: Access can pass a sign-in through every address it covers.
 
 A deploy never adds or removes such an address, because the file names no route; and going back to the version before changes no
-address. While the name is known and Access does not cover it, a deploy is refused.
+address. While Access does not cover it, a deploy is refused.
 
 ## Going live with the data
 
