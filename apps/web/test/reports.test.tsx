@@ -35,6 +35,7 @@ test('Daily run: every tap goes where the mockup goes', async () => {
   open('/runs/latest');
   await screen.findByText('27 min');
   expect([href(/^Fundamentals/), href(/^Technicals/), href(/^Portfolio manager/), href(/^Risk gate/), href(/Awaiting approval/), href('Agents')]).toEqual(['/news', '/asset/NOVA/chart', '/proposals', '/agents', '/proposals', '/agents']);
+  expect([...document.querySelectorAll('.timeline li')].map(li => [li.querySelector('.tl-title')!.textContent, /^\d\d:\d\d$/.test(li.querySelector('.tl-time')!.textContent)])).toEqual(['Fundamentals', 'Sentiment', 'Technicals', 'Portfolio manager', 'Risk gate'].map(n => [n, true]));
   has('28 Dec · 21:15–21:42 UK', '5/5', 'Tomorrow, 21:15 UK', '4% of portfolio · Awaiting approval');
 });
 

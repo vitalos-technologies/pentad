@@ -9,7 +9,7 @@ branch: claude/pt05-app
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T18:13Z
+updated: 2026-12-29T19:24Z
 prs: https://github.com/vitalos-technologies/pentad/pull/18
 ---
 
@@ -21,6 +21,7 @@ pt05 App: the screens
 - Open the pull request for 'Was this you?' when #43 is merged, then the passkeys
 - Open the app-tests pull request after #89; join Was this you with #80; the account-differences part after pt08's routes; the Scorecard after pt03's curve
 - waiting line on Asset after #152; words for Fundamentals when their new sheet is in
+- Draft for Phase 6 once #159 is in main; then Phase 7's lines
 
 ## Needs Temitope
 
@@ -43,3 +44,4 @@ pt05 App: the screens
 - 2026-12-29 14:49Z: Pictures of five more screens published; a coin proposal goes the whole way in the browser test
 - 2026-12-29 15:43Z: Scorecard, Today and Portfolio read the trial's stored line and grades
 - 2026-12-29 18:13Z: Merged today: Scorecard, passkey flow as a browser test, accepting Alpaca's figures, practice line on Today, CoinGecko credit, and the faults found with a phone in the hand
+- 2026-12-29 19:24Z: App: the missing tests for Phase 6's lines are written; measured first load, tap areas, contrast and larger text

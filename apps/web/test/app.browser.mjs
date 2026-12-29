@@ -601,6 +601,24 @@ for (const s of SCREENS) test(`${s.id}: no error, no request to anyone else, and
   await context.close();
 });
 
+for (const s of SCREENS) test(`${s.id}: while it loads, the blocks take the room of what comes (APP-007)`, async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
+  let go;
+  const wait = new Promise(done => { go = done; });
+  await page.route(u => u.pathname + u.search === s.api, async r => { await wait; await r.continue(); });
+  await page.goto(app.base + s.path);
+  await page.locator('[aria-busy]').first().waitFor();
+  /** Where the last thing above the bottom bar ends. */
+  const end = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('nav') && !e.children.length && e.getClientRects().length).map(e => e.getBoundingClientRect().bottom)));
+  const loading = await end();
+  go();
+  await page.getByText(s.figure).first().waitFor();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  const moved = Math.round(await end() - loading);
+  assert.ok(Math.abs(moved) <= 44, `it ends ${moved} px from where the blocks ended`); // one row at most
+  await context.close();
+});
+
 test('APP-011: the first page loads less JavaScript than the gate allows', () => {
   const { files, bytes } = firstLoad(new URL('../dist', import.meta.url).pathname);
   assert.ok(files.length > 0);

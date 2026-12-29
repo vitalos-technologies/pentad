@@ -30,7 +30,9 @@ test('API-004: every read has a schema here, and its answer matches it', async (
   const routes = app.routes.filter(r => r.method === 'GET' && r.path.startsWith('/api/')).map(r => r.path);
   expect(routes.sort()).toEqual([...ROUTES.map(([route]) => route), CSV].sort());
   for (const [, path, schema] of ROUTES) {
-    const body = schema.parse(await (await ask(path)).json());
+    const answer: unknown = await (await ask(path)).json(), body = schema.parse(answer);
+    expect(body, path).toEqual(answer); // nothing the schema does not name, such as a provider's own fields (API-011)
+    expect([path, body.sample]).toEqual([path, true]); // one source for all that a screen asks for (CMP-004)
     expect(body.mode).toBe('paper'); // API-003
     expect(Date.parse(body.as_of)).toBeGreaterThan(0);
   }
