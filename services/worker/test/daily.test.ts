@@ -354,6 +354,21 @@ test("once the next evening's run is due, nothing is chosen or published any mor
   await late(23);
   expect(done).toEqual(['research', 'candidates', 'publish']);
 });
+test("a run that is a day late leaves the newer run's proposals as they are", async () => {
+  // As publish does: what still waits is ended, and the run's own proposal is made.
+  const publish = async (r: Run): Promise<typeof fine> => {
+    await DB.batch([
+      DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) SELECT proposal_id || ':expired', proposal_id, 'expired', 'x' FROM v_proposal_status WHERE account_id = ? AND status = 'awaiting_approval'").bind(r.accountId),
+      DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ':p', ?1, ?2, 'c', 'AAA', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 'x')").bind(r.runId, r.accountId),
+    ]);
+    return fine;
+  };
+  const steps = { thinking: [{ name: 'publish', decides: true, work: publish }] };
+  await evening('2026-12-29', {}, steps);
+  const late = await evening('2026-12-28', {}, { ...steps, wrap: s => ({ ...s, do: (name, work) => { if (name === 'collected') s.sleep('stuck', 25 * 3_600_000).catch(() => undefined); return s.do(name, work); } }) });
+  expect([late.status, late.jobs.publish!.ok]).toEqual(['degraded', 0]);
+  expect((await DB.prepare('SELECT proposal_id AS id, status FROM v_proposal_status WHERE account_id = ?').bind(`acc${account}`).all()).results).toEqual([{ id: `daily-acc${account}-2026-12-29:p`, status: 'awaiting_approval' }]);
+});
 test.each([['2026-12-29T21:14:59Z', false], ['2026-12-29T21:15:00Z', true], ['2026-12-30T00:01:00Z', true], ['2026-12-28T23:59:00Z', false]])('the next run after the 28th is due at %s: %s', (at, due) => { expect(nextRunIsDue('2026-12-28', '21:15', Date.parse(at))).toBe(due); });
 test('in summer 21:15 in London is 20:15 UTC', () => { expect([nextRunIsDue('2026-07-01', '21:15', Date.parse('2026-07-02T20:14:59Z')), nextRunIsDue('2026-07-01', '21:15', Date.parse('2026-07-02T20:15:00Z'))]).toEqual([false, true]); });
 test('no list, and a list with nobody on it, are two things; every research step ends before it is made', async () => {
