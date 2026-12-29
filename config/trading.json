@@ -13,6 +13,7 @@
   "sizing": {
     "DEFAULT_POSITION_PCT": 4, "MIN_POSITION_PCT": 2, "MAX_PROPOSED_POSITION_PCT": 5,
     "LIMIT_BUFFER_BPS": 35,
+    "COIN_LIMIT_BUFFER_BPS": 100,
     "PRICE_STEP": { "threshold_usd": 100, "at_or_above": 0.1, "below": 0.01 },
     "QTY_STEP_SHARES": 0.001
   },

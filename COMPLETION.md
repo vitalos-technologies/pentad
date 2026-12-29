@@ -153,7 +153,7 @@ block the list.
 - [ ] ENG-053 Every decision is stored as a call (Buy, Hold or Sell) whether or not it becomes a proposal (`docs/30-engine-spec.md`)
 - [ ] ENG-054 A sell closes the whole position (`docs/30-engine-spec.md`)
 - [ ] ENG-060 Sizing uses integer arithmetic (cents, basis points, units of 1e-9 for prices and quantities) and a test reproduces... (`docs/30-engine-spec.md`)
-- [ ] ENG-061 Sells and coin orders are market orders (`docs/30-engine-spec.md`)
+- [ ] ENG-061 Buys are limit orders, Day for shares and good till cancelled for coins (`docs/30-engine-spec.md`)
 - [ ] ENG-071 A run publishes its calls and proposals in one final step (`docs/30-engine-spec.md`)
 - [ ] ENG-072 Waiting proposals from the previous run expire when a new run publishes (`docs/30-engine-spec.md`)
 - [ ] ENG-073 A run that publishes while the kill switch is on stores calls but creates no proposals, and says so (`docs/30-engine-spec.md`)
@@ -173,7 +173,7 @@ block the list.
 - [ ] SCR-012 Grades are journal rows (`docs/34-journal-and-scorecard.md`)
 - [ ] TST-004 The numbers in the mockup are tests (`docs/95-testing-strategy.md`)
 
-## Phase 5: Alpaca paper pipeline (44)
+## Phase 5: Alpaca paper pipeline (45)
 
 - [ ] API-005 Changing routes are rate limited (10 a minute) and logged to `owner_actions` (`docs/47-api.md`)
 - [ ] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`)
@@ -194,6 +194,7 @@ block the list.
 - [ ] BRK-012 If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else (`docs/45-broker-spec.md`)
 - [ ] BRK-013 A Day limit buy that is not filled by the close ends as expired (`docs/45-broker-spec.md`)
 - [ ] BRK-014 Pentad never sends short sales, margin orders, options, or extended-hours orders (`docs/45-broker-spec.md`)
+- [ ] BRK-015 A coin limit buy that is not filled is cancelled when the next evening run publishes (`docs/45-broker-spec.md`)
 - [ ] BRK-020 Order state is learned by polling (`docs/45-broker-spec.md`)
 - [ ] BRK-021 A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`),... (`docs/45-broker-spec.md`)
 - [ ] BRK-022 Cancel asks the broker, then confirms the final state by reading the order (`docs/45-broker-spec.md`)
@@ -321,4 +322,4 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 281 requirements.
+Total: 282 requirements.
