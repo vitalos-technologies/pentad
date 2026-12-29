@@ -199,6 +199,7 @@ const MEMBERS: ReplayMember[] = [
 const BIG = input(MEMBERS, SESSIONS, FROM);
 const HISTORY = prepareReplay(BIG);
 const RUN = runReplay(HISTORY);
+const REPORT = replayReport(BIG);
 
 test('the long replay is busy enough to prove something', () => {
   assert.equal(RUN.days.length, 270); // the gate asks for 250
@@ -293,7 +294,7 @@ test('the check on the books finds every kind of damage', () => {
 });
 
 test('the report', () => {
-  const r = replayReport(BIG);
+  const r = REPORT;
   assert.deepEqual([r.from, r.to, r.sessions, r.line.length], [FROM, SESSIONS.at(-1), 270, 270]);
   assert.deepEqual(r.bookProblems, []);
   assert.equal(r.line.at(-1)!.valueCents, RUN.days.at(-1)!.valueCents);
@@ -314,7 +315,7 @@ test('the report', () => {
 });
 
 test('the report\'s sums, worked out again from the run', () => {
-  const r = replayReport(BIG);
+  const r = REPORT;
   assert.equal(r.result.trades, RUN.trades.length);
   assert.equal(r.result.stopsHit, RUN.trades.filter(t => t.why === 'stop').length);
   let fees = 0n;
@@ -363,7 +364,7 @@ test('coin buys refused at send, by today\'s rule and by the other one', () => {
   ];
   for (const [price, change] of cases) assert.deepEqual(counts(price), { ...none, ...change }, price);
   assert.equal(counts('101', '99', '90').orders, 3);
-  assert.equal(replayReport(BIG).coinSends.orders, RUN.coinSends.length);
+  assert.equal(REPORT.coinSends.orders, RUN.coinSends.length);
   assert.ok(RUN.coinSends.every(s => s.symbol.startsWith('C')));
   const filled = new Set(RUN.trades.filter(t => t.side === 'buy' && t.symbol.startsWith('C')).map(t => `${t.date}${t.symbol}`));
   assert.ok(filled.size > 0 && [...filled].every(key => RUN.coinSends.some(s => `${s.date}${s.symbol}` === key)));
