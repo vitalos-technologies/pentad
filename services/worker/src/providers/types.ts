@@ -47,3 +47,13 @@ export interface Events {
   earnings(start: string, end: string): Promise<Batch<Earnings>>;
   recommendations(symbol: string): Promise<Batch<Recommendations>>;
 }
+
+export interface Profile { symbol: string; name: string; country: string; sector: string; currency: string; /** In `currency`, whole units. */ marketCap: bigint }
+export interface CoinFigures { symbol: string; marketCapUsd: number; supply: string; change7d: string | null; change30d: string | null }
+/** What the universe is ranked and grouped by (ENG-001, ENG-007). */
+export interface Reference {
+  profile(symbol: string): Promise<(Profile & Stored) | null>;
+  coins(symbols: readonly string[]): Promise<Batch<CoinFigures>>;
+  /** How many of each currency one dollar buys, by its code in capitals. */
+  perDollar(): Promise<Map<string, number> | null>;
+}

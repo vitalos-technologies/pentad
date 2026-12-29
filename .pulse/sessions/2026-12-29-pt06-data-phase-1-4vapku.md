@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T06:29Z
+updated: 2026-12-29T06:33Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15
 ---
 
@@ -29,3 +29,4 @@ pt06 Data: Phase 1
 - 2026-12-29 06:27Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/12
 - 2026-12-29 06:27Z: Pull request 12 open; Alpaca prices, calendar and news built on fakes, coin bars checked against the live service
 - 2026-12-29 06:29Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/15
+- 2026-12-29 06:33Z: Pull request 15 open (Alpaca). Universe rules, reference data and history rules built locally; storing waits for migration 0004
