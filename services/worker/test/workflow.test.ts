@@ -136,19 +136,19 @@ test('a renewed list says who changed country; one that would replace too many n
     cap = k => BigInt(k + 1);
     await forget();
     expect(await build('renewed-1', yesterday)).toEqual({ outcome: 'refused' });
-    const refused = await row(yesterday) as { ok: number; note: string }, why = /^refused: (it would replace \d+% of the names, because they are ranked in another way now); the one in force stays$/.exec(refused.note)?.[1];
+    const refused = await row(yesterday) as { ok: number; note: string }, why = /^refused: (it would replace \d+% of the names, because they are ranked in another way now); the one in force stays; \d+ of 34 coins had a usual day$/.exec(refused.note)?.[1];
     expect([refused.ok, why]).toEqual([0, expect.any(String)]);
     expect((await DB.prepare("SELECT body FROM notifications WHERE kind = 'universe_refused' AND account_id = ?").bind(account()).all()).results).toEqual([{ body: `The monthly rebuild was stopped: ${why!}. Pentad goes on with the list it has.` }]);
     expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL AND universe_version = ?').bind('v1').first('n')).toBe(150);
     // The change of the ranking is let through by hand, and by nothing else.
     expect(await build('renewed-2', yesterday, true)).toEqual({ outcome: 'saved' });
     expect(await row(yesterday)).toMatchObject({ ok: 0 }); // the refusal stays on record beside it
-    expect(await row(yesterday, '-by-hand')).toMatchObject({ ok: 1, items: 150, note: expect.stringMatching(/^\d+% changed; more than a rebuild may on its own: let through by hand; ranked by dollars traded/) as string });
+    expect(await row(yesterday, '-by-hand')).toMatchObject({ ok: 1, items: 150, note: expect.stringMatching(/^\d+% changed; more than a rebuild may on its own: let through by hand; ranked by dollars traded; .*\d+ of 34 coins had a usual day/) as string });
     // Once only: the next rebuild is ranked the same way, and the same word changes nothing.
     cap = k => BigInt(1000 - k);
     await forget();
     expect(await build('renewed-3', yesterday, true)).toEqual({ outcome: 'refused' });
-    expect(await row(yesterday, '-by-hand')).toMatchObject({ ok: 0, note: expect.stringMatching(/^refused: it would replace \d+% of the names; the one in force stays$/) as string });
+    expect(await row(yesterday, '-by-hand')).toMatchObject({ ok: 0, note: expect.stringMatching(/^refused: it would replace \d+% of the names; the one in force stays; \d+ of 34 coins had a usual day$/) as string });
     // The same order, and one company was German and is American now.
     const one = seed.stocks.length - (seed.stocks.length % 2 ? 2 : 1);
     cap = k => BigInt(k + 1); country = k => (k % 2 && k !== one ? 'DE' : 'US');

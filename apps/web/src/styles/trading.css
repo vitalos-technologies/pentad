@@ -25,7 +25,7 @@
 .frame[data-screen='review-order'] .card { margin-left: -3px; margin-right: -3px; }
 .ordercard { margin-top: 9px; padding: 9px 13px 5px; background: var(--surface-2); }
 .closed { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; align-self: flex-start; margin-top: 7px; }
-.cost { padding: 4px 0 5px; } .frame[data-screen='review-order'] .prop-top { padding-bottom: 8px; } .big-number { display: block; font-size: 29px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.12; }
+.cost { padding: 4px 0 5px; } .frame[data-screen='review-order'] .prop-top { padding-bottom: 8px; } .frame[data-screen='review-order'] .prop-top .sub { white-space: normal; overflow-wrap: anywhere; } .big-number { display: block; font-size: 29px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.12; }
 .split.inset { margin: 0; padding: 5px 0 2px; border-top: 1px solid var(--divider); gap: 22px; } .split.inset > div { flex: 1; } .split.inset b { font-size: 18px; }
 .frame[data-screen='review-order'] .h2row { margin: 12px 0 7px; } .frame[data-screen='review-order'] h2 { font-size: 19px; }
 .frame[data-screen='review-order'] .note.passline { margin-top: 15px; } .frame[data-screen='review-order'] .kv { padding: 1px 14px; } .frame[data-screen='review-order'] .kv-row { min-height: 27.6px; } .frame[data-screen='review-order'] .btn.block { margin-top: 12px; }

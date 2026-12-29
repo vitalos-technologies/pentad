@@ -1,4 +1,4 @@
-/* global Event, getComputedStyle, getSelection, requestAnimationFrame */
+/* global Event, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import nodeTest, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -173,6 +173,100 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await button('Resume trading').waitFor({ state: 'detached' });
     assert.deepEqual([await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], ['off', []]);
   } finally { await context.close(); await real.close(); }
+});
+
+/** A phone in the hand: what a computer's window does not show. */
+const inHand = async ({ width = 390, height = 844, top = 0, bottom = 0 } = {}) => {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true }), page = await context.newPage();
+  await (await context.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top, bottom } });
+  return { context, page, see: text => page.getByText(text).first().waitFor(), path: () => page.evaluate(() => location.pathname) };
+};
+
+test("the phone's back never leads into the screen that its own way back has just left", async () => {
+  const { context, page, see, path } = await inHand();
+  await page.goto(app.base);
+  await see('$102,420');
+  await page.getByRole('link', { name: 'Proposals', exact: true }).click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).click();
+  await page.getByRole('button', { name: 'Confirm paper order' }).waitFor();
+  await page.locator('a.back').click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  assert.equal(await path(), '/proposals');
+  await page.goBack();
+  await see('$102,420');
+  assert.equal(await path(), '/');
+  // Opened from a notification, there is no list to go back to: the list takes the screen's place.
+  await page.goto(`${app.base}/proposals/prop_demo_nova/review`);
+  await page.locator('a.back').click();
+  await page.getByRole('button', { name: 'Approve paper trade' }).waitFor();
+  await page.goBack();
+  await see('$102,420');
+  assert.equal(await path(), '/');
+  await context.close();
+});
+
+test("the full-screen chart: the phone's back closes it and stays on the chart, and so does Close", async () => {
+  const { context, page, see, path } = await inHand(), full = page.locator('.chartcard.full'), open = page.getByRole('button', { name: 'Full screen' });
+  await page.goto(`${app.base}/asset/NOVA`);
+  await see('Research');
+  await page.locator('a[href="/asset/NOVA/chart"]').first().click();
+  for (const close of [() => page.goBack(), () => page.getByRole('button', { name: 'Close' }).click()]) {
+    await open.click();
+    await full.waitFor();
+    await close();
+    await full.waitFor({ state: 'detached' });
+    assert.equal(await path(), '/asset/NOVA/chart');
+  }
+  await page.goBack();
+  await see('Research');
+  assert.equal(await path(), '/asset/NOVA');
+  await context.close();
+});
+
+for (const [name, room] of [['an iPhone', { top: 47, bottom: 34 }], ['a larger iPhone', { width: 393, height: 852, top: 59, bottom: 34 }], ['a small Android', { width: 360, height: 640 }], ['one lying on its side', { width: 844, height: 390, bottom: 21 }]]) test(`the full-screen chart keeps its ranges clear of the edge on ${name}`, async () => {
+  const { context, page } = await inHand(room);
+  await page.goto(`${app.base}/asset/NOVA/chart`);
+  await page.getByRole('button', { name: 'Full screen' }).click();
+  const ranges = page.locator('.chartcard.full .ranges');
+  await ranges.evaluate(e => { const f = e.closest('.full'); f.scrollTop = f.scrollHeight; }); // too low for all of it, it scrolls
+  const { bottom, height } = await ranges.evaluate(e => ({ bottom: e.getBoundingClientRect().bottom, height: innerHeight }));
+  assert.ok(bottom <= height - (room.bottom ?? 0), `the ranges end at ${bottom} of ${height}, with ${room.bottom ?? 0} for the home bar`);
+  await context.close();
+});
+
+test('a long name of a company is there to its last letter where he confirms money and on the screens of the name', async () => {
+  const { context, page, see } = await inHand(), long = 'Taiwan Semiconductor Manufacturing Company Limited';
+  await page.route('**/api/**', async r => { const answer = await r.fetch(); await r.fulfill({ response: answer, body: (await answer.text()).replaceAll('Novaline Systems', long).replaceAll('Meridian Cloud', long) }); });
+  for (const path of ['/proposals/prop_demo_nova/review', '/asset/NOVA', '/portfolio/MERI', '/asset/NOVA/alert']) {
+    await page.goto(app.base + path);
+    await see(long);
+    assert.deepEqual([path, await page.getByText(long).first().evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= innerWidth)], [path, true]);
+  }
+  await context.close();
+});
+
+test("the keyboard's own key: it closes over a search, and under a passkey's name it goes on", async () => {
+  const { context, page } = await inHand(), onField = () => page.evaluate(() => document.activeElement.tagName === 'INPUT');
+  for (const path of ['/discover', '/orders']) {
+    await page.goto(app.base + path);
+    await page.getByRole('searchbox').fill('n');
+    assert.equal(await onField(), true);
+    await page.getByRole('searchbox').press('Enter');
+    assert.deepEqual([path, await onField(), await page.getByRole('searchbox').inputValue()], [path, false, 'n']);
+  }
+  const asked = [];
+  await page.route('**/api/passkeys', r => r.fulfill({ json: { as_of: new Date().toISOString(), mode: 'paper', sample: false, passkeys: [], ever: false, notices: [], code: false, reset: null, standing: 'ok' } }));
+  await page.route('**/api/passkeys/challenge', r => { asked.push(r.request().method()); return r.fulfill({ status: 409, json: { error: { code: 'x', message: 'Asked.' } } }); });
+  await page.goto(`${app.base}/agents`);
+  await page.getByRole('button', { name: 'Set up', exact: true }).click();
+  const name = page.getByLabel('Name of this device');
+  await name.fill('');
+  await name.press('Enter'); // the button is off
+  await name.fill('Phone');
+  await name.press('Enter');
+  await page.getByText('Asked.').waitFor();
+  assert.deepEqual(asked, ['POST']);
+  await context.close();
 });
 
 test('a push shows its title and text and nothing else, a repeat takes its place, and a tap opens the screen it is about', async () => {
