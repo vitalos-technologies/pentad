@@ -197,9 +197,10 @@ To replace a pair that may have leaked, delete all three and do steps 2 and 3.
 
 ## The lock on the journal's files
 
-**provision** puts a lock called `pentad-journal` on the folder `journal/` in both buckets. A file there can then be neither
-overwritten nor deleted, whoever asks, and the lock has no end. It is there because whoever may replace the Worker's code can
-write to its bucket. Every run looks at the lock and puts it right if it is gone or weaker.
+**provision** puts a lock called `pentad-journal` on the folder `journal/` in both buckets. By Cloudflare's documentation a
+file there can then be neither overwritten nor deleted, and the lock has no end. It is there because whoever may replace the
+Worker's code can write to its bucket. **Not proven yet: that it also holds against the Worker itself.** That is tried in preview
+after the first deploy: overwriting and deleting a file under `journal/` must both be refused. Every run looks at the lock and puts it right if it is gone or weaker.
 
 Only the Owner lifts it: Cloudflare dashboard, R2, the bucket, Settings, the three dots beside the rule, Delete. There are two
 reasons to: an older copy of the database was put back, and the files made since have to be moved out of `journal/`; or the whole
