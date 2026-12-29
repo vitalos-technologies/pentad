@@ -244,7 +244,8 @@ secret the Worker holds. `CLOUDFLARE_PROVISION_TOKEN` can also change who may si
 6. Put the right code back: GitHub, Actions, **ci**, Run workflow, branch `main`, `production`. It runs every check first,
    and it refuses while `.github/deploy-expected` says `off` or the sign-in is not as it should be. Its health check at the end can still be
    red here, when a secret is not right yet.
-7. If provision set no secret in step 4, run it again now, and then **ci** once more. Both must end green.
+7. If provision set no secret in step 4, run it again now, and then **ci** once more. While preview is not healthy, ci stops there and
+   does not reach production in that round. So go on with provision, then ci, until both end green: once or twice more.
 8. Check the data: `pnpm ops verify-journal`, and compare journal and broker ("An order looks wrong", step 2). If the
    journal does not verify, restore the database.
 
