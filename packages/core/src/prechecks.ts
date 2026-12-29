@@ -2,7 +2,7 @@
 // returned, passed or not, so the outcome can be stored. A missing or invalid input fails its check and never throws.
 import { ONE } from './decimal.ts';
 import type { AssetClass } from './indicators.ts';
-import { isOnPriceStep, type PriceSteps, type Side } from './sizing.ts';
+import { costCents, isOnPriceStep, type PriceSteps, type Side } from './sizing.ts';
 
 /** Anything the caller could not find out is null, never a guess. */
 export interface PrecheckInput {
@@ -18,6 +18,11 @@ export interface PrecheckInput {
   priceFresh: boolean | null;
   /** The order's limit price, or null for a market order. A share buy must have one. */
   limitPrice: bigint | null;
+  /**
+   * The most a buy may pay: `BuyPlan.limitPrice`, stored on the proposal. For a limit order it is the limit price; for a
+   * coin's market order, the price its maximum cost was worked out at. Every buy must have one. Not read for a sell.
+   */
+  priceCap: bigint | null;
   /** The last trade. Read only at 'send'. */
   lastTradePrice: bigint | null;
   priceSteps: PriceSteps | null;
@@ -25,8 +30,10 @@ export interface PrecheckInput {
   qtyStep: bigint | null;
   /** Quantity held in this name now; zero when none. */
   heldQty: bigint | null;
-  /** A buy's maximum cost; a sell's quantity at the last price. In cents. */
-  orderValueCents: bigint | null;
+  /** A buy's maximum cost as shown to the Owner, in cents. It must be exactly what the quantity and price cap give. */
+  maxCostCents: bigint | null;
+  /** A sell's quantity at the last price, in cents. Not read for a buy. */
+  sellValueCents: bigint | null;
   minOrderValueCents: bigint | null;
   /** Cash less what other open and approved buys have reserved, in cents. */
   availableCashCents: bigint | null;
@@ -38,7 +45,7 @@ export interface PrecheckInput {
 }
 
 export type PrecheckKey =
-  | 'universe' | 'tradable' | 'fractionable' | 'fresh_price' | 'limit_near_last' | 'cash' | 'open_order' | 'holding'
+  | 'universe' | 'tradable' | 'fractionable' | 'fresh_price' | 'price_near_last' | 'maximum_cost' | 'cash' | 'open_order' | 'holding'
   | 'quantity_step' | 'price_step' | 'minimum_value' | 'account';
 export interface PrecheckResult { key: PrecheckKey; ok: boolean; reason?: string }
 export interface PrecheckReview { ok: boolean; checks: PrecheckResult[]; /** The failed checks' reasons, for `rejected_actions`. */ reasons: string[] }
@@ -60,16 +67,18 @@ export function precheck(i: PrecheckInput, limitSanityBps: bigint): PrecheckRevi
   add('fractionable', i.assetClass === 'crypto' || wholeShares || i.fractionable === true, 'The broker does not trade fractions of this name.');
   add('fresh_price', i.priceFresh === true, 'No fresh price.');
 
-  // Only a share buy needs a limit price; where there is one it is checked, whatever the order.
-  const needsLimit = !sell && i.assetClass !== 'crypto';
-  const market = i.limitPrice === null && !needsLimit;
-  const { limitPrice: limit, lastTradePrice: last, priceSteps: steps } = i;
-  const near = isPositive(limit) && isPositive(last) && isPositive(limitSanityBps) && abs(limit - last) * 10_000n <= limitSanityBps * last;
-  add('limit_near_last', market || i.stage === 'propose' || near, 'The limit price is too far from the last trade.');
+  // Every buy is held to its price cap, a coin's market order included. A sell is a market order and has no price.
+  const { limitPrice: limit, priceCap: cap, lastTradePrice: last, priceSteps: steps } = i;
+  const near = isPositive(cap) && isPositive(last) && isPositive(limitSanityBps) && abs(cap - last) * 10_000n <= limitSanityBps * last;
+  add('price_near_last', sell || i.stage === 'propose' || near, "The order's price is missing or too far from the last trade.");
   const stepsOk = steps !== null && typeof steps === 'object' && isPositive(steps.high) && isPositive(steps.low) && typeof steps.threshold === 'bigint';
-  add('price_step', market || (isPositive(limit) && stepsOk && isOnPriceStep(limit, steps)), 'The limit price is missing or not on the price step.');
+  const market = limit === null && (sell || i.assetClass === 'crypto');
+  add('price_step', market || (isPositive(limit) && stepsOk && isOnPriceStep(limit, steps) && (sell || limit === cap)), 'The limit price is missing, not on the price step, or not the price its cost was worked out at.');
 
-  add('cash', sell || (isPositive(i.orderValueCents) && typeof i.availableCashCents === 'bigint' && i.orderValueCents <= i.availableCashCents), 'Not enough cash for the maximum cost.');
+  // Worked out here, never taken from the caller, so a wrong stated cost cannot slip an order past the cash check.
+  const cost = isPositive(i.qty) && isPositive(cap) ? costCents(i.qty, cap) : null;
+  add('maximum_cost', sell || (cost !== null && i.maxCostCents === cost), 'The maximum cost shown is not what the quantity and price give.');
+  add('cash', sell || (cost !== null && typeof i.availableCashCents === 'bigint' && cost <= i.availableCashCents), 'Not enough cash for the maximum cost.');
   add('open_order', i.hasOpenOrder === false, 'An order for this name is already open.');
   // A sell is the whole position, exactly (ENG-054), so its quantity need not be on the step.
   if (sell) {
@@ -79,7 +88,8 @@ export function precheck(i: PrecheckInput, limitSanityBps: bigint): PrecheckRevi
     add('holding', i.heldQty === 0n, 'This name is already held.');
     add('quantity_step', isPositive(i.qty) && isPositive(i.qtyStep) && i.qty % i.qtyStep === 0n, 'The quantity is zero or not on its step.');
   }
-  add('minimum_value', isPositive(i.orderValueCents) && isPositive(i.minOrderValueCents) && i.orderValueCents >= i.minOrderValueCents, "Below the broker's minimum order value.");
+  const value = sell ? i.sellValueCents : cost;
+  add('minimum_value', isPositive(value) && isPositive(i.minOrderValueCents) && value >= i.minOrderValueCents, "Below the broker's minimum order value.");
   add('account', (i.tradingMode === 'paper' || i.tradingMode === 'live') && i.accountMode === i.tradingMode, 'The account is not the kind the trading mode says.');
 
   const reasons = checks.flatMap(c => (c.reason ? [c.reason] : []));

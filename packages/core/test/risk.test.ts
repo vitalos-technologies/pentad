@@ -4,37 +4,44 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ONE, parseDecimal as usd } from '../src/decimal.ts';
 import { blockText, reviewRisk, type CheckKey, type RiskInput, type RiskLimits } from '../src/risk.ts';
-import { SHARE_PRICE_STEPS, singleStep, stopPrice } from '../src/sizing.ts';
+import { CENT, SHARE_PRICE_STEPS, singleStep, stopPrice } from '../src/sizing.ts';
 
 const LIMITS: RiskLimits = { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n };
+/** An order that costs exactly this many cents: that many hundredths of a unit, at $1 each. */
+const costing = (cents: bigint) => ({ qty: cents * CENT, priceCap: ONE });
 // A $100,000 portfolio, a $4,000 buy of a $50 share with its stop at $46.
 const BUY: RiskInput = {
-  side: 'buy', proposalId: 'p1', heldValueCents: 0n, maxCostCents: 400_000n, portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n,
+  side: 'buy', proposalId: 'p1', heldValueCents: 0n, ...costing(400_000n), portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n,
   netFlowsCents: 0n, referencePrice: usd('50'), stopPrice: usd('46'), priceSteps: SHARE_PRICE_STEPS, brokerCanRestStop: true,
   approvedBuyIdsToday: [], killSwitchOn: false,
 };
-const SELL: RiskInput = { ...BUY, side: 'sell', heldValueCents: 400_000n, maxCostCents: null, referencePrice: null, stopPrice: null, priceSteps: null, brokerCanRestStop: null };
+const SELL: RiskInput = { ...BUY, side: 'sell', heldValueCents: 400_000n, qty: null, priceCap: null, referencePrice: null, stopPrice: null, priceSteps: null, brokerCanRestStop: null };
 
-type Bad = { [K in keyof RiskInput]?: unknown };
+type Bad = { [K in keyof RiskInput]?: unknown } & { /** Not an input: the gate must ignore it. */ maxCostCents?: bigint };
 type Case = [name: string, base: RiskInput, change: Bad, fails: CheckKey | null, value?: string];
 const CASES: Case[] = [
   ['a clean buy', BUY, {}, null, '4% of 10%'],
   ['a clean sell', SELL, {}, null, '0% of 10%'],
   // 1. Position limit
-  ['exactly 10%', BUY, { maxCostCents: 1_000_000n }, null, '10% of 10%'],
-  ['one cent over 10%', BUY, { maxCostCents: 1_000_001n }, 'position_limit', 'Failed'],
-  ['one cent under 10%', BUY, { maxCostCents: 999_999n }, null],
+  ['exactly 10%', BUY, costing(1_000_000n), null, '10% of 10%'],
+  ['one cent over 10%', BUY, costing(1_000_001n), 'position_limit', 'Failed'],
+  ['one cent under 10%', BUY, costing(999_999n), null],
   ['held value and cost together at 10%', BUY, { heldValueCents: 600_000n }, null],
   ['held value and cost together a cent over', BUY, { heldValueCents: 600_001n }, 'position_limit'],
-  ['a portfolio one cent too small for the cost', BUY, { maxCostCents: 1_000_000n, portfolioValueCents: 9_999_999n }, 'position_limit'],
-  ['a weight of 4.499%, rounded once', BUY, { maxCostCents: 449_900n }, null, '4% of 10%'],
-  ['a weight of 4.5%', BUY, { maxCostCents: 450_000n }, null, '5% of 10%'],
-  ['a cost bigger than the portfolio', BUY, { maxCostCents: 20_000_000n }, 'position_limit'],
-  ['a cost of nothing', BUY, { maxCostCents: 0n }, 'position_limit', 'Unknown'],
-  ['a cost of one cent', BUY, { maxCostCents: 1n }, null, '0% of 10%'],
-  ['a negative cost', BUY, { maxCostCents: -1n }, 'position_limit'],
-  ['no cost', BUY, { maxCostCents: null }, 'position_limit'],
-  ['a cost that is a plain number', BUY, { maxCostCents: 400_000 }, 'position_limit'],
+  ['a portfolio one cent too small for the cost', BUY, { ...costing(1_000_000n), portfolioValueCents: 9_999_999n }, 'position_limit'],
+  ['a weight of 4.499%, rounded once', BUY, costing(449_900n), null, '4% of 10%'],
+  ['a weight of 4.5%', BUY, costing(450_000n), null, '5% of 10%'],
+  ['a cost bigger than the portfolio', BUY, costing(20_000_000n), 'position_limit'],
+  ['a cost of one cent', BUY, costing(1n), null, '0% of 10%'],
+  ['a cost a fraction of a cent over 10%', BUY, { qty: 1_000_000n * CENT + 1n }, 'position_limit', 'Failed'],
+  ['a quantity of zero', BUY, { qty: 0n }, 'position_limit', 'Unknown'],
+  ['a negative quantity', BUY, { qty: -ONE }, 'position_limit', 'Unknown'],
+  ['no quantity', BUY, { qty: null }, 'position_limit', 'Unknown'],
+  ['a quantity that is a plain number', BUY, { qty: 4000 }, 'position_limit', 'Unknown'],
+  ['a price cap of zero', BUY, { priceCap: 0n }, 'position_limit', 'Unknown'],
+  ['a negative price cap', BUY, { priceCap: -ONE }, 'position_limit', 'Unknown'],
+  ['no price cap', BUY, { priceCap: null }, 'position_limit', 'Unknown'],
+  ['ten times the quantity, whatever cost is stated beside it', BUY, { qty: usd('98.95'), priceCap: usd('414'), portfolioValueCents: 10_242_000n, maxCostCents: 409_653n }, 'position_limit', 'Failed'],
   ['a negative held value', BUY, { heldValueCents: -1n }, 'position_limit'],
   ['no held value', BUY, { heldValueCents: null }, 'position_limit'],
   ['a sell of a holding grown past the limit', SELL, { heldValueCents: 2_000_000n }, null, '0% of 10%'],
@@ -83,6 +90,13 @@ const CASES: Case[] = [
   ['a deposit hiding a 2% loss', BUY, { portfolioValueCents: 10_300_000n, netFlowsCents: 500_000n }, 'daily_loss', '2.0% of 2%'],
   ['a deposit and a loss one cent under 2%', BUY, { portfolioValueCents: 10_300_001n, netFlowsCents: 500_000n }, null],
   ['a withdrawal that is not a loss', BUY, { portfolioValueCents: 9_000_000n, netFlowsCents: -1_000_000n }, null, '0.0% of 2%'],
+  ['after a large withdrawal, one cent under 2% of what was left', BUY, { ...costing(1n), netFlowsCents: -9_000_000n, portfolioValueCents: 980_001n }, null, '2.0% of 2%'],
+  ['after a large withdrawal, exactly 2% of what was left', BUY, { ...costing(1n), netFlowsCents: -9_000_000n, portfolioValueCents: 980_000n }, 'daily_loss', '2.0% of 2%'],
+  ['a 10% loss on what a withdrawal left', BUY, { ...costing(1n), netFlowsCents: -9_000_000n, portfolioValueCents: 900_000n }, 'daily_loss', '10.0% of 2%'],
+  ['after a large deposit, one cent under 2% of the money before it', BUY, { netFlowsCents: 90_000_000n, portfolioValueCents: 99_800_001n }, null, '2.0% of 2%'],
+  ['after a large deposit, exactly 2% of the money before it', BUY, { netFlowsCents: 90_000_000n, portfolioValueCents: 99_800_000n }, 'daily_loss', '2.0% of 2%'],
+  ['everything withdrawn', BUY, { netFlowsCents: -10_000_000n }, 'daily_loss', 'Unknown'],
+  ['all but a cent withdrawn', BUY, { netFlowsCents: -9_999_999n }, null],
   ['no record of deposits', BUY, { netFlowsCents: null }, 'daily_loss', 'Unknown'],
   ['no previous close', BUY, { previousCloseValueCents: null }, 'daily_loss', 'Unknown'],
   ['a previous close of zero', BUY, { previousCloseValueCents: 0n }, 'daily_loss', 'Unknown'],
@@ -140,7 +154,7 @@ test('a missing or impossible limit blocks', () => {
 });
 
 test('the edges of a usable limit', () => {
-  assert.equal(reviewRisk({ ...BUY, maxCostCents: 10_000_000n }, { ...LIMITS, maxPositionBps: 10_000n }).ok, true); // 100% is a limit
+  assert.equal(reviewRisk({ ...BUY, ...costing(10_000_000n) }, { ...LIMITS, maxPositionBps: 10_000n }).ok, true); // 100% is a limit
   const value = (maxNewTradesPerDay: number) => reviewRisk(BUY, { ...LIMITS, maxNewTradesPerDay }).checks[2]!.value;
   assert.deepEqual([0, -1, NaN, 2.5].map(value), ['1 of 0', 'Unknown', 'Unknown', 'Unknown']);
 });
@@ -151,11 +165,11 @@ test('the reasons are built from the numbers (RSK-004)', () => {
     return [c.title, c.text];
   };
   const over = (pts: string) => ['Position too large', `This purchase would exceed the limit by ${pts}.`];
-  assert.deepEqual(why({ maxCostCents: 1_000_001n }), over('less than 1 percentage point'));
-  assert.deepEqual(why({ maxCostCents: 1_049_999n }), over('less than 1 percentage point'));
-  assert.deepEqual(why({ maxCostCents: 1_050_000n }), over('1 percentage point'));
-  assert.deepEqual(why({ maxCostCents: 1_149_999n }), over('1 percentage point'));
-  assert.deepEqual(why({ maxCostCents: 1_150_000n }), over('2 percentage points'));
+  assert.deepEqual(why(costing(1_000_001n)), over('less than 1 percentage point'));
+  assert.deepEqual(why(costing(1_049_999n)), over('less than 1 percentage point'));
+  assert.deepEqual(why(costing(1_050_000n)), over('1 percentage point'));
+  assert.deepEqual(why(costing(1_149_999n)), over('1 percentage point'));
+  assert.deepEqual(why(costing(1_150_000n)), over('2 percentage points'));
   assert.equal(blockText(3n), 'This purchase would exceed the limit by 3 percentage points.');
   assert.deepEqual(why({ stopPrice: null }), ['No stop-loss', 'The order carries no stop price.']);
   assert.deepEqual(why({ stopPrice: usd('45') }), ['No stop-loss', "The order's stop price is not 8% below its reference price."]);
@@ -171,15 +185,16 @@ test('whatever passes is inside every limit, over many mixed inputs', () => {
   let passed = 0;
   for (let k = 0; k < 5000; k++) {
     const referencePrice = BigInt(1 + pick(200_000)) * (ONE / 100n);
+    const cost = BigInt(pick(900_000));
     const i: RiskInput = {
       ...BUY,
-      heldValueCents: BigInt(pick(900_000)), maxCostCents: BigInt(pick(900_000)), portfolioValueCents: 9_700_000n + BigInt(pick(500_000)),
+      heldValueCents: BigInt(pick(900_000)), ...costing(cost), portfolioValueCents: 9_700_000n + BigInt(pick(500_000)),
       netFlowsCents: BigInt(pick(200_000) - 100_000), referencePrice, stopPrice: stopPrice(referencePrice, 800n, SHARE_PRICE_STEPS) - BigInt(pick(3) === 0 ? ONE / 100n : 0),
       approvedBuyIdsToday: ['a', 'b', 'c', 'd'].slice(0, pick(5)), killSwitchOn: pick(5) === 0,
     };
     if (!reviewRisk(i, LIMITS).ok) continue;
     passed++;
-    assert.ok((i.heldValueCents! + i.maxCostCents!) * 10n <= i.portfolioValueCents!);
+    assert.ok((i.heldValueCents! + cost) * 10n <= i.portfolioValueCents!);
     assert.ok((10_000_000n + i.netFlowsCents! - i.portfolioValueCents!) * 50n < 10_000_000n);
     assert.ok(i.stopPrice! > 0n && i.stopPrice! < referencePrice);
     assert.ok(i.approvedBuyIdsToday!.length <= 2 && !i.killSwitchOn);

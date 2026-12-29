@@ -26,17 +26,20 @@ const stepAt = (price: bigint, steps: PriceSteps): bigint => {
   return step;
 };
 
-/** Round a price to its step, half up. A price under half a step becomes zero: the risk gate blocks that. */
-export function roundPrice(price: bigint, steps: PriceSteps): bigint {
-  const step = stepAt(price, steps);
-  return ((price + step / 2n) / step) * step;
+/**
+ * Round a price to its step, half up. A price under half a step becomes zero: the risk gate blocks that. An exact
+ * product is passed as `price` over `per`, so that it is rounded once and never cut first.
+ */
+export function roundPrice(price: bigint, steps: PriceSteps, per = 1n): bigint {
+  const step = stepAt(price / per, steps);
+  return ((2n * price + step * per) / (2n * step * per)) * step;
 }
 
 export const isOnPriceStep = (price: bigint, steps: PriceSteps): boolean => price > 0n && price % stepAt(price, steps) === 0n;
 
 /** Stop price a given distance below a reference price (the reference before a fill, the average fill price after). */
 export function stopPrice(reference: bigint, stopLossBps: bigint, steps: PriceSteps): bigint {
-  return roundPrice((reference * (10_000n - stopLossBps)) / 10_000n, steps);
+  return roundPrice(reference * (10_000n - stopLossBps), steps, 10_000n);
 }
 
 /** What a quantity costs at a price, in cents, rounded up so that it is never understated. */
@@ -60,7 +63,7 @@ export interface BuyInput {
 
 export interface BuyPlan {
   notionalCents: bigint;
-  /** The limit of a limit order. For a market order, the price its maximum cost is worked out at. */
+  /** The limit of a limit order. For a market order, the price cap its maximum cost is worked out at. */
   limitPrice: bigint;
   /** Zero when the notional does not buy one step: the pre-checks reject that. */
   qty: bigint;
@@ -74,7 +77,7 @@ export function planBuy(i: BuyInput): BuyPlan {
   }
   if (i.limitBufferBps < 0n || i.stopLossBps <= 0n || i.stopLossBps >= 10_000n) throw new RangeError('buffer or stop distance out of range');
   const notionalCents = (i.portfolioValueCents * i.weightBps) / 10_000n; // rounded down to the cent
-  const limitPrice = roundPrice((i.referencePrice * (10_000n + i.limitBufferBps)) / 10_000n, i.priceSteps);
+  const limitPrice = roundPrice(i.referencePrice * (10_000n + i.limitBufferBps), i.priceSteps, 10_000n);
   if (limitPrice === 0n) throw new RangeError('the price step is too large for this price');
   const rawQty = (notionalCents * CENT * ONE) / limitPrice;
   const qty = (rawQty / i.qtyStep) * i.qtyStep; // rounded down to the step

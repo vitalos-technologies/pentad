@@ -9,7 +9,7 @@ branch: claude/pt03-engine
 title: pt03 Engine: rules of Phases 2 and 4
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T05:50Z
+updated: 2026-12-29T05:54Z
 prs: https://github.com/vitalos-technologies/pentad/pull/1 https://github.com/vitalos-technologies/pentad/pull/2
 ---
 
@@ -30,3 +30,4 @@ pt03 Engine: rules of Phases 2 and 4
 - 2026-12-29 05:45Z: PR 1: pt01's decisions on backfill, dividend refetch and scale 9 written into the docs
 - 2026-12-29 05:49Z: PR 1 merged; PR 2 written: sizing, risk gate, pre-checks
 - 2026-12-29 05:50Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/2
+- 2026-12-29 05:54Z: PR 2: the gate and pre-checks work an order's cost out themselves; stricter daily loss; coin price cap

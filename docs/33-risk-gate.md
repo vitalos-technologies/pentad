@@ -18,8 +18,11 @@ Shown on Proposals, Risk review and Review order, in this order, each with its v
 Definitions:
 
 - Portfolio value = cash + positions at the latest prices.
-- Today's loss = max(0, (value at the previous US close + deposits - withdrawals since then - value now) / value at the
-  previous US close). The previous US close is the last one before the current London day began, so the evening run
+- The order's maximum cost is worked out by the gate from the quantity and the price cap (the limit price for shares; for
+  a coin's market order, the price its cost was worked out at). The gate is never told a cost.
+- Today's loss = max(0, (value at the previous US close + deposits - withdrawals since then - value now) / base), where
+  the base is the smaller of the value at the previous US close and that value + deposits - withdrawals. A base of zero
+  or below fails the check. The previous US close is the last one before the current London day began, so the evening run
   compares with the day before, not with the close 15 minutes earlier.
 - The reference price is the one stored on the proposal, also when the gate runs again at approve and confirm. The gate
   works the stop out again from it and blocks when the order's stop differs.
@@ -39,7 +42,9 @@ A proposed action that fails one of these never becomes a proposal. It is stored
 and shows in the Daily run's notes.
 
 - the name is in today's universe and Alpaca marks it tradable (and fractionable when the quantity is fractional);
-- the price is fresh, and the limit price is within 2% of the last trade when the order is about to be sent;
+- the price is fresh, and a buy's price cap is within 2% of the last trade when the order is about to be sent: the limit
+  price for shares, the price its cost was worked out at for a coin's market order;
+- a buy's stated maximum cost, the one the Owner sees, is exactly what its quantity and price cap give;
 - cash not already reserved by other open or approved buys covers the maximum cost; no open order exists for the name
   other than its protective stop; a buy is not for a name already held; a sell is for the whole position;
 - a buy's quantity and price are on their steps; the order is at least Alpaca's minimum order value;
