@@ -22,7 +22,7 @@
 .call.buy { background: var(--mint); color: var(--on-mint); }
 .call.hold { background: var(--pill-hold); color: var(--pill-hold-text); }
 .call.sell, .call.blocked { background: var(--coral); color: var(--on-coral); }
-.chips { display: flex; gap: 9px; margin-top: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
 .chip { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 17px; border: 1px solid var(--pill-paper-border); border-radius: var(--r-pill); background: var(--surface); font-size: 14.5px; font-weight: 500; white-space: nowrap; }
 .chip[aria-pressed='true'] { background: var(--lime); border-color: var(--lime); color: var(--on-lime); font-weight: 700; }
 
@@ -78,7 +78,7 @@ li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 2
 .tl-time { font-size: 13.5px; color: var(--text-2); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 
-.split { display: flex; align-items: center; gap: 20px; margin-top: 16px; padding-left: 6px; }
+.split { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 16px; padding-left: 6px; }
 .split-item { display: flex; align-items: center; gap: 14px; flex: 1; }
 .split b { display: block; font-size: 19px; font-weight: 800; line-height: 1.15; }
 .split .vr { height: 42px; align-self: center; }

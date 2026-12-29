@@ -37,6 +37,13 @@ export async function usageOf(db: D1Database, provider: string, now: number): Pr
   return { today: count?.results[0]?.n ?? 0, lastMinute: (recent?.results ?? []).map(r => Date.parse(r.at)) };
 }
 
+/** Whether this very call was made on `days` days of the last ten, the newest ones, and got this status every time. */
+export async function sameAnswerFor(db: D1Database, call: { provider: string; endpoint: string; paramsHash: string; status: number }, days: number, now: number): Promise<boolean> {
+  const { results } = await db.prepare('SELECT MIN(status) AS low, MAX(status) AS high FROM raw_fetches WHERE provider = ? AND fetched_at >= ? AND endpoint = ? AND params_hash = ? GROUP BY substr(fetched_at, 1, 10) ORDER BY substr(fetched_at, 1, 10) DESC LIMIT ?')
+    .bind(call.provider, new Date(now - 10 * 86_400_000).toISOString(), call.endpoint, call.paramsHash, days).all<{ low: number; high: number }>();
+  return results.length === days && results.every(r => r.low === call.status && r.high === call.status);
+}
+
 /** The providers that were asked in this time and never once answered well. */
 export const silentProviders = async (db: D1Database, from: string, to: string): Promise<string[]> =>
   (await db.prepare('SELECT provider FROM raw_fetches WHERE fetched_at BETWEEN ? AND ? GROUP BY provider HAVING SUM(status BETWEEN 200 AND 299) = 0').bind(from, to).all<{ provider: string }>()).results.map(r => r.provider);

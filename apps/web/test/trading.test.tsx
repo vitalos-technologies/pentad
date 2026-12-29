@@ -655,12 +655,17 @@ test('Order history opened from a position shows that name, and an order from Al
 test('Agents: every tap goes where the mockup goes, and the wording follows the source', async () => {
   open('/agents');
   await screen.findByText('$2/day');
+  expect(screen.getByText('Earnings, analyst changes and news')).toBeTruthy(); // the sample keeps the mockup's words
   expect(['Fundamentals', 'Sentiment', 'Technicals', 'Portfolio manager', 'Risk gate', 'Alpaca'].map(n => href(new RegExp(n)))).toEqual(['/news', '/runs/latest', '/asset/NOVA/chart', '/proposals', '/proposals/prop_demo_orbt/risk', '/portfolio']);
+  // Who is a model and who is code, the broker, the modes, the limits, this phone, and the way to stop (APP-114).
+  expect(['Fundamentals', 'Sentiment', 'Technicals', 'Portfolio manager', 'Risk gate'].map(n => /(AI|Code)$/.exec(screen.getByRole('link', { name: new RegExp(`^${n}`) }).textContent)?.[1])).toEqual(['AI', 'AI', 'Code', 'AI', 'Code']);
+  for (const t of ['Connected', 'Live locked', 'Home screen', 'Installed', 'Proposal alerts']) screen.getByText(t);
+  button('Stop all trading');
   document.body.innerHTML = '';
   const a = demo.demoAgents('paper');
-  open('/agents', { '/api/agents': { ...a, x_on: false, limits: { ...a.limits, daily_budget_cents: 100 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
+  open('/agents', { '/api/agents': { ...a, x_on: false, filings_only: true, limits: { ...a.limits, daily_budget_cents: 100 }, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: null }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
   await screen.findByText('News, bull and bear cases');
-  for (const t of ['AI budget', '$1/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
+  for (const t of ['Earnings and company filings', 'AI budget', '$1/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
   expect(document.body.textContent).not.toMatch(/\bX\b/);
   expect([href(/Technicals/), href(/Risk gate/)]).toEqual(['/discover', '/proposals']);
   screen.getByRole('button', { name: 'Try again' });
