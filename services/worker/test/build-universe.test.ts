@@ -166,7 +166,7 @@ const RECORDS: Record<string, [code: string, words: string, sic: string, cik: nu
   TSM: ['F5', 'Taiwan, Province of China', '3674', 15, 70], SAP: ['2M', 'Germany', '7372', 16, 60],
 };
 const traded = (over: Over = {}, records = RECORDS): Over => market({
-  'sec.tickers': () => Response.json(Object.fromEntries(Object.entries(records).map(([ticker, r], k) => [k, { cik_str: r[3], ticker, title: ticker }]))),
+  'sec.tickers': () => Response.json(Object.fromEntries(Object.entries(records).map(([ticker, r], k) => [k, { cik_str: r[3], ticker: ticker.replace('.', '-'), title: ticker }]))),
   'sec.submissions': url => {
     const r = Object.values(records).find(x => url.pathname.endsWith(`CIK${String(x[3]).padStart(10, '0')}.json`))!;
     return Response.json({ sic: r[2], addresses: { business: { stateOrCountry: r[0], stateOrCountryDescription: r[1] } }, filings: { recent: {} } });
@@ -204,8 +204,23 @@ test('ENG-002: of two share classes of one company only the more traded stays, b
 test('a name that was not traded, or that SEC has no record or no address of, is left out with the reason', async () => {
   const records = { ...RECORDS, JPM: ['NY', 'NY', '6021', 13, 0], AAPL: ['', '', '3571', 11, 100] } as typeof RECORDS;
   const all = traded({}, records), tickers = all['sec.tickers']!;
-  const got = await build({ ...all, 'sec.tickers': async url => Response.json(Object.fromEntries(Object.entries(await (await tickers(url)).json<Record<string, { ticker: string }>>()).filter(([, t]) => t.ticker !== 'SAP'))) }, '2026-12-29', undefined, { us: 2, global: 1, crypto: 2 }, byTrade);
+  const got = await build({ ...all, 'sec.tickers': async url => Response.json(Object.fromEntries(Object.entries(await (await tickers(url)).json<Record<string, { ticker: string }>>()).filter(([, t]) => t.ticker !== 'SAP'))) }, '2026-12-29', undefined, { us: 2, global: 1, crypto: 2 }, { ...byTrade, unreadMaxPct: 50 });
+  expect(got).toMatchObject({ outcome: 'saved', unread: ['AAPL', 'SAP'] });
   expect(Object.fromEntries(got.dropped.map(d => [d.symbol, d.reason]))).toMatchObject({ JPM: 'not traded in the last 30 days', AAPL: 'no company profile', SAP: 'no company profile' });
+});
+test('a build stops when SEC\u2019s records can no longer be read, whichever part has changed, and says how many', async () => {
+  const all = traded(), plain = all['sec.submissions']!;
+  const changed = (over: object): Over => ({ ...all, 'sec.submissions': async url => Response.json({ ...await (await plain(url)).json<object>(), ...over }) });
+  for (const over of [changed({ addresses: {} }), changed({ sic: 7372 }), { ...all, 'sec.tickers': () => Response.json({ data: [] }) }]) {
+    expect(await build(over, '2026-12-29', undefined, three, byTrade)).toMatchObject({ outcome: 'refused', reason: "SEC's record of 7 of 7 companies could not be read whole" });
+  }
+  expect(await rows()).toEqual([]);
+});
+test('one record in fifty without its industry is counted and stays, in "Other"', async () => {
+  const many = Object.fromEntries(seed.stocks.slice(0, 50).map((s, k) => [s, ['CA', 'CA', k ? '7372' : '', 100 + k, 1000 - k]])) as typeof RECORDS;
+  many.SAP = RECORDS.SAP!;
+  expect(await build(traded({}, many), '2026-12-29', undefined, three, byTrade)).toMatchObject({ outcome: 'saved', unread: [seed.stocks[0]] });
+  expect(await DB.prepare('SELECT sector FROM universe_members WHERE symbol = ?').bind(seed.stocks[0]!).first('sector')).toBe('Other');
 });
 test('a record we could not ask for stops the build; it never drops the company', async () => {
   await expect(build(traded({ 'sec.submissions': () => new Response('', { status: 503 }) }), '2026-12-29', undefined, three, byTrade)).rejects.toThrow('company records could not be read');
@@ -220,4 +235,4 @@ test('the change of the ranking is stopped like any other, is let through by han
   const two = { ...SHARES, SAP: ['NYSE', 'DE', 'USD', 1], MSFT: ['NASDAQ', 'US', 'USD', 1] } as typeof SHARES;
   expect(await build(market({}, two), '2027-01-02', undefined, undefined, { rankBy: 'market_value', letThrough: true })).toMatchObject({ outcome: 'refused', reason: 'it would replace 40% of the names' });
 });
-test.each([['3571', 'Technology'], ['2834', 'Health'], ['2860', 'Chemicals'], ['6021', 'Finance'], ['1311', 'Energy'], ['100', 'Everyday goods'], ['1531', 'Other'], ['', 'Other'], [null, 'Other'], ['7372x', 'Other']])('industry code %s is %s', (sic, sector) => { expect(sectorOf(sic)).toBe(sector); });
+test.each([['3571', 'Technology'], ['2834', 'Health'], ['2860', 'Chemicals'], ['6021', 'Finance'], ['1311', 'Energy'], ['100', 'Everyday goods'], ['1531', 'Other'], ['', null], [null, null], ['7372x', null]])('industry code %s is %s', (sic, sector) => { expect(sectorOf(sic)).toBe(sector); });

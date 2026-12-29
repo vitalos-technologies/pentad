@@ -18,6 +18,7 @@ import { ensureAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
+import { few } from './collect.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
 import { checkJournal } from '../ops/watchdog.ts';
@@ -96,9 +97,10 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: 
       return { outcome: 'failed' };
     }
     const names = (all: { symbol: string }[]): string => all.map(n => n.symbol).join(', ');
+    const unread = built.unread.length > 0 && `${built.unread.length} without a whole record at SEC: ${few(built.unread)}`;
     await inStep('record', () => (built.outcome === 'refused'
-      ? write(false, 0, built.dropped.length, `refused: ${built.reason}; the one in force stays`)
-      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.letThrough && 'more than a rebuild may on its own: let through by hand', built.rankBy === 'dollars_traded' && 'ranked by dollars traded', built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
+      ? write(false, 0, built.dropped.length, [`refused: ${built.reason}; the one in force stays`, unread].filter(Boolean).join('; '))
+      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.letThrough && 'more than a rebuild may on its own: let through by hand', built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
     if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
     return { outcome: built.outcome };
   }

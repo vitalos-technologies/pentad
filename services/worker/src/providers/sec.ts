@@ -33,8 +33,11 @@ export class SecFacts implements Facts {
     return found;
   }
 
-  /** Where the company's own address is and its industry, from the same record. Null when it could not be had or gives no address. */
-  async company(cik: string): Promise<{ country: string; sector: string } | null> {
+  /**
+   * Where the company's own address is and its industry, from the same record. Null when it could not be had or gives no address. The
+   * sector is null when there is no industry code.
+   */
+  async company(cik: string): Promise<{ country: string; sector: string | null } | null> {
     const got = await this.#client.get('sec.submissions', { cik });
     if (!got.ok || !isObject(got.json) || !isObject(got.json.addresses) || !isObject(got.json.addresses.business)) return null;
     const country = countryOf(got.json.addresses.business);
@@ -95,10 +98,10 @@ function countryOf(address: Record<string, unknown>): string | null {
   const name = typeof words === 'string' ? properName(words) : null;
   return name && /^united states/i.test(name) ? 'US' : name;
 }
-/** By the four digits of its industry code. */
-export function sectorOf(sic: unknown): string {
+/** By the four digits of its industry code. Null when that is no code. */
+export function sectorOf(sic: unknown): string | null {
   const code = typeof sic === 'string' && /^\d{3,4}$/.test(sic) ? Number(sic) : null;
-  return (code === null ? undefined : Object.entries(sectors.sectors).find(([, ranges]) => ranges.some(([from, to]) => code >= from! && code <= to!))?.[0]) ?? 'Other';
+  return code === null ? null : Object.entries(sectors.sectors).find(([, ranges]) => ranges.some(([from, to]) => code >= from! && code <= to!))?.[0] ?? 'Other';
 }
 
 /** The unit as SEC names it, in the company's own currency: a foreign filer may report in euros. Dollars when there are both. */

@@ -14,6 +14,8 @@ values and the currency rates from CoinGecko. Without them there is no universe,
   days traded in the last 30, from Alpaca, for shares and coins alike. `market_value` is the rule of ENG-001.
 - The pool stays the Owner's list in `config/universe.seed.json`. The country and the sector come from SEC's record of the
   company: its business address, and its industry code grouped as in `config/sectors.json`. The market value is left empty.
+- The build counts the companies whose record gives no address or no industry, in its `job_runs` row. Above 3 in 100 it stops with
+  that as its reason, and the list in force stays: a format that changed must not empty the list quietly.
 - Two share classes are one company when SEC gives them one id (ENG-002).
 - A version made this way ends in `-traded`, so every run, row and export that names it says how it was ranked. Discover says it
   in words, and CoinGecko is not credited for a list it did not rank.
@@ -30,4 +32,4 @@ works only while the universe in force was ranked in the other way, so it can't 
 
 **Consequences.** The names are the most traded of the pool, not the largest: a much traded smaller company can take the place
 of a larger quiet one. Dollars traded in a coin are those on Alpaca alone, which is a small part of the whole market. The Phase 1
-gate still wants every provider asked, so it does not pass while two are switched off.
+gate still wants every provider asked, so it stays red while two are switched off. Whether that may change is the Owner's to say.

@@ -19,7 +19,7 @@ export const addDays = (date: string, days: number): string => new Date(Date.par
 
 /** What a step gives back besides its own answer. `dropped` counts names or rows left out, `note` says which and why. */
 export interface Outcome<T = null> { value: T; items: number; dropped: number; note: string | null }
-const few = (names: readonly string[]): string => (names.length > 12 ? `${names.slice(0, 12).join(', ')} and ${names.length - 12} more` : names.join(', '));
+export const few = (names: readonly string[]): string => (names.length > 12 ? `${names.slice(0, 12).join(', ')} and ${names.length - 12} more` : names.join(', '));
 const notes = (...parts: (string | false)[]): string | null => parts.filter(Boolean).join('; ') || null;
 
 export interface Collect { db: D1Database; client: ProviderClient; now: () => number }
