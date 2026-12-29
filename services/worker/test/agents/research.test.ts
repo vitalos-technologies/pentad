@@ -189,6 +189,9 @@ test('every verdict that was asked, reused or carried points at a call of its ow
   expect([await own(asked), await own(reused), await own(carried), await own(after)]).toEqual([['ok', 'ok'], ['reused', 'reused'], ...Array(2).fill(Array(2).fill('reused carried forward: market closed'))]);
 });
 
+/** A question without the random marks around its data (ask.ts): 32 hex digits hold "616" by chance now and then. */
+const unmarked = (question: string): string => question.replace(/\b[0-9a-f]{32}\b/g, '');
+
 test('no Finnhub data goes from the database to the model, whichever table it sits in', async () => {
   const { account } = world(), at = '2115-06-09T10:00:00.000Z', s = 'FH';
   const eps = (key: string, value: string, taxonomy: string): D1PreparedStatement => env.DB.prepare("INSERT INTO company_facts (id, symbol, fact_key, taxonomy, tag, unit, value, period_end, filed_at, fetched_at) VALUES (?1, 'FH', ?2, ?3, ?2, 'per share', ?4, '2115-03-31', '2115-04-20', ?5)").bind(`fh-${key}-${taxonomy}`, key, taxonomy, value, at);
@@ -208,7 +211,7 @@ test('no Finnhub data goes from the database to the model, whichever table it si
   await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
   await all(r, model);
   expect(model.seen).toHaveLength(2);
-  const sent = model.seen.map(q => q.system + q.user).join(' ');
+  const sent = model.seen.map(q => unmarked(q.system + q.user)).join(' ');
   for (const kept of ['$1.24 billion', 'Alpaca has this one', '"FH"']) expect(sent).toContain(kept);
   for (const mark of ['MARK', '616', '8.88', '7.77', '9.99', '6.66', '717', '2115-07-27', 'Finnhub', 'finnhub']) expect([mark, sent.includes(mark)]).toEqual([mark, false]);
 });
@@ -223,7 +226,7 @@ test('a live run sends the model only what comes from a confirmed source', async
   await all(r, model);
   // One question is left: the share's Fundamentals, from its filing. The rest is "No data".
   expect(model.seen.map(q => (readSheet(q.user) as FactSheet).items.map(i => i.source))).toEqual([['SEC 10-Q, filed 2116-04-20']]);
-  expect(model.seen[0]!.user).not.toMatch(/MARK|616|Industries/);
+  expect(unmarked(model.seen[0]!.user)).not.toMatch(/MARK|616|Industries/);
   expect((await verdicts(r)).filter(v => v.label === 'No data').map(v => `${v.symbol} ${v.check_name}`)).toEqual(['LV sentiment', 'LV/USD fundamentals', 'LV/USD sentiment']);
 });
 
