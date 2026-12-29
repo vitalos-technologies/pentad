@@ -64,9 +64,11 @@ a real scan that runs with nothing installed. Every gate check that is not built
 
 ## 4. Written from memory, to be confirmed before use
 
-Each is labelled where it lives: the keys in `services/worker/wrangler.jsonc`; the FRED release ids in
+Each is labelled where it lives: the keys in `services/worker/wrangler.jsonc`
+(checked in Phase 0); the FRED release ids in
 `config/economic-events.json`; the SEC tag names in `config/sec-concepts.json`; the ticker pool in
-`config/universe.seed.json` (a pool to rank, never the answer); the action versions in `.github/workflows/`; the model
+`config/universe.seed.json` (a pool to rank, never the answer); the action versions in `.github/workflows/`
+(checked and pinned in Phase 0); the model
 ids and prices in `config/ai-prices.json`. The provider facts register (`docs/40-data-spec.md` section 9) says which
 facts were read on the providers' own pages and which phase re-checks each.
 
