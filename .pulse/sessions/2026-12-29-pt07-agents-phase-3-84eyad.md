@@ -9,15 +9,15 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T06:23Z
-prs:
+updated: 2026-12-29T06:28Z
+prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
 ## Goal
 pt07 Agents: Phase 3
 
 ## Next
-- Fact sheet builders (PR 2)
+- Model client with a fake, cost meter, daily cap (PR 3)
 
 ## Needs Temitope
 
@@ -26,3 +26,5 @@ pt07 Agents: Phase 3
 ## Log
 - 2026-12-29 06:17Z: Started: pt07 Agents: Phase 3
 - 2026-12-29 06:23Z: Specs read, plan sent. PR 1: answer schemas and validators with a table of over 100 cases
+- 2026-12-29 06:28Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/13
+- 2026-12-29 06:28Z: PR 2: fact sheet builders, analyst-action counter, text cleaning

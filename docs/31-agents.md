@@ -50,6 +50,16 @@ second wall against anything planted in a news story.
 - **AGT-011** · P3 · Values are formatted by code exactly as the Owner would read them ("+31%", "$1.24 billion"), so the validator can match them character for character.
 - **AGT-012** · P3 · A sheet with no items produces no call: the check reads "No data" and counts as `=`.
 
+How the builder fills it (`services/worker/src/agents/build.ts`):
+
+- Periods are written as dates ("quarter to 30 September 2026"), because a company's Q3 is often not the calendar's.
+- A fact is the newest filed for its period, from the last two years. A derived figure names both facts' periods and filings.
+- Analyst actions are counted from headlines, so the label says "Headlines saying a price target was raised in the last
+  30 days", not how many analysts did.
+- News is the newest 20 items of 3 days for Sentiment and the newest 8 of 7 days for Fundamentals, one per headline.
+  SEC filings are listed as filings, not as news.
+- The hash covers everything but `as_of`, so a sheet that says the same thing on the next day is reused (ENG-033).
+
 ## 4. Answers (what the model returns)
 
 Fundamentals:
