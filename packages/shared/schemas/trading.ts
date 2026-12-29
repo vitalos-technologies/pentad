@@ -58,8 +58,11 @@ export const Order = z.strictObject({
 });
 export type Order = z.infer<typeof Order>;
 
-/** Screen 19, newest first. */
-export const Orders = z.strictObject({ ...envelope, orders: z.array(Order) });
+/** Something done in the Alpaca account outside Pentad, not yet explained by the Owner (BRK-032). `text` is one sentence written by code. */
+export const Question = z.strictObject({ id: z.string(), kind: z.enum(['order', 'trade', 'transfer', 'other']), symbol: z.string().nullable(), amount_cents: cents.nullable(), at: time, text: z.string() });
+export type Question = z.infer<typeof Question>;
+/** Screen 19, both newest first. */
+export const Orders = z.strictObject({ ...envelope, questions: z.array(Question), orders: z.array(Order) });
 export type Orders = z.infer<typeof Orders>;
 
 /** Screen 18. */
@@ -107,6 +110,10 @@ export type Agents = z.infer<typeof Agents>;
 /** The answer to `POST /api/switch`. `done` is false when an "off" came too late, because there is a newer stop. */
 export const Switched = z.strictObject({ ...envelope, done: z.boolean(), switch: switchState });
 export type Switched = z.infer<typeof Switched>;
+
+/** The answer to `POST /api/outside/:id/answer`. "No" has stopped all trading, and `switch` says so. */
+export const OutsideAnswered = z.strictObject({ ...envelope, id: z.string(), mine: z.boolean(), switch: switchState });
+export type OutsideAnswered = z.infer<typeof OutsideAnswered>;
 
 /** The answer to `POST` and `DELETE /api/push/subscribe`. */
 export const PushState = z.strictObject({ ...envelope, proposal_alerts: z.boolean() });

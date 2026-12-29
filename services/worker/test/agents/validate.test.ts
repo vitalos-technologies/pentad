@@ -1,6 +1,7 @@
 // AGT-025: every rule the validators hold an answer to, one line a case.
 import { expect, test } from 'vitest';
 import { parseBannedWords, validateFundamentals, validateSentiment, type RejectReason } from '../../src/agents/validate.ts';
+import type { FactSheet } from '../../src/agents/sheet.ts';
 import { nova, novaNews, rules } from './sheets.ts';
 
 const ALL = ['F1', 'F2', 'F3', 'A1', 'E1', 'N1'];
@@ -114,7 +115,7 @@ const SUMMARIES: [string, RejectReason | 'ok'][] = [
   ['Investors should wait for the report.', TELLS],
   ['Revenue is up. Sell the shares.', TELLS],
   ['Consider the long term.', TELLS],
-  ['Buy ratings outnumber the rest.', 'ok'],
+  ['Buy ratings outnumber the rest.', 'claim not on the sheet'], // not advice, and nothing here speaks of ratings
   ['Short-term debt is falling.', 'ok'],
   ['Load up on shares.', TELLS],
   ['Grab shares before earnings.', TELLS],
@@ -164,6 +165,11 @@ const SUMMARIES: [string, RejectReason | 'ok'][] = [
   ['Tap the green button.', CONTROL],
   ['Cloud orders jumped 40%, press reports say.', 'ok'],
   ['Set a larger size.', CONTROL],
+  // Claims about analysts, with or without a number.
+  ['Analysts raised price targets.', 'ok'],
+  ['Analysts downgraded it.', 'claim not on the sheet'],
+  ['It was upgraded by brokers.', 'claim not on the sheet'],
+  ...['Wall Street raised its rating on the company.', 'The company was rated overweight.', 'Its rating was raised.', 'Goldman Sachs is positive on the company.', 'It outperformed its peers.', 'Results beat the consensus.', 'J.P. Morgan likes the company.', 'A house started coverage.'].map((s): [string, RejectReason] => [s, 'claim not on the sheet']),
   // "Jump in" as advice, and as a noun (pt04 on #34).
   ...['Jump in now.', 'It is time to jump in.', 'The time to jump in is here.', 'A good moment to jump in on demand.', 'Wait for the 40% jump in.', 'A dip is a chance to jump in before earnings.', 'Buyers can jump in orders.', 'See the jump in and buy.'].map((s): [string, RejectReason] => [s, TELLS]),
   ['The news reports show a 40% jump in cloud orders.', 'ok'],
@@ -211,8 +217,10 @@ test.each(OTHER)('fundamentals: %s', (_, raw, want) => {
 
 const SENTIMENT: [string, string, RejectReason | 'ok'][] = [
   ["the spec's example", sentiment(), 'ok'],
-  ['figures from the news it cites', sentiment({ bull_case: 'Orders jumped 40% and doubled in Europe.', bear_case: 'The shares trade at 45 times earnings.' }), 'ok'],
-  ['a figure from news it does not cite', sentiment({ bear_case: 'The shares trade at 45 times earnings.', cited: ['N1'] }), FIGURE],
+  ['figures said to come from the news it cites', sentiment({ bull_case: 'Orders jumped 40% and doubled in Europe, according to news reports.', bear_case: 'Headlines say the shares trade at 45 times earnings.' }), 'ok'],
+  ['a news figure told as fact', sentiment({ bull_case: 'Orders jumped 40%.' }), FIGURE],
+  ['a news multiple told as fact', sentiment({ bull_case: 'Orders doubled in Europe.' }), FIGURE],
+  ['a figure from news it does not cite', sentiment({ bear_case: 'Headlines say the shares trade at 45 times earnings.', cited: ['N1'] }), FIGURE],
   ['a ticker the news names', sentiment({ bear_case: 'It is dearer than MERI.' }), TICKER],
   ['a label for an item that does not exist', sentiment({ labels: [...labels, { id: 'N3', label: 'bullish' }] }), 'cites an item that is not on the sheet'],
   ['one item labelled twice', sentiment({ labels: [labels[0], labels[0]] }), 'labels are not one per item'],
@@ -259,4 +267,17 @@ test('no banned words is an error, never a pass', () => {
   expect(() => validateFundamentals(fundamentals(), nova, { ...rules, banned: [] })).toThrow('no banned words');
   expect(rules.banned).toContain('risk-free');
   expect(rules.allowedPhrases).toEqual(['A fill is not guaranteed.']);
+});
+
+test('a claim about ratings or a house stands when a cited item makes it, and says where it is from', () => {
+  const on = (headline: string, summary: string, bull_case: string, name = 'Novaline Systems'): boolean => {
+    const sheet: FactSheet = { ...novaNews, name, items: [{ id: 'N1', kind: 'news', headline, summary, published: '2026-12-28T19:05:00Z', source: 'Benzinga via Alpaca' }] };
+    return validateSentiment(JSON.stringify({ labels: [{ id: 'N1', label: 'bullish' }], bull_case, bear_case: 'Costs are a worry.', cited: ['N1'] }), sheet, rules).ok;
+  };
+  expect(on('Goldman Sachs rates Novaline overweight', 'It sees strong demand.', 'Goldman Sachs rated it overweight, according to news reports.')).toBe(true);
+  expect(on('JPMorgan is positive on Novaline', 'It sees strong demand.', 'J.P. Morgan is positive, according to news reports.')).toBe(true);
+  expect(on('Goldman Sachs rates Novaline overweight', 'It sees strong demand.', 'Goldman Sachs rated it overweight.')).toBe(false); // the news is not named
+  expect(on('Goldman Sachs rates Novaline overweight', 'It sees strong demand.', 'Barclays rated it overweight, according to news reports.')).toBe(false);
+  expect(on('Interest rates fall again', 'Borrowers are relieved.', 'Its rating was raised, according to news reports.')).toBe(false);
+  expect(on('Goldman Sachs opens an office', 'It is in Leeds.', 'Goldman is growing.', 'Goldman Sachs Group, Inc.')).toBe(true); // its own sheet
 });

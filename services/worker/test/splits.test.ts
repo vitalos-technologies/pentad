@@ -49,6 +49,12 @@ test('a kept answer keeps its own time for a minute; a failure is not kept and n
   expect((await splits.of('AAA'))?.readAt).toBe('2026-12-29T14:46:00.000Z');
 });
 
+test('a holding bought long ago is asked for from that day, and a short list never stands in for a long one', async () => {
+  const { splits, asked } = desk(list({}));
+  for (const since of [undefined, '2026-12-20', '2026-08-03', '2026-08-03']) await splits.of('AAA', since);
+  expect(asked.map(u => u.searchParams.get('start'))).toEqual(['2026-11-29', '2026-08-03']);
+});
+
 test('it has a small share of the day, so the evening run always has its own calls', async () => {
   const used = (n: number, at: string): Promise<unknown> => bindings.DB.prepare(`WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < ${n}) INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) SELECT ? || x, 'alpaca', 'alpaca.corporate_actions', 'x', 200, 1, ? FROM c`).bind(at, at).run();
   await used(5000, '2026-12-28T10:00:00.000Z'); // yesterday does not count
