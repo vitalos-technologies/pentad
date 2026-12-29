@@ -30,11 +30,28 @@ export async function healthOf(target) {
   if (!token) throw new Stop(`waiting: there is no service token called ${names.healthToken}. Run the provision workflow first.`);
   // A token lasts a year from its last refresh, and a new secret does not extend that.
   await cf.request('POST', `access/service_tokens/${token.id}/refresh`, {});
-  const { client_id: id, client_secret: secret } = await cf.request('POST', `access/service_tokens/${token.id}/rotate`, {});
-  hide(id, secret);
-  return async () => {
+  return asking(async () => {
+    const { client_id: id, client_secret: secret } = await cf.request('POST', `access/service_tokens/${token.id}/rotate`, {});
+    hide(id, secret);
+    return { id, secret };
+  }, async ({ id, secret }) => {
     const res = await fetch(`https://${host}/api/health`, { redirect: 'manual', headers: { 'user-agent': UA, 'CF-Access-Client-Id': id, 'CF-Access-Client-Secret': secret } });
-    return { status: res.status, body: await res.json().catch(() => null), by: res.headers.get('pentad-worker') ? 'the Worker' : "Cloudflare's sign-in" };
+    return { status: res.status, body: await res.json().catch(() => null), by: res.headers.get('pentad-worker') ? 'the Worker' : SIGN_IN };
+  });
+}
+
+const SIGN_IN = "Cloudflare's sign-in", OLD_MS = 90_000;
+/**
+ * A way to ask with a fresh secret. Another check at the same time makes one too, and then this one's is worth nothing. So when the
+ * sign-in still refuses it after a minute and a half, there is a new one.
+ */
+export function asking(renew, ask, now = Date.now) {
+  let key = null, at = 0;
+  return async () => {
+    if (!key) { key = await renew(); at = now(); }
+    const answer = await ask(key);
+    if (answer.by === SIGN_IN && now() - at >= OLD_MS) key = null;
+    return answer;
   };
 }
 

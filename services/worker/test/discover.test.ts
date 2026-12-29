@@ -16,9 +16,9 @@ beforeEach(async () => {
   await DB.batch(['bars_daily', 'universe_members', 'watchlist_items'].map(t => DB.prepare(`DELETE FROM ${t}`)));
 });
 
-const member = (symbol: string, rank: number, sector: string | null = 'Energy', over: { grp?: string; to?: string } = {}): Promise<unknown> => DB.prepare(
-  "INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, rank, qty_step, valid_from, valid_to) VALUES (?, 'v', ?, ?, ?, ?, ?, ?, '1', '2026-01-01', ?)",
-).bind(symbol, symbol, `${symbol} Inc.`, symbol.includes('/') ? 'crypto' : 'us_equity', over.grp ?? (symbol.includes('/') ? 'crypto' : 'us'), sector, rank, over.to ?? null).run();
+const member = (symbol: string, rank: number, sector: string | null = 'Energy', over: { grp?: string; to?: string; version?: string } = {}): Promise<unknown> => DB.prepare(
+  "INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, rank, qty_step, valid_from, valid_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '1', '2026-01-01', ?)",
+).bind(symbol, over.version ?? 'v', symbol, `${symbol} Inc.`, symbol.includes('/') ? 'crypto' : 'us_equity', over.grp ?? (symbol.includes('/') ? 'crypto' : 'us'), sector, rank, over.to ?? null).run();
 /** Closes on the last of these days, stored a day after each. */
 const closes = (symbol: string, prices: string[], days = SESSIONS): Promise<unknown> => addBars(DB, prices.map((close, k) => {
   const sessionDate = days.slice(-prices.length)[k]!;
@@ -79,6 +79,11 @@ test('a day that is not over has no close', async () => {
   expect((await read('today', '2026-12-30T15:30:00.000Z'))!.names[0]!.price).toBe('2');
 });
 
+test('a list ranked by dollars traded says so, and CoinGecko is not credited for it (ADR-019)', async () => {
+  await member('AAA', 1, 'Energy', { version: '2026-12-29-0a1b2c3d-traded' }); await member('BTC/USD', 1, null, { version: '2026-12-29-0a1b2c3d-traded' });
+  await closes('AAA', ['1', '2']); await closes('BTC/USD', ['1', '2']);
+  expect(await read()).toMatchObject({ ranked_by: 'dollars_traded', credit: null });
+});
 test('CoinGecko is credited in its own words when coins are listed, and only then', async () => {
   await member('AAA', 1);
   await closes('AAA', ['1', '2']);
@@ -86,6 +91,7 @@ test('CoinGecko is credited in its own words when coins are listed, and only the
   await member('BTC/USD', 2, null);
   await closes('BTC/USD', ['1', '2']);
   expect((await read())!.credit).toEqual({ text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com' });
+  expect((await read())!.ranked_by).toBe('market_value');
 });
 
 test('the route gives the screen its shape with live data, and says so while there is none', async () => {

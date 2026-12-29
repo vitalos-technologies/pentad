@@ -74,6 +74,7 @@ about 3,800 calls and a good while longer.
 | A provider allowance hit in a normal run | the batching is wrong or the plan changed | degrade, report, fix the batching |
 | Free data feed proven to block a gate | for example, daily bars late every day | report under "Needs approval" with the paid plan's price |
 | D1 over 2 GB | something is being stored that should be in R2 | report and fix |
+| The trial reaches 60 days | the Scorecard counts every final grade of the segment each time it is opened: about 80,000 rows read after 30 days, of the 5 million a day that are free | measure it again; keep a tally for each day if it matters |
 | Actions minutes over 70% | tests grew | trim or split the suite; never move to a self-hosted runner |
 | Run time over 20 minutes | research batches too slow | report; consider batch mode |
 

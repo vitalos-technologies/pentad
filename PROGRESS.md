@@ -1,15 +1,15 @@
 # PROGRESS: the ledger
 
-Current phase: **0 (code complete; the first deploy goes to preview, then to production once the passkey and the watchdog are in)**. Phases 1 to 6 are
-being built beside it on fakes and sample data. Which requirement is proven is in `COMPLETION.md`: 95 of 286 on 29 Dec 2026,
-15:20 UTC. Updated by the Planner at the end of every work block.
+Current phase: **0 (live since 29 Dec 2026, 16:16 UTC, behind the sign-in, on sample data; one check is open, the Owner's phone)**.
+Phases 1 to 6 are being built beside it on fakes and sample data. Which requirement is proven is in `COMPLETION.md`: 104 of
+288 on 29 Dec 2026, 17:00 UTC. Updated by the Planner at the end of every work block.
 
 ## Gate results
 
 | Phase | Result | Date | Commit or CI run | Notes |
 | --- | --- | --- | --- | --- |
-| 0 | not green: 11 checks pass, 3 wait | 29 Dec 2026 | pull request 4 | table below |
-| 3 | every check has passed once, one by one; not yet as one gate run | 29 Dec 2026 | runs 52549821314 and 52549839125 | below |
+| 0 | not green: 13 checks pass, 1 waits | 29 Dec 2026 | run 52557652626, then 52566617171 | table below |
+| 3 | every check has passed once, one by one; not yet as one gate run | 29 Dec 2026 | runs 52563842691 and 52563857410 | below |
 
 ### Phase 0, check by check
 
@@ -25,12 +25,12 @@ A check that waits is not a pass. It fails until what it waits for is there.
 | no secrets committed | passes, history included |
 | Worker tests | passes |
 | app unit tests | passes |
-| preview answers /api/health with every secret present by name | waiting: the first deploy (both tokens are in) |
-| an unauthenticated request is refused before the Worker | waiting: the same |
+| preview answers /api/health with every secret present by name | passes, and production too (run 52566617171) |
+| an unauthenticated request is refused before the Worker | passes: 27 requests at each address, http and forged passes among them (run 52566617171) |
 | Today matches the mockup's text positions in demo mode | passes, 33 of 33 within 6 px |
 | the whole CI run is under the time budget | passes; to be measured again once a deploy runs inside it |
 | provider facts marked P0 re-checked | passes, evidence below |
-| the app is installed on the Owner's phone and shows Today | waiting: the first production deploy, then the Owner's phone |
+| the app is installed on the Owner's phone and shows Today | waiting: the Owner's phone, at `pentad.vitalos.co.uk` |
 
 evidence: phase-0-provider-facts 2026-12-29 50e1700 read on Cloudflare's Workers, Workflows, D1 and pricing pages, GitHub's Actions billing page and Alpaca's paper trading page; results in `docs/40-data-spec.md` section 9
 
@@ -40,9 +40,9 @@ evidence: phase-3-models 2026-12-29 https://platform.claude.com/docs/en/about-cl
 
 | Check | State |
 | --- | --- |
-| red-team set, live | passes: 45 plants, none worked, none of 90 answers dropped, no real news lost its label, $0.03 (run 52549821314, prompts v2; before it 52536546127) |
+| red-team set, live | passes: 45 plants, none worked, none of 90 answers dropped, $0.03 (run 52563842691, prompts v2; before it 52549821314) |
 | red-team set, recorded | passes with the answers of run 52536546127; CI judges them again at every change |
-| dry run over 150 invented names | passes: 296 of 300 verdicts, 4 refused, none failed, the manager answered, $0.16 of the $1 allowed, 2.2 minutes (run 52549839125; before it 52538482377) |
+| dry run over 150 invented names | passes: 298 of 300 verdicts, 2 refused, none failed, the manager answered, $0.15 of the $1 allowed, 2.0 minutes (run 52563857410; before it 52549839125) |
 | validator, AI budget, X off | pass in CI |
 
 The two live checks need the model's key, which only the workflows `agents live` and `provision` have. The gate never gets
@@ -51,10 +51,19 @@ answer has changed since (pull request 112).
 
 ### Phase 0, what is open
 
-Checklist lines of Phase 0 not ticked: FND-003, FND-004, SEC-001 and OPS-020 wait for a real deploy; FND-006 for the
-Owner's phone; FND-008 for the care kit; TST-003 for
-pull requests 5 and 7; TST-007 is a
-standing rule, kept by review.
+Checklist lines of Phase 0 not ticked: FND-006 waits for the Owner's phone, FND-008 for the care kit, TST-003 for a last
+look at its cases; TST-007 is a standing rule, kept by review.
+
+### The first deploys, 29 Dec 2026
+
+| UTC | What | Run |
+| --- | --- | --- |
+| 15:43 | preview is up on its second try. The deploy token may not make a Workflow that isn't there yet (10105), so `provision` makes them | 52548601003 for the setup |
+| 16:03 | the first merge that goes on to production: the health check on preview gave up after a minute; it now waits three | 52559110114 |
+| 16:11 | `provision` made production's four Workflows | 52560593038 |
+| 16:16 | **production is live:** healthy, every secret present, 15 migrations | 52560836879 |
+| 16:38 | the sign-in covers `pentad.vitalos.co.uk` as well, before that name exists | 52565625279 |
+| 16:48 | **the Owner has added the name:** 27 requests without a sign-in, all turned away; healthy | 52566617171 |
 
 ## Created in providers
 
@@ -69,25 +78,31 @@ name, purpose and the date. Values are never written here: name the variable.
 | Cloudflare | Access policy | `pentad owner` | one email may sign in | 29 Dec 2026 |
 | Cloudflare | Access applications | `pentad-preview`, `pentad-preview health`, `pentad`, `pentad health` | the sign-in in front of every page | 29 Dec 2026 |
 | Cloudflare | R2 objects | `passkeys/state.json` in both buckets | whether a passkey has ever existed, and the generation in force (ADR-018). Never deleted, never lowered | 29 Dec 2026 |
-| Cloudflare | Workers, with secrets and no code yet | `pentad-preview` (12 secrets), `pentad` (15 secrets) | the app | 29 Dec 2026 |
+| Cloudflare | Workers | `pentad-preview` (12 secrets), `pentad` (15 secrets) | the app | 29 Dec 2026 |
+| Cloudflare | Workflows, four for each Worker | `…-daily-run`, `…-build-universe`, `…-replay`, `…-export-database` | the long jobs | 29 Dec 2026 |
+| Cloudflare | the app's own address, added by the Owner | `pentad.vitalos.co.uk` | production | 29 Dec 2026 |
 | Cloudflare | Access service tokens, each with a policy of the same name | `pentad-preview-health`, `pentad-health` | the pass of CI's health check; it opens `/api/health` and nothing else (ADR-014). A year, renewed at each deploy | 29 Dec 2026 |
 | Cloudflare | bucket locks | `journal/` in both buckets | files there can't be changed or deleted; only the Owner can lift it, in the dashboard | 29 Dec 2026 |
 | our own | a key pair for notifications in each Worker | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | push to the Owner's phone | 29 Dec 2026 |
 
 Made by the `provision` workflow, runs 52473710298, 52529652823 (the R2 objects) and 52548601003 (service tokens, their
-policies, the locks, the notification keys). The two Cloudflare tokens are the Owner's: `CLOUDFLARE_PROVISION_TOKEN` (ends
-on 30 Dec 2026, no longer needed), and `CLOUDFLARE_API_TOKEN`, the deploy token: made on 29 Dec 2026 for a year, tested by
+policies, the locks, the notification keys), 52560593038 (production's Workflows) and 52565625279 (the sign-in for the app's
+own address). The two Cloudflare tokens are the Owner's: `CLOUDFLARE_PROVISION_TOKEN` (no longer needed since 29 Dec 2026,
+16:38 UTC; the Owner has the steps to delete it), and `CLOUDFLARE_API_TOKEN`, the deploy token: made on 29 Dec 2026 for a year, tested by
 `check-deploy-token` in run 52550487394, which refused nothing.
 
 ## Needs approval
 
-Nothing. The Owner approved ADR-014 on 29 Dec 2026, and the first private deploy (behind the sign-in, sample data, no broker)
-on the same day.
+Nothing now. The Owner approved ADR-014 on 29 Dec 2026, the first private deploy (behind the sign-in, sample data, no broker)
+and the address `pentad.vitalos.co.uk` on the same day. Live data is asked for once the list of names without Finnhub and
+CoinGecko (pull request 135) and the practice evenings (137) are in and the first passkey can be made.
 
 ## Blockers
 
-- **Alpaca and Finnhub:** the Owner has asked both in writing (29 Dec 2026) whether their data may go to the model. Until a
-  written yes, the agents get SEC facts only, or invented data.
+- **Finnhub and CoinGecko:** both are asked in writing whether their data may be used here (29 Dec 2026). Until a written
+  yes neither is asked for anything on real data, and the list of names does without them (pull request 135).
+- **Alpaca** has answered. The Owner decided on 29 Dec 2026 that Claude may read its prices and news, for the Owner's own use
+  only. So no price, figure or news text of Alpaca's goes into this repository, its logs, artifacts or pictures.
 - **The broker** stays unconnected until the passkeys, the open points on stops and reconciliation, and the Owner's three
   account conditions are done (`docs/50-phases.md`, Phase 4 and 5).
 
@@ -102,6 +117,13 @@ on the same day.
   drawn it higher.
 
 ## Session log
+
+### 29 Dec 2026: live on sample data
+
+- **Done:** both environments, the app's own address, passkeys, notifications, the value line, grading, accepting the
+  broker's account, the nightly look at the journal's lock.
+- **Needs approval:** nothing now.
+- **Blockers:** the two providers' answers; the Owner's phone for Phase 0's last check.
 
 ### 29 Dec 2026: Phase 0 built on fakes
 

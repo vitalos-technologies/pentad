@@ -10,6 +10,8 @@ export interface Member {
   assetClass: AssetClass;
   /** At the last rebuild, in whole dollars. Null when no source gave one. */
   marketCapUsd: number | null;
+  /** In its own group, from 1. */
+  rank: number;
   /** Decimal text. A null price step means the share rule in config/trading.json. */
   qtyStep: string;
   priceStep: string | null;
@@ -22,8 +24,8 @@ export interface Member {
 export async function membersOfVersion(db: D1Database, version: string, alsoNamed: readonly string[]): Promise<Member[]> {
   const { results } = await db.prepare(
     `WITH opened AS (SELECT MIN(rowid) AS first FROM universe_members WHERE universe_version = ?1)
-     SELECT symbol, name, nameSource, assetClass, marketCapUsd, qtyStep, priceStep FROM (
-       SELECT symbol, name, name_source AS nameSource, asset_class AS assetClass, market_cap_usd AS marketCapUsd, qty_step AS qtyStep, price_step AS priceStep,
+     SELECT symbol, name, nameSource, assetClass, marketCapUsd, rank, qtyStep, priceStep FROM (
+       SELECT symbol, name, name_source AS nameSource, asset_class AS assetClass, market_cap_usd AS marketCapUsd, rank, qty_step AS qtyStep, price_step AS priceStep,
          ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY universe_version = ?1 DESC, IIF(universe_version = ?1, -m.rowid, m.rowid) DESC) AS pick
        FROM universe_members m, opened WHERE universe_version = ?1 OR (m.rowid < opened.first AND symbol IN (SELECT value FROM json_each(?2))))
      WHERE pick = 1 ORDER BY symbol`,
