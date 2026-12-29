@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
-import type { OrderStatus as Data } from '@pentad/shared/schemas';
+import type { CancelAnswer, OrderStatus as Data } from '@pentad/shared/schemas';
 import { money, price, ukClock } from '@pentad/core/format';
+import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Action, Confirm } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
@@ -13,7 +14,7 @@ type Step = Data['timeline'][number];
 const MARKS: Record<Step['state'], readonly [IconName, string]> = { done: ['circle-check', 'c-mint'], waiting: ['clock', 'c-amber'], todo: ['circle', 'muted'] };
 const STEPS: Record<Step['step'], string> = {
   checks_passed: 'Risk checks passed', approved: 'Approved by you', waiting_open: 'Waiting for market open', awaiting_fill: 'Awaiting fill',
-  filled: 'Filled', cancelled: 'Cancelled', expired: 'Not filled: the limit was not reached today', rejected: 'Rejected by Alpaca',
+  partly_filled: 'Partly filled', checking: 'Checking with Alpaca', filled: 'Filled', cancelled: 'Cancelled', expired: 'Not filled: the limit was not reached today', rejected: 'Rejected by Alpaca',
 };
 const ENDED = new Set<Step['step']>(['cancelled', 'expired', 'rejected']);
 
@@ -25,12 +26,11 @@ const Row = ({ s, reason }: { s: Step; reason: string | null }) => {
   return <li>{s.step === 'checks_passed' ? <Link className={look} to="/agents">{body}</Link> : <div className={look}>{body}</div>}</li>;
 };
 
-const Ready = ({ first, offline }: { first: Data; offline: boolean }) => {
-  const [changed, setChanged] = useState<Data | null>(null);
+const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
+  const [said, setSaid] = useState<CancelAnswer | null>(null);
   const [asking, ask] = useState(false);
-  const { change, busy, problem } = useChange(useCallback((d: Data) => setChanged(d), []));
+  const { change, busy, problem } = useChange(useCallback((a: CancelAnswer) => { setSaid(a); refresh(); }, []));
   const close = useCallback(() => ask(false), []);
-  const data = changed ?? first;
   const { order: o, mode } = data;
   const [label, look] = ORDER_STATES[o.status];
   const paper = mode === 'paper' ? 'paper ' : '';
@@ -43,12 +43,12 @@ const Ready = ({ first, offline }: { first: Data; offline: boolean }) => {
         <div className="reserved"><span>Cash reserved</span><b>{money(BigInt(data.cash_reserved_cents))}</b></div>
       </Link>
       <Heading right={<span className="muted">UK time</span>}>Order timeline</Heading>
-      <ol className="timeline steps">{data.timeline.map(s => <Row key={s.step} s={s} reason={data.reason} />)}</ol>
+      <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} reason={data.reason} />)}</ol>
       {data.can_cancel && data.limit_price !== null && <p className="plain">{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}.`}</p>}
       {data.stop_resting && <p className="note passline"><Icon name="shield-check" size={22} /><b>{`Stop-loss resting at ${price(data.stop_resting)}`}</b></p>}
-      {changed && o.status === 'filled' && <p className="plain c-amber" role="alert">Too late: already filled</p>}
+      {said && <p className={`plain ${said.outcome === 'cancelled' ? '' : 'c-amber'}`} role="alert">{said.message}</p>}
       <LinkRow to="/orders" icon="clock" label="Order history" look="wide tallrow" />
-      {data.can_cancel && <Action look="danger" busy={busy} offline={offline} problem={problem} onClick={() => ask(true)}><Icon name="circle-x" size={22} />{`Cancel ${paper}order`}</Action>}
+      {data.can_cancel && said?.outcome !== 'cancelled' && <Action look="danger" busy={busy} offline={offline} problem={problem} onClick={() => ask(true)}><Icon name="circle-x" size={22} />{`Cancel ${paper}order`}</Action>}
       {asking && (
         <Confirm
           ask={{ title: `Cancel this ${paper}order?`, body: `${what(o)}, ${o.qty} ${o.unit}${data.limit_price === null ? '' : ` at ${price(data.limit_price)}`}.`, yes: 'Cancel order', no: 'Keep order', danger: true }}
@@ -61,6 +61,6 @@ const Ready = ({ first, offline }: { first: Data; offline: boolean }) => {
 
 export const OrderStatus = ({ id }: { id: string }) => (
   <Screen<Data> id="18-order-status" path={`/api/orders/${id}`} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Order status', look: 'big' }} missing="There is no such order." loading={<Skeleton blocks={[[195, 13], [25, 22], [202, 15], [18, 9], [51, 16, 'wide'], [44, 14]]} />}>
-    {(data, offline) => <Ready key={data.as_of} first={data} offline={offline} />}
+    {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

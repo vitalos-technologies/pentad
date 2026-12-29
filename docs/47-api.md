@@ -43,8 +43,8 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 
 | Route | Does | Gate |
 | --- | --- | --- |
-| `POST /api/proposals/:id/approve` | runs the risk gate; returns the order preview, with status `failed_recheck` when a check now fails | RSK-003 |
-| `POST /api/proposals/:id/confirm` | takes the quantity, limit, stop and maximum cost that were on the screen and refuses if they are not the proposal's; runs the gate again; sends the order once; returns its id, or none and the checks when one now fails | RSK-003, BRK-010 |
+| `POST /api/proposals/:id/approve` | runs the risk gate; says whether it is approved, for 10 minutes, and which checks failed; sends nothing | RSK-003 |
+| `POST /api/proposals/:id/confirm` | takes the quantity, limit, stop and maximum cost that were on the screen and refuses if they are not the proposal's; runs the gate again; sends the order once; says what happened (`outcome`, `message`), the order's id if there is one, and any failed check | RSK-003, BRK-010 |
 | `POST /api/proposals/:id/skip` | records the skip | none |
 | `POST /api/orders/:id/cancel` | asks the broker to cancel; returns the final state | BRK-022 |
 | `PUT /api/watchlist` | saves order and members | at most `WATCHLIST_SLOTS`, universe members only |
@@ -53,7 +53,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
 | `POST /api/notifications/read` | marks read | none |
 | `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |
-| `POST /api/switch` | turns the kill switch on or off | off needs the Owner's confirm (RSK-023) |
+| `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off" }` resumes it | off needs the Owner's confirm (RSK-023) |
 
 - **API-010** · P5 · `approve`, `confirm` and `cancel` are covered by tests for: a repeated key, two taps at once, an expired proposal, a proposal blocked on re-check, the switch on, the broker down, and a time-out followed by a lookup.
 - **API-011** · P6 · No route returns a secret, a provider key, raw provider payloads or another account's data; a test scans every response in the contract suite for key-shaped strings.

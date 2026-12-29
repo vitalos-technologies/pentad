@@ -1,7 +1,7 @@
 // Screens 13 and 15 to 19 from the mockup's sample data, and what their buttons answer while it is served. Nothing here
 // is kept and nothing is sent: the next read is the mockup again.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Agents, Check, Confirmed, Order, OrderStatus, Orders, Proposal, ProposalDetail, Proposals, PushState, Skipped, Switched } from './schemas/index.ts';
+import type { Agents, Approved, CancelAnswer, Check, Confirmed, Order, OrderStatus, Orders, Proposal, ProposalDetail, Proposals, PushState, Skipped, Switched } from './schemas/index.ts';
 import { assetOf, bps, cents, envelope, named, type Mode } from './demo-common.ts';
 
 const at = (day: number, clock: string): string => `2026-12-${day}T${clock}:00Z`;
@@ -38,9 +38,18 @@ export function demoProposal(mode: Mode, id: string): ProposalDetail | null {
     position_limit_bps: 1000, market: p.unit === 'units' ? 'always' : 'closed', cash_before_cents: before, cash_after_cents: before - p.max_cost_cents!,
   };
 }
+export const demoApprove = (mode: Mode, id: string): Approved | null => {
+  const d = demoProposal(mode, id);
+  if (!d) return null;
+  const approved = d.proposal.status === 'approved';
+  const { cash_before_cents, cash_after_cents, market } = d;
+  return { ...envelope(mode), proposal_id: id, approved, risk: d.proposal.checks, reasons: [], order: approved ? { cash_before_cents, cash_after_cents, market } : null };
+};
 export const demoConfirm = (mode: Mode, id: string): Confirmed | null => {
   const p = proposal(id);
-  return p && { ...envelope(mode), order_id: p.status === 'blocked' ? null : demo.order_status.id, checks: p.checks };
+  if (!p) return null;
+  const blocked = p.status === 'blocked';
+  return { ...envelope(mode), proposal_id: id, outcome: blocked ? 'blocked' : 'sent', message: blocked ? 'A risk check failed. Nothing was sent.' : 'This is the sample order. Nothing was sent.', order_id: blocked ? null : demo.order_status.id, risk: p.checks, reasons: [] };
 };
 export const demoSkip = (mode: Mode, id: string): Skipped | null => (proposal(id) ? { ...envelope(mode), proposal_id: id, skipped_at: demo.meta.as_of } : null);
 
@@ -74,10 +83,11 @@ export function demoOrder(mode: Mode, id: string): OrderStatus | null {
     timeline: queued ? [...start, step('waiting_open', null, 'waiting', at(29, '14:30')), step('awaiting_fill', null, 'todo')] : [...start, step(filled ? 'filled' : 'cancelled', order.created_at)],
   };
 }
-export function demoCancel(mode: Mode, id: string): OrderStatus | null {
+export function demoCancel(mode: Mode, id: string): CancelAnswer | null {
   const o = demoOrder(mode, id);
-  if (!o?.can_cancel) return o;
-  return { ...o, order: { ...o.order, status: 'cancelled', amount_cents: null }, can_cancel: false, cash_reserved_cents: 0, timeline: [...o.timeline.filter(t => t.state === 'done'), { step: 'cancelled', state: 'done', at: at(28, '21:50'), opens_at: null }] };
+  if (!o) return null;
+  const { order, can_cancel: open, filled_qty } = o;
+  return { ...envelope(mode), order_id: order.id, outcome: open ? 'cancelled' : 'too_late', filled_qty, message: open ? 'Cancelled in the sample. The order above is drawn as it was.' : 'Too late: this order has already ended.' };
 }
 
 /** Screen 13. The mockup was drawn with X switched on, at $2 a day. */

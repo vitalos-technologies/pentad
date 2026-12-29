@@ -1,7 +1,7 @@
-import { useCallback } from 'react';
-import type { Proposal, ProposalDetail, Proposals as Data } from '@pentad/shared/schemas';
+import { useCallback, useState } from 'react';
+import type { Approved, Proposal, Proposals as Data } from '@pentad/shared/schemas';
 import { money, plainPct, price, ukDay, ukWhen } from '@pentad/core/format';
-import type { Mode } from '../api.ts';
+import { refresh, type Mode } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
@@ -14,7 +14,12 @@ import { account, nameLink, what } from '../words.ts';
 const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
 
 const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {
-  const { change, busy, problem } = useChange(useCallback((answer: ProposalDetail) => go(`/proposals/${answer.proposal.id}/review`), []));
+  const [reasons, setReasons] = useState<readonly string[]>([]);
+  const { change, busy, problem } = useChange(useCallback((a: Approved) => {
+    if (a.approved) { go(`/proposals/${a.proposal_id}/review`); return; }
+    setReasons([...a.risk.filter(c => !c.ok).map(c => c.text ?? c.label), ...a.reasons]);
+    refresh();
+  }, []));
   const skipIt = (): void => { skip(p.id, p.symbol); go('/'); };
   return (
     <article aria-label={what(p)}>
@@ -42,7 +47,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
         <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(`/api/proposals/${p.id}/approve`)}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
         <button type="button" className="btn outline" disabled={busy || offline} onClick={skipIt}>Skip</button>
       </div>
-      <Reason offline={offline} problem={problem} />
+      <Reason offline={offline} problem={problem ?? (reasons.length ? `Not approved. ${reasons.join(' ')} Nothing was sent.` : null)} />
     </article>
   );
 };

@@ -11,5 +11,5 @@ export const nameLink = (p: Pick<Proposal, 'side' | 'symbol'>): string => (p.sid
 
 /** Order states as the Owner reads them, with the class that colours each. */
 export const ORDER_STATES: Record<Order['status'], readonly [label: string, look: string]> = {
-  queued: ['Queued', 'queued'], partly_filled: ['Partly filled', 'queued'], filled: ['Filled', 'filled'], cancelled: ['Cancelled', 'cancelled'], expired: ['Expired', 'cancelled'], rejected: ['Rejected', 'rejected'],
+  checking: ['Checking', 'queued'], queued: ['Queued', 'queued'], partly_filled: ['Partly filled', 'queued'], filled: ['Filled', 'filled'], cancelled: ['Cancelled', 'cancelled'], expired: ['Expired', 'cancelled'], rejected: ['Rejected', 'rejected'],
 };

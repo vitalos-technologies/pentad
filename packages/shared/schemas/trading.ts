@@ -1,4 +1,4 @@
-// Proposals, orders and the switch: screens 13 and 15 to 19, and the answers to the changes they send.
+// Proposals, orders and the switch: screens 13 and 15 to 19.
 import { z } from 'zod';
 import { Check, bps, cents, decimal, envelope, named, time } from './common.ts';
 
@@ -33,7 +33,7 @@ export const Proposals = z.strictObject({
 });
 export type Proposals = z.infer<typeof Proposals>;
 
-/** Screens 16 and 17, and the answer to `approve`: after a failed re-check the status is `failed_recheck` and nothing was sent. */
+/** Screens 16 and 17. */
 export const ProposalDetail = z.strictObject({
   ...envelope,
   proposal: Proposal,
@@ -44,20 +44,10 @@ export const ProposalDetail = z.strictObject({
 });
 export type ProposalDetail = z.infer<typeof ProposalDetail>;
 
-/** The body of `confirm`: the order as it was on the screen. The Worker refuses when it is not the proposal's (null where the screen showed none). */
-export const ConfirmChange = z.strictObject({ qty: decimal, limit_price: decimal.nullable(), stop_loss: decimal.nullable(), max_cost_cents: cents.nullable() });
-export type ConfirmChange = z.infer<typeof ConfirmChange>;
-
-/** The answer to `confirm`. No order id means the last pass of the gate failed: `checks` says where, and nothing was sent. */
-export const Confirmed = z.strictObject({ ...envelope, order_id: z.string().nullable(), checks: z.array(Check).length(5) });
-export type Confirmed = z.infer<typeof Confirmed>;
-
-export const Skipped = z.strictObject({ ...envelope, proposal_id: z.string(), skipped_at: time });
-export type Skipped = z.infer<typeof Skipped>;
-
 export const Order = z.strictObject({
   id: z.string(), ...named, side, order_type: orderType, ...quantity,
-  status: z.enum(['queued', 'partly_filled', 'filled', 'cancelled', 'expired', 'rejected']),
+  /** `checking`: written down, but not yet known at the broker. */
+  status: z.enum(['checking', 'queued', 'partly_filled', 'filled', 'cancelled', 'expired', 'rejected']),
   /** What it cost or brought in, or the most it can cost while it is open. Null when nothing was bought or sold. */
   amount_cents: cents.nullable(),
   created_at: time,
@@ -72,7 +62,7 @@ export type Order = z.infer<typeof Order>;
 export const Orders = z.strictObject({ ...envelope, orders: z.array(Order) });
 export type Orders = z.infer<typeof Orders>;
 
-/** Screen 18, and the answer to `cancel`: the state the broker reported. */
+/** Screen 18. */
 export const OrderStatus = z.strictObject({
   ...envelope,
   order: Order,
@@ -83,7 +73,7 @@ export const OrderStatus = z.strictObject({
   /** Why the broker rejected it. */
   reason: z.string().nullable(),
   timeline: z.array(z.strictObject({
-    step: z.enum(['checks_passed', 'approved', 'waiting_open', 'awaiting_fill', 'filled', 'cancelled', 'expired', 'rejected']),
+    step: z.enum(['checks_passed', 'approved', 'waiting_open', 'awaiting_fill', 'partly_filled', 'checking', 'filled', 'cancelled', 'expired', 'rejected']),
     state: z.enum(['done', 'waiting', 'todo']),
     /** When it happened. */
     at: time.nullable(),
@@ -113,8 +103,7 @@ export const Agents = z.strictObject({
 });
 export type Agents = z.infer<typeof Agents>;
 
-/** The body of `POST /api/switch`, and its answer. */
-export const SwitchChange = z.strictObject({ on: z.boolean() });
+/** The answer to `POST /api/switch`. */
 export const Switched = z.strictObject({ ...envelope, switch: switchState });
 export type Switched = z.infer<typeof Switched>;
 

@@ -24,12 +24,15 @@ const STOP = { title: 'Stop all trading?', body: 'Open orders are cancelled and 
 const resume = (paper: boolean): { title: string; body: string; yes: string; no: string } => ({ title: 'Resume trading?', body: `Pentad can propose and send ${paper ? 'paper ' : ''}orders again.`, yes: 'Resume', no: 'Stay stopped' });
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const [now, setNow] = useState(data.switch);
+  // What a change answered holds until a newer answer from the Worker comes.
+  const [turned, setTurned] = useState<{ since: string; to: Data['switch'] } | null>(null);
+  const now = turned?.since === data.as_of ? turned.to : data.switch;
   const [asking, ask] = useState(false);
-  const [alerts, setAlerts] = useState(data.device.proposal_alerts);
+  const [stored, setStored] = useState<{ since: string; on: boolean } | null>(null);
+  const alerts = stored?.since === data.as_of ? stored.on : data.device.proposal_alerts;
   const [how, showHow] = useState(false);
-  const trading = useChange(useCallback((r: Switched) => setNow(r.switch), []));
-  const push = useChange(useCallback((r: PushState) => setAlerts(r.proposal_alerts), []));
+  const trading = useChange(useCallback((r: Switched) => { setTurned({ since: data.as_of, to: r.switch }); refresh(); }, [data.as_of]));
+  const push = useChange(useCallback((r: PushState) => setStored({ since: data.as_of, on: r.proposal_alerts }), [data.as_of]));
   const close = useCallback(() => ask(false), []);
   const paper = data.mode === 'paper';
   const installed = data.device.installed ?? window.matchMedia('(display-mode: standalone)').matches;
@@ -67,13 +70,28 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Reason offline={false} problem={push.problem} />
       {now.on ? <button type="button" className="btn danger block" disabled><Icon name="octagon" size={22} />Trading is stopped</button>
         : <Action look="danger" busy={trading.busy} offline={offline} problem={trading.problem} onClick={() => ask(true)}><Icon name="octagon" size={22} />Stop all trading</Action>}
-      {asking && <Confirm ask={now.on ? resume(paper) : STOP} onNo={close} onYes={() => { close(); void trading.change('/api/switch', { body: { on: !now.on } }); }} />}
+      {asking && <Confirm ask={now.on ? resume(paper) : STOP} onNo={close} onYes={() => { close(); void trading.change('/api/switch', { body: { state: now.on ? 'off' : 'on' } }); }} />}
+    </>
+  );
+};
+
+/** The way to stop trading when this screen's own answer did not come, which is when it may be needed most. The state is not known here, so it never offers to resume. */
+const StopWithout = () => {
+  const [asking, ask] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const { change, busy, problem } = useChange(useCallback((r: Switched) => setStopped(r.switch.on), []));
+  const close = useCallback(() => ask(false), []);
+  if (stopped) return <p className="strongline" role="status">Trading is stopped</p>;
+  return (
+    <>
+      <Action look="danger" busy={busy} offline={false} problem={problem} onClick={() => ask(true)}><Icon name="octagon" size={22} />Stop all trading</Action>
+      {asking && <Confirm ask={STOP} onNo={close} onYes={() => { close(); void change('/api/switch', { body: { state: 'on' } }); }} />}
     </>
   );
 };
 
 export const Agents = () => (
-  <Screen<Data> id="13-agents" path="/api/agents" title={{ text: 'Agents', look: 'tab', sub: d => `Daily at ${d.run_time} UK · After US close` }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15]]} />}>
-    {(data, offline) => <Ready key={data.as_of} data={data} offline={offline} />}
+  <Screen<Data> id="13-agents" path="/api/agents" without={<StopWithout />} title={{ text: 'Agents', look: 'tab', sub: d => `Daily at ${d.run_time} UK · After US close` }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15]]} />}>
+    {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

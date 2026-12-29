@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { Call, ChartRange, Signal, bps, cents, decimal, envelope, named, runStatus, time } from './common.ts';
 
 export { Call, ChartRange, Check, Signal } from './common.ts';
+export * from './changes.ts';
 export * from './trading.ts';
 
 export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string(), message: z.string() }) });

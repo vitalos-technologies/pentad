@@ -7,7 +7,7 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { ORDER_STATES, TYPES, what } from '../words.ts';
 
-const STATES = { All: null, Pending: ['queued', 'partly_filled'], Filled: ['filled'], Cancelled: ['cancelled', 'expired', 'rejected'] } as const satisfies Record<string, readonly Order['status'][] | null>;
+const STATES = { All: null, Pending: ['checking', 'queued', 'partly_filled'], Filled: ['filled'], Cancelled: ['cancelled', 'expired', 'rejected'] } as const satisfies Record<string, readonly Order['status'][] | null>;
 type State = keyof typeof STATES;
 const SIDES = { 'Buys and sells': null, Buys: 'buy', Sells: 'sell' } as const;
 const DATES = { 'Any date': null, '7 days': 7, '30 days': 30 } as const;

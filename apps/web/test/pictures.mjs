@@ -22,7 +22,7 @@ const TAPS = {
   '15-proposals': { skipping: async p => { await p.getByRole('button', { name: 'Skip' }).click(); await p.getByRole('button', { name: 'Undo' }).waitFor(); await p.getByText('Watchlist').first().waitFor(); } },
   '17-review-order': { refused: async p => {
     const b = demoConfirm('paper', 'prop_demo_nova');
-    await p.route('**/confirm', r => r.fulfill(json(200, { ...b, order_id: null, checks: b.checks.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, value: '2.1% of 2%', title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c)) })));
+    await p.route('**/confirm', r => r.fulfill(json(200, { ...b, order_id: null, outcome: 'blocked', message: 'Nothing was sent.', risk: b.risk.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, value: '2.1% of 2%', title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c)) })));
     await p.getByRole('button', { name: 'Confirm paper order' }).click();
     await p.getByText('Nothing was sent.').waitFor();
   } },

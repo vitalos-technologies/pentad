@@ -63,7 +63,8 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '18-order-status', path: '/orders/demo', api: '/api/orders/demo', answer: order, figure: '0 of 9.895', states: {
     'partly-filled': { ...order, order: { ...order.order, status: 'partly_filled' }, filled_qty: '3.200' } satisfies OrderStatus,
     filled: demo.demoOrder('paper', 'demo-meri')!,
-    cancelled: demo.demoCancel('paper', 'demo')!,
+    cancelled: demo.demoOrder('paper', 'demo-helx')!,
+    checking: { ...order, order: { ...order.order, status: 'checking' }, timeline: [...order.timeline.slice(0, 2), { step: 'checking', state: 'waiting', at: null, opens_at: null }] } satisfies OrderStatus,
     rejected,
   } },
   { id: '19-order-history', path: '/orders', api: '/api/orders', answer: orders, figure: '$4,096.53', states: {

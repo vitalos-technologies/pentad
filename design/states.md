@@ -38,8 +38,9 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | skipped | Order history is not affected; Scorecard | "Skipped by you" |
 | expired | Proposals | "Expired: a newer run replaced it" |
 | failed re-check | Proposals, Review order | the failed check, then "Nothing was sent."; it still waits on Proposals and can be approved again |
-| approval run out (10 minutes) | Review order | "Review it again: an approval lasts 10 minutes." |
+| approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
 | queued | Order status, history | "Queued" |
+| not yet known at the broker | Order status, history | "Checking" |
 | partly filled | Order status | "3.200 of 9.895 filled" |
 | filled | Order status, history | "Filled" |
 | cancelled | Order status, history | "Cancelled" |
@@ -57,6 +58,8 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | Skip proposal | none: Skip acts at once and offers "Undo" for 5 seconds | | |
 
 ## Kill switch on
+
+When the Agents screen's answer does not come, "Stop all trading" stays, and "Resume trading" is never offered there.
 
 Agents: a card above the list, "Trading is stopped", with the cause ("You stopped it at 21:50", "A position
 did not match Alpaca") and "Resume trading". Proposals: "Trading is stopped. Proposals resume

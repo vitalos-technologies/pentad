@@ -35,7 +35,7 @@ export function Screen<T extends Answer>({ id, path, back, title, loading, witho
       {loaded.state === 'ready' && (
         <>
           {loaded.saved && <p className="notice" role="status">{`Offline. Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}
-          <Guard key={loaded.data.as_of} retry={retry}><Draw draw={() => children(loaded.data, loaded.saved !== null)} /></Guard>
+          <Guard of={loaded.data} retry={retry}><Draw draw={() => children(loaded.data, loaded.saved !== null)} /></Guard>
         </>
       )}
       {loaded.state === 'error' && <><Failed retry={retry} />{without}</>}
@@ -49,11 +49,13 @@ export function Screen<T extends Answer>({ id, path, back, title, loading, witho
 /** Drawn inside Guard, so that an answer it cannot draw is caught there. */
 const Draw = ({ draw }: { draw: () => ReactNode }) => draw();
 /** An answer saved by an older version of the app may no longer fit this one: that is a failed block, not a blank screen. */
-class Guard extends Component<{ retry: () => void; children: ReactNode }, { broken: boolean }> {
+class Guard extends Component<{ of: object; retry: () => void; children: ReactNode }, { broken: boolean }> {
   override state = { broken: false };
   static getDerivedStateFromError = (): { broken: boolean } => ({ broken: true });
+  /** Another answer gets another try. The screen itself is never rebuilt: it may be holding a tap that has had no answer. */
+  override componentDidUpdate(before: { of: object }): void { if (this.state.broken && before.of !== this.props.of) this.setState({ broken: false }); }
   override render(): ReactNode {
-    return this.state.broken ? <Failed retry={() => { this.setState({ broken: false }); this.props.retry(); }} /> : this.props.children;
+    return this.state.broken ? <Failed retry={this.props.retry} /> : this.props.children;
   }
 }
 
