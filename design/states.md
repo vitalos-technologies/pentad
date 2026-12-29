@@ -245,6 +245,24 @@ did not match Alpaca") and "Resume trading". When a difference with Alpaca stopp
 Proposals: "Trading is stopped. Proposals resume
 when you turn it back on." Review order and Confirm are unavailable.
 
+## A new list of names waits (ENG-006)
+
+Agents: a card above the list of agents, only while a list waits, and never on the sample. It is not drawn in the mockup.
+
+| State | What it says |
+| --- | --- |
+| a list waits | "A list of names is ready", how many from where and when it was built, "9 names come in, 9 names go out.", who goes "Out:" and who comes "In:", "Until you use it, the old list stays in force.", "Use this list" and "Build it again" |
+| a held name goes out | in amber: "You hold MERI, which goes out. It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it." |
+| "Who was left out, and why" | one tap opens it: "No address at SEC: QRS, TUV" |
+| "Use this list" | asks once more with the same figures and the held names: "Use this list?", "Not now". No passkey |
+| used | "The new list is in force." |
+| the first list | "Until you use it, Pentad has no names to research."; all names are one tap away |
+| it has waited more than three days | "This list has waited more than three days, so it is too old to use. Build it again." |
+| a new one is being built | "A new list is being built. It shows here when it is ready." and "Look again" |
+| no build is left | "All three builds of today are used." |
+| the Worker refuses | its own sentence, and the list is read again |
+| it cannot be read | "Whether a new list of names waits for you could not be read." The rest of the screen stays |
+
 ## Buys stopped after a loss day (ADR-016)
 
 Agents: a card above the list, "Buys are stopped", with "The 2% daily loss limit was reached. You can still sell. Buying
