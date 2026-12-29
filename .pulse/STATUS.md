@@ -40,7 +40,6 @@ CI and the deploy. It waits for keys before anything is live.
 
 ## Blockers
 
-- The care kit (review bot and weekly care) is not installed: the build session has no access to it.
 - The deployed checks of the Phase 0 gate wait for the keys.
 
 ## Links
