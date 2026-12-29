@@ -26,6 +26,13 @@ same night the Worker tries to change and to delete a file made for that under t
 told and the journal counts as not normal. Still to come: the
 backups (OPS-010), the needs-you issues, and a look from outside Cloudflare, for the day when no cron runs there at all.
 
+**From outside, every hour at 23 minutes past:** the workflow `live version` asks Cloudflare whether the version that is live is the one
+we deployed, for preview and production, and whether the settings that belong to no version are as `services/worker/wrangler.jsonc`
+has them: who else may read the log, the addresses, the timers. Which one is ours is written down on GitHub by whatever makes a new one:
+a deploy, provision and a rollback. Its log says "ours" or "not ours" and nothing else; when it is not ours, one needs-you issue is opened, in
+words that give nothing away. A setting the deploy token may not read is said as "not looked at". The nightly ci run is red when the last
+look is older than six hours. What to do: `docs/80-runbook.md`, "The live version is not ours".
+
 - **OPS-001** · P8 · A watchdog cron checks each row of the table every 5 minutes and acts as it says; the watchdog's own heartbeat is checked by a second scheduled trigger so a dead cron is noticed.
 - **OPS-002** · P8 · `/api/health` shows each signal's state; the Agents screen shows a single line when anything is not normal.
 - **OPS-003** · P8 · Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provider payload.

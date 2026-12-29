@@ -48,7 +48,7 @@ jobs:
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
-      OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
+      ASSIGNEE: Isaacpyo
       TITLE: 'Needs you: look at the deploy check'
       BODY: 'Please write to pentad-02 in the private chat: "look at the deploy check". Nothing needs to be answered here. The issue is closed when it is done.'
     steps:
@@ -56,4 +56,4 @@ jobs:
       - run: |
           OPEN="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE)] | length")"
           [ "$OPEN" = 0 ] || { echo "there is one already"; exit 0; }
-          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' ${OWNER_LOGIN:+-f "assignees[]=$OWNER_LOGIN"} --jq .html_url
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' -f "assignees[]=$ASSIGNEE" --jq .html_url

@@ -111,6 +111,20 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
 in front of it, and on `demo` data nothing runs.
 
+## The live version is not ours
+
+The workflow `live version` is red, or the issue "Needs you: look at the deploy check" is open. Nothing about it goes into an issue or a
+commit until it is explained.
+
+1. Read the lines of that run. "has no record" or "could not be read" is a gap and not a find: run `ci` by hand for that environment, which
+   deploys and writes down, then start `live version` once more.
+2. "is not the one we deployed" or "not as in the repository": first ask whether somebody changed something in Cloudflare's dashboard, a
+   setting or a secret counts too, or whether a deploy ended red after its upload.
+3. If nobody did, take it as somebody else's: turn trading off, then the Cloudflare token as in "A Cloudflare token leaked or is
+   suspected". Before anything is deployed over it, the Owner writes down who made the version and when: Workers & Pages, the Worker,
+   Deployments.
+4. The next deploy puts our version back, and the settings with it. The look must be green after it. Then the issue is closed.
+
 ## Check that the journal adds up
 
 `node scripts/verify_journal.mjs preview` (or `production`), with the Cloudflare token in the environment. It works every manifest

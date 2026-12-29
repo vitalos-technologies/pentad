@@ -21,6 +21,6 @@ knip, which finds the unused code, has its own `package.json` and lockfile in `s
 Left out as well: scans of the code, the workflows and the packages for security problems (the result would be public; CI
 checks the packages), and page speed (nothing is open to measure from outside).
 
-**Consequences.** One job may write on GitHub: the issue. `scripts/test/care_kit.test.mjs` checks that it holds no secret
+**Consequences.** One job may write on GitHub: the issue (since 29 Dec 2026 a second one, in `live-version.yml`, for the Owner alone). `scripts/test/care_kit.test.mjs` checks that it holds no secret
 and runs nothing but `gh`. Its report says nothing about security. Someone moves the pinned versions by hand, to a version
 that is at least three days old; `make audit` covers its lockfile too.
