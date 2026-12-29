@@ -32,7 +32,8 @@ A check that waits is not a pass. It fails until what it waits for is there.
 evidence: phase-0-provider-facts read on 29 Dec 2026 on Cloudflare's Workers, Workflows, D1 and pricing pages, GitHub's Actions billing page and Alpaca's paper trading page; results in `docs/40-data-spec.md` section 9
 
 Checklist lines of Phase 0 not ticked: FND-003, FND-004, SEC-001 and OPS-020 wait for a real deploy; FND-006 for the
-Owner's phone; FND-008 for the care kit; DBS-001 for the first CI run that has its "never edited" check; TST-007 is a
+Owner's phone; FND-008 for the care kit; TST-003 for
+pull requests 5 and 7; TST-007 is a
 standing rule, kept by review.
 
 ## Created in providers
@@ -51,15 +52,14 @@ and `pentad-prod`; R2 `pentad-preview` and `pentad-prod`; Access applications `p
 
 ## Needs approval
 
-- ADR-014 (proposed): one service token may read `/api/health`, so that the gates can. Until the Owner says yes, the
-  `provision` workflow stops before creating anything, so nothing can be deployed either.
+Nothing. The Owner approved ADR-014 on 29 Dec 2026.
 
 ## Blockers
 
 - **Care kit (FND-008): waiting: care kit, Owner's answer.** The `vitalos-care:set-up` skill is not in the build session, and the session was refused access
   to the private repository that holds the kit. Needed: that access, or the kit's files. Until then there is no review
   bot and no weekly care run. The labels and Pulse, the rest of FND-008, are in.
-- **Keys.** KICKOFF.md section 1, steps 2 to 8.
+- **Keys.** KICKOFF.md section 1, steps 1 to 9.
 
 ## Assumptions made during the build
 

@@ -29,3 +29,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 06:28Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/13
 - 2026-12-29 06:28Z: PR 2: fact sheet builders, analyst-action counter, text cleaning
 - 2026-12-29 06:34Z: PR 13: fixed pt04's P1 (direction must be shown) and four P2s
+- 2026-12-29 06:37Z: PR 13: pt09's points (links, lures, control words, news figures) and the rule that a figure stands beside its own measure
