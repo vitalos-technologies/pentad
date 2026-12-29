@@ -27,6 +27,21 @@ const withKeys = (over, then) => async p => {
 };
 const showKeys = p => p.getByRole('button', { name: /set up$|^None left$/i }).click();
 const NEWS = { notices: [{ id: 'n', kind: 'added', text: 'A passkey was added: Phone.', at: at(-30) }] };
+const STOPPED = { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' };
+const asks = p => p.route('**/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: new URL(app.base).hostname, passkey_ids: [] })));
+/** Trading stopped by a difference with Alpaca: what differs, and what is done with it. */
+const withDifference = (over, then) => async p => {
+  let left = { as_of: at(0), mode: 'paper', sample: false, compared_at: at(-0.01), can_accept: true, differences: [{ kind: 'cash', alpaca_cents: 999_999, pentad_cents: 1_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '11', pentad_qty: '10' }], ...over };
+  await p.addInitScript(() => { const b = new Uint8Array([1]).buffer; navigator.credentials.get = () => (window.never ? new Promise(() => {}) : Promise.resolve({ rawId: b, response: { clientDataJSON: b, authenticatorData: b, signature: b } })); });
+  await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false, switch: { ...STOPPED, cause: 'reconciliation' } })));
+  await p.route('**/api/differences', r => r.fulfill(json(200, left)));
+  await p.route('**/api/differences/accept', r => { left = { ...left, differences: [], can_accept: false }; return r.fulfill(json(200, left)); });
+  await asks(p);
+  await p.reload();
+  await p.getByRole('heading', { name: 'The account does not match' }).waitFor();
+  await then?.(p);
+};
+const accept = p => p.getByRole('button', { name: "Accept Alpaca's figures" }).click();
 const hideCash = async p => { await p.evaluate(() => window.localStorage.setItem('pentad:hide-amounts', '1')); await p.reload(); await p.getByText('••••').first().waitFor(); };
 /** Pictures that need a tap first. */
 const TAPS = {
@@ -55,9 +70,22 @@ const TAPS = {
     passkeys: withKeys({}, showKeys),
     'passkeys-none-left': withKeys({ passkeys: [] }, showKeys),
     'ask-remove-passkey': withKeys({ passkeys: demoPasskeys('paper').passkeys.slice(0, 1) }, async p => { await showKeys(p); await p.getByRole('button', { name: 'Remove Phone' }).click(); }),
+    difference: withDifference({}),
+    'difference-too-old': withDifference({ can_accept: false, compared_at: at(-0.2) }),
+    'difference-passkey-asked': withDifference({}, async p => { await p.evaluate(() => { window.never = true; }); await accept(p); await p.getByText(/^Use your passkey/).waitFor(); }),
+    'difference-accepted': withDifference({}, async p => { await accept(p); await p.getByText(/^Accepted/).waitFor(); }),
+    'resume-passkey-cancelled': async p => {
+      await p.addInitScript(() => { navigator.credentials.get = () => Promise.reject(new DOMException('', 'NotAllowedError')); });
+      await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false, switch: STOPPED })));
+      await asks(p);
+      await p.reload();
+      await p.getByRole('button', { name: 'Resume trading' }).click();
+      await p.getByRole('button', { name: 'Resume', exact: true }).click();
+      await p.getByText(/^Trading is still stopped/).waitFor();
+    },
     'resume-passkey-asked': async p => {
       await p.addInitScript(() => { navigator.credentials.get = () => new Promise(() => {}); });
-      await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false, switch: { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' } })));
+      await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false, switch: STOPPED })));
       await p.route('**/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: new URL(app.base).hostname, passkey_ids: [] })));
       await p.reload();
       await p.getByRole('button', { name: 'Resume trading' }).click();
@@ -83,9 +111,10 @@ const TAPS = {
   },
   '15-proposals': { skipping: async p => { await p.getByRole('button', { name: 'Skip' }).click(); await p.getByRole('button', { name: 'Undo' }).waitFor(); await p.getByText('Watchlist').first().waitFor(); },
     'skip-waiting': async p => { await p.getByRole('button', { name: 'Skip' }).click(); await p.getByRole('link', { name: 'Proposals' }).click(); await p.getByText('Skipping NOVA', { exact: true }).waitFor(); } },
-  '17-review-order': { 'cash-hidden': hideCash, ...Object.fromEntries([['passkey-asked', null, /^Use your passkey/], ['passkey-cancelled', 'NotAllowedError', /^Nothing was sent/], ['no-passkey', 'none', /^Set up a passkey first/]].map(([name, how, words]) => [name, async p => {
+  '17-review-order': { 'cash-hidden': hideCash, ...Object.fromEntries([['passkey-asked', null, /^Use your passkey/], ['passkey-cancelled', 'NotAllowedError', /^Nothing was sent/], ['passkey-not-matched', 'wrong', /^The passkey did not match/], ['no-passkey', 'none', /^Set up a passkey first/]].map(([name, how, words]) => [name, async p => {
     // The phone's own question is drawn by the phone, so these show the screen behind it.
-    await p.addInitScript(e => { navigator.credentials.get = () => (e ? Promise.reject(new DOMException('', e)) : new Promise(() => {})); }, how);
+    await p.addInitScript(e => { const b = new Uint8Array([1]).buffer; navigator.credentials.get = () => (e === 'wrong' ? Promise.resolve({ rawId: b, response: { clientDataJSON: b, authenticatorData: b, signature: b } }) : e ? Promise.reject(new DOMException('', e)) : new Promise(() => {})); }, how);
+    await p.route('**/confirm', r => r.fulfill(json(401, { error: { code: 'proof_wrong', message: 'The passkey did not match. Nothing was sent.' } })));
     await p.route('**/api/proposals/prop_demo_nova', r => r.fulfill(json(200, { ...demoProposal('paper', 'prop_demo_nova'), sample: false })));
     await p.route('**/challenge', r => r.fulfill(how === 'none' ? json(409, { error: { code: 'no_passkey', message: 'Set up a passkey first. Nothing was sent.' } }) : json(200, { challenge: 'eA', rp_id: new URL(app.base).hostname, passkey_ids: [] })));
     await p.reload();

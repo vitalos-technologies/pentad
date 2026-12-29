@@ -1,6 +1,6 @@
 /* global Event, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
-import test, { after, before, beforeEach } from 'node:test';
+import nodeTest, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -13,6 +13,12 @@ import { serveApp } from '../../../scripts/serve_app.mjs';
 import { demoAgents, demoAlerts, demoAsset, demoBars, demoConfirm, demoPosition, demoProposal } from '@pentad/shared/demo';
 import { ConfirmSent, NewPasskey } from '@pentad/shared/schemas';
 import { SCREENS } from './screens.ts';
+
+/** `HALF=1/2` takes every second test, `HALF=2/2` the others, and without it all of them run. Counted in the order they stand here, so each is in one half. */
+const [half, halves] = (process.env.HALF || '1/1').split('/').map(Number);
+if (!(half >= 1 && half <= halves)) throw new Error('HALF is not one part of so many, as in 1/2');
+let count = 0;
+const test = (...told) => { if (count++ % halves === half - 1) nodeTest(...told); };
 
 const { chromium } = createRequire(new URL('../../../package.json', import.meta.url))('playwright');
 // The whole browser, as in CI: the small headless one that Playwright takes by itself refuses every notification.
@@ -68,7 +74,7 @@ test('opens with no connection and says so', async () => {
   await context.close();
 });
 
-test('the first passkey, its recovery code, a second device, and Resume with the passkey, all against the real Worker and database', async () => {
+test('the first passkey, its recovery code, a second device, Resume and accepting Alpaca’s figures with the passkey, all against the real Worker and database', async () => {
   const real = await serveApp({ source: 'recorded', build: false }), base = real.base.replace('127.0.0.1', 'localhost'); // a passkey belongs to a name, never to a number
   const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true });
   try {
@@ -119,6 +125,26 @@ test('the first passkey, its recovery code, a second device, and Resume with the
     await button('Resume trading').waitFor({ state: 'detached' });
     const { results } = await real.db.prepare("SELECT c.purpose, k.name FROM passkey_uses u JOIN passkey_challenges c ON c.id = u.challenge_id JOIN passkeys k ON k.id = u.passkey_id ORDER BY u.rowid DESC LIMIT 1").all();
     assert.deepEqual([results, await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], [[{ purpose: 'resume', name: 'Computer in the study with a long name' }], 'off', []]);
+
+    // A difference with Alpaca stops trading: two rounds found that a cent and a share are off. It is accepted with the passkey, and Resume is a touch of its own.
+    const plant = (table, row) => real.db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).bind(...Object.values(row)).run();
+    const figures = [{ kind: 'cash', alpaca_cents: 9_999_999, pentad_cents: 10_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '0' }], differences = ['cash: off', 'NOVA: off'];
+    const compared = (id, at) => plant('job_runs', { id, step: 'reconcile', agent: 'acc', started_at: at, finished_at: at, ok: 0, created_at: at, note: JSON.stringify({ open: false, next_open: at, next_close: at, held_since: null, coins: false, differences, rounds: 2, account: { at, figures, whole: true, events: 0 } }) });
+    await compared('old', new Date(Date.now() - 180_000).toISOString());
+    await plant('switch_events', { id: 'stop-apart', account_id: 'acc', state: 'on', cause: 'reconciliation', created_at: new Date().toISOString() });
+    await page.reload();
+    await says('NOVA: Alpaca has 1 share more.');
+    await says(/^These figures are not fresh/);
+    await compared('new', new Date().toISOString());
+    await button('Look again').click();
+    await says('Cash: Alpaca has $0.01 less.');
+    await button("Accept Alpaca's figures").click();
+    await says('Accepted. You can resume trading now.');
+    assert.deepEqual([(await real.db.prepare("SELECT symbol, amount_cents FROM external_events WHERE kind = 'accepted' ORDER BY rowid").all()).results, await real.db.prepare('SELECT state FROM v_switch_state').first('state')], [[{ symbol: null, amount_cents: -1 }, { symbol: 'NOVA', amount_cents: null }], 'on']);
+    await button('Resume trading').click();
+    await button('Resume').click();
+    await button('Resume trading').waitFor({ state: 'detached' });
+    assert.deepEqual([await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], ['off', []]);
   } finally { await context.close(); await real.close(); }
 });
 

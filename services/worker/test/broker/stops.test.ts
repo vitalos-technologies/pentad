@@ -1069,3 +1069,78 @@ test('RSK-022: a real holding whose stop is turned down twice stops trading at o
   await wait(low, 1);
   expect(await resting(low)).toEqual([['COIN/USD', 'sell', 'stop_limit', d('2')]]);
 });
+
+/** NOVA held on the evening before a listed split, its last close known, in an account that will go on holding the old number. */
+const uncarried = async (factor: number): Promise<{ b: Bench; at: (price: string | null) => void; shown: () => Promise<unknown> }> => {
+  await db.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) SELECT 'NOVA', '2026-12-30', '412.6', '412.6', '412.6', '412.6', '1', 'sip', '2026-12-30T21:16:00.000Z' WHERE NOT EXISTS (SELECT 1 FROM bars_daily WHERE symbol = 'NOVA' AND session_date = '2026-12-30')").run();
+  const b = await holding({ ...flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]), sessions: ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-04', '2027-01-05'].map(s => ({ open: `${s}T14:30:00Z`, close: `${s}T21:00:00Z` })) });
+  b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ exDate: '2026-12-31', factor, kind: factor < 1 ? 'reverse_split' : 'forward_split' }] }) };
+  taken(b);
+  const at = (price: string | null): void => { b.desk.prices = price === null ? { latest: () => Promise.reject(new Error('x')) } : quoted(d(price), () => b.clock.now); };
+  at(null);
+  b.clock.now = '2026-12-30T21:00:00Z';
+  await tick(b.desk, b.account);
+  b.clock.now = '2026-12-31T14:30:30Z';
+  return { b, at, shown: async () => vi.mocked(b.broker.placeOrder).mock.calls.map(([o]) => [o.purpose, o.qty, 'stopPrice' in o ? o.stopPrice : null]) };
+};
+const last = async (b: Bench): Promise<string | undefined> => (await titles(b)).filter(t => t !== 'NOVA has no stop-loss').at(-1);
+
+test('RSK-033: a split that happened in the market and not in the account: the stop goes to the new price for the old number, at once, and nothing stops', async () => {
+  for (const [factor, price, stop] of [[2, '206.3', '189.8'], [10, '41.4', '37.96'], [0.1, '4100', '3795.9'], [1.5, '275', '253.1']] as const) {
+    const { b, at, shown } = await uncarried(factor);
+    await wait(b, 2);
+    expect(await shown(), `${factor}: no price yet`).toEqual([]);
+    at(price);
+    await wait(b, 1);
+    expect([await shown(), await last(b)], String(factor)).toEqual([[['stop', d('9.895'), d(stop)]], 'NOVA has split, but not in your account']);
+    expect(await isStopped(b), String(factor)).toBeUndefined();
+  }
+});
+
+test('RSK-033: the shares come after all, days later: the stop follows in number and keeps its price; any other number is not explained', async () => {
+  for (const [times, right] of [[2n, true], [3n, false]] as const) {
+    const { b, at, shown } = await uncarried(2);
+    vi.mocked(b.broker.placeOrder).mockRestore(); // the first one really rests at the broker
+    const positions = b.broker.positions.bind(b.broker);
+    at('206.3');
+    await wait(b, 1);
+    expect((await b.broker.openOrders()).map(o => [o.qty, o.stopPrice])).toEqual([[d('9.895'), d('189.8')]]);
+    b.broker.positions = async () => (await positions()).map(p => ({ ...p, qty: p.qty * times }));
+    taken(b);
+    await wait(b, 1);
+    expect(await shown(), String(times)).toEqual(right ? [['stop', d('19.79'), d('189.8')]] : []);
+  }
+});
+
+test('RSK-033: the price has not moved on the listed day: no stop for that session, then the old one is back and stays, whatever the price does later', async () => {
+  const { b, at, shown } = await uncarried(2);
+  at('405');
+  await wait(b, 5);
+  expect([await shown(), await last(b)]).toEqual([[], 'NOVA splits on Thursday']);
+  b.clock.now = '2027-01-04T14:29:30Z';
+  at(null);
+  await wait(b, 2);
+  expect(await shown()).toEqual([]); // a price from after the opening, never the last one kept
+  at('405');
+  await wait(b, 1);
+  expect([await shown(), await last(b)]).toEqual([[['stop', d('9.895'), d('379.6')]], 'NOVA has not split after all']);
+});
+
+test('RSK-033: a price that does not tell: nothing for that session, then the lower of the two stops; an old price that was kept says nothing', async () => {
+  // 5-for-4 and a price between the two; 2-for-1 and a price in the middle; a reverse split that the price does not show clearly.
+  for (const [factor, price, stop] of [[1.25, '360', '303.7'], [2, '300', '189.8'], [0.8, '460', '379.6']] as const) {
+    const { b, at, shown } = await uncarried(factor);
+    at(price);
+    await wait(b, 3);
+    expect(await shown(), String(factor)).toEqual([]);
+    b.clock.now = '2027-01-04T14:30:30Z';
+    // Turned down once: the same one again a minute later, not the old one.
+    vi.mocked(b.broker.placeOrder).mockRejectedValueOnce(new BrokerError('refused', 'no'));
+    await wait(b, 2);
+    expect([await shown(), await last(b)], String(factor)).toEqual([Array(2).fill(['stop', d('9.895'), d(stop)]), 'NOVA: was there a split?']);
+  }
+  const { b, shown } = await uncarried(2);
+  b.desk.prices = quoted(d('206.3'), '2026-12-31T14:29:59Z'); // a second before the opening
+  await wait(b, 1);
+  expect(await shown()).toEqual([]);
+});
