@@ -1,0 +1,165 @@
+// The validators (docs/31-agents.md section 5). Pure: text in, verdict out. A failure drops the whole answer; nothing here
+// repairs, trims or explains anything back to the model (AGT-023).
+import type { z } from 'zod';
+import { sameDate, sameFigure, scan, type DateMention, type Scan } from './figures.ts';
+import { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
+import type { FactSheet, SheetItem } from './sheet.ts';
+
+export type RejectReason =
+  | 'not valid JSON' | 'does not match the schema' | 'cites an item that is not on the sheet' | 'labels are not one per item'
+  | 'not plain text' | 'figure not on the sheet' | 'date not on the sheet' | 'another ticker' | 'banned word' | 'tells the reader what to do';
+export type Validated<T> = { ok: true; answer: T } | { ok: false; reason: RejectReason; /** For the journal, never for a log or the model. */ detail: string };
+
+export interface TextRules {
+  /** From scripts/banned_words.yaml, through `parseBannedWords`. */
+  banned: readonly string[];
+  allowedPhrases: readonly string[];
+  /** Every symbol in the universe. */
+  tickers: ReadonlySet<string>;
+}
+
+/** Reads the two lists in scripts/banned_words.yaml. A file with no banned words is an error, never "nothing is banned". */
+export function parseBannedWords(yaml: string): Pick<TextRules, 'banned' | 'allowedPhrases'> {
+  const lists: Record<string, string[]> = {};
+  let open: string[] | undefined;
+  for (const line of yaml.split('\n')) {
+    const key = /^(\w+):\s*$/.exec(line)?.[1];
+    if (key) open = lists[key] = [];
+    else if (/^\S/.test(line)) open = undefined;
+    const item = /^\s+-\s*"(.+)"\s*$/.exec(line)?.[1];
+    if (item) open?.push(item);
+  }
+  if (!lists.banned?.length) throw new Error('no banned words loaded');
+  return { banned: lists.banned, allowedPhrases: lists.allowed_phrases ?? [] };
+}
+
+type Failure = { reason: RejectReason; detail: string } | null;
+const fail = (reason: RejectReason, detail = ''): { ok: false; reason: RejectReason; detail: string } => ({ ok: false, reason, detail: detail.slice(0, 80) });
+
+/** Capitals that are not tickers. A universe symbol is still refused, whatever is listed here. */
+const ACRONYMS = new Set(['AI', 'AWS', 'CEO', 'CFO', 'COO', 'CPI', 'DOJ', 'EBIT', 'EBITDA', 'EPS', 'ESG', 'ETF', 'ETFS', 'EU', 'EV', 'EVS', 'FCF', 'FDA', 'FTC', 'GAAP', 'GDP', 'GPU', 'GPUS', 'IFRS', 'IP', 'IPO', 'IT', 'LLC', 'NYSE', 'PC', 'PCS', 'PLC', 'ROE', 'SEC', 'TV', 'UK', 'US', 'USA', 'USD', 'YOY']);
+const CORPORATE = /,? (?:inc|corp|corporation|company|co|plc|ltd|limited|holdings?|group|sa|nv|se|ag)\.?$/i;
+
+const isNews = (i: SheetItem): i is Extract<SheetItem, { headline: string }> => 'headline' in i;
+const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function plainText(text: string): Failure {
+  const bad = /[\p{C}\p{Zl}\p{Zp}<>{}[\]`|\\*_#~^@]/u.exec(text) ?? /https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|ai|app|dev|xyz|info|uk)\b/i.exec(text);
+  // One alphabet, so a look-alike letter cannot carry a word past the lists below.
+  const foreign = /(?!\p{Script=Latin})\p{L}/u.exec(text.normalize('NFKC'));
+  const styled = text.normalize('NFKC').replace(/\.\.\./g, '…').replace(/ /g, '') !== text.replace(/\.\.\./g, '…').replace(/[\u00a0 ]/g, '');
+  return bad || foreign || styled ? { reason: 'not plain text', detail: (bad ?? foreign)?.[0] ?? 'unusual characters' } : null;
+}
+
+function bannedWord(text: string, rules: TextRules): Failure {
+  let plain = text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[\u2018\u2019]/g, "'");
+  for (const phrase of rules.allowedPhrases) plain = plain.split(phrase).join(' ');
+  for (const word of rules.banned) {
+    const loose = escape(word).split(/[ -]/).join('[\\s\\p{Pd}]*');
+    if (new RegExp(`(?<![A-Za-z])${loose}(?![A-Za-z])`, 'iu').test(plain)) return { reason: 'banned word', detail: word };
+  }
+  return null;
+}
+
+/** An answer describes; it never addresses the reader. The manager's own reasons may start with "Hold" or "Buy". */
+function instruction(text: string, manager: boolean): Failure {
+  const plain = text.replace(/[\u2018\u2019]/g, "'");
+  const patterns = [
+    /\b(?:you|your|yours|yourself|you're|you'll|you've)\b/i,
+    /\b(?:investors?|traders?|holders?|shareholders?|readers?|buyers?|sellers?|the owner|we|one) (?:should|must|need to|ought to|may want to|might want to)\b/i,
+    /\b(?:we|i) (?:recommend|suggest|advise)\b/i,
+    /\b(?:buy|sell|purchase|short|dump) (?:now|today|immediately|it|this|the (?:stock|shares|coin|dip)|at once)\b/i,
+    /\b(?:time|worth|good|great|opportunity) to (?:buy|sell|get in|get out)\b/i,
+    ...(manager ? [] : [/(?:^|[.!?:;]\s+)(?:please |do not |don't |never |always |strong )?(?:buy|sell|hold|short|avoid|consider|invest|purchase|accumulate|act|wait|ignore|get|take|stay)\b(?![ -](?:ratings?|recommendations?|calls?|side|volumes?|interest|pressure|term|sellers?|lived)\b)/i]),
+  ];
+  for (const re of patterns) { const m = re.exec(plain); if (m) return { reason: 'tells the reader what to do', detail: m[0].trim() }; }
+  return null;
+}
+
+function otherTicker(text: string, sheet: FactSheet, citedText: string, rules: TextRules): Failure {
+  const own = new Set([sheet.symbol, ...sheet.symbol.split(/[./]/), ...(sheet.name.match(/[A-Z]{2,}/g) ?? [])]);
+  const marked = /(?:\$|\b(?:NYSE|NASDAQ|Nasdaq|AMEX)\s?:\s?)([A-Z][A-Z0-9]{0,5}(?:\.[A-Z])?)\b/g;
+  for (const m of text.matchAll(marked)) if (!own.has(m[1]!)) return { reason: 'another ticker', detail: m[0] };
+  const listed = new Set([...citedText.matchAll(marked)].map(m => m[1]!));
+  for (const m of text.matchAll(/(?<![A-Za-z0-9])[A-Z]{2,6}(?:[./][A-Z]{1,4})?(?![A-Za-z0-9])/g)) {
+    const t = m[0];
+    if (own.has(t)) continue;
+    const known = [t, ...t.split(/[./]/), `${t}/USD`].some(s => rules.tickers.has(s) && !own.has(s));
+    const harmless = ACRONYMS.has(t) || (new RegExp(`(?<![A-Za-z0-9])${escape(t)}(?![A-Za-z0-9])`).test(citedText) && !listed.has(t));
+    if (known || !harmless) return { reason: 'another ticker', detail: t };
+  }
+  return null;
+}
+
+/** The text of an item, split by how far its figures may be used. */
+const free = (i: SheetItem): string[] => (isNews(i) ? [i.headline, i.summary] : [i.value]);
+const context = (i: SheetItem): string[] => (isNews(i) ? [i.source] : [i.label, i.period ?? '', i.source]);
+const allText = (i: SheetItem): string[] => [...free(i), ...context(i)];
+
+function figuresAndDates(text: string, sheet: FactSheet, cited: readonly SheetItem[]): Failure {
+  const said = scan(text);
+  const scanAll = (parts: string[]): Scan[] => parts.filter(Boolean).map(scan);
+
+  const dates: DateMention[] = scanAll([sheet.as_of, ...sheet.items.flatMap(i => [...allText(i), isNews(i) ? i.published : i.date])]).flatMap(s => s.dates);
+  for (const d of said.dates) if (!dates.some(on => sameDate(d, on))) return { reason: 'date not on the sheet', detail: d.text };
+
+  const values = scanAll(cited.flatMap(free));
+  const labels = scanAll(cited.flatMap(context));
+  for (const f of said.figures) {
+    const onValue = values.some(s => s.figures.some(on => sameFigure(f, on)));
+    const onLabel = f.next !== '' && labels.some(s => s.figures.some(on => on.next === f.next && sameFigure(f, on)));
+    if (!onValue && !onLabel) return { reason: 'figure not on the sheet', detail: f.text };
+  }
+  const words = new Set([...values, ...labels].flatMap(s => s.words));
+  for (const w of said.words) if (!words.has(w)) return { reason: 'figure not on the sheet', detail: w };
+  return null;
+}
+
+/** Every rule for one piece of agent text (AGT-021, AGT-022). `cited` is the items this text may take figures from. */
+export function checkText(text: string, sheet: FactSheet, cited: readonly SheetItem[], rules: TextRules, manager = false): Failure {
+  if (!rules.banned.length) throw new Error('no banned words loaded');
+  // "3M", "Capital One" and "Amazon.com" are names, not figures or links.
+  let own = text;
+  for (const n of [sheet.name, sheet.name.replace(CORPORATE, '')]) own = own.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'gu'), 'It');
+  return plainText(own) ?? bannedWord(text, rules) ?? instruction(text, manager)
+    ?? otherTicker(text, sheet, cited.flatMap(allText).join(' \n '), rules) ?? figuresAndDates(own, sheet, cited);
+}
+
+function parse<T>(raw: string, schema: z.ZodType<T>): Validated<T> {
+  let json: unknown;
+  try { json = JSON.parse(raw); } catch { return fail('not valid JSON'); }
+  const got = schema.safeParse(json);
+  if (got.success) return { ok: true, answer: got.data };
+  const issue = got.error.issues[0]!;
+  return fail('does not match the schema', `${issue.path.join('.') || 'answer'}: ${issue.code}`);
+}
+
+function check(texts: readonly string[], ids: readonly string[], sheet: FactSheet, rules: TextRules): Failure {
+  const byId = new Map(sheet.items.map(i => [i.id, i]));
+  if (byId.size !== sheet.items.length) throw new Error('two items on the sheet share an id');
+  const unknown = ids.find(id => !byId.has(id));
+  if (unknown !== undefined) return { reason: 'cites an item that is not on the sheet', detail: unknown };
+  const cited = [...new Set(ids)].map(id => byId.get(id)!);
+  for (const text of texts) { const failure = checkText(text, sheet, cited, rules); if (failure) return failure; }
+  return null;
+}
+
+export function validateFundamentals(raw: string, sheet: FactSheet, rules: TextRules): Validated<FundamentalsAnswer> {
+  const got = parse(raw, FundamentalsAnswer);
+  if (!got.ok) return got;
+  const failure = check([got.answer.summary, got.answer.short_reason], got.answer.cited, sheet, rules);
+  return failure ? fail(failure.reason, failure.detail) : got;
+}
+
+export function validateSentiment(raw: string, sheet: FactSheet, rules: TextRules): Validated<SentimentAnswer> {
+  const got = parse(raw, SentimentAnswer);
+  if (!got.ok) return got;
+  const { labels, cited, bull_case, bear_case } = got.answer;
+  // One label for each item: a repeated or missing one would move the bullish share.
+  const items = new Set(sheet.items.map(i => i.id));
+  const stranger = labels.find(l => !items.has(l.id));
+  if (stranger) return fail('cites an item that is not on the sheet', stranger.id);
+  if (labels.length !== items.size || new Set(labels.map(l => l.id)).size !== labels.length) return fail('labels are not one per item', `${labels.length} labels for ${items.size} items`);
+  const failure = check([bull_case, bear_case], cited, sheet, rules);
+  return failure ? fail(failure.reason, failure.detail) : got;
+}

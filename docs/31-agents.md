@@ -85,6 +85,19 @@ Limits: `summary` 220 characters, `short_reason` 60, `bull_case` and `bear_case`
 - **AGT-024** · P4 · The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is stored as a call.
 - **AGT-025** · P3 · The validator has a table-driven test with at least 40 cases, including invented figures, a swapped ticker, a cited id that does not exist, an overlong field and a banned word.
 
+How the figure and date rules read text (`services/worker/src/agents/figures.ts`, the same on both sides):
+
+- A figure is its value and its unit: "$1.24 billion", "$1.24B" and "$1,240 million" are one figure; "31", "31%" and
+  "$31" are three. A number written as a word counts, and so do "doubled", "half" and "billions". Nothing is rounded.
+- For a news item, the figures come from its headline and summary. A figure in a label, a period or a source counts only
+  with the word after it: "the last 30 days" is fine, "30 analysts" is not.
+- Direction counts. "+31%" does not support "fell 31%", and a minus figure needs its sign or a word such as "fell".
+- A date may come from any item on the sheet, and every part given must match one date: "Q3 2025" does not match "Q3 2026".
+- Text is one plain line in the Latin alphabet, with no markup, link or hidden character.
+- Sentiment gives exactly one label for each item, because a missing or repeated one would move the bullish share.
+- When the reading is in doubt the answer is rejected. That costs one verdict; the other mistake shows the Owner an
+  invented figure.
+
 ## 6. Prompts (version 1; kept in the repo, changed only with a version bump)
 
 Fundamentals system prompt:
