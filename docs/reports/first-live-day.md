@@ -15,7 +15,7 @@ suite on made-up answers and the way back at the end of this page.
 | **YES** | "Turn live data on" | before step 0 |
 | **HANDS** | two passkeys and the recovery code on paper | step 3, at once |
 | **HANDS** | read the list of names, and say yes to it | step 5 |
-| **HANDS** | two taps in the app, on Agents: "Build it again" and "Use this list" | steps 4 and 6 |
+| **HANDS** | two taps in the app, on Agents: "Build the first list" and "Use this list" | steps 4 and 6 |
 | **HANDS** | "Proposal alerts" on, on the phone | step 7 |
 
 No money is spent beyond what is there: the data costs nothing, and the model stops at $1.00 a day (`docs/60-capacity-and-budgets.md`).
@@ -63,7 +63,7 @@ Times marked "about" are worked out from the number of calls and made-up answers
 | 2 | a session | wait for **live version**, which runs by itself after the deploy. No passkey is made before it has ended | minutes | it says "ours" for production, and in the app "Sample data" is gone. The Owner can open `/api/health` in the signed-in browser too: `data_source: live` and `broker: fake`; Agents says "Not set up yet" for the broker | GitHub, Actions; the app |
 | 3 | **the Owner**, at once | open the app, make two passkeys, write the recovery code on paper (runbook, "Going live with the data", step 4) | 5 minutes. **None made within 30 minutes: back to sample data, and another day** | exactly the two just made are listed, and no other | the app, Agents |
 | | | Meanwhile the sample is gone | | "There is no real data here yet." on most screens. That is right | the app |
-| 4 | **the Owner** | Agents, the card for the list of names: build it | about 3 minutes, about 290 calls to SEC and 10 to Alpaca | the notice "The first list of names is ready to read" | Notifications; Agents |
+| 4 | **the Owner** | Agents, the card for the list of names: "Build the first list" | about 3 minutes, about 290 calls to SEC and 10 to Alpaca | the notice "The first list of names is ready to read" | Notifications; Agents |
 | 5 | **the Owner** and the Planner | read it: how many names (150), who was left out and why | as long as it takes, within three days | nobody is missing who should be there | the same notice |
 | 6 | **the Owner**, **after a YES to the list**, **by 21:00 UK at the latest** | the same card: "Use this list" | seconds | the notice "A new list of names is in use", on every device | Notifications; in Watchlist the names can be found and pinned, without a price yet |
 | 7 | **the Owner** | pin the names to follow; Agents, "Proposal alerts" on, and say yes to the phone's question | 5 minutes | the phone is in the list of devices | Notifications, at the end |
@@ -74,8 +74,8 @@ Times marked "about" are worked out from the number of calls and made-up answers
 
 ### Steps 4 and 6: the card on Agents
 
-The card is there while a list waits, with its names, who was left out and both buttons (`docs/47-api.md`, `/api/universe`). **It does not show yet when no list
-waits, and the very first one has to be asked for: the App seat adds that, and it has to be there before the day.** Three builds a day are allowed, and none from
+The card is there while a list waits, with its names, who was left out and both buttons (`docs/47-api.md`, `/api/universe`). For the very first list,
+when none waits yet, its button is "Build the first list" (pull request #207, which has to be in before the day). Three builds a day are allowed, and none from
 15 minutes before the evening run until that has ended. Without the card both steps need a computer and a one-day Cloudflare token: the
 runbook, "Let a list of names in". Nobody has tried which rights that token needs.
 
