@@ -1,6 +1,9 @@
 import type { D1Migration } from '@cloudflare/vitest-plugin';
 
 declare global {
+  interface ImportMeta {
+    glob<T>(pattern: string, options: { query: '?raw'; import: 'default'; eager: true }): Record<string, T>;
+  }
   namespace Cloudflare {
     interface Env {
       DB: D1Database;

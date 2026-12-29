@@ -23,7 +23,7 @@ The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered
 ## 2. Rules for all providers
 
 - **DAT-001** · P1 · Every provider sits behind an adapter with one interface per need (prices, news, facts, events); the engine never calls a provider directly, and each adapter has a recorded-payload fake for tests.
-- **DAT-002** · P1 · Every response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) with a `raw_fetches` row (provider, endpoint, parameter hash, status, bytes, `fetched_at`); parsed rows point back to it.
+- **DAT-002** · P1 · Every successful (2xx) response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) with a `raw_fetches` row (provider, endpoint, parameter hash, status, bytes, `fetched_at`); parsed rows point back to it. Any other answer gets its row only, because an error page can repeat the address it was asked at and FRED's address holds the key.
 - **DAT-003** · P1 · Parsed rows are append-only with `fetched_at`; a later correction from a provider is a new row, and readers take the newest row at or before their `as_of`.
 - **DAT-004** · P1 · The budgeter holds each provider's per-minute and per-day allowance (section 9), spaces calls, backs off on 429 and 5xx with jitter, and records every call it drops in `job_runs`.
 - **DAT-005** · P1 · When a provider is down, the run continues with what it has: names without a fresh price are `stale` and cannot be bought; names without fresh news or facts carry forward; the Daily run screen lists what was missing.
@@ -35,13 +35,13 @@ The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered
 - **DAT-010** · P1 · Daily bars for all stock members are fetched with the multi-symbol bars endpoint, adjusted for splits and dividends, in pages; a first backfill loads 500 trading days, so the 200-day average and its weekly trend exist from day one and the replay has its 250 sessions after the 220 closes a Pass or Fail needs.
 - **DAT-011** · P1 · The price step asks for the consolidated feed with an end time 16 minutes in the past; if today's bar is missing or the plan refuses, it retries for up to 20 minutes, then falls back to the single-exchange feed and marks `price_source`.
 - **DAT-012** · P1 · Coin bars come from the crypto bars endpoint by UTC day; a first backfill loads 700 days, because a coin's Pass or Fail needs 228 closes and the replay's 250 US sessions span more than a year.
-- **DAT-013** · P1 · On a split, dividend or symbol change (corporate actions endpoint), the name's whole history is refetched and stored as new rows.
+- **DAT-013** · P1 · On a split, dividend or symbol change (corporate actions endpoint), the name's whole history is refetched and stored as new rows; the endpoint goes by process date, so the run asks for a wide window and acts on the ex-date.
 - **DAT-014** · P5 · Latest prices for the app, alerts and the software stop come from the multi-symbol snapshot endpoint, one call per poll, cached for 60 seconds.
 - **DAT-015** · P1 · The market calendar and clock decide session dates, the next open ("Next US session · 14:30 UK") and whether today is a trading day.
 
 ## 4. News
 
-- **DAT-020** · P1 · Alpaca News is fetched since the last run for all members in batches of symbols; each item is stored with id, headline, summary, author, source, time, symbols, URL and image URLs.
+- **DAT-020** · P1 · Alpaca News is fetched since the last run for all members in batches of symbols; each version of an item is stored with id, headline, summary, author, source, time, symbols, URL and image URLs.
 - **DAT-021** · P1 · For a member with no Alpaca item in 3 days, Finnhub company news is fetched for those days; items are de-duplicated by URL and by normalised headline.
 - **DAT-022** · P1 · New SEC filings of types 8-K, 10-Q, 10-K, 6-K, 20-F and 40-F become news items with the form type as the kind and a link to the filing.
 - **DAT-023** · P7 · Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache; an item without a picture uses the drawn placeholder; the source is credited on the item.
@@ -91,7 +91,10 @@ against the live service; if the live service disagrees, the live service wins a
 | --- | --- | --- |
 | Alpaca paper trading is free and uses the same API as live with different keys and host | checked | P0 |
 | Alpaca's free data plan: real-time from one exchange, 200 historical calls a minute, history from 2016, not the latest 15 minutes of the consolidated feed | checked | P1 |
-| Alpaca News comes from Benzinga, has history and a stream, and items carry images in three sizes | checked | P1 |
+| Alpaca News has history and a stream, at most 50 items a page, and items carry images in up to three sizes. Not only Benzinga: Alpaca's own example comes from another source, so each item is credited to its own `source` | checked | P1 |
+| Alpaca lists corporate actions by `process_date`, which for a dividend is about its payment day, and they can arrive late; the day a price moves is `ex_date` | checked | P1 |
+| Alpaca's daily coin bars start at 00:00 UTC, need no key, and carry up to 16 decimals | checked against the live service | P1 |
+| Coins in the candidate pool with no daily bars at Alpaca: XLM, HBAR, SUI, TRX; MKR's stop in September 2025. 21 of the 26 have current bars, ADA only since February 2026 | checked against the live service | P1 |
 | Alpaca fractional orders: market, limit, stop and stop-limit with time in force Day; no fractional short sales | checked | P5 |
 | Bracket orders with fractional quantities | not confirmed: design does not rely on it | P5 |
 | Alpaca coins: market, limit and stop-limit orders; time in force gtc or ioc; fractional; 24 hours | checked | P5 |
@@ -101,9 +104,11 @@ against the live service; if the live service disagrees, the live service wins a
 | SEC EDGAR: free JSON, no key, at most 10 requests a second, a contact header is required | checked | P1 |
 | Foreign filers tag annual reports with the IFRS taxonomy | checked | P1 |
 | Finnhub free: about 60 calls a minute; company news, earnings calendar, surprises, recommendation trends, profile | checked | P1 |
-| Finnhub price targets and upgrade lists are paid | assumed: design uses headlines instead | P1 |
+| Finnhub company news covers North American companies only, a year back; there is also a limit of 30 calls a second on every plan | checked | P1 |
+| Finnhub price targets and upgrade lists are paid | checked: design uses headlines instead | P1 |
 | FRED: free key, release-date endpoints | checked | P7 |
-| CoinGecko demo plan: free, 10,000 calls a month, attribution required | checked | P1 |
+| CoinGecko demo plan: 100 calls a minute | checked | P1 |
+| CoinGecko demo plan: free, 10,000 calls a month, attribution required | read at planning; the pricing page refused the build session, so not yet confirmed again | P1 |
 | X API: $0.005 per post read, bought as credits, no monthly plan | checked | only if turned on |
 | Claude API: structured outputs by JSON schema; model ids and prices | checked; prices in `config/ai-prices.json` | P3 |
 | Cloudflare Workers Paid: $5 a month; 30 s CPU by default; D1 10 GB a database; Workflows and Access included at this size | checked | P0 |
