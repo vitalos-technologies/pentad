@@ -1,5 +1,5 @@
 // The dress rehearsal alone: it plays twelve days minute by minute, which is too long for the usual suite.
-import base from './vitest.config.ts';
+import base from '../../vitest.config.ts';
 
 export default async (): Promise<object> => {
   const usual = await (base as unknown as () => Promise<{ test: object }>)();

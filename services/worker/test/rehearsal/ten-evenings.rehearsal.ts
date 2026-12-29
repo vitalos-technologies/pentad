@@ -21,10 +21,12 @@ import { rules as textRules } from '../agents/sheets.ts';
 import { Sim, isDue } from './clock.ts';
 import { COIN, DIVIDEND, SHARES, SPLIT, addDay, isSession, lastSession, market, providers } from './world.ts';
 
-const seams = vi.hoisted(() => ({ desk: null as unknown, sleep: null as ((ms: number) => Promise<void>) | null, answer: null as unknown }));
+const seams = vi.hoisted((): { desk: unknown; sleep: ((ms: number) => Promise<void>) | null; answer: unknown } => ({ desk: null, sleep: null, answer: null }));
 vi.mock('../../src/broker/desk.ts', () => ({ deskFor: () => seams.desk }));
 vi.mock('../../src/providers/budget.ts', async original => ({ ...await original<object>(), realClock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }));
 vi.mock('../../src/agents/deps.ts', () => ({ agentDeps: (env: Env) => ({ model: fakeModel(seams.answer as Parameters<typeof fakeModel>[0]), models: { research: env.AI_MODEL_RESEARCH, manager: env.AI_MODEL_MANAGER }, rules: textRules, clock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }) }));
+// The gate's script reads one file with Node: the rules that the Worker has too.
+vi.mock('node:fs', () => ({ default: { readFileSync: () => JSON.stringify(trading) } }));
 vi.resetModules(); // the Worker is loaded already, with the real ones
 const { default: worker, DailyRun, ExportDatabase } = await import('../../src/index.ts');
 const { ListedSplits } = await import('../../src/providers/splits.ts');
@@ -32,6 +34,7 @@ const { LatestPrices } = await import('../../src/providers/latest.ts');
 const { ProviderClient } = await import('../../src/providers/client.ts');
 const { onD1, onR2, verifyJournal } = await import('../../src/storage/manifest.ts');
 const { saveUniverse } = await import('../../src/storage/universe.ts');
+const { CHECKS } = await import('../../../../scripts/gate_data.mjs');
 const { ask, makeEnv, serveKeys } = await import('../helpers.ts');
 
 const DB = bindings.DB, ORIGIN = 'https://pentad-preview.example.workers.dev';
@@ -83,7 +86,8 @@ seams.answer = ((sheet, r) => {
   if (!('decisions' in said)) return { ...said, score: 8 };
   const plan = PLAN[new Date(sim.ms).toISOString().slice(0, 10)] ?? {};
   return { decisions: (said.decisions as { symbol: string }[]).map(({ symbol, ...rest }) => {
-    const { weight_pct: _, ...plain } = { weight_pct: 0, ...rest };
+    const plain: Record<string, unknown> = rest;
+    delete plain.weight_pct;
     return plan.buy?.includes(symbol) ? { symbol, ...plain, action: 'buy', weight_pct: 4 } : { symbol, ...plain, action: plan.sell?.includes(symbol) ? 'sell' : 'hold' };
   }) };
 }) satisfies Parameters<typeof fakeModel>[0];
@@ -117,6 +121,18 @@ const take = async (symbol: string, outcome = 'sent'): Promise<void> => {
 const member = (symbol: string, rank: number): Parameters<typeof saveUniverse>[2][number] => ({ symbol, name: `${symbol.replace('/', ' ')} Example`, group: symbol === COIN ? 'crypto' : 'us', sector: symbol === COIN ? 'Coins' : 'Technology', country: 'US', exchange: symbol === COIN ? 'CRYPTO' : 'NASDAQ', marketCapUsd: 1_000_000_000 - rank, rank, qtyStep: symbol === COIN ? '0.0001' : '0.001', priceStep: symbol === COIN ? '0.01' : null, nameSource: 'alpaca' });
 const listOf = (...without: string[]): ReturnType<typeof member>[] => [...SHARES.filter(s => !without.includes(s)).map((s, k) => member(s, k + 1)), member(COIN, 1)];
 
+const isStopped = async (): Promise<boolean> => (await one("SELECT 1 FROM v_switch_state WHERE account_id = ? AND state = 'on'", me)) !== null;
+/** Trading resumes only on the Owner's own word, signed with the phone. */
+const resume = async (): Promise<void> => {
+  if (!await isStopped()) { fault('there is nothing to resume: trading is not stopped'); return; }
+  const { switch: now } = await read('/api/agents', Agents) as unknown as { switch: { event: string | null } };
+  const ends = now.event ?? '', asked = await post('/api/switch/challenge', { ends }), phone = await ownPhone(DB, env.RAW, me, ORIGIN);
+  const res = await post('/api/switch', { state: 'off', ends, proof: asked.ok ? await phone.sign((await asked.json<{ challenge: string }>()).challenge) : null }), body: unknown = await res.json(), got = Switched.safeParse(body);
+  if (!got.success || got.data.switch.on) fault(`Resume did not resume: ${JSON.stringify(body).slice(0, 300)}`);
+};
+/** The gate of Phase 4 itself, asked of this database: how many evenings in a row does it count? */
+const gate = async (evenings: number, at: string): Promise<string> => { const { problems, said } = await CHECKS['dry-runs'](sql => all(sql), { GATE_CLEAN_DRY_RUNS: evenings, GATE_RULE_BREACHES_MAX: 0 }, Date.parse(at)); return problems.join('; ') || said; };
+
 let lapsed: Proposals['waiting'][number] | null = null;
 /** What happens, and when. The Owner's taps go through his routes. */
 const SCRIPT: [at: string, what: string, act: () => Promise<void> | void][] = [
@@ -142,6 +158,7 @@ const SCRIPT: [at: string, what: string, act: () => Promise<void> | void][] = [
   ['2026-12-28T18:00', 'LEFT leaves the list while it is held', async () => { await saveUniverse(DB, '2026-12-28', listOf('LEFT'), sim.now); }],
   ['2026-12-28T21:10', 'Alpaca is down, the broker and the prices', () => { down = true; }],
   ['2026-12-28T22:40', 'Alpaca answers again', () => { down = false; }],
+  ['2026-12-29T12:00', 'the outage stopped trading, and the Owner resumes it', () => resume()],
   ['2026-12-29T21:50', 'FALL is bought', async () => { await take('FALL'); }],
   [`${SPLIT.exDate}T09:00`, 'the shares of SPLT are twice as many', () => {
     const qty = heldNow(SPLIT.symbol);
@@ -152,12 +169,7 @@ const SCRIPT: [at: string, what: string, act: () => Promise<void> | void][] = [
     const got = Switched.parse(await (await post('/api/switch', { state: 'on' })).json());
     if (!got.done || !got.switch.on) fault('Stop did not stop');
   }],
-  ['2026-12-31T09:00', 'and resumes it in the morning', async () => {
-    const { switch: now } = await read('/api/agents', Agents) as unknown as { switch: { event: string | null } };
-    const ends = now.event ?? '', asked = await post('/api/switch/challenge', { ends }), phone = await ownPhone(DB, env.RAW, me, ORIGIN);
-    const res = await post('/api/switch', { state: 'off', ends, proof: asked.ok ? await phone.sign((await asked.json<{ challenge: string }>()).challenge) : null }), body: unknown = await res.json(), got = Switched.safeParse(body);
-    if (!got.success || got.data.switch.on) fault(`Resume did not resume: ${JSON.stringify(body).slice(0, 300)}`);
-  }],
+  ['2026-12-31T09:00', 'and resumes it in the morning', () => resume()],
   [`${DIVIDEND.paid}T15:00`, 'the dividend of DIVI is paid', () => {
     const cents = (heldNow(DIVIDEND.symbol) * BigInt(DIVIDEND.perShare * 100)) / 1_000_000_000n;
     if (cents) books.outside({ kind: 'dividend', symbol: DIVIDEND.symbol, side: null, qty: null, price: null, amountCents: cents }, true, DIVIDEND.paid);
@@ -181,7 +193,7 @@ async function everyMinuteCheck(ms: number): Promise<void> {
     if (covered || (p.symbol !== COIN && !inSession(ms)) || down) { bareSince.delete(p.symbol); continue; }
     const since = bareSince.get(p.symbol) ?? ms;
     bareSince.set(p.symbol, since);
-    if (ms - since > 10 * 60_000 && !(await one<{ state: string }>("SELECT state FROM v_switch_state WHERE account_id = ? AND state = 'on'", me))) fault(`${p.symbol} has been without a stop for more than ten minutes, and trading goes on`);
+    if (ms - since > 10 * 60_000 && !await isStopped()) fault(`${p.symbol} has been without a stop for more than ten minutes, and trading goes on`);
   }
 }
 
@@ -197,11 +209,18 @@ async function eveningCheck(day: string, practice: boolean): Promise<void> {
   tell(`evening ${day}: ${run?.status ?? 'none'} (${run?.note ?? '-'}); ${(await one<{ note: string }>('SELECT note FROM publications WHERE id = ?', `daily-${me}-${day}`))?.note ?? 'nothing published'}`);
   for (const p of await all<{ symbol: string; status: string; day: string }>("SELECT p.symbol, s.status, substr(p.created_at, 1, 10) AS day FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE s.status IN ('awaiting_approval', 'approved', 'failed_recheck') AND p.created_at < ?", `${day}T21:00`)) fault(`the proposal of ${p.day} for ${p.symbol} is still ${p.status}`);
   for (const p of await all<{ symbol: string; day: string; status: string }>("SELECT p.symbol, substr(p.created_at, 1, 10) AS day, o.status FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id JOIN orders x ON x.proposal_id = p.id JOIN v_order_status o ON o.order_id = x.id WHERE s.status = 'confirmed' AND o.status IN ('filled', 'cancelled', 'expired', 'rejected')")) fault(`the order of ${p.day} for ${p.symbol} is ${p.status}, and its proposal is not closed`);
-  const openAtBroker = new Set((await books.openOrders()).map(o => o.brokerOrderId));
-  for (const o of await all<{ symbol: string; purpose: string; status: string | null; ref: string | null; at: string }>("SELECT o.symbol, o.purpose, s.status, s.broker_order_id AS ref, o.created_at AS at FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE COALESCE(s.status, '') NOT IN ('filled', 'cancelled', 'expired', 'rejected')")) {
-    if (o.status !== 'waiting' && !(o.ref !== null && openAtBroker.has(o.ref))) fault(`the ${o.purpose} of ${o.symbol} from ${o.at.slice(0, 16)} is ${o.status ?? 'unheard of'} here and not open at the broker`);
+  const openAtBroker = new Set((await books.openOrders()).map(o => o.clientOrderId));
+  for (const o of await all<{ symbol: string; purpose: string; status: string | null; ref: string; at: string }>("SELECT o.symbol, o.purpose, s.status, o.client_order_id AS ref, o.created_at AS at FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE COALESCE(s.status, '') NOT IN ('filled', 'cancelled', 'expired', 'rejected')")) {
+    if (o.status !== 'waiting' && !(openAtBroker.has(o.ref))) fault(`the ${o.purpose} of ${o.symbol} from ${o.at.slice(0, 16)} is ${o.status ?? 'unheard of'} here and not open at the broker`);
   }
-  if (practice) return;
+  if (practice) {
+    if (day === '2026-12-21') {
+      const two = await gate(2, sim.now), three = await gate(3, sim.now);
+      if (!two.startsWith('2 evenings in a row have published')) fault(`the gate on two practice evenings: ${two}`);
+      if (!three.includes('2 of 3 evenings in a row have published; the evening of 2026-12-19 did not begin')) fault(`the gate asked for three evenings: ${three}`);
+    }
+    return;
+  }
 
   // Cash and holdings, from the journal alone, to the cent and to the last digit.
   const account = await books.account(), start = 10_000_000n;
@@ -223,7 +242,7 @@ async function eveningCheck(day: string, practice: boolean): Promise<void> {
   const symbols = portfolio.holdings.map(h => h.symbol).sort().join();
   if (symbols !== positions.map(p => p.symbol).sort().join()) fault(`Portfolio shows ${symbols || 'nothing'} held, the broker ${positions.map(p => p.symbol).sort().join() || 'nothing'}`);
   if (!latest.run?.id.endsWith(day)) fault(`the newest run on screen is ${latest.run?.id ?? 'none'}`);
-  void today;
+  if (today.mode !== 'paper') fault('Today does not say paper');
   // The line ends at the newest close, and its raw figure there is the account's own snapshot.
   const session = lastSession(sim.now), line = await one<{ line_json: string }>('SELECT line_json FROM value_lines WHERE account_id = ? ORDER BY london_date DESC, rowid DESC LIMIT 1', me);
   const point = line && (JSON.parse(line.line_json) as { points: { date: string; raw_cents: number }[] }).points.at(-1);
@@ -254,7 +273,7 @@ beforeAll(async () => {
   for (const how of ['error', 'warn'] as const) vi.spyOn(console, how).mockImplementation((...said) => { logged.push(`${sim.now} ${said.map(String).join(' ').slice(0, 300)}`); });
   seams.sleep = ms => sim.pass(ms);
   env.DAILY_RUN = sim.workflow<{ londonDate: string }>((event, step) => of(DailyRun).run(event, step), (id, output) => { ended[id] = output; });
-  env.EXPORT_DATABASE = sim.workflow<{ londonDate: string }>((event, step) => of(ExportDatabase).run(event, step), (id, output) => { ended[id] = output; }) as NonNullable<Env['EXPORT_DATABASE']>;
+  env.EXPORT_DATABASE = sim.workflow<{ londonDate: string }>((event, step) => of(ExportDatabase).run(event, step), (id, output) => { ended[id] = output; });
   await saveUniverse(DB, '2026-12-20', listOf(), sim.now);
 });
 afterAll(() => { vi.useRealTimers(); });
@@ -263,7 +282,6 @@ test('two practice evenings, ten with the pretend broker, and the days between t
   const script = [...SCRIPT], checks = ['2026-12-20', '2026-12-21', '2026-12-22', ...Array.from({ length: 10 }, (_, k) => addDay('2026-12-23', k))];
   sim.onMinute = async ms => {
     const at = new Date(ms).toISOString().slice(0, 16);
-    if (at.endsWith(':00')) console.log(`REH hour ${at} real ${Math.round(performance.now())}`);
     while (script[0] && script[0][0] <= at) { const [, what, act] = script.shift()!; tell(what); try { await act(); } catch (error) { fault(`${what}: ${error instanceof Error ? error.message : String(error)}`); } }
     for (const cron of CRONS) if (isDue(cron, ms) && !(late && cron === '15 21 * * *')) await fire(cron, ms);
     me ||= (await one<{ id: string }>('SELECT id FROM accounts'))?.id ?? '';
@@ -275,6 +293,9 @@ test('two practice evenings, ten with the pretend broker, and the days between t
     if (new Date(day).getUTCDay() === 5) { await sim.until(Date.parse(`${addDay(day, 1)}T06:45:00Z`)); await saturdayCheck(day); }
   }
   await sim.until(Date.parse('2027-01-04T16:00:00Z'));
+  // The evening that Alpaca was down breaks the row: a gate that counted past it would pass on evenings that never published.
+  const row = await gate(10, '2027-01-01T23:30:00Z');
+  if (!row.includes('4 of 10 evenings in a row have published; the evening of 2026-12-28 ')) fault(`the gate on the ten evenings: ${row}`);
   if (heldNow('NOVA') !== 0n) fault('NOVA was to be sold at the first opening of the year and is still held');
   const orders = await all<{ symbol: string; side: string; purpose: string; qty: string; status: string; filled: string | null; note: string | null; at: string }>('SELECT o.symbol, o.side, o.purpose, o.qty, s.status, s.filled_qty AS filled, s.note, o.created_at AS at FROM orders o JOIN v_order_status s ON s.order_id = o.id ORDER BY o.rowid');
   const notices = await all<{ at: string; title: string; body: string }>('SELECT created_at AS at, title, body FROM notifications ORDER BY rowid');
