@@ -7,6 +7,7 @@ import type { App } from '../../src/env.ts';
 import { idempotent } from '../../src/idempotency.ts';
 import { proposalChanges } from '../../src/routes/proposal-changes.ts';
 import { ask, makeEnv, serveKeys } from '../helpers.ts';
+import { ownPhone, tapping } from '../passkeys.ts';
 import { EVENING, all, bench, db, pid, type Bench } from './bench.ts';
 
 // The limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests.
@@ -16,8 +17,8 @@ const BODY = { qty: '9.895', limit_price: '414', stop_price: '379.60', max_cost_
 const ORIGIN = 'https://pentad-preview.example.workers.dev';
 const caller = (b: Bench, signedIn: Date | null = new Date()) => {
   const app = new Hono<App>().use('*', async (c, next) => { if (signedIn) c.set('tokenIssuedAt', signedIn); await next(); }).use('*', idempotent).route('/api/proposals', proposalChanges(() => b.desk));
-  return (path: string, body: unknown = {}, key = pid().padEnd(16, 'x')): Promise<Response> =>
-    ask(`/api/proposals/${path}`, { app, method: 'POST', headers: { 'idempotency-key': key, origin: ORIGIN }, body: JSON.stringify(body), env: makeEnv() });
+  return tapping((path, body = {}, key = pid().padEnd(16, 'x')) =>
+    ask(`/api/proposals/${path}`, { app, method: 'POST', headers: { 'idempotency-key': key, origin: ORIGIN }, body: JSON.stringify(body), env: makeEnv() }), () => ownPhone(db, makeEnv().RAW, b.account, ORIGIN));
 };
 
 test('approve shows what confirm would send; confirm sends it; the figures are the mockup\'s', async () => {
@@ -97,8 +98,7 @@ test('in the Worker itself: signed in and with a key only, and with no broker co
   expect([res.status, deskFor()]).toEqual([404, null]); // passed on to the sample answers, which do not know it
 });
 
-test('no real broker can be reached while the Owner\'s proof at confirm asks for nothing', async () => {
-  // Every setting as it would be with the real broker on. The day this fails, `ownerProof` must already check a passkey (ADR-018).
+test('with every setting as it would be with the real broker on, none can be reached', async () => {
   const env = makeEnv({ BROKER: 'alpaca', DATA_SOURCE: 'live' });
   for (const what of ['approve', 'confirm']) {
     const res = await ask(`/api/proposals/x/${what}`, { method: 'POST', headers: { 'idempotency-key': 'k'.repeat(16), origin: ORIGIN }, body: JSON.stringify(BODY), env });

@@ -3,7 +3,9 @@ import { Hono } from 'hono';
 import { callerOf } from './access.ts';
 import { configProblems, type App, type Env } from './env.ts';
 import { idempotent, stopsTrading } from './idempotency.ts';
-import { EVERY_FIVE, EVERY_MINUTE, everyFive, everyMinute } from './broker/cron.ts';
+import { EVERY_FIVE, EVERY_MINUTE, everyMinute } from './broker/cron.ts';
+import { watchTheWatchdog, watchdog } from './ops/watchdog.ts';
+import { together } from './together.ts';
 import { deskFor } from './broker/desk.ts';
 import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
@@ -81,7 +83,7 @@ app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio(deskFor));
 app.get('/api/positions/:symbol', position(deskFor));
 app.get('/api/agents', agents);
-app.get('/api/passkeys', passkeys);
+app.route('/api/passkeys', passkeys);
 app.get('/api/proposals', proposals(deskFor));
 app.get('/api/proposals/:id', proposal(deskFor));
 app.get('/api/orders', orders);
@@ -124,11 +126,10 @@ export { BuildUniverse, DailyRun, ExportDatabase, Replay } from './run/workflow.
 export default {
   fetch: app.fetch,
   async scheduled(event, env) {
-    if (event.cron === EVERY_MINUTE) {
-      // Side by side: a round over the orders that hangs or fails never keeps a word about it from the phone.
-      for (const r of await Promise.allSettled([everyMinute(env, deskFor()), noticesRound(env, event.scheduledTime)])) if (r.status === 'rejected') throw r.reason;
-    }
-    else if (event.cron === EVERY_FIVE) await everyFive(env);
+    const now = new Date(event.scheduledTime).toISOString();
+    // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
+    if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor()), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
+    else if (event.cron === EVERY_FIVE) await watchdog(env, now);
     else await onSchedule(event.cron, event.scheduledTime, env);
   },
 } satisfies ExportedHandler<Env>;

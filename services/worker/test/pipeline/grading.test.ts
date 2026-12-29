@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import { gradeStep } from '../../src/pipeline/grading.ts';
 import type { Run } from '../../src/pipeline/run.ts';
+import { sayYes } from '../passkeys.ts';
 
 // Monday 7 December 2026 is the evening of the decision. The next five sessions are the 8th to the 11th and the 14th.
 const NEXT = ['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14'];
@@ -31,6 +32,9 @@ const filled = async (callId: string, symbol: string, side: string, status: stri
   await env.DB.batch([
     env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ':p', 'r', ?2, ?1, ?3, ?4, '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(callId, account, symbol, side),
     env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ':a', ?1 || ':p', 'approved', 't')").bind(callId),
+  ]);
+  await sayYes(env.DB, `${callId}:p`, 't');
+  await env.DB.batch([
     env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ':c', ?1 || ':p', 'confirmed', 't')").bind(callId),
     env.DB.prepare("INSERT INTO orders (id, account_id, proposal_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, created_at) VALUES (?1 || ':o', ?2, ?1 || ':p', ?1, 'fake', 'paper', ?3, ?4, ?5, 'limit', 'day', '1', 't')").bind(callId, account, symbol, side, side === 'buy' ? 'entry' : 'exit'),
     env.DB.prepare("INSERT INTO order_events (id, order_id, status, filled_qty, avg_fill_price, created_at) VALUES (?1 || ':e', ?1 || ':o', ?2, ?3, ?4, 't')").bind(callId, status, price && '1', price),

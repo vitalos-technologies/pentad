@@ -66,5 +66,8 @@ export type CancelResult = z.infer<typeof CancelResult>;
 export const SwitchChange = z.discriminatedUnion('state', [z.object({ state: z.literal('on') }), z.strictObject({ state: z.literal('off'), ends: z.string().min(1), proof: Proof.nullable().default(null) })]);
 export type SwitchChange = z.infer<typeof SwitchChange>;
 
+/** The body of `POST /api/switch/challenge`: the stop that the screen shows. */
+export const SwitchQuestion = z.strictObject({ ends: z.string().min(1) });
+
 /** The body of `POST /api/outside/:id/answer`. */
 export const OutsideAnswer = z.strictObject({ mine: z.boolean() });
