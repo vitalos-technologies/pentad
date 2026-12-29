@@ -1,5 +1,5 @@
 // Reading Alpaca as Pentad's broker (docs/45-broker-spec.md). Paper only: live needs Phase 10 and is refused here (ADR-006).
-// There is no way to place or cancel an order in this file: everything that leaves it is a GET.
+// This class has no way to place or cancel an order: everything it sends is a GET. Orders are in alpaca-orders.ts.
 import { parseDecimal } from '@pentad/core/decimal';
 import type { AssetClass } from '@pentad/core/indicators';
 import { CENT } from '@pentad/core/sizing';
@@ -13,12 +13,19 @@ const PAPER_HOST = 'https://paper-api.alpaca.markets';
 const TIMEOUT_MS = 10_000;
 const ORDERS_PAGE = 500, ACTIVITIES_PAGE = 100, MAX_PAGES = 20;
 
+/** Where a request goes and with what. Made only for paper, and only with both keys. */
+export type Connection = Required<Omit<AlpacaOptions, 'mode'>>;
+export function connection({ setting, mode, keyId, secretKey, timeoutMs = TIMEOUT_MS, transport = request => fetch(request) }: AlpacaOptions): Connection {
+  if (mode !== 'paper') throw new BrokerError('refused', 'live trading is locked');
+  if (!keyId || !secretKey) throw new BrokerError('refused', 'the Alpaca keys are not set');
+  return { setting, keyId, secretKey, timeoutMs, transport };
+}
 export interface AlpacaOptions { /** BROKER, as it is set. */ setting: 'fake' | 'alpaca'; mode: 'paper' | 'live'; keyId: string; secretKey: string; timeoutMs?: number; transport?: (request: Request) => Promise<Response> }
 
 /** What a refusal can say of the account itself (connect.ts). */
 export const NOT_PAPER = 'this is not a paper account', KEYS_REFUSED = 'the keys were refused';
 
-const silent = (what: string): BrokerError => new BrokerError('no_answer', what);
+export const silent = (what: string): BrokerError => new BrokerError('no_answer', what);
 const string = (v: unknown): string => { if (typeof v !== 'string' || v === '') throw new Error('not text'); return v; };
 /** Exact: Alpaca writes every amount as text, and one with more than nine decimals is rounded to the nearest. */
 const units = (v: unknown): bigint => parseDecimal(typeof v === 'number' ? String(v) : string(v), 'round');
@@ -57,34 +64,35 @@ const kindOf = (code: string, amount: bigint | null): ActivityKind =>
 /** What a broker answers, without what it does. */
 export type BrokerReads = Omit<Broker, 'placeOrder' | 'cancelOrder'>;
 
-export class AlpacaReads implements BrokerReads {
-  readonly #setting: AlpacaOptions['setting'];
-  readonly #keyId: string;
-  readonly #secretKey: string;
-  readonly #timeoutMs: number;
-  readonly #transport: (request: Request) => Promise<Response>;
+/** Before an id goes into an address: an empty one, or one of dots, would make it the address of all orders. */
+export function assertId(brokerOrderId: string): void {
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(brokerOrderId)) throw new BrokerError('refused', 'this is no order id of Alpaca');
+}
+function mayTrade(a: Record<string, unknown>): boolean {
+  // The host takes paper keys only. The number is a second witness: Alpaca's paper accounts start with PA.
+  if (!string(a.account_number).startsWith('PA')) throw new BrokerError('refused', NOT_PAPER);
+  return a.status === 'ACTIVE' && a.trading_blocked === false && a.account_blocked === false && a.trade_suspended_by_user === false;
+}
 
-  constructor({ setting, mode, keyId, secretKey, timeoutMs = TIMEOUT_MS, transport }: AlpacaOptions) {
-    if (mode !== 'paper') throw new BrokerError('refused', 'live trading is locked');
-    if (!keyId || !secretKey) throw new BrokerError('refused', 'the Alpaca keys are not set');
-    this.#setting = setting;
-    this.#keyId = keyId;
-    this.#secretKey = secretKey;
-    this.#timeoutMs = timeoutMs;
-    this.#transport = transport ?? (request => fetch(request));
-  }
+export class AlpacaReads implements BrokerReads {
+  readonly #to: Connection;
+  constructor(options: AlpacaOptions) { this.#to = connection(options); }
 
   async account(): Promise<BrokerAccount> {
     const [account, settings] = await Promise.all([this.#read('/v2/account'), this.#read('/v2/account/configurations')]);
     return read(() => {
       const a = object(account), s = object(settings);
-      // The host takes paper keys only. The number is a second witness: Alpaca's paper accounts start with PA.
-      if (!string(a.account_number).startsWith('PA')) throw new BrokerError('refused', NOT_PAPER);
       return {
-        mode: 'paper', canTrade: a.status === 'ACTIVE' && a.trading_blocked === false && a.account_blocked === false && a.trade_suspended_by_user === false,
+        mode: 'paper', canTrade: mayTrade(a),
         noShorting: s.no_shorting === true, marginMultiplier: units(a.multiplier), cashCents: cents(a.cash), equityCents: cents(a.equity),
       };
     });
+  }
+
+  /** Whether the paper account is blocked, and nothing else: what a sale has to know. How it is set for buying is a question of its own, which may go unanswered. */
+  async isBlocked(): Promise<boolean> {
+    const account = await this.#read('/v2/account');
+    return read(() => !mayTrade(object(account)));
   }
 
   async positions(): Promise<BrokerPosition[]> {
@@ -121,7 +129,7 @@ export class AlpacaReads implements BrokerReads {
   getOrder(clientOrderId: string): Promise<BrokerOrder | null> {
     return this.#order(`/v2/orders:by_client_order_id?client_order_id=${encodeURIComponent(clientOrderId)}`, o => o.clientOrderId === clientOrderId);
   }
-  getOrderById(brokerOrderId: string): Promise<BrokerOrder | null> { return this.#order(`/v2/orders/${encodeURIComponent(brokerOrderId)}`, o => o.brokerOrderId === brokerOrderId); }
+  async getOrderById(brokerOrderId: string): Promise<BrokerOrder | null> { assertId(brokerOrderId); return this.#order(`/v2/orders/${encodeURIComponent(brokerOrderId)}`, o => o.brokerOrderId === brokerOrderId); }
   async #order(path: string, isIt: (o: BrokerOrder) => boolean): Promise<BrokerOrder | null> {
     const { status, body } = await this.#get(path, 'order');
     if (status === 404) return null;
@@ -159,40 +167,44 @@ export class AlpacaReads implements BrokerReads {
     return body;
   }
 
-  /** One request, never repeated here. A time-out, a redirect, a busy or a broken broker is no answer. `name` is what the log says. */
-  async #get(path: string, name: string): Promise<{ status: number; body: unknown }> {
-    // Held here and not by who made this broker: the same key is there for prices while BROKER is still fake.
-    if (this.#setting !== 'alpaca') throw new BrokerError('refused', 'no broker is connected');
-    const request = new Request(PAPER_HOST + path, {
-      method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(this.#timeoutMs), headers: { accept: 'application/json', 'APCA-API-KEY-ID': this.#keyId, 'APCA-API-SECRET-KEY': this.#secretKey },
-    });
-    let status = 0, body: unknown = null;
-    try {
-      const response = await this.#transport(request);
-      status = response.status;
-      const text = await response.text();
-      body = text === '' ? null : JSON.parse(text);
-    } catch {
-      // Nothing of the error is kept: it can hold the address or a part of the answer.
-      if (status < 400 || status >= 500) status = 0;
-    }
-    if (status < 200 || status >= 300) logWarning('alpaca', { part: name, answer: status, code: codeOf(body) });
-    // "There is none" is believed only from Alpaca itself, in its own form: a gateway or a wrong path says 404 as well.
-    if (status === 404 && !String(codeOf(body)).startsWith('404')) throw silent('a 404 that is not of Alpaca');
-    if (status === 0 || status === 408 || status === 429 || status >= 500 || (status >= 300 && status < 400)) throw silent(`no answer (${status})`);
-    return { status, body };
+  #get(path: string, name: string): Promise<Answer> { return exchange(this.#to, 'GET', path, name); }
+}
+
+export interface Answer { status: number; body: unknown }
+/** One request, never repeated here. A time-out, a redirect, a busy or a broken broker is no answer. `name` is what the log says. */
+export async function exchange(to: Connection, method: 'GET' | 'POST' | 'DELETE', path: string, name: string, json?: object): Promise<Answer> {
+  // Held here and not by who made this broker: the same key is there for prices while BROKER is still fake.
+  if (to.setting !== 'alpaca') throw new BrokerError('refused', 'no broker is connected');
+  const request = new Request(PAPER_HOST + path, {
+    method, redirect: 'manual', signal: AbortSignal.timeout(to.timeoutMs), ...(json ? { body: JSON.stringify(json) } : {}),
+    headers: { accept: 'application/json', 'APCA-API-KEY-ID': to.keyId, 'APCA-API-SECRET-KEY': to.secretKey, ...(json ? { 'content-type': 'application/json' } : {}) },
+  });
+  let status = 0, body: unknown = null;
+  try {
+    const response = await to.transport(request);
+    status = response.status;
+    const text = await response.text();
+    body = text === '' ? null : JSON.parse(text);
+  } catch {
+    // Nothing of the error is kept: it can hold the address or a part of the answer.
+    if (status < 400 || status >= 500) status = 0;
   }
+  if (status < 200 || status >= 300) logWarning('alpaca', { part: name, answer: status, code: codeOf(body) });
+  // "There is none" is believed only from Alpaca itself, in its own form: a gateway or a wrong path says 404 as well.
+  if (status === 404 && !String(codeOf(body)).startsWith('404')) throw silent('a 404 that is not of Alpaca');
+  if (status === 0 || status === 408 || status === 429 || status >= 500 || (status >= 300 && status < 400)) throw silent(`no answer (${status})`);
+  return { status, body };
 }
 
 const moment = (v: unknown): string => time(typeof v === 'string' ? v.replace(/(\.\d{3})\d+/, '$1') : v);
 /** Alpaca's own number for what is wrong. Its sentence can quote the account, so it is not kept. */
-const codeOf = (body: unknown): number | undefined => (isObject(body) && typeof body.code === 'number' ? body.code : undefined);
+export const codeOf = (body: unknown): number | undefined => (isObject(body) && typeof body.code === 'number' ? body.code : undefined);
 /** An answer that does not look as it should is no answer: what it said about an order may still be true. */
-function read<T>(parse: () => T): T {
+export function read<T>(parse: () => T): T {
   try { return parse(); } catch (error) { throw error instanceof BrokerError ? error : silent('the answer could not be read'); }
 }
 
-function orderOf(v: unknown): BrokerOrder {
+export function orderOf(v: unknown): BrokerOrder {
   const o = object(v), filledQty = units(o.filled_qty);
   // Changed at Alpaca: this order has ended, and the one that took its place has an id of its own. Alpaca writes `replaced` after a
   // corporate action as well, and then no other order is named: that one stays open here, in a state of its own.

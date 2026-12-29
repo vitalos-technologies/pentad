@@ -30,7 +30,7 @@ import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
 import { checkExport } from './check-export.ts';
 import { writeExport } from './export.ts';
-import { EXPORT_CHECK, lastExportCheck, recordDrops, recordJob } from './record.ts';
+import { WAITS_AS, EXPORT_CHECK, lastExportCheck, recordDrops, recordJob } from './record.ts';
 import { dryRunSteps } from './dry-run.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
@@ -46,7 +46,7 @@ const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) =
  * Does the work of one Workflow and then writes down how many steps it had (OPS-041), sleeps too and tries not. A Workflow that is taken up
  * again asks for the same steps in the same order, so the count comes out the same. Writing it is the last step; if that fails, only the count is lost.
  */
-async function counted<T>(env: Pick<Env, 'DB'>, step: WorkflowStep, id: string, work: (steps: Steps) => Promise<T>): Promise<T> {
+export async function counted<T>(env: Pick<Env, 'DB'>, step: WorkflowStep, id: string, work: (steps: Steps) => Promise<T>): Promise<T> {
   let n = 0;
   const inStep = doIn(step), at = (): string => new Date().toISOString();
   try {
@@ -80,7 +80,7 @@ export class DailyRun extends WorkflowEntrypoint<Env, Day> {
   }
 
   private async evening(event: Readonly<WorkflowEvent<Day>>, steps: Steps): Promise<unknown> {
-    const desk = deskFor();
+    const desk = deskFor(this.env);
     const { londonDate } = event.payload, done = await dailyRun({ env: this.env, steps, londonDate, ...(desk && { positions: () => heldAt(desk) }), thinking: thinkingSteps(this.env, desk), promptVersion: PROMPT_VERSION, seal: (date, now) => sealIn(this.env, date, now) });
     // A weekly report that could not be written on Saturday is written now (SCR-020). It is no part of the run and changes nothing of how that ended.
     if (done.status !== 'refused') await steps.do('missing weekly report', () => writeWeekly({ DB: this.env.DB, RAW: this.env.RAW }, weekEndBefore(londonDate), () => new Date().toISOString())).catch((error: unknown) => { logError('weekly', error); });
@@ -142,15 +142,15 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: strin
     const coinDays = built.coinDays && `${built.coinDays.usual} of ${built.coinDays.of} coins had a usual day`;
     const unlisted = built.dropped.filter(d => d.reason === NOT_LISTED), notListed = unlisted.length > 0 && `${unlisted.length} not in Alpaca's list: ${few(unlisted.map(d => d.symbol))}`;
     await inStep('record', () => (built.outcome === 'refused'
-      ? write(false, 0, built.dropped.length, [built.waits?.first ? `${built.waits.members} names, not in force: ${built.reason}` : `refused: ${built.reason}; the one in force stays`, built.waits && `it waits as ${built.waits.name}`, unread, unpriced, coinDays, notListed].filter(Boolean).join('; '))
+      ? write(false, 0, built.dropped.length, [built.waits?.first ? `${built.waits.members} names, not in force: ${built.reason}` : `refused: ${built.reason}; the one in force stays`, built.waits && `${WAITS_AS}${built.waits.name}`, unread, unpriced, coinDays, notListed].filter(Boolean).join('; '))
       : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, unpriced, coinDays, notListed, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
     if (built.outcome === 'refused' && built.waits?.first) {
-      const { count, words } = leftOut(built.dropped), { members, name: list } = built.waits;
+      const { count, words } = leftOut(built.dropped), { members } = built.waits;
       await inStep('tell', async () => notify(this.env.DB, {
         accountId: await ensureAccount(this.env), kind: 'universe_first', category: 'research', title: 'The first list of names is ready to read', link: '/agents', dedupeKey: id,
-        body: `${members} names. ${count ? `${count} ${count === 1 ? 'was' : 'were'} left out. ${words[0]!.toUpperCase()}${words.slice(1)}.` : 'None was left out for want of an answer.'} No daily run starts before this list, ${list}, is let in by hand.`,
+        body: `${members} names. ${count ? `${count} ${count === 1 ? 'was' : 'were'} left out. ${words[0]!.toUpperCase()}${words.slice(1)}.` : 'None was left out for want of an answer.'} No daily run starts before you use this list, on Agents.`,
       }, at()));
-    } else if (built.outcome === 'refused') { const { reason, waits } = built; await inStep('tell', () => tell(`was stopped: ${reason}${waits ? `. The new list waits as ${waits.name}` : ''}`)); }
+    } else if (built.outcome === 'refused') { const { reason, waits } = built; await inStep('tell', () => tell(`was stopped: ${reason}${waits ? '. The new list waits for you on Agents' : ''}`)); }
     return { outcome: built.outcome };
   }
 }

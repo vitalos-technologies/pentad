@@ -4,6 +4,9 @@ import { approve } from '../../src/broker/decide.ts';
 import { BrokerError } from '../../src/broker/broker.ts';
 import type { FakeMarket } from '../../src/broker/fake.ts';
 import { paidFor } from '../../src/broker/ledger.ts';
+import { deskOf } from '../../src/broker/desk.ts';
+import { ProviderClient } from '../../src/providers/client.ts';
+import { makeEnv } from '../helpers.ts';
 import { reconcile } from '../../src/broker/reconcile.ts';
 import { minute } from '../../src/broker/round.ts';
 import { keepStops, minutesWithout, settlePartFilledBuys, type StopEvent } from '../../src/broker/stops.ts';
@@ -110,6 +113,20 @@ test('the price is under the stop before there is one: sold at market, and only 
   expect(await stops(b)).toMatchObject([{ type: 'market', stop: '379.6' }]);
   await wait(b, 2);
   expect(await b.broker.positions()).toEqual([]);
+});
+
+test('DAT-014: the software stop sells on the desk\'s own price, which comes from the snapshot endpoint, one call for all names and kept for a minute', async () => {
+  const b = await bench('2026-12-29T21:46:00Z', { prices: { NOVA: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }] } }), id = pid(), shown = await b.propose(id);
+  await approve(b.desk, id); await confirm(b.desk, id, shown);
+  b.clock.now = MORNING;
+  const asked: URL[] = [], now = (): number => Date.parse(b.clock.now), live = { ...makeEnv({ DATA_SOURCE: 'live' }), DB: db };
+  const transport = async (request: Request): Promise<Response> => { asked.push(new URL(request.url)); return Response.json({ NOVA: { latestTrade: { p: 350, t: b.clock.now } }, WHOL: { latestTrade: { p: 10, t: b.clock.now } } }); };
+  const desk = { ...b.desk, prices: deskOf({ DB: db, TRADING_MODE: 'paper' }, b.broker, () => new ProviderClient(live, { transport, clock: { now, sleep: async () => {} }, patienceMs: 20_000 }), now).prices };
+  // Far under the stop at $379.60 before there is one: only a price can sell it.
+  await desk.prices.latest(['NOVA', 'WHOL']);
+  await tick(desk, b.account);
+  expect(asked.map(u => [u.pathname, u.searchParams.get('symbols')])).toEqual([['/v2/stocks/snapshots', 'NOVA,WHOL']]);
+  expect([(await b.broker.activities('2026-12-29T00:00:00Z')).map(a => [a.kind, a.side, a.qty]), await b.broker.positions()]).toEqual([[['fill', 'buy', d('9.895')], ['fill', 'sell', d('9.895')]], []]);
 });
 
 test('RSK-021: with trading stopped a holding under its stop, and with none resting, is still sold; one above its stop is not', async () => {
@@ -1119,9 +1136,9 @@ test('RSK-022: a real holding whose stop is turned down twice stops trading at o
 });
 
 /** NOVA held on the evening before a listed split, its last close known, in an account that will go on holding the old number. */
-const uncarried = async (factor: number, partSold = false): Promise<{ b: Bench; at: (price: string | null) => void; shown: () => Promise<unknown> }> => {
+const uncarried = async (factor: number, partSold = false): Promise<{ b: Bench; at: (price: string | null) => void; shown: () => Promise<unknown[]> }> => {
   await db.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) SELECT 'NOVA', '2026-12-30', '412.6', '412.6', '412.6', '412.6', '1', 'sip', '2026-12-30T21:16:00.000Z' WHERE NOT EXISTS (SELECT 1 FROM bars_daily WHERE symbol = 'NOVA' AND session_date = '2026-12-30')").run();
-  const b = await holding({ ...flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, ...(partSold ? [{ at: '2026-12-30T15:01:30Z', price: d('379') }] : [])]), sessions: ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-04', '2027-01-05'].map(s => ({ open: `${s}T14:30:00Z`, close: `${s}T21:00:00Z` })) });
+  const b = await holding({ ...flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, ...(partSold ? [{ at: '2026-12-30T15:01:30Z', price: d('379') }] : [])]), sessions: ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-04', '2027-01-05', '2027-01-06'].map(s => ({ open: `${s}T14:30:00Z`, close: `${s}T21:00:00Z` })) });
   b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ exDate: '2026-12-31', factor, kind: factor < 1 ? 'reverse_split' : 'forward_split' }] }) };
   if (partSold) { b.broker.fillAtMost((await b.broker.openOrders())[0]!.clientOrderId, d('4')); await wait(b, 3); }
   taken(b);
@@ -1229,6 +1246,29 @@ test('RSK-033: the price has not moved on the listed day: no stop for that sessi
   at('405');
   await wait(b, 1);
   expect([await shown(), await last(b)]).toEqual([[['stop', d('9.895'), d('379.6')]], 'NOVA has not split after all']);
+});
+
+test('RSK-033: a listed split that never happened does not count when a real one comes later, whether or not the shares follow; if its own shares come after all, it does', async () => {
+  for (const [carried, listed, stop] of [[1n, true, '189.8'], [2n, true, '189.8'], [2n, false, '189.8']] as const) {
+    const { b, at, shown } = await uncarried(2);
+    vi.mocked(b.broker.placeOrder).mockRestore(); // what is placed really rests at the broker
+    at('405');
+    await wait(b, 1);
+    b.clock.now = '2027-01-04T14:30:30Z';
+    await wait(b, 1);
+    expect([(await b.broker.openOrders()).map(o => [o.qty, o.stopPrice]), await last(b)]).toEqual([[[d('9.895'), d('379.6')]], 'NOVA has not split after all']);
+    await db.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) SELECT 'NOVA', '2027-01-04', '405', '405', '405', '405', '1', 'sip', '2027-01-04T21:16:00.000Z' WHERE NOT EXISTS (SELECT 1 FROM bars_daily WHERE symbol = 'NOVA' AND session_date = '2027-01-04')").run();
+    b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: ['2026-12-31', ...(listed ? ['2027-01-05'] : [])].map(exDate => ({ exDate, factor: 2, kind: 'forward_split' })) }) };
+    b.clock.now = '2027-01-04T21:00:30Z'; // the day's stop ends with the day
+    await wait(b, 1);
+    const positions = b.broker.positions.bind(b.broker);
+    b.broker.positions = async () => (await positions()).map(p => ({ ...p, qty: p.qty * carried }));
+    b.clock.now = '2027-01-05T14:30:30Z';
+    at('202.5');
+    taken(b);
+    await wait(b, 1);
+    expect((await shown()).at(-1), `${carried} ${listed}`).toEqual(['stop', d('9.895') * carried, d(stop)]);
+  }
 });
 
 test('RSK-033: a price that does not tell: nothing for that session, then the lower of the two stops; an old price that was kept says nothing', async () => {

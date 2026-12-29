@@ -12,7 +12,7 @@ const LIST: Waiting = {
   goes_out: [{ ...n('MERI')[0]!, held: true }, { ...n('KITE')[0]!, held: false }, { ...n('ZED')[0]!, held: false }],
   left_out: [{ reason: 'no address at SEC', symbols: ['QRS', 'TUV'] }], can_use: true, building: false, builds_left: 2,
 };
-const list = (waiting: Waiting | null): WaitingList => WaitingList.parse({ as_of: '2027-01-02T12:00:00Z', mode: 'paper', sample: false, waiting });
+const list = (waiting: Waiting | null): WaitingList => WaitingList.parse({ as_of: '2027-01-02T12:00:00Z', mode: 'paper', sample: false, waiting, in_force: null, building: false, builds_left: 3, failed: null });
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 const refusal = (code: string, message: string): Response => answer({ error: { code, message } }, 409);
 

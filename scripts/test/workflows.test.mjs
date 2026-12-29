@@ -146,7 +146,11 @@ test('the hourly look: on main, off the hour, never in the way of a deploy, and 
   const live = flow(LOOK);
   assert.match(live, /cron: '23 \* \* \* \*'/);
   assert.match(live, /\nconcurrency:\n +group: live-version\n/);
-  assert.match(job(LOOK, 'look'), /if: github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch\n/);
+  // After a merge that went through as well, and after nothing else of ci's: a pull request from a branch called main is no merge.
+  assert.match(live, /\n {2}workflow_run:\n {4}workflows: \[ci\]\n {4}types: \[completed\]\n {4}branches: \[main\]\n/);
+  assert.match(job(LOOK, 'look'), /if: github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch && \(github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.event == 'push' && github\.event\.workflow_run\.conclusion == 'success'\)\n/);
+  assert.doesNotMatch(code(live), /workflow_run\.head|\bref: /); // nothing of that run is fetched
+  assert.deepEqual(flows.filter(([, text]) => /^ {2}workflow_run:/m.test(code(text))).map(([f]) => f), [LOOK]);
   // The key goes to these two steps and to no other; the second asks nothing of a version that is not ours.
   const keyed = job(LOOK, 'look').split(/\n {6}- /).filter(s => /secrets\./.test(s));
   assert.deepEqual(keyed.map(s => /\n +run: (.*)\n/.exec(s)[1]), ['node scripts/cloudflare/live.mjs look', 'node scripts/needs_you.mjs']);

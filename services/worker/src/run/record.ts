@@ -10,6 +10,9 @@ export async function recordJob(db: D1Database, j: JobRow): Promise<void> {
     .bind(j.id, j.runId, j.step, j.startedAt, j.finishedAt, j.ok ? 1 : 0, j.items, j.dropped, j.costMicroUsd, j.note?.slice(0, 1000) ?? null).run();
 }
 
+/** In the note of a build whose list waits for the Owner: before the list's name. */
+export const WAITS_AS = 'it waits as ';
+
 /** Calls given up on, by endpoint and reason: a provider that is down for 130 names is one row that says 130. */
 export async function recordDrops(db: D1Database, runId: string, step: string, drops: readonly Drop[], at: string): Promise<void> {
   const kinds = new Map<string, Drop[]>();
