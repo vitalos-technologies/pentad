@@ -59,3 +59,30 @@ test.each<[string, unknown, bigint | null]>([
   const { prices } = desk({ 'alpaca.stock_snapshots': () => Response.json({ AAA: snapshot }) });
   expect((await prices.latest(['AAA'])).get('AAA')?.price ?? null).toBe(price);
 });
+
+test('with a limit, a provider that never answers is given up on inside it, and coins are not kept waiting by shares', async () => {
+  const silent = (r: Request): Promise<Response> => new Promise((_, no) => { r.signal.addEventListener('abort', () => { no(new Error('silent')); }); });
+  const fake = fakeProviders({ 'alpaca.coin_snapshots': () => Response.json({ snapshots: { 'BTC/USD': { latestTrade: { t: '2026-01-02T10:00:00Z', p: 91000 } } } }) }); // the real clock runs here
+  const prices = (transport: (r: Request) => Promise<Response>): LatestPrices => new LatestPrices(() => new ProviderClient(makeEnv(), { patienceMs: 600, transport }));
+  let started = Date.now();
+  expect([...await prices(silent).latest(['AAA', 'BTC/USD'])]).toEqual([]);
+  expect(Date.now() - started).toBeLessThan(1500);
+  started = Date.now();
+  expect([...(await prices(r => (r.url.includes('/stocks/') ? silent(r) : fake(r))).latest(['AAA', 'BTC/USD'])).keys()]).toEqual(['BTC/USD']);
+  expect(Date.now() - started).toBeLessThan(1500);
+});
+
+test('the limit covers the waits too: for a busy provider, for a full minute and for the next try', async () => {
+  const took = async (transport: () => Promise<Response>, spend = 0): Promise<[number, number]> => {
+    await bindings.DB.prepare('DELETE FROM raw_fetches').run();
+    let now = Date.parse('2026-12-29T15:00:30Z'), calls = 0;
+    const start = now;
+    for (let k = 0; k < spend; k++) await bindings.DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) VALUES (?, 'alpaca', 'x', 'x', 200, 1, ?)").bind(`s${k}`, new Date(now - 1000).toISOString()).run();
+    const client = new ProviderClient(makeEnv(), { patienceMs: 20_000, clock: { now: () => now, sleep: async ms => { now += ms; } }, random: () => 0, transport: () => { calls++; now += 9000; return transport(); } });
+    expect((await client.get('alpaca.stock_snapshots', { symbols: 'AAA' })).ok).toBe(false);
+    return [now - start, calls];
+  };
+  expect(await took(async () => new Response('', { status: 500 }))).toEqual([19_000, 2]);
+  expect(await took(async () => new Response('', { status: 429, headers: { 'retry-after': '30' } }))).toEqual([9000, 1]);
+  expect(await took(async () => new Response('', { status: 500 }), 150)).toEqual([0, 0]); // the minute is full for 59 seconds more
+});

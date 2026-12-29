@@ -17,6 +17,7 @@ export class ListedSplits {
   readonly #now: Clock['now'];
   readonly #known = new Map<string, SplitList>();
 
+  /** `client` as for LatestPrices: a new one each time, with a limit when the caller runs every minute. */
   constructor(client: () => ProviderClient, now: Clock['now'] = () => Date.now()) {
     this.#client = client;
     this.#now = now;
