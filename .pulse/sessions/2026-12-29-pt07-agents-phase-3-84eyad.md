@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T06:31Z
+updated: 2026-12-29T06:35Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -30,3 +30,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 06:28Z: PR 2: fact sheet builders, analyst-action counter, text cleaning
 - 2026-12-29 06:31Z: PR 3: model client on the official SDK, cost meter, retries, fake model
 - 2026-12-29 06:34Z: PR 13: fixed pt04's P1 (direction must be shown) and four P2s
+- 2026-12-29 06:35Z: PR 4: prompts v1, pinned by hash and held to docs/31
