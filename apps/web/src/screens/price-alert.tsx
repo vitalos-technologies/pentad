@@ -9,6 +9,7 @@ import { Icon } from '../components/icon.tsx';
 import { Heading, Logo, Pick } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { go, Link } from '../router.tsx';
+import { assetPath } from '../routes.ts';
 
 type Draft = Omit<Alert, 'id' | 'symbol'>;
 const FREQUENCY = { once: 'Once', daily: 'Daily', always: 'Always' } as const;
@@ -89,7 +90,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const PriceAlert = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="11-price-alert" path={`/api/alerts?symbol=${symbol}`} back={{ label: symbol, to: `/asset/${symbol}` }} title={{ text: 'Price alert', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[37, 13], [258, 12, 'wide'], [23, 17], [88, 9, 'wide'], [18, 12], [44, 17]]} />} without={<p className="plain"><Link className="c-lime" to="/discover">Open Discover</Link></p>}>
+  <Screen<Data> id="11-price-alert" path={`/api/alerts?symbol=${encodeURIComponent(symbol)}`} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Price alert', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[37, 13], [258, 12, 'wide'], [23, 17], [88, 9, 'wide'], [18, 12], [44, 17]]} />} without={<p className="plain"><Link className="c-lime" to="/discover">Open Discover</Link></p>}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

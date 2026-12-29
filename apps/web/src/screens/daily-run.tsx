@@ -4,6 +4,7 @@ import { Icon, type IconName } from '../components/icon.tsx';
 import { AgentIcon, AGENTS, ArrowButton, Heading, Logo, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
+import { assetPath } from '../routes.ts';
 import { what } from '../words.ts';
 
 type Run = NonNullable<Data['run']>;
@@ -40,7 +41,7 @@ const Ready = ({ data: { run, next_run_at, as_of } }: { data: Data }) => {
   if (!run) return <><p className="plain">The first run is tonight at 21:15 UK.</p>{next}</>;
   const [title, icon, tone] = STATES[run.status];
   const minutes = run.finished_at === null ? null : Math.max(1, Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 60_000));
-  const chart = run.proposals[0] ? `/asset/${run.proposals[0].symbol}/chart` : '/discover';
+  const chart = run.proposals[0] ? assetPath(run.proposals[0].symbol, '/chart') : '/discover';
   // Sentiment has no place of its own to open (design/navigation.md).
   const places: Record<Agent, string | null> = { fundamentals: '/news', sentiment: null, technicals: chart, manager: '/proposals', risk: '/agents' };
   return (

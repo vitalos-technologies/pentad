@@ -1,0 +1,156 @@
+// What the risk gate needs to know of an account, read once and fresh. The evening run and the Owner's approve and confirm
+// all read it here, so they cannot disagree. Whatever could not be read is null, and null blocks.
+import { londonDate, previousCloseValue } from '@pentad/core/days';
+import { ONE } from '@pentad/core/decimal';
+import { utcMillis } from '@pentad/core/indicators';
+import type { TradingRules } from '@pentad/core/rules';
+import { CENT, costCents } from '@pentad/core/sizing';
+import type { Broker, BrokerAccount, BrokerClock, BrokerOrder, BrokerPosition } from './broker.ts';
+import { ENDED, isLive, loadOrders, type JournalOrder } from './ledger.ts';
+
+export interface Quote { price: bigint; at: string }
+/** The last trade of each name, from the price provider, in one call. A name it has none for is left out. */
+export interface Prices { latest(symbols: readonly string[]): Promise<ReadonlyMap<string, Quote>> }
+
+/** What the trading code works with. Everything outside it is handed in, the time included. */
+export interface Desk {
+  db: D1Database;
+  broker: Broker;
+  brokerName: 'fake' | 'alpaca';
+  prices: Prices;
+  rules: TradingRules;
+  /** RUN_TIME_LONDON in config/trading.json. */
+  runTimeLondon: string;
+  tradingMode: 'paper' | 'live';
+  now: () => string;
+}
+
+export const orNull = <T>(read: Promise<T>): Promise<T | null> => read.catch(() => null);
+/** One row for each key: the broker may say a thing twice. */
+export const once = <T>(rows: readonly T[], key: (row: T) => string): T[] => [...new Map(rows.map(r => [key(r), r])).values()];
+
+export interface GateState {
+  /** The kind of account it is. Null also for one that could sell what it does not hold or buy with borrowed money: Pentad does not trade with it (BRK-014). */
+  mode: 'paper' | 'live' | null;
+  canTrade: boolean | null;
+  clock: BrokerClock | null;
+  cashCents: bigint | null;
+  /** What open buys, buys on their way and live approvals may still take. */
+  reservedCents: bigint | null;
+  positions: BrokerPosition[] | null;
+  openOrders: BrokerOrder[] | null;
+  /** Names with an open order other than a protective stop. */
+  busySymbols: ReadonlySet<string> | null;
+  /** Cash and positions at the latest prices, worked out here. Null unless every holding has a fresh price and the broker's own figure agrees. */
+  portfolioValueCents: bigint | null;
+  previousCloseValueCents: bigint | null;
+  netFlowsCents: bigint | null;
+  buysStopped: boolean | null;
+  killSwitchOn: boolean | null;
+  approvedBuyIdsToday: string[] | null;
+}
+
+/** `except` is the proposal that is being checked: its own approval and order do not stand in its way. */
+export async function readGateState(desk: Desk, accountId: string, except: string | null = null): Promise<GateState> {
+  const { db, broker } = desk, now = desk.now();
+  const [account, allPositions, clock, allOpen, journal, killSwitchOn, buysStopped, approvedBuyIdsToday, loss] = await Promise.all([
+    orNull(broker.account()), orNull(broker.positions()), orNull(broker.clock()), orNull(broker.openOrders()), orNull(ordersInPlay(db, accountId, except, now)),
+    orNull(isSwitchOn(db, accountId)), orNull(areBuysStopped(db, accountId)), orNull(buysApprovedToday(db, accountId, now)), orNull(sinceLastClose(desk, accountId, now)),
+  ]);
+  const positions = allPositions && once(allPositions, p => p.symbol);
+  const quotes = positions && await orNull(positions.length ? desk.prices.latest(positions.map(p => p.symbol)) : Promise.resolve(new Map<string, Quote>()));
+  const openOrders = allOpen && journal && once(allOpen, o => o.brokerOrderId).filter(o => !journal.own.includes(o.clientOrderId));
+  // An order the broker lists counts for what is left of it. One only the journal knows counts in full, until the
+  // broker's answer has been written down. A buy without a limit, made elsewhere, could take everything.
+  let reservedCents: bigint | null = null, busySymbols: Set<string> | null = null;
+  if (openOrders) {
+    const stops = new Set(journal.orders.filter(o => o.purpose === 'stop').map(o => o.clientOrderId));
+    busySymbols = new Set([...openOrders.filter(o => !stops.has(o.clientOrderId)), ...journal.orders.filter(o => o.purpose !== 'stop')].map(o => o.symbol));
+  }
+  if (openOrders && account) {
+    const listed = new Set(openOrders.map(o => o.clientOrderId));
+    reservedCents = journal.approvedCents;
+    for (const o of openOrders) if (o.side === 'buy') reservedCents += o.limitPrice === null ? account.cashCents : costCents(o.qty - o.filledQty, o.limitPrice);
+    for (const o of journal.orders) if (o.side === 'buy' && !listed.has(o.clientOrderId)) reservedCents += o.maxCostCents ?? account.cashCents;
+  }
+  return {
+    mode: account && isSafe(account) ? account.mode : null, canTrade: account && account.canTrade, clock, cashCents: account && account.cashCents, reservedCents, positions, openOrders, busySymbols,
+    portfolioValueCents: account && positions && quotes && portfolioValue(account, positions, quotes, clock, now), previousCloseValueCents: loss?.closeValueCents ?? null, netFlowsCents: loss?.netFlowsCents ?? null,
+    buysStopped, killSwitchOn, approvedBuyIdsToday,
+  };
+}
+const isSafe = (a: BrokerAccount): boolean => a.noShorting && a.marginMultiplier === ONE;
+
+/** While a name trades, a price older than this is not fresh. */
+export const FRESH_MS = 15 * 60_000;
+/** While the US market is closed a share's last trade is older: at most from before a long weekend. */
+const CLOSED_MS = 4 * 86_400_000;
+/** How far the value worked out here may be from the broker's own: half a percent, a quarter of the daily loss limit. */
+const VALUE_TOLERANCE_BPS = 50n;
+
+/** Cash and each quantity at its latest price. Null when a quantity, a class or a price is not known, a price is not fresh, or the broker's own figure is too far off. */
+export function portfolioValue(account: BrokerAccount, positions: readonly BrokerPosition[], quotes: ReadonlyMap<string, Quote>, clock: BrokerClock | null, now: string): bigint | null {
+  let value = account.cashCents;
+  for (const p of positions) {
+    const quote = quotes.get(p.symbol);
+    if (!quote || quote.price <= 0n || p.qty <= 0n || p.assetClass === 'other') return null;
+    if (p.assetClass === 'us_equity' && clock === null) return null;
+    const age = utcMillis(now) - utcMillis(quote.at);
+    if (age < 0 || age > (p.assetClass === 'us_equity' && !clock!.isOpen ? CLOSED_MS : FRESH_MS)) return null;
+    value += valueCents(p.qty, quote.price);
+  }
+  const gap = value - account.equityCents;
+  return value > 0n && (gap < 0n ? -gap : gap) * 10_000n <= VALUE_TOLERANCE_BPS * account.equityCents ? value : null;
+}
+/** What a quantity is worth at a price, to the nearest cent. */
+const valueCents = (qty: bigint, price: bigint): bigint => (2n * qty * price + ONE * CENT) / (2n * ONE * CENT);
+
+/** The journal's orders that have not ended and the cash of buys with a live approval and no order yet, leaving out one proposal's own. */
+async function ordersInPlay(db: D1Database, accountId: string, except: string | null, now: string): Promise<{ orders: JournalOrder[]; own: string[]; approvedCents: bigint }> {
+  const all = await loadOrders(db, `o.account_id = ? AND e.status NOT IN (${ENDED.map(() => '?').join(', ')})`, accountId, ...ENDED);
+  const { results } = await db.prepare(`
+    SELECT max_cost_cents AS cents, s.since AS at
+    FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ? AND p.side = 'buy' AND p.id <> ? AND s.status = 'approved'`).bind(accountId, except ?? '').all<{ cents: number | null; at: string }>();
+  const approved = results.filter(r => isLive(r.at, now));
+  if (approved.some(r => r.cents === null)) throw new Error('an approved buy has no maximum cost');
+  const own = all.filter(o => except !== null && o.proposalId === except);
+  return { orders: all.filter(o => !own.includes(o)), own: own.map(o => o.clientOrderId), approvedCents: approved.reduce((sum, r) => sum + BigInt(r.cents!), 0n) };
+}
+
+/** Off until it is first turned on. */
+export const isSwitchOn = async (db: D1Database, accountId: string): Promise<boolean> =>
+  (await db.prepare('SELECT state FROM v_switch_state WHERE account_id = ?').bind(accountId).first<string>('state')) === 'on';
+
+/** RSK-025: from a loss day until the evening run of a later London day has finished, its own loss check included. */
+export const areBuysStopped = async (db: D1Database, accountId: string): Promise<boolean> =>
+  (await db.prepare(`
+    SELECT EXISTS (SELECT 1 FROM loss_days l WHERE l.account_id = ?1 AND NOT EXISTS (
+      SELECT 1 FROM runs r WHERE r.account_id = ?1 AND r.kind = 'daily' AND r.london_date > l.london_date
+        AND (SELECT status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) IN ('complete', 'degraded')
+        AND EXISTS (SELECT 1 FROM job_runs j WHERE j.run_id = r.id AND j.step = 'loss_check' AND j.ok = 1))) AS stopped`).bind(accountId).first<number>('stopped')) === 1;
+
+/** The day's new trades: buys confirmed or sent in this London day, and buys whose approval is live. One that was lost and is sent again the next day counts on both. */
+async function buysApprovedToday(db: D1Database, accountId: string, now: string): Promise<string[]> {
+  const since = new Date(utcMillis(now) - 26 * 3_600_000).toISOString(); // longer than any London day
+  const { results } = await db.prepare(`
+    SELECT p.id, e.status, e.created_at AS at, s.status AS now_status FROM proposal_events e JOIN proposals p ON p.id = e.proposal_id JOIN v_proposal_status s ON s.proposal_id = p.id
+    WHERE p.account_id = ? AND p.side = 'buy' AND e.status IN ('approved', 'confirmed') AND e.created_at >= ?`)
+    .bind(accountId, since).all<{ id: string; status: 'approved' | 'confirmed'; at: string; now_status: string }>();
+  const { results: sent } = await db.prepare(`SELECT o.proposal_id AS id, e.created_at AS at FROM order_events e JOIN orders o ON o.id = e.order_id
+    WHERE o.account_id = ? AND o.purpose = 'entry' AND e.status = 'created' AND e.created_at >= ?`).bind(accountId, since).all<{ id: string; at: string }>();
+  const counts = results.filter(r => (r.status === 'confirmed' ? londonDate(r.at) === londonDate(now) : r.now_status === 'approved' && isLive(r.at, now)));
+  return [...new Set([...counts, ...sent.filter(r => londonDate(r.at) === londonDate(now))].map(r => r.id))];
+}
+
+/** The value at the close the daily loss is measured from, and the money paid in and out since. */
+export async function sinceLastClose(desk: Desk, accountId: string, now: string): Promise<{ closeValueCents: bigint; netFlowsCents: bigint }> {
+  const { results } = await desk.db.prepare("SELECT taken_at AS at, value_cents AS cents FROM equity_snapshots WHERE account_id = ? AND reason = 'close' ORDER BY taken_at DESC LIMIT 10")
+    .bind(accountId).all<{ at: string; cents: number }>();
+  // Core picks the close. Handing it each row's place instead of its value tells which row it picked.
+  const place = previousCloseValue(results.map((r, i) => ({ closedAt: r.at, valueCents: BigInt(i) })), now);
+  if (place === null) throw new Error('no US close before today');
+  const close = results[Number(place)]!;
+  const flows = once(await desk.broker.activities(close.at), a => a.id).filter(a => (a.kind === 'deposit' || a.kind === 'withdrawal') && utcMillis(a.at) > utcMillis(close.at));
+  if (flows.some(a => a.amountCents === null)) throw new Error('a deposit or withdrawal has no amount');
+  return { closeValueCents: BigInt(close.cents), netFlowsCents: flows.reduce((sum, a) => sum + a.amountCents!, 0n) };
+}

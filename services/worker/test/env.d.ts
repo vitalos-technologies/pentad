@@ -8,6 +8,8 @@ declare global {
     interface Env {
       DB: D1Database;
       RAW: R2Bucket;
+      DAILY_RUN: Workflow<{ londonDate: string }>;
+      BUILD_UNIVERSE: Workflow<{ londonDate: string }>;
       TEST_MIGRATIONS: D1Migration[];
     }
   }
