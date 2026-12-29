@@ -9,11 +9,11 @@ import { LastPrice } from '../components/last-price.tsx';
 import { ModePill } from '../components/shell.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
-import { assetPath } from '../routes.ts';
+import { apiPath, assetPath } from '../routes.ts';
 
 const HEIGHT = 213;
 const FIRST: ChartRange = '3M';
-const address = (symbol: string, range: ChartRange): string => `/api/assets/${encodeURIComponent(symbol)}/bars?range=${range}`;
+const address = (symbol: string, range: ChartRange): string => apiPath('assets', symbol, `/bars?range=${range}`);
 const EACH = { '1D': '1D', '1W': '1W' } as const;
 
 interface View { shown: Shown; each: keyof typeof EACH; height: number; drawn: number | null; onDraw?: ((price: number) => void) | undefined }

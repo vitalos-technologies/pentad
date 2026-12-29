@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest';
 import type { Today } from '@pentad/shared/schemas';
 import { demoProposals, demoToday } from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
-import { ROUTES, routeFor } from '../src/routes.ts';
+import { ROUTES, assetPath, partOf, positionPath, proposalPath, routeFor } from '../src/routes.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const show = (change: Partial<Today> = {}): void => {
@@ -31,7 +31,7 @@ test('every tap on Today goes where the mockup goes, and a held name opens its p
 
 test('empty: no run, no pins, nothing to review', async () => {
   show({ run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } });
-  await screen.findByText('The first run is tonight at 21:15 UK.');
+  await screen.findByText('The first run is tomorrow at 21:15 UK.');
   expect(screen.getByText('Pin up to five names from Discover.')).toBeTruthy();
   expect(screen.queryByText(/to review/)).toBeNull();
 });
@@ -87,4 +87,17 @@ test('a value is known before its return is', async () => {
   show({ portfolio: { value_cents: 10_000_000, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] } });
   await screen.findByText('$100,000');
   expect(screen.getByText('Return not known yet')).toBeTruthy();
+});
+
+test('a coin\'s name and the id of a proposal about one go into every address and come out whole, in the older forms too', () => {
+  const id = 'daily-a-2026-12-28:BTC/USD:proposal';
+  for (const [path, name, screen_] of [
+    [assetPath('BTC/USD'), 'BTC/USD', '09-asset'], [assetPath('BTC/USD', '/chart'), 'BTC/USD', '10-advanced-chart'], [assetPath('BTC/USD', '/alert'), 'BTC/USD', '11-price-alert'], [positionPath('BTC/USD'), 'BTC/USD', '04-position'],
+    [proposalPath(id, 'risk'), id, '16-risk-review'], [proposalPath(id, 'review'), id, '17-review-order'], [assetPath('BRK.B', '/chart'), 'BRK.B', '10-advanced-chart'],
+    ['/asset/BTC%2FUSD', 'BTC/USD', '09-asset'], ['/asset/BTC/USD', 'BTC/USD', '09-asset'], ['/asset/BTC/USD/chart', 'BTC/USD', '10-advanced-chart'], ['/portfolio/BTC/USD', 'BTC/USD', '04-position'],
+    ['/proposals/daily-a-2026-12-28:BTC/USD:proposal/risk', id, '16-risk-review'], ['/asset/NOVA/chart', 'NOVA', '10-advanced-chart'],
+  ] as const) expect([path, routeFor(path)?.id, partOf(path)]).toEqual([path, screen_, name]);
+  for (const path of [assetPath('BTC/USD'), proposalPath(id, 'risk')]) expect(path).not.toMatch(/%2F/i); // the file server writes that out as a slash
+  expect(partOf('/asset/%E0%A4%A')).toBeNull();
+  expect(routeFor('/asset/NOVA/nothing')).toBeUndefined();
 });
