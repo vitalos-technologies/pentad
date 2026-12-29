@@ -12,3 +12,4 @@
 .acc-label { width: 94px; } .acc-row .bar { flex: 1; } .acc-row b { width: 30px; text-align: right; font-weight: 500; }
 .call-row { display: flex; align-items: center; gap: 12px; min-height: 39px; font-size: 14.5px; }
 .call-row .muted { width: 50px; font-size: 13.5px; white-space: nowrap; } .call-title { flex: 1; margin-left: 6px; } .grade { font-size: 14px; } .grade.open { color: var(--text-2); } .grade.right { color: var(--mint); } .grade.wrong { color: var(--coral); } .grade b { font-weight: 600; }
+.stats4 .let-go { display: block; }
