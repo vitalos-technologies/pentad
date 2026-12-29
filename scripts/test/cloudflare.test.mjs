@@ -87,7 +87,12 @@ test('creates everything once, and nothing the second time', async () => {
 });
 
 test('the notification keys are made once for each Worker, a different pair for each, and never printed', async () => {
-  const { set, printed } = await go(fakeCloudflare());
+  // As in Actions: a value is handed over to be hidden, and that is the only line it may stand in.
+  const was = process.env.GITHUB_ACTIONS;
+  process.env.GITHUB_ACTIONS = 'true';
+  let ran;
+  try { ran = await go(fakeCloudflare()); } finally { if (was === undefined) delete process.env.GITHUB_ACTIONS; else process.env.GITHUB_ACTIONS = was; }
+  const { set } = ran, lines = ran.printed.split('\n');
   for (const [target, host] of [['preview', 'pentad-preview'], ['production', 'pentad']]) {
     const { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: priv, VAPID_SUBJECT } = set[target];
     assert.equal(VAPID_SUBJECT, `https://${host}.someone.workers.dev`);
@@ -95,7 +100,7 @@ test('the notification keys are made once for each Worker, a different pair for 
     ecdh.setPrivateKey(Buffer.from(priv, 'base64url'));
     assert.equal(ecdh.getPublicKey('base64url', 'uncompressed'), pub);
     assert.deepEqual([Buffer.from(pub, 'base64url').length, Buffer.from(priv, 'base64url').length], [65, 32]);
-    for (const value of [pub, priv]) assert.ok(!printed.includes(value));
+    for (const value of [pub, priv]) assert.deepEqual(lines.filter(l => l.includes(value)), [`::add-mask::${value}`]);
   }
   assert.notEqual(set.preview.VAPID_PRIVATE_KEY, set.production.VAPID_PRIVATE_KEY);
   // A number that begins with zeros is still 32 bytes.
