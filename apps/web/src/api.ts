@@ -7,6 +7,8 @@ export type Loaded<T> =
   /** `saved` says when, if there was no connection and this is the last answer the phone kept: "28 Dec, 21:42". */
   | { state: 'ready'; data: T; saved: string | null }
   | { state: 'error' }
+  /** No connection, and nothing from the last day to show. */
+  | { state: 'offline' }
   /** The API has nothing at this address, so trying again would not help. */
   | { state: 'missing' }
   | { state: 'signed-out' };
@@ -19,9 +21,20 @@ const save = (path: string, data: unknown): void => {
 };
 /** Signed out: every screen's figures leave the phone too. */
 const forget = (): void => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(SAVED)) localStorage.removeItem(k); } catch { /* nothing could have been saved */ } };
+/** A saved answer is shown for a day. After that it says too little about now: it is deleted, and the screen has no figures. */
+const KEEP_MS = 24 * 3_600_000;
 const saved = <T,>(path: string): { at: string; data: T } | null => {
-  try { return JSON.parse(localStorage.getItem(slot(path)) ?? 'null') as { at: string; data: T } | null; } catch { return null; }
+  try {
+    const last = JSON.parse(localStorage.getItem(slot(path)) ?? 'null') as { at: string; data: T } | null;
+    const age = Date.now() - Date.parse(last?.at ?? '');
+    if (last && age >= 0 && age <= KEEP_MS) return last;
+    localStorage.removeItem(slot(path));
+    return null;
+  } catch { try { localStorage.removeItem(slot(path)); } catch { /* see save */ } return null; }
 };
+
+/** At start-up: figures from a screen nobody opens do not stay on the phone past their day either. */
+export const clearOld = (): void => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(SAVED)) saved(k.slice(SAVED.length)); } catch { /* nothing could have been saved */ } };
 
 /** The mode in the last answer from the Worker, for the header while a screen loads or fails. Null before the first one. */
 export const lastMode = (): Mode | null => {
@@ -35,7 +48,7 @@ export async function read<T extends { mode: Mode }>(path: string): Promise<Load
     res = await fetch(path, { redirect: 'manual', headers: { accept: 'application/json' } });
   } catch {
     const last = saved<T>(path);
-    return last ? { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()) } : { state: 'error' };
+    return last ? { state: 'ready', data: last.data, saved: ukWhen(last.at, new Date().toISOString()) } : { state: navigator.onLine ? 'error' : 'offline' };
   }
   if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
     forget();
@@ -53,6 +66,10 @@ export async function read<T extends { mode: Mode }>(path: string): Promise<Load
   }
 }
 
+const readers = new Set<() => void>();
+/** Asks again for everything on the screen, after a change that another screen's answer depends on. */
+export const refresh = (): void => { for (const r of readers) r(); };
+
 export function useApi<T extends { mode: Mode }>(path: string): [Loaded<T>, retry: () => void] {
   const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
   const [tries, setTries] = useState(0);
@@ -61,6 +78,14 @@ export function useApi<T extends { mode: Mode }>(path: string): [Loaded<T>, retr
     void read<T>(path).then(l => { if (current) set(l); });
     return () => { current = false; };
   }, [path, tries]);
+  // An app brought back from the background shows what is true now, not what was true when it was put away.
+  useEffect(() => {
+    const again = (): void => setTries(n => n + 1);
+    const seen = (): void => { if (document.visibilityState === 'visible') again(); };
+    readers.add(again);
+    document.addEventListener('visibilitychange', seen);
+    return () => { readers.delete(again); document.removeEventListener('visibilitychange', seen); };
+  }, []);
   const retry = useCallback(() => { set({ state: 'loading' }); setTries(n => n + 1); }, []);
   return [loaded, retry];
 }
