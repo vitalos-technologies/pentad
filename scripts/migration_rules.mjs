@@ -1,14 +1,22 @@
 // Quotes and comments in one pass: whichever opens first wins, as in SQLite. A comment left open runs to the end.
 const QUOTED_OR_COMMENT = /'(?:[^']|'')*'|"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
-/** The statements alone: a quoted text is empty, a comment is a space, and a quoted name is the name. */
-const bare = sql => sql.replace(QUOTED_OR_COMMENT, m => (m[0] === "'" ? "''" : m.startsWith('--') || m.startsWith('/*') ? ' ' : m.slice(1, -1)));
+/**
+ * The statements alone: a comment is a space. What stands in quotes, of any of the four kinds, is one neutral word, unless
+ * it is exactly one of `names`: SQLite takes a table's name in any of them, and other words in quotes are never commands.
+ */
+const bare = (sql, names) => sql.replace(QUOTED_OR_COMMENT, m => {
+  if (m.startsWith('--') || m.startsWith('/*')) return ' ';
+  const inside = m.slice(1, -1).toLowerCase();
+  return names.has(inside) ? ` ${inside} ` : ' quoted ';
+});
 
 /**
  * What a migration would do to the journal that no migration may do: take a guard away, or change, delete or replace rows.
  * A guard is only ever added to. `tables` are the journal tables there before it, `guards` the triggers on them.
  */
 export function journalChanges(sql, tables, guards) {
-  const all = bare(sql).replace(/\bmain\s*\.\s*/gi, '');
+  const names = new Set(['main', 'writable_schema', ...tables, ...guards].map(n => n.toLowerCase()));
+  const all = bare(sql, names).replace(/\bmain\s*\.\s*/gi, '');
   // What a new trigger says it will do is not done now.
   const text = all.replace(/\bCREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\b[\s\S]*?\bBEGIN\b[\s\S]*?;\s*END\b/gi, ' ');
   const problems = [];

@@ -68,3 +68,27 @@ test('a trigger that leaves rows out silently is refused', () => {
   assert.match(stderr, /has RAISE\(IGNORE\)/);
   assert.deepEqual(journalChanges("-- RAISE(IGNORE)\nSELECT 'RAISE(IGNORE)';", ['runs'], []), []);
 });
+
+const KINDS = [['"', '"'], ["'", "'"], ['`', '`'], ['[', ']']];
+test('names in quotes are read by one rule, in all four kinds of quotes', () => {
+  const found = sql => journalChanges(sql, ['runs'], ['runs_no_update']);
+  for (const [open, close] of KINDS) {
+    const q = word => `${open}${word}${close}`;
+    // Words in quotes are never the start of a trigger, so what follows is read.
+    for (const sql of [`SELECT 1 AS ${q('CREATE TRIGGER x BEGIN')}; ${GONE}`, `SELECT t.${q('CREATE')} ${q('TRIGGER')} FROM (SELECT 1 ${q('CREATE')}) t; ${GONE}`]) assert.equal(found(sql).length, 2, sql);
+    for (const sql of [
+      `DROP TRIGGER ${q('runs_no_update')};`, `DROP TRIGGER IF EXISTS main.${q('RUNS_no_update')};`, `UPDATE ${q('runs')} SET kind = 'x';`, `UPDATE${q('runs')}SET kind = 'x';`, `UPDATE ${q('main')}.${q('runs')} SET kind = 'x';`,
+      `DELETE FROM ${q('runs')};`, `DELETE FROM${q('Runs')};`, `ALTER TABLE ${q('runs')} RENAME TO ${q('old')};`, `DROP TABLE ${q('runs')};`, `REPLACE INTO ${q('runs')} VALUES (1);`, `PRAGMA ${q('writable_schema')}=1;`,
+    ]) assert.equal(found(sql).length, 1, sql);
+    // A name that is only a value, or another table's, is fine.
+    for (const sql of [`INSERT INTO other VALUES (${q('runs')});`, `UPDATE other SET a = ${q('runs')};`, `DELETE FROM ${q('runs_other')} WHERE a = ${q('runs')};`, `CREATE TRIGGER runs_new BEFORE UPDATE ON ${q('runs')} BEGIN SELECT RAISE(ABORT, 'journal is immutable: UPDATE runs'); END;`]) assert.deepEqual(found(sql), [], sql);
+  }
+});
+test('the whole check catches names in quotes, on a database that runs them', () => {
+  for (const [open, close] of KINDS) for (const sql of [`SELECT 1 AS ${open}CREATE TRIGGER x BEGIN${close}; ${GONE}`, `DROP TRIGGER ${open}runs_no_update${close}; ${GONE.slice(GONE.indexOf('UPDATE'))}`]) {
+    const { status, stderr } = check(sql);
+    assert.equal(status, 1);
+    assert.match(stderr, /takes away the guard runs_no_update/, sql);
+    assert.doesNotMatch(stderr, /does not apply/, sql);
+  }
+});
