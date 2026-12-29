@@ -61,7 +61,7 @@ block the list.
 - [ ] DAT-006 Provider keys are Worker secrets (`docs/40-data-spec.md`)
 - [ ] DAT-007 Every parsed value is validated (type, range, unit, date) before storage (`docs/40-data-spec.md`)
 - [ ] DAT-010 Daily bars for all stock members are fetched with the multi-symbol bars endpoint, adjusted for splits and dividends... (`docs/40-data-spec.md`)
-- [ ] DAT-011 The price step asks for the consolidated feed with an end time 16 minutes in the past (`docs/40-data-spec.md`)
+- [ ] DAT-011 The price step asks for the consolidated feed with an end time 16 minutes in the past, and not before 20 minutes af... (`docs/40-data-spec.md`)
 - [ ] DAT-012 Coin bars come from the crypto bars endpoint by UTC day (`docs/40-data-spec.md`)
 - [ ] DAT-013 On a split, dividend or symbol change (corporate actions endpoint), the name's whole history is refetched and store... (`docs/40-data-spec.md`)
 - [ ] DAT-015 The market calendar and clock decide session dates, the next open ("Next US session · 14:30 UK") and whether today... (`docs/40-data-spec.md`)

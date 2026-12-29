@@ -99,6 +99,15 @@ test('coins with no price for the day before are left out, so a build on stale p
   expect(got.dropped).toContainEqual({ symbol: 'BTC/USD', reason: 'no current price history' });
 });
 
+test('a build for a day before the universe in force is refused, and no row changes', async () => {
+  await build(market(), '2027-01-05');
+  await build(market(), '2027-01-07');
+  const before = await rows();
+  await expect(build(market(), '2027-01-06')).rejects.toThrow('from a later day');
+  expect(await rows()).toEqual(before);
+  expect(before.every(r => r.valid_to === null || (r.valid_to as string) >= (r.valid_from as string))).toBe(true);
+});
+
 test('too few names for a group is refused', async () => {
   expect(await build(market(), '2026-12-29', undefined, { us: 2, global: 1, crypto: 3 })).toMatchObject({ outcome: 'refused', reason: 'not enough names for: crypto' });
   expect(await rows()).toEqual([]);
