@@ -10,7 +10,7 @@ title: pt03 Engine: rules of Phases 2 and 4
 status: active
 started: 2026-12-29T05:39Z
 updated: 2026-12-29T05:43Z
-prs:
+prs: https://github.com/vitalos-technologies/pentad/pull/1
 ---
 
 ## Goal
@@ -26,3 +26,4 @@ pt03 Engine: rules of Phases 2 and 4
 ## Log
 - 2026-12-29 05:39Z: Started: pt03 Engine: rules of Phases 2 and 4
 - 2026-12-29 05:43Z: PR 1 written: decimal maths, point-in-time closes, Technicals; 30 tests pass
+- 2026-12-29 05:43Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/1
