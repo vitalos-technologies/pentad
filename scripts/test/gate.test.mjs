@@ -14,15 +14,17 @@ test('a gate check that does not ask Cloudflare is not given its keys', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-'));
   try {
     const show = 'echo "[$CLOUDFLARE_API_TOKEN$CLOUDFLARE_ACCOUNT_ID$GATE_LIMIT]"';
-    fs.writeFileSync(path.join(dir, 'phase-0.yaml'), JSON.stringify({ phase: 0, name: 'x', thresholds: { limit: 5 }, checks: [{ name: 'a', run: show, reads: ['limit'] }, { name: 'b', run: `${show} # pnpm run gate:health` }] }));
+    fs.writeFileSync(path.join(dir, 'phase-0.yaml'), JSON.stringify({ phase: 0, name: 'x', thresholds: { limit: 5 }, checks: [{ name: 'a', run: show, reads: ['limit'] }, { name: 'b', run: `${show} # pnpm run gate:health` }, { name: 'c', run: `${show} # pnpm run gate:history` }] }));
     const { stdout, status } = spawnSync(process.execPath, [path.join(root, 'gates/gate.mjs'), '0'], { encoding: 'utf8', env: { ...process.env, GATES_DIR: dir, CLOUDFLARE_API_TOKEN: 'fake', CLOUDFLARE_ACCOUNT_ID: 'fake' } });
     assert.equal(status, 0);
-    assert.deepEqual(stdout.match(/^\[.*\]$/gm), ['[5]', '[5]']);
+    assert.deepEqual(stdout.match(/^\[.*\]$/gm), ['[5]', '[5]', '[5]']);
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
-test('the gate files still name the two checks that need the keys exactly so', () => {
-  const runs = JSON.parse(fs.readFileSync(path.join(root, 'gates/phase-0.yaml'), 'utf8').replace(/^#.*$/gm, '')).checks.map(c => c.run);
-  for (const r of ['pnpm run gate:health', 'pnpm run gate:access']) assert.ok(runs.includes(r));
+test('the gate files still name the checks that need the keys exactly so', () => {
+  for (const [phase, names] of [[0, ['health', 'access']], [1, ['universe', 'history', 'collect']]]) {
+    const runs = JSON.parse(fs.readFileSync(path.join(root, `gates/phase-${phase}.yaml`), 'utf8').replace(/^#.*$/gm, '')).checks.map(c => c.run);
+    for (const n of names) assert.ok(runs.includes(`pnpm run gate:${n}`), n);
+  }
 });
 
 const today = '2026-12-29', sha = '50e1700', link = 'https://example.com/report';
