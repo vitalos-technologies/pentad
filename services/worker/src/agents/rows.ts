@@ -22,12 +22,12 @@ const before = (asOf: string, days: number): string => new Date(Date.parse(asOf)
 export async function rowsAsOf(db: D1Database, names: readonly ResearchName[], asOf: string): Promise<NameRows[]> {
   const at = instant(asOf), symbols = names.map(n => n.symbol);
   const [news, facts, filings, earnings, recs, coins] = await Promise.all([
-    newsAsOf(db, symbols, before(at, 30), at), Promise.all(names.map(n => (n.assetClass === 'crypto' ? Promise.resolve([]) : factsAsOf(db, n.symbol, at)))), filingsAsOf(db, symbols, before(at, 14), at),
+    newsAsOf(db, symbols, before(at, 30), at), factsAsOf(db, names.filter(n => n.assetClass === 'us_equity').map(n => n.symbol), at), filingsAsOf(db, symbols, before(at, 14), at),
     nextEarningsAsOf(db, symbols, at.slice(0, 10), at), recommendationsAsOf(db, symbols, at), coinFiguresAsOf(db, symbols, at),
   ]);
   const of = <T extends { symbol: string }>(rows: readonly T[], symbol: string): T[] => rows.filter(r => r.symbol === symbol);
-  return names.map(({ symbol, name, assetClass }, i) => {
-    const known = facts[i]!, reported = known.filter(f => f.key === 'eps_reported');
+  return names.map(({ symbol, name, assetClass }) => {
+    const known = of(facts, symbol), reported = known.filter(f => f.key === 'eps_reported');
     return {
       symbol, name, asset_class: assetClass,
       facts: known.filter(f => f.taxonomy !== 'finnhub').map(f => ({ fact_key: f.key, unit: f.unit, value: f.value, period_start: f.periodStart, period_end: f.periodEnd, form: f.form, filed_at: f.filedAt, fetched_at: f.fetchedAt })),
@@ -39,8 +39,7 @@ export async function rowsAsOf(db: D1Database, names: readonly ResearchName[], a
       earnings: of(earnings, symbol).map(e => ({ event_date: e.date, eps_actual: e.epsActual, fetched_at: e.fetchedAt })),
       recs: of(recs, symbol).map(r => ({ period: r.period, strong_buy: r.strongBuy, buy: r.buy, hold: r.hold, sell: r.sell, strong_sell: r.strongSell, fetched_at: r.fetchedAt })),
       coin: of(coins, symbol).map(c => ({ market_cap_usd: c.marketCapUsd, circulating_supply: c.supply, change_7d_pct: c.change7d, change_30d_pct: c.change30d, fetched_at: c.fetchedAt })),
-      // `newsAsOf` gives the newest version of each story, so its row id stands for the story.
-      news: of(news, symbol).map(n => ({ provider: n.provider, provider_id: n.id, kind: n.kind, headline: n.headline, summary: n.summary, source: n.source, published_at: n.publishedAt, headline_key: n.headlineKey, fetched_at: n.fetchedAt })),
+      news: of(news, symbol).map(n => ({ provider: n.provider, provider_id: n.providerId, kind: n.kind, headline: n.headline, summary: n.summary, source: n.source, published_at: n.publishedAt, headline_key: n.headlineKey, fetched_at: n.fetchedAt })),
     };
   });
 }
