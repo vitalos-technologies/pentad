@@ -9,6 +9,7 @@ import type { Env } from '../src/env.ts';
 import seed from '../../../config/universe.seed.json';
 import { AlpacaAssets, AlpacaPrices } from '../src/providers/alpaca.ts';
 import { ProviderReference } from '../src/providers/reference.ts';
+import { SecFacts } from '../src/providers/sec.ts';
 import type { Asset, Stored } from '../src/providers/types.ts';
 import worker from '../src/index.ts';
 import { onD1, onR2, verifyJournal } from '../src/storage/manifest.ts';
@@ -40,7 +41,8 @@ test('the evening run goes to its end in the real runtime, degraded, with a row 
   const jobs = new Map(results.map(r => [r.step, r]));
   expect(jobs.get('calendar')).toMatchObject({ ok: 0, note: 'gave up after its retries (Error)' });
   expect(jobs.get('calendar: dropped')).toMatchObject({ ok: 0, note: 'alpaca.calendar no_key' }); // kept although the step failed
-  expect(jobs.get('events: dropped')?.note).toMatch(/no_key$/);
+  expect(jobs.get('news: dropped')?.note).toMatch(/no_key$/);
+  expect([jobs.has('events'), results.some(r => r.note?.includes('finnhub'))]).toEqual([false, false]); // switched off by choice
   expect(jobs.get('technicals')).toMatchObject({ ok: 1 });
   expect(jobs.get('grading')).toMatchObject({ ok: 1 });
   expect(results.slice(-3).map(r => r.step)).toEqual(['grading', 'waiting for prices', 'journal']); // the second is written with the run's end
@@ -101,28 +103,30 @@ test('a renewed list says who changed country; one that would replace too many n
   let country = (k: number): string => (k % 2 ? 'DE' : 'US'), cap = (k: number): bigint => BigInt(1000 - k);
   const asset = (symbol: string, exchange: string): Asset & Stored => ({ symbol, name: `${symbol} Inc.`, exchange, tradable: true, fractionable: true, qtyStep: '0.0001', priceStep: '0.01', ...kept });
   const whole = { bad: 0, complete: true };
+  const day = <S extends string>(symbol: string, sessionDate: string, volume: bigint, source: S) => ({ symbol, sessionDate, open: '1', high: '1', low: '1', close: '1', volume: String(volume), source, ...kept });
   const spies = [
     vi.spyOn(AlpacaAssets.prototype, 'shares').mockImplementation(async exchange => ({ ...whole, rows: exchange === 'NYSE' ? seed.stocks.map(s => asset(s, exchange)) : [] })),
     vi.spyOn(AlpacaAssets.prototype, 'coins').mockImplementation(async () => ({ ...whole, rows: coins.map(s => asset(s, 'CRYPTO')) })),
-    vi.spyOn(ProviderReference.prototype, 'perDollar').mockImplementation(async () => new Map([['USD', 1]])),
-    vi.spyOn(ProviderReference.prototype, 'profile').mockImplementation(async symbol => { const k = seed.stocks.indexOf(symbol); return { symbol, name: symbol, country: country(k), currency: 'USD', sector: 'Technology', marketCap: cap(k), ...kept }; }),
-    vi.spyOn(ProviderReference.prototype, 'coins').mockImplementation(async symbols => ({ ...whole, rows: symbols.map((symbol, k) => ({ symbol, marketCapUsd: 1000 - k, supply: '1', change7d: null, change30d: null, ...kept })) })),
-    vi.spyOn(AlpacaPrices.prototype, 'shares').mockImplementation(async () => ({ ...whole, rows: [], missing: [] })),
-    vi.spyOn(AlpacaPrices.prototype, 'coins').mockImplementation(async () => ({ ...whole, rows: [], missing: [] })),
+    // Finnhub and CoinGecko are switched off (ADR-019), so SEC says where a company is and Alpaca how much of it is traded.
+    vi.spyOn(SecFacts.prototype, 'companies').mockImplementation(async symbols => new Map(symbols.map(s => [s, String(seed.stocks.indexOf(s))]))),
+    vi.spyOn(SecFacts.prototype, 'company').mockImplementation(async cik => ({ country: country(Number(cik)), sector: 'Technology' })),
+    vi.spyOn(ProviderReference.prototype, 'profile').mockRejectedValue(new Error('Finnhub is switched off')), vi.spyOn(ProviderReference.prototype, 'coins').mockRejectedValue(new Error('CoinGecko is switched off')),
+    vi.spyOn(AlpacaPrices.prototype, 'shares').mockImplementation(async (symbols, _from, to, source) => ({ ...whole, missing: [], rows: symbols.map(s => day(s, to, cap(seed.stocks.indexOf(s)), source)) })),
+    vi.spyOn(AlpacaPrices.prototype, 'coins').mockImplementation(async (symbols, _from, to) => ({ ...whole, missing: [], rows: symbols.map((s, k) => day(s, to, BigInt(1000 - k), 'alpaca_us')) })),
   ];
   const yesterday = london(Date.now() - 86_400_000).date;
-  const build = async (id: string, londonDate: string): Promise<unknown> => {
+  const build = async (id: string, londonDate: string, letThrough?: boolean): Promise<unknown> => {
     await using instance = await introspectWorkflowInstance(bindings.BUILD_UNIVERSE, id);
     await instance.modify(async m => { await m.disableRetryDelays(); });
-    await bindings.BUILD_UNIVERSE.create({ id, params: { londonDate } });
+    await bindings.BUILD_UNIVERSE.create({ id, params: { londonDate, ...(letThrough && { letThrough }) } });
     await instance.waitForStatus('complete');
     return await instance.getOutput();
   };
-  const row = (d: string): Promise<unknown> => DB.prepare("SELECT ok, items, note FROM job_runs WHERE run_id = ? AND step = 'universe' ORDER BY rowid DESC LIMIT 1").bind(`universe-${d}`).first();
+  const row = (d: string, by = ''): Promise<unknown> => DB.prepare("SELECT ok, items, note FROM job_runs WHERE run_id = ? AND step = 'universe' ORDER BY rowid DESC LIMIT 1").bind(`universe-${d}${by}`).first();
   /** One list a day has one row in the journal, and only today and yesterday can be built: a test takes the row away, nothing else can. */
   const forget = async (): Promise<void> => {
     const guard = await DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'job_runs_no_delete'").first<string>('sql');
-    await DB.batch([DB.prepare('DROP TRIGGER job_runs_no_delete'), DB.prepare('DELETE FROM job_runs WHERE run_id = ?').bind(`universe-${yesterday}`), DB.prepare(guard!)]);
+    await DB.batch([DB.prepare('DROP TRIGGER job_runs_no_delete'), DB.prepare('DELETE FROM job_runs WHERE run_id IN (?1, ?1 || ?2)').bind(`universe-${yesterday}`, '-by-hand'), DB.prepare(guard!)]);
   };
   // The list in force: the 100 largest American companies, 30 others and 20 coins, as the figures above rank them.
   const add = (symbol: string, cls: string, grp: string, from: string | null): D1PreparedStatement => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, country, qty_step, valid_from) VALUES (?1, 'v1', ?1, ?1, ?2, ?3, 1, ?4, '1', '2026-01-01')").bind(symbol, cls, grp, from);
@@ -132,15 +136,25 @@ test('a renewed list says who changed country; one that would replace too many n
     cap = k => BigInt(k + 1);
     await forget();
     expect(await build('renewed-1', yesterday)).toEqual({ outcome: 'refused' });
-    const refused = await row(yesterday) as { ok: number; note: string }, why = /^refused: (it would replace \d+% of the names); the one in force stays$/.exec(refused.note)?.[1];
+    const refused = await row(yesterday) as { ok: number; note: string }, why = /^refused: (it would replace \d+% of the names, because they are ranked in another way now); the one in force stays$/.exec(refused.note)?.[1];
     expect([refused.ok, why]).toEqual([0, expect.any(String)]);
     expect((await DB.prepare("SELECT body FROM notifications WHERE kind = 'universe_refused' AND account_id = ?").bind(account()).all()).results).toEqual([{ body: `The monthly rebuild was stopped: ${why!}. Pentad goes on with the list it has.` }]);
     expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL AND universe_version = ?').bind('v1').first('n')).toBe(150);
-    // The old order again, and the second company was German and is American now.
-    cap = k => BigInt(1000 - k); country = k => (k % 2 && k !== 1 ? 'DE' : 'US');
+    // The change of the ranking is let through by hand, and by nothing else.
+    expect(await build('renewed-2', yesterday, true)).toEqual({ outcome: 'saved' });
+    expect(await row(yesterday)).toMatchObject({ ok: 0 }); // the refusal stays on record beside it
+    expect(await row(yesterday, '-by-hand')).toMatchObject({ ok: 1, items: 150, note: expect.stringMatching(/^\d+% changed; more than a rebuild may on its own: let through by hand; ranked by dollars traded/) as string });
+    // Once only: the next rebuild is ranked the same way, and the same word changes nothing.
+    cap = k => BigInt(1000 - k);
     await forget();
-    expect(await build('renewed-2', yesterday)).toEqual({ outcome: 'saved' });
-    expect(await row(yesterday)).toMatchObject({ ok: 1, items: 150, note: expect.stringContaining(`changed country: ${seed.stocks[1]!}`) as string });
+    expect(await build('renewed-3', yesterday, true)).toEqual({ outcome: 'refused' });
+    expect(await row(yesterday, '-by-hand')).toMatchObject({ ok: 0, note: expect.stringMatching(/^refused: it would replace \d+% of the names; the one in force stays$/) as string });
+    // The same order, and one company was German and is American now.
+    const one = seed.stocks.length - (seed.stocks.length % 2 ? 2 : 1);
+    cap = k => BigInt(k + 1); country = k => (k % 2 && k !== one ? 'DE' : 'US');
+    await forget();
+    expect(await build('renewed-4', yesterday)).toEqual({ outcome: 'saved' });
+    expect(await row(yesterday)).toMatchObject({ ok: 1, items: 150, note: expect.stringContaining(`changed country: ${seed.stocks[one]!}`) as string });
   } finally { for (const s of spies) s.mockRestore(); }
 });
 

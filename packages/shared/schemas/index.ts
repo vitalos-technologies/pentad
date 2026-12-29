@@ -2,7 +2,7 @@
 // changing a field here breaks the app's typecheck until the app changes too (API-004).
 // Money is integer cents, percentages are basis points, prices are decimal text, times are UTC ISO 8601.
 import { z } from 'zod';
-import { Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time } from './common.ts';
+import { Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time, credit } from './common.ts';
 import { WATCHED } from './watched.ts';
 
 export { Call, ChartRange, Check, Signal } from './common.ts';
@@ -65,7 +65,7 @@ export const Portfolio = z.strictObject({
 export type Portfolio = z.infer<typeof Portfolio>;
 
 export const Position = z.strictObject({
-  ...envelope,
+  ...envelope, credit,
   ...named,
   name: z.string(), unit: z.enum(['shares', 'units']), qty: decimal,
   valued_at: time,
@@ -100,6 +100,8 @@ export const Health = z.strictObject({
   /** The last look itself, and the last one at the whole journal: counts only. */
   watched_at: time.nullable(),
   journal: z.strictObject({ at: time, manifests: z.int(), rows: z.int(), faults: z.int() }).nullable(),
+  /** Last night's try at the lock on the journal's files in R2, and what came of it in words of our own. */
+  lock: z.strictObject({ at: time, state: z.enum(['ok', 'bad', 'unknown']), why: z.string() }).nullable(),
   /** What the Owner should know and no deploy waits for: a safety notice that has reached no phone (ALR-009). */
   warnings: z.array(z.string()),
   problems: z.array(z.string()),

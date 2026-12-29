@@ -1,6 +1,6 @@
 // Names, charts, the watchlist and price alerts: screens 05, 06, 09, 10 and 11.
 import { z } from 'zod';
-import { Call, ChartRange, bps, decimal, envelope, named, time } from './common.ts';
+import { Call, ChartRange, bps, decimal, envelope, named, time, credit } from './common.ts';
 
 const symbol = z.string().regex(/^[A-Z0-9][A-Z0-9./-]{0,14}$/);
 const quote = { price: decimal, change_bps: bps };
@@ -22,7 +22,7 @@ export const Verdict = z.strictObject({
 export type Verdict = z.infer<typeof Verdict>;
 
 export const Asset = z.strictObject({
-  ...envelope, ...named, name: z.string(), ...lastClose,
+  ...envelope, ...named, name: z.string(), ...lastClose, credit,
   pinned: z.boolean(),
   /** The manager's latest call, or null before there is one. */
   call: Call.nullable(),
@@ -64,8 +64,9 @@ export const Discover = z.strictObject({
   names: z.array(DiscoverName),
   /** The largest moves of the period, largest first. */
   movers: z.array(z.string()),
-  /** A provider's credit in its own words, with its link, when its figures are among these (DAT-043). */
-  credit: z.strictObject({ text: z.string(), url: z.url({ protocol: /^https$/ }) }).nullable(),
+  /** What made these names the ones Pentad covers (ADR-019). */
+  ranked_by: z.enum(['market_value', 'dollars_traded']),
+  credit,
 });
 export type Discover = z.infer<typeof Discover>;
 

@@ -1,6 +1,6 @@
 // ENG-050 to ENG-054, ENG-060, ENG-061, ENG-071 to ENG-073, RSK-002, RSK-010, RSK-040 on the local database.
 import { env as bindings } from 'cloudflare:workers';
-import { beforeEach, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, test } from 'vitest';
 import type { ManagerDecision } from '@pentad/core/manager';
 import { parseDecimal as d } from '@pentad/core/decimal';
 import type { BrokerAsset, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
@@ -11,6 +11,8 @@ import { publishStep as step, type PublishInput } from '../../src/pipeline/publi
 import type { Run } from '../../src/pipeline/run.ts';
 import { heldSymbols, isProtectiveStop, orderedSymbols } from '../../src/pipeline/state.ts';
 import { bought, rewrite } from '../helpers.ts';
+import { breaches, type StoredProposal } from '../../../../scripts/breaches.mjs';
+import trading from '../../../../config/trading.json';
 import { sayYes } from '../passkeys.ts';
 
 const env = { DB: bindings.DB, TRADING_MODE: 'paper' } as const;
@@ -55,6 +57,17 @@ beforeEach(async () => {
     env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) SELECT value, 'v1', value, value, 'us_equity', 'us', 1, '0.001', '2026-01-01' FROM json_each('[\"KNOWN\",\"OPEN\",\"MERI\",\"DUST/USD\",\"S\",\"C/USD\"]')"),
   ]);
 });
+
+// The gate of Phase 4 holds stored proposals against the rules again, by code of its own. All that is published here must pass it;
+// what a test bought beforehand is not published by anyone.
+afterEach(async () => {
+  const { results } = await bindings.DB.prepare(`SELECT p.symbol, p.side, p.qty, p.limit_price, p.stop_price, p.reference_price, p.initial_status AS status, (SELECT c.eligible FROM candidates c WHERE c.run_id = p.run_id AND c.symbol = p.symbol) AS eligible,
+    v.checks_json AS checks, v.limits_json AS limits, v.portfolio_json AS portfolio FROM proposals p LEFT JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.id = p.run_id || ':' || p.symbol || ':proposal'`).all<StoredProposal>();
+  for (const p of results) expect([p.symbol, p.side, breaches(p, trading)]).toEqual([p.symbol, p.side, []]);
+  held += results.length;
+});
+let held = 0;
+afterAll(() => { expect(held).toBeGreaterThan(10); }); // or the reading above proved nothing
 
 test('the mockup\'s evening: buy NOVA at 4%, hold MERI (screens 14, 15, 17)', async () => {
   const run = fresh();

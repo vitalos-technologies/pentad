@@ -1,5 +1,7 @@
 // Writing many rows (DBS-004). The rows of one statement travel as one JSON parameter, because D1 allows 100 parameters a
 // statement; statements go in groups of at most 50.
+import { logWarning } from '../log.ts';
+
 const ROWS = 500;
 const STATEMENTS = 50;
 const SLOW_MS = 200;
@@ -43,5 +45,5 @@ export async function countLost(db: D1Database, sql: string, rows: readonly obje
 
 /** The slow-query log: the statement's opening words and its time, never a value. */
 export function noteSlow(sql: string, ms: number): void {
-  if (ms > SLOW_MS) console.warn(JSON.stringify({ at: 'slow_query', ms: Math.round(ms), sql: sql.replace(/\s+/g, ' ').trim().slice(0, 60) }));
+  if (ms > SLOW_MS) logWarning('slow_query', { ms: Math.round(ms), sql: sql.replace(/\s+/g, ' ').trim().slice(0, 60) });
 }

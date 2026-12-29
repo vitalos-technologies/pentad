@@ -12,7 +12,7 @@ import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } 
 import type { BrokerAsset, BrokerPosition } from '../broker/broker.ts';
 import { splitSoon } from '../broker/splits.ts';
 import { VERSION, journalJson as json, journalVersion, newId, paidFor } from '../broker/ledger.ts';
-import { readGateStateAgain, type Desk, type GateState } from '../broker/state.ts';
+import { type Desk, type GateState } from '../broker/state.ts';
 import { latestPrice } from './bars.ts';
 import { saleWarning, unexplainedMoves } from '../run/moves.ts';
 import { membersOf, type Run, type StepResult } from './run.ts';
@@ -30,7 +30,14 @@ export interface PublishInput {
   whyNoBuys: () => Promise<string | null>;
   /** Asked when something about the account could not be read: true while the whole step will still be tried again later. */
   mayTryLater?: () => Promise<boolean>;
+  /**
+   * "dry" for an evening on the pretend account (run/dry-run.ts): the proposals carry that mode, which no order can have, and no call
+   * of it is opened, so none is ever graded.
+   */
+  storedAs?: 'dry';
 }
+/** What publishing works with. It has no way to an order. */
+export type PublishDesk = Pick<Desk, 'db' | 'tradingMode' | 'now' | 'splits'> & { broker: Pick<Desk['broker'], 'asset'> };
 
 /** How often it starts over when the journal moves while it works. After that the step fails, and is tried again later. */
 const TRIES = 5;
@@ -52,9 +59,9 @@ interface Proposal {
 
 /**
  * Reads the account, decides, and writes only if nothing in the journal changed in between: a switch turned on, an order
- * that filled or a tap of the Owner's starts it over, as at approve and confirm. `read` is handed in only by tests.
+ * that filled or a tap of the Owner's starts it over, as at approve and confirm.
  */
-export async function publishStep(desk: Desk, run: Run, input: PublishInput, read = (): Promise<GateState> => readGateStateAgain(desk, run.accountId)): Promise<Published> {
+export async function publishStep(desk: PublishDesk, run: Run, input: PublishInput, read: () => Promise<GateState>): Promise<Published> {
   for (let i = 0; i < TRIES; i++) {
     const done = await published(desk.db, run);
     if (done) return done;
@@ -82,7 +89,7 @@ async function published(db: D1Database, run: Run): Promise<Published | null> {
 }
 const NEWER = 'SELECT 1 FROM publications WHERE account_id = ?1 AND london_date > ?2';
 
-async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: GateState, unread: boolean, noBuys: string | null, version: string): Promise<void> {
+async function publish(desk: PublishDesk, run: Run, { answer, storedAs }: PublishInput, state: GateState, unread: boolean, noBuys: string | null, version: string): Promise<void> {
   const { db } = desk;
   // Without the positions nobody can say what is held, and a guess would be stored for good.
   if (!state.positions) throw new Error('the positions could not be read');
@@ -104,7 +111,8 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
   for (const call of calls) if (call.action === 'sell' && !call.held && positions.get(call.symbol)?.qty) call.note = 'what is held is less than the smallest order: it cannot be sold';
   rejected.push(...refused, ...(answer?.decisions.filter(d => failed.has(d.symbol)) ?? []).map(d => ({ symbol: d.symbol, action: d.action, reason: 'more than one decision for this name' })));
 
-  const last = new Map((await db.prepare('SELECT symbol, action FROM calls AS c WHERE account_id = ?1 AND rowid = (SELECT MAX(rowid) FROM calls WHERE account_id = ?1 AND symbol = c.symbol)').bind(run.accountId).all<{ symbol: string; action: Action }>())
+  // The last opened call says what the last one said, because every change opens one. Those of the practice evenings never do.
+  const last = new Map((await db.prepare('SELECT symbol, action FROM calls AS c WHERE account_id = ?1 AND rowid = (SELECT MAX(rowid) FROM calls WHERE account_id = ?1 AND symbol = c.symbol AND opened = 1)').bind(run.accountId).all<{ symbol: string; action: Action }>())
     .results.map(c => [c.symbol, c.action]));
 
   // A holding or an open order under a name Pentad cannot place may be one it is about to buy, written another way: a
@@ -141,18 +149,18 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
     db.prepare(`INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) SELECT ?1 || ':' || key, ?1, value ->> 'symbol', value ->> 'action', value ->> 'reason', ?4 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(rejected), now),
     db.prepare(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, notional_cents, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at)
       SELECT value ->> 'id', ?1, ?4, ?1 || ':' || (value ->> 'symbol'), value ->> 'symbol', value ->> 'side', value ->> 'weightBps', value ->> 'notionalCents', value ->> 'qty', value ->> 'orderType', value ->> 'limitPrice', value ->> 'stopPrice',
-        value ->> 'maxCostCents', value ->> 'referencePrice', value ->> 'status', ?6, ?5 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), run.accountId, now, desk.tradingMode),
+        value ->> 'maxCostCents', value ->> 'referencePrice', value ->> 'status', ?6, ?5 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), run.accountId, now, storedAs ?? desk.tradingMode),
     // The limits and the portfolio of the day, so that the decision can always be explained (RSK-040).
     db.prepare(`INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at)
       SELECT (value ->> 'id') || ':proposed', value ->> 'id', 'proposed', value ->> 'passed', value -> 'checks', ?4, IIF(value -> 'reasons' IS NULL, ?5, json_set(?5, '$.reasons', json(value -> 'reasons'))), ?6 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), json(RULES.limits), json({ ...state, busySymbols: state.busySymbols && [...state.busySymbols], stopSymbols: state.stopSymbols && [...state.stopSymbols] }), now),
     db.prepare(`INSERT INTO calls (id, run_id, account_id, symbol, action, weight_bps, reason, cited, held, opened, note, created_at)
       SELECT ?1 || ':' || (value ->> 'symbol'), ?1, ?4, value ->> 'symbol', value ->> 'action', value ->> 'weightBps', value ->> 'reason', value -> 'cited', value ->> 'held', value ->> 'opened', value ->> 'note', ?5 FROM json_each(?3) WHERE ${mine}`)
-      .bind(run.runId, attempt, json(calls.map(c => ({ ...c, weightBps: c.weightBps === null ? null : Number(c.weightBps), opened: opensCall(last.get(c.symbol) ?? null, c.action) }))), run.accountId, now),
+      .bind(run.runId, attempt, json(calls.map(c => ({ ...c, weightBps: c.weightBps === null ? null : Number(c.weightBps), opened: storedAs !== 'dry' && opensCall(last.get(c.symbol) ?? null, c.action) }))), run.accountId, now),
   ]);
 }
 
 /** One forwarded call, sized, pre-checked and put to the gate. `refused` never becomes a proposal (RSK-010). */
-async function propose(desk: Desk, run: Run, call: ManagerCall, position: BrokerPosition | undefined, state: GateState, asset: BrokerAsset | null): Promise<Proposal | { refused: string }> {
+async function propose(desk: PublishDesk, run: Run, call: ManagerCall, position: BrokerPosition | undefined, state: GateState, asset: BrokerAsset | null): Promise<Proposal | { refused: string }> {
   const assetClass = asset?.assetClass;
   if (!asset || !assetClass || assetClass === 'other') return { refused: 'Not known to the broker.' };
   // The true reason, where a check would only say that there is not enough cash or that an order is open.

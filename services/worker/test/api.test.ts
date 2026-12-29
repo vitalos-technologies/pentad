@@ -407,6 +407,11 @@ test('FND-005, ARC-007: health names what is missing, never a value', async () =
   expect([res.status, ill.ok, ill.secrets.FRED_API_KEY, ill.problems]).toEqual([503, false, false, ['secret FRED_API_KEY is missing']]);
 });
 
+test('the key of a provider that is switched off by choice is shown as not there and is no problem (ADR-019)', async () => {
+  const well = Health.parse(await (await ask('/api/health', { env: { ...makeEnv(), FINNHUB_API_KEY: undefined, COINGECKO_API_KEY: undefined } as unknown as Env })).json());
+  expect([well.ok, well.problems, well.secrets.FINNHUB_API_KEY, well.secrets.COINGECKO_API_KEY]).toEqual([true, [], false, false]);
+});
+
 test('preview holds no key that can trade or spend, and its health does not miss them', async () => {
   const well = Health.parse(await (await ask('/api/health', { env: previewEnv() })).json());
   expect([well.ok, well.problems]).toEqual([true, []]);

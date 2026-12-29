@@ -13,6 +13,7 @@ import { SETTLE_MS, end, filledInJournal, lookUp, record } from './send.ts';
 import { keepStops, sendWaiting } from './stops.ts';
 import { tripwires } from './switch.ts';
 import { takeSnapshot } from './value.ts';
+import { logError, logFault } from '../log.ts';
 
 const UNHEARD: readonly JournalOrderStatus[] = ['created', 'unknown', 'not_sent'];
 
@@ -37,7 +38,7 @@ export async function watch(desk: Desk, accountId: string): Promise<boolean> {
     } catch (error) {
       allRead = false;
       // One order that cannot be read must not keep the others from being looked at. The next round tries it again.
-      console.error(JSON.stringify({ at: 'watch', order: order.id, error: error instanceof Error ? error.name : 'unknown' }));
+      logError('watch', error, { order: order.id });
     }
   }
   return allRead;
@@ -134,7 +135,7 @@ async function snapshotOf(desk: Desk, order: JournalOrder): Promise<void> {
     await takeSnapshot(desk, order.accountId, id, 'fill', desk.now(), null);
   } catch (error) {
     if (utcMillis(desk.now()) - utcMillis(last.at) < SNAPSHOT_MS) throw error;
-    console.error(JSON.stringify({ at: 'snapshot', order: order.id, error: 'given up' }));
+    logFault('snapshot', 'given up', { order: order.id });
   }
 }
 const SNAPSHOT_MS = 10 * 60_000;
@@ -143,7 +144,7 @@ async function writeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): 
   const mine = once(await desk.broker.activities(order.createdAt), a => a.id).filter(a => a.kind === 'fill' && a.brokerOrderId === found.brokerOrderId);
   for (const a of mine) {
     // One that cannot be true must not keep the good ones behind it out of the journal. The order then stays short of what it filled, which `unlisted` tells.
-    if (a.qty === null || a.price === null || a.qty <= 0n || a.price <= 0n) { console.error(JSON.stringify({ at: 'fills', order: order.id, error: 'a fill without a quantity or a price' })); continue; }
+    if (a.qty === null || a.price === null || a.qty <= 0n || a.price <= 0n) { logFault('fills', 'a fill without a quantity or a price', { order: order.id }); continue; }
     const now = desk.now();
     await writeIf(desk.db, 'fills', {
       id: newId(now), order_id: order.id, broker_fill_id: a.id, qty: formatDecimal(a.qty), price: formatDecimal(a.price), amount_cents: Number(amountCents(a, a.qty, a.price)), filled_at: a.at, created_at: now,

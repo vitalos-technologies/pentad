@@ -14,6 +14,9 @@ The Owner's decision (29 Dec 2026): cover all the major stocks and coins, and gl
 | Global companies | 30 | companies with headquarters elsewhere whose shares or ADRs are listed on NYSE or Nasdaq, largest by market value |
 | Coins | 20 | coins Alpaca trades against USD, largest by market value, stablecoins and wrapped coins excluded |
 
+While Finnhub and CoinGecko are switched off (ADR-019), "largest" means most traded in dollars over 30 days on Alpaca, and country
+and sector come from SEC's record. `RANK_BY` in `config/trading.json` says which it is, and so does the version's own name.
+
 - **ENG-001** · P1 · The universe is built by code from Alpaca's asset list (active, tradable; fractionable for stocks), ranked by market value from Finnhub (stocks) and CoinGecko (coins), using `config/universe.seed.json` only as the candidate pool to rank, never as the answer.
 - **ENG-002** · P1 · Funds, ETFs, preferred shares, warrants, units and second share classes of a company already included (the more liquid class is kept) are excluded.
 - **ENG-003** · P1 · Over-the-counter symbols are excluded unless `UNIVERSE_ALLOW_OTC` is true, and it may only be set true after a Phase 1 test proves daily prices arrive for them.
@@ -190,6 +193,7 @@ with restarts.
 | `COIN_LIMIT_BUFFER_BPS` | 100 | coins: limit price above the reference price |
 | `MIN_ORDER_VALUE_USD` | 1 shares, 10 coins | the smallest order the broker takes (to be confirmed in Phase 5) |
 | `CHASE_GUARD_PCT` | 15 shares, 25 coins | no buy after a rise this large in 5 sessions |
+| `SPLIT_PRICE_WIDTH_PCT` | 15 | how near a price must lie to a listed split's price, or to the old one, to tell which it is (RSK-033) |
 | `APPROVAL_MODE` | manual | every order needs the Owner's tap |
 | `AI_DAILY_BUDGET_USD` | 1.00 | hard cap on model spend per run day |
 | `X_ENABLED`, `X_DAILY_BUDGET_USD` | false, 0 | X posts (off; ADR-008) |
