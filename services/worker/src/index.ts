@@ -31,7 +31,7 @@ app.use('*', async (c, next) => {
   // Before anything else, for every method and path: no verified sign-in, no answer.
   const caller = await callerOf(c.req.raw, c.env);
   if (caller) {
-    if (caller.kind === 'owner') c.set('signedInAt', caller.signedInAt);
+    if (caller.kind === 'owner') c.set('tokenIssuedAt', caller.tokenIssuedAt);
     await next();
   } else c.res = fail(c, 401, 'signed_out', 'Sign in to use Pentad.');
   const res = new Response(c.res.body, c.res);

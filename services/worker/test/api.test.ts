@@ -145,6 +145,43 @@ test('API-005: ten new changes a minute; repeats are free, and turning the kill 
   expect(await send('/api/probe', 'eleventh')).toBe(201); // refused before, so its key was not used up
 });
 
+test('API-002: stop, resume, then the first stop again: trading is stopped, and a late resume cannot undo it', async () => {
+  const state: string[] = [];
+  const probe = new Hono<App>();
+  probe.use('/api/*', idempotent);
+  probe.post('/api/switch', async c => { state.push((await c.req.json<{ state: string }>()).state); return c.json({ state: state.at(-1) }, 201); });
+  const send = async (key: string, to: string): Promise<[number, unknown]> => { const res = await ask('/api/switch', { ...change(key.padEnd(20, '-'), `{"state":"${to}"}`), app: probe }); return [res.status, await res.json()]; };
+  expect(await send('stop', 'on')).toEqual([201, { state: 'on' }]);
+  expect(await send('resume', 'off')).toEqual([201, { state: 'off' }]);
+  expect(await send('stop', 'on')).toEqual([201, { state: 'on' }]);
+  expect((await send('resume', 'off'))[0]).toBe(409);
+  expect(state).toEqual(['on', 'off', 'on']);
+});
+
+test('API-002, API-005: approve, confirm and skip run each time they are sent, and each time counts', async () => {
+  const { app: probe, ran } = counting();
+  const send = async (path: string, over = {}): Promise<[number, unknown]> => { const res = await ask(path, { ...change(KEY), app: probe, ...over }); return [res.status, await res.json()]; };
+  for (const [k, step] of ['approve', 'confirm', 'skip'].entries()) for (const n of [1, 2]) expect(await send(`/api/proposals/p1/${step}`)).toEqual([201, { n: 2 * k + n }]);
+  expect((await send('/api/proposals/p1/confirm', change(null)))[0]).toBe(400);
+  // Neighbours that only look like them keep the stored answer.
+  for (const path of ['/api/proposals/p1/confirm/x', '/api/orders/o1/cancel']) {
+    const key = { ...change(path.replace(/\W/g, '-').padEnd(20, '-')) };
+    expect((await send(path, key))[1]).toEqual((await send(path, key))[1]);
+  }
+  expect(ran()).toBe(8);
+  for (const status of [201, 201, 429]) expect((await send('/api/proposals/p1/confirm'))[0]).toBe(status);
+  expect(ran()).toBe(10);
+});
+
+test('API-002: a confirm whose Worker died half way can be sent again', async () => {
+  const dies = new Hono<App>();
+  dies.use('/api/*', idempotent);
+  dies.post('/api/*', () => { throw new Error('died'); });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect((await ask('/api/proposals/p1/confirm', { ...change(KEY), app: dies })).status).toBe(500);
+  expect((await ask('/api/proposals/p1/confirm', { ...change(KEY), app: counting().app })).status).toBe(201);
+});
+
 test('API-005: taps at the same moment cannot pass the limit together', async () => {
   const { app: probe, ran } = counting();
   await Promise.all(Array.from({ length: 15 }, (_, n) => ask('/api/probe', { ...change(`together-${n}-----------`), app: probe })));

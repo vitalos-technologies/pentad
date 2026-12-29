@@ -30,7 +30,7 @@ test('SEC-010: a route can read when the Owner signed in, and the health token i
   const asked = async (jwt: string): Promise<unknown> => callerOf(new Request('https://x.example/api/health', { headers: { 'cf-access-jwt-assertion': jwt } }), makeEnv());
   const jwt = await token();
   const { iat } = JSON.parse(atob(jwt.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { iat: number };
-  expect(await asked(jwt)).toEqual({ kind: 'owner', signedInAt: new Date(iat * 1000) });
+  expect(await asked(jwt)).toEqual({ kind: 'owner', tokenIssuedAt: new Date(iat * 1000) });
   expect(await asked(await ci())).toEqual({ kind: 'health' });
 });
 
