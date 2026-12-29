@@ -35,7 +35,8 @@ second wall against anything planted in a news story.
 How the client applies this (`services/worker/src/agents/`):
 
 - Thinking counts against `max_tokens`. It is off for research, which Haiku 5.5 allows. Sonnet 5.6 cannot turn it off, so
-  the manager runs at low effort with room for it: at most $0.08 of output a call.
+  the manager runs at low effort with room for it. A usual call is estimated at $0.06 (20,000 tokens in, 2,000 out) plus
+  $0.01 for every 1,000 tokens of thinking, and at most $0.12.
 - Before a call the meter sets aside the most the call could cost, counting a token for every byte of the prompt. A call
   that could pass the cap is not made, and research leaves enough under the cap for the manager.
 - A call that timed out or lost its connection may have been billed, so it is counted at its worst.

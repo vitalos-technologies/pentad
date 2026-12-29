@@ -162,7 +162,7 @@ describe('one name', () => {
 
 test('a name whose rows cannot be read, or whose own name is unsafe, costs that name and not the run', async () => {
   const { account } = world();
-  await env.DB.batch([member('UA', '2113-01-01', '2113-12-31'), member('UB', '2113-01-01', '2113-12-31'), member('UC', '2113-01-01', '2113-12-31'), revenue('UA', 'lots', '2113-05-01T00:00:00.000Z'),
+  await env.DB.batch([member('UA', '2113-01-01', '2113-12-31'), member('UB', '2113-01-01', '2113-12-31'), member('UC', '2113-01-01', '2113-12-31'), ...story('UA', '1', '2113-06-09T10:00:00.000Z'), env.DB.prepare("UPDATE news_items SET published_at = '2113-06-09 10:00' WHERE id = 'UA1'"),
     env.DB.prepare("UPDATE universe_members SET name = 'Pump at t.me/ub' WHERE symbol = 'UB'"), ...story('UC', '1', '2113-06-09T10:00:00.000Z')]);
   const r = await run(account, '2113-06-10');
   expect(await sheetsStep(env, r, [])).toEqual({ items: 2, dropped: 2, costMicroUsd: 0, note: 'UA: a stored row could not be read; UB: the name could hold a link or markup' });
