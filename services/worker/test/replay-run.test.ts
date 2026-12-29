@@ -76,10 +76,10 @@ test('taken up again after a break it reads what it was to read at the start, pa
 test('restarted days later, before or after it knew what to replay: rows fetched since the start change nothing, not one figure', async () => {
   const at = '2026-12-29T19:06:00.000Z', key = 'reports/replay/replay-2026-12-29T190600.json';
   const text = async (): Promise<string> => (await bindings.RAW.get(key))!.text();
-  await member(); await prices(SESSIONS.slice(3, -1));
+  await member(); await prices(SESSIONS.slice(-480, -1));
   const { kept } = await start({ at }), first = await text();
   // Other prices for days that were there, the day after them and three days before them, all fetched a minute after the start.
-  await DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) SELECT 'AAA', value, '10', '99', '1', '50', '1', 'sip', '2026-12-29T19:07:00.000Z' FROM json_each(?)").bind(JSON.stringify([...SESSIONS.slice(0, 3), ...SESSIONS.slice(-100)])).run();
+  await DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) SELECT 'AAA', value, '10', '99', '1', '50', '1', 'sip', '2026-12-29T19:07:00.000Z' FROM json_each(?)").bind(JSON.stringify([...SESSIONS.slice(-483, -480), ...SESSIONS.slice(-100)])).run();
   for (const known of [['start'], ['start', 'what to replay']]) {
     const { got } = await start({ at: '2026-12-31T23:00:00.000Z', kept: new Map([...kept].filter(([name]) => known.includes(name))) });
     expect([got, await text()], known.join()).toEqual([{ outcome: 'done', key }, first]);
