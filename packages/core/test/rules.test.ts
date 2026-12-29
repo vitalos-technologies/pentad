@@ -11,7 +11,7 @@ test('config/trading.json becomes exact integers', () => {
   assert.deepEqual(tradingRules(config()), {
     limits: { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n },
     limitSanityBps: 200n,
-    sizing: { defaultWeightBps: 400n, minWeightBps: 200n, maxWeightBps: 500n, limitBufferBps: 35n, sharePriceSteps: SHARE_PRICE_STEPS, shareQtyStep: ONE / 1000n },
+    sizing: { defaultWeightBps: 400n, minWeightBps: 200n, maxWeightBps: 500n, limitBufferBps: { us_equity: 35n, crypto: 100n }, sharePriceSteps: SHARE_PRICE_STEPS, shareQtyStep: ONE / 1000n },
   });
   assert.equal(SHARE_PRICE_STEPS.high, d('0.1'));
 });
@@ -25,7 +25,7 @@ test('percentages to basis points', () => {
 test('a missing or bad setting is an error, never a default', () => {
   for (const [group, keys] of Object.entries({
     risk: ['MAX_POSITION_PCT', 'STOP_LOSS_PCT', 'MAX_NEW_TRADES_PER_DAY', 'DAILY_LOSS_LIMIT_PCT', 'LIMIT_SANITY_PCT'],
-    sizing: ['DEFAULT_POSITION_PCT', 'MIN_POSITION_PCT', 'MAX_PROPOSED_POSITION_PCT', 'LIMIT_BUFFER_BPS', 'PRICE_STEP', 'QTY_STEP_SHARES'],
+    sizing: ['DEFAULT_POSITION_PCT', 'MIN_POSITION_PCT', 'MAX_PROPOSED_POSITION_PCT', 'LIMIT_BUFFER_BPS', 'COIN_LIMIT_BUFFER_BPS', 'PRICE_STEP', 'QTY_STEP_SHARES'],
   })) {
     for (const key of keys) {
       for (const bad of [undefined, null, '3', -1]) {
