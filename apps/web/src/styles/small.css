@@ -8,7 +8,6 @@
   .row.wl { gap: 7px; } .row.wl .row-num { min-width: 62px; margin-right: 0; } .row.wl .sigs { gap: 4px; }
   .mover-main .row-num { margin-right: 6px; }
   .field input { text-overflow: ellipsis; }
-  .chips { flex-wrap: wrap; }
 }
 
 @media (max-width: 345px) {

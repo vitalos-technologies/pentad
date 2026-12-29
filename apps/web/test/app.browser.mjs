@@ -45,6 +45,25 @@ const open = async (width = 390, { path, figure } = SCREENS[0]) => {
   return { context, page, seen };
 };
 
+/** What moves money, trading or a passkey has its 44 by 44 px to itself: a slip there touches nothing else (APP-004). */
+const MOVES = /^(Approve|Skip|Confirm|Cancel|Stop|Resume|Accept|Take |Undo|Set up|Add another|Remove$|Yes|No$|New recovery|Lost every|Start the reset|I have it)/.source;
+const shared = source => {
+  const asked = document.querySelector('[role=alertdialog]') ?? document;
+  return [...asked.querySelectorAll('button:not(:disabled)')].filter(e => new RegExp(source).test(e.getAttribute('aria-label') ?? e.textContent.trim())).flatMap(e => {
+    e.scrollIntoView({ block: 'center' });
+    const { left, top, width, height } = e.getBoundingClientRect(), x = left + width / 2, y = top + height / 2;
+    const own = ([dx, dy]) => document.elementFromPoint(x + dx, y + dy)?.closest('a, button, input, select') === e;
+    return [[-21, 0], [21, 0], [0, -21], [0, 21]].every(own) ? [] : [`${e.getAttribute('aria-label') ?? e.textContent.trim()} (${Math.round(width)} x ${Math.round(height)})`];
+  });
+};
+/** Looks at them at every tap of a journey, with its dialogs and cards open. Gives the ones that share their room, and how many taps it saw. */
+const watchRoom = async context => {
+  const found = { taps: 0, shared: new Set() };
+  await context.exposeFunction('room', names => { found.taps++; for (const n of names) found.shared.add(n); });
+  await context.addInitScript(`addEventListener('click', () => window.room((${shared})(${JSON.stringify(MOVES)})), true)`);
+  return found;
+};
+
 test('loads under the strict policy with no error and no request to anyone else, in its own fonts', async () => {
   const { context, page, seen } = await open();
   assert.deepEqual(await page.evaluate(async () => { await document.fonts.ready; return ['800 57px Figtree', '700 21px Montserrat'].map(f => document.fonts.check(f)); }), [true, true]);
@@ -76,7 +95,7 @@ test('opens with no connection and says so', async () => {
 
 test('the first passkey, its recovery code, a second device, Resume and accepting Alpaca’s figures with the passkey, all against the real Worker and database', async () => {
   const real = await serveApp({ source: 'recorded', build: false }), base = real.base.replace('127.0.0.1', 'localhost'); // a passkey belongs to a name, never to a number
-  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true }), room = await watchRoom(context);
   try {
     await real.db.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES ('acc', 'owner@example.invalid', '2026-12-01T00:00:00Z')").run();
     const page = await context.newPage(), cdp = await context.newCDPSession(page), broken = [];
@@ -188,6 +207,8 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await button("Take it off Pentad's records").click();
     await says('Accepted. You can resume trading now.');
     assert.deepEqual([(await real.db.prepare("SELECT status FROM order_events WHERE order_id = 'order-gone' ORDER BY rowid DESC LIMIT 1").first('status')), await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], ['cancelled', 'on', []]);
+    assert.ok(room.taps > 20);
+    assert.deepEqual([...room.shared], []);
   } finally { await context.close(); await real.close(); }
 });
 
@@ -447,6 +468,8 @@ test('a proposal about a coin goes the whole way: opened, reloaded, approved, co
   await page.goto(`${app.base}/proposals`);
   const skipped = page.waitForResponse(q => q.url().endsWith('/skip'));
   await tap('Skip');
+  await page.getByRole('button', { name: 'Undo' }).waitFor();
+  assert.deepEqual(await page.evaluate(shared, MOVES), []);
   await skipped; // after the five seconds for Undo
   await page.getByText('Skipping BTC/USD.').waitFor({ state: 'detached' });
   // These are the words of the proposal's own routes, which found no such id. An address that no route knows says only "There is nothing here."
@@ -480,7 +503,8 @@ test('with an expired sign-in, a tapped notification leads through the sign-in t
 });
 
 test('the buttons work against the real Worker: approve, confirm, cancel, stop and resume, a reminder, an alert, the watchlist', async () => {
-  const { context, page, seen } = await open(390, SCREENS.find(s => s.id === '15-proposals'));
+  const { context, page, seen } = await open(390, SCREENS.find(s => s.id === '15-proposals')), room = await watchRoom(context);
+  await page.reload();
   const tap = name => page.getByRole('button', { name, exact: true }).click();
   await tap('Approve paper trade');
   await page.getByText('5 of 5 risk checks passed').waitFor();
@@ -506,6 +530,8 @@ test('the buttons work against the real Worker: approve, confirm, cancel, stop a
   await tap('Save watchlist');
   await page.getByText('Portfolio value').waitFor();
   assert.deepEqual(seen, { errors: [], outside: [] });
+  assert.ok(room.taps > 8);
+  assert.deepEqual([...room.shared], []);
   await context.close();
 });
 
@@ -615,6 +641,53 @@ for (const s of SCREENS) test(`${s.id}: no error, no request to anyone else, and
   await context.close();
 });
 
+for (const s of SCREENS) test(`${s.id}: while it loads, the blocks take the room of what comes (APP-007)`, async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
+  let go;
+  const wait = new Promise(done => { go = done; });
+  await page.route(u => u.pathname + u.search === s.api, async r => { await wait; await r.continue(); });
+  await page.goto(app.base + s.path);
+  await page.locator('[aria-busy]').first().waitFor();
+  /** Where the last thing above the bottom bar ends. */
+  const end = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('nav') && !e.children.length && e.getClientRects().length).map(e => e.getBoundingClientRect().bottom)));
+  const loading = await end();
+  go();
+  await page.getByText(s.figure).first().waitFor();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  const moved = Math.round(await end() - loading);
+  assert.ok(Math.abs(moved) <= 44, `it ends ${moved} px from where the blocks ended`); // one row at most
+  await context.close();
+});
+
+/** Words and buttons that a larger text pushes off the page, or that are cut with nothing to show it. */
+const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e => !e.closest('.sectors') && e.getBoundingClientRect().right > innerWidth + 1).map(e => `button: ${e.textContent}`), ...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .unseen') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).flatMap(e => {
+  const words = document.createRange(); words.selectNodeContents(e);
+  const w = words.getBoundingClientRect();
+  if (!w.width) return [];
+  let right = innerWidth + 1, dots = false;
+  for (let p = e; p && p !== document.body; p = p.parentElement) {
+    const style = getComputedStyle(p), box = p.getBoundingClientRect();
+    if (style.textOverflow === 'ellipsis' && p.scrollWidth > p.clientWidth) dots = true;
+    if (style.overflowX !== 'visible') right = Math.min(right, box.right + 2);
+    if (style.overflowY !== 'visible' && w.bottom > box.bottom + 4) return [`cut below: ${e.textContent}`];
+  }
+  return !dots && (w.left < -1 || w.right > right) ? [e.textContent] : [];
+})];
+for (const s of SCREENS) test(`${s.id}: with only its text at 130%, no word is off the page or cut without a sign of it`, async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage();
+  let body;
+  await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
+  for (const [name, answer] of [['ready', null], ...Object.entries(s.states)]) {
+    body = answer;
+    await page.goto(app.base + s.path);
+    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+    await page.evaluate(async () => { document.documentElement.style.setProperty('-webkit-text-size-adjust', '130%'); await document.fonts.ready; await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); });
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('nav a span')).fontSize), '16.9px'); // it did grow
+    assert.deepEqual({ name, lost: await page.evaluate(lost) }, { name, lost: [] });
+  }
+  await context.close();
+});
+
 test('APP-011: the first page loads less JavaScript than the gate allows', () => {
   const { files, bytes } = firstLoad(new URL('../dist', import.meta.url).pathname);
   assert.ok(files.length > 0);
@@ -640,6 +713,7 @@ for (const s of SCREENS) test(`accessible: ${s.id} has names, contrast, focus in
   await page.evaluate(axe);
   assert.deepEqual(await faults(page), []);
   assert.deepEqual(await page.evaluate(deadSpace), []);
+  assert.deepEqual(await page.evaluate(shared, MOVES), []);
   // The bottom bar's own four are whole, with no neighbour's help.
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const r = a.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), [true, true, true, true]);
   // A drawing says what it shows, or is left out because the words beside it do.
@@ -671,7 +745,7 @@ for (const s of SCREENS) test(`accessible: ${s.id} has names, contrast, focus in
     await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
     if (name === 'not-on-this-phone') await page.getByRole('button', { name: 'Turn on here' }).waitFor();
     await page.evaluate(axe);
-    assert.deepEqual({ name, faults: await faults(page), dead: await page.evaluate(deadSpace) }, { name, faults: [], dead: [] });
+    assert.deepEqual({ name, faults: await faults(page), dead: await page.evaluate(deadSpace), shared: await page.evaluate(shared, MOVES) }, { name, faults: [], dead: [], shared: [] });
   }
   await context.close();
 });
