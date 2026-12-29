@@ -41,6 +41,7 @@ uses until the Owner answers. Changing an answer is a config change unless the l
 | Q-013 | Should "Resume trading" need the passkey too? | answered 29 Dec 2026: yes, with a proof made for the stop it ends (ADR-018) | done |
 | Q-014 | When Pentad's own price of a coin's leftover under $10 cannot be read, may the last one stand in for up to 60 minutes before the notice and the stop on trading? | no: the notice at once and the stop after ten minutes (RSK-030). It is asked with a number if that stops trading more than once in the first two weeks on paper (draft #116) | Phase 9 |
 | Q-009 | Should skipped proposals be re-offered the next day if the checks still agree? | yes: a new proposal from the new run | Phase 4 |
+| Q-015 | Phase 4 needs ten evenings that publish without breaking a rule. May ten runs of the whole chain on invented data count instead, to reach the go earlier? | no: only evenings on real data count (`docs/50-phases.md`, Phase 4) | Phase 4 |
 
 ## Later (not in version one; what would have to be true first)
 

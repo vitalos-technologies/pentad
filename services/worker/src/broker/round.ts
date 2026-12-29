@@ -7,6 +7,7 @@ import { notify } from './notify.ts';
 import { isRoundDue, lastRound, reconcileWhenDue } from './reconcile.ts';
 import type { Desk } from './state.ts';
 import { tick } from './watch.ts';
+import { logError } from '../log.ts';
 
 /** A round asks the broker nothing more after this long, and only after `LEASE_MS` may the next one start beside it. */
 const WORK_MS = 2 * 60_000, LEASE_MS = 3 * 60_000;
@@ -33,7 +34,7 @@ export async function minute(desk: Desk, accountId: string): Promise<'nothing to
       if (!(await work())) problems.push(name);
     } catch (error) {
       problems.push(name);
-      console.error(JSON.stringify({ at: 'round', part: name, error: error instanceof Error ? error.name : 'unknown' }));
+      logError('round', error, { part: name });
     }
   }
   const good = problems.length === 0, now = iso(utcMillis(desk.now()));

@@ -35,7 +35,7 @@ const verdict = (id: string, symbol: string, check: string, signal: string, over
 const proposal = (id: string, symbol: string, over: Record<string, string | number | null> = {}, who = me): Promise<unknown> => add('proposals', { id: `${id}:${symbol}:p`, run_id: id, account_id: who, call_id: 'c', symbol, side: 'buy', weight_bps: 400, qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: '2026-12-28T21:40:00Z', ...over });
 const event = (id: string, status: string, note: string | null = null): Promise<unknown> => add('proposal_events', { id: `${id}:${status}`, proposal_id: id, status, note, created_at: '2026-12-28T21:50:00Z' });
 const pin = (symbol: string, slot: number, who = me): Promise<unknown> => add('watchlist_items', { account_id: who, slot, symbol, updated_at: 'x' });
-const snapshot = (id: string, value: number, at: string, held: string[] = [], who = me): Promise<unknown> => add('equity_snapshots', { id: `${who}${id}`, account_id: who, taken_at: at, reason: 'close', value_cents: value, cash_cents: value, invested_cents: 0, positions_json: JSON.stringify(held.map(symbol => ({ symbol }))), created_at: at });
+const snapshot = (id: string, value: number, at: string, held: string[] = [], who = me): Promise<unknown> => add('equity_snapshots', { id: `${who}${id}`, account_id: who, taken_at: at, reason: 'close', value_cents: value, cash_cents: value, invested_cents: 0, positions_json: JSON.stringify(held.map(symbol => ({ symbol, qty: '1', price: '11', value_cents: 1_100 }))), created_at: at });
 const closes = (symbol: string, prices: string[]): Promise<unknown> => addBars(DB, prices.map((close, k) => {
   const sessionDate = day(prices.length + 1 - k);
   return { symbol, sessionDate, open: close, high: close, low: close, close, volume: '1', source: symbol.includes('/') ? 'alpaca_us' as const : 'sip' as const, rawId: 'r', fetchedAt: new Date(Date.parse(sessionDate) + 86_400_000 + 1000).toISOString() };
@@ -201,4 +201,25 @@ test('Today says that the newest evening was a practice one, whether it proposed
   expect((await today()).proposals).toEqual({ waiting: 0, first: null });
   expect(await evening(3, id => job(id, 'report', 1, 'report: reports/practice/2026-12-26.md'))).toBe(true); // it proposed nothing
   expect(await evening(2, id => proposal(id, 'KITE'))).toBe(false);
+});
+
+test('DAT-043: CoinGecko is credited where an agent may have had its figures of a coin, and nowhere else', async () => {
+  await account(); await DB.prepare('DELETE FROM coin_stats').run();
+  const id = runId();
+  await opened(id); await began(id, 'complete', '2026-12-28T21:45:00Z');
+  for (const symbol of ['BTC/USD', 'NOVA']) {
+    await member(symbol); await closes(symbol, ['10', '11']);
+    await proposal(id, symbol);
+    await add('risk_reviews', { id: `${id}:${symbol}:r`, proposal_id: `${id}:${symbol}:p`, stage: 'proposed', passed: 5, checks_json: '[]', limits_json: '{"maxPositionBps":"1000","stopLossBps":"800"}', portfolio_json: '{}', created_at: '2026-12-28T21:44:00Z' });
+  }
+  await snapshot('a', 100_000, '2026-12-28T21:00:00Z', ['BTC/USD', 'NOVA']);
+  const of = (symbol: string): string[] => { const s = encodeURIComponent(symbol); return [`/api/assets/${s}`, `/api/positions/${s}`, `/api/proposals/${encodeURIComponent(`${id}:${symbol}:p`)}`]; };
+  const credits = async (paths: string[], over: Partial<Env> = {}): Promise<unknown[]> => Promise.all(paths.map(async p => { const res = await get(p, over); return [res.status, (await res.json<{ credit: { text: string } | null }>()).credit?.text ?? null]; }));
+  const named = [...of('BTC/USD'), '/api/runs/latest', '/api/proposals'], building = { DATA_SOURCE: 'recorded' as const };
+  const none = named.map(() => [200, null]);
+  expect(await credits(named, building)).toEqual(none); // switched off: nothing of it is stored
+  await add('coin_stats', { id: me, symbol: 'BTC/USD', market_cap_usd: 1, fetched_at: '2026-12-28T21:20:00Z' });
+  expect(await credits(named, building)).toEqual(named.map(() => [200, 'Powered by CoinGecko API']));
+  expect(await credits(of('NOVA'), building)).toEqual(of('NOVA').map(() => [200, null]));
+  expect(await credits(named)).toEqual(none); // stored, and not cleared for the model: no agent has seen it
 });

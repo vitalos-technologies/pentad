@@ -9,7 +9,7 @@ const TEXT = 'This file is here to be tried: nobody may change or delete it.\n',
 const LOCKED = 10069;
 
 export interface Tried { holds: boolean | null; why: string }
-type Got = 'locked' | 'went through' | 'no clear answer';
+type Got = 'locked' | 'went through' | `no clear answer${string}`;
 
 async function attempt(work: () => Promise<unknown>): Promise<Got> {
   try {
@@ -17,7 +17,10 @@ async function attempt(work: () => Promise<unknown>): Promise<Got> {
     return 'went through';
   } catch (error) {
     const { code, message } = error as { code?: unknown; message?: unknown };
-    return code === LOCKED || new RegExp(`\\b${LOCKED}\\b`).test(String(message)) ? 'locked' : 'no clear answer';
+    if (code === LOCKED || new RegExp(`\\b${LOCKED}\\b`).test(String(message))) return 'locked';
+    // R2's number and nothing of its words, so that an answer this does not know can be looked up.
+    const number = Number.isInteger(code) ? code as number : /\b1\d{4}\b/.exec(String(message))?.[0];
+    return `no clear answer${number === undefined ? '' : ` (${number})`}`;
   }
 }
 

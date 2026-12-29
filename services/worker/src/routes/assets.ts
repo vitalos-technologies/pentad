@@ -12,6 +12,7 @@ import type { Env } from '../env.ts';
 import { WAITING, type ProposalStatus } from '../broker/ledger.ts';
 import { fail, noDataYet } from '../respond.ts';
 import { barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
+import { coinCredit } from '../storage/company.ts';
 import { anyName, nameRow, type NameRow } from '../storage/names.ts';
 import { WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
 import { signalsOf, verdictReads, verdictsOf } from './verdicts.ts';
@@ -57,13 +58,13 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
     db.prepare(`SELECT p.side, p.weight_bps AS weight, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ? AND p.symbol = ? AND p.mode = ? AND p.created_at >= ? AND s.status IN ${WAITS} ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1`).bind(account, symbol, mode, stillOpen(now)),
     ...verdictReads(db, account, symbol),
   ];
-  const [[row, any, pin, call, waiting, made, asked], history] = await Promise.all([db.batch([nameRow(db, symbol), anyName(db), ...mine]), historyOf(db, symbol, now)]);
+  const [[row, any, pin, call, waiting, made, asked], history, credit] = await Promise.all([db.batch([nameRow(db, symbol), anyName(db), ...mine]), historyOf(db, symbol, now), coinCredit(c.env, [symbol], now)]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const last = call?.results[0] as { action: Action; run: string } | undefined, p = waiting?.results[0] as Waiting | undefined;
   const { run, research } = verdictsOf(made?.results ?? [], asked?.results ?? [], now), from = within(history.days, '3M');
   return c.json({
-    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(history),
+    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(history), credit,
     pinned: (pin?.results.length ?? 0) > 0, call: last?.action ?? null,
     series: { prices: history.days.slice(from).map(b => b.close), average: history.average.slice(from) },
     // Only a call of the same evening can agree with these checks.

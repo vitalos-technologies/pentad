@@ -12,6 +12,7 @@ import { calendar } from './collect.ts';
 import type { Steps } from './daily.ts';
 import { recordDrops, recordJob } from './record.ts';
 import { london } from './schedule.ts';
+import { logError } from '../log.ts';
 
 /** 220 closes before the first simulated day, then 250 days (docs/40-data-spec.md DAT-010). */
 export const REPLAY_SESSIONS = 470;
@@ -52,6 +53,7 @@ export async function replayRun({ env, steps, id, now, client, make }: ReplayDep
     await steps.do('record', () => write(true, done.items, done.dropped, [`report: ${done.key}`, `sessions: ${done.sessions}`, done.note && `left out: ${done.note}`].filter(Boolean).join('; ')));
     return { outcome: 'done', key: done.key };
   } catch (error) {
+    logError('replay', error, { run: id });
     await steps.do('record failure', () => write(false, 0, 0, error instanceof Error ? error.message : 'unknown'));
     return { outcome: 'failed' };
   }

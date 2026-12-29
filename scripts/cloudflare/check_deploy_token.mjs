@@ -31,7 +31,7 @@ export async function check(cf, { renew = false, lookup } = {}) {
     await tries('its timers', `"Individual Workers", Editor, on ${names.worker}`, async () => { await cf.request('GET', `workers/scripts/${names.worker}/schedules`); });
     // A deploy asks for each Workflow before it changes anything. One that is not there yet is "not found", which is fine.
     for (const name of names.workflows) await tries(`the Workflow ${name}`, `"Individual Workers", Editor, on ${names.worker}; if it has that, tell the build`, async () => { await cf.request('GET', `workflows/${name}`).catch(e => { if (e.status !== 404) throw e; }); });
-    if (at) await tries('the sign-in in front of it', '"Access: Apps and Policies", Read, on the Entire Account', async () => accessProblems(await readApps(cf), names.worker, at.host, { used: at.used }).join('; '));
+    if (at) await tries('the sign-in in front of it', '"Access: Apps and Policies", Read, on the Entire Account', async () => accessProblems(await readApps(cf), names.worker, at.host).join('; '));
     await tries(`the database ${names.database}`, '"D1", Edit, on the Entire Account', async () => ((await cf.list('d1/database')).some(d => d.name === names.database) ? '' : 'it is not in the list: run provision first, or the token may not see it'));
     await tries(`the service token ${names.healthToken}`, '"Access: Service Tokens", Read, on the Entire Account', async () => {
       const token = (await cf.list('access/service_tokens')).find(t => t.name === names.healthToken);
