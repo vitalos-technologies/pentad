@@ -9,47 +9,62 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ask, root } from '../gates/repo.mjs';
 
-const AGENTS = 'services/worker/test/agents';
-/** What decides an answer or its verdict, by run. A folder stands for all of it but the tests and the recording. */
-export const DECIDES = {
-  'red-team': [`${AGENTS}/redteam`],
-  'dry-run': [`${AGENTS}/dry-run.ts`],
-};
-const BOTH = ['services/worker/src/agents', `${AGENTS}/live.ts`, 'config/trading.json', 'config/ai-prices.json', 'config/sec-concepts.json', 'config/product-names.json', 'scripts/banned_words.yaml'];
-/** Of these two files only a part counts. */
+const WORKER = 'services/worker';
+/** The file each run starts from. What it imports, and what those files import, decides its answer. */
+export const ENTRIES = { 'red-team': `${WORKER}/test/agents/redteam/run.ts`, 'dry-run': `${WORKER}/test/agents/dry-run.ts` };
+/** Read by name and not imported, or beside the runs; and the agents as a whole. */
+const NAMED = [`${WORKER}/src/agents`, '.github/workflows/agents-live.yml', 'config/trading.json', 'config/ai-prices.json', 'config/sec-concepts.json', 'config/product-names.json', 'scripts/banned_words.yaml'];
+/** Of these files only a part counts. */
+const SDKS = '@anthropic-ai\\/sdk|zod', all = re => text => text.match(re)?.join('\n');
 const PARTS = [
-  ['services/worker/wrangler.jsonc', 'the models', text => text.match(/"AI_MODEL_\w+": *"[^"]*"/g)?.join()],
-  ['gates/phase-3.yaml', 'the thresholds', text => /"thresholds": *\{[^}]*\}/.exec(text)?.[0]],
+  [`${WORKER}/wrangler.jsonc`, 'the models', all(/"AI_MODEL_\w+": *"[^"]*"/g)],
+  ['gates/phase-3.yaml', 'the thresholds', all(/"thresholds": *\{[^}]*\}/g)],
+  [`${WORKER}/package.json`, 'the SDK or zod', all(new RegExp(`"(?:${SDKS})": *"[^"]*"`, 'g'))],
+  ['pnpm-lock.yaml', 'the SDK or zod', all(new RegExp(`^ +'?(?:${SDKS})'?:\\n +specifier: .*\\n +version: .*|^ {2}'?(?:${SDKS})@.*:\\n +resolution: .*`, 'gm'))],
 ];
-/** The files of packages/core that the agents or their questions use, and those that these use. */
-export function coreUsed(cwd = root) {
-  const read = p => { try { return fs.readFileSync(path.join(cwd, p), 'utf8'); } catch { return ''; } }, src = 'services/worker/src/agents', found = new Set();
-  const files = (dir, all = {}) => (fs.existsSync(path.join(cwd, dir)) ? fs.readdirSync(path.join(cwd, dir), all).filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts')).map(f => `${dir}/${f}`) : []);
-  const add = name => { const file = `packages/core/src/${name}.ts`; if (found.has(file)) return; found.add(file); for (const [, next] of read(file).matchAll(/from '\.\/([\w-]+)\.ts'/g)) add(next); };
-  for (const file of [...files(src, { recursive: true }), ...files(`${AGENTS}/redteam`), `${AGENTS}/dry-run.ts`, `${AGENTS}/live.ts`]) for (const [, name] of read(file).matchAll(/from '@pentad\/core\/([\w-]+)'/g)) add(name);
+
+/** Where an import leads: a file here, or null for a package from outside. Types are gone when the code runs. */
+function target(cwd, from, spec) {
+  if (spec.startsWith('.')) return path.join(path.dirname(from), spec);
+  const [, name, rest] = /^@pentad\/([\w-]+)(\/.*)?$/.exec(spec) ?? [];
+  if (!name) return null;
+  const { exports } = JSON.parse(fs.readFileSync(path.join(cwd, 'packages', name, 'package.json'), 'utf8')), key = `.${rest ?? ''}`;
+  const to = exports[key] ?? exports['./*']?.replace('*', key.slice(2));
+  if (!to) throw new Error(`${from} imports ${spec}, which leads nowhere`);
+  return path.join('packages', name, to);
+}
+/** The entry file and every file it reaches. One that cannot be read is an error: nothing is left out in silence. */
+export function reached(entry, cwd = root) {
+  const found = new Set(), todo = [entry];
+  for (let file = todo.pop(); file; file = todo.pop()) {
+    if (found.has(file)) continue;
+    found.add(file);
+    if (!/\.(ts|mjs|js)$/.test(file)) continue;
+    const code = fs.readFileSync(path.join(cwd, file), 'utf8');
+    for (const [, spec] of code.matchAll(/^(?:import|export)(?! type\b)(?:[^'";]*?\bfrom)? *['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]/gm).map(m => [m[0], m[1] ?? m[2]])) { const to = target(cwd, file, spec); if (to) todo.push(to); }
+  }
   return [...found].sort();
 }
-const ASIDE = /\.test\.ts$|\.node\.mjs$|\/recorded\.json$/;
 
 const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
 /** What differs between the commit of a run and the files here, committed or not. */
 export function changedSince(sha, which, cwd = root) {
-  const diff = git(cwd, 'diff', '--name-only', sha, '--', ...DECIDES[which], ...BOTH, ...coreUsed(cwd));
+  const diff = git(cwd, 'diff', '--name-only', sha, '--', ...NAMED, ...reached(ENTRIES[which], cwd));
   if (diff.status !== 0) throw new Error(`cannot compare with ${sha}`);
   const parts = PARTS.filter(([file, , part]) => {
-    const then = git(cwd, 'show', `${sha}:${file}`), now = git(cwd, 'show', `HEAD:${file}`), before = part(then.stdout);
-    return then.status !== 0 || before === undefined || before !== part(now.stdout);
+    const then = git(cwd, 'show', `${sha}:${file}`), before = part(then.stdout);
+    return then.status !== 0 || before === undefined || before !== part(fs.readFileSync(path.join(cwd, file), 'utf8'));
   });
-  return [...diff.stdout.split('\n').filter(f => f && !ASIDE.test(f)), ...parts.map(([file, what]) => `${what} in ${file}`)];
+  return [...diff.stdout.split('\n').filter(Boolean), ...parts.map(([file, what]) => `${what} in ${file}`)];
 }
 
-/** What is wrong, or null. The newest finished run counts, so a red one is not hidden behind an older green one. */
+/** What is wrong, or null. The newest run counts whatever became of it, so none is hidden behind an older green one. */
 export function problemWith(runs, which, { isAncestor, changed }) {
-  const last = runs.filter(r => r.display_title === `agents live: ${which}` && r.event === 'workflow_dispatch' && r.head_branch === 'main' && r.status === 'completed' && r.conclusion !== 'cancelled')
-    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+  const [last] = runs.filter(r => r.display_title === `agents live: ${which}` && r.event === 'workflow_dispatch' && r.head_branch === 'main').sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const again = `Start agents-live.yml with "${which}" on main.`;
-  if (!last) return `waiting: there is no finished live run yet. ${again}`;
-  if (last.conclusion !== 'success') return `the newest live run, ${last.id}, ended as ${last.conclusion}`;
+  if (!last) return `waiting: there is no live run yet. ${again}`;
+  if (last.status !== 'completed') return `waiting: the live run ${last.id} is not finished`;
+  if (last.conclusion !== 'success') return `the newest live run, ${last.id}, ended as ${last.conclusion}. ${again}`;
   if (!isAncestor(last.head_sha)) return `the live run ${last.id} was on a commit that is not part of this one. ${again}`;
   const files = changed(last.head_sha);
   return files.length ? `changed since the live run ${last.id}: ${files.join(', ')}. ${again}` : null;
@@ -57,7 +72,7 @@ export function problemWith(runs, which, { isAncestor, changed }) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const which = process.argv[2];
-  if (!Object.hasOwn(DECIDES, which ?? '')) { console.error(`usage: gate_live_run.mjs ${Object.keys(DECIDES).join(' | ')}`); process.exit(2); }
+  if (!Object.hasOwn(ENTRIES, which ?? '')) { console.error(`usage: gate_live_run.mjs ${Object.keys(ENTRIES).join(' | ')}`); process.exit(2); }
   const { workflow_runs: runs } = await ask('actions/workflows/agents-live.yml/runs?branch=main&event=workflow_dispatch&per_page=100');
   const problem = problemWith(runs, which, { isAncestor: sha => git(root, 'merge-base', '--is-ancestor', sha, 'HEAD').status === 0, changed: sha => changedSince(sha, which) });
   if (problem) { console.error(problem); process.exit(1); }
