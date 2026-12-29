@@ -10,6 +10,7 @@ import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
 import { tradingRules } from '@pentad/core/rules';
 import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } from '@pentad/core/sizing';
 import type { BrokerAsset, BrokerPosition } from '../broker/broker.ts';
+import { splitSoon } from '../broker/splits.ts';
 import { VERSION, journalJson as json, journalVersion, newId, paidFor } from '../broker/ledger.ts';
 import { readGateStateAgain, type Desk, type GateState } from '../broker/state.ts';
 import { latestPrice } from './bars.ts';
@@ -195,6 +196,9 @@ async function propose(desk: Desk, run: Run, call: ManagerCall, position: Broker
       { side: 'sell', weightBps: null, notionalCents: null, qty: formatDecimal(qty), limitPrice: null, stopPrice: null, maxCostCents: null, referencePrice: formatDecimal(position.price) },
     );
   }
+  // Approve and confirm would refuse it as well; the Owner need not be asked for nothing (docs/33-risk-gate.md section 2).
+  const split = coin ? null : await splitSoon(desk.splits, symbol, run.usSession ?? run.londonDate, desk.now());
+  if (split !== null) return { refused: split };
 
   if (price === null || qtyStep === null || priceSteps === null) return { refused: price === null ? 'No fresh price.' : 'The size of an order could not be worked out.' };
   if (state.portfolioValueCents === null) return { refused: "The portfolio's value could not be worked out." };
