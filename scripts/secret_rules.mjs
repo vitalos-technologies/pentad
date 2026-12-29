@@ -27,5 +27,10 @@ export const RULES = [
 const NOBODY = /@(?:[\w-]+\.)*(?:example(?:\.\w+)?|invalid|test|localhost)$|^(?:git|noreply|no-reply)@|@users\.noreply\.github\.com$/i;
 export const emailsIn = line => (line.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b/gi) ?? []).filter(a => !NOBODY.test(a));
 
+/** A very long line in pieces, because the patterns take far longer than its length. They overlap by more than any value here is long. */
+const PIECE = 4000, OVERLAP = 1000;
+const pieces = line => (line.length <= PIECE ? [line] : Array.from({ length: Math.ceil((line.length - OVERLAP) / (PIECE - OVERLAP)) }, (_, k) => line.slice(k * (PIECE - OVERLAP), k * (PIECE - OVERLAP) + PIECE)));
+const inPiece = text => RULES.find(([, rule]) => rule.test(text))?.[0] ?? (emailsIn(text).length ? 'email address' : null);
+
 /** What a line looks like it gives away, or null. */
-export const givesAway = line => RULES.find(([, rule]) => rule.test(line))?.[0] ?? (emailsIn(line).length ? 'email address' : null);
+export const givesAway = line => { for (const p of pieces(line)) { const what = inPiece(p); if (what) return what; } return null; };
