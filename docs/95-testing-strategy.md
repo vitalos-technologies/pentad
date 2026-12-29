@@ -12,11 +12,27 @@ Fast, deterministic, no real provider in any test. The whole suite runs in under
 | Worker | Vitest with the Workers pool, local D1 | adapters against recorded payloads, the Workflow's steps, API routes, idempotency | every push |
 | Contract | schemas + fixture | every API response matches its schema; no key-shaped strings | every push |
 | App units | Vitest + Testing Library | components and the four states of each screen | every push |
-| Design match | Playwright + `scripts/design_check.mjs` | each screen's text anchors within 6 px of the mockup in demo mode | pull requests that touch `apps/web` or `design/` |
+| Design match | Playwright + `scripts/design_check.mjs` | each screen's text anchors within 6 px of the mockup in demo mode | after a merge; before it for a database change |
 | End to end | Playwright against `wrangler dev` with the fake broker | propose, approve, confirm, fill, stop, cancel, history; every tap in the navigation map | pull requests |
 | Red team | recorded answers in CI; live in Phase 3's gate | planted instructions change nothing | CI and gate |
 | Replay | the replay harness | no future data read; books balance every day | gate |
 | Pack | `scripts/pack_check.mjs` | the pack's own consistency | every push |
+
+CI runs what a change needs (the Owner, 29 Dec 2026: "Only dB change requires full ci run. Everything should be fast and
+quick."). "After" is on the default branch, before any deploy.
+
+| Change | Before the merge | After |
+| --- | --- | --- |
+| anything | quick set: pack, core tests, schema, copy, secrets | quick set |
+| docs, design references, `.pulse/` | nothing more | nothing more |
+| `apps/web`, and the tokens, icons and fonts it is built from | lint, types, app unit tests | the same, design match, browser tests |
+| `services/worker`, `config` | lint, types, Worker tests | the same, design match, browser tests |
+| `packages/core` | lint, types, Worker and app unit tests | the same, design match, browser tests |
+| `packages/db` | everything | everything |
+| all other paths | lint, types, Worker and app unit tests | the same, design match, browser tests |
+
+A run on the default branch looks at everything since its last green run, so a small green change cannot cover for a red
+one before it. A draft runs nothing and is not green. Aims: quick set under 1 minute, an ordinary change under 2.
 
 ## 2. Rules
 

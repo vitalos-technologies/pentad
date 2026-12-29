@@ -34,6 +34,10 @@ export const SECRET_NAMES = [
   'ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY',
 ] as const satisfies readonly (keyof Env)[];
 
+/** Keys that can place an order or spend money. Production alone has them; preview runs on the fake broker (ADR-013). */
+const PRODUCTION_ONLY: readonly string[] = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY'];
+export const secretNamesFor = (env: Pick<Env, 'APP_ENV'>): readonly (typeof SECRET_NAMES)[number][] => (env.APP_ENV === 'preview' ? SECRET_NAMES.filter(n => !PRODUCTION_ONLY.includes(n)) : SECRET_NAMES);
+
 /** The SHA-256 of the Owner's unlock value, committed in Phase 10 (ADR-006). While it is null, live is always refused. */
 const LIVE_UNLOCK_SHA256: string | null = null;
 
@@ -54,5 +58,8 @@ export async function configProblems(env: Env, unlock: string | null = LIVE_UNLO
     if (!(values as readonly string[]).includes(env[name as keyof typeof ALLOWED])) problems.push(`${name} is not one of ${values.join(', ')}`);
   }
   if (env.TRADING_MODE === 'live' && (unlock === null || !env.LIVE_UNLOCK || (await sha256(env.LIVE_UNLOCK)) !== unlock)) problems.push('TRADING_MODE is live without the unlock');
+  if (env.BROKER === 'alpaca' && env.DATA_SOURCE !== 'live') problems.push('BROKER is alpaca without live data');
+  if (env.APP_ENV === 'preview' && env.BROKER !== 'fake') problems.push('BROKER must be fake in preview');
+  if (env.APP_ENV === 'preview') for (const n of PRODUCTION_ONLY) if (env[n as keyof Env]) problems.push(`${n} does not belong in preview`);
   return problems;
 }

@@ -1,28 +1,63 @@
-# CI for Pentad. GitHub-hosted runners only (ADR-001), jobs side by side, the whole run in under 5 minutes (OPS-042).
-# Actions are pinned to full commit ids. This repository is public (ADR-013): a pull request from a fork gets no
-# secrets and never deploys, and nothing here uses pull_request_target.
+# CI for Pentad: the checks a change needs and no more (scripts/lanes.mjs, FND-002), side by side, under 5 minutes
+# (OPS-042). `gate-result` is the only check a merge has to wait for. GitHub-hosted runners only: on a public repository
+# a stranger's fork could run code on any other kind (ADR-001, ADR-013). Nothing here uses pull_request_target.
+#
+# A pull request never deploys and never sees a key. A merge deploys preview, then production, and only after
+# every check on that same commit is green. The keys live in the `pentad` environment, which only the default branch may use.
 name: ci
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   push:
-    # The default branch goes by its first name until the Owner renames it; only main deploys to production.
-    branches: [main, claude/relaxed-cerf-7ztoly]
+    branches: [main]
+  # By hand, from main only: every check, then a deploy of that same commit. For a key that had to be replaced.
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy when every check is green
+        required: true
+        type: choice
+        options: [preview, production]
+  schedule:
+    - cron: '17 3 * * *' # once a night, everything
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
-  # A deploy to production is never cut short; a newer push to a pull request replaces the older run.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A new push replaces the older run of its own pull request. Runs on the default branch are never cancelled.
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
-  pack:
-    name: pack, rules, schema, copy
+  lanes:
+    name: which checks
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      jobs: ${{ steps.choose.outputs.jobs }}
+      deploy: ${{ steps.choose.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: choose
+        run: node scripts/lanes.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  quick:
+    name: pack, rules, schema, copy, secrets
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the secrets scan reads the history
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -33,9 +68,9 @@ jobs:
       - run: make schema-check
       - name: A merged migration is never edited (DBS-001)
         if: github.event_name == 'pull_request'
-        run: git diff --exit-code --diff-filter=MDRT "origin/$BASE...HEAD" -- packages/db/migrations
-        env:
-          BASE: ${{ github.base_ref }}
+        # The checkout is the merge of the pull request into its base, so its first parent is the base, whatever the branch
+        # is called by now.
+        run: git diff --exit-code --diff-filter=MDRT HEAD^1 HEAD -- packages/db/migrations
       - run: make lint-copy
       - run: make lint-secrets
       - name: Generated files are in step with their sources
@@ -47,6 +82,8 @@ jobs:
 
   lint:
     name: lint, types, dependency audit
+    needs: lanes
+    if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'lint')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -58,10 +95,12 @@ jobs:
           node-version: 22
       - run: corepack enable && make setup
       - run: make lint
-      - run: pnpm audit --audit-level high
+      - run: make audit
 
   worker:
     name: Worker tests
+    needs: lanes
+    if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'worker')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -75,7 +114,25 @@ jobs:
       - run: make test-worker
 
   web:
-    name: app tests, design match
+    name: app unit tests
+    needs: lanes
+    if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'web')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup
+      - run: make test-web-unit
+
+  browser:
+    name: design match and browser tests
+    needs: lanes
+    if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'browser')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -88,12 +145,12 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
-      - run: make test-web
       - run: make design-check
+      - run: make test-browser
 
-  time:
-    name: under 5 minutes
-    needs: [pack, lint, worker, web]
+  gate-result:
+    needs: [lanes, quick, lint, worker, web, browser]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -103,17 +160,76 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: node scripts/gate_result.mjs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          DRAFT: ${{ github.event.pull_request.draft || false }}
       - run: node scripts/gate_ci_time.mjs --this-run
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
-  # Only after every check above is green (OPS-020). From a fork: never.
+  build:
+    name: the app's files, built where no key is
+    needs: [lanes, gate-result]
+    # A job after a skipped job is skipped as well, unless it asks for itself, so the result is named here.
+    if: ${{ !cancelled() && needs.gate-result.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' && needs.lanes.outputs.deploy == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup && pnpm --filter @pentad/web run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 1
+
   deploy:
-    needs: [pack, lint, worker, web, time]
-    if: github.ref == 'refs/heads/main' || github.event.pull_request.head.repo.full_name == github.repository
-    uses: ./.github/workflows/deploy.yml
-    with:
-      target: ${{ github.event_name == 'push' && 'production' || 'preview' }}
-    secrets:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    needs: [lanes, gate-result, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: pentad
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      BUILD_SHA: ${{ github.sha }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - name: Are the Cloudflare secrets in?
+        env:
+          HAS_KEYS: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          [ "$HAS_KEYS" != true ] || exit 0
+          # Deploys are expected (.github/deploy-expected) or one was asked for by hand, so this is a failure, not a notice.
+          SAY="Nothing was deployed: CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not in the pentad environment (KICKOFF.md section 1)."
+          echo "### Not deployed" >> "$GITHUB_STEP_SUMMARY"; echo "$SAY" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=Not deployed::$SAY"; exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # The keys reach only the two deploy steps.
+      - run: corepack enable && pnpm install --frozen-lockfile --filter @pentad/worker...
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: apps/web/dist
+      - name: Preview
+        run: scripts/cloudflare/deploy.sh preview
+        env: &cloudflare
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Production, once preview is proved
+        if: inputs.deploy != 'preview'
+        run: scripts/cloudflare/deploy.sh production
+        env: *cloudflare

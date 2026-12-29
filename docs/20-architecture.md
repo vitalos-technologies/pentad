@@ -64,7 +64,7 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
 | Name | Worker | Data | Access | Trading |
 | --- | --- | --- | --- | --- |
 | local | `wrangler dev` | local D1 file, demo fixture or recorded payloads | none needed | fake broker |
-| preview | `pentad-preview` | `pentad-preview` D1 | Owner only | Alpaca paper or fake |
+| preview | `pentad-preview` | `pentad-preview` D1 | Owner only | fake broker, always |
 | production | `pentad` | `pentad-prod` D1 | Owner only | fake broker until the Owner's go on Phase 4, then Alpaca paper until Phase 10 |
 
 - **ARC-008** · P0 · `DATA_SOURCE` is `demo` (the mockup's fixture), `recorded` (payloads saved in the repo for tests) or `live`; tests never call a real provider.
@@ -73,8 +73,8 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
 ## 5. Foundations (Phase 0)
 
 - **FND-001** · P0 · The repo builds with pnpm workspaces; `make setup`, `make test`, `make lint`, `make gate PHASE=0` work on a clean clone.
-- **FND-002** · P0 · CI runs on GitHub-hosted runners on every pull request: pack check, lint, typecheck, unit tests, Worker tests, the copy lint, the secrets scan; the whole run finishes in under 5 minutes.
-- **FND-003** · P0 · The Worker deploys to preview from pull requests and to production from `main`, with D1 migrations applied before the code that needs them.
+- **FND-002** · P0 · CI runs on GitHub-hosted runners on every pull request that is not a draft: the quick set (pack check, core tests, schema check, copy lint, secrets scan) on every change, and lint, types, Worker, app and browser tests as the changed paths need (`scripts/lanes.mjs`); a database change runs everything before it merges, and everything runs once a night; `gate-result` is the one required check, and the whole run finishes in under 5 minutes.
+- **FND-003** · P0 · A merge to `main` deploys the Worker to preview and then to production, once every check on that same commit is green; the same can be started by hand from `main`; `.github/deploy-expected` says whether merges deploy (off until the keys are in); with D1 migrations applied before the code that needs them.
 - **FND-004** · P0 · Cloudflare Access protects every route of both environments with a policy that allows only the Owner's email; an unauthenticated request never reaches the Worker, and the Worker also verifies the Access token on every API call.
 - **FND-005** · P0 · `/api/health` reports the build, the migration level, each secret's presence by name and each provider's last success, with no secret values.
 - **FND-006** · P0 · The app shell loads on a phone, installs to the home screen, and shows the Today screen from the demo fixture, matching the mockup.

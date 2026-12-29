@@ -15,8 +15,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
 const phase = process.argv[2];
 if (!/^\d+$/.test(phase || '')) { console.error('usage: gate.mjs <phase number>'); process.exit(2); }
-const file = path.join(here, `phase-${phase}.yaml`);
+const file = path.join(process.env.GATES_DIR || here, `phase-${phase}.yaml`);
 if (!fs.existsSync(file)) { console.error(`no gate file: ${file}`); process.exit(2); }
+
+/** Only the two checks that ask Cloudflare get its keys. */
+const envFor = (run, all) => (/^pnpm run gate:(health|access)$/.test(run) ? all : Object.fromEntries(Object.entries(all).filter(([k]) => !k.startsWith('CLOUDFLARE_'))));
 
 const spec = JSON.parse(fs.readFileSync(file, 'utf8').split('\n').filter(l => !l.trim().startsWith('#')).join('\n'));
 const env = { ...process.env };
@@ -32,7 +35,7 @@ for (const c of spec.checks) {
     ok = new RegExp(`^\\s*[-*]?\\s*evidence: ${c.evidence}\\b.+`, 'm').test(progress);
     if (!ok) console.log(`   needs a line in PROGRESS.md: "evidence: ${c.evidence} <link or note>"`);
   } else {
-    ok = spawnSync(c.run, { shell: true, stdio: 'inherit', cwd: root, env }).status === 0;
+    ok = spawnSync(c.run, { shell: true, stdio: 'inherit', cwd: root, env: envFor(c.run, env) }).status === 0;
   }
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${c.name}  (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   if (!ok) failed.push(c.name);
