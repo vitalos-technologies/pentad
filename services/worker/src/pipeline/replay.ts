@@ -5,7 +5,6 @@
 // take 1.2 s of CPU and a JavaScript heap of 40 MB (32 is too little). A Worker has 128, so it runs as one step.
 import config from '../../../../config/trading.json';
 import { parseDecimal } from '@pentad/core/decimal';
-import type { AssetClass } from '@pentad/core/indicators';
 import type { ReplayMember } from '@pentad/core/replay';
 import { replayReport } from '@pentad/core/replay-report';
 import { tradingRules } from '@pentad/core/rules';
@@ -27,10 +26,9 @@ export interface ReplayRequest {
   asOf: string;
   /** US trading days, oldest first. The last one ends the replay. */
   sessions: readonly string[];
-  minOrderValueCents: Record<AssetClass, bigint>;
 }
 
-export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, sessions, minOrderValueCents }: ReplayRequest): Promise<StepResult & { sessions: number; key: string }> {
+export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, sessions }: ReplayRequest): Promise<StepResult & { sessions: number; key: string }> {
   const from = sessions[WARM_UP], last = sessions.at(-1);
   if (!from || !last) throw new Error(`a replay needs more than ${WARM_UP} sessions`);
   const members = await membersOn(env.DB, last, []);
@@ -53,10 +51,11 @@ export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, sessi
     }
   }
 
+  const smallest = RULES.sizing.minOrderValueCents;
   const report = replayReport({
     members: ready, sessions, from, rules: RULES, startingCashCents: BigInt(config.trial.STARTING_CASH_USD) * 100n,
     // The replay has one smallest order for all: the larger, which is the strict side.
-    minOrderValueCents: minOrderValueCents.crypto > minOrderValueCents.us_equity ? minOrderValueCents.crypto : minOrderValueCents.us_equity,
+    minOrderValueCents: smallest.crypto > smallest.us_equity ? smallest.crypto : smallest.us_equity,
   });
   const key = `reports/replay/${id}.json`;
   await env.RAW.put(key, JSON.stringify({ asOf, leftOut: dropped, ...report }, (_, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)), { httpMetadata: { contentType: 'application/json' } });

@@ -7,7 +7,7 @@ import { membersOn } from '../../src/storage/members.ts';
 const DAYS = Array.from({ length: 420 }, (_, k) => new Date(Date.UTC(2025, 10, 4) + k * 86_400_000).toISOString().slice(0, 10)); // to 28 Dec 2026
 const SESSIONS = DAYS.filter(d => new Date(d).getUTCDay() % 6 !== 0);
 const FETCHED = '2026-12-28T21:16:00.000Z';
-const request = (id: string, change: Partial<ReplayRequest> = {}): ReplayRequest => ({ id, asOf: '2026-12-28T21:20:00.000Z', sessions: SESSIONS, minOrderValueCents: { us_equity: 100n, crypto: 1000n }, ...change });
+const request = (id: string, change: Partial<ReplayRequest> = {}): ReplayRequest => ({ id, asOf: '2026-12-28T21:20:00.000Z', sessions: SESSIONS, ...change });
 
 const member = (symbol: string, { assetClass = 'us_equity', qty = '0.001', price = null as string | null, from = '2025-01-01', to = null as string | null } = {}): Promise<unknown> =>
   env.DB.prepare('INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, price_step, valid_from, valid_to) VALUES (?1 || ?6, ?6, ?1, ?1, ?2, ?3, 1, ?4, ?5, ?6, ?7)')
