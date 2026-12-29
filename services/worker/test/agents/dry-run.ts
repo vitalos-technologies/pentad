@@ -14,7 +14,7 @@ import { fundamentalsSheet, hashOf, sentimentSheet, sheetHash, type NameRows } f
 import type { FactConfig } from '../../src/agents/facts.ts';
 import { fakeModel } from '../../src/agents/fake-model.ts';
 import { memoryLedger } from '../../src/agents/ledger.ts';
-import { counted, productionModels } from './live.ts';
+import { counted, kindOf, productionModels } from './live.ts';
 import { managerSheet, validateManager, type VerdictRow } from '../../src/agents/manager.ts';
 import { Meter, type Prices } from '../../src/agents/meter.ts';
 import { anthropicModel, type Model } from '../../src/agents/model.ts';
@@ -49,20 +49,22 @@ export function invented(k: number, coin: boolean): NameRows {
 }
 
 // ---- the evening ----
+/** Where the run stops itself: under the evening's own budget, so that a red-team run on the same day fits beside it. */
+export const LIMIT_USD = Math.min(0.9, config.budgets.AI_DAILY_BUDGET_USD);
 interface Line { calls: number; tokensIn: number; tokensOut: number; costUsd: number }
 export interface Report { names: number; questions: number; verdicts: number; refused: number; failed: number; overBudget: number; manager: 'answered' | 'refused' | 'error' | 'budget'; agents: Record<string, Line>; costUsd: number; minutes: number; /** Why calls gave nothing, one entry a call: our own words only. */ reasons: string[] }
 
 export async function dryRun(model: Model, models: Models, rules: Omit<TextRules, 'tickers'>, { size = config.universe, clock = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) } } = {}): Promise<Report> {
   const shares = size.UNIVERSE_US + size.UNIVERSE_GLOBAL, universe = Array.from({ length: shares + size.UNIVERSE_CRYPTO }, (_, k) => invented(k, k >= shares));
   const text: TextRules = { ...rules, tickers: new Set(universe.map(n => n.symbol)) };
-  const ledger = memoryLedger(), meter = new Meter(config.budgets.AI_DAILY_BUDGET_USD, ledger, prices), setups = agentSetups(models), deps = { model, meter, clock };
+  const ledger = memoryLedger(), meter = new Meter(LIMIT_USD, ledger, prices), setups = agentSetups(models), deps = { model, meter, clock };
   const report: Report = { names: universe.length, questions: 0, verdicts: 0, refused: 0, failed: 0, overBudget: 0, manager: 'error', agents: {}, costUsd: 0, minutes: 0, reasons: [] };
   const began = clock.now(), checks: (VerdictRow & { signal: string })[] = [];
   const count = <T>(asked: Asked<T>): T | null => {
     for (const c of asked.calls) {
       if (c.outcome === 'skipped_budget') continue;
       const line = (report.agents[c.agent] ??= { calls: 0, tokensIn: 0, tokensOut: 0, costUsd: 0 });
-      if (c.reject_reason) report.reasons.push(c.reject_reason.split(':')[0]!);
+      if (c.reject_reason) report.reasons.push(`${c.agent}: ${kindOf(c.reject_reason)}`);
       line.calls++; line.tokensIn += c.tokens_in ?? 0; line.tokensOut += c.tokens_out ?? 0; line.costUsd += (c.cost_micro_usd ?? 0) / 1e6;
     }
     return asked.answer;

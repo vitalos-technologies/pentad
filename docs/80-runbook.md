@@ -180,6 +180,28 @@ confirmed until it is back; Stop, and the stops at Alpaca, work all the time.
 **provision** makes the object only beside a database that is still empty. So for a new environment: **provision** first,
 then the first deploy, which applies the migrations.
 
+## The notification keys are incomplete
+
+**provision** stops because a Worker has one or two of `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`, and not
+all three. They belong together, so it does not guess. Nothing is sent until it is right; trading is not touched.
+
+1. The Owner deletes the ones that are left: Cloudflare dashboard, Workers & Pages, the Worker, Settings, Variables and Secrets.
+2. Run **provision** again. It makes a new pair.
+3. On each phone, turn "Proposal alerts" off and on again: what a phone agreed to with the old pair no longer works.
+
+To replace a pair that may have leaked, delete all three and do steps 2 and 3.
+
+## The lock on the journal's files
+
+**provision** puts a lock called `pentad-journal` on the folder `journal/` in both buckets. A file there can then be neither
+overwritten nor deleted, whoever asks, and the lock has no end. It is there because whoever may replace the Worker's code can
+write to its bucket. Every run looks at the lock and puts it right if it is gone or weaker.
+
+Only the Owner lifts it: Cloudflare dashboard, R2, the bucket, Settings, the three dots beside the rule, Delete. There are two
+reasons to: an older copy of the database was put back, and the files made since have to be moved out of `journal/`; or the whole
+bucket goes, which cannot be emptied before. Afterwards run **provision** again, which puts the lock back. Nothing else in the
+bucket is locked.
+
 ## Change a limit or a rule
 
 1. It is an Owner decision. Write the ADR, change `config/trading.json`, label the pull request `trial-change`.

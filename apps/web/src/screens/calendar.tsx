@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Calendar as Data, CalendarEvent } from '@pentad/shared/schemas';
-import { ukClock, ukLongDay } from '@pentad/core/format';
+import { ukClock, ukDay, ukLongDay } from '@pentad/core/format';
 import { Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { ArrowButton, Chips, Heading, Logo, Pick, Tile } from '../components/parts.tsx';
@@ -50,7 +50,7 @@ const Ready = ({ data, offline, onWeek }: { data: Data; offline: boolean; onWeek
         <button type="button" className="mbtn" aria-label="Week after" onClick={() => onWeek(plus(monday, 7))}><Icon name="chevron-right" size={18} weight={2.4} /></button>
       </div>
       <div className="week" role="group" aria-label="Day">
-        {days.map((d, k) => <button key={d.date} type="button" className="day" aria-pressed={d.date === day} aria-label={`${ukLongDay(`${d.date}T12:00:00Z`)}${d.events.length ? `, ${d.events.length} event${d.events.length === 1 ? '' : 's'}` : ''}`} onClick={() => choose(d.date)}><span>{DOW[k]}</span><b>{Number(d.date.slice(8))}</b>{d.events.length > 0 && <i />}</button>)}
+        {days.map((d, k) => <button key={d.date} type="button" className="day" aria-pressed={d.date === day} onClick={() => choose(d.date)}><span>{DOW[k]}</span> <b>{Number(d.date.slice(8))}</b>{' '}<span className="unseen">{`${ukDay(`${d.date}T12:00:00Z`).split(' ')[1]}${d.events.length ? `, ${d.events.length} event${d.events.length === 1 ? '' : 's'}` : ''}`}</span>{d.events.length > 0 && <i />}</button>)}
       </div>
       <Chips label="Kind" chips={Object.keys(FILTERS) as (keyof typeof FILTERS)[]} value={filter} onChange={showFilter} />
       {days.every(d => d.events.length === 0) ? <p className="plain">Nothing scheduled this week for your names.</p> : listed.map((d, k) => (

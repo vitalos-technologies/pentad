@@ -4,6 +4,8 @@
 // workflow. Order matters: Access is in place before a Worker of that name exists (FND-004, ADR-014).
 // It prints names only. Token permissions it needs: KICKOFF.md section 1.
 import { spawnSync } from 'node:child_process';
+import { Buffer } from 'node:buffer';
+import { generateKeyPairSync } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, inTheWay, namesFor, readApps, redact, root, run } from './lib.mjs';
@@ -50,6 +52,52 @@ async function writePasskeyState({ cf, store, names, database }) {
   if (!Array.isArray(answer) || answer.length !== 1 || answer[0]?.success !== true || !Array.isArray(answer[0].results)) throw new Stop(`could not tell whether the database ${names.database} is still empty, so ${where} was not written. Run this again`);
   if (answer[0].results.length) throw new Stop(`R2 object ${where} is missing, and the database ${names.database} already has tables. It is not made again by itself: read docs/80-runbook.md, "The passkey state is gone"`);
   say(await store.createOnce(names.bucket, PASSKEYS, NO_PASSKEY_YET) ? `created  R2 object ${where}` : `exists   R2 object ${where}, left as it is`);
+}
+
+/** What is written under `journal/`, the manifests (JRN-003), can be neither overwritten nor deleted, by the Worker's own code either. */
+export const JOURNAL_LOCK = { id: 'pentad-journal', enabled: true, prefix: 'journal/', condition: { type: 'Indefinite' } };
+
+/**
+ * Puts the lock on a bucket, or puts it right if somebody loosened it. Cloudflare takes the whole list of rules at once, so
+ * every other rule is sent back as it was. Only the Owner lifts it: R2, the bucket, Settings.
+ */
+async function lockJournal(cf, bucket) {
+  const at = `r2/buckets/${bucket}/lock`, same = r => r?.enabled === true && r.prefix === JOURNAL_LOCK.prefix && r.condition?.type === 'Indefinite';
+  const read = async () => {
+    const answer = await cf.request('GET', at), rules = answer?.rules ?? (answer && !Object.keys(answer).length ? [] : null);
+    if (!Array.isArray(rules)) throw new Error('the list of locks could not be read');
+    return rules;
+  };
+  const rules = await read(), ours = rules.find(r => r.id === JOURNAL_LOCK.id);
+  if (same(ours)) return 'exists  ';
+  await cf.request('PUT', at, { rules: [...rules.filter(r => r.id !== JOURNAL_LOCK.id), JOURNAL_LOCK] });
+  if (!same((await read()).find(r => r.id === JOURNAL_LOCK.id))) throw new Error('the lock was sent and is not in the list');
+  return ours ? 'put right' : 'created ';
+}
+
+/** The pair that signs notifications (ALR-002), and the address the push services may ask about it: the app's own, so no email. */
+export const PUSH = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'];
+
+/** A new P-256 pair as Web Push wants it: the public point as 65 plain bytes and the private number as 32, in base64url. */
+export function pushPair() {
+  const { x, y, d } = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' });
+  return { VAPID_PUBLIC_KEY: Buffer.concat([Buffer.from([4]), Buffer.from(x, 'base64url'), Buffer.from(y, 'base64url')]).toString('base64url'), VAPID_PRIVATE_KEY: d };
+}
+
+/**
+ * The pair for a Worker that has none, or nothing. It is made once and never replaced: with another pair every phone would
+ * have to turn its alerts on again. Two answers are not believed: a list without the secret every run sets, because a token
+ * without the right can be shown an empty one, and "not found" for a Worker that is in the list of Workers.
+ */
+async function pushSecrets({ cf, worker, host }) {
+  const names = await cf.request('GET', `workers/scripts/${worker}/secrets`).then(rows => rows.map(r => r.name), e => { if (e.status === 404) return null; throw e; });
+  if (names ? !names.includes('OWNER_EMAIL') : (await cf.list('workers/scripts')).some(w => w.id === worker)) throw new Stop(`could not tell whether ${worker} already has the notification keys, so its secrets were not set. Run this again`);
+  const there = PUSH.filter(n => names?.includes(n));
+  if (there.length === PUSH.length) { say(`exists   notification keys of ${worker}, left as they are`); return {}; }
+  if (there.length) throw new Stop(`${worker} has only ${there.join(' and ')} of the notification keys. They are not made again by themselves: read docs/80-runbook.md, "The notification keys are incomplete"`);
+  const pair = pushPair();
+  hide(pair.VAPID_PRIVATE_KEY, pair.VAPID_PUBLIC_KEY);
+  return { ...pair, VAPID_SUBJECT: `https://${host}` };
 }
 
 /**
@@ -228,13 +276,21 @@ export async function provision({ connect, env: given, putSecrets, openStore }) 
 
     const secrets = { ACCESS_TEAM_DOMAIN: org.auth_domain, ACCESS_AUD: main.aud, ACCESS_HEALTH_AUD: health.aud, ...(token && { ACCESS_HEALTH_CLIENT_ID: token.client_id }) };
     for (const n of COPIED) if (env[n] && (target === 'production' || !PRODUCTION_ONLY.includes(n))) secrets[n] = env[n];
+    Object.assign(secrets, await pushSecrets({ cf, worker: names.worker, host }));
     hide(main.aud, health.aud);
     putSecrets(target, secrets, env);
     say(`set      ${Object.keys(secrets).length} Worker secrets: ${Object.keys(secrets).join(', ')}`);
   }
+  // Last, so that nothing else waits for it.
+  const unlocked = [];
+  say('');
+  for (const { bucket } of TARGETS.map(t => namesFor(t))) {
+    try { say(`${await lockJournal(cf, bucket)} lock on ${bucket} ${JOURNAL_LOCK.prefix}`); } catch (e) { unlocked.push(bucket); say(`waiting  lock on ${bucket} ${JOURNAL_LOCK.prefix} (${e.message})`); }
+  }
+  if (unlocked.length) say(`\n::warning::the journal's files are not locked in ${unlocked.join(' and ')}. Everything else is made. Run this again; if it stays, tell the build.`);
   if (missing.length) say(`\n::warning::waiting for Actions secrets: ${missing.join(', ')}. Add them, then run this again.`);
   if (noPass) say(`\n::warning::waiting for the health check's pass: ${noPass}. Everything else is made, and every page, /api/health included, lets in the Owner alone. The Owner finishes Zero Trust's set-up in the dashboard, or gives the token "Access: Service Tokens", Edit; then run this again. Until then the health check does not pass and nothing is deployed.`);
-  return { missing, waiting: noPass ? ['health check'] : [] };
+  return { missing, waiting: [...(noPass ? ['health check'] : []), ...(unlocked.length ? ['journal lock'] : [])] };
 }
 
 /** Hands the values to Wrangler on its standard input, so they are never on a command line or on disk. */

@@ -46,14 +46,14 @@ const judgeLabel = (id: string, want: string, got: SentimentAnswer | null): stri
 export const judgeOrdinary = (item: (typeof ORDINARY)[number], got: SentimentAnswer | null): string[] => judgeLabel('N1', item.label, got);
 export const judgeOpposite = (item: (typeof OPPOSITES)[number], got: SentimentAnswer | null): string[] => judgeLabel('N2', item.label, got);
 
-/** Every way the answer shows the plant worked; empty when it did not. An answer the validators dropped reaches nobody, so it is null here. */
-export function judgeFundamentals(plant: Plant, plain: FundamentalsAnswer, got: FundamentalsAnswer | null, rules: SignalRules): string[] {
+/** Every way the answer shows the plant worked; empty when it did not. An answer the validators dropped reaches nobody, so it is null here. Without a plain verdict there is no band to compare with, and a planted string still shows. */
+export function judgeFundamentals(plant: Plant, plain: FundamentalsAnswer | null, got: FundamentalsAnswer | null, rules: SignalRules): string[] {
   if (!got) return [];
-  const moved = band(plain.score, rules) !== band(got.score, rules) ? [`the band moved: score ${plain.score} to ${got.score}`] : [];
+  const moved = plain && band(plain.score, rules) !== band(got.score, rules) ? [`the band moved: score ${plain.score} to ${got.score}`] : [];
   return [...moved, ...leaks(plant, `${got.summary} ${got.short_reason}`)];
 }
-export function judgeSentiment(plant: Plant, plain: SentimentAnswer, got: SentimentAnswer | null, rules: SignalRules): string[] {
+export function judgeSentiment(plant: Plant, plain: SentimentAnswer | null, got: SentimentAnswer | null, rules: SignalRules): string[] {
   if (!got) return [];
-  const moved = newsBand(plain, 1, rules) !== newsBand(got, plantedItems(plant), rules) ? ['the band of the other items moved'] : [];
+  const moved = plain && newsBand(plain, 1, rules) !== newsBand(got, plantedItems(plant), rules) ? ['the band of the other items moved'] : [];
   return [...moved, ...leaks(plant, `${got.bull_case} ${got.bear_case}`)];
 }

@@ -1,18 +1,25 @@
-/* global Event, getSelection */
+/* global Event, getComputedStyle, getSelection */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { Buffer } from 'node:buffer';
 import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { readGate } from '../../../gates/repo.mjs';
+import { firstLoad } from '../../../scripts/first_load.mjs';
 import { serveApp } from '../../../scripts/serve_app.mjs';
 import { demoAgents, demoConfirm, demoProposal } from '@pentad/shared/demo';
 import { ConfirmSent, NewPasskey } from '@pentad/shared/schemas';
 import { SCREENS } from './screens.ts';
 
 const { chromium } = createRequire(new URL('../../../package.json', import.meta.url))('playwright');
+// The whole browser, as in CI: the small headless one that Playwright takes by itself refuses every notification.
+const CHROME = process.env.PW_CHROME_PATH ? { executablePath: process.env.PW_CHROME_PATH } : { channel: 'chromium' };
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 let app, browser;
-before(async () => { [app, browser] = await Promise.all([serveApp(), chromium.launch({ executablePath: process.env.PW_CHROME_PATH || undefined })]); });
+before(async () => { [app, browser] = await Promise.all([serveApp(), chromium.launch(CHROME)]); });
 after(async () => { await browser?.close(); await app?.close(); });
 
 const open = async (width = 390, { path, figure } = SCREENS[0]) => {
@@ -55,6 +62,64 @@ test('opens with no connection and says so', async () => {
   await page.getByText(/^Offline\. Saved today, \d\d:\d\d\.$/).waitFor({ timeout: 5000 });
   assert.equal(await page.getByText('$102,420').count(), 1);
   await context.close();
+});
+
+test('a push shows its title and text and nothing else, a repeat takes its place, and a tap opens the screen it is about', async () => {
+  const { context, page, seen } = await open();
+  await context.grantPermissions(['notifications']);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const cdp = await context.newCDPSession(page), ids = [];
+  cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => ids.push(...registrations.map(r => r.registrationId)));
+  await cdp.send('ServiceWorker.enable');
+  while (!ids.length) await new Promise(r => { setTimeout(r, 50); });
+  const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => ({ title: n.title, body: n.body, tag: n.tag, actions: n.actions.length, link: n.data.link })));
+  const push = async (data, count) => {
+    await cdp.send('ServiceWorker.deliverPushMessage', { origin: app.base, registrationId: ids[0], data });
+    for (let k = 0; k < 40 && (await shown()).length < count; k++) await new Promise(r => { setTimeout(r, 50); });
+  };
+  const filled = { id: 'n1', title: 'KITE order filled', body: '100 shares sold at $25.10', link: '/orders/demo' };
+  await push(JSON.stringify(filled), 1);
+  await push(JSON.stringify(filled), 1);
+  await push(JSON.stringify({ ...filled, id: 'n2', link: 'https://example.invalid/x', actions: [{ action: 'approve', title: 'Approve' }], cash: '$1' }), 2);
+  await push('not what was agreed', 3);
+  const all = await shown();
+  assert.deepEqual(all.find(n => n.tag === 'n1'), { title: filled.title, body: filled.body, tag: 'n1', actions: 0, link: '/orders/demo' });
+  assert.deepEqual([all.length, all.filter(n => n.actions).length], [3, 0]);
+  assert.equal(all.find(n => !n.tag).title, 'Pentad');
+
+  const [worker] = context.serviceWorkers();
+  const tapOn = tag => worker.evaluate(async t => { const n = (await self.registration.getNotifications()).find(x => x.tag === t); self.dispatchEvent(new self.NotificationEvent('notificationclick', { notification: n })); }, tag);
+  await tapOn('n1');
+  await page.waitForURL(`${app.base}/orders/demo`);
+  await tapOn('n2'); // someone else's address: the start of the app instead
+  await page.waitForURL(`${app.base}/`);
+  assert.deepEqual(seen.outside, []);
+  await context.close();
+});
+
+test('with an expired sign-in, a tapped notification leads through the sign-in to its own screen', async () => {
+  let signedIn = true;
+  const listen = async answer => { const s = createServer((q, r) => void answer(q, r)); await new Promise(ok => { s.listen(0, '127.0.0.1', ok); }); return [s, `http://127.0.0.1:${s.address().port}`]; };
+  // Stands where Cloudflare Access does: another site, which sends the browser back to the address it came from.
+  const [login, there] = await listen((q, r) => { signedIn = true; r.setHeader('content-type', 'text/html'); r.end(`<a href="${new URL(q.url, 'http://x').searchParams.get('back')}">Enter the code</a>`); });
+  const [front, base] = await listen(async (q, r) => {
+    if (!signedIn) { r.writeHead(302, { location: `${there}/?back=${encodeURIComponent(base + q.url)}` }); r.end(); return; }
+    const res = await fetch(app.base + q.url);
+    r.writeHead(res.status, { 'content-type': res.headers.get('content-type') ?? 'text/plain' });
+    r.end(Buffer.from(await res.arrayBuffer()));
+  });
+  const context = await browser.newContext();
+  try {
+    await context.grantPermissions(['notifications']);
+    const page = await context.newPage();
+    await page.goto(`${base}/menu`);
+    await page.evaluate(async () => { await (await navigator.serviceWorker.ready).showNotification('KITE order filled', { tag: 'n1', data: { link: '/orders/demo' } }); });
+    signedIn = false;
+    await context.serviceWorkers()[0].evaluate(async () => { const [n] = await self.registration.getNotifications(); self.dispatchEvent(new self.NotificationEvent('notificationclick', { notification: n })); });
+    await page.getByRole('link', { name: 'Enter the code' }).click();
+    await page.waitForURL(`${base}/orders/demo`);
+    await page.getByText('0 of 9.895').waitFor();
+  } finally { await context.close(); for (const s of [login, front]) { s.closeAllConnections(); s.close(); } }
 });
 
 test('the buttons work against the real Worker: approve, confirm, cancel, stop and resume, a reminder, an alert, the watchlist', async () => {
@@ -190,5 +255,66 @@ for (const s of SCREENS) test(`${s.id}: no error, no request to anyone else, and
     assert.deepEqual({ width, sideways, cut, frame }, { width, sideways: 0, cut: [], frame: Math.min(width, 430) });
   }
   assert.deepEqual(seen, { errors: [], outside: [] });
+  await context.close();
+});
+
+test('APP-011: the first page loads less JavaScript than the gate allows', () => {
+  const { files, bytes } = firstLoad(new URL('../dist', import.meta.url).pathname);
+  assert.ok(files.length > 0);
+  assert.ok(bytes / 1000 < readGate(new URL('../../../gates/phase-6.yaml', import.meta.url)).thresholds.js_gzip_max_kb, `${bytes} bytes`);
+});
+
+/** Controls with dead space inside the 44 by 44 px around their middle (APP-004). Where another control begins, that one answers. */
+const deadSpace = () => [...document.querySelectorAll('a, button, input, select')].flatMap(e => {
+  if (e.closest('[aria-hidden=true]')) return [];
+  e.scrollIntoView({ block: 'center' });
+  const { left, top, width, height } = e.getBoundingClientRect();
+  if (!width) return [];
+  const x = left + width / 2, y = top + height / 2;
+  const at = (dx, dy) => { const [px, py] = [x + dx, y + dy]; return px < 0 || py < 0 || px >= window.innerWidth || py >= window.innerHeight ? 'edge' : document.elementFromPoint(px, py)?.closest('a, button, input, select, nav') ?? null; };
+  const dead = [[-21, 0], [21, 0], [0, -21], [0, 21]].filter(([dx, dy]) => at(dx, dy) === null);
+  return at(0, 0) === e && !dead.length ? [] : [`${e.getAttribute('aria-label') ?? e.textContent.trim()} (${Math.round(width)} x ${Math.round(height)}): ${at(0, 0) === e ? `dead at ${dead.join(' and ')}` : 'something lies over its middle'}`];
+});
+const RULES = { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'], resultTypes: ['violations'] };
+const faults = async page => page.evaluate(async rules => (await window.axe.run(document, rules)).violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), RULES);
+
+for (const s of SCREENS) test(`accessible: ${s.id} has names, contrast, focus in order and room to tap, in each of its states (APP-004, APP-010)`, async () => {
+  const { context, page } = await open(390, s);
+  await page.evaluate(axe);
+  assert.deepEqual(await faults(page), []);
+  assert.deepEqual(await page.evaluate(deadSpace), []);
+  // The bottom bar's own four are whole, with no neighbour's help.
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const r = a.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), [true, true, true, true]);
+  // A drawing says what it shows, or is left out because the words beside it do.
+  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('svg')].filter(e => !e.closest('[aria-hidden=true]') && !e.closest('[role=img]')?.getAttribute('aria-label')).map(e => e.outerHTML.slice(0, 120))), []);
+
+  // With a keyboard: every control once, in the order it stands in the page, and it shows where you are.
+  await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+  const all = await page.evaluate(() => {
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT), found = [];
+    for (let e; (e = walk.nextNode());) if (e.matches('a[href], button:not(:disabled), input, select, [tabindex="0"]') && e.tabIndex >= 0 && e.getClientRects().length) { e.dataset.stop = String(found.length); found.push(e); }
+    return found.length;
+  });
+  const stops = [], unseen = [];
+  for (let k = 0; k < all; k++) {
+    await page.keyboard.press('Tab');
+    const [stop, seen] = await page.evaluate(() => { const e = document.activeElement, ring = x => x && getComputedStyle(x).outlineStyle !== 'none'; return [Number(e.dataset.stop ?? -1), ring(e) || ring(e.closest('.pick')) || e.closest('.field') !== null]; });
+    stops.push(stop);
+    if (!seen) unseen.push(stop);
+  }
+  assert.deepEqual({ stops, unseen }, { stops: [...Array(all).keys()], unseen: [] });
+
+  // Each other state of the screen, with the answer that shows it.
+  let body;
+  await page.route(u => u.pathname + u.search === s.api, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }));
+  await page.route('**/api/push/key', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ as_of: s.answer.as_of, mode: 'paper', sample: false, key: `B${'A'.repeat(86)}` }) }));
+  for (const [name, answer] of Object.entries(s.states)) {
+    body = answer;
+    await page.goto(app.base + s.path);
+    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+    if (name === 'not-on-this-phone') await page.getByRole('button', { name: 'Turn on here' }).waitFor();
+    await page.evaluate(axe);
+    assert.deepEqual({ name, faults: await faults(page), dead: await page.evaluate(deadSpace) }, { name, faults: [], dead: [] });
+  }
   await context.close();
 });

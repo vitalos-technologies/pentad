@@ -1,0 +1,162 @@
+// Asking for notifications (ALR-002): only from a tap, only when something can be sent, and this phone alone.
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, expect, test, vi } from 'vitest';
+import * as demo from '@pentad/shared/demo';
+import { PushDevice } from '@pentad/shared/schemas';
+import { App } from '../src/app.tsx';
+
+const KEY = `B${'A'.repeat(86)}`, OTHER = `B${'B'.repeat(86)}`;
+const bytes = (key: string): ArrayBuffer => Uint8Array.from(atob(key), c => c.charCodeAt(0)).buffer;
+const ENDPOINT = 'https://push.example.invalid/1';
+const keys = { p256dh: `B${'C'.repeat(86)}`, auth: 'D'.repeat(22) };
+const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
+
+let steps: string[], sent: { path: string; method: string; body: unknown }[], allowed: NotificationPermission, held: { key: string } | null;
+/** A phone with a service worker. `steps` is what was asked of it, in order. */
+const phone = (): void => {
+  const subscription = (key: string): object => ({ options: { applicationServerKey: bytes(key) }, unsubscribe: async () => { steps.push('unsubscribe'); held = null; return true; }, endpoint: ENDPOINT, toJSON: () => ({ endpoint: ENDPOINT, expirationTime: null, keys }) });
+  const registration = { pushManager: {
+    getSubscription: async () => (held ? subscription(held.key) : null),
+    subscribe: async (o: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => { steps.push(`subscribe ${o.userVisibleOnly}`); held = { key: btoa(String.fromCharCode(...o.applicationServerKey)).replace('=', '') }; return subscription(held.key); },
+  } };
+  vi.stubGlobal('PushManager', vi.fn());
+  vi.stubGlobal('Notification', { get permission() { return allowed; }, requestPermission: async () => { steps.push('ask'); return allowed; } });
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: async () => registration, ready: Promise.resolve(registration) } });
+};
+beforeEach(() => { steps = []; sent = []; allowed = 'granted'; held = null; Reflect.deleteProperty(navigator, 'serviceWorker'); });
+
+const real = { ...demo.demoAgents('paper'), sample: false };
+const agents = (on: boolean): object => ({ ...real, device: { ...real.device, proposal_alerts: on } });
+const open = (path: string, reads: Record<string, object>, key: string | null = KEY, change = (path_: string): Response => answer(path_ === '/api/push/subscribe' ? { ...demo.demoPush('paper', true), sample: false } : {})): void => {
+  const all: Record<string, object> = { ...reads, ...(key !== 'no route' && { '/api/push/key': { as_of: real.as_of, mode: 'paper', sample: false, key } }) };
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (!init?.method) return answer(all[url as string] ?? {}, all[url as string] ? 200 : 404);
+    sent.push({ path: url as string, method: init.method, body: JSON.parse(init.body as string) as unknown });
+    return change(url as string);
+  });
+  window.history.replaceState(null, '', path);
+  render(<App />);
+};
+const toggle = async (): Promise<HTMLButtonElement> => { const t = await screen.findByRole<HTMLButtonElement>('switch', { name: 'Proposal alerts' }); await vi.waitFor(() => expect(t.disabled).toBe(false)); return t; };
+
+test('nothing is asked when a screen opens; the switch asks, then stores this phone and nothing more', async () => {
+  phone();
+  open('/agents', { '/api/agents': agents(false) });
+  const t = await toggle();
+  expect(steps).toEqual([]);
+  fireEvent.click(t);
+  await vi.waitFor(() => expect(t.getAttribute('aria-checked')).toBe('true'));
+  expect(steps).toEqual(['ask', 'subscribe true']);
+  expect(sent).toEqual([{ path: '/api/push/subscribe', method: 'POST', body: { endpoint: 'https://push.example.invalid/1', keys } }]);
+  expect(PushDevice.safeParse(sent[0]!.body).success).toBe(true);
+});
+
+test('off is off for proposals, and the phone keeps what it agreed to: a safety notice still has to reach it', async () => {
+  phone(); held = { key: KEY };
+  open('/agents', { '/api/agents': agents(true) }, KEY, () => answer({ ...demo.demoPush('paper', false), sample: false }));
+  const t = await toggle();
+  fireEvent.click(t);
+  await vi.waitFor(() => expect(t.getAttribute('aria-checked')).toBe('false'));
+  expect([steps, sent.map(s => s.method)]).toEqual([[], ['DELETE']]);
+});
+
+test('no permission, no key, no way to show one: each says why, and nothing is stored', async () => {
+  for (const [make, key, says, asks] of [
+    [() => { phone(); allowed = 'denied'; }, KEY, /^Notifications are off for Pentad on this phone\./, ['ask']],
+    [phone, null, 'Pentad cannot send notifications yet.', []],
+    [phone, 'no route', 'Pentad cannot send notifications yet.', []], // a Worker that does not have the route yet
+    [() => { /* a browser without them */ }, KEY, /add Pentad to the Home Screen first/, []],
+  ] as const) {
+    make();
+    steps = []; sent = [];
+    open('/agents', { '/api/agents': agents(false) }, key);
+    const t = await toggle();
+    fireEvent.click(t);
+    await screen.findByText(says);
+    expect([t.getAttribute('aria-checked'), steps, sent]).toEqual(['false', asks, []]);
+    cleanup();
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+  }
+});
+
+test('a phone that agreed with an older key is told, and agrees again with the new one', async () => {
+  phone(); held = { key: OTHER };
+  open('/agents', { '/api/agents': agents(true) });
+  fireEvent.click(await screen.findByRole('button', { name: 'Turn on here' }));
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull());
+  expect(steps).toEqual(['ask', 'unsubscribe', 'subscribe true']);
+  expect([held?.key, sent.length]).toEqual([KEY, 1]);
+});
+
+test('only the Worker\'s yes makes a phone one that gets them: when storing it fails, it says so, and still does the next time', async () => {
+  phone();
+  let up = false;
+  const start = (): void => open('/agents', { '/api/agents': agents(true) }, KEY, () => (up ? answer({ ...demo.demoPush('paper', true), sample: false }) : answer({ error: { code: 'x', message: 'Something went wrong.' } }, 500)));
+  const row = (): Promise<HTMLElement> => screen.findByRole('button', { name: 'Turn on here' });
+  start();
+  fireEvent.click(await row());
+  await screen.findByText('Something went wrong.');
+  expect([held?.key, await row()].every(Boolean)).toBe(true); // the browser agreed, the row stays
+  cleanup(); start();
+  up = true;
+  fireEvent.click(await row());
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull());
+  cleanup(); start();
+  await toggle();
+  await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/api/push/key')).toBe(true));
+  await new Promise(done => { setTimeout(done, 20); });
+  expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull();
+  // A tap that fails later does not make a phone that is stored look lost.
+  up = false;
+  cleanup(); start();
+  fireEvent.click(await toggle());
+  await screen.findByText('Something went wrong.');
+  expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull();
+});
+
+test('a key that could not be read is not called a key that does not exist, and the next tap has a new one', async () => {
+  phone();
+  let up = false;
+  open('/agents', { '/api/agents': agents(false) });
+  const real_ = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => (url === '/api/push/key' && !up ? answer({ error: { code: 'x', message: 'x' } }, 500) : real_(url, init)));
+  const t = await toggle();
+  fireEvent.click(t);
+  await screen.findByText('Notifications could not be checked. Try again.');
+  expect([steps, sent]).toEqual([[], []]);
+  up = true;
+  await vi.waitFor(() => { fireEvent.click(t); expect(t.getAttribute('aria-checked')).toBe('true'); });
+  expect(steps[0]).toBe('ask');
+});
+
+test('on the sample nothing is asked of the phone', async () => {
+  phone();
+  const sample = demo.demoAgents('paper');
+  open('/agents', { '/api/agents': { ...sample, device: { ...sample.device, proposal_alerts: false } } });
+  fireEvent.click(await toggle());
+  await vi.waitFor(() => expect(sent).toEqual([{ path: '/api/push/subscribe', method: 'POST', body: {} }]));
+  expect(steps).toEqual([]);
+});
+
+test('a price alert with a push makes sure of the phone first and leaves "Proposal alerts" alone; without one it does not ask', async () => {
+  phone();
+  const alerts = { ...demo.demoAlerts('paper', 'NOVA')!, sample: false };
+  const start = async (): Promise<void> => { steps = []; sent = []; open('/asset/NOVA/alert', { [`/api/alerts?symbol=NOVA`]: alerts }); await vi.waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Create alert' }).disabled).toBe(false)); };
+  await start();
+  fireEvent.click(screen.getByRole('button', { name: 'Create alert' }));
+  await vi.waitFor(() => expect(window.location.pathname).toBe('/notifications'));
+  expect(steps).toEqual(['ask', 'subscribe true']);
+  expect(sent.map(s => s.path)).toEqual(['/api/push/subscribe', '/api/alerts']);
+  expect(sent[0]!.body).toEqual({ endpoint: 'https://push.example.invalid/1', keys, alerts_only: true });
+
+  cleanup();
+  allowed = 'denied';
+  await start();
+  fireEvent.click(screen.getByRole('button', { name: 'Create alert' }));
+  await screen.findByText(/^Notifications are off .* The alert was not created\./);
+  expect(sent).toEqual([]);
+  fireEvent.click(screen.getByRole('switch', { name: 'Push notification' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create alert' }));
+  await vi.waitFor(() => expect(window.location.pathname).toBe('/notifications'));
+  expect([steps, sent.map(s => s.path)]).toEqual([['ask'], ['/api/alerts']]);
+});

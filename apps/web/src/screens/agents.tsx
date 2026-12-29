@@ -10,6 +10,7 @@ import { Sending, STOP, StopAll } from '../components/stop.tsx';
 import { AgentIcon, AGENTS, Heading, KeyValues, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useResume } from '../passkey.ts';
+import { usePhone } from '../push.ts';
 import { Link } from '../router.tsx';
 import { assetPath } from '../routes.ts';
 
@@ -39,8 +40,23 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const { change: turn, clear } = trading;
   const resuming = useResume(data.sample, useCallback(body => turn('/api/switch', { body }), [turn]));
   const push = useChange(useCallback((r: PushState) => { setStored({ since: data.as_of, on: r.proposal_alerts }); refresh(); }, [data.as_of]));
+  const phone = usePhone(data.sample);
+  const [asked, setAsked] = useState<{ busy: boolean; problem: string | null }>({ busy: false, problem: null });
+  const alertsOn = async (): Promise<void> => {
+    setAsked({ busy: true, problem: null });
+    const got = await phone.join();
+    setAsked({ busy: false, problem: typeof got === 'string' ? got : null });
+    if (typeof got === 'string') return;
+    const sent = await push.change('/api/push/subscribe', got ? { body: got } : {});
+    if (got) phone.settle(got, sent.ok);
+  };
+  const alertsOff = (): void => { setAsked({ busy: false, problem: null }); void push.change('/api/push/subscribe', { method: 'DELETE' }); };
+  const alertsBusy = push.busy || asked.busy || offline;
   const close = useCallback(() => ask(false), []);
   const paper = data.mode === 'paper';
+  // With nothing to watch Alpaca is not asked every minute. Then "Connected" alone would say more than is known.
+  const { connected, answered_at: last } = data.broker;
+  const answered = last !== null && (!connected || Date.parse(data.as_of) - Date.parse(last) > 10 * 60_000) ? `Last answered ${ukWhen(last, data.as_of).replace('Today', 'today')} UK` : null;
   const installed = data.device.installed ?? window.matchMedia('(display-mode: standalone)').matches;
   return (
     <>
@@ -66,6 +82,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Heading>Broker</Heading>
       <div className="card broker">
         <Link className="broker-top" to="/portfolio"><span className="logo alpaca"><Icon name="alpaca" size={24} /></span><div className="row-main"><div className="ag-title">Alpaca</div><div className="sub">{data.broker.connected ? 'US stocks & crypto' : data.broker.reason}</div></div>{data.broker.connected ? <span className="c-mint conn"><Icon name="circle-check" /><b>Connected</b></span> : <span className="c-coral conn"><Icon name="circle-x" /><b>Not connected</b></span>}</Link>
+        {answered && <p className="cta-sub">{answered}</p>}
         {data.broker.set_up && !data.broker.connected && <button type="button" className="btn outline block" onClick={refresh}>Try again</button>}
         <div className="seg2 flat"><span className={paper ? 'on' : ''}>Paper</span><span className={paper ? '' : 'on'}>{data.live_locked && <Icon name="lock" size={16} />}{data.live_locked ? 'Live locked' : 'Live'}</span></div>
         {data.live_locked && <p className="cta-sub">Live trading needs your approval after the paper trial.</p>}
@@ -78,9 +95,10 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <div className="card settings">
         <div className="set-row"><Icon name="smartphone" size={22} /><b>Home screen</b>{installed ? <span className="set-val c-mint"><Icon name="check" size={18} weight={2.6} />Installed</span> : <button type="button" className="set-val c-lime" aria-expanded={how} onClick={() => showHow(!how)}>How to install</button>}</div>
         {how && <p className="sub how">On an iPhone: Share, then Add to Home Screen. On Android: the browser menu, then Install app.</p>}
-        <div className="set-row"><Icon name="bell" size={22} /><b id="alerts">Proposal alerts</b><button type="button" className="toggle" role="switch" aria-checked={alerts} aria-labelledby="alerts" disabled={push.busy || offline} onClick={() => void push.change('/api/push/subscribe', { method: alerts ? 'DELETE' : 'POST' })}><i /></button></div>
+        <div className="set-row"><Icon name="bell" size={22} /><b id="alerts">Proposal alerts</b><button type="button" className="toggle" role="switch" aria-checked={alerts} aria-labelledby="alerts" disabled={alertsBusy || (!alerts && !phone.ready)} onClick={() => { if (alerts) alertsOff(); else void alertsOn(); }}><i /></button></div>
+        {alerts && phone.here === false && <div className="set-row"><span className="sub">This phone does not get them yet.</span><button type="button" className="set-val c-lime" disabled={alertsBusy} onClick={() => void alertsOn()}>Turn on here</button></div>}
       </div>
-      <Reason offline={false} problem={push.problem} />
+      <Reason offline={false} problem={asked.problem ?? push.problem} />
       {now.on ? <button type="button" className="btn danger block" disabled><Icon name="octagon" size={22} />Trading is stopped</button>
         : <><Action look="danger" busy={false} offline={offline} problem={trading.problem} onClick={() => ask(true)}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={trading.busy} /></>}
       <PasskeyCard />

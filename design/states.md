@@ -19,6 +19,11 @@ known yet" until the first one; Menu says "Not known yet"; a pinned name without
 When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. An address
 that belongs to no screen shows "There is no screen at this address."
 
+Turning "Proposal alerts" on asks the phone, and so does creating a price alert with "Push notification" on. When that fails, the
+switch stays off and the reason stands under it: notifications are off for Pentad on this phone, this browser cannot show them (on
+an iPhone: add Pentad to the Home Screen first), or "Pentad cannot send notifications yet." When alerts are on and this phone does
+not get them, the row below says "This phone does not get them yet." with "Turn on here". None of this shows on the sample.
+
 ## Run states (Today, Menu, Daily run)
 
 | State | Today's run row | Daily run card | Menu |
@@ -42,6 +47,9 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | expired | Proposals | "Expired: a newer run replaced it" |
 | failed re-check | Proposals, Review order | the failed check, then "Nothing was sent."; it still waits on Proposals and can be approved again |
 | approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
+| cash or market hours not known | Review order | "—" and "Market hours not known", never zero |
+| a stop-loss that sold | Order status, history | "Stop-loss" as the order's type, on the day it sold, with "Stop price" |
+| Alpaca's last answer is over 10 minutes old | Agents | "Last answered today, 14:05 UK". With an order open or something held: "Not connected" and "Pentad is not watching your orders" |
 | queued | Order status, history | "Queued" |
 | not yet known at the broker | Order status, history | "Checking" |
 | partly filled | Order status | "3.200 of 9.895 filled" |
