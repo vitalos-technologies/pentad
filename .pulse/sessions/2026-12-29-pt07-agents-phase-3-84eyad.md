@@ -10,7 +10,7 @@ title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
 <<<<<<< HEAD
-updated: 2026-12-29T06:54Z
+updated: 2026-12-29T07:18Z
 =======
 updated: 2026-12-29T07:16Z
 >>>>>>> claude/pt07-agents
@@ -44,3 +44,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 07:04Z: PR 28: pt09's points: the cap is held in the database (migration 0005), unusable counts, fixed API address
 - 2026-12-29 07:11Z: PR 28 merged; PR 4 (prompts v1) opens
 - 2026-12-29 07:16Z: PR 34: the prompts treat news as claims (pt09)
+- 2026-12-29 07:18Z: PR 5: 45 plants and 4 ordinary stories; PR 6 will keep Finnhub data off every sheet
