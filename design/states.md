@@ -136,6 +136,9 @@ At the top of Order history, for each thing done in the Alpaca account that Pent
 of what happened, "Outside Pentad. Buying waits for your answer.", and "Yes, it was me" and "No". No asks once more, as it stops
 all trading: "Not me: stop trading" and "Go back". While trading is stopped, for whatever cause, the screen says "Trading is stopped." with "Open Agents".
 
+A trade made outside stands in the history from then on, whatever the answer: "20 shares · Outside Pentad". It opens its position while the
+name is held, and nothing otherwise, because Pentad has no order of its own to show.
+
 ## Notices about orders and stop-losses
 
 What the phone's lock screen shows, where anybody can read it: the name and what happened, never an amount, a price or a

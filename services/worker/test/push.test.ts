@@ -2,14 +2,14 @@
 // Companies and figures are invented. No push service is ever called.
 import { env as bindings } from 'cloudflare:workers';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
-import { ErrorBody, Health, PushKey, PushState, Run } from '@pentad/shared/schemas';
+import { ErrorBody, Health, PushDevices, PushKey, PushState, Run } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
 import worker from '../src/index.ts';
 import { base64url, encrypted, isPushService, send, vapid, type Device, type Keys } from '../src/providers/push.ts';
 import { noticesRound, sendPushes, usMarketHours } from '../src/run/notices.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { notify } from '../src/storage/notify.ts';
-import { unheardSince } from '../src/storage/push.ts';
+import { nameOfDevice, unheardSince } from '../src/storage/push.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB;
@@ -123,8 +123,10 @@ test('a safety notice comes again every half hour until the Owner opens the app'
   expect(s.sent.filter(x => x[1] === 'filled')).toHaveLength(1);
   expect((await ask('/api/health', { env, jwt: null })).status).toBe(401); // nobody's request, so nobody saw it
   expect(await DB.prepare("SELECT seen_at FROM notifications WHERE kind = 'safety'").first('seen_at')).toBeNull();
-  await ask('/api/notifications', { env });
-  expect((await sendPushes(env, at(125), s.transport)).sent).toBe(0);
+  await ask('/api/notifications', { env, headers: { 'pentad-visible': '0' } }); await ask('/api/notifications', { env }); // a tab behind others
+  expect((await sendPushes(env, at(125), s.transport)).sent).toBe(1);
+  await ask('/api/notifications', { env, headers: { 'pentad-visible': '1' } });
+  expect((await sendPushes(env, at(160), s.transport)).sent).toBe(0);
 });
 test('a safety notice goes first, a new one before one that repeats, and is tried until the phone has it', async () => {
   await device(PHONE);
@@ -230,6 +232,32 @@ test('a device added for a price alert leaves "Proposal alerts" as it is, off or
   expect([await add(LAPTOP), await add(`${PHONE}2`, only), await add(PHONE, only)]).toEqual([true, true, true]);
   expect(await DB.prepare('SELECT SUM(proposal_alerts) AS n FROM push_subscriptions').first('n')).toBe(3);
 });
+test('a new device is told to the others, never to itself, and each can be removed, which the others are told too', async () => {
+  const list = async (): Promise<PushDevices['devices']> => PushDevices.parse(await (await ask('/api/push/devices', { env })).json()).devices;
+  const agent = async (endpoint: string, ua: string): Promise<void> => { expect((await ask('/api/push/subscribe', { method: 'POST', env, body: JSON.stringify(browser(endpoint)), headers: { origin: 'https://pentad-preview.example.workers.dev', 'idempotency-key': crypto.randomUUID(), 'content-type': 'application/json', 'user-agent': ua } })).status).toBe(200); };
+  const notices = async (): Promise<unknown[]> => (await DB.prepare('SELECT kind, title, body FROM notifications ORDER BY rowid').all()).results.map(r => Object.values(r));
+  await agent(PHONE, 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X)'); await agent(PHONE, 'Mozilla/5.0 (iPhone)'); // the second time it is no news
+  expect(await notices()).toEqual([['device', 'A device was added', 'iPhone. It gets your notifications now. Not you? See the devices at the end of Notifications.']]);
+  const soon = (): string => new Date(Date.now() + 1000).toISOString(), s = service();
+  await sendPushes(env, soon(), s.transport); expect(s.sent).toEqual([]);
+  await agent(LAPTOP, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
+  await sendPushes(env, soon(), s.transport);
+  expect(s.sent).toEqual([[PHONE, 'A device was added']]);
+  expect((await notices())[1]).toEqual(['safety', 'A device was added', 'Windows computer. It gets your notifications now. Not you? See the devices at the end of Notifications.']);
+  const [phone, laptop] = await list();
+  expect([phone!.name, laptop!.name, laptop!.reached_at]).toEqual(['iPhone', 'Windows computer', null]);
+  expect(phone!.mark).toBe(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(PHONE))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16));
+  expect(JSON.stringify([phone, laptop])).not.toMatch(/push\.apple|googleapis|BCVx/); // no address, no key
+  const remove = (id: string): Promise<Response> => ask(`/api/push/devices/${id}`, { method: 'DELETE', env, headers: { origin: 'https://pentad-preview.example.workers.dev', 'idempotency-key': crypto.randomUUID() } });
+  expect(PushDevices.parse(await (await remove(laptop!.id)).json()).devices.map(d => d.name)).toEqual(['iPhone']);
+  const t = service(); await sendPushes(env, soon(), t.transport);
+  expect(t.sent).toEqual([[PHONE, 'A device was removed']]);
+  expect((await remove(laptop!.id)).status).toBe(404);
+  await remove(phone!.id);
+  expect((await notices()).at(-1)).toEqual(['device', 'A device was removed', 'iPhone. It gets no more notifications. Not you? See the devices at the end of Notifications.']);
+  expect(await list()).toEqual([]);
+});
+test.each([['Mozilla/5.0 (iPad; CPU OS 18)', 'iPad'], ['Mozilla/5.0 (Linux; Android 16; Pixel)', 'Android phone'], ['Mozilla/5.0 (Macintosh; Intel)', 'Mac'], ['Mozilla/5.0 (X11; Linux x86_64)', 'Computer'], ['<b>call this number</b>', 'Unknown device'], [null, 'Unknown device']])('a browser that says %s is shown as %s, never in its own words', (agent, name) => { expect(nameOfDevice(agent)).toBe(name); });
 test('an address that is no push service, or keys that are none, are refused; so is an eleventh device, and everything while there is no key', async () => {
   const code = async (r: Promise<Response>): Promise<[number, string]> => { const res = await r; return [res.status, ErrorBody.parse(await res.json()).error.code]; };
   for (const bad of [undefined, {}, browser('https://inside.example/x'), { endpoint: PHONE, keys: { p256dh: RFC.uaPublic.slice(0, 40), auth: RFC.auth } }, { endpoint: PHONE, keys: { p256dh: RFC.uaPublic, auth: 'AAAA' } }, { endpoint: PHONE, keys: { p256dh: '***', auth: '***' } }]) expect(await code(change('POST', bad))).toEqual([400, 'bad_change']);

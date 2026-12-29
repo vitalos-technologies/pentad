@@ -51,8 +51,8 @@ export type ProposalDetail = z.infer<typeof ProposalDetail>;
 
 export const Order = z.strictObject({
   id: z.string(), ...named, side,
-  /** `stop`: a stop-loss that has sold. */
-  order_type: z.enum([...orderType.options, 'stop']), ...quantity,
+  /** `stop`: a stop-loss that has sold. Null for a trade made outside Pentad: the broker's list does not say. */
+  order_type: z.enum([...orderType.options, 'stop']).nullable(), ...quantity,
   /** What of `qty` was bought or sold. An order can end with only a part filled. */
   filled_qty: decimal,
   /** `checking`: written down, but not yet known at the broker. `cancelling`: the Owner cancelled it, and the broker has not said that it is. */
@@ -143,3 +143,6 @@ export type PushKey = z.infer<typeof PushKey>;
 /** What `POST /api/push/subscribe` takes: the phone's own address at its push service. `alerts_only` leaves "Proposal alerts" as it is. */
 export const PushDevice = z.strictObject({ endpoint: z.url({ protocol: /^https$/ }).max(2048), keys: z.strictObject({ p256dh: z.string().regex(/^[A-Za-z0-9_-]{87}=?$/), auth: z.string().regex(/^[A-Za-z0-9_-]{22}(==)?$/) }), alerts_only: z.literal(true).optional() });
 export type PushDevice = z.infer<typeof PushDevice>;
+/** `GET /api/push/devices`, and the answer to removing one. `mark` is the start of the SHA-256 of the device's address, so that a phone can find itself; the address itself never goes out. */
+export const PushDevices = z.strictObject({ ...envelope, devices: z.array(z.strictObject({ id: z.string(), name: z.string(), added_at: time, reached_at: time.nullable(), mark: z.string().regex(/^[0-9a-f]{16}$/) })) });
+export type PushDevices = z.infer<typeof PushDevices>;

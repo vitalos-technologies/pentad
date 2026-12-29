@@ -160,3 +160,30 @@ test('a price alert with a push makes sure of the phone first and leaves "Propos
   await vi.waitFor(() => expect(window.location.pathname).toBe('/notifications'));
   expect([steps, sent.map(s => s.path)]).toEqual([['ask'], ['/api/alerts']]);
 });
+
+const notes = { '/api/notifications': { ...demo.demoNotifications('paper'), sample: false } };
+const devices = (...all: [string, string, string][]): object => ({ as_of: real.as_of, mode: 'paper', sample: false, devices: all.map(([id, name, mark]) => ({ id, name, added_at: '2026-12-20T10:00:00.000Z', reached_at: null, mark })) });
+const markOf = async (address: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+
+test('the devices stand at the end of Notifications; this one is called so, and one is removed after a question', async () => {
+  localStorage.setItem('pentad:push-stored', ENDPOINT);
+  open('/notifications', { ...notes, '/api/push/devices': devices(['d1', 'iPhone', await markOf(ENDPOINT)], ['d2', 'Windows computer', 'f'.repeat(16)]) }, KEY, () => answer(devices(['d1', 'iPhone', 'a'.repeat(16)])));
+  expect(await screen.findByText('This device')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Devices' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^Remove Windows computer, added 20 Dec$/ }));
+  expect(sent).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+  await vi.waitFor(() => expect(sent.map(s => [s.method, s.path])).toEqual([['DELETE', '/api/push/devices/d2']]));
+});
+test('no device, no list: the screen is the mockup', async () => {
+  open('/notifications', { ...notes, '/api/push/devices': devices() });
+  await screen.findByText('Alert settings');
+  await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(c => c[0] === '/api/push/devices')).toBe(true));
+  expect(screen.queryByText('Devices')).toBeNull();
+});
+test('every read says whether somebody can see the page', async () => {
+  const said = (): string[] => vi.mocked(fetch).mock.calls.filter(c => c[0] === '/api/notifications').map(c => new Headers(c[1]!.headers).get('pentad-visible')!);
+  open('/notifications', notes); await screen.findByText('Alert settings'); expect(said()).toEqual(['1']); cleanup(); vi.mocked(fetch).mockClear();
+  const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  try { open('/notifications', notes); await screen.findByText('Alert settings'); expect(said()).toEqual(['0']); } finally { state.mockRestore(); }
+});
