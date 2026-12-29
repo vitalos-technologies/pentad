@@ -16,6 +16,8 @@ function world() {
   const db = new DatabaseSync(':memory:');
   const dir = path.join(root, 'packages/db/migrations');
   for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
+  // A case is made by changing a row, which provider data refuses. scripts/schema_check.mjs tests that guard.
+  for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND sql LIKE '%provider data is kept%'").all()) db.exec(`DROP TRIGGER ${name}`);
   for (const [symbol, grp, exchange, step] of NAMES) {
     db.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, exchange, rank, qty_step, price_step, valid_from) VALUES (?, 'v', ?, ?, ?, ?, 'S', ?, 1, '1', ?, '2026-12-01')").run(symbol, symbol, symbol, grp === 'crypto' ? 'crypto' : 'us_equity', grp, exchange, step);
     for (let k = 0; k < (symbol === 'BTC/USD' ? 199 : 200); k++) db.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?, ?, '1', '1', '1', '1', '1', 'sip', 'x')").run(symbol, new Date(k * 86400000).toISOString().slice(0, 10));

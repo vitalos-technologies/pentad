@@ -20,6 +20,12 @@ export interface PriceChange {
   factor: number | null;
   /** For a split, as Alpaca gives them: shares after, and shares before. */
   rates?: readonly [string, string] | null;
+  /** The provider's own name for the event. */
+  id?: string | null;
+  /** A cash dividend's money for each share. Null when it is no such event or the figure cannot be read. */
+  amount?: string | null;
+  /** ISO 4217. Null when the provider gave none: US dollars, or not known. */
+  currency?: string | null;
 }
 /** `missing` are the names asked for that no usable bar came for. */
 export type Bars = Batch<Bar> & { missing: string[] };
