@@ -1,0 +1,284 @@
+// The dress rehearsal (docs/50-phases.md, Phase 4): two practice evenings and then ten with the pretend broker, through the Worker's own
+// doors: the crons of wrangler.jsonc, the Workflows, the minute's round and the Owner's routes, on one clock and invented data.
+// It takes minutes, so it is no part of the usual suite: `pnpm run gate:rehearsal`.
+import { env as bindings } from 'cloudflare:workers';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
+import { formatDecimal, parseDecimal as d } from '@pentad/core/decimal';
+import { ApproveResult, ConfirmResult } from '@pentad/shared/schemas/changes';
+import { Agents, Portfolio, Proposals, Run, Scorecard, Switched, Today } from '@pentad/shared/schemas';
+import { tradingRules } from '@pentad/core/rules';
+import wranglerText from '../../wrangler.jsonc?raw';
+import trading from '../../../../config/trading.json';
+import { fakeModel, plainAnswer } from '../../src/agents/fake-model.ts';
+import { BrokerError, type Broker } from '../../src/broker/broker.ts';
+import { FakeBroker } from '../../src/broker/fake.ts';
+import type { Desk } from '../../src/broker/state.ts';
+import type { Env } from '../../src/env.ts';
+import { startSegment } from '../../src/pipeline/line.ts';
+import type { Weekly } from '../../src/pipeline/weekly.ts';
+import { ownPhone } from '../passkeys.ts';
+import { rules as textRules } from '../agents/sheets.ts';
+import { Sim, isDue } from './clock.ts';
+import { COIN, DIVIDEND, SHARES, SPLIT, addDay, isSession, lastSession, market, providers } from './world.ts';
+
+const seams = vi.hoisted(() => ({ desk: null as unknown, sleep: null as ((ms: number) => Promise<void>) | null, answer: null as unknown }));
+vi.mock('../../src/broker/desk.ts', () => ({ deskFor: () => seams.desk }));
+vi.mock('../../src/providers/budget.ts', async original => ({ ...await original<object>(), realClock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }));
+vi.mock('../../src/agents/deps.ts', () => ({ agentDeps: (env: Env) => ({ model: fakeModel(seams.answer as Parameters<typeof fakeModel>[0]), models: { research: env.AI_MODEL_RESEARCH, manager: env.AI_MODEL_MANAGER }, rules: textRules, clock: { now: () => Date.now(), sleep: (ms: number) => seams.sleep!(ms) } }) }));
+vi.resetModules(); // the Worker is loaded already, with the real ones
+const { default: worker, DailyRun, ExportDatabase } = await import('../../src/index.ts');
+const { ListedSplits } = await import('../../src/providers/splits.ts');
+const { LatestPrices } = await import('../../src/providers/latest.ts');
+const { ProviderClient } = await import('../../src/providers/client.ts');
+const { onD1, onR2, verifyJournal } = await import('../../src/storage/manifest.ts');
+const { saveUniverse } = await import('../../src/storage/universe.ts');
+const { ask, makeEnv, serveKeys } = await import('../helpers.ts');
+
+const DB = bindings.DB, ORIGIN = 'https://pentad-preview.example.workers.dev';
+const CRONS = (JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] } }).triggers.crons;
+const all = async <T = Record<string, unknown>>(sql: string, ...values: unknown[]): Promise<T[]> => (await DB.prepare(sql).bind(...values).all<T>()).results;
+const one = async <T>(sql: string, ...values: unknown[]): Promise<T | null> => (await all<T>(sql, ...values))[0] ?? null;
+
+const sim = new Sim('2026-12-20T12:00:00Z');
+/** Everything that is not as it should be, with its moment. The rehearsal goes on, so that one fault does not hide the next. */
+const faults: string[] = [];
+const fault = (what: string): void => { const line = `${sim.now.slice(0, 16)} ${what}`; if (!faults.some(f => f.slice(17) === what)) { faults.push(line); console.log(`REH FAULT ${line.slice(0, 400)}`); } };
+const logged: string[] = [], story: string[] = [];
+const tell = (what: string): void => { story.push(`${sim.now.slice(0, 16)} ${what}`); console.log(`REH ${story.at(-1)!.slice(0, 200)}`); };
+
+let me = '', down = false, late = false;
+const books = new FakeBroker(market('rehearsal'), () => sim.now);
+/** The broker as the app reaches it: silent while Alpaca is down. */
+const broker = new Proxy(books, { get: (target, name) => { const member: unknown = Reflect.get(target, name, target); return typeof member !== 'function' ? member : (...given: unknown[]): unknown => (down ? Promise.reject(new BrokerError('no_answer', 'no answer')) : Reflect.apply(member, target, given)); } }) as Broker;
+
+/** R2 with the lock that production has on the journal's files (ADR-010): one that is there is neither written over nor taken away. */
+const locked = (key: string): void => { if (key.startsWith('journal/')) throw new Error('The object is locked by the bucket policy. (10069)'); };
+const RAW = new Proxy(bindings.RAW, { get(target, name) {
+  if (name === 'put') return async (...a: Parameters<R2Bucket['put']>) => { if (a[0].startsWith('journal/') && await target.head(a[0])) locked(a[0]); return target.put(...a); };
+  if (name === 'delete') return async (key: string) => { if (await target.head(key)) locked(key); return target.delete(key); };
+  const member: unknown = Reflect.get(target, name); return typeof member === 'function' ? member.bind(target) as unknown : member;
+} });
+const env: Env = makeEnv({ DATA_SOURCE: 'live', DB, RAW, AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' });
+const ended: Record<string, unknown> = {};
+/** Cloudflare alone can construct a Workflow; its own methods need nothing of that but the settings. */
+const of = <T extends object>(workflow: { prototype: T }): T => Object.defineProperty(Object.create(workflow.prototype) as T, 'env', { value: env });
+const patient = (): InstanceType<typeof ProviderClient> => new ProviderClient(env, { patienceMs: 20_000 });
+const connect = (): void => {
+  env.BROKER = 'alpaca';
+  seams.desk = {
+    db: DB, broker, brokerName: 'fake', rules: tradingRules(trading), tradingMode: 'paper', runTimeLondon: trading.run.RUN_TIME_LONDON, now: () => new Date().toISOString(),
+    splits: new ListedSplits(patient), prices: new LatestPrices(patient),
+  } satisfies Desk;
+};
+
+/** What the manager says each evening. Everything else that is held is held on. */
+const PLAN: Record<string, { buy?: string[]; sell?: string[] }> = {
+  '2026-12-20': { buy: [COIN] }, '2026-12-21': { buy: ['NOVA', 'PART'] }, // practice
+  '2026-12-22': { buy: ['NOVA'] }, // the first evening with the broker
+  '2026-12-23': { buy: ['NOVA', 'PART', COIN] }, '2026-12-24': { buy: ['SPLT', 'DIVI', 'LEFT'] }, '2026-12-29': { buy: ['FALL'] }, '2026-12-30': { sell: ['NOVA'] }, '2026-12-31': { sell: ['NOVA'] },
+};
+seams.answer = ((sheet, r) => {
+  const said = plainAnswer(sheet, r) as Record<string, unknown>;
+  if ('labels' in said) return { ...said, labels: (said.labels as { id: string }[]).map(l => ({ ...l, label: 'bullish' })) };
+  if (!('decisions' in said)) return { ...said, score: 8 };
+  const plan = PLAN[new Date(sim.ms).toISOString().slice(0, 10)] ?? {};
+  return { decisions: (said.decisions as { symbol: string }[]).map(({ symbol, ...rest }) => {
+    const { weight_pct: _, ...plain } = { weight_pct: 0, ...rest };
+    return plan.buy?.includes(symbol) ? { symbol, ...plain, action: 'buy', weight_pct: 4 } : { symbol, ...plain, action: plan.sell?.includes(symbol) ? 'sell' : 'hold' };
+  }) };
+}) satisfies Parameters<typeof fakeModel>[0];
+
+// ---------- the Owner ----------
+let keys = 0;
+const post = (path: string, body: unknown = {}): Promise<Response> => ask(path, { method: 'POST', env, app: worker, origin: ORIGIN, headers: { origin: ORIGIN, 'idempotency-key': `rehearsal-${++keys}`.padEnd(20, 'x') }, body: JSON.stringify(body) });
+const read = async <T>(path: string, shape: { parse: (x: unknown) => T }): Promise<T> => { const res = await ask(path, { env, app: worker, origin: ORIGIN }); const body: unknown = await res.json(); try { return shape.parse(body); } catch { throw new Error(`${path} answered ${res.status} ${JSON.stringify(body).slice(0, 300)}`); } };
+const waiting = async (symbol: string): Promise<Proposals['waiting'][number] | undefined> => (await read('/api/proposals', Proposals)).waiting.find(p => p.symbol === symbol);
+const approve = async (symbol: string): Promise<Proposals['waiting'][number] | null> => {
+  const p = await waiting(symbol);
+  if (!p) { fault(`${symbol} is not on the Proposals screen`); return null; }
+  const res = await post(`/api/proposals/${encodeURIComponent(p.id)}/approve`), body: unknown = await res.json(), got = ApproveResult.safeParse(body);
+  if (!got.success || !got.data.approved) fault(`${symbol} could not be approved: ${JSON.stringify(body).slice(0, 400)}`);
+  return p;
+};
+const confirm = async (p: Proposals['waiting'][number]): Promise<{ status: number; outcome: string }> => {
+  const terms = { qty: p.qty, limit_price: p.limit_price, stop_price: p.stop_loss, max_cost_cents: p.max_cost_cents }, path = `/api/proposals/${encodeURIComponent(p.id)}`;
+  const asked = await post(`${path}/challenge`, terms), phone = await ownPhone(DB, env.RAW, me, ORIGIN);
+  const res = await post(`${path}/confirm`, asked.ok ? { ...terms, proof: await phone.sign((await asked.clone().json<{ challenge: string }>()).challenge) } : terms), body = await res.json<Record<string, unknown>>(), got = ConfirmResult.safeParse(body);
+  return { status: res.status, outcome: got.success ? got.data.outcome : (body.error as { code: string } | undefined)?.code ?? JSON.stringify(body) };
+};
+const take = async (symbol: string, outcome = 'sent'): Promise<void> => {
+  const p = await approve(symbol);
+  if (!p) return;
+  const got = await confirm(p);
+  tell(`Owner: ${p.side} ${symbol} ${p.qty}: ${got.outcome}`);
+  if (got.outcome !== outcome) fault(`${symbol}: confirm said ${got.outcome} (${got.status}), not ${outcome}`);
+};
+
+const member = (symbol: string, rank: number): Parameters<typeof saveUniverse>[2][number] => ({ symbol, name: `${symbol.replace('/', ' ')} Example`, group: symbol === COIN ? 'crypto' : 'us', sector: symbol === COIN ? 'Coins' : 'Technology', country: 'US', exchange: symbol === COIN ? 'CRYPTO' : 'NASDAQ', marketCapUsd: 1_000_000_000 - rank, rank, qtyStep: symbol === COIN ? '0.0001' : '0.001', priceStep: symbol === COIN ? '0.01' : null, nameSource: 'alpaca' });
+const listOf = (...without: string[]): ReturnType<typeof member>[] => [...SHARES.filter(s => !without.includes(s)).map((s, k) => member(s, k + 1)), member(COIN, 1)];
+
+let lapsed: Proposals['waiting'][number] | null = null;
+/** What happens, and when. The Owner's taps go through his routes. */
+const SCRIPT: [at: string, what: string, act: () => Promise<void> | void][] = [
+  ['2026-12-22T12:00', 'Alpaca is connected', async () => { connect(); await ownPhone(DB, env.RAW, me, ORIGIN); /* the passkey was made before */ }],
+  ['2026-12-22T21:45', 'on the first evening there is no close to measure a loss from, so nothing can be bought', async () => { if (await waiting('NOVA')) fault('NOVA can be bought without a close to measure the day\'s loss from'); }],
+  ['2026-12-23T12:00', 'the paper trial begins at today\'s close', async () => {
+    await startSegment(DB, { accountId: me, startedOn: '2026-12-23', startingCashCents: 10_000_000n, members: [...SHARES, COIN], baseline: await (await import('../../src/run/trial-settings.ts')).settingsOf(env), reason: 'the paper trial' });
+  }],
+  ['2026-12-23T21:45', 'NOVA and PART are bought; the coin is approved', async () => {
+    books.fillAtMost(`pentad-${(await waiting('PART'))?.id ?? '?'}-entry`, d('30'));
+    await take('NOVA'); await take('PART');
+    lapsed = await approve(COIN);
+  }],
+  ['2026-12-23T21:57', 'the coin is confirmed twelve minutes after its approval', async () => {
+    if (!lapsed) return;
+    const got = await confirm(lapsed);
+    if (got.outcome !== 'approval_lapsed') fault(`an approval of twelve minutes ago: ${got.outcome} (${got.status})`);
+    await take(COIN);
+  }],
+  ['2026-12-24T21:50', 'three more, for Monday', async () => { for (const s of ['SPLT', 'DIVI', 'LEFT']) await take(s); }],
+  ['2026-12-27T21:14', 'tonight Cloudflare is late with the evening\'s cron', () => { late = true; }],
+  ['2026-12-27T21:48', 'and there it is', async () => { late = false; await fire('15 21 * * *', Date.parse('2026-12-27T21:15:00Z')); }],
+  ['2026-12-28T18:00', 'LEFT leaves the list while it is held', async () => { await saveUniverse(DB, '2026-12-28', listOf('LEFT'), sim.now); }],
+  ['2026-12-28T21:10', 'Alpaca is down, the broker and the prices', () => { down = true; }],
+  ['2026-12-28T22:40', 'Alpaca answers again', () => { down = false; }],
+  ['2026-12-29T21:50', 'FALL is bought', async () => { await take('FALL'); }],
+  [`${SPLIT.exDate}T09:00`, 'the shares of SPLT are twice as many', () => {
+    const qty = heldNow(SPLIT.symbol);
+    if (qty) books.outside({ kind: 'split', symbol: SPLIT.symbol, side: null, qty, price: null, amountCents: null }, true, SPLIT.exDate);
+  }],
+  ['2026-12-30T21:50', 'NOVA is to be sold at the next opening', async () => { await take('NOVA', 'waiting'); }],
+  ['2026-12-30T22:30', 'the Owner stops all trading', async () => {
+    const got = Switched.parse(await (await post('/api/switch', { state: 'on' })).json());
+    if (!got.done || !got.switch.on) fault('Stop did not stop');
+  }],
+  ['2026-12-31T09:00', 'and resumes it in the morning', async () => {
+    const { switch: now } = await read('/api/agents', Agents) as unknown as { switch: { event: string | null } };
+    const ends = now.event ?? '', asked = await post('/api/switch/challenge', { ends }), phone = await ownPhone(DB, env.RAW, me, ORIGIN);
+    const res = await post('/api/switch', { state: 'off', ends, proof: asked.ok ? await phone.sign((await asked.json<{ challenge: string }>()).challenge) : null }), body: unknown = await res.json(), got = Switched.safeParse(body);
+    if (!got.success || got.data.switch.on) fault(`Resume did not resume: ${JSON.stringify(body).slice(0, 300)}`);
+  }],
+  [`${DIVIDEND.paid}T15:00`, 'the dividend of DIVI is paid', () => {
+    const cents = (heldNow(DIVIDEND.symbol) * BigInt(DIVIDEND.perShare * 100)) / 1_000_000_000n;
+    if (cents) books.outside({ kind: 'dividend', symbol: DIVIDEND.symbol, side: null, qty: null, price: null, amountCents: cents }, true, DIVIDEND.paid);
+  }],
+  ['2026-12-31T21:50', 'NOVA is to be sold after New Year', async () => { await take('NOVA', 'waiting'); }],
+];
+
+// ---------- the pretend broker's own books, read past every fault ----------
+let positions: { symbol: string; qty: bigint }[] = [], resting: { symbol: string; side: string; qty: bigint; filledQty: bigint; stopPrice: bigint | null; type: string }[] = [];
+const heldNow = (symbol: string): bigint => positions.find(p => p.symbol === symbol)?.qty ?? 0n;
+const inSession = (ms: number): boolean => { const day = new Date(ms).toISOString().slice(0, 10), hm = new Date(ms).toISOString().slice(11, 16); return isSession(day) && hm >= '14:30' && hm < (day === '2026-12-24' ? '18:00' : '21:00'); };
+const bareSince = new Map<string, number>();
+
+/** After every minute: whatever is held has a stop at the broker for all of it, or has not been without one for longer than it may. */
+async function everyMinuteCheck(ms: number): Promise<void> {
+  if (!seams.desk) return;
+  [positions, resting] = [await books.positions(), (await books.openOrders())];
+  for (const p of positions) {
+    const covered = resting.filter(o => o.symbol === p.symbol && o.side === 'sell').reduce((sum, o) => sum + o.qty - o.filledQty, 0n) >= p.qty;
+    // A share trades in its sessions alone, so only minutes in one count; nothing can be placed while Alpaca is down.
+    if (covered || (p.symbol !== COIN && !inSession(ms)) || down) { bareSince.delete(p.symbol); continue; }
+    const since = bareSince.get(p.symbol) ?? ms;
+    bareSince.set(p.symbol, since);
+    if (ms - since > 10 * 60_000 && !(await one<{ state: string }>("SELECT state FROM v_switch_state WHERE account_id = ? AND state = 'on'", me))) fault(`${p.symbol} has been without a stop for more than ten minutes, and trading goes on`);
+  }
+}
+
+/** After every evening. */
+async function eveningCheck(day: string, practice: boolean): Promise<void> {
+  // The journal's manifests hold.
+  const seen = await verifyJournal(onD1(DB), onR2(env.RAW), sim.now);
+  if (seen.faults.length) fault(`the journal does not fit: ${JSON.stringify(seen.faults.slice(0, 3))}`);
+  // Nothing is stuck.
+  for (const r of await all<{ run_id: string; status: string }>("SELECT run_id, status FROM v_run_status WHERE status NOT IN ('complete', 'degraded', 'failed')")) fault(`the run ${r.run_id.slice(-10)} is still ${r.status}`);
+  const run = await one<{ status: string; note: string | null }>('SELECT status, note FROM v_run_status WHERE run_id = ?', `daily-${me}-${day}`);
+  if (!run) fault(`no run for ${day}`);
+  tell(`evening ${day}: ${run?.status ?? 'none'} (${run?.note ?? '-'}); ${(await one<{ note: string }>('SELECT note FROM publications WHERE id = ?', `daily-${me}-${day}`))?.note ?? 'nothing published'}`);
+  for (const p of await all<{ symbol: string; status: string; day: string }>("SELECT p.symbol, s.status, substr(p.created_at, 1, 10) AS day FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE s.status IN ('awaiting_approval', 'approved', 'failed_recheck') AND p.created_at < ?", `${day}T21:00`)) fault(`the proposal of ${p.day} for ${p.symbol} is still ${p.status}`);
+  for (const p of await all<{ symbol: string; day: string; status: string }>("SELECT p.symbol, substr(p.created_at, 1, 10) AS day, o.status FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id JOIN orders x ON x.proposal_id = p.id JOIN v_order_status o ON o.order_id = x.id WHERE s.status = 'confirmed' AND o.status IN ('filled', 'cancelled', 'expired', 'rejected')")) fault(`the order of ${p.day} for ${p.symbol} is ${p.status}, and its proposal is not closed`);
+  const openAtBroker = new Set((await books.openOrders()).map(o => o.brokerOrderId));
+  for (const o of await all<{ symbol: string; purpose: string; status: string | null; ref: string | null; at: string }>("SELECT o.symbol, o.purpose, s.status, s.broker_order_id AS ref, o.created_at AS at FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE COALESCE(s.status, '') NOT IN ('filled', 'cancelled', 'expired', 'rejected')")) {
+    if (o.status !== 'waiting' && !(o.ref !== null && openAtBroker.has(o.ref))) fault(`the ${o.purpose} of ${o.symbol} from ${o.at.slice(0, 16)} is ${o.status ?? 'unheard of'} here and not open at the broker`);
+  }
+  if (practice) return;
+
+  // Cash and holdings, from the journal alone, to the cent and to the last digit.
+  const account = await books.account(), start = 10_000_000n;
+  const fills = await all<{ symbol: string; side: string; qty: string; cents: number }>('SELECT o.symbol, o.side, f.qty, f.amount_cents AS cents FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ?', me);
+  const outside = await all<{ symbol: string | null; cents: number | null; change: string | null }>("SELECT symbol, amount_cents AS cents, detail_json ->> 'change' AS change FROM external_events WHERE account_id = ?", me);
+  const cash = fills.reduce((sum, f) => sum + BigInt(f.side === 'buy' ? -Math.abs(f.cents) : Math.abs(f.cents)), start) + outside.reduce((sum, e) => sum + BigInt(e.cents ?? 0), 0n);
+  if (cash !== account.cashCents) fault(`cash: the journal says ${cash}, the broker ${account.cashCents} cents`);
+  const held = new Map<string, bigint>();
+  for (const f of fills) held.set(f.symbol, (held.get(f.symbol) ?? 0n) + (f.side === 'buy' ? 1n : -1n) * d(f.qty));
+  for (const e of outside) if (e.symbol && e.change) held.set(e.symbol, (held.get(e.symbol) ?? 0n) + BigInt(e.change));
+  for (const p of positions) { if (held.get(p.symbol) !== p.qty) fault(`${p.symbol}: the journal has ${formatDecimal(held.get(p.symbol) ?? 0n)}, the broker ${formatDecimal(p.qty)}`); held.delete(p.symbol); }
+  for (const [s, qty] of held) if (qty !== 0n) fault(`${s}: the journal has ${formatDecimal(qty)}, the broker none`);
+  const last = await one<{ ok: number; note: string | null }>("SELECT ok, note FROM job_runs WHERE step = 'reconcile' AND agent = ? ORDER BY rowid DESC LIMIT 1", me);
+  if (last?.ok !== 1 || (JSON.parse(last.note ?? '{"differences":["?"]}') as { differences: string[] }).differences.length) fault(`the last comparison with the broker: ${JSON.stringify(last)}`);
+
+  // The screens say what the books say.
+  const portfolio = await read('/api/portfolio', Portfolio), today = await read('/api/today', Today), card = await read('/api/scorecard', Scorecard), latest = await read('/api/runs/latest', Run);
+  if (portfolio.cash_cents !== null && BigInt(portfolio.cash_cents) !== account.cashCents) fault(`Portfolio shows ${portfolio.cash_cents} cents in cash, the broker ${account.cashCents}`);
+  const symbols = portfolio.holdings.map(h => h.symbol).sort().join();
+  if (symbols !== positions.map(p => p.symbol).sort().join()) fault(`Portfolio shows ${symbols || 'nothing'} held, the broker ${positions.map(p => p.symbol).sort().join() || 'nothing'}`);
+  if (!latest.run?.id.endsWith(day)) fault(`the newest run on screen is ${latest.run?.id ?? 'none'}`);
+  void today;
+  // The line ends at the newest close, and its raw figure there is the account's own snapshot.
+  const session = lastSession(sim.now), line = await one<{ line_json: string }>('SELECT line_json FROM value_lines WHERE account_id = ? ORDER BY london_date DESC, rowid DESC LIMIT 1', me);
+  const point = line && (JSON.parse(line.line_json) as { points: { date: string; raw_cents: number }[] }).points.at(-1);
+  const shot = await one<{ value: number }>("SELECT value_cents AS value FROM equity_snapshots WHERE account_id = ? AND reason = 'close' AND session_date = ? ORDER BY created_at LIMIT 1", me, session);
+  if (session >= '2026-12-23' && !(day === '2026-12-28' && point?.date === '2026-12-24') && (point?.date !== session || point.raw_cents !== shot?.value)) fault(`the line ends ${point?.date ?? 'nowhere'} with ${point?.raw_cents ?? 0}, the close of ${session} was ${shot?.value ?? 'never taken'}`);
+  if (day >= '2026-12-23' && card.trial === null) fault('the Scorecard knows of no trial');
+}
+
+/** The report of the week against the Scorecard on the same morning. */
+async function saturdayCheck(friday: string): Promise<void> {
+  const file = await env.RAW.get(`reports/weekly/${friday}.json`);
+  if (!file) { fault(`no weekly report for ${friday}`); return; }
+  const w = await file.json<Weekly>(), card = await read('/api/scorecard', Scorecard);
+  const pairs: [string, unknown, unknown][] = [['since the start', w.result.since_start_bps, card.pentad_bps], ['buy and hold', w.result.buy_and_hold_bps, card.benchmark_bps], ['largest fall', w.result.max_drawdown_bps, card.max_drawdown_bps], ['calls right', w.score.calls.right, card.calls.right], ['final calls', w.score.calls.final, card.calls.total], ['let go', w.score.calls.letGo, card.calls.let_go], ['dividends added', w.result.dividends_added_cents, card.dividends_added_cents]];
+  for (const [what, report, screen] of pairs) if (report !== screen) fault(`${what}: the report says ${String(report)}, the Scorecard ${String(screen)}`);
+  tell(`report to ${friday}: ${w.result.since_start_bps} bps, buy and hold ${w.result.buy_and_hold_bps}; runs ${JSON.stringify(w.week.runs)}; conditions met ${w.conditions.filter(c => c.met).map(c => c.n).join()}; discipline ${w.conditions[5]!.value}`);
+}
+
+
+async function fire(cron: string, ms: number): Promise<void> {
+  await worker.scheduled({ cron, scheduledTime: ms, noRetry: () => undefined }, env).catch((error: unknown) => { logged.push(`${sim.now} cron ${cron}: ${String(error)}`); });
+}
+
+beforeAll(async () => {
+  serveKeys();
+  const keysOnly = vi.mocked(globalThis.fetch).getMockImplementation()!, provider = providers(() => sim.ms, () => down);
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => { const url = String(input instanceof Request ? input.url : input); return url.includes('cloudflareaccess.com') ? keysOnly(input, init) : provider(new Request(input, init)); });
+  for (const how of ['error', 'warn'] as const) vi.spyOn(console, how).mockImplementation((...said) => { logged.push(`${sim.now} ${said.map(String).join(' ').slice(0, 300)}`); });
+  seams.sleep = ms => sim.pass(ms);
+  env.DAILY_RUN = sim.workflow<{ londonDate: string }>((event, step) => of(DailyRun).run(event, step), (id, output) => { ended[id] = output; });
+  env.EXPORT_DATABASE = sim.workflow<{ londonDate: string }>((event, step) => of(ExportDatabase).run(event, step), (id, output) => { ended[id] = output; }) as NonNullable<Env['EXPORT_DATABASE']>;
+  await saveUniverse(DB, '2026-12-20', listOf(), sim.now);
+});
+afterAll(() => { vi.useRealTimers(); });
+
+test('two practice evenings, ten with the pretend broker, and the days between them', async () => {
+  const script = [...SCRIPT], checks = ['2026-12-20', '2026-12-21', '2026-12-22', ...Array.from({ length: 10 }, (_, k) => addDay('2026-12-23', k))];
+  sim.onMinute = async ms => {
+    const at = new Date(ms).toISOString().slice(0, 16);
+    if (at.endsWith(':00')) console.log(`REH hour ${at} real ${Math.round(performance.now())}`);
+    while (script[0] && script[0][0] <= at) { const [, what, act] = script.shift()!; tell(what); try { await act(); } catch (error) { fault(`${what}: ${error instanceof Error ? error.message : String(error)}`); } }
+    for (const cron of CRONS) if (isDue(cron, ms) && !(late && cron === '15 21 * * *')) await fire(cron, ms);
+    me ||= (await one<{ id: string }>('SELECT id FROM accounts'))?.id ?? '';
+    await everyMinuteCheck(ms);
+  };
+  for (const day of checks) {
+    await sim.until(Date.parse(`${day}T23:30:00Z`));
+    await eveningCheck(day, day < '2026-12-22');
+    if (new Date(day).getUTCDay() === 5) { await sim.until(Date.parse(`${addDay(day, 1)}T06:45:00Z`)); await saturdayCheck(day); }
+  }
+  await sim.until(Date.parse('2027-01-04T16:00:00Z'));
+  if (heldNow('NOVA') !== 0n) fault('NOVA was to be sold at the first opening of the year and is still held');
+  const orders = await all<{ symbol: string; side: string; purpose: string; qty: string; status: string; filled: string | null; note: string | null; at: string }>('SELECT o.symbol, o.side, o.purpose, o.qty, s.status, s.filled_qty AS filled, s.note, o.created_at AS at FROM orders o JOIN v_order_status s ON s.order_id = o.id ORDER BY o.rowid');
+  const notices = await all<{ at: string; title: string; body: string }>('SELECT created_at AS at, title, body FROM notifications ORDER BY rowid');
+  console.log(['STORY', ...story, '', 'ORDERS', ...orders.map(o => `${o.at.slice(0, 16)} ${o.purpose} ${o.side} ${o.symbol} ${o.qty}: ${o.status} ${o.filled ?? ''} ${o.note ?? ''}`), '', 'HELD', ...positions.map(p => `${p.symbol} ${formatDecimal(p.qty)}`), '', 'NOTICES', ...notices.map(n => `${n.at.slice(0, 16)} ${n.title}: ${n.body}`), '', `LOG (${logged.length})`, ...logged.slice(0, 60), '', `FAULTS (${faults.length})`, ...faults].join('\n'));
+  expect(faults).toEqual([]);
+}, 1_800_000);
+
