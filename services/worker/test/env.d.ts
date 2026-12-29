@@ -10,6 +10,9 @@ declare global {
       EMPTY: D1Database;
       BATCHED: D1Database;
       BROKEN: D1Database;
+      SEEDED: D1Database;
+      RESTORED: D1Database;
+      TEST_SEED: string;
       RAW: R2Bucket;
       DAILY_RUN: Workflow<{ londonDate: string }>;
       BUILD_UNIVERSE: Workflow<{ londonDate: string }>;

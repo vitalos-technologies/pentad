@@ -6,7 +6,7 @@ import type { Clock } from './budget.ts';
 import type { ProviderClient } from './client.ts';
 
 /** `factor` is the shares held after for each one before: 2 for a 2-for-1 split. */
-export interface Split { exDate: string; factor: number }
+export interface Split { exDate: string; factor: number; kind: string }
 export interface SplitList { /** Just before Alpaca was asked, so never later than its answer. A kept copy keeps its own. */ readAt: string; splits: readonly Split[] }
 
 const KEEP_MS = 60_000, DAY = 86_400_000;
@@ -36,7 +36,7 @@ export class ListedSplits {
     this.#known.delete(key);
     const got = await new AlpacaPrices(this.#client()).changes([symbol], from, day(120), SPLIT_KINDS, { onlyWithin: allowances.alpaca.splits_per_day });
     if (!got.complete || got.bad > 0) return null;
-    const splits = got.rows.flatMap(({ kind, exDate, factor }) => (SPLIT_KINDS.includes(kind) && factor !== null ? [{ exDate, factor }] : []));
+    const splits = got.rows.flatMap(({ kind, exDate, factor }) => (SPLIT_KINDS.includes(kind) && factor !== null ? [{ exDate, factor, kind }] : []));
     const list = { readAt: new Date(now).toISOString(), splits };
     this.#known.set(key, list);
     return list;

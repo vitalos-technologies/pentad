@@ -93,20 +93,41 @@ const NEWEST: Record<string, string> = {
   anyName: 'screens: whether there is any list yet',
   coveredOf: 'the watchlist: only a name that is covered now can be pinned',
 };
+/** These look at what is there before they write. */
+const WRITERS = ['saveUniverse', 'addSplits', 'addBars', 'addHistory', 'addFilings', 'addFacts', 'addEarnings', 'addRecommendations', 'addCoinFigures', 'addNews', 'addEvents'];
 /** The exports of storage/ whose SQL, or that of something they use in the same file, selects from a provider table. */
 function readersIn(code: string): string[] {
   const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|listed_splits|listed_events';
-  const blocks = code.split(/^(?=(?:export )?(?:const|async function|function) )/m).flatMap(text => { const name = /^(?:export )?(?:const|async function|function) (\w+)/.exec(text)?.[1]; return name ? [{ name, text: text.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, ''), exported: text.startsWith('export') }] : []; });
-  const reads = new Set(blocks.filter(b => new RegExp(`\\b(?:FROM|JOIN)\\s+(?:(?:${tables})\\b|\\$\\{)`).test(b.text)).map(b => b.name));
+  const plain = code.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, ''), later = [...plain.matchAll(/export\s*\{([^}]*)\}/g)].flatMap(m => m[1]!.split(',').map(n => n.trim().split(/\s+as\s+/)[0]!));
+  const start = '(?:export (?:default )?)?(?:const|let|async function\\*?|function\\*?)\\s*';
+  const blocks = plain.split(new RegExp(`^(?=${start}\\w)`, 'm')).flatMap(text => { const name = new RegExp(`^${start}(\\w+)`).exec(text)?.[1]; return name ? [{ name, text, exported: text.startsWith('export') || later.includes(name) }] : []; });
+  const table = `(?:main\\s*\\.\\s*)?["'\`\\[]?(?:${tables})\\b`, selects = new RegExp(`\\b(?:from|join)\\s+(?:${table}|\\$\\{)|\\bfrom\\s[^;()]*,\\s*${table}`, 'i');
+  const reads = new Set(blocks.filter(b => selects.test(b.text)).map(b => b.name));
   for (let before = -1; before !== reads.size;) { before = reads.size; for (const b of blocks) if ([...reads].some(r => r !== b.name && new RegExp(`\\b${r}\\b`).test(b.text))) reads.add(b.name); }
   return blocks.filter(b => b.exported && reads.has(b.name)).map(b => b.name);
 }
 test('every reader of provider data takes a moment and is tested above, or is on a list with its reason', () => {
   const files = import.meta.glob<string>('../src/storage/*.ts', { query: '?raw', import: 'default', eager: true });
   // The export copies whole tables, and the journal's own files read the journal.
-  const found = Object.entries(files).filter(([name]) => !/\/(?:export|manifest|journal)\.ts$/.test(name)).flatMap(([, code]) => readersIn(code)).filter(name => !/^(?:add|save)[A-Z]/.test(name)); // writers look at what is there
-  const known = [...Object.keys(READERS), 'discoverAsOf', ...PINNED, ...Object.keys(NEWEST)];
+  const found = Object.entries(files).filter(([name]) => !/\/(?:export|manifest|journal)\.ts$/.test(name)).flatMap(([, code]) => readersIn(code));
+  const known = [...Object.keys(READERS), 'discoverAsOf', ...PINNED, ...Object.keys(NEWEST), ...WRITERS];
   expect(found.filter(name => !known.includes(name))).toEqual([]);
   expect(known.filter(name => !found.includes(name))).toEqual([]);
-  expect(readersIn('const Q = `SELECT 1 FROM bars_daily`;\nconst one = () => Q;\nexport const planted = () => one();\nexport const other = () => 1;')).toEqual(['planted']);
+});
+test.each([
+  ['through another name', 'const Q = `SELECT 1 FROM bars_daily`;\nconst one = () => Q;\nexport const planted = () => one();\nexport const other = () => 1;'],
+  ['in small letters', "export const planted = 'select 1 from bars_daily';"],
+  ['in quotes', "export const planted = 'SELECT 1 FROM \"bars_daily\"';"],
+  ['with the database in front', "export const planted = 'SELECT 1 FROM main.bars_daily';"],
+  ['after a comma', "export const planted = 'SELECT 1 FROM runs r, bars_daily b';"],
+  ['exported at the end', "const planted = 'SELECT 1 FROM bars_daily';\nexport { planted };"],
+  ['as a generator', "export async function* planted() { yield 'SELECT 1 FROM bars_daily'; }"],
+])('a planted reader is found: %s', (_, code) => { expect(readersIn(code)).toEqual(['planted']); });
+test('nothing that thinks, decides or trades imports a reader that wants the newest', () => {
+  const files = import.meta.glob<string>('../src/{pipeline,agents,broker}/**/*.ts', { query: '?raw', import: 'default', eager: true });
+  const uses = (code: string): string[] => Object.keys(NEWEST).filter(name => [...code.matchAll(/import\s+(?:type\s+)?([\s\S]*?)\s+from\s+'[^']*\/storage\/[^']*'/g)].some(m => new RegExp(`\\b${name}\\b|\\*\\s+as\\b`).test(m[1]!)));
+  expect(Object.keys(files).length).toBeGreaterThan(20);
+  expect(Object.entries(files).flatMap(([name, code]) => uses(code).map(u => `${name}: ${u}`))).toEqual([]);
+  expect(uses("import { barsAsOf, openMembers } from '../storage/universe.ts';")).toEqual(['openMembers']);
+  expect(uses("import * as all from '../storage/universe.ts';").length).toBeGreaterThan(1);
 });

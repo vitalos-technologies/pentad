@@ -7,21 +7,23 @@ import { utcMillis } from '@pentad/core/indicators';
 import { CENT, roundPrice, singleStep } from '@pentad/core/sizing';
 import { isOpen, type BrokerActivity, type BrokerOrder } from './broker.ts';
 import { areBuysStopped, isSwitchOn, once, type Desk } from './state.ts';
-import { ENDED, expireProposals, isOld, journalJson, loadOrders, newId, writeIf, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
+import { ENDED, UNLISTED, expireProposals, isOld, journalJson, loadOrders, newId, writeIf, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
 import { SETTLE_MS, end, filledInJournal, lookUp, record } from './send.ts';
 import { keepStops, sendWaiting } from './stops.ts';
+import { tripwires } from './switch.ts';
 import { takeSnapshot } from './value.ts';
 
 const UNHEARD: readonly JournalOrderStatus[] = ['created', 'unknown', 'not_sent'];
 
-/** One round over the orders, every minute: proposals past their time expire, and every open order and stop is looked at. False when one of them could not be. */
+/** One round over the orders (round.ts says when): proposals past their time expire, and every open order and stop is looked at. False when one of them could not be. */
 export async function tick(desk: Desk, accountId: string): Promise<boolean> {
   const expired = await expireProposals(desk.db, accountId, desk.now(), { onlyOld: desk, note: 'not confirmed in time' });
   if (expired.length) await desk.db.batch(expired);
   const allRead = await watch(desk, accountId);
   await sendWaiting(desk, accountId);
   const { unread } = await keepStops(desk, accountId);
+  await tripwires(desk.db, accountId, desk.now());
   return allRead && unread === 0;
 }
 
@@ -96,7 +98,7 @@ export async function follow(desk: Desk, order: JournalOrder, because: string | 
     await desk.broker.cancelOrder(found.brokerOrderId).catch(() => undefined);
     found = await desk.broker.getOrder(order.clientOrderId) ?? found;
   }
-  if (!(await takeFills(desk, order, found))) return; // the broker's list of fills is behind: next round
+  if (!(await takeFills(desk, order, found))) { await unlisted(desk, order); return; } // the broker's list of fills is behind: next round
   if (isOpen(found.status)) await record(desk, order.id, found);
   else {
     await tellEnd(desk, order, found, why);
@@ -109,6 +111,17 @@ async function takeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): P
   if ((await filledInJournal(desk.db, order.id)) !== found.filledQty) await writeFills(desk, order, found);
   await snapshotOf(desk, order);
   return (await filledInJournal(desk.db, order.id)) === found.filledQty;
+}
+
+/** The most a list of fills may lag. After that nobody can call the round a good one. */
+const UNLISTED_MS = 10 * 60_000;
+/** The broker says it filled and does not list all of it. Counted from the first round that saw so since the last fill came; after ten minutes the Owner is told and the round has failed. */
+async function unlisted(desk: Desk, order: JournalOrder): Promise<void> {
+  const now = desk.now(), since = await desk.db.prepare("SELECT MAX(e.created_at) AS at FROM order_events e WHERE e.order_id = ?1 AND e.note = ?2 AND e.created_at >= COALESCE((SELECT MAX(created_at) FROM fills WHERE order_id = ?1), '')").bind(order.id, UNLISTED).first<string>('at');
+  if (since === null) { await writeOrderEvent(desk.db, order.seen, { id: newId(now), order_id: order.id, status: order.status, note: UNLISTED, created_at: now }); return; }
+  if (utcMillis(now) - utcMillis(since) < UNLISTED_MS) return;
+  await notify(desk.db, order.accountId, { kind: 'safety', category: 'trades', title: `${order.symbol} filled, but not listed`, body: 'The order has filled at Alpaca, but its fills cannot be read. Pentad keeps trying. Look at it in Alpaca\'s own app.', symbol: order.symbol, link: `/orders/${order.id}`, key: `unlisted:${order.id}` }, now);
+  throw new Error('an order has filled and its fills cannot be read');
 }
 
 /** The account after the newest fill. Tried in each round until it is there; after ten minutes the order's end no longer waits for it. */
@@ -129,7 +142,8 @@ const SNAPSHOT_MS = 10 * 60_000;
 async function writeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): Promise<void> {
   const mine = once(await desk.broker.activities(order.createdAt), a => a.id).filter(a => a.kind === 'fill' && a.brokerOrderId === found.brokerOrderId);
   for (const a of mine) {
-    if (a.qty === null || a.price === null) throw new Error('a fill has no quantity or price');
+    // One that cannot be true must not keep the good ones behind it out of the journal. The order then stays short of what it filled, which `unlisted` tells.
+    if (a.qty === null || a.price === null || a.qty <= 0n || a.price <= 0n) { console.error(JSON.stringify({ at: 'fills', order: order.id, error: 'a fill without a quantity or a price' })); continue; }
     const now = desk.now();
     await writeIf(desk.db, 'fills', {
       id: newId(now), order_id: order.id, broker_fill_id: a.id, qty: formatDecimal(a.qty), price: formatDecimal(a.price), amount_cents: Number(amountCents(a, a.qty, a.price)), filled_at: a.at, created_at: now,
@@ -137,9 +151,10 @@ async function writeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): 
   }
 }
 
+export const nearestCents = (qty: bigint, price: bigint): bigint => (2n * qty * price + ONE * CENT) / (2n * ONE * CENT);
 /** What a fill moved, without a sign: the broker's figure, or the nearest cent when it gives none. */
 function amountCents(a: BrokerActivity, qty: bigint, price: bigint): bigint {
-  if (a.amountCents === null) return (2n * qty * price + ONE * CENT) / (2n * ONE * CENT);
+  if (a.amountCents === null) return nearestCents(qty, price);
   return a.amountCents < 0n ? -a.amountCents : a.amountCents;
 }
 
