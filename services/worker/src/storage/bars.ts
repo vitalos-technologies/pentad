@@ -44,3 +44,9 @@ export async function barsAsOf(db: D1Database, symbols: readonly string[], from:
   noteSlow(sql, meta.duration);
   return results;
 }
+
+/** The first and the last day with a share's bar, as of a moment. Null while there is none. */
+export async function shareDaysAsOf(db: D1Database, asOf: string): Promise<{ first: string; last: string } | null> {
+  const got = await db.prepare("SELECT MIN(session_date) AS first, MAX(session_date) AS last FROM bars_daily WHERE price_source <> 'alpaca_us' AND fetched_at <= ?").bind(instant(asOf)).first<{ first: string | null; last: string | null }>();
+  return got?.first && got.last ? { first: got.first, last: got.last } : null;
+}
