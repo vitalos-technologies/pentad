@@ -4,6 +4,8 @@
 import { Hono, type Context } from 'hono';
 import { LetInSent, type WaitingList } from '@pentad/shared/schemas';
 import type { App } from '../env.ts';
+import { ENDED_BY, after } from '../ops/watchdog.ts';
+import { runIdOf } from '../run/end.ts';
 import { fail } from '../respond.ts';
 import { missed } from '../run/build-universe.ts';
 import { letIn, newestWaiting, tooOld, type Waiting } from '../run/let-in.ts';
@@ -23,7 +25,7 @@ const ENDED = ['complete', 'errored', 'terminated', 'unknown'];
 const dayInWords = (date: string): string => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const buildId = (day: string, n: number): string => `universe-asked-${day}-${n}`;
 
-const today = (): { now: string; day: string } => { const ms = Date.now(); return { now: new Date(ms).toISOString(), day: london(ms).date }; };
+const today = (): { now: string; day: string; time: string } => { const ms = Date.now(), { date, time } = london(ms); return { now: new Date(ms).toISOString(), day: date, time }; };
 const answer = (c: Ctx, now: string, waiting: WaitingList['waiting']): Response =>
   c.json({ as_of: now, mode: c.env.TRADING_MODE, sample: c.env.DATA_SOURCE === 'demo', waiting } satisfies WaitingList);
 
@@ -37,6 +39,13 @@ async function builds(c: Ctx, account: string, day: string): Promise<{ last: str
 async function isBuilding(c: Ctx, last: string | null, day: string): Promise<boolean> {
   const states = await Promise.all([last, `universe-${day}`].map(async id => (id === null ? null : c.env.BUILD_UNIVERSE!.get(id).then(i => i.status(), () => null))));
   return states.some(s => s !== null && !ENDED.includes(s.status));
+}
+
+/** From a quarter of an hour before the evening run until it has ended, or until it should have. */
+async function isRunTime(c: Ctx, account: string, day: string, time: string): Promise<boolean> {
+  if (time < after(-15) || time >= after(ENDED_BY)) return false;
+  const status = await c.env.DB.prepare('SELECT status FROM v_run_status WHERE run_id = ?').bind(runIdOf(account, day)).first<string>('status');
+  return status === null || status === 'running';
 }
 
 type Change = Pick<NonNullable<WaitingList['waiting']>, 'comes_in' | 'goes_out'>;
@@ -90,10 +99,11 @@ export const universe = new Hono<App>()
     return done.outcome === 'saved' && done.added > 0 ? show(c, account, now, day) : moved();
   })
   .post('/build', async c => {
-    const { now, day } = today();
+    const { now, day, time } = today();
     if (!isReal(c)) return noList(c);
     const account = await ensureAccount(c.env), asked = await builds(c, account, day);
     if (await isBuilding(c, asked.last, day)) return running(c);
+    if (await isRunTime(c, account, day, time)) return fail(c, 409, 'run_time', `The evening run needs the providers now. Try again once it has ended, at ${after(ENDED_BY)} UK at the latest. ${NOTHING}`);
     if (asked.today >= BUILDS_A_DAY) return fail(c, 409, 'no_builds_left', `The list was built ${BUILDS_A_DAY} times today. Try again tomorrow. ${NOTHING}`);
     // Counted before it starts, and of two taps at the same moment only one counts and starts.
     const id = buildId(day, asked.today + 1);

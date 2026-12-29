@@ -1,10 +1,9 @@
 // The Owner's word on a list of names that waits (ENG-005, ENG-006, ADR-019): only the newest, only as it was built, and only so many builds a day.
 import { env as bindings } from 'cloudflare:workers';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { WaitingList } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
 import { keepWaiting, type Waiting } from '../src/run/let-in.ts';
-import { london } from '../src/run/schedule.ts';
 import type { Member } from '../src/run/universe.ts';
 import { membersOfVersion } from '../src/storage/members.ts';
 import { notice } from '../src/storage/notify.ts';
@@ -13,7 +12,7 @@ import { openMembers, saveUniverse, versionOn } from '../src/storage/universe.ts
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB, RAW = bindings.RAW, ORIGIN = 'https://pentad-preview.example.workers.dev';
-const TODAY = london(Date.now()).date, ago = (days: number): string => new Date(Date.parse(TODAY) - days * 86_400_000).toISOString().slice(0, 10);
+const TODAY = '2026-12-29', ago = (days: number): string => new Date(Date.parse(TODAY) - days * 86_400_000).toISOString().slice(0, 10);
 let k = 0;
 /** The build's workflow as Cloudflare would answer for it. */
 let made: { id: string; params: unknown; status: string }[] = [], refuses = false;
@@ -25,11 +24,13 @@ const live = (over: Partial<Env> = {}): Env => makeEnv({ DATA_SOURCE: 'live', BU
 const account = (): string => `ur${k}`;
 
 beforeEach(async () => {
-  vi.restoreAllMocks(); serveKeys(); k++; made = []; refuses = false;
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(`${TODAY}T12:00:00Z`) }); vi.restoreAllMocks(); serveKeys(); k++; made = []; refuses = false;
   await DB.batch(['universe_members', 'accounts', 'notifications', 'idempotency_keys', 'watchlist_items', 'push_subscriptions'].map(t => DB.prepare(`DELETE FROM ${t}`)));
   await DB.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES (?, 'owner@example.invalid', '2026-01-01T00:00:00.000Z')").bind(account()).run();
   for (const o of (await RAW.list({ prefix: 'lists/' })).objects) await RAW.delete(o.key);
 });
+
+afterAll(() => { vi.useRealTimers(); });
 
 const member = (symbol: string, rank = 1): Member => ({ symbol, name: `${symbol} Inc`, group: symbol.includes('/') ? 'crypto' : 'us', sector: 'Other', country: 'US', exchange: 'NYSE', marketCapUsd: null, rank, qtyStep: '1', priceStep: null, nameSource: 'alpaca' });
 const inForce = async (...symbols: string[]): Promise<string> => (await saveUniverse(DB, ago(5), symbols.map(s => member(s)), `${ago(5)}T09:00:00.000Z`)).version;
@@ -137,6 +138,19 @@ test('"build it again" takes nothing from the request, three times a day, a fail
   expect([await code(await send('build')), made.length, (await look())!.builds_left]).toEqual([[409, 'no_builds_left'], 2, 0]);
   expect((await done()).map(a => a.action)).toEqual(['universe_build', 'universe_build', 'universe_build']);
   expect(await names()).toEqual(['AAA', 'BBB']);
+});
+
+test('no build from a quarter of an hour before the evening run until it has ended, or should have', async () => {
+  await inForce('AAA', 'BBB');
+  const at = async (time: string): Promise<unknown> => { vi.setSystemTime(Date.parse(`${TODAY}T${time}Z`)); const got = await code(await send('build')); for (const m of made) m.status = 'complete'; return got; };
+  const event = (status: string): Promise<unknown> => DB.prepare('INSERT INTO run_events (id, run_id, status, created_at) VALUES (?1, ?2, ?3, ?4)').bind(crypto.randomUUID(), `daily-${account()}-${TODAY}`, status, new Date().toISOString()).run();
+  expect([await at('20:59:59'), await at('21:00:00')]).toEqual([[200, undefined], [409, 'run_time']]); // not begun yet
+  await event('running');
+  expect(await at('22:14:59')).toEqual([409, 'run_time']);
+  expect(await at('22:15:00')).toEqual([200, undefined]); // it hangs, and holds the button no longer
+  await event('degraded');
+  expect(await at('21:40:00')).toEqual([200, undefined]);
+  expect(made).toHaveLength(3);
 });
 
 test("the month's own build counts as running too", async () => {
