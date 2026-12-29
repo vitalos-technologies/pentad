@@ -43,5 +43,4 @@ pt05 App: the screens
 - 2026-12-29 14:49Z: Pictures of five more screens published; a coin proposal goes the whole way in the browser test
 - 2026-12-29 15:43Z: Scorecard, Today and Portfolio read the trial's stored line and grades
 - 2026-12-29 18:13Z: Merged today: Scorecard, passkey flow as a browser test, accepting Alpaca's figures, practice line on Today, CoinGecko credit, and the faults found with a phone in the hand
-- 2026-12-29 19:46Z: App: Phase 7's five lines have a test for each part of their sentence
 - 2026-12-29 20:00Z: App: #171 joined with #163, all of the app's checks pass
