@@ -186,11 +186,10 @@ export async function readApps(cf) {
  * application must then let in the Owner and nobody else. A deploy always wants the token.
  * `pin` is the id of the one-time code sign-in. A deploy may not read it, and checks that there is one method and no more:
  * an application that names none offers every method the account has.
- * `used` are the addresses in use. The Worker's own may be missing while it is not one of them; without `used` it may not.
  */
-export function accessProblems(apps, worker, host, { pass = true, pin, used } = {}) {
-  const want = accessApps(worker, host), own = OWN[worker], later = own && used && !used.includes(own);
-  const covered = (app, all) => [all, ...(later ? [all.filter(u => u.split('/')[0] !== own)] : [])].some(set => uris(app).join() === [...set].sort().join());
+export function accessProblems(apps, worker, host, { pass = true, pin } = {}) {
+  const want = accessApps(worker, host);
+  const covered = (app, all) => uris(app).join() === [...all].sort().join();
   const problems = [];
   const main = apps.find(a => a.name === want.main.name);
   const health = apps.find(a => a.name === want.health.name);

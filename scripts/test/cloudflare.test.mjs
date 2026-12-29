@@ -838,13 +838,12 @@ test('an own address counts once its name is known, and Access has to cover it b
   await assert.rejects(used('production', { lookup: unknown, config: closed }), /pentad has no address/);
   await assert.rejects(used('production', { lookup: async () => { throw Object.assign(new Error('busy'), { code: 'EAI_AGAIN' }); } }), /could not tell whether/);
 
-  // An account from before the own address: a deploy goes on until the name is known, and not a moment longer.
+  // Access that does not cover it is refused, whether the name is known or not, and provision puts that right on what is there.
   for (const a of fake.rows['access/apps']) a.destinations = a.destinations.filter(d => !d.uri.startsWith(OWN.pentad));
   fake.rows['d1/database'].forEach(d => { d.uuid = 'u'; });
   const now = 'a'.repeat(40), ok = { line: 'on', building: now, newest: () => now, connect: () => cf };
-  await prepare('production', { ...ok, lookup: unknown, config: open });
-  await assert.rejects(prepare('production', { ...ok, lookup: known }), /does not cover exactly its addresses/);
-  await go(fake); // and provision puts that right on the applications that are there
+  for (const over of [{ lookup: known }, { lookup: unknown, config: open }]) await assert.rejects(prepare('production', { ...ok, ...over }), /does not cover exactly its addresses/);
+  await go(fake);
   await prepare('production', { ...ok, lookup: known });
   assert.equal(fake.rows['access/apps'].length, 4);
 });

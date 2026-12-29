@@ -16,8 +16,8 @@ export async function prepare(target, { line, building, newest, connect, lookup,
   assertMayDeploy({ expected: deployExpected(line).includes(target), building, newest });
   const names = namesFor(target, config);
   const cf = connect();
-  const { host, used } = await addresses(cf, target, { config, lookup });
-  const problems = accessProblems(await readApps(cf), names.worker, host, { used });
+  const { host } = await addresses(cf, target, { config, lookup });
+  const problems = accessProblems(await readApps(cf), names.worker, host);
   if (problems.length) throw new Stop(`not deployed: ${problems.join('; ')}. Run the provision workflow first.`);
 
   const database = (await cf.list('d1/database')).find(d => d.name === names.database);
