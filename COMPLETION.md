@@ -271,11 +271,11 @@ block the list.
 - [x] ALR-002 Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never... (`docs/62-alerts-and-notifications.md`) | run 52619008044
 - [ ] ALR-003 A push shows the title and body above and nothing else (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-004 A push never carries an action that trades (`docs/62-alerts-and-notifications.md`) | run 52545829291
-- [x] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`) | run 52615099895
+- [ ] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`) | run 52615099895
 - [ ] ALR-007 Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-008 A subscription that the push service reports as gone is removed (`docs/62-alerts-and-notifications.md`)
-- [ ] ALR-009 Safety notifications (trading that stops by itself, reconciliation difference, position without a stop (`docs/62-alerts-and-notifications.md`)
+- [ ] ALR-009 Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position w... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-010 The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears th... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291

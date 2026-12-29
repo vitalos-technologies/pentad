@@ -11,6 +11,7 @@ status: active
 started: 2026-12-29T06:17Z
 updated: 2026-12-29T20:02Z
 updated: 2026-12-29T19:57Z
+updated: 2026-12-29T22:08Z
 updated: 2026-12-29T19:32Z
 updated: 2026-12-29T20:19Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15 https://github.com/vitalos-technologies/pentad/pull/30
@@ -79,3 +80,4 @@ pt06 Data: Phase 1
 - 2026-12-29 19:57Z: Phase 7: proofs for the notification lines, and the gates alerts, notification-dedupe and push-content
 - 2026-12-29 20:02Z: A plan for the first day of live data; nothing of it is carried out
 - 2026-12-29 20:19Z: A run may make 50,000 requests; a company's facts are stored all or none
+- 2026-12-29 22:08Z: Alerts: a split ends one, a name that left the list keeps them, a removed one tells nothing; reminders say moved only when it is known

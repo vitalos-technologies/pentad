@@ -86,13 +86,19 @@ const alert = { direction: z.enum(['above', 'below']), target: decimal, frequenc
 export const Alert = z.strictObject({ id: z.string(), symbol: z.string(), ...alert });
 export type Alert = z.infer<typeof Alert>;
 export const Alerts = z.strictObject({
-  ...envelope, ...named, name: z.string(), price: decimal,
-  /** What one press of plus or minus adds. */
-  price_step: decimal,
-  /** Recent prices, for the chart. */
-  series: z.array(decimal),
-  /** What the form starts with. */
-  suggested: z.strictObject(alert),
+  ...envelope, ...named, name: z.string(),
+  /** In the list that is in force. One that has left it keeps its alerts, which can be removed. */
+  covered: z.boolean(),
+  /** Null when no new alert can be set: the name has left the list, or has no price. */
+  form: z.strictObject({
+    price: decimal,
+    /** What one press of plus or minus adds. */
+    price_step: decimal,
+    /** Recent prices, for the chart. */
+    series: z.array(decimal),
+    /** What the form starts with. */
+    suggested: z.strictObject(alert),
+  }).nullable(),
   alerts: z.array(Alert),
 });
 export type Alerts = z.infer<typeof Alerts>;

@@ -40,22 +40,23 @@ test('one event told again and again, as often as the gate asks, is one notice: 
   await DB.prepare("INSERT INTO price_alerts (id, account_id, symbol, direction, target, frequency, push, created_at) VALUES ('p', ?, 'NOVA/USD', 'above', '100', 'always', 1, '2026-12-29T10:00:00.000Z')").bind(account).run();
   const prices = new Map([['NOVA/USD', { price: parseDecimal('105'), at: '2026-12-29T11:59:59.000Z' }]]);
   for (let k = 0; k < REPLAYS; k++) {
+    const now = new Date(Date.parse(NOW) + k * 1000).toISOString(); // later each time, as a real retry is
     // As if what was noted beside the notice had been lost each time: only the notice's own key is left to stop a second one.
     await DB.batch([
       DB.prepare("UPDATE price_alerts SET last_price = '90', last_price_at = '2026-12-29T11:55:00.000Z', last_fired_at = NULL, status = 'active'"),
       DB.prepare("INSERT INTO reminders (id, account_id, event_kind, event_id, fire_at, created_at) VALUES ('r', ?, 'earnings', 'earnings:AAA:2026-12-29', '2026-12-29T08:00:00.000Z', 'x') ON CONFLICT DO UPDATE SET status = 'set'").bind(account),
     ]);
     await Promise.all([
-      waiting(DB, true).then(all => checkAlerts(DB, all, prices, at => at.slice(0, 10), NOW)),
-      tellReminders(DB, '2026-12-29', NOW),
-      notify(DB, { accountId: account, kind: 'proposal_ready', category: 'trades', title: 'Proposal ready', body: 'Buy AAA', link: '/proposals', dedupeKey: 'proposal:1' }, NOW),
-      broker.notify(DB, account, { kind: 'order_filled', category: 'trades', title: 'AAA order filled', body: '1 share bought at $25.10', symbol: 'AAA', link: '/orders/1', key: 'order:1:ended' }, NOW),
+      waiting(DB, true).then(all => checkAlerts(DB, all, prices, at => at.slice(0, 10), now)),
+      tellReminders(DB, '2026-12-29', now),
+      notify(DB, { accountId: account, kind: 'proposal_ready', category: 'trades', title: 'Proposal ready', body: 'Buy AAA', link: '/proposals', dedupeKey: 'proposal:1' }, now),
+      broker.notify(DB, account, { kind: 'order_filled', category: 'trades', title: 'AAA order filled', body: '1 share bought at $25.10', symbol: 'AAA', link: '/orders/1', key: 'order:1:ended' }, now),
     ]);
   }
   expect((await told()).sort()).toEqual(['AAA order filled', 'Alpha Inc.: earnings', 'NOVA/USD crossed $100.00', 'Proposal ready']);
 });
 
-test('no notice is built from what the account holds, what it is called at the broker, or where the Owner and the phone can be reached', () => {
+test('no words of a notice are built from anything named after a balance, an account number, an address or a secret', () => {
   const PRIVATE = /equity|cash|balance|buying_?power|portfolio_?value|account_?(?:number|no\b)|owner_?email|\bemail|endpoint|p256dh|secret/i;
   const inText = (code: string): string[] => [...code.matchAll(/`(?:[^`\\]|\\.)*`/g)].flatMap(([t]) => (/\b(?:SELECT|INSERT|UPDATE|DELETE)\b/.test(t) ? [] : [...t.matchAll(/\$\{([^}]*)\}/g)].map(m => m[1]!))).filter(e => PRIVATE.test(e));
   const files = sources().filter(([, text]) => /\b(?:notify|notice|turnOn)\(/.test(text));

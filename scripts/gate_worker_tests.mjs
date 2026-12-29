@@ -42,7 +42,7 @@ export const CHECKS = {
   },
   'push-content': {
     files: ['test/phone-lines.test.ts', 'test/push.test.ts'],
-    must: ['a notice goes once to every device there was when it came, with its title, its body, its place and nothing else', 'no notice is built from what the account holds, what it is called at the broker, or where the Owner and the phone can be reached', 'the phone shows a message without a button'],
+    must: ['a notice goes once to every device there was when it came, with its title, its body, its place and nothing else', 'no words of a notice are built from anything named after a balance, an account number, an address or a secret', 'the phone shows a message without a button'],
   },
   'image-proxy': {
     files: ['test/pictures.test.ts', 'test/notices.test.ts', 'test/providers.test.ts'],

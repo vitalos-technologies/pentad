@@ -18,7 +18,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | First list | Research | "The first list of names is ready to read", how many names, who was left out and why, the list's own name, and that no daily run starts before it is let in by hand | Agents |
 | List not renewed | Research | "The list of names was not renewed", why, and that the old list goes on | Agents |
 | Backup | Research | "The backup has a fault", "The check of it found that the newest backup may not be complete. Pentad itself goes on as before." | Agents |
-| Price alert | Alerts | "NOVA crossed $410", "Price alert triggered" | Asset detail |
+| Price alert | Alerts | "NOVA crossed $410", "Price alert triggered"; or, when the share has split, "NOVA split 4 for 1", "Your alert at $410.00 has ended. Set a new one." | Asset detail, or the name's alerts |
 | Reminder | Alerts | "Meridian Cloud: Q4 earnings", "Today, 21:15 UK" | Calendar |
 | Safety | Trades | "Trading stopped", the cause | Agents |
 | Device | Trades | "A device was added", "iPhone. It gets your notifications now. Not you? See the devices at the end of Notifications."; the same when one was removed. To every other device, as a safety notice | Notifications |
@@ -34,7 +34,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 - **ALR-006** · P7 · An alert fires when the price crosses the target in its direction since the last check, not merely when it sits beyond it at creation.
 - **ALR-007** · P7 · Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date.
 - **ALR-008** · P7 · A subscription that the push service reports as gone is removed; if no subscription is left, the Agents screen shows alerts as off.
-- **ALR-009** · P7 · Safety notifications (trading that stops by itself, reconciliation difference, position without a stop; the Owner's own Stop is no safety notice, and no other device is told of it yet) are sent even when "Proposal alerts" is off, and repeat every 30 minutes until the Owner opens the app.
+- **ALR-009** · P7 · Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position without a stop; a difference found while trading is stopped already is not told by itself; the Owner's own Stop is no safety notice, and no other device is told of it yet) are sent even when "Proposal alerts" is off, and repeat every 30 minutes until the Owner opens the app.
 - **ALR-010** · P7 · The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears the unread count everywhere it shows.
 - **ALR-012** · P7 · When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, not to Today.
 - **ALR-011** · P7 · On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed" or how to install.
@@ -69,5 +69,8 @@ Every fifth minute, before the sending. Shares are looked at on weekdays from 09
   side of its target. A price that is no newer than the last look counts for nothing, so a holiday fires nothing.
 - A crossing within the hour, or the day, of the last notice is not told, and is not told later either: the next one is.
 - With "Push notification" off, the notice is in the app only.
-- A reminder looks its event up again when its time comes. When the calendar no longer shows it on that day, the notice says that
-  the date has moved. One that is more than 12 hours late says nothing.
+- A split since the last look ends the alert, whichever side its target is on: a share is worth another price now. The notice says so once.
+- A name that has left the list keeps its alerts. They still tell, and its Price alert screen shows them to be removed; a new one is refused.
+- An alert that is removed while its price is being asked for tells nothing.
+- A reminder looks its event up again when its time comes. When a newer answer names another day, the notice says that
+  the date has moved. When nothing newer has been heard, it says that the date could not be confirmed. One that is more than 12 hours late says nothing.
