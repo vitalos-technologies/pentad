@@ -31,15 +31,22 @@ export async function newestOf(env: Env, symbols: readonly string[]): Promise<Re
 }
 
 const DAY = 86_400_000;
-/** Over a long weekend a share's close before is four days old. An older one is no close of the day before, and the move from it is none of a day. */
-const BEFORE = { share: 4, coin: 1 } as const;
+/**
+ * Whether nothing but a weekend lies between the two days, and for a coin nothing at all. A weekday between them was a session that is
+ * missing here, or a holiday: nothing stored tells which, so on the day after a holiday no move is said either.
+ */
+function isDayBefore(before: string, day: string, coin: boolean): boolean {
+  for (let ms = Date.parse(before) + DAY; ms < Date.parse(day); ms += DAY) if (coin || ![0, 6].includes(new Date(ms).getUTCDay())) return false;
+  return true;
+}
 
-export function quoteOf(symbol: string, close: Close | undefined, latest: LatestPrice | undefined): Quote {
+/** `splits`: those listed. From the morning of one until the evening has fetched the past again, the close is of the old shares. */
+export function quoteOf(symbol: string, close: Close | undefined, latest: LatestPrice | undefined, splits: readonly { symbol: string; exDate: string }[]): Quote {
   const last: Quote = { price: close?.price ?? null, change_bps: close?.changeBps ?? null, priced_on: close?.day ?? null, priced_at: null };
   if (!latest) return last;
   const coin = symbol.includes('/'), day = coin ? latest.at.slice(0, 10) : newYorkClock(Date.parse(latest.at)).slice(0, 10);
   // Of a day whose close is stored, the close is the last word: trades go on after it, at one small exchange.
   if (close && day <= close.day) return last;
-  const near = close && Date.parse(day) - Date.parse(close.day) <= BEFORE[coin ? 'coin' : 'share'] * DAY, move = near ? changeBps(latest.price, parseDecimal(close.price)) : null;
+  const near = close && isDayBefore(close.day, day, coin) && !splits.some(s => s.symbol === symbol && s.exDate > close.day && s.exDate <= day), move = near ? changeBps(latest.price, parseDecimal(close.price)) : null;
   return { price: formatDecimal(latest.price), change_bps: move === null ? null : Number(move), priced_on: day, priced_at: latest.at };
 }
