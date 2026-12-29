@@ -156,13 +156,20 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   await context.close();
 });
 
-for (const s of SCREENS) test(`${s.id}: no error, no request to anyone else, and it fits from 360 to 800 px with nothing cut off`, async () => {
+for (const s of SCREENS) test(`${s.id}: no error, no request to anyone else, and it fits from 180 px (a small phone with its text at 200%) to 800 px with nothing cut off`, async () => {
   const { context, page, seen } = await open(390, s);
-  for (const width of [360, 390, 430, 800]) {
+  for (const width of [180, 277, 360, 390, 430, 800]) {
     await page.setViewportSize({ width, height: 845 });
+    // Words past the edge of the page, where nothing scrolls to them. The strip of sectors on Discover does scroll.
+    const off = await page.evaluate(() => [...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).filter(e => {
+      const words = document.createRange(); words.selectNodeContents(e);
+      const { left, right, width: wide } = words.getBoundingClientRect();
+      return wide > 0 && (left < -1 || right > innerWidth + 1);
+    }).map(e => e.textContent));
+    assert.deepEqual({ width, off }, { width, off: [] });
     const { sideways, cut, frame } = await page.evaluate(() => ({
       sideways: document.documentElement.scrollWidth - window.innerWidth,
-      cut: innerWidth < 390 ? [] : [...document.querySelectorAll('.sub:not(.hdr), .ident-name')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent),
+      cut: [...document.querySelectorAll('.sub:not(.hdr), .ident-name')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent),
       frame: document.querySelector('.frame').getBoundingClientRect().width,
     }));
     assert.deepEqual({ width, sideways, cut, frame }, { width, sideways: 0, cut: [], frame: Math.min(width, 430) });
