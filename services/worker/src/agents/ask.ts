@@ -46,7 +46,8 @@ export function wrapSheet(sheet: unknown, marker: string): string | null {
   const json = JSON.stringify(sheet);
   if (json.includes(marker)) return null;
   // No "<" survives, so nothing inside can look like a tag.
-  return `<sheet-${marker}>\n${json.replace(/</g, '\\u003c')}\n</sheet-${marker}>`;
+  const text = `<sheet-${marker}>\n${json.replace(/</g, '\\u003c')}\n</sheet-${marker}>`;
+  return text.split(marker).length === 3 ? text : null;
 }
 
 export async function ask<T>(
