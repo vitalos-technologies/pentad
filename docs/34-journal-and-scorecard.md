@@ -39,6 +39,11 @@ This rule is fixed before the paper trial starts (ADR-009):
   report lists them.
 - A split that is not on the provider's list is never corrected by guess. That day is marked "not explained", and its
   figures stay as they are.
+- A stock dividend is corrected by the same rule as a split.
+- Cash dividends count everywhere: grades and buy and hold use prices adjusted for them, and a dividend on a holding that
+  the paper account did not pay is added to Pentad's line as a correction, so both lines are measured alike.
+- A merger or a spin-off is not corrected. The name is marked "not comparable" from that day, and the weekly report counts
+  and names such cases.
 
 ## 3. Grading calls
 
