@@ -66,6 +66,14 @@ test('a pull request is checked against main only, and again when it is moved th
   assert.match(on, /pull_request:\n\s+branches: \[main\]\n\s+types: \[[^\]]*\bedited\b[^\]]*\]/);
 });
 
+test('the merge queue is checked, migrations included, under the same name', () => {
+  assert.match(flow('ci.yml'), /\n {2}merge_group:\n {4}types: \[checks_requested\]\n/);
+  const step = job('ci.yml', 'quick').split(/\n {6}- /).find(s => s.includes('DBS-001'));
+  assert.match(step, /if: github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\n/);
+  assert.match(step, /run: git diff --exit-code --diff-filter=MDRT "\$BASE" HEAD -- packages\/db\/migrations\n/);
+  assert.match(step, /BASE: \$\{\{ github\.event_name == 'pull_request' && 'HEAD\^1' \|\| github\.event\.merge_group\.base_sha \}\}/);
+});
+
 test("a draft's run cannot cancel a real one, nor report under the name a merge waits for", () => {
   assert.match(flow('ci.yml'), /\n {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\$\{\{ github\.event\.pull_request\.draft && '-draft' \|\| '' \}\}\n/);
   const result = job('ci.yml', 'gate-result');
