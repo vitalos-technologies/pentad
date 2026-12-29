@@ -20,7 +20,7 @@ import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
-import { checkJournal } from '../ops/watchdog.ts';
+import { checkJournal, checkLock } from '../ops/watchdog.ts';
 import { together } from '../together.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
@@ -167,19 +167,20 @@ export async function startExport(env: Env, scheduledMs: number): Promise<Starte
   return startOnce(env.EXPORT_DATABASE, `export-${londonDate}`, londonDate);
 }
 
-/** In the night: was there a run last evening at all, and does the journal still add up from its first day (OPS-001)? */
-export async function checkLastEvening(env: Env, scheduledMs: number): Promise<Started> {
-  if (env.DATA_SOURCE !== 'live') return 'off';
-  const now = new Date(scheduledMs).toISOString();
+/** In the night: was there a run last evening at all, does the journal still add up from its first day, and does its lock hold (OPS-001)? */
+export async function checkNight(env: Env, scheduledMs: number): Promise<Started> {
+  const now = new Date(scheduledMs).toISOString(), live = env.DATA_SOURCE === 'live';
+  // The lock is tried after the look, so that nothing here can change what the look sees.
+  const journal = async (): Promise<void> => { try { if (live) await checkJournal(env, now); } finally { await checkLock(env, now); } };
   // It is looked at again tomorrow, and the watchdog shows a look that did not come.
-  await together(tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now), checkJournal(env, now));
-  return 'not now';
+  await together(live ? tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now) : Promise.resolve(), journal());
+  return live ? 'not now' : 'off';
 }
 
 /** Both of the night's jobs: one that fails never keeps the other from starting. */
 export async function startNight(env: Env, scheduledMs: number): Promise<Started> {
   const exported = startExport(env, scheduledMs);
-  await together(exported, checkLastEvening(env, scheduledMs));
+  await together(exported, checkNight(env, scheduledMs));
   return exported;
 }
 
