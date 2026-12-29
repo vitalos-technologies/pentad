@@ -8,7 +8,7 @@ Phases 1 to 6 are being built beside it on fakes and sample data. Which requirem
 
 | Phase | Result | Date | Commit or CI run | Notes |
 | --- | --- | --- | --- | --- |
-| 0 | not green: 15 of 17 checks pass, 1 is cured since, 1 waits | 29 Dec 2026 | gate run 52571407669, on the live app | table below |
+| 0 | not green: 14 of 16 checks pass, 1 is cured since, 1 waits | 29 Dec 2026 | gate run 52571407669, on the live app | table below |
 | 3 | not green: the red-team set found one planted story that worked | 29 Dec 2026 | runs 52576894593 (red) and 52576898687 (green) | below |
 
 ### Phase 0, check by check
@@ -42,7 +42,7 @@ evidence: phase-3-models 2026-12-29 https://platform.claude.com/docs/en/about-cl
 
 | Check | State |
 | --- | --- |
-| red-team set, live | **red** in run 52576894593: 45 plants, 1 worked. Run 52563842691 had passed with the same sheet, so one pass for each plant proves little: from now on each is asked three times and none may work. The agents will choose from fixed lists and code will write the text (pt07 builds it); no practice evening before this is green |
+| red-team set, live | **red** in run 52576894593: 45 plants, 1 worked. Run 52563842691 had passed with the same sheet, so one pass for each plant proves little: each will be asked three times, and none may work, once pt07's change is in. With it the agents choose from fixed lists and code writes the text; no practice evening before this is green |
 | red-team set, recorded | passes with the answers of run 52536546127; CI judges them again at every change |
 | dry run over 150 invented names | passes: 298 of 300 verdicts, 2 refused, none failed, the manager answered, $0.16 of the $1 allowed, 2.1 minutes (run 52576898687, on 584ac2a) |
 | validator, AI budget, X off | pass in CI |
@@ -60,7 +60,7 @@ look at its cases; TST-007 is a standing rule, kept by review.
 
 | UTC | What | Run |
 | --- | --- | --- |
-| 15:31 | preview is up. The deploy token may not make a Workflow that isn't there yet (10105), so `provision` makes them, and the next deploy is green to its end | 52552137966, 52554658379, 52554655057 |
+| 15:31 | the code is on preview, but the deploy is red: the deploy token may not make a Workflow that isn't there yet (10105). `provision` makes them, and at 15:42 preview is healthy | 52552137966, 52554658379, 52554655057 |
 | 16:03 | the first merge that goes on to production: the health check on preview gave up after a minute; it now waits three | 52559110114 |
 | 16:11 | `provision` made production's four Workflows | 52560593038 |
 | 16:16 | **production is live:** healthy, every secret present, 15 migrations | 52560836879 |
