@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
-import { ConfirmSent, NewPasskey, SwitchChange, type Agents, type ConfirmResult, type NewCode, type OrderChallenge, type OrderStatus, type PasskeyChallenge, type Passkeys, type ProposalDetail, type Switched } from '@pentad/shared/schemas';
+import { AcceptAsked, AcceptSent, ConfirmSent, Differences, NewPasskey, SwitchChange, type Agents, type ConfirmResult, type NewCode, type OrderChallenge, type OrderStatus, type PasskeyChallenge, type Passkeys, type ProposalDetail, type Switched } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 import { letGo } from '../src/passkey.ts';
 import { showCode } from '../src/recovery.ts';
@@ -24,11 +24,11 @@ const answer = (body: unknown, status = 200): Response => new Response(JSON.stri
 const refuse = (code: string, message: string, status: number): Response => answer({ error: { code, message } }, status);
 interface Sent { path: string; method: string; body: unknown }
 let sent: Sent[] = [];
-const open = (path: string, changes: (s: Sent) => Response, keys: Passkeys = KEYS, nova = NOVA, agents: Agents = real(demo.demoAgents('paper')), status: OrderStatus = real(demo.demoOrder('paper', 'demo')!)): void => {
+const open = (path: string, changes: (s: Sent) => Response, keys: Passkeys = KEYS, nova = NOVA, agents: Agents = real(demo.demoAgents('paper')), status: OrderStatus = real(demo.demoOrder('paper', 'demo')!), more: () => Record<string, object> = () => ({})): void => {
   sent = [];
   const reads: Record<string, object> = { '/api/passkeys': keys, '/api/proposals/prop_demo_nova': nova, '/api/agents': agents, '/api/orders/demo': status };
   vi.mocked(fetch).mockImplementation(async (url, init) => {
-    if (!init?.method) return answer(reads[url as string] ?? {}, reads[url as string] ? 200 : 404);
+    if (!init?.method) { const found = { ...reads, ...more() }[url as string]; return answer(found ?? {}, found ? 200 : 404); }
     const s = { path: url as string, method: init.method, body: JSON.parse(init.body as string) as unknown };
     sent.push(s);
     return changes(s);
@@ -49,7 +49,7 @@ const made = { rawId: buf('new-key'), response: { clientDataJSON: buf('made'), g
 beforeEach(() => {
   asked = 0;
   showCode(null);
-  for (const path of ['/api/proposals/prop_demo_nova', '/api/switch']) letGo(path);
+  for (const path of ['/api/proposals/prop_demo_nova', '/api/switch', '/api/differences']) letGo(path);
   get.mockReset().mockResolvedValue(touch);
   create.mockReset().mockResolvedValue(made);
   vi.stubGlobal('PublicKeyCredential', () => { /* only its presence is asked */ });
@@ -449,4 +449,94 @@ test('the sample: orders need no passkey, and none can be made or removed', asyn
 test('an answer about passkeys that does not fit takes nothing else down', async () => {
   open(review, order, { ...head } as Passkeys);
   await screen.findByText('$80,345.67');
+});
+
+const apart = { ...stopped, switch: { ...stopped.switch, cause: 'reconciliation' } } satisfies Agents;
+const LESS = { kind: 'cash', alpaca_cents: 999_999, pentad_cents: 1_000_000 } as const, SHARE = { kind: 'holding', symbol: 'NOVA', alpaca_qty: '11', pentad_qty: '10' } as const;
+const TWO: Differences = { ...head, compared_at: '2026-12-29T08:59:30Z', differences: [LESS, SHARE], can_accept: true };
+const NONE: Differences = { ...TWO, differences: [], can_accept: false };
+const differ = (changes: (s: Sent) => Response, now: () => Differences | null, agents: Agents = apart): void => {
+  open('/agents', changes, KEYS, NOVA, agents, undefined, () => { const d = now(); return d ? { '/api/differences': Differences.parse(d) } : {}; });
+};
+const ACCEPT = "Accept Alpaca's figures";
+
+test('a difference stopped trading: each is said exactly, the passkey accepts just those, and trading stays stopped', async () => {
+  let now = TWO, touched: (v: unknown) => void = () => { /* set below */ };
+  get.mockImplementationOnce(() => new Promise(yes => { touched = yes; }));
+  differ(s => { if (s.path.endsWith('/challenge')) return answer(challenge()); now = NONE; return answer(NONE); }, () => now);
+  await screen.findByText('Cash: Alpaca has $0.01 less.');
+  for (const words of ['NOVA: Alpaca has 1 share more.', 'Shares whose number changed get no new stop until you or Pentad set one.', 'Last compared today, 08:59 UK.']) expect(screen.getByText(words)).toBeTruthy();
+  await tap(ACCEPT);
+  await screen.findByText('Use your passkey. Nothing is accepted until you do.');
+  expect(sent.map(s => s.path)).toEqual(['/api/differences/challenge']);
+  touched(touch);
+  await screen.findByText('Accepted. You can resume trading now.');
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/differences/challenge', { differences: [LESS, SHARE] }], ['/api/differences/accept', { differences: [LESS, SHARE], proof: PROOF }]]);
+  AcceptAsked.parse(sent[0]!.body); AcceptSent.parse(sent[1]!.body);
+  expect(screen.getByRole('button', { name: 'Resume trading' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: ACCEPT })).toBeNull();
+});
+
+test('a difference: parts of a share and coins to the last digit, below zero too, and cash alone says nothing of stops', async () => {
+  differ(order, () => ({ ...TWO, differences: [{ ...LESS, alpaca_cents: 1_123_450 }, { ...SHARE, alpaca_qty: '9.5', pentad_qty: '10' }, { ...SHARE, symbol: 'BTC/USD', alpaca_qty: '0', pentad_qty: '0.000000001' }, { ...SHARE, symbol: 'KITE', alpaca_qty: '0', pentad_qty: '-2' }] }));
+  await screen.findByText('Cash: Alpaca has $1,234.50 more.');
+  for (const words of ['NOVA: Alpaca has 0.5 shares less.', 'BTC: Alpaca has 0.000000001 units less.', 'KITE: Alpaca has 2 shares more.']) expect(screen.getByText(words)).toBeTruthy();
+  document.body.innerHTML = '';
+  differ(order, () => ({ ...TWO, differences: [LESS] }));
+  await screen.findByText('Cash: Alpaca has $0.01 less.');
+  expect(screen.queryByText(/get no new stop/)).toBeNull();
+});
+
+test('figures that moved, before the touch or after it: nothing was accepted, and the new ones are there to look at', async () => {
+  for (const at of ['challenge', 'accept']) {
+    let now = TWO;
+    differ(s => { if (!s.path.endsWith(at)) return answer(challenge()); now = { ...TWO, differences: [{ ...LESS, alpaca_cents: 999_900 }] }; return refuse('figures_moved', 'Moved.', 409); }, () => now);
+    await tap(ACCEPT);
+    await screen.findByText('The figures have changed. Look at them again. Nothing was accepted.');
+    await screen.findByText('Cash: Alpaca has $1.00 less.');
+    expect(screen.queryByText(/^NOVA: Alpaca/)).toBeNull();
+    await tap(ACCEPT); // another tap is about the new ones
+    await waitFor(() => expect(sent.at(-1)!.body).toMatchObject({ differences: [{ alpaca_cents: 999_900 }] }));
+    letGo('/api/differences'); document.body.innerHTML = '';
+  }
+});
+
+test('no touch and no passkey accept nothing; no answer sends the same proof again', async () => {
+  get.mockImplementationOnce(() => no('NotAllowedError'));
+  let lost = true;
+  differ(s => { if (s.path.endsWith('/challenge')) return answer(challenge()); if (lost) { lost = false; throw new TypeError('lost'); } return answer(NONE); }, () => (lost || sent.length < 3 ? TWO : NONE));
+  await tap(ACCEPT);
+  await screen.findByText(/^Nothing was accepted\. The passkey check was cancelled/);
+  await tap(ACCEPT);
+  await screen.findByText(/^No answer came back/);
+  await tap(ACCEPT);
+  await screen.findByText('Accepted. You can resume trading now.');
+  expect(sent.map(s => s.path.split('/').at(-1))).toEqual(['challenge', 'accept', 'accept']);
+  expect(sent[2]!.body).toEqual(sent[1]!.body);
+  document.body.innerHTML = '';
+  differ(() => refuse('no_passkey', 'Set up a passkey first. Nothing was accepted.', 409), () => TWO);
+  await tap(ACCEPT);
+  await screen.findByText('Set up a passkey first. Nothing was accepted.');
+});
+
+test('an old or failed comparison offers nothing to accept, one that cannot be read says so, and another stop shows none of it', async () => {
+  let now: Differences | null = { ...TWO, can_accept: false };
+  differ(order, () => now);
+  await screen.findByText('The last comparison did not finish or is too old, so nothing can be accepted now.');
+  expect(screen.queryByRole('button', { name: ACCEPT })).toBeNull();
+  now = TWO;
+  await tap('Look again');
+  await screen.findByRole('button', { name: ACCEPT });
+  document.body.innerHTML = '';
+  differ(order, () => null);
+  await screen.findByText('This could not be read. Trading stays stopped until you resume it.');
+  document.body.innerHTML = '';
+  differ(order, () => NONE);
+  await screen.findByText('Nothing is left that does not match. Last compared today, 08:59 UK.');
+  for (const other of [stopped, demo.demoAgents('paper'), { ...apart, sample: true }]) {
+    document.body.innerHTML = '';
+    differ(order, () => TWO, other);
+    await screen.findByText('Risk limits');
+    expect(screen.queryByText(/does not match/)).toBeNull();
+  }
 });
