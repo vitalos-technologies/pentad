@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+// Gate (FND-004, SEC-001): a request without a sign-in is turned away by Cloudflare Access, before the Worker runs.
+//   node scripts/gate_access.mjs [preview|production]     default: both
+// The Worker marks everything it answers with a `pentad-worker` header, so its presence means the request got through.
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { TARGETS, Stop, UA, client, hostFor, namesFor, run } from './cloudflare/lib.mjs';
+
+/** Why this answer does not prove the request was stopped at Access, or null when it does. */
+export function leak(res) {
+  if (res.headers.get('pentad-worker')) return 'it reached the Worker';
+  if (res.status === 401 || res.status === 403) return null;
+  if (res.status >= 300 && res.status < 400) {
+    let host = '';
+    try { host = new URL(res.headers.get('location')).hostname; } catch { /* no usable address */ }
+    return host.endsWith('.cloudflareaccess.com') ? null : 'it was sent somewhere other than the sign-in page';
+  }
+  return `it was answered with ${res.status}`;
+}
+
+const TRIES = [['GET', '/'], ['GET', '/index.html'], ['GET', '/sw.js'], ['GET', '/manifest.webmanifest'], ['GET', '/api/health'], ['GET', '/api/today'], ['POST', '/api/today'], ['GET', '/api/health/x'], ['GET', '/no-such-page']];
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
+  const targets = process.argv[2] ? [process.argv[2]] : TARGETS;
+  const cf = client();
+  let bad = 0;
+  for (const target of targets) {
+    const host = await hostFor(cf, namesFor(target).worker);
+    for (const [method, p] of TRIES) for (const forged of [false, true]) {
+      const res = await fetch(`https://${host}${p}`, { method, redirect: 'manual', headers: { 'user-agent': UA, ...(forged ? { 'cf-access-jwt-assertion': 'forged', cookie: 'CF_Authorization=forged' } : {}) } });
+      const why = leak(res);
+      if (why) { bad++; console.error(`FAIL  ${target}  ${method} ${p}${forged ? ' with a forged token' : ''}: ${why}`); }
+    }
+    console.log(`${target}: ${TRIES.length * 2} requests without a sign-in tried`);
+  }
+  if (bad) throw new Stop(`${bad} request(s) were not stopped at Access`);
+});
