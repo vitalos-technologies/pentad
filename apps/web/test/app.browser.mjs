@@ -1,6 +1,6 @@
 /* global Event, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
-import test, { after, before, beforeEach } from 'node:test';
+import nodeTest, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -13,6 +13,12 @@ import { serveApp } from '../../../scripts/serve_app.mjs';
 import { demoAgents, demoAlerts, demoAsset, demoBars, demoConfirm, demoPosition, demoProposal } from '@pentad/shared/demo';
 import { ConfirmSent, NewPasskey } from '@pentad/shared/schemas';
 import { SCREENS } from './screens.ts';
+
+/** `HALF=1/2` takes every second test, `HALF=2/2` the others, and without it all of them run. Counted in the order they stand here, so each is in one half. */
+const [half, halves] = (process.env.HALF || '1/1').split('/').map(Number);
+if (!(half >= 1 && half <= halves)) throw new Error('HALF is not one part of so many, as in 1/2');
+let count = 0;
+const test = (name, run) => { if (count++ % halves === half - 1) nodeTest(name, run); };
 
 const { chromium } = createRequire(new URL('../../../package.json', import.meta.url))('playwright');
 // The whole browser, as in CI: the small headless one that Playwright takes by itself refuses every notification.
