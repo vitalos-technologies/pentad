@@ -26,13 +26,16 @@ export const fakeModel = (answer: (sheet: FactSheet, r: ModelRequest) => unknown
 
 export function plainAnswer(sheet: FactSheet, r: ModelRequest): unknown {
   if (r.schema.safeParse({ decisions: [] }).success) {
-    return { decisions: (sheet as unknown as ManagerSheet).names.map(n => ({ symbol: n.symbol, action: n.eligible ? 'buy' : 'hold', ...(n.eligible ? { weight_pct: 4 } : {}), reason: 'Sample decision written without a model.', cited: n.checks.slice(0, 1).map(c => c.id) })) };
+    return { decisions: (sheet as unknown as ManagerSheet).names.map(n => {
+      const plus = n.checks.filter(c => c.signal === '+').map(c => c.check.toLowerCase());
+      if (n.eligible && plus.length >= 2) return { symbol: n.symbol, action: 'buy', weight_pct: 4, checks: plus, reason: plus.length === 3 ? 'all_agree' : 'two_agree' };
+      return { symbol: n.symbol, action: 'hold', checks: plus.length >= 2 ? plus : ['technicals'], reason: plus.length >= 2 ? 'still_agree' : 'too_little' };
+    }) };
   }
-  const ids = sheet.items.map(i => i.id);
   // Which agent is asking shows in the answer format, not in the prompt's wording.
-  if (r.schema.safeParse({ labels: [], bull_case: 'x', bear_case: 'x', cited: [] }).success) {
-    const labels = sheet.items.map(i => ({ id: i.id, label: (['bullish', 'bullish', 'bearish', 'neutral'] as const)[spread(sheet.symbol + i.id, 4)]! }));
-    return { labels, bull_case: 'Bulls point to the latest news.', bear_case: 'Bears question the valuation.', cited: ids };
+  if (r.schema.safeParse({ labels: [], themes: [] }).success) {
+    return { labels: sheet.items.map(i => ({ id: i.id, label: (['bullish', 'bullish', 'bearish', 'neutral'] as const)[spread(sheet.symbol + i.id, 4)]! })), themes: [] };
   }
-  return { score: spread(sheet.symbol, 11), summary: 'Sample verdict written without a model.', short_reason: 'Sample verdict', cited: ids.slice(0, 3), confidence: 'low' };
+  // A score its own facts would bear out, whatever they are: in the middle.
+  return { score: 4 + spread(sheet.symbol, 3), facts: sheet.items.slice(0, 2).map(i => i.id), confidence: 'low' };
 }

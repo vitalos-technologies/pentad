@@ -56,6 +56,7 @@ export interface CheckResult {
 export interface RiskReview { passed: number; of: 5; ok: boolean; checks: CheckResult[] }
 
 const UNKNOWN = 'Unknown';
+/** Said under a heading of its own for each check: a limit that nobody could measure was not reached. */
 const UNKNOWN_TEXT = 'A figure this check needs is missing, so the order is blocked.';
 
 const pct = (bps: bigint, dp = 0): string => {
@@ -80,15 +81,15 @@ export const blockText = (overByPts: bigint): string =>
   `This purchase would exceed the limit by ${overByPts === 0n ? 'less than 1 percentage point' : `${overByPts} percentage point${overByPts === 1n ? '' : 's'}`}.`;
 
 function positionLimit(i: RiskInput, l: RiskLimits): Outcome {
-  const title = 'Position too large';
+  const title = 'Position too large', unknown = 'Position size not known';
   const sell = i.side === 'sell';
   const { heldQty: held, portfolioValueCents: value, qty, limitPrice } = i;
-  if (!isLimitBps(l.maxPositionBps) || !isBig(held) || held < 0n) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  if (!isLimitBps(l.maxPositionBps) || !isBig(held) || held < 0n) return failed(UNKNOWN, unknown, UNKNOWN_TEXT);
   if (sell) {
     // A sell closes the whole position (ENG-054), so the weight after it is nothing, whatever the portfolio is worth.
     return held > 0n ? { ok: true, value: `0% of ${limitPct(l.maxPositionBps)}` } : failed('Failed', 'Nothing to sell', 'This name is not held.');
   }
-  if (i.side !== 'buy' || !isPositive(value) || !isPositive(qty) || !isPositive(limitPrice)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  if (i.side !== 'buy' || !isPositive(value) || !isPositive(qty) || !isPositive(limitPrice)) return failed(UNKNOWN, unknown, UNKNOWN_TEXT);
   // What is held is valued at the higher of the order's two prices: a low limit must not make a holding look small.
   const price = isPositive(i.referencePrice) && i.referencePrice > limitPrice ? i.referencePrice : limitPrice;
   const cost = costCents(held, price) + costCents(qty, limitPrice);
@@ -101,11 +102,11 @@ function positionLimit(i: RiskInput, l: RiskLimits): Outcome {
 
 function stopLoss(i: RiskInput, l: RiskLimits): Outcome {
   if (i.side === 'sell') return { ok: true, value: 'n/a' };
-  const title = 'No stop-loss';
+  const title = 'No stop-loss', unknown = 'Stop-loss not known';
   const { referencePrice: reference, stopPrice: stop, priceSteps: steps } = i;
   if (!isBig(stop)) return failed('Missing', title, 'The order carries no stop price.');
   if (!isLimitBps(l.stopLossBps) || !isPositive(reference) || !steps || !isPositive(steps.high) || !isPositive(steps.low) || !isBig(steps.threshold)) {
-    return failed(UNKNOWN, title, UNKNOWN_TEXT);
+    return failed(UNKNOWN, unknown, UNKNOWN_TEXT);
   }
   // Worked out again here, so a stop that was changed or lost on the way is caught.
   if (stop <= 0n || stop >= reference || stop !== expectedStop(reference, l.stopLossBps, steps)) {
@@ -117,11 +118,11 @@ function stopLoss(i: RiskInput, l: RiskLimits): Outcome {
 
 function newTrades(i: RiskInput, l: RiskLimits): Outcome {
   if (i.side === 'sell') return { ok: true, value: 'n/a' };
-  const title = 'Daily trade limit reached';
+  const title = 'Daily trade limit reached', unknown = 'Daily trades not known';
   const max = l.maxNewTradesPerDay;
   const ids = i.approvedBuyIdsToday;
   if (!Number.isInteger(max) || max < 0 || !Array.isArray(ids) || !i.proposalId || !ids.every(id => typeof id === 'string' && id !== '')) {
-    return failed(UNKNOWN, title, UNKNOWN_TEXT);
+    return failed(UNKNOWN, unknown, UNKNOWN_TEXT);
   }
   const nth = new Set([...(ids as readonly string[]), i.proposalId]).size;
   const value = `${nth} of ${max}`;
@@ -131,16 +132,16 @@ function newTrades(i: RiskInput, l: RiskLimits): Outcome {
 function dailyLoss(i: RiskInput, l: RiskLimits): Outcome {
   // A loss day stops buying, never getting out (ADR-016).
   if (i.side === 'sell') return { ok: true, value: 'n/a' };
-  const title = 'Daily loss limit reached';
+  const title = 'Daily loss limit reached', unknown = 'Daily loss not known';
   const { portfolioValueCents: value, previousCloseValueCents: previous, netFlowsCents: flows } = i;
-  if (!isLimitBps(l.dailyLossLimitBps) || !isPositive(value) || !isPositive(previous) || !isBig(flows)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  if (!isLimitBps(l.dailyLossLimitBps) || !isPositive(value) || !isPositive(previous) || !isBig(flows)) return failed(UNKNOWN, unknown, UNKNOWN_TEXT);
   if (i.buysStopped === true) {
     return failed('Stopped', title, `The ${limitPct(l.dailyLossLimitBps)} daily loss limit was reached. Buys are stopped until the next day's evening run has finished.`);
   }
-  if (i.buysStopped !== false) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  if (i.buysStopped !== false) return failed(UNKNOWN, unknown, UNKNOWN_TEXT);
   // Measured against the smaller of the money before and after deposits and withdrawals, so neither loosens the limit.
   const base = flows < 0n ? previous + flows : previous;
-  if (base <= 0n) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  if (base <= 0n) return failed(UNKNOWN, unknown, UNKNOWN_TEXT);
   const change = previous + flows - value;
   const loss = change > 0n ? change : 0n;
   const lossPct = pct((loss * 10_000n) / base, 1);
@@ -151,9 +152,9 @@ function dailyLoss(i: RiskInput, l: RiskLimits): Outcome {
 }
 
 function killSwitch(i: RiskInput): Outcome {
-  const title = 'Trading is stopped';
+  const title = 'Trading is stopped', unknown = 'Kill switch not known';
   if (i.killSwitchOn === false) return { ok: true, value: 'Off' };
-  return i.killSwitchOn === true ? failed('On', title, 'The kill switch is on.') : failed(UNKNOWN, title, UNKNOWN_TEXT);
+  return i.killSwitchOn === true ? failed('On', title, 'The kill switch is on.') : failed(UNKNOWN, unknown, UNKNOWN_TEXT);
 }
 
 export function reviewRisk(i: RiskInput, l: RiskLimits): RiskReview {
