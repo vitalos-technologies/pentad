@@ -6,6 +6,7 @@ import { closesOf } from '../../src/pipeline/bars.ts';
 import { membersOf, type Run } from '../../src/pipeline/run.ts';
 import { technicalsStep } from '../../src/pipeline/technicals.ts';
 import { membersOfVersion } from '../../src/storage/members.ts';
+import { rewrite } from '../helpers.ts';
 
 const RUN: Run = { runId: 'run1', accountId: 'a', londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1' };
 let runs = 0;
@@ -158,7 +159,7 @@ test('a name is read as it was in that version, once, whatever was built later',
   expect(await of('v2')).toEqual([z2]);
   expect(await of('v2', ['X', 'Y', 'GHOST'])).toEqual([x1, y1, z2]); // the last row each had before it
   expect(await of('v3', ['X', 'Y'])).toEqual([x3, y1]);
-  await env.DB.prepare("UPDATE universe_members SET name_source = 'finnhub' WHERE id = '6'").run();
+  await rewrite(env.DB, 'universe_members', "UPDATE universe_members SET name_source = 'finnhub' WHERE id = '6'");
   expect((await membersOfVersion(env.DB, 'v3', ['Y'])).map(m => m.nameSource)).toEqual(['finnhub', null]);
 });
 

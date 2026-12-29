@@ -12,6 +12,7 @@ import { rowsAsOf } from '../../src/agents/rows.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
 import type { Run, StepResult } from '../../src/pipeline/run.ts';
 import { membersOfVersion } from '../../src/storage/members.ts';
+import { rewrite } from '../helpers.ts';
 import { rules } from './sheets.ts';
 
 const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' };
@@ -170,8 +171,9 @@ describe('one name', () => {
 
 test('a name whose rows cannot be read costs that name and not the run, and an unsafe name costs nothing', async () => {
   const { account } = world();
-  await env.DB.batch([member('UA', '2113-01-01', '2113-12-31'), member('UB/USD', '2113-01-01', '2113-12-31', { cls: 'crypto' }), member('UC', '2113-01-01', '2113-12-31'), ...story('UA', '1', '2113-06-09T10:00:00.000Z'), env.DB.prepare("UPDATE news_items SET published_at = '2113-06-09 10:00' WHERE id = 'UA1'"),
-    env.DB.prepare("UPDATE universe_members SET name = 'Pump at t.me/ub' WHERE symbol = 'UB/USD'"), ...story('UC', '1', '2113-06-09T10:00:00.000Z')]);
+  await env.DB.batch([member('UA', '2113-01-01', '2113-12-31'), member('UB/USD', '2113-01-01', '2113-12-31', { cls: 'crypto' }), member('UC', '2113-01-01', '2113-12-31'), ...story('UA', '1', '2113-06-09T10:00:00.000Z'), ...story('UC', '1', '2113-06-09T10:00:00.000Z')]);
+  await rewrite(env.DB, 'news_items', "UPDATE news_items SET published_at = '2113-06-09 10:00' WHERE id = 'UA1'");
+  await rewrite(env.DB, 'universe_members', "UPDATE universe_members SET name = 'Pump at t.me/ub' WHERE symbol = 'UB/USD'");
   const r = await run(account, '2113-06-10');
   expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 4, dropped: 1, costMicroUsd: 0, note: 'no data: Fundamentals 1, Sentiment 1 of 3 names; UA: a stored row could not be read; 2 of 3 names have no company figures: UB/USD, UC' });
   const kept = await env.DB.prepare("SELECT r2_key FROM fact_sheets WHERE run_id = ? AND symbol = 'UB/USD'").bind(r.runId).all<{ r2_key: string }>();
