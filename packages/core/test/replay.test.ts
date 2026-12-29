@@ -249,7 +249,7 @@ test('the replay reads no future data (ENG-081)', () => {
     }));
     const other = runReplay(prepareReplay({ ...BIG, members: planted }));
     const upTo = <T extends { date: string }>(rows: T[]): T[] => rows.filter(r => r.date <= cut);
-    for (const key of ['days', 'trades', 'blocked', 'notFilled', 'guarded', 'coinSends', 'stopsPassed'] as const) {
+    for (const key of ['days', 'trades', 'blocked', 'notFilled', 'guarded', 'coinSends'] as const) {
       assert.deepEqual(upTo<{ date: string }>(other[key]), upTo<{ date: string }>(RUN[key]), `${key} up to ${cut}`);
     }
     assert.notDeepEqual(other.days.at(-1), RUN.days.at(-1)); // the planted prices were really there
@@ -259,7 +259,7 @@ test('the replay reads no future data (ENG-081)', () => {
 /** What was known, decided and done by the evening run of a day: everything before it, without what came later that night. */
 const byEvening = (run: ReplayRun, date: string) => ({
   days: run.days.filter(x => x.date <= date), trades: run.trades.filter(t => t.date < date || (t.date === date && !t.afterRun)),
-  ...Object.fromEntries((['blocked', 'notFilled', 'guarded', 'coinSends', 'stopsPassed'] as const).map(key => [key, run[key].filter(x => x.date <= date)])),
+  ...Object.fromEntries((['blocked', 'notFilled', 'guarded', 'coinSends'] as const).map(key => [key, run[key].filter(x => x.date <= date)])),
 });
 
 test('of a coin\'s bar for the day, only the open is known that evening: its high, low and close change nothing (ENG-081)', () => {
@@ -287,20 +287,19 @@ const coinAfter = (...bars: [string, string, string, string][]): ReplayRun => {
 };
 const coinSales = (run: ReplayRun) => run.trades.filter(t => t.side === 'sell').map(t => [t.date, t.price, t.afterRun ?? false]);
 
-test('a coin\'s stop: after the run, at its limit, or not at all', () => {
+test('a coin\'s stop: at its limit after the run, or at the open', () => {
   const quiet: [string, string, string, string] = ['50', '50', '49.99', '50'];
-  const cases: [why: string, bars: [string, string, string, string][], sales: unknown[], passed: string[]][] = [
-    ['a cent above the stop', [['50', '50', '46.01', '48'], quiet], [], []],
-    ['at the stop: sold at the limit, after that evening\'s run', [['50', '50', '46', '48'], quiet], [['2026-06-06', d('45.54'), true]], []],
-    ['opens between the stop and its limit', [quiet, ['45.6', '46', '45', '46'], quiet], [['2026-06-07', d('45.6'), false]], []],
-    ['opens at the limit', [quiet, ['45.54', '46', '45', '46'], quiet], [['2026-06-07', d('45.54'), false]], []],
-    ['opens a cent below the limit and stays there: unsold', [['45.53', '45.54', '40', '41'], ['41', '42', '40', '41'], quiet], [['2026-06-08', d('50'), false]], ['2026-06-06']],
-    ['falls through, then trades back above the limit', [['40', '45.55', '40', '45'], quiet], [['2026-06-06', d('45.54'), true]], ['2026-06-06']],
+  const cases: [why: string, bars: [string, string, string, string][], sales: unknown[]][] = [
+    ['a cent above the stop', [['50', '50', '46.01', '48'], quiet], []],
+    ['at the stop: sold at the limit, after that evening\'s run', [['50', '50', '46', '48'], quiet], [['2026-06-06', d('45.54'), true]]],
+    ['opens a cent above the stop, then falls to it', [quiet, ['46.01', '47', '46', '47'], quiet], [['2026-06-07', d('45.54'), true]]],
+    ['opens at the stop', [quiet, ['46', '47', '45', '46'], quiet], [['2026-06-07', d('46'), false]]],
+    ['opens between the stop and its limit', [quiet, ['45.6', '46', '45', '46'], quiet], [['2026-06-07', d('45.6'), false]]],
+    ['falls straight through both: sold at market', [quiet, ['40', '45', '39', '41'], quiet], [['2026-06-07', d('40'), false]]],
   ];
-  for (const [why, bars, sales, passed] of cases) {
+  for (const [why, bars, sales] of cases) {
     const run = coinAfter(...bars);
     assert.deepEqual(coinSales(run), sales, why);
-    assert.deepEqual(run.stopsPassed.map(x => x.date), passed, why);
     assert.deepEqual(checkBooks(run, START), [], why);
   }
 });
@@ -390,7 +389,6 @@ test('the report', () => {
   const r = REPORT;
   assert.deepEqual([r.from, r.to, r.sessions, r.line.length], [FROM, SESSIONS.at(-1), 270, 270]);
   assert.deepEqual(r.bookProblems, []);
-  assert.equal(r.coinStopsPassed, RUN.stopsPassed.length);
   assert.equal(r.line.at(-1)!.valueCents, RUN.days.at(-1)!.valueCents);
   assert.equal(r.line[0]!.benchmarkCents, START); // buy and hold starts at exactly the same cash
   assert.equal(r.chaseGuard.fired, RUN.guarded.length);

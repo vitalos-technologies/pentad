@@ -52,8 +52,6 @@ export interface ReplayRun {
   /** Proposals stopped by a pre-check or the gate, with the checks that failed. */
   blocked: { date: string; symbol: string; side: 'buy' | 'sell'; checks: string[] }[];
   notFilled: { date: string; symbol: string }[];
-  /** Coin stops the price fell straight through: a stop-limit then rests unsold below its limit. */
-  stopsPassed: { date: string; symbol: string }[];
   /** Every coin buy with the price 24 hours after the one its limit was set from, for the check on the last trade. */
   coinSends: { date: string; symbol: string; limitPrice: bigint; lastTrade: bigint }[];
   /** Names the chase guard alone kept out that evening (ENG-042). */
@@ -124,7 +122,7 @@ export interface ReplayLimits {
   stopWaitSessions?: number;
 }
 
-interface Position { qty: bigint; stop: bigint; /** A coin's stop-limit: the least it sells at, 1% below its stop (docs/45-broker-spec.md). */ stopLimit: bigint; /** Fallen through, and resting at `stopLimit`. */ passed: boolean; /** Price paid, used as the mark until a later close is known. */ paid: bigint; since: string }
+interface Position { qty: bigint; stop: bigint; /** The least a coin's stop-limit sells at, 1% below its stop (docs/45-broker-spec.md). */ stopLimit: bigint; /** Price paid, used as the mark until a later close is known. */ paid: bigint; since: string }
 type Order = { side: 'sell'; qty: bigint } | { side: 'buy'; qty: bigint; limit: bigint; reservedCents: bigint };
 
 export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): ReplayRun {
@@ -135,7 +133,7 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
   const bySymbol = new Map(members.map(m => [m.symbol, m]));
   const fee = (cents: bigint, assetClass: AssetClass): bigint => (cents * rules.costBps[assetClass] + 9_999n) / 10_000n;
 
-  const run: ReplayRun = { days: [], trades: [], blocked: [], notFilled: [], guarded: [], coinSends: [], stopsPassed: [] };
+  const run: ReplayRun = { days: [], trades: [], blocked: [], notFilled: [], guarded: [], coinSends: [] };
   const positions = new Map<string, Position>();
   const orders = new Map<string, Order>();
   const stoppedAt = new Map<string, number>(); // the count of sessions when a name was last sold by its stop
@@ -183,18 +181,14 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
         const feeCents = fee(amountCents, m.assetClass);
         cash -= amountCents + feeCents;
         const stop = stopPrice(price, limits.stopLossBps, m.priceSteps);
-        positions.set(m.symbol, { qty: order.qty, stop, stopLimit: roundPrice(stop * 99n, m.priceSteps, 100n), passed: false, paid: price, since: date });
+        positions.set(m.symbol, { qty: order.qty, stop, stopLimit: roundPrice(stop * 99n, m.priceSteps, 100n), paid: price, since: date });
         run.trades.push({ date, symbol: m.symbol, side: 'buy', why: 'entry', qty: order.qty, price, amountCents, feeCents });
       }
       const held = positions.get(m.symbol);
       if (!held || !bar) continue;
       if (isCoin) {
-        if (!held.passed && bar.open > held.stop) continue;
-        if (bar.open >= held.stopLimit) sell(date, m, bar.open, 'stop');
-        else if (!held.passed) {
-          held.passed = true;
-          run.stopsPassed.push({ date, symbol: m.symbol });
-        }
+        // At or below the stop: the stop-limit sells, or, below its limit too, it is cancelled and the coin sold at market.
+        if (bar.open <= held.stop) sell(date, m, bar.open, 'stop');
         continue;
       }
       // The day's low comes after an open or a fall to the limit, so the stop of a buy filled today can fire today.
@@ -283,12 +277,12 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
     }
 
     // 4. The rest of a coin's bar, which that run could not know. A fall to the stop sells at the stop's limit, the worst
-    // the order allows; a stop already fallen through sells there only if the price trades back above it.
+    // price that order allows.
     if (date === lastDate) break;
     for (const m of ordered) {
       const held = m.assetClass === 'crypto' ? positions.get(m.symbol) : undefined;
       const bar = day.bars.get(m.symbol);
-      if (!held || !bar || !(held.passed ? bar.high > held.stopLimit : bar.low <= held.stop)) continue;
+      if (!held || !bar || bar.low > held.stop) continue;
       orders.delete(m.symbol); // a sale ordered that evening has nothing left to sell
       sell(date, m, held.stopLimit, 'stop', true);
     }
