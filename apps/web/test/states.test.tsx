@@ -11,7 +11,7 @@ const open = (path: string): void => { window.history.replaceState(null, '', pat
 const text = (): string => document.body.textContent;
 const save = (key: string, body: unknown, hours = 1): void => localStorage.setItem(`pentad:saved:${key}`, JSON.stringify({ at: new Date(Date.now() - hours * 3_600_000).toISOString(), data: body }));
 
-describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) => {
+describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states, pill = true }) => {
   const serve = (change: object = {}): void => { vi.mocked(fetch).mockImplementation(async url => { expect(url).toBe(api); return answer({ ...body, ...change }); }); };
 
   test('sample data says so once, and real data never does', async () => {
@@ -25,6 +25,7 @@ describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) 
     open(path);
     await screen.findAllByText(figure);
     expect(screen.queryByText('Sample data')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Paper mode' })).toBeTruthy(); // always visible on real data, on every screen
   });
   test('the header says the mode the answer has, and live mode has no paper wording', async () => {
     serve({ mode: 'live', ...('live_locked' in body && { live_locked: false }) });
@@ -41,7 +42,7 @@ describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) 
     expect(document.querySelector('nav [aria-current=page]')?.textContent.trim().toLowerCase()).toBe(ROUTES.find(r => r.id === id)!.tab);
     const links = [...document.querySelectorAll('a:not([download])')].map(a => new URL((a as HTMLAnchorElement).href).pathname);
     expect(links.filter(l => !routeFor(l))).toEqual([]);
-    expect(screen.getByRole('link', { name: 'Paper mode' }).getAttribute('href')).toBe('/agents');
+    if (pill) expect(screen.getByRole('link', { name: 'Paper mode' }).getAttribute('href')).toBe('/agents');
   });
   test('loading: blocks, no figures, and no guess at the mode', () => {
     vi.mocked(fetch).mockReturnValue(new Promise(() => {}));

@@ -79,7 +79,7 @@ and shows in the Daily run's notes.
 - **RSK-021** · P5 · Protective exits keep working while the switch is on: stop-loss orders already resting at the broker stay in place and the software stop (RSK-031) still acts; the switch itself sells nothing.
 - **RSK-022** · P5 · The switch turns itself on when: reconciliation finds a position or order the journal cannot explain; the broker rejects two orders in a row; or an order is filled for more than its maximum cost.
 - **RSK-025** · P5 · When the daily loss limit is reached, buys stop and the switch stays as it is: every open buy order is cancelled, coin buys included, waiting buy proposals expire, and no buy passes the gate until the next London day's evening run has completed its own check, also when the value recovers in between; a late or failed run never lifts the stop, nor does the clock; the breach is one journal row per London day, looked for every 15 minutes in US market hours and every hour outside them while a coin is held; sells, resting stops and the software stop carry on.
-- **RSK-023** · P5 · Only the Owner can turn the switch off, from the Agents screen, and the journal records it.
+- **RSK-023** · P5 · Only the Owner can turn the switch off, from the Agents screen and with a passkey proof made for the stop it ends (ADR-018), and the journal records it.
 - **RSK-024** · P8 · A kill-switch drill is part of the Phase 8 gate: on, verify the cancels and blocks, off, verify normal service.
 
 ## 4. Stops

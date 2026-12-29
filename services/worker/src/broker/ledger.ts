@@ -5,7 +5,8 @@ import { londonDate } from '@pentad/core/days';
 import { ukClock } from '@pentad/core/format';
 import { utcMillis, type AssetClass } from '@pentad/core/indicators';
 import { ulid } from '../storage/ids.ts';
-import { membersOn } from '../storage/members.ts';
+import { membersOfVersion } from '../storage/members.ts';
+import { versionOn } from '../storage/universe.ts';
 import type { OrderStatus } from './broker.ts';
 
 export type ProposalStatus = 'awaiting_approval' | 'blocked' | 'approved' | 'skipped' | 'expired' | 'confirmed' | 'failed_recheck' | 'closed';
@@ -62,8 +63,11 @@ export async function loadProposal(db: D1Database, id: string, now: string, runT
     reference_price: string; initial_status: 'awaiting_approval' | 'blocked'; created_at: string; status: ProposalStatus; status_at: string; session_date: string | null;
   }>();
   if (!row) return null;
+  // The pre-checks ask about today's universe (docs/33-risk-gate.md section 2), not the one of the run that proposed it. With
+  // no universe in force nothing is known of the name, and that blocks.
   // Asked for by name as well, so a holding that has left the universe is still known for what it is.
-  const day = londonDate(now), [named, members] = await Promise.all([membersOn(db, day, [row.symbol]), membersOn(db, day, [])]);
+  const version = await versionOn(db, londonDate(now));
+  const [named, members] = version === null ? [[], []] : await Promise.all([membersOfVersion(db, version, [row.symbol]), membersOfVersion(db, version, [])]);
   const is = (m: { symbol: string }): boolean => m.symbol === row.symbol;
   // RSK-002: what was blocked when it was made stays blocked, whatever was written after it.
   const status = row.initial_status === 'blocked' ? 'blocked' : row.status;
