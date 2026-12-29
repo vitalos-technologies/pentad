@@ -8,7 +8,7 @@ import { Buffer } from 'node:buffer';
 import { generateKeyPairSync } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, inTheWay, namesFor, readApps, redact, root, run } from './lib.mjs';
+import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, inTheWay, namesFor, readApps, readConfig, redact, root, run } from './lib.mjs';
 import { objects } from './r2.mjs';
 
 /** Secrets the Worker holds, copied from the `pentad` environment's secrets of the same name. */
@@ -73,6 +73,22 @@ async function lockJournal(cf, bucket) {
   await cf.request('PUT', at, { rules: [...rules.filter(r => r.id !== JOURNAL_LOCK.id), JOURNAL_LOCK] });
   if (!same((await read()).find(r => r.id === JOURNAL_LOCK.id))) throw new Error('the lock was sent and is not in the list');
   return ours ? 'put right' : 'created ';
+}
+
+/**
+ * Makes the Workflows, because the deploy token may not. A Workflow belongs to code that is up, so before the first deploy of a
+ * Worker there is nothing to make. It sends what Wrangler sends at a deploy, for one that is there as well.
+ */
+async function makeWorkflows(cf, target) {
+  const { name: worker, workflows } = readConfig().env[target];
+  const { bindings } = await cf.request('GET', `workers/scripts/${worker}/settings`);
+  if (!Array.isArray(bindings)) throw new Error('the Worker\'s settings could not be read');
+  for (const { name, class_name } of workflows) {
+    if (!bindings.some(b => b.type === 'workflow' && b.workflow_name === name)) { say(`not yet  Workflow ${name}: no code that has it is up. Deploy, run this again, then deploy once more`); continue; }
+    const there = await cf.request('GET', `workflows/${name}`).then(() => true, e => { if (e.status === 404) return false; throw e; });
+    await cf.request('PUT', `workflows/${name}`, { script_name: worker, class_name });
+    say(`${there ? 'exists  ' : 'created '} Workflow ${name}`);
+  }
 }
 
 /** The pair that signs notifications (ALR-002), and the address the push services may ask about it: the app's own, so no email. */
@@ -287,10 +303,15 @@ export async function provision({ connect, env: given, putSecrets, openStore }) 
   for (const { bucket } of TARGETS.map(t => namesFor(t))) {
     try { say(`${await lockJournal(cf, bucket)} lock on ${bucket} ${JOURNAL_LOCK.prefix}`); } catch (e) { unlocked.push(bucket); say(`waiting  lock on ${bucket} ${JOURNAL_LOCK.prefix} (${e.message})`); }
   }
+  const noFlows = [];
+  for (const target of TARGETS) {
+    try { await makeWorkflows(cf, target); } catch (e) { noFlows.push(target); say(`waiting  Workflows of ${target} (${e.message})`); }
+  }
+  if (noFlows.length) say(`\n::warning::the Workflows are not all made in ${noFlows.join(' and ')}. Everything else is made. Run this again; if it stays, tell the build.`);
   if (unlocked.length) say(`\n::warning::the journal's files are not locked in ${unlocked.join(' and ')}. Everything else is made. Run this again; if it stays, tell the build.`);
   if (missing.length) say(`\n::warning::waiting for Actions secrets: ${missing.join(', ')}. Add them, then run this again.`);
   if (noPass) say(`\n::warning::waiting for the health check's pass: ${noPass}. Everything else is made, and every page, /api/health included, lets in the Owner alone. The Owner finishes Zero Trust's set-up in the dashboard, or gives the token "Access: Service Tokens", Edit; then run this again. Until then the health check does not pass and nothing is deployed.`);
-  return { missing, waiting: [...(noPass ? ['health check'] : []), ...(unlocked.length ? ['journal lock'] : [])] };
+  return { missing, waiting: [...(noPass ? ['health check'] : []), ...(unlocked.length ? ['journal lock'] : []), ...(noFlows.length ? ['Workflows'] : [])] };
 }
 
 /** Hands the values to Wrangler on its standard input, so they are never on a command line or on disk. */

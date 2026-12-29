@@ -1,9 +1,9 @@
 // When a round runs, that no two run at once, and who tells the Owner when none does (docs/45-broker-spec.md section 3).
 import { expect, test, vi } from 'vitest';
-import { approve, confirm } from '../../src/broker/decide.ts';
+import { approve } from '../../src/broker/decide.ts';
 import { reconcile } from '../../src/broker/reconcile.ts';
 import { lookIn, minute } from '../../src/broker/round.ts';
-import { all, bench, pid, quoted, type Bench } from './bench.ts';
+import { all, bench, confirm, pid, quoted, type Bench } from './bench.ts';
 import { d } from './market.ts';
 
 const NIGHT = '2026-12-29T21:46:00Z', OPEN = '2026-12-30T14:30:00Z';
