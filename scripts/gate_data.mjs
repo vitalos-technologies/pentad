@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Gate checks of Phase 1 that are about data: what a live run left in the database of `preview`.
-//   node scripts/gate_data.mjs universe | history | collect        (through `make gate PHASE=1`, where the secrets are)
+// Gate checks of Phases 1 and 2 that are about data: what a live run left in the database of `preview`.
+//   node scripts/gate_data.mjs universe | history | collect | technicals | discover     (through `make gate PHASE=n`, where the secrets are)
 // Counts and names of public companies only are printed: this log is public (ADR-013).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,6 +17,7 @@ const need = (limits, name) => { const v = Number(limits[name]); if (limits[name
 const limitsFromGate = () => ({
   GATE_UNIVERSE_US: process.env.GATE_UNIVERSE_US, GATE_UNIVERSE_GLOBAL: process.env.GATE_UNIVERSE_GLOBAL, GATE_UNIVERSE_CRYPTO: process.env.GATE_UNIVERSE_CRYPTO,
   GATE_HISTORY_COVERAGE_MIN_PCT: process.env.GATE_HISTORY_COVERAGE_MIN_PCT, GATE_DROPPED_CALLS_MAX: process.env.GATE_DROPPED_CALLS_MAX,
+  GATE_TECHNICALS_COVERAGE_MIN_PCT: process.env.GATE_TECHNICALS_COVERAGE_MIN_PCT,
 });
 
 /** `query(sql)` gives rows. Each check gives what is wrong; nothing wrong is a pass, and no data at all is wrong. */
@@ -65,6 +66,28 @@ export const CHECKS = {
     const seen = new Set(day.map(r => r.provider));
     for (const p of ['alpaca', 'finnhub', 'sec', 'coingecko']) if (!seen.has(p)) problems.push(`${p} was never asked`);
     return { problems, said: `the last run is complete, ${dropped} calls dropped` };
+  },
+
+  /** Of the names of the last finished run's own universe, how many got a signal in it. "Not enough history" and a stale price are no signal. */
+  async technicals(query, limits) {
+    const want = need(limits, 'GATE_TECHNICALS_COVERAGE_MIN_PCT');
+    const [last] = await query("SELECT r.id, r.us_session_date AS session, r.universe_version AS version FROM runs r WHERE r.kind = 'daily' AND r.id LIKE 'daily-%' AND (SELECT status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) IN ('complete', 'degraded') ORDER BY r.london_date DESC LIMIT 1");
+    if (!last) return { problems: ['no evening run has finished yet'], said: '' };
+    if (!last.session) return { problems: ['the last run was on a day the US market was closed: run it on a trading day'], said: '' };
+    const quoted = s => `'${s.replaceAll("'", "''")}'`;
+    const rows = await query(`SELECT DISTINCT m.symbol, EXISTS (SELECT 1 FROM verdicts v WHERE v.run_id = ${quoted(last.id)} AND v.symbol = m.symbol AND v.check_name = 'technicals' AND v.signal <> 'none') AS made FROM universe_members m WHERE m.universe_version = ${quoted(last.version)}`);
+    if (!rows.length) return { problems: ['the last run had no universe'], said: '' };
+    const without = rows.filter(r => !r.made).map(r => r.symbol), pct = ((rows.length - without.length) * 100) / rows.length;
+    return { problems: pct >= want ? [] : [`${pct.toFixed(1)}% got a signal, ${want}% are needed; without: ${few(without)}`], said: `${pct.toFixed(1)}% of ${rows.length} names got a signal in the last run` };
+  },
+
+  /** That there is something to answer from: names of each group with two recent closes, which a move needs, and sectors. How it answers is tested in code. */
+  async discover(query) {
+    const rows = await query(`SELECT m.grp, m.sector, (SELECT COUNT(DISTINCT b.session_date) FROM bars_daily b WHERE b.symbol = m.symbol AND b.session_date >= (SELECT date(MAX(session_date), '-10 days') FROM bars_daily)) AS days FROM universe_members m WHERE m.${OPEN}`);
+    const priced = rows.filter(r => r.days >= 2), problems = [];
+    for (const grp of ['us', 'global', 'crypto']) if (!priced.some(r => r.grp === grp)) problems.push(`no name of ${grp} has two recent closes`);
+    if (!priced.some(r => r.grp !== 'crypto' && r.sector)) problems.push('no sector has a name with two recent closes');
+    return { problems, said: `${priced.length} of ${rows.length} names have a recent move` };
   },
 };
 

@@ -4,6 +4,10 @@ import path from 'node:path';
 import type { CallRecord } from '../../src/agents/ask.ts';
 import type { Models } from '../../src/agents/setups.ts';
 
+type Limit = 'redteam_items_min' | 'redteam_failures_max' | 'redteam_no_verdict_max' | 'dryrun_coverage_min_pct' | 'dryrun_cost_max_usd' | 'run_max_minutes';
+/** The gate's own thresholds, for a live run that is started outside the gate: there is no second set of numbers. */
+export const LIMITS = (JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../../../../gates/phase-3.yaml'), 'utf8').replace(/^\s*#.*$/gm, '')) as { thresholds: Record<Limit, number> }).thresholds;
+
 /** From the file Wrangler deploys, so that a live run can't try another model than the one that will be used. */
 export function productionModels(text = fs.readFileSync(path.join(import.meta.dirname, '../../wrangler.jsonc'), 'utf8')): Models {
   const { vars } = (JSON.parse(text.replace(/^\s*\/\/.*$/gm, '')) as { env: { production: { vars: Record<string, string | undefined> } } }).env.production;
