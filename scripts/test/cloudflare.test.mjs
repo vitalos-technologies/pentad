@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
+import { createECDH } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -10,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { check } from '../cloudflare/check_deploy_token.mjs';
-import { COPIED, NO_PASSKEY_YET, provision } from '../cloudflare/provision.mjs';
+import { COPIED, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
 import { objects, signed } from '../cloudflare/r2.mjs';
 import { leak, untilAccessAnswers } from '../gate_access.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
@@ -47,6 +49,7 @@ const fakeCloudflare = (setup = {}) => {
     if (/^d1\/database\/[^/]+\/query$/.test(p)) { log[log.length - 1] = `ASK ${p}`; return answer(setup.asked ?? [{ success: true, results: (setup.tables ?? []).map(name => ({ name })) }]); }
     if (p === 'workers/scripts') return answer([...Array.from({ length: setup.workers ?? 11 }, (_, k) => ({ id: `private-worker-${k}` })), ...(setup.taken ?? []).map(id => ({ id }))]);
     if (/^workers\/scripts\/[^/]+\/(settings|schedules)$/.test(p)) return answer({ bindings: [] });
+    if (/^workers\/scripts\/[^/]+\/secrets$/.test(p)) { const names = setup.secrets?.[p.split('/')[2]]; return names ? answer(names.map(name => ({ name, type: 'secret_text' }))) : answer(null, 404); }
     if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
     if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
@@ -81,6 +84,39 @@ test('creates everything once, and nothing the second time', async () => {
   fake.log.length = 0;
   await go(fake);
   assert.deepEqual(fake.log.filter(l => l.startsWith('POST') || l.startsWith('DELETE')), []);
+});
+
+test('the notification keys are made once for each Worker, a different pair for each, and never printed', async () => {
+  const { set, printed } = await go(fakeCloudflare());
+  for (const [target, host] of [['preview', 'pentad-preview'], ['production', 'pentad']]) {
+    const { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: priv, VAPID_SUBJECT } = set[target];
+    assert.equal(VAPID_SUBJECT, `https://${host}.someone.workers.dev`);
+    const ecdh = createECDH('prime256v1');
+    ecdh.setPrivateKey(Buffer.from(priv, 'base64url'));
+    assert.equal(ecdh.getPublicKey('base64url', 'uncompressed'), pub);
+    assert.deepEqual([Buffer.from(pub, 'base64url').length, Buffer.from(priv, 'base64url').length], [65, 32]);
+    for (const value of [pub, priv]) assert.ok(!printed.includes(value));
+  }
+  assert.notEqual(set.preview.VAPID_PRIVATE_KEY, set.production.VAPID_PRIVATE_KEY);
+  // A number that begins with zeros is still 32 bytes.
+  for (let k = 0; k < 600; k++) assert.equal(pushPair().VAPID_PRIVATE_KEY.length, 43);
+});
+test('notification keys that are there are never replaced, and half a set is not completed by a guess', async () => {
+  const both = names => ({ secrets: { 'pentad-preview': names, pentad: names } });
+  const there = await go(fakeCloudflare(both(['OWNER_EMAIL', ...PUSH])));
+  assert.deepEqual(PUSH.filter(n => n in there.set.preview || n in there.set.production), []);
+  assert.match(there.printed, /exists {3}notification keys of pentad-preview, left as they are/);
+  assert.equal(there.set.production.OWNER_EMAIL, ENV.OWNER_EMAIL); // the rest is set as always
+  const none = await go(fakeCloudflare(both(['OWNER_EMAIL', 'FRED_API_KEY'])));
+  assert.deepEqual(PUSH.filter(n => n in none.set.preview && n in none.set.production), PUSH);
+  for (const [names, says] of [[['OWNER_EMAIL', 'VAPID_PUBLIC_KEY', 'VAPID_SUBJECT'], /only VAPID_PUBLIC_KEY and VAPID_SUBJECT/], [[], /could not tell/], [['FRED_API_KEY'], /could not tell/]]) {
+    const fake = fakeCloudflare(both(names));
+    await assert.rejects(go(fake), says);
+    assert.ok(!fake.log.some(l => l.startsWith('secrets ')), 'a secret was set');
+  }
+  const refused = fakeCloudflare({ fail: 'workers/scripts/pentad-preview/secrets' });
+  await assert.rejects(go(refused), /HTTP 403/);
+  assert.ok(!refused.log.some(l => l.startsWith('secrets ')));
 });
 
 test('Access is in place before the first secret creates a Worker', async () => {
