@@ -1,0 +1,30 @@
+---
+pulse: session/1
+session: session_01Cr6fhfjUhK4CcMv7NN1oZG
+url: https://claude.ai/code/session_01Cr6fhfjUhK4CcMv7NN1oZG
+account: engineering
+surface: cloud
+agent: claude-code
+branch: claude/pt03-engine
+title: pt03 Engine: rules of Phases 2 and 4
+status: active
+started: 2026-12-29T05:39Z
+updated: 2026-12-29T05:45Z
+prs: https://github.com/vitalos-technologies/pentad/pull/1
+---
+
+## Goal
+pt03 Engine: rules of Phases 2 and 4
+
+## Next
+- Sizing, risk gate and pre-checks (PR 2)
+
+## Needs Temitope
+
+## Blockers
+
+## Log
+- 2026-12-29 05:39Z: Started: pt03 Engine: rules of Phases 2 and 4
+- 2026-12-29 05:43Z: PR 1 written: decimal maths, point-in-time closes, Technicals; 30 tests pass
+- 2026-12-29 05:43Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/1
+- 2026-12-29 05:45Z: PR 1: pt01's decisions on backfill, dividend refetch and scale 9 written into the docs

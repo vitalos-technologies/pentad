@@ -100,7 +100,7 @@ any of them.
   Every order passes the gate twice: when proposed and again at approval (`docs/33-risk-gate.md`).
 - **The journal is immutable.** Runs, fact sheets, verdicts, calls, proposals, risk reviews, orders, fills and grades
   are insert-only; database triggers reject updates and deletes (`docs/46-database.md`).
-- **Money maths uses integers** (cents, basis points, micro-units for quantities). No floating-point sums of money.
+- **Money maths uses integers** (cents, basis points, units of 1e-9 for prices and quantities). No floating-point sums of money.
 - **Every provider call goes through the budgeter** (`docs/40-data-spec.md`): it knows each provider's limit, degrades
   gracefully, and records every drop in `job_runs`. Nothing fails silently.
 - **Idempotent jobs.** Every run step and every order has a deterministic key; a retry never doubles an order.

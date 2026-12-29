@@ -99,7 +99,7 @@ For a buy of `weight_pct` (default 4) of a portfolio worth `V`, with last close 
 Price step: $0.10 at $100 or more, $0.01 below (A-007; chosen because it reproduces the mockup's figures and every
 value is a valid price). Quantity step: 0.001 shares; for coins, the asset's own minimum increment from Alpaca.
 
-- **ENG-060** · P4 · Sizing uses integer arithmetic (cents, basis points, micro-units) and a test reproduces every figure in the table above from the mockup's inputs.
+- **ENG-060** · P4 · Sizing uses integer arithmetic (cents, basis points, units of 1e-9 for prices and quantities) and a test reproduces every figure in the table above from the mockup's inputs.
 - **ENG-061** · P4 · Sells and coin orders are market orders; share buys are limit orders with time in force Day (`docs/45-broker-spec.md`).
 
 ## 8. Run life cycle
