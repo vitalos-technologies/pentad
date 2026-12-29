@@ -83,3 +83,5 @@ Agent colours, the same everywhere: Fundamentals `purple`, Sentiment `cyan`, Tec
 - Every icon-only control needs a label (the reference has `aria-label` on the header links; add the rest).
 - Call pills carry their word, signals carry their sign, grades carry Right or Wrong: colour is never alone (APP-009).
 - Tap targets under 44 px in the mockup (bookmarks, bells in rows, the range tabs) get an invisible 44 px hit area.
+- One rule in `apps/web/src/styles/base.css` gives every link and button at least 44 by 44 px around its middle, unseen. Rows
+  that are drawn lower than that and touch each other share the space between them, as the mockup's heights win.

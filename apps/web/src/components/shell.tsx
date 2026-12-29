@@ -14,7 +14,7 @@ export const ModePill = ({ mode }: { mode: ShownMode }) => (
 
 export const TabHeader = ({ mode }: { mode: ShownMode }) => (
   <header className="hdr tab">
-    <Link className="brand" to="/menu" aria-label="Open menu"><Icon name="logo" size={30} /><span className="wordmark">Pentad</span></Link>
+    <Link className="brand" to="/menu" aria-label="Pentad: open menu"><Icon name="logo" size={30} /><span className="wordmark">Pentad</span></Link>
     <ModePill mode={mode} />
     <Link className="bell" to="/notifications" aria-label="Notifications"><Icon name="bell" size={24} /></Link>
   </header>
