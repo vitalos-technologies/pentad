@@ -14,6 +14,7 @@ import { startDaily } from '../src/run/workflow.ts';
 import { fromNewYork } from '../src/providers/zones.ts';
 import { addBars, barsAsOf } from '../src/storage/bars.ts';
 import { listedEventsAsOf } from '../src/storage/events.ts';
+import type { Sealed } from '../src/storage/manifest.ts';
 import { newsAsOf } from '../src/storage/news.ts';
 import { splitsAsOf } from '../src/storage/splits.ts';
 import { makeEnv } from './helpers.ts';
@@ -309,6 +310,16 @@ test('no broker is a state: the run is whole, its record says so every evening, 
   expect(await without()).toEqual([NO_BROKER]);
   await evening('2026-12-30'); await evening('2026-12-31');
   expect(await without()).toEqual([NO_BROKER, REVIEWED, ['The daily run is whole again', 'Nothing is missing any more.'], REVIEWED]);
+});
+test('the journal is sealed after the end, however the run ended; what does not fit is told, and changes nothing about the run', async () => {
+  const seals: string[] = [], fits = { seal: async (d: string): Promise<Sealed> => { seals.push(`${d} ${(await DB.prepare('SELECT status FROM run_events WHERE run_id = ? ORDER BY rowid DESC LIMIT 1').bind(`daily-acc${account}-${d}`).first<string>('status'))!}`); return { state: 'sealed', rows: 7 }; } };
+  expect((await evening('2026-12-28', {}, fits)).jobs.journal).toEqual({ ok: 1, dropped: 0, note: null });
+  await evening('2026-12-29', {}, { ...fits, wrap: s => ({ ...s, do: (name, work) => (name === 'collected' ? Promise.reject(new RangeError('x')) : s.do(name, work)) }) });
+  expect(seals).toEqual(['2026-12-28 complete', '2026-12-29 failed']);
+  const got = await evening('2026-12-30', {}, { seal: async () => ({ state: 'broken', faults: [{ date: '2026-12-29', table: 'calls', what: 'a row was changed', id: 'run:NOVA' }] }) });
+  expect([got.status, got.jobs.journal]).toEqual(['complete', { ok: 0, dropped: 1, note: 'does not fit: 2026-12-29 calls: a row was changed' }]);
+  expect((await DB.prepare("SELECT title FROM notifications WHERE account_id = ? AND kind = 'journal_broken'").bind(`acc${account}`).all()).results).toEqual([{ title: 'The journal does not add up' }]);
+  expect((await evening('2026-12-31', {}, { seal: async () => { throw new Error('R2 is down'); } })).jobs.journal).toMatchObject({ ok: 0, note: 'gave up after its retries (Error)' });
 });
 test('a second cause is told with the first; a new fault is told the same evening, every time', async () => {
   const step = (over: object): Partial<DailyDeps> => ({ ...noBroker, thinking: [{ name: 'manager', work: async () => ({ ...fine, ...over }) }] });

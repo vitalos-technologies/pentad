@@ -71,7 +71,14 @@ export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLA
       if (rows.size === before) return [...rows.values()];
     }
   };
-  return { request, list };
+  /** A file from R2 as text, or null when it is not there. */
+  const object = async (bucket, key) => {
+    const res = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/r2/buckets/${bucket}/objects/${key}`, { headers: { authorization: `Bearer ${env[tokenName]}`, 'user-agent': UA } }).catch(() => { throw new Error('Cloudflare could not be reached for a file in R2: no answer'); });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Cloudflare refused a file in R2: HTTP ${res.status}`);
+    return res.text();
+  };
+  return { request, list, object };
 }
 
 /** The Worker's address. Hidden, because the workers.dev name belongs to the account and not to this project. */

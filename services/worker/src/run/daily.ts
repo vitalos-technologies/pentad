@@ -11,6 +11,7 @@ import { ensureAccount } from '../storage/account.ts';
 import { instant } from '../storage/asof.ts';
 import { appendOnce } from '../storage/journal.ts';
 import { membersOfVersion } from '../storage/members.ts';
+import type { Sealed } from '../storage/manifest.ts';
 import { notice, notify } from '../storage/notify.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
@@ -34,6 +35,8 @@ export interface DailyDeps {
   positions?: () => Promise<Held[] | null>;
   /** What comes after the collect steps, in order. `held` is empty when the positions are not known: the run is degraded then. */
   thinking?: ThinkingStep[];
+  /** After the run's end, however it ended: the day's manifest of the journal (JRN-003). */
+  seal?: (londonDate: string, now: string) => Promise<Sealed>;
   promptVersion?: string;
 }
 
@@ -50,7 +53,7 @@ const HISTORY_NAMES = 10, NEWS_NAMES = 30, FILING_NAMES = 30, SWEEP_NAMES = 15;
 export const runIdOf = (accountId: string, londonDate: string): string => `daily-${accountId}-${londonDate}`;
 const hashOfRules = async (): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(trading)))), b => b.toString(16).padStart(2, '0')).join('');
 
-export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
+export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
   const db = env.DB;
   const { clock } = options;
   const now = (): number => (clock ? clock.now() : Date.now());
@@ -117,6 +120,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
 
   try {
     const status = await body();
+    await sealed();
     return { runId, status };
   } catch (error) {
     // Whatever got past the stages: the run must not look as if it were still going on.
@@ -125,7 +129,18 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       await recordJob(db, { id: `${runId}:broke-off`, runId, step: 'run', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `broke off (${kind})` });
       await end(db, accountId, runId, 'failed', `broke off (${kind})`, 'It stopped before its end.', at());
     });
+    await sealed();
     return { runId, status: 'failed' };
+  }
+
+  /** Its own row, and the run's end, are the newest in the journal: the end is in this manifest, the row in the next. */
+  async function sealed(): Promise<void> {
+    if (!seal) return;
+    const broken = await stage('journal', async () => {
+      const got = await seal(londonDate, at());
+      return { value: got.state === 'broken', items: got.state === 'sealed' ? got.rows : 0, dropped: got.state === 'broken' ? got.faults.length : 0, note: got.state === 'already today' ? 'there is a manifest of today: these rows are in the next one' : got.state === 'broken' ? `does not fit: ${got.faults.slice(0, 5).map(f => `${f.date} ${f.table ?? 'manifest'}: ${f.what}`).join('; ')}` : null };
+    }, o => !o.value);
+    if (broken) await steps.do('tell of the journal', () => notify(db, { accountId, kind: 'journal_broken', category: 'trades', title: 'The journal does not add up', body: 'Something that was written down is not what it was. It has to be looked at before anything is traded.', link: `/runs/${runId}`, dedupeKey: `journal:${londonDate}` }, at()));
   }
 
   async function body(): Promise<'complete' | 'degraded' | 'failed'> {
