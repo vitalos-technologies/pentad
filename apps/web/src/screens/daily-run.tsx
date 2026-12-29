@@ -4,8 +4,8 @@ import { Icon, type IconName } from '../components/icon.tsx';
 import { AgentIcon, AGENTS, ArrowButton, Heading, Logo, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
-import { assetPath } from '../routes.ts';
-import { what } from '../words.ts';
+import { apiPath, assetPath, proposalPath, runPath } from '../routes.ts';
+import { nextEvening, what } from '../words.ts';
 
 type Run = NonNullable<Data['run']>;
 const STATES: Record<Run['status'], readonly [title: string, icon: IconName, tone: string]> = {
@@ -28,7 +28,7 @@ const Result = ({ run }: { run: Run }) => {
   const [first, ...more] = run.proposals;
   if (!first) return <p className="plain">{run.status === 'running' || run.status === 'scheduled' ? 'Not decided yet.' : `No trade today${run.no_trade ? `. ${run.no_trade}` : ''}`}</p>;
   return (
-    <Link className="card cta slim" to={first.status === 'blocked' ? `/proposals/${first.id}/risk` : '/proposals'}>
+    <Link className="card cta slim" to={first.status === 'blocked' ? proposalPath(first.id, 'risk') : '/proposals'}>
       <Logo symbol={first.symbol} mark={first.logo} size={38} />
       <div className="cta-text"><div className="cta-title">{more.length ? `${run.proposals.length} proposals` : what(first)}</div><div className="cta-sub">{more.length ? run.proposals.map(what).join(', ') : `${first.weight_bps === null ? '' : `${plainPct(BigInt(first.weight_bps))} of portfolio · `}${RESULT[first.status]}`}</div></div>
       <ArrowButton />
@@ -38,7 +38,7 @@ const Result = ({ run }: { run: Run }) => {
 
 const Ready = ({ data: { run, next_run_at, as_of } }: { data: Data }) => {
   const next = <div className="nextrun"><Icon name="clock" /><b>Next run</b><span className="muted">{nextRun(next_run_at, as_of)}</span></div>;
-  if (!run) return <><p className="plain">The first run is tonight at 21:15 UK.</p>{next}</>;
+  if (!run) return <><p className="plain">{`The first run is ${nextEvening(as_of)}.`}</p>{next}</>;
   const [title, icon, tone] = STATES[run.status];
   const minutes = run.finished_at === null ? null : Math.max(1, Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 60_000));
   const chart = run.proposals[0] ? assetPath(run.proposals[0].symbol, '/chart') : '/discover';
@@ -51,7 +51,7 @@ const Ready = ({ data: { run, next_run_at, as_of } }: { data: Data }) => {
         <div className="stats3"><div><b>{`${run.done}/${run.total}`}</b><span>Assets</span></div><i className="vr" /><div><b>{minutes === null ? '—' : `${minutes} min`}</b><span>Duration</span></div><i className="vr" /><div><b>{run.proposals.length}</b><span>{run.proposals.length === 1 ? 'Proposal' : 'Proposals'}</span></div></div>
       </div>
       {run.coins_only && <p className="plain">US market closed: this run covered coins only.</p>}
-      {run.status === 'failed' && run.last_good_id && <p className="plain"><Link className="c-lime" to={`/runs/${run.last_good_id}`}>Open the last good run</Link></p>}
+      {run.status === 'failed' && run.last_good_id && <p className="plain"><Link className="c-lime" to={runPath(run.last_good_id)}>Open the last good run</Link></p>}
       <Heading>Run timeline</Heading>
       <ol className="timeline icons">
         {run.timeline.map(t => {
@@ -69,7 +69,7 @@ const Ready = ({ data: { run, next_run_at, as_of } }: { data: Data }) => {
 };
 
 export const DailyRun = ({ id }: { id: string }) => (
-  <Screen<Data> id="14-daily-run" path={`/api/runs/${id}`} back={{ label: 'Agents', to: '/agents' }} title={{ text: 'Daily run' }} missing="There is no such run." loading={<Skeleton blocks={[[121, 4], [23, 15], [208, 6], [23, 15], [59, 6], [32, 14]]} />}>
+  <Screen<Data> id="14-daily-run" path={apiPath('runs', id)} back={{ label: 'Agents', to: '/agents' }} title={{ text: 'Daily run' }} missing="There is no such run." loading={<Skeleton blocks={[[121, 4], [23, 15], [208, 6], [23, 15], [59, 6], [32, 14]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

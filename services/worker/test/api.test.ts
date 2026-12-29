@@ -468,14 +468,3 @@ test('TST-001: a test that calls the network fails', async () => {
   vi.restoreAllMocks();
   expect((await fetch('https://example.com/')).status).toBe(599);
 });
-
-test("a coin's page keeps its address: the slash in its name never reaches the part that serves the files", async () => {
-  const asked: string[] = [];
-  const env = makeEnv({ ASSETS: { fetch: async (r: Request) => { const { pathname } = new URL(r.url); asked.push(`${r.method} ${pathname}`); return pathname.includes('%') ? Response.redirect('https://example.com/asset/BTC/USD', 307) : new Response('the page'); } } as unknown as Fetcher });
-  for (const path of ['/asset/BTC%2FUSD', '/asset/BTC%2fUSD/chart', '/portfolio/BTC%2FUSD', '/orders/a%2Fb?x=1']) {
-    const res = await ask(path, { env });
-    expect([res.status, await res.text()], path).toEqual([200, 'the page']);
-  }
-  expect(new Set(asked)).toEqual(new Set(['GET /']));
-  expect((await ask('/asset/BTC%2FUSD', { env, jwt: null })).status).toBe(401); // and not without the sign-in
-});

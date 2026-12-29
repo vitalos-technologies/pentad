@@ -7,7 +7,7 @@ import { AGENTS, Chevron, Chips, Heading, Logo, nameTone, Tile } from '../compon
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useMarks } from '../marks.ts';
 import { Link, secure } from '../router.tsx';
-import { namePath } from '../routes.ts';
+import { apiPath, namePath } from '../routes.ts';
 
 const TABS = { Watchlist: 'watchlist', Markets: 'markets', Saved: 'saved' } as const satisfies Record<string, NewsTab>;
 const KINDS: Record<NewsItem['kind'], string> = { company: 'Company update', earnings: 'Earnings', analyst: 'Analyst', filing: 'Filing', economy: 'Economy' };
@@ -45,7 +45,7 @@ const Feature = ({ n, asOf, marks, offline }: { n: NewsItem; asOf: string; marks
 );
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const marks = useMarks(data.as_of, id => `/api/news/${id}/save`);
+  const marks = useMarks(data.as_of, id => apiPath('news', id, '/save'));
   if (!data.feature && data.latest.length === 0) return <p className="plain">{data.tab === 'saved' ? 'Nothing saved yet. The bookmark on a story keeps it here.' : 'No news for these names in the last three days.'}</p>;
   return (
     <>

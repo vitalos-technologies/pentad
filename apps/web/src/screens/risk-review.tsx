@@ -5,6 +5,7 @@ import { Checks, ChecksHeading, Chevron, Heading, Logo } from '../components/par
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { what } from '../words.ts';
+import { apiPath } from '../routes.ts';
 
 /** The proposed weight against the limit, with the bar split where the limit falls. */
 const Weight = ({ weight, limit }: { weight: number; limit: number }) => {
@@ -40,7 +41,7 @@ const Ready = ({ data: { as_of, position_limit_bps: limit, proposal: p } }: { da
 };
 
 export const RiskReview = ({ id }: { id: string }) => (
-  <Screen<Data> id="16-risk-review" path={`/api/proposals/${id}`} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Risk review' }} missing="There is no such proposal." loading={<Skeleton blocks={[[58, 4], [105, 11], [24, 14], [142, 14], [48, 10], [40, 18]]} />}>
+  <Screen<Data> id="16-risk-review" path={apiPath('proposals', id)} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Risk review' }} missing="There is no such proposal." loading={<Skeleton blocks={[[58, 4], [105, 11], [24, 14], [142, 14], [48, 10], [40, 18]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

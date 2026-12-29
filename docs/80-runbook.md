@@ -17,9 +17,10 @@ What only the real thing can show, looked at after the first deploy to preview a
 
 1. The deploy's own checks are green: nothing answers without a sign-in, `/api/health` has every secret and every migration.
 2. The Owner opens preview on the phone and signs in with the code. Today, Proposals, Portfolio and Agents show the sample.
-3. The Owner opens `/asset/BTC%2FUSD` there, straight from the address bar, and reloads it. It must say "Pentad does not cover this
-   name.", because the sample has no coin. "There is no screen at this address." means that the slash in a coin's name does not
-   get through Cloudflare unchanged: then nothing about a coin works, and the build has to find another sign for it first.
+3. The Owner opens `/asset/BTC~USD` there, straight from the address bar, and reloads it. It must say "Pentad does not cover this
+   name.", because the sample has no coin. The app asks `/api/assets/BTC%2FUSD` for it, and a coin's proposal the same way
+   (`/api/proposals/...%2F...`). "There is nothing here." means that the slash does not get through Cloudflare unchanged: then
+   nothing about a coin works, and the build has to find another sign for it in the API first.
 4. `node scripts/gate_ci_time.mjs` on that commit says how long the deploy took, part by part.
 
 A notification cannot be tried yet: see "Going live with the data", step 5.
