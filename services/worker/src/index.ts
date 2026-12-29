@@ -72,7 +72,7 @@ app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio(deskFor));
 app.get('/api/positions/:symbol', position(deskFor));
 app.get('/api/agents', agents);
-app.get('/api/passkeys', passkeys);
+app.route('/api/passkeys', passkeys);
 app.get('/api/proposals', proposals(deskFor));
 app.get('/api/proposals/:id', proposal(deskFor));
 app.get('/api/orders', orders);
