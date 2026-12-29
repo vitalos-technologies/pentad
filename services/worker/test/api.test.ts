@@ -73,7 +73,7 @@ const CHANGES = [
 const ORDERS_SHOWN = { nova: { qty: '9.895', limit_price: '414.00', stop_price: '379.60', max_cost_cents: 409_653 }, orbt: { qty: '212.379', limit_price: '57.87', stop_price: '52.72', max_cost_cents: 1_229_037 } };
 let n = 0;
 const change1 = (method: string, path: string, DATA_SOURCE: Env['DATA_SOURCE'] = 'demo', body = path.endsWith('/confirm') ? JSON.stringify(ORDERS_SHOWN[path.includes('orbt') ? 'orbt' : 'nova']) : '{"state":"on"}'): Promise<Response> =>
-  ask(path, { method, body, headers: { 'Idempotency-Key': `change-${n++}-xxxxxxxxxxxx` }, env: makeEnv({ DATA_SOURCE }) });
+  ask(path, { method, body, headers: { origin: ORIGIN, 'Idempotency-Key': `change-${n++}-xxxxxxxxxxxx` }, env: makeEnv({ DATA_SOURCE }) });
 
 test('on the sample data every change answers in its shape, and the journal stays empty', async () => {
   for (const [method, path, schema] of CHANGES) schema.parse(await (await change1(method, path)).json());
@@ -81,7 +81,8 @@ test('on the sample data every change answers in its shape, and the journal stay
 });
 
 test('on any other data every change is refused and says nothing was changed', async () => {
-  for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const [method, path] of CHANGES) {
+  for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const [k, [method, path]] of CHANGES.entries()) {
+    if (k === 0) await bindings.DB.prepare('DELETE FROM idempotency_keys').run(); // a minute later: ten changes a minute (API-005)
     const res = await change1(method, path, DATA_SOURCE);
     expect([path, res.status, ErrorBody.parse(await res.json()).error.message]).toEqual([path, 503, 'This is not built yet. Nothing was changed.']);
   }
@@ -208,6 +209,43 @@ test('API-005: ten new changes a minute; repeats are free, and turning the kill 
   expect(await send('/api/probe', 'eleventh')).toBe(201); // refused before, so its key was not used up
 });
 
+test('API-002: stop, resume, then the first stop again: trading is stopped, and a late resume cannot undo it', async () => {
+  const state: string[] = [];
+  const probe = new Hono<App>();
+  probe.use('/api/*', idempotent);
+  probe.post('/api/switch', async c => { state.push((await c.req.json<{ state: string }>()).state); return c.json({ state: state.at(-1) }, 201); });
+  const send = async (key: string, to: string): Promise<[number, unknown]> => { const res = await ask('/api/switch', { ...change(key.padEnd(20, '-'), `{"state":"${to}"}`), app: probe }); return [res.status, await res.json()]; };
+  expect(await send('stop', 'on')).toEqual([201, { state: 'on' }]);
+  expect(await send('resume', 'off')).toEqual([201, { state: 'off' }]);
+  expect(await send('stop', 'on')).toEqual([201, { state: 'on' }]);
+  expect((await send('resume', 'off'))[0]).toBe(409);
+  expect(state).toEqual(['on', 'off', 'on']);
+});
+
+test('API-002, API-005: approve, confirm and skip run each time they are sent, and each time counts', async () => {
+  const { app: probe, ran } = counting();
+  const send = async (path: string, over = {}): Promise<[number, unknown]> => { const res = await ask(path, { ...change(KEY), app: probe, ...over }); return [res.status, await res.json()]; };
+  for (const [k, step] of ['approve', 'confirm', 'skip'].entries()) for (const n of [1, 2]) expect(await send(`/api/proposals/p1/${step}`)).toEqual([201, { n: 2 * k + n }]);
+  expect((await send('/api/proposals/p1/confirm', change(null)))[0]).toBe(400);
+  // Neighbours that only look like them keep the stored answer.
+  for (const path of ['/api/proposals/p1/confirm/x', '/api/orders/o1/cancel']) {
+    const key = { ...change(path.replace(/\W/g, '-').padEnd(20, '-')) };
+    expect((await send(path, key))[1]).toEqual((await send(path, key))[1]);
+  }
+  expect(ran()).toBe(8);
+  for (const status of [201, 201, 429]) expect((await send('/api/proposals/p1/confirm'))[0]).toBe(status);
+  expect(ran()).toBe(10);
+});
+
+test('API-002: a confirm whose Worker died half way can be sent again', async () => {
+  const dies = new Hono<App>();
+  dies.use('/api/*', idempotent);
+  dies.post('/api/*', () => { throw new Error('died'); });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect((await ask('/api/proposals/p1/confirm', { ...change(KEY), app: dies })).status).toBe(500);
+  expect((await ask('/api/proposals/p1/confirm', { ...change(KEY), app: counting().app })).status).toBe(201);
+});
+
 test('API-005: taps at the same moment cannot pass the limit together', async () => {
   const { app: probe, ran } = counting();
   await Promise.all(Array.from({ length: 15 }, (_, n) => ask('/api/probe', { ...change(`together-${n}-----------`), app: probe })));
@@ -312,8 +350,7 @@ test('ARC-007: a model that is not set stops the app and is named', async () => 
 test('with a setting wrong the kill switch still turns on; turning it off, and every buy, waits', async () => {
   const env = makeEnv({ AI_MODEL_RESEARCH: '' });
   const send = async (key: string, body: string, path = '/api/switch', jwt?: null): Promise<number> => (await ask(path, { ...change(key.padEnd(20, '-'), body), env, ...(jwt === null && { jwt }) })).status;
-  // Phase 5 writes the route itself, so "let through" is 404 here: past the settings check, with nothing behind it yet.
-  expect(await send('on', '{"state":"on"}')).toBe(404);
+  expect(await send('on', '{"state":"on"}')).toBe(200);
   expect(await send('off', '{"state":"off"}')).toBe(503);
   expect(await send('broken', 'state=on')).toBe(503);
   expect(await send('elsewhere', '{"state":"on"}', '/api/orders')).toBe(503);

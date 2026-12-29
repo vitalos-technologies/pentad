@@ -1,5 +1,6 @@
 // Every change carries an Idempotency-Key, and repeating a key returns the first answer (API-002). The key is claimed
-// before the work starts, so of two taps at once only one does the work. At most ten new changes a minute (API-005).
+// before the work starts, so of two taps at once only one does the work. The routes in `alwaysRuns` are the exception.
+// At most ten changes a minute (API-005).
 import type { MiddlewareHandler } from 'hono';
 import type { App } from './env.ts';
 import { fail } from './respond.ts';
@@ -16,6 +17,15 @@ export const stopsTrading = (route: string, body: string): boolean => {
   try { return (JSON.parse(body) as { state?: unknown } | null)?.state === 'on'; } catch { return false; }
 };
 
+/**
+ * Changes that run every time they are sent, a key seen before included, and are never answered from a stored answer.
+ * Their own code is safe to run twice: the database allows one order and one end for a proposal, and stopping twice does
+ * no harm. A stored answer is not safe: "nothing was sent" or "stopped" can be out of date by the time it is repeated,
+ * and a Worker that died half way would answer "in progress" for that key for ever.
+ * Turning the switch off is not one of them: a late repeat could undo a newer "on".
+ */
+const alwaysRuns = (route: string, body: string): boolean => /^POST \/api\/proposals\/[^/]+\/(?:approve|confirm|skip)$/.test(route) || stopsTrading(route, body);
+
 type Stored = { route: string; body_hash: string; status: number | null; response: string | null };
 
 export const idempotent: MiddlewareHandler<App> = async (c, next) => {
@@ -30,9 +40,12 @@ export const idempotent: MiddlewareHandler<App> = async (c, next) => {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
   const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
   const now = Date.now();
+  const always = alwaysRuns(route, body), stops = stopsTrading(route, body);
+  // Counted under a name of its own each time, which no key can have, so that a repeat is a new change to the limit too.
+  const claimed = always ? `${key}:${crypto.randomUUID()}` : key;
   // Counted and claimed in one statement, so taps at the same moment cannot slip past the limit together.
   const claim = await c.env.DB.prepare('INSERT INTO idempotency_keys (key, route, body_hash, created_at) SELECT ?1, ?2, ?3, ?4 WHERE ?5 OR (SELECT COUNT(*) FROM idempotency_keys WHERE created_at > ?6) < ?7 ON CONFLICT (key) DO NOTHING')
-    .bind(key, route, hash, new Date(now).toISOString(), stopsTrading(route, body) ? 1 : 0, new Date(now - 60_000).toISOString(), PER_MINUTE).run();
+    .bind(claimed, route, hash, new Date(now).toISOString(), stops ? 1 : 0, new Date(now - 60_000).toISOString(), PER_MINUTE).run();
 
   if (claim.meta.changes === 0) {
     const first = await c.env.DB.prepare('SELECT route, body_hash, status, response FROM idempotency_keys WHERE key = ?').bind(key).first<Stored>();
@@ -43,6 +56,8 @@ export const idempotent: MiddlewareHandler<App> = async (c, next) => {
   }
 
   await next();
+  // No answer is kept for these, nor for the switch: a repeated "off" is refused above, and never told it worked.
+  if (always || route === 'POST /api/switch') return;
   // The change is made by now. If its answer cannot be kept, still give it: a repeat is refused, never run again.
   try {
     await c.env.DB.prepare('UPDATE idempotency_keys SET status = ?, response = ? WHERE key = ?').bind(c.res.status, await c.res.clone().text(), key).run();
