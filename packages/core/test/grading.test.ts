@@ -64,6 +64,7 @@ test('bad input is refused', () => {
     { sessionsElapsed: -1 }, { sessionsElapsed: 1.5 }, { horizonSessions: 0 }, { horizonSessions: 2.5 },
   ];
   for (const change of bad) assert.throws(() => grade({ ...BASE, ...change }), RangeError, Object.keys(change)[0]);
+  for (const change of [{ bandBps: 1n }, { horizonSessions: 1 }, { sessionsElapsed: 0 }]) assert.doesNotThrow(() => grade({ ...BASE, ...change })); // the first that is good
 });
 
 test('a call opens only when the action changes', () => {

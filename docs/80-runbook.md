@@ -5,7 +5,10 @@ Every step that changes anything in production is one the Owner asked for or one
 
 ## Stop everything, now
 
-1. In the app: Agents, "Stop all trading", confirm. Or: `pnpm ops switch on --reason "<why>"`.
+1. In the app: Agents, "Stop all trading", confirm. It works also when a setting is wrong or Alpaca does not answer. **It is the only
+   switch: there is no command for it.** If the app does not open, take Pentad's key away instead: Alpaca's dashboard, the account, API
+   Keys, generate new keys, and give them to nobody. From then on Pentad can do nothing at Alpaca. Then cancel the open buys in
+   Alpaca's own app. Stops that rest at Alpaca stay, but Pentad can no longer place or move one, so look at them there every day.
 2. What happens: open Pentad orders that are not protective stops are cancelled; nothing new can be proposed, approved
    or sent; resting stops stay at Alpaca. Nothing is sold.
 3. To sell something anyway, use Alpaca's own app. Pentad will record it as "Outside Pentad".
@@ -192,16 +195,24 @@ move their files from `journal/` to `journal-before-restore/`, or no evening is 
 
 ## The daily run did not happen
 
-1. `GET /api/health` and the Daily run screen: which step stopped, and why.
-2. `pnpm ops run resume --date <YYYY-MM-DD>` resumes the same run; it never creates a second one.
-3. If it is past the next US open, do not resume: the next run will carry forward. Note it in `PROGRESS.md`.
+1. In the app, Agents and the Daily run screen: did it start, which step stopped, and why.
+2. **It started:** leave it. Cloudflare repeats a step that failed by itself. A run that has ended, also as failed, stays ended, and nothing
+   resumes it. The next evening starts afresh and fetches the news since the last run that had it all.
+3. **It never started:** the next evening is enough in most cases. To make it up on the same evening or before the US market opens the next day, on a
+   computer with a Cloudflare token that may edit Workers Scripts, in `services/worker`, with the day that was missed in both places:
+   `npx wrangler workflows trigger pentad-daily-run '{"londonDate":"2027-01-04"}' --id daily-2027-01-04`. That id is taken when the
+   run did start, so there is never a second one. For any day before yesterday it is refused.
+4. Two evenings in a row: a needs-you issue comes by itself.
 
 ## An order looks wrong
 
 1. Turn the kill switch on.
-2. `pnpm ops reconcile` prints the journal's view and Alpaca's view side by side.
-3. Alpaca is the truth for positions and cash. Record the difference as a correction row (never edit a journal row).
-4. Open a needs-you issue with both views. The switch stays on until the Owner turns it off.
+2. In the app, Agents: "The account does not match Pentad's records" lists what differs, by name. When it is not there, the last comparison
+   agreed. Order history has every order Pentad knows, and what was done "Outside Pentad"; Alpaca's own app has the other side.
+3. Alpaca is the truth for positions and cash. When every difference is explained, accept Alpaca's figures on that same card, with the
+   passkey: that writes them down as a row of their own. A journal row is never edited.
+4. When it can't be explained, tell the Planner in the private chat. **No figure, name or order goes into an issue:** they are public
+   (ADR-013). The switch stays on until the Owner turns it off.
 
 ## A provider is down or changed
 
@@ -292,7 +303,7 @@ secret the Worker holds. `CLOUDFLARE_PROVISION_TOKEN` can also change who may si
    red here, when a secret is not right yet.
 7. If provision set no secret in step 4, run it again now, and then **ci** once more. While preview is not healthy, ci stops there and
    does not reach production in that round. So go on with provision, then ci, until both end green: once or twice more.
-8. Check the data: `pnpm ops verify-journal`, and compare journal and broker ("An order looks wrong", step 2). If the
+8. Check the data: `node scripts/verify_journal.mjs production`, and compare journal and broker ("An order looks wrong", step 2). If the
    journal does not verify, restore the database.
 
 ## Another key leaked or is suspected
@@ -322,6 +333,9 @@ Only the Owner can do this: it needs a Cloudflare token of its own. To practise,
 
 An export holds the Owner's email address, the phones' push addresses and the passkeys' public keys, and no secret. It stays in the
 private bucket for 35 days, and that of the first of a month for up to a year.
+
+On Sundays, and every night after a fault until it holds again, the night's job looks at the newest export by itself, and `/api/health` shows the result (`export_check`). That proves the file and
+not the way back: only a restore done by hand, as below, shows that Pentad can be brought back from it.
 
 1. Kill switch on: in the app, Agents, "Stop all trading". Not when you practise.
 2. Get ready, on your own computer:
