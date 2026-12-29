@@ -8,7 +8,7 @@ const each = <T extends readonly unknown[]>(name: string, rows: readonly T[], ch
   for (const [n, row] of rows.entries()) test(`${name} [${n + 1}]`, () => check(...row));
 };
 
-const CALL: GradeInput = { action: 'buy', referenceMicros: 100_000_000n, markMicros: 100_000_000n, bandBps: 200n, sessionsElapsed: 1, horizonSessions: 5 };
+const CALL: GradeInput = { action: 'buy', referencePrice: 100_000_000n, markPrice: 100_000_000n, bandBps: 200n, sessionsElapsed: 1, horizonSessions: 5 };
 each('grading: the band decides, on both edges', [
   ['buy', 101_990_000n, 'wrong'],
   ['buy', 102_000_000n, 'right'],
@@ -18,7 +18,7 @@ each('grading: the band decides, on both edges', [
   ['hold', 102_000_000n, 'wrong'],
   ['hold', 98_010_000n, 'right'],
   ['hold', 98_000_000n, 'wrong'],
-] as const, (action, markMicros, state) => assert.equal(grade({ ...CALL, action, markMicros }).state, state));
+] as const, (action, markPrice, state) => assert.equal(grade({ ...CALL, action, markPrice }).state, state));
 
 each('grading: open before the first session, final from the horizon', [
   [0, 'open', false], [1, 'wrong', false], [4, 'wrong', false], [5, 'wrong', true], [6, 'wrong', true],

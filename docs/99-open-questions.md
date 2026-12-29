@@ -37,7 +37,7 @@ uses until the Owner answers. Changing an answer is a config change unless the l
 | Q-008 | A custom domain (for example pentad.vitalos.co.uk)? DNS is the Owner's to change | the Workers default address | Phase 0 or later |
 | Q-010 | Will Alpaca open a live account for you as a UK resident? Paper needs only an email | checked at Phase 10 (BRK-051); nothing before then depends on it | Phase 10 |
 | Q-011 | After a 2% loss day, may the Owner still sell through Pentad? `docs/00-plan.md` says only "no new buys"; the risk gate blocks sells too | no, until the next day | Phase 5 |
-| Q-012 | Coin buys: market order as in the mockup, or a limit order that can never cost more than shown? | market | Phase 5 |
+| Q-012 | Coin buys: market order as in the mockup, or a limit order that can never cost more than shown? | answered 29 Dec 2026: a limit order (ADR-015) | done |
 | Q-009 | Should skipped proposals be re-offered the next day if the checks still agree? | yes: a new proposal from the new run | Phase 4 |
 
 ## Later (not in version one; what would have to be true first)

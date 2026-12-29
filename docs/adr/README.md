@@ -19,3 +19,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 012 | Every order needs the Owner's approval during the trial | 29 Dec 2026 |
 | 013 | The repository is public | 29 Dec 2026 |
 | 014 | CI may read the health check, and nothing else (proposed) | 29 Dec 2026 |
+| 015 | Coin buys are limit orders | 29 Dec 2026 |

@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import { ONE, parseDecimal as usd } from '../src/decimal.ts';
 import { CENT, SHARE_PRICE_STEPS, planBuy, singleStep, stopPrice } from '../src/sizing.ts';
 import { reviewRisk, type RiskInput } from '../src/risk.ts';
-import { grade } from '../src/grading.ts';
+import { grade, hitRate } from '../src/grading.ts';
+import { maxDrawdownBps, sinceStartBps } from '../src/scorecard.ts';
 import { technicals } from '../src/technicals.ts';
 import { money, signedPct, weightPct, mixPercents, pointsAhead } from '../src/format.ts';
 
 const LIMITS = { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n };
 
 /** An order that costs exactly this many cents. */
-const costing = (cents: bigint) => ({ qty: cents * CENT, priceCap: ONE });
+const costing = (cents: bigint) => ({ qty: cents * CENT, limitPrice: ONE });
 /** What every risk case below shares: a clean day, with NOVA's prices from screen 17. */
 const CLEAN: RiskInput = {
   side: 'buy', proposalId: 'p1', heldValueCents: 0n, ...costing(100n), portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n,
@@ -38,7 +39,7 @@ test('the stops after a fill reproduce the three positions (screen 04)', () => {
 });
 
 test('risk gate reproduces the five checks on Proposals (screen 15)', () => {
-  const r = reviewRisk({ ...CLEAN, qty: usd('9.895'), priceCap: usd('414.00'), portfolioValueCents: 10_242_000n, previousCloseValueCents: 10_262_525n }, LIMITS);
+  const r = reviewRisk({ ...CLEAN, qty: usd('9.895'), limitPrice: usd('414.00'), portfolioValueCents: 10_242_000n, previousCloseValueCents: 10_262_525n }, LIMITS);
   assert.equal(r.ok, true);
   assert.deepEqual(r.checks.map(c => c.value), ['4% of 10%', '\u22128%', '1 of 3', '0.2% of 2%', 'Off']);
 });
@@ -65,13 +66,21 @@ test('risk gate boundaries: exactly at each limit', () => {
 });
 
 test('grading reproduces the three recent calls (screen 20)', () => {
-  const open = grade({ action: 'buy', referenceMicros: 414_000_000n, markMicros: 412_600_000n, bandBps: 200n, sessionsElapsed: 0, horizonSessions: 5 });
+  const at = { bandBps: 200n, horizonSessions: 5 };
+  const open = grade({ ...at, action: 'buy', referencePrice: usd('414.00'), markPrice: usd('412.60'), sessionsElapsed: 0 });
   assert.equal(open.label, 'Open');
-  const kite = grade({ action: 'sell', referenceMicros: 25_100_000n, markMicros: 23_750_000n, bandBps: 200n, sessionsElapsed: 2, horizonSessions: 5 });
+  const kite = grade({ ...at, action: 'sell', referencePrice: usd('25.10'), markPrice: usd('23.75'), sessionsElapsed: 2 });
   assert.deepEqual([kite.label, kite.move, kite.final], ['Right', 'fell 5.4%', false]);
-  const helx = grade({ action: 'hold', referenceMicros: 86_410_000n, markMicros: 88_140_000n, bandBps: 200n, sessionsElapsed: 3, horizonSessions: 5 });
+  const helx = grade({ ...at, action: 'hold', referencePrice: usd('86.41'), markPrice: usd('88.14'), sessionsElapsed: 3 });
   assert.deepEqual([helx.label, helx.move], ['Wrong', 'rose 2.0%']);
-  assert.equal(grade({ action: 'hold', referenceMicros: 100_000_000n, markMicros: 101_990_000n, bandBps: 200n, sessionsElapsed: 5, horizonSessions: 5 }).label, 'Right');
+  assert.equal(grade({ ...at, action: 'hold', referencePrice: usd('100'), markPrice: usd('101.99'), sessionsElapsed: 5 }).label, 'Right');
+});
+
+test('the scorecard reproduces screen 20', () => {
+  assert.equal(signedPct(sinceStartBps(10_242_000n, 10_000_000n), 2), '+2.42%');
+  assert.equal(signedPct(maxDrawdownBps([10_000_000n, 10_250_000n, 9_829_750n, 10_242_000n]), 1), '\u22124.1%');
+  const grades = Array.from({ length: 42 }, (_, k) => ({ state: k < 24 ? 'right' as const : 'wrong' as const, final: true }));
+  assert.deepEqual(hitRate(grades), { right: 24, total: 42, text: '57%', detail: '24 of 42 calls correct' });
 });
 
 test('technicals: a steadily rising series passes, a falling one fails, a short one has no signal', () => {
