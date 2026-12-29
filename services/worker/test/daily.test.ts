@@ -250,6 +250,24 @@ test('a held name that left the universe is still collected; positions that cann
   expect(got.status).toBe('degraded');
 });
 
+test('a holding that was never in the universe gets its price, and the run goes on', async () => {
+  const got = await evening('2026-12-28', {}, { positions: async () => ['ODD', 'ODD/USD'] });
+  expect(got.status).toBe('complete');
+  expect([await closes('ODD', '2026-12-28', '2026-12-28'), await closes('ODD/USD', '2026-12-28', '2026-12-28')]).toEqual([['2026-12-28 100'], ['2026-12-28 100']]);
+});
+
+test('an evening over 20 minutes says so, with the wait for prices apart', async () => {
+  const note = (): Promise<string | null> => DB.prepare("SELECT note FROM run_events WHERE run_id = ? AND status <> 'running'").bind(`daily-acc${account}-2026-12-28`).first<string>('note');
+  const waited = (): Promise<number | null> => DB.prepare("SELECT items FROM job_runs WHERE run_id = ? AND step = 'waiting for prices'").bind(`daily-acc${account}-2026-12-28`).first<number>('items');
+  await evening('2026-12-28');
+  expect([await waited(), await note()]).toEqual([5, null]);
+  account += 1000; await DB.prepare('UPDATE accounts SET id = ?').bind(`acc${account}`).run();
+  await DB.prepare('DELETE FROM bars_daily').run();
+  await evening('2026-12-28', { has: (s, d, feed) => !(s === 'BBB' && d === '2026-12-28' && feed === 'sip') });
+  expect(await waited()).toBe(25);
+  expect(await note()).toMatch(/^not whole: prices 5; over 20 minutes \(\d\d\), waited 25 minutes for prices$/);
+});
+
 test('without a universe the run fails and says why', async () => {
   await DB.prepare('DELETE FROM universe_members').run();
   const got = await evening('2026-12-28');

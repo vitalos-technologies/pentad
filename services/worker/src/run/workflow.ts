@@ -7,8 +7,10 @@ import { technicalsStep } from '../pipeline/technicals.ts';
 import { AlpacaAssets, AlpacaPrices } from '../providers/alpaca.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { ProviderReference } from '../providers/reference.ts';
+import { ensureAccount } from '../storage/account.ts';
+import { notify } from '../storage/notify.ts';
 import { openMembers } from '../storage/universe.ts';
-import { buildUniverse, type Built, type Do } from './build-universe.ts';
+import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps } from './daily.ts';
 import { recordJob } from './record.ts';
 import { london, runDate } from './schedule.ts';
@@ -19,10 +21,19 @@ const CONFIG: WorkflowStepConfig = { retries: { limit: 3, delay: '20 seconds', b
 const doIn = (step: WorkflowStep) => <T>(name: string, work: () => Promise<T>): Promise<T> =>
   (step as unknown as { do(n: string, c: WorkflowStepConfig, w: () => Promise<T>): Promise<T> }).do(name, CONFIG, work);
 
+/**
+ * The steps that think, in the agreed order. Each seat's step takes its place here when it is merged:
+ *   technicals (in) · sheets · research, 10 names a step · candidates (merged; needs pt08's desk for the broker) · manager · loss_check · publish · grading
+ * Before `positions` comes part_filled_buys, and before `publish` the answer of whyNoBuys: with a reason, no buy is proposed.
+ */
+const thinkingSteps = (env: Env): NonNullable<Parameters<typeof dailyRun>[0]['thinking']> => [
+  { name: 'technicals', work: (run, held) => technicalsStep(env, run, held) },
+];
+
 export class DailyRun extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
     const steps: Steps = { do: doIn(step), sleepUntil: (name, at) => step.sleepUntil(name, new Date(at)) };
-    return dailyRun({ env: this.env, steps, londonDate: event.payload.londonDate, thinking: [{ name: 'technicals', work: (run, held) => technicalsStep(this.env, run, held) }] });
+    return dailyRun({ env: this.env, steps, londonDate: event.payload.londonDate, thinking: thinkingSteps(this.env) });
   }
 }
 
@@ -38,17 +49,24 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
       const client = new ProviderClient(this.env);
       return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), prices: new AlpacaPrices(client), drops: client.drops };
     };
+    /** The Owner hears of it in the app: a public issue is not the place (ADR-013). */
+    const tell = async (why: string): Promise<void> => notify(this.env.DB, {
+      accountId: await ensureAccount(this.env), kind: 'universe_refused', category: 'research', title: 'The list of names was not renewed',
+      body: `The monthly rebuild ${why}. Pentad goes on with the list it has.`, link: '/agents', dedupeKey: id,
+    }, at());
     let built: Built;
     try {
       built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep });
     } catch (error) {
       await inStep('record', () => write(false, 0, 0, `could not be built (${error instanceof Error ? error.name : 'unknown'}); the one in force stays`));
+      await inStep('tell', () => tell('could not be finished'));
       return { outcome: 'failed' };
     }
     const names = (all: { symbol: string }[]): string => all.map(n => n.symbol).join(', ');
     await inStep('record', () => (built.outcome === 'refused'
       ? write(false, 0, built.dropped.length, `refused: ${built.reason}; the one in force stays`)
       : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
+    if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
     return { outcome: built.outcome };
   }
 }

@@ -5,6 +5,7 @@ import type { Env } from '../env.ts';
 import type { Run, StepResult } from '../pipeline/run.ts';
 import type { ClientOptions } from '../providers/client.ts';
 import { ProviderClient } from '../providers/client.ts';
+import { ensureAccount } from '../storage/account.ts';
 import { instant } from '../storage/asof.ts';
 import { appendOnce } from '../storage/journal.ts';
 import { membersOn } from '../storage/members.ts';
@@ -45,12 +46,11 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   const at = (): string => new Date(now()).toISOString();
   const problems: string[] = [];
 
-  const { runId, accountId } = await steps.do('start', async () => {
-    const accountId = await db.prepare('SELECT id FROM accounts ORDER BY created_at LIMIT 1').first<string>('id');
-    if (!accountId) throw new Error('there is no account');
+  const { runId, accountId, startedAt: begun } = await steps.do('start', async () => {
+    const accountId = await ensureAccount(env, now());
     const id = runIdOf(accountId, londonDate);
     await event(db, id, 'running', null, at());
-    return { runId: id, accountId };
+    return { runId: id, accountId, startedAt: now() };
   });
 
   /** One stage. Its row, and the calls it gave up on, are written inside the same step as its work. */
@@ -89,24 +89,33 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     if (!version) { await event(db, runId, 'failed', 'there is no universe yet', at()); return null; }
     await appendOnce(db, 'runs', { id: runId, account_id: accountId, london_date: londonDate, us_session_date: market?.usSession ?? null, kind: 'daily', universe_version: version, rules_hash: await hashOfRules(), prompt_version: promptVersion, created_at: at() });
     const members = await membersOn(db, londonDate, held ?? []);
-    return { version, shares: members.filter(m => m.assetClass === 'us_equity').map(m => m.symbol), coins: members.filter(m => m.assetClass === 'crypto').map(m => m.symbol), names: [...await companyNames(db, members.map(m => m.symbol), londonDate)] };
+    // A holding that was never in the universe, bought outside Pentad perhaps, still counts by its value: it needs a price (BRK-032).
+    const strangers = (held ?? []).filter(s => !members.some(m => m.symbol === s));
+    const of = (assetClass: string, coin: boolean): string[] => [...new Set([...members.filter(m => m.assetClass === assetClass).map(m => m.symbol), ...strangers.filter(s => s.includes('/') === coin)])].sort();
+    return { version, shares: of('us_equity', false), coins: of('crypto', true), names: [...await companyNames(db, members.map(m => m.symbol), londonDate)] };
   });
   if (!universe) return { runId, status: 'failed' };
   const { shares, coins } = universe;
 
+  let waitedMs = 0;
   if (market) await collectPrices(market);
   async function collectPrices(market: Market): Promise<void> {
     const due = new Set<string>(), broken = new Set<string>();
     let missing: string[] = [];
     const note = (p: Priced | null): string[] => { for (const s of p?.due ?? []) due.add(s); return p?.missing ?? []; };
     if (market.usClosesAt && market.usSession) {
-      await steps.sleepUntil('wait for the close', pricesReadyAt(market.usClosesAt));
+      const ready = pricesReadyAt(market.usClosesAt);
+      waitedMs += Math.max(0, Date.parse(ready) - begun);
+      await steps.sleepUntil('wait for the close', ready);
       missing = shares;
       // Only the last try's row says a name is missing: until then it may still come.
       for (let k = 1; k <= PRICE_TRIES && missing.length; k++) {
         const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip'), o => k < PRICE_TRIES || o.value.missing.length === 0);
         if (got) missing = note(got);
-        if (k < PRICE_TRIES && missing.length) await steps.sleepUntil(`wait for prices ${k}`, new Date(await steps.do(`time ${k}`, () => Promise.resolve(now())) + PRICE_WAIT_MS).toISOString());
+        if (k < PRICE_TRIES && missing.length) {
+          waitedMs += PRICE_WAIT_MS;
+          await steps.sleepUntil(`wait for prices ${k}`, new Date(await steps.do(`time ${k}`, () => Promise.resolve(now())) + PRICE_WAIT_MS).toISOString());
+        }
       }
     }
     // On a closed day a dividend can still have been missed, and a new name can still need its history.
@@ -148,7 +157,13 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   for (const { name, work } of thinking) await stage(name, async () => { const { items, dropped, costMicroUsd, note } = await work(run, held ?? []); return { value: null, items, dropped, note, costMicroUsd }; });
 
   const status = problems.length ? 'degraded' : 'complete';
-  await steps.do('finish', () => event(db, runId, status, problems.length ? `not whole: ${[...new Set(problems)].join(', ')}`.slice(0, 1000) : null, at()));
+  await steps.do('finish', async () => {
+    const waited = Math.round(waitedMs / 60_000), took = (now() - begun) / 60_000;
+    // Its own row, so that waiting for the market is never taken for slow work. `items` is minutes.
+    await recordJob(db, { id: `${runId}:waiting`, runId, step: 'waiting for prices', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: true, items: waited, dropped: 0, costMicroUsd: 0, note: null });
+    const notes = [problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
+    await event(db, runId, status, notes.join('; ').slice(0, 1000) || null, at());
+  });
   return { runId, status };
 }
 

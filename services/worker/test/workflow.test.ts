@@ -46,6 +46,7 @@ test('a universe that cannot be built leaves the one in force and says so', asyn
   expect(await instance.getOutput()).toEqual({ outcome: 'failed' });
   expect(await DB.prepare("SELECT ok, note FROM job_runs WHERE id = 'universe-2027-01-02'").first()).toEqual({ ok: 0, note: 'could not be built (Error); the one in force stays' });
   expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL').first('n')).toBe(1);
+  expect((await DB.prepare("SELECT account_id, title, body FROM notifications WHERE kind = 'universe_refused'").all()).results).toEqual([{ account_id: account(), title: 'The list of names was not renewed', body: 'The monthly rebuild could not be finished. Pentad goes on with the list it has.' }]);
 });
 
 const fakeWorkflow = (): { workflow: NonNullable<Env['DAILY_RUN']>; ids: string[] } => {
