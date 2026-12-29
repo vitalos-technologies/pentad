@@ -62,6 +62,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       setAsked({ busy: true, problem: null });
       const got = await phone.join();
       const stored = got !== null && typeof got !== 'string' ? await device.change('/api/push/subscribe', { body: { ...got, alerts_only: true } }) : null;
+      if (got !== null && typeof got !== 'string') phone.settle(got, stored?.ok === true);
       const why = typeof got === 'string' ? got : stored && !stored.ok ? stored.message : null;
       setAsked({ busy: false, problem: why && `${why} The alert was not created. Without "Push notification" it only shows in the app.` });
       if (why) return;

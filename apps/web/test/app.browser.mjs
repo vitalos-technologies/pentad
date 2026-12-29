@@ -307,10 +307,12 @@ for (const s of SCREENS) test(`accessible: ${s.id} has names, contrast, focus in
   // Each other state of the screen, with the answer that shows it.
   let body;
   await page.route(u => u.pathname + u.search === s.api, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }));
+  await page.route('**/api/push/key', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ as_of: s.answer.as_of, mode: 'paper', sample: false, key: `B${'A'.repeat(86)}` }) }));
   for (const [name, answer] of Object.entries(s.states)) {
     body = answer;
     await page.goto(app.base + s.path);
     await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+    if (name === 'not-on-this-phone') await page.getByRole('button', { name: 'Turn on here' }).waitFor();
     await page.evaluate(axe);
     assert.deepEqual({ name, faults: await faults(page), dead: await page.evaluate(deadSpace) }, { name, faults: [], dead: [] });
   }
