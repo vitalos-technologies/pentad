@@ -61,3 +61,7 @@ test('Access is checked before the migrations, and they run before the code', ()
   assert.ok(at.every((n, k) => n > 0 && (k === 0 || n > at[k - 1])));
 });
 test('provisioning is only ever started by hand', () => assert.match(flow('provision.yml'), /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions/m));
+test('a pull request is checked against main only, and again when it is moved there', () => {
+  const on = flow('ci.yml').slice(0, flow('ci.yml').indexOf('\n  push:'));
+  assert.match(on, /pull_request:\n\s+branches: \[main\]\n\s+types: \[[^\]]*\bedited\b[^\]]*\]/);
+});

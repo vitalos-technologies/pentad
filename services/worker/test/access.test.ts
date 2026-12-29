@@ -1,5 +1,6 @@
 // API-001, SEC-001, FND-004: nothing is reachable without a verified sign-in.
 import { beforeEach, expect, test, vi } from 'vitest';
+import { callerOf } from '../src/access.ts';
 import type { Env } from '../src/env.ts';
 import { CLIENT, HEALTH, OWNER, ask, makeEnv, serveKeys, token, type TokenOptions } from './helpers.ts';
 
@@ -23,6 +24,14 @@ test('without a token every path and method is refused, static files included', 
 test('the Owner gets in, whatever the capitals in the address', async () => {
   expect((await ask('/')).status).toBe(200);
   expect((await ask('/api/today', { jwt: await token({ claims: { type: 'app', email: OWNER.toUpperCase() } }) })).status).toBe(200);
+});
+
+test('SEC-010: a route can read when the Owner signed in, and the health token is not the Owner', async () => {
+  const asked = async (jwt: string): Promise<unknown> => callerOf(new Request('https://x.example/api/health', { headers: { 'cf-access-jwt-assertion': jwt } }), makeEnv());
+  const jwt = await token();
+  const { iat } = JSON.parse(atob(jwt.split('.')[1]!.replaceAll('-', '+').replaceAll('_', '/'))) as { iat: number };
+  expect(await asked(jwt)).toEqual({ kind: 'owner', signedInAt: new Date(iat * 1000) });
+  expect(await asked(await ci())).toEqual({ kind: 'health' });
 });
 
 const BAD: [string, TokenOptions][] = [

@@ -1,8 +1,8 @@
 // Pentad's Worker: the sign-in check, the API and the app's files (docs/20-architecture.md, docs/47-api.md).
 import { Hono } from 'hono';
-import { isAllowed } from './access.ts';
-import { configProblems, type Env } from './env.ts';
-import { idempotent } from './idempotency.ts';
+import { callerOf } from './access.ts';
+import { configProblems, type App } from './env.ts';
+import { idempotent, stopsTrading } from './idempotency.ts';
 import { fail } from './respond.ts';
 import { health } from './routes/health.ts';
 import { menu } from './routes/menu.ts';
@@ -25,12 +25,15 @@ const HEADERS = {
   'pentad-worker': '1',
 };
 
-export const app = new Hono<{ Bindings: Env }>();
+export const app = new Hono<App>();
 
 app.use('*', async (c, next) => {
   // Before anything else, for every method and path: no verified sign-in, no answer.
-  if (await isAllowed(c.req.raw, c.env)) await next();
-  else c.res = fail(c, 401, 'signed_out', 'Sign in to use Pentad.');
+  const caller = await callerOf(c.req.raw, c.env);
+  if (caller) {
+    if (caller.kind === 'owner') c.set('signedInAt', caller.signedInAt);
+    await next();
+  } else c.res = fail(c, 401, 'signed_out', 'Sign in to use Pentad.');
   const res = new Response(c.res.body, c.res);
   for (const [name, value] of Object.entries(HEADERS)) res.headers.set(name, value);
   if (!res.headers.has('cache-control') || c.req.path.startsWith('/api/')) res.headers.set('cache-control', 'no-store');
@@ -40,7 +43,7 @@ app.use('*', async (c, next) => {
 app.get('/api/health', health);
 app.use('*', async (c, next) => {
   const problems = await configProblems(c.env);
-  if (problems.length) return fail(c, 503, 'not_configured', `Pentad is not set up correctly: ${problems.join('; ')}.`);
+  if (problems.length && !stopsTrading(`${c.req.method} ${c.req.path}`, await c.req.raw.clone().text())) return fail(c, 503, 'not_configured', `Pentad is not set up correctly: ${problems.join('; ')}.`);
   await next();
 });
 app.use('/api/*', idempotent);

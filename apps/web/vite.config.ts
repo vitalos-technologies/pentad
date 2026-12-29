@@ -30,6 +30,6 @@ export default defineConfig({
   plugins: [react(), pwa()],
   // Nothing is inlined into the page: the Content Security Policy allows files from this site only (SEC-007).
   build: { assetsInlineLimit: 0, modulePreload: { polyfill: false } },
-  server: { proxy: { '/api': 'http://localhost:8787' }, fs: { allow: ['../..'] } },
+  server: { proxy: { '/api': { target: 'http://localhost:8787', headers: { origin: 'http://localhost:8787' } } }, fs: { allow: ['../..'] } },
   test: { environment: 'jsdom', include: ['test/**/*.test.{ts,tsx}'], setupFiles: ['test/setup.ts'], sequence: { shuffle: true } },
 });
