@@ -47,7 +47,7 @@ notifications and every passkey belong to one address.
    sign-in goes round in circles, look at the closed address first: Access can pass a sign-in through every address it covers.
 
 A deploy never adds or removes such an address, because the file names no route; and going back to the version before changes no
-address. While the name is known and Access does not cover it, a deploy is refused.
+address. While Access does not cover it, a deploy is refused.
 
 ## Going live with the data
 
@@ -80,7 +80,8 @@ never starts by itself, and it needs live data with 470 sessions of prices.
    London (`pentad-replay` in production). Any other id is refused, so there is one replay at a time.
 2. Its `job_runs` row, step `replay`, says whether it worked and where the report is: `reports/replay/` in R2. The report holds
    results, so it stays there: never into an issue, a log or this repository (ADR-013).
-3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays.
+3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays. The gate of Phase 2
+   reads the newest replay's row, and never the report.
 
 ## Put the previous version back
 
