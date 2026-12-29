@@ -1,7 +1,7 @@
 // The Cloudflare scripts, against a fake API: no test calls the real one (TST-001).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { accessProblems, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
+import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { COPIED, provision } from '../cloudflare/provision.mjs';
 import { leak } from '../gate_access.mjs';
 import { healthProblems } from '../gate_health.mjs';
@@ -79,10 +79,15 @@ test('stops before creating anything when Zero Trust, the code sign-in or the Ow
   }
 });
 
+test('keys that can trade or spend go to production and never to preview', async () => {
+  const { set } = await go(fakeCloudflare());
+  for (const n of ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'ANTHROPIC_API_KEY']) assert.deepEqual([n in set.preview, n in set.production], [false, true], n);
+});
+
 test('missing provider keys are named, and the rest is still set', async () => {
   const { missing, set } = await go(fakeCloudflare(), { ...ENV, FRED_API_KEY: '' });
   assert.deepEqual(missing, ['FRED_API_KEY']);
-  assert.ok(!('FRED_API_KEY' in set.preview) && 'ALPACA_KEY_ID' in set.preview);
+  assert.ok(!('FRED_API_KEY' in set.preview) && 'ALPACA_KEY_ID' in set.production);
 });
 
 test('a policy someone widened by hand is put back', async () => {
@@ -97,10 +102,10 @@ const HOST = 'pentad.someone.workers.dev';
 const owner = { decision: 'allow', include: [{ email: { email: 'o' } }] };
 const token = { decision: 'non_identity', include: [{ service_token: { token_id: 't' } }] };
 const good = () => [
-  { name: 'pentad', destinations: [{ type: 'public', uri: HOST }, { type: 'public', uri: `*-${HOST}` }], policies: [owner] },
+  { name: 'pentad', domain: HOST, destinations: [{ type: 'public', uri: HOST }, { type: 'public', uri: `*-${HOST}` }], policies: [owner] },
   { name: 'pentad health', destinations: [{ type: 'public', uri: `${HOST}/api/health` }], policies: [token, owner] },
 ];
-test('Access as provisioned has no problems, beside other applications', () => assert.deepEqual(accessProblems([...good(), { name: 'x', destinations: [{ uri: 'pentad-preview.someone.workers.dev' }, { uri: 'pentadXsomeone.workers.dev' }] }], 'pentad', HOST), []));
+test('Access as provisioned has no problems, beside other applications', () => assert.deepEqual(accessProblems([...good(), { name: 'x', destinations: [{ type: 'public', uri: 'pentad-preview.someone.workers.dev' }, { type: 'public', uri: 'pentadXsomeone.workers.dev' }, { type: 'all_workers' }] }], 'pentad', HOST), []));
 for (const [what, change] of [
   ['no application', a => a.splice(0, 1)],
   ['no health application', a => a.splice(1, 1)],
@@ -113,8 +118,14 @@ for (const [what, change] of [
   ['the health application widened', a => { a[1].destinations = [{ uri: `${HOST}/api` }]; }],
   ['a public path', a => { a[0].destinations[0].overrides = [{ behavior: 'public', path_pattern: '/*' }]; }],
   ['unchecked preflights', a => { a[1].options_preflight_bypass = true; }],
-  ['a wildcard application over ours', a => a.push({ name: 'x', destinations: [{ uri: 'pentad*.someone.workers.dev/api' }], policies: [] })],
-  ['another application on a path of ours', a => a.push({ name: 'x', destinations: [{ uri: `${HOST}/open` }], policies: [] })],
+  ['a wildcard application over ours', a => a.push({ name: 'x', destinations: [{ type: 'public', uri: 'pentad*.someone.workers.dev/api' }], policies: [] })],
+  ['another application that names us only as its domain', a => a.push({ name: 'x', domain: `${HOST}/open`, policies: [] })],
+  ['another application in the old list of domains', a => a.push({ name: 'x', self_hosted_domains: [`${HOST}/open`], policies: [] })],
+  ['another application with a scheme, a port and capitals', a => a.push({ name: 'x', domain: `HTTPS://${HOST.toUpperCase()}:443/open`, policies: [] })],
+  ['our application with one more address as its domain', a => { a[0].domain = 'elsewhere.example'; }],
+  ['a kind of destination nobody knows', a => a.push({ name: 'x', destinations: [{ type: 'new_kind', uri: 'elsewhere.example' }], policies: [] })],
+  ['a public destination without an address', a => a.push({ name: 'x', destinations: [{ type: 'public' }], policies: [] })],
+  ['another application on a path of ours', a => a.push({ name: 'x', destinations: [{ type: 'public', uri: `${HOST}/open` }], policies: [] })],
 ]) test(`a deploy is refused with ${what}`, () => { const a = good(); change(a); assert.ok(accessProblems(a, 'pentad', HOST).length); });
 
 const res = (status, headers = {}) => ({ status, headers: new Headers(headers) });
@@ -133,6 +144,8 @@ test('the health gate names what is wrong and passes only when nothing is', () =
   for (const bad of [{ migration: null }, { migration: '0001.sql' }, { build: 'old' }, { mode: 'live' }, { secrets: {} }, { ok: false }]) assert.equal(healthProblems({ ...body, ...bad }, want).length, 1);
 });
 
+test('provisioning uses its own token and says which one is missing', () => assert.throws(() => client(ENV, fetch, 'CLOUDFLARE_PROVISION_TOKEN'), /waiting: CLOUDFLARE_PROVISION_TOKEN not set/));
+
 test('without the Cloudflare keys the gates wait, they do not pass', () => assert.throws(() => client({}), /waiting: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID/));
 
 test('the Worker config: private addresses only, paper only, and a bare deploy cannot reach production', () => {
@@ -147,4 +160,12 @@ test('the Worker config: private addresses only, paper only, and a bare deploy c
     assert.notEqual(c.env[t].preview_urls, true);
   }
   assert.deepEqual(namesFor('production', c), { worker: 'pentad', database: 'pentad-prod', bucket: 'pentad-prod', healthToken: 'pentad-health' });
+});
+
+test('a deploy needs the line to say on and the newest commit on main', () => {
+  const now = 'a'.repeat(40), before = 'b'.repeat(40);
+  assert.doesNotThrow(() => assertMayDeploy({ expected: true, building: now, newest: () => now }));
+  for (const bad of [{ expected: false }, { expected: undefined }, { expected: 'on' }, { building: before }, { building: undefined }, { newest: () => '' }, { newest: () => undefined, building: undefined }]) {
+    assert.throws(() => assertMayDeploy({ expected: true, building: now, newest: () => now, ...bad }), /not deployed/, JSON.stringify(bad));
+  }
 });

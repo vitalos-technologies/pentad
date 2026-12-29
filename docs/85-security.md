@@ -25,21 +25,28 @@ trade.
 - **SEC-008** · P7 · The image proxy fetches only from an allowlist of provider image hosts, enforces type and size, and strips everything but the image bytes.
 - **SEC-009** · P0 · Dependencies are pinned by a lockfile; CI runs an audit and fails on a high-severity finding; a new dependency is named in the pull request with its reason.
 - **SEC-010** · P5 · Changing routes are idempotent, rate limited and require a fresh Access session no older than 24 hours.
-- **SEC-011** · P8 · The Worker's API token for deploys is scoped to this project's Worker, D1, R2 and Workflows only; the Owner creates it at day 0 and it is never given account-wide rights.
+- **SEC-011** · P8 · The Cloudflare token for deploys has the narrowest rights Cloudflare offers: this project's two Workers and its two health tokens by name, and reading the sign-in setup. D1 is the exception: Cloudflare has no right for one database alone, so the token can change any D1 database in the account. The wide token that sets things up lasts one day (`KICKOFF.md`).
 - **SEC-012** · P8 · A key-rotation walk-through for every secret is in the runbook and was performed once in preview.
 - **SEC-013** · P0 · Logs, reports, Pulse files and GitHub issues never contain secret values; a secret posted in an issue counts as leaked: the comment is deleted and the key replaced at the provider (ADR-013).
 
 Sign-in: Cloudflare Access sends a one-time code to the Owner's email (no password to keep, no identity provider to
 set up). The session lasts 24 hours on a device; the Owner can change the method or the length in Access.
 
+The provider keys and the Cloudflare token are secrets of the GitHub environment `pentad`, which only the default branch
+may use. A pull request, from a fork or from a branch here, gets none of them, whatever its workflow files say. No
+key is a repository secret: any branch here could read one. The keys that can trade or spend (Alpaca, Anthropic) go
+to the production Worker alone; preview runs on the fake broker, and refuses to start if it is given one. There are two
+Cloudflare tokens: a wide one that sets things up and lasts a day, and a narrow one for deploys (`KICKOFF.md`).
+
 ## 3. Threats considered
 
 | Threat | Answer |
 | --- | --- |
 | A planted headline tries to steer an agent | no tools, validators, band tests, two walls before the manager, the risk gate, the Owner's approval |
-| A stolen phone | Access session expiry; approval needs two taps but no extra secret, so the Owner should lock his phone; the kill switch and Alpaca's own controls remain |
-| A leaked paper key | paper money only; rotate; runbook |
-| A leaked live key (after Phase 10) | caps on order and total size; rotate at once; the Owner can disable trading at Alpaca |
+| A stolen phone | Access session expiry; approval needs two taps but no extra secret, so the Owner should lock his phone; the kill switch and Alpaca's own controls remain; the runbook says what to do first |
+| A leaked paper key | paper money only; new keys at Alpaca first, because the kill switch does not stop someone using the key there; runbook |
+| A leaked live key (after Phase 10) | new keys at Alpaca at once; Pentad's caps bind only Pentad, so the Owner disables trading at Alpaca if in doubt; runbook |
+| A leaked Cloudflare token | the deploy token cannot change who signs in, and the wide one lasts a day; delete it, read the audit log, put rules and code back; runbook |
 | A bug sends an order twice | deterministic `client_order_id`; lookup before retry; duplicate test |
 | A bad deploy | preview first; migrations before code; one-command rollback; kill switch |
-| The build agent goes beyond its remit | `CLAUDE.md` section 4; live unlock and limits are outside its reach; review bot; the Owner's stops |
+| The build agent goes beyond its remit | `CLAUDE.md` section 4; live unlock and limits are outside its reach; another session reviews each change; the Owner's stops |

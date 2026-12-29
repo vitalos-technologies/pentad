@@ -57,6 +57,29 @@ test('a coin bar that does not start at midnight UTC, and a name nobody asked fo
   expect(await new AlpacaPrices(client).coins(['BTC/USD'], '2026-12-28', '2026-12-28')).toMatchObject({ rows: [], bad: 2 });
 });
 
+test('a bar outside the days asked for is counted and left out', async () => {
+  const days = ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28'];
+  const shares = using({ 'alpaca.stock_bars': () => Response.json({ bars: { AAA: days.map(d => b(`${d}T05:00:00Z`)) } }) });
+  const got = await new AlpacaPrices(shares.client).shares(['AAA'], '2026-12-23', '2026-12-24', 'sip');
+  expect([got.rows.map(r => r.sessionDate), got.bad]).toEqual([['2026-12-23', '2026-12-24'], 2]);
+  // Three in the morning in London is still the day before in New York.
+  expect((await new AlpacaPrices(shares.client).shares(['AAA'], '2026-12-23', '2026-12-28T03:00:00Z', 'sip')).rows.map(r => r.sessionDate)).toEqual(['2026-12-23', '2026-12-24']);
+  const coins = using({ 'alpaca.coin_bars': () => Response.json({ bars: { 'BTC/USD': days.map(d => b(`${d}T00:00:00Z`)) } }) });
+  expect((await new AlpacaPrices(coins.client).coins(['BTC/USD'], '2026-12-23', '2026-12-24')).rows.map(r => r.sessionDate)).toEqual(['2026-12-23', '2026-12-24']);
+});
+
+test('an answer without its part for the rows is not complete, and bars say which names are missing', async () => {
+  for (const answer of [{}, { bars: null }, { bars: [] }]) {
+    const { client } = using({ 'alpaca.stock_bars': () => Response.json(answer) });
+    expect(await new AlpacaPrices(client).shares(['AAA', 'BBB'], '2026-12-01', '2026-12-28', 'sip')).toEqual({ rows: [], bad: 1, complete: false, missing: ['AAA', 'BBB'] });
+  }
+  const some = using({ 'alpaca.stock_bars': () => Response.json({ bars: { AAA: [b('2026-12-28T05:00:00Z')], BBB: [b('2026-12-28T05:00:00Z', 0)], CCC: [] } }) });
+  expect(await new AlpacaPrices(some.client).shares(['AAA', 'BBB', 'CCC', 'DDD'], '2026-12-01', '2026-12-28', 'sip')).toMatchObject({ complete: true, missing: ['BBB', 'CCC', 'DDD'] });
+  const others = using({ 'alpaca.corporate_actions': () => Response.json({}), 'alpaca.news': () => Response.json({}) });
+  expect(await new AlpacaPrices(others.client).changes(['AAA'], '2026-12-01', '2026-12-28')).toMatchObject({ complete: false, bad: 1 });
+  expect(await new AlpacaNews(others.client).since(['AAA'], '2026-12-27T21:15:00Z', '2026-12-28T21:15:00Z')).toMatchObject({ complete: false, bad: 1 });
+});
+
 const paged = (...answers: (() => Response)[]): FakeAnswer => url => answers[Number(url.searchParams.get('page_token') ?? 0)]!();
 const page = (day: string, next: string | null) => (): Response => Response.json({ bars: { AAA: [b(`${day}T05:00:00Z`)] }, next_page_token: next });
 test('every page is read, each with its own raw file', async () => {
@@ -80,7 +103,7 @@ test('a page that cannot be had keeps what came before and says it is not comple
 test('no names, no call', async () => {
   const { client, asked } = using();
   const prices = new AlpacaPrices(client);
-  expect(await prices.shares([], '2026-12-01', '2026-12-28', 'sip')).toEqual({ rows: [], bad: 0, complete: true });
+  expect(await prices.shares([], '2026-12-01', '2026-12-28', 'sip')).toEqual({ rows: [], bad: 0, complete: true, missing: [] });
   expect(await prices.changes([], '2026-12-01', '2026-12-28')).toEqual({ rows: [], bad: 0, complete: true });
   expect(asked).toEqual([]);
 });
@@ -214,6 +237,13 @@ test('an item becomes plain text, short, with its own source and one picture', a
 
 test.each<[string, object]>([['no link', { url: null }], ['a link that is not https', { url: 'http://news.example/1' }], ['a time still to come', { created_at: '2026-12-28T21:15:01Z' }], ['a change still to come', { updated_at: '2026-12-28T21:15:01Z' }], ['a script for a link', { url: 'javascript:alert(1)' }], ['a link with a password', { url: 'https://a:b@news.example/' }], ['an empty headline', { headline: ' <i></i> ' }], ['no id', { id: '1' }], ['a time without a zone', { created_at: '2026-12-28T14:00:00' }], ['none of our names', { symbols: ['ZZZ'] }]])('news with %s is counted and left out', async (_, over) => {
   expect(await readNews(item(over), item({ id: 2 }))).toMatchObject({ rows: [{ providerId: '2' }], bad: 1 });
+});
+
+test('a story without a usable update time or picture link stays, without them', async () => {
+  const picture = (url: string): object => ({ images: [{ size: 'small', url }] });
+  const { rows, bad } = await readNews(item({ id: 1, updated_at: undefined }), item({ id: 2, updated_at: 'just now' }), item({ id: 3, ...picture(`https://i.example/${'x'.repeat(2000)}`) }), item({ id: 4, ...picture('https://a:b@i.example/s.jpg') }), item({ id: 5, ...picture('https://') }));
+  expect(rows.map(r => [r.providerId, r.updatedAt === null, r.imageUrl])).toEqual([['1', true, null], ['2', true, null], ['3', false, null], ['4', false, null], ['5', false, null]]);
+  expect(bad).toBe(0);
 });
 
 test('a picture that is not https is left off, and the item stays', async () => {
