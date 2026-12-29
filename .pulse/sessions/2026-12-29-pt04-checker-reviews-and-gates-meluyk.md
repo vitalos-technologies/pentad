@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T07:08Z
+updated: 2026-12-29T07:14Z
 prs:
 ---
 
@@ -44,3 +44,4 @@ pt04 Checker: reviews and gates
 - 2026-12-29 06:55Z: Checked #15, #17, #19, #20, #21, #24 and #18; #18 has a P1 on the stop button, #21 is being cut down
 - 2026-12-29 06:59Z: Checked #21, #23 and #26: no P1 left on them; waiting for new heads of #18, #24, #25
 - 2026-12-29 07:08Z: Checked #18, #24, #25, #27, #28 and #29; #25 needs main merged in, the rest may merge
+- 2026-12-29 07:14Z: PR 30 checked at b1fc4a5: not yet, one P1 (the run stops when the wait for the close is already over), two P2s
