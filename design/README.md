@@ -35,7 +35,7 @@ Text positions are what is measured; charts, pictures and icon shapes are matche
 | News pictures | cropped from the mockup as sample images. Real pictures come from the news provider with credit |
 | Order history: "100 units · Limit", not "Market" | coins are bought with a limit order (ADR-015) |
 | The Pentad mark | redrawn as a vector from the mockup image. If the Owner has the original, it replaces `brand/logo.svg` (Q-002) |
-| Icons | Lucide icons (ISC licence) where one matches; fourteen drawn for the pack. See `components.md` |
+| Icons | Lucide icons (ISC licence) where one matches; eighteen drawn for the pack. See `components.md` |
 
 ## Where the live app will differ from the mockup, on purpose
 

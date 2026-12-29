@@ -83,6 +83,21 @@ export const ChecksHeading = ({ checks, icon = false }: { checks: readonly Check
 );
 export const passed = (checks: readonly Check[]): string => `${checks.filter(c => c.ok).length} of ${checks.length} passed`;
 
+/** A native menu that looks like the mockup's word and arrow. */
+export const Pick = <V extends string>({ label, options, value, onChange, look = '' }: { label: string; options: Record<V, string>; value: V; onChange: (v: V) => void; look?: string }) => (
+  <span className={`pick ${look}`}>{options[value]}<Icon name="chevron-down" size={18} weight={2.4} />
+    <select aria-label={label} value={value} onChange={e => onChange(e.target.value as V)}>{(Object.keys(options) as V[]).map(v => <option key={v} value={v}>{options[v]}</option>)}</select>
+  </span>
+);
+
+const SPARK = { w: 68, h: 22 };
+/** A small line, mint when the change is up and coral when it is down. */
+export const Spark = ({ prices, up, width = SPARK.w, height = SPARK.h }: { prices: readonly string[]; up: boolean; width?: number; height?: number }) => {
+  const v = prices.map(Number), min = Math.min(...v), span = Math.max(...v) - min || 1;
+  const d = v.map((y, k) => `${k ? 'L' : 'M'}${((k / Math.max(1, v.length - 1)) * width).toFixed(1)} ${(2 + (1 - (y - min) / span) * (height - 4)).toFixed(1)}`).join(' ');
+  return <svg className="spark" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true"><path d={d} fill="none" stroke={up ? 'var(--mint)' : 'var(--coral)'} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></svg>;
+};
+
 export const Chips = <C extends string>({ label, chips, value, onChange }: { label: string; chips: readonly C[]; value: C; onChange: (c: C) => void }) => (
   <div className="chips" role="group" aria-label={label}>{chips.map(c => <button key={c} type="button" className="chip" aria-pressed={c === value} onClick={() => onChange(c)}>{c}</button>)}</div>
 );
