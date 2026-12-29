@@ -80,6 +80,35 @@ At the top of Order history, for each thing done in the Alpaca account that Pent
 of what happened, "Outside Pentad. Buying waits for your answer.", and "Yes, it was me" and "No". No asks once more, as it stops
 all trading: "Not me: stop trading" and "Go back". While trading is stopped, for whatever cause, the screen says "Trading is stopped." with "Open Agents".
 
+## Notices about orders and stop-losses
+
+What the phone's lock screen shows, where anybody can read it: the name and what happened, never an amount, a price or a
+number of shares. The title is at most 40 characters and the body at most 140, so that nothing is cut off. Each body says what
+happened, then what Pentad does or what the Owner can do. NOVA stands for any name. Each opens the screen in
+`docs/62-alerts-and-notifications.md`.
+
+| Case | Title | Body |
+| --- | --- | --- |
+| a share that is held splits at the next session | "NOVA splits on Tuesday" | "Its price and number of shares change. Pentad places a new stop-loss once Alpaca shows the new shares." |
+| Alpaca turned the stop-loss down twice | "NOVA has no stop-loss" | "Alpaca turned it down twice. Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
+| a holding without a working stop-loss, for another reason | "NOVA has no stop-loss" | the reason from the next table, then "Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
+| a confirmed sale fails a check at the opening | "NOVA sale is waiting" | the failed check, then "Pentad tries again until the market closes. The stop-loss stays." |
+| it could not leave by that session's close | "NOVA sale was not sent" | "It could not be sent before the market closed. The stop-loss stays. To sell, wait for the next proposal or use Alpaca's app." |
+| the stop-loss could not be moved out of the way | "NOVA sale was not sent" | "Its stop-loss could not be moved out of the way. Open the order to send it again." |
+| Alpaca never got a confirmed order | "NOVA sale was not sent", "NOVA buy was not sent" | "Alpaca did not get it. Open the order to send it again." |
+
+The day in the first title is the weekday, not "tomorrow": the notice may be read after midnight. "The stop-loss stays" is
+said only when one is resting.
+
+| Why there is no working stop-loss | Sentence |
+| --- | --- |
+| a split may be under way | "A split may be under way, so the right price is not known." |
+| Alpaca does not show the stop, or did not keep it | "Alpaca does not show it as open." |
+| Alpaca did not answer, or the stop did not reach it | "Alpaca has not answered." |
+| part of the buy is still open | "Part of the buy is still open." |
+| the holding is too small for one | "The holding is too small for Alpaca to take one." |
+| anything else | "It could not be checked." |
+
 ## A change without an answer
 
 | Case | Wording |
