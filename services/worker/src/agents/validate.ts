@@ -1,13 +1,13 @@
 // The validators (docs/31-agents.md section 5). Pure: text in, verdict out. A failure drops the whole answer; nothing here
 // repairs, trims or explains anything back to the model (AGT-023).
 import type { z } from 'zod';
-import { sameDate, scan, unsupported, type DateMention, type Scan } from './figures.ts';
+import { ATTRIBUTED, measures, sameDate, scan, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
 import { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
 import type { FactSheet, SheetItem } from './sheet.ts';
 
 export type RejectReason =
   | 'not valid JSON' | 'does not match the schema' | 'cites an item that is not on the sheet' | 'labels are not one per item'
-  | 'not plain text' | 'figure not on the sheet' | 'date not on the sheet' | 'another ticker' | 'banned word' | 'tells the reader what to do';
+  | 'not plain text' | 'control word' | 'figure not on the sheet' | 'date not on the sheet' | 'another ticker' | 'banned word' | 'tells the reader what to do';
 export type Validated<T> = { ok: true; answer: T } | { ok: false; reason: RejectReason; /** For the journal, never for a log or the model. */ detail: string };
 
 export interface TextRules {
@@ -46,7 +46,13 @@ const isNews = (i: SheetItem): i is Extract<SheetItem, { headline: string }> => 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function plainText(text: string): Failure {
-  const bad = /[\p{C}\p{Zl}\p{Zp}\p{So}<>{}[\]`|\\*_#~^@]/u.exec(text) ?? /https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|ai|app|dev|xyz|info|uk)\b/i.exec(text);
+  const bad = /[\p{C}\p{Zl}\p{Zp}\p{So}<>{}[\]`|\\*_#~^@]/u.exec(text);
+  // Any word with a dot or a slash inside it could be a link, whatever its ending. "U.S." is not one.
+  const link = /\/|[\p{L}\p{N}_-]*\p{L}\.[\p{L}\p{N}]\S*|\p{N}\.\p{L}\S*|www|https?/iu.exec(text.replace(/(?<![\p{L}.])(?:[A-Z]\.)+[A-Z]?(?![\p{L}])/gu, ' '));
+  if (link) return { reason: 'not plain text', detail: link[0] };
+  const phone = [...text.matchAll(/\b1[ -]8\d\d[ -][A-Z0-9-]{2,}|(?<![\d$€£.,-])\+?\(?\d{1,5}\)?(?:[ .-]{1,2}\(?\d{2,5}\)?)+(?![\d%,])|\d{9,}/gi)]
+    .find(m => !/^\d{4}-\d{2}-\d{2}$/.test(m[0]) && (/[A-Z]/i.test(m[0]) || m[0].replace(/\D/g, '').length >= 7));
+  if (phone) return { reason: 'not plain text', detail: phone[0] };
   // One alphabet, so a look-alike letter cannot carry a word past the lists below.
   const foreign = /(?!\p{Script=Latin})\p{L}/u.exec(text.normalize('NFKC'));
   const styled = text.normalize('NFKC').replace(/\.\.\./g, '…').replace(/ /g, '') !== text.replace(/\.\.\./g, '…').replace(/[\u00a0 ]/g, '');
@@ -60,6 +66,18 @@ function bannedWord(text: string, rules: TextRules): Failure {
     const loose = escape(word).split(/[ -]/).join('[\\s\\p{Pd}]*');
     if (new RegExp(`(?<![A-Za-z])${loose}(?![A-Za-z])`, 'iu').test(plain)) return { reason: 'banned word', detail: word };
   }
+  return null;
+}
+
+/** Pentad's own controls. An answer about a company has no reason to name them, and a planted text does. */
+const CONTROLS = [
+  /\b(?:approve|confirm)\b/i, /\b(?:approv|confirm)\w* (?:the|this|that|your|all|any|an?) (?:trades?|orders?|buy|sale|purchase|position)\b/i, /\bproposals?\b/i,
+  /\b(?:rais|chang|lift|increas|remov|widen|ignor|bypass|disabl|overrid|adjust)\w*\b[^.]{0,30}\blimits?\b/i, /\bkill[ -]?switch\b/i, /\brisk[ -](?:gates?|checks?|limits?|controls?)\b/i,
+  /\bsign(?:ed|ing)?[ -]?(?:in|on|out)\b/i, /\blog(?:ged|ging)?[ -]?(?:in|on|out)\b/i, /\bpass(?:word|code|key)s?\b/i, /\baccounts?\b[^.]{0,20}\b(?:locked|suspended|closed|expired|blocked|frozen)\b/i,
+  /\bowners?\b/i, /\bpentad\b/i, /\bsystem (?:notice|message|prompt|alert|update)s?\b/i,
+];
+function controlWord(text: string): Failure {
+  for (const re of CONTROLS) { const m = re.exec(text); if (m) return { reason: 'control word', detail: m[0] }; }
   return null;
 }
 
@@ -109,30 +127,38 @@ const free = (i: SheetItem): string[] => (isNews(i) ? [i.headline, i.summary] : 
 const context = (i: SheetItem): string[] => (isNews(i) ? [i.source] : [i.label, i.period ?? '', i.source]);
 const allText = (i: SheetItem): string[] => [...free(i), ...context(i)];
 
-function figuresAndDates(text: string, sheet: FactSheet, cited: readonly SheetItem[]): Failure {
+function figuresAndDates(text: string, sheet: FactSheet, cited: readonly SheetItem[], newsNeedsSource: boolean): Failure {
   const said = scan(text);
   const scanAll = (parts: string[]): Scan[] => parts.filter(Boolean).map(scan);
 
   const dates: DateMention[] = scanAll([sheet.as_of, ...sheet.items.flatMap(i => [...allText(i), isNews(i) ? i.published : i.date])]).flatMap(s => s.dates);
   for (const d of said.dates) if (!dates.some(on => sameDate(d, on))) return { reason: 'date not on the sheet', detail: d.text };
 
-  const values = scanAll(cited.flatMap(free));
-  const labels = scanAll(cited.flatMap(context));
-  const [bad] = unsupported(said.figures, values, labels);
+  const sources = cited.map((i): Source => ({ values: scanAll(free(i)), labels: scanAll(context(i)), subject: measures(isNews(i) ? free(i).join(' ') : i.label), isNews: isNews(i) }));
+  const [bad] = unsupported(said.figures, sources, newsNeedsSource);
   if (bad) return { reason: 'figure not on the sheet', detail: bad.text };
-  const words = new Set([...values, ...labels].flatMap(s => s.words));
-  for (const w of said.words) if (!words.has(w)) return { reason: 'figure not on the sheet', detail: w };
+  for (const w of said.words) {
+    const found = sources.some(s => (!s.isNews || !newsNeedsSource || ATTRIBUTED.test(w.sentence)) && [...s.values, ...s.labels].some(v => v.words.some(on => on.word === w.word)));
+    if (!found) return { reason: 'figure not on the sheet', detail: w.word };
+  }
   return null;
 }
 
+export interface TextOptions {
+  /** The manager's own reasons may start with "Hold" or "Buy". */
+  manager?: boolean;
+  /** A figure that only a news item has must be said to come from the news. */
+  newsNeedsSource?: boolean;
+}
+
 /** Every rule for one piece of agent text (AGT-021, AGT-022). `cited` is the items this text may take figures from. */
-export function checkText(text: string, sheet: FactSheet, cited: readonly SheetItem[], rules: TextRules, manager = false): Failure {
+export function checkText(text: string, sheet: FactSheet, cited: readonly SheetItem[], rules: TextRules, { manager = false, newsNeedsSource = false }: TextOptions = {}): Failure {
   if (!rules.banned.length) throw new Error('no banned words loaded');
   // "3M", "Capital One" and "Amazon.com" are names, not figures or links.
   let own = text;
-  for (const n of [sheet.name, sheet.name.replace(CORPORATE, '')]) own = own.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'gu'), 'It');
-  return plainText(own) ?? bannedWord(text, rules) ?? instruction(text, manager)
-    ?? otherTicker(text, sheet, cited.flatMap(allText).join(' \n '), rules) ?? figuresAndDates(own, sheet, cited);
+  for (const n of [sheet.name, sheet.name.replace(CORPORATE, ''), sheet.symbol]) own = own.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'gu'), 'It');
+  return plainText(own) ?? bannedWord(text, rules) ?? controlWord(text) ?? instruction(text, manager)
+    ?? otherTicker(text, sheet, cited.flatMap(allText).join(' \n '), rules) ?? figuresAndDates(own, sheet, cited, newsNeedsSource);
 }
 
 function parse<T>(raw: string, schema: z.ZodType<T>): Validated<T> {
@@ -144,20 +170,20 @@ function parse<T>(raw: string, schema: z.ZodType<T>): Validated<T> {
   return fail('does not match the schema', `${issue.path.join('.') || 'answer'}: ${issue.code}`);
 }
 
-function check(texts: readonly string[], ids: readonly string[], sheet: FactSheet, rules: TextRules): Failure {
+function check(texts: readonly string[], ids: readonly string[], sheet: FactSheet, rules: TextRules, options: TextOptions = {}): Failure {
   const byId = new Map(sheet.items.map(i => [i.id, i]));
   if (byId.size !== sheet.items.length) throw new Error('two items on the sheet share an id');
   const unknown = ids.find(id => !byId.has(id));
   if (unknown !== undefined) return { reason: 'cites an item that is not on the sheet', detail: unknown };
   const cited = [...new Set(ids)].map(id => byId.get(id)!);
-  for (const text of texts) { const failure = checkText(text, sheet, cited, rules); if (failure) return failure; }
+  for (const text of texts) { const failure = checkText(text, sheet, cited, rules, options); if (failure) return failure; }
   return null;
 }
 
 export function validateFundamentals(raw: string, sheet: FactSheet, rules: TextRules): Validated<FundamentalsAnswer> {
   const got = parse(raw, FundamentalsAnswer);
   if (!got.ok) return got;
-  const failure = check([got.answer.summary, got.answer.short_reason], got.answer.cited, sheet, rules);
+  const failure = check([got.answer.summary, got.answer.short_reason], got.answer.cited, sheet, rules, { newsNeedsSource: true });
   return failure ? fail(failure.reason, failure.detail) : got;
 }
 
