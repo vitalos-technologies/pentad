@@ -27,5 +27,5 @@ export async function serveApp({ source = 'demo' } = {}) {
   for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) {
     for (const sql of statements(fs.readFileSync(path.join(dir, file), 'utf8'))) await DB.prepare(sql).run();
   }
-  return { base: url.origin, close: () => server.close() };
+  return { base: url.origin, db: DB, close: () => server.close() };
 }

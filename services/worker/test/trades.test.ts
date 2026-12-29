@@ -208,8 +208,12 @@ test('a cancel the broker did not hear: it is being cancelled, is not offered ag
   b.broker.misbehave('cancelOrder', 'lost_request');
   await cancel(b.desk, id);
   expect(await r.order(id)).toMatchObject({ order: { status: 'cancelling' }, can_cancel: false });
-  expect((await r.history()).orders).toMatchObject([{ status: 'cancelling' }]);
-  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n')[1]).toMatch(/,9\.895,0,shares,cancelling,$/); // nothing was spent
+  // It is this order's own cancel that counts: the others keep their button.
+  const { order: other } = await send(b, { symbol: 'WHOL', qty: '10', limit: '10', stop: '9.2', reference: '10' });
+  const beside = await r.order(other);
+  expect([beside.can_cancel, beside.order.status === 'cancelling']).toEqual([true, false]);
+  expect((await r.history()).orders.filter(o => o.status === 'cancelling').map(o => o.id)).toEqual([id]);
+  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n').find(l => l.includes(id))).toMatch(/,9\.895,0,shares,cancelling,$/); // nothing was spent
   await tick(b.desk, b.account);
   expect(await r.order(id)).toMatchObject({ order: { status: 'cancelled', amount_cents: null }, can_cancel: false });
 });
@@ -236,4 +240,12 @@ test('what to look at before a sale stands on its card while it waits, and not o
   expect((await r.list()).waiting.map(p => p.reasons)).toEqual([['Look here.']]);
   await event(b, id, 'approved');
   expect((await r.one(id)).proposal.reasons).toEqual([]);
+});
+
+test('a proposal about a coin is found by its id, as publish makes it, with a slash inside', async () => {
+  const b = await start(), id = `run-${b.account}:COIN/USD:proposal`, r = reads(b);
+  await b.propose(id, { symbol: 'COIN/USD', assetClass: 'crypto', qty: '2.5', limit: '184', stop: '168.82', reference: '183.5' });
+  await b.insert('risk_reviews', { id: `${id}:proposed`, proposal_id: id, stage: 'proposed', passed: 5, checks_json: JSON.stringify(CHECKS), limits_json: '{"maxPositionBps":"1000","stopLossBps":"800"}', portfolio_json: '{}', created_at: '2026-12-29T21:42:00Z' });
+  expect((await r.list()).waiting.map(p => p.id)).toEqual([id]);
+  expect((await r.one(encodeURIComponent(id))).proposal).toMatchObject({ id, symbol: 'COIN/USD' });
 });
