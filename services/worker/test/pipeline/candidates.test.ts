@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { Broker, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
 import { candidatesStep } from '../../src/pipeline/candidates.ts';
 import type { Run } from '../../src/pipeline/run.ts';
+import { rewrite } from '../helpers.ts';
 
 let runs = 0;
 const fresh = (change: Partial<Run> = {}): Run => ({ runId: `c${++runs}`, accountId: 'a', londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1', ...change });
@@ -64,7 +65,7 @@ test('a dropped research verdict keeps a name out', async () => {
 test('a coin known only by last night\'s half day cannot be bought', async () => {
   const run = fresh();
   await name('C/USD', { assetClass: 'crypto' }); await verdicts(run, 'C/USD', '+ + +');
-  await env.DB.prepare("UPDATE bars_daily SET close = '5000', fetched_at = '2026-12-27T21:16:00.000Z' WHERE symbol = 'C/USD' AND session_date = '2026-12-27'").run();
+  await rewrite(env.DB, 'bars_daily', "UPDATE bars_daily SET close = '5000', fetched_at = '2026-12-27T21:16:00.000Z' WHERE symbol = 'C/USD' AND session_date = '2026-12-27'");
   await candidatesStep(env, run, broker());
   expect((await rows(run))['C/USD']).toMatchObject({ eligible: 0, ineligible_reason: 'No fresh price' });
 });

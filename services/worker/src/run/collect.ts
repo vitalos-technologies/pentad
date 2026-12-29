@@ -9,6 +9,7 @@ import type { Bar, NewsItem, PriceChange, Stored } from '../providers/types.ts';
 import { addBars, addHistory, barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { addCoinFigures, addEarnings, addFacts, addFilings, addRecommendations, companyIds, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, surpriseFacts } from '../storage/company.ts';
 import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
+import { addEvents } from '../storage/events.ts';
 import { addSplits } from '../storage/splits.ts';
 import { COIN_DAYS, SHARE_SESSIONS, bigMoves, gaps, historiesDue, notAdjusted, utcDays, type Move } from './history.ts';
 
@@ -101,9 +102,10 @@ export async function priceChanges({ db, client, now }: Collect, symbols: readon
   const at = new Date(now()).toISOString();
   const held = await barsAsOf(db, symbols, addDays(session, -45), session, at);
   const { unclear } = await addSplits(db, symbols, got, session, at);
+  const { unclear: events } = await addEvents(db, symbols, got, session, at);
   const due = historiesDue(symbols, held, [], got.rows, session).filter(s => got.rows.some(c => c.symbol === s));
   const changes = got.rows.filter(c => c.exDate <= session).map(({ symbol, kind, exDate, factor }) => ({ symbol, kind, exDate, factor }));
-  return { value: { due, changes }, items: got.rows.length, dropped: got.bad + unclear, note: notes(unclear > 0 && `${unclear} splits listed twice with different rates`, due.length > 0 && `history to fetch again: ${few(due)}`, !got.complete && 'the list of changes was not whole') };
+  return { value: { due, changes }, items: got.rows.length, dropped: got.bad + unclear + events, note: notes(unclear > 0 && `${unclear} splits listed twice with different rates`, events > 0 && `dividends or mergers not clear: ${events}`, due.length > 0 && `history to fetch again: ${few(due)}`, !got.complete && 'the list of changes was not whole') };
 }
 
 /**

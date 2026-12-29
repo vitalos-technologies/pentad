@@ -51,8 +51,9 @@ export function wrapSheet(sheet: unknown, marker: string): string | null {
   return text.split(marker).length === 3 ? text : null;
 }
 
-export async function ask<T>(
-  setup: AgentSetup<T>, /** Made from the run, the name and the agent; the calls are numbered after it. */ base: string, sheet: unknown, sheetHash: string, validate: (raw: string) => Validated<T>,
+/** `T` is what the validator hands back, which may be more than the bare answer. */
+export async function ask<S, T>(
+  setup: AgentSetup<S>, /** Made from the run, the name and the agent; the calls are numbered after it. */ base: string, sheet: unknown, sheetHash: string, validate: (raw: string) => Validated<T>,
   deps: { model: Model; meter: Meter; clock: Clock; marker?: () => string },
 ): Promise<Asked<T>> {
   const calls: CallRecord[] = [];

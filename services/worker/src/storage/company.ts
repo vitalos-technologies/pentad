@@ -2,12 +2,12 @@
 import type { CoinFigures, Earnings, Fact, Filing, NewsItem, Recommendations, Stored, Surprise } from '../providers/types.ts';
 import { instant } from './asof.ts';
 import { ulid } from './ids.ts';
-import { countLost, noteSlow, writeRows, type Written } from './write.ts';
+import { countLost, distinct, noteSlow, writeRows, type Written } from './write.ts';
 
 /** `key` says which thing a row is about, `values` what is said about it: column name to the row's own field name. */
-interface Table { name: string; key: Record<string, string>; values: Record<string, string> }
+interface Table { name: string; key: Record<string, string>; values: Record<string, string>; /** The key can stand in the table once, whatever is said about it. */ once?: boolean }
 
-const FILINGS: Table = { name: 'sec_filings', key: { accession: 'accession' }, values: { symbol: 'symbol', cik: 'cik', form: 'form', filed_at: 'filedAt', period: 'period', title: 'title', url: 'url' } };
+const FILINGS: Table = { name: 'sec_filings', key: { accession: 'accession' }, values: { symbol: 'symbol', cik: 'cik', form: 'form', filed_at: 'filedAt', period: 'period', title: 'title', url: 'url' }, once: true };
 const FACTS: Table = {
   name: 'company_facts', key: { symbol: 'symbol', fact_key: 'key', taxonomy: 'taxonomy', tag: 'tag', unit: 'unit', period_start: 'periodStart', period_end: 'periodEnd', accession: 'accession' },
   values: { value: 'value', fiscal_period: 'fiscalPeriod', form: 'form', filed_at: 'filedAt' },
@@ -17,12 +17,13 @@ const RECOMMENDATIONS: Table = { name: 'analyst_recs', key: { symbol: 'symbol', 
 const COINS: Table = { name: 'coin_stats', key: { symbol: 'symbol' }, values: { market_cap_usd: 'marketCapUsd', circulating_supply: 'supply', change_7d_pct: 'change7d', change_30d_pct: 'change30d' } };
 
 /** Adds each row that differs from the newest one about the same thing; every row with `every`. */
-async function addChanged(db: D1Database, { name, key, values }: Table, rows: readonly Stored[], every = false): Promise<Written> {
+async function addChanged(db: D1Database, { name, key, values, once = false }: Table, rows: readonly Stored[], every = false): Promise<Written> {
   const all = Object.entries({ id: 'id', ...key, ...values, raw_id: 'rawId', fetched_at: 'fetchedAt' });
   const same = (columns: Record<string, string>, alias: string): string => Object.entries(columns).map(([column, field]) => `${alias}.${column} IS j.value ->> '${field}'`).join(' AND ');
   const withIds = rows.map(r => ({ ...r, id: ulid(Date.parse(r.fetchedAt)) }));
+  const wanted = once ? distinct(withIds, r => JSON.stringify(Object.values(key).map(field => (r as unknown as Record<string, unknown>)[field]))) : withIds;
   const added = await writeRows(db, `INSERT OR IGNORE INTO ${name} (${all.map(([column]) => column).join(', ')}) SELECT ${all.map(([, field]) => `j.value ->> '${field}'`).join(', ')} FROM json_each(?1) j
-    WHERE ${every ? '1 OR ' : ''}NOT EXISTS (SELECT 1 FROM ${name} b WHERE ${same(key, 'b')} AND ${same(values, 'b')} AND b.fetched_at = (SELECT MAX(v.fetched_at) FROM ${name} v WHERE ${same(key, 'v')}))`, withIds);
+    WHERE ${once ? `NOT EXISTS (SELECT 1 FROM ${name} k WHERE ${same(key, 'k')}) AND ` : ''}(${every ? '1 OR ' : ''}NOT EXISTS (SELECT 1 FROM ${name} b WHERE ${same(key, 'b')} AND ${same(values, 'b')} AND b.fetched_at = (SELECT MAX(v.fetched_at) FROM ${name} v WHERE ${same(key, 'v')})))`, wanted);
   return { added, lost: await countLost(db, `SELECT COUNT(*) AS n FROM json_each(?1) j WHERE NOT EXISTS (SELECT 1 FROM ${name} b WHERE ${same(key, 'b')} AND ${same(values, 'b')})`, withIds) };
 }
 
