@@ -1,22 +1,18 @@
-// What the changing routes for proposals take and answer (docs/47-api.md section 3). Money is integer cents, prices and
-// quantities are decimal text.
+// What the app sends when the Owner changes something, and what the Worker answers (docs/47-api.md section 3).
+// After approve, skip and cancel the app reads the screen again: the reads alone know a name, its reasons and its state.
 import { z } from 'zod';
+import { Check, cents, decimal, envelope, time } from './common.ts';
 
-const cents = z.int();
-const decimal = z.string().regex(/^\d{1,12}(\.\d{1,9})?$/);
-const time = z.iso.datetime();
-const envelope = { as_of: time, mode: z.enum(['paper', 'live']), sample: z.boolean() };
+/** Stricter than a price in an answer: the Worker's exact arithmetic refuses more. */
+const exact = z.string().regex(/^\d{1,12}(\.\d{1,9})?$/);
 
 /** The figures on the Review order screen. The Worker sends nothing when one differs from the stored proposal. */
-export const ConfirmBody = z.strictObject({ qty: decimal, limit_price: decimal.nullable(), stop_price: decimal.nullable(), max_cost_cents: cents.nullable() });
+export const ConfirmBody = z.strictObject({ qty: exact, limit_price: exact.nullable(), stop_price: exact.nullable(), max_cost_cents: cents.nullable() });
 export type ConfirmBody = z.infer<typeof ConfirmBody>;
 
-/** The five risk checks, and the reasons of the pre-checks that failed. */
+/** The five risk checks, and the reasons of the other checks that failed. */
 const Checks = {
-  risk: z.strictObject({
-    passed: z.int().min(0).max(5), of: z.literal(5),
-    checks: z.array(z.strictObject({ key: z.string(), label: z.string(), ok: z.boolean(), value: z.string(), title: z.string().optional(), text: z.string().optional() })).length(5),
-  }),
+  risk: z.strictObject({ passed: z.int().min(0).max(5), of: z.literal(5), checks: z.array(Check).length(5) }),
   reasons: z.array(z.string()),
 };
 
@@ -38,11 +34,12 @@ export type ApproveResult = z.infer<typeof ApproveResult>;
 export const ConfirmResult = z.strictObject({
   ...envelope,
   proposal_id: z.string(),
-  /** `sent`: the broker has it. `blocked`: a check failed. `rejected`: the broker said no. `not_sent`: the broker has no such order. `checking`: it is not known yet. */
-  outcome: z.enum(['sent', 'blocked', 'rejected', 'not_sent', 'checking']),
+  /** `sent`: the broker has it. `waiting`: a sale held until the name trades. `blocked`: a check failed. `rejected`: the broker said no. `not_sent`: the broker has no such order. `checking`: it is not known yet. */
+  outcome: z.enum(['sent', 'waiting', 'blocked', 'rejected', 'not_sent', 'checking']),
   /** Fit to show the Owner. */
   message: z.string(),
   order_id: z.string().nullable(),
+  /** Null when this tap found an order that was already made. */
   risk: Checks.risk.nullable(),
   reasons: Checks.reasons,
 });
@@ -50,3 +47,16 @@ export type ConfirmResult = z.infer<typeof ConfirmResult>;
 
 export const SkipResult = z.strictObject({ ...envelope, proposal_id: z.string(), skipped: z.literal(true) });
 export type SkipResult = z.infer<typeof SkipResult>;
+
+export const CancelResult = z.strictObject({
+  ...envelope,
+  order_id: z.string(),
+  /** `too_late`: it had ended before the cancel. `checking`: the broker has not said that it is cancelled yet. */
+  outcome: z.enum(['cancelled', 'too_late', 'checking']),
+  message: z.string(),
+  filled_qty: decimal,
+});
+export type CancelResult = z.infer<typeof CancelResult>;
+
+/** The body of `POST /api/switch`. "on" stops trading. */
+export const SwitchChange = z.strictObject({ state: z.enum(['on', 'off']) });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ChartRange, Position as Data } from '@pentad/shared/schemas';
-import { price, signedPct, weightPct } from '@pentad/core/format';
+import { price, signedMoney, signedPct, weightPct } from '@pentad/core/format';
 import { useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon } from '../components/icon.tsx';
@@ -38,7 +38,7 @@ const Ready = ({ data }: { data: Data }) => {
         {manager && <CallPill call={manager.call} />}
       </div>
       <div className="hero small">{amount(data.value_cents)}</div>
-      <div className="since"><b className={tone(data.return_cents)}>{`${data.return_cents > 0 ? '+' : ''}${amount(data.return_cents)}\u00a0 (${signedPct(BigInt(data.return_bps), 2)})`}</b><span className="muted">All time</span></div>
+      <div className="since"><b className={tone(data.return_cents)}>{`${amount(data.return_cents, signedMoney)}\u00a0 (${signedPct(BigInt(data.return_bps), 2)})`}</b><span className="muted">All time</span></div>
       <div className="chart tight">{range === 'All' ? <Line data={data} /> : <OtherRange key={range} symbol={symbol} range={range} />}</div>
       <RangeTabs ranges={RANGES} value={range} onChange={show} />
       <Heading>Position details</Heading>

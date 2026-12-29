@@ -9,7 +9,7 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T06:55Z
+updated: 2026-12-29T07:07Z
 prs: https://github.com/vitalos-technologies/pentad/pull/10
 ---
 
@@ -30,3 +30,4 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-29 06:29Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/10
 - 2026-12-29 06:29Z: Review findings on pull request 10 fixed; approve, confirm and skip built locally
 - 2026-12-29 06:55Z: Approve, confirm and skip up for review; order watching, stops, reconciliation and the switch built locally
+- 2026-12-29 07:07Z: Pull request 26 reviewed with no P1; its one update is ready and waits for pull request 25. Watching, stops, reconciliation, the switch and the Alpaca adapter are built locally
