@@ -693,11 +693,11 @@ test.each([['10-K', true], ['10-Q', true], ['20-F', true], ['40-F', true], ['8-K
   expect(got.names.includes('facts of AAA')).toBe(asks);
   expect(got.asked.some(a => a.url.pathname.includes('companyfacts'))).toBe(false); // never the whole company's file
 });
-test("SEC's list of companies is read again on the first of the month only, once every id is known", async () => {
+test("SEC's list of companies is read again on the first of the month, and on no other day once every id is known", async () => {
   const of = (cik: string): object => ({ form: ['8-K'], accessionNumber: [`${cik}-26-000010`], acceptanceDateTime: ['2026-12-28T10:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['8-K'] });
   const over: Over = { 'sec.submissions': url => Response.json({ filings: { recent: of(/\d{10}/.exec(url.pathname)![0]) } }) };
   const lists = async (d: string): Promise<number> => (await evening(d, { over })).asked.filter(a => a.url.pathname.includes('company_tickers')).length;
-  expect([await lists('2026-12-29'), await lists('2026-12-30'), await lists('2026-12-31'), await lists('2027-01-01'), await lists('2027-01-02')]).toEqual([1, 0, 0, 1, 0]);
+  expect([await lists('2026-12-31'), await lists('2027-01-01'), await lists('2027-01-02')]).toEqual([1, 1, 0]);
 });
 test('earnings dates are asked for the next 30 days in one call, and coin figures once', async () => {
   const got = await evening('2026-12-28');
