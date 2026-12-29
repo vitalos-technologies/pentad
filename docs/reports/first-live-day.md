@@ -113,7 +113,7 @@ None of what is seen goes into an issue, a commit or a picture for this reposito
 | Step 4: "The list of names was not renewed", could not be finished | a provider did not answer, or SEC refuses us because of the contact address | the row of the build in `job_runs` names the step. Build once more. Twice the same: way back or wait; nothing is lost |
 | Step 4: refused, "SEC's record of … could not be read whole" or "… had no usual price" | more than 3% of the names are unknown | the same. The limit is not loosened for it |
 | Step 5: a large company is missing | it is not in the pool, or its record could not be read | the reason stands beside it. Do not let the list in; the build looks into it |
-| Step 6: "The list of names was not let in" | older than three days, or a newer one is there | read the notice, build again |
+| Step 6: "This list has waited too long.", or "This is not the newest list any more." | older than three days, or a newer one is there | build again, or read the newer one |
 | Step 8: nothing at 21:25, "Daily run incomplete: It had not started by 21:25 UK." | the list is not in force, or the cron did not start it | look at the list first. The next evening tries again by itself |
 | "It had not finished by 22:15 UK." | a slow first evening | wait for its end; the runbook only when it still runs at midnight |
 | Step 9: "Daily run incomplete" | one part did not come | Daily run says which. One missing part is no reason to go back: the evening after fetches it |
