@@ -143,7 +143,7 @@ const insertIf = (db: D1Database, table: string, row: Row, condition: string, ..
   db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) SELECT ${Object.keys(row).map(() => '?').join(', ')} WHERE ${condition}`).bind(...Object.values(row), ...values);
 
 /** Everything a decision rests on in the journal. Any new row in one of these tables gives another version. */
-const VERSION = `(SELECT ${['proposal_events', 'orders', 'order_events', 'owner_actions', 'switch_events', 'loss_days'].map(t => `COALESCE((SELECT MAX(rowid) FROM ${t}), 0)`).join(" || '.' || ")})`;
+export const VERSION = `(SELECT ${['proposal_events', 'orders', 'order_events', 'owner_actions', 'switch_events', 'loss_days'].map(t => `COALESCE((SELECT MAX(rowid) FROM ${t}), 0)`).join(" || '.' || ")})`;
 export const journalVersion = async (db: D1Database): Promise<string> => (await db.prepare(`SELECT ${VERSION} AS v`).first<string>('v'))!;
 
 /**

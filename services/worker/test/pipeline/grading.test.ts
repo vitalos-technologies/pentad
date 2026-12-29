@@ -201,9 +201,38 @@ test('a listed split in the middle of a holding gives the grade there would have
   expect((await of('FALL')).filter(g => g[4])).toEqual([['call', 5, -4776, 'wrong', 1], ['check', 5, -4750, 'wrong', 1]]);
 });
 
-test('after thirty days a call whose prices never came is let go', async () => {
+const LAST = '2027-01-06', LATE = '2027-01-07'; // thirty days after the call, and one more
+test('bought, 40% down the next day, then no more prices: let go after thirty days, and counted as wrong', async () => {
+  await member('A'); await filled(await call('A', 'buy'), 'A', 'buy', 'filled', '100'); await check('A', 'technicals', '-'); await closes('A', 60);
+  await gradeStep(env, on('2026-12-08'));
+  expect((await gradeStep(env, on(LAST))).note).toBe('prices missing or unreadable: A');
+  expect(await short()).toEqual(['A 1 -4000 wrong']);
+  expect(await gradeStep(env, on(LATE))).toEqual({ items: 2, dropped: 0, costMicroUsd: 0, note: 'let go without all their prices: 2' });
+  expect(await short()).toEqual(['A 1 -4000 wrong', 'A 1 -4000 wrong final', 'A 1 -4000 right final']); // the check said it would fall
+  expect(await gradeStep(env, on('2027-01-08'))).toMatchObject({ items: 0, note: null });
+});
+
+test('what never had a price is wrong, whatever it said; the last grade stands also when its prices can no longer be read', async () => {
+  for (const [s, action] of [['NONE', 'hold'], ['GOOD', 'buy']] as const) { await member(s); await call(s, action); }
+  await check('NONE', 'sentiment', '='); await closes('GOOD', 105); await call('GHOST', 'hold'); // GHOST was never in the universe
+  await gradeStep(env, on('2026-12-08'));
+  await bar('GOOD', '2026-12-09', '105', '106'); await gradeStep(env, on('2026-12-09'));
+  await bar('GOOD', '2026-12-08', 'n/a', '1', '2026-12-20T00:00:00.000Z');
+  expect((await gradeStep(env, on(LATE))).note).toBe('let go without all their prices: 3'); // and GHOST is named no more
+  expect(await short()).toEqual(['GOOD 1 500 right', 'GOOD 2 600 right', 'GOOD 2 600 right final', 'NONE 0 0 wrong final', 'NONE 0 0 wrong final']);
+});
+
+test('a run that comes late still lets go, and a call with all its prices is graded as ever', async () => {
   await member('A'); await member('B'); await call('A', 'buy'); await call('B', 'buy');
-  await closes('B', 100);
-  expect((await gradeStep(env, on('2027-01-06'))).note).toBe('prices missing or unreadable: A, B'); // B has no price tonight either
-  expect(await gradeStep(env, on('2027-01-07'))).toMatchObject({ items: 0, note: null });
+  await closes('B', 100, 100, 100, 100, 103);
+  expect((await gradeStep(env, on('2027-02-15'))).note).toBe('let go without all their prices: 1');
+  expect(await short()).toEqual(['A 0 0 wrong final', 'B 5 300 right final']);
+});
+
+test('the price for the day of the fill is stored a day late, and the call is graded all the same', async () => {
+  await member('A'); await filled(await call('A', 'buy'), 'A', 'buy', 'filled', '101');
+  await closes('A', null, 100, 100, 100, 103);
+  await bar('A', '2026-12-08', '100', '100', '2026-12-09T21:16:00.000Z');
+  await gradeStep(env, on('2026-12-14'));
+  expect((await grades()).map(g => [g.ref, g.move, g.final])).toEqual([['101', 198, 1]]);
 });

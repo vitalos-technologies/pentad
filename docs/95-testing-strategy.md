@@ -33,6 +33,9 @@ quick."). "After" is on the default branch, before any deploy.
 | `packages/db` | everything | everything |
 | all other paths | lint, types, Worker and app unit tests | the same, design match, browser tests |
 
+In the merge queue, once main has one, each pull request is tried on top of main and of those before it: everything runs,
+and nothing deploys.
+
 A run on the default branch looks at everything since its last green run, so a small green change cannot cover for a red
 one before it. A draft runs nothing and is not green: its run is red and reports no `gate-result`, so it can neither pass
 for a tested one nor stand in its way. Aims: quick set under 1 minute, an ordinary change under 2.

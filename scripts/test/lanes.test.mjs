@@ -117,6 +117,10 @@ test('the last green commit is asked for by branch, event and success, and a ref
   assert.equal(await lastGreen(env, answer([])), undefined);
   await assert.rejects(lastGreen(env, async () => new Response('', { status: 403 })), /403/);
 });
-test('a pull request and the nightly run never deploy', async () => {
-  for (const event of ['pull_request', 'schedule']) assert.equal((await choose(event, { diff: () => [APP], line: 'on' })).deploy, false);
+test('the merge queue runs every check, without asking what changed', async () => {
+  const never = () => { throw new Error('asked'); };
+  assert.deepEqual(await choose('merge_group', { green: never, diff: never, line: 'on' }), { jobs: JOBS, deploy: false, held: false });
+});
+test('a pull request, the merge queue and the nightly run never deploy', async () => {
+  for (const event of ['pull_request', 'merge_group', 'schedule']) assert.equal((await choose(event, { diff: () => [APP], line: 'on' })).deploy, false);
 });
