@@ -1,13 +1,15 @@
 import { useCallback, useState } from 'react';
-import type { Agents as Data, PushState, Switched } from '@pentad/shared/schemas';
+import type { Agents as Data, PushState, SwitchChange, Switched } from '@pentad/shared/schemas';
 import { money, plainPct, ukWhen } from '@pentad/core/format';
 import { refresh } from '../api.ts';
 import { useChange, useSwitch } from '../change.ts';
 import { Action, Confirm, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
+import { PasskeyCard } from '../components/passkeys.tsx';
 import { Sending, STOP, StopAll } from '../components/stop.tsx';
 import { AgentIcon, AGENTS, Heading, KeyValues, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { useResume } from '../passkey.ts';
 import { Link } from '../router.tsx';
 import { assetPath } from '../routes.ts';
 
@@ -34,6 +36,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const alerts = stored?.since === data.as_of ? stored.on : data.device.proposal_alerts;
   const [how, showHow] = useState(false);
   const trading = useSwitch(useCallback((r: Switched) => { setLate(!r.done); setTurned({ since: data.as_of, to: r.switch }); refresh(); }, [data.as_of]), refresh);
+  const { change: turn, clear } = trading;
+  const resuming = useResume(data.sample, useCallback(body => turn('/api/switch', { body }), [turn]));
   const push = useChange(useCallback((r: PushState) => { setStored({ since: data.as_of, on: r.proposal_alerts }); refresh(); }, [data.as_of]));
   const close = useCallback(() => ask(false), []);
   const paper = data.mode === 'paper';
@@ -44,7 +48,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <section className="card stopped" role="status">
           <h2>Trading is stopped</h2>
           <p className="sub">{[now.cause && CAUSES[now.cause], now.at && ukWhen(now.at, data.as_of).replace('Today, ', 'at ')].filter(Boolean).join(' ')}</p>
-          <Action look="primary" busy={false} offline={offline} problem={trading.problem ?? (late ? 'There is a newer stop, so trading is still stopped.' : null)} onClick={() => ask(true)}>Resume trading</Action><Sending busy={trading.busy} />
+          <Action look="primary" busy={resuming.busy} offline={offline} problem={resuming.problem ?? trading.problem ?? (late ? 'There is a newer stop, so trading is still stopped.' : null)} onClick={() => ask(true)}>Resume trading</Action><Sending busy={trading.busy} />
+          {resuming.touching && <p className="foot" role="status">Use your passkey. Trading stays stopped until you do.</p>}
         </section>
       )}
       <div className="card aglist">
@@ -72,7 +77,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Reason offline={false} problem={push.problem} />
       {now.on ? <button type="button" className="btn danger block" disabled><Icon name="octagon" size={22} />Trading is stopped</button>
         : <><Action look="danger" busy={false} offline={offline} problem={trading.problem} onClick={() => ask(true)}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={trading.busy} /></>}
-      {asking && <Confirm ask={now.on ? resume(paper) : STOP} onNo={close} onYes={() => { close(); void trading.change('/api/switch', { body: now.on && now.event ? { state: 'off', ends: now.event } : { state: 'on' } }); }} />}
+      <PasskeyCard />
+      {asking && <Confirm ask={now.on ? resume(paper) : STOP} onNo={close} onYes={() => { close(); if (now.on && now.event) { clear(); setLate(false); void resuming.resume(now.event); } else void turn('/api/switch', { body: { state: 'on' } satisfies SwitchChange }); }} />}
     </>
   );
 };

@@ -194,7 +194,7 @@ block the list.
 - [ ] BRK-012 If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else (`docs/45-broker-spec.md`)
 - [ ] BRK-013 A Day limit buy that is not filled by the close ends as expired (`docs/45-broker-spec.md`)
 - [ ] BRK-014 Pentad never sends short sales, margin orders, options, or extended-hours orders (`docs/45-broker-spec.md`)
-- [ ] BRK-015 A coin limit buy that is not filled is cancelled when the next evening run publishes (`docs/45-broker-spec.md`)
+- [ ] BRK-015 A coin limit buy that is not filled is cancelled when the next evening run is due, whether or not that run finishes (`docs/45-broker-spec.md`)
 - [ ] BRK-020 Order state is learned by polling (`docs/45-broker-spec.md`)
 - [ ] BRK-021 A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`),... (`docs/45-broker-spec.md`)
 - [ ] BRK-022 Cancel asks the broker, then confirms the final state by reading the order (`docs/45-broker-spec.md`)

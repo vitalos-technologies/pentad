@@ -5,7 +5,7 @@ import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Action, Confirm } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
-import { Heading, LinkRow, Logo } from '../components/parts.tsx';
+import { Chevron, Heading, LinkRow, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
@@ -49,6 +49,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       {data.can_cancel && data.limit_price !== null && <p className="plain">{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}.`}</p>}
       {data.stop_resting && <p className="note passline"><Icon name="shield-check" size={22} /><b>{`Stop-loss resting at ${price(data.stop_resting)}`}</b></p>}
       {said && <p className={`plain ${said.outcome === 'cancelled' ? '' : 'c-amber'}`} role="alert">{said.message}</p>}
+      {data.unsent_proposal && <><p className="strongline">Alpaca did not get this order.</p><Link className="btn outline block left" to={`/proposals/${data.unsent_proposal}/review`}>Send it again<Chevron /></Link></>}
       <LinkRow to="/orders" icon="clock" label="Order history" look="wide tallrow" />
       {data.can_cancel && said?.outcome !== 'cancelled' && <Action look="danger" busy={busy} offline={offline} problem={problem} onClick={() => ask(true)}><Icon name="circle-x" size={22} />{`Cancel ${paper}order`}</Action>}
       {asking && (
