@@ -194,12 +194,12 @@ test('the activity file has a line per order and nothing a spreadsheet would run
   expect(res.headers.get('content-disposition')).toContain('attachment');
   const lines = (await res.text()).trimEnd().split('\r\n');
   expect(lines).toHaveLength(6);
-  expect(lines[1]).toBe('2026-12-28T21:46:00Z,demo,NOVA,buy,limit,9.895,0,shares,queued,');
+  expect(lines[1]).toBe('2026-12-28T21:46:00Z,demo,order,NOVA,buy,limit,9.895,0,shares,queued,');
   for (const cell of lines.flatMap(l => l.split(','))) expect(cell).not.toMatch(/^[=+\-@]/);
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
+const REAL = ['/api/passkeys', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
@@ -382,7 +382,7 @@ test('API answers are never cached; built files are', async () => {
 
 test('FND-005, ARC-007: health names what is missing, never a value', async () => {
   const well = Health.parse(await (await ask('/api/health')).json());
-  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0015_indexes.sql', problems: [] });
+  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0016_signals.sql', problems: [] });
   const res = await ask('/api/health', { env: { ...makeEnv(), FRED_API_KEY: undefined } as unknown as Env });
   const ill = Health.parse(await res.json());
   expect([res.status, ill.ok, ill.secrets.FRED_API_KEY, ill.problems]).toEqual([503, false, false, ['secret FRED_API_KEY is missing']]);

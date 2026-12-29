@@ -2,12 +2,14 @@
 // Nothing here changes an order's terms. They are the stored proposal's, in both checks and on the broker's form.
 import { formatDecimal } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
+import { termsHash } from '@pentad/core/passkey';
 import { orderTerms } from '@pentad/core/sizing';
 import { check, type Checked } from './check.ts';
 import type { Desk } from './state.ts';
 import {
   WAITING, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, type JournalOrder, type JournalOrderStatus, type Proposal, type ProposalStatus, type Row,
 } from './ledger.ts';
+import type { ProofRefusal, Prover } from './passkeys.ts';
 import { SETTLE_MS, clearOrder, lookUp, sendOrder } from './send.ts';
 import { sendSale } from './stops.ts';
 import { isCancelWanted } from './watch.ts';
@@ -15,7 +17,7 @@ import { isCancelWanted } from './watch.ts';
 /** The figures on the Owner's screen when he tapped Confirm. */
 export interface Shown { qty: bigint; limitPrice: bigint | null; stopPrice: bigint | null; maxCostCents: bigint | null }
 
-export type Refusal = 'not_found' | 'not_waiting' | 'expired' | 'not_approved' | 'approval_lapsed' | 'already_sent' | 'screen_differs' | 'busy';
+export type Refusal = 'not_found' | 'not_waiting' | 'expired' | 'not_approved' | 'approval_lapsed' | 'already_sent' | 'screen_differs' | 'busy' | ProofRefusal;
 export type Decided<T> = { refused: Refusal } | T;
 
 const TRIES = 3;
@@ -70,8 +72,27 @@ export interface Confirmed {
   checked: Checked | null;
 }
 
-/** The only way to an entry or exit order (BRK-011, SEC-005): approved, the same figures as on the screen, and both checks again. */
-export async function confirm(desk: Desk, proposalId: string, shown: Shown): Promise<Decided<Confirmed>> {
+const differs = (p: Proposal, shown: Shown): boolean => { const stored = terms(p); return (Object.keys(stored) as (keyof Shown)[]).some(k => stored[k] !== shown[k]); };
+const text = (v: bigint | null): string | null => (v === null ? null : formatDecimal(v));
+/** What a passkey signs for: this order and no other (ADR-018, section 1). */
+const aboutOrder = async (p: Proposal): Promise<{ purpose: 'confirm'; subject: string; termsHash: string }> =>
+  ({ purpose: 'confirm', subject: p.id, termsHash: await termsHash([p.side, p.symbol, formatDecimal(p.qty), text(p.limitPrice), text(p.stopPrice), p.maxCostCents === null ? null : String(p.maxCostCents)]) });
+const notApproved = (p: Proposal): { refused: Refusal } => ({ refused: p.approvalLapsed ? 'approval_lapsed' : p.status === 'awaiting_approval' || p.status === 'failed_recheck' ? 'not_approved' : 'not_waiting' });
+
+/** Whether the Owner's passkey may be asked about this order now: it is approved, or the broker never got it and it may go again, and the figures are the stored ones. */
+export const askable = (desk: Desk, proposalId: string, shown: Shown): Promise<Decided<{ accountId: string; about: Awaited<ReturnType<typeof aboutOrder>> }>> => decide(desk, proposalId, async p => {
+  const [earlier] = await loadOrders(desk.db, "o.proposal_id = ? AND o.purpose IN ('entry', 'exit')", p.id);
+  if (earlier && (earlier.status !== 'not_sent' || p.status !== 'confirmed' || (await isCancelWanted(desk.db, earlier.id)))) return { refused: 'already_sent' };
+  if (!earlier && p.status !== 'approved') return notApproved(p);
+  if (p.old) return { refused: 'expired' };
+  return differs(p, shown) ? { refused: 'screen_differs' } : { accountId: p.accountId, about: await aboutOrder(p) };
+});
+
+/**
+ * The only way to an entry or exit order (BRK-011, SEC-005): approved, the same figures as on the screen, the Owner's passkey for
+ * exactly this order (ADR-018), and both checks again. A repeat that only finds an order needs no proof; whatever can send does.
+ */
+export async function confirm(desk: Desk, proposalId: string, shown: Shown, proof: Prover): Promise<Decided<Confirmed>> {
   // The loop only gets the order into the journal. Sending comes after it, so no retry of the loop can send.
   const result = await decide<Confirmed & { toSend?: { order: JournalOrder; checked: Checked } }>(desk, proposalId, async (p, version) => {
     const [earlier] = await loadOrders(desk.db, "o.proposal_id = ? AND o.purpose IN ('entry', 'exit')", p.id);
@@ -81,15 +102,17 @@ export async function confirm(desk: Desk, proposalId: string, shown: Shown): Pro
       if (status !== 'not_sent' || p.status !== 'confirmed' || (await isCancelWanted(desk.db, earlier.id))) return { outcome: status, orderId: earlier.id, checked: null };
       version = await journalVersion(desk.db); // the look-up may have written its answer
     } else if (p.status !== 'approved') {
-      return { refused: p.approvalLapsed ? 'approval_lapsed' : p.status === 'awaiting_approval' || p.status === 'failed_recheck' ? 'not_approved' : 'not_waiting' };
+      return notApproved(p);
     }
     if (p.old) return { refused: 'expired' };
-    const stored = terms(p);
-    if ((Object.keys(stored) as (keyof Shown)[]).some(k => stored[k] !== shown[k])) return { refused: 'screen_differs' };
+    if (differs(p, shown)) return { refused: 'screen_differs' };
+    const proved = await proof(p.accountId, await aboutOrder(p), desk.now());
+    if ('refused' in proved) return proved;
 
     const checked = await check(desk, p);
     const now = desk.now();
-    const decision: [[string, Row], ...[string, Row][]] = [ownerAction(p, 'confirm', shown, now), review(desk, p, 'confirmed', checked, now)];
+    if (now > proved.until) return { refused: 'proof_needed' };
+    const decision: [[string, Row], ...[string, Row][]] = [ownerAction(p, 'confirm', shown, now), review(desk, p, 'confirmed', checked, now), ['passkey_uses', proved.use(now)]]; // used up also when a check blocks
     if (!checked.ok) {
       // An order that was tried before keeps its proposal confirmed: it might still turn up at the broker.
       if (!earlier) decision.push(proposalEvent(p, 'failed_recheck', failures(checked), now));
@@ -122,7 +145,7 @@ async function whereIs(desk: Desk, order: JournalOrder): Promise<JournalOrderSta
 
 function orderRow(desk: Desk, p: Proposal, id: string, now: string): Row {
   const { type, timeInForce } = orderTerms(p.side, p.assetClass!); // the universe check passed, so it is known
-  const purpose = p.side === 'buy' ? 'entry' : 'exit', text = (v: bigint | null): string | null => (v === null ? null : formatDecimal(v));
+  const purpose = p.side === 'buy' ? 'entry' : 'exit';
   return {
     id, account_id: p.accountId, proposal_id: p.id, parent_order_id: null, client_order_id: `pentad-${p.id}-${purpose}`, broker: desk.brokerName, mode: desk.tradingMode,
     symbol: p.symbol, side: p.side, purpose, order_type: type, time_in_force: timeInForce, qty: formatDecimal(p.qty), limit_price: text(p.limitPrice),

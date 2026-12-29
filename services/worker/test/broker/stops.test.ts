@@ -1,6 +1,6 @@
 // RSK-021, RSK-030 to RSK-033: whatever Pentad holds has a stop, and nothing is ever sold twice.
 import { expect, test, vi } from 'vitest';
-import { approve, confirm } from '../../src/broker/decide.ts';
+import { approve } from '../../src/broker/decide.ts';
 import { BrokerError } from '../../src/broker/broker.ts';
 import type { FakeMarket } from '../../src/broker/fake.ts';
 import { paidFor } from '../../src/broker/ledger.ts';
@@ -9,7 +9,7 @@ import { minute } from '../../src/broker/round.ts';
 import { keepStops, minutesWithout, settlePartFilledBuys, type StopEvent } from '../../src/broker/stops.ts';
 import { needsStop, readGateState } from '../../src/broker/state.ts';
 import { cancel, tick, watch } from '../../src/broker/watch.ts';
-import { MORNING, all, bench, db, pid, quoted, type Bench, type Proposed } from './bench.ts';
+import { MORNING, all, bench, db, pid, quoted, type Bench, type Proposed, confirm } from './bench.ts';
 import { d } from './market.ts';
 
 const COIN = { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' };
@@ -1033,6 +1033,14 @@ test('RSK-022, RSK-030: a coin worth $10 to $11 whose stop is turned down: sent 
   await wait(c, 1);
   expect(sent).toHaveBeenCalledWith(expect.objectContaining({ symbol: 'COIN/USD', purpose: 'exit' }));
   expect(sent.mock.calls[0]![0]).not.toHaveProperty('stopPrice');
+
+  // Below $10 by then, that sale is turned down as well: two in a row, and the notice says the way out.
+  const f = await rest('0.0575');
+  await wait(f, 2);
+  f.desk.prices = quoted(d('168'), () => f.clock.now);
+  f.broker.misbehave('placeOrder', 'refused');
+  await wait(f, 1);
+  expect(await details(f)).toEqual({ cause: 'broker', detail: "Alpaca turned down the stop-loss of COIN/USD twice. Sell it in Alpaca's own app, then press Resume." });
 
   // Another refused order after its own is two in a row, as ever.
   const e = await rest('0.0575');

@@ -1,6 +1,7 @@
 // Proposals, orders and the switch: screens 13 and 15 to 19.
 import { z } from 'zod';
 import { Check, bps, cents, decimal, envelope, named, time } from './common.ts';
+import { WATCHED } from './watched.ts';
 
 const side = z.enum(['buy', 'sell']);
 const orderType = z.enum(['limit', 'market']);
@@ -51,8 +52,8 @@ export type ProposalDetail = z.infer<typeof ProposalDetail>;
 
 export const Order = z.strictObject({
   id: z.string(), ...named, side,
-  /** `stop`: a stop-loss that has sold. */
-  order_type: z.enum([...orderType.options, 'stop']), ...quantity,
+  /** `stop`: a stop-loss that has sold. Null for a trade made outside Pentad: the broker's list does not say. */
+  order_type: z.enum([...orderType.options, 'stop']).nullable(), ...quantity,
   /** What of `qty` was bought or sold. An order can end with only a part filled. */
   filled_qty: decimal,
   /** `checking`: written down, but not yet known at the broker. `cancelling`: the Owner cancelled it, and the broker has not said that it is. */
@@ -102,7 +103,7 @@ export const OrderStatus = z.strictObject({
 export type OrderStatus = z.infer<typeof OrderStatus>;
 
 /** `event` is the stop in force, null while trading is on. A day of losses is not among the causes: it stops buys only (ADR-016). */
-const switchState = z.strictObject({ on: z.boolean(), event: z.string().nullable(), cause: z.enum(['owner', 'reconciliation', 'broker', 'overspend', 'no_stop']).nullable(), at: time.nullable() });
+const switchState = z.strictObject({ on: z.boolean(), event: z.string().nullable(), cause: z.enum(['owner', 'reconciliation', 'broker', 'overspend', 'no_stop', 'journal']).nullable(), at: time.nullable() });
 
 /** Screen 13. */
 export const Agents = z.strictObject({
@@ -118,6 +119,8 @@ export const Agents = z.strictObject({
   /** `installed` is null for real data: only the phone knows. */
   device: z.strictObject({ installed: z.boolean().nullable(), proposal_alerts: z.boolean() }),
   switch: switchState,
+  /** What the last look found wrong or could not look at (OPS-002). "watchdog": that look itself is late. */
+  not_normal: z.array(z.enum([...WATCHED, 'watchdog'])),
   /** The London day whose loss stopped the buys, until the next evening run has finished (ADR-016). */
   buys_stopped: z.iso.date().nullable(),
   /** Where Technicals and the Risk gate open: the first pinned name's chart, and the latest blocked proposal. */

@@ -90,6 +90,8 @@ phone counts as the Owner. So does whoever can change Pentad's code or database;
      second start does not move the time;
    - passkeys that exist go on working during a reset, for Confirm and for everything else, until they are removed. So a
      reset that the Owner did not start stops nothing;
+   - a reset counts only while the code it was started with is in force. Once a newer one has been typed back, it makes no passkey,
+     cancelled or not;
    - the code is used up when the new passkey is made, and not before: after a cancelled reset, or one that ran out, the
      same code starts the next. The new passkey brings a new code.
 4. **A wrong code shuts nothing.** 128 random bits cannot be guessed, so there is no limit on tries and the right code always
