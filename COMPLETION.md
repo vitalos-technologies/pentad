@@ -76,8 +76,8 @@ block the list.
 - [x] DAT-040 Finnhub's earnings calendar is fetched daily for the next 30 days in one call and stored (`docs/40-data-spec.md`) | run 52545829291
 - [x] DAT-041 Finnhub's company profile supplies market value, sector and country for the monthly universe build (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-043 CoinGecko's markets endpoint is fetched once a day for coin market value, supply and 7 and 30 day change (`docs/40-data-spec.md`)
-- [ ] DBS-003 All reads of provider data go through point-in-time helpers that take `as_of` (`docs/46-database.md`)
-- [ ] DBS-004 Writes use D1's batch API in groups of at most 50 statements (`docs/46-database.md`)
+- [ ] DBS-003 Whatever feeds a fact sheet, a check, a proposal, a grade, the value line or the replay reads provider data through... (`docs/46-database.md`)
+- [ ] DBS-004 Writes of provider data use D1's batch API in groups of at most 50 statements (`docs/46-database.md`)
 - [x] ENG-001 The universe is built by code from Alpaca's asset list (active, tradable (`docs/30-engine-spec.md`) | run 52545829291
 - [x] ENG-002 Funds, ETFs, preferred shares, warrants, units and second share classes of a company already included (the more liq... (`docs/30-engine-spec.md`) | run 52545829291
 - [x] ENG-003 Over-the-counter symbols are excluded unless `UNIVERSE_ALLOW_OTC` is true, and it may only be set true after a Phas... (`docs/30-engine-spec.md`) | run 52545829291
@@ -291,7 +291,7 @@ block the list.
 ## Phase 8: Ops (17)
 
 - [ ] DAT-060 D1 is exported to R2 every day (`docs/40-data-spec.md`)
-- [ ] DBS-007 A daily job exports the database to R2 and records size and row counts (`docs/46-database.md`)
+- [ ] DBS-007 A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row (`docs/46-database.md`)
 - [ ] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`)
 - [ ] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`)
 - [ ] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`)

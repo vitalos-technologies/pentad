@@ -34,14 +34,14 @@ for the closing prices, and leave out our own computing, the research and the ma
 
 | Evening | Alpaca | Finnhub | SEC | CoinGecko | Minutes | Workflow steps |
 | --- | --- | --- | --- | --- | --- | --- |
-| The very first: all histories, all company facts | 33 | 77 | 1,821 | 1 | 15 | 174 |
-| Ordinary: 3 companies report, 40 names without news at Alpaca | 19 | 77 | 169 | 1 | 6 | 33 |
-| Busy: 40 companies report, no news at Alpaca for anyone | 11 | 167 | 650 | 1 | 11 | 74 |
+| The very first: all histories, all company facts | 33 | 77 | 1,561 | 1 | 14 | 174 |
+| Ordinary: 3 companies report, 40 names without news at Alpaca | 19 | 77 | 163 | 1 | 6 | 33 |
+| Busy: 40 companies report, no news at Alpaca for anyone | 11 | 167 | 570 | 1 | 10 | 74 |
 | Allowed a day (`config/providers.json`) | 5,000 | 5,000 | 5,000 | 300 | | |
 | Most in one minute, of those allowed | 30 of 150 | 50 of 50 | 195 of 400 | 1 of 25 | | |
 
 Finnhub is the one that sets the pace: on a busy evening it is asked as often as its minute allows. SEC's figure is the
-kindest case, 13 calls for a company's facts; one that uses other tags can take up to 28, so the very first evening can take
+kindest case, 11 calls for a company's facts; one that uses other tags can take up to 28, so the very first evening can take
 about 3,800 calls and a good while longer.
 
 ## 3. Money
