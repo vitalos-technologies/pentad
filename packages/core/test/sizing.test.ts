@@ -24,6 +24,9 @@ test('a price is on its step or it is not', () => {
   ];
   for (const [price, on] of cases) assert.equal(isOnPriceStep(d(price), SHARE_PRICE_STEPS), on, price);
   assert.throws(() => roundPrice(ONE, singleStep(0n)), /step/);
+  // At the threshold itself the higher step counts.
+  const steps = { high: d('0.3'), low: d('0.01'), threshold: d('1') };
+  assert.deepEqual([isOnPriceStep(d('0.99'), steps), isOnPriceStep(d('1'), steps), isOnPriceStep(d('1.2'), steps)], [true, false, true]);
 });
 
 test('an exact product is rounded once, half up, even on the smallest step', () => {
@@ -100,6 +103,8 @@ test('bad sizing input is refused', () => {
     { stopLossBps: 0n }, { stopLossBps: 10_000n }, { referencePrice: d('0.00001234') },
   ];
   for (const change of bad) assert.throws(() => planBuy({ ...BASE, ...change }), RangeError, Object.keys(change)[0]);
+  // By our own words, each by itself: a division by zero further on is a RangeError too.
+  for (const change of bad.slice(0, 4)) assert.throws(() => planBuy({ ...BASE, ...change }), /must be above zero/, Object.keys(change)[0]);
 });
 
 test('order terms (ENG-061)', () => {

@@ -54,6 +54,7 @@ test('chase guard: more than the limit over five sessions, exactly (ENG-042)', (
   assert.equal(roseTooFast([1n, 1n, 1n, 1n, 1n, 1n], 1500n, 5), false);
   assert.equal(roseTooFast([1n, 1n, 1n, 1n, 1n], 1500n, 5), null);
   assert.equal(roseTooFast([], 1500n, 5), null);
+  assert.equal(roseTooFast([0n, 1n, 1n, 1n, 1n, 1n], 1500n, 5), null); // no share of nothing
 });
 
 test('the score, worked by hand, in thousandths', () => {
