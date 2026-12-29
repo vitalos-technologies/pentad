@@ -145,6 +145,22 @@ test('a record that was only taken out is put back, and the chain goes on', asyn
   assert.deepEqual([(await w.verify('2027-01-07T22:00:00.000Z')).manifests, (await w.verify('2027-01-07T22:00:00.000Z')).faults], [4, []]);
 });
 
+test('a file without a record goes on record only when it follows the last manifest', async () => {
+  const forge = {
+    'as it was made': m => m, // the control: only the changes below keep it out
+    'another one before it': m => ({ ...m, previous: '0'.repeat(64) }),
+    'none before it': m => ({ ...m, previous: null }),
+    'the day of the last one': m => ({ ...m, date: '2027-01-05' }),
+    'a row left out between the two': m => ({ ...m, after: { ...m.after, run_events: m.after.run_events + 1 }, rows: m.rows.slice(1) }),
+  };
+  for (const [what, change] of Object.entries(forge)) {
+    const w = await three(); w.force("DELETE FROM journal_manifests WHERE london_date = '2027-01-06'");
+    const [key, text] = [...w.files][2], made = change(JSON.parse(text)), forged = JSON.stringify(made);
+    w.files.delete(key); w.files.set(`journal/${made.date}-${(await sha256(forged)).slice(0, 16)}.json`, forged);
+    assert.equal((await w.seal('2027-01-07')).state, what === 'as it was made' ? 'sealed' : 'broken', what);
+  }
+});
+
 test('a run that ended more than a day ago without a manifest is a fault, however few or many rows wait', async () => {
   const w = await three(); for (let k = 0; k < 1000; k++) w.row();
   assert.deepEqual(said(await w.verify('2027-03-01T00:00:00.000Z')), []); // rows alone say nothing: no run has ended since

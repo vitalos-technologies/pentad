@@ -53,3 +53,8 @@ export async function busiestDays(db: D1Database, from: string, to: string): Pro
   return (await db.prepare('SELECT provider, MAX(n) AS calls FROM (SELECT provider, substr(fetched_at, 1, 10) AS day, COUNT(*) AS n FROM raw_fetches WHERE fetched_at >= ?1 AND fetched_at < ?2 GROUP BY 1, 2) GROUP BY provider ORDER BY provider')
     .bind(from, `${to}~`).all<{ provider: string; calls: number }>()).results;
 }
+
+/** How many calls went out to all providers together, on these UTC days. */
+export async function callsBetween(db: D1Database, from: string, to: string): Promise<number> {
+  return (await db.prepare('SELECT COUNT(*) AS n FROM raw_fetches WHERE fetched_at >= ?1 AND fetched_at < ?2').bind(from, `${to}~`).first<number>('n'))!;
+}

@@ -19,6 +19,8 @@ test('the Workflow writes the file and one row with the counts and sizes', async
   const key = 'exports/daily/2027-02-01.ndjson.gz', { counts } = restorable(await read(key));
   const row = (await DB.prepare("SELECT ok, items, note FROM job_runs WHERE id = 'export-2027-02-01'").first<{ ok: number; items: number; note: string }>())!;
   expect([row.ok, row.items]).toEqual([1, Object.values(counts).reduce((a, b) => a + b, 0)]);
+  // OPS-041: start, export, record, the weekly check, and the count itself.
+  expect(await DB.prepare("SELECT items FROM job_runs WHERE step = 'workflow steps' AND run_id = 'export-2027-02-01'").first('items')).toBe(5);
   expect(row.note).toMatch(/^exports\/daily\/2027-02-01\.ndjson\.gz; file [1-9]\d* bytes; database [1-9]\d* bytes$/);
 });
 
