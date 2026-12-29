@@ -39,6 +39,12 @@ The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered
 - **DAT-014** · P5 · Latest prices for the app, alerts and the software stop come from the multi-symbol snapshot endpoint, one call per poll, cached for 60 seconds.
 - **DAT-015** · P1 · The market calendar and clock decide session dates, the next open ("Next US session · 14:30 UK") and whether today is a trading day.
 
+- **Own use only.** Alpaca's data is for the Owner and for the services that work for him (`docs/reports/provider-terms.md`,
+  question 4). No price, no figure worked out from one and no news text of Alpaca's goes into this public repository: not into
+  its code, fixtures, logs, artifacts, reports or pictures. Those use invented names and sample data. A model's answer can quote its sheet, so
+  `agents-live.yml`, whose log and recording are public, asks about invented companies only. The Worker's own logs name
+  what failed and never what was read (`services/worker/test/logs.test.ts`).
+
 ## 4. News
 
 - **DAT-020** · P1 · Alpaca News is fetched since the last run for all members in batches of symbols; each version of an item is stored with id, headline, summary, author, source, time, symbols, URL and one image URL.
