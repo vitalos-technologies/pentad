@@ -9,7 +9,7 @@ import { tradingRules } from '@pentad/core/rules';
 import type { Broker } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
 import type { Run, StepResult } from '../pipeline/run.ts';
-import { appendOnce } from '../storage/journal.ts';
+import { appendOnce, appendTogether } from '../storage/journal.ts';
 import { ask } from './ask.ts';
 import { hashOf } from './build.ts';
 import { d1Ledger } from './ledger.ts';
@@ -135,11 +135,9 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, 
   const meter = new Meter(trading.budgets.AI_DAILY_BUDGET_USD, d1Ledger(db, run.londonDate), prices);
   const clock = deps.clock ?? { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) };
   const asked = await ask(agentSetups(deps.models).manager, base, sheet, hash, raw => validateManager(raw, sheet, rules), { model: deps.model, meter, clock });
-  let cost = 0;
-  for (const c of asked.calls) {
-    await appendOnce(db, 'agent_calls', { run_id: run.runId, symbol: null, ...c, created_at: new Date().toISOString() });
-    cost += c.cost_micro_usd ?? 0;
-  }
+  // All or none: a refused answer alone on record would read as "asked, and nothing usable came".
+  await appendTogether(db, asked.calls.map(c => ['agent_calls', { run_id: run.runId, symbol: null, ...c, created_at: new Date().toISOString() }]));
+  const cost = asked.calls.reduce((sum, c) => sum + (c.cost_micro_usd ?? 0), 0);
   if (!asked.answer) return result(null, cost, `the manager gave no usable answer: ${asked.why}`);
   await env.RAW.put(`${folder}/answer.json`, JSON.stringify(asked.answer), { httpMetadata: { contentType: 'application/json' } });
   return result(asked.answer, cost, asked.answer.refused.length ? `dropped for its wording: ${asked.answer.refused.map(r => `${r.symbol} ${r.action}`).join(', ')}` : null);

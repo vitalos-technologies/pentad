@@ -197,8 +197,9 @@ starts with "carried forward".
 A name with no sheet, or with nothing recent to carry forward, gets a row with the outcome `error`, no sheet hash and the
 reason, so every name has a verdict or a recorded reason and none is taken up twice in a run.
 
-The evening run has enough research steps for the largest universe the settings allow. The last one counts any name no step
-reached, and the run is then degraded. On live data without a key nobody is asked, one row says so, and the run is degraded.
+The evening run has enough research steps for the largest universe the settings allow. After them one
+step writes "N of M researched" from the journal. The run is degraded, with the reason and the number, when calls failed, the
+AI budget ran out, a name had no sheet or was not reached, or more than half of the answers were refused. On live data without a key nobody is asked, one row says so, and the run is degraded.
 
 ## 6. Prompts (version 1; kept in the repo, changed only with a version bump)
 
