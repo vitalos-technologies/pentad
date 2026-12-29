@@ -10,6 +10,9 @@ export function breaches(p, config) {
   // An error would carry the value it stumbled over, and end up in the log.
   try { return broken(p, config); } catch { return [UNREADABLE]; }
 }
+/** The same for one evening's proposals together: no more buys may wait than there may be new trades a day. */
+export const tooMany = (proposals, { risk: { MAX_NEW_TRADES_PER_DAY } }) =>
+  (proposals.filter(p => p.side === 'buy' && p.status === 'awaiting_approval').length > MAX_NEW_TRADES_PER_DAY ? ['an evening has more buys waiting than the limit of new trades a day'] : []);
 /** Not one breach among others: nobody knows how many there are. */
 export const UNREADABLE = 'a proposal could not be read';
 
