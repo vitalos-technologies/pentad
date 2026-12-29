@@ -110,14 +110,20 @@ export function prepareReplay(input: ReplayInput): ReplayHistory {
 }
 
 /** Limits a comparison may vary. They change the replay only, never the settings. */
-export interface ReplayLimits { stopLossBps?: bigint; dailyLossLimitBps?: bigint }
+export interface ReplayLimits {
+  stopLossBps?: bigint;
+  dailyLossLimitBps?: bigint;
+  /** US sessions before a name sold by its stop can be bought again. The live rules have no such wait: 0. */
+  stopWaitSessions?: number;
+}
 
 interface Position { qty: bigint; stop: bigint; /** Price paid, used as the mark until a later close is known. */ paid: bigint; since: string }
 type Order = { side: 'sell'; qty: bigint } | { side: 'buy'; qty: bigint; limit: bigint; reservedCents: bigint };
 
 export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): ReplayRun {
   const { members, rules, startingCashCents, minOrderValueCents } = history.input;
-  const limits = { ...rules.limits, ...vary };
+  const { stopWaitSessions = 0, ...varied } = vary;
+  const limits = { ...rules.limits, ...varied };
   const ordered = [...members].sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
   const bySymbol = new Map(members.map(m => [m.symbol, m]));
   const fee = (cents: bigint, assetClass: AssetClass): bigint => (cents * rules.costBps[assetClass] + 9_999n) / 10_000n;
@@ -125,6 +131,8 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
   const run: ReplayRun = { days: [], trades: [], blocked: [], notFilled: [], guarded: [], coinSends: [] };
   const positions = new Map<string, Position>();
   const orders = new Map<string, Order>();
+  const stoppedAt = new Map<string, number>(); // the count of sessions when a name was last sold by its stop
+  let sessions = 0;
   let cash = startingCashCents;
   let previousClose = startingCashCents;
 
@@ -134,11 +142,13 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
     const feeCents = fee(amountCents, m.assetClass);
     cash += amountCents - feeCents;
     positions.delete(m.symbol);
+    if (why === 'stop') stoppedAt.set(m.symbol, sessions);
     run.trades.push({ date, symbol: m.symbol, side: 'sell', why, qty, price, amountCents, feeCents });
   };
 
   for (const day of history.days) {
     const { date } = day;
+    if (day.isSession) sessions++;
     // 1. The day's bar meets what was already resting.
     for (const m of ordered) {
       if (m.assetClass !== 'crypto' && !day.isSession) continue;
@@ -226,7 +236,8 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
       if (e.roseTooFast === true && assess({ ...state, roseTooFast: false }, codeOnly).eligible) run.guarded.push({ date, symbol: m.symbol });
       return assess(state, codeOnly);
     });
-    for (const { symbol } of rank(candidates).filter(c => c.eligible).slice(0, limits.maxNewTradesPerDay)) {
+    const waiting = (symbol: string): boolean => sessions - (stoppedAt.get(symbol) ?? -Infinity) < stopWaitSessions;
+    for (const { symbol } of rank(candidates).filter(c => c.eligible && !waiting(c.symbol)).slice(0, limits.maxNewTradesPerDay)) {
       const m = bySymbol.get(symbol)!;
       const reference = day.marks.get(symbol)!;
       if (2n * reference * (10_000n + rules.sizing.limitBufferBps[m.assetClass]) < 10_000n * m.priceSteps.low) {

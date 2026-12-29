@@ -10,8 +10,9 @@ const AFTER = 5;
 export interface Followed { /** Cases with enough later sessions to say. */ cases: number; rose: number; averageBps: bigint | null }
 export interface ReplayResult { sinceStartBps: bigint; maxDrawdownBps: bigint; trades: number; stopsHit: number; feesCents: bigint }
 export interface ComparisonRow extends ReplayResult {
-  limitBps: bigint;
-  /** True for the value in config/trading.json. */
+  /** Basis points for the two limits; sessions for the wait after a stop. */
+  setting: number;
+  /** True for the rule in force today. */
   current: boolean;
   /** Result less the current setting's, in basis points of the starting cash. */
   differenceBps: bigint;
@@ -34,19 +35,23 @@ export interface ReplayReport {
   coinSends: { orders: number; refused: number; /** Refused although the coin had become cheaper. */ refusedCheaper: number; refusedByAlternative: number };
   dailyLossLimits: ComparisonRow[];
   stopLosses: ComparisonRow[];
+  /** Sessions to wait before a name sold by its stop can be bought again. */
+  stopWaits: ComparisonRow[];
   /** Empty when the books balance on every day. */
   bookProblems: string[];
   notes: string[];
 }
 
+/** The first three are the limits to know before reading any figure. */
 export const REPLAY_NOTES: readonly string[] = [
+  'With no Fundamentals or Sentiment, a name in a rising trend is bought and a held name whose trend fails is sold. The live rules need two checks to agree.',
+  'The count of refused coin buys compares each limit with the price 24 hours after the one it was set from. A real approval usually comes sooner, so the true count would be lower. The replay itself sends every order.',
+  'A name sold by its stop can be bought again the same evening if its trend still passes, because no rule sets a waiting time. One table shows what waiting would have done.',
   'This replay covers the code-only rules: the trend check, sizing, the pre-checks, the risk gate and stops. The AI agents are not replayed, because a model may already know what happened next. Their worth is measured only on fresh paper days.',
   "Today's universe is applied to the past. That favours companies that did well since, for Pentad and for buy and hold alike, so both results look better than they would have been.",
-  'With no Fundamentals or Sentiment, a name in a rising trend is bought and a held name whose trend fails is sold. The live rules need two checks to agree.',
   'Every proposal counts as approved. Fills are worked out from daily bars: a buy fills at the open when that is within its limit, else only if the price trades below the limit; a stop fills at its price, or at the open when the day opens below it.',
   'A loss during a day is seen only at its evening run, so buys that filled earlier that day stand. The kill switch is taken as off throughout.',
   'Coins are judged on the last completed UTC day. Their live orders use a fresh price, which daily bars cannot give.',
-  'The count of refused coin buys compares each limit with the price 24 hours after the one it was set from. A real approval usually comes sooner, so the true count would be lower. The replay itself sends every order.',
   'Trades are charged the cost model in the evaluation protocol. Buy and hold is not charged.',
 ];
 
@@ -79,22 +84,21 @@ const result = (run: ReplayRun, startingCashCents: bigint): ReplayResult => {
   };
 };
 
-function compare(history: ReplayHistory, key: keyof ReplayLimits, values: readonly bigint[], base: ReplayRun, market: readonly bigint[]): ComparisonRow[] {
-  const { startingCashCents, rules } = history.input;
-  const current = rules.limits[key];
+function compare(history: ReplayHistory, settings: readonly number[], current: number, vary: (setting: number) => ReplayLimits, base: ReplayRun, market: readonly bigint[]): ComparisonRow[] {
+  const { startingCashCents } = history.input;
   const baseline = result(base, startingCashCents);
-  return values.map(limitBps => {
-    const run = limitBps === current ? base : runReplay(history, { [key]: limitBps });
+  return settings.map(setting => {
+    const run = setting === current ? base : runReplay(history, vary(setting));
     const r = result(run, startingCashCents);
     const stopped = run.days.flatMap((d, k) => (d.buysStopped ? [changeBps(market[k + AFTER], market[k])] : []));
     return {
-      ...r, limitBps, current: limitBps === current, differenceBps: r.sinceStartBps - baseline.sinceStartBps, buysStoppedDays: stopped.length,
+      ...r, setting, current: setting === current, differenceBps: r.sinceStartBps - baseline.sinceStartBps, buysStoppedDays: stopped.length,
       marketAfterBuysStopped: followed(stopped),
     };
   });
 }
 
-export function replayReport(input: ReplayInput, tables = { dailyLossBps: [200n, 300n, 400n], stopLossBps: [800n, 1000n, 1200n] }): ReplayReport {
+export function replayReport(input: ReplayInput, tables = { dailyLossBps: [200, 300, 400], stopLossBps: [800, 1000, 1200], stopWaitSessions: [0, 5, 20] }): ReplayReport {
   const history = prepareReplay(input);
   const run = runReplay(history);
   const sessions = history.days.filter(d => d.isSession);
@@ -125,8 +129,9 @@ export function replayReport(input: ReplayInput, tables = { dailyLossBps: [200n,
     blocked: [...blocked].map(([check, times]) => ({ check, times })).sort((a, b) => b.times - a.times || (a.check < b.check ? -1 : 1)),
     notFilled: run.notFilled.length,
     coinSends: coinSendCounts(run, input.rules.limitSanityBps),
-    dailyLossLimits: compare(history, 'dailyLossLimitBps', tables.dailyLossBps, run, market),
-    stopLosses: compare(history, 'stopLossBps', tables.stopLossBps, run, market),
+    dailyLossLimits: compare(history, tables.dailyLossBps, Number(input.rules.limits.dailyLossLimitBps), bps => ({ dailyLossLimitBps: BigInt(bps) }), run, market),
+    stopLosses: compare(history, tables.stopLossBps, Number(input.rules.limits.stopLossBps), bps => ({ stopLossBps: BigInt(bps) }), run, market),
+    stopWaits: compare(history, tables.stopWaitSessions, 0, stopWaitSessions => ({ stopWaitSessions }), run, market),
     bookProblems: checkBooks(run, input.startingCashCents),
     notes: [...REPLAY_NOTES],
   };

@@ -85,6 +85,15 @@ test('stops: at the stop, at the open after a gap, on the day of the buy', () =>
   }
 });
 
+test('a wait after a stop counts sessions from the day it was hit', () => {
+  // Bought on the first day, stopped out on the second, and back above $50 from then on: only the wait keeps it out.
+  const later = DATES.slice(230, 240).map((date, k) => (k === 1 ? bar(date, '49', '50', '45', '50') : bar(date, '50', '50', '50', '50')));
+  const history = prepareReplay(input([share('A', [...creep(DATES.slice(0, 230)), ...later])], DATES, FIRST));
+  const secondBuy = (stopWaitSessions?: number) => runReplay(history, stopWaitSessions === undefined ? {} : { stopWaitSessions }).trades.filter(t => t.side === 'buy')[1]?.date;
+  // An order placed on an evening fills the next session. Stopped on session 231, so with no wait it is back on 232.
+  assert.deepEqual([undefined, 0, 1, 5, 20].map(secondBuy), [DATES[232], DATES[232], DATES[233], DATES[237], undefined]);
+});
+
 test('a held name whose trend fails is sold whole at the next open', () => {
   // Long flat history, a rise that turns the trend up, then a slow fall that never reaches a stop in one step.
   const dates = weekdays('2024-01-01', 520);
@@ -302,9 +311,10 @@ test('the report', () => {
   assert.equal(r.chaseGuard.fired, RUN.guarded.length);
   assert.ok(r.chaseGuard.followed.cases <= r.chaseGuard.fired && r.chaseGuard.followed.rose <= r.chaseGuard.followed.cases);
 
-  assert.deepEqual(r.dailyLossLimits.map(x => [x.limitBps, x.current]), [[200n, true], [300n, false], [400n, false]]);
-  assert.deepEqual(r.stopLosses.map(x => [x.limitBps, x.current]), [[800n, true], [1000n, false], [1200n, false]]);
-  for (const row of [r.dailyLossLimits[0]!, r.stopLosses[0]!]) {
+  assert.deepEqual(r.dailyLossLimits.map(x => [x.setting, x.current]), [[200, true], [300, false], [400, false]]);
+  assert.deepEqual(r.stopLosses.map(x => [x.setting, x.current]), [[800, true], [1000, false], [1200, false]]);
+  assert.deepEqual(r.stopWaits.map(x => [x.setting, x.current]), [[0, true], [5, false], [20, false]]);
+  for (const row of [r.dailyLossLimits[0]!, r.stopLosses[0]!, r.stopWaits[0]!]) {
     assert.equal(row.differenceBps, 0n);
     assert.equal(row.sinceStartBps, r.result.sinceStartBps);
     assert.equal(row.buysStoppedDays, RUN.days.filter(x => x.buysStopped).length);
@@ -414,7 +424,20 @@ test('a guard that fires for a coin on a closed day is followed from the next se
   assert.deepEqual(r.chaseGuard, { fired: 5, followed: { cases: 5, rose: 5, averageBps: 1000n } });
 });
 
+test('over the long replay, a wait keeps every stopped name out for its length', () => {
+  const soonest = (run: ReplayRun): number => Math.min(...run.trades.flatMap((t, k) => {
+    if (t.why !== 'stop') return [];
+    const back = run.trades.slice(k + 1).find(x => x.symbol === t.symbol && x.side === 'buy');
+    return back ? [SESSIONS.filter(x => x > t.date && x <= back.date).length] : [];
+  }));
+  assert.ok(soonest(RUN) <= 5, 'without a wait some name comes back within five sessions');
+  const waited = runReplay(HISTORY, { stopWaitSessions: 20 });
+  assert.ok(soonest(waited) >= 20, String(soonest(waited)));
+  assert.deepEqual(checkBooks(waited, START), []);
+});
+
 test('the report says plainly what it is not (ENG-082)', () => {
+  assert.deepEqual(REPLAY_NOTES.slice(0, 3).map(n => n.slice(0, 26)), ['With no Fundamentals or Se', 'The count of refused coin ', 'A name sold by its stop ca']);
   assert.ok(REPLAY_NOTES.some(n => n.includes('The AI agents are not replayed')));
   assert.ok(REPLAY_NOTES.some(n => n.includes("Today's universe is applied to the past")));
 });
