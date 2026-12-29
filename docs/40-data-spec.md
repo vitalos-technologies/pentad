@@ -27,7 +27,7 @@ The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered
 - **DAT-003** · P1 · Parsed rows are append-only with `fetched_at`; a later correction from a provider is a new row, and readers take the newest row at or before their `as_of`. A filing is its accession number: SEC corrects with a new filing (10-K/A), so another text under the same number is counted in the run's row and not stored again.
 - **DAT-004** · P1 · The budgeter holds each provider's per-minute and per-day allowance (section 9), spaces calls, backs off on 429 and 5xx with jitter, and records every call it drops in `job_runs`.
 - **DAT-005** · P1 · When a provider is down, the run continues with what it has: names without a fresh price are `stale` and cannot be bought; names without fresh news or facts carry forward; the Daily run screen lists what was missing.
-- **DAT-006** · P1 · Provider keys are Worker secrets; a key is never logged, never stored in D1 or R2, and never sent to the app.
+- **DAT-006** · P1 · Provider keys are Worker secrets; a key is never logged, never stored in D1 or R2, and never sent to the app. Nothing but a GET ever leaves for a data provider, and the one place that sends holds it: Alpaca's paper key gives prices and could place orders too.
 - **DAT-007** · P1 · Every parsed value is validated (type, range, unit, date) before storage; a row that fails is kept in R2 only and counted.
 
 ## 3. Alpaca market data

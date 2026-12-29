@@ -12,12 +12,14 @@ const FRESH_MS = 2 * 60_000;
 
 export interface Shown { comparedAt: string | null; differences: Difference[]; canAccept: boolean; /** The newest outside event that these figures know of. */ events: number }
 
-/** What the last comparison that finished found, from the journal. It may be accepted once two rounds in a row have found a difference, and while the last one went through and is fresh. */
+/** What the last comparison that finished found, from the journal. It may be accepted once two rounds in a row have found all of it, while the last one went through and is fresh, and until anything explains a part of it. */
 export async function differencesNow(db: D1Database, accountId: string, now: string): Promise<Shown> {
   const { at, note } = await lastRound(db, accountId), account = note?.account;
   if (!account) return { comparedAt: null, differences: [], canAccept: false, events: 0 };
   const isLast = at !== null && utcMillis(at) - utcMillis(account.at) < 1_000 && utcMillis(now) - utcMillis(account.at) < FRESH_MS;
-  return { comparedAt: account.at, differences: account.figures, canAccept: isLast && account.whole && account.figures.length > 0 && note.rounds >= 2, events: account.events };
+  const { since, taken } = (await db.prepare("SELECT COUNT(*) AS since, COALESCE(MAX(kind = 'accepted' AND account_id = ?1), 0) AS taken FROM external_events WHERE rowid > ?2").bind(accountId, account.events).first<{ since: number; taken: number }>())!;
+  if (taken) return { comparedAt: account.at, differences: [], canAccept: false, events: account.events }; // taken over already: the next round compares again
+  return { comparedAt: account.at, differences: account.figures, canAccept: since === 0 && isLast && account.whole && account.figures.length > 0, events: account.events };
 }
 
 export const aboutFigures = async (differences: readonly Difference[]): Promise<{ purpose: 'accept'; termsHash: string }> => ({ purpose: 'accept', termsHash: await termsHash([sameWords(differences)]) });

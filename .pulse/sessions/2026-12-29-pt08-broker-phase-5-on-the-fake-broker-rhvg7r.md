@@ -9,7 +9,7 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T15:51Z
+updated: 2026-12-29T16:43Z
 prs: https://github.com/vitalos-technologies/pentad/pull/10 https://github.com/vitalos-technologies/pentad/pull/26
 ---
 
@@ -44,3 +44,4 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-29 13:47Z: #80 pushed again with main and #75 merged in; both reviewers read it once more
 - 2026-12-29 14:29Z: #80 joined with #44 and pushed for its last read; passkey routes, accepting the account and the Alpaca adapter wait behind it
 - 2026-12-29 15:51Z: Accepting the broker's account as it is: up as a pull request
+- 2026-12-29 16:43Z: The split a paper account never carries out, the findings on accepting the account, and data providers are only read: up as a pull request
