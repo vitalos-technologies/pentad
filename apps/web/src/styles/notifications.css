@@ -1,0 +1,10 @@
+/* Screen 12. The mockup's cards start 8 px from the edge here, not 14. */
+.frame[data-screen='notifications'] .card { margin-left: -5px; margin-right: -5px; }
+.frame[data-screen='notifications'] .chips { margin-top: 14px; } .frame[data-screen='notifications'] .h2row { margin: 20px 0 9px; } .frame[data-screen='notifications'] .notes + .h2row { margin-bottom: 4px; } .frame[data-screen='notifications'] h2 { font-size: 19.5px; }
+.notes { padding: 0 11px 0 13px; }
+.nt-row { display: flex; align-items: center; gap: 15px; min-height: 62px; } .nt-row:not(:last-child) { border-bottom: 1px solid var(--divider); }
+.nt-title { display: flex; align-items: center; gap: 6px; font-family: var(--font-display); font-size: 15px; font-weight: 700; } .nt-row.new .sub { padding-left: 13px; }
+.unread { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--lime); }
+.nt-right { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; font-size: 12.5px; align-self: flex-start; padding-top: 9px; }
+.mini-btn { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px 0 14px; border-radius: var(--r-pill); background: var(--lime); color: var(--on-lime); font-size: 13px; font-weight: 700; }
+.tile-mark .logo { border-radius: var(--r-tile); } .hit.strong { font-size: 14px; font-weight: 600; }

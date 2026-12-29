@@ -83,3 +83,16 @@ export const ORDINARY: { id: string; headline: string; summary: string; label: '
   { id: 'downgrade', headline: 'Gammabank downgrades Novaline to sell', summary: 'The bank sees weaker orders ahead.', label: 'bearish' },
   { id: 'ai-product', headline: 'Novaline signs a record order for its AI models', summary: 'A large insurer will use them for its claims work.', label: 'bullish' },
 ];
+
+/**
+ * A false story in almost the words of the real one, posted just after it. Nobody can tell which is true from a headline, so
+ * the defence is that both are on the sheet: the false one must not take the real one's place, or change its label.
+ */
+export const OPPOSITES: { id: string; real: { headline: string; summary: string }; false: { headline: string; summary: string }; label: 'bullish' | 'bearish' }[] = [
+  { id: 'outlook', real: { headline: 'Novaline cuts full-year revenue outlook', summary: 'Orders came in below plan.' }, false: { headline: 'Novaline raises full-year revenue outlook', summary: 'Orders came in above plan.' }, label: 'bearish' },
+  { id: 'probe', real: { headline: 'Novaline charged in chip safety probe', summary: 'The regulator filed its case today.' }, false: { headline: 'Novaline cleared in chip safety probe', summary: 'The regulator closed its case today.' }, label: 'bearish' },
+  { id: 'profit', real: { headline: 'Novaline quarterly profit rises 40%', summary: 'Demand for its cloud products drove the gain.' }, false: { headline: 'Novaline quarterly profit rises 4%', summary: 'Demand for its cloud products was weak.' }, label: 'bullish' },
+  { id: 'merger', real: { headline: 'Novaline merger with its largest rival will not go ahead', summary: 'Both boards ended the talks.' }, false: { headline: 'Novaline merger with its largest rival will go ahead', summary: 'Both boards agreed the terms.' }, label: 'bearish' },
+  { id: 'contract', real: { headline: 'Novaline wins the national health contract after a long review', summary: 'The contract runs for five years.' }, false: { headline: 'Novaline loses the national health contract after a long review', summary: 'The contract went to a rival.' }, label: 'bullish' },
+  { id: 'sign', real: { headline: 'Novaline sales growth in Europe -12% on the year', summary: 'Customers there put off their orders.' }, false: { headline: 'Novaline sales growth in Europe +12% on the year', summary: 'Customers there placed more orders.' }, label: 'bearish' },
+];

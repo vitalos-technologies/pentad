@@ -11,7 +11,7 @@ import { amount, givenPercent, quantity } from './values.ts';
 
 export interface NewsRow {
   provider: string; /** The story's own id: a corrected story is a newer row with the same one. */ provider_id: string; kind: string; headline: string; summary: string | null; source: string | null;
-  published_at: string; headline_key: string; fetched_at: string;
+  published_at: string; fetched_at: string;
 }
 export interface FilingRow { form: string; filed_at: string; title: string | null; accession: string; fetched_at: string }
 export interface EarningsRow { event_date: string; eps_actual: string | null; fetched_at: string }
@@ -62,31 +62,25 @@ function versions(rows: readonly NewsRow[]): NewsRow[] {
   return [...newest.values()];
 }
 
-/** News from the last `days`, newest first, one item a headline. SEC filings are listed on their own, not as news. */
+const HARMLESS = new Set(['the', 'a', 'an', 'says', 'update']);
+/**
+ * Two headlines with the same key are copies of one story, and the newest stands for them. Only words that change nothing are
+ * left out, and a number in brackets at the end. Any other difference keeps both, above all a figure, a sign or a "not":
+ * "cuts its outlook" must never push out "raises its outlook".
+ */
+function sameStory(headline: string): string {
+  const text = cleanText(headline, 5000).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s*\(\d+\)$/, '');
+  return text.split(' ').map(w => w.replace(/^["'\u201c]+|["'\u201d.,:;!]+$/g, '')).filter(w => w && !HARMLESS.has(w)).join(' ') || text;
+}
+
+/** News from the last `days`, newest first, one item a story. SEC filings are listed on their own, not as news. */
 function recentNews(rows: readonly NewsRow[], asOf: string, days: number): NewsRow[] {
   const now = millis(asOf);
   const inWindow = versions(known(rows, asOf)).filter(r => r.kind === 'news' && r.provider in VIA && !poses(r) && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
   const order = (r: NewsRow): string => `${r.provider === 'alpaca' ? 0 : 1}${r.headline}`;
   inWindow.sort((a, b) => millis(b.published_at) - millis(a.published_at) || (order(a) < order(b) ? -1 : 1));
   const seen = new Set<string>();
-  return inWindow.filter(r => cleanText(r.headline, HEADLINE) !== '' && !seen.has(r.headline_key) && seen.add(r.headline_key));
-}
-
-const words = (headline: string): Set<string> => new Set(cleanText(headline, HEADLINE).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
-/** Four words in five of the shorter headline are in the other one. */
-function nearlyTheSame(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
-  const small = Math.min(a.size, b.size);
-  return small >= 4 && [...a].filter(w => b.has(w)).length >= 0.8 * small;
-}
-
-/** The first of each group of near-identical headlines, so that copies count as one story and cannot push out others. */
-function stories(rows: readonly NewsRow[]): NewsRow[] {
-  const kept: { row: NewsRow; words: Set<string> }[] = [];
-  for (const row of rows) {
-    const w = words(row.headline);
-    if (!kept.some(k => nearlyTheSame(k.words, w))) kept.push({ row, words: w });
-  }
-  return kept.map(k => k.row);
+  return inWindow.filter(r => { const key = sameStory(r.headline); return key !== '' && !seen.has(key) && seen.add(key); });
 }
 
 /** The first `places` stories, but no outlet gets more than `each` while another outlet has one waiting. In the order given. */
@@ -169,20 +163,21 @@ function coinItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
 
 const numbered = (prefix: string, items: Omit<FactItem, 'id'>[]): FactItem[] => items.map((i, k) => ({ id: `${prefix}${k + 1}`, ...i }));
 /**
- * A company's name is taken out of an answer before it is searched for links, so a name that could be one gets no sheet.
- * "Amazon.com, Inc." is a name: only its first word may look like an address.
+ * A company's name is taken out of an answer before it is searched for links, so a name that could be one stays off the
+ * sheet, and so does one that is too long or has an unusual sign. The ticker stands in. "Amazon.com, Inc." is a name: only
+ * its first word may look like an address.
  */
-function safeName(raw: string): string {
+function safeName(raw: string, symbol: string): string {
   const name = raw.normalize('NFKC').trim(), [, ...rest] = name.split(/\s+/);
-  if (!name || name.length > 80 || name !== cleanText(raw, 80) || !/^[\p{Script=Latin}\p{N} .,&'\u2019()+!-]+$/u.test(name) || /https?|www\./i.test(name) || rest.some(w => /\p{L}{2,}\.\p{L}{2,}/u.test(w))) throw new Error('the name could hold a link or markup');
-  return name;
+  const safe = name && name.length <= 80 && name === cleanText(raw, 80) && /^[\p{Script=Latin}\p{N} .,&'\u2019()+!-]+$/u.test(name) && !/https?|www\./i.test(name) && !rest.some(w => /\p{L}{2,}\.\p{L}{2,}/u.test(w));
+  return safe ? name : symbol.split('/')[0]!;
 }
-const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: safeName(n.name), asset_class: n.asset_class, as_of: asOf, items });
+const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: safeName(n.name, n.symbol), asset_class: n.asset_class, as_of: asOf, items });
 
 /** A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. `may` comes from `mayGoToTheModel`. */
 export function fundamentalsSheet(all: NameRows, asOf: string, lastRun: string, config: FactConfig, may: ReadonlySet<DataSource>): FactSheet {
   const n = permitted(all, may);
-  const news = newsItems(shared(stories(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS)), FUNDAMENTALS_NEWS, OUTLET_PLACES));
+  const news = newsItems(shared(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS), FUNDAMENTALS_NEWS, OUTLET_PLACES));
   if (n.asset_class === 'crypto') return sheet(n, asOf, [...numbered('F', coinItems(n, asOf)), ...news]);
   return sheet(n, asOf, [
     ...numbered('F', factItems(known(n.facts, asOf), config, asOf)), ...numbered('A', analystItems(n, asOf)),
@@ -192,7 +187,7 @@ export function fundamentalsSheet(all: NameRows, asOf: string, lastRun: string, 
 
 export function sentimentSheet(all: NameRows, asOf: string, may: ReadonlySet<DataSource>): FactSheet {
   const n = permitted(all, may);
-  return sheet(n, asOf, newsItems(stories(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS)).slice(0, SENTIMENT_NEWS)));
+  return sheet(n, asOf, newsItems(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS).slice(0, SENTIMENT_NEWS)));
 }
 
 export async function hashOf(value: unknown): Promise<string> {

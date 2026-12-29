@@ -162,14 +162,17 @@ describe('one name', () => {
   });
 });
 
-test('a name whose rows cannot be read, or whose own name is unsafe, costs that name and not the run', async () => {
+test('a name whose rows cannot be read costs that name and not the run, and an unsafe name costs nothing', async () => {
   const { account } = world();
   await env.DB.batch([member('UA', '2113-01-01', '2113-12-31'), member('UB/USD', '2113-01-01', '2113-12-31', { cls: 'crypto' }), member('UC', '2113-01-01', '2113-12-31'), ...story('UA', '1', '2113-06-09T10:00:00.000Z'), env.DB.prepare("UPDATE news_items SET published_at = '2113-06-09 10:00' WHERE id = 'UA1'"),
     env.DB.prepare("UPDATE universe_members SET name = 'Pump at t.me/ub' WHERE symbol = 'UB/USD'"), ...story('UC', '1', '2113-06-09T10:00:00.000Z')]);
   const r = await run(account, '2113-06-10');
-  expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 2, dropped: 2, costMicroUsd: 0, note: 'no data: Fundamentals 0, Sentiment 0 of 3 names; UA: a stored row could not be read; UB/USD: the name could hold a link or markup; 1 of 3 names have no company figures: UC' });
-  expect(await all(r, fakeModel())).toMatchObject([{ items: 2, dropped: 4 }]);
-  expect((await verdicts(r)).map(v => v.symbol)).toEqual(['UC', 'UC']);
+  expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 4, dropped: 1, costMicroUsd: 0, note: 'no data: Fundamentals 1, Sentiment 1 of 3 names; UA: a stored row could not be read; 2 of 3 names have no company figures: UB/USD, UC' });
+  const kept = await env.DB.prepare("SELECT r2_key FROM fact_sheets WHERE run_id = ? AND symbol = 'UB/USD'").bind(r.runId).all<{ r2_key: string }>();
+  for (const { r2_key } of kept.results) expect((await (await env.RAW.get(r2_key))!.json<FactSheet>()).name).toBe('UB');
+  expect(kept.results).toHaveLength(2);
+  expect(await all(r, fakeModel())).toMatchObject([{ items: 4, dropped: 2 }]);
+  expect((await verdicts(r)).map(v => [v.symbol, v.label === 'No data'])).toEqual([['UB/USD', true], ['UB/USD', true], ['UC', false], ['UC', false]]);
   expect(await namesLeft(env.DB, r, [])).toBe(0);
 });
 
