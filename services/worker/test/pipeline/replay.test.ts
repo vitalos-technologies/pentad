@@ -49,6 +49,14 @@ test('rows fetched after as_of change nothing, so a report can be made again', a
   expect(await report((await replayStep(env, request('after'))).key)).toEqual(before);
 });
 
+test('a coin\'s half day is not replayed as a whole one', async () => {
+  await member('AAA'); await member('C/USD', { assetClass: 'crypto', qty: '0.0001', price: '0.01' });
+  await history('AAA', SESSIONS, 0); await history('C/USD', DAYS.slice(0, -1), 40);
+  const before = await report((await replayStep(env, request('whole'))).key);
+  await env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES ('C/USD', '2026-12-28', '9', '9', '9', '9', '1', 'x', '2026-12-28T21:16:00.000Z')").run();
+  expect(await report((await replayStep(env, request('half'))).key)).toEqual(before);
+});
+
 test('a name that cannot be read is left out by name, and the others go on', async () => {
   await member('AAA'); await member('BAD'); await member('NOSTEP/USD', { assetClass: 'crypto' });
   await history('AAA', SESSIONS, 0); await history('BAD', SESSIONS, 0); await history('NOSTEP/USD', DAYS, 0);

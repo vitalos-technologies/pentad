@@ -12,6 +12,7 @@ import { singleStep } from '@pentad/core/sizing';
 import type { Env } from '../env.ts';
 import { barsAsOf, type StoredBar } from '../storage/bars.ts';
 import { membersOn } from '../storage/members.ts';
+import { isWholeDay } from './bars.ts';
 import type { StepResult } from './run.ts';
 
 const RULES = tradingRules(config);
@@ -43,7 +44,7 @@ export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, sessi
         const coin = m.assetClass === 'crypto';
         // The share rule would turn the stop of a cheap coin into zero, so a coin with no step of its own is left out.
         if (coin && m.priceStep === null) throw new Error('no price step');
-        const bars = rows.get(m.symbol)!.map(b => ({ date: b.sessionDate, open: parseDecimal(b.open), high: parseDecimal(b.high), low: parseDecimal(b.low), close: parseDecimal(b.close) }));
+        const bars = rows.get(m.symbol)!.filter(b => isWholeDay(b, m.assetClass)).map(b => ({ date: b.sessionDate, open: parseDecimal(b.open), high: parseDecimal(b.high), low: parseDecimal(b.low), close: parseDecimal(b.close) }));
         ready.push({ symbol: m.symbol, assetClass: m.assetClass, qtyStep: parseDecimal(m.qtyStep), priceSteps: coin ? singleStep(parseDecimal(m.priceStep!)) : RULES.sizing.sharePriceSteps, bars });
       } catch (error) {
         dropped.push(`${m.symbol}: ${error instanceof Error ? error.message : 'unreadable'}`);
