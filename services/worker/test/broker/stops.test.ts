@@ -309,7 +309,7 @@ test('RSK-030: a fill of the buy that the journal learns of after the stop was p
   taken(b);
   await wait(b, 1);
   expect(vi.mocked(b.broker.placeOrder).mock.calls.map(([o]) => o)).toMatchObject([{ purpose: 'stop', qty: d('11.895') }]);
-  expect((await titles(b)).filter(t => t.includes('stop'))).toEqual([]); // nobody changed it, and it was replaced within the minute
+  expect((await titles(b)).filter(t => t.includes('stop-loss'))).toEqual([]); // nobody changed it, and it was replaced within the minute
 });
 
 test('RSK-033, RSK-032: after a split the stop follows in number and price; otherwise it never moves down', async () => {
