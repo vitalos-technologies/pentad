@@ -46,7 +46,7 @@ export const CHECKS = {
   },
   'image-proxy': {
     files: ['test/pictures.test.ts', 'test/notices.test.ts', 'test/providers.test.ts'],
-    must: ['only the picture host of our news provider, by https and nothing beside it', 'the other side is asked without a cookie, a key or a word about us, and no redirect is followed', 'too large, broken, refused and what is no picture are all no picture',
+    must: ['only the picture host of our news provider, by https and nothing beside it', 'the other side is asked without a cookie or a key of ours, and no redirect is followed', 'too large, broken, refused and what is no picture are all no picture',
       'the route gives a stored story\u2019s picture by the story\u2019s id, with our own headers and none of theirs', 'a picture is named by its story and only when it is on the news provider\u2019s own host', 'nothing but reading leaves for a data provider: Alpaca\'s key for prices could place paper orders too'],
   },
   'x-off': {

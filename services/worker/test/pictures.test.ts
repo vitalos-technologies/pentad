@@ -18,7 +18,7 @@ test.each<[string, Uint8Array, string | null]>([
   ['an SVG', text('<svg xmlns="http://www.w3.org/2000/svg"><script>x()</script></svg>'), null], ['a page', text('<!doctype html>'), null], ['a sound', text('RIFF1234WAVEfmt '), null], ['nothing', new Uint8Array(), null],
 ])('%s is told by its own first bytes', (_, bytes, type) => { expect(typeOf(bytes)).toBe(type); });
 
-test('the other side is asked without a cookie, a key or a word about us, and no redirect is followed', async () => {
+test('the other side is asked without a cookie or a key of ours, and no redirect is followed', async () => {
   const asked = vi.fn<typeof fetch>(async () => new Response(JPEG, { headers: { 'content-type': 'text/html' } }));
   expect(await fetchPicture(AT, asked)).toEqual({ bytes: JPEG, type: 'image/jpeg' }); // its own word for the type counts for nothing
   const [address, init] = asked.mock.calls[0]!;
@@ -49,5 +49,6 @@ test('the route gives a stored story\u2019s picture by the story\u2019s id, with
   expect(new Uint8Array(await got.arrayBuffer())).toEqual(JPEG);
   for (const id of [ids.get('2')!, ids.get('3')!, 'nothing', encodeURIComponent('https://cdn.benzinga.com/x.jpg')]) { const no = await ask(`/api/pictures/${id}`, { env }); expect([no.status, no.headers.get('cache-control')]).toEqual([404, 'no-store']); }
   expect((await ask(`/api/pictures/${ids.get('1')!}`, { env: makeEnv() })).status).toBe(404); // the sample asks nobody
+  expect((await ask(`/api/pictures/${ids.get('1')!}`, { env: makeEnv({ DATA_SOURCE: 'recorded' }) })).status).toBe(404); // nor does recorded data
   expect(asked).toEqual([AT]);
 });
