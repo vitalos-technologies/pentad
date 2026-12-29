@@ -244,7 +244,7 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
     const candidates = ordered.filter(m => day.evening.has(m.symbol)).map(m => {
       const e = day.evening.get(m.symbol)!;
       const state: NameState = {
-        symbol: m.symbol, signals: { fundamentals: '=', sentiment: '=', technicals: e.signal }, fundamentalsScore: null, bullishPct: null, aboveBps: e.aboveBps,
+        symbol: m.symbol, signals: { fundamentals: '=', sentiment: '=', technicals: e.signal }, carried: false, fundamentalsScore: null, bullishPct: null, aboveBps: e.aboveBps,
         roseTooFast: e.roseTooFast, priceFresh: e.fresh, tradable: true, held: positions.has(m.symbol), hasOpenOrder: orders.has(m.symbol), pinned: false,
       };
       const codeOnly = { ...rules.candidates, minPluses: 1 };
