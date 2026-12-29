@@ -4,7 +4,7 @@
 import { ONE, formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { ukLongDay } from '@pentad/core/format';
 import { utcMillis } from '@pentad/core/indicators';
-import { roundPrice, sellQty, singleStep, stopPrice, type PriceSteps } from '@pentad/core/sizing';
+import { costCents, roundPrice, sellQty, singleStep, stopPrice, type PriceSteps } from '@pentad/core/sizing';
 import { REPLACED, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
 import { check, type Checked } from './check.ts';
 import { fromNewYork } from '../providers/zones.ts';
@@ -12,7 +12,7 @@ import { addDays } from '../run/collect.ts';
 import { BIG_MOVE_BPS } from '../run/history.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import { splitsAsOf } from '../storage/splits.ts';
-import { FRESH_MS, covers, looksLikeCrumb, needsStop, once, type Desk, type Quote, type Split, type Splits } from './state.ts';
+import { FRESH_MS, MIN_ORDER_CENTS, covers, needsStop, once, ourPrice, type Desk, type Quote, type Split, type Splits } from './state.ts';
 import { ENDED, LOST, SEEN, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
@@ -176,9 +176,8 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   const coin = held.assetClass === 'crypto';
   const asset = coin ? await desk.broker.asset(held.symbol).catch(() => null) : null;
   const last = facts.quotes?.get(held.symbol) ?? null;
-  const worth = { quote: last, now: desk.now(), asset, paid: bought.avgFillPrice };
   if (coin && !sales.some(o => o.purpose === 'stop' && !ENDED.includes(o.status))) {
-    const crumb = !needsStop(held, worth);
+    const crumb = !needsStop(held, { quote: last, now: desk.now(), asset, paid: bought.avgFillPrice });
     if (await markCrumb(desk, entry.id, sales, crumb) && !crumb) return protect(desk, accountId, held, facts, round); // the journal moved
     if (crumb) return null;
   }
@@ -265,15 +264,17 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   // The very same stop turned down before: tried again after 1, 2, 4 and then every 5 minutes. Anything new about it goes out at once.
   const newest = [...stops].reverse(), other = newest.findIndex(o => o.status !== 'rejected' || o.qty !== qty || o.stopPrice !== wanted || o.type !== type);
   const refused = other < 0 ? newest.length : other;
+  // Worth less at its own limit than the broker's smallest order: turned down once, or likely a crumb while we have no price of our own, it
+  // is not sent. Two crumbs in one minute, or one of them twice, would be two refused orders and stop trading for nothing (RSK-022).
+  const limit = type === 'stop_limit' ? roundPrice(wanted * COIN_STOP_LIMIT_BPS, steps, 10_000n) : null;
+  if (limit !== null && costCents(qty, limit) < MIN_ORDER_CENTS.crypto && (refused > 0 || ourPrice(last, desk.now()) === null)) return TOO_SMALL;
   if (refused > 0 && utcMillis(desk.now()) - utcMillis(base!.statusAt) < Math.min(2 ** (refused - 1), 5) * 60_000 - ROUND_SLACK_MS) return refused > 1 ? REFUSED : NOT_OPEN;
-  // One refusal says that it is too small. Sent again it would be a second refused order, and stop trading over a crumb (RSK-022).
-  if (refused > 0 && looksLikeCrumb(held, worth)) return NOT_OPEN;
   const now = desk.now(), id = newId(now);
   const written = await writeDecision(desk.db, version, [
     ['orders', {
       id, account_id: accountId, proposal_id: null, parent_order_id: entry.id, client_order_id: `pentad-${entry.proposalId ?? entry.id}-stop-${stops.length + 1}`, broker: desk.brokerName, mode: desk.tradingMode,
       symbol: held.symbol, side: 'sell', purpose: 'stop', order_type: type, time_in_force: coin ? 'gtc' : 'day', qty: formatDecimal(qty),
-      limit_price: type === 'stop_limit' ? formatDecimal(roundPrice(wanted * COIN_STOP_LIMIT_BPS, steps, 10_000n)) : null, stop_price: formatDecimal(wanted), max_cost_cents: null, created_at: now,
+      limit_price: limit === null ? null : formatDecimal(limit), stop_price: formatDecimal(wanted), max_cost_cents: null, created_at: now,
     }],
     ['order_events', { id: newId(now), order_id: id, status: 'created', created_at: now }],
   ]);
@@ -436,7 +437,7 @@ async function withoutStop(desk: Desk, accountId: string, held: BrokerPosition, 
   else await tell(`${symbol} has no stop-loss`, `${why === REFUSED ? 'Alpaca turned it down twice.' : SENTENCES[why] ?? 'It could not be checked.'} Pentad keeps trying. After 10 minutes of trading without one, all trading stops.`, why === SPLIT ? keys[1] : key);
   const { ms } = minutesWithout(events, utcMillis(now), opened, utcMillis(toldAt ?? now));
   if (ms < NO_STOP_MS) return;
-  await turnOn(desk.db, accountId, 'no_stop', why === UNREAD ? 'The stops could not be checked for 10 minutes.' : `${symbol} had no working stop-loss for 10 minutes.${why === SPLIT ? ` Sell it in Alpaca's own app, then press Resume.` : ''}`, now);
+  await turnOn(desk.db, accountId, 'no_stop', why === UNREAD ? 'The stops could not be checked for 10 minutes.' : `${symbol} had no working stop-loss for 10 minutes.${why === TOO_SMALL ? ' It is too small for Alpaca to take one.' : ''}${why === SPLIT || why === TOO_SMALL ? ` Sell it in Alpaca's own app, then press Resume.` : ''}`, now);
 }
 
 /**
