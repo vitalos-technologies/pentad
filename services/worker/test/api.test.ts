@@ -435,6 +435,15 @@ test('FND-005: health shows a provider\'s last success and ignores its failures'
   expect(providers).toMatchObject({ alpaca: '2026-12-01T00:00:00Z', fred: null, anthropic: null });
 });
 
+test('BRK-024: health gives the time of the last good round, for a check from outside', async () => {
+  const last = async (): Promise<unknown> => Health.parse(await (await ask('/api/health')).json()).last_round_at;
+  const round = (good: string | null, ended: string): Promise<unknown> => bindings.DB.prepare('INSERT INTO broker_rounds (account_id, started_at, ended_at, good_at) VALUES (?1, ?2, ?2, ?3) ON CONFLICT (account_id) DO UPDATE SET started_at = ?2, ended_at = ?2, good_at = ?3').bind('health', ended, good).run();
+  expect(await last()).toBeNull();
+  await round('2026-12-29T15:00:00.000Z', '2026-12-29T15:00:00.000Z');
+  await round('2026-12-29T15:00:00.000Z', '2026-12-29T15:05:00.000Z'); // a later one that failed
+  expect(await last()).toBe('2026-12-29T15:00:00.000Z');
+});
+
 test('OPS-030: health tells how the last ten evenings ended, the worse of two ends, and one that could not start', async () => {
   const add = (run: string, status: string, at: string): Promise<unknown> => bindings.DB.prepare('INSERT INTO run_events (id, run_id, status, note, created_at) VALUES (?, ?, ?, NULL, ?)').bind(`${run}:${status}`, run, status, at).run();
   const evenings = async (): Promise<unknown> => Health.parse(await (await ask('/api/health')).json()).evenings;

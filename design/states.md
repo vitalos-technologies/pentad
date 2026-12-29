@@ -182,6 +182,9 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | the listed day has come and its price has split, but the account still has the old number, as on paper | "NOVA has split, but not in your account" | "Its stop-loss now fits the new price and the old number of shares. If Alpaca changes the number later, it follows." |
 | a whole session later its price has not split either | "NOVA has not split after all" | "Its price did not change on the day that was listed. Its old stop-loss is back." |
 | a whole session later its price does not tell | "NOVA: was there a split?" | "Its price does not tell, and your account has the old number of shares. The lower of the two stop-losses is placed." |
+| an order that was accepted as gone is open at Alpaca | "An order for NOVA came back" | "Alpaca has it open after all. Pentad cancels it there. If it stays open, cancel it in Alpaca's own app." |
+| the same, and it had filled | "An order for NOVA had filled" | "Alpaca had it after all, and it filled. It is in your records, and what you hold gets its stop-loss." For a stop-loss: "Its old stop-loss sold at Alpaca after all. The sale is in your records." |
+| the same for a stop-loss that is still open | "NOVA's old stop-loss is back" | "Alpaca has it open after all, so it protects you. Cancel it in Alpaca's own app, and Pentad places its own." |
 | Alpaca turned the stop-loss down twice | "NOVA has no stop-loss" | "Alpaca turned it down twice. Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
 | a holding without a working stop-loss, for another reason | "NOVA has no stop-loss" | the reason from the next table, then "Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
 | the stop-loss was changed at Alpaca: it does not cover the holding, or has another price | "Check NOVA's stop-loss" | "It was changed at Alpaca. Cancel it in Alpaca's app and Pentad places a new one." |
@@ -198,6 +201,7 @@ said only when one is resting.
 | Why there is no working stop-loss | Sentence |
 | --- | --- |
 | a split may be under way | "A split may be under way, so the right price is not known." |
+| the number held is not what the records say, and neither a trade nor a listed split explains it | "The number held changed and nothing explains it yet." |
 | Alpaca does not show the stop, or did not keep it | "Alpaca does not show it as open." |
 | Alpaca did not answer, or the stop did not reach it | "Alpaca has not answered." |
 | part of the buy is still open | "Part of the buy is still open." |
@@ -230,8 +234,12 @@ did not match Alpaca") and "Resume trading". When a difference with Alpaca stopp
 | the phone asks | "Use your passkey. Nothing is accepted until you do." |
 | accepted | "Accepted. You can resume trading now." Trading stays stopped until then. |
 | the figures moved meanwhile | "The figures have changed. Look at them again. Nothing was accepted.", with the new ones |
-| the last comparison did not finish, is older than two minutes, or was the first to find it | no such button; "These figures are not fresh, or not settled yet, so nothing can be accepted now. Try again in a minute." and "Look again" |
-| nothing differs any more | "Nothing is left that does not match." and when they were last compared |
+| the last comparison did not finish, is older than two minutes, or was the first to find it | no such button; "These figures are not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear." and "Look again" |
+| an order that Pentad has open and Alpaca does not list | "NOVA: Alpaca does not list an order that Pentad has open." While it may still fill: "The order may still fill, or have filled. Pentad keeps asking.", and no button |
+| the same, once Alpaca has said twice that it has no such order | what accepting does, and what happens if it turns up after all: "Pentad tells you, and cancels it unless it is a stop-loss." The button is "Take it off Pentad's records"; beside figures it goes with "Accept Alpaca's figures" |
+| an order that has ended in Pentad's records and is open at Alpaca | "NOVA: Alpaca has an order open that has ended in Pentad's records.", "Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then.", and no button |
+| the Worker says that the last comparison found nothing | "Nothing is left that does not match." and when they were last compared |
+| nothing is listed, and the Worker does not say so, as just after accepting | when they were last compared, "Pentad compares again within a minute." and "Look again" |
 | it cannot be read | "This could not be read. Trading stays stopped until you resume it." and "Look again" |
 
 Proposals: "Trading is stopped. Proposals resume

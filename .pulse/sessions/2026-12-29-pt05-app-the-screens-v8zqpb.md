@@ -9,7 +9,7 @@ branch: claude/pt05-app
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T19:24Z
+updated: 2026-12-29T20:00Z
 prs: https://github.com/vitalos-technologies/pentad/pull/18
 ---
 
@@ -45,3 +45,4 @@ pt05 App: the screens
 - 2026-12-29 15:43Z: Scorecard, Today and Portfolio read the trial's stored line and grades
 - 2026-12-29 18:13Z: Merged today: Scorecard, passkey flow as a browser test, accepting Alpaca's figures, practice line on Today, CoinGecko credit, and the faults found with a phone in the hand
 - 2026-12-29 19:24Z: App: the missing tests for Phase 6's lines are written; measured first load, tap areas, contrast and larger text
+- 2026-12-29 20:00Z: App: #171 joined with #163, all of the app's checks pass

@@ -19,7 +19,7 @@ test('each key goes to the checks that use it, and to no other command of any ga
     for (const key of Object.keys(given)) if (key in env) given[key].push(`${phase} ${run.replace('pnpm run gate:', '')}`);
   }
   assert.deepEqual(given.ANTHROPIC_API_KEY, []);
-  assert.deepEqual(given.CLOUDFLARE_API_TOKEN, ['0 health', '0 access', '1 universe', '1 history', '1 collect', '2 technicals', '2 replay-balance', '2 discover', '4 journal-verify', '4 dry-runs', '8 journal-verify', '8 unattended-runs', '9 trial-baseline', '9 benchmark-basket', '9 weekly-report', '10 go-live-conditions']);
+  assert.deepEqual(given.CLOUDFLARE_API_TOKEN, ['0 health', '0 access', '1 universe', '1 history', '1 collect', '2 technicals', '2 replay-balance', '2 discover', '4 journal-verify', '4 dry-runs', '8 drill-restore', '8 journal-verify', '8 unattended-runs', '9 trial-baseline', '9 benchmark-basket', '9 weekly-report', '10 go-live-conditions']);
   assert.deepEqual(given.CLOUDFLARE_ACCOUNT_ID, given.CLOUDFLARE_API_TOKEN);
   for (const run of ['make test', 'pnpm run gate:health && env', 'env # pnpm run gate:health', 'pnpm run gate:dry-run', 'pnpm run gate:redteam-live']) assert.deepEqual(envFor(run, all), { GATE_LIMIT: '5' }, run);
 });
@@ -128,6 +128,9 @@ test('the design pass mark: one miss on a screen at most, and the share over all
     assert.equal(problems.length, 1);
     assert.match(problems[0], says);
   }
+  // A word may be missing once. A figure never.
+  assert.deepEqual(designProblems([...good, { id: 'word', ok: 22, total: 23, gone: ['Confirm paper order'] }], 95, 20), []);
+  assert.deepEqual(designProblems([...good, { id: 'price', ok: 22, total: 23, gone: ['$414.00'] }], 95, 20), ['price: "$414.00" is not there, and a figure may never be missing']);
   assert.match(designProblems(good.map(r => ({ ...r, ok: 11, total: 12 })), 95)[0], /over all screens, below 95%/);
   assert.match(designProblems(good, 95, 20)[0], /19 screen\(s\) checked/);
   assert.equal(designProblems([], 95).length, 2);

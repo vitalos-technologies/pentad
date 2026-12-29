@@ -63,6 +63,19 @@ test('a signature by another key, or over anything else, is refused', async () =
     ['a byte after it', Buffer.concat([der, Buffer.from([0])])], ['a byte after it, counted', Buffer.concat([Buffer.from([0x30, der[1]! + 1]), der.subarray(2), Buffer.from([0])])],
     ['nothing', Buffer.alloc(0)], ['64 plain bytes', randomBytes(64)], ['cut off', der.subarray(0, 40)], ['all zero', Buffer.from([0x30, 6, 2, 1, 0, 2, 1, 0])],
   ] as const) assert.equal((await checkProof(asked, { ...good, signature: b64(bytes) }, p.stored)).ok, false, what);
+  // The length that stands before both numbers has to be theirs, one less as little as one more.
+  for (const by of [-1, 1]) { const off = Buffer.from(der); off[1]! += by; assert.deepEqual(await checkProof(asked, { ...good, signature: b64(off) }, p.stored), { ok: false, why: 'form' }, `length ${by}`); }
+});
+
+test('a number that begins with a high bit needs its zero in front', async () => {
+  const p = phone();
+  // Signed until the first number is just that, at its edge: a zero and then 0x80. One signature in 256 is.
+  let der = Buffer.alloc(0), good = prove(p);
+  for (let k = 0; k < 20_000 && !(der[3] === 33 && der[5] === 0x80); k++) { good = prove(p); der = Buffer.from(good.signature, 'base64url'); }
+  assert.deepEqual([der[3], der[4], der[5]], [33, 0, 0x80]);
+  assert.equal((await checkProof(asked, good, p.stored)).ok, true);
+  const bare = Buffer.concat([Buffer.from([0x30, der[1]! - 1, 0x02, 32]), der.subarray(5)]);
+  assert.deepEqual(await checkProof(asked, { ...good, signature: b64(bare) }, p.stored), { ok: false, why: 'form' });
 });
 
 test('a counter has to count up, and one that always says zero is fine', async () => {
@@ -95,6 +108,18 @@ test('a new passkey in any other form is refused', async () => {
     ['something after it', { after: Buffer.from([0]) }, 'form'],
   ] as const) assert.deepEqual(await readNewPasskey(asked, made(p, over)), { ok: false, why }, what);
   assert.deepEqual(await readNewPasskey(asked, { ...made(p), id: '' }), { ok: false, why: 'form' });
+  // The length that stands before the id, and nothing else, is wrong.
+  const wrong = made(p), bytes = Buffer.from(wrong.authenticatorData, 'base64url');
+  bytes[54]! += 1;
+  assert.deepEqual(await readNewPasskey(asked, { ...wrong, authenticatorData: b64(bytes) }), { ok: false, why: 'form' });
+});
+
+test('a field that cannot be read is refused, each by itself, and never throws', async () => {
+  const p = phone(), proof = prove(p), key = made(p), form = { ok: false, why: 'form' };
+  for (const field of ['clientData', 'authenticatorData', 'signature'] as const) assert.deepEqual(await checkProof(asked, { ...proof, [field]: '!' }, p.stored), form, field);
+  assert.deepEqual(await checkProof(asked, proof, { ...p.stored, publicKey: '!' }), form);
+  for (const said of ['null', '1', '"x"']) assert.deepEqual(await checkProof(asked, prove(p, { client: Buffer.from(said) }), p.stored), form, said);
+  for (const field of ['id', 'clientData', 'authenticatorData'] as const) assert.deepEqual(await readNewPasskey(asked, { ...key, [field]: '!' }), form, field);
 });
 
 test('base64url: there and back, and only the one way of writing it', () => {
