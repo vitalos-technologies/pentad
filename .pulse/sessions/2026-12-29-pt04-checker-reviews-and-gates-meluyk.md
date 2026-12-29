@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T15:57Z
+updated: 2026-12-29T16:12Z
 prs:
 ---
 
@@ -73,3 +73,4 @@ pt04 Checker: reviews and gates
 - 2026-12-29 15:46Z: Checked #114 at 69682a0 and #122 at 46fc418: both can be merged; #119 waits for its join
 - 2026-12-29 15:52Z: Checked #122 at 59cd2f5: can be merged; #120 at 3d747fc: no findings, waits for its join
 - 2026-12-29 15:57Z: Checked #128 at affc129: counting is right, one test red
+- 2026-12-29 16:12Z: #120, #128 and #129 checked: all three can be merged; three small findings on #129
