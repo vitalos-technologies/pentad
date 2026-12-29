@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { refresh } from './api.ts';
 import { send } from './change.ts';
+import { apiPath } from './routes.ts';
 
 /** Skip acts at once and can be undone for 5 seconds (design/states.md). The journal cannot unsay a skip, so it is sent when the 5 seconds end. */
 const UNDO_MS = 5000;
@@ -23,7 +24,7 @@ export function skip(id: string, symbol: string): void {
   const act = (): void => {
     stop();
     set(null);
-    void send(`/api/proposals/${id}/skip`).then(how => { if (how !== 'done') set({ id, symbol, state: how }); if (how !== 'refused') refresh(); });
+    void send(apiPath('proposals', id, '/skip')).then(how => { if (how !== 'done') set({ id, symbol, state: how }); if (how !== 'refused') refresh(); });
   };
   undo = () => { stop(); set(null); };
   finish = act;
