@@ -65,3 +65,11 @@ test('a pull request is checked against main only, and again when it is moved th
   const on = flow('ci.yml').slice(0, flow('ci.yml').indexOf('\n  push:'));
   assert.match(on, /pull_request:\n\s+branches: \[main\]\n\s+types: \[[^\]]*\bedited\b[^\]]*\]/);
 });
+
+test("a draft's run cannot cancel a real one, nor report under the name a merge waits for", () => {
+  assert.match(flow('ci.yml'), /\n {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\$\{\{ github\.event\.pull_request\.draft && '-draft' \|\| '' \}\}\n/);
+  const result = job('ci.yml', 'gate-result');
+  assert.match(result, /\n {4}name: \$\{\{ github\.event\.pull_request\.draft && 'draft, nothing tested' \|\| 'gate-result' \}\}\n/);
+  assert.match(result, /\n {4}if: always\(\)\n/); // skipped would count as passed
+  assert.match(result, /DRAFT: \$\{\{ github\.event\.pull_request\.draft/);
+});

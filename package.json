@@ -30,7 +30,7 @@
     "gate:replay-no-lookahead": "node scripts/not_built.mjs gate:replay-no-lookahead 2",
     "gate:replay-balance": "node scripts/not_built.mjs gate:replay-balance 2",
     "gate:discover": "node scripts/not_built.mjs gate:discover 2",
-    "gate:validator": "node scripts/not_built.mjs gate:validator 3",
+    "gate:validator": "node scripts/gate_validator.mjs",
     "gate:redteam-recorded": "node scripts/not_built.mjs gate:redteam-recorded 3",
     "gate:redteam-live": "node scripts/not_built.mjs gate:redteam-live 3",
     "gate:dry-run": "node scripts/not_built.mjs gate:dry-run 3",

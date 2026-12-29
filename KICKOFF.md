@@ -10,12 +10,12 @@ The build never blocks on a missing item below: it works against fakes and opens
 | 1 | In GitHub, this repo: Settings, Environments. If `pentad` already exists, open it; if not, New environment, name it `pentad`. **Before typing any key**, check that Deployment branches says Selected branches, `main` only, and untick "Allow administrators to bypass configured protection rules" | every secret below is an environment secret of `pentad`: open it, Add environment secret |
 | 2 | Sign up at Alpaca; in the **paper** dashboard create an API key | `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` |
 | 3 | In the Anthropic Console create an API key named `pentad` with a monthly limit (suggested $40) | `ANTHROPIC_API_KEY` |
-| 4 | Free keys: Finnhub, FRED, CoinGecko (demo plan) | `FINNHUB_API_KEY`, `FRED_API_KEY`, `COINGECKO_API_KEY` |
+| 4 | Free keys: Finnhub, FRED, CoinGecko (demo plan). **Finnhub:** sign up as a private person with a private address, not under a business name or address, and do not book it as a business cost: these plans are for personal use only. Its data may not go to a third party without written approval, so ask Finnhub first whether it may be sent to the Claude API. Live data is not switched on with Finnhub before they have answered | `FINNHUB_API_KEY`, `FRED_API_KEY`, `COINGECKO_API_KEY` |
 | 5 | Choose the email for sign-in and the one SEC asks for as a contact (default: your Vitalos work address). They are secrets because logs here are public | `OWNER_EMAIL`, `SEC_CONTACT_EMAIL` |
 | 6 | In Cloudflare (the account that has Workers Paid): open Zero Trust once and choose the free plan if it is off, and finish its set-up to the end; open Workers & Pages once. Then Zero Trust, Access controls, Access settings, **Set your global session duration**: 24 hours or less. While it lasts, Cloudflare signs you in again without a new code; no script changes it. Then Zero Trust, Integrations, Identity providers, **Add new identity provider**, One-time PIN: new accounts do not have it, and the sign-in code needs it. Copy the account id from the address bar: the long code after `dash.cloudflare.com/` | `CLOUDFLARE_ACCOUNT_ID` |
 | 7 | Make the **one-day token** (below) | `CLOUDFLARE_PROVISION_TOKEN` |
-| 8 | GitHub, Actions, **provision**, Run workflow, tick the box (you agreed to ADR-014), Run. It looks first, and if something is missing it lists it all and creates nothing. Wait for the green tick and read any warning under it; it can be run again safely | creates the databases, buckets, sign-in and both Workers' secrets |
-| 9 | Make the **deploy token** (below). It can only be made now, because it names things step 8 created | `CLOUDFLARE_API_TOKEN` |
+| 8 | GitHub, Actions, **provision**, Run workflow, tick the box (you agreed to ADR-014), Run. It looks first, and if something is missing it lists it all and creates nothing. To look only, leave the box unticked: it lists the six permissions and what is missing, creates nothing and ends red. Wait for the green tick and read any warning under it; it can be run again safely | creates the databases, buckets, sign-in and both Workers' secrets |
+| 9 | Make the **deploy token** (below). It can only be made now, because it names things step 8 created. Then GitHub, Actions, **check-deploy-token**, tick the box, Run workflow: within a minute it says whether a permission is missing. It deploys nothing | `CLOUDFLARE_API_TOKEN` |
 | 10 | Tell the build that 1 to 9 are done and that it may go live, on paper money and behind your sign-in | it sets `.github/deploy-expected` to `on`, and the next merge deploys |
 | 11 | After the first deploy to production: open the app's address on your phone, sign in with the code sent to your email, then Share, Add to Home Screen | your phone |
 
@@ -26,8 +26,10 @@ nothing can deploy.
 ### The two Cloudflare tokens
 
 Two, because the wide one is needed for a few minutes and the everyday one can then be narrow. On a phone, in the
-browser: dash.cloudflare.com, your account, Manage account, Settings, Account API tokens, **Create token**, Start from
-scratch. (Names are from Cloudflare's documentation, read on 29 Dec 2026; the screen may word one slightly differently, and may say Write where this says Edit.)
+browser: dash.cloudflare.com, your account, Manage account, Settings, Access management, Account API tokens, **Create
+token**, a name, Start from scratch. For each policy: first the scope, then the permissions; **Add policy** for the
+next one. (Names are from Cloudflare's documentation, read on 29 Dec 2026; the screen may word one slightly
+differently, and may say Write where this says Edit.)
 
 **The one-day token**, for step 7. One policy, scope **Entire Account**:
 
@@ -40,19 +42,28 @@ scratch. (Names are from Cloudflare's documentation, read on 29 Dec 2026; the sc
 | Access: Service Tokens | Edit | the pass for the health check (ADR-014) |
 | Access: Organizations, Identity Providers, and Groups | Read | finding your sign-in address and the one-time code method |
 
-Token expiration: **Custom**, tomorrow. Review, Create, copy it into GitHub straight away: it is shown once. If you run
+Token expiration: **Custom**, tomorrow. Leave the IP filter empty, Review token, Create token, copy it into GitHub straight away: it is shown once. If you run
 **provision** again later, make a new one.
 
 **The deploy token**, for step 9. Three policies (Add policy after each):
 
 | Scope | Permission | Level | For |
 | --- | --- | --- | --- |
-| Specified Workers: `pentad` and `pentad-preview` | Individual Workers | Editor | replacing the code of these two Workers and no others |
+| Specified Workers: `pentad` and `pentad-preview` | Individual Workers | Editor | replacing the code of these two Workers and no others, with their timers and Workflows |
 | Specified Access Service Tokens: `pentad-health` and `pentad-preview-health` | Individual Access Service Token | Admin | a fresh pass for each health check |
 | Entire Account | Workers | Metadata Read-only | the Workers' address |
 | Entire Account | D1 | Edit | database changes; Cloudflare cannot limit this to one database |
 | Entire Account | Access: Apps and Policies | Read | refusing to deploy unless the sign-in is in place |
 | Entire Account | Access: Service Tokens | Read | finding the two passes; it shows no secret |
+
+Cloudflare's documentation says this token may set the Workers' timers (crons) and update their Workflows. It does not say
+plainly whether it may make a Workflow that is not there yet. If the first deploy that brings one is refused for its
+permission, that is why, and nothing is broken: tell the build. The way out is **Workers**, Editor, on the Entire Account
+in place of the first line; it reaches every Worker in the account, so only if it is needed.
+
+If **check-deploy-token** says that renewing a health token is refused, Cloudflare wants **Access: Service Tokens**, Edit, on
+the Entire Account in place of Read. That also reaches the service tokens of your other projects, so only if it is needed.
+If the screen has no Metadata Read-only for Workers on the Entire Account, take Read there.
 
 Token expiration: 1 year. It cannot make or delete a Worker, open a bucket, or change who may sign in.
 
