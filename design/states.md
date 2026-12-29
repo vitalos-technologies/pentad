@@ -10,7 +10,7 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 | Loading | skeleton blocks in the final layout; no spinner over the whole screen | none |
 | Empty | one line where the content would be | per screen, in `design/screens/NN-name.md` |
 | Error | only the block that failed; the rest stays usable | "Could not load. Try again." |
-| Offline | last saved data, marked with its time; changing actions disabled | "Offline. Saved at 21:42." and, on a disabled action, "Needs a connection." |
+| Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day) and, on a disabled action, "Needs a connection." |
 
 When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. Until a
 later phase builds a screen, its address shows its name and "This screen is not built yet."; an address that belongs to
@@ -73,7 +73,7 @@ when you turn it back on." Review order and Confirm are unavailable.
 
 | Place | Paper | Live (after Phase 10) |
 | --- | --- | --- |
-| Header pill | "Paper mode" with a lime dot | "Live" with a coral dot |
+| Header pill (from the answer's `mode`; empty while the first answer loads, "Mode unknown" if none came) | "Paper mode" with a lime dot | "Live" with a coral dot |
 | Menu card | "Paper portfolio" | "Portfolio" |
 | Proposals button | "Approve paper trade" | "Approve trade" |
 | Review order button | "Confirm paper order" | "Confirm order" |
@@ -85,8 +85,8 @@ when you turn it back on." Review order and Confirm are unavailable.
 
 ## Hidden amounts
 
-The eye on Today hides money on this device: amounts read "••••", percentages stay. The choice is remembered on the
-device only.
+The eye on Today hides the Owner's money on this device, on every screen: amounts read "••••"; percentages and market
+prices stay. The choice is remembered on the device only.
 
 ## Numbers and dates (APP-008)
 

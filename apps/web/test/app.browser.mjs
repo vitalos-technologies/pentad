@@ -3,21 +3,22 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { serveApp } from '../../../scripts/serve_app.mjs';
+import { SCREENS } from './screens.ts';
 
 const { chromium } = createRequire(new URL('../../../package.json', import.meta.url))('playwright');
 let app, browser;
 before(async () => { [app, browser] = await Promise.all([serveApp(), chromium.launch({ executablePath: process.env.PW_CHROME_PATH || undefined })]); });
 after(async () => { await browser?.close(); await app?.close(); });
 
-const open = async (width = 390) => {
+const open = async (width = 390, { path, figure } = SCREENS[0]) => {
   const context = await browser.newContext({ viewport: { width, height: 845 } });
   const page = await context.newPage();
   const seen = { errors: [], outside: [] };
   page.on('console', m => m.type() === 'error' && seen.errors.push(m.text()));
   page.on('pageerror', e => seen.errors.push(String(e)));
   page.on('request', r => !r.url().startsWith(app.base) && seen.outside.push(r.url()));
-  await page.goto(app.base);
-  await page.getByText('$102,420').waitFor();
+  await page.goto(app.base + path);
+  await page.getByText(figure).first().waitFor();
   return { context, page, seen };
 };
 
@@ -45,18 +46,22 @@ test('opens with no connection and says so', async () => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
-  await page.getByText(/^Offline\. Saved at \d\d:\d\d\.$/).waitFor({ timeout: 5000 });
+  await page.getByText(/^Offline\. Saved today, \d\d:\d\d\.$/).waitFor({ timeout: 5000 });
   assert.equal(await page.getByText('$102,420').count(), 1);
   await context.close();
 });
 
-for (const width of [360, 390, 430, 800]) test(`fits a ${width} px wide screen: nothing cut off, nothing sideways`, async () => {
-  const { context, page } = await open(width);
-  const { sideways, cut, frame } = await page.evaluate(() => ({
-    sideways: document.documentElement.scrollWidth - window.innerWidth,
-    cut: innerWidth < 390 ? [] : [...document.querySelectorAll('.sub:not(.hdr)')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent),
-    frame: document.querySelector('.frame').getBoundingClientRect().width,
-  }));
-  assert.deepEqual({ sideways, cut, frame }, { sideways: 0, cut: [], frame: Math.min(width, 430) });
+for (const s of SCREENS) test(`${s.id}: no error, no request to anyone else, and it fits from 360 to 800 px with nothing cut off`, async () => {
+  const { context, page, seen } = await open(390, s);
+  for (const width of [360, 390, 430, 800]) {
+    await page.setViewportSize({ width, height: 845 });
+    const { sideways, cut, frame } = await page.evaluate(() => ({
+      sideways: document.documentElement.scrollWidth - window.innerWidth,
+      cut: innerWidth < 390 ? [] : [...document.querySelectorAll('.sub:not(.hdr), .ident-name')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent),
+      frame: document.querySelector('.frame').getBoundingClientRect().width,
+    }));
+    assert.deepEqual({ width, sideways, cut, frame }, { width, sideways: 0, cut: [], frame: Math.min(width, 430) });
+  }
+  assert.deepEqual(seen, { errors: [], outside: [] });
   await context.close();
 });

@@ -1,26 +1,39 @@
 import agents from '../../../../design/reference/icons/agents.svg?raw';
 import arrowRight from '../../../../design/reference/icons/arrow-right.svg?raw';
 import bell from '../../../../design/reference/icons/bell.svg?raw';
+import bellPlus from '../../../../design/reference/icons/bell-plus.svg?raw';
+import briefcaseBusiness from '../../../../design/reference/icons/briefcase-business.svg?raw';
+import calendarDays from '../../../../design/reference/icons/calendar-days.svg?raw';
+import check from '../../../../design/reference/icons/check.svg?raw';
 import chevronLeft from '../../../../design/reference/icons/chevron-left.svg?raw';
+import chevronRight from '../../../../design/reference/icons/chevron-right.svg?raw';
 import circleCheck from '../../../../design/reference/icons/circle-check.svg?raw';
 import circleX from '../../../../design/reference/icons/circle-x.svg?raw';
 import clock from '../../../../design/reference/icons/clock.svg?raw';
+import compass from '../../../../design/reference/icons/compass.svg?raw';
 import dna from '../../../../design/reference/icons/dna.svg?raw';
 import eye from '../../../../design/reference/icons/eye.svg?raw';
 import fileText from '../../../../design/reference/icons/file-text.svg?raw';
 import home from '../../../../design/reference/icons/home.svg?raw';
 import info from '../../../../design/reference/icons/info.svg?raw';
 import kite from '../../../../design/reference/icons/kite.svg?raw';
+import lock from '../../../../design/reference/icons/lock.svg?raw';
 import logo from '../../../../design/reference/icons/logo.svg?raw';
+import newspaper from '../../../../design/reference/icons/newspaper.svg?raw';
 import nova from '../../../../design/reference/icons/nova.svg?raw';
 import planet from '../../../../design/reference/icons/planet.svg?raw';
 import settings2 from '../../../../design/reference/icons/settings-2.svg?raw';
+import shieldCheck from '../../../../design/reference/icons/shield-check.svg?raw';
 import squareCheck from '../../../../design/reference/icons/square-check.svg?raw';
+import star from '../../../../design/reference/icons/star.svg?raw';
 import trendingUp from '../../../../design/reference/icons/trending-up.svg?raw';
+import wallet from '../../../../design/reference/icons/wallet.svg?raw';
 
 const FILES = {
-  agents, 'arrow-right': arrowRight, bell, 'chevron-left': chevronLeft, 'circle-check': circleCheck, 'circle-x': circleX, clock, dna, eye,
-  'file-text': fileText, home, info, kite, logo, nova, planet, 'settings-2': settings2, 'square-check': squareCheck, 'trending-up': trendingUp,
+  agents, 'arrow-right': arrowRight, bell, 'bell-plus': bellPlus, 'briefcase-business': briefcaseBusiness, 'calendar-days': calendarDays,
+  check, 'chevron-left': chevronLeft, 'chevron-right': chevronRight, 'circle-check': circleCheck, 'circle-x': circleX, clock, compass, dna,
+  eye, 'file-text': fileText, home, info, kite, lock, logo, newspaper, nova, planet, 'settings-2': settings2, 'shield-check': shieldCheck,
+  'square-check': squareCheck, star, 'trending-up': trendingUp, wallet,
 };
 export type IconName = keyof typeof FILES;
 export const isIcon = (name: string): name is IconName => name in FILES;
