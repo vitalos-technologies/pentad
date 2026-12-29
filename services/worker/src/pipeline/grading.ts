@@ -34,7 +34,7 @@ interface Due {
 export async function gradeStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepResult> {
   const db = env.DB;
   const due = await dueOn(db, run);
-  const classOf = new Map((await membersOn(db, run.londonDate, [...new Set(due.map(d => d.symbol))])).map(m => [m.symbol, m.assetClass]));
+  const classOf = new Map((await membersOn(db, run.universeVersion, [...new Set(due.map(d => d.symbol))])).map(m => [m.symbol, m.assetClass]));
   const grades: Record<string, string | number>[] = [];
   const missing = new Set(due.filter(d => !classOf.has(d.symbol)).map(d => d.symbol));
 
