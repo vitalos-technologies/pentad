@@ -1,5 +1,8 @@
 // The fact sheet: the only thing a research agent ever reads (docs/31-agents.md section 3).
 
+/** The source of a count of headlines. What it says is only as good as the news, so an answer must say it comes from there. */
+export const FROM_HEADLINES = 'from headlines';
+
 export interface FactItem {
   id: string;
   kind: 'metric' | 'analyst' | 'event' | 'filing';
