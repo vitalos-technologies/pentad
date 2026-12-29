@@ -93,6 +93,7 @@ test('a check with no signal is not graded, nor a share\'s from a day the US mar
   await member('A'); await member('N'); await member('C/USD', 'crypto');
   await evening('2026-12-06', null);
   await check('N', 'fundamentals', 'none'); await check('A', 'technicals', '+', '2026-12-06'); await check('C/USD', 'technicals', '+', '2026-12-06');
+  await bar('A', '2026-12-07', '100', '103'); // so that A has a price for every session since
   await closes('A', 103, 103, 103, 103, 103); await closes('N', 1, 1, 1, 1, 1);
   await Promise.all(['07', '08', '09', '10', '11'].map(d => bar('C/USD', `2026-12-${d}`, '100', '104', '2026-12-12T00:10:00.000Z')));
   await gradeStep(env, on('2026-12-14'));
