@@ -38,7 +38,7 @@ const build = async (over: Over = market(), londonDate = '2026-12-29', step: Do 
     return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), prices: new AlpacaPrices(client), drops: client.drops };
   } });
 };
-const rows = async (): Promise<Record<string, unknown>[]> => (await DB.prepare('SELECT symbol, grp, rank, asset_class, market_cap_usd, qty_step, price_step, sector, valid_from, valid_to, universe_version FROM universe_members ORDER BY valid_from, grp DESC, rank').all()).results;
+const rows = async (): Promise<Record<string, unknown>[]> => (await DB.prepare('SELECT symbol, grp, rank, asset_class, market_cap_usd, qty_step, price_step, name_source, sector, valid_from, valid_to, universe_version FROM universe_members ORDER BY valid_from, grp DESC, rank').all()).results;
 
 test('the largest of each group, in dollars, with the steps to trade them in', async () => {
   const got = await build();
@@ -50,6 +50,7 @@ test('the largest of each group, in dollars, with the steps to trade them in', a
   const why = Object.fromEntries(got.dropped.map(d => [d.symbol, d.reason]));
   expect(why).toMatchObject({ JPM: 'below the 2 largest', TSM: 'below the 1 largest', NVDA: 'not in the list of what Alpaca trades', 'SOL/USD': 'not in the list of what Alpaca trades' });
   expect(why).not.toHaveProperty('NOTINPOOL');
+  expect((await rows()).map(r => r.name_source)).toEqual(['alpaca', 'alpaca', 'alpaca', 'symbol', 'symbol']) // the coins here have no name but their symbol;
 });
 
 test('a rebuild closes each row once and opens new ones; the past stays as it was', async () => {

@@ -152,7 +152,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
         missing = shares;
         // Only the last try's row says a name is missing: until then it may still come.
         for (let k = 1; k <= PRICE_TRIES && missing.length; k++) {
-          const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => k < PRICE_TRIES || o.value.missing.length === 0);
+          const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => o.value.moved.length === 0 && (k < PRICE_TRIES || o.value.missing.length === 0));
           if (got) missing = note(got);
           if (k < PRICE_TRIES && missing.length) await wait(`wait for prices ${k}`, PRICE_WAIT_MS);
         }
@@ -167,7 +167,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       }
       // After the histories, so that a new name has its past before it gets today's bar. A name whose history failed gets none.
       const without = missing.filter(s => !broken.has(s));
-      if (without.length) await stage('prices from one exchange', c => sharePrices(c, without, market, 'iex'), o => o.value.missing.length === 0);
+      if (without.length) await stage('prices from one exchange', c => sharePrices(c, without, market, 'iex'), o => o.value.missing.length + o.value.moved.length === 0);
       // A gap is on record and does not make the run degraded: a halted share has one for good.
       await stage('gaps in shares', c => findGaps(c, shares, market.sessions));
       await stage('gaps in coins', c => findGaps(c, coins, utcDays(new Date(Date.parse(market.coinSession) - 249 * 86_400_000).toISOString().slice(0, 10), market.coinSession)));

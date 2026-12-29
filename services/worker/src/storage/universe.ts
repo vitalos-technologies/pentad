@@ -6,7 +6,7 @@ import { ulid } from './ids.ts';
 
 /** The day and what is in it: building the same universe twice on one day gives the same version. */
 export async function versionOf(londonDate: string, members: readonly Member[]): Promise<string> {
-  const words = members.map(m => [m.symbol, m.group, m.rank, m.sector, m.qtyStep, m.priceStep]);
+  const words = members.map(m => [m.symbol, m.group, m.rank, m.sector, m.qtyStep, m.priceStep, m.name, m.nameSource]);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(words)));
   return `${londonDate}-${Array.from(new Uint8Array(digest).subarray(0, 4), b => b.toString(16).padStart(2, '0')).join('')}`;
 }
@@ -31,8 +31,8 @@ export async function saveUniverse(db: D1Database, londonDate: string, members: 
   const rows = members.map(m => ({ ...m, id: ulid(Date.parse(instant(now))), assetClass: m.group === 'crypto' ? 'crypto' : 'us_equity' }));
   const [, opened] = await db.batch([
     db.prepare(`UPDATE universe_members SET valid_to = ?1 WHERE valid_to IS NULL AND universe_version <> ?2 AND ${notLater('?1')}`).bind(londonDate, version),
-    db.prepare(`INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, country, exchange, market_cap_usd, rank, qty_step, price_step, fractionable, valid_from)
-      SELECT j.value ->> 'id', ?2, j.value ->> 'symbol', j.value ->> 'name', j.value ->> 'assetClass', j.value ->> 'group', j.value ->> 'sector', j.value ->> 'country', j.value ->> 'exchange', j.value ->> 'marketCapUsd', j.value ->> 'rank', j.value ->> 'qtyStep', j.value ->> 'priceStep', 1, ?3
+    db.prepare(`INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, sector, country, exchange, market_cap_usd, rank, qty_step, price_step, name_source, fractionable, valid_from)
+      SELECT j.value ->> 'id', ?2, j.value ->> 'symbol', j.value ->> 'name', j.value ->> 'assetClass', j.value ->> 'group', j.value ->> 'sector', j.value ->> 'country', j.value ->> 'exchange', j.value ->> 'marketCapUsd', j.value ->> 'rank', j.value ->> 'qtyStep', j.value ->> 'priceStep', j.value ->> 'nameSource', 1, ?3
       FROM json_each(?1) j WHERE NOT EXISTS (SELECT 1 FROM universe_members WHERE universe_version = ?2 AND valid_to IS NULL) AND ${notLater('?3')}`).bind(JSON.stringify(rows), version, londonDate),
   ]);
   return { version, added: opened?.meta.changes ?? 0 };
