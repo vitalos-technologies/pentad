@@ -3,6 +3,7 @@ import { demoRun } from '@pentad/shared/demo';
 import type { Run } from '@pentad/shared/schemas';
 import type { ProposalStatus } from '../broker/ledger.ts';
 import type { Env } from '../env.ts';
+import { UNREAD } from '../pipeline/publish.ts';
 import { fail } from '../respond.ts';
 import { accountOf, headOf, named, nextRunAt, runHead, statusNow, type RunHead } from './rows.ts';
 import { nameOf } from '../storage/members.ts';
@@ -17,7 +18,8 @@ const MISSING: readonly (readonly [step: RegExp, says: string])[] = [
   [/^start/, 'The run could not start.'], [/^positions/, 'What you hold at Alpaca could not be read.'], [/^calendar/, 'The market calendar could not be read.'],
   [/^(price|coin|history|gaps)/, 'Some prices could not be collected.'], [/^(news|backup news)/, 'News could not be collected for some names.'],
   [/^(company|filings|facts|events|analysts)/, 'Some company figures could not be collected.'], [/^technicals/, 'Some price trends could not be checked.'],
-  [/^(sheets|research)/, 'Some names were not researched.'], [/^manager/, 'The portfolio manager gave no answer.'], [/^loss_check/, 'The loss of the day could not be measured.'], [/^run/, 'The run broke off.'],
+  [/^(sheets|research)/, 'Some names were not researched.'], [/^manager/, 'The portfolio manager gave no answer.'], [/^loss_check/, 'The loss of the day could not be measured.'],
+  [/^publish/, 'The calls could not be turned into proposals.'], [/^run/, 'The run broke off.'],
 ];
 const says = (step: string): string => MISSING.find(([is]) => is.test(step))?.[1] ?? 'A step of the run did not finish.';
 
@@ -35,7 +37,7 @@ function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[]): S
   const passed = made.filter(p => p.initial === 'awaiting_approval').map(p => p.symbol), blocked = made.length - passed.length;
   return [
     ...WORK.map(w => row(...w)),
-    row('manager', /^manager$/, passed.length ? `Selected ${passed.join(', ')} for review` : 'Selected nothing'),
+    row('manager', /^manager$/, passed.length ? `Selected ${passed.join(', ')} for review` : jobs.some(j => j.step === 'publish' && !j.ok) ? 'Nothing put forward' : 'Selected nothing'),
     row('risk', /^publish$/, blocked ? `${blocked} blocked` : made.length ? 'All five checks passed' : 'Nothing to check'),
   ];
 }
@@ -63,7 +65,7 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
     db.prepare("SELECT run_id AS id FROM run_events WHERE status = 'complete' AND substr(run_id, 1, length(?1)) = ?1 ORDER BY rowid DESC LIMIT 1").bind(`daily-${account!}-`),
   ]);
   const jobs = steps!.results as unknown as Job[], made = proposals!.results as unknown as Made[];
-  const bad = jobs.filter(j => !j.ok).map(j => (j.note?.includes('no key for the model') ? 'No name was researched: the AI has no key yet.' : says(j.step)));
+  const bad = jobs.filter(j => !j.ok).map(j => (j.note?.includes('no key for the model') ? 'No name was researched: the AI has no key yet.' : j.step === 'publish' && j.note?.includes(UNREAD) ? 'Your account could not be read in full, so a trade may be missing.' : says(j.step)));
   if (head.note === 'there is no universe yet') bad.unshift('There is no list of names yet.');
   return answer({
     id: head.id, status: head.status, started_at: head.startedAt, finished_at: head.finishedAt, done: head.done, total: head.total, coins_only: head.coinsOnly,
