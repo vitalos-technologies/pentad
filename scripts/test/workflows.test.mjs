@@ -49,6 +49,13 @@ test('the result waits for every job and always runs', () => {
   assert.match(job('ci.yml', 'gate-result'), new RegExp(`needs: \\[lanes, ${JOBS.join(', ')}\\]\\n\\s+if: always\\(\\)\\n`));
   for (const j of JOBS.slice(1)) assert.match(job('ci.yml', j), new RegExp(`if: contains\\(fromJSON\\(needs\\.lanes\\.outputs\\.jobs \\|\\| '\\[\\]'\\), '${j}'\\)`));
 });
+test('the Worker tests run in every part they are cut into, and one part failing does not stop another', () => {
+  const whole = text => { const [, list] = /\n {8}half: \[([\d, ]+)\]\n/.exec(text) ?? [], n = Number(/make test-worker HALF=\$\{\{ matrix\.half \}\}\/(\d+)\n?/.exec(text)?.[1]); return n > 1 && list === Array.from({ length: n }, (_, k) => k + 1).join(', '); };
+  const worker = job('ci.yml', 'worker');
+  assert.ok(whole(worker)); assert.match(worker, /fail-fast: false/); assert.doesNotMatch(worker, /exclude:|continue-on-error/);
+  for (const less of ['[1]', '[2]', '[1, 1]', '[1, 2, 3]']) assert.equal(whole(worker.replace('[1, 2]', less)), false, less);
+  assert.equal(whole(worker.replace('}}/2', '}}/3')), false);
+});
 test('every job that reads a key is in the environment only the default branch may use', () => {
   for (const [f, text] of flows) for (const [, name] of code(text).slice(code(text).indexOf('\njobs:')).matchAll(/\n {2}([\w-]+):\n/g)) {
     const body = job(f, name);

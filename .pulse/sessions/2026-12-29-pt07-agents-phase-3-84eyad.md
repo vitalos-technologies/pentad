@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T13:11Z
+updated: 2026-12-29T13:16Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -51,3 +51,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 12:45Z: the wiring from the verdicts to a proposal is built and cut-tested locally; waits for PR 7 (#69)
 - 2026-12-29 12:50Z: PR 7 merged; the wiring goes up
 - 2026-12-29 13:11Z: the wiring (#72) merged; 21 lines of COMPLETION.md ticked, each with its test
+- 2026-12-29 13:16Z: ticks merged (#79); the rest of Phase 3 that needs no key goes up: reach test, X off, the dry run's command

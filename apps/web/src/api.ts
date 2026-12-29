@@ -8,6 +8,8 @@ export type Loaded<T> =
   | { state: 'ready'; data: T; saved: string | null }
   /** `message` is the Worker's own, when it is set up wrongly: trying again does not help, and the Owner should know why. */
   | { state: 'error'; message: string | null }
+  /** The Worker has nothing real to answer with yet. That is no fault, and trying again would not help. */
+  | { state: 'no-data'; mode: Mode | null }
   /** No connection, and nothing from the last day to show. */
   | { state: 'offline' }
   /** The API has nothing at this address, so trying again would not help. */
@@ -58,7 +60,8 @@ export async function read<T extends { mode: Mode }>(path: string): Promise<Load
   }
   if (res.status === 404) return { state: 'missing' };
   if (!res.ok) {
-    const said = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+    const said = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string }; mode?: Mode } | null;
+    if (said?.error?.code === 'no_data_yet') return { state: 'no-data', mode: said.mode ?? null };
     return { state: 'error', message: said?.error?.code === 'not_configured' ? (said.error.message ?? null) : null };
   }
   try {
