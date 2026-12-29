@@ -39,6 +39,8 @@ const news: News = demo.demoNews('paper', 'watchlist');
 const calendar: Calendar = demo.demoCalendar('paper');
 const notifications: Notifications = demo.demoNotifications('paper');
 
+const NO_PRICE = { price: null, change_bps: null, priced_on: null };
+const NOT_YET: Asset['research']['technicals'] = { state: 'none', label: 'No verdict', text: 'No run has looked at it yet.', bullish_bps: null, unchanged_since: null };
 /** A stop-loss that sold: it has a stop price, no limit, and was approved with its buy and not by itself. */
 const stopSold: OrderStatus = { ...order, order: { ...order.order, id: 'stop', side: 'sell', order_type: 'stop', status: 'filled', amount_cents: 376_010 }, filled_qty: '9.895', limit_price: null, stop_price: '380.00', cash_reserved_cents: 0, can_cancel: false, timeline: [{ step: 'filled', state: 'done', at: '2026-12-30T16:01:00Z', opens_at: null }] };
 
@@ -57,9 +59,15 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
   { id: '03-portfolio', path: '/portfolio', api: '/api/portfolio', answer: portfolio, figure: '$17,977.80', states: {
     empty: { ...portfolio, value_cents: 10_000_000, since_start_bps: 0, invested_cents: 0, cash_cents: 10_000_000, mix: [], holdings: [] } satisfies Portfolio,
+    'first-day': { ...portfolio, valued_at: null, value_cents: null, since_start_bps: null, invested_cents: null, cash_cents: null, mix: [], holdings: [] } satisfies Portfolio,
+    'no-answer': { ...portfolio, valued_at: '2026-12-28T21:00:00Z', since_start_bps: null } satisfies Portfolio,
+    'no-price': { ...portfolio, value_cents: null, since_start_bps: null, invested_cents: null, mix: [], holdings: [...portfolio.holdings.slice(0, 2), { ...portfolio.holdings[2]!, value_cents: null, return_bps: null }] } satisfies Portfolio,
   } },
   { id: '04-position', path: '/portfolio/MERI', api: '/api/positions/MERI?range=All', answer: position, figure: '$7,840.80', states: {
     'no-stop': { ...position, stop_loss: null } satisfies Position,
+    'just-bought': { ...position, series: { range: 'All', prices: ['196.02'] } } satisfies Position,
+    'cost-not-known': { ...position, return_cents: null, return_bps: null, avg_cost: null, series: { range: 'All', prices: [] } } satisfies Position,
+    'no-answer': { ...position, valued_at: '2026-12-28T21:00:00Z', value_cents: null, return_cents: null, return_bps: null, last_price: null, weight_bps: null } satisfies Position,
   } },
   { id: '05-discover', path: '/discover', api: '/api/discover?period=today', answer: discover, figure: '$84.20', states: {
     credit: { ...discover, credit: { text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com/' } } satisfies Discover,
@@ -80,10 +88,14 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '09-asset', path: '/asset/NOVA', api: '/api/assets/NOVA', answer: asset, figure: '$412.60', pill: false, states: {
     'no-verdict': demo.demoAsset('paper', 'LUMA')!,
     unchanged: { ...asset, proposal: null, research: { ...asset.research, fundamentals: { ...asset.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' }, technicals: { ...asset.research.technicals, state: 'none', label: 'No verdict', text: 'Not enough history.' } }, agree: { count: 1, of: 2 } } satisfies Asset,
+    'an-older-close': { ...asset, priced_on: '2026-12-24' } satisfies Asset,
+    'first-day': { ...asset, ...NO_PRICE, call: null, pinned: false, proposal: null, series: { prices: [], average: [] }, research: { fundamentals: NOT_YET, sentiment: NOT_YET, technicals: NOT_YET }, agree: { count: 0, of: 0 } } satisfies Asset,
   } },
   { id: '10-advanced-chart', path: '/asset/NOVA/chart', api: '/api/assets/NOVA/bars?range=3M', answer: bars, figure: '$412.60', states: {
     'not-enough-history': { ...bars, average: bars.average.map(() => null), trend: null } satisfies Bars,
-    fail: { ...bars, trend: { pass: false, above_bps: -340, rising_weeks: 0 } } satisfies Bars,
+    fail: { ...bars, trend: { result: 'fail', above_bps: -340, rising_weeks: 0 } } satisfies Bars,
+    mixed: { ...bars, trend: { result: 'mixed', above_bps: 210, rising_weeks: 0 } } satisfies Bars,
+    'first-day': { ...bars, ...NO_PRICE, bars: [], average: [], trend: null } satisfies Bars,
   } },
   { id: '11-price-alert', path: '/asset/NOVA/alert', api: '/api/alerts?symbol=NOVA', answer: alerts, figure: '$412.60', states: {
     'alerts-set': { ...alerts, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'daily', push: true }, { id: 'a2', symbol: 'NOVA', direction: 'below', target: '380.00', frequency: 'once', push: false }] } satisfies Alerts,

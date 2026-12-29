@@ -51,8 +51,8 @@ test('Today is the mockup, in cents and basis points', async () => {
 test('Portfolio and Position are the mockup, and the figures agree with each other', async () => {
   const p = Portfolio.parse(await (await ask('/api/portfolio')).json());
   expect([p.value_cents, p.invested_cents, p.cash_cents]).toEqual([10_242_000, 1_797_780, 8_444_220]);
-  expect(p.invested_cents + p.cash_cents).toBe(p.value_cents);
-  expect(p.holdings.reduce((sum, h) => sum + h.value_cents, 0)).toBe(p.invested_cents);
+  expect(p.invested_cents! + p.cash_cents!).toBe(p.value_cents);
+  expect(p.holdings.reduce((sum, h) => sum + h.value_cents!, 0)).toBe(p.invested_cents);
   expect(p.mix).toEqual([{ symbol: 'MERI', pct: 44 }, { symbol: 'ORBT', pct: 32 }, { symbol: 'HELX', pct: 24 }]);
   for (const h of p.holdings) {
     const one = Position.parse(await (await ask(`/api/positions/${h.symbol}`)).json());
@@ -147,7 +147,7 @@ test('saving the watchlist and an alert: what is taken, what is refused, and not
   const post = (body: object, source?: Env['DATA_SOURCE']): Promise<Response> => change1('POST', '/api/alerts', source, JSON.stringify(body));
   expect(AlertSaved.parse(await (await post(alert)).json()).alert).toMatchObject(alert);
   for (const [more, status] of [[{ target: '-1' }, 400], [{ direction: 'sideways' }, 400], [{ frequency: 'hourly' }, 400], [{ symbol: 'ZZZ' }, 422]] as const) expect((await post({ ...alert, ...more })).status, JSON.stringify(more)).toBe(status);
-  for (const res of [await put(['NOVA'], 'live'), await post(alert, 'live')]) expect(res.status).toBe(503);
+  expect((await post(alert, 'live')).status).toBe(503);
   for (const table of ['watchlist_items', 'price_alerts']) expect(await bindings.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first('n'), table).toBe(0);
 });
 
@@ -198,7 +198,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
+const REAL = ['/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {

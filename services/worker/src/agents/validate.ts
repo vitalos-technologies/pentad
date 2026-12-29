@@ -1,7 +1,7 @@
 // The validators (docs/31-agents.md section 5). Pure: text in, verdict out. A failure drops the whole answer; nothing here
 // repairs, trims or explains anything back to the model (AGT-023).
 import type { z } from 'zod';
-import { ATTRIBUTED, measures, sameDate, scan, sentences, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
+import { ATTRIBUTED, isName, measures, sameDate, scan, sentences, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
 import { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
 import { FROM_HEADLINES, type FactSheet, type SheetItem } from './sheet.ts';
 
@@ -144,8 +144,7 @@ function figuresAndDates(text: string, sheet: FactSheet, cited: readonly SheetIt
   const [bad] = unsupported(said.figures, own, newsNeedsSource);
   if (bad) return { reason: 'figure not on the sheet', detail: bad.text };
   for (const w of said.words) {
-    // "H100" and "8-K" are names; "doubled" and "EUR900m" are figures.
-    const found = (/\d/.test(w.word) && !/^(?:usd?|eur|gbp|chf|jpy|cny|cad|aud|hkd|inr|krw|rmb|rs)\d/.test(w.word) ? sources : own).some(s => (!s.isNews || !newsNeedsSource || ATTRIBUTED.test(w.sentence)) && [...s.values, ...s.labels].some(v => v.words.some(on => on.word === w.word && (s.isNews || !ATTRIBUTED.test(on.sentence) || ATTRIBUTED.test(w.sentence)))));
+    const found = (isName(w.written) ? sources : own).some(s => (!s.isNews || !newsNeedsSource || ATTRIBUTED.test(w.sentence)) && [...s.values, ...s.labels].some(v => v.words.some(on => on.word === w.word && (s.isNews ? !newsNeedsSource || on.written === w.written : !ATTRIBUTED.test(on.sentence) || ATTRIBUTED.test(w.sentence)))));
     if (!found) return { reason: 'figure not on the sheet', detail: w.word };
   }
   return null;
