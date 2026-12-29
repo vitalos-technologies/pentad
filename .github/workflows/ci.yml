@@ -30,15 +30,16 @@ on:
 permissions:
   contents: read
 concurrency:
-  # A new push replaces the older run of its own pull request. Runs on the default branch are never cancelled. A push, an
-  # edit and "ready" in the same second start runs in any order, so a draft's run may only replace a draft's.
-  group: ci-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && '-draft' || '' }}
-  cancel-in-progress: true
+  # No run that has begun is ever cancelled. Of two on the same commit, a push and "ready" in the same second, GitHub counts the one with the higher
+  # number, also when that is the one that was cancelled, and then nothing can be merged. So the second waits and runs after the first.
+  # A draft's run, and one for an edit of the title or the text, test nothing and wait for nobody.
+  group: ci-${{ github.event.pull_request && !github.event.pull_request.draft && !(github.event.action == 'edited' && !github.event.changes.base) && format('{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   lanes:
     name: which checks
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ !github.event.pull_request.draft && !(github.event.action == 'edited' && !github.event.changes.base) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -61,7 +62,7 @@ jobs:
 
   quick:
     name: pack, rules, schema, copy, secrets
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ !github.event.pull_request.draft && !(github.event.action == 'edited' && !github.event.changes.base) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -186,8 +187,8 @@ jobs:
 
   gate-result:
     # A draft's run never reports under the name a merge waits for: red, it could be the newest on a commit that is ready;
-    # skipped, GitHub would count it as passed.
-    name: ${{ github.event.pull_request.draft && 'draft, nothing tested' || 'gate-result' }}
+    # skipped, GitHub would count it as passed. The same goes for an edit of the title or the text: the commit has its result already.
+    name: ${{ github.event.pull_request.draft && 'draft, nothing tested' || github.event.action == 'edited' && !github.event.changes.base && 'text edited, nothing tested' || 'gate-result' }}
     needs: [lanes, quick, lint, worker, web, browser]
     if: always()
     runs-on: ubuntu-latest
@@ -199,11 +200,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: node scripts/gate_result.mjs
+      - if: github.event.pull_request.draft || github.event.action != 'edited' || github.event.changes.base
+        run: node scripts/gate_result.mjs
         env:
           NEEDS: ${{ toJSON(needs) }}
           DRAFT: ${{ github.event.pull_request.draft || false }}
-      - run: node scripts/gate_ci_time.mjs --this-run
+      - if: github.event.action != 'edited' || github.event.changes.base
+        run: node scripts/gate_ci_time.mjs --this-run
         env:
           GITHUB_TOKEN: ${{ github.token }}
 

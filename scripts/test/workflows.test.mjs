@@ -171,12 +171,29 @@ test('the merge queue is checked, migrations included, under the same name', () 
   assert.match(step, /BASE: \$\{\{ github\.event_name == 'pull_request' && 'HEAD\^1' \|\| github\.event\.merge_group\.base_sha \}\}/);
 });
 
-test("a draft's run cannot cancel a real one, nor report under the name a merge waits for", () => {
-  assert.match(flow('ci.yml'), /\n {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\$\{\{ github\.event\.pull_request\.draft && '-draft' \|\| '' \}\}\n/);
-  const result = job('ci.yml', 'gate-result');
-  assert.match(result, /\n {4}name: \$\{\{ github\.event\.pull_request\.draft && 'draft, nothing tested' \|\| 'gate-result' \}\}\n/);
+/** Works an expression of a workflow out for an event, as GitHub does for what is used here. */
+const work = (expression, github) => Function('github', 'format', `return ${expression.replace(/github((?:\.\w+)+)/g, (_, p) => `github${p.replaceAll('.', '?.')}`)}`)(github, (text, ...v) => text.replace(/\{(\d)\}/g, (_, k) => v[k]));
+const EVENTS = (() => {
+  const pr = (action, draft, changes, sha = 'aaa', run_id = 1) => ({ run_id, event_name: 'pull_request', event: { action, changes, pull_request: { number: 7, draft, head: { sha } } } });
+  return { push: pr('synchronize', false), ready: pr('ready_for_review', false, undefined, 'aaa', 2), next: pr('synchronize', false, undefined, 'bbb', 3), moved: pr('edited', false, { base: { ref: { from: 'x' } } }, 'aaa', 4), text: pr('edited', false, { body: { from: 'x' } }, 'aaa', 5), draft: pr('opened', true, undefined, 'aaa', 6), draftText: pr('edited', true, { title: {} }, 'aaa', 7), main: { run_id: 8, event_name: 'push', event: {} }, queue: { run_id: 9, event_name: 'merge_group', event: { action: 'checks_requested', merge_group: {} } } };
+})();
+const each = expression => Object.fromEntries(Object.entries(EVENTS).map(([name, e]) => [name, work(expression, e)]));
+
+test('no run is cancelled; two on the same commit follow each other, and every other one is on its own', () => {
+  const [, group, cancel] = /\nconcurrency:\n(?: +#.*\n)* {2}group: ci-\$\{\{ (.*) \}\}\n {2}cancel-in-progress: (.*)\n/.exec(flow('ci.yml'));
+  assert.equal(cancel, 'false');
+  assert.deepEqual(each(group), { push: '7-aaa', ready: '7-aaa', next: '7-bbb', moved: '7-aaa', text: 5, draft: 6, draftText: 7, main: 8, queue: 9 });
+});
+
+test('a draft and an edit of the text test nothing, and never report under the name a merge waits for', () => {
+  const result = job('ci.yml', 'gate-result'), one = (text, re) => re.exec(text)[1];
+  assert.deepEqual(each(one(result, /\n {4}name: \$\{\{ (.*) \}\}\n/)), { push: 'gate-result', ready: 'gate-result', next: 'gate-result', moved: 'gate-result', text: 'text edited, nothing tested', draft: 'draft, nothing tested', draftText: 'draft, nothing tested', main: 'gate-result', queue: 'gate-result' });
   assert.match(result, /\n {4}if: always\(\)\n/); // skipped would count as passed
   assert.match(result, /DRAFT: \$\{\{ github\.event\.pull_request\.draft/);
+  // Under the name gate-result the result is always looked at, and a draft stays red.
+  const looks = each(one(result, /- if: (.*)\n +run: node scripts\/gate_result\.mjs\n/));
+  assert.deepEqual(Object.keys(looks).filter(k => !looks[k]), ['text']);
+  for (const name of ['lanes', 'quick']) { const runs = each(one(job('ci.yml', name), /\n {4}if: \$\{\{ (.*) \}\}\n/)); assert.deepEqual(Object.keys(runs).filter(k => !runs[k]), ['text', 'draft', 'draftText'], name); }
 });
 
 test('exactly one job in all workflows reports as gate-result, and it is in ci.yml', () => {
