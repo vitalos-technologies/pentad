@@ -1,6 +1,7 @@
 // ENG-001 to 003, ENG-006, ENG-007, DAT-010, DAT-012, DAT-013, DAT-041, DAT-043: who is in the universe, and whose history is fetched.
 import { expect, test } from 'vitest';
 import seed from '../../../config/universe.seed.json';
+import { properName } from '../src/providers/check.ts';
 import { ProviderClient } from '../src/providers/client.ts';
 import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
@@ -23,6 +24,24 @@ test('a profile gives the market value in whole units of its own currency', asyn
 test('a name Finnhub does not know, a bad profile and a failed call are all "no profile"', async () => {
   for (const answer of [{}, { name: 'X', country: 'US', currency: 'USD', finnhubIndustry: 'T', marketCapitalization: 0 }, []]) expect(await reference({ 'finnhub.profile': () => Response.json(answer) }).from.profile('X')).toBeNull();
   expect(await reference({ 'finnhub.profile': () => new Response('', { status: 403 }) }).from.profile('X')).toBeNull();
+});
+
+test.each([
+  'Alpha Example Inc', 'Amazon.com Inc', 'JD.com Inc', 'Trip.com Group Ltd', 'Anheuser-Busch InBev SA/NV', 'Eni S.p.A.', 'Stellantis N.V.', 'U.S. Bancorp', 'J.B. Example', 'AT&T Inc.', '3M Co', "Moody's Corp", 'Yum! Brands, Inc.', 'Itaú Example S.A.', 'Example (The)', 'Textiles, Apparel & Luxury Goods',
+])('%s is a name', name => { expect(properName(name)).toBe(name); });
+test.each([
+  'Alpha <b>Example</b> see nova-login.me', 'Alpha \u202eem.nigol', 'Alpha nova\uff0eme', 'Alpha nova\u3002me', 'Alpha a/b', 'www example', 'Alpha http example', 'Amazon.com.nova.me', 'Amazon.com/login', 'evil-Amazon.community', '\u0410lpha', 'Alpha @nova', 'Alpha [x](y)', '...', '', null, 7,
+])('%j is not', name => { expect(properName(name)).toBeNull(); });
+test('a name loses its markup and unseen characters and is cut at 80', () => {
+  expect(properName(' <b>Alpha</b>\u200b &amp; \u202aBeta\u202c ')).toBe('Alpha & Beta');
+  expect(properName('Alpha '.repeat(40))!.length).toBeLessThanOrEqual(80);
+});
+test('a company with such a name is left out, and the reason is said; an odd sector only loses its label', async () => {
+  const profile = (over: object): Partial<Record<Endpoint, FakeAnswer>> => ({ 'finnhub.profile': () => Response.json({ name: 'Alpha', country: 'US', currency: 'USD', finnhubIndustry: 'Technology', marketCapitalization: 5, ...over }) });
+  expect(await reference(profile({ name: 'Alpha see nova-login.me' })).from.profile('X')).toMatchObject({ name: null });
+  expect(await reference(profile({ finnhubIndustry: 'see nova-login.me' })).from.profile('X')).toMatchObject({ name: 'Alpha', sector: 'Other' });
+  const got = selectShares([{ ...share('BADNAME', 9), company: { name: null, country: 'US', sector: 'Technology', marketCapUsd: 9 } }], { us: 1, global: 1 }, false);
+  expect(got).toMatchObject({ members: [], dropped: [{ symbol: 'BADNAME', reason: 'its name is not plain text' }] });
 });
 
 test('a company whose currency is not given has no profile, so it is never ranked', async () => {

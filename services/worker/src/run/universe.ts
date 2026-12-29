@@ -9,7 +9,7 @@ export interface Candidate {
   tradable: boolean;
   fractionable: boolean;
   /** Null when the company's profile could not be had. */
-  company: { name: string; country: string; sector: string; marketCapUsd: number | null } | null;
+  company: { name: string | null; country: string; sector: string; marketCapUsd: number | null } | null;
   /** Dollars traded on a usual day: decides between two share classes of one company. */
   dollarVolume: number;
 }
@@ -39,6 +39,7 @@ export function selectShares(candidates: readonly Candidate[], sizes: { us: numb
     if (!exchanges.has(c.exchange)) { no(`listed on ${c.exchange || 'no exchange'}`); continue; }
     if (isExcludedKind(c.assetName)) { no('not a common share'); continue; }
     if (!c.company) { no('no company profile'); continue; }
+    if (c.company.name === null) { no('its name is not plain text'); continue; }
     if (c.company.marketCapUsd === null) { no('market value not known in dollars'); continue; }
     const member = { symbol: c.symbol, name: c.company.name, group: c.company.country === 'US' ? 'us' as const : 'global' as const, sector: c.company.sector, country: c.company.country, exchange: c.exchange, marketCapUsd: c.company.marketCapUsd };
     const key = companyKey(c.company.name);

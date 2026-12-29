@@ -56,7 +56,8 @@ export interface Events {
   recommendations(symbol: string): Promise<Batch<Recommendations>>;
 }
 
-export interface Profile { symbol: string; name: string; country: string; sector: string; currency: string; /** In `currency`, whole units. */ marketCap: bigint }
+/** `name` is null when what came is not plainly a name. */
+export interface Profile { symbol: string; name: string | null; country: string; sector: string; currency: string; /** In `currency`, whole units. */ marketCap: bigint }
 export interface CoinFigures { symbol: string; marketCapUsd: number; supply: string; change7d: string | null; change30d: string | null }
 /** What the universe is ranked and grouped by (ENG-001, ENG-007). */
 export interface Reference {
