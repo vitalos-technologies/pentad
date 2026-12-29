@@ -136,12 +136,12 @@ test('Calendar: the day chosen and the next with events, the filters, the weeks 
   const days = (): string[] => [...document.querySelectorAll('section h2')].map(h => h.textContent);
   expect(days()).toEqual(['Tuesday, 12 Jan', 'Wednesday, 13 Jan']);
   expect([href(/Meridian Cloud/), href(/Novaline Systems/), href(/1 reminder set/), href('Market news')]).toEqual(['/portfolio/MERI', '/asset/NOVA', '/notifications', '/news']);
-  tap(/^Thursday, 14 Jan, 1 event$/);
+  tap(/^Thu 14 Jan, 1 event$/);
   expect(days()).toEqual(['Thursday, 14 Jan']);
   has('US retail sales');
-  tap(/^Friday, 15 Jan$/);
+  tap(/^Fri 15 Jan$/);
   has('Nothing scheduled.');
-  tap(/^Tuesday, 12 Jan/);
+  tap(/^Tue 12 Jan/);
   tap('Earnings');
   expect(document.querySelectorAll('.ev-row')).toHaveLength(1);
   tap('All events');
