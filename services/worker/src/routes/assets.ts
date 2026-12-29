@@ -23,7 +23,7 @@ const notCovered = (c: C<string>): Response => fail(c, 404, 'not_in_universe', '
 
 /** How far back a range goes from the last close. "1D" is the last day alone: Pentad keeps daily prices only. */
 const BACK: Record<Exclude<ChartRange, 'All'>, number> = { '1D': 0, '1W': 7, '1M': 30, '3M': 91, '1Y': 365 };
-const within = (days: readonly StoredBar[], range: ChartRange): number => {
+export const within = (days: readonly StoredBar[], range: ChartRange): number => {
   const last = days.at(-1);
   if (!last || range === 'All') return 0;
   const from = daysBefore(last.sessionDate, BACK[range]);
@@ -31,9 +31,11 @@ const within = (days: readonly StoredBar[], range: ChartRange): number => {
 };
 
 interface History { days: StoredBar[]; closes: bigint[]; average: (string | null)[]; price: string | null; change_bps: number | null; priced_on: string | null }
-/** Every stored day that is final, oldest first, with the 200-day average at each. */
+/** Every stored day that is final, oldest first. */
+export const finalDays = async (db: D1Database, symbol: string, now: string): Promise<StoredBar[]> => (await barsAsOf(db, [symbol], '2000-01-01', now.slice(0, 10), now)).filter(b => b.fetchedAt >= finalAt(b));
+/** The same with the 200-day average at each. */
 async function historyOf(db: D1Database, symbol: string, now: string): Promise<History> {
-  const days = (await barsAsOf(db, [symbol], '2000-01-01', now.slice(0, 10), now)).filter(b => b.fetchedAt >= finalAt(b));
+  const days = await finalDays(db, symbol, now);
   const closes = days.map(b => parseDecimal(b.close)), move = changeBps(closes.at(-1), closes.at(-2));
   return {
     days, closes, average: averageSeries(closes, DEFAULT_TECHNICALS_RULES.window).map(v => (v === null ? null : formatDecimal(v))),

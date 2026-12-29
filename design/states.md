@@ -34,6 +34,17 @@ that belongs to no screen shows "There is no screen at this address."
 Results on the Daily run screen: "Buy NOVA", "2 proposals", "No trade today" with one reason ("No name passed two
 checks", "Daily trade limit reached", "Trading is stopped", "US market closed: coins only").
 
+Portfolio and Position show what the broker says. When it does not answer they show the last figures stored and say so.
+
+| What is not known | Portfolio | Position |
+| --- | --- | --- |
+| anything: Alpaca is not connected | "—" and "Your value shows here once Alpaca is connected and has answered."; no mix and no list of holdings | "There is no real data here yet." |
+| the broker does not answer | "The last figures stored: 28 Dec, 21:00 UK." | the same |
+| the return since the start, until the Scorecard's curve is there | "Return not known yet" | |
+| the price of a holding | "No price" on its row, "—" for the total, "Not known while a holding has no price." for the mix | "—", and "Not known" on the rows |
+| what it cost, because the fills do not add up to what is held (a split, a trade made elsewhere) | "Not known" on its row | "Return not known", "Not known" for the average cost, "No line: what it cost is not known." |
+| a second close since it was bought | | "No line yet: it starts with the second close." |
+
 ## A check without a verdict (Asset detail)
 
 The label is "No verdict", or "No data" when there was nothing to judge. An older verdict is never shown as the new one.

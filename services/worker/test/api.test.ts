@@ -51,8 +51,8 @@ test('Today is the mockup, in cents and basis points', async () => {
 test('Portfolio and Position are the mockup, and the figures agree with each other', async () => {
   const p = Portfolio.parse(await (await ask('/api/portfolio')).json());
   expect([p.value_cents, p.invested_cents, p.cash_cents]).toEqual([10_242_000, 1_797_780, 8_444_220]);
-  expect(p.invested_cents + p.cash_cents).toBe(p.value_cents);
-  expect(p.holdings.reduce((sum, h) => sum + h.value_cents, 0)).toBe(p.invested_cents);
+  expect(p.invested_cents! + p.cash_cents!).toBe(p.value_cents);
+  expect(p.holdings.reduce((sum, h) => sum + h.value_cents!, 0)).toBe(p.invested_cents);
   expect(p.mix).toEqual([{ symbol: 'MERI', pct: 44 }, { symbol: 'ORBT', pct: 32 }, { symbol: 'HELX', pct: 24 }]);
   for (const h of p.holdings) {
     const one = Position.parse(await (await ask(`/api/positions/${h.symbol}`)).json());
@@ -198,7 +198,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/watchlist?add=LUMA', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
+const REAL = ['/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {

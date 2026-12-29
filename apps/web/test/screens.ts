@@ -59,9 +59,15 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
   { id: '03-portfolio', path: '/portfolio', api: '/api/portfolio', answer: portfolio, figure: '$17,977.80', states: {
     empty: { ...portfolio, value_cents: 10_000_000, since_start_bps: 0, invested_cents: 0, cash_cents: 10_000_000, mix: [], holdings: [] } satisfies Portfolio,
+    'first-day': { ...portfolio, valued_at: null, value_cents: null, since_start_bps: null, invested_cents: null, cash_cents: null, mix: [], holdings: [] } satisfies Portfolio,
+    'no-answer': { ...portfolio, valued_at: '2026-12-28T21:00:00Z', since_start_bps: null } satisfies Portfolio,
+    'no-price': { ...portfolio, value_cents: null, since_start_bps: null, invested_cents: null, mix: [], holdings: [...portfolio.holdings.slice(0, 2), { ...portfolio.holdings[2]!, value_cents: null, return_bps: null }] } satisfies Portfolio,
   } },
   { id: '04-position', path: '/portfolio/MERI', api: '/api/positions/MERI?range=All', answer: position, figure: '$7,840.80', states: {
     'no-stop': { ...position, stop_loss: null } satisfies Position,
+    'just-bought': { ...position, series: { range: 'All', prices: ['196.02'] } } satisfies Position,
+    'cost-not-known': { ...position, return_cents: null, return_bps: null, avg_cost: null, series: { range: 'All', prices: [] } } satisfies Position,
+    'no-answer': { ...position, valued_at: '2026-12-28T21:00:00Z', value_cents: null, return_cents: null, return_bps: null, last_price: null, weight_bps: null } satisfies Position,
   } },
   { id: '05-discover', path: '/discover', api: '/api/discover?period=today', answer: discover, figure: '$84.20', states: {
     credit: { ...discover, credit: { text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com/' } } satisfies Discover,
