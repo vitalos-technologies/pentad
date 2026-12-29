@@ -57,7 +57,7 @@ The Scorecard counts one trial segment at a time and only final grades.
 | --- | --- |
 | no trial yet | "The paper trial has not started." |
 | fewer than two closes in the line | "No line yet: it starts with the second US close."; "—" beside Pentad and Buy & hold |
-| calls that ended without a final grade | beside the hit rate: "3 without a final grade" (they count as wrong) |
+| calls that ended without a final grade | beside the hit rate: "3 without a final grade" (they count with their last grade, or as wrong) |
 | a day on which money came in or went out | an amber dot on the line, and under it that this is neither a gain nor a loss |
 | a day on which the records did not agree with Alpaca | an amber dot, and "Not explained" with the name and the day |
 | a name that Buy & hold cannot hold | "Buy & hold goes without" and the name |
