@@ -71,11 +71,11 @@ export class FakeBroker implements Broker {
   /** This order fills no further than `qty` until it is told otherwise. */
   fillAtMost(clientOrderId: string, qty: bigint): void { this.#fillLimits.set(clientOrderId, qty); }
 
-  /** Something done to the account that no order explains, or an order made in the broker's own app. `listed: false` leaves it out of the activities. */
-  outside(what: Pick<BrokerActivity, 'kind' | 'symbol' | 'side' | 'qty' | 'price' | 'amountCents'>, listed = true): void {
+  /** Something done to the account that no order explains, or an order made in the broker's own app. `listed: false` leaves it out of the activities, and `day` lists it under that day alone. */
+  outside(what: Pick<BrokerActivity, 'kind' | 'symbol' | 'side' | 'qty' | 'price' | 'amountCents'>, listed = true, day: string | null = null): void {
     this.#cash += what.amountCents ?? 0n;
     if (what.symbol !== null && what.qty !== null) this.#holdings.set(what.symbol, (this.#holdings.get(what.symbol) ?? 0n) + (what.side === 'sell' ? -what.qty : what.qty));
-    if (listed) this.#activities.push({ ...what, id: `${this.#market.name ?? 'fake'}-outside-${this.#activities.length + 1}`, at: this.#now(), brokerOrderId: null });
+    if (listed) this.#activities.push({ ...what, id: `${this.#market.name ?? 'fake'}-outside-${this.#activities.length + 1}`, at: day === null ? this.#now() : `${day}T00:00:00Z`, ...(day === null ? {} : { dated: true }), brokerOrderId: null });
   }
 
   /** An open order changed in the broker's own app: it ends, and another one with an id of its own takes its place. */
@@ -140,7 +140,7 @@ export class FakeBroker implements Broker {
     if (fault === 'lost_answer') throw new BrokerError('no_answer', 'no answer');
   }
 
-  activities(from: string): Promise<BrokerActivity[]> { return this.#list('activities', () => this.#activities.filter(a => ms(a.at) >= ms(from)).map(a => ({ ...a }))); }
+  activities(from: string): Promise<BrokerActivity[]> { return this.#list('activities', () => this.#activities.filter(a => (a.dated ? a.at.slice(0, 10) >= from.slice(0, 10) : ms(a.at) >= ms(from))).map(a => ({ ...a }))); }
 
   /** Brings the books up to now, then applies the faults that are the same for every call. */
   async #begin(call: keyof Broker): Promise<Fault | null> {

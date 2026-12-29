@@ -104,6 +104,8 @@ export interface BrokerActivity {
   id: string;
   kind: ActivityKind;
   at: string;
+  /** The broker gives this one a day and no time, as Alpaca does for deposits, dividends and fees: `at` is only that day's midnight, and says nothing of before or after within it. */
+  dated?: boolean;
   symbol: string | null;
   brokerOrderId: string | null;
   side: Side | null;
@@ -130,7 +132,7 @@ export interface Broker {
   openOrders(): Promise<BrokerOrder[]>;
   /** Asks. Whether it worked is learned by reading the order again (BRK-022). */
   cancelOrder(brokerOrderId: string): Promise<void>;
-  /** Everything at or after a time, oldest first. The same activity may come more than once: its id tells. */
+  /** Everything at or after a time, oldest first, and what has only a day from that time's day on. The same activity may come more than once: its id tells. */
   activities(from: string): Promise<BrokerActivity[]>;
 }
 

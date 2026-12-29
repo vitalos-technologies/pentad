@@ -223,8 +223,8 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   }
 
   // Changed in the broker's app, a stop ends and another order takes its place, under an id that is not ours. It is our stop all
-  // the same: it makes way for the right one, twice at most.
-  const heir = base?.status === 'cancelled' && base.note === REPLACED ? [...round.open?.values() ?? []].find(o => o.side === 'sell' && o.symbol === held.symbol && o.replaces != null && !sales.some(s => s.clientOrderId === o.clientOrderId)) : undefined;
+  // the same: it makes way for the right one, twice at most. Only the one that names our stop: any other is the Owner's own.
+  const heir = base?.status === 'cancelled' && base.note === REPLACED && base.brokerOrderId !== null ? [...round.open?.values() ?? []].find(o => o.side === 'sell' && o.symbol === held.symbol && o.replaces === base.brokerOrderId) : undefined;
   if (heir) {
     if (stops.filter(s => s.note === REPLACED || s.note === CHANGED).length > MOST_REPLACED) return CHANGED;
     await desk.broker.cancelOrder(heir.brokerOrderId).catch(() => undefined);

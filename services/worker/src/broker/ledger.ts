@@ -139,7 +139,7 @@ export async function loadOrders(db: D1Database, where: string, ...values: (stri
 
 export type Row = { id: string } & Record<string, string | number | null>;
 
-const insertIf = (db: D1Database, table: string, row: Row, condition: string, ...values: (string | number)[]): D1PreparedStatement =>
+export const insertIf = (db: D1Database, table: string, row: Row, condition: string, ...values: (string | number)[]): D1PreparedStatement =>
   db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) SELECT ${Object.keys(row).map(() => '?').join(', ')} WHERE ${condition}`).bind(...Object.values(row), ...values);
 
 /** Everything a decision rests on in the journal. Any new row in one of these tables gives another version. */

@@ -5,7 +5,7 @@ import { ONE } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
 import type { TradingRules } from '@pentad/core/rules';
 import { CENT, costCents } from '@pentad/core/sizing';
-import { isOpen, type Broker, type BrokerAccount, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
+import { isOpen, type Broker, type BrokerAccount, type BrokerActivity, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
 import { isProtectiveStop } from '../pipeline/state.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import { versionOn } from '../storage/universe.ts';
@@ -204,15 +204,28 @@ async function buysApprovedToday(db: D1Database, accountId: string, now: string)
   return [...new Set([...counts, ...sent.filter(r => londonDate(r.at) === londonDate(now))].map(r => r.id))];
 }
 
+/** How late the broker may list something, and so how far back it is read again. */
+export const LATE_MS = 3 * 86_400_000;
+/** The activities with a day and no time that were listed when Pentad first looked, so what the account started with holds them already. */
+export async function listedAtStart(db: D1Database, accountId: string): Promise<Set<string>> {
+  const note = await db.prepare('SELECT note FROM job_runs WHERE id = ?').bind(`start-${accountId}`).first<string>('note');
+  return new Set(note === null ? [] : JSON.parse(note) as string[]);
+}
+
 /** The value at the close the daily loss is measured from, and the money paid in and out since. */
 export async function sinceLastClose(desk: Desk, accountId: string, now: string): Promise<{ closeValueCents: bigint; netFlowsCents: bigint }> {
-  const { results } = await desk.db.prepare("SELECT taken_at AS at, value_cents AS cents FROM equity_snapshots WHERE account_id = ? AND reason = 'close' ORDER BY taken_at DESC LIMIT 10")
-    .bind(accountId).all<{ at: string; cents: number }>();
+  const { results } = await desk.db.prepare("SELECT taken_at AS at, value_cents AS cents, created_at AS written FROM equity_snapshots WHERE account_id = ? AND reason = 'close' ORDER BY taken_at DESC LIMIT 10")
+    .bind(accountId).all<{ at: string; cents: number; written: string }>();
   // Core picks the close. Handing it each row's place instead of its value tells which row it picked.
   const place = previousCloseValue(results.map((r, i) => ({ closedAt: r.at, valueCents: BigInt(i) })), now);
   if (place === null) throw new Error('no US close before today');
   const close = results[Number(place)]!;
-  const flows = once(await desk.broker.activities(close.at), a => a.id).filter(a => (a.kind === 'deposit' || a.kind === 'withdrawal') && utcMillis(a.at) > utcMillis(close.at));
+  const moved = once(await desk.broker.activities(new Date(utcMillis(close.at) - LATE_MS).toISOString()), a => a.id).filter(a => a.kind === 'deposit' || a.kind === 'withdrawal');
+  // One with a day and no time is in the close's value when Pentad had seen it by then: at the start, or in a round before the value was taken.
+  const seen = new Map((await desk.db.prepare("SELECT id, created_at AS at FROM external_events WHERE account_id = ? AND kind = 'transfer'").bind(accountId).all<{ id: string; at: string }>()).results.map(r => [r.id, r.at]));
+  const atStart = moved.some(a => a.dated) ? await listedAtStart(desk.db, accountId) : new Set();
+  const inClose = (a: BrokerActivity): boolean => (a.dated ? atStart.has(a.id) || (seen.get(`${accountId}:activity-${a.id}`) ?? '9') <= close.written : utcMillis(a.at) <= utcMillis(close.at));
+  const flows = moved.filter(a => !inClose(a));
   if (flows.some(a => a.amountCents === null)) throw new Error('a deposit or withdrawal has no amount');
   return { closeValueCents: BigInt(close.cents), netFlowsCents: flows.reduce((sum, a) => sum + a.amountCents!, 0n) };
 }

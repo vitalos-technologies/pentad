@@ -429,6 +429,16 @@ test('a stop changed in the broker\'s app comes back as another order: put right
   cancelled.mockClear();
   await wait(c, 3);
   expect(cancelled).not.toHaveBeenCalled();
+  // Nor is one that he changed himself, when our stop was changed too: only the one that names our stop makes way.
+  const e = await holding(), [stop] = await e.broker.openOrders();
+  e.broker.changeInApp(stop!.clientOrderId, { stopPrice: d('100'), qty: d('8.895') });
+  const theirs = await e.broker.placeOrder({ clientOrderId: `theirs-${pid()}`, symbol: 'NOVA', assetClass: 'us_equity', qty: d('1'), purpose: 'stop', stopPrice: d('90') });
+  e.broker.changeInApp(theirs.clientOrderId, { stopPrice: d('95') });
+  const list = e.broker.openOrders.bind(e.broker), [changed] = await list(), gone = vi.spyOn(e.broker, 'cancelOrder');
+  e.broker.openOrders = async () => (await list()).reverse(); // his comes first
+  await wait(e, 2);
+  expect(gone.mock.calls[0]).toEqual([changed!.brokerOrderId]);
+  expect((await list()).map(o => o.stopPrice)).toContain(d('95'));
 });
 
 test('a changed stop that cannot be cancelled is told as a changed one, and a list of splits that stays unreadable before the opening is said once', async () => {

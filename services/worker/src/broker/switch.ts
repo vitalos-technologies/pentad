@@ -11,12 +11,12 @@ const ownerAction = (db: D1Database, accountId: string, action: string, now: str
   writeIf(db, 'owner_actions', { id: newId(now), account_id: accountId, action, subject_kind: 'switch', subject_id: null, shown_json: journalJson({}), created_at: now }, '1 = 1');
 
 /**
- * The row comes first and depends on nothing. A stop by the Owner is always an event of its own, also when trading was
+ * The row comes first and depends on nothing. A stop by the Owner's word is always an event of its own, also when trading was
  * stopped already, so that a slow "off" for the stop before it can no longer end anything. True when a row was written.
  */
-export async function turnOn(db: D1Database, accountId: string, cause: SwitchCause, detail: string, now: string): Promise<boolean> {
+export async function turnOn(db: D1Database, accountId: string, cause: SwitchCause, detail: string, now: string, hisWord = cause === 'owner'): Promise<boolean> {
   const id = newId(now), row = { id, account_id: accountId, state: 'on', cause, detail, created_at: now };
-  const written = cause === 'owner' ? await writeIf(db, 'switch_events', row, '1 = 1') : await writeIf(db, 'switch_events', row, `${NOW} <> 'on'`, accountId);
+  const written = hisWord ? await writeIf(db, 'switch_events', row, '1 = 1') : await writeIf(db, 'switch_events', row, `${NOW} <> 'on'`, accountId);
   // Trading is stopped now. What follows only tidies up: the gate blocks waiting proposals all the same.
   try {
     if (cause === 'owner') await ownerAction(db, accountId, 'switch_on', now);

@@ -4,7 +4,7 @@ import { formatDecimal } from '@pentad/core/decimal';
 import { reviewRisk } from '@pentad/core/risk';
 import type { Broker, BrokerAccount, BrokerPosition } from './broker.ts';
 import { once, readGateState, type Desk } from './state.ts';
-import { expireProposals, newId, writeIf } from './ledger.ts';
+import { expireProposals, newId, writeIf, type Row } from './ledger.ts';
 import { notify } from './notify.ts';
 
 /** An error when any of it is not known. */
@@ -19,13 +19,17 @@ export async function readValue(broker: Broker): Promise<{ account: BrokerAccoun
   return { account, positions, valueCents };
 }
 
-/** `id` is fixed by what the snapshot is of, so a step that runs again takes no second one. */
-export async function takeSnapshot(desk: Desk, accountId: string, id: string, reason: 'start' | 'fill' | 'close', takenAt: string, sessionDate: string | null): Promise<void> {
+type Reason = 'start' | 'fill' | 'close';
+export async function snapshotRow(desk: Desk, accountId: string, id: string, reason: Reason, takenAt: string, sessionDate: string | null): Promise<Row> {
   const { account, positions, valueCents } = await readValue(desk.broker);
-  await writeIf(desk.db, 'equity_snapshots', {
+  return {
     id, account_id: accountId, taken_at: takenAt, session_date: sessionDate, reason, value_cents: Number(valueCents), cash_cents: Number(account.cashCents), invested_cents: Number(valueCents - account.cashCents),
     positions_json: JSON.stringify(positions.map(p => ({ symbol: p.symbol, qty: formatDecimal(p.qty), price: p.price === null ? null : formatDecimal(p.price), value_cents: Number(p.valueCents) }))), created_at: desk.now(),
-  }, 'NOT EXISTS (SELECT 1 FROM equity_snapshots WHERE id = ?)', id);
+  };
+}
+/** `id` is fixed by what the snapshot is of, so a step that runs again takes no second one. */
+export async function takeSnapshot(desk: Desk, accountId: string, id: string, reason: Reason, takenAt: string, sessionDate: string | null): Promise<void> {
+  await writeIf(desk.db, 'equity_snapshots', await snapshotRow(desk, accountId, id, reason, takenAt, sessionDate), 'NOT EXISTS (SELECT 1 FROM equity_snapshots WHERE id = ?)', id);
 }
 
 /**
