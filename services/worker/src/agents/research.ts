@@ -1,8 +1,8 @@
 // Two steps of the daily run, after Technicals and before the candidates: build every sheet, then ask about the names, a
 // few at a time. Both can run twice: what is stored already is left alone.
-import concepts from '../../../../config/sec-concepts.json';
-import prices from '../../../../config/ai-prices.json';
-import trading from '../../../../config/trading.json';
+import concepts from '../../../../config/sec-concepts.json' with { type: 'json' };
+import prices from '../../../../config/ai-prices.json' with { type: 'json' };
+import trading from '../../../../config/trading.json' with { type: 'json' };
 import { fundamentalsSignal, sentimentSignal } from '@pentad/core/signals';
 import { tradingRules } from '@pentad/core/rules';
 import type { Env } from '../env.ts';

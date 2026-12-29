@@ -71,11 +71,14 @@ for (const who of ['GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_EMAIL']) test(`a personal 
   assert.match(stderr, /its author or committer: looks like a email address/);
 });
 
-test('a very long line is read whole, and soon', () => {
-  const secret = `ALPACA_SECRET_KEY=${forty}`, token = `eyJ${'aB3'.repeat(30)}.${'aB3'.repeat(150)}.${short}`, length = 200_000;
-  const began = Date.now();
-  // At the start, at the end, and across every kind of place where the line is cut.
-  for (const what of [secret, token]) for (const at_ of [0, 2990, 3000, 3500, 3990, 4000, 100_123, length]) assert.ok(givesAway(`${'x '.repeat(at_ / 2)}${what} ${' y'.repeat((length - at_) / 2)}`), `${at_}`);
-  for (const text of ['a', 'aB3', 'token', 'x.', '://', 'secret=']) assert.equal(givesAway(text.repeat(length / text.length)) === null || text === 'aB3', true, text);
-  assert.ok(Date.now() - began < 10_000, 'too slow');
+test('a long line is read whole, wherever it is cut', () => {
+  // Pieces are 4,000 long and begin every 3,000, so 10,000 crosses each kind of cut.
+  const secret = `ALPACA_SECRET_KEY=${forty}`, token = `eyJ${'aB3'.repeat(30)}.${'aB3'.repeat(150)}.${short}`, length = 10_000;
+  for (const what of [secret, token]) for (const from of [0, 2990, 3000, 3500, 3990, 4000, 8990, length]) assert.ok(givesAway(`${'x '.repeat(from / 2)}${what} ${' y'.repeat((length - from) / 2)}`), `${from}`);
+  for (const text of ['a', 'token', 'x.', '://', 'secret=']) assert.equal(givesAway(text.repeat(length / text.length)), null, text);
+});
+test('ten times the line takes about ten times as long, and not a hundred', () => {
+  const time = length => { const line = 'token'.repeat(length / 5), began = process.cpuUsage(); givesAway(line); const { user } = process.cpuUsage(began); return user; };
+  time(20_000); // warm
+  assert.ok(time(200_000) < 40 * Math.max(time(20_000), 1000));
 });

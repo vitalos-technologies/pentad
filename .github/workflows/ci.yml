@@ -11,6 +11,10 @@ on:
     # pull request can be moved to main later, and must then be checked afresh.
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
+  # The merge queue tries each pull request on top of main and of those before it: every check, never a deploy. No queue is
+  # asked for until the ruleset of main has one, so until then this starts nothing.
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
   # By hand, from main only: every check, then a deploy of that same commit. For a key that had to be replaced.
@@ -71,10 +75,12 @@ jobs:
       - run: make test-scripts
       - run: make schema-check
       - name: A merged migration is never edited (DBS-001)
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         # The checkout is the merge of the pull request into its base, so its first parent is the base, whatever the branch
-        # is called by now.
-        run: git diff --exit-code --diff-filter=MDRT HEAD^1 HEAD -- packages/db/migrations
+        # is called by now. The queue names its base itself, and without a name the check is red.
+        run: git diff --exit-code --diff-filter=MDRT "$BASE" HEAD -- packages/db/migrations
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha }}
       - run: make lint-copy
       - run: make lint-secrets
       - name: Generated files are in step with their sources
@@ -102,8 +108,13 @@ jobs:
       - run: make audit
 
   worker:
-    name: Worker tests
+    # Half of the files on each of two machines; `needs.worker` is green only when both are.
+    name: Worker tests, half ${{ matrix.half }} of 2
     needs: lanes
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'worker')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -115,7 +126,7 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
-      - run: make test-worker
+      - run: make test-worker HALF=${{ matrix.half }}/2
 
   web:
     name: app unit tests

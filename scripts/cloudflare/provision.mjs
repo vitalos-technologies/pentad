@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, inTheWay, namesFor, readApps, redact, root, run } from './lib.mjs';
+import { objects } from './r2.mjs';
 
 /** Secrets the Worker holds, copied from the `pentad` environment's secrets of the same name. */
 export const COPIED = ['OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY'];
@@ -31,6 +32,25 @@ const PERMISSIONS = [
 ];
 
 const OWNER_POLICY = 'pentad owner';
+
+/** ADR-018, section 2: whether a passkey has ever existed, and the generation in force. Nobody but this script makes it. */
+export const PASSKEYS = 'passkeys/state.json';
+export const NO_PASSKEY_YET = `${JSON.stringify({ passkey_has_existed: 'no', generation: 1 }, null, 2)}\n`;
+
+/**
+ * Writes the object once, and never over one that is there. If it is gone while the database already has our tables,
+ * somebody took it away or put an older database back: a new one would say "none yet, generation 1", and old passkeys
+ * would count again. So it is made only beside a database that is still empty: provision first, migrations after.
+ */
+async function writePasskeyState({ cf, store, names, database }) {
+  const where = `${names.bucket} ${PASSKEYS}`;
+  if (await store.there(names.bucket, PASSKEYS)) { say(`exists   R2 object ${where}, left as it is`); return; }
+  const answer = await cf.request('POST', `d1/database/${database.uuid}/query`, { sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 4) <> '_cf_' AND substr(name, 1, 7) <> 'sqlite_'" });
+  // Only a plain yes with a list in it counts: a failure inside an answer must not read as "no tables".
+  if (!Array.isArray(answer) || answer.length !== 1 || answer[0]?.success !== true || !Array.isArray(answer[0].results)) throw new Stop(`could not tell whether the database ${names.database} is still empty, so ${where} was not written. Run this again`);
+  if (answer[0].results.length) throw new Stop(`R2 object ${where} is missing, and the database ${names.database} already has tables. It is not made again by itself: read docs/80-runbook.md, "The passkey state is gone"`);
+  say(await store.createOnce(names.bucket, PASSKEYS, NO_PASSKEY_YET) ? `created  R2 object ${where}` : `exists   R2 object ${where}, left as it is`);
+}
 
 /**
  * What the account already holds under our names, and why the run must not go on with it. Our Access application is
@@ -84,13 +104,14 @@ const SILENT = ['access/apps', 'access/policies', 'access/service_tokens', 'acce
  * It only reads, and says for each permission whether it could read, was refused or could not tell. Reading does not
  * prove that the token may also make things: that shows when the first is made.
  */
-async function lookFirst({ connect, env }) {
+async function lookFirst({ connect, env, openStore }) {
   const missing = [];
   if (env.HEALTH_TOKEN_APPROVED !== 'true') missing.push('the Owner\'s yes to the health check\'s service token (ADR-014): tick the box when starting this');
   if (!env.OWNER_EMAIL) missing.push('OWNER_EMAIL is not set (KICKOFF.md section 1, step 5)');
   let cf;
   try { cf = connect(env); } catch (e) { if (!(e instanceof Stop)) throw e; missing.push(e.message.replace(/^waiting: /, '')); }
   const seen = {};
+  let store = null;
   if (cf) {
     const look = async p => {
       try { seen[p] = await cf.request('GET', p); return null; } catch (e) {
@@ -122,8 +143,18 @@ async function lookFirst({ connect, env }) {
       if (!missing.length && lost.length) missing.push(`could not read these lists a second time: ${lost.join(', ')}. Run this again`);
     }
   }
+  if (cf) {
+    // It says where it is, and never what is in it. Not there yet is no reason to stop.
+    try { store = await openStore(cf, env); } catch (e) {
+      missing.push(`the token's own id could not be read (${e.message.split(': ').at(-1)}), and without it R2 cannot be written safely: it has to be an account token, made under Manage account, Account API tokens, and not one from My Profile`);
+    }
+    for (const { bucket } of TARGETS.map(t => namesFor(t))) {
+      const is = store && await store.there(bucket, PASSKEYS).catch(() => null);
+      say(`R2 object ${bucket} ${PASSKEYS}: ${is ? 'there' : is === false ? 'not there' : 'could not tell'}`);
+    }
+  }
   if (missing.length) throw new Stop(`waiting for ${missing.length === 1 ? 'one thing' : `${missing.length} things`}. Nothing was created. Put ${missing.length === 1 ? 'it' : 'them all'} right, then run this again:\n${missing.map(m => `  - ${m}`).join('\n')}`);
-  return { cf, org: seen['access/organizations'], pin: seen['access/identity_providers'].find(p => p.type === 'onetimepin') };
+  return { cf, store, org: seen['access/organizations'], pin: seen['access/identity_providers'].find(p => p.type === 'onetimepin') };
 }
 
 /** The secrets without the blanks a paste can leave around them. Only blanks is nothing. The log says which, never what. */
@@ -136,10 +167,10 @@ function trimmed(env) {
   return clean;
 }
 
-export async function provision({ connect, env: given, putSecrets }) {
+export async function provision({ connect, env: given, putSecrets, openStore }) {
   const env = trimmed(given);
   for (const n of COPIED) hide(env[n]);
-  const { cf, org, pin } = await lookFirst({ connect, env });
+  const { cf, org, pin, store } = await lookFirst({ connect, env, openStore });
   hide(org.auth_domain);
 
   /** Finds a row by name, or creates it. Two rows with one name means someone else made one: stop, do not guess. */
@@ -189,10 +220,11 @@ export async function provision({ connect, env: given, putSecrets }) {
     const problems = accessProblems(await readApps(cf), names.worker, host, { pass: Boolean(token), pin: pin.id });
     if (problems.length) throw new Stop(`Access is not right, so nothing more was created: ${problems.join('; ')}`);
 
-    await ensure('D1 database', 'd1/database', names.database, { name: names.database });
+    const { row: database } = await ensure('D1 database', 'd1/database', names.database, { name: names.database });
     const { buckets } = await cf.request('GET', 'r2/buckets?per_page=1000');
     if (buckets.some(b => b.name === names.bucket)) say(`exists   R2 bucket ${names.bucket}`);
     else { await cf.request('POST', 'r2/buckets', { name: names.bucket }); say(`created  R2 bucket ${names.bucket}`); }
+    await writePasskeyState({ cf, store, names, database });
 
     const secrets = { ACCESS_TEAM_DOMAIN: org.auth_domain, ACCESS_AUD: main.aud, ACCESS_HEALTH_AUD: health.aud, ...(token && { ACCESS_HEALTH_CLIENT_ID: token.client_id }) };
     for (const n of COPIED) if (env[n] && (target === 'production' || !PRODUCTION_ONLY.includes(n))) secrets[n] = env[n];
@@ -211,6 +243,8 @@ function putSecrets(target, secrets, env) {
   if (status !== 0) throw new Error(`wrangler could not set the secrets for ${target}: ${(stderr.match(/code: \d+/) ?? ['no code'])[0]}`);
 }
 
+const openStore = (cf, env) => objects({ cf, account: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_PROVISION_TOKEN });
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await run(() => provision({ connect: env => client(env, fetch, 'CLOUDFLARE_PROVISION_TOKEN'), env: process.env, putSecrets }));
+  await run(() => provision({ connect: env => client(env, fetch, 'CLOUDFLARE_PROVISION_TOKEN'), openStore, env: process.env, putSecrets }));
 }

@@ -30,3 +30,8 @@ export async function membersOfVersion(db: D1Database, version: string, alsoName
   ).bind(version, JSON.stringify(alsoNamed)).all<Member>();
   return results;
 }
+
+/** For a screen, inside its own query: the newest name stored for the symbol in that column. */
+export const nameOf = (column: string): string => `(SELECT u.name FROM universe_members u WHERE u.symbol = ${column} ORDER BY u.rowid DESC LIMIT 1)`;
+/** The same way: how many names the version in that column has. */
+export const countOf = (column: string): string => `(SELECT COUNT(DISTINCT u.symbol) FROM universe_members u WHERE u.universe_version = ${column})`;

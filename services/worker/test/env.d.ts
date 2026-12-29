@@ -7,6 +7,9 @@ declare global {
   namespace Cloudflare {
     interface Env {
       DB: D1Database;
+      EMPTY: D1Database;
+      BATCHED: D1Database;
+      BROKEN: D1Database;
       RAW: R2Bucket;
       DAILY_RUN: Workflow<{ londonDate: string }>;
       BUILD_UNIVERSE: Workflow<{ londonDate: string }>;
