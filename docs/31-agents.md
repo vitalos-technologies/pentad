@@ -66,11 +66,14 @@ How the client applies this (`services/worker/src/agents/`):
 
 How the builder fills it (`services/worker/src/agents/build.ts`):
 
-- **Only sources whose terms allow it go to the model** (`services/worker/src/agents/sources.ts`): SEC, Alpaca and
-  CoinGecko. Only SEC is settled: the terms of Alpaca's news (Benzinga) and of CoinGecko must be read and found to allow it
-  before live data goes to the model, or they come off the list. Finnhub allows personal use only and forbids passing its data to a third party without written approval, so
-  until the Owner has that approval nothing from Finnhub is on a sheet: no earnings dates or surprises, no recommendation
-  counts, no backup news, no market value of a company, and no company name taken from its profile (the ticker stands in).
+- **Only sources whose terms allow it go to the model** (`services/worker/src/agents/sources.ts`). A live run uses the
+  confirmed list and nothing else: SEC alone today. Adding a source is a change of that list with the reason beside it.
+  Until Alpaca's news and CoinGecko are confirmed, a live run therefore has no news and no coin figures: Sentiment reads
+  "No data" for every name, and so does Fundamentals for coins. On sample or recorded data, where the fake answers and
+  nothing leaves the Worker, those two are used as well.
+- **Finnhub is on neither list.** It allows personal use only and forbids passing its data to a third party without written
+  approval. Until the Owner has that, a sheet holds no earnings dates or surprises, no recommendation counts, no backup
+  news, no market value of a company and no company name taken from its profile (the ticker stands in).
   A story that two sources carry stays in the words of the one that is allowed.
 - Periods are written as dates ("quarter to 30 September 2026"), because a company's Q3 is often not the calendar's.
 - A fact is the newest filed for its period, from the last two years. A derived figure names both facts' periods and filings.

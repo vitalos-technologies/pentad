@@ -17,7 +17,7 @@ import { namesOn, rowsAsOf, type ResearchName } from './rows.ts';
 import type { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
 import { agentSetups, type Models } from './setups.ts';
 import type { FactSheet } from './sheet.ts';
-import { MAY_GO_TO_THE_MODEL } from './sources.ts';
+import { mayGoToTheModel } from './sources.ts';
 import { validateFundamentals, validateSentiment, type TextRules } from './validate.ts';
 
 const CHECKS = ['fundamentals', 'sentiment'] as const;
@@ -42,7 +42,8 @@ const sheetKey = (run: Run, symbol: string, check: Check): string => `sheets/${r
 const researched = (run: Run, n: ResearchName): boolean => n.assetClass === 'crypto' || run.usSession !== null;
 
 /** Builds, stores and hashes both sheets of every name (ENG-030). */
-export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held: readonly string[]): Promise<StepResult> {
+export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, run: Run, held: readonly string[]): Promise<StepResult> {
+  const may = mayGoToTheModel(env.DATA_SOURCE);
   const names = (await namesOn(env.DB, run.londonDate, held)).filter(n => researched(run, n));
   const last = new Map((await env.DB.prepare(
     `SELECT f.symbol, MAX(f.as_of) AS at FROM fact_sheets f JOIN runs r ON r.id = f.run_id WHERE r.account_id = ? AND f.agent = 'fundamentals' AND f.as_of < ? GROUP BY f.symbol`,
@@ -55,7 +56,7 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held: r
       const since = last.get(rows.symbol) ?? weekAgo;
       let sheets: Record<Check, FactSheet>;
       try {
-        sheets = { fundamentals: fundamentalsSheet(rows, run.asOf, since > weekAgo ? since : weekAgo, concepts, MAY_GO_TO_THE_MODEL), sentiment: sentimentSheet(rows, run.asOf, MAY_GO_TO_THE_MODEL) };
+        sheets = { fundamentals: fundamentalsSheet(rows, run.asOf, since > weekAgo ? since : weekAgo, concepts, may), sentiment: sentimentSheet(rows, run.asOf, may) };
       } catch (error) {
         // An unreadable row or an unsafe name costs this name and not the run. Its message is ours and holds no provider text.
         bad.push(`${rows.symbol}: ${error instanceof RangeError ? 'a stored row could not be read' : error instanceof Error ? error.message : 'unknown'}`);

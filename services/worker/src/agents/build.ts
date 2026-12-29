@@ -178,7 +178,7 @@ function safeName(raw: string): string {
 }
 const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: safeName(n.name), asset_class: n.asset_class, as_of: asOf, items });
 
-/** A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. `may` is MAY_GO_TO_THE_MODEL. */
+/** A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. `may` comes from `mayGoToTheModel`. */
 export function fundamentalsSheet(all: NameRows, asOf: string, lastRun: string, config: FactConfig, may: ReadonlySet<DataSource>): FactSheet {
   const n = permitted(all, may);
   const news = newsItems(shared(stories(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS)), FUNDAMENTALS_NEWS, OUTLET_PLACES));

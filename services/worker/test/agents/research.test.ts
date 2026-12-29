@@ -58,7 +58,7 @@ describe('one name', () => {
   test('the sheets, the calls and the verdicts are stored, and a second go changes nothing', async () => {
     const { tag, first } = await single(2101);
     const model = counting();
-    expect(await sheetsStep(env, first, [])).toMatchObject({ items: 2 });
+    expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, [])).toMatchObject({ items: 2 });
     const [step] = await all(first, model);
     expect(step).toMatchObject({ items: 2, dropped: 0, note: null });
     expect(step!.costMicroUsd).toBeGreaterThan(0);
@@ -68,7 +68,7 @@ describe('one name', () => {
     expect(sheet!.item_count).toBe(2);
     expect((await (await env.RAW.get(sheet!.r2_key))!.json<FactSheet>()).items).toMatchObject([{ id: 'F1', value: '$1.24 billion' }, { id: 'N1', headline: 'Story 1' }]);
 
-    await sheetsStep(env, first, []);
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
     expect(await researchSteps(env.DB, first, [])).toBe(0);
     expect(await researchStep(env, first, [], { model, models, rules, clock })).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: null });
     expect(model.seen).toHaveLength(2);
@@ -76,10 +76,10 @@ describe('one name', () => {
 
   test('the next day, the same sheet reuses the verdict with no call; a changed one is asked about', async () => {
     const { account, tag, first } = await single(2102);
-    await sheetsStep(env, first, []);
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
     await all(first, fakeModel());
     const next = await run(account, '2102-06-11'), model = counting();
-    await sheetsStep(env, next, []);
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, next, []);
     expect(await all(next, model)).toMatchObject([{ items: 2, costMicroUsd: 0 }]);
     expect(model.seen).toHaveLength(0);
     expect(await carriedFor(next)).toEqual([null, null]);
@@ -89,19 +89,19 @@ describe('one name', () => {
 
     await env.DB.batch(story(tag, '2', '2102-06-11T23:00:00.000Z'));
     const third = await run(account, '2102-06-12');
-    await sheetsStep(env, third, []);
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, third, []);
     await all(third, model);
     expect(model.seen).toHaveLength(2);
     // Another model or another prompt is another question.
     const fourth = await run(account, '2102-06-13');
-    await sheetsStep(env, fourth, []);
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, fourth, []);
     await researchStep(env, fourth, [], { model, models: { ...models, research: 'claude-sonnet-5-6' }, rules, clock });
     expect(model.seen.slice(2).map(r => r.model)).toEqual(['claude-sonnet-5-6', 'claude-sonnet-5-6']);
   });
 
   test('a refused answer and a failed call leave no verdict, are recorded, and are not asked again in the run', async () => {
     const { tag, first } = await single(2103);
-    await sheetsStep(env, first, []);
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
     const model = counting(async r => {
       const sheet = readSheet(r.user) as FactSheet;
       if (r.maxTokens === 700 && r.system.includes('Sentiment check')) throw new ModelFailure('HTTP 400');
@@ -120,7 +120,7 @@ describe('one name', () => {
     const { account, tag } = world();
     await member(tag, '2104-01-01', '2104-12-31').run();
     const r = await run(account, '2104-06-10'), model = counting();
-    await sheetsStep(env, r, []);
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
     await all(r, model);
     expect(model.seen).toHaveLength(0);
     expect((await verdicts(r)).map(v => [v.signal, v.label])).toEqual([['=', 'No data'], ['=', 'No data']]);
@@ -128,7 +128,7 @@ describe('one name', () => {
 
   test('when the budget is used up nothing is called: a recent verdict is carried forward, an old one is not', async () => {
     const { account, tag, first } = await single(2105);
-    await sheetsStep(env, first, []);
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
     await all(first, fakeModel());
     const spend = (r: Run): Promise<unknown> => env.DB.prepare("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES (?, ?, 'm', 1000000, ?)").bind(`${r.runId}:spent`, r.londonDate, r.asOf).run();
     const model = counting();
@@ -136,7 +136,7 @@ describe('one name', () => {
       await env.DB.batch([...story(tag, story2, `${day}T09:00:00.000Z`), revenue(tag, `${story2}000000000`, `${day}T09:00:00.000Z`)]);
       const r = await run(account, day);
       await spend(r);
-      await sheetsStep(env, r, []);
+      await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
       const [step] = await all(r, model);
       expect([day, step!.items, step!.dropped]).toEqual([day, want, 2 - want]);
       expect(await carriedFor(r)).toEqual(Array(want).fill('carried forward: AI budget'));
@@ -150,10 +150,10 @@ describe('one name', () => {
     const { account, tag, first } = await single(2106);
     const coin = `${tag}C/USD`;
     await env.DB.batch([member(coin, '2106-01-01', '2106-12-31', { cls: 'crypto' }), ...story(coin, '1', '2106-06-09T10:00:00.000Z'), ...story(coin, '2', '2106-06-11T10:00:00.000Z'), ...story(tag, '2', '2106-06-11T10:00:00.000Z')]);
-    await sheetsStep(env, first, []);
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
     await all(first, fakeModel());
     const closed = await run(account, '2106-06-11', { usSession: null }), model = counting();
-    expect(await sheetsStep(env, closed, [])).toMatchObject({ items: 2 });
+    expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, closed, [])).toMatchObject({ items: 2 });
     await all(closed, model);
     expect(new Set(model.seen.map(r => (readSheet(r.user) as FactSheet).symbol))).toEqual(new Set([coin]));
     expect(await carriedFor(closed)).toEqual(['carried forward: market closed', 'carried forward: market closed']);
@@ -166,7 +166,7 @@ test('a name whose rows cannot be read, or whose own name is unsafe, costs that 
   await env.DB.batch([member('UA', '2113-01-01', '2113-12-31'), member('UB/USD', '2113-01-01', '2113-12-31', { cls: 'crypto' }), member('UC', '2113-01-01', '2113-12-31'), ...story('UA', '1', '2113-06-09T10:00:00.000Z'), env.DB.prepare("UPDATE news_items SET published_at = '2113-06-09 10:00' WHERE id = 'UA1'"),
     env.DB.prepare("UPDATE universe_members SET name = 'Pump at t.me/ub' WHERE symbol = 'UB/USD'"), ...story('UC', '1', '2113-06-09T10:00:00.000Z')]);
   const r = await run(account, '2113-06-10');
-  expect(await sheetsStep(env, r, [])).toEqual({ items: 2, dropped: 2, costMicroUsd: 0, note: 'UA: a stored row could not be read; UB/USD: the name could hold a link or markup; 1 of 3 names have no company figures: UC' });
+  expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 2, dropped: 2, costMicroUsd: 0, note: 'UA: a stored row could not be read; UB/USD: the name could hold a link or markup; 1 of 3 names have no company figures: UC' });
   expect(await all(r, fakeModel())).toMatchObject([{ items: 2, dropped: 4 }]);
   expect((await verdicts(r)).map(v => v.symbol)).toEqual(['UC', 'UC']);
   expect(await researchSteps(env.DB, r, [])).toBe(0);
@@ -179,7 +179,7 @@ test('every verdict that was asked, reused or carried points at a call of its ow
     `SELECT c.outcome || COALESCE(' ' || c.reject_reason, '') AS how FROM verdicts v JOIN agent_calls c ON c.id = v.agent_call_id AND c.run_id = v.run_id AND c.symbol = v.symbol AND c.agent = v.check_name WHERE v.run_id = ? ORDER BY v.check_name`,
   ).bind(r.runId).all<{ how: string }>()).results.map(x => x.how);
   const asked = await run(account, '2114-06-10'), reused = await run(account, '2114-06-11'), carried = await run(account, '2114-06-12', { usSession: null }), after = await run(account, '2114-06-13', { usSession: null });
-  for (const r of [asked, reused, carried, after]) { await sheetsStep(env, r, []); await all(r, fakeModel()); }
+  for (const r of [asked, reused, carried, after]) { await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []); await all(r, fakeModel()); }
   expect([await own(asked), await own(reused), await own(carried), await own(after)]).toEqual([['ok', 'ok'], ['reused', 'reused'], ...Array(2).fill(Array(2).fill('reused carried forward: market closed'))]);
 });
 
@@ -199,12 +199,26 @@ test('no Finnhub data goes from the database to the model, whichever table it si
   const [read] = await rowsAsOf(env.DB, await namesOn(env.DB, '2115-06-10', []), '2115-06-10T21:20:00.000Z');
   expect([read!.name, read!.surprises.length, read!.earnings.length, read!.recs.length, read!.news.length]).toEqual(['MARKNAME Corp', 1, 1, 1, 2]);
   const r = await run(account, '2115-06-10'), model = counting();
-  await sheetsStep(env, r, []);
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
   await all(r, model);
   expect(model.seen).toHaveLength(2);
   const sent = model.seen.map(q => q.system + q.user).join(' ');
   for (const kept of ['$1.24 billion', 'Alpaca has this one', '"FH"']) expect(sent).toContain(kept);
   for (const mark of ['MARK', '616', '8.88', '7.77', '9.99', '6.66', '717', '2115-07-27', 'Finnhub', 'finnhub']) expect([mark, sent.includes(mark)]).toEqual([mark, false]);
+});
+
+test('a live run sends the model only what comes from a confirmed source', async () => {
+  const { account } = world();
+  await env.DB.batch([member('LV', '2116-01-01', '2116-12-31'), member('LV/USD', '2116-01-01', '2116-12-31', { cls: 'crypto' }), revenue('LV', '1240000000', '2116-05-01T00:00:00.000Z'),
+    ...story('LV', '1', '2116-06-09T10:00:00.000Z', 'MARKSTORY'), ...story('LV/USD', '1', '2116-06-09T10:00:00.000Z', 'MARKCOIN'),
+    env.DB.prepare("INSERT INTO coin_stats (id, symbol, market_cap_usd, circulating_supply, change_7d_pct, change_30d_pct, fetched_at) VALUES ('lv', 'LV/USD', 616161, '1', '1', '1', '2116-06-09T10:00:00.000Z')")]);
+  const r = await run(account, '2116-06-10'), model = counting();
+  await sheetsStep({ ...env, DATA_SOURCE: 'live' }, r, []);
+  await all(r, model);
+  // One question is left: the share's Fundamentals, from its filing. The rest is "No data".
+  expect(model.seen.map(q => (readSheet(q.user) as FactSheet).items.map(i => i.source))).toEqual([['SEC 10-Q, filed 2116-04-20']]);
+  expect(model.seen[0]!.user).not.toMatch(/MARK|616|Industries/);
+  expect((await verdicts(r)).filter(v => v.label === 'No data').map(v => `${v.symbol} ${v.check_name}`)).toEqual(['LV sentiment', 'LV/USD fundamentals', 'LV/USD sentiment']);
 });
 
 test('held names first, then pins in their order, then by market value', async () => {
@@ -213,7 +227,7 @@ test('held names first, then pins in their order, then by market value', async (
   await env.DB.batch([['OE', 1], ['OC', 2]].map(([s, slot]) => env.DB.prepare('INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES (?, ?, ?, ?)').bind(account, slot, s, '2110-01-01T00:00:00Z')));
   await env.DB.batch(['OA', 'OB', 'OC', 'OD', 'OE'].flatMap(s => story(s, '1', '2110-06-09T10:00:00.000Z')));
   const r = await run(account, '2110-06-10'), model = counting();
-  await sheetsStep(env, r, ['OD']); // held, and no longer in the universe
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, ['OD']); // held, and no longer in the universe
   await all(r, model, ['OD']);
   expect([...new Set(model.seen.map(q => (readSheet(q.user) as FactSheet).symbol))]).toEqual(['OD', 'OE', 'OC', 'OB', 'OA']);
 });
@@ -225,7 +239,7 @@ test('one step makes at most 39 calls, however many fail', async () => {
   const r = await run(account, '2111-06-10');
   let inFlight = 0, most = 0;
   const model = counting(async () => { most = Math.max(most, ++inFlight); await Promise.resolve(); inFlight--; throw new ModelFailure('HTTP 529', { retry: true }); });
-  await sheetsStep(env, r, []);
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
   expect(await all(r, model)).toMatchObject([{ items: 0, dropped: 20 }]);
   expect(model.seen).toHaveLength(39);
   expect(most).toBeLessThanOrEqual(4);
@@ -239,7 +253,7 @@ test('dry run over the whole universe on the fake: every name covered, inside th
   const writes = [...names.map((s, i) => member(s, '2112-01-01', '2112-12-31', { cap: 1000 - i, cls: s.includes('/') ? 'crypto' : 'us_equity' })), ...names.map(s => revenue(s, '1240000000', '2112-05-01T00:00:00.000Z')), ...stories];
   for (let k = 0; k < writes.length; k += 50) await env.DB.batch(writes.slice(k, k + 50));
   const r = await run(account, '2112-06-12');
-  await sheetsStep(env, r, []);
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
   const steps = await all(r, fakeModel());
   const got = await researchSummary(env.DB, r, []);
   expect([names.length, steps.length]).toEqual([150, 15]);
