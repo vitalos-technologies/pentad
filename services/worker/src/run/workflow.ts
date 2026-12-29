@@ -29,7 +29,6 @@ import { checkExport } from './check-export.ts';
 import { writeExport } from './export.ts';
 import { EXPORT_CHECK, lastExportCheck, recordDrops, recordJob } from './record.ts';
 import { dryRunSteps } from './dry-run.ts';
-import { recordDrops, recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 import { logError, nameOf } from '../log.ts';
