@@ -24,12 +24,12 @@ trade.
 - **SEC-007** · P0 · The app sets a strict Content Security Policy (self only; images from the Worker's image proxy), no inline script, no third-party script, no analytics.
 - **SEC-008** · P7 · The image proxy fetches only from an allowlist of provider image hosts, enforces type and size, and strips everything but the image bytes.
 - **SEC-009** · P0 · Dependencies are pinned by a lockfile; CI runs an audit and fails on a high-severity finding; a new dependency is named in the pull request with its reason.
-- **SEC-010** · P5 · Changing routes are idempotent and rate limited. Cloudflare's session and the app's token last 24 hours each, so up to 48 hours can pass between two emailed codes; no code reads the token's age as proof of a recent sign-in.
+- **SEC-010** · P5 · Changing routes are idempotent and rate limited. Cloudflare's session and the app's token last 24 hours each, so up to 48 hours can pass between two emailed codes; `confirm` refuses a token older than 24 hours as an extra limit, and nothing takes a young one as proof of a recent sign-in (ADR-018).
 - **SEC-011** · P8 · The Cloudflare token for deploys has the narrowest rights Cloudflare offers: this project's two Workers and its two health tokens by name, and reading the sign-in setup. D1 is the exception: Cloudflare has no right for one database alone, so the token can change any D1 database in the account. The wide token that sets things up lasts one day (`KICKOFF.md`).
 - **SEC-012** · P8 · A key-rotation walk-through for every secret is in the runbook and was performed once in preview.
 - **SEC-013** · P0 · Logs, reports, Pulse files and GitHub issues never contain secret values; a secret posted in an issue counts as leaked: the comment is deleted and the key replaced at the provider (ADR-013).
 - **SEC-014** · P5 · No order from a proposal, to buy or to sell, is sent without a passkey proof made for that one order (the stops that Pentad places itself need none): our challenge, used once, 5 minutes at most, tied to the proposal and the figures shown, with "user verified" set (ADR-018).
-- **SEC-015** · P5 · A passkey is added only with a proof from an existing one, except the very first, and after a reset that the Owner starts on GitHub and that waits 24 hours in plain sight. Stop, skip, cancel and removing a passkey never need one (ADR-018).
+- **SEC-015** · P5 · A passkey is added only with a proof from an existing one, except the very first, and after a reset that the Owner starts on GitHub and that waits 24 hours in plain sight. Stop, skip, removing a passkey and cancelling an order never need one; a protective stop cannot be cancelled by hand at all (ADR-018).
 
 Sign-in: Cloudflare Access sends a one-time code to the Owner's email (no password to keep, no identity provider to
 set up). The app's token and Cloudflare's own session last 24 hours each (SEC-010); the Owner can change the method or the length in Access.

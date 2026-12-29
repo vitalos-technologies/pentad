@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2026-12-29T07:08Z
+updated: 2026-12-29T07:13Z
 prs:
 ---
 
@@ -36,3 +36,4 @@ pt09 Security
 - 2026-12-29 07:01Z: Read #24 and #28; reported
 - 2026-12-29 07:04Z: Read #18, #27 and #25; reported
 - 2026-12-29 07:08Z: Wrote ADR-018, the passkey rules
+- 2026-12-29 07:13Z: Read #26 to #34; ADR-018 corrected

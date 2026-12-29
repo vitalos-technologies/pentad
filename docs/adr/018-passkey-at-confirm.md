@@ -29,6 +29,8 @@ that Pentad places itself need none. Paper and live are the same. No setting tur
    also when a check blocks the order. A unique key in the database holds "used once", not only the code.
 5. A repeated confirm that only asks what became of an order needs no new proof. Anything that can send needs one, so
    sending again after "the broker did not get this order" takes a new challenge.
+6. If the Worker dies between using up the proof and sending, the order is in the journal as `created`. Nothing sends it by
+   itself. The next look asks the broker: either the order is there, or the Owner may send it again, with a new proof.
 
 What it does not prove: the phone's own question does not show the order's figures, and Android accepts the screen lock's
 PIN in place of a finger or a face. Expect the same of an iPhone and its passcode. Whoever knows that code and holds the
@@ -62,6 +64,10 @@ waits, stops stay in place, Stop works, and he can sell in Alpaca's own app.
 After a theft the runbook comes first: securing the email and ending the sessions shuts the thief out within the 24 hours.
 Then the Owner removes the phone's passkey and cancels any reset he did not start.
 
+The price of this: somebody who can only read the email cannot trade, but can remove the passkeys and cancel each reset,
+and so keep the Owner from ordering. That is the safe side. The way out is the runbook's order: secure the email, end the
+sessions, then start the reset. Meanwhile Alpaca's own app still sells.
+
 ## 4. The address
 
 A passkey belongs to one exact host name. `workers.dev` is a shared domain, so that is the whole name of the Worker, never
@@ -83,17 +89,20 @@ helps. So choose a custom domain (Q-008) before the first passkey, or plan the r
 
 | Always | Only with the proof |
 | --- | --- |
-| Stop all trading, skip, cancel an order, approve (it sends nothing) | confirm a buy |
+| Stop all trading, skip, cancel an order that is not a protective stop, approve (it sends nothing) | confirm a buy |
 | remove a passkey, cancel a reset | confirm a sale |
 | all screens, alerts and pins; the stops that Pentad places itself | add another passkey |
 
-The rule behind it: what makes things safer never waits for a passkey. "Resume trading" is a question for the Owner (Q-013).
+The rule behind it: what makes things safer never waits for a passkey. Cancelling a protective stop makes nothing safer, so
+the cancel route refuses it, with or without a passkey. Only Pentad's own steps replace or cancel one (RSK-033, or before
+a sale). "Resume trading" is a question for the Owner (Q-013).
 
 ## 7. The sign-in
 
 The emailed code stays, once a day at most. Two things last 24 hours each: Cloudflare's own session and the token for
 Pentad. Cloudflare signs a new token without a code while its session lasts, so up to 48 hours can pass between two codes.
-The token's age is therefore never read as proof of a recent sign-in. SEC-010 now says this.
+Confirm refuses a token older than 24 hours, as an extra limit. A young token proves no recent sign-in, and nothing treats
+it as one: the passkey is the proof. SEC-010 now says this.
 
 ## Tests that must exist before a broker is connected
 
@@ -102,7 +111,8 @@ The token's age is therefore never read as proof of a recent sign-in. SEC-010 no
 - a proof with the "user verified" flag off;
 - the answer is lost: a repeat finds the order and needs no proof; sending again needs a new one;
 - a second passkey without a proof; a first one when there has ever been one; a reset at 23:59, at 24:00 and after 48 hours;
-- Stop, skip, cancel, removing and cancelling a reset, all with no passkey at all;
+- Stop, skip, cancel, removing and cancelling a reset, all with no passkey at all; cancelling a protective stop is refused;
+- the Worker dies after the proof is used up: nothing is sent by itself, and sending again needs a new proof;
 - in a browser with a virtual passkey: approve, confirm and add; and once by hand on the Owner's own phone.
 
 **Consequences.** Someone who only reads the Owner's email can look, but cannot trade. Each order costs the Owner one touch.
