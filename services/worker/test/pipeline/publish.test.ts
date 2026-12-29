@@ -7,6 +7,7 @@ import type { BrokerAsset, BrokerOrder, BrokerPosition } from '../../src/broker/
 import { publishStep, type PublishInput } from '../../src/pipeline/publish.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 import type { GateState } from '../../src/pipeline/state.ts';
+import { rewrite } from '../helpers.ts';
 
 const env = { DB: bindings.DB, TRADING_MODE: 'paper' } as const;
 let runs = 0;
@@ -119,7 +120,7 @@ test('a share\'s bar from before the close is not a price to buy at', async () =
   const run = fresh();
   await candidates(run, ['A', true]);
   await price('A', '2026-12-28', '50');
-  await env.DB.prepare("UPDATE bars_daily SET fetched_at = '2026-12-28T15:00:00.000Z'").run();
+  await rewrite(env.DB, 'bars_daily', "UPDATE bars_daily SET fetched_at = '2026-12-28T15:00:00.000Z'");
   await publishStep(env, run, input([say('A', 'buy')]));
   expect(await refusals(run)).toEqual({ A: 'No fresh price.' });
 });
