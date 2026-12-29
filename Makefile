@@ -63,6 +63,7 @@ test-browser: ## the built app in a browser
 
 audit: ## known holes in dependencies, high or worse
 	pnpm audit --audit-level high
+	npm audit --prefix scripts/care --audit-level=high
 
 e2e: ## Playwright against wrangler dev with the fake broker (Phase 5)
 	pnpm --filter @pentad/web run e2e

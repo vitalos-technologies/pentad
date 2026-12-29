@@ -56,9 +56,6 @@ Nothing. The Owner approved ADR-014 on 29 Dec 2026.
 
 ## Blockers
 
-- **Care kit (FND-008): waiting: care kit, Owner's answer.** The `vitalos-care:set-up` skill is not in the build session, and the session was refused access
-  to the private repository that holds the kit. Needed: that access, or the kit's files. Until then there is no review
-  bot and no weekly care run. The labels and Pulse, the rest of FND-008, are in.
 - **Keys.** KICKOFF.md section 1, steps 1 to 9.
 
 ## Assumptions made during the build

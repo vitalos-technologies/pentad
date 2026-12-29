@@ -10,14 +10,27 @@ const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.gith
 const flows = fs.readdirSync(dir).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
 const code = text => text.split('\n').filter(l => !l.trim().startsWith('#')).join('\n');
 
-for (const [f, text] of flows) test(`${f}: pinned, read-only, on GitHub's runners, never pull_request_target`, () => {
+/** Every `permissions` block of a workflow, with the job it belongs to; the one at the top has none. */
+const rights = text => {
+  const t = code(text);
+  return [...t.matchAll(/^( *)permissions:(.*)\n((?:\1 +\S.*\n)*)/gm)].map(m => ({
+    job: m[1] ? [...t.slice(0, m.index).matchAll(/\n {2}([\w-]+):\n/g)].at(-1)[1] : null,
+    inline: m[2].trim(), scopes: m[3].trim().split('\n').map(s => s.trim()),
+  }));
+};
+const beyondReading = (f, text) => rights(text).flatMap(r => r.scopes.filter(s => !/^[\w-]+: read$/.test(s)).map(s => `${f}, ${r.job}, ${s}`));
+
+for (const [f, text] of flows) test(`${f}: pinned, on GitHub's runners, never pull_request_target`, () => {
   assert.doesNotMatch(code(text), /pull_request_target|self-hosted|secrets: inherit/);
   for (const [, ref] of code(text).matchAll(/uses:\s*(\S+)/g)) assert.match(ref, /^(\.\/|[\w.-]+\/[\w./-]+@[0-9a-f]{40}$)/, ref);
-  const blocks = [...code(text).matchAll(/^( *)permissions:(.*)\n((?:\1 +\S.*\n)*)/gm)];
-  assert.ok(blocks.some(([, indent]) => indent === ''), 'no permissions at the top');
-  for (const [, , inline, scopes] of blocks) {
-    assert.equal(inline.trim(), '');
-    for (const scope of scopes.trim().split('\n')) assert.match(scope.trim(), /^[\w-]+: read$/);
+  assert.ok(rights(text).some(r => r.job === null), 'no permissions at the top');
+  for (const r of rights(text)) assert.equal(r.inline, '');
+});
+test('one job of all may write, and only issues: the weekly report (ADR-017)', () => {
+  assert.deepEqual(flows.flatMap(([f, text]) => beyondReading(f, text)), ['weekly-care.yml, issue, issues: write']);
+  const care = flows.find(([f]) => f === 'weekly-care.yml')[1];
+  for (const more of [care.replace('issues: write', 'issues: write\n      contents: write'), care.replace('issues: read', 'issues: write'), care.replace('contents: read', 'contents: write')]) {
+    assert.equal(beyondReading('x', more).length, 2, 'a second right, or a second job with one, is not caught');
   }
 });
 const flow = name => code(flows.find(([f]) => f === name)[1]);

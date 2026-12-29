@@ -21,3 +21,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 014 | CI may read the health check, and nothing else | 29 Dec 2026 |
 | 015 | Coin buys are limit orders | 29 Dec 2026 |
 | 016 | A 2% loss day stops buys only (the Owner: "Yes to all") | 29 Dec 2026 |
+| 017 | The care kit: a weekly report and two skills | 29 Dec 2026 |
