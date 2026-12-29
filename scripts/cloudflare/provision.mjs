@@ -6,7 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, namesFor, redact, root, run } from './lib.mjs';
+import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, namesFor, readApps, redact, root, run } from './lib.mjs';
 
 /** Secrets the Worker holds, copied from the `pentad` environment's secrets of the same name. */
 export const COPIED = ['OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY'];
@@ -16,17 +16,55 @@ const PRODUCTION_ONLY = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KE
 
 const say = text => console.log(redact(text));
 
-export async function provision({ cf, env, putSecrets }) {
-  if (env.HEALTH_TOKEN_APPROVED !== 'true') throw new Stop('waiting: the Owner\'s yes to the health check\'s service token (ADR-014). Nothing was created.');
-  if (!env.OWNER_EMAIL) throw new Stop('waiting: OWNER_EMAIL not set (KICKOFF.md section 1). Nothing was created.');
-  for (const n of COPIED) hide(env[n]);
+/** Cloudflare said no, as opposed to being slow, busy or broken. */
+const refused = e => e.status >= 400 && e.status < 500 && ![408, 429].includes(e.status);
 
-  let org;
-  try { org = await cf.request('GET', 'access/organizations'); } catch (e) { if (e.status !== 404) throw e; }
-  if (!org?.auth_domain) throw new Stop('waiting: Zero Trust is not turned on for this Cloudflare account. The Owner chooses the free plan once at https://one.dash.cloudflare.com, then runs this again. Nothing was created.');
+/** What the script reads before it makes anything, and what the Owner does when Cloudflare will not show it. */
+const LOOKS = [
+  ['access/organizations', 'the token needs "Access: Organizations, Identity Providers, and Groups", Read'],
+  ['access/identity_providers', 'the token needs "Access: Organizations, Identity Providers, and Groups", Read'],
+  ['access/policies', 'the token needs "Access: Apps and Policies", Edit'],
+  ['access/apps', 'the token needs "Access: Apps and Policies", Edit'],
+  ['workers/subdomain', 'the token needs "Workers", Admin, and Workers & Pages must have been opened once in the dashboard'],
+  ['d1/database', 'the token needs "D1", Edit'],
+  ['r2/buckets', 'the token needs "Workers R2 Storage", Edit, and R2 must be turned on for this account'],
+];
+
+/**
+ * Everything that is missing, found before anything is created and told in one go, so that the Owner puts it right once.
+ * It only reads. That the token may read a thing does not prove it may make one: that shows when the first is made.
+ */
+async function lookFirst({ connect, env }) {
+  const missing = [];
+  if (env.HEALTH_TOKEN_APPROVED !== 'true') missing.push('the Owner\'s yes to the health check\'s service token (ADR-014): tick the box when starting this');
+  if (!env.OWNER_EMAIL) missing.push('OWNER_EMAIL is not set (KICKOFF.md section 1, step 5)');
+  let cf;
+  try { cf = connect(); } catch (e) { if (!(e instanceof Stop)) throw e; missing.push(e.message.replace(/^waiting: /, '')); }
+  const seen = {};
+  if (cf) {
+    const answers = await Promise.all(LOOKS.map(async ([p, need]) => {
+      try { seen[p] = await cf.request('GET', p); return null; } catch (e) {
+        if (!refused(e)) throw e;
+        // Zero Trust that was never turned on is "not found" here.
+        return p === 'access/organizations' && e.status === 404 ? null : { need, said: e.message };
+      }
+    }));
+    const no = answers.filter(Boolean);
+    if (no.length === LOOKS.length) missing.push(`Cloudflare refused CLOUDFLARE_PROVISION_TOKEN for everything: it has expired (it lasts a day), or CLOUDFLARE_ACCOUNT_ID is another account's (${no[0].said})`);
+    else for (const need of new Set(no.map(n => n.need))) missing.push(`${need} (${no.find(n => n.need === need).said})`);
+    const readable = p => !no.some(n => n.need === LOOKS.find(l => l[0] === p)[1]);
+    if (readable('access/organizations') && !seen['access/organizations']?.auth_domain) missing.push('Zero Trust is not turned on for this Cloudflare account: the Owner opens https://one.dash.cloudflare.com, chooses the free plan and finishes its set-up');
+    else if (readable('access/identity_providers') && !seen['access/identity_providers']?.some(p => p.type === 'onetimepin')) missing.push('the one-time code sign-in is off: the Owner adds One-time PIN under Zero Trust, Integrations, Identity providers, Add new identity provider');
+    if (readable('workers/subdomain') && !seen['workers/subdomain']?.subdomain) missing.push('this account has no workers.dev address yet: the Owner opens Workers & Pages once in the dashboard');
+  }
+  if (missing.length) throw new Stop(`waiting for ${missing.length === 1 ? 'one thing' : `${missing.length} things`}. Nothing was created. Put ${missing.length === 1 ? 'it' : 'them all'} right, then run this again:\n${missing.map(m => `  - ${m}`).join('\n')}`);
+  return { cf, org: seen['access/organizations'], pin: seen['access/identity_providers'].find(p => p.type === 'onetimepin') };
+}
+
+export async function provision({ connect, env, putSecrets }) {
+  for (const n of COPIED) hide(env[n]);
+  const { cf, org, pin } = await lookFirst({ connect, env });
   hide(org.auth_domain);
-  const pin = (await cf.list('access/identity_providers')).find(p => p.type === 'onetimepin');
-  if (!pin) throw new Stop('waiting: the one-time code sign-in is off. The Owner adds "One-time PIN" under Zero Trust, Integrations, Identity providers, Add new identity provider, then runs this again. Nothing was created.');
 
   /** Finds a row by name, or creates it. Two rows with one name means someone else made one: stop, do not guess. */
   const ensure = async (what, p, name, body) => {
@@ -46,15 +84,22 @@ export async function provision({ cf, env, putSecrets }) {
   const owner = await ensureExact('Access policy', 'access/policies', { name: 'pentad owner', decision: 'allow', include: [{ email: { email: env.OWNER_EMAIL } }], exclude: [], require: [], session_duration: '24h' });
 
   const missing = COPIED.filter(n => !env[n]);
+  let noPass = null;
   for (const target of TARGETS) {
     const names = namesFor(target);
     const host = await hostFor(cf, names.worker);
     say(`\n${target}`);
 
-    const { row: token } = await ensure('service token', 'access/service_tokens', names.healthToken, { name: names.healthToken, duration: '8760h' });
+    // An account can be refused service tokens. All the rest is still made, and /api/health then lets in the Owner alone.
+    let token = null;
+    try { ({ row: token } = await ensure('service token', 'access/service_tokens', names.healthToken, { name: names.healthToken, duration: '8760h' })); } catch (e) {
+      if (!refused(e)) throw e;
+      noPass = e.message;
+      say(`waiting  service token ${names.healthToken}`);
+    }
     // Its secret is shown once, here, and is not kept: the health gate asks for a fresh one each time (ADR-014).
-    hide(token.client_secret, token.client_id);
-    const ci = await ensureExact('Access policy', 'access/policies', { name: names.healthToken, decision: 'non_identity', include: [{ service_token: { token_id: token.id } }], exclude: [], require: [] });
+    hide(token?.client_secret, token?.client_id);
+    const ci = token && await ensureExact('Access policy', 'access/policies', { name: names.healthToken, decision: 'non_identity', include: [{ service_token: { token_id: token.id } }], exclude: [], require: [] });
 
     const want = accessApps(names.worker, host);
     const app = ({ name, uris }, policies) => ({
@@ -64,8 +109,8 @@ export async function provision({ cf, env, putSecrets }) {
       http_only_cookie_attribute: true, same_site_cookie_attribute: 'lax',
     });
     const main = await ensureExact('Access application', 'access/apps', app(want.main, [owner]));
-    const health = await ensureExact('Access application', 'access/apps', { ...app(want.health, [ci, owner]), service_auth_401_redirect: true });
-    const problems = accessProblems(await cf.list('access/apps'), names.worker, host);
+    const health = await ensureExact('Access application', 'access/apps', { ...app(want.health, ci ? [ci, owner] : [owner]), service_auth_401_redirect: true });
+    const problems = accessProblems(await readApps(cf), names.worker, host, { pass: Boolean(token), pin: pin.id });
     if (problems.length) throw new Stop(`Access is not right, so nothing more was created: ${problems.join('; ')}`);
 
     await ensure('D1 database', 'd1/database', names.database, { name: names.database });
@@ -73,14 +118,15 @@ export async function provision({ cf, env, putSecrets }) {
     if (buckets.some(b => b.name === names.bucket)) say(`exists   R2 bucket ${names.bucket}`);
     else { await cf.request('POST', 'r2/buckets', { name: names.bucket }); say(`created  R2 bucket ${names.bucket}`); }
 
-    const secrets = { ACCESS_TEAM_DOMAIN: org.auth_domain, ACCESS_AUD: main.aud, ACCESS_HEALTH_AUD: health.aud, ACCESS_HEALTH_CLIENT_ID: token.client_id };
+    const secrets = { ACCESS_TEAM_DOMAIN: org.auth_domain, ACCESS_AUD: main.aud, ACCESS_HEALTH_AUD: health.aud, ...(token && { ACCESS_HEALTH_CLIENT_ID: token.client_id }) };
     for (const n of COPIED) if (env[n] && (target === 'production' || !PRODUCTION_ONLY.includes(n))) secrets[n] = env[n];
     hide(main.aud, health.aud);
     putSecrets(target, secrets);
     say(`set      ${Object.keys(secrets).length} Worker secrets: ${Object.keys(secrets).join(', ')}`);
   }
   if (missing.length) say(`\n::warning::waiting for Actions secrets: ${missing.join(', ')}. Add them, then run this again.`);
-  return { missing };
+  if (noPass) say(`\n::warning::waiting for the health check's pass: ${noPass}. Everything else is made, and every page, /api/health included, lets in the Owner alone. The Owner finishes Zero Trust's set-up in the dashboard, or gives the token "Access: Service Tokens", Edit; then run this again. Until then the health check does not pass and nothing is deployed.`);
+  return { missing, waiting: noPass ? ['health check'] : [] };
 }
 
 /** Hands the values to Wrangler on its standard input, so they are never on a command line or on disk. */
@@ -90,5 +136,5 @@ function putSecrets(target, secrets) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await run(() => provision({ cf: client(process.env, fetch, 'CLOUDFLARE_PROVISION_TOKEN'), env: process.env, putSecrets }));
+  await run(() => provision({ connect: () => client(process.env, fetch, 'CLOUDFLARE_PROVISION_TOKEN'), env: process.env, putSecrets }));
 }

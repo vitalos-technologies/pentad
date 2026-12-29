@@ -94,7 +94,7 @@ against the live service; if the live service disagrees, the live service wins a
 | Alpaca News has history and a stream, at most 50 items a page, and items carry images in up to three sizes. Not only Benzinga: Alpaca's own example comes from another source, so each item is credited to its own `source` | checked | P1 |
 | Alpaca lists corporate actions by `process_date`, which for a dividend is about its payment day, and they can arrive late; the day a price moves is `ex_date` | checked | P1 |
 | Alpaca's daily coin bars start at 00:00 UTC, need no key, and carry up to 16 decimals | checked against the live service | P1 |
-| Coins in the candidate pool with no daily bars at Alpaca: XLM, HBAR, SUI, TRX; MKR's stop in September 2025. 21 of the 26 have current bars, ADA only since February 2026 | checked against the live service | P1 |
+| Coins in the candidate pool with no daily bars at Alpaca: XLM, HBAR, SUI, TRX; MKR's stop in September 2025. 29 of the 34 have current bars; ADA and seven others only since February 2026 | checked against the live service | P1 |
 | Alpaca fractional orders: market, limit, stop and stop-limit with time in force Day; no fractional short sales | checked | P5 |
 | Bracket orders with fractional quantities | not confirmed: design does not rely on it | P5 |
 | Alpaca coins: market, limit and stop-limit orders; time in force gtc or ioc; fractional; 24 hours | checked | P5 |
@@ -105,6 +105,7 @@ against the live service; if the live service disagrees, the live service wins a
 | Foreign filers tag annual reports with the IFRS taxonomy | checked | P1 |
 | Finnhub free: about 60 calls a minute; company news, earnings calendar, surprises, recommendation trends, profile | checked | P1 |
 | Finnhub company news covers North American companies only, a year back; there is also a limit of 30 calls a second on every plan | checked | P1 |
+| Finnhub's market value is in the company's filing currency (`currency` in its profile) | not proven: its page does not say. The build converts to dollars on this reading and ranks no company whose currency is missing or has no rate | P1, with the first key |
 | Finnhub price targets and upgrade lists are paid | checked: design uses headlines instead | P1 |
 | FRED: free key, release-date endpoints | checked | P7 |
 | CoinGecko demo plan: 100 calls a minute | checked | P1 |

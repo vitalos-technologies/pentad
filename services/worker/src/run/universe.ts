@@ -1,0 +1,92 @@
+// Who is in the universe (ENG-001 to 003, ENG-006, docs/30-engine-spec.md section 1). Pure: what the providers said comes in,
+// the members and everyone left out, with the reason, go out.
+import { properName } from '../providers/check.ts';
+
+export interface Candidate {
+  symbol: string;
+  /** The name in Alpaca's asset list, which says what kind of security it is. */
+  assetName: string;
+  exchange: string;
+  tradable: boolean;
+  fractionable: boolean;
+  /** Null when the company's profile could not be had. */
+  company: { name: string | null; country: string; sector: string; marketCapUsd: number | null } | null;
+  /** Dollars traded on a usual day: decides between two share classes of one company. */
+  dollarVolume: number;
+}
+/** What was wrong with a name, and what is shown in its place. The company stays. */
+export interface Renamed { symbol: string; shown: string }
+export type Group = 'us' | 'global' | 'crypto';
+/** `qtyStep` and `priceStep` as in the asset list; a share takes its quantity step from config/trading.json. */
+export interface Member { symbol: string; name: string; group: Group; sector: string; country: string | null; exchange: string; marketCapUsd: number; rank: number; qtyStep: string; priceStep: string | null }
+export interface Dropped { symbol: string; reason: string }
+export interface Selection { members: Member[]; dropped: Dropped[]; renamed: Renamed[] }
+
+const NOT_A_COMPANY = /\b(ETF|ETN|ETP|Fund|Preferred|Preference|Pfd|Warrants?|Rights?|Units?|Notes?|Debentures?|Bonds?)\b/i;
+/** "Units" and "Rights" can be part of what a real company is called; as the kind of security they come last. */
+export const isExcludedKind = (assetName: string): boolean => {
+  const kind = NOT_A_COMPANY.exec(assetName)?.[1];
+  if (!kind) return false;
+  return /^(rights?|units?|notes?|bonds?)$/i.test(kind) ? new RegExp(`\\b${kind}\\b[^A-Za-z]*(due\\b.*)?$`, 'i').test(assetName) : true;
+};
+
+/** The company's name in Alpaca's list, without the kind of security after it: for when the profile's name is not plain. */
+export const listedName = (assetName: string): string | null =>
+  properName(assetName.replace(/,?\s+(?:Class\s+[A-Z]\s+)?(?:Common (?:Stock|Shares?)|Ordinary Shares?|(?:Sponsored\s+)?American Depositary (?:Shares?|Receipts?)|(?:Sponsored\s+)?ADRs?)\b.*$/i, ''));
+
+const companyKey = (name: string): string => name.toLowerCase().replace(/\b(class|cl)\s+[a-c]\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const byValue = (a: { marketCapUsd: number; symbol: string }, b: { marketCapUsd: number; symbol: string }): number => b.marketCapUsd - a.marketCapUsd || (a.symbol < b.symbol ? -1 : 1);
+
+export function selectShares(candidates: readonly Candidate[], sizes: { us: number; global: number }, allowOtc: boolean, qtyStep: string): Selection {
+  const dropped: Dropped[] = [];
+  const exchanges = new Set(['NYSE', 'NASDAQ', ...(allowOtc ? ['OTC'] : [])]);
+  const companies = new Map<string, { member: Omit<Member, 'rank'>; volume: number }>();
+  for (const c of candidates) {
+    const no = (reason: string): void => { dropped.push({ symbol: c.symbol, reason }); };
+    if (!c.tradable || !c.fractionable) { no('not tradable in fractions'); continue; }
+    if (!exchanges.has(c.exchange)) { no(`listed on ${c.exchange || 'no exchange'}`); continue; }
+    if (isExcludedKind(c.assetName)) { no('not a common share'); continue; }
+    if (!c.company) { no('no company profile'); continue; }
+    if (c.company.marketCapUsd === null) { no('market value not known in dollars'); continue; }
+    const name = c.company.name ?? listedName(c.assetName) ?? c.symbol;
+    const member = { symbol: c.symbol, name, group: c.company.country === 'US' ? 'us' as const : 'global' as const, sector: c.company.sector, country: c.company.country, exchange: c.exchange, marketCapUsd: c.company.marketCapUsd, qtyStep, priceStep: null };
+    const key = companyKey(name);
+    const other = companies.get(key);
+    if (other && (other.volume > c.dollarVolume || (other.volume === c.dollarVolume && other.member.symbol < c.symbol))) { no(`another share class of ${other.member.symbol}`); continue; }
+    if (other) dropped.push({ symbol: other.member.symbol, reason: `another share class of ${c.symbol}` });
+    companies.set(key, { member, volume: c.dollarVolume });
+  }
+  const members = (['us', 'global'] as const).flatMap(group => {
+    const ranked = [...companies.values()].map(c => c.member).filter(m => m.group === group).sort(byValue);
+    for (const m of ranked.slice(sizes[group])) dropped.push({ symbol: m.symbol, reason: `below the ${sizes[group]} largest` });
+    return ranked.slice(0, sizes[group]).map((m, k) => ({ ...m, rank: k + 1 }));
+  });
+  const unclear = new Set(candidates.filter(c => c.company?.name === null).map(c => c.symbol));
+  return { members, dropped, renamed: members.filter(m => unclear.has(m.symbol)).map(m => ({ symbol: m.symbol, shown: m.name })) };
+}
+
+export interface CoinCandidate { symbol: string; name: string; tradable: boolean; marketCapUsd: number | null; /** It has a daily bar for the last finished day. */ priced: boolean; qtyStep: string; priceStep: string }
+
+export function selectCoins(candidates: readonly CoinCandidate[], size: number, excluded: readonly string[]): Selection {
+  const dropped: Dropped[] = [];
+  const kept: Omit<Member, 'rank'>[] = [];
+  for (const c of candidates) {
+    const reason = excluded.includes(c.symbol) || /\bwrapped\b|\bstaked\b|\b(usd|dollar) coin\b|stablecoin/i.test(c.name) ? 'a stablecoin or a wrapped coin'
+      : !c.symbol.endsWith('/USD') ? 'not traded against the dollar'
+      : !c.tradable ? 'not tradable'
+      : c.marketCapUsd === null ? 'market value not known'
+      : !c.priced ? 'no current price history' : null;
+    if (reason) dropped.push({ symbol: c.symbol, reason });
+    else kept.push({ symbol: c.symbol, name: c.name, group: 'crypto', sector: 'Crypto', country: null, exchange: 'CRYPTO', marketCapUsd: c.marketCapUsd!, qtyStep: c.qtyStep, priceStep: c.priceStep });
+  }
+  kept.sort(byValue);
+  for (const m of kept.slice(size)) dropped.push({ symbol: m.symbol, reason: `below the ${size} largest` });
+  return { members: kept.slice(0, size).map((m, k) => ({ ...m, rank: k + 1 })), dropped, renamed: [] };
+}
+
+/** The share of today's members that a rebuild would replace, in percent. A first build replaces nobody. */
+export function changePct(now: readonly string[], next: readonly string[]): number {
+  if (!now.length) return 0;
+  const stay = new Set(next);
+  return (now.filter(s => !stay.has(s)).length * 100) / now.length;
+}

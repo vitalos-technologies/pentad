@@ -78,10 +78,10 @@ const dateParts = (iso: string): { day: string; month: string; year: string } =>
 /** UTC time to the UK clock: "21:42". */
 export const ukClock = (iso: string): string => CLOCK.format(new Date(iso));
 
-/** UTC time to its UK day: "28 Dec". */
-export function ukDay(iso: string): string {
-  const { day, month } = dateParts(iso);
-  return `${day} ${month}`;
+/** UTC time to its UK day: "28 Dec". With `asOf`, "28 Dec 2025" when the year is not the year of `asOf`. */
+export function ukDay(iso: string, asOf?: string): string {
+  const { day, month, year } = dateParts(iso);
+  return `${day} ${month}${asOf === undefined || year === dateParts(asOf).year ? '' : ` ${year}`}`;
 }
 
 /** UTC time to its UK day in full: "Tuesday, 12 Jan". */

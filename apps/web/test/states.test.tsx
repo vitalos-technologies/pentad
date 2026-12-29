@@ -1,6 +1,7 @@
 // What every screen must do in every state (APP-005, APP-006, APP-007, APP-012, TST-006).
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
+import { clearOld } from '../src/api.ts';
 import { App } from '../src/app.tsx';
 import { ROUTES, routeFor } from '../src/routes.ts';
 import { SCREENS } from './screens.ts';
@@ -8,7 +9,7 @@ import { SCREENS } from './screens.ts';
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 const open = (path: string): void => { window.history.replaceState(null, '', path); render(<App />); };
 const text = (): string => document.body.textContent;
-const save = (key: string, body: unknown): void => localStorage.setItem(`pentad:saved:${key}`, JSON.stringify({ at: '2026-07-01T20:42:00Z', data: body }));
+const save = (key: string, body: unknown, hours = 1): void => localStorage.setItem(`pentad:saved:${key}`, JSON.stringify({ at: new Date(Date.now() - hours * 3_600_000).toISOString(), data: body }));
 
 describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) => {
   const serve = (change: object = {}): void => { vi.mocked(fetch).mockImplementation(async url => { expect(url).toBe(api); return answer({ ...body, ...change }); }); };
@@ -26,18 +27,19 @@ describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) 
     expect(screen.queryByText('Sample data')).toBeNull();
   });
   test('the header says the mode the answer has, and live mode has no paper wording', async () => {
-    serve({ mode: 'live' });
+    serve({ mode: 'live', ...('live_locked' in body && { live_locked: false }) });
     open(path);
     await screen.findAllByText(figure);
     expect(screen.getByRole('link', { name: 'Live' }).getAttribute('href')).toBe('/agents');
+    document.querySelector('.seg2')?.remove(); // Agents names both modes there, side by side
     expect(text()).not.toMatch(/paper/i);
   });
   test('its tab is lit, and every link goes to a screen that exists', async () => {
     serve();
     open(path);
     await screen.findAllByText(figure);
-    expect(document.querySelector('nav [aria-current=page]')?.textContent.toLowerCase()).toBe(ROUTES.find(r => r.id === id)!.tab);
-    const links = [...document.querySelectorAll('a')].map(a => new URL(a.href).pathname);
+    expect(document.querySelector('nav [aria-current=page]')?.textContent.trim().toLowerCase()).toBe(ROUTES.find(r => r.id === id)!.tab);
+    const links = [...document.querySelectorAll('a:not([download])')].map(a => new URL((a as HTMLAnchorElement).href).pathname);
     expect(links.filter(l => !routeFor(l))).toEqual([]);
     expect(screen.getByRole('link', { name: 'Paper mode' }).getAttribute('href')).toBe('/agents');
   });
@@ -60,11 +62,21 @@ describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) 
     await screen.findAllByText(figure);
   });
   test('offline: the saved figures, with the UK date and time they were saved', async () => {
-    save(api, body);
+    vi.useFakeTimers({ now: new Date('2026-07-02T19:42:00Z'), toFake: ['Date'] });
+    save(api, body, 23);
     vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
     open(path);
-    await screen.findByText(/^Offline\. Saved 1 Jul( 2026)?, 21:42\.$/);
+    await screen.findByText('Offline. Saved 1 Jul, 21:42.');
     expect(screen.getAllByText(figure).length).toBeGreaterThan(0);
+  });
+  test('offline after more than a day: the old figures are deleted, not shown', async () => {
+    save(api, body, 25);
+    vi.stubGlobal('navigator', { onLine: false });
+    vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+    open(path);
+    await screen.findByText('Offline. Nothing saved in the last day.');
+    expect(screen.queryByText(figure)).toBeNull();
+    expect(localStorage.getItem(`pentad:saved:${api}`)).toBeNull();
   });
   test('offline with nothing saved is an error, not an empty screen', async () => {
     vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
@@ -87,6 +99,34 @@ describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) 
     await screen.findByText('Sample data');
     expect(screen.queryByRole('alert')).toBeNull();
   });
+});
+
+test('an answer this version cannot draw, saved by an older one, is an error and not a blank screen', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  localStorage.setItem('pentad:saved:/api/today', JSON.stringify({ at: new Date().toISOString(), data: { mode: 'paper', old: true } }));
+  vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+  open('/');
+  await screen.findByText('Could not load. Try again.');
+  expect(screen.getByRole('link', { name: 'Agents' })).toBeTruthy();
+});
+
+test('an app brought back from the background asks again', async () => {
+  const { answer: body, figure } = SCREENS[0]!;
+  vi.mocked(fetch).mockImplementation(async () => answer(body));
+  open('/');
+  await screen.findByText(figure);
+  vi.mocked(fetch).mockImplementation(async () => answer({ ...body, portfolio: { value_cents: 5_000_000, since_start_bps: -5000, benchmark_bps: 0 } }));
+  document.dispatchEvent(new Event('visibilitychange'));
+  await screen.findByText('$50,000');
+});
+
+test('at start-up every saved answer past its day is deleted, whichever screen it was for', () => {
+  save('/api/old', {}, 25);
+  save('/api/new', {}, 23);
+  localStorage.setItem('pentad:saved:/api/broken', 'not json');
+  localStorage.setItem('pentad:hide-amounts', '1');
+  clearOld();
+  expect(Object.keys(localStorage).sort()).toEqual(['pentad:hide-amounts', 'pentad:saved:/api/new']);
 });
 
 test('saved today says "today"', async () => {

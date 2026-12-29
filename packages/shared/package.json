@@ -7,6 +7,7 @@
   "exports": {
     "./fixtures/demo.json": "./fixtures/demo.json",
     "./schemas": "./schemas/index.ts",
+    "./schemas/changes": "./schemas/changes.ts",
     "./demo": "./demo.ts"
   },
   "scripts": {
