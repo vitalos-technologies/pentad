@@ -81,7 +81,7 @@ test('the Discover screen of a moment has no price that came later', async () =>
 });
 
 /** These take a universe version or a day, which says as well what was known. */
-const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'hadUniverse', 'countOf'];
+const PINNED = ['membersOfVersion', 'versionOn', 'companyNames', 'hadUniverse', 'countOf', 'busiestDays'];
 /** These want the newest on purpose. Nothing that feeds a fact sheet, a check, a proposal, a grade, the line or the replay may be here. */
 const NEWEST: Record<string, string> = {
   openMembers: 'the monthly build compares its result with the list in force; the Saturday cron asks whether there is one',
