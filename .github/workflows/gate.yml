@@ -12,6 +12,8 @@ on:
 permissions:
   contents: read
   actions: read
+  # The Owner's go (gates/rules.mjs).
+  issues: read
 
 jobs:
   gate:
