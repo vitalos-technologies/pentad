@@ -1,5 +1,6 @@
 // How an evening ends, and what the Owner is told about it (docs/30-engine-spec.md section 8, points 13 to 15). No evening goes by
 // without a word: from the run itself, from the next one, or from the night's cron when there was no run at all.
+import { ukDay } from '@pentad/core/format';
 import { instant } from '../storage/asof.ts';
 import { notice, notify } from '../storage/notify.ts';
 import { hadUniverse } from '../storage/universe.ts';
@@ -44,8 +45,18 @@ function missing(problems: readonly string[]): string {
 export async function reviewed(db: D1Database, runId: string, total: number, problems: readonly string[], whole: boolean, closed = false): Promise<Word> {
   const n = await db.prepare(`SELECT COUNT(*) AS n FROM (SELECT v.symbol FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ? AND NOT (v.reused_from IS NOT NULL AND c.reject_reason IS NOT NULL)
     GROUP BY v.symbol HAVING COUNT(*) = 3 AND SUM(v.check_name <> 'technicals' AND v.label <> 'No data') > 0)`).bind(runId).first<number>('n') ?? 0;
-  if (whole && n >= total) return { title: 'Research complete', body: `All ${total} assets reviewed` };
-  return { title: problems.length ? 'Daily run incomplete' : 'Daily run finished', body: `${n} of ${total} assets reviewed${closed ? '. The US market was closed today' : ''}${problems.length ? `. Not whole: ${missing(problems)}.` : ''}` };
+  const seal = await newestSeal(db);
+  if (whole && n >= total) return { title: 'Research complete', body: `All ${total} assets reviewed${seal}` };
+  return { title: problems.length ? 'Daily run incomplete' : 'Daily run finished', body: `${n} of ${total} assets reviewed${closed ? '. The US market was closed today' : ''}${problems.length ? `. Not whole: ${missing(problems)}` : ''}${seal}` };
+}
+
+/**
+ * The journal's newest seal, so that a copy of it is on the Owner's phone and not only at Cloudflare (JRN-003). It is of the evening
+ * before: tonight's is made after this word, and holds the run's end. Each seal covers all that came before it.
+ */
+async function newestSeal(db: D1Database): Promise<string> {
+  const last = await db.prepare('SELECT london_date AS day, manifest_hash AS hash FROM journal_manifests ORDER BY london_date DESC LIMIT 1').first<{ day: string; hash: string }>();
+  return last ? `. Journal seal of ${ukDay(`${last.day}T12:00:00Z`)}: ${last.hash.slice(0, 12)}` : '';
 }
 
 /** Whether this account ever had a broker: an order, or a run that read what is held. */

@@ -42,7 +42,7 @@ test('the evening run goes to its end in the real runtime, degraded, with a row 
   expect(results.slice(-3).map(r => r.step)).toEqual(['grading', 'waiting for prices', 'journal']); // the second is written with the run's end
   expect(jobs.get('journal')).toMatchObject({ ok: 1 });
   // The other runs of today in this file share the day's one manifest.
-  expect(await verifyJournal(onD1(DB), onR2(bindings.RAW))).toMatchObject({ manifests: 1, faults: [] });
+  expect(await verifyJournal(onD1(DB), onR2(bindings.RAW), new Date().toISOString())).toMatchObject({ manifests: 1, faults: [] });
   expect(jobs.get('sheets')).toMatchObject({ ok: 1 });
   expect(jobs.get('research')).toMatchObject({ ok: 0, note: 'nobody was asked: there is no key for the model' });
   expect(await DB.prepare('SELECT prompt_version AS v FROM runs WHERE id = ?').bind(runId).first('v')).toBe('v1');

@@ -142,7 +142,8 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       const got = await seal(londonDate, at());
       return { value: got.state === 'broken', items: got.state === 'sealed' ? got.rows : 0, dropped: got.state === 'broken' ? got.faults.length : 0, note: got.state === 'already today' ? 'there is a manifest of today: these rows are in the next one' : got.state === 'broken' ? `does not fit: ${got.faults.slice(0, 5).map(f => `${f.date} ${f.table ?? 'manifest'}: ${f.what}`).join('; ')}` : null };
     }, o => !o.value);
-    if (broken) await steps.do('tell of the journal', () => notify(db, { accountId, kind: 'journal_broken', category: 'trades', title: 'The journal does not add up', body: 'Something that was written down is not what it was. It has to be looked at before anything is traded.', link: `/runs/${runId}`, dedupeKey: `journal:${londonDate}` }, at()));
+    // Null when the step failed for good.
+    if (broken !== false) await steps.do('tell of the journal', () => notify(db, { accountId, kind: 'journal_broken', category: 'trades', ...(broken ? { title: 'The journal does not add up', body: 'Something that was written down is not what it was. It has to be looked at before anything is traded.' } : { title: 'The journal was not sealed', body: 'What was written down this evening has no seal yet. The next evening makes one for both.' }), link: `/runs/${runId}`, dedupeKey: `journal:${londonDate}` }, at()));
   }
 
   async function body(): Promise<'complete' | 'degraded' | 'failed'> {

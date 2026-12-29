@@ -17,13 +17,14 @@ import { listedEventsAsOf } from '../src/storage/events.ts';
 import type { Sealed } from '../src/storage/manifest.ts';
 import { newsAsOf } from '../src/storage/news.ts';
 import { splitsAsOf } from '../src/storage/splits.ts';
-import { makeEnv } from './helpers.ts';
+import { makeEnv, noSeals } from './helpers.ts';
 
 const DB = bindings.DB;
 /** Journal rows cannot be removed, so each test runs under an account of its own. */
 let account = 0;
 const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events'];
 beforeEach(async () => {
+  await noSeals(DB);
   await DB.batch(TABLES.map(t => DB.prepare(`DELETE FROM ${t}`)));
   account++;
   await DB.prepare('INSERT INTO accounts (id, owner_email, created_at) VALUES (?, ?, ?)').bind(`acc${account}`, 'owner@example.invalid', '2026-01-01T00:00:00.000Z').run();
@@ -298,7 +299,7 @@ test('the Owner is told once how the evening ended, in the same batch as its end
   expect(kept).toEqual(['finish']);
   expect(await told()).toEqual([['research_complete', 'Research complete', 'All 3 assets reviewed', `/runs/daily-acc${account}-2026-12-28`]]);
   await evening('2026-12-29', {}, { thinking: [{ name: 'research 1', work: async () => ({ ...fine, whole: false }) }, { name: 'research 2', work: async () => { throw new Error('x'); } }, { name: 'publish', work: async () => fine }] });
-  expect((await told())[1]).toEqual(['run_problem', 'Daily run incomplete', '0 of 3 assets reviewed. Not whole: research.', `/runs/daily-acc${account}-2026-12-29`]);
+  expect((await told())[1]).toEqual(['run_problem', 'Daily run incomplete', '0 of 3 assets reviewed. Not whole: research', `/runs/daily-acc${account}-2026-12-29`]);
 });
 // ---- what the run goes without until somebody sets it up ----
 const without = async (): Promise<unknown[]> => (await DB.prepare("SELECT kind, title, body FROM notifications WHERE account_id = ? AND kind IN ('research_complete', 'run_problem', 'run_goes_without') AND body NOT LIKE 'There was no run%' ORDER BY created_at, rowid").bind(`acc${account}`).all()).results.map(r => Object.values(r).slice(r.kind === 'run_goes_without' ? 1 : 0));
@@ -316,7 +317,7 @@ test('never a broker is a state: the run is whole, every evening has its word, a
 test('once there was a broker, none is a fault, told every evening until it is back', async () => {
   await evening('2026-12-28', {}, { thinking: [review] });
   for (const d of ['2026-12-29', '2026-12-30']) expect((await evening(d, {}, { ...noBroker, thinking: [review] })).jobs.positions).toEqual({ ok: 0, dropped: 0, note: 'the broker was connected before and is not now' });
-  const fault = ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: what is held at the broker.'];
+  const fault = ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: what is held at the broker'];
   expect(await without()).toEqual([COMPLETE, fault, fault]);
 });
 test('an order alone shows that there was a broker', async () => {
@@ -359,7 +360,7 @@ test('a second cause is told with the first; a new fault is told the same evenin
   const finished = ['run_problem', 'Daily run finished', '3 of 3 assets reviewed'];
   expect(await without()).toEqual([COMPLETE, NO_BROKER, finished, [NO_BROKER[0], 'The broker is not connected. The manager is not asked.'], finished]);
   for (const d of ['2026-12-31', '2027-01-04']) await evening(d, {}, step({ whole: false }));
-  const fault = ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: manager.'];
+  const fault = ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: manager'];
   expect((await without()).slice(5)).toEqual([fault, NO_BROKER, fault]);
 });
 test('a provider without its key is told once by name, and what fails for that alone is no new fault', async () => {
@@ -369,7 +370,7 @@ test('a provider without its key is told once by name, and what fails for that a
   expect(got.asked.some(a => a.url.hostname.endsWith('sec.gov'))).toBe(false);
   await keyless('2026-12-29'); await keyless('2026-12-30', { 'finnhub.earnings_calendar': () => new Response('', { status: 403 }) });
   const finished = ['run_problem', 'Daily run finished', '3 of 3 assets reviewed'];
-  expect(await without()).toEqual([finished, ['What the daily run goes without', 'SEC is not asked: it has no contact address from us.'], finished, ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: events.']]);
+  expect(await without()).toEqual([finished, ['What the daily run goes without', 'SEC is not asked: it has no contact address from us.'], finished, ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: events']]);
 });
 test('a run ends once: one that still goes when the next one starts was written down as failed, and stays so', async () => {
   const id = `daily-acc${account}-2026-12-28`;
@@ -457,6 +458,15 @@ test("a coin's bar from a day that was still running is replaced, and is not tak
   expect(await closes('BTC/USD', '2026-12-27', '2026-12-29')).toEqual(['2026-12-27 100', '2026-12-28 95', '2026-12-29 100']);
 });
 
+test('an evening that could not be sealed is told; the word names the seal of the evening before', async () => {
+  const seals = async (): Promise<unknown[]> => (await DB.prepare("SELECT title FROM notifications WHERE account_id = ? AND kind = 'journal_broken'").bind(`acc${account}`).all()).results.map(r => r.title);
+  await evening('2026-12-28', {}, { thinking: [review], seal: async () => { throw new Error('no R2'); } });
+  expect(await seals()).toEqual(['The journal was not sealed']);
+  await DB.prepare("INSERT INTO journal_manifests (london_date, row_count, manifest_hash, prev_hash, r2_key, created_at) VALUES ('2026-12-28', 1, '3fa92c01ab34ffff', NULL, 'k', 'x')").run();
+  await evening('2026-12-29', {}, { thinking: [review], seal: async () => ({ state: 'sealed', rows: 1 }) });
+  expect(await seals()).toHaveLength(1);
+  expect((await told()).map(t => (t as string[])[2])).toEqual(['All 3 assets reviewed', 'All 3 assets reviewed. Journal seal of 28 Dec: 3fa92c01ab34']);
+});
 test('the US market is closed: coins only, the shares keep their last bar, and the run says so', async () => {
   const got = await evening('2026-12-27');
   expect(got.run).toMatchObject({ usSession: null, coinSession: '2026-12-26' });

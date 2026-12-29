@@ -44,7 +44,7 @@ const thinkingSteps = (env: Env, desk: Desk | null): ThinkingStep[] => [
 ];
 
 const sealIn = ({ DB, RAW }: Env, date: string, now: string): ReturnType<typeof sealJournal> => sealJournal({
-  query: onD1(DB), file: onR2(RAW), put: async (key, text) => { await RAW.put(key, text, { httpMetadata: { contentType: 'application/json' } }); },
+  query: onD1(DB), files: onR2(RAW), put: async (key, text) => { await RAW.put(key, text, { httpMetadata: { contentType: 'application/json' } }); },
   add: async row => { await DB.prepare(`INSERT INTO journal_manifests (${Object.keys(row).join(', ')}) SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM journal_manifests WHERE london_date = ?)`).bind(...Object.values(row), row.london_date!).run(); },
 }, date, now);
 
