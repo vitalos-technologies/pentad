@@ -506,6 +506,11 @@ test('RSK-033: a list of splits that cannot be read counts for its own name only
       await round;
     } finally { vi.useRealTimers(); }
     expect((await resting(b)).map(o => (o as unknown[])[0]), how).toEqual(['WHOL']);
+    if (how !== 'stored') continue;
+    // Just before the opening: "its stop-loss stays" is said of the one that has a stop, not of the one that was taken away for the split.
+    b.clock.now = '2026-12-31T14:28:30Z';
+    await tick(b.desk, b.account);
+    expect((await titles(b)).filter(t => t.endsWith('was not checked for a split'))).toEqual(['WHOL was not checked for a split']);
   }
   // Every test reads the same table, so the split is taken off the list again. One that lies ahead, written down after the
   // opening, does not prove that there is none today.
