@@ -38,13 +38,18 @@ export interface Fact {
 }
 export interface Facts {
   filings(symbol: string, cik: string): Promise<Batch<Filing>>;
-  facts(symbol: string, cik: string): Promise<Batch<Fact>>;
+  /** The facts of the report for `period`. `complete` is false when a call failed; a fact the company does not report is just not there. */
+  facts(symbol: string, cik: string, period: string): Promise<Batch<Fact>>;
 }
 
 export interface Earnings { symbol: string; date: string; hour: string | null; epsEstimate: string | null; epsActual: string | null; revenueEstimate: string | null; revenueActual: string | null }
 export interface Recommendations { symbol: string; period: string; strongBuy: number; buy: number; hold: number; sell: number; strongSell: number }
+export interface Surprise { symbol: string; period: string; epsActual: string; epsEstimate: string | null }
 export interface Events {
-  earnings(start: string, end: string): Promise<Batch<Earnings>>;
+  /** The whole market's dates come in one answer; only `symbols` are given back. */
+  earnings(symbols: readonly string[], start: string, end: string): Promise<Batch<Earnings>>;
+  /** What was reported against what was expected, for the last quarters. */
+  surprises(symbol: string): Promise<Batch<Surprise>>;
   recommendations(symbol: string): Promise<Batch<Recommendations>>;
 }
 
