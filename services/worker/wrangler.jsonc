@@ -19,15 +19,24 @@
   "vars": { "APP_ENV": "local", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "AI_MODEL_RESEARCH": "claude-haiku-5-5", "AI_MODEL_MANAGER": "claude-sonnet-5-6", "BUILD": "local" },
   "d1_databases": [{ "binding": "DB", "database_name": "pentad-local", "database_id": "local", "migrations_dir": "../../packages/db/migrations" }],
   "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-local" }],
-  // Cron Triggers and the DailyRun Workflow arrive with their code in Phase 1 (ARC-001 to ARC-003). Crons are UTC:
-  // ["15 20 * * *", "15 21 * * *", "* * * * *", "*/5 * * * *", "30 6 * * 6"]
+  // The evening run and the monthly universe build. Crons are UTC. 20:15 and 21:15 are both here because London changes its
+  // clocks: the handler starts the run on the one that reads 21:15 there. Nothing starts unless DATA_SOURCE is live.
+  "workflows": [
+    { "binding": "DAILY_RUN", "name": "pentad-local-daily-run", "class_name": "DailyRun" },
+    { "binding": "BUILD_UNIVERSE", "name": "pentad-local-build-universe", "class_name": "BuildUniverse" }
+  ],
+  "triggers": { "crons": ["15 20 * * *", "15 21 * * *", "30 6 * * 6"] },
   "env": {
     "preview": {
       "name": "pentad-preview",
       "workers_dev": true,
       "vars": { "APP_ENV": "preview", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "AI_MODEL_RESEARCH": "claude-haiku-5-5", "AI_MODEL_MANAGER": "claude-sonnet-5-6", "BUILD": "unknown" },
       "d1_databases": [{ "binding": "DB", "database_name": "pentad-preview", "database_id": "looked-up-at-deploy", "migrations_dir": "../../packages/db/migrations" }],
-      "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-preview" }]
+      "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-preview" }],
+      "workflows": [
+        { "binding": "DAILY_RUN", "name": "pentad-preview-daily-run", "class_name": "DailyRun" },
+        { "binding": "BUILD_UNIVERSE", "name": "pentad-preview-build-universe", "class_name": "BuildUniverse" }
+      ]
     },
     "production": {
       "name": "pentad",
@@ -36,7 +45,11 @@
       // BROKER becomes "alpaca" in Phase 5, only after the Owner's go on the Phase 4 report. TRADING_MODE stays "paper" until Phase 10.
       "vars": { "APP_ENV": "production", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "AI_MODEL_RESEARCH": "claude-haiku-5-5", "AI_MODEL_MANAGER": "claude-sonnet-5-6", "BUILD": "unknown" },
       "d1_databases": [{ "binding": "DB", "database_name": "pentad-prod", "database_id": "looked-up-at-deploy", "migrations_dir": "../../packages/db/migrations" }],
-      "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-prod" }]
+      "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-prod" }],
+      "workflows": [
+        { "binding": "DAILY_RUN", "name": "pentad-daily-run", "class_name": "DailyRun" },
+        { "binding": "BUILD_UNIVERSE", "name": "pentad-build-universe", "class_name": "BuildUniverse" }
+      ]
     }
   }
 }

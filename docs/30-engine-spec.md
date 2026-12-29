@@ -19,7 +19,7 @@ The Owner's decision (29 Dec 2026): cover all the major stocks and coins, and gl
 - **ENG-003** · P1 · Over-the-counter symbols are excluded unless `UNIVERSE_ALLOW_OTC` is true, and it may only be set true after a Phase 1 test proves daily prices arrive for them.
 - **ENG-004** · P1 · The universe is versioned: each member has `valid_from` and `valid_to`; a rebuild closes and opens rows and never edits one, apart from filling an empty `valid_to` once; a company whose country changes is recorded; any past run can be replayed with the universe as it was.
 - **ENG-005** · P1 · The universe is rebuilt on the first Saturday of each month and on demand; a name that leaves while it is held stays researched until the position is closed.
-- **ENG-006** · P1 · Group sizes come from `UNIVERSE_US`, `UNIVERSE_GLOBAL` and `UNIVERSE_CRYPTO`; a rebuild that would change more than 20% of members stops and opens a needs-you issue instead.
+- **ENG-006** · P1 · Group sizes come from `UNIVERSE_US`, `UNIVERSE_GLOBAL` and `UNIVERSE_CRYPTO`; a rebuild that would change more than 20% of members, or leave a group short, stops: the universe in force stays, `job_runs` says why, and the Owner gets a notification in the app (not an issue: this repository is public, ADR-013).
 - **ENG-007** · P1 · Each member carries its sector (from Finnhub's profile) so Discover can group names; coins use the sector "Crypto".
 
 ## 2. The pinned watchlist ("Your five")
