@@ -60,9 +60,13 @@ export interface BrokerOrder {
   filledQty: bigint;
   avgFillPrice: bigint | null;
   submittedAt: string;
-  /** Why the broker turned it down, in its own words. Data, never shown as ours. */
+  /** Why the broker turned it down, in its own words, or `REPLACED`. Data, never shown as ours. */
   reason: string | null;
+  /** The broker's id of the order that this one took the place of, when an order was changed at the broker. */
+  replaces?: string | null;
 }
+/** The reason of an order that ended because it was changed at the broker: another order, under another id, took its place. */
+export const REPLACED = 'replaced by another order';
 
 export interface BrokerAccount {
   mode: 'paper' | 'live';
@@ -100,6 +104,8 @@ export interface BrokerActivity {
   id: string;
   kind: ActivityKind;
   at: string;
+  /** The broker gives this one a day and no time, as Alpaca does for deposits, dividends and fees: `at` is only that day's midnight, and says nothing of before or after within it. */
+  dated?: boolean;
   symbol: string | null;
   brokerOrderId: string | null;
   side: Side | null;
@@ -126,7 +132,7 @@ export interface Broker {
   openOrders(): Promise<BrokerOrder[]>;
   /** Asks. Whether it worked is learned by reading the order again (BRK-022). */
   cancelOrder(brokerOrderId: string): Promise<void>;
-  /** Everything at or after a time, oldest first. The same activity may come more than once: its id tells. */
+  /** Everything at or after a time, oldest first, and what has only a day from that time's day on. The same activity may come more than once: its id tells. */
   activities(from: string): Promise<BrokerActivity[]>;
 }
 

@@ -9,7 +9,7 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T08:18Z
+updated: 2026-12-29T13:47Z
 prs: https://github.com/vitalos-technologies/pentad/pull/10 https://github.com/vitalos-technologies/pentad/pull/26
 ---
 
@@ -39,3 +39,6 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-29 07:53Z: A stop counts as working only when the broker shows it as open (P1 of the review of #38)
 - 2026-12-29 08:12Z: Migration 0007: passkey tables, one round at a time, and five locks in the database
 - 2026-12-29 08:18Z: Stops and splits after the second reviews, with the agreed wording for the notices
+- 2026-12-29 12:51Z: Reconciliation, the switch, the question about things done outside Pentad, and the minute's round
+- 2026-12-29 13:40Z: #80: Security's six points and the Checker's three fixed: differences by name, late fills and fees known as such, dates without a time, No as a stop of its own
+- 2026-12-29 13:47Z: #80 pushed again with main and #75 merged in; both reviewers read it once more
