@@ -159,6 +159,21 @@ test('a split since the fill moves the fill with the prices', async () => {
   expect((await grades()).map(g => [g.ref, g.mark, g.move, g.grade])).toEqual([['50.5', '52', 297, 'right']]);
 });
 
+test('a listed split in the middle of a holding gives the grade there would have been without it; a real fall of half stays a fall', async () => {
+  const path = [101, 102, 103, 104, 105], fetched = '2026-12-10T21:15:00.000Z';
+  for (const s of ['NONE', 'SPLIT', 'FALL']) { await member(s); await filled(await call(s, 'buy'), s, 'buy', 'filled', '100.5'); await check(s, 'technicals', '+'); }
+  await closes('NONE', ...path);
+  // Two for one on the 10th. The first two days are fetched again, at half the price, as the run does for a listed split.
+  await closes('SPLIT', 101, 102);
+  for (const [k, c] of path.entries()) await bar('SPLIT', NEXT[k]!, '50', String(c / 2), k < 2 ? fetched : undefined);
+  await closes('FALL', 101, 102, 51.5, 52, 52.5); // the same prices, and no split to explain them
+  for (const day of NEXT) await gradeStep(env, on(day));
+  const of = async (symbol: string) => (await grades()).filter(g => g.symbol === symbol).map(g => [g.kind, g.days, g.move, g.grade, g.final]);
+  expect(await of('SPLIT')).toEqual(await of('NONE'));
+  expect((await of('SPLIT')).filter(g => g[4])).toEqual([['call', 5, 448, 'right', 1], ['check', 5, 500, 'right', 1]]);
+  expect((await of('FALL')).filter(g => g[4])).toEqual([['call', 5, -4776, 'wrong', 1], ['check', 5, -4750, 'wrong', 1]]);
+});
+
 test('after thirty days a call whose prices never came is let go', async () => {
   await member('A'); await member('B'); await call('A', 'buy'); await call('B', 'buy');
   await closes('B', 100);
