@@ -27,3 +27,11 @@ export async function lastNewsAt(db: D1Database, accountId: string, runId: strin
   const from = last ? Math.max(Date.parse(last) - HOUR, now - 7 * 24 * HOUR) : now - 3 * 24 * HOUR;
   return new Date(from).toISOString();
 }
+
+/** The start of the run id of each weekly look at an export. */
+export const EXPORT_CHECK = 'export-check-';
+/** How the last one went, for /api/health: when, and whether all was well. */
+export async function lastExportCheck(db: D1Database): Promise<{ at: string; ok: boolean } | null> {
+  const last = await db.prepare(`SELECT finished_at AS at, ok FROM job_runs WHERE run_id >= '${EXPORT_CHECK}' AND run_id < '${EXPORT_CHECK}~' ORDER BY run_id DESC LIMIT 1`).first<{ at: string; ok: number }>();
+  return last && { at: last.at, ok: last.ok === 1 };
+}

@@ -17,7 +17,7 @@ export const FOLDER = 'journal/';
 
 /** `after` and `upto` are row numbers, by table. */
 export interface Manifest { version: 1; date: string; previous: string | null; after: Record<string, number>; upto: Record<string, number>; rows: [table: string, id: string, hash: string][] }
-interface Stored { date: string; count: number; hash: string; previous: string | null; key: string }
+export interface Stored { date: string; count: number; hash: string; previous: string | null; key: string }
 /** `table` and `date` say where. `id` can name a holding, so it is never for a public log (ADR-013). */
 export interface Fault { date: string; table: string | null; what: string; id: string | null }
 
@@ -65,7 +65,7 @@ async function faultsIn(query: Query, m: Manifest): Promise<Fault[]> {
 }
 
 /** The manifest's file, or what is wrong with it. */
-async function open(file: ReadFile, s: Stored): Promise<Manifest | string> {
+export async function open(file: ReadFile, s: Stored): Promise<Manifest | string> {
   const text = await file(s.key);
   if (text === null) return 'the manifest is gone';
   if (await sha256(text) !== s.hash) return 'the manifest was changed';

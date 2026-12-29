@@ -14,7 +14,7 @@ import { AlpacaAssets, AlpacaPrices } from '../providers/alpaca.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { ProviderReference } from '../providers/reference.ts';
 import { SecFacts } from '../providers/sec.ts';
-import { ensureAccount } from '../storage/account.ts';
+import { ensureAccount, theAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
@@ -25,8 +25,9 @@ import { checkJournal } from '../ops/watchdog.ts';
 import { together } from '../together.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
+import { checkExport } from './check-export.ts';
 import { writeExport } from './export.ts';
-import { recordDrops, recordJob } from './record.ts';
+import { EXPORT_CHECK, lastExportCheck, recordDrops, recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 
@@ -113,6 +114,17 @@ export class Replay extends WorkflowEntrypoint<Env> {
   }
 }
 
+/** On Sundays, and the first time: whether the newest export is one that can be trusted. The Owner is told when it is not. Never throws for what it finds. */
+async function checkWeekly(env: Env, londonDate: string, key: string): Promise<void> {
+  if (new Date(londonDate).getUTCDay() !== 0 && await lastExportCheck(env.DB)) return;
+  const startedAt = new Date().toISOString(), id = `${EXPORT_CHECK}${londonDate}`;
+  const got = await checkExport(env.RAW, key).catch((error: unknown) => ({ tables: 0, rows: 0, evenings: 0, faults: [`it could not be read (${error instanceof Error ? error.name : 'unknown'})`] }));
+  await recordJob(env.DB, { id, runId: id, step: 'export check', startedAt, finishedAt: new Date().toISOString(), ok: !got.faults.length, items: got.rows, dropped: got.faults.length, costMicroUsd: 0,
+    note: got.faults.length ? `${key}: ${got.faults.join('; ')}` : `${key}: ${got.tables} tables; the last ${got.evenings} evenings fit their manifests` });
+  const accountId = await theAccount(env.DB);
+  if (got.faults.length && accountId) await notify(env.DB, { accountId, kind: 'export_broken', category: 'research', title: 'The backup has a fault', body: 'The weekly check found that the newest backup may not be complete. Pentad itself goes on as before.', link: '/agents', dedupeKey: id }, startedAt);
+}
+
 /** Every day, on sample data too: the Owner's pins, passkeys and settings are real either way. */
 export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
@@ -123,6 +135,7 @@ export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
     try {
       const done = await inStep('export', () => writeExport({ db: this.env.DB, bucket: this.env.RAW }, londonDate, startedAt));
       await inStep('record', () => write(!done.unfit.length, done.rows, `${done.key}; file ${done.bytes} bytes; database ${done.databaseBytes} bytes${done.unfit.length ? `; cannot be restored: a row that is too long or has a zero byte in ${done.unfit.join(', ')}` : ''}`));
+      await inStep('check', () => checkWeekly(this.env, londonDate, done.key));
       return { outcome: 'done' };
     } catch (error) {
       await inStep('record failure', () => write(false, 0, `no export today (${error instanceof Error ? error.name : 'unknown'}); the ones before it stay`));

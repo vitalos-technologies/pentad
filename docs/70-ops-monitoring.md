@@ -33,6 +33,9 @@ backups (OPS-010), the needs-you issues, and a look from outside Cloudflare, for
 ## 2. Backups and recovery
 
 - **OPS-010** · P8 · D1 is exported to R2 daily; the Phase 8 gate restores the latest export into a scratch database and verifies row counts and the journal chain.
+  On Sundays the night's export job also looks at the file it has just made: whether it is whole, holds as many rows of each table as it
+  says, and has the last ten evenings' journal rows as their manifests name them. `/api/health` shows the result (`export_check`), and
+  the Owner is told of a fault. That look builds no database, so it does not stand in for the restore of the gate: `docs/80-runbook.md`.
 - **OPS-011** · P8 · The recovery order is documented and drilled: turn the kill switch on, restore the database, reconcile with the broker (the broker is the truth for positions and cash), verify the journal, turn the switch off.
 - **OPS-012** · P8 · A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code still runs (add before use, remove after).
 
