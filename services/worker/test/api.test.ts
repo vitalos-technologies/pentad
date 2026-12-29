@@ -166,7 +166,7 @@ test('API answers are never cached; built files are', async () => {
 
 test('FND-005, ARC-007: health names what is missing, never a value', async () => {
   const well = Health.parse(await (await ask('/api/health')).json());
-  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0002_idempotency_keys.sql', problems: [] });
+  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0003_journal_guard.sql', problems: [] });
   const res = await ask('/api/health', { env: { ...makeEnv(), FRED_API_KEY: undefined } as unknown as Env });
   const ill = Health.parse(await res.json());
   expect([res.status, ill.ok, ill.secrets.FRED_API_KEY, ill.problems]).toEqual([503, false, false, ['secret FRED_API_KEY is missing']]);
