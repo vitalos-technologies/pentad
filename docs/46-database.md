@@ -20,6 +20,19 @@ ADR-003 explains why D1 and not Supabase.
 | Owner state | `watchlist_items`, `saved_news`, `price_alerts`, `reminders`, `notifications`, `push_subscriptions`, `idempotency_keys` | ordinary rows, may change |
 | Journal | `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `journal_manifests` | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
 
+Rules about approval are held by triggers as well as by code (RSK-002):
+
+- An `entry` or `exit` order needs a proposal of the same account, name and side that was not blocked, has a `confirmed`
+  event and is not closed, and it asks for no more than that proposal's quantity.
+- An `entry` buys; an `exit` or a `stop` sells. A `stop` needs no proposal. An `external` order, made in Alpaca's own
+  app, is free.
+- A `confirmed` event needs a proposal that exists, was not blocked and is not closed, and whose newest event is not
+  `failed_recheck` or `blocked`.
+- A proposal ends once and sends one order at most. The confirmation and its order may go in one batch, in that order.
+
+`v_order_status` puts `filled` above every other end and takes the filled quantity and price from the newest event that
+has them, so a part fill that is then cancelled is still seen.
+
 ## 3. Requirements
 
 - **DBS-001** · P0 · Migrations are numbered SQL files applied by `wrangler d1 migrations apply`; a migration is never edited after it has merged, and CI applies all of them to an empty database on every run.

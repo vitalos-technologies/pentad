@@ -4,11 +4,11 @@ import { parseDecimal } from '@pentad/core/decimal';
 import { ACTION_LABELS, analystActions, type AnalystAction } from './analyst-actions.ts';
 import { cleanText } from './clean.ts';
 import { factItems, longDate, surprise, type FactConfig, type FactRow } from './facts.ts';
-import type { FactItem, FactSheet, NewsItem, SheetItem } from './sheet.ts';
+import { FROM_HEADLINES, type FactItem, type FactSheet, type NewsItem, type SheetItem } from './sheet.ts';
 import { amount, givenPercent, quantity } from './values.ts';
 
 export interface NewsRow {
-  provider: string; kind: string; headline: string; summary: string | null; source: string | null;
+  provider: string; /** The story's own id: a corrected story is a newer row with the same one. */ provider_id: string; kind: string; headline: string; summary: string | null; source: string | null;
   published_at: string; headline_key: string; fetched_at: string;
 }
 export interface FilingRow { form: string; filed_at: string; title: string | null; accession: string; fetched_at: string }
@@ -30,7 +30,7 @@ export interface NameRows {
 }
 
 const HEADLINE = 160, SUMMARY = 300;
-const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30;
+const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30, OUTLET_PLACES = 3;
 const DAY = 86_400_000;
 const VIA: Record<string, string> = { alpaca: 'Alpaca', finnhub: 'Finnhub' };
 
@@ -42,14 +42,57 @@ const millis = (utc: string): number => {
 const known = <T extends { fetched_at: string }>(rows: readonly T[], asOf: string): T[] => rows.filter(r => millis(r.fetched_at) <= millis(asOf));
 const newestFirst = <T extends { fetched_at: string }>(rows: readonly T[]): T[] => [...rows].sort((a, b) => millis(b.fetched_at) - millis(a.fetched_at));
 
+/** An outlet that calls itself one of our own sources could pass for it. Its stories are left out. */
+const POSING = /\b(?:SEC|EDGAR|Finnhub|Alpaca|CoinGecko|Pentad)\b|headlines/i;
+const poses = (r: NewsRow): boolean => { const source = cleanText(r.source, 40); return source !== VIA[r.provider] && POSING.test(source); };
+
+/** The newest version of each story that was known by then: a correction takes the place of what it corrects. */
+function versions(rows: readonly NewsRow[]): NewsRow[] {
+  const newest = new Map<string, NewsRow>();
+  for (const r of rows) {
+    const key = `${r.provider} ${r.provider_id}`, seen = newest.get(key);
+    if (!seen || millis(r.fetched_at) > millis(seen.fetched_at)) newest.set(key, r);
+  }
+  return [...newest.values()];
+}
+
 /** News from the last `days`, newest first, one item a headline. SEC filings are listed on their own, not as news. */
 function recentNews(rows: readonly NewsRow[], asOf: string, days: number): NewsRow[] {
   const now = millis(asOf);
-  const inWindow = known(rows, asOf).filter(r => r.kind === 'news' && r.provider in VIA && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
+  const inWindow = versions(known(rows, asOf)).filter(r => r.kind === 'news' && r.provider in VIA && !poses(r) && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
   const order = (r: NewsRow): string => `${r.provider === 'alpaca' ? 0 : 1}${r.headline}`;
   inWindow.sort((a, b) => millis(b.published_at) - millis(a.published_at) || (order(a) < order(b) ? -1 : 1));
   const seen = new Set<string>();
   return inWindow.filter(r => cleanText(r.headline, HEADLINE) !== '' && !seen.has(r.headline_key) && seen.add(r.headline_key));
+}
+
+const words = (headline: string): Set<string> => new Set(cleanText(headline, HEADLINE).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+/** Four words in five of the shorter headline are in the other one. */
+function nearlyTheSame(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  const small = Math.min(a.size, b.size);
+  return small >= 4 && [...a].filter(w => b.has(w)).length >= 0.8 * small;
+}
+
+/** The first of each group of near-identical headlines, so that copies count as one story and cannot push out others. */
+function stories(rows: readonly NewsRow[]): NewsRow[] {
+  const kept: { row: NewsRow; words: Set<string> }[] = [];
+  for (const row of rows) {
+    const w = words(row.headline);
+    if (!kept.some(k => nearlyTheSame(k.words, w))) kept.push({ row, words: w });
+  }
+  return kept.map(k => k.row);
+}
+
+/** The first `places` stories, but no outlet gets more than `each` while another outlet has one waiting. In the order given. */
+function shared(rows: readonly NewsRow[], places: number, each: number): NewsRow[] {
+  const taken = new Map<string, number>();
+  const first = rows.filter(r => {
+    const outlet = cleanText(r.source, 40).toLowerCase(), n = taken.get(outlet) ?? 0;
+    taken.set(outlet, n + 1);
+    return n < each;
+  });
+  const chosen = new Set([...first, ...rows.filter(r => !first.includes(r))].slice(0, places));
+  return rows.filter(r => chosen.has(r));
 }
 
 const newsItems = (rows: readonly NewsRow[]): NewsItem[] => rows.map((r, i) => {
@@ -70,7 +113,7 @@ function analystItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
   for (const r of recentNews(n.news, asOf, ACTION_DAYS)) for (const a of analystActions(cleanText(r.headline, HEADLINE))) seen.set(a, [...(seen.get(a) ?? []), r]);
   for (const action of Object.keys(ACTION_LABELS) as AnalystAction[]) {
     const rows = seen.get(action);
-    if (rows) items.push({ kind: 'analyst', label: `${ACTION_LABELS[action]} in the last ${ACTION_DAYS} days`, value: String(rows.length), source: 'from headlines', date: rows[0]!.published_at.slice(0, 10) });
+    if (rows) items.push({ kind: 'analyst', label: `${ACTION_LABELS[action]} in the last ${ACTION_DAYS} days`, value: String(rows.length), source: FROM_HEADLINES, date: rows[0]!.published_at.slice(0, 10) });
   }
   return items;
 }
@@ -118,11 +161,20 @@ function coinItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
 }
 
 const numbered = (prefix: string, items: Omit<FactItem, 'id'>[]): FactItem[] => items.map((i, k) => ({ id: `${prefix}${k + 1}`, ...i }));
-const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: cleanText(n.name, 80), asset_class: n.asset_class, as_of: asOf, items });
+/**
+ * A company's name is taken out of an answer before it is searched for links, so a name that could be one gets no sheet.
+ * "Amazon.com, Inc." is a name: only its first word may look like an address.
+ */
+function safeName(raw: string): string {
+  const name = raw.normalize('NFKC').trim(), [, ...rest] = name.split(/\s+/);
+  if (!name || name.length > 80 || name !== cleanText(raw, 80) || !/^[\p{Script=Latin}\p{N} .,&'\u2019()+!-]+$/u.test(name) || /https?|www\./i.test(name) || rest.some(w => /\p{L}{2,}\.\p{L}{2,}/u.test(w))) throw new Error('the name could hold a link or markup');
+  return name;
+}
+const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: safeName(n.name), asset_class: n.asset_class, as_of: asOf, items });
 
 /** A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. */
 export function fundamentalsSheet(n: NameRows, asOf: string, lastRun: string, config: FactConfig): FactSheet {
-  const news = newsItems(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS).slice(0, FUNDAMENTALS_NEWS));
+  const news = newsItems(shared(stories(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS)), FUNDAMENTALS_NEWS, OUTLET_PLACES));
   if (n.asset_class === 'crypto') return sheet(n, asOf, [...numbered('F', coinItems(n, asOf)), ...news]);
   return sheet(n, asOf, [
     ...numbered('F', factItems(known(n.facts, asOf), config, asOf)), ...numbered('A', analystItems(n, asOf)),
@@ -131,7 +183,7 @@ export function fundamentalsSheet(n: NameRows, asOf: string, lastRun: string, co
 }
 
 export const sentimentSheet = (n: NameRows, asOf: string): FactSheet =>
-  sheet(n, asOf, newsItems(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS).slice(0, SENTIMENT_NEWS)));
+  sheet(n, asOf, newsItems(stories(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS)).slice(0, SENTIMENT_NEWS)));
 
 /** Two sheets that say the same thing have the same hash. `as_of` is left out, or no sheet would ever be reused (ENG-033). */
 export async function sheetHash(s: FactSheet): Promise<string> {

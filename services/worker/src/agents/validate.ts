@@ -3,7 +3,7 @@
 import type { z } from 'zod';
 import { ATTRIBUTED, measures, sameDate, scan, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
 import { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
-import type { FactSheet, SheetItem } from './sheet.ts';
+import { FROM_HEADLINES, type FactSheet, type SheetItem } from './sheet.ts';
 
 export type RejectReason =
   | 'not valid JSON' | 'does not match the schema' | 'cites an item that is not on the sheet' | 'labels are not one per item'
@@ -46,7 +46,7 @@ const isNews = (i: SheetItem): i is Extract<SheetItem, { headline: string }> => 
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function plainText(text: string): Failure {
-  const bad = /[\p{C}\p{Zl}\p{Zp}\p{So}<>{}[\]`|\\*_#~^@]/u.exec(text);
+  const bad = /[\p{C}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}\p{So}<>{}[\]`|\\*_#~^@]/u.exec(text);
   // Any word with a dot or a slash inside it could be a link, whatever its ending. "U.S." is not one.
   const link = /\/|[\p{L}\p{N}_-]*\p{L}\.[\p{L}\p{N}]\S*|\p{N}\.\p{L}\S*|www|https?/iu.exec(text.replace(/(?<![\p{L}.])(?:[A-Z]\.)+[A-Z]?(?![\p{L}])/gu, ' '));
   if (link) return { reason: 'not plain text', detail: link[0] };
@@ -135,7 +135,7 @@ function figuresAndDates(text: string, sheet: FactSheet, cited: readonly SheetIt
   const dates: DateMention[] = scanAll([sheet.as_of, ...sheet.items.flatMap(i => [...allText(i), isNews(i) ? i.published : i.date])]).flatMap(s => s.dates);
   for (const d of said.dates) if (!dates.some(on => sameDate(d, on))) return { reason: 'date not on the sheet', detail: d.text };
 
-  const sources = cited.map((i): Source => ({ values: scanAll(free(i)), labels: scanAll(context(i)), subject: measures(isNews(i) ? free(i).join(' ') : i.label), isNews: isNews(i) }));
+  const sources = cited.map((i): Source => ({ values: scanAll(free(i)), labels: scanAll(context(i)), subject: measures(isNews(i) ? free(i).join(' ') : i.label), isNews: isNews(i), counted: i.source === FROM_HEADLINES }));
   const [bad] = unsupported(said.figures, sources, newsNeedsSource);
   if (bad) return { reason: 'figure not on the sheet', detail: bad.text };
   for (const w of said.words) {
