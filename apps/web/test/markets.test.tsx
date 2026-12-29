@@ -205,6 +205,8 @@ test('Discover: movers, groups, search, filters and the period', async () => {
   fireEvent.change(box, { target: { value: 'zzz' } });
   screen.getByText('No major name matches. Pentad covers the 150 largest it can trade.');
   fireEvent.change(box, { target: { value: '' } });
+  // Each sector with its trend: the line, and its figure in words (APP-106).
+  for (const x of demo.demoDiscover('paper', 'today').sectors) expect(screen.getByRole('button', { name: new RegExp(`^${x.name}, [+\u2212]?\\d+\\.\\d%$`) }).querySelectorAll('svg')).toHaveLength(2);
   tap(/^Energy, /);
   expect(rows()).toEqual(['KITE', 'VOLT']);
   tap(/^Energy, /);

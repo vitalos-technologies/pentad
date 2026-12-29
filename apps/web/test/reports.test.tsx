@@ -36,6 +36,7 @@ test('Daily run: every tap goes where the mockup goes', async () => {
   open('/runs/latest');
   await screen.findByText('27 min');
   expect([href(/^Fundamentals/), href(/^Technicals/), href(/^Portfolio manager/), href(/^Risk gate/), href(/Awaiting approval/), href('Agents')]).toEqual(['/news', '/asset/NOVA/chart', '/proposals', '/agents', '/proposals', '/agents']);
+  expect([...document.querySelectorAll('.timeline li')].map(li => [li.querySelector('.tl-title')!.textContent, /^\d\d:\d\d$/.test(li.querySelector('.tl-time')!.textContent)])).toEqual(['Fundamentals', 'Sentiment', 'Technicals', 'Portfolio manager', 'Risk gate'].map(n => [n, true]));
   has('28 Dec · 21:15–21:42 UK', '5/5', 'Tomorrow, 21:15 UK', '4% of portfolio · Awaiting approval');
 });
 
@@ -73,9 +74,11 @@ test('Scorecard: taps, figures and the range', async () => {
   has('Paper run · Week 6', '+1.32 pts', '57%', '\u22124.1%', '6 weeks', '8–12 week paper trial', '61%');
   expect(link(/Sell KITE/).textContent).toContain('Right \u00a0·\u00a0 fell 5.4%');
   expect(link(/Hold HELX/).textContent).toContain('Wrong \u00a0·\u00a0 rose 2.0%');
-  tap('30 days');
-  await vi.waitFor(() => expect(asked.at(-1)).toBe('/api/scorecard?range=30'));
-  expect(button('30 days').getAttribute('aria-pressed')).toBe('true');
+  for (const [name, range] of [['30 days', '30'], ['90 days', '90'], ['All', 'all']] as const) {
+    tap(name);
+    await vi.waitFor(() => expect(asked.at(-1)).toBe(`/api/scorecard?range=${range}`));
+    expect(['30 days', '90 days', 'All'].filter(n => button(n).getAttribute('aria-pressed') === 'true')).toEqual([name]);
+  }
 });
 
 test('Scorecard: behind is said as plainly as ahead, and a few calls prove nothing', async () => {
@@ -176,6 +179,7 @@ test('Calendar: the day chosen and the next with events, the filters, the weeks 
   await screen.findByText('US inflation');
   const days = (): string[] => [...document.querySelectorAll('section h2')].map(h => h.textContent);
   expect(days()).toEqual(['Tuesday, 12 Jan', 'Wednesday, 13 Jan']);
+  expect(screen.getAllByText('UK time')).toHaveLength(1); // over the first day, for all of them
   expect([href(/Meridian Cloud/), href(/Novaline Systems/), href(/1 reminder set/), href('Market news')]).toEqual(['/portfolio/MERI', '/asset/NOVA', '/notifications', '/news']);
   tap(/^Thu 14 Jan, 1 event$/);
   expect(days()).toEqual(['Thursday, 14 Jan']);
@@ -215,14 +219,18 @@ test('Calendar: FRED\u2019s notice is at the foot when the answer brings it, and
 test('Calendar: a bell sets and clears its reminder, and the count follows', async () => {
   open('/calendar', {}, mark);
   await screen.findByText('1 reminder set');
+  const set = (name: string): string | null => button(`Remind me: ${name}`).getAttribute('aria-pressed');
+  expect([set('US inflation'), set('Meridian Cloud')]).toEqual(['false', 'true']);
   tap('Remind me: US inflation');
   await screen.findByText('2 reminders set');
+  expect(set('US inflation')).toBe('true');
   await vi.waitFor(() => expect(button('Remind me: Meridian Cloud').disabled).toBe(false));
   tap('Remind me: Meridian Cloud');
   await screen.findByText('1 reminder set');
   await vi.waitFor(() => expect(button('Remind me: US inflation').disabled).toBe(false));
   tap('Remind me: US inflation');
   await screen.findByText('No reminders set');
+  expect([set('US inflation'), set('Meridian Cloud')]).toEqual(['false', 'false']);
   expect(sent.map(s => s.split(' ')[0])).toEqual(['POST', 'DELETE', 'DELETE']);
 });
 

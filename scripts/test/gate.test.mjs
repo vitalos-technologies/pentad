@@ -131,6 +131,11 @@ test('the design pass mark: one miss on a screen at most, and the share over all
   // A word may be missing once. A figure never.
   assert.deepEqual(designProblems([...good, { id: 'word', ok: 22, total: 23, gone: ['Confirm paper order'] }], 95, 20), []);
   assert.deepEqual(designProblems([...good, { id: 'price', ok: 22, total: 23, gone: ['$414.00'] }], 95, 20), ['price: "$414.00" is not there, and a figure may never be missing']);
+  // A screen that did not finish loading says so once, always fails, and hides nothing of the others.
+  const late = { id: 'late', ok: 0, total: 33, unfinished: 30 }, says = 'late: the screen did not finish loading within 30 seconds';
+  assert.deepEqual(designProblems([...good, late], 95, 20), [says]);
+  assert.deepEqual(designProblems([late], 95), [says]);
+  assert.equal(designProblems([...good.slice(1), late, { id: 'blank', ok: 0, total: 4 }], 95, 20).length, 2);
   assert.match(designProblems(good.map(r => ({ ...r, ok: 11, total: 12 })), 95)[0], /over all screens, below 95%/);
   assert.match(designProblems(good, 95, 20)[0], /19 screen\(s\) checked/);
   assert.equal(designProblems([], 95).length, 2);

@@ -17,6 +17,8 @@ test('Today shows the mockup, word for word', async () => {
   await screen.findByText('$102,420');
   for (const t of ['Sample data', '+2.42% since start', '5 of 5 researched', 'Today, 21:42', '1 proposal to review', 'Buy NOVA · 4% of portfolio', 'Novaline Systems', 'Orbit · Crypto', '$412.60', '+1.8%', '\u22120.6%', '\u22122.9%', 'S\u2212']) expect(screen.getAllByText(t).length, t).toBeGreaterThan(0);
   expect(texts()).toContain('Buy & hold\u00a0 +1.10%');
+  // A pinned name: its three signals, price, day change and call (APP-101).
+  for (const w of ['F+', 'S+', 'T+', '$412.60', '+1.8%', 'Buy']) expect(screen.getByRole('link', { name: /^NOVA/ }).textContent).toContain(w);
   expect(screen.getAllByText('Hold')).toHaveLength(3);
   expect(screen.getByRole('img', { name: /Value over time: \+2\.42% since start/ })).toBeTruthy();
 });
