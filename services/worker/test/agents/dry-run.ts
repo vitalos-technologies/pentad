@@ -14,6 +14,7 @@ import { fundamentalsSheet, hashOf, sentimentSheet, sheetHash, type NameRows } f
 import type { FactConfig } from '../../src/agents/facts.ts';
 import { fakeModel } from '../../src/agents/fake-model.ts';
 import { memoryLedger } from '../../src/agents/ledger.ts';
+import { counted, productionModels } from './live.ts';
 import { managerSheet, validateManager, type VerdictRow } from '../../src/agents/manager.ts';
 import { Meter, type Prices } from '../../src/agents/meter.ts';
 import { anthropicModel, type Model } from '../../src/agents/model.ts';
@@ -49,18 +50,19 @@ export function invented(k: number, coin: boolean): NameRows {
 
 // ---- the evening ----
 interface Line { calls: number; tokensIn: number; tokensOut: number; costUsd: number }
-export interface Report { names: number; questions: number; verdicts: number; refused: number; failed: number; overBudget: number; manager: 'answered' | 'refused' | 'error' | 'budget'; agents: Record<string, Line>; costUsd: number; minutes: number }
+export interface Report { names: number; questions: number; verdicts: number; refused: number; failed: number; overBudget: number; manager: 'answered' | 'refused' | 'error' | 'budget'; agents: Record<string, Line>; costUsd: number; minutes: number; /** Why calls gave nothing, one entry a call: our own words only. */ reasons: string[] }
 
 export async function dryRun(model: Model, models: Models, rules: Omit<TextRules, 'tickers'>, { size = config.universe, clock = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) } } = {}): Promise<Report> {
   const shares = size.UNIVERSE_US + size.UNIVERSE_GLOBAL, universe = Array.from({ length: shares + size.UNIVERSE_CRYPTO }, (_, k) => invented(k, k >= shares));
   const text: TextRules = { ...rules, tickers: new Set(universe.map(n => n.symbol)) };
   const ledger = memoryLedger(), meter = new Meter(config.budgets.AI_DAILY_BUDGET_USD, ledger, prices), setups = agentSetups(models), deps = { model, meter, clock };
-  const report: Report = { names: universe.length, questions: 0, verdicts: 0, refused: 0, failed: 0, overBudget: 0, manager: 'error', agents: {}, costUsd: 0, minutes: 0 };
+  const report: Report = { names: universe.length, questions: 0, verdicts: 0, refused: 0, failed: 0, overBudget: 0, manager: 'error', agents: {}, costUsd: 0, minutes: 0, reasons: [] };
   const began = clock.now(), checks: (VerdictRow & { signal: string })[] = [];
   const count = <T>(asked: Asked<T>): T | null => {
     for (const c of asked.calls) {
       if (c.outcome === 'skipped_budget') continue;
       const line = (report.agents[c.agent] ??= { calls: 0, tokensIn: 0, tokensOut: 0, costUsd: 0 });
+      if (c.reject_reason) report.reasons.push(c.reject_reason.split(':')[0]!);
       line.calls++; line.tokensIn += c.tokens_in ?? 0; line.tokensOut += c.tokens_out ?? 0; line.costUsd += (c.cost_micro_usd ?? 0) / 1e6;
     }
     return asked.answer;
@@ -115,14 +117,14 @@ export function shortOf(r: Report, { coveragePct, costUsd, minutes }: { coverage
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const stop = (why: string): never => { console.error(why); process.exit(1); };
-  const mode = parseArgs({ allowPositionals: true }).positionals[0], key = process.env.ANTHROPIC_API_KEY, { AI_MODEL_RESEARCH: research, AI_MODEL_MANAGER: manager } = process.env;
+  const mode = parseArgs({ allowPositionals: true }).positionals[0], key = process.env.ANTHROPIC_API_KEY, models = productionModels();
   if (mode !== 'live' && mode !== 'rehearsal') stop('usage: dry-run.ts live | rehearsal');
   if (mode === 'live' && !key) stop('waiting: ANTHROPIC_API_KEY is not set, so the dry run has not been done');
-  if (mode === 'live' && (!research || !manager)) stop('waiting: AI_MODEL_RESEARCH or AI_MODEL_MANAGER is not set');
-  console.log(`Dry run on an invented universe with invented news${mode === 'live' ? '' : ', and on the FAKE model: a rehearsal, not the gate'}. Its cost and time are measured; its verdicts are not.`);
-  const r = await dryRun(mode === 'live' ? anthropicModel(key!) : fakeModel(), { research: research ?? 'claude-haiku-5-5', manager: manager ?? 'claude-sonnet-5-6' }, parseBannedWords(read('scripts/banned_words.yaml')));
+  console.log(`Dry run on an invented universe with invented news${mode === 'live' ? ` (${models.research}, ${models.manager})` : ', and on the FAKE model: a rehearsal, not the gate'}. Its cost and time are measured; its verdicts are not.`);
+  const r = await dryRun(mode === 'live' ? anthropicModel(key!) : fakeModel(), models, parseBannedWords(read('scripts/banned_words.yaml')));
   for (const [agent, l] of Object.entries(r.agents)) console.log(`${agent}: ${l.calls} calls, ${l.tokensIn} tokens in, ${l.tokensOut} out, $${l.costUsd.toFixed(4)}`);
   console.log(`${r.names} names, ${r.questions} questions: ${r.verdicts} verdicts, ${r.refused} refused by the validators, ${r.failed} calls failed, ${r.overBudget} not reached by the budget; the manager: ${r.manager}`);
+  if (r.reasons.length) console.log(`calls that gave nothing to use: ${counted(r.reasons)}`);
   console.log(`$${r.costUsd.toFixed(4)} in ${r.minutes.toFixed(1)} minutes, prompt ${PROMPT_VERSION}. Fetching the data is not in the time.`);
   const wrong = shortOf(r, { coveragePct: Number(process.env.GATE_DRYRUN_COVERAGE_MIN_PCT || 95), costUsd: Number(process.env.GATE_DRYRUN_COST_MAX_USD || 1), minutes: Number(process.env.GATE_RUN_MAX_MINUTES || 20) });
   if (wrong.length) stop(wrong.join('\n'));
