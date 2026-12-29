@@ -16,9 +16,9 @@ export interface LineEvent { id: string; symbol: string; kind: string; exDate: s
 export interface LinePaid { id: string; symbol: string; cents: bigint; at: string }
 /**
  * Money or shares that came in (above zero) or went out from outside: never a gain or a loss. `at` is a time, or a day when the
- * broker gives no more. `cents` is null for shares, which count at that close's price. `certain` is false for what may be something else.
+ * broker gives no more. `cents` is null for shares, which count at that close's price. `clear` is false for what may be something else.
  */
-export interface LinePayment { id: string; at: string; cents: bigint | null; shares: { symbol: string; qty: bigint } | null; certain: boolean }
+export interface LinePayment { id: string; at: string; cents: bigint | null; shares: { symbol: string; qty: bigint } | null; clear: boolean }
 export interface LineInput {
   /** Oldest first. The first is the start: nothing before it counts. */
   closes: readonly LineClose[];
@@ -160,8 +160,8 @@ export function correctedLine(input: LineInput): Line {
       const price = p.shares && (held.get(p.shares.symbol)?.price ?? shares.get(p.shares.symbol)?.price ?? null);
       const sum = p.cents ?? (p.shares && price ? cents(p.shares.qty, price) : 0n);
       // What may be something else is never a gain. A loss stays one: that is the careful side.
-      if (!p.certain) mark(p.shares?.symbol ?? 'USD', 'not_explained', p.id);
-      if (sum === 0n || (!p.certain && sum < 0n)) continue;
+      if (!p.clear) mark(p.shares?.symbol ?? 'USD', 'not_explained', p.id);
+      if (sum === 0n || (!p.clear && sum < 0n)) continue;
       came += sum;
       mark(p.shares?.symbol ?? 'USD', sum > 0n ? 'paid_in' : 'paid_out', p.id, -sum);
     }

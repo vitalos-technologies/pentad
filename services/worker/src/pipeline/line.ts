@@ -101,7 +101,7 @@ async function inputOf(db: D1Database, run: Run, from: string): Promise<LineInpu
     if (e.kind !== 'transfer' && e.kind !== 'other') return [];
     const change = BigInt(e.change ?? 0), shares = e.symbol !== null && change !== 0n ? { symbol: e.symbol, qty: change } : null;
     if (shares === null && e.cents === null) return [];
-    return [{ id: e.id, at: iso(e.at), cents: e.cents === null ? null : BigInt(e.cents), shares, certain: e.kind === 'transfer' && shares === null }];
+    return [{ id: e.id, at: iso(e.at), cents: e.cents === null ? null : BigInt(e.cents), shares, clear: e.kind === 'transfer' && shares === null }];
   });
   const parsed = closes.map(c => ({ date: c.date, at: iso(c.at), valueCents: BigInt(c.value), positions: (JSON.parse(c.positions) as { symbol: string; qty: string; price: string | null }[]).map(p => ({ symbol: p.symbol, qty: parseDecimal(p.qty), price: p.price === null ? null : parseDecimal(p.price) })) }));
   const names = [...new Set([...parsed.flatMap(c => c.positions.map(p => p.symbol)), ...fills.map(f => f.symbol), ...trades.map(f => f.symbol)])];

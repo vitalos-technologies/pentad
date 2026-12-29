@@ -159,7 +159,7 @@ test('5,000 made-up accounts: a split carried out, left out or followed late, wi
   }
 });
 
-const paidIn = (k: number, cents: bigint | null, over: Partial<LinePayment> = {}): LinePayment => ({ id: 'pay', at: DAYS[k]!, cents, shares: null, certain: true, ...over });
+const paidIn = (k: number, cents: bigint | null, over: Partial<LinePayment> = {}): LinePayment => ({ id: 'pay', at: DAYS[k]!, cents, shares: null, clear: true, ...over });
 test('money paid in or out is no gain and no loss: each day counts without it, and the days are chained', () => {
   // $2,000, then $10,000 comes in on a flat day, then the shares gain 10%, then $5,000 goes out while they fall back.
   const closes = [close(0, '10', '100'), close(1, '10', '100', 1_100_000n), close(2, '10', '110', 1_100_000n), close(3, '10', '100', 600_000n)];
@@ -174,9 +174,9 @@ test('money paid in or out is no gain and no loss: each day counts without it, a
 test('all of it paid out and some paid in again; shares that come in; and what may be no payment is never a gain', () => {
   const empty = line([close(0, '0', '0', 100n), close(1, '0', '0', 0n), close(2, '0', '0', 0n), close(3, '0', '0', 500n), close(4, '0', '0', 1_000n)], { payments: [paidIn(1, -100n), paidIn(3, 500n)] });
   assert.deepEqual(empty.values, [100n, 100n, 100n, 100n, 200n]);
-  const shares = line([close(0, '10', '100'), close(1, '15', '100')], { payments: [paidIn(1, null, { shares: { symbol: 'A', qty: d('5') }, certain: false })] });
+  const shares = line([close(0, '10', '100'), close(1, '15', '100')], { payments: [paidIn(1, null, { shares: { symbol: 'A', qty: d('5') }, clear: false })] });
   assert.deepEqual([shares.values, shares.rows.map(r => r[1])], [[200_000n, 200_000n], ['not_explained', 'paid_in']]);
-  const other = (cents: bigint) => line([close(0, '0', '0', 10_000n), close(1, '0', '0', 10_000n + cents)], { payments: [paidIn(1, cents, { certain: false })] });
+  const other = (cents: bigint) => line([close(0, '0', '0', 10_000n), close(1, '0', '0', 10_000n + cents)], { payments: [paidIn(1, cents, { clear: false })] });
   assert.deepEqual([other(500n).values, other(500n).rows.map(r => r[1])], [[10_000n, 10_000n], ['not_explained', 'paid_in']]);
   assert.deepEqual([other(-500n).values, other(-500n).rows.map(r => r[1])], [[10_000n, 9_500n], ['not_explained']]); // a loss stays one
 });
