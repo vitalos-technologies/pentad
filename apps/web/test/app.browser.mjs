@@ -218,6 +218,33 @@ test('a long name of a company is there to its last letter where he confirms mon
   await context.close();
 });
 
+/** What nobody could read: text that is cut, or that runs off the screen. */
+const unread = page => page.evaluate(() => [...document.querySelectorAll('.content *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest('.unseen')).flatMap(e => {
+  const words = document.createRange();
+  words.selectNodeContents(e);
+  return (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || words.getBoundingClientRect().right > innerWidth + 1 ? [e.textContent.slice(0, 60)] : [];
+}));
+test('texts as long as providers and Pentad write them can be read to the end on Market news, Calendar and Notifications, at every size', async () => {
+  const name = 'Taiwan Semiconductor Manufacturing Company Limited', headline = 'Example Semiconductor raises its full-year revenue forecast for the third time as orders for advanced packaging outpace the capacity it can add';
+  const long = {
+    '07-market-news': a => ({ ...a, feature: { ...a.feature, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' }, latest: a.latest.map(n => ({ ...n, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' })) }),
+    '08-calendar': a => ({ ...a, days: a.days.map(d => ({ ...d, events: d.events.map(e => ({ ...e, title: `${name} earnings`, note: 'US Bureau of Economic Analysis · Personal Income and Outlays' })) })) }),
+    '12-notifications': a => ({ ...a, items: a.items.map((n, k) => ({ ...n, title: k % 2 ? `${name} earnings` : 'Trading stopped', body: "The account does not match Pentad's records: cash, GOOGL, BRK.B and SHIB/USD. Open Agents to see what differs." })) }),
+  };
+  for (const width of [390, 360, 277, 180]) {
+    const { context, page } = await inHand({ width });
+    for (const s of SCREENS.filter(x => x.id in long)) {
+      await page.unrouteAll();
+      await page.route(u => u.pathname + u.search === s.api, r => r.fulfill({ json: long[s.id](s.answer) }));
+      await page.goto(app.base + s.path);
+      await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+      await page.evaluate(() => document.fonts.ready);
+      assert.deepEqual([width, s.id, await unread(page)], [width, s.id, []]);
+    }
+    await context.close();
+  }
+});
+
 test("the keyboard's own key: it closes over a search, and under a passkey's name it goes on", async () => {
   const { context, page } = await inHand(), onField = () => page.evaluate(() => document.activeElement.tagName === 'INPUT');
   for (const path of ['/discover', '/orders']) {
