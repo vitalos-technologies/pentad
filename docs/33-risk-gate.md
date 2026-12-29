@@ -10,13 +10,23 @@ Shown on Proposals, Risk review and Review order, in this order, each with its v
 | # | Check | Passes when | Value shown (mockup) |
 | --- | --- | --- | --- |
 | 1 | Position limit | (value already held in the name + the order's maximum cost) / portfolio value <= `MAX_POSITION_PCT` (10%) | "4% of 10%"; on failure "Failed" |
-| 2 | Stop-loss attached | a buy carries a stop price `STOP_LOSS_PCT` (8%) below its reference price, and the broker can rest it | "-8%" |
+| 2 | Stop-loss attached | a buy carries a stop price `STOP_LOSS_PCT` (8%) below its reference price, on the price step and above zero, and the broker can rest it | "-8%" |
 | 3 | New trades today | approved buys in this London day, counting this one, <= `MAX_NEW_TRADES_PER_DAY` (3) | "1 of 3" |
 | 4 | Daily loss | today's loss on the portfolio is smaller than `DAILY_LOSS_LIMIT_PCT` (2%) | "0.2% of 2%" |
 | 5 | Kill switch | the kill switch is off | "Off" |
 
-Definitions: portfolio value = cash + positions at the latest prices. Today's loss = max(0, (value at the previous
-US close - value now) / value at the previous US close). A sell skips check 2 and check 3 (shown as "n/a").
+Definitions:
+
+- Portfolio value = cash + positions at the latest prices.
+- Today's loss = max(0, (value at the previous US close + deposits - withdrawals since then - value now) / value at the
+  previous US close). The previous US close is the last one before the current London day began, so the evening run
+  compares with the day before, not with the close 15 minutes earlier.
+- The reference price is the one stored on the proposal, also when the gate runs again at approve and confirm. The gate
+  works the stop out again from it and blocks when the order's stop differs.
+- New trades: the order being checked counts once, also at confirm, when it is already an approved buy.
+- A sell skips check 2 and check 3 (shown as "n/a"). Check 1 uses the weight after the sale, which is zero (ENG-054), so
+  a holding that has grown past the limit can be sold. Check 4 applies to a sell too, until the Owner answers Q-011.
+- A missing or invalid input fails the check that needs it, shown as "Unknown". That includes the kill switch's state.
 
 - **RSK-001** · P4 · The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results; it has a table-driven test with at least 60 cases including each boundary value on both sides.
 - **RSK-002** · P4 · A proposal is created as `awaiting_approval` only if all five pass; otherwise it is created as `blocked` with every check's result stored, and no order can ever be made from it.
@@ -30,8 +40,9 @@ and shows in the Daily run's notes.
 
 - the name is in today's universe and Alpaca marks it tradable (and fractionable when the quantity is fractional);
 - the price is fresh, and the limit price is within 2% of the last trade when the order is about to be sent;
-- cash covers the maximum cost; no open order exists for the name; a buy is not for a name already held;
-- quantity and price are on their steps; the order is at least Alpaca's minimum order value;
+- cash not already reserved by other open or approved buys covers the maximum cost; no open order exists for the name
+  other than its protective stop; a buy is not for a name already held; a sell is for the whole position;
+- a buy's quantity and price are on their steps; the order is at least Alpaca's minimum order value;
 - the account in use matches `TRADING_MODE`.
 
 - **RSK-010** · P4 · Pre-checks are a second pure function with its own tests, and their outcome is stored for every proposed action.
