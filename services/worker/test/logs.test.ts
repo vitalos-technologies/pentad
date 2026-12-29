@@ -11,7 +11,7 @@ const parts = (args: string): Record<string, string> | null => {
 };
 /** The value each key may have. An error is its name or words of our own. */
 const MAY: Record<string, RegExp> = {
-  at: /^'[\w ]+'$/, part: /^name$/, path: /^c\.req\.path$/, order: /^order\.id$/, symbol: /^position\.symbol$/, ms: /^Math\.round\(ms\)$/, sql: /^sql\./, note: /^'[^'`$]+'$/,
+  at: /^'[\w ]+'$/, part: /^name$/, signal: /^name$/, path: /^c\.req\.path$/, order: /^order\.id$/, symbol: /^position\.symbol$/, ms: /^Math\.round\(ms\)$/, sql: /^sql\./, note: /^'[^'`$]+'$/,
   error: /^(?:error\.name|error instanceof Error \? error\.name : 'unknown'|'[^'`$]+')$/,
 };
 
