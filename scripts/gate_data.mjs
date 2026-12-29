@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Gate checks of Phases 1 and 2 that are about data: what a live run left in the database of `preview`.
-//   node scripts/gate_data.mjs universe | history | collect | technicals | discover     (through `make gate PHASE=n`, where the secrets are)
-// Counts and names of public companies only are printed: this log is public (ADR-013).
+//   node scripts/gate_data.mjs universe | history | collect | technicals | discover | replay-balance     (through `make gate PHASE=n`, where the secrets are)
+// Counts and names of public companies only are printed: this log is public (ADR-013). Of the replay nothing is printed but whether
+// it passed and which of the fixed sentences below says why not.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +18,7 @@ const need = (limits, name) => { const v = Number(limits[name]); if (limits[name
 const limitsFromGate = () => ({
   GATE_UNIVERSE_US: process.env.GATE_UNIVERSE_US, GATE_UNIVERSE_GLOBAL: process.env.GATE_UNIVERSE_GLOBAL, GATE_UNIVERSE_CRYPTO: process.env.GATE_UNIVERSE_CRYPTO,
   GATE_HISTORY_COVERAGE_MIN_PCT: process.env.GATE_HISTORY_COVERAGE_MIN_PCT, GATE_DROPPED_CALLS_MAX: process.env.GATE_DROPPED_CALLS_MAX,
-  GATE_TECHNICALS_COVERAGE_MIN_PCT: process.env.GATE_TECHNICALS_COVERAGE_MIN_PCT,
+  GATE_TECHNICALS_COVERAGE_MIN_PCT: process.env.GATE_TECHNICALS_COVERAGE_MIN_PCT, GATE_REPLAY_MIN_SESSIONS: process.env.GATE_REPLAY_MIN_SESSIONS,
 });
 
 /** `query(sql)` gives rows. Each check gives what is wrong; nothing wrong is a pass, and no data at all is wrong. */
@@ -88,6 +89,20 @@ export const CHECKS = {
     for (const grp of ['us', 'global', 'crypto']) if (!priced.some(r => r.grp === grp)) problems.push(`no name of ${grp} has two recent closes`);
     if (!priced.some(r => r.grp !== 'crypto' && r.sector)) problems.push('no sector has a name with two recent closes');
     return { problems, said: `${priced.length} of ${rows.length} names have a recent move` };
+  },
+
+  /**
+   * The newest replay, by its own row: `ok` only when its books balance on every day (services/worker/src/pipeline/replay.ts). The
+   * report itself is in R2, which this token cannot open and is not meant to.
+   */
+  async 'replay-balance'(query, limits) {
+    const want = need(limits, 'GATE_REPLAY_MIN_SESSIONS'), no = why => ({ problems: [why], said: '' });
+    const [last] = await query("SELECT ok, note FROM job_runs WHERE step = 'replay' ORDER BY rowid DESC LIMIT 1");
+    if (!last) return no('no replay has run yet');
+    const sessions = /^report: reports\/replay\/replay-[0-9T-]+\.json; sessions: (\d+)(; |$)/.exec(last.note ?? '')?.[1];
+    if (last.ok !== 1 || sessions === undefined) return no('the newest replay did not come to a good end, or its books do not balance');
+    if (Number(sessions) < want) return no('the newest replay is shorter than the gate asks for');
+    return last.note.includes('the report is not usable') ? no('the newest replay had prices for too little of the universe') : { problems: [], said: 'passed' };
   },
 };
 

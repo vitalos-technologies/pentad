@@ -23,11 +23,11 @@ import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
-import { scorecard } from './routes/reports.ts';
 import { notices } from './routes/notices.ts';
 import { run } from './routes/run.ts';
 import { push } from './routes/push.ts';
 import { safety } from './routes/safety.ts';
+import { scorecard } from './routes/scorecard.ts';
 import { today } from './routes/today.ts';
 import { onSchedule } from './run/workflow.ts';
 import { noticesRound } from './run/notices.ts';
@@ -60,6 +60,10 @@ app.use('*', async (c, next) => {
   const res = new Response(c.res.body, c.res);
   for (const [name, value] of Object.entries(HEADERS)) res.headers.set(name, value);
   if (!res.headers.has('cache-control') || c.req.path.startsWith('/api/')) res.headers.set('cache-control', 'no-store');
+  // Cloudflare can write into a page on its way, a script of its own for one, and leaves one alone that says this. Pages only: it
+  // would also stop the app's files from being compressed.
+  if (res.headers.get('content-type')?.startsWith('text/html')) res.headers.set('cache-control', 'no-store, no-transform');
+  c.res = undefined; // or Hono writes the old headers over the new ones
   c.res = res;
 });
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Which checks a change needs (FND-002). Fast changes run few; a database change runs everything before it merges.
-//   node scripts/lanes.mjs        in CI: reads the event, prints the choice, writes `jobs` and `deploy` for the workflow
+//   node scripts/lanes.mjs        in CI: reads the event, prints the choice, writes `jobs`, `deploy` and `overtaken` for the workflow
 // Every changed path counts, and a renamed file counts under both names. A path no rule knows needs everything.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,18 +53,38 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 /** Old and new names both: without rename detection a rename is a removal and an addition. */
 export const changed = (from, to, run = git) => run('diff', '--name-only', '--no-renames', '-z', from, to).split('\0').filter(Boolean);
 
-/** The newest commit of this branch whose whole run was green. What came after it has never been proved, so a run looks
- *  back to there and not only to the last push: a small green change cannot cover for a red one before it. */
+/** The job in ci.yml that runs only when all a commit needed was tested and, where it had to be, deployed. */
+export const PROVED = 'proved: tested, and deployed where it had to be';
+export const isProved = jobs => jobs.some(j => j.name === PROVED && j.conclusion === 'success');
+
+/** The newest commit of this branch that was proved. What came after it has not been, so a run looks back to there and not
+ *  only to the last push: a small green change cannot cover for a red one before it. Green alone is not enough: a run that
+ *  was overtaken is green as well, and has tested or deployed too little. With none among the last twenty, everything runs. */
 export async function lastGreen(env, fetcher = fetch) {
-  const q = new URLSearchParams({ branch: env.GITHUB_REF_NAME, event: 'push', status: 'success', per_page: '1' });
-  const res = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?${q}`, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'pentad-ci' } });
-  if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
-  return (await res.json()).workflow_runs[0]?.head_sha;
+  const q = new URLSearchParams({ branch: env.GITHUB_REF_NAME, event: 'push', status: 'success', per_page: '20' });
+  const ask = async p => {
+    const res = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/${p}`, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'pentad-ci' } });
+    if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+    return res.json();
+  };
+  for (const { id, head_sha: sha } of (await ask(`workflows/ci.yml/runs?${q}`)).workflow_runs) if (isProved((await ask(`runs/${id}/jobs?per_page=100`)).jobs)) return sha;
+  return undefined;
+}
+
+/** Whether main has a newer commit than the one this run is for. Without an answer it has not: then everything runs, as ever. */
+export function movedOn(env, run = git) {
+  try {
+    const newest = run('ls-remote', 'origin', `refs/heads/${env.GITHUB_REF_NAME}`).split('\t')[0];
+    return /^[0-9a-f]{40}$/.test(newest) && newest !== env.GITHUB_SHA;
+  } catch { return false; }
 }
 
 /** What this event needs. `green` finds the last proved commit, `diff` lists the paths between two commits, and `line` is
- *  the text of .github/deploy-expected. */
-export async function choose(event, { green, diff, line }) {
+ *  the text of .github/deploy-expected. `overtaken`: main has moved on, and the run for its newest commit tests all this one
+ *  would, because it looks back to the same proved commit. */
+export async function choose(event, { green, diff, line, overtaken = false }) {
+  if (event === 'push' && overtaken) return { jobs: ['quick'], deploy: false, production: false, held: false, overtaken: true };
+
   let jobs = JOBS, deploy = event === 'workflow_dispatch';
   if (event === 'pull_request') {
     // CI checks out the merge of the pull request into its base, so its first parent is the base.
@@ -77,13 +97,14 @@ export async function choose(event, { green, diff, line }) {
     if (files) { jobs = jobsFor(files, true); deploy = jobs.length > 1; }
   }
   const targets = deployExpected(line), held = deploy && !targets.length;
-  return { jobs, deploy: deploy && !held, production: deploy && targets.includes('production'), held };
+  return { jobs, deploy: deploy && !held, production: deploy && targets.includes('production'), held, overtaken: false };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { env } = process;
-  const { jobs, deploy, production, held } = await choose(env.GITHUB_EVENT_NAME, { green: () => lastGreen(env), diff: changed, line: fs.readFileSync('.github/deploy-expected', 'utf8') });
+  const { jobs, deploy, production, held, overtaken } = await choose(env.GITHUB_EVENT_NAME, { green: () => lastGreen(env), diff: changed, line: fs.readFileSync('.github/deploy-expected', 'utf8'), overtaken: env.GITHUB_EVENT_NAME === 'push' && movedOn(env) });
+  if (overtaken) console.log('::notice title=Overtaken::Main has moved on: the run for its newest commit tests and deploys this one too.');
   if (held) console.log('::notice title=Not deployed::Not deployed: waiting for the Owner (.github/deploy-expected says off). The health and access gates still fail.');
   console.log(`needed: ${jobs.join(', ')}${deploy ? `; then a deploy to preview${production ? ' and production' : ' alone'}` : ''}`);
-  if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `jobs=${JSON.stringify(jobs)}\ndeploy=${deploy}\nproduction=${production}\n`);
+  if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `jobs=${JSON.stringify(jobs)}\ndeploy=${deploy}\nproduction=${production}\novertaken=${overtaken}\n`);
 }
