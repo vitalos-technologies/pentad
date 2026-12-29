@@ -464,6 +464,7 @@ test('the US market is closed: coins only, the shares keep their last bar, and t
   expect(got.jobs.calendar!.note).toBe('the US market is closed today');
   expect((await DB.prepare('SELECT us_session_date FROM runs WHERE id = ?').bind(`daily-acc${account}-2026-12-27`).first())).toEqual({ us_session_date: null });
   expect(got.status).toBe('complete');
+  expect((await told()).at(-1)).toEqual(['research_complete', 'Daily run finished', '0 of 3 assets reviewed. The US market was closed today', `/runs/daily-acc${account}-2026-12-27`]);
 });
 
 test('a day missing in the middle is on record', async () => {

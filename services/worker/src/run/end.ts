@@ -39,13 +39,13 @@ function missing(problems: readonly string[]): string {
 
 /**
  * How many were reviewed, from what is stored. A name counts when all three checks have today's verdict and at least one of the
- * agents had something to go by. "Complete" and "all" are said only when that is every one of them.
+ * agents had something to go by. "Complete" and "all" are said only when that is every one of them. On a `closed` day shares keep their last check, and it says why.
  */
-export async function reviewed(db: D1Database, runId: string, total: number, problems: readonly string[], whole: boolean): Promise<Word> {
+export async function reviewed(db: D1Database, runId: string, total: number, problems: readonly string[], whole: boolean, closed = false): Promise<Word> {
   const n = await db.prepare(`SELECT COUNT(*) AS n FROM (SELECT v.symbol FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ? AND NOT (v.reused_from IS NOT NULL AND c.reject_reason IS NOT NULL)
     GROUP BY v.symbol HAVING COUNT(*) = 3 AND SUM(v.check_name <> 'technicals' AND v.label <> 'No data') > 0)`).bind(runId).first<number>('n') ?? 0;
   if (whole && n >= total) return { title: 'Research complete', body: `All ${total} assets reviewed` };
-  return { title: problems.length ? 'Daily run incomplete' : 'Daily run finished', body: `${n} of ${total} assets reviewed${problems.length ? `. Not whole: ${missing(problems)}.` : ''}` };
+  return { title: problems.length ? 'Daily run incomplete' : 'Daily run finished', body: `${n} of ${total} assets reviewed${closed ? '. The US market was closed today' : ''}${problems.length ? `. Not whole: ${missing(problems)}.` : ''}` };
 }
 
 /** Whether this account ever had a broker: an order, or a run that read what is held. */
