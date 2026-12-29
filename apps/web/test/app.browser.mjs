@@ -99,7 +99,7 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   const raw = t => Buffer.from(t, 'base64url'), sha = b => createHash('sha256').update(b).digest();
   const keys = new Map(), confirmed = [];
   let asked, order;
-  const state = () => ({ ...head, passkeys: [...keys].map(([id, k]) => ({ id, name: k.name, created_at: head.as_of })), ever: keys.size > 0, notices: [], code: true, reset: null });
+  const state = () => ({ ...head, passkeys: [...keys].map(([id, k]) => ({ id, name: k.name, created_at: head.as_of })), ever: keys.size > 0, notices: [], code: true, reset: null, standing: 'ok' });
   const signed = (type, challenge, { client_data, authenticator_data }) => {
     const said = JSON.parse(raw(client_data)), data = raw(authenticator_data);
     assert.deepEqual([said.type, said.challenge, said.origin, said.crossOrigin ?? false], [type, challenge, base, false]);

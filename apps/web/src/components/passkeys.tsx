@@ -23,7 +23,7 @@ export function PasskeyNews() {
   const { change, busy, problem } = useChange(refresh);
   if (read.state !== 'ready') return null;
   const { reset, notices, ever, code } = read.data;
-  const at = phase(reset), none = ever && !code;
+  const at = phase(reset), none = read.data.standing === 'ok' && read.data.passkeys.length > 0 && ever && !code;
   if (at === 'none' && !none && !notices.length) return null;
   return (
     <section className="keynews" aria-label="Passkeys">
@@ -60,6 +60,8 @@ const ShownCode = ({ code, had, offline, done }: { code: string; had: boolean; o
   );
 };
 
+const RESTORED = 'Pentad came back from a backup, so no passkey and no recovery code from before counts any more. Stop works, and so do your stop-losses at Alpaca. The way back is in the runbook, under "No passkey left, and no recovery code", and takes a day. When you have the new recovery code from it, start the reset here.';
+
 type Key = Data['passkeys'][number];
 const remove = (k: Key, last: boolean): { title: string; body: string; yes: string; no: string; danger: boolean } => ({
   title: `Remove "${k.name}"?`, yes: 'Remove', no: 'Keep it', danger: true,
@@ -87,6 +89,7 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
   const at = phase(data.reset), has = data.passkeys.length > 0;
   const can = has || !data.ever || at === 'open';
   if (fresh) return <div className="keys"><ShownCode code={fresh} had={data.code} offline={offline} done={kept} /></div>;
+  if (data.standing === 'unknown') return <div className="keys"><p className="sub">Pentad cannot check your passkeys now, so none counts: no order can be confirmed and trading cannot be resumed. Stop works, and so do your stop-losses at Alpaca. Try again later.</p></div>;
   return (
     <div className="keys">
       <p className="sub">Confirming an order and resuming trading need your finger, your face or this device's own code. Set up two devices, in case one is lost.</p>
@@ -102,7 +105,7 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
           <Action look="outline" busy={busy || !name.trim() || (data.ever && !has && !typed.trim())} offline={offline} problem={problem} onClick={() => void add(name.trim(), (at === 'open' && typed.trim()) || null)}>{has ? 'Add another passkey' : 'Set up a passkey'}</Action>
           {touching && <p className="foot" role="status">{touching === 'old' ? 'First, a passkey you already have.' : 'Now make the new one.'}</p>}
         </>
-      ) : <p className="sub">You have no passkey left. Signing in alone cannot make a new one.</p>}
+      ) : <p className="sub">{data.standing === 'restored' ? RESTORED : 'You have no passkey left. Signing in alone cannot make a new one.'}</p>}
       {note && <p className="sub" role="status">{note}</p>}
       {!data.sample && has && (
         <>
@@ -134,10 +137,10 @@ export function PasskeyCard() {
   const [shown, show] = useState(false);
   const data = read.state === 'ready' ? read.data : null;
   const count = data?.passkeys.length ?? 0;
-  const label = !data ? '' : count ? `${count} set up` : data.ever ? 'None left' : 'Set up';
+  const label = !data ? '' : count && data.standing !== 'unknown' ? `${count} set up` : data.standing === 'unknown' ? 'Cannot check' : data.standing === 'restored' ? 'None counts' : data.ever ? 'None left' : 'Set up';
   return (
     <div className="card settings">
-      <div className="set-row"><Icon name="lock" size={22} /><b>Passkeys</b>{data ? <button type="button" className={`set-val ${label === 'None left' ? 'c-coral' : 'c-lime'}`} aria-expanded={shown} onClick={() => show(!shown)}>{label}<Icon name="chevron-down" size={18} /></button> : <span className="set-val sub">{read.state === 'loading' ? '' : 'Could not load'}</span>}</div>
+      <div className="set-row"><Icon name="lock" size={22} /><b>Passkeys</b>{data ? <button type="button" className={`set-val ${/^(None|Cannot)/.test(label) ? 'c-coral' : 'c-lime'}`} aria-expanded={shown} onClick={() => show(!shown)}>{label}<Icon name="chevron-down" size={18} /></button> : <span className="set-val sub">{read.state === 'loading' ? '' : 'Could not load'}</span>}</div>
       {data && shown && <Manage data={data} offline={read.state === 'ready' && read.saved !== null} />}
     </div>
   );

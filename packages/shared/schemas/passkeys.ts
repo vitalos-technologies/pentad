@@ -17,6 +17,12 @@ export type OrderChallenge = z.infer<typeof OrderChallenge>;
 
 const state = {
   ...envelope,
+  /**
+   * `restored`: the database came from a backup, so no passkey made before counts, and `passkeys` is empty until a new one is made.
+   * `unknown`: what says which passkeys count cannot be read, so for now none does (ADR-018, section 2).
+   */
+  standing: z.enum(['ok', 'restored', 'unknown']),
+  /** Those that count. */
   passkeys: z.array(z.strictObject({ id: bytes, name: z.string(), created_at: time })),
   /** Whether there has ever been one. Only the very first is made without a proof. */
   ever: z.boolean(),

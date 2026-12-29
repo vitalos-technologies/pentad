@@ -13,7 +13,7 @@ const FIGURES = { qty: '9.895', limit_price: '414.00', stop_price: '379.60', max
 const ID = 'cGhvbmUta2V5'; // "phone-key"
 const head = { as_of: '2026-12-29T09:00:00Z', mode: 'paper', sample: false } as const;
 const one = { id: ID, name: 'Phone', created_at: '2026-12-29T08:00:00Z' };
-const KEYS: Passkeys = { ...head, passkeys: [one], ever: true, notices: [], code: true, reset: null };
+const KEYS: Passkeys = { ...head, passkeys: [one], ever: true, notices: [], code: true, reset: null, standing: 'ok' };
 const CODE = 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23';
 const added = (new_code: string | null = CODE): NewCode => ({ ...KEYS, new_code });
 let asked = 0;
@@ -189,7 +189,7 @@ test('Stop never asks for a passkey', async () => {
 });
 
 const adding = (prove: PasskeyChallenge['prove']): PasskeyChallenge => ({ ...head, challenge: 'bWFrZQ', rp_id: 'localhost', user_id: 'b3duZXI', existing_ids: prove ? [ID] : [], prove });
-const manage = async (): Promise<void> => { fireEvent.click(await screen.findByRole('button', { name: /^(\d set up|Set up|None left)$/ })); };
+const manage = async (): Promise<void> => { fireEvent.click(await screen.findByRole('button', { name: /^(\d set up|Set up|None left|None counts|Cannot check)$/ })); };
 
 test('the first passkey: made on this device, with the phone\'s own check, one kind of key, and nothing that names the maker', async () => {
   open('/agents', s => (s.path.endsWith('/challenge') ? answer(adding(null)) : answer(added())), { ...KEYS, passkeys: [], ever: false });
@@ -271,6 +271,26 @@ test('a new code without a new passkey takes a proof; one that did not arrive sa
   await tap('New recovery code');
   await screen.findByText(CODE);
   expect(sent.map(s => [s.path, s.body])).toEqual([['/api/passkeys/code/challenge', {}], ['/api/passkeys/code', { proof: PROOF }], ['/api/passkeys/code/challenge', {}], ['/api/passkeys/code', { proof: PROOF }]]);
+});
+
+test('after a restored backup: no passkey counts, why, the way back, and the code from it starts the reset here', async () => {
+  open('/agents', () => answer(KEYS), { ...KEYS, standing: 'restored', passkeys: [], code: false });
+  await manage();
+  await screen.findByText(/^Pentad came back from a backup, so no passkey and no recovery code from before counts/);
+  expect(screen.queryByText('You have no recovery code.')).toBeNull(); // it says how to make one, and here that is no way
+  expect(screen.queryByRole('button', { name: /passkey$/ })).toBeNull();
+  await tap('Lost every device?');
+  type('Recovery code', CODE);
+  await tap('Start the reset');
+  await waitFor(() => expect(sent.map(s => [s.path, s.body])).toEqual([['/api/passkeys/reset', { code: CODE }]]));
+});
+
+test('when it cannot be read which passkeys count, nothing is offered and Stop stays', async () => {
+  open('/agents', order, { ...KEYS, standing: 'unknown' });
+  await manage();
+  await screen.findByText(/^Pentad cannot check your passkeys now/);
+  expect(screen.queryByRole('button', { name: /passkey$|recovery code$|^Remove|Lost/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Stop all trading' })).toHaveProperty('disabled', false);
 });
 
 test('no code typed back yet: every screen says that there is none', async () => {

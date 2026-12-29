@@ -71,6 +71,8 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | no passkey set up | the Worker's message and "Set up a passkey", which opens Agents |
 | Agents, adding another | "First, a passkey you already have.", then "Now make the new one." |
 | Agents, none left | "You have no passkey left. Signing in alone cannot make a new one." |
+| Agents, after a restored backup | the row says "None counts"; opened: "Pentad came back from a backup, so no passkey and no recovery code from before counts any more. Stop works, and so do your stop-losses at Alpaca. The way back is in the runbook, under "No passkey left, and no recovery code", and takes a day. When you have the new recovery code from it, start the reset here." |
+| Agents, when it cannot be read which passkeys count | "Cannot check"; opened: "Pentad cannot check your passkeys now, so none counts: no order can be confirmed and trading cannot be resumed. Stop works, and so do your stop-losses at Alpaca. Try again later." |
 | Removing | "Remove "Phone"?", "It can no longer confirm an order." and, for the last one, "It is your last passkey: without one, no order is confirmed and trading is not resumed." |
 | A new recovery code | "Your recovery code", the code, "Write it on paper, away from your devices. It is shown only now." and "Type the code back" with "I have it on paper"; then "Your new recovery code works. Any code you had before does not." |
 | The code did not arrive | "The recovery code did not arrive. Make a new one." |
