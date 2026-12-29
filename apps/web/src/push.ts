@@ -6,6 +6,10 @@ const able = (): boolean => 'serviceWorker' in navigator && 'PushManager' in win
 const same = (a: ArrayBuffer | null | undefined, b: Uint8Array): boolean => { const x = a ? new Uint8Array(a) : null; return x?.length === b.length && x.every((v, k) => v === b[k]); };
 const bytes = (key: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
+// The address at which Pentad said it can reach this phone. That the browser agreed says nothing about the Worker.
+const STORED = 'pentad:push-stored';
+const stored = (): string | null => { try { return localStorage.getItem(STORED); } catch { return null; } };
+
 /** Asks for permission, and gives what the Worker needs to reach this phone. A text is why it could not. */
 async function join(key: string): Promise<PushDevice | string> {
   if (!able()) return window.matchMedia('(display-mode: standalone)').matches ? 'This browser cannot show notifications.' : 'This browser cannot show notifications. On an iPhone, add Pentad to the Home Screen first and open it from there.';
@@ -30,30 +34,39 @@ interface Phone {
   here: boolean | null;
   /** Only ever from a tap (ALR-002). On the sample nothing is sent, so nothing is asked. */
   join: () => Promise<PushDevice | null | string>;
+  /** What the Worker made of it: only its yes counts. */
+  settle: (device: PushDevice, kept: boolean) => void;
 }
 
 export function usePhone(sample: boolean): Phone {
   const [key, setKey] = useState<string | null | undefined>(undefined);
+  /** Each failed read is followed by another at the next tap. */
+  const [tries, again] = useState(0), [failed, setFailed] = useState(false);
   const [here, setHere] = useState<boolean | null>(null);
   useEffect(() => {
     if (sample) return;
     const still = { current: true };
     void (async () => {
       const got = await read<PushKey>('/api/push/key');
+      // An answer the phone kept from before says nothing about now. Missing: a Worker without the route yet.
+      const known = (got.state === 'ready' && got.saved === null) || got.state === 'missing';
       const now = got.state === 'ready' ? got.data.key : null;
       const old = now && able() ? await navigator.serviceWorker.getRegistration().then(r => r?.pushManager.getSubscription()).catch(() => null) : null;
       if (!still.current) return;
       setKey(now);
-      if (now) setHere(able() && Notification.permission === 'granted' && Boolean(old) && same(old?.options.applicationServerKey, bytes(now)));
+      setFailed(!known);
+      if (now) setHere(able() && Notification.permission === 'granted' && old !== null && old !== undefined && old.endpoint === stored() && same(old.options.applicationServerKey, bytes(now)));
     })();
     return () => { still.current = false; };
-  }, [sample]);
+  }, [sample, tries]);
   const start = useCallback(async (): Promise<PushDevice | null | string> => {
     if (sample) return null;
-    if (!key) return 'Pentad cannot send notifications yet.';
-    const got = await join(key);
-    if (typeof got !== 'string') setHere(true);
-    return got;
-  }, [sample, key]);
-  return { ready: sample || key !== undefined, here, join: start };
+    if (failed) { again(n => n + 1); return 'Notifications could not be checked. Try again.'; }
+    return key ? join(key) : 'Pentad cannot send notifications yet.';
+  }, [sample, key, failed]);
+  const settle = useCallback((device: PushDevice, kept: boolean): void => {
+    if (kept) try { localStorage.setItem(STORED, device.endpoint); } catch { /* then it asks to be turned on here again, which does no harm */ }
+    setHere(kept || stored() === device.endpoint);
+  }, []);
+  return { ready: sample || key !== undefined, here, join: start, settle };
 }
