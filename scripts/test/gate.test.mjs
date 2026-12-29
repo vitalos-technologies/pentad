@@ -65,6 +65,7 @@ test("an Owner stop passes only on the Owner's own go, on that phase's issue, af
     [go, { said: { created_at: 'x', updated_at: 'x' } }, /older than the report/],
     [go, { about: { labels: [{ name: 'needs-approval' }] } }, /needs-you issues/], [go, { about: { labels: [] } }, /needs-you issues/], [go, { about: { author_association: 'NONE' } }, /needs-you issues/],
     [go, { about: { title: 'Needs you: the Finnhub key' } }, /does not name Phase 4/], [go, { about: { title: 'Needs you: Phase 40' } }, /does not name Phase 4/],
+    [go, { about: { title: 'Needs you: may Phase 4 use a second news key?' } }, /not say it is about the report/], [go, { about: { title: 'Needs you: Phase 4 reporter' } }, /not say it is about the report/],
     [go, { about: { pull_request: {} } }, /pull request/],
     [go, { before: '' }, /report he answers comes first/], [go, { before: `evidence: phase-4-report 2026-12-28 ${link}\n` }, /report he answers comes first/],
     [go, { before: 'evidence: phase-4-report 2026-12-28 abcdef1\n' }, /report he answers comes first/], [go, { before: REPORT.replace('phase-4', 'phase-10') }, /report he answers comes first/],
@@ -76,7 +77,7 @@ test('the two Owner stops ask for his reply, on an issue whose title names the p
   for (const [asks, phase] of [[5, 4], [10, 10]]) {
     assert.equal(file(asks).checks.find(c => c.evidence === `phase-${phase}-go`).owner_reply, phase);
     assert.ok(file(phase).checks.some(c => c.evidence === `phase-${phase}-report`));
-    assert.match(file(phase).owner_stop, new RegExp(`'Needs you: Phase ${phase} `));
+    assert.match(file(phase).owner_stop, new RegExp(`'Needs you: Phase ${phase} [^']*\\breport\\b`));
   }
 });
 
