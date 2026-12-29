@@ -6,9 +6,9 @@ import { FinnhubEvents, FinnhubNews } from '../providers/finnhub.ts';
 import { ProviderReference } from '../providers/reference.ts';
 import { REPORTS, SecFacts } from '../providers/sec.ts';
 import type { Bar, NewsItem, Stored } from '../providers/types.ts';
-import { addBars, addHistory, barsAsOf, type StoredBar } from '../storage/bars.ts';
+import { addBars, addHistory, barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { addCoinFigures, addEarnings, addFacts, addFilings, addRecommendations, companyIds, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, surpriseFacts } from '../storage/company.ts';
-import { addNews, newsAsOf } from '../storage/news.ts';
+import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
 import { COIN_DAYS, SHARE_SESSIONS, gaps, historiesDue, utcDays } from './history.ts';
 
 const DAY = 86_400_000;
@@ -54,8 +54,10 @@ export interface Priced { /** Names with no bar for the session. */ missing: str
  * history fails, the difference is still there to be seen.
  */
 async function storeNew(db: D1Database, symbols: readonly string[], fresh: readonly (Bar & Stored)[], held: readonly StoredBar[], session: string): Promise<{ due: string[]; lost: number }> {
-  const due = historiesDue(symbols, held, fresh, [], session);
-  const back = new Set(due), known = new Map(held.map(b => [`${b.symbol} ${b.sessionDate}`, b.source]));
+  // A bar fetched before its day was over was not the last word on it: it is neither a known day nor a changed past.
+  const final = held.filter(b => b.fetchedAt >= finalAt(b));
+  const due = historiesDue(symbols, held, fresh.filter(b => final.some(h => h.symbol === b.symbol && h.sessionDate === b.sessionDate)), [], session);
+  const back = new Set(due), known = new Map(final.map(b => [`${b.symbol} ${b.sessionDate}`, b.source]));
   // One exchange's bar gives way to the consolidated one, never the other way round.
   const wanted = (b: Bar): boolean => { const has = known.get(`${b.symbol} ${b.sessionDate}`); return has === undefined || (has === 'iex' && b.source === 'sip'); };
   const added = await addBars(db, fresh.filter(b => !back.has(b.symbol) && wanted(b)));
@@ -75,8 +77,7 @@ export async function sharePrices({ db, client, now }: Collect, symbols: readonl
 
 export async function coinDays({ db, client, now }: Collect, symbols: readonly string[], session: string): Promise<Outcome<Priced>> {
   const from = addDays(session, 1 - RECENT);
-  // A bar fetched before its day was over was not the last word on it.
-  const held = (await barsAsOf(db, symbols, from, session, new Date(now()).toISOString())).filter(b => b.fetchedAt >= `${addDays(b.sessionDate, 1)}T00:00:00.000Z`);
+  const held = await barsAsOf(db, symbols, from, session, new Date(now()).toISOString());
   const got = await new AlpacaPrices(client).coins(symbols, from, session);
   const { due, lost } = await storeNew(db, symbols, got.rows, held, session);
   const have = new Set([...held, ...got.rows].filter(b => b.sessionDate === session).map(b => b.symbol));
@@ -134,14 +135,14 @@ export async function news({ db, client, now }: Collect, symbols: readonly strin
   return { value: symbols.filter(s => !have.has(s) && !s.includes('/')), items: added, dropped: got.bad + lost, note: notes(!got.complete && 'the news was not whole', got.bad > 0 && `${got.bad} bad items`) };
 }
 
-/** One story about several names comes once for each: put together again by its link (DAT-021). */
+/** One story about several names comes once for each: put together again when both its link and its headline agree (DAT-021). */
 export function mergeStories(items: readonly (NewsItem & Stored)[]): (NewsItem & Stored)[] {
-  const byLink = new Map<string, NewsItem & Stored>();
+  const stories = new Map<string, NewsItem & Stored>();
   for (const n of items) {
-    const first = byLink.get(n.url);
-    byLink.set(n.url, first ? { ...first, symbols: [...new Set([...first.symbols, ...n.symbols])].sort() } : n);
+    const key = `${n.url} ${headlineKey(n.headline)}`, first = stories.get(key);
+    stories.set(key, first ? { ...first, symbols: [...new Set([...first.symbols, ...n.symbols])].sort() } : n);
   }
-  return [...byLink.values()];
+  return [...stories.values()];
 }
 
 /** Finnhub for the names Alpaca had nothing for. It covers North American companies only: silence about others is a gap. */

@@ -7,9 +7,12 @@ import wranglerText from '../wrangler.jsonc?raw';
 import type { Env } from '../src/env.ts';
 import worker from '../src/index.ts';
 import { onSchedule, startUniverse } from '../src/run/workflow.ts';
+import { london } from '../src/run/schedule.ts';
 import { makeEnv } from './helpers.ts';
 
 const DB = bindings.DB;
+/** The real runtime has the real clock, so its runs are for today. */
+const TODAY = london(Date.now()).date;
 let k = 0;
 const account = (): string => `wf${k}`;
 beforeEach(async () => {
@@ -21,11 +24,11 @@ const member = (): Promise<unknown> => DB.prepare("INSERT INTO universe_members 
 
 test('the evening run goes to its end in the real runtime, degraded, with a row for each step', async () => {
   await member();
-  await using instance = await introspectWorkflowInstance(bindings.DAILY_RUN, 'daily-2026-12-28');
+  await using instance = await introspectWorkflowInstance(bindings.DAILY_RUN, `daily-${TODAY}`);
   await instance.modify(async m => { await m.disableSleeps(); await m.disableRetryDelays(); });
-  await bindings.DAILY_RUN.create({ id: 'daily-2026-12-28', params: { londonDate: '2026-12-28' } });
+  await bindings.DAILY_RUN.create({ id: `daily-${TODAY}`, params: { londonDate: TODAY } });
   await instance.waitForStatus('complete');
-  const runId = `daily-${account()}-2026-12-28`;
+  const runId = `daily-${account()}-${TODAY}`;
   expect(await instance.getOutput()).toEqual({ runId, status: 'degraded' });
   const { results } = await DB.prepare('SELECT step, ok, note FROM job_runs WHERE run_id = ?').bind(runId).all<{ step: string; ok: number; note: string | null }>();
   const jobs = new Map(results.map(r => [r.step, r]));
@@ -37,14 +40,22 @@ test('the evening run goes to its end in the real runtime, degraded, with a row 
   expect((await DB.prepare('SELECT status FROM run_events WHERE run_id = ? ORDER BY rowid').bind(runId).all()).results).toEqual([{ status: 'running' }, { status: 'degraded' }]);
 });
 
+test('a universe for another day is refused and nothing is written', async () => {
+  await using instance = await introspectWorkflowInstance(bindings.BUILD_UNIVERSE, 'universe-2026-01-03');
+  await bindings.BUILD_UNIVERSE.create({ id: 'universe-2026-01-03', params: { londonDate: '2026-01-03' } });
+  await instance.waitForStatus('complete');
+  expect(await instance.getOutput()).toEqual({ outcome: 'refused day' });
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM job_runs WHERE id = 'universe-2026-01-03'").first('n')).toBe(0);
+});
+
 test('a universe that cannot be built leaves the one in force and says so', async () => {
   await member();
-  await using instance = await introspectWorkflowInstance(bindings.BUILD_UNIVERSE, 'universe-2027-01-02');
+  await using instance = await introspectWorkflowInstance(bindings.BUILD_UNIVERSE, `universe-${TODAY}`);
   await instance.modify(async m => { await m.disableRetryDelays(); });
-  await bindings.BUILD_UNIVERSE.create({ id: 'universe-2027-01-02', params: { londonDate: '2027-01-02' } });
+  await bindings.BUILD_UNIVERSE.create({ id: `universe-${TODAY}`, params: { londonDate: TODAY } });
   await instance.waitForStatus('complete');
   expect(await instance.getOutput()).toEqual({ outcome: 'failed' });
-  expect(await DB.prepare("SELECT ok, note FROM job_runs WHERE id = 'universe-2027-01-02'").first()).toEqual({ ok: 0, note: 'could not be built (Error); the one in force stays' });
+  expect(await DB.prepare('SELECT ok, note FROM job_runs WHERE id = ?').bind(`universe-${TODAY}`).first()).toEqual({ ok: 0, note: 'could not be built (Error); the one in force stays' });
   expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL').first('n')).toBe(1);
   expect((await DB.prepare("SELECT account_id, title, body FROM notifications WHERE kind = 'universe_refused'").all()).results).toEqual([{ account_id: account(), title: 'The list of names was not renewed', body: 'The monthly rebuild could not be finished. Pentad goes on with the list it has.' }]);
 });

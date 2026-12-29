@@ -7,9 +7,9 @@ import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { mergeStories, pricesReadyAt } from '../src/run/collect.ts';
 import type { Run } from '../src/pipeline/run.ts';
 import { dailyRun, type DailyDeps, type Steps } from '../src/run/daily.ts';
-import { london, runDate } from '../src/run/schedule.ts';
+import { london, mayRunFor, runDate } from '../src/run/schedule.ts';
 import { startDaily } from '../src/run/workflow.ts';
-import { barsAsOf } from '../src/storage/bars.ts';
+import { addBars, barsAsOf } from '../src/storage/bars.ts';
 import { newsAsOf } from '../src/storage/news.ts';
 import { makeEnv } from './helpers.ts';
 
@@ -66,7 +66,7 @@ const evening = async (londonDate: string, w: World = {}, more: Partial<DailyDep
   };
   if (more.wrap) steps = more.wrap(steps);
   let run: Run | null = null;
-  const { runId, status } = await dailyRun({ env: makeEnv(), londonDate, options: { clock, random: () => 0, transport: r => { asked.push({ url: new URL(r.url), at: now }); return fake(r); } }, ...more, steps, thinking: more.thinking ?? [{ name: 'technicals', work: async r => { run = r; return { items: 1, dropped: 0, costMicroUsd: 7, note: null }; } }] });
+  const { runId, status } = await dailyRun({ env: makeEnv(), londonDate, positions: async () => [], options: { clock, random: () => 0, transport: r => { asked.push({ url: new URL(r.url), at: now }); return fake(r); } }, ...more, steps, thinking: more.thinking ?? [{ name: 'technicals', work: async r => { run = r; return { items: 1, dropped: 0, costMicroUsd: 7, note: null }; } }] });
   const rows = (await DB.prepare('SELECT step, ok, dropped, note FROM job_runs WHERE run_id = ? ORDER BY rowid').bind(runId).all<{ step: string; ok: number; dropped: number; note: string | null }>()).results;
   const events = (await DB.prepare('SELECT status FROM run_events WHERE run_id = ? ORDER BY rowid').bind(runId).all<{ status: string }>()).results.map(e => e.status);
   return { status, names, slept, asked, run, events, jobs: Object.fromEntries(rows.map(({ step, ...r }) => [step, r])) };
@@ -125,8 +125,8 @@ test('the next evening adds one day and fetches no history again', async () => {
   const before = await DB.prepare('SELECT COUNT(*) AS n FROM bars_daily').first<number>('n');
   const got = await evening('2026-12-29');
   expect(got.names.filter(n => n.startsWith('history'))).toEqual([]);
-  // Two shares' new day and the coin's running one. Its day that has ended since closed as it stood, so it is not stored twice.
-  expect(await DB.prepare('SELECT COUNT(*) AS n FROM bars_daily').first<number>('n') as number - before!).toBe(3);
+  // Two shares' new day, the coin's running one, and its day that has ended since: the same figures, but now they are a close.
+  expect(await DB.prepare('SELECT COUNT(*) AS n FROM bars_daily').first<number>('n') as number - before!).toBe(4);
 });
 
 test('a split: the past closes differ, so the whole history is fetched and old and new prices never stand side by side', async () => {
@@ -183,7 +183,9 @@ test('names with no news at Alpaca are asked about at Finnhub, shares only, and 
   const got = await evening('2026-12-28', { over: { 'finnhub.company_news': url => Response.json([{ id: url.searchParams.get('symbol') === 'AAA' ? 1 : 2, headline: 'One story', datetime: at / 1000, summary: '', source: 'Wire', url: 'https://news.example/1' }]) } });
   expect(got.asked.filter(a => a.url.pathname.endsWith('/company-news')).map(a => a.url.searchParams.get('symbol'))).toEqual(['AAA', 'BBB']);
   expect((await newsAsOf(DB, ['AAA', 'BBB'], '2026-12-28T00:00:00Z', '2026-12-29T00:00:00Z')).map(n => [n.symbol, n.providerId])).toEqual([['AAA', '1:AAA'], ['BBB', '1:AAA']]);
-  expect(mergeStories([])).toEqual([]);
+  const one = { provider: 'finnhub', providerId: '1:AAA', kind: 'news', headline: 'AAA wins a contract', summary: null, source: null, author: null, url: 'https://news.example/live', imageUrl: null, publishedAt: '', updatedAt: null, symbols: ['AAA'], rawId: 'r', fetchedAt: '' };
+  expect(mergeStories([one, { ...one, symbols: ['BBB'] }]).map(n => n.symbols)).toEqual([['AAA', 'BBB']]);
+  expect(mergeStories([one, { ...one, headline: 'BBB is sued', symbols: ['BBB'] }]).map(n => n.symbols)).toEqual([['AAA'], ['BBB']]); // one page, two stories
 });
 
 test('news is asked for from an hour before the last good look', async () => {
@@ -243,15 +245,18 @@ test('every step can run twice: the rows are the same', async () => {
 
 test('a held name that left the universe is still collected; positions that cannot be read are "not known"', async () => {
   await DB.prepare("UPDATE universe_members SET valid_to = '2026-12-01' WHERE symbol = 'BBB'").run();
-  expect((await evening('2026-12-28', {}, { positions: async () => ['BBB'] })).asked.find(a => a.url.pathname === '/v2/stocks/bars')!.url.searchParams.get('symbols')).toBe('AAA,BBB');
+  expect((await evening('2026-12-28', {}, { positions: async () => [{ symbol: 'BBB', assetClass: 'us_equity' }] })).asked.find(a => a.url.pathname === '/v2/stocks/bars')!.url.searchParams.get('symbols')).toBe('AAA,BBB');
   account += 1000; await DB.prepare('UPDATE accounts SET id = ?').bind(`acc${account}`).run();
-  const got = await evening('2026-12-28', {}, { positions: async () => null });
-  expect(got.jobs.positions).toMatchObject({ ok: 0, note: 'not known' });
-  expect(got.status).toBe('degraded');
+  for (const positions of [async () => null, undefined]) {
+    account += 1000; await DB.prepare('UPDATE accounts SET id = ?').bind(`acc${account}`).run();
+    const got = await evening('2026-12-28', {}, { positions } as Partial<DailyDeps>);
+    expect(got.jobs.positions).toMatchObject({ ok: 0, note: 'not known' });
+    expect(got.status).toBe('degraded');
+  }
 });
 
 test('a holding that was never in the universe gets its price, and the run goes on', async () => {
-  const got = await evening('2026-12-28', {}, { positions: async () => ['ODD', 'ODD/USD'] });
+  const got = await evening('2026-12-28', {}, { positions: async () => [{ symbol: 'ODD', assetClass: 'us_equity' }, { symbol: 'ODD/USD', assetClass: 'crypto' }] });
   expect(got.status).toBe('complete');
   expect([await closes('ODD', '2026-12-28', '2026-12-28'), await closes('ODD/USD', '2026-12-28', '2026-12-28')]).toEqual([['2026-12-28 100'], ['2026-12-28 100']]);
 });
@@ -266,6 +271,30 @@ test('an evening over 20 minutes says so, with the wait for prices apart', async
   await evening('2026-12-28', { has: (s, d, feed) => !(s === 'BBB' && d === '2026-12-28' && feed === 'sip') });
   expect(await waited()).toBe(25);
   expect(await note()).toMatch(/^not whole: prices 5; over 20 minutes \(\d\d\), waited 25 minutes for prices$/);
+});
+
+test('a run for any day but today and yesterday is refused, and leaves nothing behind', async () => {
+  for (const startAt of ['2026-12-30T21:15:00Z', '2026-12-27T21:15:00Z', '2027-01-10T21:15:00Z']) {
+    const got = await evening('2026-12-28', {}, { startAt });
+    expect([got.status, got.asked.length, got.events]).toEqual(['refused', 0, []]);
+  }
+  expect((await evening('2026-12-28', {}, { startAt: '2026-12-29T09:00:00Z' })).status).toBe('complete'); // the morning after
+  expect([mayRunFor('2026-07-02', Date.parse('2026-07-01T23:30:00Z')), mayRunFor('2026-07-03', Date.parse('2026-07-01T23:30:00Z'))]).toEqual([true, false]);
+});
+
+test("a share's bar stored before the close is replaced by the same figures after it, and is no changed past", async () => {
+  await evening('2026-12-28');
+  const bar = (fetchedAt: string, close: string): Parameters<typeof addBars>[1][number] => ({ symbol: 'AAA', sessionDate: '2026-12-29', open: '100', high: '100', low: close, close, volume: '1', source: 'sip', rawId: 'r', fetchedAt });
+  await addBars(DB, [bar('2026-12-29T18:00:00.000Z', '100')]);
+  await addBars(DB, [bar('2026-12-29T18:30:00.000Z', '90')]);
+  const got = await evening('2026-12-29');
+  expect(got.names.some(n => n.startsWith('history'))).toBe(false);
+  const [now] = await barsAsOf(DB, ['AAA'], '2026-12-29', '2026-12-29', '2026-12-30T00:00:00Z');
+  expect(now).toMatchObject({ close: '100' });
+  expect(now!.fetchedAt >= '2026-12-29T21:00:00.000Z').toBe(true);
+  // Equal figures alone: stored again once after the close, and not a third time.
+  const same = (at: string): ReturnType<typeof addBars> => addBars(DB, [{ ...bar(at, '100'), symbol: 'ZZZ' }]);
+  expect([(await same('2026-12-29T20:59:59.999Z')).added, (await same('2026-12-29T20:59:59.999Z')).added, (await same('2026-12-29T21:00:00.000Z')).added, (await same('2026-12-29T21:30:00.000Z')).added]).toEqual([1, 0, 1, 0]);
 });
 
 test('without a universe the run fails and says why', async () => {

@@ -13,7 +13,7 @@ import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps } from './daily.ts';
 import { recordJob } from './record.ts';
-import { london, runDate } from './schedule.ts';
+import { london, mayRunFor, runDate } from './schedule.ts';
 
 type Day = { londonDate: string };
 const CONFIG: WorkflowStepConfig = { retries: { limit: 3, delay: '20 seconds', backoff: 'exponential' }, timeout: '10 minutes' };
@@ -42,6 +42,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
     const { londonDate } = event.payload;
     const inStep = doIn(step), id = `universe-${londonDate}`;
     const at = (): string => new Date().toISOString();
+    if (!(await inStep('day', () => Promise.resolve(mayRunFor(londonDate, Date.now()))))) return { outcome: 'refused day' };
     const startedAt = await inStep('start', () => Promise.resolve(at()));
     const write = (ok: boolean, items: number, dropped: number, note: string): Promise<void> =>
       recordJob(this.env.DB, { id, runId: id, step: 'universe', startedAt, finishedAt: at(), ok, items, dropped, costMicroUsd: 0, note });

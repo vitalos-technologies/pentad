@@ -1,5 +1,6 @@
 // The evening run (docs/20-architecture.md section 2). Every stage has a fixed name, can be repeated, and writes its own
 // job_runs row. A stage that fails for good marks the run degraded and the ones after it still run (ARC-001).
+import type { AssetClass } from '@pentad/core/indicators';
 import trading from '../../../../config/trading.json';
 import type { Env } from '../env.ts';
 import type { Run, StepResult } from '../pipeline/run.ts';
@@ -13,6 +14,7 @@ import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
 import { backupNews, calendar, coinDays, coinPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { utcDays } from './history.ts';
+import { mayRunFor } from './schedule.ts';
 
 /** What the run needs of a Workflow: a step's result is kept, so a later failure never repeats it. */
 export interface Steps {
@@ -25,12 +27,14 @@ export interface DailyDeps {
   steps: Steps;
   londonDate: string;
   options?: ClientOptions;
-  /** Names held at the broker. Null when that is not known, which is never the same as none. */
-  positions?: () => Promise<string[] | null>;
+  /** What is held at the broker. Null, or no source at all, means not known, which is never the same as none. */
+  positions?: () => Promise<Held[] | null>;
   /** What comes after the collect steps, in order. `held` is empty when the positions are not known: the run is degraded then. */
   thinking?: { name: string; work: (run: Run, held: string[]) => Promise<StepResult> }[];
   promptVersion?: string;
 }
+
+export interface Held { symbol: string; assetClass: AssetClass }
 
 const inGroups = <T>(all: readonly T[], size: number): T[][] => Array.from({ length: Math.ceil(all.length / size) }, (_, k) => all.slice(k * size, (k + 1) * size));
 const PRICE_TRIES = 5, PRICE_WAIT_MS = 5 * 60_000;
@@ -39,13 +43,15 @@ const HISTORY_NAMES = 10, NEWS_NAMES = 30, FILING_NAMES = 30, SWEEP_NAMES = 15;
 export const runIdOf = (accountId: string, londonDate: string): string => `daily-${accountId}-${londonDate}`;
 const hashOfRules = async (): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(trading)))), b => b.toString(16).padStart(2, '0')).join('');
 
-export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' }> {
+export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
   const db = env.DB;
   const { clock } = options;
   const now = (): number => (clock ? clock.now() : Date.now());
   const at = (): string => new Date(now()).toISOString();
   const problems: string[] = [];
 
+  // A step, so that a run that goes past midnight keeps the answer it began with. Nothing is written for a day that is refused.
+  if (!(await steps.do('day', () => Promise.resolve(mayRunFor(londonDate, now()))))) return { runId: '', status: 'refused' };
   const { runId, accountId, startedAt: begun } = await steps.do('start', async () => {
     const accountId = await ensureAccount(env, now());
     const id = runIdOf(accountId, londonDate);
@@ -78,9 +84,8 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     }
   };
 
-  const held = positions
-    ? await stage('positions', async () => { const names = await positions(); return { value: names, items: names?.length ?? 0, dropped: 0, note: names ? null : 'not known' }; }, o => o.value !== null)
-    : null;
+  const held = await stage('positions', async () => { const all = await positions?.() ?? null; return { value: all, items: all?.length ?? 0, dropped: 0, note: all ? null : 'not known' }; }, o => o.value !== null);
+  const heldNames = [...new Set((held ?? []).map(h => h.symbol))];
   const market = await stage('calendar', c => calendar(c, londonDate));
 
   // The run's own row says which session and which universe it is for, so it is written once both are known. It never changes.
@@ -88,11 +93,10 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     const version = await versionOn(db, londonDate);
     if (!version) { await event(db, runId, 'failed', 'there is no universe yet', at()); return null; }
     await appendOnce(db, 'runs', { id: runId, account_id: accountId, london_date: londonDate, us_session_date: market?.usSession ?? null, kind: 'daily', universe_version: version, rules_hash: await hashOfRules(), prompt_version: promptVersion, created_at: at() });
-    const members = await membersOn(db, londonDate, held ?? []);
+    const members = await membersOn(db, londonDate, heldNames);
     // A holding that was never in the universe, bought outside Pentad perhaps, still counts by its value: it needs a price (BRK-032).
-    const strangers = (held ?? []).filter(s => !members.some(m => m.symbol === s));
-    const of = (assetClass: string, coin: boolean): string[] => [...new Set([...members.filter(m => m.assetClass === assetClass).map(m => m.symbol), ...strangers.filter(s => s.includes('/') === coin)])].sort();
-    return { version, shares: of('us_equity', false), coins: of('crypto', true), names: [...await companyNames(db, members.map(m => m.symbol), londonDate)] };
+    const of = (assetClass: AssetClass): string[] => [...new Set([...members, ...(held ?? [])].filter(m => m.assetClass === assetClass).map(m => m.symbol))].sort();
+    return { version, shares: of('us_equity'), coins: of('crypto'), names: [...await companyNames(db, members.map(m => m.symbol), londonDate)] };
   });
   if (!universe) return { runId, status: 'failed' };
   const { shares, coins } = universe;
@@ -154,7 +158,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
 
   // From here on nothing is fetched. Every later step reads what was there at this moment and nothing after it.
   const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
-  for (const { name, work } of thinking) await stage(name, async () => { const { items, dropped, costMicroUsd, note } = await work(run, held ?? []); return { value: null, items, dropped, note, costMicroUsd }; });
+  for (const { name, work } of thinking) await stage(name, async () => { const { items, dropped, costMicroUsd, note } = await work(run, heldNames); return { value: null, items, dropped, note, costMicroUsd }; });
 
   const status = problems.length ? 'degraded' : 'complete';
   await steps.do('finish', async () => {
