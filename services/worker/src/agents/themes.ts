@@ -96,7 +96,7 @@ function named(text: string, { names, ticker }: Names): string {
 /** Somebody who rates shares, as far as a headline shows it: an analyst, a broker, or up to four words with capitals. */
 const RATER = /^(?:(?:an?|one|two|three|four|five|several|more|top) )?(?:analysts?|brokers?|brokerages?|banks?)(?: at [A-Z][\w&.'-]*(?: [A-Z&][\w&.'-]*){0,3})?$/i;
 const HOUSE = /^[A-Z][\w&.'-]*(?: (?:[A-Z&][\w&.'-]*|of|and)){0,4}$/;
-const NO_HOUSE = /\b(?:in|an?|the|this|that|one|no|all|every|some|many|most|few|other|another|fans|shares?|stock|today|yesterday|now|here|there|our|your|my|it|its|they|we|you|people|everyone|nobody|readers?|investors?|traders?|shareholders?|customers?|board|company|co|moody's|fitch|s&p|dbrs)\b/i; // those four rate debt
+const NO_HOUSE = /\b(?:in|an?|the|this|that|one|no|all|every|some|many|most|few|other|another|fans|shares?|stock|today|yesterday|now|here|there|our|your|my|it|its|they|we|you|people|everyone|nobody|readers?|investors?|traders?|shareholders?|customers?|board|company|co|moody's|fitch|s&p|standard & poor's|dbrs|kbra|scope ratings)\b/i; // the last ones rate debt
 const rates = (who: string): boolean => !who.includes(OURS) && (RATER.test(who) || (HOUSE.test(who) && !NO_HOUSE.test(who)));
 
 type Rule = [ThemeKey, string];
@@ -108,7 +108,7 @@ const OWN_RULES: Rule[] = [
   ['higher_results', `N(?:'s)? ${OWN}${RESULTS} ${ROSE}`], ['higher_results', `N (?:reports|reported|posts|posted) (?:higher|record|rising) ${OWN}${RESULTS}`],
   ['lower_results', `N(?:'s)? ${OWN}${RESULTS} ${FELL}`], ['lower_results', `N (?:reports|reported|posts|posted) (?:lower|falling) ${OWN}${RESULTS}`],
   ['beat_estimates', `N (?:beats|tops|topped) ${OWN}(?:estimates|expectations|forecasts)`], ['missed_estimates', `N (?:misses|missed) ${OWN}(?:estimates|expectations|forecasts)`],
-  ['new_contract', `N (?:wins|won|lands|landed|secures|secured|signs|signed) ${some(5, SIZE, FIELD)}(?:contract|contracts|supply deal|supply agreement|orders worth ${N})`],
+  ['new_contract', `N (?:wins|won|lands|landed|secures|secured|signs|signed) ${some(5, SIZE, FIELD)}(?:contract|contracts|supply deal|supply agreement|orders worth (?!\\$?0)${N}(?: (?:million|billion))?)`],
   ['lost_customer', `N (?:loses|lost) ${some(4, SIZE, FIELD)}(?:customer|client|contract)`],
   ['better_margins', `N(?:'s)? (?:gross |operating |profit |net )?margins? (?:widens?|widened|expands?|expanded|improves?|improved|rises?|rose)`], ['worse_margins', `N(?:'s)? (?:gross |operating |profit |net )?margins? (?:narrows?|narrowed|shrinks?|shrank|falls?|fell|contracts?|contracted)`],
   ['new_product', `N (?:launches|launched|unveils|unveiled|introduces|introduced|releases|released) ${some(5, SIZE, FIELD)}(?:product|products|service|model|models|chip|chips|phone|platform|app|drug|device|vehicle|processor)`],
@@ -144,6 +144,15 @@ function turnedRound(text: string, key: ThemeKey): boolean {
   const m = /\bto \$?([\d,.]*\d) from \$?([\d,.]*\d)/i.exec(text), n = /\bfrom \$?([\d,.]*\d) to \$?([\d,.]*\d)/i.exec(text), now = m?.[1] ?? n?.[2], then = m?.[2] ?? n?.[1];
   return now !== undefined && then !== undefined && (THEMES[key].side === 'bull' ? figure(now) <= figure(then) : figure(now) >= figure(then));
 }
+/** From -2 for a strong sell to 2 for a strong buy. */
+const rank = (rating: string): number => { const side = /buy|accumulate|overweight|positive|outperform/i.test(rating) ? 1 : /sell|reduce|underweight|negative|underperform/i.test(rating) ? -1 : 0; return /strong/i.test(rating) ? side * 2 : side; };
+/** "Upgrades to Sell" says two things as well. */
+function wrongWay(said: string, key: ThemeKey): boolean {
+  if (key !== 'upgrade' && key !== 'downgrade') return false;
+  const read = (word: string): number | null => { const m = new RegExp(`\\b${word} (${RATING})`, 'i').exec(said); return m ? rank(m[1]!) : null; };
+  const now = read('to'), then = read('from'), up = key === 'upgrade' ? 1 : -1;
+  return now !== null && then !== null ? (now - then) * up <= 0 : now !== null ? now * up < 0 : then !== null && then * up > 0;
+}
 /** Whether what stands behind the part that was read leaves its sense alone. */
 function harmless(tail: string, key: ThemeKey, years: readonly string[]): boolean {
   if (key === 'probe_or_lawsuit' && /^ (?:in|over) (?:[\w'-]+ ){0,4}(?:probe|investigation|case)$/i.test(tail)) return true; // "charged in a safety probe" names one thing twice
@@ -163,7 +172,7 @@ export function themesIn(headline: string, names: Names, asOf: string): ThemeKey
     if (!m || (who && !rates(m[1]!))) return [];
     // A rating can come with a new target, in a second part that says nothing else.
     const tail = text.slice(m[0].length), rest = RATERS.has(key) ? tail.replace(new RegExp(`,? (?:and )?(?:${UP}|${DOWN}|announces) (?:its |the )?${TARGET} (?:to|from|of) ${N}$`, 'i'), '') : tail;
-    return !turnedRound(text, key) && harmless(rest, key, years) ? [key] : [];
+    return !turnedRound(text, key) && !wrongWay(text, key) && harmless(rest, key, years) ? [key] : [];
   });
   const found = [...new Set([...reads(OWN_RULES), ...reads(STATE_RULES), ...reads(PASSIVE), ...reads(RATER_RULES, '(.{2,45}?)')])];
   // "Upgrades to Buy, raises price target" says both.
