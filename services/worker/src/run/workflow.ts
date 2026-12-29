@@ -20,6 +20,7 @@ import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
 import { checkJournal } from '../ops/watchdog.ts';
+import { together } from '../together.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
 import { writeExport } from './export.ts';
@@ -169,18 +170,16 @@ export async function startExport(env: Env, scheduledMs: number): Promise<Starte
 export async function checkLastEvening(env: Env, scheduledMs: number): Promise<Started> {
   if (env.DATA_SOURCE !== 'live') return 'off';
   const now = new Date(scheduledMs).toISOString();
-  const [, journal] = await Promise.allSettled([tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now), checkJournal(env, now)]);
-  // It is looked at again tomorrow, and the watchdog shows that it did not come.
-  if (journal.status === 'rejected') throw journal.reason;
+  // It is looked at again tomorrow, and the watchdog shows a look that did not come.
+  await together(tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now), checkJournal(env, now));
   return 'not now';
 }
 
 /** Both of the night's jobs: one that fails never keeps the other from starting. */
 export async function startNight(env: Env, scheduledMs: number): Promise<Started> {
-  const [exported, checked] = await Promise.allSettled([startExport(env, scheduledMs), checkLastEvening(env, scheduledMs)]);
-  if (exported.status === 'rejected') throw exported.reason;
-  if (checked.status === 'rejected') throw checked.reason;
-  return exported.value;
+  const exported = startExport(env, scheduledMs);
+  await together(exported, checkLastEvening(env, scheduledMs));
+  return exported;
 }
 
 const SATURDAY = '30 6 * * 6', NIGHT = '20 3 * * *';
