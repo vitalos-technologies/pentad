@@ -9,8 +9,8 @@ import type { Desk, GateState } from '../../src/broker/state.ts';
 import { turnOn } from '../../src/broker/switch.ts';
 import { publishStep as step, type PublishInput } from '../../src/pipeline/publish.ts';
 import type { Run } from '../../src/pipeline/run.ts';
-import { orderedSymbols } from '../../src/pipeline/state.ts';
-import { rewrite } from '../helpers.ts';
+import { heldSymbols, isProtectiveStop, orderedSymbols } from '../../src/pipeline/state.ts';
+import { bought, rewrite } from '../helpers.ts';
 
 const env = { DB: bindings.DB, TRADING_MODE: 'paper' } as const;
 /** The account as a test says it is, in place of what the broker says. */
@@ -31,14 +31,14 @@ const MERI = position('MERI', '40', '196.02', 784_080n);
 // The mockup's evening: $102,420.00, of which $84,442.20 is cash, 0.2% down on the day.
 const STATE: GateState = {
   mode: 'paper', cashCents: 8_444_220n, reservedCents: 0n, positions: [MERI], openOrders: [], portfolioValueCents: 10_242_000n, previousCloseValueCents: 10_262_525n,
-  netFlowsCents: 0n, buysStopped: false, killSwitchOn: false, approvedBuyIdsToday: [], canTrade: true, clock: null, busySymbols: new Set(), withoutStop: [],
+  netFlowsCents: 0n, buysStopped: false, killSwitchOn: false, approvedBuyIdsToday: [], canTrade: true, clock: null, busySymbols: new Set(), stopSymbols: new Set(), withoutStop: [],
 };
 const COIN: Partial<BrokerAsset> = { assetClass: 'crypto', qtyStep: d('0.0001'), priceStep: d('0.01') };
 const asset = (over: Record<string, Partial<BrokerAsset> | null> = {}): Given['broker'] => ({
   asset: async symbol => (over[symbol] === null ? null : { symbol, assetClass: 'us_equity', tradable: true, fractionable: true, qtyStep: null, priceStep: null, minQty: null, ...over[symbol] }),
 });
 const say = (symbol: string, action: ManagerDecision['action'], weight_pct?: number): ManagerDecision => ({ symbol, action, reason: `Reason for ${symbol}.`, cited: [`${symbol}.T`], ...(weight_pct ? { weight_pct } : {}) });
-const input = (decisions: ManagerDecision[] | null, state: Partial<GateState> = {}, assets = asset()): Given => ({ answer: decisions && { decisions, refused: [] }, state: { ...STATE, busySymbols: orderedSymbols(state.openOrders ?? []), ...state }, broker: assets });
+const input = (decisions: ManagerDecision[] | null, state: Partial<GateState> = {}, assets = asset()): Given => ({ answer: decisions && { decisions, refused: [] }, state: { ...STATE, busySymbols: orderedSymbols(state.openOrders ?? []), stopSymbols: new Set((state.openOrders ?? []).filter(isProtectiveStop).map(o => o.symbol)), ...state }, broker: assets });
 const all = async (sql: string, ...values: string[]): Promise<Record<string, unknown>[]> => (await env.DB.prepare(sql).bind(...values).all()).results;
 const proposals = (run: Run) => all('SELECT * FROM proposals WHERE run_id = ? ORDER BY symbol', run.runId);
 const refusals = async (run: Run) => Object.fromEntries((await all('SELECT symbol, reason FROM rejected_actions WHERE run_id = ?', run.runId)).map(r => [r.symbol, r.reason]));
@@ -183,18 +183,83 @@ test('a sale is the whole position: a share exactly, a coin down to its step', a
   ]);
 });
 
-test('what is held is judged now: a stop has sold one name, and a leftover still blocks a buy', async () => {
+test('what is held is judged now: a stop has sold one name, and a coin may be bought again beside its leftover', async () => {
   const run = fresh();
   await candidates(run, ['SOLD', false], ['DUST/USD', true]);
   await price('DUST/USD', '2026-12-28', '50');
+  await bought(env.DB, run.accountId, 'DUST/USD', '50');
   const positions = [position('DUST/USD', '0.00005', '50', 0n, 'crypto'), MERI];
   await publishStep(env, run, input([say('SOLD', 'sell'), say('DUST/USD', 'buy')], { positions }, asset({ 'DUST/USD': COIN })));
-  expect(await proposals(run)).toEqual([]);
-  expect(await refusals(run)).toEqual({ 'DUST/USD': 'already held' });
+  expect((await proposals(run)).map(p => [p.symbol, p.side, p.initial_status])).toEqual([['DUST/USD', 'buy', 'awaiting_approval']]);
+  expect(await refusals(run)).toEqual({});
   // MERI is held but was not on the list: it holds, and says why.
   expect(await all('SELECT symbol, action, held, note FROM calls WHERE run_id = ? ORDER BY symbol', run.runId)).toEqual([
-    { symbol: 'DUST/USD', action: 'buy', held: 1, note: 'already held' }, { symbol: 'MERI', action: 'hold', held: 1, note: 'no decision: held by default' }, { symbol: 'SOLD', action: 'sell', held: 0, note: null },
+    { symbol: 'DUST/USD', action: 'buy', held: 0, note: 'no size given: default used' }, { symbol: 'MERI', action: 'hold', held: 1, note: 'no decision: held by default' }, { symbol: 'SOLD', action: 'sell', held: 0, note: 'not held: nothing to sell' },
   ]);
+});
+
+test('a leftover takes two prices that agree: the broker\'s and our own', async () => {
+  const run = fresh(), unknown = fresh(), dear = fresh();
+  await bought(env.DB, run.accountId, 'C/USD', '100'); await bought(env.DB, dear.accountId, 'C/USD', '200');
+  const cases: [why: string, qty: string, broker: string | null, ours: string | null, held: boolean][] = [
+    ['both small', '0.05', '100', '100', false],
+    ['$4,500, the broker a thousand times too low', '45', '0.1', '100', true],
+    ['$4,500, our own a thousand times too low', '45', '100', '0.1', true],
+    ['$9 at the broker, $10.08 at our own', '0.09', '100', '112', true],
+    ['both small, 25% apart', '0.05', '100', '125', false],
+    ['both small, a little over 25% apart', '0.05', '100', '125.01', true],
+    ['the other way round', '0.05', '125.01', '100', true],
+    ['no stored price', '0.05', '100', null, true],
+    ['no price at the broker', '0.05', null, '100', true],
+  ];
+  for (const [why, qty, broker, ours, held] of cases) {
+    await env.DB.prepare('DELETE FROM bars_daily').run();
+    await price('C/USD', '2026-12-27', '100'); // yesterday's is not fresh
+    if (ours) await price('C/USD', '2026-12-28', ours);
+    const p = { ...position('C/USD', qty, '1', 0n, 'crypto'), price: broker === null ? null : d(broker) };
+    expect((await heldSymbols(env.DB, run, [p], 1_000n)).has('C/USD'), why).toBe(held);
+  }
+  // What was paid says so as well, and has to be known.
+  await env.DB.prepare('DELETE FROM bars_daily').run(); await price('C/USD', '2026-12-28', '100');
+  for (const [one, held] of [[run, false], [unknown, true], [dear, true]] as const) expect((await heldSymbols(env.DB, one, [position('C/USD', '0.05', '100', 0n, 'crypto')], 1_000n)).has('C/USD')).toBe(held);
+});
+
+test('a sale that is not made always leaves a reason', async () => {
+  const run = fresh();
+  await candidates(run, ['BIG/USD', false], ['CRUMB/USD', false], ['GONE', false]);
+  await price('BIG/USD', '2026-12-28', '100'); await price('CRUMB/USD', '2026-12-28', '100');
+  await bought(env.DB, run.accountId, 'CRUMB/USD', '100');
+  const positions = [position('BIG/USD', '45', '0.1', 450n, 'crypto'), position('CRUMB/USD', '0.05', '100', 500n, 'crypto')]; // BIG is really worth $4,500
+  await publishStep(env, run, input(['BIG/USD', 'CRUMB/USD', 'GONE'].map(s => say(s, 'sell')), { positions }, asset({ 'BIG/USD': COIN, 'CRUMB/USD': COIN })));
+  expect(await proposals(run)).toEqual([]);
+  expect(await all('SELECT symbol, held, note FROM calls WHERE run_id = ? ORDER BY symbol', run.runId)).toEqual([
+    { symbol: 'BIG/USD', held: 1, note: null }, { symbol: 'CRUMB/USD', held: 0, note: 'what is held is less than the smallest order: it cannot be sold' }, { symbol: 'GONE', held: 0, note: 'not held: nothing to sell' },
+  ]);
+  expect(await refusals(run)).toEqual({ 'BIG/USD': "Below the broker's minimum order value." });
+  const quiet = fresh(); // and with no decision at all, the real holding holds
+  await candidates(quiet, ['BIG/USD', false]);
+  await bought(env.DB, quiet.accountId, 'CRUMB/USD', '100');
+  await publishStep(env, quiet, input([], { positions }));
+  expect(await all('SELECT symbol, action, note FROM calls WHERE run_id = ?', quiet.runId)).toEqual([{ symbol: 'BIG/USD', action: 'hold', note: 'no decision: held by default' }]);
+});
+
+test('an old stop still open beside a crumb holds up the buy, and no sale', async () => {
+  const run = fresh();
+  await candidates(run, ['DUST/USD', true]); await price('DUST/USD', '2026-12-28', '50'); await bought(env.DB, run.accountId, 'DUST/USD', '50');
+  const stop = { symbol: 'DUST/USD', side: 'sell', type: 'stop_limit' } as BrokerOrder;
+  await publishStep(env, run, input([say('DUST/USD', 'buy')], { positions: [position('DUST/USD', '0.00005', '50', 0n, 'crypto')], openOrders: [stop] }, asset({ 'DUST/USD': COIN })));
+  expect([await proposals(run), await refusals(run)]).toEqual([[], { 'DUST/USD': 'An order for this name is already open.' }]);
+});
+
+test('a coin holding worth the smallest order blocks a buy, and a leftover under an unknown name still stops the buys', async () => {
+  await price('DUST/USD', '2026-12-28', '50'); await price('A', '2026-12-28', '50');
+  for (const [p, why] of [[position('DUST/USD', '0.2', '50', 0n, 'crypto'), { 'DUST/USD': 'already held' }], [position('DUSTUSD', '0.00005', '50', 0n, 'crypto'), { 'DUST/USD': 'Held or on order under a name Pentad does not know: DUSTUSD.' }]] as const) {
+    const run = fresh();
+    await candidates(run, ['DUST/USD', true]);
+    await publishStep(env, run, input([say('DUST/USD', 'buy')], { positions: [p] }, asset({ 'DUST/USD': COIN })));
+    expect(await proposals(run)).toEqual([]);
+    expect(await refusals(run)).toEqual(why);
+  }
 });
 
 test('no answer from the manager: every held name holds, nothing is bought', async () => {
@@ -336,7 +401,7 @@ test('an older run never ends a newer one\'s proposals, whichever comes to publi
 
 test('what is not known blocks a buy, and says so; without the positions nothing is published', async () => {
   await price('A', '2026-12-28', '50');
-  for (const [state, reason] of [[{ cashCents: null }, 'Not enough cash for the maximum cost.'], [{ reservedCents: null }, 'Not enough cash for the maximum cost.'], [{ portfolioValueCents: null }, "The portfolio's value could not be worked out."],
+  for (const [state, reason] of [[{ cashCents: null }, 'The cash could not be read.'], [{ openOrders: null, busySymbols: null, reservedCents: null }, 'The open orders could not be read.'], [{ reservedCents: null }, 'Not enough cash for the maximum cost.'], [{ portfolioValueCents: null }, "The portfolio's value could not be worked out."],
     [{ busySymbols: null }, 'An order for this name is already open.'], [{ mode: null }, 'The account is not the kind the trading mode says.'], [{ canTrade: null }, 'Not tradable at the broker.'], [{ canTrade: false }, 'Not tradable at the broker.']] as [Partial<GateState>, string][]) {
     const run = fresh();
     await candidates(run, ['A', true]);

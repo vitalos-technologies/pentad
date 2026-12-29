@@ -11,6 +11,11 @@ export const account = (mode: Mode): string => (mode === 'paper' ? 'Alpaca paper
 export const nameLink = (p: Pick<Proposal, 'side' | 'symbol'>): string => (p.side === 'sell' ? positionPath(p.symbol) : assetPath(p.symbol));
 
 /** Order states as the Owner reads them, with the class that colours each. */
-export const ORDER_STATES: Record<Order['status'], readonly [label: string, look: string]> = {
-  checking: ['Checking', 'queued'], queued: ['Queued', 'queued'], partly_filled: ['Partly filled', 'queued'], filled: ['Filled', 'filled'], cancelled: ['Cancelled', 'cancelled'], expired: ['Expired', 'cancelled'], rejected: ['Rejected', 'rejected'],
+const ORDER_STATES: Record<Order['status'], readonly [label: string, look: string]> = {
+  checking: ['Checking', 'queued'], queued: ['Queued', 'queued'], cancelling: ['Cancelling', 'queued'], partly_filled: ['Partly filled', 'queued'], filled: ['Filled', 'filled'], cancelled: ['Cancelled', 'cancelled'], expired: ['Expired', 'cancelled'], rejected: ['Rejected', 'rejected'],
 };
+/** An order that ended with a part filled did not simply end: what was filled is held, or sold. */
+export const isPart = (o: Pick<Order, 'status' | 'filled_qty'>): boolean => o.filled_qty !== '0' && ['cancelled', 'expired', 'rejected'].includes(o.status);
+export const orderState = (o: Order): readonly [label: string, look: string] => { const [label, look] = ORDER_STATES[o.status]; return isPart(o) ? [`Rest ${label.toLowerCase()}`, look] : [label, look]; };
+/** "9.895 shares", or "4 of 9.895 shares" while or after only a part was filled. */
+export const orderQty = (o: Order): string => `${o.filled_qty !== '0' && o.filled_qty !== o.qty ? `${o.filled_qty} of ` : ''}${o.qty} ${o.unit}`;
