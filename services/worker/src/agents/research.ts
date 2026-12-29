@@ -47,10 +47,18 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held: r
   ).bind(run.accountId, run.asOf).all<{ symbol: string; at: string }>()).results.map(r => [r.symbol, r.at]));
   const weekAgo = new Date(Date.parse(run.asOf) - 7 * 86_400_000).toISOString();
   let items = 0;
+  const bad: string[] = [];
   for (let k = 0; k < names.length; k += SHEET_GROUP) {
     for (const rows of await rowsAsOf(env.DB, names.slice(k, k + SHEET_GROUP), run.asOf)) {
       const since = last.get(rows.symbol) ?? weekAgo;
-      const sheets = { fundamentals: fundamentalsSheet(rows, run.asOf, since > weekAgo ? since : weekAgo, concepts), sentiment: sentimentSheet(rows, run.asOf) };
+      let sheets: Record<Check, FactSheet>;
+      try {
+        sheets = { fundamentals: fundamentalsSheet(rows, run.asOf, since > weekAgo ? since : weekAgo, concepts), sentiment: sentimentSheet(rows, run.asOf) };
+      } catch (error) {
+        // An unreadable row or an unsafe name costs this name and not the run. Its message is ours and holds no provider text.
+        bad.push(`${rows.symbol}: ${error instanceof RangeError ? 'a stored row could not be read' : error instanceof Error ? error.message : 'unknown'}`);
+        continue;
+      }
       for (const check of CHECKS) {
         const key = sheetKey(run, rows.symbol, check);
         await env.RAW.put(key, JSON.stringify(sheets[check]), { httpMetadata: { contentType: 'application/json' } });
@@ -62,7 +70,7 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held: r
       }
     }
   }
-  return { items, dropped: 0, costMicroUsd: 0, note: null };
+  return { items, dropped: bad.length, costMicroUsd: 0, note: bad.join('; ') || null };
 }
 
 export interface ResearchDeps { model: Model; models: Models; rules: Omit<TextRules, 'tickers'>; clock?: Clock }
@@ -149,7 +157,11 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
       return;
     }
     const stored = await db.prepare('SELECT sheet_hash, item_count, r2_key FROM fact_sheets WHERE id = ?').bind(base).first<{ sheet_hash: string; item_count: number; r2_key: string }>();
-    if (!stored) throw new Error(`no sheet for ${symbol} ${check}: the sheets step has not finished`);
+    if (!stored) {
+      await storeCalls([{ agent: check, model: setup.model, prompt_version: setup.promptVersion, sheet_hash: '', tokens_in: null, tokens_out: null, cost_micro_usd: null, latency_ms: null, outcome: 'error', reject_reason: 'no sheet could be built' }]);
+      left.push(`${symbol} ${check}: no sheet could be built`);
+      return;
+    }
     if (stored.item_count === 0) { await storeVerdict(NO_DATA, null); return; }
     if (earlier?.sheet_hash === stored.sheet_hash && earlier.model === setup.model && earlier.prompt_version === setup.promptVersion) { await again(earlier, null); return; }
 
@@ -197,7 +209,7 @@ export async function researchSummary(db: D1Database, run: Run, held: readonly s
   const [names, verdicts, agents, refused] = await Promise.all([
     namesOn(db, run.londonDate, held),
     db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(v.reused_from IS NOT NULL AND c.reject_reason IS NULL), 0) AS reused, COALESCE(SUM(v.reused_from IS NOT NULL AND c.reject_reason IS NOT NULL), 0) AS carried, COALESCE(SUM(v.label = 'No data'), 0) AS noData FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ? AND v.check_name <> 'technicals'").bind(run.runId).first<{ n: number; reused: number; carried: number; noData: number }>(),
-    db.prepare("SELECT agent, COUNT(*) AS calls, COALESCE(SUM(tokens_in), 0) AS tokensIn, COALESCE(SUM(tokens_out), 0) AS tokensOut, COALESCE(SUM(cost_micro_usd), 0) AS costMicroUsd FROM agent_calls WHERE run_id = ? AND outcome NOT IN ('reused', 'skipped_budget') GROUP BY agent ORDER BY agent").bind(run.runId).all<ResearchSummary['agents'][number]>(),
+    db.prepare("SELECT agent, COUNT(*) AS calls, COALESCE(SUM(tokens_in), 0) AS tokensIn, COALESCE(SUM(tokens_out), 0) AS tokensOut, COALESCE(SUM(cost_micro_usd), 0) AS costMicroUsd FROM agent_calls WHERE run_id = ? AND outcome NOT IN ('reused', 'skipped_budget') AND sheet_hash <> '' GROUP BY agent ORDER BY agent").bind(run.runId).all<ResearchSummary['agents'][number]>(),
     db.prepare("SELECT CASE WHEN instr(reject_reason, ': ') > 0 THEN substr(reject_reason, 1, instr(reject_reason, ': ') - 1) ELSE reject_reason END AS reason, COUNT(*) AS n FROM agent_calls WHERE run_id = ? AND outcome = 'rejected' GROUP BY 1 ORDER BY 1").bind(run.runId).all<{ reason: string; n: number }>(),
   ]);
   const { n, reused, carried, noData } = verdicts!;

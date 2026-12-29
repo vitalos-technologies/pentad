@@ -12,7 +12,9 @@ export interface NewsRow {
   published_at: string; headline_key: string; fetched_at: string;
 }
 export interface FilingRow { form: string; filed_at: string; title: string | null; accession: string; fetched_at: string }
-export interface EarningsRow { event_date: string; eps_estimate: string | null; eps_actual: string | null; fetched_at: string }
+export interface EarningsRow { event_date: string; eps_actual: string | null; fetched_at: string }
+/** Reported against expected earnings per share, by the quarter they are for. */
+export interface SurpriseRow { period_end: string; eps_actual: string; eps_estimate: string | null; fetched_at: string }
 export interface RecsRow { period: string; strong_buy: number | null; buy: number | null; hold: number | null; sell: number | null; strong_sell: number | null; fetched_at: string }
 export interface CoinRow { market_cap_usd: number | null; circulating_supply: string | null; change_7d_pct: string | null; change_30d_pct: string | null; fetched_at: string }
 
@@ -25,6 +27,7 @@ export interface NameRows {
   facts: readonly FactRow[];
   filings: readonly FilingRow[];
   earnings: readonly EarningsRow[];
+  surprises: readonly SurpriseRow[];
   recs: readonly RecsRow[];
   coin: readonly CoinRow[];
 }
@@ -130,11 +133,11 @@ function earningsItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
     const since = ahead.filter(r => r.event_date === next.event_date).at(-1)!;
     items.push({ kind: 'event', label: 'Next earnings date', value: next.event_date, source: 'Finnhub', date: since.fetched_at.slice(0, 10) });
   }
-  const reported = new Map<string, EarningsRow>();
-  for (const r of rows) if (r.eps_actual !== null && r.event_date <= today && !reported.has(r.event_date)) reported.set(r.event_date, r);
-  for (const r of [...reported.values()].sort((a, b) => (a.event_date < b.event_date ? 1 : -1)).slice(0, 4)) {
+  const quarters = new Map<string, SurpriseRow>();
+  for (const r of newestFirst(known(n.surprises, asOf))) if (r.period_end <= today && !quarters.has(r.period_end)) quarters.set(r.period_end, r);
+  for (const r of [...quarters.values()].sort((a, b) => (a.period_end < b.period_end ? 1 : -1)).slice(0, 4)) {
     const value = surprise(r.eps_actual, r.eps_estimate);
-    if (value) items.push({ kind: 'event', label: 'Earnings per share against the estimate', value, period: `reported ${longDate(r.event_date)}`, source: 'Finnhub', date: r.event_date });
+    if (value) items.push({ kind: 'event', label: 'Earnings per share against the estimate', value, period: `quarter to ${longDate(r.period_end)}`, source: 'Finnhub', date: r.period_end });
   }
   return items;
 }

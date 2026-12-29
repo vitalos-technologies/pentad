@@ -26,7 +26,7 @@ const run = async (account: string, day: string, over: Partial<Run> = {}): Promi
 // Only this test's members are in the universe on its own days: each world gets its own month of a far year.
 const member = (symbol: string, from: string, to: string, over: { cls?: string; cap?: number } = {}): D1PreparedStatement =>
   env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, market_cap_usd, rank, qty_step, valid_from, valid_to) VALUES (?, 'u1', ?, ?, ?, ?, ?, 1, '0.001', ?, ?)")
-    .bind(`${symbol}-${from}`, symbol, `${symbol} Industries`, over.cls ?? 'us_equity', over.cls === 'crypto' ? 'crypto' : 'us', over.cap ?? 1, from, to);
+    .bind(`${symbol}-${from}`, symbol, `${symbol.replace('/USD', '')} Industries`, over.cls ?? 'us_equity', over.cls === 'crypto' ? 'crypto' : 'us', over.cap ?? 1, from, to);
 const story = (symbol: string, id: string, at: string, headline = `Story ${id}`): D1PreparedStatement[] => [
   env.DB.prepare("INSERT INTO news_items (id, provider, provider_id, headline, summary, source, url, published_at, headline_key, fetched_at) VALUES (?1, 'alpaca', ?1, ?2, 'Demand is up.', 'Benzinga', 'https://news.example', ?3, ?2, ?3)").bind(`${symbol}${id}`, headline, at),
   env.DB.prepare('INSERT INTO news_symbols (news_id, symbol) VALUES (?, ?)').bind(`${symbol}${id}`, symbol),
@@ -158,6 +158,17 @@ describe('one name', () => {
     expect(await carriedFor(closed)).toEqual(['carried forward: market closed', 'carried forward: market closed']);
     expect((await verdicts(closed)).map(v => [v.symbol, v.reused_from !== null])).toEqual([[tag, true], [tag, true], [coin, false], [coin, false]]);
   });
+});
+
+test('a name whose rows cannot be read, or whose own name is unsafe, costs that name and not the run', async () => {
+  const { account } = world();
+  await env.DB.batch([member('UA', '2113-01-01', '2113-12-31'), member('UB', '2113-01-01', '2113-12-31'), member('UC', '2113-01-01', '2113-12-31'), revenue('UA', 'lots', '2113-05-01T00:00:00.000Z'),
+    env.DB.prepare("UPDATE universe_members SET name = 'Pump at t.me/ub' WHERE symbol = 'UB'"), ...story('UC', '1', '2113-06-09T10:00:00.000Z')]);
+  const r = await run(account, '2113-06-10');
+  expect(await sheetsStep(env, r, [])).toEqual({ items: 2, dropped: 2, costMicroUsd: 0, note: 'UA: a stored row could not be read; UB: the name could hold a link or markup' });
+  expect(await all(r, fakeModel())).toMatchObject([{ items: 2, dropped: 4 }]);
+  expect((await verdicts(r)).map(v => v.symbol)).toEqual(['UC', 'UC']);
+  expect(await researchSteps(env.DB, r, [])).toBe(0);
 });
 
 test('held names first, then pins in their order, then by market value', async () => {

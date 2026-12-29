@@ -21,7 +21,7 @@ const news = (headline: string, published_at: string, over: Partial<NewsRow> = {
   provider: 'alpaca', provider_id: headline, kind: 'news', headline, summary: 'A summary.', source: 'Benzinga', published_at, headline_key: headline.toLowerCase(), fetched_at: FETCHED, ...over,
 });
 const rows = (over: Partial<NameRows> = {}): NameRows => ({
-  symbol: 'NOVA', name: 'Novaline Systems', asset_class: 'us_equity', news: [], facts: [], filings: [], earnings: [], recs: [], coin: [], ...over,
+  symbol: 'NOVA', name: 'Novaline Systems', asset_class: 'us_equity', news: [], facts: [], filings: [], earnings: [], surprises: [], recs: [], coin: [], ...over,
 });
 const build = (over: Partial<NameRows>): FactSheet => fundamentalsSheet(rows(over), AS_OF, LAST_RUN, config);
 /** Label to value, for the items that are not news. */
@@ -105,10 +105,9 @@ describe('company facts', () => {
 test('events, analysts and filings', () => {
   const s = build({
     earnings: [
-      { event_date: '2027-01-27', eps_estimate: '2.2', eps_actual: null, fetched_at: '2026-12-26T21:16:00Z' }, { event_date: '2027-01-27', eps_estimate: '2.2', eps_actual: null, fetched_at: FETCHED },
-      { event_date: '2027-01-20', eps_estimate: '2.2', eps_actual: null, fetched_at: '2026-12-20T21:16:00Z' },
-      ...['2026-11-04', '2026-08-05', '2026-05-06', '2026-02-04', '2025-11-05'].map(event_date => ({ event_date, eps_estimate: '2.02', eps_actual: '2.1', fetched_at: FETCHED })),
+      { event_date: '2027-01-27', eps_actual: null, fetched_at: '2026-12-26T21:16:00Z' }, { event_date: '2027-01-27', eps_actual: null, fetched_at: FETCHED }, { event_date: '2027-01-20', eps_actual: null, fetched_at: '2026-12-20T21:16:00Z' },
     ],
+    surprises: ['2026-09-30', '2026-06-30', '2026-03-31', '2025-12-31', '2025-09-30'].map(period_end => ({ period_end, eps_estimate: '2.02', eps_actual: '2.1', fetched_at: FETCHED })),
     recs: [{ period: '2026-11-01', strong_buy: 1, buy: 1, hold: 1, sell: 1, strong_sell: 1, fetched_at: FETCHED }, { period: '2026-12-01', strong_buy: 12, buy: 20, hold: 8, sell: 0, strong_sell: null, fetched_at: FETCHED }],
     filings: [
       { form: '8-K', filed_at: '2026-12-28', title: 'Results of <b>operations</b>', accession: 'a', fetched_at: FETCHED },
@@ -120,7 +119,7 @@ test('events, analysts and filings', () => {
     ['A1', 'Analyst recommendations', '12 strong buy, 20 buy, 8 hold, 0 sell', '2026-12-01'],
     ['A2', 'Headlines saying a price target was raised in the last 30 days', '2', '2026-12-10'],
     ['E1', 'Next earnings date', '2027-01-27', '2026-12-26'],
-    ...['2026-11-04', '2026-08-05', '2026-05-06', '2026-02-04'].map((d, i) => [`E${i + 2}`, 'Earnings per share against the estimate', '$2.10 against an estimate of $2.02 (+4%)', d]),
+    ...['2026-09-30', '2026-06-30', '2026-03-31', '2025-12-31'].map((d, i) => [`E${i + 2}`, 'Earnings per share against the estimate', '$2.10 against an estimate of $2.02 (+4%)', d]),
     ['S1', 'New filing', '8-K: Results of operations', '2026-12-28'],
   ]);
 });
@@ -195,7 +194,7 @@ test('nothing fetched after as_of is read, from any table', () => {
   const late = { fetched_at: LATER };
   const future: Partial<NameRows> = {
     facts: [fact('revenue', '1', late)], news: [news('Late', '2026-12-28T20:00:00Z', late), news('Dated ahead', '2026-12-29T00:00:00Z')],
-    filings: [{ form: '8-K', filed_at: '2026-12-28', title: null, accession: 'a', ...late }], earnings: [{ event_date: '2027-01-27', eps_estimate: null, eps_actual: null, ...late }],
+    filings: [{ form: '8-K', filed_at: '2026-12-28', title: null, accession: 'a', ...late }], earnings: [{ event_date: '2027-01-27', eps_actual: null, ...late }], surprises: [{ period_end: '2026-09-30', eps_estimate: '1', eps_actual: '1', ...late }],
     recs: [{ period: '2026-12-01', strong_buy: 1, buy: 1, hold: 1, sell: 1, strong_sell: 1, ...late }], coin: [{ market_cap_usd: 1, circulating_supply: '1', change_7d_pct: '1', change_30d_pct: '1', ...late }],
   };
   expect(build(future).items).toEqual([]);
@@ -205,7 +204,7 @@ test('nothing fetched after as_of is read, from any table', () => {
 });
 
 test('the hash changes with what the sheet says, not with the clock or the order of rows', async () => {
-  const some = { facts: [fact('revenue', '10'), fact('debt', '5', { period_start: null })], earnings: [{ event_date: '2027-01-27', eps_estimate: null, eps_actual: null, fetched_at: FETCHED }] };
+  const some = { facts: [fact('revenue', '10'), fact('debt', '5', { period_start: null })], earnings: [{ event_date: '2027-01-27', eps_actual: null, fetched_at: FETCHED }] };
   const first = await sheetHash(build(some));
   const next = { ...some, facts: [...some.facts].reverse(), earnings: [...some.earnings, { ...some.earnings[0]!, fetched_at: '2026-12-29T21:16:00Z' }] };
   expect(first).toMatch(/^[0-9a-f]{64}$/);
@@ -220,7 +219,7 @@ test('an answer written from a built sheet passes the validator', () => {
 });
 
 test('an earnings surprise can be written about as the sheet has it', () => {
-  const s = build({ earnings: [{ event_date: '2026-11-04', eps_estimate: '2.02', eps_actual: '2.1', fetched_at: FETCHED }] });
+  const s = build({ surprises: [{ period_end: '2026-09-30', eps_estimate: '2.02', eps_actual: '2.1', fetched_at: FETCHED }] });
   const ok = (summary: string): boolean => validateFundamentals(JSON.stringify({ score: 6, summary, short_reason: 'Earnings beat', cited: ['E1'], confidence: 'low' }), s, rules).ok;
   expect(['Earnings per share of $2.10 beat the $2.02 estimate by 4%.', 'Earnings per share were $2.10.', 'EPS missed the $2.02 estimate by 4%.', 'EPS of $2.10 missed the estimate.'].map(ok)).toEqual([true, true, false, false]);
 });
