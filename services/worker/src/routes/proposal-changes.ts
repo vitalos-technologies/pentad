@@ -7,10 +7,10 @@ import { ConfirmBody, type ApproveResult, type ConfirmResult, type SkipResult } 
 import { approve, confirm, skip, type Confirmed, type Refusal } from '../broker/decide.ts';
 import type { Checked } from '../broker/check.ts';
 import type { Desk } from '../broker/state.ts';
-import type { Env } from '../env.ts';
+import type { App, Env } from '../env.ts';
 import { fail } from '../respond.ts';
 
-type Ctx = Context<{ Bindings: Env }>;
+type Ctx = Context<App>;
 
 const REFUSALS: Record<Refusal, [status: 404 | 409, message: string]> = {
   not_found: [404, 'There is no such proposal.'],
@@ -46,11 +46,15 @@ function told({ outcome, orderId }: Confirmed): Pick<ConfirmResult, 'outcome' | 
   }
 }
 
+/** SEC-010: how old the sign-in may be for a change that can lead to an order. */
+const SIGN_IN_MS = 24 * 3_600_000;
+
 /** `deskFor` gives the broker, prices and rules to work with. While it gives none, the request goes on to the next route. */
-export function proposalChanges(deskFor: (env: Env) => Desk | null): Hono<{ Bindings: Env }> {
-  const routes = new Hono<{ Bindings: Env }>();
+export function proposalChanges(deskFor: (env: Env) => Desk | null): Hono<App> {
+  const routes = new Hono<App>();
   const withDesk = (handle: (c: Ctx, desk: Desk, id: string) => Promise<Response>) => async (c: Ctx, next: Next): Promise<Response | undefined> => {
-    const desk = deskFor(c.env);
+    const desk = deskFor(c.env), issued = c.get('tokenIssuedAt') as Date | undefined;
+    if (desk && !(issued && Date.now() - issued.getTime() <= SIGN_IN_MS)) return fail(c, 401, 'sign_in_again', 'Your sign-in is more than a day old. Sign in again. Nothing was sent.');
     if (desk) return handle(c, desk, c.req.param('id')!);
     await next();
   };

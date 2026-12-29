@@ -2,19 +2,22 @@
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ApproveResult, ConfirmResult, SkipResult } from '@pentad/shared/schemas/changes';
-import type { Env } from '../../src/env.ts';
+import { deskFor } from '../../src/broker/desk.ts';
+import type { App } from '../../src/env.ts';
 import { idempotent } from '../../src/idempotency.ts';
 import { proposalChanges } from '../../src/routes/proposal-changes.ts';
 import { ask, makeEnv, serveKeys } from '../helpers.ts';
-import { EVENING, all, bench, pid, type Bench } from './bench.ts';
+import { EVENING, all, bench, db, pid, type Bench } from './bench.ts';
 
-beforeEach(() => { vi.restoreAllMocks(); serveKeys(); });
+// The limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests.
+beforeEach(async () => { vi.restoreAllMocks(); serveKeys(); await db.prepare('DELETE FROM idempotency_keys').run(); });
 
 const BODY = { qty: '9.895', limit_price: '414', stop_price: '379.60', max_cost_cents: 409_653 };
-const caller = (b: Bench) => {
-  const app = new Hono<{ Bindings: Env }>().use('*', idempotent).route('/api/proposals', proposalChanges(() => b.desk));
+const ORIGIN = 'https://pentad-preview.example.workers.dev';
+const caller = (b: Bench, signedIn: Date | null = new Date()) => {
+  const app = new Hono<App>().use('*', async (c, next) => { if (signedIn) c.set('tokenIssuedAt', signedIn); await next(); }).use('*', idempotent).route('/api/proposals', proposalChanges(() => b.desk));
   return (path: string, body: unknown = {}, key = pid().padEnd(16, 'x')): Promise<Response> =>
-    ask(`/api/proposals/${path}`, { app, method: 'POST', headers: { 'idempotency-key': key }, body: JSON.stringify(body), env: makeEnv() });
+    ask(`/api/proposals/${path}`, { app, method: 'POST', headers: { 'idempotency-key': key, origin: ORIGIN }, body: JSON.stringify(body), env: makeEnv() });
 };
 
 test('approve shows what confirm would send; confirm sends it; the figures are the mockup\'s', async () => {
@@ -29,16 +32,26 @@ test('approve shows what confirm would send; confirm sends it; the figures are t
   expect(await b.broker.openOrders()).toHaveLength(1);
 });
 
-test('the same key again gives the first answer; two taps at once send one order', async () => {
-  const b = await bench(), id = pid(), post = caller(b), key = `key-${id}`.padEnd(16, 'x');
+test('two taps at once and a later repeat, with one key or with new ones: one order, and each answer names it', async () => {
+  for (const oneKey of [true, false]) {
+    const b = await bench(), id = pid(), post = caller(b), key = (): string | undefined => (oneKey ? `key-${id}`.padEnd(16, 'x') : undefined);
+    await b.propose(id);
+    await post(`${id}/approve`);
+    const send = async (): Promise<ConfirmResult> => ConfirmResult.parse(await (await post(`${id}/confirm`, BODY, key())).json());
+    const [one, two] = await Promise.all([send(), send()]), later = await send();
+    expect(new Set([one.order_id, two.order_id, later.order_id]).size).toBe(1);
+    expect(later).toMatchObject({ outcome: 'sent', order_id: expect.any(String) });
+    expect(await b.broker.openOrders()).toHaveLength(1);
+  }
+});
+
+test('SEC-010: a sign-in older than a day, or of unknown age, decides nothing', async () => {
+  const b = await bench(), id = pid();
   await b.propose(id);
-  await post(`${id}/approve`);
-  const [one, two] = await Promise.all([post(`${id}/confirm`, BODY, key), post(`${id}/confirm`, BODY, key)]);
-  expect([one.status, two.status].sort()).toEqual([200, 409]);
-  const first = one.status === 200 ? one : two;
-  expect(await (await post(`${id}/confirm`, BODY, key)).json()).toEqual(await first.json());
-  expect(await b.broker.openOrders()).toHaveLength(1);
-  expect(await all('SELECT 1 FROM owner_actions WHERE subject_id = ?', id)).toHaveLength(2);
+  const day = 24 * 3_600_000;
+  for (const signedIn of [new Date(Date.now() - day - 60_000), null]) for (const what of ['approve', 'confirm', 'skip']) expect((await caller(b, signedIn)(`${id}/${what}`, BODY)).status).toBe(401);
+  expect(await all('SELECT 1 FROM owner_actions WHERE subject_id = ?', id)).toEqual([]);
+  expect((await caller(b, new Date(Date.now() - day + 60_000))(`${id}/approve`)).status).toBe(200);
 });
 
 test.each([
@@ -76,9 +89,20 @@ test('skip, and what cannot be done afterwards', async () => {
 });
 
 test('in the Worker itself: signed in and with a key only, and with no broker connected nothing is sent', async () => {
-  const headers = { 'idempotency-key': 'k'.repeat(16) };
+  const headers = { 'idempotency-key': 'k'.repeat(16), origin: ORIGIN };
   expect((await ask('/api/proposals/x/confirm', { method: 'POST', jwt: null, headers })).status).toBe(401);
-  expect((await ask('/api/proposals/x/confirm', { method: 'POST' })).status).toBe(400);
+  expect((await ask('/api/proposals/x/confirm', { method: 'POST', headers: { origin: ORIGIN } })).status).toBe(400);
+  expect((await ask('/api/proposals/x/confirm', { method: 'POST', headers: { 'idempotency-key': 'k'.repeat(16), origin: 'https://example.invalid' } })).status).toBe(403);
   const res = await ask('/api/proposals/x/confirm', { method: 'POST', headers, body: JSON.stringify(BODY) });
   expect(res.status).toBe(404); // nothing behind it yet
+});
+
+test('no real broker can be reached while the Owner\'s proof at confirm asks for nothing', async () => {
+  // Every setting as it would be with the real broker on. The day this fails, `ownerProof` must already check a passkey (ADR-018).
+  const env = makeEnv({ BROKER: 'alpaca', DATA_SOURCE: 'live' });
+  for (const what of ['approve', 'confirm']) {
+    const res = await ask(`/api/proposals/x/${what}`, { method: 'POST', headers: { 'idempotency-key': 'k'.repeat(16), origin: ORIGIN }, body: JSON.stringify(BODY), env });
+    expect([res.status, deskFor()]).toEqual([404, null]);
+  }
+  for (const [input] of vi.mocked(fetch).mock.calls) expect(String(input instanceof Request ? input.url : input)).not.toContain('alpaca');
 });
