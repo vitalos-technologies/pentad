@@ -30,7 +30,7 @@ export interface Proposed { symbol?: string; side?: 'buy' | 'sell'; assetClass?:
 /** Every bench is another account, so tests in one database do not see each other. */
 export async function bench(start = EVENING, over: Partial<FakeMarket> = {}, member: { from: string; to: string | null } = { from: '2026-12-01', to: null }): Promise<Bench> {
   const account = `acc${++accounts}-${crypto.randomUUID()}`, run = `run-${account}`;
-  const { broker, clock } = at(start, over);
+  const { broker, clock } = at(start, { name: account, ...over });
   const prices = market(over).prices;
   await insert('runs', { id: run, account_id: account, london_date: '2026-12-29', us_session_date: '2026-12-29', universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: '2026-12-29T21:15:00Z' });
   await insert('equity_snapshots', { id: `close-${account}`, account_id: account, taken_at: '2026-12-28T21:00:00Z', session_date: '2026-12-28', reason: 'close', value_cents: 10_000_000, cash_cents: 10_000_000, invested_cents: 0, positions_json: '[]', created_at: '2026-12-28T21:05:00Z' });
@@ -56,7 +56,7 @@ export async function bench(start = EVENING, over: Partial<FakeMarket> = {}, mem
   return { desk, broker, clock, account, propose, insert, lossDay };
 }
 /** Every name at one price. */
-export const quoted = (price: bigint, at: string): Desk['prices'] => ({ latest: async symbols => new Map(symbols.map(s => [s, { price, at }])) });
+export const quoted = (price: bigint, at: string | (() => string)): Desk['prices'] => ({ latest: async symbols => new Map(symbols.map(s => [s, { price, at: typeof at === 'string' ? at : at() }])) });
 let ids = 0;
 /** Ids are shared by every test in the database. */
 export const pid = (): string => `p${++ids}-${crypto.randomUUID().slice(0, 8)}`;

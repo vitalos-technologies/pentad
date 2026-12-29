@@ -1,0 +1,141 @@
+// Learning what became of an order, by asking (BRK-020 to BRK-022), and cancelling what may not stay open. Nothing here
+// can make an order. Every step can run again. An order's end is written last, after its fills, its snapshot, its
+// notification and its proposal's end, so whatever was cut short is done again on the next round.
+import { ONE, formatDecimal } from '@pentad/core/decimal';
+import { price as priceText } from '@pentad/core/format';
+import { utcMillis } from '@pentad/core/indicators';
+import { CENT, roundPrice, singleStep } from '@pentad/core/sizing';
+import { isOpen, type BrokerActivity, type BrokerOrder } from './broker.ts';
+import { areBuysStopped, isSwitchOn, once, type Desk } from './state.ts';
+import { ENDED, expireProposals, isOld, journalJson, loadOrders, newId, writeIf, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
+import { notify } from './notify.ts';
+import { SETTLE_MS, end, filledInJournal, lookUp, record } from './send.ts';
+import { keepStops, sendWaiting } from './stops.ts';
+import { takeSnapshot } from './value.ts';
+
+const UNHEARD: readonly JournalOrderStatus[] = ['created', 'unknown', 'not_sent'];
+
+/** Every minute: proposals past their time expire, and every open order is looked at. No broker call when none is open. */
+export async function tick(desk: Desk, accountId: string): Promise<void> {
+  const expired = await expireProposals(desk.db, accountId, desk.now(), { onlyOld: desk, note: 'not confirmed in time' });
+  if (expired.length) await desk.db.batch(expired);
+  await watch(desk, accountId);
+  await sendWaiting(desk, accountId);
+  await keepStops(desk, accountId);
+}
+
+export async function watch(desk: Desk, accountId: string): Promise<void> {
+  const open = await loadOrders(desk.db, `o.account_id = ? AND e.status NOT IN (${ENDED.map(() => '?').join(', ')})`, accountId, ...ENDED);
+  for (const order of open) {
+    try {
+      await follow(desk, order);
+    } catch (error) {
+      // One order that cannot be read must not keep the others from being looked at. The next round tries it again.
+      console.error(JSON.stringify({ at: 'watch', order: order.id, error: error instanceof Error ? error.name : 'unknown' }));
+    }
+  }
+}
+
+/** Why an order may not stay open, or null when it may. A protective stop always may (RSK-021). */
+async function whyCancel(desk: Desk, o: JournalOrder): Promise<string | null> {
+  if (o.purpose !== 'entry' && o.purpose !== 'exit') return null;
+  if (await isCancelWanted(desk.db, o.id)) return 'cancelled by you';
+  if (await isSwitchOn(desk.db, o.accountId)) return 'trading was stopped';
+  if (o.purpose === 'exit') return null;
+  if (await areBuysStopped(desk.db, o.accountId)) return 'the daily loss limit was reached';
+  return await isPastSending(desk, o) ? 'not filled in time' : null; // BRK-015, on its own schedule and not the run's
+}
+
+/** Whether the order's proposal has given way to the next evening run. */
+async function isPastSending(desk: Desk, o: JournalOrder): Promise<boolean> {
+  if (o.proposalId === null) return false;
+  const madeAt = await desk.db.prepare('SELECT created_at FROM proposals WHERE id = ?').bind(o.proposalId).first<string>('created_at');
+  return madeAt !== null && isOld(madeAt, desk.now(), desk.runTimeLondon);
+}
+
+export const isCancelWanted = async (db: D1Database, orderId: string): Promise<boolean> =>
+  (await db.prepare("SELECT EXISTS (SELECT 1 FROM owner_actions WHERE action = 'cancel' AND subject_kind = 'order' AND subject_id = ?) AS wanted").bind(orderId).first<number>('wanted')) === 1;
+
+/** Brings one order up to date, and cancels it when it may not stay open. */
+export async function follow(desk: Desk, order: JournalOrder, because: string | null = null): Promise<void> {
+  let why = because ?? await whyCancel(desk, order);
+  if (order.status === 'waiting') {
+    if (why) { await tellEnd(desk, order, null, why); await end(desk, order, { status: 'cancelled', filledQty: 0n, text: why }); }
+    return;
+  }
+  let found = await desk.broker.getOrder(order.clientOrderId).catch((error: unknown) => { if (UNHEARD.includes(order.status)) return null; throw error; });
+  if (!found) {
+    if (!UNHEARD.includes(order.status)) throw new Error('the broker no longer knows this order');
+    const settled = order.status === 'not_sent' || utcMillis(desk.now()) - utcMillis(order.statusAt) >= SETTLE_MS;
+    const status = await lookUp(desk, order.id, order.clientOrderId, settled);
+    // The broker has just said again that it has no such order. Once the Owner can no longer send it, it is over: it frees its name and its cash.
+    why ??= await isPastSending(desk, order) ? 'not sent in time' : null;
+    if (status === 'not_sent' && why) await end(desk, order, { status: 'cancelled', filledQty: 0n, text: `${why}; it never reached the broker` });
+    return;
+  }
+  // The broker takes no stop while any of the buy is still open, so the rest of it goes first.
+  if (order.purpose === 'entry' && found.filledQty > 0n && isOpen(found.status)) why ??= 'only part of it had filled';
+  if (why && isOpen(found.status)) {
+    // Whatever this call answers, only the order itself says whether it is cancelled (BRK-022).
+    await desk.broker.cancelOrder(found.brokerOrderId).catch(() => undefined);
+    found = await desk.broker.getOrder(order.clientOrderId) ?? found;
+  }
+  if (!(await takeFills(desk, order, found))) return; // the broker's list of fills is behind: next round
+  if (isOpen(found.status)) await record(desk, order.id, found);
+  else {
+    await tellEnd(desk, order, found, why);
+    await end(desk, order, { status: found.status, filledQty: found.filledQty, order: found, text: found.reason ?? why });
+  }
+}
+
+/** Writes the fills that are not in the journal yet (BRK-021). False while the broker's list does not add up to the order. */
+async function takeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): Promise<boolean> {
+  if ((await filledInJournal(desk.db, order.id)) === found.filledQty) return true;
+  const mine = once(await desk.broker.activities(order.createdAt), a => a.id).filter(a => a.kind === 'fill' && a.brokerOrderId === found.brokerOrderId);
+  for (const a of mine) {
+    if (a.qty === null || a.price === null) throw new Error('a fill has no quantity or price');
+    const now = desk.now();
+    await writeIf(desk.db, 'fills', {
+      id: newId(now), order_id: order.id, broker_fill_id: a.id, qty: formatDecimal(a.qty), price: formatDecimal(a.price), amount_cents: Number(amountCents(a, a.qty, a.price)), filled_at: a.at, created_at: now,
+    }, 'NOT EXISTS (SELECT 1 FROM fills WHERE broker_fill_id = ?)', a.id);
+  }
+  const last = mine.at(-1);
+  if (last) await takeSnapshot(desk, order.accountId, `fill-${last.id}`, 'fill', desk.now(), null);
+  return (await filledInJournal(desk.db, order.id)) === found.filledQty;
+}
+
+/** What a fill moved, without a sign: the broker's figure, or the nearest cent when it gives none. */
+function amountCents(a: BrokerActivity, qty: bigint, price: bigint): bigint {
+  if (a.amountCents === null) return (2n * qty * price + ONE * CENT) / (2n * ONE * CENT);
+  return a.amountCents < 0n ? -a.amountCents : a.amountCents;
+}
+
+/** docs/62-alerts-and-notifications.md section 1: "Order filled" and "Order ended". The Owner's own cancel tells him nothing new. */
+async function tellEnd(desk: Desk, o: JournalOrder, found: BrokerOrder | null, why: string | null): Promise<void> {
+  const qty = found?.filledQty ?? 0n, average = found?.avgFillPrice ?? null, some = qty > 0n && average !== null;
+  // A stop that was not needed ends every evening, which is no news either.
+  if (!some && (why === 'cancelled by you' || o.purpose === 'stop')) return;
+  const name = (qty: bigint): string => `${formatDecimal(qty)} ${o.assetClass === 'crypto' ? 'unit' : 'share'}${qty === ONE ? '' : 's'}`;
+  const part = qty < o.qty ? `${formatDecimal(qty)} of ${name(o.qty)}` : name(o.qty);
+  const at = some && average >= ONE ? roundPrice(average, singleStep(CENT)) : average;
+  const [title, body] = some
+    ? [`${o.symbol} order ${qty < o.qty ? 'partly filled' : 'filled'}`, `${part} ${o.side === 'buy' ? 'bought' : 'sold'} at ${priceText(formatDecimal(at!))}`]
+    : [`${o.symbol} order not filled`, found?.status === 'rejected' ? 'The broker turned it down' : why && why !== 'not filled in time' ? `Cancelled: ${why}` : o.side === 'buy' ? 'The limit was not reached' : 'It was not sold'];
+  await notify(desk.db, o.accountId, { kind: some ? 'order_filled' : 'order_ended', category: 'trades', title, body, symbol: o.symbol, link: `/orders/${o.id}`, key: `order:${o.id}:ended` }, desk.now());
+}
+
+export type Cancelled = { refused: 'not_found' | 'not_cancellable' } | { status: JournalOrderStatus; order: JournalOrder };
+
+/** The Owner cancels. His wish is written down first, so an order that turns up late is still cancelled by the next round. */
+export async function cancel(desk: Desk, orderId: string): Promise<Cancelled> {
+  const [order] = await loadOrders(desk.db, 'o.id = ?', orderId);
+  if (!order) return { refused: 'not_found' };
+  if (order.purpose !== 'entry' && order.purpose !== 'exit') return { refused: 'not_cancellable' };
+  const now = desk.now();
+  await writeIf(desk.db, 'owner_actions', {
+    id: newId(now), account_id: order.accountId, action: 'cancel', subject_kind: 'order', subject_id: order.id, shown_json: journalJson({ status: order.status, filledQty: order.filledQty }), created_at: now,
+  }, '1 = 1');
+  if (!ENDED.includes(order.status)) await follow(desk, order).catch(() => undefined); // not done yet: the answer below says what is known
+  const [after] = await loadOrders(desk.db, 'o.id = ?', orderId);
+  return { status: after!.status, order: after! };
+}

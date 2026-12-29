@@ -76,7 +76,7 @@ and shows in the Daily run's notes.
 ## 3. The kill switch ("Stop all trading")
 
 - **RSK-020** · P5 · Turning the switch on: cancels every open Pentad order that is not a protective stop, marks every waiting proposal expired, blocks any new proposal, approval or order, sells included, and writes who, when and why to the journal.
-- **RSK-021** · P5 · Protective exits keep working while the switch is on: stop-loss orders already resting at the broker stay in place and the software stop (RSK-031) still acts; the switch itself sells nothing.
+- **RSK-021** · P5 · Protective exits keep working while the switch is on: stop-loss orders already resting at the broker stay in place and the software stop (RSK-031) still acts; the switch itself sells nothing. A holding that has no working stop gets one while the switch is on, for example after the switch cancelled a sale that had moved the stop out of the way.
 - **RSK-022** · P5 · The switch turns itself on when: reconciliation finds a position or order the journal cannot explain; the broker rejects two orders in a row; or an order is filled for more than its maximum cost.
 - **RSK-025** · P5 · When the daily loss limit is reached, buys stop and the switch stays as it is: every open buy order is cancelled, coin buys included, waiting buy proposals expire, and no buy passes the gate until the next London day's evening run has completed its own check, also when the value recovers in between; a late or failed run never lifts the stop, nor does the clock; the breach is one journal row per London day, looked for every 15 minutes in US market hours and every hour outside them while a coin is held; sells, resting stops and the software stop carry on.
 - **RSK-023** · P5 · Only the Owner can turn the switch off, from the Agents screen, and the journal records it.
@@ -84,10 +84,10 @@ and shows in the Daily run's notes.
 
 ## 4. Stops
 
-- **RSK-030** · P5 · Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute of the fill being seen; a position without a resting stop for more than 10 minutes during market hours raises an alert and turns on the kill switch.
-- **RSK-031** · P5 · Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session; a software check on each price poll sells at market if the price is at or below the stop and no stop order is working.
+- **RSK-030** · P5 · Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute of the fill being seen; a position without a resting stop for more than 10 minutes during market hours raises an alert and turns on the kill switch. The alert comes at once, and until a stop works again no buy passes at approve or confirm. A buy that is filled in part has the rest of it cancelled first, and what was bought gets its stop once the broker says the rest is closed.
+- **RSK-031** · P5 · Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session; a software check on each price poll sells at market if the price is at or below the stop and no stop order is working. A coin's stop-limit whose price has fallen below its limit no longer counts as working: it is cancelled, and the coin is sold at market.
 - **RSK-032** · P5 · A stop is never moved down. Version one does not trail stops.
-- **RSK-033** · P5 · After a share split or a symbol change, the resting stop is cancelled and re-placed at the adjusted price and quantity, and the journal records both.
+- **RSK-033** · P5 · After a share split or a symbol change, the resting stop is cancelled and re-placed at the adjusted price and quantity, and the journal records both. A symbol change is not followed in version one: the holding under its new name is a difference that the journal cannot explain (RSK-022).
 
 ## 5. Limits: who can change them
 

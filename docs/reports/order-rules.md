@@ -1,0 +1,56 @@
+# The rules for orders, in one place
+
+For the Phase 4 report. These are the rules the build chose for approving, sending and watching orders, each with its
+figure. They come on top of the limits the Owner already set (10% a position, an 8% stop-loss, 3 new trades a day, a 2%
+daily loss), and none of them changes those limits. "Planner" and "Security" are the build sessions that asked for a rule;
+where nothing is named, the Broker session chose it. Nothing here has been tried at Alpaca yet.
+
+## Approving and sending
+
+| Rule | Figure | Why |
+| --- | --- | --- |
+| An approval runs out, and then has to be reviewed again | 10 minutes (Planner) | prices and the account move on |
+| A proposal can no longer be used once the next evening run is due, even if that run fails | 21:15 London (Security) | yesterday's reasons are not today's |
+| A sign-in must be recent | 24 hours (already in the security spec) | a lost phone |
+| A price must be recent | 15 minutes while the name trades | an old price makes every check wrong |
+| The same while the US market is closed: for the share being bought, a trade from the proposal's session or later; for the value of what is held, a trade at most this old | 4 days | the longest weekend without a trade |
+| Our own figure for the account's value must agree with Alpaca's | within 0.5% | a quarter of the daily loss limit: a wrong price can delay the loss day by at most that much |
+| The smallest order | $1 for shares, $10 for coins | Alpaca's documentation; the coin figure is unproven |
+| The account may neither sell short nor borrow | none at all | a mistake then cannot cost more than the cash that is there |
+| "Alpaca has no such order" is believed only some time after a silence | 1 minute (Security) | the order may still be on its way |
+| A buy counts as a new trade on the day it is confirmed, and on each day it is sent again | 3 a day, as set | a lost order must not make a fourth trade |
+| Whatever the Owner saw on the screen must be exactly what is sent | no difference allowed (Security) | nothing is re-priced after the evening run |
+
+## While an order is open, and afterwards
+
+| Rule | Figure | Why |
+| --- | --- | --- |
+| Open orders are looked at | every minute | already in the broker spec |
+| A buy that fills only in part: the rest is cancelled at once, then the part gets its stop-loss | at the first look | Alpaca is believed to take no stop while the buy is open |
+| A coin that falls below its stop's lowest price is sold at whatever the market pays | 1% under the stop | "out at 8%" has to mean out |
+| A sale of shares confirmed at night waits in Pentad, with its stop-loss in place, and is checked again before it goes | until the market opens | the shares are never without a stop overnight |
+| If the stop-loss cannot be moved out of the way for a sale, nothing is sent and the Owner has to send it again; only a sale that waited for the market goes on trying by itself | (Security) | no order leaves later without his touch |
+| While a holding that is trading has no working stop-loss, nothing new can be bought | at once (Planner) | mend first, then buy |
+| After that long without one, all trading stops | 10 minutes (already in the risk gate) | |
+| The account is compared with Pentad's records | every 15 minutes in US market hours; every hour outside them while a coin is held | already decided |
+| A difference that nothing explains is looked at again, and the second time all trading stops | 1 minute later | the first may be a fill that is still being written down |
+| An order, trade or transfer made outside Pentad asks "Was this you?", and buying waits for the answer. "No" stops all trading | at once (Planner) | someone else may have the keys |
+
+## For the Owner to decide
+
+**Small rests of coins.** Alpaca takes its fee in the coin, so a sale can leave a crumb too small to sell or to protect.
+As built, the strict rule holds: a crumb is a holding without a stop-loss, so it stops all trading after 10 minutes, and
+again each time trading is resumed while the crumb is there. Leaving crumbs under $10 out of that rule would loosen a
+check, so it needs his own word.
+
+**Selling while the account's value is unknown.** When one holding has no fresh price, or our figure is more than 0.5% from
+Alpaca's, the value of the account is unknown and the risk gate blocks every order, sales too. One quiet coin can so stand
+in the way of every sale. A sale closes its whole position, so letting it through would be safe in that respect, but it
+turns a block into a pass, so it needs his own word. Stop-losses are not affected.
+
+## For the probe to prove
+
+Alpaca's smallest order for coins; that a stop holds its shares back from a sale; that no stop is taken while the buy is
+open; that a stop works on part of a share (two pages of Alpaca's documentation disagree); that the same order sent twice is
+refused; whether closing a whole coin
+position leaves a rest.

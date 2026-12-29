@@ -48,6 +48,8 @@ export interface GateState {
   buysStopped: boolean | null;
   killSwitchOn: boolean | null;
   approvedBuyIdsToday: string[] | null;
+  /** Names Pentad bought that trade now with no stop or sale working, and buys that filled in part and are still open. No new buy while there is one. */
+  withoutStop: string[] | null;
 }
 
 /** `except` is the proposal that is being checked: its own approval and order do not stand in its way. */
@@ -73,10 +75,11 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
     for (const o of openOrders) if (o.side === 'buy') reservedCents += o.limitPrice === null ? account.cashCents : costCents(o.qty - o.filledQty, o.limitPrice);
     for (const o of journal.orders) if (o.side === 'buy' && !listed.has(o.clientOrderId)) reservedCents += o.maxCostCents ?? account.cashCents;
   }
+  const withoutStop = positions && await orNull(namesWithoutStop(db, accountId, positions, clock));
   return {
     mode: account && isSafe(account) ? account.mode : null, canTrade: account && account.canTrade, clock, cashCents: account && account.cashCents, reservedCents, positions, openOrders, busySymbols,
     portfolioValueCents: account && positions && quotes && portfolioValue(account, positions, quotes, clock, now), previousCloseValueCents: loss?.closeValueCents ?? null, netFlowsCents: loss?.netFlowsCents ?? null,
-    buysStopped, killSwitchOn, approvedBuyIdsToday,
+    buysStopped, killSwitchOn, approvedBuyIdsToday, withoutStop,
   };
 }
 const isSafe = (a: BrokerAccount): boolean => a.noShorting && a.marginMultiplier === ONE;
@@ -115,6 +118,20 @@ async function ordersInPlay(db: D1Database, accountId: string, except: string | 
   if (approved.some(r => r.cents === null)) throw new Error('an approved buy has no maximum cost');
   const own = all.filter(o => except !== null && o.proposalId === except);
   return { orders: all.filter(o => !own.includes(o)), own: own.map(o => o.clientOrderId), approvedCents: approved.reduce((sum, r) => sum + BigInt(r.cents!), 0n) };
+}
+
+/**
+ * Whether a holding must have a working stop: every one must, however small. A rest of a coin too small to carry one is not
+ * excepted (RSK-030). If the Owner decides otherwise, this is the one place to say so.
+ */
+export const needsStop = (p: BrokerPosition): boolean => p.qty > 0n;
+
+async function namesWithoutStop(db: D1Database, accountId: string, positions: readonly BrokerPosition[], clock: BrokerClock | null): Promise<string[]> {
+  const { results } = await db.prepare(`
+    SELECT o.symbol, MAX(o.side = 'sell' AND e.status IN ('accepted', 'partially_filled')) AS covered, MAX(o.purpose = 'entry' AND e.status = 'partially_filled') AS half
+    FROM orders o JOIN v_order_status e ON e.order_id = o.id WHERE o.account_id = ? GROUP BY o.symbol HAVING MAX(o.purpose = 'entry')`).bind(accountId).all<{ symbol: string; covered: number; half: number }>();
+  const trades = (symbol: string): boolean => positions.some(p => p.symbol === symbol && needsStop(p) && (p.assetClass === 'crypto' || clock?.isOpen !== false));
+  return results.filter(r => r.half || (!r.covered && trades(r.symbol))).map(r => r.symbol);
 }
 
 /** Off until it is first turned on. */

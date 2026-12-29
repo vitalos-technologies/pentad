@@ -20,32 +20,37 @@ start if the keys do not belong to that host's kind of account.
 | Case | Type | Time in force | Notes |
 | --- | --- | --- | --- |
 | Buy shares | limit | Day | fractional quantity to 0.001; queues for the next session if the market is closed |
-| Sell shares | market | Day | whole position; sent only in market hours, otherwise queued for the open |
+| Sell shares | market | Day | whole position; sent only in market hours; confirmed at another time, it waits in Pentad with its stop in place and is checked again when the market opens |
 | Buy coins | limit | gtc | limit 1% above the reference price, on the asset's price step; quantity on its increment |
 | Sell coins | market | gtc | whole position |
 | Stop on shares | stop (sell) | Day, re-placed before each session | quantity = filled quantity |
 | Stop on coins | stop-limit (sell) | gtc | limit 1% below the stop |
 
+A resting stop holds its shares, so a sale first cancels it, reads back that it is closed and reads the position again; only
+then is the sale sent. If any of that cannot be read, nothing is sent: a sale that waited for the market goes on waiting, and
+one confirmed just now has to be sent again by the Owner. If the sale fails, the stop is placed
+again in the next round. That Alpaca holds the shares back is for the probe to confirm (BRK-050).
+
 - **BRK-010** · P5 · Every order carries a `client_order_id` derived from the proposal id and the purpose, with no attempt number; sending the same proposal twice returns the first order and never creates a second.
 - **BRK-011** · P5 · An order is sent only by the confirm action after the second gate pass (`docs/33-risk-gate.md`); no other code path can place a buy.
 - **BRK-012** · P5 · If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else; one "not found" straight after a time-out proves nothing, so only a "not found" at least a minute later lets the Owner try again, with the same id.
 - **BRK-013** · P5 · A Day limit buy that is not filled by the close ends as expired; the proposal is closed as "not filled" and graded as a call.
-- **BRK-015** · P5 · A coin limit buy that is not filled is cancelled when the next evening run publishes; the proposal is closed as "not filled" and graded as a call.
+- **BRK-015** · P5 · A coin limit buy that is not filled is cancelled when the next evening run is due, whether or not that run finishes; the proposal is closed as "not filled" and graded as a call. An order that never reached the broker ends at the same time and frees its name and its cash.
 - **BRK-014** · P5 · Pentad never sends short sales, margin orders, options, or extended-hours orders.
 
 ## 3. Order life cycle
 
 ```
-approved -> confirmed -> submitted -> accepted -> queued (market closed) -> partially filled -> filled
+approved -> confirmed -> (a share sale waits for the open) -> submitted -> accepted -> queued (market closed) -> partially filled -> filled
                               \-> rejected          \-> cancelled (by the Owner or the kill switch)   \-> expired
 ```
 
 Shown to the Owner as: Queued (amber), Filled (mint), Cancelled (grey). The "Pending" filter covers submitted,
 accepted, queued and partially filled.
 
-- **BRK-020** · P5 · Order state is learned by polling: every minute while any Pentad order is open (and never when none is), the Worker lists open orders and recent activities and writes each change as an `order_events` row.
+- **BRK-020** · P5 · Order state is learned by polling: every minute while any Pentad order is open (and never when none is), the Worker lists open orders and recent activities and writes each change as an `order_events` row. An order's end is written last, after its fills, snapshot and notification, so a round that was cut short is done again.
 - **BRK-021** · P5 · A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`), an equity snapshot and a notification.
-- **BRK-022** · P5 · Cancel asks the broker, then confirms the final state by reading the order; the screen shows "Cancelled" only after the broker says so, and "Too late: already filled" when that is what happened.
+- **BRK-022** · P5 · Cancel asks the broker, then confirms the final state by reading the order; the screen shows "Cancelled" only after the broker says so, and "Too late: already filled" when that is what happened. The Owner's wish is written down first, so an order that turns up late is still cancelled. A protective stop cannot be cancelled this way.
 - **BRK-023** · P5 · The Order status timeline is built from journal events: risk checks passed, approved by you, waiting for market open (with the next session's UK time), awaiting fill, filled or ended.
 
 ## 4. Reconciliation

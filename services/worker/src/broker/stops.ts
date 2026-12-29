@@ -1,0 +1,194 @@
+// The stop-loss of everything Pentad holds (docs/33-risk-gate.md section 4), and the way to a sale past a resting stop.
+// Three things may sell a name: the Owner's sale, a stop, and the market sale that stands in for a stop. The journal keeps
+// them apart: each writes its order only if nothing was added since it looked, and then sees what the others wrote.
+import { formatDecimal } from '@pentad/core/decimal';
+import { utcMillis } from '@pentad/core/indicators';
+import { roundPrice, sellQty, singleStep, stopPrice, type PriceSteps } from '@pentad/core/sizing';
+import type { BrokerPosition } from './broker.ts';
+import { check, type Checked } from './check.ts';
+import { FRESH_MS, needsStop, once, type Desk } from './state.ts';
+import { ENDED, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
+import { notify } from './notify.ts';
+import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
+import { turnOn } from './switch.ts';
+import { follow, watch } from './watch.ts';
+
+/** docs/45-broker-spec.md section 2: a coin's stop-limit has its limit 1% below the stop. */
+const COIN_STOP_LIMIT_BPS = 9_900n;
+/** RSK-030: how long a position may be without a working stop while it trades. */
+const NO_STOP_MS = 10 * 60_000;
+const WORKING: readonly JournalOrderStatus[] = ['accepted', 'partially_filled', 'other'];
+
+const ordersFor = (desk: Desk, accountId: string, symbol: string): Promise<JournalOrder[]> => loadOrders(desk.db, 'o.account_id = ? AND o.symbol = ?', accountId, symbol);
+
+/** The buy behind what is held now, and the sales written since. Null when Pentad did not buy it. */
+function behind(orders: readonly JournalOrder[]): { entry: JournalOrder; sales: JournalOrder[] } | null {
+  const i = orders.map(o => o.purpose === 'entry' && !(ENDED.includes(o.status) && o.filledQty === 0n)).lastIndexOf(true);
+  return i < 0 ? null : { entry: orders[i]!, sales: orders.slice(i + 1).filter(o => o.side === 'sell') };
+}
+
+/** Every minute, the switch on or off: whatever Pentad holds has a stop, in the right size and at the right price. */
+export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: number; missing: string[] }> {
+  const result = { kept: 0, missing: [] as string[] };
+  // Once anything was bought, the broker is asked what is held. Before that there is nothing to ask.
+  const buys = "SELECT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id = o.id WHERE o.account_id = ? AND o.purpose = 'entry' AND e.status IN ('accepted', 'partially_filled', 'filled')) AS any_buy";
+  if (!(await desk.db.prepare(buys).bind(accountId).first<number>('any_buy'))) return result;
+  for (const position of once(await desk.broker.positions(), p => p.symbol)) {
+    if (!needsStop(position) || position.assetClass === 'other') continue;
+    try {
+      const why = await protect(desk, accountId, position);
+      if (why === null) { result.kept++; continue; }
+      result.missing.push(position.symbol);
+      if (why !== BUSY) await withoutStop(desk, accountId, position, why);
+    } catch (error) {
+      result.missing.push(position.symbol);
+      console.error(JSON.stringify({ at: 'stops', symbol: position.symbol, error: error instanceof Error ? error.name : 'unknown' }));
+      await withoutStop(desk, accountId, position, 'it could not be checked');
+    }
+  }
+  return result;
+}
+
+/** For the evening run, before it touches any order: the minute's round, and what is still without a working stop after it. */
+export async function settlePartFilledBuys(desk: Desk, run: { accountId: string }): Promise<{ items: number; dropped: number; costMicroUsd: 0; note: string | null }> {
+  await watch(desk, run.accountId);
+  const { kept, missing } = await keepStops(desk, run.accountId);
+  return { items: kept, dropped: missing.length, costMicroUsd: 0, note: missing.length ? `no working stop-loss: ${missing.join(', ')}` : null };
+}
+
+/** Another round is at work on the same name at this moment. It is not protected yet, and nothing is wrong. */
+const BUSY = 'its stop is being placed';
+
+/** Null when the position is protected or being sold; otherwise why it is not. */
+async function protect(desk: Desk, accountId: string, held: BrokerPosition): Promise<string | null> {
+  const version = await journalVersion(desk.db);
+  const mine = behind(await ordersFor(desk, accountId, held.symbol));
+  if (!mine) return null; // not bought by Pentad: reconciliation deals with it
+  const { entry, sales } = mine;
+  // A sale that is waiting for the market, or that never reached the broker, protects nothing.
+  if (sales.some(o => o.purpose === 'exit' && !ENDED.includes(o.status) && o.status !== 'waiting' && o.status !== 'not_sent')) return null;
+
+  // The broker's word on the buy when the journal has not caught up with it: the stop does not wait for the paperwork.
+  const bought = ENDED.includes(entry.status) ? entry : await desk.broker.getOrder(entry.clientOrderId);
+  if (!bought || bought.avgFillPrice === null) return 'its buy could not be read';
+  if (isBrokerOpen(bought.status)) return 'the rest of its buy is still open';
+
+  const coin = held.assetClass === 'crypto';
+  const asset = coin ? await desk.broker.asset(held.symbol) : null;
+  if (coin && (!asset?.qtyStep || !asset.priceStep)) return 'its steps are not known';
+  const steps = coin ? singleStep(asset!.priceStep!) : desk.rules.sizing.sharePriceSteps;
+  const qty = coin ? sellQty(held.qty, 'crypto', asset!.qtyStep!) : held.qty;
+  if (qty === 0n || (asset?.minQty && qty < asset.minQty)) return 'it is too small for the broker to take one';
+
+  const stops = sales.filter(o => o.purpose === 'stop');
+  const wanted = await stopFor(desk, bought.avgFillPrice, entry, stops, held, steps);
+  const clock = coin ? null : await desk.broker.clock();
+  const trading = clock === null || clock.isOpen;
+  const last = (await desk.prices.latest([held.symbol]).catch(() => null))?.get(held.symbol);
+  const price = trading && last && utcMillis(desk.now()) - utcMillis(last.at) <= FRESH_MS ? last.price : null;
+
+  const resting = stops.find(o => !ENDED.includes(o.status));
+  if (resting) {
+    if (resting.status === 'created' && utcMillis(desk.now()) - utcMillis(resting.statusAt) < SETTLE_MS) return BUSY;
+    if (resting.type === 'market' && resting.status !== 'not_sent') return WORKING.includes(resting.status) ? null : 'the broker has not answered its sale';
+    // Below its limit a coin's stop will not sell any more: out at 8% means out, so it makes way for a market sale.
+    const fellThrough = price !== null && resting.limitPrice !== null && price < resting.limitPrice;
+    const right = resting.type === 'market' || (resting.qty === qty && resting.stopPrice === wanted && !fellThrough);
+    if (right && resting.status === 'not_sent') return after(await sendOrder(desk, clearStop(resting)), 'its stop did not reach the broker');
+    if (right) return WORKING.includes(resting.status) ? null : 'the broker has not answered its stop';
+    await follow(desk, resting, fellThrough ? 'the price fell through its limit' : 'its size or price had changed');
+    return protectAgain(desk, accountId, held.symbol, resting.id);
+  }
+
+  // Refused by the clock as much as by the price: a market sale of shares is only sent while they trade.
+  const sellNow = price !== null && price <= wanted;
+  const type = sellNow ? 'market' as const : coin ? 'stop_limit' as const : 'stop' as const;
+  const now = desk.now(), id = newId(now);
+  const written = await writeDecision(desk.db, version, [
+    ['orders', {
+      id, account_id: accountId, proposal_id: null, parent_order_id: entry.id, client_order_id: `pentad-${entry.proposalId ?? entry.id}-stop-${stops.length + 1}`, broker: desk.brokerName, mode: desk.tradingMode,
+      symbol: held.symbol, side: 'sell', purpose: 'stop', order_type: type, time_in_force: coin ? 'gtc' : 'day', qty: formatDecimal(qty),
+      limit_price: type === 'stop_limit' ? formatDecimal(roundPrice(wanted * COIN_STOP_LIMIT_BPS, steps, 10_000n)) : null, stop_price: formatDecimal(wanted), max_cost_cents: null, created_at: now,
+    }],
+    ['order_events', { id: newId(now), order_id: id, status: 'created', created_at: now }],
+  ]);
+  if (!written) return BUSY; // the journal moved: the next round looks again
+  return after(await sendOrder(desk, clearStop((await loadOrders(desk.db, 'o.id = ?', id))[0]!)), 'the broker did not take its stop');
+}
+const isBrokerOpen = (status: JournalOrderStatus): boolean => !ENDED.includes(status);
+const after = (status: JournalOrderStatus, otherwise: string): string | null => (WORKING.includes(status) || status === 'filled' ? null : otherwise);
+
+/** Once more after a stop was cancelled, on a fresh look at everything, and only if it really is gone. */
+async function protectAgain(desk: Desk, accountId: string, symbol: string, stopId: string): Promise<string | null> {
+  const [old] = await loadOrders(desk.db, 'o.id = ?', stopId);
+  if (!ENDED.includes(old!.status)) return 'its old stop is still being cancelled';
+  const held = once(await desk.broker.positions(), p => p.symbol).find(p => p.symbol === symbol);
+  return held && held.qty > 0n ? protect(desk, accountId, held) : null;
+}
+
+/** The stop price after the fill. It never moves down (RSK-032); a split changes it with the number of shares (RSK-033). */
+async function stopFor(desk: Desk, average: bigint, entry: JournalOrder, stops: readonly JournalOrder[], held: BrokerPosition, steps: PriceSteps): Promise<bigint> {
+  const distance = desk.rules.limits.stopLossBps;
+  const splits = held.assetClass === 'us_equity' && held.qty !== entry.filledQty && entry.filledQty > 0n
+    ? once(await desk.broker.activities(entry.createdAt), a => a.id).some(a => a.kind === 'split' && a.symbol === held.symbol) : false;
+  if (splits) return roundPrice(average * entry.filledQty * (10_000n - distance), steps, held.qty * 10_000n);
+  return stops.reduce((highest, o) => (o.stopPrice !== null && o.stopPrice > highest ? o.stopPrice : highest), stopPrice(average, distance, steps));
+}
+
+/** RSK-030: says so at once, and stops all trading when it has lasted ten minutes while the name trades. */
+async function withoutStop(desk: Desk, accountId: string, held: BrokerPosition, why: string): Promise<void> {
+  if (held.assetClass === 'us_equity' && (await desk.broker.clock().catch(() => null))?.isOpen === false) return;
+  const mine = behind(await ordersFor(desk, accountId, held.symbol));
+  if (!mine) return;
+  // A stop that worked since starts a new count.
+  const { results } = await desk.db.prepare("SELECT DISTINCT order_id FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.parent_order_id = ? AND e.status = 'accepted'").bind(mine.entry.id).all();
+  const now = desk.now(), key = `no-stop:${mine.entry.id}:${results.length}`;
+  await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: `${held.symbol} has no stop-loss`, body: `No stop is working: ${why}. Pentad keeps trying.`, symbol: held.symbol, link: '/agents', key }, now);
+  const since = await desk.db.prepare('SELECT created_at FROM notifications WHERE dedupe_key = ?').bind(`${accountId}:${key}`).first<string>('created_at');
+  if (since !== null && utcMillis(now) - utcMillis(since) >= NO_STOP_MS) await turnOn(desk.db, accountId, 'no_stop', `${held.symbol} had no working stop-loss for 10 minutes.`, now);
+}
+
+/**
+ * Sends the Owner's sale. The stop holds the shares, so it is cancelled first, read back as closed, and the position is
+ * read again: a stop that sold meanwhile leaves nothing to sell. While either cannot be read, nothing is sent. A sale that
+ * was waiting for the market goes on waiting; one confirmed just now is `not_sent`, and only the Owner can send it again
+ * (ADR-018, section 1: nothing else leaves later by itself).
+ */
+export async function sendSale(desk: Desk, sale: JournalOrder, checked: Checked, otherwise: 'waiting' | 'not_sent'): Promise<JournalOrderStatus> {
+  const stops = (await ordersFor(desk, sale.accountId, sale.symbol)).filter(o => o.purpose === 'stop' && !ENDED.includes(o.status));
+  for (const stop of stops) await follow(desk, stop, 'making way for a sale').catch(() => undefined);
+  const back = (): Promise<JournalOrderStatus> => note(desk, sale.id, otherwise, 'its stop could not be moved out of the way');
+  for (const stop of stops) if (!ENDED.includes((await loadOrders(desk.db, 'o.id = ?', stop.id))[0]!.status)) return back();
+  const positions = await desk.broker.positions().catch(() => null);
+  if (!positions) return back();
+  const held = positions.find(p => p.symbol === sale.symbol)?.qty ?? 0n;
+  const step = sale.assetClass === 'crypto' ? (await desk.broker.asset(sale.symbol).catch(() => null))?.qtyStep : desk.rules.sizing.shareQtyStep;
+  if (!step) return back();
+  if (sellQty(held, sale.assetClass, step) !== sale.qty) return end(desk, sale, { status: 'cancelled', filledQty: 0n, text: 'the position had changed before the sale' });
+  return sendOrder(desk, clearOrder(sale, checked));
+}
+
+/** Sales that wait go out once the name trades, on fresh checks. The stop has stayed until now. */
+export async function sendWaiting(desk: Desk, accountId: string): Promise<void> {
+  const waiting = await loadOrders(desk.db, "o.account_id = ? AND e.status = 'waiting'", accountId);
+  if (!waiting.length) return;
+  const isMarketOpen = (await desk.broker.clock().catch(() => null))?.isOpen === true;
+  for (const sale of waiting) {
+    if (sale.assetClass === 'us_equity' && !isMarketOpen) continue;
+    const version = await journalVersion(desk.db), now = desk.now();
+    const p = (await loadProposal(desk.db, sale.proposalId!, now, desk.runTimeLondon))!;
+    const checked = await check(desk, p);
+    if (!checked.ok) {
+      if (checked.prechecks.checks.some(c => c.key === 'holding' && !c.ok) && checked.inputs.prechecks.heldQty !== null) {
+        await end(desk, sale, { status: 'cancelled', filledQty: 0n, text: 'the position had changed before the sale' });
+      }
+      await notify(desk.db, accountId, { kind: 'order_ended', category: 'trades', title: `${sale.symbol} sale has not been sent`, body: checked.reasons[0] ?? 'A check failed', symbol: sale.symbol, link: `/orders/${sale.id}`, key: `waiting:${sale.id}` }, now);
+      continue; // tried again every minute until it passes or the Owner cancels it
+    }
+    const written = await writeDecision(desk.db, version, [
+      ['risk_reviews', { id: newId(now), proposal_id: p.id, stage: 'confirmed', passed: checked.risk.passed, checks_json: JSON.stringify(checked.risk.checks), limits_json: journalJson(desk.rules.limits), portfolio_json: journalJson(checked.inputs), created_at: now }],
+      ['order_events', { id: newId(now), order_id: sale.id, status: 'created', created_at: now }],
+    ]);
+    if (written) await sendSale(desk, (await loadOrders(desk.db, 'o.id = ?', sale.id))[0]!, checked, 'waiting');
+  }
+}

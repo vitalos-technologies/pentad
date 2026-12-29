@@ -5,6 +5,7 @@ import { check } from '../../src/broker/check.ts';
 import { portfolioValue } from '../../src/broker/state.ts';
 import { loadOrders, loadProposal, writeOrderEvent } from '../../src/broker/ledger.ts';
 import { clearOrder, sendOrder } from '../../src/broker/send.ts';
+import { tick } from '../../src/broker/watch.ts';
 import { EVENING, all, bench, pid, quoted, type Bench } from './bench.ts';
 import { d } from './market.ts';
 
@@ -120,7 +121,7 @@ const LATER: [string, string[], (b: Bench) => Promise<unknown>][] = [
   ['the broker does not say what was paid in', ['daily_loss'], async b => b.broker.misbehave('activities', 'lost_answer')],
   ['the broker does not know the name', ['stop_loss', 'tradable', 'fractionable'], async b => b.broker.misbehave('asset', 'lost_answer')],
   ['the broker gives no clock', ['fresh_price'], async b => b.broker.misbehave('clock', 'lost_answer')],
-  ['an order for the name was made in the broker\'s own app', ['open_order'], b => b.broker.placeOrder({ clientOrderId: 'theirs', symbol: 'NOVA', assetClass: 'us_equity', qty: d('1'), purpose: 'entry', limitPrice: d('300') })],
+  ['an order for the name was made in the broker\'s own app', ['open_order'], b => b.broker.placeOrder({ clientOrderId: 'theirs', symbol: 'NOVA', assetClass: 'us_equity', qty: d('1'), purpose: 'entry', limitPrice: d('300'), maxCostCents: 100_000n })],
 ];
 test.each(LATER)('RSK-003: approved, and then %s: nothing is sent', async (_, keys, happen) => {
   const b = await bench(), id = pid();
@@ -322,6 +323,20 @@ test('the switch goes on after the decision is written: the order is not sent', 
   expect(await orderEvents(id)).toEqual(['created', 'not_sent']);
 });
 
+test('the switch cannot be read right before the send: that counts as on, and nothing leaves', async () => {
+  const b = await bench(), id = pid();
+  const shown = await approved(b, id), db = b.desk.db, place = vi.spyOn(b.broker, 'placeOrder');
+  let decided = false;
+  b.desk.db = new Proxy(db, { get: (target, key) => {
+    const value: unknown = Reflect.get(target, key);
+    if (key === 'batch') return async (s: D1PreparedStatement[]) => { const r = await target.batch(s); decided ||= s.length > 3; return r; };
+    if (key === 'prepare') return (sql: string) => { if (decided && sql.includes('v_switch_state')) throw new Error('the database did not answer'); return target.prepare(sql); };
+    return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+  } });
+  expect(await confirm(b.desk, id, shown)).toMatchObject({ outcome: 'not_sent' });
+  expect([decided, place.mock.calls]).toEqual([true, []]);
+});
+
 test('a buy that was lost in the evening and is sent the next day is one of that day\'s trades as well', async () => {
   const symbols = ['AAA', 'BBB', 'CCC', 'DDD'];
   const b = await bench('2026-12-29T23:50:00Z', {
@@ -418,8 +433,7 @@ test('a sell: the whole holding at market, also on a loss day', async () => {
   const b = await bench(), buy = pid(), sell = pid();
   await confirm(b.desk, buy, await approved(b, buy));
   b.clock.now = '2026-12-30T15:00:00Z';
-  await b.broker.positions();
-  await b.desk.db.prepare("INSERT INTO order_events (id, order_id, status, filled_qty, created_at) SELECT ?, id, 'filled', '9.895', ? FROM orders WHERE proposal_id = ?").bind(pid(), b.clock.now, buy).run();
+  await tick(b.desk, b.account);
   await b.lossDay('2026-12-30');
   b.desk.prices = quoted(d('413'), '2026-12-30T14:59:00Z');
   const part = pid();
@@ -447,6 +461,9 @@ test('SEC-005: an order leaves from one place, and only confirm leads there', ()
   const calls = (pattern: RegExp): string[] => Object.entries(files).flatMap(([file, code]) => Array.from(code.matchAll(pattern), () => file.replace('../../src/', '')));
   expect(Object.keys(files).length).toBeGreaterThan(10);
   expect(calls(/\bplaceOrder\s*\(/g).sort()).toEqual(['broker/broker.ts', 'broker/fake.ts', 'broker/send.ts']); // the interface, the fake itself, the one caller
-  expect(calls(/\bsendOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts']);
-  expect(calls(/\bclearOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts']);
+  // A buy: only `confirm`. A sale: `confirm`, or the same confirmed sale once the name trades. A stop: the keeper, for a new stop and for one to be sent again.
+  expect(calls(/\bsendOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts', 'broker/stops.ts', 'broker/stops.ts', 'broker/stops.ts']);
+  expect(calls(/\bclearOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts', 'broker/stops.ts']);
+  expect(calls(/\bclearStop\s*\(/g).sort()).toEqual(['broker/send.ts', 'broker/stops.ts', 'broker/stops.ts']);
+  expect(calls(/purpose: 'entry', limitPrice/g)).toEqual(['broker/send.ts']);
 });
