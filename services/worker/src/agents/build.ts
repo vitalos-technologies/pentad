@@ -9,7 +9,7 @@ import { amount, givenPercent, quantity } from './values.ts';
 
 export interface NewsRow {
   provider: string; /** The story's own id: a corrected story is a newer row with the same one. */ provider_id: string; kind: string; headline: string; summary: string | null; source: string | null;
-  published_at: string; headline_key: string; fetched_at: string;
+  published_at: string; fetched_at: string;
 }
 export interface FilingRow { form: string; filed_at: string; title: string | null; accession: string; fetched_at: string }
 export interface EarningsRow { event_date: string; eps_estimate: string | null; eps_actual: string | null; fetched_at: string }
@@ -30,7 +30,7 @@ export interface NameRows {
 }
 
 const HEADLINE = 160, SUMMARY = 300;
-const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30, SAME_REPORT_DAYS = 45;
+const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30, OUTLET_PLACES = 3, SAME_REPORT_DAYS = 45;
 const DAY = 86_400_000;
 const VIA: Record<string, string> = { alpaca: 'Alpaca', finnhub: 'Finnhub' };
 
@@ -56,14 +56,37 @@ function versions(rows: readonly NewsRow[]): NewsRow[] {
   return [...newest.values()];
 }
 
-/** News from the last `days`, newest first, one item a headline. SEC filings are listed on their own, not as news. */
+const HARMLESS = new Set(['the', 'a', 'an', 'says', 'update']);
+/**
+ * Two headlines with the same key are copies of one story, and the newest stands for them. Only words that change nothing are
+ * left out, and a number in brackets at the end. Any other difference keeps both, above all a figure, a sign or a "not":
+ * "cuts its outlook" must never push out "raises its outlook".
+ */
+function sameStory(headline: string): string {
+  const text = cleanText(headline, 5000).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s*\(\d+\)$/, '');
+  return text.split(' ').map(w => w.replace(/^["'\u201c]+|["'\u201d.,:;!]+$/g, '')).filter(w => w && !HARMLESS.has(w)).join(' ') || text;
+}
+
+/** News from the last `days`, newest first, one item a story. SEC filings are listed on their own, not as news. */
 function recentNews(rows: readonly NewsRow[], asOf: string, days: number): NewsRow[] {
   const now = millis(asOf);
   const inWindow = versions(known(rows, asOf)).filter(r => r.kind === 'news' && r.provider in VIA && !poses(r) && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
   const order = (r: NewsRow): string => `${r.provider === 'alpaca' ? 0 : 1}${r.headline}`;
   inWindow.sort((a, b) => millis(b.published_at) - millis(a.published_at) || (order(a) < order(b) ? -1 : 1));
   const seen = new Set<string>();
-  return inWindow.filter(r => cleanText(r.headline, HEADLINE) !== '' && !seen.has(r.headline_key) && seen.add(r.headline_key));
+  return inWindow.filter(r => { const key = sameStory(r.headline); return key !== '' && !seen.has(key) && seen.add(key); });
+}
+
+/** The first `places` stories, but no outlet gets more than `each` while another outlet has one waiting. In the order given. */
+function shared(rows: readonly NewsRow[], places: number, each: number): NewsRow[] {
+  const taken = new Map<string, number>();
+  const first = rows.filter(r => {
+    const outlet = cleanText(r.source, 40).toLowerCase(), n = taken.get(outlet) ?? 0;
+    taken.set(outlet, n + 1);
+    return n < each;
+  });
+  const chosen = new Set([...first, ...rows.filter(r => !first.includes(r))].slice(0, places));
+  return rows.filter(r => chosen.has(r));
 }
 
 const newsItems = (rows: readonly NewsRow[]): NewsItem[] => rows.map((r, i) => {
@@ -133,11 +156,21 @@ function coinItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
 }
 
 const numbered = (prefix: string, items: Omit<FactItem, 'id'>[]): FactItem[] => items.map((i, k) => ({ id: `${prefix}${k + 1}`, ...i }));
-const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: cleanText(n.name, 80), asset_class: n.asset_class, as_of: asOf, items });
+/**
+ * A company's name is taken out of an answer before it is searched for links, so a name that could be one stays off the
+ * sheet, and so does one that is too long or has an unusual sign. The ticker stands in. "Amazon.com, Inc." is a name: only
+ * its first word may look like an address.
+ */
+function safeName(raw: string, symbol: string): string {
+  const name = raw.normalize('NFKC').trim(), [, ...rest] = name.split(/\s+/);
+  const safe = name && name.length <= 80 && name === cleanText(raw, 80) && /^[\p{Script=Latin}\p{N} .,&'\u2019()+!-]+$/u.test(name) && !/https?|www\./i.test(name) && !rest.some(w => /\p{L}{2,}\.\p{L}{2,}/u.test(w));
+  return safe ? name : symbol.split('/')[0]!;
+}
+const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: safeName(n.name, n.symbol), asset_class: n.asset_class, as_of: asOf, items });
 
 /** A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. */
 export function fundamentalsSheet(n: NameRows, asOf: string, lastRun: string, config: FactConfig): FactSheet {
-  const news = newsItems(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS).slice(0, FUNDAMENTALS_NEWS));
+  const news = newsItems(shared(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS), FUNDAMENTALS_NEWS, OUTLET_PLACES));
   if (n.asset_class === 'crypto') return sheet(n, asOf, [...numbered('F', coinItems(n, asOf)), ...news]);
   return sheet(n, asOf, [
     ...numbered('F', factItems(known(n.facts, asOf), config, asOf)), ...numbered('A', analystItems(n, asOf)),

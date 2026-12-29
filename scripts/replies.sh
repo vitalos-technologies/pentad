@@ -24,5 +24,5 @@ defs='
   def fresh: ([.[] | select(marked and (member or known)) | .created_at] | max // "") as $since | .[] | select((marked | not) and .created_at > $since);'
 ask() { jq --arg m '<!-- pentad-agent -->' --arg owners "${INBOX_OWNERS:-}" "$@" <<<"$all"; }
 # Not counted, and said aloud, so that he never waits for nothing.
-ask -r "$defs"' fresh | select(known and (person | not)) | "comment \(.id) on this issue was written through an app, so it does not count as the Owner'"'"'s reply. If it is his, ask him to type it on GitHub himself"' | sed "s/^/#$NUM: /" >&2
+ask -r "$defs"' fresh | select(known and (person | not)) | "comment \(.id) on this issue was written through an app, so it does not count as the Owner'"'"'s reply. If it is his, ask him to type it on github.com himself"' | sed "s/^/#$NUM: /" >&2
 ask "$defs"' [fresh | select(person) | { id, login: .user.login, created_at }]'
