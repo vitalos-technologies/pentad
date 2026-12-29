@@ -33,11 +33,13 @@ To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 When a deploy went through and the app is wrong. This puts the code back and nothing else: the database keeps its data and
 its newer shape, which the code before it can still use (OPS-012). If orders are at risk, stop everything first.
 
+**First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
+pull request while the Owner does step 1; until it is merged, nobody merges anything else.
+
 1. **At once, by the Owner:** Cloudflare dashboard, Workers & Pages, `pentad`, Deployments, the three dots beside the version
    before, **Rollback**. Then open the app and check `GET /api/health`: `build` is the older commit. Cloudflare does not say
    whether timers, Workflows and secrets go back too, so look at the Worker's Settings.
-2. **Hold merges:** the next merge to `main` deploys again, and with it the fault. Set `.github/deploy-expected` to `off`.
-3. **For good:** a pull request that takes the change out, through every check, with `.github/deploy-expected` back to `on`.
+2. **For good:** a pull request that takes the change out, through every check, with `.github/deploy-expected` back to `on`.
 
 The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
 in front of it, and on `demo` data nothing runs.
