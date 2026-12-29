@@ -55,7 +55,7 @@ test('the first day: no list of names is "no data yet", a name without a price o
   const nothing = { state: 'none', label: 'No verdict', text: 'No run has looked at it yet.', bullish_bps: null, unchanged_since: null };
   expect(await asset('NOVA')).toMatchObject({
     sample: false, symbol: 'NOVA', name: 'NOVA Inc.', logo: null, price: null, change_bps: null, priced_on: null, pinned: false, call: null, series: { prices: [], average: [] },
-    research: { fundamentals: nothing, sentiment: nothing, technicals: nothing }, agree: { count: 0, of: 0 }, proposal: null,
+    research: { fundamentals: nothing, sentiment: nothing, technicals: nothing }, agree: { count: 0, of: 0 }, proposal: null, waiting: null,
   });
   expect(await bars('NOVA', '3M')).toMatchObject({ price: null, bars: [], average: [], trend: null });
   for (const path of ['/api/assets/ZZZ', '/api/assets/ZZZ/bars']) expect((await get(path)).status, path).toBe(404);
@@ -194,4 +194,15 @@ test('what the watchlist refuses changes nothing; a name that left the list may 
   expect((await save(['GONE', 'B'])).status).toBe(200);
   expect((await save(['B'])).status).toBe(200);
   expect((await save(['B', 'GONE'])).status).toBe(422);
+});
+
+test('a name that only the chase guard held back says so, for the newest finished run and for no other reason (ENG-042)', async () => {
+  await account(); await member('NOVA'); await member('OTHER');
+  const picked = (id: string, symbol: string, reason: string | null): Promise<unknown> => add('candidates', { id: `${id}:${symbol}`, run_id: id, symbol, agree: 2, eligible: reason ? 0 : 1, ineligible_reason: reason, score: 1, shortlisted: 0, created_at: 'x' });
+  const first = await run(day(3)); await picked(first, 'NOVA', 'Rose too fast: waiting'); await picked(first, 'OTHER', 'Already held');
+  expect([(await asset('NOVA')).waiting, (await asset('OTHER')).waiting]).toEqual(['Rose too fast: waiting', null]);
+  await picked(await run(day(2), null), 'NOVA', null); // not finished yet: the one before still counts
+  expect((await asset('NOVA')).waiting).toBe('Rose too fast: waiting');
+  await picked(await run(day(1)), 'NOVA', null);
+  expect((await asset('NOVA')).waiting).toBeNull();
 });
