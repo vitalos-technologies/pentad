@@ -7,6 +7,7 @@ import { ModelFailure, type Model } from '../src/agents/model.ts';
 import type { Env } from '../src/env.ts';
 import type { Run } from '../src/pipeline/run.ts';
 import { decidingSteps, heldAt } from '../src/run/deciding.ts';
+import { turnOn } from '../src/broker/switch.ts';
 import { rules } from './agents/sheets.ts';
 import { all, bench, db, type Bench } from './broker/bench.ts';
 import { d } from './broker/market.ts';
@@ -101,7 +102,7 @@ test.each<[string, Model]>([['the model is down', () => Promise.reject(new Model
 test('a wrong setting turns every buy into a refusal with its reason', async () => {
   const w = await world();
   await evening(w, { over: { AI_MODEL_MANAGER: '' } });
-  expect(await decided(w)).toMatchObject({ proposals: [], refused: [{ symbol: 'NOVA', action: 'buy', reason: 'Settings: AI_MODEL_MANAGER is not set' }] });
+  expect(await decided(w)).toMatchObject({ proposals: [], refused: [{ symbol: 'NOVA', action: 'buy', reason: 'Buying is off. Settings: AI_MODEL_MANAGER is not set' }] });
 });
 
 test('a safety figure that stays unknown blocks the buy', async () => {
@@ -111,14 +112,47 @@ test('a safety figure that stays unknown blocks the buy', async () => {
   expect(got.results).toMatchObject({ loss_check: { whole: false }, publish: { note: '0 waiting for approval; 1 blocked' } });
 });
 
-test('an account that cannot be read whole proposes nothing', async () => {
+test('a value that stays unknown refuses the buy, and the calls are kept; without the positions nothing is published', async () => {
   const w = await world();
   w.b.desk.prices = { latest: async () => { throw new Error('down'); } };
   w.b.broker.positions = async () => [{ symbol: 'WHOL', assetClass: 'us_equity', qty: d('1'), price: d('10'), valueCents: 1000n }];
   const got = await evening(w);
-  expect(got.broken).toEqual(['publish: the account could not be read whole']);
-  expect(got.results).toMatchObject({ loss_check: { whole: false } });
-  expect(await decided(w)).toEqual({ calls: [], proposals: [], refused: [] });
+  expect(got.results).toMatchObject({ loss_check: { whole: false }, publish: { note: '0 waiting for approval; 0 blocked' } });
+  expect(await decided(w)).toMatchObject({ calls: [{ symbol: 'NOVA', action: 'buy' }, { symbol: 'WHOL', action: 'hold' }], proposals: [], refused: [{ symbol: 'NOVA', reason: "The portfolio's value could not be worked out." }] });
+  const x = await world(), { positions } = x.b.broker;
+  let done = false; // the broker's list goes away once the manager was asked
+  x.b.broker.positions = async () => { if (done) throw new Error('down'); return positions.call(x.b.broker); };
+  expect((await evening(x, { model: r => { done = true; return fakeModel()(r); } })).broken).toEqual(['publish: the positions could not be read']);
+  expect(await decided(x)).toEqual({ calls: [], proposals: [], refused: [] });
+});
+
+test('a broker that fails for a moment costs neither the loss check nor the proposal', async () => {
+  const w = await world(), account = w.b.broker.account.bind(w.b.broker);
+  let n = 0;
+  w.b.broker.account = async () => { if (++n % 3 !== 0) throw new Error('down'); return account(); }; // two of three, from the manager's step on
+  const got = await evening(w);
+  expect(got.results).toMatchObject({ loss_check: { whole: true }, publish: { note: '1 waiting for approval; 0 blocked' } });
+});
+
+test.each<[string, (b: Bench) => Promise<unknown>, string]>([
+  ['trading is stopped', b => turnOn(db, b.account, 'owner', 'x', NOW), '0 waiting for approval; 0 blocked; trading is stopped: no proposals'],
+  ['a loss day is written', b => b.lossDay(DAY), '0 waiting for approval; 1 blocked'],
+])('%s between what publish reads and what it writes: no proposal waits', async (_, happens, note) => {
+  const w = await world(), asset = w.b.broker.asset.bind(w.b.broker);
+  let once = false; // publish asks about the name after it has read the account; the calls of candidates come before the manager's answer
+  w.b.broker.asset = async symbol => {
+    if (!once && (await all('SELECT 1 FROM candidates WHERE run_id = ?', w.run.runId)).length) { once = true; await happens(w.b); }
+    return asset(symbol);
+  };
+  const got = await evening(w);
+  expect([once, got.results.publish]).toMatchObject([true, { note }]);
+  expect((await decided(w) as { proposals: { initial_status: string }[] }).proposals.filter(p => p.initial_status === 'awaiting_approval')).toEqual([]);
+});
+
+test('an evening with nobody on the list does not speak of the manager', async () => {
+  const x = await world();
+  await db.prepare('DELETE FROM bars_daily').run(); // no price, so nobody is eligible
+  expect((await evening(x)).results).toMatchObject({ publish: { items: 0, note: '0 waiting for approval; 0 blocked' } });
 });
 
 test('what is held goes to the research, without leftovers of nothing and kinds Pentad does not know', async () => {

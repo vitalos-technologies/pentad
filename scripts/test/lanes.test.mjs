@@ -11,6 +11,9 @@ import { redReasons } from '../gate_result.mjs';
 for (const [files, before, after] of [
   [['docs/00-plan.md', 'design/README.md', 'PROGRESS.md', '.pulse/STATUS.md', 'design/mockups/01-today.png'], '', ''],
   [['apps/web/src/app.tsx'], 'lint web', 'lint web browser'],
+  ...['app.browser.mjs', 'pictures.mjs', 'screens.ts'].map(f => [[`apps/web/test/${f}`], 'lint web browser', 'lint web browser']),
+  [['apps/web/test/today.test.tsx'], 'lint web', 'lint web browser'],
+  ...['scripts/design_check.mjs', 'scripts/design_verdict.mjs', 'scripts/gate_design.mjs', 'scripts/serve_app.mjs', 'Makefile'].map(f => [[f], 'lint worker web browser', 'lint worker web browser']),
   [['design/tokens.json'], 'lint web', 'lint web browser'],
   [['design/reference/icons/logo.svg'], 'lint web', 'lint web browser'],
   [['design/mockups/measurements/anchors.json'], 'browser', 'browser'],
@@ -33,6 +36,18 @@ for (const [files, before, after] of [
 ]) test(`${files.join(' and ')}`, () => {
   assert.equal(jobsFor(files, false).join(' '), `quick ${before}`.trim());
   assert.equal(jobsFor(files, true).join(' '), `quick ${after}`.trim());
+});
+
+test('every script the browser job runs is known to need it before the merge', () => {
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'), seen = new Set();
+  const follow = f => {
+    if (seen.has(f)) return;
+    seen.add(f);
+    for (const [, to] of fs.readFileSync(path.join(root, f), 'utf8').matchAll(/(?:from |import\()'(\.[^']+)'/g)) follow(path.join(path.dirname(f), to));
+  };
+  for (const f of ['apps/web/test/app.browser.mjs', 'scripts/gate_design.mjs', 'scripts/design_check.mjs']) follow(f);
+  assert.ok(seen.size >= 5);
+  for (const f of seen) assert.ok(jobsFor([f], false).includes('browser'), f);
 });
 
 test('a renamed file counts under its old name and its new one', () => {
@@ -102,6 +117,10 @@ test('the last green commit is asked for by branch, event and success, and a ref
   assert.equal(await lastGreen(env, answer([])), undefined);
   await assert.rejects(lastGreen(env, async () => new Response('', { status: 403 })), /403/);
 });
-test('a pull request and the nightly run never deploy', async () => {
-  for (const event of ['pull_request', 'schedule']) assert.equal((await choose(event, { diff: () => [APP], line: 'on' })).deploy, false);
+test('the merge queue runs every check, without asking what changed', async () => {
+  const never = () => { throw new Error('asked'); };
+  assert.deepEqual(await choose('merge_group', { green: never, diff: never, line: 'on' }), { jobs: JOBS, deploy: false, held: false });
+});
+test('a pull request, the merge queue and the nightly run never deploy', async () => {
+  for (const event of ['pull_request', 'merge_group', 'schedule']) assert.equal((await choose(event, { diff: () => [APP], line: 'on' })).deploy, false);
 });
