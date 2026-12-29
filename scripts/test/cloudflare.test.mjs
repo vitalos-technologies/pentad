@@ -790,6 +790,11 @@ test('a deploy that stops after the upload still looks at the sign-in from outsi
     assert.match(half.stdout, /Wrangler did not finish \(3\)\. New code may be up all the same/);
     assert.deepEqual([run('migrations').status, run('migrations').last], [3, all.slice(0, 2)]); // nothing was uploaded
     assert.deepEqual([run('gate_access').status, run('gate_access').last], [3, all.slice(0, 4)]);
+    // Overtaken: nothing after the first look, no red, and the workflow is told.
+    const out = path.join(dir, 'out'); writeFileSync(out, '');
+    writeFileSync(path.join(dir, 'bin/node'), '#!/bin/sh\necho "$*" >> "$CALLS"\nexit 75\n', { mode: 0o755 });
+    const late = spawnSync('bash', [path.join(at, 'deploy.sh'), 'preview'], { encoding: 'utf8', env: { PATH: `${dir}/bin:${process.env.PATH}`, CALLS: path.join(dir, 'calls2'), GITHUB_OUTPUT: out } });
+    assert.deepEqual([late.status, readFileSync(out, 'utf8'), readFileSync(path.join(dir, 'calls2'), 'utf8').trim().split('\n').length], [0, 'overtaken=true\n', 1]);
   } finally { rmSync(dir, { recursive: true }); }
 });
 

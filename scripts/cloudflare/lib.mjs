@@ -32,14 +32,15 @@ export function hide(...values) {
 export const redact = text => [...hidden].reduce((t, v) => t.split(v).join('***'), String(text));
 
 export class Stop extends Error {}
+export class Overtaken extends Stop {}
 
-/** The second lock on a deploy; the first is in the workflow. A run that was overtaken fails, and does not end green, so
- *  that the next run still knows its code was never deployed. */
+/** The second lock on a deploy; the first is in the workflow. A run that was overtaken deploys nothing, and
+ *  says so with an error of its own kind: it is no fault, and it never counts as proved (scripts/lanes.mjs). */
 export function assertMayDeploy({ expected, building, newest }) {
   if (expected !== true) throw new Stop('not deployed: .github/deploy-expected does not allow it here');
   const now = newest();
   if (!/^[0-9a-f]{40}$/.test(now ?? '')) throw new Stop('not deployed: the newest commit on main could not be read');
-  if (building !== now) throw new Stop('not deployed: main has moved on, and the run for its newest commit deploys instead');
+  if (building !== now) throw new Overtaken('not deployed: main has moved on, and the run for its newest commit deploys instead');
 }
 
 /** A Cloudflare API client for one account. `request(method, path, body)` returns `result`, or throws with codes only. */
