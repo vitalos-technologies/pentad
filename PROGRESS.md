@@ -8,7 +8,7 @@ Phases 1 to 6 are being built beside it on fakes and sample data. Which requirem
 
 | Phase | Result | Date | Commit or CI run | Notes |
 | --- | --- | --- | --- | --- |
-| 0 | not green: 13 checks pass, 1 waits | 29 Dec 2026 | run 52557652626, then 52566617171 | table below |
+| 0 | not green: 15 of 17 checks pass, 1 is being cured, 1 waits | 29 Dec 2026 | gate run 52571407669, on the live app | table below |
 | 3 | every check has passed once, one by one; not yet as one gate run | 29 Dec 2026 | runs 52563842691 and 52563857410 | below |
 
 ### Phase 0, check by check
@@ -23,10 +23,12 @@ A check that waits is not a pass. It fails until what it waits for is there.
 | copy lint | passes |
 | lint and types | passes |
 | no secrets committed | passes, history included |
+| no known hole in a dependency, high or worse | passes |
+| the repository's own scripts | passes |
 | Worker tests | passes |
 | app unit tests | passes |
-| preview answers /api/health with every secret present by name | passes, and production too (run 52566617171) |
-| an unauthenticated request is refused before the Worker | passes: 27 requests at each address, http and forged passes among them (run 52566617171) |
+| preview answers /api/health with every secret present by name | passes, and production too |
+| an unauthenticated request is refused before the Worker | passes: 27 requests at each address, http and forged passes among them |
 | Today matches the mockup's text positions in demo mode | passes, 33 of 33 within 6 px |
 | the whole CI run is under the time budget | passes; to be measured again once a deploy runs inside it |
 | provider facts marked P0 re-checked | passes, evidence below |
@@ -58,12 +60,13 @@ look at its cases; TST-007 is a standing rule, kept by review.
 
 | UTC | What | Run |
 | --- | --- | --- |
-| 15:43 | preview is up on its second try. The deploy token may not make a Workflow that isn't there yet (10105), so `provision` makes them | 52548601003 for the setup |
+| 15:31 | preview is up. The deploy token may not make a Workflow that isn't there yet (10105), so `provision` makes them, and the next deploy is green to its end | 52552137966, 52554658379, 52554655057 |
 | 16:03 | the first merge that goes on to production: the health check on preview gave up after a minute; it now waits three | 52559110114 |
 | 16:11 | `provision` made production's four Workflows | 52560593038 |
 | 16:16 | **production is live:** healthy, every secret present, 15 migrations | 52560836879 |
 | 16:38 | the sign-in covers `pentad.vitalos.co.uk` as well, before that name exists | 52565625279 |
 | 16:48 | **the Owner has added the name:** 27 requests without a sign-in, all turned away; healthy | 52566617171 |
+| 17:08 | the address that Cloudflare gives every Worker is closed: production answers at `pentad.vitalos.co.uk` alone | 52570391113 |
 
 ## Created in providers
 

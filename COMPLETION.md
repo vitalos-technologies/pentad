@@ -159,7 +159,7 @@ block the list.
 - [ ] ENG-073 A run that publishes while the kill switch is on stores calls but creates no proposals, and says so (`docs/30-engine-spec.md`)
 - [ ] ENG-082 The Phase 4 replay report states plainly that the AI agents are not replayed on history (a model may already know w... (`docs/30-engine-spec.md`)
 - [ ] JRN-001 Journal tables reject UPDATE and DELETE through database triggers (`docs/34-journal-and-scorecard.md`)
-- [ ] JRN-002 Every journal row stores the versions that produced it (`docs/34-journal-and-scorecard.md`)
+- [ ] JRN-002 Every journal row stores the versions that produced it, or points at the run that does (`docs/34-journal-and-scorecard.md`)
 - [ ] JRN-003 After each run a manifest of the day's journal rows (table, id, row hash) is written to R2 with a hash that chains... (`docs/34-journal-and-scorecard.md`)
 - [ ] JRN-004 A correction is a new row that points at the row it corrects (`docs/34-journal-and-scorecard.md`)
 - [ ] RSK-001 The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results (`docs/33-risk-gate.md`)

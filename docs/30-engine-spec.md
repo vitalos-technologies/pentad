@@ -51,7 +51,7 @@ Inputs: daily bars, adjusted for splits and dividends. Stocks use US trading day
 - **ENG-020** · P2 · Technicals is computed for every universe member in every run by `packages/core/indicators`, with the three numbers stored beside the signal.
 - **ENG-021** · P2 · The sentence shown to the Owner is built by code from the numbers ("12% above the 200-day average, which has risen for 9 weeks."); no model writes it.
 - **ENG-022** · P2 · A name with no signal is never eligible for a Buy and shows "Not enough history".
-- **ENG-024** · P2 · Coins use completed UTC days for the 200-day average and its trend; the day change shown for a coin is the last 24 hours.
+- **ENG-024** · P2 · Coins use completed UTC days for the 200-day average and its trend; the day change shown for a coin is its last complete UTC day against the one before, as a share's is its last session against the one before: both are closes Pentad has stored, so the figure can be checked later.
 - **ENG-023** · P2 · A price bar is used only when its session date is the run's session; a stale bar marks the name `stale` and it is not eligible for a new Buy that day.
 
 ## 4. Fundamentals and Sentiment (AI, from fact sheets)
