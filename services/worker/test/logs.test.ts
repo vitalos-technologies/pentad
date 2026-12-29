@@ -2,6 +2,8 @@
 // headline, no provider's text and no message of an error, which can hold any of them. log.ts makes the line and is tested in
 // log.test.ts; here every place that hands something to it is read, in the source.
 import { expect, test } from 'vitest';
+import wrangler from '../wrangler.jsonc?raw';
+import own from '../package.json?raw';
 
 const all = Object.entries(import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }));
 /** Every call, up to its closing bracket: the function, then what is handed over. */
@@ -55,4 +57,14 @@ test('the check finds a line that would hold what was read', () => {
     "logError('news', error.message);", "logError('news', new Error(item.headline));", "logError('news', error, { note: item.headline });", "logError('news', error, { headline: item.headline });", "logError('news', error, row);", "logError('x', error, { ...row });", "logError('x', error, { run: runId, ...row });",
     "logError('x', error, { note });", 'logError(item.headline, error);', 'logError(`x ${price}`, error);', "logFault('x', `no ${price}`);", "logFault('x', item.headline);", "logFault('x', 'words', { symbol: item.symbol });", "logWarning('x', { note: `no ${price}` });", "logWarning('x', { sql: `${sql} ${values}` });", "logWarning('x', row);",
   ]) expect(says(bad), bad).toEqual([expect.any(String)]);
+});
+
+const PACKAGES = ['@anthropic-ai/sdk', '@pentad/core', '@pentad/shared', 'hono', 'jose', 'zod'];
+test('OPS-004: the lines go to Workers\' own logs, and to nobody else', () => {
+  const config = JSON.parse(wrangler.replace(/^\s*\/\/.*$/gm, '')) as { observability: unknown; env: Record<string, object> };
+  expect(config.observability).toEqual({ enabled: true }); // no `destinations`: that is where Cloudflare would send them on
+  for (const c of [config, ...Object.values(config.env)]) for (const key of ['logpush', 'tail_consumers', 'streaming_tail_consumers', 'analytics_engine_datasets']) expect(c).not.toHaveProperty(key);
+  for (const c of Object.values(config.env)) expect(c).not.toHaveProperty('observability'); // it would take the place of the one above
+  // A new package is a decision (SEC-009), and an error service would be one of these.
+  expect(Object.keys((JSON.parse(own) as { dependencies: object }).dependencies).sort()).toEqual(PACKAGES);
 });

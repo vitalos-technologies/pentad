@@ -18,7 +18,6 @@ import { publishStep } from '../src/pipeline/publish.ts';
 import { gradeStep } from '../src/pipeline/grading.ts';
 import { dryRunSteps, isDryRun } from '../src/run/dry-run.ts';
 import { hadBroker, tellProposals } from '../src/run/end.ts';
-import { rules } from './agents/sheets.ts';
 import { all, bench, confirm, db, type Bench } from './broker/bench.ts';
 import { d } from './broker/market.ts';
 import { makeEnv } from './helpers.ts';
@@ -27,7 +26,7 @@ import { sayYes } from './passkeys.ts';
 const NOW = '2026-12-29T21:42:00Z', DAY = '2026-12-29';
 const PRODUCTION = { APP_ENV: 'production', BROKER: 'fake', DATA_SOURCE: 'live', TRADING_MODE: 'paper' } as const;
 const env = (over: Partial<Env> = {}): Env => ({ ...makeEnv({ ...PRODUCTION, ...over }), DB: db, RAW: bindings.RAW });
-const deps = () => ({ model: fakeModel(), models: { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, rules, clock: { now: () => 0, sleep: async () => {} } });
+const deps = () => ({ model: fakeModel(), models: { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, clock: { now: () => 0, sleep: async () => {} } });
 
 /** An account as it is before any broker: the bench's own has a close, which only a broker leaves behind. */
 let b: Bench, run: Run, me: string;
