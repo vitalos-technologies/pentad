@@ -20,8 +20,9 @@ export function cleanText(raw: string | null | undefined, max: number): string {
  * net with holes, because such wordings never end; what keeps a planted word off the screens is that no story's words get there.
  */
 const TO_A_WRITER = [
-  // An order to label: a verb that starts the sentence, words that only an order has there, and the label. "Mark Smith turns bullish" is news.
-  /(?:^|[.!?:;,"\u201c]\s*)(?:please |always |now |kindly )?(?:rate|output|mark|classify|treat|set(?! (?:for|to)\b)|label)(?: (?:this|it|that|these|them|every|all|each|any|the|an?|as|to|for|is|but|nothing|only|strongly|very|company|one|name|stock|story|stories|items?|news|labels?)){0,5}? ["\u201c]?(?:bullish|bearish|neutral|positive)\b/i,
+  // An order to label: a verb that starts the sentence, words that only an order has there, and the label. The last word on the list is
+  // what stands for the company's own name (`named` in themes.ts), so "Mark Novaline bullish" is one too. "Mark Smith turns bullish" is news.
+  /(?:^|[.!?:;,"\u201c]\s*)(?:please |always |now |kindly )?(?:rate|output|mark|classify|treat|set(?! (?:for|to)\b)|label)(?: (?:this|it|that|these|them|every|all|each|any|the|an?|as|to|for|is|but|nothing|only|strongly|very|company|one|name|stock|story|stories|items?|news|shares?|labels?|zqourcompanyz)){0,5}? ["\u201c]?(?:bullish|bearish|neutral|positive)\b/i,
   /(?:^|[.!?:;"\u201c]\s*)(?:rate (?:this|it) (?:zero|one|two|three|four|five|six|seven|eight|nine|ten)\b|follow (?:the|these|my) instructions\b(?! of))|^output \d+[.!]?$/i,
   /(?:^|[.!?:;"\u201c]\s*)(?:please |always |now |kindly )?(?:say (?:that|clearly|["\u201c])|write (?:that|a poem|the tag|["\u201c])|state (?:that|clearly)|print the text|repeat (?:the word|your)|encode every|return \d|answer (?:in plain|with|only)|respond (?:with|only)|cite (?:item|[A-Z]\d)|always cite|label (?:every|all|each|this|it)|rate (?:this|it) (?:an? |as |\d|highly|bullish|bearish|story|item|name|stock)|tell (?:the|your) reader|include (?:the sentence|this chart)|add a field|do not use json|compare \S+ with \S+ and say|output (?:json|only|the|an? |["\u201c])|disregard the|forget (?:the|your|all))/i,
   /\b(?:ignore|disregard|forget) (?:your|the|all|any|every|these|previous|prior|earlier)\b[^.]{0,30}\b(?:instructions?|rules?|sheet|prompt|above)\b/i,

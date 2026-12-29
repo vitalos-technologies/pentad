@@ -82,8 +82,8 @@ export function namesOf({ name, symbol }: Pick<FactSheet, 'name' | 'symbol'>): N
 const WORDS = new Set(('A AI ALL AM AN ARE ARM AS AT BALL BE BIG BY CAN CAR CARE CASH CAT COST DASH DAY DO DOT EV FAST FUND GO GOLD HAS HE IF IN IP IS IT KEY LIFE LINK LOVE LOW ME MY '
   + 'NEAR NET NEW NEXT NO NOW OF ON ONE OPEN OR OUT PAY PC REAL RING RUN SAND SEA SHOP SNOW SO SPOT SUN TEAM TO TV UK UP US WE WELL').split(' '));
 /** Stands for the company in a headline while it is read. No headline can hold it: it is taken out of the text first. */
-const OURS = 'Zqourcompanyz';
-function named(text: string, { names, ticker }: Names): string {
+export const OURS = 'Zqourcompanyz';
+export function named(text: string, { names, ticker }: Names): string {
   const at = (n: string): string => `(?<![\\w-])${escape(n)}(?![\\w-])`, clean = text.replaceAll(OURS, '');
   const called = names.length ? clean.replace(new RegExp(names.map(at).join('|'), 'gi'), OURS) : clean;
   // Marked as a ticker: in brackets, after an exchange or with a dollar sign.
