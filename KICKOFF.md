@@ -69,7 +69,8 @@ If the screen has no Metadata Read-only for Workers on the Entire Account, take 
 
 Token expiration: 1 year. It cannot make or delete a Worker, open a bucket, or change who may sign in.
 
-The app's address is on the Worker's page in Cloudflare (Workers & Pages, `pentad`). Public logs hide it.
+Production's address is `pentad.vitalos.co.uk`. Preview's is on its Worker's page in Cloudflare (Workers & Pages,
+`pentad-preview`), and public logs hide it.
 
 Not needed on day 0: live Alpaca keys (Phase 10 at the earliest), an X API account (off), or a domain for
 preview (production has `pentad.vitalos.co.uk`; DNS is yours to change).
