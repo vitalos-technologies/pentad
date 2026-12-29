@@ -43,9 +43,10 @@ Cloudflare tokens: a wide one that sets things up and lasts a day, and a narrow 
 | Threat | Answer |
 | --- | --- |
 | A planted headline tries to steer an agent | no tools, validators, band tests, two walls before the manager, the risk gate, the Owner's approval |
-| A stolen phone | Access session expiry; approval needs two taps but no extra secret, so the Owner should lock his phone; the kill switch and Alpaca's own controls remain |
-| A leaked paper key | paper money only; rotate; runbook |
-| A leaked live key (after Phase 10) | caps on order and total size; rotate at once; the Owner can disable trading at Alpaca |
+| A stolen phone | Access session expiry; approval needs two taps but no extra secret, so the Owner should lock his phone; the kill switch and Alpaca's own controls remain; the runbook says what to do first |
+| A leaked paper key | paper money only; new keys at Alpaca first, because the kill switch does not stop someone using the key there; runbook |
+| A leaked live key (after Phase 10) | new keys at Alpaca at once; Pentad's caps bind only Pentad, so the Owner disables trading at Alpaca if in doubt; runbook |
+| A leaked Cloudflare token | the deploy token cannot change who signs in, and the wide one lasts a day; delete it, read the audit log, put rules and code back; runbook |
 | A bug sends an order twice | deterministic `client_order_id`; lookup before retry; duplicate test |
 | A bad deploy | preview first; migrations before code; one-command rollback; kill switch |
-| The build agent goes beyond its remit | `CLAUDE.md` section 4; live unlock and limits are outside its reach; review bot; the Owner's stops |
+| The build agent goes beyond its remit | `CLAUDE.md` section 4; live unlock and limits are outside its reach; another session reviews each change; the Owner's stops |
