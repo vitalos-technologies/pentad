@@ -24,6 +24,8 @@ export interface StoredLine {
   marks: { date: string; symbol: string; kind: Mark }[];
   /** Members of the basket that buy and hold goes without, because they had no price on the first day. */
   left_out: string[];
+  /** Listed dividends that the account has not paid and Pentad added to the line, at its last point. A paper account pays none. */
+  dividends_added_cents: number;
 }
 
 type Mark = 'not_explained' | 'not_comparable' | 'paid_in' | 'paid_out';
@@ -65,6 +67,7 @@ export async function lineStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepResu
     points: line.points.map((p, k) => ({ date: p.date, value_cents: Number(p.valueCents), raw_cents: Number(p.rawCents), benchmark_cents: held?.values ? Number(held.values[k]) : null })),
     marks: line.corrections.flatMap(({ date, symbol, kind }) => (isMark(kind) ? [{ date, symbol, kind }] : [])),
     left_out: held?.leftOut ?? [],
+    dividends_added_cents: Number(line.corrections.reduce((sum, c) => (c.kind === 'dividend' || c.kind === 'dividend_paid' ? sum + c.cents : sum), 0n)),
   };
   const now = new Date().toISOString();
   // A correction's id is its content: one that comes out the same again is the row that is there, and another figure is a new row.

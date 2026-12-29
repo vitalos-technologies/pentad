@@ -1,6 +1,7 @@
 // SEC EDGAR: which company a ticker is, what it filed, and the facts in its reports (DAT-022, DAT-030 to 032, DAT-034).
+import sectors from '../../../../config/sectors.json';
 import concepts from '../../../../config/sec-concepts.json';
-import { BadRow, clip, date, decimal, isObject, object, plain, rowsOf, text, time } from './check.ts';
+import { BadRow, clip, date, decimal, isObject, object, plain, properName, rowsOf, text, time } from './check.ts';
 import type { ProviderClient } from './client.ts';
 import type { Batch, Fact, Facts, Filing } from './types.ts';
 
@@ -30,6 +31,17 @@ export class SecFacts implements Facts {
       if (symbol && !found.has(symbol)) found.set(symbol, String(row.cik_str).padStart(10, '0'));
     }
     return found;
+  }
+
+  /**
+   * Where the company's own address is and its industry, from the same record. Null when it could not be had or gives no address. The
+   * sector is null when there is no industry code.
+   */
+  async company(cik: string): Promise<{ country: string; sector: string | null } | null> {
+    const got = await this.#client.get('sec.submissions', { cik });
+    if (!got.ok || !isObject(got.json) || !isObject(got.json.addresses) || !isObject(got.json.addresses.business)) return null;
+    const country = countryOf(got.json.addresses.business);
+    return country === null ? null : { country, sector: sectorOf(got.json.sic) };
   }
 
   async filings(symbol: string, cik: string): Promise<Batch<Filing>> {
@@ -76,6 +88,20 @@ export class SecFacts implements Facts {
     }
     return all;
   }
+}
+
+const US = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR'.split(' '));
+/** "US", or the country or province in SEC's own words. SEC has its own code for each place abroad; a US state has the one the post uses. */
+function countryOf(address: Record<string, unknown>): string | null {
+  const { stateOrCountry: code, stateOrCountryDescription: words } = address;
+  if (typeof code === 'string' && US.has(code)) return 'US';
+  const name = typeof words === 'string' ? properName(words) : null;
+  return name && /^united states/i.test(name) ? 'US' : name;
+}
+/** By the four digits of its industry code. Null when that is no code. */
+export function sectorOf(sic: unknown): string | null {
+  const code = typeof sic === 'string' && /^\d{3,4}$/.test(sic) ? Number(sic) : null;
+  return code === null ? null : Object.entries(sectors.sectors).find(([, ranges]) => ranges.some(([from, to]) => code >= from! && code <= to!))?.[0] ?? 'Other';
 }
 
 /** The unit as SEC names it, in the company's own currency: a foreign filer may report in euros. Dollars when there are both. */

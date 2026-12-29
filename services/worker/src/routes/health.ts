@@ -2,16 +2,20 @@ import type { Context } from 'hono';
 import type { Health } from '@pentad/shared/schemas';
 import { configProblems, secretNamesFor, type Env } from '../env.ts';
 import { stands, type Stands } from '../ops/watchdog.ts';
+import { SWITCHED_OFF } from '../providers/client.ts';
 import { unheardSince } from '../storage/push.ts';
 
 const PROVIDERS = ['alpaca', 'anthropic', 'coingecko', 'finnhub', 'fred', 'sec'];
+
+/** The keys of providers that are switched off by choice (ADR-019): shown as not there, and no problem. */
+const NOT_NEEDED = new Set([...SWITCHED_OFF].flatMap(p => ({ finnhub: ['FINNHUB_API_KEY'], coingecko: ['COINGECKO_API_KEY'], fred: ['FRED_API_KEY'] } as Record<string, string[]>)[p] ?? []));
 
 /** FND-005: the build, the migration level, each secret by name and each provider's last success. Never a value. */
 export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
   const { env } = c;
   const problems = await configProblems(env);
   const secrets = Object.fromEntries(secretNamesFor(env).map(n => [n, Boolean(env[n])]));
-  for (const [name, set] of Object.entries(secrets)) if (!set) problems.push(`secret ${name} is missing`);
+  for (const [name, set] of Object.entries(secrets)) if (!set && !NOT_NEEDED.has(name)) problems.push(`secret ${name} is missing`);
 
   const now = new Date().toISOString(), warnings: string[] = [];
   let migration: string | null = null, lastRound: string | null = null, watched: Stands = { signals: {}, watchedAt: null, journal: null };
