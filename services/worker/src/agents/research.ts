@@ -96,7 +96,7 @@ function fromSentiment(a: SentimentAnswer): Verdict {
 }
 const NO_DATA: Verdict = { signal: '=', label: 'No data', score: null, bullish_pct: null, text: null, short_reason: null, cited: null };
 
-/** The names still to do, in the order of ENG-034: held, then pinned, then by market value. */
+/** The names still to do, in the order of ENG-034: held, then pinned, then by market value, or by rank in the group when there is none (ADR-019). */
 async function waiting(db: D1Database, run: Run, held: readonly string[]): Promise<{ name: Member; checks: Check[] }[]> {
   const [names, pins, verdicts, failed] = await Promise.all([
     membersOfVersion(db, run.universeVersion, held),
@@ -109,7 +109,7 @@ async function waiting(db: D1Database, run: Run, held: readonly string[]): Promi
   const pin = new Map(pins.results.map(p => [p.symbol, p.slot]));
   const place = (n: Member): number => (held.includes(n.symbol) ? -1 : pin.get(n.symbol) ?? 1_000);
   return names.map(name => ({ name, checks: CHECKS.filter(c => !done.has(`${name.symbol} ${c}`)) })).filter(w => w.checks.length)
-    .sort((a, b) => place(a.name) - place(b.name) || (b.name.marketCapUsd ?? 0) - (a.name.marketCapUsd ?? 0) || (a.name.symbol < b.name.symbol ? -1 : 1));
+    .sort((a, b) => place(a.name) - place(b.name) || (b.name.marketCapUsd ?? 0) - (a.name.marketCapUsd ?? 0) || a.name.rank - b.name.rank || (a.name.symbol < b.name.symbol ? -1 : 1));
 }
 
 /** How many names are still to do. */

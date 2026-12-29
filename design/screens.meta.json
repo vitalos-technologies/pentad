@@ -56,7 +56,7 @@
         ["Market movers", "the largest moves in the universe for Today, Week or Month: logo, ticker, name, sparkline, price, change, and a bookmark that pins or unpins"],
         ["Research watchlist", "slots in use; opens Watchlist"]
       ],
-      "empty": "Search with no match: \"No major name matches. Pentad covers the 150 largest it can trade.\"",
+      "empty": "Search with no match: \"No major name matches. Pentad covers the 150 largest it can trade.\" While the names are ranked by dollars traded (ADR-019): \"Pentad covers 150 large names, chosen by how much is traded in them.\"",
       "live_data": "A filled bookmark means pinned. Pinning when all slots are used opens Watchlist to choose a swap." },
     { "id": "06-watchlist", "name": "Watchlist", "route": "/watchlist", "req": "APP-107", "api": "GET /api/watchlist, PUT /api/watchlist", "tab": "Today",
       "purpose": "Choose and order the five names pinned to Today.",
@@ -134,7 +134,7 @@
         ["Alert settings", "link row to the alerts list and push settings"]
       ],
       "empty": "\"Nothing yet. Proposals, fills and alerts appear here.\"",
-      "live_data": "Each row opens what it is about (docs/62-alerts-and-notifications.md)." },
+      "live_data": "Each row opens what it is about (docs/62-alerts-and-notifications.md). When a device gets notifications, a block \"Devices\" stands above \"Alert settings\": one row each, with its Remove, which asks once more. The mockup has no such block, and with no device there is none." },
     { "id": "13-agents", "name": "Agents", "route": "/agents", "req": "APP-114, APP-115", "api": "GET /api/agents, POST /api/switch", "tab": "Agents",
       "purpose": "Who does what, what the limits are, and the stop button.",
       "blocks": [

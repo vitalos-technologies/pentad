@@ -2,7 +2,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import type { Env } from '../src/env.ts';
-import type { Endpoint } from '../src/providers/endpoints.ts';
+import type { Provider, Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { mergeStories, pricesReadyAt, sweepToday } from '../src/run/collect.ts';
 import { candidatesStep } from '../src/pipeline/candidates.ts';
@@ -65,7 +65,7 @@ const world = ({ from: first = '2026-10-01', closeAt = '16:00', price = () => 10
 };
 
 interface Ran { status: string; names: string[]; slept: string[]; asked: { url: URL; at: number }[]; run: Run | null; jobs: Record<string, { ok: number; dropped: number; note: string | null }>; events: string[] }
-const evening = async (londonDate: string, w: World = {}, more: Partial<DailyDeps> & { startAt?: string; wrap?: (s: Steps) => Steps } = {}): Promise<Ran> => {
+const evening = async (londonDate: string, w: World = {}, more: Partial<DailyDeps> & { startAt?: string; /** Nothing is switched off here unless a test says so. */ off?: ReadonlySet<Provider>; wrap?: (s: Steps) => Steps } = {}): Promise<Ran> => {
   let now = Date.parse(more.startAt ?? `${londonDate}T21:15:00Z`);
   const clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
   const names: string[] = [], slept: string[] = [], asked: Ran['asked'] = [];
@@ -79,7 +79,7 @@ const evening = async (londonDate: string, w: World = {}, more: Partial<DailyDep
   };
   if (more.wrap) steps = more.wrap(steps);
   let run: Run | null = null;
-  const { runId, status } = await dailyRun({ env: makeEnv(), londonDate, positions: async () => [], options: { clock, random: () => 0, transport: r => { asked.push({ url: new URL(r.url), at: now }); return fake(r); } }, ...more, steps, thinking: more.thinking ?? [{ name: 'technicals', work: async r => { run = r; return { items: 1, dropped: 0, costMicroUsd: 7, note: null }; } }] });
+  const { runId, status } = await dailyRun({ env: makeEnv(), londonDate, positions: async () => [], options: { clock, off: more.off ?? new Set(), random: () => 0, transport: r => { asked.push({ url: new URL(r.url), at: now }); return fake(r); } }, ...more, steps, thinking: more.thinking ?? [{ name: 'technicals', work: async r => { run = r; return { items: 1, dropped: 0, costMicroUsd: 7, note: null }; } }] });
   const rows = (await DB.prepare('SELECT step, ok, dropped, note FROM job_runs WHERE run_id = ? ORDER BY rowid').bind(runId).all<{ step: string; ok: number; dropped: number; note: string | null }>()).results;
   const events = (await DB.prepare('SELECT status FROM run_events WHERE run_id = ? ORDER BY rowid').bind(runId).all<{ status: string }>()).results.map(e => e.status);
   inTime(); // nor another evening
@@ -326,6 +326,26 @@ test('once there was a broker, none is a fault, told every evening until it is b
   const fault = ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: what is held at the broker'];
   expect(await without()).toEqual([COMPLETE, fault, fault]);
 });
+test('a provider switched off by choice is not asked and is no fault: the run is whole, says so, and tells it once', async () => {
+  const off = new Set<Provider>(['finnhub', 'coingecko']);
+  for (const d of ['2026-12-28', '2026-12-29']) {
+    const got = await evening(d, {}, { off, thinking: [review] });
+    expect([got.status, Object.entries(got.jobs).filter(([, j]) => !j.ok)]).toEqual(['complete', []]);
+    expect(got.asked.filter(a => /finnhub|coingecko/.test(a.url.hostname))).toEqual([]);
+    expect(await DB.prepare("SELECT note FROM run_events WHERE run_id = ? AND status = 'complete'").bind(`daily-acc${account}-${d}`).first('note')).toBe('Finnhub is switched off by choice. CoinGecko is switched off by choice.');
+  }
+  expect(await without()).toEqual([COMPLETE, ['What the daily run goes without', 'Finnhub is switched off by choice. CoinGecko is switched off by choice.'], COMPLETE]);
+});
+test('with two switched off, a third that is down still makes the evening incomplete', async () => {
+  await evening('2026-12-28', {}, { off: new Set<Provider>(['finnhub', 'coingecko']) });
+  const down = Object.fromEntries(Object.keys(world({}, () => 0)).filter(e => e.startsWith('sec.')).map(e => [e, () => new Response('', { status: 503 })])) as Over;
+  expect((await evening('2026-12-29', { over: down }, { off: new Set<Provider>(['finnhub', 'coingecko']) })).status).toBe('degraded');
+});
+test('one switched off alone: the other still gives its figures', async () => {
+  const got = await evening('2026-12-28', {}, { off: new Set<Provider>(['finnhub']) });
+  expect(got.asked.some(a => a.url.hostname.includes('coingecko'))).toBe(true);
+  expect([got.asked.some(a => a.url.hostname.includes('finnhub')), got.jobs.events?.ok]).toEqual([false, 1]);
+});
 test('an order alone shows that there was a broker', async () => {
   await DB.prepare("INSERT INTO orders (id, account_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, created_at) VALUES (?1, ?2, ?1, 'fake', 'paper', 'AAA', 'sell', 'external', 'market', 'day', '1', 'x')").bind(`had-${account}`, `acc${account}`).run();
   expect((await evening('2026-12-28', {}, noBroker)).status).toBe('degraded');
@@ -408,9 +428,9 @@ test('each proposal of the evening is told once: what can be approved, and which
   await evening('2026-12-28', {}, { thinking: [{ name: 'publish', decides: true, work: publish }], wrap: s => ({ ...s, do: async (name, work) => { if (name === 'tell of proposals') await work(); return s.do(name, work); } }) });
   const id = `daily-acc${account}-2026-12-28`;
   expect((await DB.prepare("SELECT kind, title, body, symbol, link FROM notifications WHERE account_id = ? AND kind LIKE 'proposal%' ORDER BY rowid").bind(`acc${account}`).all()).results.map(r => Object.values(r))).toEqual([
-    ['proposal_ready', 'Proposal ready', 'Buy AAA · 4% of portfolio', 'AAA', `/proposals/${id}:1/review`],
+    ['proposal_ready', 'Proposal ready', 'Buy AAA · 4% of portfolio', 'AAA', '/proposals'],
     ['proposal_blocked', 'BTC/USD proposal blocked', 'Position limit exceeded', 'BTC/USD', `/proposals/${id}:2/risk`],
-    ['proposal_ready', 'Proposal ready', 'Sell BBB', 'BBB', `/proposals/${id}:3/review`],
+    ['proposal_ready', 'Proposal ready', 'Sell BBB', 'BBB', '/proposals'],
   ]);
 });
 test('an export that cannot start fails aloud, and the missed evening is told all the same', async () => {
@@ -424,7 +444,8 @@ test('a run that the cron could not start is told at once, and not again by the 
   const env = makeEnv({ DATA_SOURCE: 'live', DAILY_RUN: broken });
   await expect(startDaily(env, at)).rejects.toThrow('down');
   await onSchedule('20 3 * * *', Date.parse('2026-12-29T03:20:00Z'), env);
-  expect((await DB.prepare("SELECT title, body FROM notifications WHERE account_id = ?").bind(`acc${account}`).all()).results).toEqual([{ title: 'Daily run incomplete', body: 'It could not start.' }]);
+  // The night looks at the journal as well, which has its own test.
+  expect((await DB.prepare("SELECT title, body FROM notifications WHERE account_id = ? AND kind = 'run_problem'").bind(`acc${account}`).all()).results).toEqual([{ title: 'Daily run incomplete', body: 'It could not start.' }]);
 });
 test('a run that broke off, or had no names, says so too', async () => {
   await evening('2026-12-28', {}, { wrap: s => ({ ...s, do: (name, work) => (name === 'collected' ? Promise.reject(new RangeError('x')) : s.do(name, work)) }) });

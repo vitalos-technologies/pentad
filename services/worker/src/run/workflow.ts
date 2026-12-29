@@ -13,12 +13,16 @@ import { technicalsStep } from '../pipeline/technicals.ts';
 import { AlpacaAssets, AlpacaPrices } from '../providers/alpaca.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { ProviderReference } from '../providers/reference.ts';
+import { SecFacts } from '../providers/sec.ts';
 import { ensureAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
+import { few } from './collect.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
+import { checkJournal } from '../ops/watchdog.ts';
+import { together } from '../together.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
 import { writeExport } from './export.ts';
@@ -57,10 +61,12 @@ export class DailyRun extends WorkflowEntrypoint<Env, Day> {
   }
 }
 
-export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
-  override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
-    const { londonDate } = event.payload;
-    const plain = doIn(step), id = `universe-${londonDate}`;
+/** `letThrough` is given by hand and never by the cron: docs/80-runbook.md (ADR-019). */
+export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: boolean }> {
+  override async run(event: Readonly<WorkflowEvent<Day & { letThrough?: boolean }>>, step: WorkflowStep): Promise<unknown> {
+    const { londonDate } = event.payload, letThrough = event.payload.letThrough === true;
+    // Its own row: it comes on the day of the refusal, which has one already.
+    const plain = doIn(step), id = `universe-${londonDate}${letThrough ? '-by-hand' : ''}`;
     const made: ProviderClient[] = [];
     /** Every call a step gave up on is on record, also when the step then failed (DAT-004). */
     const inStep = <T>(name: string, work: () => Promise<T>): Promise<T> => plain(name, async () => {
@@ -75,7 +81,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
     const sources = (): ReturnType<Parameters<typeof buildUniverse>[0]['sources']> => {
       const client = new ProviderClient(this.env);
       made.push(client);
-      return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), prices: new AlpacaPrices(client), drops: client.drops };
+      return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), companies: new SecFacts(client), prices: new AlpacaPrices(client), drops: client.drops };
     };
     /** The Owner hears of it in the app: a public issue is not the place (ADR-013). */
     const tell = async (why: string): Promise<void> => notify(this.env.DB, {
@@ -84,16 +90,17 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
     }, at());
     let built: Built;
     try {
-      built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep });
+      built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep, letThrough });
     } catch (error) {
       await inStep('record', () => write(false, 0, 0, `could not be built (${error instanceof Error ? error.name : 'unknown'}); the one in force stays`));
       await inStep('tell', () => tell('could not be finished'));
       return { outcome: 'failed' };
     }
     const names = (all: { symbol: string }[]): string => all.map(n => n.symbol).join(', ');
+    const unread = built.unread.length > 0 && `${built.unread.length} without a whole record at SEC: ${few(built.unread)}`;
     await inStep('record', () => (built.outcome === 'refused'
-      ? write(false, 0, built.dropped.length, `refused: ${built.reason}; the one in force stays`)
-      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
+      ? write(false, 0, built.dropped.length, [`refused: ${built.reason}; the one in force stays`, unread].filter(Boolean).join('; '))
+      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.letThrough && 'more than a rebuild may on its own: let through by hand', built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
     if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
     return { outcome: built.outcome };
   }
@@ -164,19 +171,20 @@ export async function startExport(env: Env, scheduledMs: number): Promise<Starte
   return startOnce(env.EXPORT_DATABASE, `export-${londonDate}`, londonDate);
 }
 
-/** In the night: was there a run last evening at all? */
+/** In the night: was there a run last evening at all, and does the journal still add up from its first day (OPS-001)? */
 export async function checkLastEvening(env: Env, scheduledMs: number): Promise<Started> {
   if (env.DATA_SOURCE !== 'live') return 'off';
-  await tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, new Date(scheduledMs).toISOString());
+  const now = new Date(scheduledMs).toISOString();
+  // It is looked at again tomorrow, and the watchdog shows a look that did not come.
+  await together(tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now), checkJournal(env, now));
   return 'not now';
 }
 
 /** Both of the night's jobs: one that fails never keeps the other from starting. */
 export async function startNight(env: Env, scheduledMs: number): Promise<Started> {
-  const [exported, checked] = await Promise.allSettled([startExport(env, scheduledMs), checkLastEvening(env, scheduledMs)]);
-  if (exported.status === 'rejected') throw exported.reason;
-  if (checked.status === 'rejected') throw checked.reason;
-  return exported.value;
+  const exported = startExport(env, scheduledMs);
+  await together(exported, checkLastEvening(env, scheduledMs));
+  return exported;
 }
 
 const SATURDAY = '30 6 * * 6', NIGHT = '20 3 * * *';

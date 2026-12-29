@@ -11,6 +11,20 @@ Every step that changes anything in production is one the Owner asked for or one
 3. To sell something anyway, use Alpaca's own app. Pentad will record it as "Outside Pentad".
 4. Turning it back on is the Owner's tap on the Agents screen.
 
+## The first day on preview
+
+What only the real thing can show, looked at after the first deploy to preview and before production. Nothing else is merged meanwhile.
+
+1. The deploy's own checks are green: nothing answers without a sign-in, `/api/health` has every secret and every migration.
+2. The Owner opens preview on the phone and signs in with the code. Today, Proposals, Portfolio and Agents show the sample.
+3. The Owner opens `/asset/BTC~USD` there, straight from the address bar, and reloads it. It must say "Pentad does not cover this
+   name.", because the sample has no coin. The app asks `/api/assets/BTC%2FUSD` for it, and a coin's proposal the same way
+   (`/api/proposals/...%2F...`). "There is nothing here." means that the slash does not get through Cloudflare unchanged: then
+   nothing about a coin works, and the build has to find another sign for it in the API first.
+4. `node scripts/gate_ci_time.mjs` on that commit says how long the deploy took, part by part.
+
+A notification cannot be tried yet: see "Going live with the data", step 5.
+
 ## Going live with the data
 
 A step of its own, on the Owner's word, after a first deploy has worked. Until then every environment is on `demo`: the
@@ -41,6 +55,16 @@ never starts by itself, and it needs live data with 470 sessions of prices.
    results, so it stays there: never into an issue, a log or this repository (ADR-013).
 3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays.
 
+## Let a rebuild through
+
+A rebuild that would replace more than 20% of the names is stopped (ENG-006), and the list in force stays. One such rebuild can be
+let through: the first after `RANK_BY` has changed (ADR-019). It is the Owner's or the planner's word.
+
+1. Read the row of step `universe` in `job_runs`. It has to say "because they are ranked in another way now".
+2. `cd services/worker`, then, with today's date in London in both places (`pentad-preview-build-universe` in preview):
+   `npx wrangler workflows trigger pentad-build-universe '{"londonDate":"2027-01-04","letThrough":true}' --id universe-by-hand-2027-01-04`
+3. A row of its own (`universe-<date>-by-hand`) says "let through by hand", and how much changed.
+
 ## Put the previous version back
 
 When a deploy went through and the app is wrong. This puts the code back and the plain settings that belong to that version,
@@ -48,7 +72,8 @@ such as the names of the models. The database keeps its data and its newer shape
 use (OPS-012). If orders are at risk, stop everything first.
 That holds only while each migration leaves room for the code before it. From the first deploy on, `make schema-check` refuses
 one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it. The migrations of the first deploy are spared by
-name in `scripts/migration_rules.mjs`. After that deploy the list never grows.
+name in `scripts/migration_rules.mjs`. From the moment the first word lets a deploy to preview happen,
+`make schema-check` refuses a longer list, and CI has always refused a merged migration that is edited, renamed or deleted.
 
 **First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
 pull request while the Owner does step 1; until it is merged, nobody merges anything else.
@@ -71,8 +96,9 @@ in front of it, and on `demo` data nothing runs.
 ## Check that the journal adds up
 
 `node scripts/verify_journal.mjs preview` (or `production`), with the Cloudflare token in the environment. It works every manifest
-and every journal row out again and says on which day and in which table something does not fit. Phase 4's
-gate runs it. If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
+and every journal row out again and says on which day and in which table something does not fit. The Worker does the same
+every night at 03:20 UTC and tells you when something is wrong; `/api/health` shows when and with what counts, and Phase 4's gate
+reads it there (`scripts/gate_journal.mjs`). If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
 the Cloudflare account: restore a copy from before that day beside the live one, and compare that table.
 
 It prints the last ten seals: each one's day and the first twelve characters of its hash. The evening's message to the Owner names

@@ -1,0 +1,35 @@
+# ADR-019: The universe is ranked by dollars traded while Finnhub and CoinGecko are switched off
+
+Status: accepted by the planner, 29 Dec 2026. A stopgap, and reversible. It ends when both providers have answered on their terms.
+
+**Context.** Live data may start with Alpaca, SEC and FRED. Finnhub's and CoinGecko's terms are still being asked about, so
+neither is called. The universe build took each company's market value, country and sector from Finnhub, and the coins' market
+values and the currency rates from CoinGecko. Without them there is no universe, and without a universe no evening run.
+
+**Decision.**
+
+- `switched_off` in `config/providers.json` names the providers that are not asked at all, with a key or without one. A missing
+  key alone switches nothing off: that stays a fault.
+- `RANK_BY` in `config/trading.json` says what ranks the names. `dollars_traded` is the average of close times volume over the
+  days traded in the last 30, from Alpaca, for shares and coins alike. `market_value` is the rule of ENG-001.
+- The pool stays the Owner's list in `config/universe.seed.json`. The country and the sector come from SEC's record of the
+  company: its business address, and its industry code grouped as in `config/sectors.json`. The market value is left empty.
+- The build counts the companies whose record gives no address or no industry, in its `job_runs` row. Above 3 in 100 it stops with
+  that as its reason, and the list in force stays: a format that changed must not empty the list quietly.
+- Two share classes are one company when SEC gives them one id (ENG-002).
+- A version made this way ends in `-traded`, so every run, row and export that names it says how it was ranked. Discover says it
+  in words, and CoinGecko is not credited for a list it did not rank.
+- An evening without a provider that is switched off counts as complete when nothing else is missing. Its note says "switched
+  off by choice", and the Owner is told once.
+
+**What is missing meanwhile.** Earnings dates and results against estimates, analyst recommendations, news from the second
+source, market values, and the coins' supply and longer changes.
+
+**The change back.** Take both names out of `switched_off` and set `RANK_BY` to `market_value`, in one pull request. The next
+rebuild may then replace more than 20% of the names, which ENG-006 stops. That one rebuild is let through by hand, by the Owner
+or the planner, after reading what the refusal says: `docs/80-runbook.md`, "Let a rebuild through". No cron does it. The word
+works only while the universe in force was ranked in the other way, so it can't let any later rebuild through.
+
+**Consequences.** The names are the most traded of the pool, not the largest: a much traded smaller company can take the place
+of a larger quiet one. Dollars traded in a coin are those on Alpaca alone, which is a small part of the whole market. The Phase 1
+gate still wants every provider asked, so it stays red while two are switched off. Whether that may change is the Owner's to say.

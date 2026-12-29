@@ -176,6 +176,36 @@ test('one phone whose push service does not answer holds up no other', async () 
   answer();
   expect(await round).toEqual({ sent: 2, failed: 0 });
 });
+test('two hundred old safety notices that keep failing on one device never keep a new one from a good phone, nor from being tried on that device', async () => {
+  const then = (m: number): string => at(m, '2026-12-21T12:00:00.000Z'); // its own day: the failures stay in job_runs
+  await device(LAPTOP, { at: then(-600) }); await device(PHONE, { at: then(-600) });
+  await DB.batch(Array.from({ length: 200 }, (_, k) => DB.prepare("INSERT INTO notifications (id, account_id, kind, category, title, body, link, dedupe_key, created_at) VALUES (?1, ?2, 'safety', 'trades', ?1, 'A body.', '/agents', ?1, ?3)").bind(`old-${k}`, account, then(k / 100))));
+  await DB.prepare("INSERT INTO push_deliveries (notification_id, subscription_id, tries, tried_at) SELECT id, ?1, 9, ?2 FROM notifications").bind(LAPTOP, then(10)).run();
+  await DB.prepare("INSERT INTO push_deliveries (notification_id, subscription_id, tries, tried_at, ok_at) SELECT id, ?1, 0, ?2, ?2 FROM notifications").bind(PHONE, then(55)).run();
+  await tell('safety', 'Trading stopped', then(60));
+  const tried: string[] = [], s = service(url => (url === LAPTOP ? 503 : 201));
+  const transport = (async (url: string, init: RequestInit) => { if (url === LAPTOP) tried.push((JSON.parse(await opened(init.body as Uint8Array<ArrayBuffer>)) as { title: string }).title); return s.transport(url, init); }) as typeof fetch;
+  await sendPushes(env, then(61), transport);
+  expect(s.sent).toEqual([[PHONE, 'Trading stopped']]);
+  expect([tried[0], tried.length]).toEqual(['Trading stopped', 39]);
+});
+test('with ten devices, eight of them silent, three calls wait at most, a silent one is tried once a round, and the good phones come first', async () => {
+  const then = (m: number): string => at(m, '2026-12-22T12:00:00.000Z'); // its own day: the failures stay in job_runs
+  const silent = Array.from({ length: 8 }, (_, k) => `https://fcm.googleapis.com/fcm/send/silent-${k}`);
+  for (const d of [...silent, LAPTOP, PHONE]) await device(d, { at: then(-600) });
+  await DB.prepare('UPDATE push_subscriptions SET last_ok_at = ? WHERE id IN (?, ?)').bind(then(-5), PHONE, LAPTOP).run();
+  for (const title of ['one', 'two']) await tell('safety', title, then(0));
+  const called: string[] = []; let open = 0, most = 0;
+  const s = service(url => (silent.includes(url) ? 0 : 201));
+  const transport = (async (url: string, init: RequestInit) => {
+    called.push(url); most = Math.max(most, ++open);
+    try { await new Promise(done => { setTimeout(done, 5); }); return await s.transport(url, init); } finally { open--; }
+  }) as typeof fetch;
+  expect(await sendPushes(env, then(1), transport)).toEqual({ sent: 4, failed: 8 });
+  expect(most).toBe(3);
+  expect(called.slice(0, 2).sort()).toEqual([LAPTOP, PHONE].sort());
+  expect(silent.map(d => called.filter(c => c === d).length)).toEqual(silent.map(() => 1));
+});
 test('the cron of every minute sends, also when there is no broker', async () => {
   await device(PHONE); await tell('safety', 'Trading stopped', new Date(Date.now() - 1000).toISOString());
   const called: string[] = [];

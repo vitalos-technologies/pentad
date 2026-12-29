@@ -1,23 +1,29 @@
 import type { Context } from 'hono';
 import type { Health } from '@pentad/shared/schemas';
 import { configProblems, secretNamesFor, type Env } from '../env.ts';
+import { stands, type Stands } from '../ops/watchdog.ts';
+import { SWITCHED_OFF } from '../providers/client.ts';
 import { unheardSince } from '../storage/push.ts';
 
 const PROVIDERS = ['alpaca', 'anthropic', 'coingecko', 'finnhub', 'fred', 'sec'];
+
+/** The keys of providers that are switched off by choice (ADR-019): shown as not there, and no problem. */
+const NOT_NEEDED = new Set([...SWITCHED_OFF].flatMap(p => ({ finnhub: ['FINNHUB_API_KEY'], coingecko: ['COINGECKO_API_KEY'], fred: ['FRED_API_KEY'] } as Record<string, string[]>)[p] ?? []));
 
 /** FND-005: the build, the migration level, each secret by name and each provider's last success. Never a value. */
 export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
   const { env } = c;
   const problems = await configProblems(env);
   const secrets = Object.fromEntries(secretNamesFor(env).map(n => [n, Boolean(env[n])]));
-  for (const [name, set] of Object.entries(secrets)) if (!set) problems.push(`secret ${name} is missing`);
+  for (const [name, set] of Object.entries(secrets)) if (!set && !NOT_NEEDED.has(name)) problems.push(`secret ${name} is missing`);
 
   const now = new Date().toISOString(), warnings: string[] = [];
-  let migration: string | null = null, lastRound: string | null = null;
+  let migration: string | null = null, lastRound: string | null = null, watched: Stands = { signals: {}, watchedAt: null, journal: null };
   const providers: Record<string, string | null> = Object.fromEntries(PROVIDERS.map(p => [p, null]));
   try {
     migration = await env.DB.prepare('SELECT MAX(name) AS name FROM d1_migrations').first<string>('name');
     lastRound = await env.DB.prepare('SELECT MAX(good_at) AS at FROM broker_rounds').first<string>('at');
+    watched = await stands(env.DB);
     const unheard = await unheardSince(env.DB, now);
     if (unheard) warnings.push(`a safety notice of ${unheard} has reached no phone`);
     const { results } = await env.DB.prepare(
@@ -32,7 +38,7 @@ export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
     as_of: now, mode: env.TRADING_MODE, sample: env.DATA_SOURCE === 'demo',
     ok: problems.length === 0 && migration !== null,
     build: env.BUILD, app_env: env.APP_ENV, data_source: env.DATA_SOURCE, broker: env.BROKER,
-    migration, secrets, providers, last_round_at: lastRound, warnings, problems,
+    migration, secrets, providers, last_round_at: lastRound, signals: watched.signals, watched_at: watched.watchedAt, journal: watched.journal, warnings, problems,
   };
   return c.json(body, body.ok ? 200 : 503);
 }
