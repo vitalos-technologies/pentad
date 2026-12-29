@@ -35,7 +35,7 @@
     "gate:redteam-live": "node services/worker/test/agents/redteam/run.ts live",
     "gate:dry-run": "node services/worker/test/agents/dry-run.ts live",
     "gate:ai-budget": "node scripts/gate_worker_tests.mjs ai-budget",
-    "gate:x-off": "node scripts/not_built.mjs gate:x-off 3",
+    "gate:x-off": "node scripts/gate_worker_tests.mjs x-off",
     "gate:risk": "node scripts/not_built.mjs gate:risk 4",
     "gate:eligibility": "node scripts/not_built.mjs gate:eligibility 4",
     "gate:journal-verify": "node scripts/not_built.mjs gate:journal-verify 4",

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gate checks that are about code: the Worker tests that prove them are run, and every one named here must have
+// Gate checks that are about code: the Worker tests that prove them are run (for X off the app's too), and every one named here must have
 // run and passed. A test that was renamed, removed or skipped fails the gate; it never passes by being absent.
 //   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off
 import { spawnSync } from 'node:child_process';
@@ -9,6 +9,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** The twenty screens, from the design and not from the test: one that is left out of the test fails the gate. */
+const SCREENS = fs.readdirSync(path.join(root, 'design/screens')).map(f => path.basename(f, '.md')).sort();
 const AS_OF = ['barsAsOf', 'shareDaysAsOf', 'splitsAsOf', 'listedEventsAsOf', 'newsAsOf', 'filingsAsOf', 'factsAsOf', 'nextEarningsAsOf', 'recommendationsAsOf', 'coinFiguresAsOf'];
 export const CHECKS = {
   'point-in-time': {
@@ -23,10 +25,13 @@ export const CHECKS = {
     files: ['test/payload.test.ts', 'test/providers.test.ts'],
     must: ['8388608 bytes: stored whole and handed back', '8388609 bytes: stored whole, never handed back', 'an answer over 8 MB is kept and never parsed'],
   },
-  // The Worker's half. The screens' half is a test of the app, and `gate:x-off` runs both once that is there.
   'x-off': {
     files: ['test/agents/x-off.test.ts'],
     must: ['X is switched off, with no money for it', 'no request can go to X: no address of it is in the code', 'no key of X is asked for or read', 'no agent is told of X, and a verdict speaks of the news'],
+    app: {
+      files: ['test/x-off.test.tsx'],
+      must: [...SCREENS.map(id => `${id} names X nowhere, in any of its states`), 'the three sentences that follow the source'],
+    },
   },
   'manager-sheet': {
     files: ['test/agents/manager.test.ts'],
@@ -56,13 +61,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const limit = Number(process.env.GATE_PAYLOAD_MAX_MB);
     if (!(MAX_PARSED_BYTES <= limit * 1024 * 1024)) problems.push(`the guard is ${MAX_PARSED_BYTES} bytes, the gate allows ${process.env.GATE_PAYLOAD_MAX_MB ?? 'nothing: run it through make gate'} MB`);
   }
-  // To a file: the runtime writes lines of its own beside the report.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-')), file = path.join(dir, 'report.json');
-  spawnSync('pnpm', ['exec', 'vitest', 'run', ...check.files, '--reporter=json', `--outputFile=${file}`], { cwd: path.join(root, 'services/worker'), stdio: ['ignore', 'ignore', 'inherit'] });
-  let report = {};
-  try { report = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { problems.push('the tests gave no report'); }
+  const run = (folder, { files, must }) => {
+    // To a file: the runtime writes lines of its own beside the report.
+    fs.rmSync(file, { force: true });
+    spawnSync('pnpm', ['exec', 'vitest', 'run', ...files, '--reporter=json', `--outputFile=${file}`], { cwd: path.join(root, folder), stdio: ['ignore', 'ignore', 'inherit'] });
+    let report = {};
+    try { report = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { problems.push(`the tests in ${folder} gave no report`); }
+    problems.push(...problemsIn(report, must));
+  };
+  run('services/worker', check);
+  if (check.app) run('apps/web', check.app);
   fs.rmSync(dir, { recursive: true });
-  problems.push(...problemsIn(report, check.must));
   if (problems.length) { for (const p of problems) console.error(p); process.exit(1); }
-  console.log(`${name}: ${check.must.length} named tests ran and passed`);
+  console.log(`${name}: ${check.must.length + (check.app?.must.length ?? 0)} named tests ran and passed`);
 }
