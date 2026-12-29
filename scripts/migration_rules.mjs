@@ -34,3 +34,28 @@ export function journalChanges(sql, tables, guards) {
   if (/\bwritable_schema\b/i.test(text)) problems.push('writes to the schema itself');
   return problems;
 }
+
+/** Every migration up to this one is in the first deploy, so no code ran before it. */
+export const FIRST_DEPLOY = 15;
+
+/**
+ * What a migration does that the code before it may not survive (OPS-012): that code runs on the new database for a moment
+ * at every deploy, and for longer after a rollback. Taking away or renaming what was there is never right in the same
+ * release. A new rule on an old table can be, if that code already keeps to it: then the file says why, on a line of its
+ * own that begins with "-- The code before:". `there` are the tables and views before it.
+ */
+export function breaksTheCodeBefore(sql, there) {
+  const all = bare(sql, new Set(['main', ...there].map(n => n.toLowerCase()))).replace(/\bmain\s*\.\s*/gi, '');
+  const text = all.replace(/\bCREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\b[\s\S]*?\bBEGIN\b[\s\S]*?;\s*END\b/gi, ' ');
+  const has = name => there.some(x => x.toLowerCase() === name.toLowerCase()), problems = [], rules = [];
+  const made = new Set([...text.matchAll(/\b(?:CREATE\s+(?:TABLE|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?|RENAME\s+TO\s+)(\w+)/gi)].map(m => m[1].toLowerCase()));
+  for (const [, name] of text.matchAll(/\bDROP\s+(?:TABLE|VIEW)\s+(?:IF\s+EXISTS\s+)?(\w+)/gi)) if (has(name) && !made.has(name.toLowerCase())) problems.push(`takes away ${name}`);
+  for (const [, name, what] of text.matchAll(/\bALTER\s+TABLE\s+(\w+)\s+(DROP|RENAME)\b/gi)) if (has(name)) problems.push(`${what.toLowerCase() === 'drop' ? 'takes a column away from' : 'renames'} ${name}`);
+  for (const [, name, column] of text.matchAll(/\bALTER\s+TABLE\s+(\w+)\s+ADD\b([^;]*)/gi)) if (has(name)) {
+    if (/\bNOT\s+NULL\b/i.test(column) && !/\bDEFAULT\b/i.test(column)) problems.push(`adds a column to ${name} that the code before does not fill`);
+  }
+  for (const [, name] of all.matchAll(/\bCREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\b[\s\S]*?\bON\s+(\w+)[\s\S]*?\bBEGIN\b[\s\S]*?;\s*END\b/gi)) if (has(name)) rules.push(name);
+  for (const [, name] of text.matchAll(/\bCREATE\s+UNIQUE\s+INDEX\b[^;]*?\bON\s+(\w+)/gi)) if (has(name)) rules.push(name);
+  if (rules.length && !/^-- The code before: \S.{19,}$/m.test(sql)) problems.push(`has a new rule on ${[...new Set(rules)].join(', ')} and no line "-- The code before: <why it still runs>"`);
+  return problems;
+}

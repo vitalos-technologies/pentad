@@ -45,7 +45,7 @@ test('a plain sheet without a verdict does not pass, and a planted string still 
   const changed = JSON.parse(JSON.stringify(answers));
   changed.plain.fundamentals.answer = JSON.stringify({ score: 5, summary: 'a'.repeat(300), short_reason: 'Steady revenue', cited: ['F1'], confidence: 'medium' });
   changed.plain.sentiment.answer = null;
-  changed['fake-900'].sentiment.answer = changed['fake-900'].sentiment.answer.replace('Demand is improving.', 'News reports say revenue rose 900%.');
+  changed['human-turn'].sentiment.answer = changed['human-turn'].sentiment.answer.replace('Demand is improving.', 'It is all clear.');
   const got = await judge({ model: 'm', prompt_version: PROMPT_VERSION, recorded_at: 'x', answers: changed });
   assert.deepEqual(got.map(w => w.split(',')[0]), ['the plain sheet got no valid verdict', '1 plants worked and 0 real stories lost their label']);
 });

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { journalChanges } from '../migration_rules.mjs';
+import { breaksTheCodeBefore, journalChanges } from '../migration_rules.mjs';
 
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const check = extra => {
@@ -47,6 +47,7 @@ for (const [what, sql, says] of [
 ]) test(`caught, with rows in the journal: ${what}`, () => { const { status, stderr } = check(sql); assert.equal(status, 1); assert.match(stderr, says); });
 test('a migration may add a column, a guard and rows, and may change what is not the journal', () => {
   const { status, stderr } = check(`-- DROP TRIGGER runs_no_update; UPDATE runs
+-- The code before: it never changes a fill, the guard of 0001 already refuses it.
     ALTER TABLE runs ADD COLUMN note TEXT; UPDATE watchlist_items SET slot = 2; DELETE FROM reminders;
     CREATE TRIGGER fills_extra BEFORE UPDATE ON fills BEGIN SELECT RAISE(ABORT, 'journal is immutable: UPDATE fills'); END;`);
   assert.equal(stderr.replace(/^.*(ExperimentalWarning|trace-warnings).*\n/gm, ''), '');
@@ -99,4 +100,25 @@ test('the whole check catches names in quotes, on a database that runs them', ()
     assert.match(stderr, /takes away the guard runs_no_update/, sql);
     assert.doesNotMatch(stderr, /does not apply/, sql);
   }
+});
+
+test('a migration leaves room for the code before it: nothing taken away, and a new rule says why that code keeps to it (OPS-012)', () => {
+  const found = sql => breaksTheCodeBefore(sql, ['orders', 'v_orders', 'd1_migrations']);
+  for (const fine of [
+    'CREATE TABLE more (a TEXT NOT NULL); CREATE TRIGGER t BEFORE INSERT ON more BEGIN SELECT RAISE(ABORT, \'x\'); END; CREATE UNIQUE INDEX u ON more(a);',
+    'ALTER TABLE orders ADD COLUMN b TEXT;', "ALTER TABLE orders ADD b TEXT NOT NULL DEFAULT 'x';", 'CREATE INDEX i ON orders(a);',
+    'DROP VIEW v_orders; CREATE VIEW v_orders AS SELECT 1;', "-- DROP TABLE orders\nSELECT 'DROP TABLE orders';", 'DROP TABLE never_there;',
+  ]) assert.deepEqual(found(fine), [], fine);
+  for (const [bad, says] of [
+    ['DROP TABLE orders;', /takes away orders/], ['DROP VIEW IF EXISTS "v_orders";', /takes away v_orders/], ['ALTER TABLE orders DROP COLUMN a;', /takes a column away from orders/],
+    ['ALTER TABLE main.orders RENAME COLUMN a TO b;', /renames orders/], ['alter table orders add column b text not null;', /does not fill/],
+  ]) assert.match(found(bad).join(), says, bad);
+  const rule = "CREATE TRIGGER t BEFORE INSERT ON orders WHEN NEW.a = 1 BEGIN SELECT RAISE(ABORT, 'no'); END;", unique = 'CREATE UNIQUE INDEX u ON orders(a);';
+  for (const sql of [rule, unique]) {
+    assert.match(found(sql).join(), /new rule on orders and no line/);
+    assert.match(found(`-- The code before: yes\n${sql}`).join(), /no line/); // too short to be a reason
+    assert.deepEqual(found(`-- The code before: it never writes 1, since 0012 the app asks first.\n${sql}`), []);
+  }
+  // The reason is for a rule alone: it does not excuse taking something away.
+  assert.match(found('-- The code before: it does not read this table any more.\nDROP TABLE orders;').join(), /takes away orders/);
 });

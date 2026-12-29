@@ -135,3 +135,10 @@ export type OutsideAnswered = z.infer<typeof OutsideAnswered>;
 /** The answer to `POST` and `DELETE /api/push/subscribe`. */
 export const PushState = z.strictObject({ ...envelope, proposal_alerts: z.boolean() });
 export type PushState = z.infer<typeof PushState>;
+
+/** The answer to `GET /api/push/key`: what a phone needs to agree to notifications. Null while none can be sent. */
+export const PushKey = z.strictObject({ ...envelope, key: z.string().regex(/^[A-Za-z0-9_-]{87}$/).nullable() });
+export type PushKey = z.infer<typeof PushKey>;
+/** What `POST /api/push/subscribe` takes: the phone's own address at its push service. `alerts_only` leaves "Proposal alerts" as it is. */
+export const PushDevice = z.strictObject({ endpoint: z.url({ protocol: /^https$/ }).max(2048), keys: z.strictObject({ p256dh: z.string().regex(/^[A-Za-z0-9_-]{87}=?$/), auth: z.string().regex(/^[A-Za-z0-9_-]{22}(==)?$/) }), alerts_only: z.literal(true).optional() });
+export type PushDevice = z.infer<typeof PushDevice>;
