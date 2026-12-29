@@ -2,7 +2,7 @@
 // the members and everyone left out, with the reason, go out.
 import { properName } from '../providers/check.ts';
 
-/** What the largest is: a company's market value, or the dollars traded in it on a usual day (ADR-019). */
+/** What the largest is: a company's market value, or the dollars traded in it in the last 30 days (ADR-019). */
 export type RankBy = 'market_value' | 'dollars_traded';
 
 export interface Candidate {
@@ -14,7 +14,7 @@ export interface Candidate {
   fractionable: boolean;
   /** Null when the company's profile could not be had. */
   company: { name: string | null; country: string; sector: string; marketCapUsd: number | null; /** SEC's id: the same for all share classes of one company. */ companyId?: string } | null;
-  /** Dollars traded on a usual day: decides between two share classes of one company, and the rank when that is what ranks. */
+  /** Dollars traded in the last 30 days: decides between two share classes of one company, and the rank when that is what ranks. */
   dollarVolume: number;
 }
 /** A company Alpaca's list gave no plain name for, and what is shown in its place. The company stays. */

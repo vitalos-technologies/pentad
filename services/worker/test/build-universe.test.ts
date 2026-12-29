@@ -172,8 +172,8 @@ const traded = (over: Over = {}, records = RECORDS): Over => market({
     return Response.json({ sic: r[2], addresses: { business: { stateOrCountry: r[0], stateOrCountryDescription: r[1] } }, filings: { recent: {} } });
   },
   'alpaca.stock_bars': () => Response.json({ bars: Object.fromEntries(Object.entries(records).map(([s, r]) => [s, [{ t: '2026-12-24T05:00:00Z', o: 1, h: 1, l: 1, c: 1, v: r[4] }, { t: '2026-12-28T05:00:00Z', o: 1, h: 1, l: 1, c: 1, v: r[4] }]])), next_page_token: null }),
-  // Bitcoin is the larger coin; more of Ether is traded here.
-  'alpaca.coin_bars': () => Response.json({ bars: { 'BTC/USD': [{ t: '2026-12-28T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 5 }], 'ETH/USD': [{ t: '2026-12-20T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 9 }, { t: '2026-12-28T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 9 }] }, next_page_token: null }),
+  // On the last day more of Bitcoin is traded; over the thirty days more of Ether.
+  'alpaca.coin_bars': () => Response.json({ bars: { 'BTC/USD': [{ t: '2026-12-28T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 10 }], 'ETH/USD': [{ t: '2026-12-20T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 9 }, { t: '2026-12-28T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 9 }] }, next_page_token: null }),
   'finnhub.profile': () => { throw new Error('Finnhub is switched off'); }, 'coingecko.markets': () => { throw new Error('CoinGecko is switched off'); }, 'coingecko.rates': () => { throw new Error('CoinGecko is switched off'); },
   ...over,
 }, Object.fromEntries(Object.keys(records).map(s => [s, ['NYSE', '', '', 0] as (typeof SHARES)[string]])));
@@ -202,11 +202,37 @@ test('ENG-002: of two share classes of one company only the more traded stays, b
   expect(got.dropped).toContainEqual({ symbol: 'META', reason: 'another share class of GOOGL' });
 });
 test('a name that was not traded, or that SEC has no record or no address of, is left out with the reason', async () => {
-  const records = { ...RECORDS, JPM: ['NY', 'NY', '6021', 13, 0], AAPL: ['', '', '3571', 11, 100] } as typeof RECORDS;
+  const records = { ...RECORDS, JPM: ['NY', 'NY', '6021', 13, 0], AAPL: ['', '', '3571', 11, 10] } as typeof RECORDS;
   const all = traded({}, records), tickers = all['sec.tickers']!;
   const got = await build({ ...all, 'sec.tickers': async url => Response.json(Object.fromEntries(Object.entries(await (await tickers(url)).json<Record<string, { ticker: string }>>()).filter(([, t]) => t.ticker !== 'SAP'))) }, '2026-12-29', undefined, { us: 2, global: 1, crypto: 2 }, { ...byTrade, unreadMaxPct: 50 });
   expect(got).toMatchObject({ outcome: 'saved', unread: ['AAPL', 'SAP'] });
   expect(Object.fromEntries(got.dropped.map(d => [d.symbol, d.reason]))).toMatchObject({ JPM: 'not traded in the last 30 days', AAPL: 'no company profile', SAP: 'no company profile' });
+});
+test('SEC gives a foreign address in one of two ways, and both are read', async () => {
+  // The two kinds as pt04 found them in real records: the older fields, or the newer ones with the older empty.
+  const older = { stateOrCountry: 'P7', stateOrCountryDescription: 'Netherlands', isForeignLocation: null, country: null, countryCode: null };
+  const newer = { stateOrCountry: '', stateOrCountryDescription: '', isForeignLocation: 1, country: 'Taiwan', countryCode: 'F5' };
+  const seen = async (address: object): Promise<unknown> => (await new SecFacts(new ProviderClient(makeEnv(), { transport: fakeProviders({ 'sec.submissions': () => Response.json({ sic: '3674', addresses: { business: address } }) }) })).company('0000000001'))?.country;
+  expect([await seen(older), await seen(newer), await seen({ ...newer, stateOrCountry: null, stateOrCountryDescription: null })]).toEqual(['Netherlands', 'Taiwan', 'Taiwan']);
+  expect([await seen({ stateOrCountry: 'CA', stateOrCountryDescription: 'CA', country: null }), await seen({ ...newer, country: 'United States', countryCode: 'X1' }), await seen({ ...newer, country: null })]).toEqual(['US', 'US', undefined]);
+});
+test('a company that may belong in the list and has no address stops the build, however few there are', async () => {
+  const records = { ...RECORDS, MSFT: ['', '', '7372', 12, 300] } as typeof RECORDS;
+  expect(await build(traded({}, records), '2026-12-29', undefined, three, { ...byTrade, unreadMaxPct: 50 })).toMatchObject({ outcome: 'refused', reason: "SEC's record of a company that may belong in the list could not be read: MSFT" });
+  expect(await rows()).toEqual([]);
+});
+test('companies without a price are counted, and too many of them stop the build', async () => {
+  const all = traded(), bars = all['alpaca.stock_bars']!;
+  const without = { ...all, 'alpaca.stock_bars': async (url: URL) => { const got = await (await bars(url)).json<{ bars: Record<string, unknown> }>(); delete got.bars.MSFT; return Response.json(got); } } as Over;
+  expect(await build(without, '2026-12-29', undefined, { us: 2, global: 1, crypto: 2 }, byTrade)).toMatchObject({ outcome: 'refused', reason: '1 of 7 companies had no price in 30 days', unpriced: ['MSFT'] });
+  expect(await build(without, '2026-12-29', undefined, { us: 2, global: 1, crypto: 2 }, { ...byTrade, unreadMaxPct: 50 })).toMatchObject({ outcome: 'saved', unpriced: ['MSFT'] });
+});
+test('one very large day is not a usual one, and the day of the build itself is not asked for', async () => {
+  const asked: URL[] = [], all = traded(), day = (d: string, v: number): object => ({ t: `${d}T05:00:00Z`, o: 1, h: 1, l: 1, c: 1, v });
+  const over = { ...all, 'alpaca.stock_bars': (url: URL) => { asked.push(url); return Response.json({ next_page_token: null, bars: Object.fromEntries(Object.keys(RECORDS).map(s => [s, s === 'AAPL' ? [day('2026-11-30', 500)] : [day('2026-12-23', 300), day('2026-12-24', 300), day('2026-12-28', s === 'MSFT' ? 301 : 300)]])) }); } } as Over;
+  await build(over, '2026-12-29', undefined, three, byTrade);
+  expect((await rows()).filter(r => r.grp === 'us').map(r => r.symbol)).toEqual(['MSFT', 'GOOGL', 'JPM']);
+  expect([...new Set(asked.map(u => `${u.searchParams.get('start')} ${u.searchParams.get('end')}`))]).toEqual(['2026-11-29 2026-12-28']);
 });
 test('a build stops when SEC\u2019s records can no longer be read, whichever part has changed, and says how many', async () => {
   const all = traded(), plain = all['sec.submissions']!;

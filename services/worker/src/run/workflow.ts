@@ -17,7 +17,7 @@ import { SecFacts } from '../providers/sec.ts';
 import { ensureAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { openMembers } from '../storage/universe.ts';
-import { buildUniverse, type Built } from './build-universe.ts';
+import { NOT_LISTED, buildUniverse, type Built } from './build-universe.ts';
 import { few } from './collect.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
@@ -98,9 +98,11 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: 
     }
     const names = (all: { symbol: string }[]): string => all.map(n => n.symbol).join(', ');
     const unread = built.unread.length > 0 && `${built.unread.length} without a whole record at SEC: ${few(built.unread)}`;
+    const unpriced = built.unpriced.length > 0 && `${built.unpriced.length} without a price in 30 days: ${few(built.unpriced)}`;
+    const unlisted = built.dropped.filter(d => d.reason === NOT_LISTED), notListed = unlisted.length > 0 && `${unlisted.length} not in Alpaca's list: ${few(unlisted.map(d => d.symbol))}`;
     await inStep('record', () => (built.outcome === 'refused'
-      ? write(false, 0, built.dropped.length, [`refused: ${built.reason}; the one in force stays`, unread].filter(Boolean).join('; '))
-      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.letThrough && 'more than a rebuild may on its own: let through by hand', built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
+      ? write(false, 0, built.dropped.length, [`refused: ${built.reason}; the one in force stays`, unread, unpriced, notListed].filter(Boolean).join('; '))
+      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.letThrough && 'more than a rebuild may on its own: let through by hand', built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, unpriced, notListed, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
     if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
     return { outcome: built.outcome };
   }
