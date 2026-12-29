@@ -1,7 +1,10 @@
 // config/trading.json, handed in as parsed JSON, to the exact integers the rules use. A missing or out-of-range value is
 // an error: no limit ever falls back to a default.
+import type { CandidateRules } from './candidates.ts';
 import { ONE, parseDecimal } from './decimal.ts';
+import type { AssetClass } from './indicators.ts';
 import type { RiskLimits } from './risk.ts';
+import type { SignalRules } from './signals.ts';
 import type { PriceSteps } from './sizing.ts';
 
 /** A percentage from the config to basis points: 8 is 800n, 0.5 is 50n. */
@@ -27,20 +30,32 @@ export interface SizingRules {
   shareQtyStep: bigint;
 }
 
-export interface TradingRules { limits: RiskLimits; limitSanityBps: bigint; sizing: SizingRules }
+/** CHASE_GUARD_PCT and CHASE_GUARD_SESSIONS. */
+export interface ChaseGuardRules { limitBps: Record<AssetClass, bigint>; sessions: number }
+
+export interface TradingRules {
+  limits: RiskLimits;
+  limitSanityBps: bigint;
+  sizing: SizingRules;
+  signals: SignalRules;
+  candidates: CandidateRules;
+  chaseGuard: ChaseGuardRules;
+}
+
+const whole = (value: unknown, name: string, min = 0): number => {
+  if (!Number.isInteger(value) || (value as number) < min) throw new RangeError(`${name} must be a whole number from ${min}`);
+  return value as number;
+};
 
 export function tradingRules(config: any): TradingRules {
   const risk = config?.risk ?? {};
   const sizing = config?.sizing ?? {};
-  const maxNew = risk.MAX_NEW_TRADES_PER_DAY;
-  if (!Number.isInteger(maxNew) || maxNew < 0) throw new RangeError('MAX_NEW_TRADES_PER_DAY must be a whole number');
-  const buffer = sizing.LIMIT_BUFFER_BPS;
-  if (!Number.isInteger(buffer) || buffer < 0) throw new RangeError('LIMIT_BUFFER_BPS must be a whole number');
+  const signals = config?.signals ?? {};
   return {
     limits: {
       maxPositionBps: percentToBps(risk.MAX_POSITION_PCT),
       stopLossBps: percentToBps(risk.STOP_LOSS_PCT),
-      maxNewTradesPerDay: maxNew,
+      maxNewTradesPerDay: whole(risk.MAX_NEW_TRADES_PER_DAY, 'MAX_NEW_TRADES_PER_DAY'),
       dailyLossLimitBps: percentToBps(risk.DAILY_LOSS_LIMIT_PCT),
     },
     limitSanityBps: percentToBps(risk.LIMIT_SANITY_PCT),
@@ -48,13 +63,29 @@ export function tradingRules(config: any): TradingRules {
       defaultWeightBps: percentToBps(sizing.DEFAULT_POSITION_PCT),
       minWeightBps: percentToBps(sizing.MIN_POSITION_PCT),
       maxWeightBps: percentToBps(sizing.MAX_PROPOSED_POSITION_PCT),
-      limitBufferBps: BigInt(buffer),
+      limitBufferBps: BigInt(whole(sizing.LIMIT_BUFFER_BPS, 'LIMIT_BUFFER_BPS')),
       sharePriceSteps: {
         high: units(sizing.PRICE_STEP?.at_or_above, 'PRICE_STEP.at_or_above'),
         low: units(sizing.PRICE_STEP?.below, 'PRICE_STEP.below'),
         threshold: units(sizing.PRICE_STEP?.threshold_usd, 'PRICE_STEP.threshold_usd'),
       },
       shareQtyStep: units(sizing.QTY_STEP_SHARES, 'QTY_STEP_SHARES'),
+    },
+    signals: {
+      scorePlusMin: whole(signals.FUNDAMENTALS_PLUS_MIN, 'FUNDAMENTALS_PLUS_MIN'),
+      scoreMinusMax: whole(signals.FUNDAMENTALS_MINUS_MAX, 'FUNDAMENTALS_MINUS_MAX'),
+      bullishPlusMinPct: whole(signals.SENTIMENT_PLUS_MIN_PCT, 'SENTIMENT_PLUS_MIN_PCT'),
+      bullishMinusMaxPct: whole(signals.SENTIMENT_MINUS_MAX_PCT, 'SENTIMENT_MINUS_MAX_PCT'),
+      minLabelled: whole(signals.SENTIMENT_MIN_LABELLED, 'SENTIMENT_MIN_LABELLED', 1),
+    },
+    candidates: {
+      minPluses: whole(signals.BUY_MIN_PLUSES, 'BUY_MIN_PLUSES', 1),
+      maxMinuses: whole(signals.BUY_MAX_MINUSES, 'BUY_MAX_MINUSES'),
+      shortlistSize: whole(config?.run?.MANAGER_SHORTLIST, 'MANAGER_SHORTLIST', 1),
+    },
+    chaseGuard: {
+      limitBps: { us_equity: percentToBps(signals.CHASE_GUARD_PCT?.us_equity), crypto: percentToBps(signals.CHASE_GUARD_PCT?.crypto) },
+      sessions: whole(signals.CHASE_GUARD_SESSIONS, 'CHASE_GUARD_SESSIONS', 1),
     },
   };
 }
