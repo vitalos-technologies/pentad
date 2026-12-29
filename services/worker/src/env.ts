@@ -29,6 +29,9 @@ export interface Env {
   COINGECKO_API_KEY?: string;
 }
 
+/** What a route's context holds. `signedInAt` is unset only for CI's health check. */
+export interface App { Bindings: Env; Variables: { signedInAt: Date } }
+
 export const SECRET_NAMES = [
   'OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACCESS_HEALTH_AUD', 'ACCESS_HEALTH_CLIENT_ID',
   'ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY',

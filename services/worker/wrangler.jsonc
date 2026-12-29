@@ -11,6 +11,8 @@
   "workers_dev": false,
   // No version or preview addresses in any environment (SEC-001).
   "preview_urls": false,
+  // YAML files are read as text, so scripts/banned_words.yaml is never copied into code.
+  "rules": [{ "type": "Text", "globs": ["**/*.yaml"], "fallthrough": true }],
   "observability": { "enabled": true },
   // The app's static files, built by apps/web. `run_worker_first` puts every one of them behind the Worker's Access check.
   "assets": { "directory": "../../apps/web/dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true },
