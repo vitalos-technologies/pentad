@@ -6,8 +6,8 @@
 .reserved { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid var(--divider); color: var(--text-2); font-size: 14.5px; } .reserved b { color: var(--text); font-size: 17px; font-weight: 800; }
 .frame[data-screen='order-status'] .h2row { margin: 22px 0 15px; } .frame[data-screen='order-status'] .title { margin-top: 7px; } .frame[data-screen='order-status'] .plain { margin-top: 9px; }
 .timeline.steps .tl-row { min-height: 46.5px; gap: 16px; padding-left: 9px; align-items: flex-start; padding-top: 4px; }
-.timeline.steps li:not(:last-child) > .tl-row::after { left: 20.5px; top: 30px; height: 22px; background: var(--mint); }
-.timeline.steps .tl-row.has-note { min-height: 62px; } .timeline.steps li:not(:last-child) > .tl-row.has-note::after { height: 38px; }
+.timeline.steps li:not(:last-child) > .tl-row::before { left: 20.5px; top: 30px; height: 22px; background: var(--mint); }
+.timeline.steps .tl-row.has-note { min-height: 62px; } .timeline.steps li:not(:last-child) > .tl-row.has-note::before { height: 38px; }
 .timeline.steps .tl-title { font-size: 15.5px; padding-top: 2px; } .timeline.steps .tl-time { padding-top: 1px; font-size: 15px; }
 
 .question { margin-top: 8px; padding: 12px 14px 14px; border-color: var(--amber); background: var(--surface-2); } .question .plain { margin-top: 6px; color: var(--text); font-size: 14.5px; } .question .sub { margin-top: 4px; white-space: normal; } .question + .field { margin-top: 14px; }

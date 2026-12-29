@@ -4,6 +4,8 @@
 // workflow. Order matters: Access is in place before a Worker of that name exists (FND-004, ADR-014).
 // It prints names only. Token permissions it needs: KICKOFF.md section 1.
 import { spawnSync } from 'node:child_process';
+import { Buffer } from 'node:buffer';
+import { generateKeyPairSync } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, inTheWay, namesFor, readApps, redact, root, run } from './lib.mjs';
@@ -50,6 +52,31 @@ async function writePasskeyState({ cf, store, names, database }) {
   if (!Array.isArray(answer) || answer.length !== 1 || answer[0]?.success !== true || !Array.isArray(answer[0].results)) throw new Stop(`could not tell whether the database ${names.database} is still empty, so ${where} was not written. Run this again`);
   if (answer[0].results.length) throw new Stop(`R2 object ${where} is missing, and the database ${names.database} already has tables. It is not made again by itself: read docs/80-runbook.md, "The passkey state is gone"`);
   say(await store.createOnce(names.bucket, PASSKEYS, NO_PASSKEY_YET) ? `created  R2 object ${where}` : `exists   R2 object ${where}, left as it is`);
+}
+
+/** The pair that signs notifications (ALR-002), and the address the push services may ask about it: the app's own, so no email. */
+export const PUSH = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'];
+
+/** A new P-256 pair as Web Push wants it: the public point as 65 plain bytes and the private number as 32, in base64url. */
+export function pushPair() {
+  const { x, y, d } = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' });
+  return { VAPID_PUBLIC_KEY: Buffer.concat([Buffer.from([4]), Buffer.from(x, 'base64url'), Buffer.from(y, 'base64url')]).toString('base64url'), VAPID_PRIVATE_KEY: d };
+}
+
+/**
+ * The pair for a Worker that has none, or nothing. It is made once and never replaced: with another pair every phone would
+ * have to turn its alerts on again. A list without the secret every run sets is not believed: a token without the right
+ * can be shown an empty one.
+ */
+async function pushSecrets({ cf, worker, host }) {
+  const names = await cf.request('GET', `workers/scripts/${worker}/secrets`).then(rows => rows.map(r => r.name), e => { if (e.status === 404) return null; throw e; });
+  if (names && !names.includes('OWNER_EMAIL')) throw new Stop(`could not tell whether ${worker} already has the notification keys, so its secrets were not set. Run this again`);
+  const there = PUSH.filter(n => names?.includes(n));
+  if (there.length === PUSH.length) { say(`exists   notification keys of ${worker}, left as they are`); return {}; }
+  if (there.length) throw new Stop(`${worker} has only ${there.join(' and ')} of the notification keys. They are not made again by themselves: read docs/80-runbook.md, "The notification keys are incomplete"`);
+  const pair = pushPair();
+  hide(pair.VAPID_PRIVATE_KEY, pair.VAPID_PUBLIC_KEY);
+  return { ...pair, VAPID_SUBJECT: `https://${host}` };
 }
 
 /**
@@ -228,6 +255,7 @@ export async function provision({ connect, env: given, putSecrets, openStore }) 
 
     const secrets = { ACCESS_TEAM_DOMAIN: org.auth_domain, ACCESS_AUD: main.aud, ACCESS_HEALTH_AUD: health.aud, ...(token && { ACCESS_HEALTH_CLIENT_ID: token.client_id }) };
     for (const n of COPIED) if (env[n] && (target === 'production' || !PRODUCTION_ONLY.includes(n))) secrets[n] = env[n];
+    Object.assign(secrets, await pushSecrets({ cf, worker: names.worker, host }));
     hide(main.aud, health.aud);
     putSecrets(target, secrets, env);
     say(`set      ${Object.keys(secrets).length} Worker secrets: ${Object.keys(secrets).join(', ')}`);
