@@ -95,24 +95,31 @@ export function validateManager(raw: string, sheet: ManagerSheet, rules: TextRul
   return { ok: true, answer: out };
 }
 
-/** `answer` is null when the call failed or was refused as a whole: `applyDecisions([])` then holds every held name. */
-export interface ManagerResult extends StepResult { answer: ManagerDecisions | null }
+/** `answer` is null when there was no usable one: every held name then holds, nothing is bought, and the run is not whole. */
+export interface ManagerResult extends StepResult { answer: ManagerDecisions | null; whole: boolean }
 
 export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, run: Run, broker: Pick<Broker, 'account' | 'positions'>, deps: ResearchDeps): Promise<ManagerResult> {
   const db = env.DB, base = `${run.runId}:manager`, folder = `sheets/${run.londonDate}/${run.runId}/manager`;
   const result = (answer: ManagerDecisions | null, costMicroUsd: number, note: string | null): ManagerResult => ({
-    answer, items: answer?.decisions.length ?? 0, dropped: answer?.refused.length ?? 0, costMicroUsd, note,
+    answer, items: answer?.decisions.length ?? 0, dropped: answer?.refused.length ?? 0, costMicroUsd, note, whole: answer !== null,
   });
+  /** An answer is kept under its call's id, and counts once that call is on record as good. */
+  const answerKey = (callId: string): string => `${folder}/answer-${callId.slice(base.length + 1)}.json`;
+  const wording = (answer: ManagerDecisions): string | null => (answer.refused.length ? `dropped for its wording: ${answer.refused.map(r => `${r.symbol} ${r.action}`).join(', ')}` : null);
   // Technicals, eligibility, the portfolio's value and every weight are worked out from Alpaca's prices. Without them there is
   // nothing to decide on, so while Alpaca is not confirmed for the model the manager is not asked at all. Read strictly on
   // purpose: NYSE's agreement counts "all information that derives from any such information" as market data. Whether it
   // applies to Alpaca's free plan, and to a processor that works only for the Owner, is what the Owner is asking Alpaca.
   if (!mayGoToTheModel(env.DATA_SOURCE).has('alpaca')) return result(null, 0, "the manager was not asked: its sheet rests on Alpaca's prices, and those are not confirmed for the model");
-  // The first whole answer stands: a second go neither asks nor pays again.
-  const kept = await env.RAW.get(`${folder}/answer.json`);
-  if (kept) return result(await kept.json<ManagerDecisions>(), 0, null);
-  const before = await db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(outcome = 'ok'), 0) AS ok FROM agent_calls WHERE run_id = ? AND agent = 'manager'").bind(run.runId).first<{ n: number; ok: number }>();
-  if (before!.n > 0 && before!.ok === 0) return result(null, 0, 'the manager was asked and gave no usable answer');
+  // What came of the first go stands, a good answer and none alike: a second go neither asks nor pays again.
+  const before = (await db.prepare("SELECT id, outcome, sheet_hash FROM agent_calls WHERE run_id = ? AND agent = 'manager'").bind(run.runId).all<{ id: string; outcome: string; sheet_hash: string }>()).results;
+  const good = before.find(c => c.outcome === 'ok');
+  if (good) {
+    const kept = await (await env.RAW.get(answerKey(good.id)))?.json<{ sheet_hash: string; answer: ManagerDecisions }>();
+    if (kept?.sheet_hash !== good.sheet_hash) throw new Error("the manager's stored answer is missing or belongs to another sheet");
+    return result(kept.answer, 0, wording(kept.answer));
+  }
+  if (before.length) return result(null, 0, 'the manager was asked and gave no usable answer');
 
   const [candidates, verdicts, account, positions] = await Promise.all([
     db.prepare('SELECT symbol, agree, eligible, ineligible_reason, score FROM candidates WHERE run_id = ? AND shortlisted = 1').bind(run.runId).all<CandidateRow>(),
@@ -122,7 +129,11 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, 
     ).bind(run.runId).all<VerdictRow>(),
     broker.account(), broker.positions(),
   ]);
-  if (!candidates.results.length) return result({ decisions: [], refused: [] }, 0, 'no name to decide on');
+  if (!candidates.results.length) {
+    // Nobody on the list is an answer; no list at all means the step before failed.
+    const listed = await db.prepare('SELECT 1 FROM candidates WHERE run_id = ? LIMIT 1').bind(run.runId).first();
+    return listed ? result({ decisions: [], refused: [] }, 0, 'no name to decide on') : result(null, 0, 'the manager was not asked: there is no list of candidates');
+  }
   const sheet = managerSheet(run.asOf, candidates.results, verdicts.results, { valueCents: account.equityCents, cashCents: account.cashCents, positions: positions.filter(p => p.qty !== 0n) });
   const hash = await hashOf([sheet.portfolio, sheet.limits, sheet.names]);
   // A second go after a cut can see other prices, so the sheet is stored under its own hash and only the first is journalled.
@@ -135,10 +146,12 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, 
   const meter = new Meter(trading.budgets.AI_DAILY_BUDGET_USD, d1Ledger(db, run.londonDate), prices);
   const clock = deps.clock ?? { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) };
   const asked = await ask(agentSetups(deps.models).manager, base, sheet, hash, raw => validateManager(raw, sheet, rules), { model: deps.model, meter, clock });
+  // The answer first, then its calls: until they are on record it counts for nothing, and a cut in between asks again.
+  const last = asked.calls.at(-1);
+  if (asked.answer && last) await env.RAW.put(answerKey(last.id), JSON.stringify({ sheet_hash: hash, answer: asked.answer }), { httpMetadata: { contentType: 'application/json' } });
   // All or none: a refused answer alone on record would read as "asked, and nothing usable came".
   await appendTogether(db, asked.calls.map(c => ['agent_calls', { run_id: run.runId, symbol: null, ...c, created_at: new Date().toISOString() }]));
   const cost = asked.calls.reduce((sum, c) => sum + (c.cost_micro_usd ?? 0), 0);
   if (!asked.answer) return result(null, cost, `the manager gave no usable answer: ${asked.why}`);
-  await env.RAW.put(`${folder}/answer.json`, JSON.stringify(asked.answer), { httpMetadata: { contentType: 'application/json' } });
-  return result(asked.answer, cost, asked.answer.refused.length ? `dropped for its wording: ${asked.answer.refused.map(r => `${r.symbol} ${r.action}`).join(', ')}` : null);
+  return result(asked.answer, cost, wording(asked.answer));
 }

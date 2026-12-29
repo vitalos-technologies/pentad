@@ -163,10 +163,14 @@ describe('the step', () => {
 
   test('a call that fails, or is refused twice, gives null and is not made again', async () => {
     const failing = await ready(), broken = spy(async () => { throw new ModelFailure('HTTP 400'); });
-    for (let k = 0; k < 2; k++) expect(await managerStep(recorded, failing, broker, { model: broken, models, rules, clock })).toMatchObject({ answer: null, items: 0 });
+    for (let k = 0; k < 2; k++) expect(await managerStep(recorded, failing, broker, { model: broken, models, rules, clock })).toMatchObject({ answer: null, items: 0, whole: false });
     expect(broken.seen).toHaveLength(1);
     const refused = await ready(), lying = spy(async r => fakeReply(r, { decisions: (readSheet(r.user) as ManagerSheet).names.map(n => ({ symbol: n.symbol, action: 'buy', weight_pct: 5, reason: 'A sure thing.', cited: [n.checks[0]!.id] })) }));
     expect(await managerStep(recorded, refused, broker, { model: lying, models, rules, clock })).toMatchObject({ answer: null });
+    // A restart is no second chance for a better answer.
+    const better = spy();
+    expect(await managerStep(recorded, refused, broker, { model: better, models, rules, clock })).toMatchObject({ answer: null, whole: false });
+    expect(better.seen).toHaveLength(0);
     expect(await rows(refused)).toMatchObject([{ outcome: 'rejected' }, { outcome: 'rejected' }]);
   });
 
@@ -177,10 +181,29 @@ describe('the step', () => {
     expect(await rows(run)).toEqual([]);
   });
 
-  test('nobody on the shortlist is no call', async () => {
+  test('a cut before the calls are on record asks again, within the cap; after that the stored answer is used', async () => {
+    const run = await ready(), model = spy(), deps = { model, models, rules, clock };
+    await env.DB.prepare(`CREATE TRIGGER down BEFORE INSERT ON agent_calls WHEN NEW.run_id = '${run.runId}' BEGIN SELECT RAISE(ABORT, 'the database is down'); END`).run();
+    try { await expect(managerStep(recorded, run, broker, deps)).rejects.toThrow(); } finally { await env.DB.prepare('DROP TRIGGER down').run(); }
+    expect(await rows(run)).toEqual([]);
+    const got = await managerStep(recorded, run, broker, deps);
+    expect([got.whole, got.answer?.decisions.length, model.seen.length]).toEqual([true, 1, 2]);
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM ai_spend WHERE id LIKE ?').bind(`${run.runId}:manager:%`).first('n')).toBe(2); // the first asking still counts
+    // Other prices on a restart make another sheet. The answer stays the one for the sheet it was given.
+    const later = { account: async () => ({ equityCents: 1n, cashCents: 1n }), positions: async () => [] } as unknown as typeof broker;
+    expect(await managerStep(recorded, run, later, deps)).toEqual({ ...got, costMicroUsd: 0 });
+    expect(model.seen).toHaveLength(2);
+    // An answer that is not for the sheet on record is never used.
+    const { results } = await env.DB.prepare("SELECT id FROM agent_calls WHERE run_id = ? AND agent = 'manager' AND outcome = 'ok'").bind(run.runId).all<{ id: string }>();
+    await env.RAW.put(`sheets/${run.londonDate}/${run.runId}/manager/answer-${results[0]!.id.split(':').at(-1)!}.json`, JSON.stringify({ sheet_hash: 'other', answer: got.answer }));
+    await expect(managerStep(recorded, run, broker, deps)).rejects.toThrow('belongs to another sheet');
+  });
+
+  test('nobody on the list is an answer without a call; no list at all is none, and the run is not whole', async () => {
     const run = await ready(), model = spy();
-    const empty = { ...run, runId: 'nobody' };
-    expect(await managerStep(recorded, empty, broker, { model, models, rules, clock })).toMatchObject({ answer: { decisions: [] }, note: 'no name to decide on' });
+    await env.DB.prepare("INSERT INTO candidates (id, run_id, symbol, agree, eligible, ineligible_reason, score, shortlisted, created_at) VALUES ('nobody', 'nobody', 'UNSEEN', 0, 0, 'Too few checks agree', 0, 0, '2200-01-01T00:00:00Z')").run();
+    expect(await managerStep(recorded, { ...run, runId: 'nobody' }, broker, { model, models, rules, clock })).toMatchObject({ answer: { decisions: [], refused: [] }, note: 'no name to decide on', whole: true });
+    expect(await managerStep(recorded, { ...run, runId: 'nolist' }, broker, { model, models, rules, clock })).toMatchObject({ answer: null, note: 'the manager was not asked: there is no list of candidates', whole: false });
     expect(model.seen).toHaveLength(0);
   });
 });
