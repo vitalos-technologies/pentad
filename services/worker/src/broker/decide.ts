@@ -8,7 +8,9 @@ import type { Desk } from './state.ts';
 import {
   WAITING, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, type JournalOrder, type JournalOrderStatus, type Proposal, type ProposalStatus, type Row,
 } from './ledger.ts';
-import { clearOrder, lookUp, sendOrder, type ClearedOrder } from './send.ts';
+import { SETTLE_MS, clearOrder, lookUp, sendOrder } from './send.ts';
+import { sendSale } from './stops.ts';
+import { isCancelWanted } from './watch.ts';
 
 /** The figures on the Owner's screen when he tapped Confirm. */
 export interface Shown { qty: bigint; limitPrice: bigint | null; stopPrice: bigint | null; maxCostCents: bigint | null }
@@ -16,8 +18,6 @@ export interface Shown { qty: bigint; limitPrice: bigint | null; stopPrice: bigi
 export type Refusal = 'not_found' | 'not_waiting' | 'expired' | 'not_approved' | 'approval_lapsed' | 'already_sent' | 'screen_differs' | 'busy';
 export type Decided<T> = { refused: Refusal } | T;
 
-/** How long an order with no word from the broker is left alone before it may be sent again. */
-const SETTLE_MS = 60_000;
 const TRIES = 3;
 
 /** Runs `attempt` against one version of the journal, and again when the journal moved meanwhile. */
@@ -40,7 +40,7 @@ const review = (desk: Desk, p: Proposal, stage: 'approved' | 'confirmed', c: Che
   id: newId(now), proposal_id: p.id, stage, passed: c.risk.passed, checks_json: JSON.stringify(c.risk.checks), limits_json: journalJson(desk.rules.limits),
   portfolio_json: journalJson({ ...c.inputs, prechecks_result: c.prechecks.checks }), created_at: now,
 }];
-const failures = (c: Checked): string => [...c.risk.checks.flatMap(x => (x.ok ? [] : [x.key])), ...c.prechecks.checks.flatMap(x => (x.ok ? [] : [x.key]))].join(', ');
+const failures = (c: Checked): string => [...c.risk.checks.flatMap(x => (x.ok ? [] : [x.key])), ...c.prechecks.checks.flatMap(x => (x.ok ? [] : [x.key])), ...(c.ok || !c.risk.ok || !c.prechecks.ok ? [] : ['no_stop'])].join(', ');
 const terms = (p: Proposal): Shown => ({ qty: p.qty, limitPrice: p.limitPrice, stopPrice: p.stopPrice, maxCostCents: p.maxCostCents });
 
 export const approve = (desk: Desk, proposalId: string): Promise<Decided<{ proposal: Proposal; checked: Checked }>> => decide(desk, proposalId, async (p, version) => {
@@ -73,12 +73,12 @@ export interface Confirmed {
 /** The only way to an entry or exit order (BRK-011, SEC-005): approved, the same figures as on the screen, and both checks again. */
 export async function confirm(desk: Desk, proposalId: string, shown: Shown): Promise<Decided<Confirmed>> {
   // The loop only gets the order into the journal. Sending comes after it, so no retry of the loop can send.
-  const result = await decide<Confirmed & { toSend?: ClearedOrder }>(desk, proposalId, async (p, version) => {
+  const result = await decide<Confirmed & { toSend?: { order: JournalOrder; checked: Checked } }>(desk, proposalId, async (p, version) => {
     const [earlier] = await loadOrders(desk.db, "o.proposal_id = ? AND o.purpose IN ('entry', 'exit')", p.id);
     if (earlier) {
       const status = await whereIs(desk, earlier);
       // One tap, one order: only an order the broker says it never got may go again, and only while the proposal stands.
-      if (status !== 'not_sent' || p.status !== 'confirmed') return { outcome: status, orderId: earlier.id, checked: null };
+      if (status !== 'not_sent' || p.status !== 'confirmed' || (await isCancelWanted(desk.db, earlier.id))) return { outcome: status, orderId: earlier.id, checked: null };
       version = await journalVersion(desk.db); // the look-up may have written its answer
     } else if (p.status !== 'approved') {
       return { refused: p.approvalLapsed ? 'approval_lapsed' : p.status === 'awaiting_approval' || p.status === 'failed_recheck' ? 'not_approved' : 'not_waiting' };
@@ -98,13 +98,17 @@ export async function confirm(desk: Desk, proposalId: string, shown: Shown): Pro
 
     const orderId = earlier?.id ?? newId(now);
     if (!earlier) decision.push(proposalEvent(p, 'confirmed', null, now), ['orders', orderRow(desk, p, orderId, now)]);
-    decision.push(['order_events', { id: newId(now), order_id: orderId, status: 'created', created_at: now }]);
+    // A sale of shares is kept here until they trade, and its stop stays where it is until then. It waits for one session: `broker_time` is that session's close.
+    const waits = p.side === 'sell' && p.assetClass === 'us_equity' && checked.clock?.isOpen !== true;
+    decision.push(['order_events', { id: newId(now), order_id: orderId, status: waits ? 'waiting' : 'created', broker_time: waits ? checked.clock!.nextClose : null, created_at: now }]);
     if (!(await writeDecision(desk.db, version, decision))) return null;
-    return { outcome: 'created', orderId, checked, toSend: clearOrder((await loadOrders(desk.db, 'o.id = ?', orderId))[0]!, checked) };
+    if (waits) return { outcome: 'waiting', orderId, checked };
+    return { outcome: 'created', orderId, checked, toSend: { order: (await loadOrders(desk.db, 'o.id = ?', orderId))[0]!, checked } };
   });
   if ('refused' in result || !result.toSend) return result;
 
-  const outcome = await sendOrder(desk, result.toSend);
+  const { order, checked } = result.toSend;
+  const outcome = await (order.purpose === 'exit' ? sendSale(desk, order, checked, 'not_sent') : sendOrder(desk, clearOrder(order, checked)));
   return { outcome, orderId: result.orderId, checked: result.checked };
 }
 

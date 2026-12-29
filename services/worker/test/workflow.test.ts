@@ -37,6 +37,9 @@ test('the evening run goes to its end in the real runtime, degraded, with a row 
   expect(jobs.get('calendar: dropped')).toMatchObject({ ok: 0, note: 'alpaca.calendar no_key' }); // kept although the step failed
   expect(jobs.get('events: dropped')?.note).toMatch(/no_key$/);
   expect(jobs.get('technicals')).toMatchObject({ ok: 1 });
+  expect(jobs.get('sheets')).toMatchObject({ ok: 1 });
+  expect(jobs.get('research')).toMatchObject({ ok: 0, note: 'nobody was asked: there is no key for the model' });
+  expect(await DB.prepare('SELECT prompt_version AS v FROM runs WHERE id = ?').bind(runId).first('v')).toBe('v1');
   expect(await DB.prepare("SELECT label FROM verdicts WHERE run_id = ? AND symbol = 'AAA'").bind(runId).first('label')).toBe('Not enough history');
   expect((await DB.prepare('SELECT status FROM run_events WHERE run_id = ? ORDER BY rowid').bind(runId).all()).results).toEqual([{ status: 'running' }, { status: 'degraded' }]);
 });

@@ -275,6 +275,11 @@ test('a picture that is not https is left off, and the item stays', async () => 
 });
 
 const story = (over: Partial<NewsItem & Stored> = {}): NewsItem & Stored => ({ provider: 'alpaca', providerId: '1', kind: 'news', headline: 'A headline', summary: null, source: 'benzinga', author: null, url: 'https://news.example/1', imageUrl: null, publishedAt: T(9), updatedAt: T(9), symbols: ['AAA', 'BBB'], rawId: 'raw', fetchedAt: T(10), ...over });
+test('one item twice in one answer, and one name twice in an item, are stored once', async () => {
+  expect(await addNews(DB, [story({ symbols: ['AAA', 'AAA'] }), story({ symbols: ['AAA', 'AAA'] }), story({ providerId: '2' })])).toEqual({ added: 2, lost: 0 });
+  expect(await addNews(DB, [story({ headline: 'Another version, fetched in the same moment' })])).toEqual({ added: 0, lost: 1 });
+  expect([await count('news_items'), await count('news_symbols')]).toEqual([2, 3]);
+});
 test('news is stored once however often it is fetched, and read by name as of a moment', async () => {
   expect(await addNews(DB, [story()])).toEqual({ added: 1, lost: 0 });
   expect(await addNews(DB, [story({ fetchedAt: T(11) })])).toEqual({ added: 0, lost: 0 });

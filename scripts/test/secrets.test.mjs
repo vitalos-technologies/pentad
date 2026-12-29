@@ -13,11 +13,15 @@ for (const line of [
   `ALPACA_SECRET_KEY=${forty}`, `ALPACA_SECRET_KEY="${forty}"`, `"ALPACA_SECRET_KEY": "${forty}"`, `{ "apiKey" : '${short}' }`,
   `const alpacaSecret = '${short}';`, `let finnhub_token: string = "${short}"`, `export CLOUDFLARE_API_TOKEN=${forty}`, `password: "${short}"`,
   `sk-ant-${forty}`, `cfast_${forty}aB3dE5fG`, `Authorization: Bearer ${forty}`, `PK${'A1'.repeat(9)}`,
+  `PK${'A1'.repeat(12)}`, `CG-${forty.slice(0, 24)}`, `eyJ${short}.${short}.${short}`, `https://user:${short}${at}db.example.com/x`,
+  `CLOUDFLARE_ACCOUNT_ID=${'0a1b'.repeat(8)}`, `CLOUDFLARE_ACCOUNT_ID: "${'0a1b'.repeat(8)}"`, `LIVE_UNLOCK=${short}`, `LIVE_UNLOCK: '${short}'`,
+  `https://${'ac' + 'me'}.cloudflareaccess.com/cdn-cgi`, `setSecret("ALPACA_SECRET_KEY", "${short}")`, `put('FINNHUB_API_KEY','${short}')`,
   `write to someone${at}gmail.com`, `OWNER_EMAIL=first.last${at}company.co.uk`,
 ]) test(`caught: ${line.slice(0, 26)}...`, () => assert.ok(givesAway(line)));
 
 for (const line of [
   'ALPACA_SECRET_KEY=                    # paper key', 'ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}', "secrets: ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY']",
+  'CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}', 'LIVE_UNLOCK=      # Phase 10 only', 'https://team.cloudflareaccess.com', 'https://<team>.cloudflareaccess.com', "setSecret('ALPACA_KEY_ID', value)", 'http://localhost:8787/a@b',
   'const token = request.headers.get("cf-access-jwt-assertion");', 'secret: "your-key-goes-here"', `owner${at}example.invalid`, `noreply${at}anthropic.com`, `git${at}github.com:acme/app.git`, `actions/checkout${at}v7.0.1`,
 ]) test(`left alone: ${line.slice(0, 40)}`, () => assert.equal(givesAway(line), null));
 
@@ -53,4 +57,25 @@ test('a secret that only ever lived in a merge is found', () => {
     write({ 'a.txt': 'x' }); git('commit', '-qam', 'gone');
   });
   assert.equal(status, 1);
+});
+
+test('a secret in a commit message is found, and not printed', () => {
+  const { status, stderr } = scan({ 'a.txt': 'x' }, ({ git }) => git('commit', '-q', '--allow-empty', '-m', 'two', '-m', LINE));
+  assert.equal(status, 1);
+  assert.match(stderr, /commit \w+, its message/);
+  assert.ok(!stderr.includes(forty));
+});
+for (const who of ['GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_EMAIL']) test(`a personal address in ${who} is found`, () => {
+  const { status, stderr } = scan({ 'a.txt': 'x' }, ({ dir }) => execFileSync('git', ['-C', dir, '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'two'], { env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_COMMITTER_NAME: 't', GIT_AUTHOR_EMAIL: `t${at}example.invalid`, GIT_COMMITTER_EMAIL: `t${at}example.invalid`, [who]: `someone${at}gmail.com` } }));
+  assert.equal(status, 1);
+  assert.match(stderr, /its author or committer: looks like a email address/);
+});
+
+test('a very long line is read whole, and soon', () => {
+  const secret = `ALPACA_SECRET_KEY=${forty}`, token = `eyJ${'aB3'.repeat(30)}.${'aB3'.repeat(150)}.${short}`, length = 200_000;
+  const began = Date.now();
+  // At the start, at the end, and across every kind of place where the line is cut.
+  for (const what of [secret, token]) for (const at_ of [0, 2990, 3000, 3500, 3990, 4000, 100_123, length]) assert.ok(givesAway(`${'x '.repeat(at_ / 2)}${what} ${' y'.repeat((length - at_) / 2)}`), `${at_}`);
+  for (const text of ['a', 'aB3', 'token', 'x.', '://', 'secret=']) assert.equal(givesAway(text.repeat(length / text.length)) === null || text === 'aB3', true, text);
+  assert.ok(Date.now() - began < 10_000, 'too slow');
 });

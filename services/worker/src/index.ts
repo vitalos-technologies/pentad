@@ -10,6 +10,7 @@ import { demoChanges } from './routes/demo-changes.ts';
 import { health } from './routes/health.ts';
 import { alerts, asset, bars, discover, watchlist } from './routes/markets.ts';
 import { menu } from './routes/menu.ts';
+import { orderChanges } from './routes/order-changes.ts';
 import { exportOrders, order, orders } from './routes/orders.ts';
 import { passkeys } from './routes/passkeys.ts';
 import { portfolio } from './routes/portfolio.ts';
@@ -60,6 +61,7 @@ app.use('/api/*', async (c, next) => {
 app.use('/api/*', idempotent);
 app.get('/api/today', today);
 app.route('/api/proposals', proposalChanges(deskFor));
+app.route('/api/orders', orderChanges(deskFor));
 app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio);
 app.get('/api/positions/:symbol', position);

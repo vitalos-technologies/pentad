@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Schema check (DBS-001, DBS-002, JRN-001): the migrations apply to an empty SQLite database, and every journal
-// table rejects UPDATE, DELETE and REPLACE. Uses Node's built-in SQLite (Node 22.13 or later). No dependencies.
+// table rejects UPDATE, DELETE and REPLACE. Rows written before a migration are still there, unchanged, after it, and no
+// migration takes a journal guard away or changes journal rows. Uses Node's built-in SQLite (Node 22.13 or later). No dependencies.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { journalChanges } from './migration_rules.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
@@ -17,9 +19,35 @@ const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', '
 const db = new DatabaseSync(':memory:');
 const files = fs.readdirSync(dir).filter(f => /^\d{4}_.+\.sql$/.test(f)).sort();
 if (!files.length) { console.error('no migrations found'); process.exit(1); }
-for (const f of files) db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
-
 const fails = [];
+
+// Each migration by itself, on a database that already holds a row in every journal table.
+{
+  const old = new DatabaseSync(':memory:');
+  const isJournal = t => !PROVIDER.includes(t) && !ORDINARY.includes(t) && !t.startsWith('sqlite_');
+  const journal = () => old.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name).filter(isJournal);
+  files.forEach((f, k) => {
+    const sql = fs.readFileSync(path.join(dir, f), 'utf8');
+    const guards = old.prepare("SELECT name, tbl_name FROM sqlite_master WHERE type = 'trigger'").all().filter(t => isJournal(t.tbl_name)).map(t => t.name);
+    for (const what of journalChanges(sql, journal(), guards)) fails.push(`${f}: ${what}`);
+    old.exec('PRAGMA ignore_check_constraints = ON');
+    const before = journal().map(t => {
+      const cols = old.prepare(`PRAGMA table_info(${t})`).all();
+      try { old.prepare(`INSERT INTO ${t} VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map(c => (/INT/i.test(c.type) ? k : `before ${f}`))); } catch (e) { fails.push(`${t}: could not hold a row before ${f} (${e.message})`); }
+      const read = `SELECT rowid AS row, ${cols.map(c => c.name).join(', ')} FROM ${t} ORDER BY rowid`;
+      return { t, read, rows: old.prepare(read).all().map(r => JSON.stringify(r)) };
+    });
+    old.exec('PRAGMA ignore_check_constraints = OFF');
+    try { old.exec(sql); } catch (e) { fails.push(`${f}: does not apply to a database that holds a journal (${e.message})`); }
+    for (const { t, read, rows } of before) {
+      let after = [];
+      try { after = old.prepare(read).all().map(r => JSON.stringify(r)); } catch { /* the table or a column is gone: every row is missing */ }
+      if (rows.some(r => !after.includes(r))) fails.push(`${f}: changed or lost journal rows in ${t}`);
+    }
+  });
+}
+for (const f of files) try { db.exec(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { fails.push(`${f}: does not apply to an empty database (${e.message})`); report(); }
+
 const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(r => r.name);
 const JOURNAL = tables.filter(t => !PROVIDER.includes(t) && !ORDINARY.includes(t) && !t.startsWith('sqlite_'));
 for (const t of KNOWN_JOURNAL) if (!JOURNAL.includes(t)) fails.push(`journal table ${t} is gone`);
@@ -111,5 +139,10 @@ for (const bad of ['-1', '0.5', "'x'"]) refusedFor(/CHECK constraint/, 'ai_spend
 try { db.exec('UPDATE ai_spend SET settled_micro = 3'); } catch (e) { fails.push(`ai_spend should be settled once (${e.message})`); }
 for (const again of ['4', 'NULL']) refusedFor(/settled once/, 'ai_spend', 'a second settling', `UPDATE ai_spend SET settled_micro = ${again}`);
 
-if (fails.length) { console.error(`schema check FAILED (${fails.length}):`); for (const f of fails) console.error('  - ' + f); process.exit(1); }
+function report() {
+  console.error(`schema check FAILED (${fails.length}):`);
+  for (const f of fails) console.error('  - ' + f);
+  process.exit(1);
+}
+if (fails.length) report();
 console.log(`schema check passed: ${files.length} migration(s), ${tables.length} tables, ${JOURNAL.length} journal tables immutable, ${PROVIDER.length} provider tables kept`);

@@ -9,7 +9,7 @@ branch: claude/pt09-security
 title: pt09 Security
 status: active
 started: 2026-12-29T06:06Z
-updated: 2026-12-29T07:54Z
+updated: 2026-12-29T08:11Z
 prs:
 ---
 
@@ -20,6 +20,7 @@ pt09 Security
 - Review each merge the Planner names; full sweep before the phase ends
 - Read the next pull requests as they come, then a full sweep before the phase ends
 - Full sweep of main before the phase ends
+- Put the order chain and stop tests in once the order watcher is merged; read the grading
 
 ## Needs Temitope
 
@@ -47,3 +48,6 @@ pt09 Security
 - 2026-12-29 07:42Z: Read the gates and CI change, latest prices, and the order watcher; answers sent to the Planner
 - 2026-12-29 07:49Z: ADR-018 now has the recovery code; read six more pull requests and answered the Planner
 - 2026-12-29 07:54Z: First part of the sweep of main done; answers sent to the Planner
+- 2026-12-29 08:03Z: Rules for passkeys after a restore written; four more pull requests read
+- 2026-12-29 08:08Z: Migrations, triggers and the secrets scan read; answers sent to the Planner
+- 2026-12-29 08:11Z: The order chain test is up for review
