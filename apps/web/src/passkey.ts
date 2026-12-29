@@ -7,30 +7,32 @@ const text = (b: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Ar
 const allowed = (ids: readonly string[]): PublicKeyCredentialDescriptor[] => ids.map(id => ({ type: 'public-key', id: bytes(id) }));
 
 type Asked<T> = { ok: true; value: T } | { ok: false; message: string };
+const ELSEWHERE = { ok: false, message: 'Passkeys work only at Pentad’s own address. Open the app there.' } as const;
 let open: AbortController | null = null;
 /** A second tap in the same moment, before the button is off, asks nothing. */
 const already = (): boolean => open !== null && !open.signal.aborted;
 /** One question to the phone at a time, so a new one ends the last. The browser gives one reason for "cancelled", "too late" and "none here", so the words name all three. */
-async function ask<T>(question: (signal: AbortSignal) => Promise<T>): Promise<Asked<T>> {
+async function ask<T>(rpId: string, question: (signal: AbortSignal) => Promise<T>): Promise<Asked<T>> {
+  if (rpId !== window.location.hostname) return ELSEWHERE;
   if (!('PublicKeyCredential' in window)) return { ok: false, message: 'This browser has no passkeys. Open Pentad in another one.' };
   open?.abort();
   const mine = (open = new AbortController());
   try { return { ok: true, value: await question(mine.signal) }; } catch (e) {
     const why = (e as Partial<Error> | null)?.name;
     if (why === 'InvalidStateError') return { ok: false, message: 'This device already has a passkey for Pentad.' };
-    if (why === 'SecurityError') return { ok: false, message: 'Passkeys work only at Pentad’s own address. Open the app there.' };
+    if (why === 'SecurityError') return ELSEWHERE;
     return { ok: false, message: 'The passkey check was cancelled, took too long, or found no passkey on this device. Tap again to go on.' };
   } finally { if (open === mine) open = null; }
 }
 
-const prove = (rpId: string, { challenge, passkey_ids }: Pick<OrderChallenge, 'challenge' | 'passkey_ids'>): Promise<Asked<Proof>> => ask(async signal => {
+const prove = (rpId: string, { challenge, passkey_ids }: Pick<OrderChallenge, 'challenge' | 'passkey_ids'>): Promise<Asked<Proof>> => ask(rpId, async signal => {
   const c = (await navigator.credentials.get({ signal, publicKey: { challenge: bytes(challenge), rpId, allowCredentials: allowed(passkey_ids), userVerification: 'required' } })) as PublicKeyCredential;
   const r = c.response as AuthenticatorAssertionResponse;
   return { passkey_id: text(c.rawId), client_data: text(r.clientDataJSON), authenticator_data: text(r.authenticatorData), signature: text(r.signature) };
 });
 
 /** `residentKey` makes it one that Google and Apple copy to a new phone (ADR-018, section 3). */
-const make = (a: PasskeyChallenge): Promise<Asked<Omit<NewPasskey, 'name' | 'proof' | 'code'>>> => ask(async signal => {
+const make = (a: PasskeyChallenge): Promise<Asked<Omit<NewPasskey, 'name' | 'proof' | 'code'>>> => ask(a.rp_id, async signal => {
   const c = (await navigator.credentials.create({ signal, publicKey: {
     challenge: bytes(a.challenge), rp: { id: a.rp_id, name: 'Pentad' }, user: { id: bytes(a.user_id), name: 'Pentad', displayName: 'Pentad' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
     authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' }, attestation: 'none', excludeCredentials: allowed(a.existing_ids),

@@ -21,7 +21,8 @@ export function PasskeyNews() {
   const [asking, ask] = useState(false);
   const close = useCallback(() => ask(false), []);
   const { change, busy, problem } = useChange(refresh);
-  if (read.state !== 'ready') return null;
+  if (read.state === 'loading' || read.state === 'signed-out') return null;
+  if (read.state !== 'ready') return <section className="keynews" aria-label="Passkeys"><p>Passkeys could not be checked.</p></section>;
   const { reset, notices, ever, code } = read.data;
   const at = phase(reset), none = read.data.standing === 'ok' && read.data.passkeys.length > 0 && ever && !code;
   if (at === 'none' && !none && !notices.length) return null;

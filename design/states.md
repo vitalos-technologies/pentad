@@ -68,6 +68,8 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | Review order, while the phone asks | "Use your passkey. Nothing is sent until you do." |
 | Agents, Resume, while the phone asks | "Use your passkey. Trading stays stopped until you do." A failed one says "Trading is still stopped." in place of "Nothing was sent." |
 | cancelled, too late, or none on this device | "Nothing was sent. The passkey check was cancelled, took too long, or found no passkey on this device. Tap again to go on." The browser gives one reason for all three |
+| Confirm was answered, but with no order and not "blocked" | "Check Order history: it may have been sent." and "Open Order history" |
+| the list of passkeys cannot be read, on every screen | "Passkeys could not be checked." |
 | no passkey set up | the Worker's message and "Set up a passkey", which opens Agents |
 | Agents, adding another | "First, a passkey you already have.", then "Now make the new one." |
 | Agents, none left | "You have no passkey left. Signing in alone cannot make a new one." |
@@ -100,6 +102,8 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | a share that is held splits at the next session | "NOVA splits on Tuesday" | "Its price and number of shares change. Pentad places a new stop-loss once Alpaca shows the new shares." |
 | Alpaca turned the stop-loss down twice | "NOVA has no stop-loss" | "Alpaca turned it down twice. Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
 | a holding without a working stop-loss, for another reason | "NOVA has no stop-loss" | the reason from the next table, then "Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
+| the stop-loss was changed at Alpaca: it does not cover the holding, or has another price | "Check NOVA's stop-loss" | "It was changed at Alpaca. Cancel it in Alpaca's app and Pentad places a new one." |
+| Alpaca's list of orders cannot be read, from the second minute in a row; once for the account, not for each name | "Stop-losses could not be checked" | "Alpaca is not answering. Your stop-losses may still be in place. After 10 minutes of trading like this, all trading stops." |
 | a confirmed sale fails a check at the opening | "NOVA sale is waiting" | the failed check, then "Pentad tries again until the market closes. The stop-loss stays." |
 | it could not leave by that session's close | "NOVA sale was not sent" | "It could not be sent before the market closed. The stop-loss stays. To sell, wait for the next proposal or use Alpaca's app." |
 | the stop-loss could not be moved out of the way | "NOVA sale was not sent" | "Its stop-loss could not be moved out of the way. Open the order to send it again." |

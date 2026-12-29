@@ -134,6 +134,33 @@ test.each([
   expect(get.mock.calls.map(([o]) => said(o.publicKey!.challenge))).toEqual(['order-0', 'order-1']);
 });
 
+test('an answer to Confirm that names no order: it never says that nothing was sent', async () => {
+  for (const odd of [{ ...DONE, message: 'Sent.', order_id: null }, { ...DONE, message: 'Alpaca has not answered.', order_id: null, outcome: 'checking' }, {}]) {
+    letGo('/api/proposals/prop_demo_nova');
+    open(review, s => (s.path.endsWith('/confirm') ? answer(odd) : order(s)));
+    await tap('Confirm paper order');
+    await screen.findByText('Check Order history: it may have been sent.');
+    expect(screen.queryByText(/Nothing was sent/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirm paper order' })).toBeNull();
+    document.body.innerHTML = '';
+  }
+});
+
+test('a challenge for another address is refused before the phone is asked', async () => {
+  open(review, () => answer({ ...challenge(), rp_id: 'workers.dev' }));
+  await tap('Confirm paper order');
+  await screen.findByText(/^Nothing was sent\. Passkeys work only at/);
+  expect(get).not.toHaveBeenCalled();
+});
+
+test('the list cannot be read: every screen says so', async () => {
+  for (const path of [review, '/menu']) {
+    open(path, order, { ...head } as Passkeys);
+    await screen.findByText('Passkeys could not be checked.');
+    document.body.innerHTML = '';
+  }
+});
+
 test('with no passkey: says so, leads to where one is made, and asks the phone nothing', async () => {
   open(review, () => refuse('no_passkey', 'Set up a passkey first. Nothing was sent.', 409));
   await tap('Confirm paper order');
@@ -177,6 +204,13 @@ test('Resume with no answer: another tap takes a new challenge and a new touch',
   await resume();
   await waitFor(() => expect(sent.map(s => s.path)).toEqual(['/api/switch/challenge', '/api/switch', '/api/switch/challenge', '/api/switch']));
   expect(get.mock.calls.map(([o]) => said(o.publicKey!.challenge))).toEqual(['order-0', 'order-1']);
+});
+
+test('an answer to Resume or Stop that does not say how the switch stands is no answer', async () => {
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(challenge()) : answer({})), KEYS, NOVA, stopped);
+  await resume();
+  await screen.findByText("We couldn't confirm it. Tap again.");
+  expect(screen.getByRole('heading', { name: 'Trading is stopped' })).toBeTruthy();
 });
 
 test('Stop never asks for a passkey', async () => {
