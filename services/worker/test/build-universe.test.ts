@@ -7,6 +7,8 @@ import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { ProviderReference } from '../src/providers/reference.ts';
 import { buildUniverse, type Built, type Do } from '../src/run/build-universe.ts';
+import seed from '../../../config/universe.seed.json';
+import trading from '../../../config/trading.json';
 import { makeEnv } from './helpers.ts';
 
 const DB = bindings.DB;
@@ -30,7 +32,7 @@ const market = (over: Over = {}, shares = SHARES): Over => ({
   'coingecko.markets': () => Response.json([{ symbol: 'btc', market_cap: 9e11, circulating_supply: 1 }, { symbol: 'eth', market_cap: 2e11, circulating_supply: 1 }]),
   ...over,
 });
-const build = async (over: Over = market(), londonDate = '2026-12-29', step: Do = (_, work) => work(), sizes = { us: 2, global: 1, crypto: 2 }): Promise<Built> => {
+const build = async (over: Over = market(), londonDate = '2026-12-29', step: Do = (_, work) => work(), sizes: Partial<{ us: number; global: number; crypto: number }> = { us: 2, global: 1, crypto: 2 }): Promise<Built> => {
   let now = Date.parse(`${londonDate}T09:00:00Z`);
   const clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
   return buildUniverse({ db: DB, londonDate, step, sizes, now: () => new Date(now).toISOString(), sources: () => {
@@ -62,6 +64,28 @@ test('a rebuild closes each row once and opens new ones; the past stays as it wa
   expect(all.slice(0, 5)).toEqual(before.map(r => ({ ...r, valid_to: '2027-01-02' })));
   expect(all.slice(5).every(r => r.valid_from === '2027-01-02' && r.valid_to === null)).toBe(true);
   expect(new Set(all.map(r => r.universe_version)).size).toBe(2);
+});
+
+test('the sizes come from the settings; only active assets of the two exchanges are asked for, and each member has its sector', async () => {
+  expect(trading.universe).toMatchObject({ UNIVERSE_US: 100, UNIVERSE_GLOBAL: 30, UNIVERSE_CRYPTO: 20, UNIVERSE_ALLOW_OTC: false });
+  const asked: URL[] = [], coins = seed.coins.filter(c => !seed.exclude_always.includes(c));
+  const pool = Object.fromEntries(seed.stocks.map((s, k) => [s, ['NYSE', k % 2 ? 'DE' : 'US', 'USD', 1000 - k] as (typeof SHARES)[string]]));
+  const wide = market({}, pool), assets = wide['alpaca.assets']!;
+  const got = await build({ ...wide,
+    'alpaca.assets': async url => {
+      asked.push(url);
+      if (url.searchParams.get('asset_class') === 'crypto') return Response.json(coins.map(symbol => ({ class: 'crypto', status: 'active', symbol, name: symbol, exchange: 'CRYPTO', tradable: true, fractionable: true, min_trade_increment: '0.0001', price_increment: '0.01' })));
+      // The largest company of all is on the list and no longer active.
+      return Response.json((await (await assets(url)).json<{ symbol: string }[]>()).map(a => (a.symbol === seed.stocks[0] ? { ...a, status: 'inactive' } : a)));
+    },
+    'alpaca.coin_bars': url => Response.json({ bars: Object.fromEntries(coins.map(s => [s, [{ t: `${url.searchParams.get('start')!}T00:00:00Z`, o: 1, h: 1, l: 1, c: 1, v: 5 }]])), next_page_token: null }),
+    'coingecko.markets': () => Response.json(coins.map((s, k) => ({ symbol: s.split('/')[0]!.toLowerCase(), market_cap: 1e9 - k, circulating_supply: 1 }))),
+  }, '2026-12-29', undefined, {});
+  expect(got).toMatchObject({ outcome: 'saved', members: 150 });
+  expect((await DB.prepare('SELECT grp, sector, COUNT(*) AS n FROM universe_members GROUP BY grp, sector ORDER BY n DESC').all()).results).toEqual([{ grp: 'us', sector: 'Technology', n: 100 }, { grp: 'global', sector: 'Technology', n: 30 }, { grp: 'crypto', sector: 'Crypto', n: 20 }]);
+  expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE symbol = ?').bind(seed.stocks[0]!).first('n')).toBe(0);
+  expect(asked.every(u => u.searchParams.get('status') === 'active')).toBe(true);
+  expect([...new Set(asked.map(u => u.searchParams.get('exchange')))].sort()).toEqual(['NASDAQ', 'NYSE', null]);
 });
 
 test('a company whose country changes is named, with both', async () => {
