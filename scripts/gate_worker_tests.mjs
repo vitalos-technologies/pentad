@@ -3,7 +3,7 @@
 // rules those of packages/core), and every one named here must have run and passed. A test that was renamed, removed or skipped fails the
 // gate; it never passes by being absent.
 //   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | source-wording |
-//     discover | risk | eligibility | money-paths | order-call-sites | kill-switch | replay-no-lookahead | missed-run
+//     discover | risk | eligibility | money-paths | order-call-sites | kill-switch | replay-no-lookahead | missed-run | drill-kill-switch
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,8 +21,8 @@ export const CHECKS = {
     must: [...AS_OF.map(r => `${r} never shows what came later`), 'every reader of provider data takes a moment and is tested above, or is on a list with its reason', 'the point in time comes after the last fetch, and nothing is fetched after it', 'no code outside storage/ selects from the provider tables'],
   },
   'provider-down': {
-    files: ['test/daily.test.ts', 'test/providers.test.ts'],
-    must: [...['alpaca', 'finnhub', 'sec', 'coingecko'].map(p => `${p} is down: the run goes on, says what is missing, and is degraded`), 'three calls in a row that fail: the rest of the step stops asking that provider, and only that one', 'a split whose history cannot be fetched: nothing new is stored for that name, and the next evening puts it right'],
+    files: ['test/daily.test.ts', 'test/providers.test.ts', 'test/agents/research.test.ts'],
+    must: [...['alpaca', 'finnhub', 'sec', 'coingecko'].map(p => `${p} is down: the run goes on, says what is missing, and is degraded`), 'three calls in a row that fail: the rest of the step stops asking that provider, and only that one', 'the run says how many were researched, and is not whole when the model was down or the budget ran out', 'a split whose history cannot be fetched: nothing new is stored for that name, and the next evening puts it right'],
   },
   'payload-guard': {
     files: ['test/payload.test.ts', 'test/providers.test.ts'],
@@ -57,6 +57,13 @@ export const CHECKS = {
       files: ['test/replay.test.ts'],
       must: ['the replay reads no future data (ENG-081)', 'of a coin\'s bar for the day, only the open is known that evening: its high, low and close change nothing (ENG-081)', 'the evening run knows a share\'s close for the day, and a coin\'s only to the day before', 'a coin\'s close for the day still running decides nothing that evening', 'nothing after the last evening run is counted'],
     },
+  },
+  'drill-kill-switch': {
+    files: ['test/broker/passkeys.test.ts', 'test/broker/reconcile.test.ts', 'test/pipeline/publish.test.ts'],
+    must: [
+      'drill: the kill switch goes on, everything but the stop is cancelled and blocked, it goes off, and service is normal again',
+      'RSK-021: Stop with half of its cancels lost: the rest go in the next round, until nothing but the stops is open', 'with the switch on, or unknown, calls are kept and nothing is proposed (ENG-073)',
+    ],
   },
   'missed-run': {
     minutes: 'GATE_MISSED_RUN_ALERT_MINUTES',

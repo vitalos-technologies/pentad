@@ -300,6 +300,18 @@ test('a stop that never reached the broker is sent again under its own id', asyn
   expect([await stops(late), await resting(late)]).toMatchObject([[{ status: 'accepted' }], [['COIN/USD', 'sell', 'stop_limit', d('2')]]]);
 });
 
+test('RSK-030: a fill of the buy that the journal learns of after the stop was placed: the stop follows for all that is held', async () => {
+  const b = await holding(), positions = b.broker.positions.bind(b.broker), [entry] = await all<{ id: string }>("SELECT id FROM orders WHERE account_id = ? AND purpose = 'entry'", b.account);
+  b.clock.now = '2026-12-30T15:05:00Z';
+  await b.insert('fills', { id: pid(), order_id: entry!.id, broker_fill_id: pid(), qty: '2', price: '412.6', amount_cents: 82_520, filled_at: b.clock.now, created_at: b.clock.now });
+  await b.insert('order_events', { id: pid(), order_id: entry!.id, status: 'filled', filled_qty: '11.895', avg_fill_price: '412.6', created_at: b.clock.now });
+  b.broker.positions = async () => (await positions()).map(p => ({ ...p, qty: d('11.895') }));
+  taken(b);
+  await wait(b, 1);
+  expect(vi.mocked(b.broker.placeOrder).mock.calls.map(([o]) => o)).toMatchObject([{ purpose: 'stop', qty: d('11.895') }]);
+  expect((await titles(b)).filter(t => t.includes('stop-loss'))).toEqual([]); // nobody changed it, and it was replaced within the minute
+});
+
 test('RSK-033, RSK-032: after a split the stop follows in number and price; otherwise it never moves down', async () => {
   const b = await holding(), positions = b.broker.positions.bind(b.broker), activities = b.broker.activities.bind(b.broker);
   b.broker.positions = async () => (await positions()).map(p => ({ ...p, qty: p.qty * 2n, price: p.price! / 2n }));
@@ -314,7 +326,7 @@ test('RSK-033, RSK-032: after a split the stop follows in number and price; othe
   expect(place.mock.calls).toMatchObject([[{ purpose: 'stop', qty: d('19.79'), stopPrice: d('189.8') }]]);
 
   const c = await holding();
-  await c.desk.db.prepare("INSERT INTO orders (id, account_id, parent_order_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, stop_price, created_at) SELECT id || '-high', account_id, id, id || '-high', broker, mode, symbol, 'sell', 'stop', 'stop', 'day', qty, '390', created_at FROM orders WHERE account_id = ? AND purpose = 'entry'").bind(c.account).run();
+  await c.desk.db.prepare("INSERT INTO orders (id, account_id, parent_order_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, stop_price, created_at) SELECT id || '-high', account_id, id, id || '-high', broker, mode, symbol, 'sell', 'stop', 'stop', 'day', qty, '390', '2026-12-30T15:00:30Z' FROM orders WHERE account_id = ? AND purpose = 'entry'").bind(c.account).run();
   await c.desk.db.prepare("INSERT INTO order_events (id, order_id, status, created_at) SELECT id, id, 'expired', created_at FROM orders WHERE account_id = ? AND id LIKE '%-high'").bind(c.account).run();
   await wait(c, 1);
   expect((await stops(c)).at(-1)).toMatchObject({ stop: '390', status: 'accepted' });
@@ -338,7 +350,7 @@ test('RSK-033: a split that nothing lists yet: the old stop goes, nothing is sol
   const place = taken(b);
   await wait(b, 1);
   expect([await resting(b), (await titles(b)).at(-1)]).toEqual([[], 'NOVA has no stop-loss']);
-  expect(await all("SELECT body FROM notifications WHERE account_id = ? ORDER BY rowid DESC LIMIT 1", b.account)).toEqual([{ body: 'A split may be under way, so the right price is not known. Pentad keeps trying. After 10 minutes of trading without one, all trading stops.' }]);
+  expect(await all("SELECT body FROM notifications WHERE account_id = ? ORDER BY rowid DESC LIMIT 1", b.account)).toEqual([{ body: 'The number held changed and nothing explains it yet. Pentad keeps trying. After 10 minutes of trading without one, all trading stops.' }]);
   await wait(b, 10);
   expect(place).not.toHaveBeenCalled();
   expect(await isStopped(b)).toEqual({ state: 'on', cause: 'no_stop' });
@@ -794,6 +806,8 @@ test('a sale at night waits here with its stop in place, and goes out at the ope
   await wait(b, 3);
   expect(await b.broker.positions()).toEqual([]);
   expect(await all("SELECT stage FROM risk_reviews r JOIN proposals p ON p.id = r.proposal_id WHERE p.account_id = ? AND p.side = 'sell' ORDER BY r.rowid", b.account)).toEqual([{ stage: 'approved' }, { stage: 'confirmed' }, { stage: 'confirmed' }]);
+  // RSK-010: each of the three says what the pre-checks found, the one at the opening too.
+  expect(await all("SELECT json_array_length(r.portfolio_json, '$.prechecks_result') AS n FROM risk_reviews r JOIN proposals p ON p.id = r.proposal_id WHERE p.account_id = ? AND p.side = 'sell'", b.account)).toEqual([{ n: 13 }, { n: 13 }, { n: 13 }]);
 });
 
 test('a waiting sale can be cancelled, ends when the switch goes on, and ends when the stop sold first', async () => {

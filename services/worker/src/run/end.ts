@@ -86,9 +86,9 @@ export interface Evening { date: string; began: string; ended: string | null; st
 /** The last evenings that had a run, newest first. One that could not even start stands under no account and counts; of two ends for
  *  one evening the worse is told, which is the later one in the alphabet. */
 export const lastEvenings = async (db: D1Database, n: number): Promise<Evening[]> =>
-  (await db.prepare(`SELECT substr(run_id, -10) AS date, MIN(created_at) AS began, MAX(CASE WHEN status <> 'running' THEN created_at END) AS ended,
+  (await db.prepare(`SELECT substr(run_id, -10) AS date, MIN(started) AS began, MAX(CASE WHEN status <> 'running' THEN since END) AS ended,
       COALESCE(MAX(CASE WHEN status <> 'running' THEN status END), 'running') AS status
-    FROM run_events WHERE run_id LIKE 'daily-%' GROUP BY 1 ORDER BY 1 DESC LIMIT ?`).bind(n).all<Evening>()).results;
+    FROM v_run_status WHERE run_id LIKE 'daily-%' GROUP BY 1 ORDER BY 1 DESC LIMIT ?`).bind(n).all<Evening>()).results;
 
 /** For the night's cron and the next run. A day before there was a universe is not missed. */
 export async function tellIfNoRun(db: D1Database, londonDate: string, at: string): Promise<void> {

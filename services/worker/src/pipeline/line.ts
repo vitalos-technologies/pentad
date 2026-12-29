@@ -60,7 +60,7 @@ export async function lineStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepResu
   if (await db.prepare('SELECT 1 FROM value_lines WHERE id = ?').bind(run.runId).first()) return done(0, null);
   const trial = await db.prepare('SELECT started_on, starting_cash_cents, benchmark_basket_json FROM trial_segments WHERE account_id = ? AND started_on <= ? ORDER BY started_on DESC, rowid DESC LIMIT 1')
     .bind(run.accountId, run.londonDate).first<{ started_on: string; starting_cash_cents: number; benchmark_basket_json: string }>();
-  const input = await inputOf(db, run, trial?.started_on ?? '');
+  const { input, closeIds } = await inputOf(db, run, trial?.started_on ?? '');
   const startedOn = input.closes[0]?.date;
   if (startedOn === undefined) return done(0, 'no close has been recorded yet');
 
@@ -75,10 +75,10 @@ export async function lineStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepResu
   };
   const now = new Date().toISOString();
   // A correction's id is its content: one that comes out the same again is the row that is there, and another figure is a new row.
-  const rows = line.corrections.map(c => ({ ...c, qty: formatDecimal(c.qty), cents: Number(c.cents), id: [run.accountId, c.symbol, c.date, c.kind, c.source, formatDecimal(c.qty), c.cents].join(':') }));
+  const rows = line.corrections.map(c => ({ ...c, qty: formatDecimal(c.qty), cents: Number(c.cents), corrects: closeIds.get(c.date) ?? null, id: [run.accountId, c.symbol, c.date, c.kind, c.source, formatDecimal(c.qty), c.cents].join(':') }));
   await db.batch([
-    db.prepare(`INSERT INTO value_corrections (id, run_id, account_id, symbol, session_date, kind, ex_date, source, qty, cents, created_at)
-      SELECT value ->> 'id', ?2, ?3, value ->> 'symbol', value ->> 'date', value ->> 'kind', value ->> 'exDate', value ->> 'source', value ->> 'qty', value ->> 'cents', ?4 FROM json_each(?1)
+    db.prepare(`INSERT INTO value_corrections (id, run_id, account_id, symbol, session_date, kind, ex_date, source, qty, cents, corrects, created_at)
+      SELECT value ->> 'id', ?2, ?3, value ->> 'symbol', value ->> 'date', value ->> 'kind', value ->> 'exDate', value ->> 'source', value ->> 'qty', value ->> 'cents', value ->> 'corrects', ?4 FROM json_each(?1)
       WHERE NOT EXISTS (SELECT 1 FROM value_corrections WHERE id = value ->> 'id')`).bind(JSON.stringify(rows), run.runId, run.accountId, now),
     db.prepare('INSERT INTO value_lines (id, account_id, london_date, started_on, line_json, created_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE NOT EXISTS (SELECT 1 FROM value_lines WHERE id = ?1)')
       .bind(run.runId, run.accountId, run.londonDate, startedOn, JSON.stringify(stored), now),
@@ -96,11 +96,11 @@ function costBetween({ closes, fills }: LineInput, k: number): number {
   return Number((sum + whole / 2n) / whole);
 }
 
-async function inputOf(db: D1Database, run: Run, from: string): Promise<LineInput> {
+async function inputOf(db: D1Database, run: Run, from: string): Promise<{ input: LineInput; closeIds: Map<string, string> }> {
   // The round and the evening can each have taken one for the same session. The first after the close counts, by when it was read and
   // not by the time it is for; one read on another day is no close, because coins have moved on.
-  const { results: all } = await db.prepare(`SELECT session_date AS date, created_at AS at, value_cents AS value, positions_json AS positions FROM equity_snapshots
-    WHERE account_id = ? AND reason = 'close' AND session_date BETWEEN ? AND ? ORDER BY session_date, created_at, rowid`).bind(run.accountId, from, run.londonDate).all<{ date: string; at: string; value: number; positions: string }>();
+  const { results: all } = await db.prepare(`SELECT id, session_date AS date, created_at AS at, value_cents AS value, positions_json AS positions FROM equity_snapshots
+    WHERE account_id = ? AND reason = 'close' AND session_date BETWEEN ? AND ? ORDER BY session_date, created_at, rowid`).bind(run.accountId, from, run.londonDate).all<{ id: string; date: string; at: string; value: number; positions: string }>();
   const closes = all.filter(c => londonDate(c.at) === c.date).filter((c, k, own) => c.date !== own[k - 1]?.date);
   const { results: fills } = await db.prepare('SELECT o.symbol, o.side, f.qty, f.price, f.filled_at AS at FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ? ORDER BY f.filled_at').bind(run.accountId).all<{ symbol: string; side: 'buy' | 'sell'; qty: string; price: string; at: string }>();
   // The broker gives a dividend or a payment a day and no time, and the day is in the row's details. Quantities and prices there are
@@ -121,7 +121,7 @@ async function inputOf(db: D1Database, run: Run, from: string): Promise<LineInpu
   });
   const parsed = closes.map(c => ({ date: c.date, at: iso(c.at), valueCents: BigInt(c.value), positions: (JSON.parse(c.positions) as { symbol: string; qty: string; price: string | null }[]).map(p => ({ symbol: p.symbol, qty: parseDecimal(p.qty), price: p.price === null ? null : parseDecimal(p.price) })) }));
   const names = [...new Set([...parsed.flatMap(c => c.positions.map(p => p.symbol)), ...fills.map(f => f.symbol), ...trades.map(f => f.symbol)])];
-  return {
+  const input: LineInput = {
     closes: parsed,
     fills: [...fills.map(f => ({ ...f, at: iso(f.at), qty: parseDecimal(f.qty), price: parseDecimal(f.price) })), ...trades],
     payments,
@@ -130,6 +130,7 @@ async function inputOf(db: D1Database, run: Run, from: string): Promise<LineInpu
     // No currency means that the provider gave none, which it does for US dollars. An amount in another one is never added as dollars.
     events: (await listedEventsAsOf(db, names, run.asOf)).map(e => ({ id: e.id, symbol: e.symbol, kind: e.kind, exDate: e.exDate, perShare: e.kind === 'cash_dividend' && e.amount !== null && (e.currency ?? 'USD') === 'USD' ? parseDecimal(e.amount) : null })),
   };
+  return { input, closeIds: new Map(closes.map(c => [c.date, c.id])) };
 }
 const iso = (at: string): string => new Date(at).toISOString();
 

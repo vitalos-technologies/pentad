@@ -4,7 +4,7 @@
 //   node scripts/cloudflare/live.mjs look                         every hour: asks for both environments, waits while one of the three runs
 //   node scripts/cloudflare/live.mjs before                       before provision: which are ours now, which are not, and which were ever on record
 //   node scripts/cloudflare/live.mjs record [preview=<code>] ...  after provision: writes down what is live, only where it was ours and has the same code
-//   node scripts/cloudflare/live.mjs fresh                        in the nightly ci run: the last look is not older than six hours
+//   node scripts/cloudflare/live.mjs fresh                        in the nightly ci run: a look ended well in the last six hours
 // This log is public and Cloudflare's answers hold an email address: only fixed sentences are printed, never an id, a hash or a name.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -137,8 +137,8 @@ export async function sameCode(cf, worker, code) {
 }
 
 const OLD_MS = 6 * 3_600_000;
-/** Why the hourly look cannot be relied on, or null: GitHub starts a timer late, or stops it for good after sixty quiet days. */
-export const stale = (runs, now) => (runs.some(r => ['success', 'failure'].includes(r.conclusion) && now - Date.parse(r.updated_at) <= OLD_MS) ? null : 'the look at the live version has not finished in the last six hours: Actions, live version, Run workflow');
+/** Why the hourly look cannot be relied on, or null: GitHub starts a timer late, or stops it for good after sixty quiet days. A red look found something or could not find out, so it is none. */
+export const stale = (runs, now) => (runs.some(r => r.conclusion === 'success' && now - Date.parse(r.updated_at) <= OLD_MS) ? null : 'the look at the live version has not ended well in the last six hours: Actions, live version, read the last run, then Run workflow');
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const [what, ...targets] = process.argv.slice(2), gh = github(), repository = process.env.GITHUB_REPOSITORY;

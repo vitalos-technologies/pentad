@@ -1,0 +1,45 @@
+// The newest price of a name for the app (DAT-014), or its last close where there is none newer.
+import { changeBps } from '@pentad/core/discover';
+import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
+import { alpaca } from '../../../../config/providers.json';
+import type { Env } from '../env.ts';
+import { ProviderClient } from '../providers/client.ts';
+import { LatestPrices, type LatestPrice } from '../providers/latest.ts';
+import { newYorkClock } from '../providers/zones.ts';
+import { usageOf } from '../storage/raw.ts';
+
+/** `day` is the session it is of: New York's date for a share, UTC's for a coin. */
+export interface Close { price: string; changeBps: number | null; day: string }
+/** `priced_at` is when that price was made. Null: it is the close of `priced_on`. */
+export interface Quote { price: string | null; change_bps: number | null; priced_on: string | null; priced_at: string | null }
+
+/** Shared by the requests one Worker answers, so that screens opened one after another ask once a minute. */
+const shared = new LatestPrices(() => { throw new Error('the client comes with each question'); });
+/**
+ * A screen asks only while less than half of Alpaca's day and a third of its minute are used, by whomever and for whatever: a page
+ * that opens again and again must never use up what the evening run, the stops and the price alerts live on.
+ */
+async function hasRoom(env: Env): Promise<boolean> {
+  const { today, lastMinute } = await usageOf(env.DB, 'alpaca', Date.now());
+  return today < alpaca.per_day / 2 && lastMinute.length < alpaca.per_minute / 3;
+}
+/** For the screens. A few seconds at most: the closes stand in for what does not come. Only live data has prices of now. */
+export async function newestOf(env: Env, symbols: readonly string[]): Promise<ReadonlyMap<string, LatestPrice>> {
+  if (env.DATA_SOURCE !== 'live' || !symbols.length) return new Map();
+  if (!shared.remembers(symbols) && !await hasRoom(env)) return shared.known(symbols);
+  return shared.latest(symbols, () => new ProviderClient(env, { patienceMs: 3000 }));
+}
+
+const DAY = 86_400_000;
+/** Over a long weekend a share's close before is four days old. An older one is no close of the day before, and the move from it is none of a day. */
+const BEFORE = { share: 4, coin: 1 } as const;
+
+export function quoteOf(symbol: string, close: Close | undefined, latest: LatestPrice | undefined): Quote {
+  const last: Quote = { price: close?.price ?? null, change_bps: close?.changeBps ?? null, priced_on: close?.day ?? null, priced_at: null };
+  if (!latest) return last;
+  const coin = symbol.includes('/'), day = coin ? latest.at.slice(0, 10) : newYorkClock(Date.parse(latest.at)).slice(0, 10);
+  // Of a day whose close is stored, the close is the last word: trades go on after it, at one small exchange.
+  if (close && day <= close.day) return last;
+  const near = close && Date.parse(day) - Date.parse(close.day) <= BEFORE[coin ? 'coin' : 'share'] * DAY, move = near ? changeBps(latest.price, parseDecimal(close.price)) : null;
+  return { price: formatDecimal(latest.price), change_bps: move === null ? null : Number(move), priced_on: day, priced_at: latest.at };
+}

@@ -42,7 +42,7 @@ async function cameBack(desk: Desk, order: JournalOrder, first: BrokerOrder): Pr
   if (isOpen(found.status)) {
     // One more event brings the next comparison forward: while it is open, the two do not agree.
     await insertIf(db, 'order_events', { id, order_id: order.id, status: order.status, broker_order_id: found.brokerOrderId, note: BACK, created_at: desk.now() }, 'NOT EXISTS (SELECT 1 FROM order_events WHERE id = ?)', id).run();
-    if (stop) return tell(`${symbol}'s old stop-loss is back`, "Alpaca has it open after all. Pentad leaves it. If there are two, cancel one in Alpaca's own app.", 'back');
+    if (stop) return tell(`${symbol}'s old stop-loss is back`, "Alpaca has it open after all, so it protects you. Cancel it in Alpaca's own app, and Pentad places its own.", 'back');
     await tell(`An order for ${symbol} came back`, "Alpaca has it open after all. Pentad cancels it there. If it stays open, cancel it in Alpaca's own app.", 'back');
     // Whatever this call answers, only the order itself says whether it is cancelled (BRK-022).
     await broker.cancelOrder(found.brokerOrderId).catch(() => undefined);

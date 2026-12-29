@@ -51,6 +51,19 @@ test('Asset detail: a name not pinned can be added, no proposal shows no card, a
   await screen.findByText(/Unchanged since 27 Dec\.$/);
 });
 
+test('Asset detail: a name that only rose too fast says that it waits, where its proposal would stand', async () => {
+  const a = demo.demoAsset('paper', 'NOVA')!, waiting = 'Rose too fast: waiting';
+  open('/asset/NOVA', { '/api/assets/NOVA': { ...a, proposal: null, waiting } satisfies Asset });
+  await screen.findByText(waiting);
+  cleanup();
+  for (const other of [{ ...a, waiting }, { ...a, proposal: null, waiting: null }] satisfies Asset[]) { // with a proposal it was bought after all
+    open('/asset/NOVA', { '/api/assets/NOVA': other });
+    await screen.findByText('$412.60');
+    expect(screen.queryByText(waiting)).toBeNull();
+    cleanup();
+  }
+});
+
 test('a last close says which day it is of, a name without prices says so, and an agent\'s text is only text', async () => {
   const a = demo.demoAsset('paper', 'NOVA')!, b = demo.demoBars('paper', 'NOVA', '3M')!;
   const real = { ...a, sample: false, priced_on: '2026-12-26', research: { ...a.research, sentiment: { ...a.research.sentiment, text: '<b>Buy now</b> at http://x.example' } } } satisfies Asset;
@@ -166,6 +179,15 @@ test('Discover says when the names were chosen by how much is traded in them (AD
   open('/discover', { '/api/discover': { ...demo.demoDiscover('paper', 'today'), ranked_by: 'dollars_traded' } satisfies Discover });
   fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'zzz' } });
   screen.getByText('No major name matches. Pentad covers 150 large names, chosen by how much is traded in them.');
+});
+
+test('a price of now says its UK time, and one of an earlier day its day too', async () => {
+  const a = demo.demoAsset('paper', 'NOVA')!, real = { ...a, sample: false, as_of: '2026-12-29T18:45:00.000Z', price: '412.60', change_bps: 180, priced_on: '2026-12-29' };
+  for (const [priced_at, says] of [['2026-12-29T18:43:10.000Z', '+1.8% at 18:43 UK'], ['2026-12-28T20:59:00.000Z', '+1.8% on 28 Dec, 20:59 UK'], [null, '+1.8% today']] as const) {
+    open('/asset/NOVA', { '/api/assets/NOVA': { ...real, priced_at } satisfies Asset });
+    expect((await screen.findAllByText(says)).length).toBeGreaterThan(0);
+    cleanup();
+  }
 });
 
 test('Discover: movers, groups, search, filters and the period', async () => {

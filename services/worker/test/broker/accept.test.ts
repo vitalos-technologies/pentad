@@ -8,7 +8,7 @@ import { CLOSED_THERE, TAKEN_OFF } from '../../src/broker/ledger.ts';
 import { BrokerError } from '../../src/broker/broker.ts';
 import { askOwner, prover, type Prover } from '../../src/broker/passkeys.ts';
 import { reconcile } from '../../src/broker/reconcile.ts';
-import { minute } from '../../src/broker/round.ts';
+import { lookIn, minute } from '../../src/broker/round.ts';
 import { switchState, turnOff } from '../../src/broker/switch.ts';
 import { tick } from '../../src/broker/watch.ts';
 import type { App } from '../../src/env.ts';
@@ -406,4 +406,85 @@ test('a comparison from before orders were looked at is read as one without any'
   expect(await seen()).toMatchObject({ differences: { length: 2 }, orders: [] });
   await round(b);
   expect((await seen()).can_accept).toBe(true);
+});
+
+/** Alpaca neither lists this order nor knows its id, although it has it. The answer brings it back. */
+const hide = async (b: Bench, ours: string): Promise<() => void> => {
+  const get = b.broker.getOrder.bind(b.broker), open = b.broker.openOrders.bind(b.broker);
+  b.broker.getOrder = async id => (id === ours ? null : get(id));
+  b.broker.openOrders = async () => (await open()).filter(o => o.clientOrderId !== ours);
+  return () => { b.broker.getOrder = get; b.broker.openOrders = open; };
+};
+/** The Owner takes the only order that does not match off the records. */
+const takeOnlyOrder = async (b: Bench, own: Phone): Promise<void> => {
+  await round(b); await round(b);
+  const { orders } = await seen(), body = { differences: [], orders };
+  expect(orders).toHaveLength(1);
+  expect((await send('/accept', { ...body, proof: await own.sign(OrderChallenge.parse((await send('/challenge', body))[1]).challenge) }))[0]).toBe(200);
+};
+const rejectedStops = async (b: Bench): Promise<number> => (await all("SELECT 1 FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE o.account_id = ? AND o.purpose = 'stop' AND s.status = 'rejected'", b.account)).length;
+
+test('a sale that was taken off comes back with a part sold, after Alpaca has turned the new stop down because of it: the rest gets its stop', async () => {
+  const { b, own, back: whole } = await vanished(true, 0n, true), id = pid(), ours = `pentad-${id}-exit`;
+  whole(); // here nothing has vanished yet
+  const shown = await b.propose(id, { side: 'sell', madeAt: b.clock.now });
+  await approve(b.desk, id);
+  b.broker.fillAtMost(ours, 0n);
+  await confirmWith(b.desk, id, shown, touching(own));
+  const back = await hide(b, ours);
+  await takeOnlyOrder(b, own);
+  for (let i = 0; i < 6; i++) await cron(b);
+  expect(await rejectedStops(b)).toBeGreaterThan(1);
+  b.broker.fillAtMost(ours, d('4'));
+  await b.broker.positions();
+  back();
+  for (let i = 0; i < 7; i++) await cron(b);
+  expect(await b.broker.positions()).toMatchObject([{ qty: d('5.895') }]);
+  expect((await b.broker.openOrders()).map(o => [o.type, o.qty])).toEqual([['stop', d('5.895')]]);
+  expect(await seen()).toMatchObject({ differences: [], orders: [], settled: true });
+});
+
+test('a buy that was filled in part, taken off, and comes back filled whole, after the stop for the part was turned down: all of it gets its stop', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const b = await bench(START), own = await ownPhone(db, makeEnv().RAW, b.account, ORIGIN), id = pid(), ours = `pentad-${id}-entry`;
+  await b.insert('accounts', { id: b.account, owner_email: 'owner@example.invalid', created_at: '2026-01-01T00:00:00Z' });
+  await reconcile(b.desk, b.account);
+  const shown = await b.propose(id);
+  await approve(b.desk, id); await confirmWith(b.desk, id, shown, touching(own));
+  b.broker.fillAtMost(ours, d('4'));
+  b.clock.now = '2026-12-30T14:31:00.000Z'; b.desk.prices = quoted(d('412.6'), () => b.clock.now);
+  const lost = vi.spyOn(b.broker, 'cancelOrder').mockRejectedValue(new BrokerError('no_answer', 'x')); // the rest was to be cancelled, and that got lost
+  await cron(b);
+  const back = await hide(b, ours);
+  lost.mockRestore();
+  await takeOnlyOrder(b, own);
+  for (let i = 0; i < 4; i++) await cron(b);
+  expect(await rejectedStops(b)).toBeGreaterThan(0);
+  b.broker.fillAtMost(ours, d('9.895'));
+  await b.broker.positions();
+  // While nobody has heard of it, the gap it left is shown and not offered.
+  await round(b); await round(b); await round(b);
+  expect(await seen()).toMatchObject({ differences: [{ kind: 'cash' }, { kind: 'holding', symbol: 'NOVA' }], can_accept: false });
+  expect((await all<{ body: string }>("SELECT body FROM notifications WHERE account_id = ? AND title = 'NOVA has no stop-loss'", b.account)).some(n => n.body.includes('split'))).toBe(false);
+  back();
+  for (let i = 0; i < 7; i++) await cron(b);
+  expect((await b.broker.openOrders()).map(o => [o.type, o.qty])).toEqual([['stop', d('9.895')]]);
+  expect(await seen()).toMatchObject({ differences: [], orders: [], settled: true });
+});
+
+test('a gap the other way, which such an order cannot have made, is offered as ever', async () => {
+  const v = await vanished(false), { b } = v; // a buy
+  await takeOff(v);
+  b.broker.outside({ ...none, kind: 'other', symbol: 'NOVA', qty: d('-1'), amountCents: null }, false);
+  await round(b); await round(b);
+  expect(await seen()).toMatchObject({ differences: [{ symbol: 'NOVA', alpaca_qty: '-1' }], can_accept: true });
+});
+
+test('an order that was taken off is watched: when no round has worked for ten minutes, the Owner is told, with nothing else open', async () => {
+  const v = await vanished(false), { b } = v;
+  await takeOff(v);
+  await cron(b);
+  expect(await lookIn(db, b.account, b.clock.now)).toBe(false);
+  later(b, 11 * 60);
+  expect(await lookIn(db, b.account, b.clock.now)).toBe(true);
 });
