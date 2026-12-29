@@ -11,6 +11,7 @@ import type { Env } from '../env.ts';
 import { runIdOf, tellMissed } from '../run/end.ts';
 import { london } from '../run/schedule.ts';
 import { UNNAMED, UNSEALED, onD1, onR2, verifyJournal } from '../storage/manifest.ts';
+import { theAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { silentProviders } from '../storage/raw.ts';
 import { hadUniverse } from '../storage/universe.ts';
@@ -121,8 +122,6 @@ const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orde
 const keep = (db: D1Database, name: string, { state, about = null }: Stand, now: string): D1PreparedStatement =>
   db.prepare(`INSERT INTO signals (name, state, since, about, checked_at) VALUES (?1, ?2, ?3, ?4, ?3)
     ON CONFLICT (name) DO UPDATE SET since = CASE WHEN state = ?2 THEN since ELSE ?3 END, state = ?2, about = ?4, checked_at = ?3`).bind(name, state, now, about);
-
-const theAccount = (db: D1Database): Promise<string | null> => db.prepare('SELECT id FROM accounts ORDER BY created_at, id LIMIT 1').first<string>('id');
 
 /** Every five minutes. Each look is on its own: one that cannot be made never keeps the others from being made. On sample data only the round is looked at. */
 export async function watchdog(env: Env, now: string): Promise<void> {
