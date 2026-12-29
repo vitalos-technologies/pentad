@@ -37,6 +37,20 @@ All of these, or the day waits:
 **Which day:** a day on which the US market is open, begun by midday in the UK. On a weekend the evening has coins only. A Saturday also works
 for the list alone: it is then built by itself at 06:30 UTC.
 
+## One page to read first: SEC's own
+
+SEC's site refuses the build session, so nobody here has read its terms (CMP-006). **The Owner**, or anybody with a browser, opens
+<https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data> and finds the answers to three questions. A web search
+led to that address; what it says of the page is in brackets and is not checked.
+
+1. How many requests a second are allowed? [10.] Pentad stays under 7.
+2. How does a program have to say who it is, and is a contact address enough? [A name and an address in the `User-Agent`.] Pentad sends both,
+   the address from `SEC_CONTACT_EMAIL`.
+3. Is there any rule on storing the data, or on giving it to a service that works on it, such as the Claude API? Pentad does both. If
+   the page says nothing about it, that is an answer too; look whether it links to a page about reuse.
+
+The answers go into SEC's row in `docs/reports/provider-terms.md`, with the day.
+
 ## The day, step by step
 
 Times marked "about" are worked out from the number of calls and made-up answers. Nobody has measured them on the real providers.
@@ -56,6 +70,11 @@ Times marked "about" are worked out from the number of calls and made-up answers
 | 10 | **the Owner** and a session | look round, by the list below | 15 minutes | | the app |
 | 11 | nobody | 03:20 UTC: the export, and the look at the whole journal | minutes | no notice about either | Agents: no line "Not normal" |
 | 12 | **the Owner** | delete the one-day token | a minute | it is gone | Cloudflare |
+
+### Steps 4 and 6 without a computer
+
+*Being looked into by the Platform seat: a workflow on GitHub that is started by hand, so that neither a computer nor a token of the Owner's
+is needed. Until it is written here, both steps need them.*
 
 ### What the first evening fetches
 
