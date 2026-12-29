@@ -231,20 +231,20 @@ block the list.
 - [x] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`) | run 52524811115
 - [ ] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`)
 - [ ] APP-004 The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is... (`docs/10-product-spec.md`)
-- [ ] APP-005 The header shows the wordmark (opens Menu), the "Paper mode" pill (opens Agents) and the bell (opens Notifications)... (`docs/10-product-spec.md`)
+- [x] APP-005 The header shows the wordmark (opens Menu), the "Paper mode" pill (opens Agents) and the bell (opens Notifications)... (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`) | run 52524811115
 - [ ] APP-007 Every screen has four states (`docs/10-product-spec.md`)
-- [ ] APP-008 Money, percentages, quantities and times are formatted by one module (`packages/core/format`) (`docs/10-product-spec.md`)
-- [ ] APP-009 Positive numbers are mint, negative coral, neutral white (`docs/10-product-spec.md`)
+- [x] APP-008 Money, percentages, quantities and times are formatted by one module (`packages/core/format`) (`docs/10-product-spec.md`) | run 52603579828
+- [x] APP-009 Positive numbers are mint, negative coral, neutral white (`docs/10-product-spec.md`) | run 52603579828
 - [ ] APP-010 The app passes WCAG 2.2 AA for contrast and focus order (`docs/10-product-spec.md`)
 - [ ] APP-011 The first load ships under 170 KB of JavaScript (gzip) (`docs/10-product-spec.md`)
-- [ ] APP-012 In live mode (after Phase 10) the pill reads "Live" in coral and every paper-only phrase changes as listed in `desi... (`docs/10-product-spec.md`)
+- [x] APP-012 In live mode (after Phase 10) the pill reads "Live" in coral and every paper-only phrase changes as listed in `desi... (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-013 Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol) (`docs/10-product-spec.md`) | run 52524811115
-- [ ] APP-014 Wording that names a data source follows the configuration (`docs/10-product-spec.md`)
+- [x] APP-014 Wording that names a data source follows the configuration (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-015 The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only (`docs/10-product-spec.md`) | run 52524811115
 - [ ] APP-101 Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run... (`docs/10-product-spec.md`)
-- [ ] APP-102 Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's sum... (`docs/10-product-spec.md`)
-- [ ] APP-103 Menu shows the paper portfolio value, the four market tiles and the activity rows with the unread count, the last r... (`docs/10-product-spec.md`)
+- [x] APP-102 Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's sum... (`docs/10-product-spec.md`) | run 52603579828
+- [x] APP-103 Menu shows the paper portfolio value, the four market tiles and the activity rows with the unread count, the last r... (`docs/10-product-spec.md`) | run 52603579828
 - [ ] APP-104 Portfolio shows value, return, invested and cash, the investment mix (largest-remainder rounding so the shares sum... (`docs/10-product-spec.md`)
 - [x] APP-105 Position shows quantity, value, all-time return, a chart with range tabs, average cost, last price, portfolio weigh... (`docs/10-product-spec.md`) | run 52545232637
 - [ ] APP-106 Discover lists the whole universe (`docs/10-product-spec.md`)
@@ -253,8 +253,8 @@ block the list.
 - [x] APP-111 Advanced chart shows candles, the 200-day average, volume, a last-price line, range tabs, an indicators menu and th... (`docs/10-product-spec.md`) | run 52545232637
 - [ ] APP-114 Agents shows the five agents with AI or Code, the broker and its connection, Paper selected with Live locked, the r... (`docs/10-product-spec.md`)
 - [ ] APP-116 Daily run shows the run's state, date and window, counts of assets and proposals, duration, the five-step timeline... (`docs/10-product-spec.md`)
-- [ ] APP-124 Scorecard shows Pentad against buy and hold for 30 days, 90 days and All, points ahead, hit rate, max drawdown, wee... (`docs/10-product-spec.md`)
-- [ ] CMP-002 No screen, notification or agent text promises a result (`docs/90-compliance.md`)
+- [x] APP-124 Scorecard shows Pentad against buy and hold for 30 days, 90 days and All, points ahead, hit rate, max drawdown, wee... (`docs/10-product-spec.md`) | run 52603579828
+- [x] CMP-002 No screen, notification or agent text promises a result (`docs/90-compliance.md`) | run 52603579828
 - [ ] CMP-003 While trading is paper, every screen shows the Paper mode pill and every order surface says "Alpaca paper" and "No... (`docs/90-compliance.md`)
 - [ ] CMP-004 Sample data is always labelled "Sample data" and can never be mixed with real data on one screen (`docs/90-compliance.md`)
 - [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
@@ -263,7 +263,7 @@ block the list.
 - [ ] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-013 The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final... (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-014 Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can s... (`docs/34-journal-and-scorecard.md`)
-- [ ] TST-006 Each screen has a test per state (loading, empty, error, offline) and a test that its "Sample data" label shows onl... (`docs/95-testing-strategy.md`)
+- [x] TST-006 Each screen has a test per state (loading, empty, error, offline) and a test that its "Sample data" label shows onl... (`docs/95-testing-strategy.md`) | run 52603579828
 
 ## Phase 7: Alerts and phone approvals (21)
 
