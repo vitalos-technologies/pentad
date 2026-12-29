@@ -18,13 +18,14 @@ const desk = (answer: () => Response): { splits: ListedSplits; asked: URL[]; pas
 const split = (over: object = {}): object => ({ symbol: 'AAA', new_rate: 3, old_rate: 2, ex_date: '2027-01-11', process_date: '2027-01-11', ...over });
 const list = (corporate_actions: object, next_page_token: string | null = null) => () => Response.json({ corporate_actions, next_page_token });
 
-test('forward, reverse and unit splits of the name asked for, as shares after for each one before', async () => {
+test('forward, reverse and unit splits and stock dividends of the name asked for, as shares after for each one before', async () => {
   const { splits, asked } = desk(list({
     forward_splits: [split(), split({ symbol: 'BBB' })], reverse_splits: [split({ new_rate: 1, old_rate: 20, ex_date: '2026-12-28' })],
     unit_splits: [{ old_symbol: 'AAA', new_symbol: 'AAB', new_rate: 1, old_rate: 2, effective_date: '2027-02-01', process_date: '2027-02-01' }],
+    stock_dividends: [{ symbol: 'AAA', rate: 1.05, additional_rate: 0.05, ex_date: '2027-01-20', process_date: '2027-02-03' }],
   }));
-  expect(await splits.of('AAA')).toEqual({ readAt: '2026-12-29T14:45:00.000Z', splits: [{ exDate: '2027-01-11', factor: 1.5 }, { exDate: '2026-12-28', factor: 0.05 }, { exDate: '2027-02-01', factor: 0.5 }] });
-  expect(Object.fromEntries(asked[0]!.searchParams)).toMatchObject({ symbols: 'AAA', types: 'forward_split,reverse_split,unit_split', start: '2026-11-29', end: '2027-04-28' });
+  expect(await splits.of('AAA')).toEqual({ readAt: '2026-12-29T14:45:00.000Z', splits: [{ exDate: '2027-01-11', factor: 1.5 }, { exDate: '2026-12-28', factor: 0.05 }, { exDate: '2027-02-01', factor: 0.5 }, { exDate: '2027-01-20', factor: 1.05 }] });
+  expect(Object.fromEntries(asked[0]!.searchParams)).toMatchObject({ symbols: 'AAA', types: 'forward_split,reverse_split,unit_split,stock_dividend', start: '2026-11-29', end: '2027-04-28' });
 });
 
 test('no split is an answer; a list that is not whole is none', async () => {

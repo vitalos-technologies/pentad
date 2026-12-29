@@ -55,6 +55,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
 | `POST /api/notifications/read` | marks read | none |
 | `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |
+| `POST /api/outside/:id/answer` | `{ "mine": true }` explains something done outside Pentad; `{ "mine": false }` stops all trading | none |
 | `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off", "ends": "<event id>" }` resumes it if that is still the newest stop | off needs the Owner's confirm (RSK-023) |
 
 Confirm carries the figures the Owner saw. When one differs from the stored proposal, nothing is sent. The order is always

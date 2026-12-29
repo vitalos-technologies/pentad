@@ -39,6 +39,20 @@ never starts by itself, and it needs live data with 470 sessions of prices.
    results, so it stays there: never into an issue, a log or this repository (ADR-013).
 3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays.
 
+## Put the previous version back
+
+When a deploy went through and the app is wrong. This puts the code back and nothing else: the database keeps its data and
+its newer shape, which the code before it can still use (OPS-012). If orders are at risk, stop everything first.
+
+1. **At once, by the Owner:** Cloudflare dashboard, Workers & Pages, `pentad`, Deployments, the three dots beside the version
+   before, **Rollback**. Then open the app and check `GET /api/health`: `build` is the older commit. Cloudflare does not say
+   whether timers, Workflows and secrets go back too, so look at the Worker's Settings.
+2. **Hold merges:** the next merge to `main` deploys again, and with it the fault. Set `.github/deploy-expected` to `off`.
+3. **For good:** a pull request that takes the change out, through every check, with `.github/deploy-expected` back to `on`.
+
+The first deploy has nothing before it. To take the app away then, set `.github/deploy-expected` to `off`; the sign-in stays
+in front of it, and on `demo` data nothing runs.
+
 ## The daily run did not happen
 
 1. `GET /api/health` and the Daily run screen: which step stopped, and why.

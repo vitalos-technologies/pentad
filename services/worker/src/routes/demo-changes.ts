@@ -31,6 +31,7 @@ export const demoChanges = new Hono<{ Bindings: Env }>()
     return about(demoConfirm)(c);
   })
   .post('/proposals/:id/skip', about(demoSkip))
+  .post('/outside/:id/answer', about(() => null)) // nothing was done outside Pentad in the sample
   .post('/orders/:id/cancel', about(demoCancel))
   .post('/switch', async c => {
     const body = SwitchChange.safeParse(await sentBody(c));
