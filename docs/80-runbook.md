@@ -31,12 +31,65 @@ Every step that changes anything in production is one the Owner asked for or one
    tests. Raw payloads are in R2, so nothing was lost.
 3. If a free tier changed: update `docs/40-data-spec.md` section 9 and report under "Needs approval" if money is needed.
 
-## A key leaked or is suspected
+## The phone is lost or stolen
 
-1. Kill switch on.
-2. The Owner rotates the key at the provider (the agent never asks for the new value in chat: the Owner puts it in
-   with `wrangler secret put <NAME>` or in GitHub's Actions secrets, never in an issue: issues are public, ADR-013).
-3. Check `owner_actions` and Alpaca's activity log for anything unexpected. Switch off when clean.
+Do these from another device, in this order. The first two matter most: the sign-in code goes to the Owner's email.
+
+1. Lock or erase the phone from its maker's site (Find My iPhone, or Find Hub for Android).
+2. Secure the email account that `OWNER_EMAIL` names: sign out every device and change the password.
+3. End the Pentad sessions: Cloudflare dashboard, Zero Trust, Team & Resources, Users, tick the Owner, Action, Revoke.
+   Whoever can still open that inbox can sign in again, so step 2 comes first.
+4. Sign in on another device and turn on "Stop all trading". Check Order history, and Alpaca's own activity page, for
+   anything you did not do.
+5. If Alpaca, Cloudflare or GitHub was signed in on the phone, sign out its sessions and change its password too.
+6. Turn the switch off when everything is accounted for.
+
+## The Alpaca key leaked or is suspected
+
+The kill switch stops Pentad. It does not stop someone who uses the key at Alpaca directly, so the key goes first.
+
+1. The Owner opens Alpaca's dashboard, the account the key belongs to, API Keys, and generates new keys. That cancels the
+   old pair. Do not use "Reset" on the paper account: it would end the trial's record.
+2. Kill switch on. Until the new key is in, Pentad cannot reach Alpaca: it cannot place or replace a stop. Stops already
+   resting at Alpaca stay there.
+3. In Alpaca, look at open orders, positions and activity. Cancel what neither you nor Pentad placed.
+4. Give Pentad the new pair, `ALPACA_KEY_ID` and `ALPACA_SECRET_KEY`: see "Give Pentad a new key" below.
+5. Check that `/api/health` is well and that journal and broker agree ("An order looks wrong", step 2). Then switch off.
+
+## A Cloudflare token leaked or is suspected
+
+Whoever holds `CLOUDFLARE_API_TOKEN` can replace the Worker's code and change its data, and changed code can read every
+secret the Worker holds. `CLOUDFLARE_PROVISION_TOKEN` can also change who may sign in, for the day it lasts.
+
+1. The Owner opens the Cloudflare dashboard, Manage account, Account API tokens, and deletes the token.
+2. Read the account's audit log from the day the token was made: look for changes to Workers, their secrets, D1, R2, Access
+   applications and policies, and for new tokens. Delete any token you did not make.
+3. If the log shows anything you cannot explain, treat every secret the Worker holds as leaked: first Alpaca (the section
+   above), then the others (the section below).
+4. Put the sign-in rules and secrets back by running **provision**, as in "Give Pentad a new key", steps 2 to 4. If it
+   stops because of an Access application you did not make, remove that application in the dashboard and run it again.
+5. Make a new deploy token (`KICKOFF.md`, step 9) and save it as `CLOUDFLARE_API_TOKEN` in the `pentad` environment.
+6. Put the right code back: GitHub, Actions, **ci**, Run workflow, branch `main`, `production`. It runs every check first,
+   and it refuses while `.github/deploy-expected` says `off` or the sign-in is not as it should be.
+7. Check the data: `pnpm ops verify-journal`, and compare journal and broker ("An order looks wrong", step 2). If the
+   journal does not verify, restore the database.
+
+## Another key leaked or is suspected
+
+1. The Owner replaces the key at its provider, then gives it to Pentad (next section).
+2. Look at the provider's usage page for calls that were not Pentad's. For Anthropic, check the spend.
+3. If the key was posted in an issue or a comment, delete the comment. Deleting does not undo the leak: replace the key too.
+
+## Give Pentad a new key
+
+A new secret in GitHub does not reach the Worker by itself: **provision** copies it there. The agent never asks for a value
+in chat, and no value goes into an issue (issues are public, ADR-013).
+
+1. GitHub, Settings, Environments, `pentad`: replace the secret of that name.
+2. Make a new one-day Cloudflare token (`KICKOFF.md`, "The two Cloudflare tokens") and save it there as
+   `CLOUDFLARE_PROVISION_TOKEN`. The last one has expired.
+3. GitHub, Actions, **provision**, Run workflow, branch `main`. Tick the box about ADR-014: without it nothing happens.
+4. Wait for the green tick, then delete the one-day token in Cloudflare.
 
 ## Restore the database
 

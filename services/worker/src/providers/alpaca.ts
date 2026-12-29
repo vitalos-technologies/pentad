@@ -2,21 +2,26 @@
 import type { ProviderClient } from './client.ts';
 import type { Endpoint, Params } from './endpoints.ts';
 import { BadRow, clip, date, decimal, isObject, link, list, object, plain, rowsOf, text, time } from './check.ts';
-import type { Bar, Batch, News, NewsItem, PriceChange, Prices, Session, Stored } from './types.ts';
+import type { Bar, Bars, Batch, News, NewsItem, PriceChange, Prices, Session, Stored } from './types.ts';
 import { fromNewYork, newYorkClock } from './zones.ts';
 
 const MAX_PAGES = 60;
 const NEWS_SYMBOLS = 50;
 
+/** What one page gave. `whole` is false when the part that should hold the rows is not there. */
+interface Page<T> { rows: T[]; bad: number; whole: boolean }
+const NOTHING = { rows: [], bad: 1, whole: false };
+
 /** Every page of an answer. `complete` is false when a page could not be had: what came before it still counts. */
-async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Params, read: (json: Record<string, unknown>) => { rows: T[]; bad: number }): Promise<Batch<T>> {
+async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Params, read: (json: Record<string, unknown>) => Page<T>): Promise<Batch<T>> {
   const all: Batch<T> = { rows: [], bad: 0, complete: true };
   let token: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
     const got = await client.get(endpoint, token ? { ...params, page_token: token } : params);
     if (!got.ok) return { ...all, complete: false };
     if (!isObject(got.json)) return { ...all, bad: all.bad + 1, complete: false };
-    const { rows, bad } = read(got.json);
+    const { rows, bad, whole } = read(got.json);
+    all.complete &&= whole;
     const stored: Stored = { rawId: got.rawId, fetchedAt: got.fetchedAt };
     for (const row of rows) all.rows.push({ ...row, ...stored });
     all.bad += bad;
@@ -28,7 +33,9 @@ async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Para
   return { ...all, complete: false };
 }
 
-function bar(symbol: string, source: Bar['source'], item: unknown): Bar {
+interface Asked { symbols: ReadonlySet<string>; first: string; last: string }
+
+function bar(symbol: string, source: Bar['source'], asked: Asked, item: unknown): Bar {
   const b = object(item);
   const at = time(b.t);
   let sessionDate = at.slice(0, 10);
@@ -39,6 +46,7 @@ function bar(symbol: string, source: Bar['source'], item: unknown): Bar {
     if (clock.slice(10) !== 'T00:00:00') throw new BadRow('not a New York day');
     sessionDate = clock.slice(0, 10);
   }
+  if (sessionDate < asked.first || sessionDate > asked.last) throw new BadRow('not one of the days asked for');
   const row: Bar = { symbol, sessionDate, open: decimal(b.o, 'above zero'), high: decimal(b.h, 'above zero'), low: decimal(b.l, 'above zero'), close: decimal(b.c, 'above zero'), volume: decimal(b.v, 'zero or more'), source };
   const [open, high, low, close] = [b.o, b.h, b.l, b.c].map(Number) as [number, number, number, number];
   if (high < Math.max(open, close) || low > Math.min(open, close)) throw new BadRow('high and low do not hold the others');
@@ -46,12 +54,12 @@ function bar(symbol: string, source: Bar['source'], item: unknown): Bar {
 }
 
 /** Bars come grouped by symbol. A symbol nobody asked for is a bad row. */
-const bars = (source: Bar['source'], asked: ReadonlySet<string>) => (json: Record<string, unknown>): { rows: Bar[]; bad: number } => {
-  const all: { rows: Bar[]; bad: number } = { rows: [], bad: 0 };
-  if (!isObject(json.bars)) return { rows: [], bad: 1 };
+const bars = (source: Bar['source'], asked: Asked) => (json: Record<string, unknown>): Page<Bar> => {
+  const all: Page<Bar> = { rows: [], bad: 0, whole: true };
+  if (!isObject(json.bars)) return NOTHING;
   for (const [symbol, items] of Object.entries(json.bars)) {
-    if (!Array.isArray(items) || !asked.has(symbol)) { all.bad++; continue; }
-    const { rows, bad } = rowsOf(items, item => bar(symbol, source, item));
+    if (!Array.isArray(items) || !asked.symbols.has(symbol)) { all.bad++; continue; }
+    const { rows, bad } = rowsOf(items, item => bar(symbol, source, asked, item));
     for (const row of rows) all.rows.push(row);
     all.bad += bad;
   }
@@ -73,17 +81,20 @@ export class AlpacaPrices implements Prices {
   readonly #client: ProviderClient;
   constructor(client: ProviderClient) { this.#client = client; }
 
-  shares(symbols: readonly string[], start: string, end: string, feed: 'sip' | 'iex'): Promise<Batch<Bar>> {
-    return this.#bars('alpaca.stock_bars', symbols, { start, end, feed, adjustment: 'all' }, feed);
+  shares(symbols: readonly string[], start: string, end: string, feed: 'sip' | 'iex'): Promise<Bars> {
+    return this.#bars('alpaca.stock_bars', symbols, { start, end, feed, adjustment: 'all' }, feed, end.length > 10 ? newYorkClock(Date.parse(time(end))).slice(0, 10) : end);
   }
 
-  coins(symbols: readonly string[], start: string, end: string): Promise<Batch<Bar>> {
-    return this.#bars('alpaca.coin_bars', symbols, { start, end }, 'alpaca_us');
+  coins(symbols: readonly string[], start: string, end: string): Promise<Bars> {
+    return this.#bars('alpaca.coin_bars', symbols, { start, end }, 'alpaca_us', end.slice(0, 10));
   }
 
-  async #bars(endpoint: Endpoint, symbols: readonly string[], params: Params, source: Bar['source']): Promise<Batch<Bar>> {
-    if (!symbols.length) return { rows: [], bad: 0, complete: true };
-    return pages(this.#client, endpoint, { symbols: symbols.join(','), timeframe: '1Day', limit: '10000', ...params }, bars(source, new Set(symbols)));
+  async #bars(endpoint: Endpoint, symbols: readonly string[], params: Params, source: Bar['source'], last: string): Promise<Bars> {
+    if (!symbols.length) return { rows: [], bad: 0, complete: true, missing: [] };
+    const asked: Asked = { symbols: new Set(symbols), first: (params.start ?? '').slice(0, 10), last };
+    const got = await pages(this.#client, endpoint, { symbols: symbols.join(','), timeframe: '1Day', limit: '10000', ...params }, bars(source, asked));
+    const came = new Set(got.rows.map(r => r.symbol));
+    return { ...got, missing: symbols.filter(s => !came.has(s)) };
   }
 
   async sessions(start: string, end: string): Promise<Batch<Session>> {
@@ -113,8 +124,8 @@ export class AlpacaPrices implements Prices {
     const asked = new Set(symbols);
     const types = Object.values(CHANGES).map(c => c.type).join(',');
     return pages(this.#client, 'alpaca.corporate_actions', { symbols: symbols.join(','), types, start, end, limit: '1000' }, json => {
-      const all: { rows: PriceChange[]; bad: number } = { rows: [], bad: 0 };
-      if (!isObject(json.corporate_actions)) return { rows: [], bad: 1 };
+      const all: Page<PriceChange> = { rows: [], bad: 0, whole: true };
+      if (!isObject(json.corporate_actions)) return NOTHING;
       for (const [group, items] of Object.entries(json.corporate_actions)) {
         const kind = CHANGES[group];
         if (!kind || !Array.isArray(items)) { all.bad++; continue; }
@@ -144,7 +155,7 @@ export class AlpacaNews implements News {
     const seen = new Set<string>();
     for (let k = 0; k < names.length; k += NEWS_SYMBOLS) {
       const got = await pages(this.#client, 'alpaca.news', { symbols: names.slice(k, k + NEWS_SYMBOLS).join(','), start, end, sort: 'asc', limit: '50', include_content: 'false' }, json =>
-        (Array.isArray(json.news) ? rowsOf(json.news, item => newsItem(item, ours, end)) : { rows: [], bad: 1 }));
+        (Array.isArray(json.news) ? { ...rowsOf(json.news, item => newsItem(item, ours, end)), whole: true } : NOTHING));
       // An item about names in two batches comes twice, each time with all its symbols.
       for (const row of got.rows) if (!seen.has(row.providerId)) { seen.add(row.providerId); all.rows.push(row); }
       all.bad += got.bad;
@@ -154,20 +165,25 @@ export class AlpacaNews implements News {
   }
 }
 
+/** For a part an item can do without: a bad one is left out, and the item stays. */
+function orNull<T>(read: () => T): T | null {
+  try { return read(); } catch (error) { if (error instanceof BadRow) return null; throw error; }
+}
+
 function newsItem(item: unknown, ours: ReadonlyMap<string, string>, end: string): NewsItem {
   const n = object(item);
   if (typeof n.id !== 'number' || !Number.isSafeInteger(n.id)) throw new BadRow('no id');
   const words = (v: unknown, max: number): string | null => (typeof v === 'string' ? clip(plain(v), max) : '') || null;
   const headline = words(n.headline, 300);
   if (!headline) throw new BadRow('no headline');
-  const publishedAt = time(n.created_at), updatedAt = time(n.updated_at);
-  if (Math.max(Date.parse(publishedAt), Date.parse(updatedAt)) > Date.parse(end)) throw new BadRow('dated after the time asked for');
+  const publishedAt = time(n.created_at), updatedAt = orNull(() => time(n.updated_at));
+  if ([publishedAt, updatedAt].some(at => at !== null && Date.parse(at) > Date.parse(end))) throw new BadRow('dated after the time asked for');
   const images = Array.isArray(n.images) ? n.images.filter(isObject) : [];
   const picture = ['small', 'large', 'thumb'].map(size => images.find(i => i.size === size)?.url).find(url => typeof url === 'string' && url.startsWith('https://'));
   const symbols = [...new Set(list(n.symbols).flatMap(s => (typeof s === 'string' ? ours.get(newsSymbol(s)) ?? [] : [])))].sort();
   if (!symbols.length) throw new BadRow('about none of our names');
   return {
     provider: 'alpaca', providerId: String(n.id), kind: 'news', headline, summary: words(n.summary, 300), source: words(n.source, 80), author: words(n.author, 120),
-    url: link(n.url), imageUrl: picture ? link(picture) : null, publishedAt, symbols, updatedAt,
+    url: link(n.url), imageUrl: orNull(() => link(picture)), publishedAt, symbols, updatedAt,
   };
 }
