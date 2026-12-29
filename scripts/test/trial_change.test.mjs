@@ -71,6 +71,7 @@ test('a slip in the file is red and does not switch the check off', async () => 
 
 test('a part only one side knows has changed too, and the labels are asked for afresh', async () => {
   assert.deepEqual(changesBetween({ a: 1 }, { a: 1, b: 2 }), ['b']);
+  assert.deepEqual(changesBetween({ sources: 'alpaca, sec' }, { sources: 'alpaca, finnhub, sec' }), ['which data sources are asked']);
   assert.equal(verdict([], []), null);
   const file = path.join(os.tmpdir(), `event-${process.pid}.json`), env = { GITHUB_EVENT_PATH: file, GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 't' };
   fs.writeFileSync(file, JSON.stringify({ pull_request: { number: 7, labels: [{ name: 'trial-change' }] } }));

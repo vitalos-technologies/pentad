@@ -23,7 +23,7 @@ export function whatCounts(file, text) {
   if (!/\.(json|yaml)$/.test(file)) return text;
   return JSON.stringify(JSON.parse(text.replace(/^\s*#.*$/gm, '')), (k, v) => (k.startsWith('_') ? undefined : v));
 }
-const WORDS = { config: 'a rule or limit in config/trading.json', rules: 'a rule in code (RULES)', prompt: 'the prompts', research_model: 'the research model', manager_model: "the manager's model", started: `the start in ${FILE}`, ...FROZEN };
+const WORDS = { config: 'a rule or limit in config/trading.json', rules: 'a rule in code (RULES)', prompt: 'the prompts', research_model: 'the research model', manager_model: "the manager's model", sources: 'which data sources are asked', started: `the start in ${FILE}`, ...FROZEN };
 
 /** The day in the file, or null. Anything else is an error: a slip in it must not switch the check off. */
 export function startOf(text) {
