@@ -215,7 +215,7 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
       }
     }
     const proposed: string[] = [];
-    const propose = (m: ReplayMember, risk: Pick<RiskInput, 'side' | 'heldValueCents' | 'qty' | 'limitPrice' | 'referencePrice' | 'stopPrice' | 'priceSteps'>, pre: Pick<PrecheckInput, 'qty' | 'heldQty' | 'maxCostCents' | 'sellValueCents' | 'availableCashCents'>, order: Order): void => {
+    const propose = (m: ReplayMember, risk: Pick<RiskInput, 'side' | 'heldValueCents' | 'qty' | 'limitPrice' | 'referencePrice' | 'stopPrice' | 'priceSteps'>, pre: Pick<PrecheckInput, 'qty' | 'heldQty' | 'heldValueCents' | 'maxCostCents' | 'sellValueCents' | 'availableCashCents'>, order: Order): void => {
       const checked = precheck({
         stage: 'propose', side: risk.side, assetClass: m.assetClass, inUniverse: true, tradable: true, fractionable: true, priceFresh: day.evening.get(m.symbol)!.fresh,
         limitPrice: risk.limitPrice, lastTradePrice: null, priceSteps: m.priceSteps, qtyStep: m.qtyStep, minOrderValueCents, hasOpenOrder: orders.has(m.symbol),
@@ -236,7 +236,7 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
       if (day.evening.get(symbol)?.signal !== '-' || orders.has(symbol)) continue;
       const heldValueCents = valueCents([{ symbol, qty }], marks);
       propose(bySymbol.get(symbol)!, { side: 'sell', heldValueCents, qty, limitPrice: null, referencePrice: null, stopPrice: null, priceSteps: null },
-        { qty, heldQty: qty, maxCostCents: null, sellValueCents: (qty * mark) / (ONE * CENT), availableCashCents: null }, { side: 'sell', qty });
+        { qty, heldQty: qty, heldValueCents, maxCostCents: null, sellValueCents: (qty * mark) / (ONE * CENT), availableCashCents: null }, { side: 'sell', qty });
     }
 
     // Names in a rising trend, strongest first. Only one of the three checks exists here, so one plus is enough; every
@@ -267,7 +267,7 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
       const reservedCents = plan.maxCostCents + fee(plan.maxCostCents, m.assetClass);
       propose(m, { side: 'buy', heldValueCents: 0n, qty: plan.qty, limitPrice: plan.limitPrice, referencePrice: reference, stopPrice: plan.stopPrice, priceSteps: m.priceSteps },
         // The fee is set aside too, so that cash can never go below zero.
-        { qty: plan.qty, heldQty: 0n, maxCostCents: plan.maxCostCents, sellValueCents: null, availableCashCents: cash - reserved - (reservedCents - plan.maxCostCents) },
+        { qty: plan.qty, heldQty: 0n, heldValueCents: 0n, maxCostCents: plan.maxCostCents, sellValueCents: null, availableCashCents: cash - reserved - (reservedCents - plan.maxCostCents) },
         { side: 'buy', qty: plan.qty, limit: plan.limitPrice, reservedCents });
     }
 
