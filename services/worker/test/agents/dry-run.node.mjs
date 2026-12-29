@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fakeModel, fakeReply } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
 import { dryRun, shortOf } from './dry-run.ts';
+import { counted, notReached, productionModels } from './live.ts';
 
 const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, rules = { banned: ['guaranteed'], allowedPhrases: [] };
 const size = { UNIVERSE_US: 20, UNIVERSE_GLOBAL: 5, UNIVERSE_CRYPTO: 5 }, gate = { coveragePct: 95, costUsd: 1, minutes: 20 };
@@ -22,7 +23,7 @@ test('a good evening passes: every question answered, each agent with its tokens
 
 test('a model that is down, or that is refused every time, does not pass', async () => {
   const down = await run(() => Promise.reject(new ModelFailure('HTTP 400')));
-  assert.deepEqual([down.failed, down.verdicts], [60, 0]);
+  assert.deepEqual([down.failed, down.verdicts, counted(down.reasons)], [60, 0, 'HTTP 400: 60']);
   assert.match(shortOf(down, gate).join('; '), /covered 0\.0%.*only 0 of 60.*manager's answer: error/);
   const refused = await run(async r => fakeReply(r, 'not JSON'));
   assert.equal(refused.refused, 60);
@@ -39,6 +40,15 @@ test('a manager that gives no answer, too much money and too much time do not pa
   assert.match(shortOf(dear, gate).join('; '), /^covered/);
   assert.deepEqual(shortOf(await run(fakeModel()), { ...gate, costUsd: 0.001 }).map(x => x.split(',')[0].replace(/[\d.]+/, 'N')), ['cost $N']);
   assert.match(shortOf(await run(fakeModel(), clock(60_000)), gate).join(), /took [\d.]+ minutes/);
+});
+
+test('the live runs use the models production uses, and tell a model that declines from one that was not reached', () => {
+  assert.deepEqual(productionModels(), models);
+  assert.throws(() => productionModels('{"env":{"production":{"vars":{"AI_MODEL_RESEARCH":"x"}}}}'), /names no models/);
+  const call = (outcome, reject_reason) => ({ outcome, reject_reason });
+  assert.deepEqual([call('error', 'HTTP 401'), call('error', 'timed out'), call('error', 'no connection'), call('error', null)].map(notReached), [true, true, true, true]);
+  assert.deepEqual([call('error', 'refusal'), call('error', 'max_tokens'), call('rejected', 'not plain text'), call('ok', null)].map(notReached), [false, false, false, false]);
+  assert.equal(counted(['HTTP 429', 'timed out', 'HTTP 429']), 'HTTP 429: 2; timed out: 1');
 });
 
 test('the command: "waiting" without a key, and a rehearsal says that it is one', () => {

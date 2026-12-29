@@ -18,6 +18,9 @@ const RULES = [
   [/^design\/(mockups\/measurements\/|reference\/(src\/|screens\/|styles\.css$|build\.mjs$))/, { before: ['browser'], after: [] }],
   [/^(docs|design|\.pulse)\//, { before: [], after: [] }],
   [/^[^/]+\.md$/, { before: [], after: [] }],
+  // What only the browser job runs: changed, it has to have run before the merge.
+  [/^apps\/web\/test\/(app\.browser\.mjs|pictures\.mjs|screens\.ts)$/, { before: ['lint', 'web', 'browser'], after: [] }],
+  [/^(scripts\/(design_check|design_verdict|gate_design|serve_app)\.mjs|Makefile)$/, { before: ['lint', 'worker', 'web', 'browser'], after: [] }],
   [/^apps\/web\//, { before: ['lint', 'web'], after: ['browser'] }],
   [/^(services\/worker|config)\//, { before: ['lint', 'worker'], after: ['browser'] }],
   [/^packages\/core\//, { before: ['lint', 'worker', 'web'], after: ['browser'] }],
