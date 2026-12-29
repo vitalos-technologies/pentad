@@ -20,7 +20,7 @@ interface Made { id: string; symbol: string; name: string | null; side: 'buy' | 
 /** What a step that did not go well means for the Owner. The step's own note is for the log: it names providers and addresses. The first that fits counts. */
 const MISSING: readonly (readonly [step: RegExp, says: string])[] = [
   [/^start/, 'The run could not start.'], [/^positions/, 'What you hold at Alpaca could not be read.'], [/^calendar/, 'The market calendar could not be read.'],
-  [/^(price|coin|history|gaps)/, 'Some prices could not be collected.'], [/^(news|backup news)/, 'News could not be collected for some names.'],
+  [/^comparison/, 'The SPY fund has no price today. Only the weekly comparison uses it.'], [/^(price|coin|history|gaps)/, 'Some prices could not be collected.'], [/^(news|backup news)/, 'News could not be collected for some names.'],
   [/^(company|filings|facts|events|analysts)/, 'Some company figures could not be collected.'], [/^technicals/, 'Some price trends could not be checked.'],
   [/^(sheets|research)/, 'Some names were not researched.'], [/^manager/, 'The portfolio manager gave no answer.'], [/^loss_check/, 'The loss of the day could not be measured.'],
   [/^publish/, 'The calls could not be turned into proposals.'], [/^run/, 'The run broke off.'],

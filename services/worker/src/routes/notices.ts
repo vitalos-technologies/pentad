@@ -4,10 +4,9 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { price } from '@pentad/core/format';
 import { AlertChange, Day, NewsTab, type AlertSaved, type Alerts, type Calendar, type Marked, type News, type Notifications, type ReadAll } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
-import { ProviderClient } from '../providers/client.ts';
-import { LatestPrices } from '../providers/latest.ts';
 import { fail, noDataYet } from '../respond.ts';
 import { alerts } from './markets.ts';
+import { newestOf } from './quotes.ts';
 import { calendar, news, notifications } from './reports.ts';
 import { london } from '../run/schedule.ts';
 import { ensureAccount } from '../storage/account.ts';
@@ -28,7 +27,7 @@ const onLive = (answer: (c: C, accountId: string, now: string) => Promise<Respon
 const envelope = (c: C, now: string): { as_of: string; mode: 'paper' | 'live'; sample: boolean } => ({ as_of: now, mode: c.env.TRADING_MODE, sample: false });
 
 /** A few seconds at most: the last close stands in when the newest price does not come. */
-const latestOf = (c: C): Latest => async symbol => c.env.DATA_SOURCE !== 'live' ? null : (await new LatestPrices(() => new ProviderClient(c.env, { patienceMs: 5000 })).latest([symbol])).get(symbol) ?? null;
+const latestOf = (c: C): Latest => async symbol => (await newestOf(c.env, [symbol])).get(symbol) ?? null;
 
 const mark = (change: (c: C, accountId: string, id: string, now: string) => Promise<Response | null>, on: boolean): MiddlewareHandler<{ Bindings: Env }> => onLive(async (c, accountId, now) => {
   const id = c.req.param('id')!; // both routes that use this have an :id
