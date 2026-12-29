@@ -22,6 +22,7 @@ import { NOT_LISTED, buildUniverse, leftOut, type Built } from './build-universe
 import { few } from './collect.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
+import { keepWaiting, letIn } from './let-in.ts';
 import { checkJournal, checkLock } from '../ops/watchdog.ts';
 import { together } from '../together.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
@@ -64,10 +65,10 @@ export class DailyRun extends WorkflowEntrypoint<Env, Day> {
   }
 }
 
-/** `letThrough` is given by hand and never by the cron: docs/80-runbook.md (ADR-019). */
-export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: boolean }> {
-  override async run(event: Readonly<WorkflowEvent<Day & { letThrough?: boolean }>>, step: WorkflowStep): Promise<unknown> {
-    const { londonDate } = event.payload, letThrough = event.payload.letThrough === true;
+/** `letIn` is the name of a list that waits, given by hand and never by the cron: docs/80-runbook.md (ADR-019). Then nothing is built. */
+export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: string }> {
+  override async run(event: Readonly<WorkflowEvent<Day & { letIn?: string }>>, step: WorkflowStep): Promise<unknown> {
+    const { londonDate, letIn: name } = event.payload;
     // Each build has a row and a notice of its own, also the second one of a day.
     const plain = doIn(step), id = event.instanceId;
     const made: ProviderClient[] = [];
@@ -91,9 +92,17 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: 
       accountId: await ensureAccount(this.env), kind: 'universe_refused', category: 'research', title: 'The list of names was not renewed',
       body: `The monthly rebuild ${why}. Pentad goes on with the list it has.`, link: '/agents', dedupeKey: id,
     }, at());
+    if (name !== undefined) {
+      const done = await inStep('let in', async () => letIn({ db: this.env.DB, bucket: this.env.RAW, name, londonDate, now: startedAt, accountId: await ensureAccount(this.env) }));
+      await inStep('record', () => (done.outcome === 'saved' ? write(true, done.members, 0, `let in by hand: the list ${name}`) : write(false, 0, 0, `not let in: ${done.reason}`)));
+      if (done.outcome === 'refused') await inStep('tell', async () => notify(this.env.DB, {
+        accountId: await ensureAccount(this.env), kind: 'universe_refused', category: 'research', title: 'The list of names was not let in', body: `${done.reason[0]!.toUpperCase()}${done.reason.slice(1)}. Nothing was changed.`, link: '/agents', dedupeKey: id,
+      }, at()));
+      return { outcome: done.outcome };
+    }
     let built: Built;
     try {
-      built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep, letThrough, accountId: await inStep('account', () => ensureAccount(this.env)) });
+      built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep, keep: w => keepWaiting(this.env.RAW, w) });
     } catch (error) {
       logError('universe', error, { run: id });
       await inStep('record', () => write(false, 0, 0, `could not be built (${nameOf(error)}); the one in force stays`));
@@ -106,15 +115,15 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: 
     const coinDays = built.coinDays && `${built.coinDays.usual} of ${built.coinDays.of} coins had a usual day`;
     const unlisted = built.dropped.filter(d => d.reason === NOT_LISTED), notListed = unlisted.length > 0 && `${unlisted.length} not in Alpaca's list: ${few(unlisted.map(d => d.symbol))}`;
     await inStep('record', () => (built.outcome === 'refused'
-      ? write(false, 0, built.dropped.length, [built.first ? `${built.first.members} names, not in force: ${built.reason}` : `refused: ${built.reason}; the one in force stays`, unread, unpriced, coinDays, notListed].filter(Boolean).join('; '))
-      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.letThrough && 'more than a rebuild may on its own: let through by hand', built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, unpriced, coinDays, notListed, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
-    if (built.outcome === 'refused' && built.first) {
-      const { count, words } = leftOut(built.dropped), { members } = built.first;
+      ? write(false, 0, built.dropped.length, [built.waits?.first ? `${built.waits.members} names, not in force: ${built.reason}` : `refused: ${built.reason}; the one in force stays`, built.waits && `it waits as ${built.waits.name}`, unread, unpriced, coinDays, notListed].filter(Boolean).join('; '))
+      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, unpriced, coinDays, notListed, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
+    if (built.outcome === 'refused' && built.waits?.first) {
+      const { count, words } = leftOut(built.dropped), { members, name: list } = built.waits;
       await inStep('tell', async () => notify(this.env.DB, {
         accountId: await ensureAccount(this.env), kind: 'universe_first', category: 'research', title: 'The first list of names is ready to read', link: '/agents', dedupeKey: id,
-        body: `${members} names. ${count ? `${count} ${count === 1 ? 'was' : 'were'} left out. ${words[0]!.toUpperCase()}${words.slice(1)}.` : 'None was left out for want of an answer.'} No daily run starts before the list is let in by hand.`,
+        body: `${members} names. ${count ? `${count} ${count === 1 ? 'was' : 'were'} left out. ${words[0]!.toUpperCase()}${words.slice(1)}.` : 'None was left out for want of an answer.'} No daily run starts before this list, ${list}, is let in by hand.`,
       }, at()));
-    } else if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
+    } else if (built.outcome === 'refused') { const { reason, waits } = built; await inStep('tell', () => tell(`was stopped: ${reason}${waits ? `. The new list waits as ${waits.name}` : ''}`)); }
     return { outcome: built.outcome };
   }
 }

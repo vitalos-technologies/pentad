@@ -7,6 +7,7 @@ import type { Drop } from '../providers/client.ts';
 import { inDollars } from '../providers/reference.ts';
 import { openMembers, rankedBy, saveUniverse } from '../storage/universe.ts';
 import { few } from './collect.ts';
+import { mayWait, type Waiting } from './let-in.ts';
 import { changePct, selectCoins, selectShares, type Candidate, type Dropped, type RankBy, type Renamed } from './universe.ts';
 
 /** One step of a Workflow, or the function itself in a test: its result is kept, so a later failure does not repeat it. */
@@ -14,7 +15,7 @@ export type Do = <T extends Rpc.Serializable<T>>(name: string, work: () => Promi
 /** `drops` is the client's own list of the calls it gave up on. */
 export interface Sources { assets: Assets; reference: Reference; companies: Pick<SecFacts, 'companies' | 'company'>; prices: Prices; drops: readonly Drop[] }
 /** `sources` makes them afresh, because each step needs its own client. */
-export interface BuildDeps { db: D1Database; sources: () => Sources; step: Do; londonDate: string; now: () => string; /** Whose watchlist the first list fills (ENG-012). */ accountId?: string; sizes?: Partial<Sizes>; rankBy?: RankBy; /** More than this, in percent, of SEC's records without an address or an industry code, or of the names without a price on most of the last 30 days: something is wrong with the answers, and nothing is built from them. */ unreadMaxPct?: number; /** By hand only: the very first list comes into force, or the one rebuild after the ranking has changed may replace more than ENG-006 allows. */ letThrough?: boolean }
+export interface BuildDeps { db: D1Database; sources: () => Sources; step: Do; londonDate: string; now: () => string; /** Puts a list by that waits for a person, and gives its name. */ keep: (waiting: Waiting) => Promise<string>; sizes?: Partial<Sizes>; rankBy?: RankBy; /** More than this, in percent, of SEC's records without an address or an industry code, or of the names without a price on most of the last 30 days: something is wrong with the answers, and nothing is built from them. */ unreadMaxPct?: number; }
 interface Sizes { us: number; global: number; crypto: number }
 
 /** A company whose country is not what it was, so it may have changed group. The run records it. */
@@ -24,9 +25,9 @@ export interface Moved { symbol: string; from: string; to: string }
 interface CoinDays { usual: number; of: number }
 
 export type Built =
-  | { outcome: 'saved'; version: string; members: number; changedPct: number; dropped: Dropped[]; moved: Moved[]; renamed: Renamed[]; rankBy: RankBy; /** More was replaced than a rebuild may on its own. */ letThrough: boolean; /** Without a whole record at SEC: left out without an address, in "Other" without an industry. */ unread: string[]; /** Without a price on at least half of the last 30 days' sessions, so left out when that is what ranks. */ unpriced: string[]; coinDays: CoinDays | null }
+  | { outcome: 'saved'; version: string; members: number; changedPct: number; dropped: Dropped[]; moved: Moved[]; renamed: Renamed[]; rankBy: RankBy; /** Without a whole record at SEC: left out without an address, in "Other" without an industry. */ unread: string[]; /** Without a price on at least half of the last 30 days' sessions, so left out when that is what ranks. */ unpriced: string[]; coinDays: CoinDays | null }
   /** Nothing was changed: the universe in force stays, and the Owner is asked. */
-  | { outcome: 'refused'; /** Good, and the first there is: a person reads who was left out before any evening works with it. */ first?: { members: number }; reason: string; changedPct: number; dropped: Dropped[]; unread: string[]; unpriced: string[]; coinDays: CoinDays | null };
+  | { outcome: 'refused'; /** Good in itself, and kept under this name until a person has read it. `first`: there is no list in force yet. */ waits?: { name: string; members: number; first: boolean }; reason: string; changedPct: number; dropped: Dropped[]; unread: string[]; unpriced: string[]; coinDays: CoinDays | null };
 
 const PROFILES_A_STEP = 30, UNREAD_MAX_PCT = 3, FIRST = 10;
 const DAY = 86_400_000;
@@ -54,7 +55,7 @@ function usualDollars(bars: readonly { symbol: string; sessionDate: string; clos
 }
 const { UNIVERSE_US, UNIVERSE_GLOBAL, UNIVERSE_CRYPTO, UNIVERSE_ALLOW_OTC, REBUILD_MAX_CHANGE_PCT } = trading.universe;
 
-export async function buildUniverse({ db, sources, step, londonDate, now, accountId, sizes, rankBy = trading.universe.RANK_BY as RankBy, letThrough = false, unreadMaxPct = UNREAD_MAX_PCT }: BuildDeps): Promise<Built> {
+export async function buildUniverse({ db, sources, step, londonDate, now, keep, sizes, rankBy = trading.universe.RANK_BY as RankBy, unreadMaxPct = UNREAD_MAX_PCT }: BuildDeps): Promise<Built> {
   const size: Sizes = { us: UNIVERSE_US, global: UNIVERSE_GLOBAL, crypto: UNIVERSE_CRYPTO, ...sizes };
   // The providers' day: a run in the evening in London asks for days that have ended everywhere.
   const lastDay = dayBefore(londonDate, 1);
@@ -172,10 +173,13 @@ export async function buildUniverse({ db, sources, step, londonDate, now, accoun
     const changedPct = changePct(current.map(m => m.symbol), members.map(m => m.symbol));
     const short = (['us', 'global', 'crypto'] as const).filter(g => members.filter(m => m.group === g).length < size[g]);
     if (short.length) return { outcome: 'refused', reason: `not enough names for: ${short.join(', ')}`, changedPct, dropped, unread, unpriced, coinDays };
-    const tooMuch = changedPct > REBUILD_MAX_CHANGE_PCT, otherRank = current.length > 0 && rankedBy(current[0]!.version) !== rankBy;
-    if (tooMuch && !(letThrough && otherRank)) return { outcome: 'refused', reason: `it would replace ${Math.round(changedPct)}% of the names${otherRank ? ', because they are ranked in another way now' : ''}`, changedPct, dropped, unread, unpriced, coinDays };
-    if (!current.length && !letThrough) return { outcome: 'refused', first: { members: members.length }, reason: FIRST_LIST, changedPct, dropped, unread, unpriced, coinDays };
-    const { version } = await saveUniverse(db, londonDate, members, now(), rankBy, accountId === undefined ? null : { accountId, slots: trading.watchlist.WATCHLIST_SLOTS });
-    return { outcome: 'saved', version, members: members.length, changedPct, dropped, moved, renamed: shares.renamed, rankBy, letThrough: tooMuch, unread, unpriced, coinDays };
+    const inForce = current[0]?.version ?? null, tooMuch = changedPct > REBUILD_MAX_CHANGE_PCT, may = mayWait(inForce, rankBy);
+    if (inForce === null || tooMuch) {
+      const waits = may && { name: await keep({ londonDate, rankBy, replaces: inForce, members }), members: members.length, first: inForce === null };
+      const reason = inForce === null ? FIRST_LIST : `it would replace ${Math.round(changedPct)}% of the names${may ? ', because they are ranked in another way now' : ''}`;
+      return { outcome: 'refused', ...(waits && { waits }), reason, changedPct, dropped, unread, unpriced, coinDays };
+    }
+    const { version } = await saveUniverse(db, londonDate, members, now(), rankBy);
+    return { outcome: 'saved', version, members: members.length, changedPct, dropped, moved, renamed: shares.renamed, rankBy, unread, unpriced, coinDays };
   });
 }

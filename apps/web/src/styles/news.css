@@ -3,12 +3,12 @@
 .feature { margin-top: 8px; background: var(--surface-2); } .feature-pic { display: block; overflow: hidden; border-top-left-radius: var(--r-card); border-top-right-radius: var(--r-card); }
 .picture { display: block; overflow: hidden; background: var(--surface-3); } .picture img { display: block; width: 100%; object-fit: cover; } .picture img[hidden] { display: none; }
 .feature-body { padding: 10px 12px; }
-.feature-meta { display: flex; align-items: center; gap: 9px; color: var(--text-2); font-size: 12.5px; white-space: nowrap; } .feature-meta span:not(.logo, .logo *) { overflow: hidden; text-overflow: ellipsis; }
+.feature-meta { display: flex; align-items: center; gap: 9px; color: var(--text-2); font-size: 12.5px; } .feature-meta span:not(.logo, .logo *) { min-width: 0; overflow-wrap: anywhere; }
 .feature-meta b { color: var(--text); font-size: 12.5px; } .feature-meta .hit { margin-left: auto; } .feature-meta .hit:not(.c-lime) { color: var(--text); }
 .feature-title { display: block; font-family: var(--font-display); font-size: 19px; font-weight: 700; letter-spacing: -0.2px; line-height: 1.12; margin-top: 6px; text-wrap: balance; }
 .feature-used { display: flex; align-items: center; gap: 9px; margin-top: 4px; color: var(--text-2); font-size: 13.5px; }
 .news-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; } .news-row:not(:last-child) { border-bottom: 1px solid var(--divider); }
-.news-row .picture { flex: none; width: 98px; border-radius: var(--r-tag); }
+.news-row > div { min-width: 0; padding: 3px 0; overflow-wrap: anywhere; } .news-row .picture { flex: none; width: 98px; border-radius: var(--r-tag); }
 .news-meta { color: var(--text-2); font-size: 12.5px; } .news-title { font-family: var(--font-display); font-size: 14px; font-weight: 700; margin-top: 1px; }
 .linkrow.slimrow { min-height: 41px; margin-top: 10px; }
 /* The link below it reaches up over its last line. The headline keeps its own. */

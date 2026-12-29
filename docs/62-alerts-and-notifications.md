@@ -15,7 +15,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Run problem | Research | "Daily run incomplete" and what was missing, or "Daily run finished", "148 of 150 assets reviewed"; a day without a run too | Daily run |
 | Goes without | Research | "What the daily run goes without", "The broker is not connected."; later "The daily run is whole again". Told when a lasting cause appears, changes or goes, and not every evening | Daily run |
 | Big move | Research | "NOVA has no price tonight", "NOVA moved 52% in a day and no listed split explains it. It has no price tonight." | Asset detail |
-| First list | Research | "The first list of names is ready to read", how many names, who was left out and why, and that no daily run starts before it is let in by hand | Agents |
+| First list | Research | "The first list of names is ready to read", how many names, who was left out and why, the list's own name, and that no daily run starts before it is let in by hand | Agents |
 | List not renewed | Research | "The list of names was not renewed", why, and that the old list goes on | Agents |
 | Price alert | Alerts | "NOVA crossed $410", "Price alert triggered" | Asset detail |
 | Reminder | Alerts | "Meridian Cloud: Q4 earnings", "Today, 21:15 UK" | Calendar |
@@ -59,3 +59,14 @@ and goes to the push service of its browser only. The app shows it under its `id
 - A safety notice that no phone has taken after 30 minutes is said on the Daily run screen and in the `warnings` of `/api/health`,
   for a week or until a phone takes a later message. Opening the app does not end it: the phone still gets nothing.
 - Without the three `VAPID_` secrets nothing is sent and the app is given no key, so it does not ask for permission.
+
+## 4. Price alerts and reminders
+
+Every fifth minute, before the sending. Shares are looked at on weekdays from 09:30 to 16:00 in New York, coins always.
+
+- Each alert keeps the price it was last compared with, from the moment it is made. It fires when the newest price is on the other
+  side of its target. A price that is no newer than the last look counts for nothing, so a holiday fires nothing.
+- A crossing within the hour, or the day, of the last notice is not told, and is not told later either: the next one is.
+- With "Push notification" off, the notice is in the app only.
+- A reminder looks its event up again when its time comes. When the calendar no longer shows it on that day, the notice says that
+  the date has moved. One that is more than 12 hours late says nothing.

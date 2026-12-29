@@ -93,7 +93,9 @@ test('on any other data every change is refused and says nothing was changed', a
   for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const [k, [method, path]] of CHANGES.filter(c => c[1] !== '/api/switch' && !c[1].startsWith('/api/push/')).entries()) {
     if (k === 0) await bindings.DB.prepare('DELETE FROM idempotency_keys').run(); // a minute later: ten changes a minute (API-005)
     const res = await change1(method, path, DATA_SOURCE);
-    expect([path, res.status, ErrorBody.parse(await res.json()).error.message]).toEqual([path, 503, 'This is not built yet. Nothing was changed.']);
+    // Stories, reminders, notices and price alerts are built: they are refused because there is nothing real to change here.
+    const why = /^\/api\/(news|reminders|notifications|alerts)\b/.test(path) ? 'There is no real data yet.' : 'This is not built yet.';
+    expect([path, res.status, ErrorBody.parse(await res.json()).error.message]).toEqual([path, 503, `${why} Nothing was changed.`]);
   }
 });
 

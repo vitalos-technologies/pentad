@@ -83,26 +83,24 @@ never starts by itself, and it needs live data with 470 sessions of prices.
 3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays. The gate of Phase 2
    reads the newest replay's row, and never the report.
 
-## Let the first list of names in
+## Let a list of names in
 
-The first build never comes into force by itself, because there is no list yet that would show a large name missing (ADR-019). Until
-then every evening says that there is no list of names yet.
+Two lists never come into force by themselves (ADR-019): the very first one, because no list is there yet that would show a large name
+missing, and one that would replace more than 20% of the names after `RANK_BY` has changed (ENG-006). Such a list waits under a
+name made from what it holds, such as `2027-01-04-0a1b2c3d4e5f6071`. It is the Owner's or the planner's word that lets it in.
+Until the first is in, every evening says that there is no list of names yet.
 
-1. Read the notice "The first list of names is ready to read", with the Owner. It says who was left out and why. The row of step
-   `universe` in `job_runs` says the same, and how many coins had a usual day.
-2. When nobody is missing who should be there, run the command of the next section. It builds the list again and puts it in force.
-   When somebody is, find out why first, and build it again without `"letThrough":true`: that costs nothing.
-
-## Let a rebuild through
-
-A rebuild that would replace more than 20% of the names is stopped (ENG-006), and the list in force stays. One such rebuild can be
-let through: the first after `RANK_BY` has changed (ADR-019). It is the Owner's or the planner's word.
-
-1. Read the row of step `universe` in `job_runs`. It has to say "because they are ranked in another way now".
-2. `cd services/worker`, then, with today's date in London in both places (`pentad-preview-build-universe` in preview):
-   `npx wrangler workflows trigger pentad-build-universe '{"londonDate":"2027-01-04","letThrough":true}' --id universe-by-hand-2027-01-04`
-3. Its row in `job_runs` has the `--id` you gave and says "let through by hand", and how much changed. A second build on one day needs
-   another `--id`.
+1. Read the notice in the app, with the Owner. For the first list it is "The first list of names is ready to read": how many names, who
+   was left out and why, and the list's name. The row of step `universe` in `job_runs` says the same, and how many coins had a usual
+   day. For a change of ranking it has to say "because they are ranked in another way now".
+2. When somebody is missing who should be there, find out why, and build again, in `services/worker` and with today's date in London:
+   `npx wrangler workflows trigger pentad-build-universe '{"londonDate":"2027-01-04"}' --id universe-again-1`. That changes nothing in force.
+3. When all is well, `cd services/worker`, then the one command with today's date and the name you have read
+   (`pentad-preview-build-universe` in preview):
+   `npx wrangler workflows trigger pentad-build-universe '{"londonDate":"2027-01-04","letIn":"2027-01-04-0a1b2c3d4e5f6071"}' --id universe-let-in-1`
+4. Its row in `job_runs` has the `--id` you gave and says "let in by hand". Exactly the list you read is in force; nothing was built
+   anew. A list that is not there, was changed, is older than three days or came before another one is refused, and the app says so:
+   build again and read it. Another try needs another `--id`.
 
 ## Put the previous version back
 
@@ -416,11 +414,11 @@ column says so, by a needs-you issue that names no figure and no finding.
 
 | Chore | How | Needs the Owner when |
 | --- | --- | --- |
-| The universe rebuild of the first Saturday | read the notice and the difference it names | more than 20% changed ("Let a rebuild through") |
+| The universe rebuild of the first Saturday | read the notice and the difference it names | more than 20% changed ("Let a list of names in") |
 | Models | the ids in `.env.example` are still offered, the prices in `config/ai-prices.json` still hold | a price rose so far that the day's limit is not enough |
 | Key age | the deploy token is watched every hour. The other keys: GitHub, Settings, Environments, `pentad` shows when each was last changed | a key is a year old ("Give Pentad a new key") |
 | Dependencies | `pnpm outdated -r`, one small pull request; a hole is told to the Planner and never written here | never |
-| Central-bank dates | in December, next year's from the Federal Reserve's published calendar into `config/economic-events.json`; the report says when they are missing | never |
+| Central-bank dates | against the page named in `config/economic-events.json`: next year's in December, and whether one of this year's has moved; the report says when they are missing | never |
 | Spending | the weekly reports' lines against `docs/60-capacity-and-budgets.md` | a trigger there has fired |
 
 ## Where things are
