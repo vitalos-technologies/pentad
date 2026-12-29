@@ -1,0 +1,59 @@
+# Is the version that is live the one we deployed? Every hour, for preview and production (scripts/cloudflare/live.mjs). It asks Cloudflare
+# with the deploy token and changes nothing. This log is public: it says "ours" or "not ours" and nothing of what Cloudflare answers.
+# When it is not ours, one issue tells the Owner, in words that give nothing away. The nightly ci run is red when this has stopped.
+name: live version
+on:
+  schedule:
+    - cron: '23 * * * *' # off the hour, when GitHub has less to start
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # Its own group: in the deploys' group it could push a waiting deploy out.
+  group: live-version
+  cancel-in-progress: false
+
+jobs:
+  look:
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
+    environment: pentad
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      foreign: ${{ steps.look.outputs.foreign }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - id: look
+        run: node scripts/cloudflare/live.mjs look
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  issue:
+    name: tell the Owner
+    needs: look
+    if: ${{ always() && needs.look.outputs.foreign == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OWNER_LOGIN: ${{ vars.OWNER_LOGIN }}
+      TITLE: 'Needs you: look at the deploy check'
+      BODY: 'Please write to pentad-02 in the private chat: "look at the deploy check". Nothing needs to be answered here. The issue is closed when it is done.'
+    steps:
+      # One at a time: while one of ours is open, no second is made.
+      - run: |
+          OPEN="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=needs-you&state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == env.TITLE)] | length")"
+          [ "$OPEN" = 0 ] || { echo "there is one already"; exit 0; }
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$BODY" -f 'labels[]=needs-you' ${OWNER_LOGIN:+-f "assignees[]=$OWNER_LOGIN"} --jq .html_url

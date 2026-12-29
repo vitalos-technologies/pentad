@@ -779,17 +779,18 @@ test('a deploy that stops after the upload still looks at the sign-in from outsi
     const run = (fails, times = fails ? 9 : 0) => {
       const calls = path.join(dir, 'calls'); writeFileSync(calls, '');
       const { status, stdout } = spawnSync('bash', [path.join(at, 'deploy.sh'), 'production'], { encoding: 'utf8', env: { PATH: `${dir}/bin:${process.env.PATH}`, CALLS: calls, FAILS: fails, TIMES: String(times), PAUSE: '0' } });
-      return { status, stdout, last: readFileSync(calls, 'utf8').trim().split('\n').map(l => /(gate_\w+|prepare_deploy|d1 migrations| deploy )/.exec(l)?.[1].trim()) };
+      return { status, stdout, last: readFileSync(calls, 'utf8').trim().split('\n').map(l => /(gate_\w+|prepare_deploy|d1 migrations| deploy |wrote_down)/.exec(l)?.[1].trim()) };
     };
-    const all = ['prepare_deploy', 'd1 migrations', 'deploy', 'gate_access', 'gate_health'];
+    const all = ['prepare_deploy', 'd1 migrations', 'deploy', 'wrote_down', 'gate_access', 'gate_health'];
     assert.deepEqual([run('').status, run('').last], [0, all]);
     const half = run('wrangler.mjs.deploy');
     assert.deepEqual([half.status, half.last], [3, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'deploy', 'gate_access']]);
     const second = run('wrangler.mjs.deploy', 1); // refused once, and then not
-    assert.deepEqual([second.status, second.last], [0, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'gate_access', 'gate_health']]);
-    assert.match(half.stdout, /Wrangler did not finish \(3\)\. New code may be up all the same/);
+    assert.deepEqual([second.status, second.last], [0, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'wrote_down', 'gate_access', 'gate_health']]);
+    assert.match(half.stdout, /The deploy did not finish \(3\)\. New code may be up all the same/);
     assert.deepEqual([run('migrations').status, run('migrations').last], [3, all.slice(0, 2)]); // nothing was uploaded
-    assert.deepEqual([run('gate_access').status, run('gate_access').last], [3, all.slice(0, 4)]);
+    assert.deepEqual([run('gate_access').status, run('gate_access').last], [3, all.slice(0, 5)]);
+    assert.deepEqual([run('wrote_down').status, run('wrote_down').last], [3, all.slice(0, 5)]); // not on record: red, and the sign-in is still looked at
     // Overtaken: nothing after the first look, no red, and the workflow is told.
     const out = path.join(dir, 'out'); writeFileSync(out, '');
     writeFileSync(path.join(dir, 'bin/node'), '#!/bin/sh\necho "$*" >> "$CALLS"\nexit 75\n', { mode: 0o755 });

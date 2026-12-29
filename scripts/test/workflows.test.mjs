@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { LOOK, MAKERS } from '../cloudflare/live.mjs';
 import { JOBS, PROVED } from '../lanes.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.github/workflows');
@@ -27,8 +28,9 @@ for (const [f, text] of flows) test(`${f}: pinned, on GitHub's runners, never pu
   assert.ok(rights(text).some(r => r.job === null), 'no permissions at the top');
   for (const r of rights(text)) assert.equal(r.inline, '');
 });
-test('one job of all may write, and only issues: the weekly report (ADR-017)', () => {
-  assert.deepEqual(flows.flatMap(([f, text]) => beyondReading(f, text)), ['weekly-care.yml, issue, issues: write']);
+test('two jobs of all may write, and only issues: the weekly report (ADR-017) and the word that a look went wrong', () => {
+  assert.deepEqual(flows.flatMap(([f, text]) => beyondReading(f, text)), ['live-version.yml, issue, issues: write', 'weekly-care.yml, issue, issues: write']);
+  assert.doesNotMatch(job('live-version.yml', 'issue'), /secrets\.|environment:|checkout|uses:/); // no key, and nothing of ours or anybody's runs there
   const care = flows.find(([f]) => f === 'weekly-care.yml')[1];
   for (const more of [care.replace('issues: write', 'issues: write\n      contents: write'), care.replace('issues: read', 'issues: write'), care.replace('contents: read', 'contents: write')]) {
     assert.equal(beyondReading('x', more).length, 2, 'a second right, or a second job with one, is not caught');
@@ -102,6 +104,24 @@ test('Access is checked before the migrations, and they run before the code', ()
   const text = fs.readFileSync(path.join(dir, '../../scripts/cloudflare/deploy.sh'), 'utf8').replace(/^#.*$/gm, '');
   const at = ['prepare_deploy.mjs', 'migrations apply', 'wrangler deploy ', 'gate_access', 'gate_health'].map(s => text.indexOf(s));
   assert.ok(at.every((n, k) => n > 0 && (k === 0 || n > at[k - 1])));
+});
+test('whatever makes a new version live puts it on record: a deploy, provision and a rollback, and nothing else does', () => {
+  const keeps = (text, step, t) => new RegExp(`if: always\\(\\) && steps\\.${step}\\.outputs\\.live-${t}\\n +uses: actions/upload-artifact@\\S+ .*\\n +with:\\n +name: \\$\\{\\{ steps\\.${step}\\.outputs\\.live-${t} \\}\\}\\n(?: +.*\\n)*? +retention-days: 90\\n`).test(text);
+  const deploy = job('ci.yml', 'deploy');
+  assert.ok(keeps(deploy, 'preview', 'preview') && keeps(deploy, 'production', 'production'));
+  for (const [f, step] of [['rollback.yml', 'back'], ['provision.yml', 'after']]) for (const t of ['preview', 'production']) assert.ok(keeps(flow(f), step, t), `${f} ${t}`);
+  assert.deepEqual(flows.filter(([, text]) => /outputs\.live-/.test(code(text))).map(([f]) => f).sort(), [...MAKERS].sort());
+  // Provision records only what was ours before it began.
+  assert.ok(flow('provision.yml').indexOf('live.mjs before') < flow('provision.yml').indexOf('provision.mjs'));
+  assert.match(flow('provision.yml'), /if: always\(\) && steps\.before\.outputs\.ours && steps\.provision\.outcome != 'skipped'\n/);
+});
+test('the hourly look: on main, off the hour, never in the way of a deploy, and the nightly run says when it has stopped', () => {
+  const live = flow(LOOK);
+  assert.match(live, /cron: '23 \* \* \* \*'/);
+  assert.match(live, /\nconcurrency:\n +group: live-version\n/);
+  assert.match(job(LOOK, 'look'), /if: github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch\n/);
+  assert.equal(job(LOOK, 'look').split(/\n {6}- /).filter(s => /secrets\./.test(s)).length, 1);
+  assert.match(job('ci.yml', 'lanes'), /if: github\.event_name == 'schedule'\n +run: node scripts\/cloudflare\/live\.mjs fresh\n/);
 });
 test('provisioning is only ever started by hand', () => assert.match(flow('provision.yml'), /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions/m));
 test('a pull request is checked against main only, and again when it is moved there', () => {

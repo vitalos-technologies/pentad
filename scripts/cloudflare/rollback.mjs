@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deployExpected } from '../lanes.mjs';
 import { Stop, client, namesFor, root, run } from './lib.mjs';
+import { writeDown } from './live.mjs';
 
 const SECRET_CHANGED = 'code 10220';
 const BACK = 'Back to the version before';
@@ -60,12 +61,13 @@ export async function rollback(cf, target) {
     if (!e.message.includes(SECRET_CHANGED)) throw e;
     throw new Stop(`not put back: a secret of ${worker} has changed since that version, and going back would bring the old one back. Take the change out with a pull request instead`);
   }
-  return { build: found.build, instead: now.build };
+  return { build: found.build, instead: now.build, id: found.id };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const target = process.argv[2];
-  const { build, instead } = await rollback(client(), target);
+  const { build, instead, id } = await rollback(client(), target);
+  writeDown(target, id); // the hourly look has to know it again (live.mjs)
   console.log(`${target} is back on ${build.slice(0, 7)} instead of ${instead.slice(0, 7)}`);
   if (deployExpected(fs.readFileSync(path.join(root, '.github/deploy-expected'), 'utf8')).includes(target)) console.log('::warning title=Merge nothing yet::.github/deploy-expected allows it, so the next merge puts the fault straight back. Set it to off first.');
   for (const gate of ['gate_access', 'gate_health']) execFileSync(process.execPath, [`scripts/${gate}.mjs`, target], { cwd: root, stdio: 'inherit', env: { ...process.env, BUILD_SHA: build } });

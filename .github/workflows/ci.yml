@@ -58,6 +58,11 @@ jobs:
         run: node scripts/lanes.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - name: The live version was looked at in the last six hours
+        if: github.event_name == 'schedule'
+        run: node scripts/cloudflare/live.mjs fresh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   quick:
     name: pack, rules, schema, copy, secrets
@@ -258,6 +263,24 @@ jobs:
         if: steps.preview.outputs.overtaken != 'true' && (inputs.deploy == 'production' || (!inputs.deploy && needs.lanes.outputs.production == 'true'))
         run: scripts/cloudflare/deploy.sh production
         env: *cloudflare
+      - name: Keep which version is live in preview
+        if: always() && steps.preview.outputs.live-preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.preview.outputs.live-preview }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      - name: Keep which version is live in production
+        if: always() && steps.production.outputs.live-production
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.production.outputs.live-production }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
 
   proved:
     # What the next run on main looks back to (scripts/lanes.mjs). A run that main overtook, before its checks or before its deploy,
