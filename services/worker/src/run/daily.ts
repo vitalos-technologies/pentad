@@ -5,9 +5,9 @@ import trading from '../../../../config/trading.json';
 import type { Env } from '../env.ts';
 import type { Run, StepResult } from '../pipeline/run.ts';
 import type { ClientOptions } from '../providers/client.ts';
+import { credentialsFor } from '../providers/endpoints.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { ensureAccount } from '../storage/account.ts';
-import { instant } from '../storage/asof.ts';
 import { appendOnce } from '../storage/journal.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import { notify } from '../storage/notify.ts';
@@ -15,7 +15,8 @@ import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
 import { backupNews, calendar, coinDays, coinPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
-import { mayRunFor } from './schedule.ts';
+import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed } from './end.ts';
+import { mayRunFor, nextRunIsDue } from './schedule.ts';
 
 /** What the run needs of a Workflow: a step's result is kept, so a later failure never repeats it. */
 export interface Steps {
@@ -36,15 +37,18 @@ export interface DailyDeps {
   promptVersion?: string;
 }
 
-export interface ThinkingStep { name: string; work: (run: Run, held: string[]) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }
+export interface ThinkingStep { name: string; /** It chooses or publishes, so it is not done any more once the next evening's run is due. */ decides?: boolean; work: (run: Run, held: string[]) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }
 
 export interface Held { symbol: string; assetClass: AssetClass }
 
 const inGroups = <T>(all: readonly T[], size: number): T[][] => Array.from({ length: Math.ceil(all.length / size) }, (_, k) => all.slice(k * size, (k + 1) * size));
+const NO_BROKER = 'the broker is not connected';
+const dayBefore = (day: string): string => new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10);
+/** The providers every evening asks. */
+const EVENING = ['alpaca', 'finnhub', 'sec', 'coingecko'] as const, NAMES = { alpaca: 'Alpaca', finnhub: 'Finnhub', coingecko: 'CoinGecko' };
 const PRICE_TRIES = 5, PRICE_WAIT_MS = 5 * 60_000;
 const HISTORY_NAMES = 10, NEWS_NAMES = 30, FILING_NAMES = 30, SWEEP_NAMES = 15;
 
-export const runIdOf = (accountId: string, londonDate: string): string => `daily-${accountId}-${londonDate}`;
 const hashOfRules = async (): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(trading)))), b => b.toString(16).padStart(2, '0')).join('');
 
 export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
@@ -53,6 +57,9 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   const now = (): number => (clock ? clock.now() : Date.now());
   const at = (): string => new Date(now()).toISOString();
   const problems: string[] = [];
+  /** What the run goes without until somebody sets it up: a state and no fault. */
+  const lasting: string[] = EVENING.flatMap(p => (credentialsFor(p, env) ? [] : [p === 'sec' ? 'SEC is not asked: it has no contact address from us.' : `${NAMES[p]} is not asked: there is no key for it.`]));
+  let incomplete = false;
 
   // A step, so that a run that goes past midnight keeps the answer it began with. Nothing is written for a day that is refused.
   if (!(await steps.do('day', () => Promise.resolve(mayRunFor(londonDate, now()))))) return { runId: '', status: 'refused' };
@@ -68,18 +75,19 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     await steps.do('not started', async () => {
       await recordJob(db, { id: `${runId}:start`, runId, step: 'start', startedAt: at(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: 'could not start: is OWNER_EMAIL set?' });
       await event(db, runId, 'failed', 'could not start', at());
+      await tellMissed(db, londonDate, 'It could not start.', at());
     });
     return { runId, status: 'failed' };
   }
   const { runId, accountId, startedAt: begun } = started;
 
   /** One stage. Its row, and the calls it gave up on, are written inside the same step as its work. */
-  const stage = async <T>(name: string, work: (c: Collect) => Promise<Outcome<T> & { costMicroUsd?: number }>, ok: (o: Outcome<T>) => boolean = () => true): Promise<T | null> => {
+  const stage = async <T>(name: string, work: (c: Collect) => Promise<Outcome<T> & { costMicroUsd?: number; lasting?: string | undefined }>, ok: (o: Outcome<T>) => boolean = () => true): Promise<T | null> => {
     try {
       return await steps.do(name, async () => {
         const startedAt = at();
         const client = new ProviderClient(env, options);
-        let got: Outcome<T> & { costMicroUsd?: number };
+        let got: Outcome<T> & { costMicroUsd?: number; lasting?: string | undefined };
         try {
           got = await work({ db, client, now });
         } finally {
@@ -87,13 +95,24 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
         }
         const fine = ok(got) && client.drops.length === 0;
         await recordJob(db, { id: `${runId}:${name}`, runId, step: name, startedAt, finishedAt: at(), ok: fine, items: got.items, dropped: got.dropped + client.drops.length, costMicroUsd: got.costMicroUsd ?? 0, note: got.note });
-        return { value: got.value, fine };
-      }).then(({ value, fine }) => { if (!fine) problems.push(name); return value; });
+        const keyless = client.drops.length > 0 && client.drops.every(d => d.reason === 'no_key');
+        return { value: got.value, fine, lasting: got.lasting ?? null, state: keyless || got.lasting !== undefined };
+      }).then(({ value, fine, lasting: cause, state }) => {
+        if (cause) lasting.push(cause);
+        if (!fine && !state) problems.push(name);
+        incomplete ||= !fine;
+        return value;
+      });
     } catch (error) {
-      problems.push(name);
+      incomplete = true;
       // The kind of error only: a message can hold data (SEC-013).
       const kind = error instanceof Error ? error.name : 'unknown';
-      await steps.do(`${name}: failed`, () => recordJob(db, { id: `${runId}:${name}:failed`, runId, step: name, startedAt: at(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `gave up after its retries (${kind})` }));
+      const keyless = await steps.do(`${name}: failed`, async () => {
+        await recordJob(db, { id: `${runId}:${name}:failed`, runId, step: name, startedAt: at(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `gave up after its retries (${kind})` });
+        const drops = (await db.prepare('SELECT note FROM job_runs WHERE run_id = ? AND step = ?').bind(runId, `${name}: dropped`).all<{ note: string }>()).results;
+        return drops.length > 0 && drops.every(d => d.note.endsWith(' no_key'));
+      });
+      if (!keyless) problems.push(name);
       return null;
     }
   };
@@ -106,20 +125,30 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     const kind = error instanceof Error ? error.name : 'unknown';
     await steps.do('broke off', async () => {
       await recordJob(db, { id: `${runId}:broke-off`, runId, step: 'run', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `broke off (${kind})` });
-      await event(db, runId, 'failed', `broke off (${kind})`, at());
+      await end(db, accountId, runId, 'failed', `broke off (${kind})`, 'It stopped before its end.', at());
     });
     return { runId, status: 'failed' };
   }
 
   async function body(): Promise<'complete' | 'degraded' | 'failed'> {
-    const held = await stage('positions', async () => { const all = await positions?.() ?? null; return { value: all, items: all?.length ?? 0, dropped: 0, note: all ? null : 'not known' }; }, o => o.value !== null);
+    // A run that died so badly that it could not say so: the next one says it, so that no evening ends in silence.
+    await steps.do('earlier runs', async () => {
+      const { results } = await db.prepare(`SELECT DISTINCT run_id AS id FROM run_events e WHERE run_id >= ?1 AND run_id < ?2 AND NOT EXISTS (SELECT 1 FROM run_events x WHERE x.run_id = e.run_id AND x.status <> 'running')`).bind(runIdOf(accountId, ''), runId).all<{ id: string }>();
+      for (const { id } of results) await end(db, accountId, id, 'failed', 'never came to its end', 'It never came to its end.', at());
+      await tellIfNoRun(db, dayBefore(londonDate), at());
+    });
+    // No broker is a state only while there never was one. After that nobody looks after what is held: a fault, told every evening.
+    const held = await stage('positions', async () => {
+      const all = await positions?.() ?? null, never = !positions && !await hadBroker(db, accountId, runIdOf(accountId, ''));
+      return { value: all, items: all?.length ?? 0, dropped: 0, note: all ? null : never ? NO_BROKER : positions ? 'not known' : 'the broker was connected before and is not now', ...(never && { lasting: 'The broker is not connected.' }) };
+    }, o => o.value !== null || o.note === NO_BROKER);
     const heldNames = [...new Set((held ?? []).map(h => h.symbol))];
     const market = await stage('calendar', c => calendar(c, londonDate));
 
     // The run's own row says which session and which universe it is for, so it is written once both are known. It never changes.
     const universe = await steps.do('open', async () => {
       const version = await versionOn(db, londonDate);
-      if (!version) { await event(db, runId, 'failed', 'there is no universe yet', at()); return null; }
+      if (!version) { await end(db, accountId, runId, 'failed', 'there is no universe yet', 'There is no list of names yet.', at()); return null; }
       await appendOnce(db, 'runs', { id: runId, account_id: accountId, london_date: londonDate, us_session_date: market?.usSession ?? null, kind: 'daily', universe_version: version, rules_hash: await hashOfRules(), prompt_version: promptVersion, created_at: at() });
       const members = await membersOfVersion(db, version, heldNames);
       // A holding that was never in the universe, bought outside Pentad perhaps, still counts by its value: it needs a price (BRK-032).
@@ -198,22 +227,20 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
 
     // From here on nothing is fetched. Every later step reads what was there at this moment and nothing after it.
     const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
-    for (const { name, work } of thinking) await stage(name, async () => { const { whole = true, ...row } = await work(run, heldNames); return { ...row, value: whole }; }, o => o.value);
+    for (const { name, decides = false, work } of thinking) await stage(name, async () => {
+      if (decides && nextRunIsDue(londonDate, trading.run.RUN_TIME_LONDON, now())) return { value: false, items: 0, dropped: 0, note: "not done: the next evening's run is due", costMicroUsd: 0 };
+      const { items, dropped, costMicroUsd, note, lasting: cause, whole = true } = await work(run, heldNames);
+      return { value: whole, items, dropped, note, costMicroUsd, lasting: cause };
+    }, o => o.value);
 
-    const status = problems.length ? 'degraded' : 'complete';
+    const status = incomplete ? 'degraded' : 'complete';
     await steps.do('finish', async () => {
       const waited = Math.round(waitedMs / 60_000), took = (now() - begun) / 60_000;
       // Its own row, so that waiting for the market is never taken for slow work. `items` is minutes.
       await recordJob(db, { id: `${runId}:waiting`, runId, step: 'waiting for prices', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: true, items: waited, dropped: 0, costMicroUsd: 0, note: null });
-      const notes = [moves.size > 0 && `no price after a big move: ${[...moves.values()].map(m => `${m.symbol} (${m.pct}%)`).join(', ')}`, problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
-      await event(db, runId, status, notes.join('; ').slice(0, 1000) || null, at());
+      const notes = [moves.size > 0 && `no price after a big move: ${[...moves.values()].map(m => `${m.symbol} (${m.pct}%)`).join(', ')}`, lasting.length > 0 && lasting.join(' '), problems.length > 0 && `not whole: ${[...new Set(problems)].join(', ')}`, took > trading.run.RUN_MAX_MINUTES && `over ${trading.run.RUN_MAX_MINUTES} minutes (${Math.round(took)}), waited ${waited} minutes for prices`].filter(Boolean);
+      await end(db, accountId, runId, status, notes.join('; ').slice(0, 1000) || null, await reviewed(db, runId, shares.length + coins.length, problems, !incomplete), at(), lasting.join(' '));
     });
     return status;
   }
-}
-
-/** The run's state, one row for each it reaches. The first row of a state stands. */
-async function event(db: D1Database, runId: string, status: 'running' | 'complete' | 'degraded' | 'failed', note: string | null, at: string): Promise<void> {
-  const id = `${runId}:${status}`;
-  await db.prepare('INSERT INTO run_events (id, run_id, status, note, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM run_events WHERE id = ?1)').bind(id, runId, status, note, instant(at)).run();
 }

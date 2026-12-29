@@ -12,7 +12,8 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Order filled | Trades | "KITE order filled", "100 shares sold at $25.10" | Order status |
 | Order ended | Trades | "NOVA order not filled", "The limit was not reached today" | Order status |
 | Research complete | Research | "Research complete", "All 150 assets reviewed" | Daily run |
-| Run problem | Research | "Daily run incomplete", what was missing | Daily run |
+| Run problem | Research | "Daily run incomplete" and what was missing, or "Daily run finished", "148 of 150 assets reviewed"; a day without a run too | Daily run |
+| Goes without | Research | "What the daily run goes without", "The broker is not connected."; later "The daily run is whole again". Told when a lasting cause appears, changes or goes, and not every evening | Daily run |
 | Big move | Research | "NOVA has no price tonight", "NOVA moved 52% in a day and no listed split explains it. It has no price tonight." | Asset detail |
 | List not renewed | Research | "The list of names was not renewed", why, and that the old list goes on | Agents |
 | Price alert | Alerts | "NOVA crossed $410", "Price alert triggered" | Asset detail |
@@ -23,7 +24,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 ## 2. Requirements
 
 - **ALR-001** · P7 · Every notification is first a row in `notifications` with a `dedupe_key`; the same event can never create two.
-- **ALR-002** · P7 · Push uses the Web Push standard with VAPID keys held as Worker secrets; the app asks for permission only after the Owner turns on "Proposal alerts" or creates an alert, never on first load.
+- **ALR-002** · P7 · Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never replaced by a later run; the app asks for permission only after the Owner turns on "Proposal alerts" or creates an alert, never on first load.
 - **ALR-003** · P7 · A push shows the title and body above and nothing else: no balances, no quantities beyond the body text, no account numbers.
 - **ALR-004** · P7 · A push never carries an action that trades; tapping it opens the screen in the table, where approval still takes two taps.
 - **ALR-005** · P7 · A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes always for coins; "Once" fires once and ends, "Daily" at most once a London day, "Always" at most once an hour.

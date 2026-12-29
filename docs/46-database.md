@@ -32,6 +32,8 @@ Rules about approval are held by triggers as well as by code (RSK-002):
   app, is free.
 - A `confirmed` event needs a proposal that exists, was not blocked and is not closed, and whose newest event is not
   `failed_recheck` or `blocked`.
+- A quantity in `proposals`, `orders` and `fills` is plain decimal text above zero, with at most nine places
+  (migration 0008).
 - A proposal says whether it was made for paper or live; one without that is refused.
 - An `entry` or `exit` order has exactly its proposal's quantity, as text, prices, highest cost and mode.
 - A `confirmed` event directly follows an `approved` one.

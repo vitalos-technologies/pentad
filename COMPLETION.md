@@ -266,7 +266,7 @@ block the list.
 ## Phase 7: Alerts and phone approvals (21)
 
 - [ ] ALR-001 Every notification is first a row in `notifications` with a `dedupe_key` (`docs/62-alerts-and-notifications.md`)
-- [ ] ALR-002 Push uses the Web Push standard with VAPID keys held as Worker secrets (`docs/62-alerts-and-notifications.md`)
+- [ ] ALR-002 Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-003 A push shows the title and body above and nothing else (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-004 A push never carries an action that trades (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`)
