@@ -133,7 +133,7 @@ test('before new secrets are set: which are ours, with their code, and which are
 });
 test('after provision a version goes on record only with the code it had before', async () => {
   const code = hashOf('the code');
-  assert.equal(await sameCode(cloudflare(versions(['with a new secret', 100])), 'pentad', code), 'with a new secret');
+  assert.equal(await sameCode(cloudflare(versions(['with-a-new-secret', 100])), 'pentad', code), 'with-a-new-secret');
   assert.equal(await sameCode(cloudflare({ ...versions(['theirs', 100]), etag: 'other code' }), 'pentad', code), null);
   assert.equal(await sameCode(cloudflare({ ...versions(['theirs', 100]), etag: '' }), 'pentad', 'null'), null);
   for (const said of [undefined, '', 'null']) assert.equal(await sameCode(cloudflare(), 'pentad', said), null);
