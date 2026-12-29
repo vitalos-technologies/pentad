@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
+import { useCallback, useState, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
 
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void): (() => void) => {
@@ -8,8 +8,8 @@ const subscribe = (l: () => void): (() => void) => {
 };
 export const usePath = (): string => useSyncExternalStore(subscribe, () => window.location.pathname);
 
-/** What an entry of the history remembers: the screen it was opened from, and that the chart fills the screen. */
-interface Entry { from?: string; full?: boolean }
+/** What an entry of the history remembers: the screen it was opened from, that the chart fills the screen, and what was chosen on it. */
+interface Entry { from?: string; full?: boolean; kept?: Record<string, unknown> }
 export const entry = (): Entry => (window.history.state as Entry | null) ?? {};
 
 const shown = (): void => { window.scrollTo(0, 0); for (const l of listeners) l(); };
@@ -23,8 +23,31 @@ export function go(to: string): void {
  */
 export function back(to: string): void {
   if (entry().from === new URL(to, window.location.origin).pathname) { window.history.back(); return; }
-  window.history.replaceState(entry(), '', to);
+  // Where this screen was opened from still holds. What was chosen on it is not the other's.
+  const { from } = entry();
+  window.history.replaceState(from === undefined ? null : { from } satisfies Entry, '', to);
   shown();
+}
+
+/** What `useKept` may take back: one of these, any text, a day or none, yes or no. */
+export const oneOf = (all: readonly unknown[]) => (v: unknown): boolean => all.includes(v);
+export const isText = (v: unknown): boolean => typeof v === 'string';
+export const isDay = (v: unknown): boolean => v === null || (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v));
+export const isSet = oneOf([true, false]);
+
+/**
+ * A search, a filter or a tab. It is still there when he comes back to this screen, or loads it again, and a screen opened anew
+ * begins as it is drawn. Kept with the entry of the history: on this phone only, and gone with the app's window.
+ * It outlives an update of the app, so only what the screen still knows is taken: a word it lost would break it at every load.
+ */
+export function useKept<T>(name: string, first: T, known: (value: unknown) => boolean): [value: T, choose: (value: T) => void] {
+  const [value, set] = useState<T>(() => { const was = entry().kept?.[name]; return known(was) ? was as T : first; });
+  const choose = useCallback((v: T): void => {
+    set(v);
+    // A browser may refuse when it is asked too often, as in fast typing. Then it is only not kept.
+    try { window.history.replaceState({ ...entry(), kept: { ...entry().kept, [name]: v } } satisfies Entry, ''); } catch { /* the choice itself holds */ }
+  }, [name]);
+  return [value, choose];
 }
 
 /** Whether an address from an answer may become a link out of the app: https only. */

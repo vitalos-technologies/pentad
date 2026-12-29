@@ -71,8 +71,9 @@ breach; the report is written.
 
 **The dry runs.** No broker is connected before the go, so these practice evenings run in production on real data with a pretend
 account: $100,000 in cash and nothing held (`services/worker/src/run/dry-run.ts`, ADR-020). One counts when it published on the
-manager's answer with every proposal within the rules; ten in a row are needed (`gate:dry-runs`), and the first can be one of
-them. Their proposals carry the mode "dry": the screens leave them out, and none can be confirmed or ordered. Each evening
+manager's answer with every proposal within the rules, the number of new trades a day among them; ten days in a row are needed
+(`gate:dry-runs`), and the first can be one of them. An evening that never began breaks the row. If none of the ten proposed
+anything, no rule was tried and the gate goes on waiting. Their proposals carry the mode "dry": the screens leave them out, and none can be confirmed or ordered. Each evening
 writes their part of the Phase 4 report anew, `reports/practice/<date>.md` in R2 (ADR-013: never here): every proposal so far with
 its checks and what the price did after, what was dropped, the cost and what was missing. The dry
 run of Phase 3 stops at the manager's answer and is none of them.
@@ -127,7 +128,8 @@ journal chain verifies; 5 unattended runs in a row complete.
 
 **Builds.** The trial baseline; the benchmark basket; the frozen protocol; the weekly report with the go-live table.
 
-**Gate.** Baseline stored; first week's report produced; every go-live condition has a measured value. Then the gate
+**Gate.** Baseline stored; the weekly report produced; every go-live condition has a measured value, which is at the second
+Saturday at the earliest, because the hit rate needs a final grade and that takes five sessions. Then the gate
 is re-run weekly as a report, not a blocker.
 
 **Owner.** Told that the trial has started and when the first report lands. No decision needed.

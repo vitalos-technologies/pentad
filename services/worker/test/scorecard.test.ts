@@ -19,7 +19,7 @@ const account = (): Promise<unknown> => add('accounts', { id: me, owner_email: `
 const get = async (path: string): Promise<unknown> => (await ask(path, { env: makeEnv({ DATA_SOURCE: 'live' }) })).json();
 const card = async (range = 'all'): Promise<Scorecard> => Scorecard.parse(await get(`/api/scorecard?range=${range}`));
 const begin = (startedOn: string, reason = 'the paper trial'): Promise<boolean> => startSegment(DB, { accountId: me, startedOn, startingCashCents: 10_000_000n, members: ['A'], baseline: {}, reason });
-const point = (date: string, value: number, benchmark: number | null, raw = value): StoredLine['points'][number] => ({ date, value_cents: value, raw_cents: raw, benchmark_cents: benchmark });
+const point = (date: string, value: number, benchmark: number | null, raw = value): StoredLine['points'][number] => ({ date, value_cents: value, raw_cents: raw, benchmark_cents: benchmark, cost_cents: 0 });
 const store = (day: string, line: Partial<StoredLine> & Pick<StoredLine, 'points'>): Promise<unknown> => {
   const whole: StoredLine = { startedOn: line.points[0]!.date, marks: [], left_out: [], dividends_added_cents: 0, ...line };
   return add('value_lines', { id: `daily-${me}-${day}`, account_id: me, london_date: day, started_on: whole.startedOn, line_json: JSON.stringify(whole), created_at: `${day}T21:45:00Z` });

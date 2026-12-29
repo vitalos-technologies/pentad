@@ -193,6 +193,17 @@ test('Agents says which sources are in use from the settings, with the budget th
   expect(await agents()).toMatchObject({ x_on: on, limits: { daily_budget_cents: (on ? x : ai) * 100 } });
 });
 
+test.each([
+  ['The names that could be bought rose too fast: waiting.', 2, 'Rose too fast: waiting'], ['No name passed two checks.', 1, 'Too few checks agree'], ['No name could be bought.', 2, 'Already held'],
+])('a run without a trade says why, and only what is true: %s', async (says, agree, reason) => {
+  await account();
+  const id = runId();
+  await began(id, 'running', '2026-12-28T21:15:00Z'); await opened(id); await began(id, 'complete', '2026-12-28T21:40:00Z'); await job(id, 'publish');
+  await add('candidates', { id: `${id}:A`, run_id: id, symbol: 'A', agree, eligible: 0, ineligible_reason: reason, score: 1, shortlisted: 1, created_at: 'x' });
+  await add('candidates', { id: `${id}:B`, run_id: id, symbol: 'B', agree: 1, eligible: 0, ineligible_reason: 'Too few checks agree', score: 1, shortlisted: 1, created_at: 'x' });
+  expect((await run(id)).run).toMatchObject({ no_trade: says });
+});
+
 test('Today says that the newest evening was a practice one, whether it proposed something or not, and stops when a real one comes', async () => {
   await account();
   const evening = async (back: number, after?: (id: string) => Promise<unknown>): Promise<boolean | undefined> => { const id = runId(day(back)); await opened(id); await began(id, 'complete', `${day(back)}T21:45:00Z`); await after?.(id); return (await today()).run?.practice; };

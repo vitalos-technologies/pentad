@@ -5,16 +5,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { CHECKS, reader } from '../gate_data.mjs';
-import { UNREADABLE, breaches } from '../breaches.mjs';
+import { CHECKS as ALL, reader } from '../gate_data.mjs';
+import { UNREADABLE, breaches, tooMany } from '../breaches.mjs';
 import { CHECKS as CODE, fromTap, problemsIn } from '../gate_worker_tests.mjs';
 
 const root = path.join(import.meta.dirname, '..', '..');
+/** Those of the paper trial have a file of their own (gate_trial.test.mjs). */
+const TRIAL = ['trial-baseline', 'benchmark-basket', 'weekly-report', 'go-live-conditions'];
+const CHECKS = Object.fromEntries(Object.entries(ALL).filter(([name]) => !TRIAL.includes(name)));
 const LIMITS = { GATE_UNIVERSE_US: '2', GATE_UNIVERSE_GLOBAL: '1', GATE_UNIVERSE_CRYPTO: '1', GATE_HISTORY_COVERAGE_MIN_PCT: '75', GATE_DROPPED_CALLS_MAX: '0', GATE_TECHNICALS_COVERAGE_MIN_PCT: '75', GATE_CLEAN_DRY_RUNS: '1', GATE_RULE_BREACHES_MAX: '0', GATE_REPLAY_MIN_SESSIONS: '3' };
+/** Noon after the evening of `world`. */
+const NEXT_DAY = Date.parse('2026-12-29T12:00:00Z');
 const REPLAYED = 'report: reports/replay/replay-2026-12-28T213000.json; sessions: 3';
 const NAMES = [['AAA', 'us', 'NYSE', null], ['BBB', 'us', 'NASDAQ', null], ['CCC', 'global', 'NYSE', null], ['BTC/USD', 'crypto', 'CRYPTO', '0.01']];
 
 const published = (db, day, note = '1 waiting for approval; 0 blocked') => db.prepare("INSERT INTO publications (id, account_id, london_date, attempt, note, created_at) VALUES (?, 'a', ?, 'x', ?, 'x')").run(`daily-a-${day}`, day, note);
+/** A buy within every rule on the evening of 28 December, or with what `over` says. */
+function propose(db, symbol, over = {}) {
+  const p = { ...NOVA, ...over }, run = 'daily-a-2026-12-28';
+  db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, reference_price, initial_status, mode, created_at) VALUES (?, ?, 'a', 'c', ?, 'buy', ?, 'limit', ?, ?, ?, ?, 'dry', 'x')").run(symbol, run, symbol, p.qty, p.limit_price, p.stop_price, p.reference_price, p.status);
+  if (p.checks !== null) db.prepare("INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at) VALUES (?, ?, 'proposed', 5, ?, ?, ?, 'x')").run(symbol, symbol, p.checks, p.limits, p.portfolio);
+  if (p.eligible !== null) db.prepare("INSERT INTO candidates (id, run_id, symbol, agree, eligible, score, shortlisted, created_at) VALUES (?, ?, ?, 3, ?, 1, 1, 'x')").run(symbol, run, symbol, p.eligible);
+}
 /** A database as a good evening leaves it: four names, the last without its 200 days. */
 function world() {
   const db = new DatabaseSync(':memory:');
@@ -30,11 +42,12 @@ function world() {
     INSERT INTO run_events (id, run_id, status, created_at) VALUES ('e1', 'daily-a-2026-12-28', 'running', 'x'), ('e2', 'daily-a-2026-12-28', 'complete', 'x');`);
   for (const [symbol] of NAMES) db.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, created_at) VALUES (?, 'daily-a-2026-12-28', ?, 'technicals', ?, 'x', 'x')").run(symbol, symbol, symbol === 'BTC/USD' ? 'none' : '=');
   published(db, '2026-12-28');
+  propose(db, 'NOVA');
   for (const p of ['alpaca', 'finnhub', 'sec', 'coingecko']) db.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) VALUES (?, ?, 'x', 'x', 200, 1, '2026-12-28T21:20:00.000Z')").run(p, p);
   db.prepare("INSERT INTO job_runs (id, run_id, step, started_at, ok, items, dropped, note, created_at) VALUES ('replay', 'replay', 'replay', 'x', 1, 4, 0, ?, 'x')").run(`${REPLAYED}; left out: A: no prices`);
   return db;
 }
-const check = async (name, change = '', limits = LIMITS) => { const db = world(); if (change) db.exec(change); return (await CHECKS[name](async sql => db.prepare(sql).all(), limits)).problems; };
+const check = async (name, change = '', limits = LIMITS) => { const db = world(); if (change) db.exec(change); return (await CHECKS[name](async sql => db.prepare(sql).all(), limits, NEXT_DAY)).problems; };
 
 test('a good evening passes them all', async () => { for (const name of Object.keys(CHECKS)) assert.deepEqual(await check(name), [], name); });
 
@@ -46,7 +59,7 @@ test('the checks send single SELECTs to the preview database and nothing else', 
   for (const name of Object.keys(CHECKS)) {
     const db = world(), sent = [];
     const cf = { request: async (method, to, { sql }) => { sent.push([method, to]); assert.match(sql, /^SELECT [^;]*$/, name); return [{ results: db.prepare(sql).all() }]; } };
-    assert.deepEqual((await CHECKS[name](reader(cf, 'id'), LIMITS)).problems, [], name);
+    assert.deepEqual((await CHECKS[name](reader(cf, 'id'), LIMITS, NEXT_DAY)).problems, [], name);
     assert.ok(sent.length && sent.every(([method, to]) => method === 'POST' && to === 'd1/database/id/query'), name);
   }
   const nothing = { request: async () => assert.fail('it was sent') };
@@ -133,11 +146,11 @@ function evenings(notes, last = 'complete') {
   });
   return db;
 }
-const dryRuns = async (db, want = '3') => (await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: want })).problems;
+const dryRuns = async (db, over = {}, now = NEXT_DAY) => (await CHECKS['dry-runs'](async sql => db.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3', ...over }, now)).problems;
 test('dry runs: the newest evenings in a row, each published on an answer; anything else is waiting and says what is missing', async () => {
   assert.deepEqual(await dryRuns(evenings(['ok', 'ok'])), []);
   assert.deepEqual(await dryRuns(evenings(['ok', 'ok', null])), []); // an older one does not count
-  assert.deepEqual(await dryRuns(evenings(['ok'])), ['waiting: 2 of 3 evenings in a row have published']);
+  assert.deepEqual(await dryRuns(evenings(['ok'])), ['waiting: 2 of 3 evenings in a row have published; the evening of 2026-12-26 did not begin']);
   assert.match((await dryRuns(evenings(['ok', null]))).join(), /^waiting: 2 of 3 .*; the evening of 2026-12-26 published nothing/);
   assert.match((await dryRuns(evenings(['ok', 'ok'], 'failed'))).join(), /^waiting: 2 of 3 .*; the evening of 2026-12-26 did not finish/);
   assert.match((await dryRuns(evenings(['0 waiting; no answer from the manager', 'ok']))).join(), /^waiting: 1 of 3 .*had no answer/);
@@ -145,21 +158,44 @@ test('dry runs: the newest evenings in a row, each published on an answer; anyth
   const tonight = evenings(['ok', 'ok']);
   tonight.exec("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES ('daily-a-2026-12-29', 'a', '2026-12-29', 'v', 'h', 'p', 'x'); INSERT INTO run_events (id, run_id, status, created_at) VALUES ('t', 'daily-a-2026-12-29', 'running', 'x')");
   assert.deepEqual(await dryRuns(tonight), []); // tonight's is not over
+  tonight.exec("INSERT INTO run_events (id, run_id, status, created_at) VALUES ('u', 'daily-a-2026-12-29', 'failed', 'x')");
+  assert.deepEqual(await dryRuns(tonight), ['waiting: 0 of 3 evenings in a row have published; the evening of 2026-12-29 did not finish']);
+});
+test('dry runs: an evening that never began is a gap, though no row says so, and so is last night\'s', async () => {
+  const gap = evenings(['ok', 'ok', 'ok']);
+  for (const sql of ['DROP TRIGGER runs_no_delete', "DELETE FROM runs WHERE london_date = '2026-12-27'"]) gap.exec(sql);
+  assert.deepEqual(await dryRuns(gap), ['waiting: 1 of 3 evenings in a row have published; the evening of 2026-12-27 did not begin']);
+  assert.deepEqual(await dryRuns(evenings(['ok', 'ok']), {}, Date.parse('2026-12-30T12:00:00Z')), ['waiting: 0 of 3 evenings in a row have published; the evening of 2026-12-29 did not begin']);
+  // The day is London's: on a summer night it is a day further there than in UTC.
+  assert.match((await dryRuns(world(), {}, Date.parse('2027-06-10T23:30:00Z'))).join(), /the evening of 2027-06-10 did not begin/);
+});
+test('dry runs: evenings without a single proposal have tried no rule; one that was blocked has', async () => {
+  const quiet = evenings(['ok', 'ok']);
+  for (const sql of ['DROP TRIGGER proposals_no_delete', 'DELETE FROM proposals']) quiet.exec(sql);
+  assert.deepEqual(await dryRuns(quiet), ['waiting: none of the 3 evenings proposed anything, so no rule was tried']);
+  propose(quiet, 'ORBT', { status: 'blocked', checks: CHECKS_OK.replace('true', 'false') });
+  assert.deepEqual(await dryRuns(quiet), []);
+  assert.match((await CHECKS['dry-runs'](async sql => quiet.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3' }, NEXT_DAY)).said, /^3 evenings .*; 1 of them proposed something, 1 proposals in all/);
+});
+test('dry runs: more buys waiting in one evening than new trades a day are allowed; blocked ones and sales do not count', async () => {
+  const db = evenings(['ok', 'ok']);
+  for (const symbol of ['B', 'C']) propose(db, symbol);
+  propose(db, 'D', { status: 'blocked' });
+  assert.deepEqual(await dryRuns(db), []); // three wait, with NOVA
+  propose(db, 'E');
+  assert.deepEqual(await dryRuns(db), ['an evening has more buys waiting than the limit of new trades a day']);
+  assert.deepEqual(tooMany([...Array(3).fill(NOVA), { ...NOVA, side: 'sell' }], config), []);
 });
 test('dry runs: one broken rule fails, in a fixed sentence without a figure or a name', async () => {
-  const db = evenings(['ok', 'ok']);
-  db.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, reference_price, initial_status, mode, created_at) VALUES ('p', 'daily-a-2026-12-28', 'a', 'c', 'NOVA', 'buy', '9.895', 'limit', '414', '379.6', '412.6', 'awaiting_approval', 'paper', 'x')").run();
-  assert.deepEqual(await dryRuns(db), ['a proposal has no risk review']);
-  db.prepare("INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at) VALUES ('r', 'p', 'proposed', 5, ?, ?, ?, 'x')").run(CHECKS_OK, NOVA.limits, NOVA.portfolio);
-  assert.deepEqual(await dryRuns(db), ['a buy was proposed of a name that was not eligible']);
-  db.exec("INSERT INTO candidates (id, run_id, symbol, agree, eligible, score, shortlisted, created_at) VALUES ('k', 'daily-a-2026-12-28', 'NOVA', 3, 1, 1, 1, 'x')");
-  assert.deepEqual(await dryRuns(db), []);
+  for (const [over, says] of [[{ checks: null }, 'a proposal has no risk review'], [{ eligible: null }, 'a buy was proposed of a name that was not eligible']]) {
+    const db = evenings(['ok', 'ok']);
+    propose(db, 'ORBT', over);
+    assert.deepEqual(await dryRuns(db), [says]);
+  }
   // One that cannot be read counts, however many breaches were allowed.
   const odd = evenings(['ok', 'ok']);
-  odd.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, reference_price, initial_status, mode, created_at) VALUES ('p', 'daily-a-2026-12-28', 'a', 'c', 'NOVA', 'buy', '9.895', 'limit', '414', '379.6', '412.6', 'awaiting_approval', 'dry', 'x')").run();
-  odd.prepare("INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at) VALUES ('r', 'p', 'proposed', 5, ?, ?, ?, 'x')").run(CHECKS_OK, NOVA.limits, JSON.stringify({ ...JSON.parse(NOVA.portfolio), portfolioValueCents: 123456.78 }));
-  odd.exec("INSERT INTO candidates (id, run_id, symbol, agree, eligible, score, shortlisted, created_at) VALUES ('k', 'daily-a-2026-12-28', 'NOVA', 3, 1, 1, 1, 'x')");
-  assert.deepEqual((await CHECKS['dry-runs'](async sql => odd.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3', GATE_RULE_BREACHES_MAX: '9' })).problems, [UNREADABLE]);
+  propose(odd, 'ORBT', { portfolio: JSON.stringify({ ...JSON.parse(NOVA.portfolio), portfolioValueCents: 123456.78 }) });
+  assert.deepEqual(await dryRuns(odd, { GATE_RULE_BREACHES_MAX: '9' }), [UNREADABLE]);
 });
 
 test('a named test that failed, was skipped or is not there fails the gate', () => {

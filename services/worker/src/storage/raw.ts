@@ -40,3 +40,9 @@ export async function usageOf(db: D1Database, provider: string, now: number): Pr
 /** The providers that were asked in this time and never once answered well. */
 export const silentProviders = async (db: D1Database, from: string, to: string): Promise<string[]> =>
   (await db.prepare('SELECT provider FROM raw_fetches WHERE fetched_at BETWEEN ? AND ? GROUP BY provider HAVING SUM(status BETWEEN 200 AND 299) = 0').bind(from, to).all<{ provider: string }>()).results.map(r => r.provider);
+
+/** Each provider's busiest UTC day from one day to another, both included. */
+export async function busiestDays(db: D1Database, from: string, to: string): Promise<{ provider: string; calls: number }[]> {
+  return (await db.prepare('SELECT provider, MAX(n) AS calls FROM (SELECT provider, substr(fetched_at, 1, 10) AS day, COUNT(*) AS n FROM raw_fetches WHERE fetched_at >= ?1 AND fetched_at < ?2 GROUP BY 1, 2) GROUP BY provider ORDER BY provider')
+    .bind(from, `${to}~`).all<{ provider: string; calls: number }>()).results;
+}

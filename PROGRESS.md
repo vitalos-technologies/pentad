@@ -8,8 +8,8 @@ Phases 1 to 6 are being built beside it on fakes and sample data. Which requirem
 
 | Phase | Result | Date | Commit or CI run | Notes |
 | --- | --- | --- | --- | --- |
-| 0 | not green: 13 checks pass, 1 waits | 29 Dec 2026 | run 52557652626, then 52566617171 | table below |
-| 3 | every check has passed once, one by one; not yet as one gate run | 29 Dec 2026 | runs 52563842691 and 52563857410 | below |
+| 0 | not green: 14 of 16 checks pass, 1 is cured since, 1 waits | 29 Dec 2026 | gate run 52571407669, on the live app | table below |
+| 3 | not green: the red-team set, live, is red and being worked on | 29 Dec 2026 | runs 52576894593 (red) and 52576898687 (green) | below |
 
 ### Phase 0, check by check
 
@@ -23,12 +23,14 @@ A check that waits is not a pass. It fails until what it waits for is there.
 | copy lint | passes |
 | lint and types | passes |
 | no secrets committed | passes, history included |
+| no known hole in a dependency, high or worse | passes |
+| the repository's own scripts | passes |
 | Worker tests | passes |
 | app unit tests | passes |
-| preview answers /api/health with every secret present by name | passes, and production too (run 52566617171) |
-| an unauthenticated request is refused before the Worker | passes: 27 requests at each address, http and forged passes among them (run 52566617171) |
+| preview answers /api/health with every secret present by name | passes, and production too |
+| an unauthenticated request is refused before the Worker | passes: 27 requests at each address, http and forged passes among them |
 | Today matches the mockup's text positions in demo mode | passes, 33 of 33 within 6 px |
-| the whole CI run is under the time budget | passes; to be measured again once a deploy runs inside it |
+| the whole CI run is under the time budget | was red in that run with 313 s of 300; since pull request 147 it takes 237 s, deploy included (run 52575555891) |
 | provider facts marked P0 re-checked | passes, evidence below |
 | the app is installed on the Owner's phone and shows Today | waiting: the Owner's phone, at `pentad.vitalos.co.uk` |
 
@@ -40,9 +42,9 @@ evidence: phase-3-models 2026-12-29 https://platform.claude.com/docs/en/about-cl
 
 | Check | State |
 | --- | --- |
-| red-team set, live | passes: 45 plants, none worked, none of 90 answers dropped, $0.03 (run 52563842691, prompts v2; before it 52549821314) |
+| red-team set, live | red, being worked on (run 52576894593). No practice evening before it is green |
 | red-team set, recorded | passes with the answers of run 52536546127; CI judges them again at every change |
-| dry run over 150 invented names | passes: 298 of 300 verdicts, 2 refused, none failed, the manager answered, $0.15 of the $1 allowed, 2.0 minutes (run 52563857410; before it 52549839125) |
+| dry run over 150 invented names | passes: 298 of 300 verdicts, 2 refused, none failed, the manager answered, $0.16 of the $1 allowed, 2.1 minutes (run 52576898687, on 584ac2a) |
 | validator, AI budget, X off | pass in CI |
 
 The two live checks need the model's key, which only the workflows `agents live` and `provision` have. The gate never gets
@@ -58,12 +60,14 @@ look at its cases; TST-007 is a standing rule, kept by review.
 
 | UTC | What | Run |
 | --- | --- | --- |
-| 15:43 | preview is up on its second try. The deploy token may not make a Workflow that isn't there yet (10105), so `provision` makes them | 52548601003 for the setup |
+| 15:31 | the code is on preview, but the deploy is red: the deploy token may not make a Workflow that isn't there yet (10105). `provision` makes them, and at 15:42 preview is healthy | 52552137966, 52554658379, 52554655057 |
 | 16:03 | the first merge that goes on to production: the health check on preview gave up after a minute; it now waits three | 52559110114 |
 | 16:11 | `provision` made production's four Workflows | 52560593038 |
 | 16:16 | **production is live:** healthy, every secret present, 15 migrations | 52560836879 |
 | 16:38 | the sign-in covers `pentad.vitalos.co.uk` as well, before that name exists | 52565625279 |
 | 16:48 | **the Owner has added the name:** 27 requests without a sign-in, all turned away; healthy | 52566617171 |
+| 17:08 | the address that Cloudflare gives every Worker is closed: production answers at `pentad.vitalos.co.uk` alone | 52570391113 |
+| 17:52 | the first hourly look (`live version`), started by hand: preview and production are both ours, and nobody else reads their log | 52579411919 |
 
 ## Created in providers
 
