@@ -13,7 +13,7 @@ straight into GitHub, Settings, Environments, `pentad`.
 4. **See that the new one works,** as the table says.
 5. **Then delete the old one** at the provider, and see that it is gone from the list there.
 
-With Alpaca step 1 is not possible: making a new pair ends the old one at once. So that swap is done on a day and at an hour when
+With Alpaca step 1 is not possible: making a new pair ends the old one. So that swap is done on a day and at an hour when
 nothing needs the key.
 
 ## Every key
@@ -23,8 +23,8 @@ nothing needs the key.
 | The health check's pass (ADR-014) | nobody: each health check makes a new secret, and the old one ends with it | nothing | every deploy that ends green shows it | **yes, at every deploy** |
 | `CLOUDFLARE_PROVISION_TOKEN` | the Owner, in Cloudflare. A new one each time, for one day | nothing | **provision** ends green | yes: each use is a swap |
 | `CLOUDFLARE_API_TOKEN` | the Owner, in Cloudflare (`KICKOFF.md`, step 9) | deploys, and the hourly look at the live version. The app goes on | **check-deploy-token** ends green, then **ci** by hand for `preview` | to do |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | **provision** makes the three together, after the Owner has deleted the old ones in Cloudflare | **every notification,** until alerts are turned off and on again on each phone | a notice arrives on the phone | to do; the last step needs a preview that isn't on sample data |
-| `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` | the Owner, at Alpaca. The old pair ends at once. Never "Reset": it ends the account's record | prices, orders, and placing or moving a stop. Stops that rest at Alpaca stay | `/api/health` shows a new success for `alpaca`, and Agents shows no difference | preview has none |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`: in production swapped **only after a leak** | **provision** makes the three together, after the Owner has deleted the old ones in Cloudflare | **every notification,** until alerts are turned off and on again on each phone | a notice arrives on the phone | to do; the last step needs a preview that isn't on sample data |
+| `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` | the Owner, at Alpaca. The old pair ends with it, how soon is not seen yet. Never "Reset": it ends the account's record | prices, orders, and placing or moving a stop. A coin's stop stays; a share's ends when the US market closes | `/api/health` shows a new success for `alpaca`, and Agents shows no difference | preview has none |
 | `ANTHROPIC_API_KEY` | the Owner, in the Anthropic Console, with the same monthly limit | nothing, when the old one is deleted last | the next evening's research is whole; before that, `agents live` with `dry-run` asks with GitHub's copy, for about $0.16 | preview has none |
 | `FRED_API_KEY` | the Owner, at FRED | release dates in the Calendar | `/api/health` shows a new success for `fred` | the copy only, see below |
 | `FINNHUB_API_KEY`, `COINGECKO_API_KEY` | the Owner, at the provider | nothing: both are switched off by choice (ADR-019) | can't be seen while they are switched off | the copy only |
@@ -58,7 +58,8 @@ own pair, because that one is whole.
 New Alpaca and Anthropic keys are due anyway once the account is tidied. That is the walk for the two keys preview doesn't have:
 
 - **Alpaca:** at the weekend or after 22:15 UK, with no order open. New pair, GitHub, **provision** within the same half hour, then look at
-  `/api/health` and at the card on Agents. If anything goes wrong in between, resting stops hold, and Pentad can't move them.
+  `/api/health` and at the card on Agents. If anything goes wrong in between, a coin's stop holds, and a share's ends at the next US close: before the next session either Pentad has its key, or the
+  Owner places the stop in Alpaca's own app. Look once more after a few minutes whether the old key is refused: nobody has seen yet how soon it is.
 - **Anthropic:** the new key first, **provision**, one evening, then delete the old one and look at its last use in the Console.
 
 What is written down afterwards: the day, which key, "works" and "old one deleted". No value, no part of one, no spend.
