@@ -1,8 +1,8 @@
 # PROGRESS: the ledger
 
 Current phase: **0 (live since 29 Dec 2026, 16:16 UTC, behind the sign-in, on sample data; one check is open, the Owner's phone)**.
-Phases 1 to 6 are being built beside it on fakes and sample data. Which requirement is proven is in `COMPLETION.md`: 104 of
-288 on 29 Dec 2026, 17:00 UTC. Updated by the Planner at the end of every work block.
+Phases 1 to 8 are being built beside it on fakes and sample data. Which requirement is proven is in `COMPLETION.md`: 191 of
+288 on 29 Dec 2026, 21:40 UTC. Updated by the Planner at the end of every work block.
 
 ## Gate results
 
@@ -51,6 +51,10 @@ The two live checks need the model's key, which only the workflows `agents live`
 it: it asks GitHub for the newest live run on `main` and passes only when that run is green and nothing that decides its
 answer has changed since (pull request 112).
 
+### Phase 7, evidence so far
+
+evidence: phase-7-fred-ids 2026-12-29 https://github.com/vitalos-technologies/pentad/pull/191 the four release ids in `config/economic-events.json` match the names on FRED's own pages (`fred_name`), read by pt06
+
 ### Phase 0, what is open
 
 Checklist lines of Phase 0 not ticked: FND-006 waits for the Owner's phone, FND-008 for the care kit, TST-003 for a last
@@ -98,8 +102,9 @@ own address). The two Cloudflare tokens are the Owner's: `CLOUDFLARE_PROVISION_T
 ## Needs approval
 
 Nothing now. The Owner approved ADR-014 on 29 Dec 2026, the first private deploy (behind the sign-in, sample data, no broker)
-and the address `pentad.vitalos.co.uk` on the same day. Live data is asked for once the list of names without Finnhub and
-CoinGecko (pull request 135) and the practice evenings (137) are in and the first passkey can be made.
+and the address `pentad.vitalos.co.uk` on the same day. Live data is asked for once the agents' live red-team run is
+green; the parts it needs are in: the list of names (pull request 135), the practice evenings (137), the evening at full
+size (185).
 
 ## Blockers
 
@@ -121,6 +126,16 @@ CoinGecko (pull request 135) and the practice evenings (137) are in and the firs
   drawn it higher.
 
 ## Session log
+
+### 29 Dec 2026, evening: the agents reworked, and a dress rehearsal
+
+- **Done:** the agents choose from closed lists and code writes every sentence (ADR-021); thirteen invented evenings in a row
+  (it found that a share buy confirmed before a weekend would have ended before the market opened; cured in pull request
+  192); an evening at full size, with Cloudflare's limit of requests raised for it (185, 190); the reading half of Alpaca's
+  adapter, switched off in the code (179); the proofs of Phase 6 and of the app's part of Phase 7 (182, 183); six lines of
+  Phase 8, each broken on purpose first (180).
+- **Needs approval:** nothing now.
+- **Blockers:** the live red-team run, repeated after midnight UTC; the two providers' answers; the Owner's phone.
 
 ### 29 Dec 2026: live on sample data
 
