@@ -40,7 +40,7 @@
     "gate:eligibility": "node scripts/gate_worker_tests.mjs eligibility",
     "gate:journal-verify": "node scripts/gate_journal.mjs preview",
     "gate:manager-sheet": "node scripts/gate_worker_tests.mjs manager-sheet",
-    "gate:dry-runs": "node scripts/not_built.mjs gate:dry-runs 4",
+    "gate:dry-runs": "node scripts/gate_data.mjs dry-runs",
     "gate:money-paths": "node scripts/gate_worker_tests.mjs money-paths",
     "gate:order-call-sites": "node scripts/gate_worker_tests.mjs order-call-sites",
     "gate:reconcile": "node scripts/not_built.mjs gate:reconcile 5 \"5 trading days on the paper account, each reconciled to the cent; they start with the Owner's go\"",

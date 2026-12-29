@@ -323,9 +323,12 @@ async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holdin
       const exDate = due.map(s => s.exDate).sort().at(-1)!;
       // Told beforehand, once for each split. The shares may take days to follow.
       if (!h.clock.isOpen && exDate === session) await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: `${held.symbol} splits on ${ukLongDay(`${exDate}T12:00:00Z`).split(',')[0]!}`, body: 'Its price and number of shares change. Pentad places a new stop-loss once Alpaca shows the new shares.', symbol: held.symbol, link: '/portfolio', key: `split:${held.symbol}:${exDate}` }, desk.now());
-      return null;
+      return held.qty === left ? notCarriedOut(desk, accountId, h, { exDate, session, after }) : null;
     }
     if (held.qty === left) return wanted;
+    // The stop went on with the old number, and the shares have come after all: as many as the list says, for a holding that never changed before.
+    const [entry, ...sales] = h.orders, unchanged = left === sales.reduce((n, o) => (o.side === 'sell' ? n - o.filledQty : n), entry!.filledQty);
+    if (unchanged && apart(held.qty, (left * factor) / ONE) < ONE) return wanted;
   }
   if (held.qty !== left) {
     const ours = new Set(h.orders.map(o => o.brokerOrderId));
@@ -342,6 +345,34 @@ async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holdin
   }
   if (h.price === null || 10_000n * h.price >= (10_000n - BigInt(BIG_MOVE_BPS)) * await lastKnown(desk, h, session)) return wanted;
   return h.clock.isOpen && list && utcMillis(list.readAt) >= utcMillis(fromNewYork(session, '09:30')) ? wanted : null;
+}
+/**
+ * A listed split whose day has come while the account still holds the old number, as on paper, where none is ever carried out. The
+ * price since the opening says what happened in the market: near the last close divided by the ratio, it has split, and the stop
+ * goes to the new price for the number that is held. After one whole session without that the list was wrong and the old stop comes
+ * back; when the price cannot tell, the lower of the two is taken. Until then there is no stop (RSK-030's ten minutes run).
+ */
+async function notCarriedOut(desk: Desk, accountId: string, h: Holding, { exDate, session, after }: { exDate: string; session: string; after: bigint }): Promise<bigint | null> {
+  const { wanted } = h, { symbol } = h.held, lower = after < wanted ? after : wanted, none = `split-none:${symbol}:${exDate}`, unclear = `split-unclear:${symbol}:${exDate}`;
+  const tell = (title: string, body: string, as: string): Promise<void> => notify(desk.db, accountId, { kind: 'safety', category: 'trades', title, body, symbol, link: '/portfolio', key: as }, desk.now());
+  // Settled once: the price of a later week says nothing about that day, and a stop that is sent again is the same one.
+  const settled = await desk.db.prepare('SELECT dedupe_key AS key FROM notifications WHERE dedupe_key IN (?1, ?2)').bind(`${accountId}:${none}`, `${accountId}:${unclear}`).first<{ key: string }>();
+  if (settled) return settled.key.endsWith(none) ? wanted : lower;
+  if (h.price === null) return null; // the market is closed, or we have no price from after its opening
+  const price = h.price, close = (await barsAsOf(desk.db, [symbol], addDays(exDate, -10), addDays(exDate, -1), `${exDate}T09:00:00Z`)).at(-1)?.close, before = close === undefined ? null : parseDecimal(close);
+  const near = (to: bigint): boolean => apart(price, to) * 10_000n <= desk.rules.splitPriceWidthBps * to;
+  const split = before !== null && near((before * after) / wanted), still = before !== null && near(before);
+  if (split && !still) {
+    await tell(`${symbol} has split, but not in your account`, 'Its stop-loss now fits the new price and the old number of shares. If Alpaca changes the number later, it follows.', `split-price:${symbol}:${exDate}`);
+    return after;
+  }
+  if (session <= exDate) return null;
+  if (still && !split) {
+    await tell(`${symbol} has not split after all`, 'Its price did not change on the day that was listed. Its old stop-loss is back.', none);
+    return wanted;
+  }
+  await tell(`${symbol}: was there a split?`, 'Its price does not tell, and your account has the old number of shares. The lower of the two stop-losses is placed.', unclear);
+  return lower;
 }
 /** Whether an evening run of the last day read the whole list of splits, for every share it looked at. */
 const readLastEvening = async (desk: Desk): Promise<boolean> => (await desk.db.prepare("SELECT 1 AS whole FROM job_runs WHERE step = 'price changes' AND ok = 1 AND dropped = 0 AND COALESCE(note, '') NOT LIKE '%not whole%' AND julianday(finished_at) BETWEEN julianday(?1) - 1 AND julianday(?1) LIMIT 1")

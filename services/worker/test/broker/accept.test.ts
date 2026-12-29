@@ -2,6 +2,10 @@
 import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Differences, ErrorBody, OrderChallenge, type Difference } from '@pentad/shared/schemas';
+import { aboutFigures, acceptFigures, differencesNow } from '../../src/broker/accept.ts';
+import { approve } from '../../src/broker/decide.ts';
+import { BrokerError } from '../../src/broker/broker.ts';
+import { prover } from '../../src/broker/passkeys.ts';
 import { reconcile } from '../../src/broker/reconcile.ts';
 import { switchState } from '../../src/broker/switch.ts';
 import { tick } from '../../src/broker/watch.ts';
@@ -9,7 +13,7 @@ import type { App } from '../../src/env.ts';
 import { differences } from '../../src/routes/differences.ts';
 import { ask, makeEnv, serveKeys } from '../helpers.ts';
 import { ownPhone, type Phone } from '../passkeys.ts';
-import { all, bench, db, type Bench } from './bench.ts';
+import { all, bench, confirm, db, pid, type Bench } from './bench.ts';
 import { d } from './market.ts';
 
 const ORIGIN = 'https://pentad-preview.example.workers.dev', START = '2026-12-29T21:46:00.000Z';
@@ -27,7 +31,7 @@ const round = async (b: Bench): Promise<string[] | null> => { later(b, 60); awai
 const none = { side: null, price: null, qty: null, symbol: null };
 
 /** An account in which a cent and a share are off, and which two rounds have compared. */
-const off = async (): Promise<{ b: Bench; own: Phone; touch: (differences: Difference[]) => Promise<unknown> }> => {
+const off = async (): Promise<{ b: Bench; own: Phone; touch: (differences: Difference[]) => ReturnType<Phone['sign']> }> => {
   const b = await bench(START), own = await ownPhone(db, makeEnv().RAW, b.account, ORIGIN);
   await b.insert('accounts', { id: b.account, owner_email: 'owner@example.invalid', created_at: '2026-01-01T00:00:00Z' });
   await reconcile(b.desk, b.account);
@@ -47,6 +51,7 @@ test('two rounds found it: the figures are shown, taken over with the passkey, a
   expect(code(await send('/accept', { differences }))).toEqual([409, 'proof_needed']);
   const proof = await touch(differences), [status, after] = await send('/accept', { differences, proof });
   expect([status, Differences.parse(after)]).toMatchObject([200, { differences: [], can_accept: false }]);
+  expect(await seen()).toMatchObject({ differences: [], can_accept: false }); // at once, not only after the next round
   // The same tap again takes nothing over twice.
   expect(code(await send('/accept', { differences, proof }))[0]).toBe(409);
   expect(await all("SELECT symbol, amount_cents AS cents, detail_json ->> 'change' AS change FROM external_events WHERE account_id = ? AND kind = 'accepted' ORDER BY rowid", b.account)).toEqual([{ symbol: null, cents: -1, change: null }, { symbol: 'WHOL', cents: null, change: '1000000000' }]);
@@ -80,8 +85,15 @@ test('other figures, old ones, a failed round, an explanation that came meanwhil
   await refused('the last round failed', { differences, proof }, [409, 'not_now']);
   expect(code(await send('/challenge', { differences }))).toEqual([409, 'not_now']);
   await round(b);
+  const before = await differencesNow(db, b.account, b.clock.now), unused = await touch(differences);
   await b.insert('external_events', { id: `late-${b.account}`, account_id: b.account, kind: 'fee', amount_cents: -1, detail_json: '{"change":null}', created_at: b.clock.now });
-  await refused('one of them was explained since', { differences, proof: await touch(differences) }, [409, 'figures_moved']);
+  expect(await seen()).toMatchObject({ differences, can_accept: false });
+  await refused('one of them was explained since', { differences, proof: unused }, [409, 'not_now']);
+  // The same when it comes between the last look at the figures and the write.
+  expect(before.canAccept).toBe(true);
+  const use = await prover(db, makeEnv().RAW, { origin: ORIGIN, host: new URL(ORIGIN).hostname, mode: 'paper' }, unused)(b.account, await aboutFigures(differences), b.clock.now);
+  if ('refused' in use) throw new Error(use.refused);
+  expect(await acceptFigures(db, b.account, before, use.use(b.clock.now), b.clock.now)).toBe(false);
   await round(b);
   expect((await seen()).differences).toEqual(differences.slice(1));
 });
@@ -90,4 +102,88 @@ test('before the first comparison, and on the sample, there is nothing to accept
   expect(await seen()).toMatchObject({ compared_at: null, differences: [], can_accept: false });
   const res = await ask('/api/differences', { app, env: makeEnv() });
   expect(Differences.parse(await res.json())).toMatchObject({ sample: true, differences: [], can_accept: false });
+});
+
+test('each difference has to be found twice: one that is new holds back the others too', async () => {
+  const { b } = await off();
+  await round(b);
+  expect((await seen()).can_accept).toBe(true);
+  b.broker.outside({ ...none, kind: 'other', symbol: 'NOVA', qty: d('7'), amountCents: null }, false);
+  await round(b);
+  expect(await seen()).toMatchObject({ differences: { length: 3 }, can_accept: false });
+  await round(b);
+  expect((await seen()).can_accept).toBe(true);
+});
+
+/** What two rounds and a cent that is off leave to accept, in an account where a buy went as `how` says. */
+const beside = async (how: (b: Bench) => void): Promise<{ b: Bench; offered: () => Promise<boolean> }> => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const b = await bench(START);
+  await b.insert('accounts', { id: b.account, owner_email: 'owner@example.invalid', created_at: '2026-01-01T00:00:00Z' });
+  await reconcile(b.desk, b.account);
+  b.broker.outside({ ...none, kind: 'other', amountCents: -1n }, false);
+  const id = pid(), shown = await b.propose(id);
+  await approve(b.desk, id);
+  how(b);
+  await confirm(b.desk, id, shown);
+  return { b, offered: async () => { await round(b); await round(b); const now = await seen(); expect(now.differences.length).toBeGreaterThan(0); return now.can_accept; } };
+};
+const silent = (b: Bench): (() => void) => { const real = b.broker.getOrder.bind(b.broker); b.broker.getOrder = () => Promise.reject(new BrokerError('no_answer', 'x')); return () => { b.broker.getOrder = real; }; };
+
+test('a buy whose answer was lost and that filled unseen is no part of what is offered, and counts once when it is heard of', async () => {
+  let heard = (): void => {};
+  const { b, offered } = await beside(b => { b.broker.misbehave('placeOrder', 'lost_answer'); heard = silent(b); });
+  const list = b.broker.activities.bind(b.broker);
+  b.broker.activities = async from => (await list(from)).filter(a => a.kind !== 'fill');
+  b.clock.now = '2026-12-30T14:31:00.000Z'; // it fills at the opening
+  expect(await offered()).toBe(false);
+  expect((await seen()).differences).toHaveLength(2);
+  heard(); b.broker.activities = list;
+  await offered();
+  expect((await seen()).differences).toEqual([{ kind: 'cash', alpaca_cents: expect.any(Number), pentad_cents: expect.any(Number) }]);
+  const [cash] = (await seen()).differences;
+  expect(cash!.kind === 'cash' && cash!.alpaca_cents - cash!.pentad_cents).toBe(-1);
+});
+
+test('an open order that cannot be read: nothing is offered until it can', async () => {
+  const unread = await beside(() => {});
+  expect(await unread.offered()).toBe(true); // an open order that is read well is in nobody's way
+  const heard = silent(unread.b);
+  expect(await unread.offered()).toBe(false);
+  heard();
+  expect(await unread.offered()).toBe(true);
+});
+
+test('an open order that the broker no longer lists: nothing is offered while it is so', async () => {
+  const gone = await beside(() => {}), open = gone.b.broker.openOrders.bind(gone.b.broker);
+  gone.b.broker.openOrders = async () => [];
+  expect(await gone.offered()).toBe(false);
+  gone.b.broker.openOrders = open;
+  expect(await gone.offered()).toBe(true);
+});
+
+test('fills still to be listed: nothing is offered until they are', async () => {
+  const late = await beside(() => {}), list = late.b.broker.activities.bind(late.b.broker);
+  late.b.broker.outside({ ...none, kind: 'other', amountCents: -1_000n }, false); // more than a late fill's rounding
+  late.b.broker.activities = async from => (await list(from)).filter(a => a.kind !== 'fill');
+  late.b.clock.now = '2026-12-30T14:31:00.000Z';
+  expect(await late.offered()).toBe(false);
+  late.b.broker.activities = list;
+  expect(await late.offered()).toBe(true);
+});
+
+test('an order that never reached the broker holds the offer back until it can no longer be sent', async () => {
+  const { b, offered } = await beside(b => { b.broker.misbehave('placeOrder', 'lost_request'); });
+  b.clock.now = '2026-12-29T22:30:00.000Z';
+  expect(await offered()).toBe(false);
+  expect(await all('SELECT s.status FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE o.account_id = ?', b.account)).toEqual([{ status: 'not_sent' }]);
+  b.clock.now = '2026-12-30T21:47:00.000Z';
+  expect(await offered()).toBe(true);
+});
+
+test('the passkey signs both sides of every figure', async () => {
+  const about = async (...d: Difference[]): Promise<string> => (await aboutFigures(d)).termsHash;
+  const cash = { kind: 'cash', alpaca_cents: 1, pentad_cents: 2 } as const, share = { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '2' } as const;
+  const all = await Promise.all([about(cash), about({ ...cash, alpaca_cents: 3 }), about({ ...cash, pentad_cents: 3 }), about(share), about({ ...share, alpaca_qty: '3' }), about({ ...share, pentad_qty: '3' }), about({ ...share, symbol: 'WHOL' }), about(cash, share)]);
+  expect(new Set(all).size).toBe(all.length);
 });
