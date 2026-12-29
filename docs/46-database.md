@@ -22,7 +22,7 @@ ADR-003 explains why D1 and not Supabase.
 | Owner state | `watchlist_items`, `saved_news`, `price_alerts`, `reminders`, `notifications`, `push_subscriptions`, `idempotency_keys` | ordinary rows, may change |
 | Working rows | `ai_spend` | one a model call, written with its worst cost before the call; `settled_micro` is set once, and triggers keep the rest of the row and the row itself |
 | | `broker_rounds` | one an account: when the round over the orders started, ended and last went well |
-| Journal | `publications`, `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `listed_splits`, `listed_events`, `journal_manifests`, `passkeys`, `passkey_challenges`, `passkey_uses`, `passkey_removals`, `passkey_questions`, `passkey_codes`, `passkey_codes_typed`, `passkey_resets`, `passkey_reset_cancels` | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
+| Journal | `publications`, `value_lines`, `value_corrections`, `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `listed_splits`, `listed_events`, `journal_manifests`, `passkeys`, `passkey_challenges`, `passkey_uses`, `passkey_removals`, `passkey_questions`, `passkey_codes`, `passkey_codes_typed`, `passkey_resets`, `passkey_reset_cancels` | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
 
 Rules about approval are held by triggers as well as by code (RSK-002):
 
@@ -44,7 +44,8 @@ Rules about approval are held by triggers as well as by code (RSK-002):
 Passkeys (ADR-018) are held the same way:
 
 - A passkey made without a proof is refused once the account has ever had one, removed ones included. Any other needs a proof given for
-  adding one, used in the same write, or a reset that was asked for 24 to 48 hours ago and not cancelled; each allows one.
+  adding one, used in the same write, or a reset that was asked for 24 to 48 hours ago, not cancelled, and
+  whose code is still the one in force; each allows one.
 - A reset needs the code in force: the one typed back last, of the account and generation, that no reset has used up.
 - A challenge is used once. Its use is written in the same batch as the decision it proves, and is refused unless the challenge
   and the passkey belong together (account, host, generation), the passkey is not removed and the time has not run out.

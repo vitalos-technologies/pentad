@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ConfirmBody, ConfirmResult, ConfirmSent, NewCode, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
 import { useChange } from './change.ts';
+import { apiPath } from './routes.ts';
 
 const bytes = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
 const text = (b: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
@@ -100,7 +101,7 @@ interface Confirming extends Omit<Proving, 'get'> { confirm: (figures: ConfirmBo
 
 /** Confirm order: the passkey's proof for these figures, then the order. A proof with no answer goes again as it is: then the Worker finds the order, or uses the proof for the first time. */
 export function useConfirm(id: string, sample: boolean, done: (r: ConfirmResult) => void): Confirming {
-  const path = `/api/proposals/${id}`;
+  const path = apiPath('proposals', id);
   const { get, clear: clearProving, ...proving } = useProof(path, 'Nothing was sent.');
   const { change: send, clear: clearSending, ...sending } = useChange(done);
   const clear = useCallback(() => { clearProving(); clearSending(); }, [clearProving, clearSending]);

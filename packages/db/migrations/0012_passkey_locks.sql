@@ -68,7 +68,8 @@ WHEN NOT EXISTS (SELECT 1 FROM passkey_uses WHERE rowid = NEW.rowid OR id = NEW.
 
 -- ---------- another passkey ----------
 -- Only with a proof given for adding one, in the same write, or by a reset that is open: between 24 and 48 hours after it was
--- asked for, not cancelled, of the generation in force, and with a code that no passkey has used up.
+-- asked for, not cancelled, of the generation in force, and with the code still in force: not used up, and
+-- not replaced by one that was typed back since.
 -- `via` is unique, so a proof allows one.
 CREATE TRIGGER passkeys_via BEFORE INSERT ON passkeys
 WHEN NEW.via IS NOT NULL AND NOT EXISTS (SELECT 1 FROM passkeys WHERE rowid = NEW.rowid OR id = NEW.id OR via = NEW.via) AND NOT EXISTS (
@@ -78,6 +79,7 @@ WHEN NEW.via IS NOT NULL AND NOT EXISTS (SELECT 1 FROM passkeys WHERE rowid = NE
   SELECT 1 FROM passkey_resets r WHERE r.id = NEW.via AND r.account_id = NEW.account_id AND r.generation = NEW.generation
     AND unixepoch(NEW.created_at) - unixepoch(r.created_at) BETWEEN 86400 AND 172800 AND NOT EXISTS (SELECT 1 FROM passkey_reset_cancels c WHERE c.reset_id = r.id)
     AND NOT EXISTS (SELECT 1 FROM passkeys k JOIN passkey_resets q ON q.id = k.via WHERE q.code_id = r.code_id)
+    AND r.code_id = (SELECT t.code_id FROM passkey_codes_typed t JOIN passkey_codes c ON c.id = t.code_id WHERE c.account_id = NEW.account_id AND c.generation = NEW.generation ORDER BY t.rowid DESC LIMIT 1)
 ) BEGIN SELECT RAISE(ABORT, 'passkey refused: no proof for adding one'); END;
 
 -- ---------- a yes to an order ----------

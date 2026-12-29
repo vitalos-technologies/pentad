@@ -112,21 +112,21 @@ export async function addPasskey(db: D1Database, raw: R2Bucket, here: Here, acco
   const first = !stands.existed && !(await has(db, at.accountId));
   const proved = first ? null : await prover(db, raw, here, made.proof)(accountId, { purpose: 'add' }, now);
   if (proved && 'refused' in proved) return proved;
-  const use = proved?.use(now) ?? null, code = writeCode(crypto.getRandomValues(new Uint8Array(16)));
+  const use = proved?.use(now) ?? null, code = writeCode(crypto.getRandomValues(new Uint8Array(16))), hash = await codeHash(readCode(code)!);
   const row = (table: string, r: Row): D1PreparedStatement => insertIf(db, table, r, '1 = 1');
   const rows = [
     ...(use ? [row('passkey_uses', use)] : []),
     row('passkeys', { id: made.id, account_id: at.accountId, host: at.host, public_key: key.publicKey, name: made.name, via: use?.challenge_id ?? null, generation: stands.generation, created_at: now }),
     row('passkey_uses', { id: newId(now), challenge_id: ours.id, passkey_id: made.id, sign_count: key.signCount, created_at: now }), // the question it was made with is used up as well
-    row('passkey_codes', { id: newId(now), account_id: at.accountId, code_hash: await codeHash(readCode(code)!), generation: stands.generation, created_at: now }),
+    row('passkey_codes', { id: newId(now), account_id: at.accountId, code_hash: hash, generation: stands.generation, created_at: now }),
     notice(db, at.accountId, told(`added:${made.id}`, 'Passkey added', `A passkey was added: ${made.name}.`), now),
   ];
   // "There has been one" is written before the first one, on condition that nobody did so meanwhile. This is the only write the Worker makes there.
   if (first && !(await raw.put(OBJECT, `${JSON.stringify({ passkey_has_existed: 'yes', generation: stands.generation }, null, 2)}\n`, { onlyIf: { etagMatches: stands.etag }, httpMetadata: { contentType: 'application/json' } }))) return { refused: 'busy' };
   try { await db.batch(rows); } catch (error) {
-    if (await known()) return { code }; // the answer was lost, not the write
+    if (await db.prepare('SELECT 1 AS x FROM passkey_codes WHERE code_hash = ?').bind(hash).first()) return { code }; // the answer was lost, not the write
     console.error(JSON.stringify({ at: 'passkeys', error: error instanceof Error ? error.name : 'unknown' }));
-    return { refused: first ? 'half_done' : 'busy' };
+    return { refused: first && !(await known()) ? 'half_done' : 'busy' }; // known by now: the same tap was sent twice, and the other answer has the code
   }
   return { code };
 }

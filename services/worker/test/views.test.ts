@@ -242,6 +242,16 @@ test('SEC-015: past the code: a reset takes the code in force, and lets one pass
   await expect(key('cancelled', DAY)).rejects.toThrow(NO);
   for (const seconds of [0, DAY - 1, 2 * DAY + 1]) await expect(key('open', seconds), String(seconds)).rejects.toThrow(NO);
   for (const over of [{ account_id: 'someone' }, { generation: 2 }]) await expect(key('open', DAY, over), JSON.stringify(over)).rejects.toThrow(NO);
+  // Started with the paper that counted then, and never cancelled: a newer code typed back since shuts it.
+  await add('passkeys', { id: 'lost-2', account_id: 'rs2', host: 'h', public_key: 'k', name: 'n', generation: 1, created_at: at(0) });
+  await code('old-paper', 'rs2');
+  await reset('with-old', 'old-paper', 'rs2');
+  await code('waiting', 'rs2', false);
+  await code('new-paper', 'rs2');
+  await expect(key('with-old', DAY, { account_id: 'rs2' })).rejects.toThrow(NO);
+  await reset('with-new', 'new-paper', 'rs2');
+  await code('only-shown', 'rs2', false); // made and not typed back: the one before it still counts
+  expect(await key('with-new', DAY, { account_id: 'rs2' })).toBe(true);
   await reset('late', 'second');
   expect([await key('late', 2 * DAY), await reset('x', 'second').catch((e: unknown) => String(e))]).toEqual([true, expect.stringContaining(NOT_IN_FORCE)]); // used up now
   await expect(key('open', DAY)).rejects.toThrow(NO); // asked for before that, with the same code

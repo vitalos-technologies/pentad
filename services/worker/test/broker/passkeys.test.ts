@@ -283,6 +283,17 @@ test('another passkey takes a proof for adding one; and once there has been one,
   expect(code(await send('/passkeys/challenge', { with: 'code' }))).toEqual([409, 'no_reset']);
 });
 
+test('the same new passkey sent three times at once: whoever gets a code gets the one that counts', async () => {
+  const { send, own } = await fresh(), computer = await phone(ORIGIN);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await send('/passkeys', await own.make(await begin(send), 'Phone'));
+  const ask = await begin(send), body = await computer.make(ask, 'Computer', await own.sign(ask.prove!.challenge));
+  const answers = await Promise.all([send('/passkeys', body), send('/passkeys', body), send('/passkeys', body)]), codes = answers.flatMap(([status, a]) => (status === 200 ? [NewCode.parse(a).new_code] : []));
+  expect(codes).toHaveLength(1);
+  for (const [status, a] of answers) if (status !== 200) expect(['busy', 'passkey_exists', 'proof_needed']).toContain(ErrorBody.parse(a).error.code);
+  expect((await send('/passkeys/code/confirm', { code: codes[0] }))[0]).toBe(200);
+});
+
 test('the first passkey cannot be stored after "there has been one" was: it says so, and nothing opens the door again', async () => {
   const { b, send, own } = await fresh(), body = await own.make(await begin(send), 'Phone'), batch = vi.spyOn(db, 'batch');
   vi.spyOn(console, 'error').mockImplementation(() => {});

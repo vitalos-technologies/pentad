@@ -12,6 +12,7 @@ import { useAmount } from '../hidden.ts';
 import { go, Link } from '../router.tsx';
 import { useSkipping } from '../skip.ts';
 import { account, nameLink, SIDES, TYPES, what } from '../words.ts';
+import { apiPath, orderPath } from '../routes.ts';
 
 const MARKET = { open: 'Market open', closed: 'Market closed', always: 'Always open' } as const;
 const FORCE = { day: 'Day', gtc: 'Until cancelled' } as const;
@@ -29,7 +30,7 @@ const Failed = ({ checks, message, reasons, orderId }: { checks: readonly Check[
     {reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
     <p className="strongline">{message}</p>
     {checks.length > 0 && <Checks checks={checks} />}
-    {orderId && <Link className="btn outline block left" to={`/orders/${orderId}`}>Open Order status<Chevron /></Link>}
+    {orderId && <Link className="btn outline block left" to={orderPath(orderId)}>Open Order status<Chevron /></Link>}
     <Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link>
   </div>
 );
@@ -42,7 +43,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   /** The broker never got its order. Then the same order may be sent again, with a new touch, though the proposal stays `confirmed`. */
   const [unsent, setUnsent] = useState<string | null>(null);
   const { confirm, busy, touching, problem, code, clear } = useConfirm(p.id, data.sample, useCallback((r: ConfirmResult) => {
-    if (r.outcome === 'not_sent') { setUnsent(r.message); refresh(); } else if (r.outcome === 'blocked') setRefused(r); else if (r.order_id) go(`/orders/${r.order_id}`); else setUnclear(r);
+    if (r.outcome === 'not_sent') { setUnsent(r.message); refresh(); } else if (r.outcome === 'blocked') setRefused(r); else if (r.order_id) go(orderPath(r.order_id)); else setUnclear(r);
   }, []));
   const again = useChange(useCallback((a: ApproveResult) => {
     if (a.approved) { clear(); refresh(); } else setRefused({ message: 'Not approved. Nothing was sent.', risk: a.risk, reasons: a.reasons, order_id: null });
@@ -51,7 +52,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   useEffect(() => { if (code === 'screen_differs') refresh(); }, [code]);
   const ready = p.status === 'approved' || (p.status === 'confirmed' && (data.unsent || unsent !== null));
   // A read that shows the proposal has moved on settles what an unanswered tap did. While it can still be confirmed, a Confirm may be on its way.
-  useEffect(() => { if (!ready) { settled(`/api/proposals/${p.id}`); letGo(`/api/proposals/${p.id}`); } }, [data, p.id, ready]);
+  useEffect(() => { if (!ready) { settled(apiPath('proposals', p.id)); letGo(apiPath('proposals', p.id)); } }, [data, p.id, ready]);
   const lapsed = code === 'approval_lapsed' || p.status === 'awaiting_approval';
   const amount = useAmount(); // the Owner's cash; what the order costs always shows
   const skipping = useSkipping(p.id);
@@ -75,7 +76,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       {unclear ? <>{unclear.message && <p className="plain">{unclear.message}</p>}<p className="strongline" role="alert">Check Order history: it may have been sent.</p><Link className="btn outline block left" to="/orders">Open Order history<Chevron /></Link></> : skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : failed ? <Failed checks={checks} message={refused?.message ?? 'Nothing was sent.'} reasons={refused?.reasons ?? p.reasons} orderId={refused?.order_id ?? null} /> : lapsed ? (
         <>
           <p className="strongline">{NOT_NOW.awaiting_approval}</p>
-          <Action look="primary" busy={again.busy} offline={offline} problem={again.problem} onClick={() => void again.change(`/api/proposals/${p.id}/approve`)}>Review it again</Action>
+          <Action look="primary" busy={again.busy} offline={offline} problem={again.problem} onClick={() => void again.change(apiPath('proposals', p.id, '/approve'))}>Review it again</Action>
         </>
       ) : !ready && p.status !== 'approved' ? <><p className="strongline">{NOT_NOW[p.status]}</p><Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link></> : (
         <>
@@ -92,7 +93,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const ReviewOrder = ({ id }: { id: string }) => (
-  <Screen<Data> id="17-review-order" path={`/api/proposals/${id}`} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Review order' }} missing="There is no such proposal." loading={<Skeleton blocks={[[187, 9], [23, 12], [141, 7], [48, 15], [44, 12]]} />}>
+  <Screen<Data> id="17-review-order" path={apiPath('proposals', id)} back={{ label: 'Proposals', to: '/proposals' }} title={{ text: 'Review order' }} missing="There is no such proposal." loading={<Skeleton blocks={[[187, 9], [23, 12], [141, 7], [48, 15], [44, 12]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );
