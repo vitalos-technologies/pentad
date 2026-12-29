@@ -7,7 +7,7 @@ import { Icon, type IconName } from './icon.tsx';
 /** `null` while the first answer is on its way; `unknown` when none came. */
 export type ShownMode = Mode | 'unknown' | null;
 const MODES = { paper: 'Paper mode', live: 'Live', unknown: 'Mode unknown' } as const;
-const ModePill = ({ mode }: { mode: ShownMode }) => (
+export const ModePill = ({ mode }: { mode: ShownMode }) => (
   <Link className={`paper ${mode ?? 'waiting'}`} to="/agents" {...(!mode && { 'aria-label': 'Agents' })}><i />{mode && MODES[mode]}</Link>
 );
 
@@ -19,10 +19,11 @@ export const TabHeader = ({ mode }: { mode: ShownMode }) => (
   </header>
 );
 
-export const BackHeader = ({ label, to, mode }: { label: string; to: string; mode: ShownMode }) => (
+/** `right` stands in the pill's place on the one screen whose mockup has none there. */
+export const BackHeader = ({ label, to, mode, right }: { label: string; to: string; mode: ShownMode; right?: ((pill: ReactNode) => ReactNode) | undefined }) => (
   <header className="hdr sub">
     <Link className="back" to={to}><Icon name="chevron-left" weight={2.4} /><span>{label}</span></Link>
-    <ModePill mode={mode} />
+    {right ? right(<ModePill mode={mode} />) : <ModePill mode={mode} />}
   </header>
 );
 
