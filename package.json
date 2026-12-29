@@ -40,7 +40,7 @@
     "gate:eligibility": "node scripts/gate_worker_tests.mjs eligibility",
     "gate:journal-verify": "node scripts/gate_journal.mjs preview",
     "gate:manager-sheet": "node scripts/gate_worker_tests.mjs manager-sheet",
-    "gate:rehearsal": "pnpm --filter @pentad/worker exec vitest run --config test/rehearsal/vitest.config.ts --disable-console-intercept",
+    "gate:rehearsal": "node scripts/gate_worker_tests.mjs rehearsal",
     "gate:dry-runs": "node scripts/gate_data.mjs dry-runs",
     "gate:money-paths": "node scripts/gate_worker_tests.mjs money-paths",
     "gate:order-call-sites": "node scripts/gate_worker_tests.mjs order-call-sites",
