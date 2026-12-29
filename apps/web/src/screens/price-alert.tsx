@@ -87,7 +87,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <div className="target">
           <button type="button" className="hit" aria-label="Lower" onClick={() => aim(target - step)}><Icon name="circle-minus" size={30} weight={1.6} /></button>
           {text === null ? <button type="button" className="target-price" aria-label={`Target ${price(draft.target)}. Change it`} onClick={() => setText(draft.target)}><b>{price(draft.target)}</b></button>
-            : <input className="target-price" aria-label="Target price" inputMode="decimal" autoFocus value={text} onChange={e => setText(e.target.value)} onBlur={keep} onKeyDown={e => { if (e.key === 'Enter') keep(); if (e.key === 'Escape') setText(null); }} />}
+            : <input className="target-price" aria-label="Target price" inputMode="decimal" enterKeyHint="done" autoFocus value={text} onChange={e => setText(e.target.value)} onBlur={keep} onKeyDown={e => { if (e.key === 'Enter') keep(); if (e.key === 'Escape') setText(null); }} />}
           <button type="button" className="hit" aria-label="Higher" onClick={() => aim(target + step)}><Icon name="circle-plus" size={30} weight={1.6} /></button>
         </div>
         {wrong ? <div className="target-diff c-coral" role="alert">{`${symbol} is already ${draft.direction} ${price(draft.target)}.`}</div>
