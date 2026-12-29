@@ -44,7 +44,8 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil((async () => {
     const [open] = await self.clients.matchAll({ type: 'window' });
     // Wherever the window goes, being refused the front must not keep it from the right screen.
-    if (open) try { await open.focus().catch(() => {}); if (await open.navigate(to)) return; } catch { /* that window cannot be moved: a new one can */ }
+    // No window comes back when it ends at another site, as an expired sign-in does. It has moved all the same.
+    if (open) try { await open.focus().catch(() => {}); await open.navigate(to); return; } catch { /* that window cannot be moved: a new one can */ }
     await self.clients.openWindow(to);
   })());
 });
