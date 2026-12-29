@@ -8,10 +8,10 @@ import { CallPill, Chevron, Heading, KeyValues, Logo, RANGES, RangeTabs, Tile, t
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
-import { assetPath } from '../routes.ts';
+import { apiPath, assetPath } from '../routes.ts';
 
 const HEIGHT = 96;
-const address = (symbol: string, range: ChartRange): string => `/api/positions/${encodeURIComponent(symbol)}?range=${range}`;
+const address = (symbol: string, range: ChartRange): string => apiPath('positions', symbol, `?range=${range}`);
 
 const Line = ({ data }: { data: Data }) => {
   const { range, prices } = data.series;

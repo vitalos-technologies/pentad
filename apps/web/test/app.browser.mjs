@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { readGate } from '../../../gates/repo.mjs';
 import { firstLoad } from '../../../scripts/first_load.mjs';
 import { serveApp } from '../../../scripts/serve_app.mjs';
-import { demoAgents, demoConfirm, demoProposal } from '@pentad/shared/demo';
+import { demoAgents, demoAlerts, demoAsset, demoBars, demoConfirm, demoPosition, demoProposal } from '@pentad/shared/demo';
 import { ConfirmSent, NewPasskey } from '@pentad/shared/schemas';
 import { SCREENS } from './screens.ts';
 
@@ -94,6 +94,37 @@ test('a push shows its title and text and nothing else, a repeat takes its place
   await tapOn('n2'); // someone else's address: the start of the app instead
   await page.waitForURL(`${app.base}/`);
   assert.deepEqual(seen.outside, []);
+  await context.close();
+});
+
+test('a coin has a slash in its name: its screens open afresh at every form of their address, and from a notification', async () => {
+  const { context, page } = await open();
+  const asked = [], coin = { symbol: 'BTC/USD', sample: false };
+  const answers = { asset: demoAsset('paper', 'NOVA'), bars: demoBars('paper', 'NOVA', '3M'), alerts: demoAlerts('paper', 'NOVA'), position: demoPosition('paper', 'MERI', 'All') };
+  await context.route(/\/api\/(assets|positions|alerts)/, r => {
+    const url = r.request().url().slice(app.base.length); asked.push(url);
+    const body = url.includes('/bars') ? answers.bars : url.includes('/positions/') ? answers.position : url.includes('/alerts') ? answers.alerts : answers.asset;
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...body, ...coin }) });
+  });
+  for (const [path, title, api] of [
+    ['/asset/BTC~USD', null, '/api/assets/BTC%2FUSD'], ['/asset/BTC~USD/chart', 'Advanced chart', '/api/assets/BTC%2FUSD/bars'], ['/asset/BTC~USD/alert', 'Price alert', '/api/alerts?symbol=BTC%2FUSD'], ['/portfolio/BTC~USD', null, '/api/positions/BTC%2FUSD'],
+    ['/asset/BTC%2FUSD', null, '/api/assets/BTC%2FUSD'], ['/asset/BTC%2FUSD/chart', 'Advanced chart', '/api/assets/BTC%2FUSD/bars'], ['/portfolio/BTC%2FUSD', null, '/api/positions/BTC%2FUSD'],
+  ]) for (const again of [false, true]) {
+    asked.length = 0;
+    if (again) await page.reload(); else await page.goto(app.base + path);
+    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+    assert.deepEqual([path, again, await page.getByText('There is no screen at this address.').count(), asked.some(u => u.startsWith(api))], [path, again, 0, true]);
+    if (title) await page.getByRole('heading', { name: title }).waitFor();
+  }
+  // As the Worker writes the link of a notice about a coin.
+  await page.goto(`${app.base}/menu`);
+  await context.grantPermissions(['notifications']);
+  await page.evaluate(async () => { await (await navigator.serviceWorker.ready).showNotification('BTC/USD moved', { tag: 'coin', data: { link: '/asset/BTC%2FUSD' } }); });
+  asked.length = 0;
+  await context.serviceWorkers()[0].evaluate(async () => { const n = (await self.registration.getNotifications()).find(x => x.tag === 'coin'); self.dispatchEvent(new self.NotificationEvent('notificationclick', { notification: n })); });
+  await page.waitForURL(u => u.pathname.startsWith('/asset/'));
+  await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+  assert.deepEqual([await page.getByText('There is no screen at this address.').count(), asked.includes('/api/assets/BTC%2FUSD')], [0, true]);
   await context.close();
 });
 

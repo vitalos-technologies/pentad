@@ -8,7 +8,7 @@ import { Icon } from '../components/icon.tsx';
 import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Heading, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { go, Link } from '../router.tsx';
-import { assetPath } from '../routes.ts';
+import { apiPath, assetPath, proposalPath } from '../routes.ts';
 import { skip, useSkipping } from '../skip.ts';
 import { account, nameLink, nextEvening, what } from '../words.ts';
 
@@ -17,7 +17,7 @@ const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'cha
 const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {
   const [reasons, setReasons] = useState<readonly string[]>([]);
   const { change, busy, problem } = useChange(useCallback((a: ApproveResult) => {
-    if (a.approved) { go(`/proposals/${a.proposal_id}/review`); return; }
+    if (a.approved) { go(proposalPath(a.proposal_id, 'review')); return; }
     setReasons([...a.risk.checks.filter(c => !c.ok).map(c => c.text ?? c.label), ...a.reasons]);
     refresh();
   }, []));
@@ -48,7 +48,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       {p.status === 'failed_recheck' && <p className="strongline">Not approved. Nothing was sent.</p>}
       <p className="note lockline"><Icon name="lock" size={16} /><span>Agents cannot override these checks.</span></p>
       {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
-        <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(`/api/proposals/${p.id}/approve`)}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
+        <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(apiPath('proposals', p.id, '/approve'))}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
         <button type="button" className="btn outline" disabled={busy || offline} onClick={skipIt}>Skip</button>
       </div>}
       <Reason offline={offline} problem={problem ?? (reasons.length && p.status !== 'failed_recheck' ? `Not approved. ${reasons.join(' ')} Nothing was sent.` : null)} />
@@ -57,7 +57,7 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
 };
 
 const Blocked = ({ p, asOf }: { p: Proposal; asOf: string }) => (
-  <Link className="row" to={`/proposals/${p.id}/risk`}>
+  <Link className="row" to={proposalPath(p.id, 'risk')}>
     <Logo symbol={p.symbol} mark={p.logo} size={33} />
     <div className="row-main"><div className="tk">{what(p)}</div><div className="sub">{`${ukDay(p.created_at, asOf)} · ${p.checks.find(c => !c.ok)?.title ?? 'Blocked'}`}</div></div>
     <span className="call blocked">Blocked</span><Chevron />

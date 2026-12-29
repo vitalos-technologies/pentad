@@ -229,3 +229,11 @@ test('a proposal that failed at approval keeps its reason, in words, until it pa
   await approve({ ...b.desk, splits: { of: () => Promise.resolve(null) } }, other); // none of the five checks asks about splits
   expect((await r.one(other)).proposal.reasons.length).toBeGreaterThan(0);
 });
+
+test('a proposal about a coin is found by its id, as publish makes it, with a slash inside', async () => {
+  const b = await start(), id = `run-${b.account}:COIN/USD:proposal`, r = reads(b);
+  await b.propose(id, { symbol: 'COIN/USD', assetClass: 'crypto', qty: '2.5', limit: '184', stop: '168.82', reference: '183.5' });
+  await b.insert('risk_reviews', { id: `${id}:proposed`, proposal_id: id, stage: 'proposed', passed: 5, checks_json: JSON.stringify(CHECKS), limits_json: '{"maxPositionBps":"1000","stopLossBps":"800"}', portfolio_json: '{}', created_at: '2026-12-29T21:42:00Z' });
+  expect((await r.list()).waiting.map(p => p.id)).toEqual([id]);
+  expect((await r.one(encodeURIComponent(id))).proposal).toMatchObject({ id, symbol: 'COIN/USD' });
+});

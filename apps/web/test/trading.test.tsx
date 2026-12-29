@@ -755,3 +755,15 @@ test('a proposal that failed at approval still says why when the Owner comes bac
   screen.getByText('Nothing was sent.');
   expect(screen.queryByRole('button', { name: /Confirm/ })).toBeNull();
 });
+
+test('a proposal about a coin, whose id has a slash, can be approved, reviewed and skipped', async () => {
+  const id = 'daily-a-2026-12-28:BTC/USD:proposal', all = demo.demoProposals('paper'), nova = demo.demoProposal('paper', 'prop_demo_nova')!, api = `/api/proposals/${encodeURIComponent(id)}`;
+  const p = { ...all.waiting[0]!, id, symbol: 'BTC/USD' };
+  const asked: string[] = [];
+  open('/proposals', { '/api/proposals': { ...all, waiting: [p] } satisfies Proposals, [api]: { ...nova, proposal: { ...nova.proposal, id, symbol: 'BTC/USD' } } satisfies ProposalDetail }, s => { asked.push(s.path); return answer({ ...demo.demoApprove('paper', 'prop_demo_nova')!, proposal_id: id }); });
+  await screen.findByText('Buy BTC/USD');
+  tap('Approve paper trade');
+  await screen.findByRole('button', { name: 'Confirm paper order' });
+  expect(asked).toEqual([`${api}/approve`]);
+  expect(at()).toBe('/proposals/daily-a-2026-12-28%3ABTC~USD%3Aproposal/review');
+});

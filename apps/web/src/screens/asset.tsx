@@ -5,7 +5,7 @@ import { Icon } from '../components/icon.tsx';
 import { AgentIcon, AGENTS, CallPill, Cta, Heading, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
-import { assetPath } from '../routes.ts';
+import { apiPath, assetPath } from '../routes.ts';
 import { what } from '../words.ts';
 
 const TONES: Record<Verdict['state'], string> = { positive: 'c-mint', neutral: 'muted', negative: 'c-coral', none: 'muted' };
@@ -47,7 +47,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Asset = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="09-asset" path={`/api/assets/${encodeURIComponent(symbol)}`} back={{ label: 'Today', to: '/' }} missing="Pentad does not cover this name."
+  <Screen<Data> id="09-asset" path={apiPath('assets', symbol)} back={{ label: 'Today', to: '/' }} missing="Pentad does not cover this name."
     right={(data, pill) => (
       // The mockup has "Sample data" where every other screen has the mode; on real data the mode is back in its place.
       <span className="hdr-right">{data?.sample && data.mode === 'paper' ? <span className="sample">Sample data</span> : pill}<Link className="star" to={data && !data.pinned ? `/watchlist?add=${encodeURIComponent(symbol)}` : '/watchlist'} aria-label={data && !data.pinned ? 'Add to watchlist' : 'Watchlist'}><Icon name="star" size={24} /></Link></span>
