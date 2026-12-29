@@ -1,0 +1,34 @@
+// raw_fetches: one row for every call made, answered or not (DAT-002). The budgeter counts these rows, so an allowance
+// holds across Workflow steps, retries and crons, which share no memory.
+export interface RawFetch {
+  id: string;
+  provider: string;
+  endpoint: string;
+  paramsHash: string;
+  /** 0 when no answer came. */
+  status: number;
+  bytes: number;
+  r2Key: string | null;
+  fetchedAt: string;
+}
+
+export async function addRawFetch(db: D1Database, r: RawFetch): Promise<void> {
+  await db.prepare('INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, r2_key, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(r.id, r.provider, r.endpoint, r.paramsHash, r.status, r.bytes, r.r2Key, r.fetchedAt).run();
+}
+
+export interface Usage {
+  /** Times of the calls in the last minute, in milliseconds, oldest first. */
+  lastMinute: number[];
+  /** Calls so far this UTC day. */
+  today: number;
+}
+
+export async function usageOf(db: D1Database, provider: string, now: number): Promise<Usage> {
+  const day = new Date(now).toISOString().slice(0, 10);
+  const [count, recent] = await db.batch<{ n: number; at: string }>([
+    db.prepare('SELECT COUNT(*) AS n FROM raw_fetches WHERE provider = ? AND fetched_at >= ?').bind(provider, `${day}T00:00:00.000Z`),
+    db.prepare('SELECT fetched_at AS at FROM raw_fetches WHERE provider = ? AND fetched_at > ? ORDER BY fetched_at').bind(provider, new Date(now - 60_000).toISOString()),
+  ]);
+  return { today: count?.results[0]?.n ?? 0, lastMinute: (recent?.results ?? []).map(r => Date.parse(r.at)) };
+}
