@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { grade, type GradeInput } from '../src/grading.ts';
-import { money, signedPct, weightPct, mixPercents, pointsAhead, price, plainPct, ukClock, ukWhen } from '../src/format.ts';
+import { money, signedMoney, signedPct, weightPct, mixPercents, pointsAhead, price, plainPct, ukClock, ukDay, ukLongDay, ukWhen } from '../src/format.ts';
 
 const each = <T extends readonly unknown[]>(name: string, rows: readonly T[], check: (...row: T) => void): void => {
   for (const [n, row] of rows.entries()) test(`${name} [${n + 1}]`, () => check(...row));
@@ -32,6 +32,10 @@ each('money', [
   [149n, true, '$1'], [150n, true, '$2'],
 ] as const, (cents, whole, text) => assert.equal(money(cents, whole), text));
 
+each('signed money', [
+  [44_080n, '+$440.80'], [-9_300n, '\u2212$93.00'], [0n, '$0.00'], [1n, '+$0.01'], [-1n, '\u2212$0.01'], [-100_000_000n, '\u2212$1,000,000.00'],
+] as const, (cents, text) => assert.equal(signedMoney(cents), text));
+
 each('signed percentages', [
   [0n, 1, '0.0%'], [4n, 1, '+0.0%'], [5n, 1, '+0.1%'], [-5n, 1, '\u22120.1%'], [1n, 2, '+0.01%'],
 ] as const, (bps, dp, text) => assert.equal(signedPct(bps, dp), text));
@@ -59,6 +63,13 @@ each('UK clock: winter, summer and both clock changes', [
   ['2027-03-28T00:59:00Z', '00:59'], ['2027-03-28T01:00:00Z', '02:00'],
   ['2026-10-25T00:59:00Z', '01:59'], ['2026-10-25T01:00:00Z', '01:00'],
 ] as const, (iso, text) => assert.equal(ukClock(iso), text));
+
+each('UK days, short and long, either side of London midnight', [
+  ['2026-12-28T23:59:59Z', '28 Dec', 'Monday, 28 Dec'], ['2026-12-29T00:00:00Z', '29 Dec', 'Tuesday, 29 Dec'],
+  ['2027-01-12T13:30:00Z', '12 Jan', 'Tuesday, 12 Jan'], // screen 08
+  ['2026-07-01T22:59:59Z', '1 Jul', 'Wednesday, 1 Jul'], ['2026-07-01T23:00:00Z', '2 Jul', 'Thursday, 2 Jul'],
+  ['2026-09-05T10:00:00Z', '5 Sep', 'Saturday, 5 Sep'],
+] as const, (iso, short, long) => assert.deepEqual([ukDay(iso), ukLongDay(iso)], [short, long]));
 
 each('UK day: London decides what today is', [
   ['2026-12-28T21:42:00Z', '2026-12-28T23:59:59Z', 'Today, 21:42'],
