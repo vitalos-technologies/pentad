@@ -1,6 +1,6 @@
 {
   "_about": "Rules the engine reads (docs/30-engine-spec.md section 10). Raising a risk value is an Owner decision with an ADR; lowering one is pre-approved. The hash of this file is stored with every journal row.",
-  "universe": { "UNIVERSE_US": 100, "UNIVERSE_GLOBAL": 30, "UNIVERSE_CRYPTO": 20, "UNIVERSE_ALLOW_OTC": false, "REBUILD_MAX_CHANGE_PCT": 20 },
+  "universe": { "UNIVERSE_US": 100, "UNIVERSE_GLOBAL": 30, "UNIVERSE_CRYPTO": 20, "UNIVERSE_ALLOW_OTC": false, "REBUILD_MAX_CHANGE_PCT": 20, "RANK_BY": "dollars_traded" },
   "watchlist": { "WATCHLIST_SLOTS": 5 },
   "run": { "RUN_TIME_LONDON": "21:15", "TIMEZONE": "Europe/London", "MANAGER_SHORTLIST": 12, "RESEARCH_CONCURRENCY": 4, "RUN_MAX_MINUTES": 20 },
   "signals": {

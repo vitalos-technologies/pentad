@@ -19,7 +19,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 
 | Route | Screen | Returns |
 | --- | --- | --- |
-| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how each watched thing stands (`docs/70-ops-monitoring.md`), and the last look at the whole journal in counts |
+| `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how each watched thing stands (`docs/70-ops-monitoring.md`), the last look at the whole journal in counts, and last night's try at the lock on its files |
 | `GET /api/today` | 01 | portfolio value and returns, equity series, last run summary, waiting proposals summary, pinned names with signals, price, change, call |
 | `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
@@ -41,7 +41,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/orders` | 19 | whether trading is stopped, the open questions about things done outside Pentad, and every order, newest first; the app groups them by day, searches and filters |
 | `GET /api/orders/export.csv` | 19 | activity as CSV, newest first: a line for each order, and for each trade, transfer, dividend, fee and split beside them (`kind`). Figures have no sign; `side` says buy, sell, in or out |
 | `GET /api/push/key` | 13 | the public key a browser needs to ask for pushes; null while pushes are not set up |
-| `GET /api/scorecard?range=` | 20 | series, stats, accuracy, recent calls |
+| `GET /api/scorecard?range=` | 20 | this trial segment only: both lines with the days to mark, the stats, accuracy, recent calls. `null` where nothing is known yet |
 
 ## 3. Changes
 

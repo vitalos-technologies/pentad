@@ -59,7 +59,7 @@ async function evening(today: string, shape: Shape): Promise<Size> {
   let now = start, steps = 0;
   const { runId, status } = await dailyRun({
     env: makeEnv(), londonDate: today, positions: async () => [], thinking: [],
-    options: { clock: { now: () => now, sleep: async ms => { now += ms; } }, random: () => 0, transport: r => { const host = new URL(r.url).hostname; asked.push({ provider: ['alpaca', 'finnhub', 'coingecko'].find(p => host.includes(p)) ?? 'sec', at: now }); now += CALL_MS; return fake(r); } },
+    options: { off: new Set(), clock: { now: () => now, sleep: async ms => { now += ms; } }, random: () => 0, transport: r => { const host = new URL(r.url).hostname; asked.push({ provider: ['alpaca', 'finnhub', 'coingecko'].find(p => host.includes(p)) ?? 'sec', at: now }); now += CALL_MS; return fake(r); } },
     steps: { do: async (_, work) => { steps++; return work(); }, sleep: async (_, ms) => { now += ms; } },
   });
   const { results } = await DB.prepare('SELECT step, note FROM job_runs WHERE run_id = ? AND (ok = 0 OR dropped > 0)').bind(runId).all();

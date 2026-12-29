@@ -49,10 +49,23 @@ Portfolio and Position show what the broker says. When it does not answer they s
 | --- | --- | --- |
 | anything: Alpaca is not connected | "—" and "Your value shows here once Alpaca is connected and has answered."; no mix and no list of holdings | "There is no real data here yet." |
 | the broker does not answer | "The last figures stored: 28 Dec, 21:00 UK." | the same |
-| the return since the start, until the Scorecard's curve is there | "Return not known yet" | |
+| the return since the start, until the trial's line has its first close | "Return not known yet" | |
 | the price of a holding | "No price" on its row, "—" for the total, "Not known while a holding has no price." for the mix | "—", and "Not known" on the rows |
 | what it cost, because the fills do not add up to what is held (a split, a trade made elsewhere) | "Not known" on its row | "Return not known", "Not known" for the average cost, "No line: what it cost is not known." |
 | a second close since it was bought | | "No line yet: it starts with the second close." |
+
+The Scorecard counts one trial segment at a time and only final grades.
+
+| What | Scorecard |
+| --- | --- |
+| no trial yet | "The paper trial has not started." |
+| fewer than two closes in the line | "No line yet: it starts with the second US close."; "—" beside Pentad and Buy & hold |
+| calls that ended without a final grade | beside the hit rate: "3 without a final grade" (they count with their last grade, or as wrong) |
+| a day on which money came in or went out | an amber dot on the line, and under it that this is neither a gain nor a loss |
+| a day on which the records did not agree with Alpaca | an amber dot, and "Not explained" with the name and the day |
+| a name that Buy & hold cannot hold | "Buy & hold goes without" and the name |
+| dividends that the account has not paid and Pentad added | "Pentad includes $20.00 of dividends that Alpaca has not paid. Alpaca's own figure leaves them out." |
+| a new segment | its reason, under the week |
 
 ## A check without a verdict (Asset detail)
 

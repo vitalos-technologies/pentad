@@ -3,7 +3,7 @@ import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import allowances from '../../../config/providers.json';
 import { Budget, type Clock } from '../src/providers/budget.ts';
-import { ProviderClient, hashOf, read, type ClientOptions, type Transport } from '../src/providers/client.ts';
+import { ProviderClient, SWITCHED_OFF, hashOf, read, type ClientOptions, type Transport } from '../src/providers/client.ts';
 import { ENDPOINTS, addressOf, providerOf, type Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders } from '../src/providers/fake.ts';
 import { send } from '../src/providers/push.ts';
@@ -19,7 +19,7 @@ const fakeClock = (start = START): Clock & { slept: number[] } => {
   return { slept, now: () => now, sleep: async ms => { slept.push(ms); now += ms; } };
 };
 const client = (transport: Transport, options: ClientOptions & { env?: Env } = {}): ProviderClient =>
-  new ProviderClient(options.env ?? makeEnv(), { transport, clock: fakeClock(), random: () => 0, ...options });
+  new ProviderClient(options.env ?? makeEnv(), { transport, clock: fakeClock(), random: () => 0, off: new Set(), ...options });
 const rows = async (): Promise<Record<string, unknown>[]> => (await bindings.DB.prepare('SELECT * FROM raw_fetches ORDER BY fetched_at, id').all()).results;
 const unzipped = async (key: string): Promise<string> =>
   new Response((await bindings.RAW.get(key))!.body.pipeThrough(new DecompressionStream('gzip'))).text();
@@ -109,6 +109,15 @@ test('each provider gets its own key and no other, and no key is stored or logge
   const kept = JSON.stringify([await rows(), (await bindings.RAW.list()).objects.map(o => o.key), results, c.drops]);
   expect(kept).not.toContain('sentinel-');
   for (const log of logs) expect(log).not.toHaveBeenCalled();
+});
+
+test('a provider switched off by choice is never called, key or no key, and the drop says why (ADR-019)', async () => {
+  expect([...SWITCHED_OFF]).toEqual(['finnhub', 'coingecko']);
+  for (const provider of SWITCHED_OFF) {
+    const transport = vi.fn<Transport>();
+    expect(await client(transport, { off: SWITCHED_OFF }).get(ONE_EACH[provider])).toMatchObject({ ok: false, drop: { provider, reason: 'off', tries: 0 } });
+    expect(transport).not.toHaveBeenCalled();
+  }
 });
 
 test('a provider whose setting is missing is never called, and the drop says why', async () => {
