@@ -202,6 +202,9 @@ in chat, and no value goes into an issue (issues are public, ADR-013).
 3. GitHub, Actions, **provision**, Run workflow, branch `main`. Tick the box about ADR-014: without it nothing happens.
 4. Wait for the green tick, then delete the one-day token in Cloudflare.
 
+A new Workflow or a new bucket needs the same: a new one-day token on that day, **provision**, and the token deleted after. For a
+Workflow the code goes up first (`KICKOFF.md`, the deploy token).
+
 ## Restore the database
 
 Only the Owner can do this: it needs a Cloudflare token of its own. To practise, do steps 2 and 3 with `preview` in place of
