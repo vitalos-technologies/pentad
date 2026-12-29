@@ -88,8 +88,9 @@ any of them.
 - Make the simplest change that does what was asked. No extra features, options or layers.
 - **No servers.** Everything runs on Cloudflare Workers, Workflows, D1 and R2, plus the browser. No VM, no Docker, no
   container, no Supabase, no Python in the product (ADR-001, ADR-002).
-- **TypeScript everywhere**, strict mode. Pure logic (indicators, sizing, risk gate, grading, validators) lives in
-  `packages/core` with no I/O, so it is tested in plain Node in milliseconds.
+- **TypeScript everywhere**, strict mode. Pure logic (indicators, sizing, risk gate, grading) lives in `packages/core` with
+  no I/O, so it is tested in plain Node in milliseconds. The agents' validators are as pure and live beside the agents, in
+  `services/worker/src/agents`.
 - **Raw provider data is append-only** with `fetched_at`; never overwrite. Derived rows carry the run they belong to.
 - **Point in time.** Every fact sheet takes `as_of` and may only read rows with `fetched_at <= as_of`. A replay that
   reads the future fails its test.
