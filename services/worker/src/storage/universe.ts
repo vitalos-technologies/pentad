@@ -14,10 +14,10 @@ export async function versionOf(londonDate: string, members: readonly Member[], 
 const TRADED = '-traded';
 export const rankedBy = (version: string): RankBy => (version.endsWith(TRADED) ? 'dollars_traded' : 'market_value');
 
-export interface OpenMember { symbol: string; country: string | null; version: string }
+export interface OpenMember { symbol: string; country: string | null; rank: number; version: string }
 /** Who is in the universe now, for comparing with a new one. */
 export async function openMembers(db: D1Database): Promise<OpenMember[]> {
-  return (await db.prepare('SELECT symbol, country, universe_version AS version FROM universe_members WHERE valid_to IS NULL ORDER BY symbol').all<OpenMember>()).results;
+  return (await db.prepare('SELECT symbol, country, rank, universe_version AS version FROM universe_members WHERE valid_to IS NULL ORDER BY symbol').all<OpenMember>()).results;
 }
 
 /**
