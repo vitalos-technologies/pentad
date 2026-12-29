@@ -41,7 +41,7 @@ async function evening({ b, run }: { b: Bench; run: Run }, { model = fakeModel()
     for (let k = 1; k <= 4; k++) {
       out.tries[name] = k;
       try {
-        out.results[name] = structuredClone(await work(run, []));
+        out.results[name] = structuredClone(await work(run, [], k));
         break;
       } catch (error) { if (k === 4) out.broken.push(`${name}: ${(error as Error).message}`); }
     }
@@ -137,7 +137,7 @@ test('a safety figure that stays unknown blocks the buy', async () => {
   const w = await world();
   // The last close can't be read all evening, so the day's loss is not known.
   const got = await evening(w, { wrap: real => new Proxy(real, { get: (target, key) => (key === 'prepare' ? (sql: string) => { if (sql.includes('FROM equity_snapshots')) throw new Error('down'); return target.prepare(sql); } : target.batch.bind(target)) }) });
-  expect(got.results).toMatchObject({ loss_check: { whole: false }, publish: { note: '0 waiting for approval; 1 blocked' } });
+  expect(got.results).toMatchObject({ loss_check: { whole: false }, publish: { note: '0 waiting for approval; 1 blocked; the account could not be read whole', whole: false } });
 });
 
 test('a value that stays unknown refuses the buy, and the calls are kept; without the positions nothing is published', async () => {
@@ -145,7 +145,7 @@ test('a value that stays unknown refuses the buy, and the calls are kept; withou
   w.b.desk.prices = { latest: async () => { throw new Error('down'); } };
   w.b.broker.positions = async () => [{ symbol: 'WHOL', assetClass: 'us_equity', qty: d('1'), price: d('10'), valueCents: 1000n }];
   const got = await evening(w);
-  expect(got.results).toMatchObject({ loss_check: { whole: false }, publish: { note: '0 waiting for approval; 0 blocked' } });
+  expect(got.results).toMatchObject({ loss_check: { whole: false }, publish: { note: '0 waiting for approval; 0 blocked; the account could not be read whole', whole: false } });
   expect(await decided(w)).toMatchObject({ calls: [{ symbol: 'NOVA', action: 'buy' }, { symbol: 'WHOL', action: 'hold' }], proposals: [], refused: [{ symbol: 'NOVA', reason: "The portfolio's value could not be worked out." }] });
   const x = await world(), { positions } = x.b.broker;
   let done = false; // the broker's list goes away once the manager was asked
@@ -170,11 +170,33 @@ test.each(['account', 'openOrders'] as const)('the broker does not give its %s: 
     return { got: await evening(w, { model: r => { asked = true; return fakeModel()(r); } }), w };
   };
   const back = await down(3);
-  expect([back.got.tries.publish, back.got.results.publish]).toMatchObject([4, { note: '1 waiting for approval; 0 blocked' }]);
+  expect([back.got.tries.publish, back.got.results.publish]).toMatchObject([4, { note: '1 waiting for approval; 0 blocked', whole: true }]);
   const gone = await down(99);
-  expect([gone.got.tries.publish, gone.got.broken]).toEqual([4, call === 'account' ? ['line: down'] : []]); // no close can be taken without the account
+  // Without the account no close can be taken either.
+  expect([gone.got.tries.publish, gone.got.broken, gone.got.results.publish]).toMatchObject([4, call === 'account' ? ['line: down'] : [], { whole: false }]);
   expect(await decided(gone.w)).toMatchObject({ calls: [{ symbol: 'NOVA', action: 'buy' }], proposals: [], refused: [{ reason: call === 'account' ? 'The cash could not be read.' : 'The open orders could not be read.' }] });
-  expect(await all("SELECT ok FROM job_runs WHERE run_id = ? AND step = 'publish_waits'", gone.w.run.runId)).toHaveLength(3);
+  expect(await all("SELECT ok FROM job_runs WHERE run_id = ? AND step = 'publish_waits'", gone.w.run.runId)).toEqual([{ ok: 1 }, { ok: 1 }, { ok: 1 }]);
+});
+
+test('a first try of publish that dies for another reason, and then an account that stays away: the calls are published without buys', async () => {
+  const w = await world();
+  const account = w.b.broker.account.bind(w.b.broker);
+  let asked = false, cut = false;
+  w.b.broker.account = async () => { if (asked) throw new Error('down'); return account(); };
+  const got = await evening(w, {
+    model: r => { asked = true; return fakeModel()(r); },
+    wrap: real => new Proxy(real, { get: (target, key) => (key === 'prepare' ? (sql: string) => { if (asked && !cut && sql.includes('publications')) { cut = true; throw new Error('cut'); } return target.prepare(sql); } : target.batch.bind(target)) }),
+  });
+  expect([cut, got.tries.publish, got.broken]).toEqual([true, 4, ['line: down']]);
+  expect(await decided(w)).toMatchObject({ calls: [{ symbol: 'NOVA', action: 'buy' }], proposals: [], refused: [{ reason: 'The cash could not be read.' }] });
+});
+
+test('an account that is not safe to trade was read: publish does not wait for it, and the gate blocks the buy', async () => {
+  const w = await world(), account = w.b.broker.account.bind(w.b.broker);
+  w.b.broker.account = async () => ({ ...await account(), noShorting: false });
+  const got = await evening(w);
+  expect([got.tries.publish, (await decided(w) as { proposals: { initial_status: string }[] }).proposals.filter(p => p.initial_status === 'awaiting_approval')]).toEqual([1, []]);
+  expect(await all("SELECT id FROM job_runs WHERE run_id = ? AND step = 'publish_waits'", w.run.runId)).toEqual([]);
 });
 
 test.each<[string, (b: Bench) => Promise<unknown>, string]>([
