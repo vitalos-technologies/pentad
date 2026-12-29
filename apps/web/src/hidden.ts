@@ -11,7 +11,7 @@ export function useHidden(): [boolean, () => void] {
 }
 
 /** Formats what the Owner has, or hides it when the eye on Today is shut. Market prices are not his money and always show. */
-export function useAmount(): (cents: number) => string {
+export function useAmount(): (cents: number, format?: (cents: bigint) => string) => string {
   const [hidden] = useHidden();
-  return cents => (hidden ? HIDDEN : money(BigInt(cents)));
+  return (cents, format = money) => (hidden ? HIDDEN : format(BigInt(cents)));
 }

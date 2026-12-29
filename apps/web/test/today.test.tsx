@@ -1,13 +1,13 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import type { Today } from '@pentad/shared/schemas';
-import { demoToday } from '@pentad/shared/demo';
+import { demoProposals, demoToday } from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
 import { ROUTES, routeFor } from '../src/routes.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const show = (change: Partial<Today> = {}): void => {
-  vi.mocked(fetch).mockImplementation(async () => answer({ ...demoToday('paper'), ...change }));
+  vi.mocked(fetch).mockImplementation(async url => answer(url === '/api/today' ? { ...demoToday('paper'), ...change } : demoProposals('paper')));
   render(<App />);
 };
 const texts = (): string => document.querySelector('main')!.textContent;

@@ -71,6 +71,12 @@ each('UK days, short and long, either side of London midnight', [
   ['2026-09-05T10:00:00Z', '5 Sep', 'Saturday, 5 Sep'],
 ] as const, (iso, short, long) => assert.deepEqual([ukDay(iso), ukLongDay(iso)], [short, long]));
 
+each('UK day with the year, only when it is another year in London', [
+  ['2026-12-28T21:42:00Z', '2026-12-28T21:42:00Z', '28 Dec'],
+  ['2026-12-31T23:59:00Z', '2027-01-01T00:00:00Z', '31 Dec 2026'],
+  ['2026-12-31T23:59:00Z', '2026-12-31T23:59:59Z', '31 Dec'],
+] as const, (iso, asOf, text) => assert.equal(ukDay(iso, asOf), text));
+
 each('UK day: London decides what today is', [
   ['2026-12-28T21:42:00Z', '2026-12-28T23:59:59Z', 'Today, 21:42'],
   ['2026-12-28T21:42:00Z', '2026-12-29T00:00:00Z', '28 Dec, 21:42'],

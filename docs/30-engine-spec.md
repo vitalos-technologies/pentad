@@ -66,7 +66,8 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 
 - `agree` = how many of the three signals are `+` ("3 of 3 agree").
 - A name is **eligible to buy** when: at least two signals are `+`; none is `-`; it has a Technicals signal; its price
-  is fresh; it is tradable; it is not already held; no order for it is open.
+  is fresh; it is tradable; it is not already held; no order for it is open; none of its verdicts was carried forward from
+  an earlier day (a verdict reused because its fact sheet did not change counts in full).
 - Candidate score (higher first; ties by symbol): `100 x (pluses - minuses) + 3 x fundamentals score + (bullish share
   - 50) / 5 + min(above_pct, 25) / 5`. It is stored as a whole number of thousandths of a point, which is exact.
 
