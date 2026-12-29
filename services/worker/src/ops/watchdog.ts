@@ -13,6 +13,7 @@ import { runIdOf, tellMissed } from '../run/end.ts';
 import { london } from '../run/schedule.ts';
 import { UNNAMED, UNSEALED, onD1, onR2, verifyJournal } from '../storage/manifest.ts';
 import { recordJob } from '../run/record.ts';
+import { theAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { silentProviders } from '../storage/raw.ts';
 import { hadUniverse } from '../storage/universe.ts';
@@ -109,13 +110,16 @@ async function reconciliation({ db, accountId }: Look): Promise<Stand> {
   return { state: (note?.rounds ?? 0) >= 2 || (await switchState(db, accountId)).cause === 'reconciliation' ? 'bad' : 'ok' };
 }
 
-/** What the nightly look at the whole journal found, under a name of its own, and whether that look came at all. */
-async function journal({ db, now }: Look): Promise<Stand> {
+/** What the nightly look at the whole journal found, under a name of its own, and whether that look came at all. One that stays
+ *  away is told every day, whatever the last one had found: it could not say so itself. */
+async function journal({ db, accountId, now }: Look): Promise<Stand> {
   const last = await db.prepare(`SELECT state, checked_at AS at FROM signals WHERE name = '${CHECK}'`).first<{ state: State; at: string }>();
-  if (last?.state === 'bad' || await db.prepare(`SELECT state FROM signals WHERE name = '${LOCK}'`).first<string>('state') === 'bad') return { state: 'bad' };
   const since = last?.at ?? await db.prepare('SELECT MIN(created_at) AS at FROM journal_manifests').first<string>('at');
-  if (since === null) return { state: 'off' };
-  return { state: utcMillis(now) - utcMillis(since) > JOURNAL_LATE_MS ? 'unknown' : last ? 'ok' : 'off' };
+  const open = await db.prepare(`SELECT state FROM signals WHERE name = '${LOCK}'`).first<string>('state') === 'bad';
+  if (since === null) return { state: open ? 'bad' : 'off' };
+  const late = !(utcMillis(now) - Date.parse(since) <= JOURNAL_LATE_MS); // and so is a time that cannot be read
+  if (late) await notify(db, { accountId, kind: 'safety', category: 'trades', title: "Pentad's records were not checked", body: 'The nightly check of all records has not worked for more than a day. Trading goes on as before.', link: '/agents', dedupeKey: `journal:late:${london(utcMillis(now)).date}` }, now);
+  return { state: open || last?.state === 'bad' ? 'bad' : late ? 'unknown' : last ? 'ok' : 'off' };
 }
 
 const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orders, round, stops, reconciliation, providers, spend, journal };
@@ -123,8 +127,6 @@ const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orde
 const keep = (db: D1Database, name: string, { state, about = null }: Stand, now: string): D1PreparedStatement =>
   db.prepare(`INSERT INTO signals (name, state, since, about, checked_at) VALUES (?1, ?2, ?3, ?4, ?3)
     ON CONFLICT (name) DO UPDATE SET since = CASE WHEN state = ?2 THEN since ELSE ?3 END, state = ?2, about = ?4, checked_at = ?3`).bind(name, state, now, about);
-
-const theAccount = (db: D1Database): Promise<string | null> => db.prepare('SELECT id FROM accounts ORDER BY created_at, id LIMIT 1').first<string>('id');
 
 /** Every five minutes. Each look is on its own: one that cannot be made never keeps the others from being made. On sample data only the round is looked at. */
 export async function watchdog(env: Env, now: string): Promise<void> {
@@ -144,9 +146,13 @@ export async function watchdog(env: Env, now: string): Promise<void> {
   await db.batch([...found.map(([name, s]) => keep(db, name, s, now)), keep(db, MARK, { state: 'ok' }, now)]);
 }
 
+/** The mark, or where there is none yet, the moment from which one was due: when the table came, or the account if that is newer. */
+const MARKED = `SELECT name, state, checked_at AS at FROM signals WHERE name = '${MARK}' UNION ALL SELECT '${MARK}', 'unknown', MAX(a.at, COALESCE((SELECT strftime('%Y-%m-%dT%H:%M:%fZ', MAX(applied_at)) FROM d1_migrations WHERE name LIKE '%_signals.sql'), ''))
+  FROM (SELECT MIN(created_at) AS at FROM accounts) a WHERE a.at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM signals WHERE name = '${MARK}')`;
+
 /** On the every-minute cron, because a cron that is dead cannot say so itself. The watchdog looks at that one in turn (`round`). */
 export async function watchTheWatchdog(db: D1Database, now: string): Promise<boolean> {
-  const at = await db.prepare(`SELECT checked_at FROM signals WHERE name = '${MARK}'`).first<string>('checked_at');
+  const at = await db.prepare(MARKED).first<string>('at');
   if (at === null || utcMillis(now) - utcMillis(at) <= WATCH_LATE_MS) return false;
   const accountId = await theAccount(db);
   if (accountId !== null) await notify(db, { accountId, kind: 'safety', category: 'trades', title: 'Pentad is not watching itself', body: 'The check of the daily run, the orders and the stops has not worked for 15 minutes. Stop-losses at Alpaca stay in place.', link: '/agents', dedupeKey: `watchdog-late:${at}` }, now);
@@ -197,7 +203,7 @@ export const notNormal = (rows: readonly { name: string; state: State; at: strin
   ...WATCHED.filter(n => rows.some(r => r.name === n && (r.state === 'bad' || r.state === 'unknown'))),
   ...(rows.some(r => r.name === MARK && now - utcMillis(r.at) > WATCH_LATE_MS) ? ['watchdog' as const] : []),
 ];
-export const readSignals = (db: D1Database): D1PreparedStatement => db.prepare('SELECT name, state, checked_at AS at FROM signals');
+export const readSignals = (db: D1Database): D1PreparedStatement => db.prepare(`SELECT name, state, checked_at AS at FROM signals WHERE name <> '${MARK}' UNION ALL ${MARKED}`);
 
 export interface Stands { signals: Partial<Record<Watched, { state: State; since: string }>>; watchedAt: string | null; journal: Journal | null }
 /** How everything stood at the last look. */

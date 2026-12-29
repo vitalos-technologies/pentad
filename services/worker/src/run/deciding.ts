@@ -1,11 +1,13 @@
 // The evening's last steps: who may be bought, what the manager says, the day's loss, and what becomes a call or a proposal
 // (docs/20-architecture.md section 2). They need the broker, so they join the run when there is one.
+import { londonDate } from '@pentad/core/days';
 import { managerStep, storedAnswer } from '../agents/manager.ts';
 import type { ResearchDeps } from '../agents/research.ts';
 import type { Desk } from '../broker/state.ts';
-import { lossCheck } from '../broker/value.ts';
+import { lossCheck, takeSnapshot } from '../broker/value.ts';
 import { whyNoBuys, type Env } from '../env.ts';
 import { candidatesStep } from '../pipeline/candidates.ts';
+import { lineStep } from '../pipeline/line.ts';
 import { publishStep } from '../pipeline/publish.ts';
 import type { Run } from '../pipeline/run.ts';
 import type { Held, ThinkingStep } from './daily.ts';
@@ -43,6 +45,16 @@ export function decidingSteps(env: Env, desk: Desk | null, deps: () => ResearchD
         // Read from where the manager's step stored it, so a restart finds the same. No usable answer and not asked are the
         // same here: every holding holds and nothing is bought.
         return publishStep(desk, run, { answer: await storedAnswer(env, run) ?? null, whyNoBuys: () => whyNoBuys(env), mayTryLater: () => waits(env.DB, run, attempt) });
+      },
+    },
+    {
+      name: 'line',
+      work: async run => {
+        // The account at the close (SCR-001), when no round took it right after the close, and then the line that ends with it.
+        // A run that gets here after midnight takes none: coins have moved on, and it would be no close.
+        const taken = await env.DB.prepare("SELECT 1 FROM equity_snapshots WHERE account_id = ? AND reason = 'close' AND session_date = ?").bind(run.accountId, run.usSession).first();
+        if (run.usSession && !taken && londonDate(desk.now()) === run.londonDate) await takeSnapshot(desk, run.accountId, `${run.accountId}:close:${run.usSession}`, 'close', desk.now(), run.usSession);
+        return lineStep(env, run);
       },
     },
   ];

@@ -2,14 +2,14 @@
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { Portfolio, Position } from '@pentad/shared/schemas';
-import { approve, confirm } from '../src/broker/decide.ts';
+import { approve } from '../src/broker/decide.ts';
 import type { Desk } from '../src/broker/state.ts';
 import { tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
 import { portfolio } from '../src/routes/portfolio.ts';
 import { position } from '../src/routes/position.ts';
 import { addBars } from '../src/storage/bars.ts';
-import { MORNING, bench, db, pid, type Bench, type Proposed } from './broker/bench.ts';
+import { MORNING, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 

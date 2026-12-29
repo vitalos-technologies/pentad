@@ -180,8 +180,8 @@ export const isName = (written: string): boolean => /^(?:\d{1,2}-[KQF]|[A-Z][A-Z
   && !/(?:\d(?:M|MN|BN|K|T|TN)|\d\dB)$/.test(written) && !/^(?:X|US|RS)\d/.test(written) && !(/^[A-Z]{3,}\d/.test(written) && CURRENCIES.has(written.slice(0, 3)));
 
 /** What makes the number before it an amount: a scale, a unit or a sign, however much space there is between. */
-const AMOUNT_AFTER = new RegExp(`^(?:[\\p{L}\\p{N}\\p{Pd}\\u2212]|[.,]\\d|\\s*[%\u2030\u2031\\p{Sc}]|\\s*\\p{Pd}?\\s*(?:${SCALE_WORDS}|${UNIT_WORDS}|cents?|fold|(?:per|a|each) share)(?![A-Za-z]))`, 'iu');
-const AMOUNT_BEFORE = /(?:[\p{L}\p{N}\p{Pd}.,]|[\p{Sc}+\u2212]\s*|(?<![A-Za-z])x\s*)$/iu;
+const AMOUNT_AFTER = new RegExp(`^(?:[\\p{L}\\p{N}\\p{Pd}\\u2212]|[.,]\\d|\\s*[%\u2030\u2031\\p{Sc}]|\\s*\\p{Pd}?\\s*(?:${SCALE_WORDS}|${UNIT_WORDS}|per[\\s\\p{Pd}]*cent|cents?|yen|fold|(?:per|a|each) share)(?![A-Za-z]))`, 'iu');
+const AMOUNT_BEFORE = /(?:[\p{L}\p{N}\p{Pd}.,]|[\p{Sc}+\u2212]\s*|(?<![A-Za-z])(?:x|plus|minus)\s*)$/iu;
 const isCode = (word: string | undefined): boolean => word !== undefined && CURRENCIES.has(word);
 /** Whether a listed name ("iPhone 17") stands between `before` and `after` as a name: nothing beside it makes its number an amount. */
 export const standsAsName = (before: string, after: string): boolean => !AMOUNT_BEFORE.test(before) && !AMOUNT_AFTER.test(after)

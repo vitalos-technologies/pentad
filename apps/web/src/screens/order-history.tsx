@@ -21,13 +21,16 @@ const open = (o: Order): string => (o.status === 'filled' && o.side === 'buy' &&
 
 const Row = ({ o }: { o: Order }) => {
   const [label, look] = orderState(o);
-  return (
-    <Link className="row ord" to={open(o)}>
+  // A trade made outside has no order here to open: only the position it may have made.
+  const opens = !o.outside || (o.held && o.side === 'buy');
+  const row = (
+    <>
       <Logo symbol={o.symbol} mark={o.logo} size={33} />
-      <div className="row-main"><div className="tk">{what(o)}</div><div className="sub">{`${orderQty(o)} · ${o.outside ? 'Outside Pentad' : TYPES[o.order_type]}`}</div></div>
-      <div className="row-num"><div className="num">{o.amount_cents === null ? '—' : money(BigInt(o.amount_cents))}</div><div className={`st ${look}`}>{label}</div></div><Chevron />
-    </Link>
+      <div className="row-main"><div className="tk">{what(o)}</div><div className="sub">{`${orderQty(o)} · ${o.outside || o.order_type === null ? 'Outside Pentad' : TYPES[o.order_type]}`}</div></div>
+      <div className="row-num"><div className="num">{o.amount_cents === null ? '—' : money(BigInt(o.amount_cents))}</div><div className={`st ${look}`}>{label}</div></div>{opens ? <Chevron /> : <span className="no-tap"><Chevron /></span>}
+    </>
   );
+  return opens ? <Link className="row ord" to={open(o)}>{row}</Link> : <div className="row ord">{row}</div>;
 };
 
 const NOT_ME = { title: 'Stop all trading?', body: 'If this was not you, someone else may be in your Alpaca account. Pentad cancels open orders and sends nothing new. Stop-losses stay in place.', yes: 'Not me: stop trading', no: 'Go back', danger: true };

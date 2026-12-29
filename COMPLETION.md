@@ -76,8 +76,8 @@ block the list.
 - [x] DAT-040 Finnhub's earnings calendar is fetched daily for the next 30 days in one call and stored (`docs/40-data-spec.md`) | run 52545829291
 - [x] DAT-041 Finnhub's company profile supplies market value, sector and country for the monthly universe build (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-043 CoinGecko's markets endpoint is fetched once a day for coin market value, supply and 7 and 30 day change (`docs/40-data-spec.md`)
-- [ ] DBS-003 All reads of provider data go through point-in-time helpers that take `as_of` (`docs/46-database.md`)
-- [ ] DBS-004 Writes use D1's batch API in groups of at most 50 statements (`docs/46-database.md`)
+- [ ] DBS-003 Whatever feeds a fact sheet, a check, a proposal, a grade, the value line or the replay reads provider data through... (`docs/46-database.md`)
+- [ ] DBS-004 Writes of provider data use D1's batch API in groups of at most 50 statements (`docs/46-database.md`)
 - [x] ENG-001 The universe is built by code from Alpaca's asset list (active, tradable (`docs/30-engine-spec.md`) | run 52545829291
 - [x] ENG-002 Funds, ETFs, preferred shares, warrants, units and second share classes of a company already included (the more liq... (`docs/30-engine-spec.md`) | run 52545829291
 - [x] ENG-003 Over-the-counter symbols are excluded unless `UNIVERSE_ALLOW_OTC` is true, and it may only be set true after a Phas... (`docs/30-engine-spec.md`) | run 52545829291
@@ -257,7 +257,7 @@ block the list.
 - [ ] CMP-003 While trading is paper, every screen shows the Paper mode pill and every order surface says "Alpaca paper" and "No... (`docs/90-compliance.md`)
 - [ ] CMP-004 Sample data is always labelled "Sample data" and can never be mixed with real data on one screen (`docs/90-compliance.md`)
 - [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
-- [ ] SCR-002 "Since start" is (value now / starting value - 1) (`docs/34-journal-and-scorecard.md`)
+- [ ] SCR-002 "Since start" is (value now / starting value - 1), without what was paid in or out (below) (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-013 The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final... (`docs/34-journal-and-scorecard.md`)
@@ -269,7 +269,7 @@ block the list.
 - [ ] ALR-001 Every notification is first a row in `notifications` with a `dedupe_key` (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-002 Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-003 A push shows the title and body above and nothing else (`docs/62-alerts-and-notifications.md`)
-- [ ] ALR-004 A push never carries an action that trades (`docs/62-alerts-and-notifications.md`)
+- [x] ALR-004 A push never carries an action that trades (`docs/62-alerts-and-notifications.md`) | run 52545829291
 - [ ] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-007 Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date (`docs/62-alerts-and-notifications.md`)
@@ -277,7 +277,7 @@ block the list.
 - [ ] ALR-009 Safety notifications (kill switch on, reconciliation difference, position without a stop) are sent even when "Propo... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-010 The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears th... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
-- [ ] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`)
+- [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291
 - [ ] APP-108 Market news shows a feature story and the latest items for Watchlist, Markets or Saved, each with its ticker, age a... (`docs/10-product-spec.md`)
 - [ ] APP-109 Calendar shows a week strip and the earnings and economic events of each day in UK time, with a bell that sets or c... (`docs/10-product-spec.md`)
 - [ ] APP-112 Price alert lets the Owner choose rises above or falls below, a target, a frequency and push delivery (`docs/10-product-spec.md`)
@@ -291,7 +291,7 @@ block the list.
 ## Phase 8: Ops (17)
 
 - [ ] DAT-060 D1 is exported to R2 every day (`docs/40-data-spec.md`)
-- [ ] DBS-007 A daily job exports the database to R2 and records size and row counts (`docs/46-database.md`)
+- [ ] DBS-007 A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row (`docs/46-database.md`)
 - [ ] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`)
 - [ ] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`)
 - [ ] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`)

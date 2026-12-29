@@ -11,13 +11,16 @@ import { publishStep as step, type PublishInput } from '../../src/pipeline/publi
 import type { Run } from '../../src/pipeline/run.ts';
 import { heldSymbols, isProtectiveStop, orderedSymbols } from '../../src/pipeline/state.ts';
 import { bought, rewrite } from '../helpers.ts';
+import { sayYes } from '../passkeys.ts';
 
 const env = { DB: bindings.DB, TRADING_MODE: 'paper' } as const;
 /** The account as a test says it is, in place of what the broker says. */
 interface Given { answer: PublishInput['answer']; state: GateState; broker: Pick<Desk['broker'], 'asset'>; whyNoBuys?: string }
 const deskOf = (broker: Given['broker']): Desk => ({ db: env.DB, broker, tradingMode: 'paper', now: () => new Date().toISOString() }) as unknown as Desk;
-const publishStep = (_: typeof env, run: Run, given: Given, read = (): Promise<GateState> => Promise.resolve(given.state)): ReturnType<typeof step> =>
-  step(deskOf(given.broker), run, { answer: given.answer, whyNoBuys: () => Promise.resolve(given.whyNoBuys ?? null) }, read);
+const publishStep = async (_: typeof env, run: Run, given: Given, read = (): Promise<GateState> => Promise.resolve(given.state)): ReturnType<typeof step> => {
+  await runRow(run); // a publication is of a run that exists
+  return step(deskOf(given.broker), run, { answer: given.answer, whyNoBuys: () => Promise.resolve(given.whyNoBuys ?? null) }, read);
+};
 let runs = 0;
 /** A run of its own for each test, and an account of its own, because the journal cannot be emptied. */
 const fresh = (change: Partial<Run> = {}): Run => { runs++; return { runId: `p${runs}`, accountId: `acc${runs}`, londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1', ...change }; };
@@ -304,7 +307,9 @@ test('a new run ends what waited from the last one, and nothing else (ENG-072)',
   const names = ['WAITS', 'APPROVED', 'FAILED', 'SKIPPED', 'SENT', 'BLOCKED'];
   await env.DB.batch(names.map(s => env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ?2, ?1, ?3, 'c', ?2, 'buy', '1', 'limit', '1', ?4, 'paper', 't')").bind(old.runId, s, old.accountId, s === 'BLOCKED' ? 'blocked' : 'awaiting_approval')));
   const event = (s: string, status: string) => env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ?2, ?1, ?2, 't')").bind(old.runId + s, status);
-  await env.DB.batch([event('APPROVED', 'approved'), event('FAILED', 'failed_recheck'), event('SKIPPED', 'skipped'), event('SENT', 'approved'), event('SENT', 'confirmed')]);
+  await env.DB.batch([event('APPROVED', 'approved'), event('FAILED', 'failed_recheck'), event('SKIPPED', 'skipped'), event('SENT', 'approved')]);
+  await sayYes(env.DB, `${old.runId}SENT`, 't');
+  await event('SENT', 'confirmed').run();
   const other = fresh(); // someone else's account
   await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES ('other', 'x', ?, 'c', 'A', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(other.accountId).run();
 
@@ -332,7 +337,7 @@ const wholeRun = async (run: Run): Promise<unknown[]> => [
   await proposals(run), ...await Promise.all(['calls', 'rejected_actions', 'publications'].map(t => all(`SELECT * FROM ${t} WHERE ${t === 'publications' ? 'id' : 'run_id'} = ?`, run.runId))),
 ];
 const runRow = (run: Run): Promise<unknown> =>
-  env.DB.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES (?, ?, ?, 'v1', 'h', '1', 't')").bind(run.runId, run.accountId, run.londonDate).run();
+  env.DB.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) SELECT ?1, ?2, ?3, 'v1', 'h', '1', 't' WHERE NOT EXISTS (SELECT 1 FROM runs WHERE id = ?1 OR (account_id = ?2 AND london_date = ?3))").bind(run.runId, run.accountId, run.londonDate).run();
 
 test('the switch goes on between the reading and the writing: it starts over, and proposes nothing', async () => {
   const run = fresh();
@@ -424,7 +429,8 @@ test('settings that allow no buy: buys are refused with the reason, sales go on'
 
 test('a call opens only when the action on a name changes (docs/34)', async () => {
   const one = fresh();
-  const next = (): Run => fresh({ accountId: one.accountId });
+  let day = 28;
+  const next = (): Run => fresh({ accountId: one.accountId, londonDate: `2026-12-${++day}` });
   const opened: unknown[] = [];
   for (const [run, action] of [[one, 'hold'], [next(), 'hold'], [next(), 'sell'], [next(), 'sell'], [next(), 'hold']] as const) {
     await candidates(run, ['MERI', false]);
