@@ -25,8 +25,8 @@ export function permitted(n: NameRows, may: ReadonlySet<DataSource>): NameRows {
   const only = <T>(source: DataSource, rows: readonly T[]): readonly T[] => (may.has(source) ? rows : []);
   return {
     symbol: n.symbol, asset_class: n.asset_class, name_source: n.name_source,
-    // A name from a source that is not allowed stays home too; the ticker says which company it is.
-    name: may.has(n.name_source) ? n.name : n.symbol.split('/')[0]!,
+    // A name from a source that is not allowed, or not known, stays home too; the ticker says which company it is.
+    name: n.name_source !== null && (n.name_source === 'symbol' || may.has(n.name_source)) ? n.name : n.symbol.split('/')[0]!,
     news: n.news.filter(r => (may as ReadonlySet<string>).has(r.provider)),
     facts: only('sec', n.facts), filings: only('sec', n.filings),
     earnings: only('finnhub', n.earnings), surprises: only('finnhub', n.surprises), recs: only('finnhub', n.recs),

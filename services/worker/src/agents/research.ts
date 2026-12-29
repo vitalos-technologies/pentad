@@ -13,7 +13,8 @@ import { fundamentalsSheet, sentimentSheet, sheetHash } from './build.ts';
 import { d1Ledger } from './ledger.ts';
 import { Meter } from './meter.ts';
 import { ModelFailure, type Model } from './model.ts';
-import { namesOn, rowsAsOf, type ResearchName } from './rows.ts';
+import { membersOfVersion, type Member } from '../storage/members.ts';
+import { rowsAsOf } from './rows.ts';
 import type { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
 import { agentSetups, type Models } from './setups.ts';
 import type { FactSheet } from './sheet.ts';
@@ -39,12 +40,12 @@ const now = (): string => new Date().toISOString();
 const sheetKey = (run: Run, symbol: string, check: Check): string => `sheets/${run.londonDate}/${run.runId}/${symbol.replace('/', '-')}/${check}.json`;
 
 /** On a day the US market is closed only coins are researched (ARC-004). */
-const researched = (run: Run, n: ResearchName): boolean => n.assetClass === 'crypto' || run.usSession !== null;
+const researched = (run: Run, n: Member): boolean => n.assetClass === 'crypto' || run.usSession !== null;
 
 /** Builds, stores and hashes both sheets of every name (ENG-030). */
 export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, run: Run, held: readonly string[]): Promise<StepResult> {
   const may = mayGoToTheModel(env.DATA_SOURCE);
-  const names = (await namesOn(env.DB, run.londonDate, held)).filter(n => researched(run, n));
+  const names = (await membersOfVersion(env.DB, run.universeVersion, held)).filter(n => researched(run, n));
   const last = new Map((await env.DB.prepare(
     `SELECT f.symbol, MAX(f.as_of) AS at FROM fact_sheets f JOIN runs r ON r.id = f.run_id WHERE r.account_id = ? AND f.agent = 'fundamentals' AND f.as_of < ? GROUP BY f.symbol`,
   ).bind(run.accountId, run.asOf).all<{ symbol: string; at: string }>()).results.map(r => [r.symbol, r.at]));
@@ -95,9 +96,9 @@ function fromSentiment(a: SentimentAnswer): Verdict {
 const NO_DATA: Verdict = { signal: '=', label: 'No data', score: null, bullish_pct: null, text: null, short_reason: null, cited: null };
 
 /** The names still to do, in the order of ENG-034: held, then pinned, then by market value. */
-async function waiting(db: D1Database, run: Run, held: readonly string[]): Promise<{ name: ResearchName; checks: Check[] }[]> {
+async function waiting(db: D1Database, run: Run, held: readonly string[]): Promise<{ name: Member; checks: Check[] }[]> {
   const [names, pins, verdicts, failed] = await Promise.all([
-    namesOn(db, run.londonDate, held),
+    membersOfVersion(db, run.universeVersion, held),
     db.prepare('SELECT symbol, slot FROM watchlist_items WHERE account_id = ?').bind(run.accountId).all<{ symbol: string; slot: number }>(),
     db.prepare("SELECT symbol || ' ' || check_name AS k FROM verdicts WHERE run_id = ?").bind(run.runId).all<{ k: string }>(),
     // Asked, and nothing usable came: not asked again in this run. An 'ok' with no verdict beside it was cut off, and is.
@@ -105,7 +106,7 @@ async function waiting(db: D1Database, run: Run, held: readonly string[]): Promi
   ]);
   const done = new Set([...verdicts.results, ...failed.results].map(r => r.k));
   const pin = new Map(pins.results.map(p => [p.symbol, p.slot]));
-  const place = (n: ResearchName): number => (held.includes(n.symbol) ? -1 : pin.get(n.symbol) ?? 1_000);
+  const place = (n: Member): number => (held.includes(n.symbol) ? -1 : pin.get(n.symbol) ?? 1_000);
   return names.map(name => ({ name, checks: CHECKS.filter(c => !done.has(`${name.symbol} ${c}`)) })).filter(w => w.checks.length)
     .sort((a, b) => place(a.name) - place(b.name) || (b.name.marketCapUsd ?? 0) - (a.name.marketCapUsd ?? 0) || (a.name.symbol < b.name.symbol ? -1 : 1));
 }
@@ -116,7 +117,7 @@ export const researchSteps = async (db: D1Database, run: Run, held: readonly str
 export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held: readonly string[], deps: ResearchDeps): Promise<StepResult> {
   const db = env.DB;
   const batch = (await waiting(db, run, held)).slice(0, BATCH);
-  const tickers = new Set((await namesOn(db, run.londonDate, held)).map(n => n.symbol));
+  const tickers = new Set((await membersOfVersion(db, run.universeVersion, held)).map(n => n.symbol));
   const rules: TextRules = { ...deps.rules, tickers };
   const setups = agentSetups(deps.models);
   const clock = deps.clock ?? { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) };
@@ -126,7 +127,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
 
   let items = 0, cost = 0;
   const left: string[] = [];
-  const one = async (name: ResearchName, check: Check): Promise<void> => {
+  const one = async (name: Member, check: Check): Promise<void> => {
     const { symbol } = name, base = `${run.runId}:${symbol}:${check}`, setup = setups[check];
     const earlier = await db.prepare(
       `SELECT v.id, v.reused_from, v.signal, v.label, v.score, v.bullish_pct, v.text, v.short_reason, v.cited, c.sheet_hash, c.model, c.prompt_version,
@@ -214,7 +215,7 @@ export interface ResearchSummary {
 
 export async function researchSummary(db: D1Database, run: Run, held: readonly string[]): Promise<ResearchSummary> {
   const [names, verdicts, agents, refused] = await Promise.all([
-    namesOn(db, run.londonDate, held),
+    membersOfVersion(db, run.universeVersion, held),
     db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(v.reused_from IS NOT NULL AND c.reject_reason IS NULL), 0) AS reused, COALESCE(SUM(v.reused_from IS NOT NULL AND c.reject_reason IS NOT NULL), 0) AS carried, COALESCE(SUM(v.label = 'No data'), 0) AS noData FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ? AND v.check_name <> 'technicals'").bind(run.runId).first<{ n: number; reused: number; carried: number; noData: number }>(),
     db.prepare("SELECT agent, COUNT(*) AS calls, COALESCE(SUM(tokens_in), 0) AS tokensIn, COALESCE(SUM(tokens_out), 0) AS tokensOut, COALESCE(SUM(cost_micro_usd), 0) AS costMicroUsd FROM agent_calls WHERE run_id = ? AND outcome NOT IN ('reused', 'skipped_budget') AND sheet_hash <> '' GROUP BY agent ORDER BY agent").bind(run.runId).all<ResearchSummary['agents'][number]>(),
     db.prepare("SELECT CASE WHEN instr(reject_reason, ': ') > 0 THEN substr(reject_reason, 1, instr(reject_reason, ': ') - 1) ELSE reject_reason END AS reason, COUNT(*) AS n FROM agent_calls WHERE run_id = ? AND outcome = 'rejected' GROUP BY 1 ORDER BY 1").bind(run.runId).all<{ reason: string; n: number }>(),

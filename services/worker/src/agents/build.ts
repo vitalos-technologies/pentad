@@ -5,6 +5,7 @@ import { ACTION_LABELS, analystActions, type AnalystAction } from './analyst-act
 import { cleanText } from './clean.ts';
 import { factItems, longDate, surprise, type FactConfig, type FactRow } from './facts.ts';
 import { FROM_HEADLINES, type FactItem, type FactSheet, type NewsItem, type SheetItem } from './sheet.ts';
+import type { Member } from '../storage/members.ts';
 import { permitted, type DataSource } from './sources.ts';
 import { amount, givenPercent, quantity } from './values.ts';
 
@@ -23,7 +24,7 @@ export interface CoinRow { market_cap_usd: number | null; circulating_supply: st
 export interface NameRows {
   symbol: string;
   name: string;
-  name_source: DataSource;
+  name_source: Member['nameSource'];
   asset_class: 'us_equity' | 'crypto';
   news: readonly NewsRow[];
   facts: readonly FactRow[];

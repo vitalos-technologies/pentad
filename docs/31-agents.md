@@ -73,7 +73,8 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
   nothing leaves the Worker, those two are used as well.
 - **Finnhub is on neither list.** It allows personal use only and forbids passing its data to a third party without written
   approval. Until the Owner has that, a sheet holds no earnings dates or surprises, no recommendation counts, no backup
-  news, no market value of a company and no company name taken from its profile (the ticker stands in).
+  news, no market value of a company and no company name taken from its profile
+  (`universe_members.name_source` says where each name came from; the ticker stands in for one from Finnhub or from nowhere known).
   A story that two sources carry stays in the words of the one that is allowed.
 - Periods are written as dates ("quarter to 30 September 2026"), because a company's Q3 is often not the calendar's.
 - A fact is the newest filed for its period, from the last two years. A derived figure names both facts' periods and filings.
