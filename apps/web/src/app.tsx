@@ -75,5 +75,5 @@ export function App() {
   const [passkeys] = useApi<Passkeys>('/api/passkeys', path);
   // An answer kept by an older version may not fit, and nothing here may take the whole app down.
   const fits = passkeys.state !== 'ready' || (Array.isArray(passkeys.data.notices) && Array.isArray(passkeys.data.passkeys));
-  return <PasskeysRead value={fits ? passkeys : UNREAD}>{(route && part !== null && SCREENS[route.id]?.(part)) ?? <NotFound />}<SkipNotice /></PasskeysRead>;
+  return <PasskeysRead value={fits ? passkeys : UNREAD}>{(route && part !== null ? SCREENS[route.id]?.(part) : null) ?? <NotFound />}<SkipNotice /></PasskeysRead>;
 }
