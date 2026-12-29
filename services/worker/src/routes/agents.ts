@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import trading from '../../../../config/trading.json';
 import { percentToBps } from '@pentad/core/rules';
+import { mayGoToTheModel } from '../agents/sources.ts';
 import { notNormal, readSignals } from '../ops/watchdog.ts';
 import { demoAgents } from '@pentad/shared/demo';
 import type { Agents } from '@pentad/shared/schemas';
@@ -44,7 +45,7 @@ export async function agents(c: Context<{ Bindings: Env }>): Promise<Response> {
   const event = last?.results[0] as Switch | undefined, on = event?.state === 'on';
   const lossDay = (loss?.results[0] as { day: string | null } | undefined)?.day ?? null;
   return c.json({
-    as_of: new Date(now).toISOString(), mode, sample: false, run_time: trading.run.RUN_TIME_LONDON, x_on: X_ENABLED,
+    as_of: new Date(now).toISOString(), mode, sample: false, run_time: trading.run.RUN_TIME_LONDON, x_on: X_ENABLED, filings_only: !mayGoToTheModel(DATA_SOURCE).has('finnhub'),
     broker: brokerState(c.env, round?.results[0] as Round | undefined, now), live_locked: mode !== 'live',
     limits: { max_position_bps: Number(percentToBps(trading.risk.MAX_POSITION_PCT)), daily_loss_bps: Number(percentToBps(trading.risk.DAILY_LOSS_LIMIT_PCT)), daily_budget_cents: Math.round((X_ENABLED ? X_DAILY_BUDGET_USD : AI_DAILY_BUDGET_USD) * 100) },
     device: { installed: null, proposal_alerts: (push?.results.length ?? 0) > 0 },

@@ -47,7 +47,7 @@ test.each([['no account yet', false], ['an account and nothing else', true]])('t
   expect(await today()).toMatchObject({ sample: false, mode: 'paper', portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, proposals: { waiting: 0, first: null }, watchlist: [] });
   expect(await menu()).toMatchObject({ sample: false, value_cents: null, unread: 0, run_status: null, live_locked: true, alerts_symbol: null });
   expect(await agents()).toMatchObject({
-    sample: false, run_time: '21:15', x_on: false, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, live_locked: true, limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 100 },
+    sample: false, run_time: '21:15', x_on: false, filings_only: true, broker: { set_up: false, connected: false, reason: 'Not set up yet', answered_at: null }, live_locked: true, limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 100 },
     device: { installed: null, proposal_alerts: false }, switch: { on: false, event: null }, buys_stopped: null, chart_symbol: null, blocked_id: null,
   });
   expect(await run()).toMatchObject({ sample: false, run: null });
