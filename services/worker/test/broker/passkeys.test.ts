@@ -1,6 +1,7 @@
 // ADR-018, SEC-014, SEC-015: no order and no Resume without the Owner's passkey, made for that one thing and used once.
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { formatDecimal } from '@pentad/core/decimal';
 import { termsHash } from '@pentad/core/passkey';
 import { ErrorBody, NewCode, OrderChallenge, PasskeyChallenge, Passkeys, Switched } from '@pentad/shared/schemas';
 import { ConfirmResult } from '@pentad/shared/schemas/changes';
@@ -339,4 +340,56 @@ test('API-005: questions are counted by themselves, ten a minute', async () => {
   expect(code(await send('/passkeys/challenge', { with: 'passkey' }, { counted: true }))).toEqual([429, 'too_many_changes']);
   for (let i = 0; i < 10; i++) expect(code(await send('/passkeys/nobody', undefined, { method: 'DELETE', counted: true }))[0]).toBe(404);
   expect(code(await send('/passkeys/nobody', undefined, { method: 'DELETE', counted: true }))).toEqual([429, 'too_many_changes']);
+});
+
+// ---- the drill of the kill switch (RSK-024, OPS-030, gates/phase-8.yaml) ----
+test('drill: the kill switch goes on, everything but the stop is cancelled and blocked, it goes off, and service is normal again', async () => {
+  const { b, send, own, question, confirm } = await ready();
+  const place = vi.spyOn(b.broker, 'placeOrder');
+  const open = async (): Promise<string[]> => (await b.broker.openOrders()).map(o => `${o.symbol} ${o.side} ${o.type}`).sort();
+  /** The Owner's whole way to an order: the proposal, the review, the question, the touch, and the yes. */
+  const order = async (over: Parameters<Bench['propose']>[1]): Promise<[number, Said]> => {
+    const id = pid(), s = await b.propose(id, over), body = { qty: formatDecimal(s.qty), limit_price: s.limitPrice === null ? null : formatDecimal(s.limitPrice), stop_price: s.stopPrice === null ? null : formatDecimal(s.stopPrice), max_cost_cents: s.maxCostCents === null ? null : Number(s.maxCostCents) };
+    await send(`/proposals/${id}/approve`);
+    const asked = await send(`/proposals/${id}/challenge`, body);
+    if (asked[0] !== 200) return asked;
+    return send(`/proposals/${id}/confirm`, { ...body, proof: await own.sign(OrderChallenge.parse(asked[1]).challenge) });
+  };
+  const COIN = { symbol: 'COIN/USD', assetClass: 'crypto', qty: '1', limit: '100', stop: '92', reference: '100' } as const;
+
+  // Before: a holding with its stop, a buy that waits at the broker, and a proposal that waits for the Owner.
+  expect((await confirm(await own.sign(await question())))[1]).toMatchObject({ outcome: 'sent' });
+  b.clock.now = '2026-12-30T14:31:00Z';
+  await tick(b.desk, b.account);
+  b.desk.prices = { latest: async symbols => new Map(symbols.map(s => [s, { price: s === 'COIN/USD' ? 100n * 1_000_000_000n : 413n * 1_000_000_000n, at: b.clock.now }])) };
+  b.broker.fillAtMost('x', 0n);
+  expect((await order({ ...COIN, madeAt: b.clock.now }))[1]).toMatchObject({ outcome: 'sent' });
+  const waiting = pid();
+  await b.propose(waiting, { side: 'sell', madeAt: b.clock.now });
+  expect(await open()).toEqual(['COIN/USD buy limit', 'NOVA sell stop']);
+  const [stop] = (await b.broker.openOrders()).filter(o => o.type === 'stop'), sent = place.mock.calls.length;
+
+  // On: one tap, no passkey. A minute later only the stop is left, and nothing new gets through, a sale neither.
+  const on = (await send('/switch', { state: 'on' }))[1] as Switched;
+  expect(on).toMatchObject({ done: true, switch: { on: true, cause: 'owner' } });
+  b.clock.now = '2026-12-30T14:32:00Z';
+  await tick(b.desk, b.account);
+  expect(await open()).toEqual(['NOVA sell stop']);
+  expect(await all('SELECT status FROM v_proposal_status WHERE proposal_id = ?', waiting)).toEqual([{ status: 'expired' }]);
+  for (const over of [{ ...COIN }, { side: 'sell' as const }]) expect((await order({ ...over, madeAt: b.clock.now }))[0]).not.toBe(200);
+  expect([place.mock.calls.length, await open()]).toEqual([sent, ['NOVA sell stop']]);
+
+  // Off: only with the passkey, for this very stop.
+  const ends = on.switch.event;
+  expect(code(await send('/switch', { state: 'off', ends, proof: null }))).toEqual([409, 'proof_needed']);
+  const proof = await own.sign(OrderChallenge.parse((await send('/switch/challenge', { ends }))[1]).challenge);
+  expect((await send('/switch', { state: 'off', ends, proof }))[1]).toMatchObject({ done: true, switch: { on: false } });
+
+  // Normal service: the same buy goes out again, once, and the stop is the one it was all along.
+  b.clock.now = '2026-12-30T14:33:00Z';
+  await tick(b.desk, b.account);
+  expect((await order({ ...COIN, madeAt: b.clock.now }))[1]).toMatchObject({ outcome: 'sent' });
+  expect([place.mock.calls.length, await open()]).toEqual([sent + 1, ['COIN/USD buy limit', 'NOVA sell stop']]);
+  expect((await b.broker.openOrders()).find(o => o.type === 'stop')?.brokerOrderId).toBe(stop!.brokerOrderId);
+  expect(await all('SELECT state, cause FROM switch_events WHERE account_id = ? ORDER BY rowid', b.account)).toEqual([{ state: 'on', cause: 'owner' }, { state: 'off', cause: 'owner' }]);
 });
