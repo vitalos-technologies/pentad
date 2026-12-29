@@ -1,7 +1,7 @@
 // Every screen built so far, with the answers that put it in each of its own states. The state tests and the pictures
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import * as demo from '@pentad/shared/demo';
-import type { Menu, Portfolio, Position, Today } from '@pentad/shared/schemas';
+import type { Agents, Menu, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Today } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -18,6 +18,13 @@ const today: Today = demo.demoToday('paper');
 const menu: Menu = demo.demoMenu('paper');
 const portfolio: Portfolio = demo.demoPortfolio('paper');
 const position: Position = demo.demoPosition('paper', 'MERI', 'All')!;
+const agents: Agents = demo.demoAgents('paper');
+const proposals: Proposals = demo.demoProposals('paper');
+const nova: ProposalDetail = demo.demoProposal('paper', 'prop_demo_nova')!;
+const orbt: ProposalDetail = demo.demoProposal('paper', 'prop_demo_orbt')!;
+const order: OrderStatus = demo.demoOrder('paper', 'demo')!;
+const orders: Orders = demo.demoOrders('paper');
+const rejected: OrderStatus = { ...order, order: { ...order.order, status: 'rejected', amount_cents: null }, can_cancel: false, cash_reserved_cents: 0, reason: 'Insufficient buying power', timeline: [...order.timeline.slice(0, 2), { step: 'rejected', state: 'done', at: order.as_of, opens_at: null }] };
 
 export const SCREENS: readonly ScreenCase[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
@@ -35,5 +42,29 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
   { id: '04-position', path: '/portfolio/MERI', api: '/api/positions/MERI?range=All', answer: position, figure: '$7,840.80', states: {
     'no-stop': { ...position, stop_loss: null } satisfies Position,
+  } },
+  { id: '13-agents', path: '/agents', api: '/api/agents', answer: agents, figure: 'X data budget', states: {
+    stopped: { ...agents, switch: { on: true, cause: 'owner', at: '2026-12-28T21:50:00Z' } } satisfies Agents,
+    'not-connected': { ...agents, broker: { connected: false, reason: 'Alpaca did not answer' } } satisfies Agents,
+    'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 100 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,
+  } },
+  { id: '15-proposals', path: '/proposals', api: '/api/proposals', answer: proposals, figure: '$414.00', states: {
+    empty: { ...proposals, waiting: [], blocked: [orbt.proposal] } satisfies Proposals,
+    stopped: { ...proposals, waiting: [], switch_on: true } satisfies Proposals,
+    several: { ...proposals, waiting: [proposals.waiting[0]!, { ...orbt.proposal, status: 'awaiting_approval', weight_bps: 400, notional_cents: 409_680, qty: '70.784', max_cost_cents: 409_627, checks: nova.proposal.checks, why: nova.proposal.why }] } satisfies Proposals,
+  } },
+  { id: '16-risk-review', path: '/proposals/prop_demo_orbt/risk', api: '/api/proposals/prop_demo_orbt', answer: orbt, figure: 'Position too large', states: {} },
+  { id: '17-review-order', path: '/proposals/prop_demo_nova/review', api: '/api/proposals/prop_demo_nova', answer: nova, figure: '$4,096.53', states: {
+    'market-open': { ...nova, market: 'open' } satisfies ProposalDetail,
+    expired: { ...nova, proposal: { ...nova.proposal, status: 'expired' } } satisfies ProposalDetail,
+  } },
+  { id: '18-order-status', path: '/orders/demo', api: '/api/orders/demo', answer: order, figure: '0 of 9.895', states: {
+    'partly-filled': { ...order, order: { ...order.order, status: 'partly_filled' }, filled_qty: '3.200' } satisfies OrderStatus,
+    filled: demo.demoOrder('paper', 'demo-meri')!,
+    cancelled: demo.demoCancel('paper', 'demo')!,
+    rejected,
+  } },
+  { id: '19-order-history', path: '/orders', api: '/api/orders', answer: orders, figure: '$4,096.53', states: {
+    empty: { ...orders, orders: [] } satisfies Orders,
   } },
 ];

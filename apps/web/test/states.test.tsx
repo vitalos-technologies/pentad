@@ -26,18 +26,19 @@ describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) 
     expect(screen.queryByText('Sample data')).toBeNull();
   });
   test('the header says the mode the answer has, and live mode has no paper wording', async () => {
-    serve({ mode: 'live' });
+    serve({ mode: 'live', ...('live_locked' in body && { live_locked: false }) });
     open(path);
     await screen.findAllByText(figure);
     expect(screen.getByRole('link', { name: 'Live' }).getAttribute('href')).toBe('/agents');
+    document.querySelector('.seg2')?.remove(); // Agents names both modes there, side by side
     expect(text()).not.toMatch(/paper/i);
   });
   test('its tab is lit, and every link goes to a screen that exists', async () => {
     serve();
     open(path);
     await screen.findAllByText(figure);
-    expect(document.querySelector('nav [aria-current=page]')?.textContent.toLowerCase()).toBe(ROUTES.find(r => r.id === id)!.tab);
-    const links = [...document.querySelectorAll('a')].map(a => new URL(a.href).pathname);
+    expect(document.querySelector('nav [aria-current=page]')?.textContent.trim().toLowerCase()).toBe(ROUTES.find(r => r.id === id)!.tab);
+    const links = [...document.querySelectorAll('a:not([download])')].map(a => new URL((a as HTMLAnchorElement).href).pathname);
     expect(links.filter(l => !routeFor(l))).toEqual([]);
     expect(screen.getByRole('link', { name: 'Paper mode' }).getAttribute('href')).toBe('/agents');
   });
@@ -87,6 +88,25 @@ describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states }) 
     await screen.findByText('Sample data');
     expect(screen.queryByRole('alert')).toBeNull();
   });
+});
+
+test('an answer this version cannot draw, saved by an older one, is an error and not a blank screen', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  localStorage.setItem('pentad:saved:/api/today', JSON.stringify({ at: '2026-07-01T20:42:00Z', data: { mode: 'paper', old: true } }));
+  vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+  open('/');
+  await screen.findByText('Could not load. Try again.');
+  expect(screen.getByRole('link', { name: 'Agents' })).toBeTruthy();
+});
+
+test('an app brought back from the background asks again', async () => {
+  const { answer: body, figure } = SCREENS[0]!;
+  vi.mocked(fetch).mockImplementation(async () => answer(body));
+  open('/');
+  await screen.findByText(figure);
+  vi.mocked(fetch).mockImplementation(async () => answer({ ...body, portfolio: { value_cents: 5_000_000, since_start_bps: -5000, benchmark_bps: 0 } }));
+  document.dispatchEvent(new Event('visibilitychange'));
+  await screen.findByText('$50,000');
 });
 
 test('saved today says "today"', async () => {

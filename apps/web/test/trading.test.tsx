@@ -1,0 +1,301 @@
+// Screens 13 and 15 to 19: what each tap sends, how often, and what the Owner is told (APP-114, 115, 117 to 123).
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import * as demo from '@pentad/shared/demo';
+import type { Agents, Check, Confirmed, OrderStatus, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
+import { App } from '../src/app.tsx';
+
+const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
+const failure = (message: string, status: number): Response => answer({ error: { code: 'x', message } }, status);
+interface Sent { path: string; method: string; key: string; body: unknown }
+let sent: Sent[] = [];
+/** Reads answer from the sample; `changes` says what each change answers. Every change is written down. */
+const open = (path: string, reads: Record<string, object> = {}, changes: (s: Sent) => Response | Promise<Response> = () => failure('unexpected', 500)): void => {
+  sent = [];
+  const all: Record<string, object | null> = {
+    '/api/today': demo.demoToday('paper'), '/api/proposals': demo.demoProposals('paper'), '/api/proposals/prop_demo_nova': demo.demoProposal('paper', 'prop_demo_nova'),
+    '/api/orders/demo': demo.demoOrder('paper', 'demo'), '/api/orders': demo.demoOrders('paper'), '/api/agents': demo.demoAgents('paper'), ...reads,
+  };
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (!init?.method || init.method === 'GET') return answer(all[url as string] ?? {}, all[url as string] ? 200 : 404);
+    const s = { path: url as string, method: init.method, key: new Headers(init.headers).get('idempotency-key')!, body: JSON.parse(init.body as string) as unknown };
+    sent.push(s);
+    return changes(s);
+  });
+  window.history.replaceState(null, '', path);
+  render(<App />);
+};
+const button = (name: string): HTMLButtonElement => screen.getByRole('button', { name });
+const tap = (name: string): void => { fireEvent.click(button(name)); };
+const href = (name: string | RegExp): string | null => screen.getAllByRole('link', { name })[0]!.getAttribute('href');
+const at = (): string => window.location.pathname;
+const failing = (checks: readonly Check[]): Check[] => checks.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c));
+afterEach(() => vi.useRealTimers());
+
+test('Proposals: every tap goes where the mockup goes', async () => {
+  open('/proposals');
+  await screen.findByText('$379.60 · \u22128%');
+  expect([href(/Novaline Systems/), href(/Revenue up 31%/), href(/12% above/), href(/Risk checks/)]).toEqual(['/asset/NOVA', '/news', '/asset/NOVA/chart', '/agents']);
+  expect(screen.getByText('1 waiting · Today, 21:42')).toBeTruthy();
+});
+
+test('Approve sends one approval with a key, then opens Review order; Confirm sends once, then opens the order', async () => {
+  open('/proposals', {}, s => answer(s.path.endsWith('approve') ? demo.demoProposal('paper', 'prop_demo_nova') : demo.demoConfirm('paper', 'prop_demo_nova')));
+  await screen.findByText('$414.00');
+  tap('Approve paper trade');
+  fireEvent.click(button('Approve paper trade'));
+  await screen.findByText('$80,345.67');
+  expect(at()).toBe('/proposals/prop_demo_nova/review');
+  tap('Confirm paper order');
+  fireEvent.click(button('Confirm paper order'));
+  await screen.findByText('0 of 9.895');
+  expect(at()).toBe('/orders/demo');
+  expect(sent.map(s => s.path)).toEqual(['/api/proposals/prop_demo_nova/approve', '/api/proposals/prop_demo_nova/confirm']);
+  for (const s of sent) expect(s.key).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
+  expect(sent[0]!.key).not.toBe(sent[1]!.key);
+});
+
+test('Confirm with no answer: the next tap carries the same key, so it cannot become a second order', async () => {
+  let n = 0;
+  open('/proposals/prop_demo_nova/review', {}, () => { if (n++ === 0) throw new TypeError('lost'); return answer(demo.demoConfirm('paper', 'prop_demo_nova')); });
+  await screen.findByText('$80,345.67');
+  tap('Confirm paper order');
+  const said = await screen.findByText(/^No answer came back/);
+  expect(said.textContent).not.toMatch(/nothing was sent/i); // it may have been
+  tap('Confirm paper order');
+  await screen.findByText('0 of 9.895');
+  expect(sent[0]!.key).toBe(sent[1]!.key);
+});
+
+test('Confirm refused by the Worker shows its words, and a new tap is a new change', async () => {
+  open('/proposals/prop_demo_nova/review', {}, () => failure('Expired: a newer run replaced it.', 422));
+  await screen.findByText('$80,345.67');
+  tap('Confirm paper order');
+  await screen.findByText('Expired: a newer run replaced it.');
+  tap('Confirm paper order');
+  await vi.waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[0]!.key).not.toBe(sent[1]!.key);
+});
+
+test('Confirm when a check now fails: which one, that nothing was sent, and no button to try again', async () => {
+  const refused: Confirmed = { ...demo.demoConfirm('paper', 'prop_demo_nova')!, order_id: null };
+  open('/proposals/prop_demo_nova/review', {}, () => answer({ ...refused, checks: failing(refused.checks) }));
+  await screen.findByText('$80,345.67');
+  tap('Confirm paper order');
+  await screen.findByText('Nothing was sent.');
+  expect(screen.getByText('Daily loss limit reached')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Confirm paper order' })).toBeNull();
+  expect(at()).toBe('/proposals/prop_demo_nova/review');
+});
+
+test('signed out in the middle: says nothing was sent', async () => {
+  open('/proposals/prop_demo_nova/review', {}, () => ({ type: 'opaqueredirect', status: 0, ok: false }) as Response);
+  await screen.findByText('$80,345.67');
+  tap('Confirm paper order');
+  await screen.findByText(/^You are signed out\. Nothing was sent\./);
+});
+
+test('Review order: only an approved proposal whose checks all pass can be confirmed', async () => {
+  const nova = demo.demoProposal('paper', 'prop_demo_nova')!;
+  for (const [status, words] of [['awaiting_approval', 'Approve this proposal first.'], ['expired', 'Expired: a newer run replaced it'], ['skipped', 'Skipped by you'], ['confirmed', 'This order was already sent. It is in Order history.'], ['closed', 'This proposal is closed.'], ['blocked', 'Blocked by the risk gate. Nothing was sent.']] as const) {
+    open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...nova, proposal: { ...nova.proposal, status } } satisfies ProposalDetail });
+    await screen.findByText(words);
+    expect(screen.queryByRole('button', { name: 'Confirm paper order' }), status).toBeNull();
+    document.body.innerHTML = '';
+  }
+  open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...nova, proposal: { ...nova.proposal, status: 'failed_recheck', checks: failing(nova.proposal.checks) } } satisfies ProposalDetail });
+  await screen.findByText('Nothing was sent.');
+  expect(screen.queryByRole('button', { name: 'Confirm paper order' })).toBeNull();
+});
+
+test('Review order: a coin says Limit and has no queue note; a sale has no stop and names no maximum cost', async () => {
+  const orbt = demo.demoProposal('paper', 'prop_demo_orbt')!;
+  open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...orbt, proposal: { ...orbt.proposal, status: 'approved', checks: orbt.proposal.checks.map(c => ({ ...c, ok: true })) } } satisfies ProposalDetail });
+  await screen.findByText('Limit buy');
+  expect(screen.getByText('A fill is not guaranteed.')).toBeTruthy();
+  expect(screen.queryByText(/US session/)).toBeNull();
+  document.body.innerHTML = '';
+  const nova = demo.demoProposal('paper', 'prop_demo_nova')!;
+  open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...nova, cash_after_cents: null, proposal: { ...nova.proposal, side: 'sell', order_type: 'market', limit_price: null, stop_loss: null, stop_below_bps: null, max_cost_cents: null } } satisfies ProposalDetail });
+  await screen.findByText('Market sell');
+  expect(screen.queryByText('Maximum cost')).toBeNull();
+  expect(screen.getByText('9.895 shares at the market price')).toBeTruthy();
+});
+
+test('Skip goes to Today, can be undone, and is sent only when the 5 seconds end', async () => {
+  open('/proposals', {}, () => answer(demo.demoSkip('paper', 'prop_demo_nova')));
+  await screen.findByText('$414.00');
+  vi.useFakeTimers();
+  tap('Skip');
+  expect(at()).toBe('/');
+  act(() => { vi.advanceTimersByTime(4900); });
+  expect(sent).toEqual([]);
+  tap('Undo');
+  act(() => { vi.advanceTimersByTime(60_000); });
+  expect(sent).toEqual([]);
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
+
+test('Skip: after 5 seconds it is sent once; leaving the app sends it at once', async () => {
+  open('/proposals', {}, () => answer(demo.demoSkip('paper', 'prop_demo_nova')));
+  await screen.findByText('$414.00');
+  vi.useFakeTimers();
+  tap('Skip');
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(sent.map(s => s.path)).toEqual(['/api/proposals/prop_demo_nova/skip']);
+  window.dispatchEvent(new Event('pagehide'));
+  expect(sent).toHaveLength(1);
+  vi.useRealTimers();
+  document.body.innerHTML = '';
+  open('/proposals', {}, () => failure('down', 500));
+  await screen.findByText('$414.00');
+  tap('Skip');
+  act(() => { window.dispatchEvent(new Event('pagehide')); });
+  expect(sent).toHaveLength(1);
+  await screen.findByText('NOVA was not skipped. Try again from Proposals.');
+  tap('Close');
+});
+
+test('Proposals: nothing waiting, one blocked, and trading stopped', async () => {
+  const all = demo.demoProposals('paper');
+  const orbt = demo.demoProposal('paper', 'prop_demo_orbt')!.proposal;
+  open('/proposals', { '/api/proposals': { ...all, waiting: [], blocked: [orbt] } satisfies Proposals });
+  await screen.findByText('Nothing to review. The next run is tonight at 21:15 UK.');
+  expect(href(/Buy ORBT/)).toBe('/proposals/prop_demo_orbt/risk');
+  document.body.innerHTML = '';
+  open('/proposals', { '/api/proposals': { ...all, switch_on: true } satisfies Proposals });
+  await screen.findByText(/^Trading is stopped\. Proposals resume when you turn it back on\./);
+  expect(screen.queryByRole('button', { name: 'Approve paper trade' })).toBeNull();
+});
+
+test('with no connection nothing can be sent, and the screen says why', async () => {
+  for (const [path, api, body, names] of [
+    ['/proposals', '/api/proposals', demo.demoProposals('paper'), ['Approve paper trade', 'Skip']],
+    ['/proposals/prop_demo_nova/review', '/api/proposals/prop_demo_nova', demo.demoProposal('paper', 'prop_demo_nova'), ['Confirm paper order']],
+    ['/orders/demo', '/api/orders/demo', demo.demoOrder('paper', 'demo'), ['Cancel paper order']],
+    ['/agents', '/api/agents', demo.demoAgents('paper'), ['Stop all trading']],
+  ] as const) {
+    localStorage.setItem(`pentad:saved:${api}`, JSON.stringify({ at: '2026-07-01T20:42:00Z', data: body }));
+    vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+    window.history.replaceState(null, '', path);
+    render(<App />);
+    await screen.findByText('Needs a connection.');
+    for (const n of names) expect(button(n).disabled, n).toBe(true);
+    document.body.innerHTML = '';
+  }
+});
+
+test('Risk review: what was proposed, the limit, why, and that no order was sent', async () => {
+  open('/proposals/prop_demo_orbt/risk', { '/api/proposals/prop_demo_orbt': demo.demoProposal('paper', 'prop_demo_orbt')! });
+  await screen.findByText('Position too large');
+  for (const t of ['12%', '10%', '21 Dec · Orbit · Crypto', 'This purchase would exceed the limit by 2 percentage points.', '4 of 5 passed', 'No order was sent.']) expect(screen.getByText(t), t).toBeTruthy();
+  expect([href(/Risk checks/), href('View risk limits')]).toEqual(['/agents', '/agents']);
+});
+
+test('Order status: Cancel asks once more, keeps the order when told to, and shows what the broker said', async () => {
+  let said: OrderStatus = demo.demoCancel('paper', 'demo')!;
+  open('/orders/demo', {}, () => answer(said));
+  await screen.findByText('Next US session · 14:30 UK');
+  tap('Cancel paper order');
+  const ask = screen.getByRole('alertdialog', { name: 'Cancel this paper order?' });
+  expect(within(ask).getByText('Buy NOVA, 9.895 shares at $414.00.')).toBeTruthy();
+  tap('Keep order');
+  expect(sent).toEqual([]);
+  tap('Cancel paper order');
+  tap('Cancel order');
+  await screen.findAllByText('Cancelled');
+  expect(sent.map(s => s.path)).toEqual(['/api/orders/demo/cancel']);
+  expect(screen.queryByRole('button', { name: 'Cancel paper order' })).toBeNull();
+  document.body.innerHTML = '';
+
+  const filled = demo.demoOrder('paper', 'demo-meri')!;
+  said = filled;
+  open('/orders/demo', {}, () => answer(said));
+  await screen.findByText('Next US session · 14:30 UK');
+  tap('Cancel paper order');
+  tap('Cancel order');
+  await screen.findByText('Too late: already filled');
+  expect(screen.getByText('Stop-loss resting at $170.20')).toBeTruthy();
+});
+
+test('Order history: search, filters, days, taps and the export', async () => {
+  open('/orders');
+  await screen.findByText('$5,400.00');
+  const shown = (): string[] => [...document.querySelectorAll('.ord .tk')].map(e => e.textContent);
+  expect([...document.querySelectorAll('.ord-date')].map(e => e.textContent)).toEqual(['28 Dec', '23 Dec', '18 Dec']);
+  expect([href(/Buy NOVA/), href(/Buy ORBT/), href(/Sell KITE/), href(/Buy HELX/)]).toEqual(['/orders/demo', '/portfolio/ORBT', '/orders/demo-kite', '/orders/demo-helx']);
+  expect(screen.getByText('100 units · Limit')).toBeTruthy();
+  for (const [chip, names] of [['Pending', ['Buy NOVA']], ['Filled', ['Sell KITE', 'Buy MERI', 'Buy ORBT']], ['Cancelled', ['Buy HELX']], ['All', ['Buy NOVA', 'Sell KITE', 'Buy HELX', 'Buy MERI', 'Buy ORBT']]] as const) { tap(chip); expect(shown(), chip).toEqual(names); }
+  tap('Date and side');
+  tap('Sells');
+  expect(shown()).toEqual(['Sell KITE']);
+  tap('Buys and sells');
+  tap('7 days');
+  expect(shown()).toEqual(['Buy NOVA', 'Sell KITE', 'Buy HELX']);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zz' } });
+  expect(screen.getByText('No order matches.')).toBeTruthy();
+  expect(href(/Export activity/)).toBe('/api/orders/export.csv');
+});
+
+test('Order history opened from a position shows that name, and an order from Alpaca\'s own app says so', async () => {
+  const all = demo.demoOrders('paper');
+  open('/orders?q=MERI', { '/api/orders': { ...all, orders: all.orders.map(o => ({ ...o, outside: true })) } satisfies Orders });
+  await screen.findByText('$7,400.00');
+  expect(document.querySelectorAll('.ord')).toHaveLength(1);
+  expect(screen.getByText('40 shares · Outside Pentad')).toBeTruthy();
+});
+
+test('Agents: every tap goes where the mockup goes, and the wording follows the source', async () => {
+  open('/agents');
+  await screen.findByText('$2/day');
+  expect(['Fundamentals', 'Sentiment', 'Technicals', 'Portfolio manager', 'Risk gate', 'Alpaca'].map(n => href(new RegExp(n)))).toEqual(['/news', '/runs/latest', '/asset/NOVA/chart', '/proposals', '/proposals/prop_demo_orbt/risk', '/portfolio']);
+  document.body.innerHTML = '';
+  const a = demo.demoAgents('paper');
+  open('/agents', { '/api/agents': { ...a, x_on: false, limits: { ...a.limits, daily_budget_cents: 100 }, broker: { connected: false, reason: 'Alpaca did not answer' }, device: { installed: null, proposal_alerts: false }, chart_symbol: null, blocked_id: null } satisfies Agents });
+  await screen.findByText('News, bull and bear cases');
+  for (const t of ['AI budget', '$1/day', 'Not connected', 'Alpaca did not answer']) expect(screen.getByText(t), t).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/\bX\b/);
+  expect([href(/Technicals/), href(/Risk gate/)]).toEqual(['/discover', '/proposals']);
+  tap('How to install');
+  expect(screen.getByText(/Add to Home Screen/)).toBeTruthy();
+});
+
+test('Stop all trading asks first; the switch then shows it is on, and how to turn it off', async () => {
+  open('/agents', {}, s => answer(demo.demoSwitch('paper', (s.body as { on: boolean }).on)));
+  await screen.findByText('$2/day');
+  tap('Stop all trading');
+  screen.getByText('Open orders are cancelled and nothing new is sent. Stop-losses stay in place. Nothing is sold.');
+  tap('Keep trading');
+  expect(sent).toEqual([]);
+  tap('Stop all trading');
+  tap('Stop trading');
+  await screen.findByRole('heading', { name: 'Trading is stopped' });
+  expect(screen.getByText('You stopped it at 21:42')).toBeTruthy();
+  tap('Resume trading');
+  tap('Resume');
+  await screen.findByRole('button', { name: 'Stop all trading' });
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/switch', { on: true }], ['/api/switch', { on: false }]]);
+});
+
+test('Stop all trading that did not get through says so and keeps the button', async () => {
+  open('/agents', {}, () => failure('This is not built yet. Nothing was changed.', 503));
+  await screen.findByText('$2/day');
+  tap('Stop all trading');
+  tap('Stop trading');
+  await screen.findByText('This is not built yet. Nothing was changed.');
+  expect(button('Stop all trading').disabled).toBe(false);
+  expect(screen.queryByText('Trading is stopped')).toBeNull();
+});
+
+test('Proposal alerts: the switch shows what was stored, not what was tapped', async () => {
+  let up = false;
+  open('/agents', {}, s => (up ? answer(demo.demoPush('paper', s.method === 'POST')) : failure('Something went wrong.', 500)));
+  const toggle = await screen.findByRole('switch', { name: 'Proposal alerts' });
+  fireEvent.click(toggle);
+  await screen.findByText('Something went wrong.');
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  up = true;
+  fireEvent.click(toggle);
+  await vi.waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+  expect(sent.map(s => s.method)).toEqual(['DELETE', 'DELETE']);
+});

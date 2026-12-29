@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { grade, type GradeInput } from '../src/grading.ts';
-import { money, signedPct, weightPct, mixPercents, pointsAhead, price, plainPct, ukClock, ukWhen } from '../src/format.ts';
+import { money, signedPct, weightPct, mixPercents, pointsAhead, price, plainPct, signedMoney, ukClock, ukDay, ukLongDay, ukWhen } from '../src/format.ts';
 
 const each = <T extends readonly unknown[]>(name: string, rows: readonly T[], check: (...row: T) => void): void => {
   for (const [n, row] of rows.entries()) test(`${name} [${n + 1}]`, () => check(...row));
@@ -68,3 +68,16 @@ each('UK day: London decides what today is', [
   ['2026-12-31T23:59:00Z', '2027-01-01T00:00:00Z', '31 Dec 2026, 23:59'],
   ['2026-09-05T10:00:00Z', '2026-12-28T10:00:00Z', '5 Sep, 11:00'],
 ] as const, (iso, asOf, text) => assert.equal(ukWhen(iso, asOf), text));
+each('ukDay: the London day, never "Today", with the year only when it differs', [
+  ['2026-12-28T21:42:00Z', '2026-12-28T21:42:00Z', '28 Dec'],
+  ['2026-07-01T23:30:00Z', '2026-07-05T10:00:00Z', '2 Jul'],
+  ['2026-12-31T23:59:00Z', '2027-01-01T00:00:00Z', '31 Dec 2026'],
+] as const, (iso, asOf, text) => assert.equal(ukDay(iso, asOf), text));
+each('ukLongDay: the London day in words', [
+  ['2027-01-12T13:30:00Z', 'Tuesday, 12 Jan'],
+  ['2026-07-01T23:30:00Z', 'Thursday, 2 Jul'],
+  ['2026-09-05T10:00:00Z', 'Saturday, 5 Sep'],
+] as const, (iso, text) => assert.equal(ukLongDay(iso), text));
+each('signedMoney: a sign on a gain and a loss, none on zero', [
+  [44_080n, '+$440.80'], [-9_300n, '\u2212$93.00'], [0n, '$0.00'],
+] as const, (cents, text) => assert.equal(signedMoney(cents), text));

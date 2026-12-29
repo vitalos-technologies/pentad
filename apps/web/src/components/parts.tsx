@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Today } from '@pentad/shared/schemas';
+import type { Check, Today } from '@pentad/shared/schemas';
 import { Link } from '../router.tsx';
 import { Icon, isIcon, type IconName } from './icon.tsx';
 
@@ -59,4 +59,30 @@ export const RangeTabs = <R extends string>({ ranges, value, onChange }: { range
   <div className="ranges" role="group" aria-label="Range">
     {ranges.map(r => <button key={r} type="button" aria-pressed={r === value} onClick={() => onChange(r)}>{r}</button>)}
   </div>
+);
+
+/** The five agents' icons and colours, the same everywhere. */
+export const AGENTS = {
+  fundamentals: { name: 'Fundamentals', icon: 'file-text', colour: 'c-purple' }, sentiment: { name: 'Sentiment', icon: 'chat', colour: 'c-cyan' },
+  technicals: { name: 'Technicals', icon: 'trending-up', colour: 'c-amber' }, manager: { name: 'Portfolio manager', icon: 'briefcase-business', colour: 'c-lime' },
+  risk: { name: 'Risk gate', icon: 'shield-check', colour: 'c-mint' },
+} as const satisfies Record<string, { name: string; icon: IconName; colour: string }>;
+export type Agent = keyof typeof AGENTS;
+export const AgentIcon = ({ agent, size }: { agent: Agent; size: number }) => <span className={`ag-ic ${AGENTS[agent].colour}`}><Icon name={AGENTS[agent].icon} size={size} /></span>;
+
+export const Checks = ({ checks }: { checks: readonly Check[] }) => (
+  <ul className="card checks">
+    {checks.map(c => (
+      <li key={c.key} className="ck-row"><span className={c.ok ? 'ok' : 'bad'}><Icon name={c.ok ? 'circle-check' : 'circle-x'} /></span><span className="ck-label">{c.label}</span><span className={`ck-val ${c.ok ? '' : 'bad'}`}>{c.value}</span></li>
+    ))}
+  </ul>
+);
+/** The heading over the checks: how many passed, and the way to the limits. */
+export const ChecksHeading = ({ checks, icon = false }: { checks: readonly Check[]; icon?: boolean }) => (
+  <Link className="h2row" to="/agents"><h2>Risk checks{icon && <Icon name="shield-check" />}</h2><b className="c-mint">{passed(checks)}</b></Link>
+);
+export const passed = (checks: readonly Check[]): string => `${checks.filter(c => c.ok).length} of ${checks.length} passed`;
+
+export const Chips = <C extends string>({ label, chips, value, onChange }: { label: string; chips: readonly C[]; value: C; onChange: (c: C) => void }) => (
+  <div className="chips" role="group" aria-label={label}>{chips.map(c => <button key={c} type="button" className="chip" aria-pressed={c === value} onClick={() => onChange(c)}>{c}</button>)}</div>
 );

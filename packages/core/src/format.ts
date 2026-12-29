@@ -12,6 +12,9 @@ export function money(cents: bigint, whole = false): string {
   return `${neg ? MINUS : ''}$${grouped}${tail}`;
 }
 
+/** A gain or a loss in cents with its sign: "+$440.80", "−$93.00", "$0.00". */
+export const signedMoney = (cents: bigint): string => (cents > 0n ? '+' : '') + money(cents);
+
 /** Basis points to "+2.42%" / "−2.9%" with `dp` decimals (1 or 2), half away from zero. */
 export function signedPct(bps: bigint, dp: 1 | 2): string {
   const abs = bps < 0n ? -bps : bps;
@@ -74,10 +77,21 @@ const dateParts = (iso: string): { day: string; month: string; year: string } =>
 /** UTC time to the UK clock: "21:42". */
 export const ukClock = (iso: string): string => CLOCK.format(new Date(iso));
 
+/** UTC time to its London day: "28 Dec", or "28 Dec 2025" when the year is not the year of `asOf`. Never "Today". */
+export function ukDay(iso: string, asOf: string): string {
+  const d = dateParts(iso);
+  return `${d.day} ${d.month}${d.year === dateParts(asOf).year ? '' : ` ${d.year}`}`;
+}
+
 /** UTC time to "Today, 21:42", "28 Dec, 21:42", or "28 Dec 2026, 21:42" when the year is not the year of `asOf`. */
 export function ukWhen(iso: string, asOf: string): string {
-  const d = dateParts(iso), now = dateParts(asOf);
-  const sameYear = d.year === now.year;
-  const day = sameYear && d.month === now.month && d.day === now.day ? 'Today' : `${d.day} ${d.month}${sameYear ? '' : ` ${d.year}`}`;
-  return `${day}, ${ukClock(iso)}`;
+  const day = ukDay(iso, asOf);
+  return `${day === ukDay(asOf, asOf) ? 'Today' : day}, ${ukClock(iso)}`;
+}
+
+const LONG_DAY = london({ weekday: 'long', day: 'numeric', month: 'short' });
+/** UTC time to its London day in words: "Tuesday, 12 Jan". */
+export function ukLongDay(iso: string): string {
+  const p = Object.fromEntries(LONG_DAY.formatToParts(new Date(iso)).map(({ type, value }) => [type, value]));
+  return `${p.weekday!}, ${p.day!} ${p.month!.slice(0, 3)}`;
 }

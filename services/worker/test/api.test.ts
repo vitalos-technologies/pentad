@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { ErrorBody, Health, Menu, Portfolio, Position, Today } from '@pentad/shared/schemas';
+import { Agents, Confirmed, ErrorBody, Health, Menu, OrderStatus, Orders, Portfolio, Position, ProposalDetail, Proposals, PushState, Skipped, Switched, Today } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, type Env } from '../src/env.ts';
 import { idempotent } from '../src/idempotency.ts';
 import worker, { app } from '../src/index.ts';
@@ -14,12 +14,16 @@ beforeEach(() => { vi.restoreAllMocks(); serveKeys(); });
 const ROUTES = [
   ['/api/health', '/api/health', Health], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu],
   ['/api/portfolio', '/api/portfolio', Portfolio], ['/api/positions/:symbol', '/api/positions/MERI?range=1M', Position],
+  ['/api/agents', '/api/agents', Agents], ['/api/proposals', '/api/proposals', Proposals], ['/api/proposals/:id', '/api/proposals/prop_demo_nova', ProposalDetail],
+  ['/api/orders', '/api/orders', Orders], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
 ] as const;
-const READS = ROUTES.map(([, path]) => path);
+/** The one read that is not JSON. */
+const CSV = '/api/orders/export.csv';
+const READS = [...ROUTES.map(([, path]) => path), CSV];
 
 test('API-004: every read has a schema here, and its answer matches it', async () => {
   const routes = app.routes.filter(r => r.method === 'GET' && r.path.startsWith('/api/')).map(r => r.path);
-  expect(routes.sort()).toEqual(ROUTES.map(([route]) => route).sort());
+  expect(routes.sort()).toEqual([...ROUTES.map(([route]) => route), CSV].sort());
   for (const [, path, schema] of ROUTES) {
     const body = schema.parse(await (await ask(path)).json());
     expect(body.mode).toBe('paper'); // API-003
@@ -57,6 +61,55 @@ test('Position: a name that is not held is 404, and a range that does not exist 
     expect(res.status).toBe(status);
     ErrorBody.parse(await res.json());
   }
+});
+
+/** Every change the app can send, the shape of its answer, and one that is about nothing. */
+const CHANGES = [
+  ['POST', '/api/proposals/prop_demo_nova/approve', ProposalDetail], ['POST', '/api/proposals/prop_demo_nova/confirm', Confirmed], ['POST', '/api/proposals/prop_demo_nova/skip', Skipped],
+  ['POST', '/api/orders/demo/cancel', OrderStatus], ['POST', '/api/switch', Switched], ['POST', '/api/push/subscribe', PushState], ['DELETE', '/api/push/subscribe', PushState],
+] as const;
+let n = 0;
+const change1 = (method: string, path: string, DATA_SOURCE: Env['DATA_SOURCE'] = 'demo', body = '{"on":true}'): Promise<Response> =>
+  ask(path, { method, body, headers: { 'Idempotency-Key': `change-${n++}-xxxxxxxxxxxx` }, env: makeEnv({ DATA_SOURCE }) });
+
+test('on the sample data every change answers in its shape, and the journal stays empty', async () => {
+  for (const [method, path, schema] of CHANGES) schema.parse(await (await change1(method, path)).json());
+  for (const table of ['orders', 'order_events', 'proposal_events', 'owner_actions', 'switch_events', 'push_subscriptions']) expect(await bindings.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first('n'), table).toBe(0);
+});
+
+test('on any other data every change is refused and says nothing was changed', async () => {
+  for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const [method, path] of CHANGES) {
+    const res = await change1(method, path, DATA_SOURCE);
+    expect([path, res.status, ErrorBody.parse(await res.json()).error.message]).toEqual([path, 503, 'This is not built yet. Nothing was changed.']);
+  }
+});
+
+test('a change about nothing is 404, one that makes no sense is 400, and a blocked proposal gives no order', async () => {
+  for (const path of ['/api/proposals/none/approve', '/api/proposals/none/confirm', '/api/proposals/none/skip', '/api/orders/none/cancel']) expect((await change1('POST', path)).status, path).toBe(404);
+  for (const body of ['', '{}', '{"on":"yes"}', '{"on":true,"more":1}']) expect((await change1('POST', '/api/switch', 'demo', body)).status, body).toBe(400);
+  expect(Confirmed.parse(await (await change1('POST', '/api/proposals/prop_demo_orbt/confirm')).json()).order_id).toBeNull();
+});
+
+test('the order screens are the mockup, and their figures agree with each other', async () => {
+  const { proposal: p, cash_before_cents, cash_after_cents } = ProposalDetail.parse(await (await ask('/api/proposals/prop_demo_nova')).json());
+  expect([p.qty, p.limit_price, p.max_cost_cents, cash_before_cents, cash_after_cents]).toEqual(['9.895', '414.00', 409_653, 8_444_220, 8_034_567]);
+  expect(cash_before_cents - p.max_cost_cents!).toBe(cash_after_cents);
+  const { orders } = Orders.parse(await (await ask('/api/orders')).json());
+  for (const o of orders) expect(OrderStatus.parse(await (await ask(`/api/orders/${o.id}`)).json()).order).toEqual(o);
+  expect(orders.map(o => o.created_at)).toEqual(orders.map(o => o.created_at).sort().reverse());
+  // ADR-015: a coin buy is a limit order.
+  expect(orders.filter(o => o.unit === 'units' && o.side === 'buy').map(o => o.order_type)).toEqual(['limit']);
+  for (const path of ['/api/proposals/none', '/api/orders/none']) expect((await ask(path)).status).toBe(404);
+});
+
+test('the activity file has a line per order and nothing a spreadsheet would run', async () => {
+  const res = await ask(CSV);
+  expect(res.headers.get('content-type')).toContain('text/csv');
+  expect(res.headers.get('content-disposition')).toContain('attachment');
+  const lines = (await res.text()).trimEnd().split('\r\n');
+  expect(lines).toHaveLength(6);
+  expect(lines[1]).toBe('2026-12-28T21:46:00Z,demo,NOVA,buy,limit,9.895,shares,queued,4096.53');
+  for (const cell of lines.flatMap(l => l.split(','))) expect(cell).not.toMatch(/^[=+\-@]/);
 });
 
 test('with no real data yet, every screen says so and never shows the sample', async () => {
