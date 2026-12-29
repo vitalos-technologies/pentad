@@ -17,6 +17,10 @@ const READERS: Record<string, { plant: () => Promise<unknown>; read: () => Promi
     plant: async () => { for (const b of both({ symbol: 'AAA', sessionDate: '2026-12-29', open: '1', high: '1', low: '1', close: '1', volume: '1', source: 'sip' as const }, { close: '9', high: '9' })) await bars.addBars(DB, [b]); },
     read: () => bars.barsAsOf(DB, ['AAA'], '2026-12-01', '2026-12-31', AS_OF), sees: { close: '1' },
   },
+  shareDaysAsOf: {
+    plant: async () => { await DB.prepare('DELETE FROM bars_daily').run(); for (const b of both({ symbol: 'AAA', sessionDate: '2026-12-28', open: '1', high: '1', low: '1', close: '1', volume: '1', source: 'sip' as const }, { sessionDate: '2026-12-29' })) await bars.addBars(DB, [b]); },
+    read: async () => [{ ...await bars.shareDaysAsOf(DB, AS_OF), fetchedAt: AS_OF }], sees: { first: '2026-12-28', last: '2026-12-28' }, // two days, not rows
+  },
   splitsAsOf: {
     plant: async () => { for (const s of both({ symbol: 'AAA', kind: 'forward_split', exDate: '2027-01-11', factor: 2, rates: ['2', '1'] as [string, string] }, { rates: ['9', '1'] })) await splits.addSplits(DB, ['AAA'], { rows: [s], bad: 0, complete: true }, '2026-12-29', s.fetchedAt); },
     read: () => splits.splitsAsOf(DB, ['AAA'], AS_OF), sees: { newRate: '2', oldRate: '1' },

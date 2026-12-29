@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T08:00Z
+updated: 2026-12-29T08:09Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15 https://github.com/vitalos-technologies/pentad/pull/30
 ---
 
@@ -22,6 +22,7 @@ pt06 Data: Phase 1
 - Discover from stored prices, then the replay started by hand
 - Store the listed splits (migration 0009), then the replay started by hand
 - The replay started by hand
+- Migration 0011: listed dividends, spin-offs and mergers
 
 ## Needs Temitope
 
@@ -50,3 +51,4 @@ pt06 Data: Phase 1
 - 2026-12-29 07:49Z: The list of splits and the time limit merged (#49); next pull request: the six Phase 1 gate checks
 - 2026-12-29 07:56Z: The six Phase 1 gate checks merged (#52); next pull request: Discover from stored prices
 - 2026-12-29 08:00Z: Discover from stored prices merged (#54); next pull request: the listed splits (migration 0009)
+- 2026-12-29 08:09Z: Migration 0009, the listed splits, merged (#58); next pull request: the replay started by hand

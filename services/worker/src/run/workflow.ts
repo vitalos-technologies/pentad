@@ -1,7 +1,9 @@
-// The Cloudflare side of the scheduled work: two Workflows, each with the London date in its id, so that a day has one run
-// however often it is started; and the crons that start them.
+// The Cloudflare side of the long work: Workflows with the London date in their id, so that a day has one run however often it
+// is started; and the crons that start two of them. The replay is started by hand only.
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig } from 'cloudflare:workers';
 import trading from '../../../../config/trading.json';
+import { PROMPT_VERSION } from '../agents/setups.ts';
+import { researchSteps } from '../agents/steps.ts';
 import type { Env } from '../env.ts';
 import { technicalsStep } from '../pipeline/technicals.ts';
 import { AlpacaAssets, AlpacaPrices } from '../providers/alpaca.ts';
@@ -13,6 +15,7 @@ import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps } from './daily.ts';
 import { recordJob } from './record.ts';
+import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 
 type Day = { londonDate: string };
@@ -23,17 +26,18 @@ const doIn = (step: WorkflowStep) => <T>(name: string, work: () => Promise<T>): 
 
 /**
  * The steps that think, in the agreed order. Each seat's step takes its place here when it is merged:
- *   technicals (in) · sheets · research, 10 names a step · candidates (merged; needs pt08's desk for the broker) · manager · loss_check · publish · grading
+ *   technicals (in) · sheets (in) · research, 10 names a step (in) · candidates (merged; needs pt08's desk for the broker) · manager · loss_check · publish · grading
  * Before `positions` comes part_filled_buys, and before `publish` the answer of whyNoBuys: with a reason, no buy is proposed.
  */
 const thinkingSteps = (env: Env): NonNullable<Parameters<typeof dailyRun>[0]['thinking']> => [
   { name: 'technicals', work: (run, held) => technicalsStep(env, run, held) },
+  ...researchSteps(env),
 ];
 
 export class DailyRun extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
     const steps: Steps = { do: doIn(step), sleep: (name, ms) => step.sleep(name, ms) };
-    return dailyRun({ env: this.env, steps, londonDate: event.payload.londonDate, thinking: thinkingSteps(this.env) });
+    return dailyRun({ env: this.env, steps, londonDate: event.payload.londonDate, thinking: thinkingSteps(this.env), promptVersion: PROMPT_VERSION });
   }
 }
 
@@ -69,6 +73,13 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day> {
       : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
     if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
     return { outcome: built.outcome };
+  }
+}
+
+/** By hand: `wrangler workflows trigger pentad-preview-replay --id replay-<today's date in London>`. */
+export class Replay extends WorkflowEntrypoint<Env> {
+  override run(event: Readonly<WorkflowEvent<unknown>>, step: WorkflowStep): Promise<Replayed> {
+    return replayRun({ env: this.env, steps: { do: doIn(step) }, id: event.instanceId, now: () => Date.now(), client: () => new ProviderClient(this.env) });
   }
 }
 

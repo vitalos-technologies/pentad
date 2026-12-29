@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ConfirmBody, ConfirmResult, ConfirmSent, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
+import type { ConfirmBody, ConfirmResult, ConfirmSent, NewCode, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
 import { useChange } from './change.ts';
 
 const bytes = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
@@ -7,30 +7,32 @@ const text = (b: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Ar
 const allowed = (ids: readonly string[]): PublicKeyCredentialDescriptor[] => ids.map(id => ({ type: 'public-key', id: bytes(id) }));
 
 type Asked<T> = { ok: true; value: T } | { ok: false; message: string };
+const ELSEWHERE = { ok: false, message: 'Passkeys work only at Pentad’s own address. Open the app there.' } as const;
 let open: AbortController | null = null;
 /** A second tap in the same moment, before the button is off, asks nothing. */
 const already = (): boolean => open !== null && !open.signal.aborted;
 /** One question to the phone at a time, so a new one ends the last. The browser gives one reason for "cancelled", "too late" and "none here", so the words name all three. */
-async function ask<T>(question: (signal: AbortSignal) => Promise<T>): Promise<Asked<T>> {
+async function ask<T>(rpId: string, question: (signal: AbortSignal) => Promise<T>): Promise<Asked<T>> {
+  if (rpId !== window.location.hostname) return ELSEWHERE;
   if (!('PublicKeyCredential' in window)) return { ok: false, message: 'This browser has no passkeys. Open Pentad in another one.' };
   open?.abort();
   const mine = (open = new AbortController());
   try { return { ok: true, value: await question(mine.signal) }; } catch (e) {
     const why = (e as Partial<Error> | null)?.name;
     if (why === 'InvalidStateError') return { ok: false, message: 'This device already has a passkey for Pentad.' };
-    if (why === 'SecurityError') return { ok: false, message: 'Passkeys work only at Pentad’s own address. Open the app there.' };
+    if (why === 'SecurityError') return ELSEWHERE;
     return { ok: false, message: 'The passkey check was cancelled, took too long, or found no passkey on this device. Tap again to go on.' };
   } finally { if (open === mine) open = null; }
 }
 
-const prove = (rpId: string, { challenge, passkey_ids }: Pick<OrderChallenge, 'challenge' | 'passkey_ids'>): Promise<Asked<Proof>> => ask(async signal => {
+const prove = (rpId: string, { challenge, passkey_ids }: Pick<OrderChallenge, 'challenge' | 'passkey_ids'>): Promise<Asked<Proof>> => ask(rpId, async signal => {
   const c = (await navigator.credentials.get({ signal, publicKey: { challenge: bytes(challenge), rpId, allowCredentials: allowed(passkey_ids), userVerification: 'required' } })) as PublicKeyCredential;
   const r = c.response as AuthenticatorAssertionResponse;
   return { passkey_id: text(c.rawId), client_data: text(r.clientDataJSON), authenticator_data: text(r.authenticatorData), signature: text(r.signature) };
 });
 
 /** `residentKey` makes it one that Google and Apple copy to a new phone (ADR-018, section 3). */
-const make = (a: PasskeyChallenge): Promise<Asked<Omit<NewPasskey, 'name' | 'proof'>>> => ask(async signal => {
+const make = (a: PasskeyChallenge): Promise<Asked<Omit<NewPasskey, 'name' | 'proof' | 'code'>>> => ask(a.rp_id, async signal => {
   const c = (await navigator.credentials.create({ signal, publicKey: {
     challenge: bytes(a.challenge), rp: { id: a.rp_id, name: 'Pentad' }, user: { id: bytes(a.user_id), name: 'Pentad', displayName: 'Pentad' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
     authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' }, attestation: 'none', excludeCredentials: allowed(a.existing_ids),
@@ -124,24 +126,37 @@ export function useResume(sample: boolean, send: (body: SwitchChange) => Promise
   return { resume, ...proving };
 }
 
-interface Adding { add: (name: string) => Promise<void>; busy: boolean; touching: 'old' | 'new' | null; problem: string | null }
+/** A new recovery code without a new passkey: the proof, then the code, which is shown once. After no answer another tap takes a new touch and brings another code. */
+export function useNewCode(done: (a: NewCode) => void): Omit<Proving, 'get'> & { ask: () => Promise<void> } {
+  const { get, ...proving } = useProof('/api/passkeys/code', 'No new code was made.');
+  const { change, busy, problem } = useChange(done);
+  const ask = useCallback(async (): Promise<void> => {
+    const got = await get({});
+    if (!got) return;
+    letGo('/api/passkeys/code');
+    await change('/api/passkeys/code', { body: got });
+  }, [get, change]);
+  return { ...proving, ask, busy: proving.busy || busy, problem: proving.problem ?? problem };
+}
 
-/** Makes a passkey: the proof from one the Owner has, where the Worker asks for it, then the new one. A step already done is not asked for again. */
-export function useAdd(done: () => void): Adding {
+interface Adding { add: (name: string, code: string | null) => Promise<void>; busy: boolean; touching: 'old' | 'new' | null; problem: string | null }
+
+/** Makes a passkey: the proof from one the Owner has, where the Worker asks for it, then the new one. With the recovery code, while a reset is open, no old one is asked for. A step already done is not asked for again. */
+export function useAdd(done: (a: NewCode) => void, lost: () => void): Adding {
   const asking = useChange(ignore), saving = useChange(done);
   const [touching, setTouching] = useState<'old' | 'new' | null>(null);
   const [untouched, setUntouched] = useState<string | null>(null);
-  const so = useRef<{ ask: PasskeyChallenge; at: number; proof: Proof | null; body: NewPasskey | null } | null>(null);
+  const so = useRef<{ code: string | null; ask: PasskeyChallenge; at: number; proof: Proof | null; body: NewPasskey | null } | null>(null);
   const here = useHere();
   const { change: challenge, clear: clearAsking } = asking, { change: save, clear: clearSaving } = saving;
-  const add = useCallback(async (name: string): Promise<void> => {
+  const add = useCallback(async (name: string, code: string | null): Promise<void> => {
     if (already()) return;
     clearAsking(); clearSaving(); setUntouched(null);
-    if (so.current && !so.current.body && Date.now() - so.current.at > FRESH_MS) so.current = null;
+    if (so.current && !so.current.body && (so.current.code !== code || Date.now() - so.current.at > FRESH_MS)) so.current = null;
     if (!so.current) {
-      const a = await challenge('/api/passkeys/challenge');
+      const a = await challenge('/api/passkeys/challenge', { body: { with: code ? 'code' : 'passkey' } });
       if (!a.ok) return;
-      so.current = { ask: a.data as PasskeyChallenge, at: Date.now(), proof: null, body: null };
+      so.current = { code, ask: a.data as PasskeyChallenge, at: Date.now(), proof: null, body: null };
     }
     const now = so.current;
     if (!here()) return;
@@ -158,10 +173,13 @@ export function useAdd(done: () => void): Adding {
       const made = await make(now.ask);
       setTouching(null);
       if (!made.ok) { setUntouched(`Nothing was added. ${made.message}`); return; }
-      now.body = { name, ...made.value, proof: now.proof };
+      now.body = { name, ...made.value, proof: now.proof, code };
     }
     const sent = await save('/api/passkeys', { body: now.body });
-    if (sent.ok || !sent.unsure) so.current = null;
-  }, [challenge, save, clearAsking, clearSaving, here]);
+    // The first try got there, and its answer is not kept, because the recovery code was in it.
+    const got = !sent.ok && sent.code === 'in_progress';
+    if (sent.ok || !sent.unsure || got) so.current = null;
+    if (got) { clearSaving(); lost(); }
+  }, [challenge, save, clearAsking, clearSaving, here, lost]);
   return { add, touching, busy: asking.busy || touching !== null || saving.busy, problem: untouched ?? asking.problem ?? saving.problem };
 }

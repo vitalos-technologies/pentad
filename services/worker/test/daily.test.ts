@@ -350,6 +350,11 @@ test('a step that breaks for good: its row says so without the message, and the 
   expect(got.jobs.candidates).toMatchObject({ ok: 1 });
 });
 
+test('a step that says it is not whole degrades the run, and its own note stays', async () => {
+  const got = await evening('2026-12-28', {}, { thinking: [{ name: 'research', work: async () => ({ items: 0, dropped: 3, costMicroUsd: 0, note: 'nobody was asked', whole: false }) }] });
+  expect([got.status, got.jobs.research]).toEqual(['degraded', { ok: 0, dropped: 3, note: 'nobody was asked' }]);
+});
+
 test('every step can run twice: the rows are the same', async () => {
   const twice = (s: Steps): Steps => ({ ...s, do: (name, work) => s.do(name, async () => { await work(); return work(); }) });
   const once = await evening('2026-12-28');

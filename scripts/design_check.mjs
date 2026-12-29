@@ -60,14 +60,24 @@ const COLLECT = () => {
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROME_PATH || undefined, args: ['--no-sandbox', '--allow-file-access-from-files'] });
 let total = 0, passed = 0, worst = 0;
 const lines = [], rows = [];
-for (const [id, spec] of Object.entries(anchors.screens)) {
-  if (only.length && !only.includes(id.slice(0, 2))) continue;
+const screens = Object.entries(anchors.screens).filter(([id]) => !only.length || only.includes(id.slice(0, 2)));
+/** Four at a time, each in a page of its own, and told in their order: most of a screen's time is waiting for it to settle. */
+const measured = [];
+const queue = screens.map(([id, spec], k) => ({ id, spec, k }));
+await Promise.all(Array.from({ length: 4 }, async () => { for (let next; (next = queue.shift());) measured[next.k] = await measure(next); }));
+
+async function measure({ id, spec }) {
   const page = await browser.newPage({ viewport: { width: 390, height: spec.frame[1] } });
   const url = base ? base.replace(/\/$/, '') + ROUTES[id] : pathToFileURL(path.join(root, 'design/reference/screens', id + '.html')).href;
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForTimeout(400);
   const dom = await page.evaluate(COLLECT);
   await page.close();
+  return dom;
+}
+
+for (const [k, [id, spec]] of screens.entries()) {
+  const dom = measured[k];
   let ok = 0;
   const misses = [];
   for (const a of spec.anchors) {
