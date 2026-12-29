@@ -70,7 +70,7 @@ export const CHECKS = {
 
 /** The only way a statement leaves this file. One SELECT at a time: the token it goes with could write as well. */
 export const reader = (cf, databaseId) => async sql => {
-  if (!/^SELECT\s[^;]*$/.test(sql)) throw new Stop('a gate check only reads: one SELECT and nothing else');
+  if (typeof sql !== 'string' || !/^SELECT\s[^;]*$/.test(sql)) throw new Stop('a gate check only reads: one SELECT and nothing else');
   return (await cf.request('POST', `d1/database/${databaseId}/query`, { sql }))[0].results;
 };
 
