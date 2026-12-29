@@ -50,6 +50,8 @@ test('Portfolio: a holding opens its position, and the mix is told in words too'
   show('/portfolio', demo.demoPortfolio('paper'));
   await screen.findByText('$17,977.80');
   expect(['MERI', 'ORBT', 'HELX'].map(s => to(new RegExp(`^${s}`)))).toEqual(['/portfolio/MERI', '/portfolio/ORBT', '/portfolio/HELX']);
+  for (const w of ['$7,840.80', '+5.96%']) expect(screen.getByRole('link', { name: /^MERI.*Meridian/ }).textContent).toContain(w);
+  for (const w of ['$102,420.00', '+2.42% since start', '$84,442.20']) screen.getByText(w);
   expect(to('Order history')).toBe('/orders');
   expect(screen.getByRole('img', { name: 'Investment mix: MERI 44%, ORBT 32%, HELX 24%' })).toBeTruthy();
   expect(screen.getByText('\u22122.07%').className).toContain('neg');

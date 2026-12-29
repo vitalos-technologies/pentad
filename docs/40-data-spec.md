@@ -64,7 +64,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 ## 5. Company facts (SEC EDGAR)
 
 - **DAT-030** · P1 · Tickers map to SEC company ids through SEC's ticker file, refreshed monthly; every request carries the `User-Agent` header with `SEC_CONTACT_EMAIL` and stays under 8 requests a second.
-- **DAT-031** · P1 · New filings are detected daily from each member's submissions file; a new annual or quarterly report triggers a fetch of that company's facts by concept (`companyconcept`), never the whole-company facts file.
+- **DAT-031** · P1 · New filings are detected daily from each member's submissions file; a new annual or quarterly report triggers a fetch of that company's facts by concept (`companyconcept`), never the whole-company facts file. The new figures of a company are kept all or none, and asked for again the next evening; a single file that has failed in the same way on three evenings running is left out, and the evening's note names it.
 - **DAT-032** · P1 · A concept map (`config/sec-concepts.json`) lists, for each fact on the sheet, the US GAAP tags to try in order and the IFRS tags for foreign filers; a fact with no matching tag is left off the sheet, never estimated.
 - **DAT-033** · P1 · Derived figures (year-over-year change, margins) are computed by code from two stored facts with matching periods and units, and the sheet names both.
 - **DAT-034** · P1 · Foreign filers report yearly (and sometimes half-yearly); the sheet states the period and filing date of every fact so an old figure is visibly old.
@@ -73,7 +73,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 
 - **DAT-040** · P1 · Finnhub's earnings calendar is fetched daily for the next 30 days in one call and stored; earnings surprises are fetched for a member after it reports and in a weekly sweep; recommendation counts weekly.
 - **DAT-041** · P1 · Finnhub's company profile supplies market value, sector and country for the monthly universe build.
-- **DAT-042** · P7 · FRED release dates for the releases in `config/economic-events.json` are fetched weekly; each event takes its usual UK time from the config, and central-bank meeting dates come from the config alone.
+- **DAT-042** · P7 · FRED release dates for the releases in `config/economic-events.json` are fetched weekly; each event takes its usual time from the config, by New York's clock, because for some weeks in March and in autumn the UK is an hour nearer to it; central-bank meeting dates come from the config alone. The Calendar carries the notice FRED's terms ask for when it shows a day FRED gave.
 - **DAT-043** · P1 · CoinGecko's markets endpoint is fetched once a day for coin market value, supply and 7 and 30 day change; "Powered by CoinGecko API", with a link to CoinGecko, appears wherever those figures show, and where an agent wrote of a coin while it could have them. While CoinGecko is not asked, or its data may not go to the model, no such text has them and nothing is credited there.
 
 ## 7. X posts (off)

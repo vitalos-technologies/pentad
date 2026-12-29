@@ -15,7 +15,7 @@ import { notify } from '../storage/notify.ts';
 import { pinnedNames } from '../storage/names.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
-import { backupNews, calendar, coinDays, coinPrices, comparedPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
+import { backupNews, calendar, coinDays, coinPrices, comparedPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
@@ -246,6 +246,8 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     for (const report of reports) await stage(`facts of ${report.symbol}`, c => facts(c, report));
 
     if (!off.has('finnhub') || !off.has('coingecko')) await stage('events', c => events(c, off.has('finnhub') ? null : shares, off.has('coingecko') ? null : coins, londonDate));
+    // For the Calendar alone: nothing the evening decides on waits for it.
+    if (!off.has('fred')) await stage('release dates', c => releases(c, londonDate), o => !o.dropped && o.note === null, true);
     const weekly = off.has('finnhub') ? [] : await steps.do('weekly names', () => sweepToday({ db, client: new ProviderClient(env, options), now }, shares, londonDate));
     for (const [k, group] of inGroups(weekly, SWEEP_NAMES).entries()) await stage(`analysts ${k + 1}`, c => sweep(c, group));
     await stage('coin prices', c => coinPrices(c, coins));

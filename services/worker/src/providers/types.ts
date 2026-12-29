@@ -58,6 +58,8 @@ export interface Facts {
 }
 
 export interface Earnings { symbol: string; date: string; hour: string | null; epsEstimate: string | null; epsActual: string | null; revenueEstimate: string | null; revenueActual: string | null }
+/** One day of an economic release, with the UK clock time it is usually out at that day. */
+export interface Release { key: string; title: string; date: string; timeLondon: string }
 export interface Recommendations { symbol: string; period: string; strongBuy: number; buy: number; hold: number; sell: number; strongSell: number }
 export interface Surprise { symbol: string; period: string; epsActual: string; epsEstimate: string | null }
 export interface Events {
