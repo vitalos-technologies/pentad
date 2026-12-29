@@ -1,8 +1,15 @@
 // ARC-006: up to 8 MB is read and may be parsed; one byte more goes to R2 in parts and is never handed back.
+// DAT-002: both are gzipped, and unzip to exactly what came.
 import { env } from 'cloudflare:workers';
 import { expect, test, vi } from 'vitest';
 import { MAX_PARSED_BYTES, storePayload } from '../src/storage/payload.ts';
 
+/** Printable, different at every position, and hard to squeeze: gzip must still leave more than one part. */
+const byteAt = (k: number): number => {
+  let x = Math.imul(k ^ (k >>> 15), 0x2c1b3c6d);
+  x = Math.imul(x ^ (x >>> 12), 0x297a2d39);
+  return 33 + (((x ^ (x >>> 15)) >>> 0) % 89);
+};
 /** `size` bytes, each telling its position, in chunks that never line up with a part. */
 const stream = (size: number, chunk = 700_001): ReadableStream<Uint8Array> => {
   let at = 0;
@@ -10,15 +17,15 @@ const stream = (size: number, chunk = 700_001): ReadableStream<Uint8Array> => {
     pull(c) {
       if (at >= size) { c.close(); return; }
       const n = Math.min(chunk, size - at);
-      c.enqueue(Uint8Array.from({ length: n }, (_, k) => 33 + ((at + k) % 89)));
+      c.enqueue(Uint8Array.from({ length: n }, (_, k) => byteAt(at + k)));
       at += n;
     },
   });
 };
 const stored = async (key: string, size: number): Promise<void> => {
-  const bytes = new Uint8Array(await (await env.RAW.get(key))!.arrayBuffer());
+  const bytes = new Uint8Array(await new Response((await env.RAW.get(key))!.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   expect(bytes.length).toBe(size);
-  expect(bytes.findIndex((b, k) => b !== 33 + (k % 89))).toBe(-1);
+  expect(bytes.findIndex((b, k) => b !== byteAt(k))).toBe(-1);
 };
 
 test.each([0, 1, MAX_PARSED_BYTES - 1, MAX_PARSED_BYTES])('%i bytes: stored whole and handed back', async size => {
@@ -30,6 +37,7 @@ test.each([0, 1, MAX_PARSED_BYTES - 1, MAX_PARSED_BYTES])('%i bytes: stored whol
 test.each([MAX_PARSED_BYTES + 1, 2 * MAX_PARSED_BYTES, 2 * MAX_PARSED_BYTES + 1])('%i bytes: stored whole, never handed back', async size => {
   expect(await storePayload(env.RAW, `large-${size}`, stream(size))).toEqual({ parsed: false, bytes: size });
   await stored(`large-${size}`, size);
+  if (size >= 2 * MAX_PARSED_BYTES) expect((await env.RAW.head(`large-${size}`))!.size).toBeGreaterThan(MAX_PARSED_BYTES); // really in more than one part
 });
 
 test('a stream that breaks half way leaves nothing behind', async () => {

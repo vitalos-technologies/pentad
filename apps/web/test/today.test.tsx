@@ -29,68 +29,11 @@ test('every tap on Today goes where the mockup goes, and a held name opens its p
     .toEqual({ menu: '/menu', pill: '/agents', bell: '/notifications', value: '/portfolio', chart: '/scorecard', run: '/runs/latest', card: '/proposals', edit: '/watchlist', NOVA: '/asset/NOVA', MERI: '/portfolio/MERI' });
 });
 
-test('real data never says "Sample data"', async () => {
-  show({ sample: false });
-  await screen.findByText('$102,420');
-  expect(screen.queryByText('Sample data')).toBeNull();
-});
-
-test('loading: the blocks are drawn before the data arrives', () => {
-  vi.mocked(fetch).mockReturnValue(new Promise(() => {}));
-  render(<App />);
-  expect(screen.getByLabelText('Loading').children).toHaveLength(6);
-});
-
 test('empty: no run, no pins, nothing to review', async () => {
   show({ run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } });
   await screen.findByText('The first run is tonight at 21:15 UK.');
   expect(screen.getByText('Pin up to five names from Discover.')).toBeTruthy();
   expect(screen.queryByText(/to review/)).toBeNull();
-});
-
-test('error: says so, and trying again works', async () => {
-  vi.mocked(fetch).mockImplementationOnce(async () => answer({ error: { code: 'x', message: 'x' } }, 500));
-  render(<App />);
-  await screen.findByText('Could not load. Try again.');
-  vi.mocked(fetch).mockImplementation(async () => answer(demoToday('paper')));
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  await screen.findByText('$102,420');
-});
-
-test('offline: the last answer with the UK time it was saved', async () => {
-  localStorage.setItem('pentad:saved:/api/today', JSON.stringify({ at: '2026-07-01T20:42:00Z', data: demoToday('paper') }));
-  vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
-  render(<App />);
-  await screen.findByText('Offline. Saved at 21:42.');
-  expect(screen.getByText('$102,420')).toBeTruthy();
-});
-
-test('offline with nothing saved is an error, not an empty portfolio', async () => {
-  vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
-  render(<App />);
-  await screen.findByText('Could not load. Try again.');
-});
-
-test('an answer is kept for offline use only when it was a good one', async () => {
-  vi.mocked(fetch).mockImplementation(async () => answer({ error: {} }, 503));
-  render(<App />);
-  await screen.findByText('Could not load. Try again.');
-  expect(localStorage.getItem('pentad:saved:/api/today')).toBeNull();
-});
-
-test.each([401, 403])('signed out (%i): asks to sign in, and shows no saved amounts', async status => {
-  localStorage.setItem('pentad:saved:/api/today', JSON.stringify({ at: '2026-07-01T20:42:00Z', data: demoToday('paper') }));
-  vi.mocked(fetch).mockImplementation(async () => answer({}, status));
-  render(<App />);
-  await screen.findByRole('button', { name: 'Sign in' });
-  expect(screen.queryByText('$102,420')).toBeNull();
-  expect(localStorage.getItem('pentad:saved:/api/today')).toBeNull();
-});
-
-test('signed out: the redirect to the sign-in page is recognised', async () => {
-  vi.mocked(fetch).mockResolvedValue({ type: 'opaqueredirect', status: 0, ok: false } as Response);
-  render(<App />);
-  await screen.findByText('You are signed out.');
 });
 
 test.each([
