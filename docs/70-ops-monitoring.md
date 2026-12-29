@@ -25,16 +25,16 @@ stays away for more than a day is told every day, and so is a watchdog that has 
 same night the Worker tries to change and to delete a file made for that under the lock on `journal/`; when it can, the Owner is
 told and the journal counts as not normal. A Cloudflare spending alert is Cloudflare's own, set in its dashboard.
 
-**From outside, meant for every hour at 23 minutes past, by hand today:** the workflow `live version` asks Cloudflare whether the version that is live is the one
+**From outside, after each deploy, and meant for every hour at 23 minutes past:** the workflow `live version` asks Cloudflare whether the version that is live is the one
 we deployed, for preview and production, and whether the settings that belong to no version are as `services/worker/wrangler.jsonc`
 has them: who else may read the log, the addresses, the timers. Which one is ours is written down on GitHub by whatever makes a new one:
 a deploy, provision and a rollback. Its log says "ours" or "not ours" and nothing else; when it is not ours, one needs-you issue is opened, in
 words that give nothing away. A setting the deploy token may not read is said as "not looked at". The nightly ci run is red when no look
 ended well in the last six hours. What to do: `docs/80-runbook.md`, "The live version is not ours".
 
-**What is true today:** up to the evening of 29 December 2026 GitHub's timer had started nothing in this repository. So the look is made only
-when somebody starts it (GitHub, Actions, **live version**, Run workflow), nobody notices when it is not made, and the nightly ci run, which should,
-hangs on the same timer. The same holds for the needs-you issues below. This has to be solved before Alpaca is connected.
+**What is true today:** up to the evening of 29 December 2026 GitHub's timer had started nothing in this repository. So the look is made
+after each merge that went through, and when somebody starts it (GitHub, Actions, **live version**, Run workflow). On a day without either nobody looks and
+nobody notices, because the nightly ci run, which should, hangs on the same timer. The same holds for the needs-you issues below. This has to be solved before Alpaca is connected.
 
 **The needs-you issues** are opened by the same run (`scripts/needs_you.mjs`), because it runs outside Cloudflare and so also
 notices the day when nothing runs there. It reads production's `/api/health` and opens one issue when
