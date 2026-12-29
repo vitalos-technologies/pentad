@@ -38,7 +38,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks |
 | `GET /api/proposals/:id` | 16, 17 | one proposal with its latest risk review and order preview |
 | `GET /api/orders/:id` | 18 | order, timeline |
-| `GET /api/orders` | 19 | every order, newest first; the app groups them by day, searches and filters |
+| `GET /api/orders` | 19 | whether trading is stopped, the open questions about things done outside Pentad, and every order, newest first; the app groups them by day, searches and filters |
 | `GET /api/orders/export.csv` | 19 | activity as CSV |
 | `GET /api/scorecard?range=` | 20 | series, stats, accuracy, recent calls |
 

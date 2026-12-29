@@ -73,7 +73,7 @@ const ORDERS: readonly Order[] = demo.orders.flatMap(day => day.items.map(o => {
 }));
 
 /** Screen 19. */
-export const demoOrders = (mode: Mode): Orders => ({ ...envelope(mode), questions: [], orders: [...ORDERS] });
+export const demoOrders = (mode: Mode): Orders => ({ ...envelope(mode), switch_on: false, questions: [], orders: [...ORDERS] });
 
 /** Screen 18. The mockup draws NOVA's queued order; the others show how a finished one looks. */
 export function demoOrder(mode: Mode, id: string): OrderStatus | null {

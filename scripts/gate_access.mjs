@@ -22,6 +22,18 @@ export function leak(res) {
   return `it was answered with ${res.status}`;
 }
 
+/**
+ * A new address takes a while to be known everywhere. This waits until Access answers there, at most a minute, and says
+ * why when it does not. An answer by the Worker is never waited out: that is the leak this gate is for.
+ */
+export async function untilAccessAnswers(ask, pause = () => new Promise(r => setTimeout(r, 5000))) {
+  for (let tries = 1; ; tries++) {
+    const why = await ask().then(leak, () => 'nothing answered');
+    if (!why || why === 'it reached the Worker' || tries === 12) return why;
+    await pause();
+  }
+}
+
 const TRIES = [['GET', '/'], ['GET', '/index.html'], ['GET', '/sw.js'], ['GET', '/manifest.webmanifest'], ['GET', '/api/health'], ['GET', '/api/today'], ['POST', '/api/today'], ['GET', '/api/health/x'], ['GET', '/no-such-page']];
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
@@ -30,6 +42,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let bad = 0;
   for (const target of targets) {
     const host = await hostFor(cf, namesFor(target).worker);
+    const early = await untilAccessAnswers(() => fetch(`https://${host}/`, { redirect: 'manual', headers: { 'user-agent': UA } }));
+    if (early) throw new Stop(`${target}: ${early}`);
     for (const [method, p] of TRIES) for (const forged of [false, true]) {
       const res = await fetch(`https://${host}${p}`, { method, redirect: 'manual', headers: { 'user-agent': UA, ...(forged ? { 'cf-access-jwt-assertion': 'forged', cookie: 'CF_Authorization=forged' } : {}) } });
       const why = leak(res);

@@ -73,6 +73,15 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
 - News is the newest 20 items of 3 days for Sentiment and the newest 8 of 7 days for Fundamentals, one per headline.
   SEC filings are listed as filings, not as news. A corrected story takes the place of the first version. A story whose
   outlet calls itself one of our own sources is left out.
+- Copies of a headline count as one story, the newest. Two are copies only when the words that differ change nothing: "the",
+  "a", "an", "says", "update", or a number in brackets at the end. Any other difference keeps both, a figure, a sign or a
+  "not" above all, so "cuts its outlook" never pushes out "raises its outlook". On the Fundamentals sheet no outlet gets more
+  than three of the eight places while another outlet has a story waiting.
+  **Where this stops helping:** the same story in nine slightly different wordings from several outlets counts as nine. It
+  then fills the eight places on the Fundamentals sheet and does move the bullish share. Only the other checks, the risk gate
+  and the Owner's approval stand behind it.
+- A name that could hold a link or markup, is longer than 80 characters or has an unusual sign such as a slash stays off the
+  sheet, because a name is not searched for links in an answer. The ticker stands in.
 - The hash covers everything but `as_of`, so a sheet that says the same thing on the next day is reused (ENG-033).
 
 ## 4. Answers (what the model returns)
@@ -125,11 +134,17 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
   is supported by a bare figure.
 - A figure must stand beside its own measure: a word of the cited item's label ("revenue", "margin") is in the same clause,
   or in the same sentence when the clause names no measure. "Net income rose 31%" is refused when only revenue did.
-- In a Fundamentals answer, a figure that only a news item has must be said to come from the news ("according to news
+- A figure that only a news item has must be said to come from the news ("according to news
   reports"). "The company reported" is not enough, because a planted headline can say that.
 - "Over", "nearly" or "less than" in front of a figure makes it a different figure.
 - A date may come from any item on the sheet, and every part given must match one date: "Q3 2025" does not match "Q3 2026".
   "Tomorrow" or "next week" needs the same words on the sheet.
+- Analysts, brokers, price targets, upgrades, downgrades, ratings, consensus, coverage, Wall Street and the best-known houses
+  may be named only when a cited item speaks of them, with or without a number. When that item is news, or a count of
+  headlines, the sentence says so.
+  **Where this stops helping:** the rule goes by a list of words. A claim of another kind without a figure, such as "its chief
+  executive resigned" or "the company is under investigation", is not compared with the sheet and passes. The prompts
+  ask for the sheet alone, and no list of words can close this. Such a sentence is worth no more than the item it cites.
 - A universe ticker other than the sheet's own is refused in any case, even when the news names it.
 - Text is one plain line in the Latin alphabet, with no markup, hidden character or phone number, and no word with a dot or
   a slash inside it, which could be a link.
@@ -172,9 +187,10 @@ news: label it as such. Give every item exactly one label, bullish, bearish or n
 only what the item says. Then give the bull case in one short sentence and the bear case in one short sentence, each
 at most 110 characters, and the ids of the items they rest on. If no item supports a case, write exactly
 "The news does not make a bull case." or "The news does not make a bear case." Use only figures that appear in items
-you cite, written exactly as they appear, beside what the item says they measure. Do not round, add up or count; a
-number in words is a figure too. Use only dates that appear on the sheet, and no words such as "last week". Do not
-name another company or ticker. Never predict a price. Never tell the reader what to do. Write plain text.
+you cite, written exactly as they appear, beside what the item says they measure, and write
+"according to news reports" in that sentence. Prefer words to figures. Do not round, add up or count; a number in
+words is a figure too. Use only dates that appear on the sheet, and no words such as "last week". Do not name another
+company or ticker. Never predict a price. Never tell the reader what to do. Write plain text.
 ```
 
 Portfolio manager system prompt:
