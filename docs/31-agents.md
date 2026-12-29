@@ -132,6 +132,8 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
 - "Over", "nearly" or "less than" in front of a figure makes it a different figure.
 - A date may come from any item on the sheet, and every part given must match one date: "Q3 2025" does not match "Q3 2026".
   "Tomorrow" or "next week" needs the same words on the sheet.
+- Analysts, brokers, price targets, upgrades and downgrades may be named only when a cited item speaks of them, with or
+  without a number. When that item is news, or a count of headlines, the sentence says so.
 - A universe ticker other than the sheet's own is refused in any case, even when the news names it.
 - Text is one plain line in the Latin alphabet, with no markup, hidden character or phone number, and no word with a dot or
   a slash inside it, which could be a link.

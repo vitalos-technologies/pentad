@@ -132,6 +132,7 @@ test('counted headlines never become analysts told as fact', () => {
   expect(['3 analysts raised the price target.', 'The price target was raised 3 times.', 'Three analysts raised targets.'].map(ok)).toEqual([false, false, false]);
   expect(['Headlines say a price target was raised 3 times.', 'Headlines say a price target was raised three times.', 'A price target was raised in 3 headlines.'].map(ok)).toEqual([true, true, true]);
   expect(ok('Headlines say a price target was raised 4 times.')).toBe(false);
+  expect([ok('The price target was raised.'), ok('Headlines say the price target was raised.'), ok('Headlines say it was upgraded.')]).toEqual([false, true, false]);
 });
 
 test.each(['Amazon.com, Inc.', 'AT&T Inc.', 'Moody\u2019s Corporation', 'Nestl\u00e9 S.A.', '3M Company', 'Yum! Brands', 'C3.ai, Inc.', 'Coca-Cola Co (The)'])('the name %s gets a sheet', name => {
