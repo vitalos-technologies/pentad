@@ -12,11 +12,13 @@ import { ONE, parseDecimal } from '@pentad/core/decimal';
 import { managerStep, storedAnswer } from '../agents/manager.ts';
 import type { ResearchDeps } from '../agents/research.ts';
 import type { Broker, BrokerAccount, BrokerAsset } from '../broker/broker.ts';
-import { areBuysStopped, isSwitchOn, type GateState } from '../broker/state.ts';
+import { areBuysStopped, isSwitchOn, type GateState, type Splits } from '../broker/state.ts';
 import { whyNoBuys, type Env } from '../env.ts';
 import { candidatesStep } from '../pipeline/candidates.ts';
 import { practiceReportStep } from '../pipeline/practice-report.ts';
 import { publishStep } from '../pipeline/publish.ts';
+import { ProviderClient } from '../providers/client.ts';
+import { ListedSplits } from '../providers/splits.ts';
 import { tradingTerms } from '../storage/members.ts';
 import type { ThinkingStep } from './daily.ts';
 import { hadBroker, runIdOf } from './end.ts';
@@ -46,15 +48,18 @@ const stateOf = async (db: D1Database, accountId: string): Promise<GateState> =>
   approvedBuyIdsToday: [], withoutStop: [], unanswered: 0, strangers: [], killSwitchOn: await isSwitchOn(db, accountId), buysStopped: await areBuysStopped(db, accountId),
 });
 
+/** Splits are asked of Alpaca's price service, as on any evening. A list that does not come in this time is not known, and then nothing is bought. */
+const SPLITS_MS = 20_000;
+
 /** The deciding steps without the ones that would write down what the account is worth. */
-export function dryRunSteps(env: Env, deps: () => ResearchDeps): ThinkingStep[] {
+export function dryRunSteps(env: Env, deps: () => ResearchDeps, splits: Splits = new ListedSplits(() => new ProviderClient(env, { patienceMs: SPLITS_MS }))): ThinkingStep[] {
   if (!isDryRun(env)) return [];
   const broker = readsOf(env.DB);
   const steps: ThinkingStep[] = [
     { name: 'candidates', decides: true, work: run => candidatesStep(env, run, broker) },
     { name: 'manager', decides: true, work: run => managerStep(env, run, broker, deps) },
     {
-      name: 'publish', decides: true, work: async run => publishStep({ db: env.DB, broker, tradingMode: 'paper', now: () => new Date().toISOString() }, run,
+      name: 'publish', decides: true, work: async run => publishStep({ db: env.DB, broker, splits, tradingMode: 'paper', now: () => new Date().toISOString() }, run,
         { answer: await storedAnswer(env, run) ?? null, whyNoBuys: () => whyNoBuys(env), storedAs: 'dry' }, () => stateOf(env.DB, run.accountId)),
     },
     { name: 'report', work: run => practiceReportStep(env, run) },

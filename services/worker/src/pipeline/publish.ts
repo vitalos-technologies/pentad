@@ -37,7 +37,7 @@ export interface PublishInput {
   storedAs?: 'dry';
 }
 /** What publishing works with. It has no way to an order. */
-export type PublishDesk = Pick<Desk, 'db' | 'tradingMode' | 'now'> & { broker: Pick<Desk['broker'], 'asset'> };
+export type PublishDesk = Pick<Desk, 'db' | 'tradingMode' | 'now' | 'splits'> & { broker: Pick<Desk['broker'], 'asset'> };
 
 /** How often it starts over when the journal moves while it works. After that the step fails, and is tried again later. */
 const TRIES = 5;

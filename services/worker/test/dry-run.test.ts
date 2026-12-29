@@ -7,7 +7,7 @@ import trading from '../../../config/trading.json';
 import { breaches, type StoredProposal } from '../../../scripts/breaches.mjs';
 import { fakeModel } from '../src/agents/fake-model.ts';
 import { approve } from '../src/broker/decide.ts';
-import { readGateStateAgain } from '../src/broker/state.ts';
+import { readGateStateAgain, type Split, type Splits } from '../src/broker/state.ts';
 import { turnOn } from '../src/broker/switch.ts';
 import type { App, Env } from '../src/env.ts';
 import type { Run } from '../src/pipeline/run.ts';
@@ -50,7 +50,8 @@ async function begin(day: string, coinDay: string): Promise<Run> {
   return r;
 }
 const snapshot = () => b.insert('equity_snapshots', { id: `start-${me}`, account_id: me, taken_at: '2026-12-29T12:00:00Z', session_date: null, reason: 'start', value_cents: 5_000_000, cash_cents: 5_000_000, invested_cents: 0, positions_json: '[]', created_at: '2026-12-29T12:00:00Z' });
-const evening = async (): Promise<Record<string, unknown>> => { const out: Record<string, unknown> = {}; for (const { name, work } of dryRunSteps(env(), deps)) out[name] = await work(run, [], 1); return out; };
+const listed = (splits: Split[] | null): Splits => ({ of: () => Promise.resolve(splits && { readAt: new Date().toISOString(), splits }) });
+const evening = async (splits = listed([])): Promise<Record<string, unknown>> => { const out: Record<string, unknown> = {}; for (const { name, work } of dryRunSteps(env(), deps, splits)) out[name] = await work(run, [], 1); return out; };
 const made = () => all<StoredProposal & { id: string; mode: string }>(`SELECT p.id, p.mode, p.symbol, p.side, p.qty, p.limit_price, p.stop_price, p.reference_price, p.initial_status AS status, (SELECT c.eligible FROM candidates c WHERE c.run_id = p.run_id AND c.symbol = p.symbol) AS eligible,
   v.checks_json AS checks, v.limits_json AS limits, v.portfolio_json AS portfolio FROM proposals p LEFT JOIN risk_reviews v ON v.proposal_id = p.id WHERE p.account_id = ?`, me);
 
@@ -148,8 +149,15 @@ test('the report for the Owner has every proposal with its checks and what the p
   run = await begin('2026-12-31', '2026-12-30');
   vi.setSystemTime(new Date('2026-12-31T21:42:00Z'));
   await evening();
-  const text = await report('2026-12-31');
+  const text = await report('2026-12-31'), [cost] = await all<{ micro: number }>('SELECT SUM(cost_micro_usd) AS micro FROM agent_calls WHERE run_id IN (SELECT id FROM runs WHERE account_id = ?)', me);
+  expect(cost!.micro).toBeGreaterThan(1500);
   for (const part of ['no account behind it', 'Proposals below: 1. Different names among them: 1.', '### 2026-12-29: Buy NOVA, would have waited for approval', '+5.00% by 2026-12-31; lowest close since -5.00%', 'Fundamentals Good, Sentiment Good, Technicals Good',
-    'sentiment: figure not in the facts: 1', 'news: a feed was silent', '| 2026-12-31 | was still running when this was written |', '$0.0015']) expect(text).toContain(part);
+    'sentiment: figure not in the facts: 1', 'news: a feed was silent', '| 2026-12-31 | was still running when this was written |', `All evenings together cost $${(cost!.micro / 1_000_000).toFixed(4)}.`]) expect(text).toContain(part);
   expect(text.match(/^- (Passed|Failed): /gm)).toHaveLength(5);
+});
+
+test.each([['a split is near', [{ exDate: '2026-12-30', factor: 2, kind: 'forward_split' }]], ['the list of splits could not be read', null]] as const)('no buy when %s, as on a real evening', async (_, splits) => {
+  expect(await evening(listed(splits && [...splits]))).toMatchObject({ publish: { note: '0 waiting for approval; 0 blocked' } });
+  expect(await made()).toEqual([]);
+  expect(await all("SELECT symbol, action FROM rejected_actions WHERE run_id = ? AND lower(reason) LIKE '%split%'", run.runId)).toEqual([{ symbol: 'NOVA', action: 'buy' }]);
 });
