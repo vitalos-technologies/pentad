@@ -18,7 +18,7 @@ export async function technicalsStep(env: Pick<Env, 'DB'>, run: Run, held: reado
   const stale: string[] = [];
   for (const assetClass of ['us_equity', 'crypto'] as const) {
     const session = sessionOf(run, assetClass);
-    const closes = await closesOf(env.DB, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), session, run.asOf);
+    const closes = await closesOf(env.DB, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), assetClass, session, run.asOf);
     for (const [symbol, found] of closes) {
       const bad = found instanceof Error;
       const t = bad ? NO_VERDICT : technicals(found.closes, WEEK_CLOSES[assetClass]);

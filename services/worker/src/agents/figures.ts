@@ -16,6 +16,10 @@ export interface Figure {
   clause: number;
   clauseText: string;
   sentence: string;
+  /** An amount below zero on the sheet ("−$310 million"), or one the answer calls negative right beside it. */
+  negative: boolean;
+  /** It is said to have moved to or from this figure: "crashed to $1.24 billion". */
+  moved: boolean;
   /** "over", "nearly", "less than": a figure said with one is not the bare figure. */
   qualifier: string;
   /** The word after it, singular: a figure in a label counts only with its word ("30 days"). */
@@ -41,7 +45,9 @@ const SCALES: Record<string, number> = { hundred: 2, thousand: 3, k: 3, million:
 
 const UP = /^(?:up|upward|rose|rises?|risen|rising|grew|grows?|grown|growing|growth|gain(?:s|ed|ing)?|climb(?:s|ed|ing)?|jump(?:s|ed|ing)?|surg(?:e|es|ed|ing)|soar(?:s|ed|ing)?|rall(?:y|ies|ied)|increas(?:e|es|ed|ing)|higher|improv(?:e|es|ed|ing|ement)|expand(?:s|ed|ing)?|expansion|accelerat(?:e|es|ed|ing)|beats?|above|ahead|stronger|better)$/;
 const DOWN = /^(?:down|downward|fell|falls?|fallen|falling|drop(?:s|ped|ping)?|declin(?:e|es|ed|ing)|decreas(?:e|es|ed|ing)|lower|shrank|shrinks?|shrunk|shrinking|lost|los(?:e|es|ing)|loss|losses|slid|slides?|slip(?:s|ped)?|slump(?:s|ed)?|dip(?:s|ped)?|plummet(?:s|ed)?|collaps(?:e|es|ed)|contract(?:s|ed|ion)|negative|minus|deficits?|plung(?:e|es|ed)|tumbl(?:e|es|ed)|sank|sinks?|miss(?:es|ed)?|below|behind|weaker|worse|slow(?:s|ed|er|ing)?|eas(?:es|ed|ing)|cool(?:s|ed|ing)?)$/;
-const NOT = /^(?:not|no|never|none|nor|neither|without|cannot|hardly|barely|scarcely|fail(?:s|ed)?|unlike|instead|rather|denie[sd]|false|untrue|halt(?:s|ed)?|end(?:s|ed|ing)?|stop(?:s|ped)?|paus(?:es|ed)|stall(?:s|ed)?|revers(?:al|es|ed)|snapp?(?:s|ed)?|eras(?:es|ed)|wip(?:es|ed)|.*n't)$/;
+const NOT = /^(?:not|no|never|none|nor|neither|without|cannot|hardly|barely|scarcely|fail(?:s|ed)?|unlike|instead|rather|denie[sd]|false|untrue|could|may|might|would|should|will|if|expected|forecasts?|halt(?:s|ed)?|end(?:s|ed|ing)?|stop(?:s|ped)?|paus(?:es|ed)|stall(?:s|ed)?|revers(?:al|es|ed)|snapp?(?:s|ed)?|eras(?:es|ed)|wip(?:es|ed)|.*n't)$/;
+/** Right before an amount, these make it a negative one. "From a loss to $310 million" does not. */
+const NEGATIVE = /\b(?:negative|minus|loss|losses|deficit)(?: (?:of|at|was|is|were|totall?ed))?\s*$/i;
 /** Where one statement ends and the next begins. A comma inside a number is not one. */
 const BREAK = /[.;:!?()](?!\d)|,(?!\d)| - |\b(?:and|but|or|while|whereas|although|though|despite|as|after|before|with|when|because|since|even|amid|versus|against|which)\b/gi;
 const QUALIFIER = /\b(over|under|above|below|nearly|almost|about|around|roughly|approximately|some|(?:more|less|fewer|greater|higher|lower) than|at least|at most|up to|as much as|as many as|close to|just|only)(?: an?)?\s*$/i;
@@ -98,8 +104,11 @@ export function scan(source: string): Scan {
     const words = clauseText.toLowerCase().split(/[^a-z']+/);
     const up = sign === '+' || words.some(w => UP.test(w)), down = sign === '-' || words.some(w => DOWN.test(w));
     const direction = (up && down) || words.some(w => NOT.test(w)) ? 'mixed' : up ? 'up' : down ? 'down' : null;
+    const amount = /^\S* [$£€¥]/.test(key);
+    const negative = amount && (sign === '-' || NEGATIVE.test(text.slice(from, start)));
+    const moved = /\b(?:to|from)\s*$/i.test(text.slice(from, start));
     const next = /^[\s-]*([A-Za-z]+)/.exec(text.slice(end))?.[1] ?? '';
-    out.figures.push({ text: m[0].trim(), key, direction, clause, clauseText, sentence: sentenceAt(start), qualifier, next: singular(next) });
+    out.figures.push({ text: m[0].trim(), key, direction, clause, clauseText, sentence: sentenceAt(start), negative, moved, qualifier, next: singular(next) });
   };
 
   // Dates and periods first, or "Q3 2026" would read as two figures.
@@ -154,7 +163,7 @@ export function scan(source: string): Scan {
   for (const [re, name] of multiple) take(re, m => { out.words.push({ word: name || singular(m[0]), sentence: sentenceAt(m.index!) }); });
 
   // Anything numeric that no rule above understood: a stray digit, or a digit that is not 0 to 9.
-  for (const m of left.matchAll(/\p{N}+/gu)) out.figures.push({ text: m[0], key: `unread ${m[0]}`, direction: null, clause: 0, clauseText: '', sentence: '', qualifier: '', next: '' });
+  for (const m of left.matchAll(/\p{N}+/gu)) out.figures.push({ text: m[0], key: `unread ${m[0]}`, direction: null, clause: 0, clauseText: '', sentence: '', negative: false, moved: false, qualifier: '', next: '' });
   return out;
 }
 
@@ -177,6 +186,8 @@ export interface Source {
   /** The words that name what it measures. */
   subject: ReadonlySet<string>;
   isNews: boolean;
+  /** Counted by code from headlines: about its label, but only as good as the news. "3 times" is its plain 3. */
+  counted: boolean;
 }
 
 /** Words of a label or a sentence that could name a measure, in one form: "Sales" and "revenue" are the same. */
@@ -192,7 +203,7 @@ const shares = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => [...
 export const ATTRIBUTED = /\b(?:according to|reportedly|reported by|headlines?|(?:news|press|media) (?:reports?|items?|coverage|stories|story))\b/i;
 
 /** The same value, unit and wording, whatever way each says it went. */
-const sameValue = (claim: Figure, on: Figure): boolean => claim.key === on.key && claim.qualifier === on.qualifier;
+const sameValue = (claim: Figure, on: Figure): boolean => claim.key === on.key && claim.qualifier === on.qualifier && claim.negative === on.negative;
 const sided = (d: Direction): boolean => d === 'up' || d === 'down';
 
 /**
@@ -203,6 +214,7 @@ const sided = (d: Direction): boolean => d === 'up' || d === 'down';
  * - the item shows the direction the answer gives it. "+31%" supports "rose 31%" and "+31%", and not "fell 31%", "moved
  *   31%" or "did not rise 31%". A level with no direction ("$1.24 billion") takes one only from beside it: from a supported
  *   figure in the same clause ("rose 31% to $1.24 billion"), or from its own field on the sheet.
+ * - an amount below zero has its minus sign, or "negative" or "loss of" right before it.
  * - with `newsNeedsSource`, a figure that only the news has is said to come from there.
  */
 export function unsupported(claims: readonly Figure[], sources: readonly Source[], newsNeedsSource: boolean): Figure[] {
@@ -211,9 +223,10 @@ export function unsupported(claims: readonly Figure[], sources: readonly Source[
     const clause = measures(c.clauseText);
     return shares(clause, s.subject) || ((s.isNews || !shares(clause, known)) && shares(measures(c.sentence), s.subject));
   };
-  const usable = (c: Figure): Source[] => sources.filter(s => (!s.isNews || !newsNeedsSource || ATTRIBUTED.test(c.sentence)) && about(c, s));
+  const same = (c: Figure, on: Figure, s: Source): boolean => sameValue(c, on) || (s.counted && c.key === `${on.key}x` && sameValue({ ...c, key: on.key }, on));
+  const usable = (c: Figure): Source[] => sources.filter(s => (!(s.isNews || s.counted) || !newsNeedsSource || ATTRIBUTED.test(c.sentence)) && about(c, s));
   const passed = claims.filter(c => c.direction !== 'mixed' && (
-    usable(c).some(s => s.values.some(v => v.figures.some(on => sameValue(c, on) && on.direction === c.direction)))
+    usable(c).some(s => s.values.some(v => v.figures.some(on => same(c, on, s) && on.direction === c.direction && (c.direction !== null || !c.moved || on.moved))))
     || (c.next !== '' && sources.some(s => s.labels.some(l => l.figures.some(on => on.next === c.next && c.key === on.key))))));
   const beside = (c: Figure): boolean => sided(c.direction) && usable(c).some(s => s.values.some(v => v.figures.some(on => sameValue(c, on) && on.direction === null) && (
     passed.some(p => p.clause === c.clause && p.direction === c.direction)

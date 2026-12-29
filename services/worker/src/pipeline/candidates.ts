@@ -35,7 +35,7 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
   const names: NameState[] = [];
   const members = await membersOf(db, run, [...held]);
   for (const assetClass of ['us_equity', 'crypto'] as const) {
-    const closes = await closesOf(db, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), sessionOf(run, assetClass), run.asOf);
+    const closes = await closesOf(db, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), assetClass, sessionOf(run, assetClass), run.asOf);
     for (const [symbol, found] of closes) {
       const readable = found instanceof Error ? null : found;
       const verdict = (check: VerdictRow['check_name']): VerdictRow | undefined => verdicts.get(`${symbol} ${check}`);
