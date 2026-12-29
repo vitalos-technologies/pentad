@@ -1,10 +1,16 @@
-# Is the version that is live the one we deployed? Every hour, for preview and production (scripts/cloudflare/live.mjs). It asks Cloudflare
+# Is the version that is live the one we deployed? For preview and production (scripts/cloudflare/live.mjs). It asks Cloudflare
 # with the deploy token and changes nothing but the health check's own pass, whose secret it makes new each time (ADR-014). This log is public: it says "ours" or "not ours" and nothing of what Cloudflare answers.
 # When it is not ours, one issue tells the Owner, in words that give nothing away. The nightly ci run is red when this has stopped.
+# A look is made after each deploy, by a timer, and by hand: Actions, live version, Run workflow.
 name: live version
 on:
   schedule:
     - cron: '23 * * * *' # off the hour, when GitHub has less to start
+  # After ci on main, as a run of its own, so that it never turns a good deploy red. It takes this file and the code from main, and nothing from the run before.
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +21,8 @@ concurrency:
 
 jobs:
   look:
-    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch
+    # A stranger's branch can be called main as well, so of ci's runs only a merge's counts.
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch && (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     environment: pentad
     runs-on: ubuntu-latest
     timeout-minutes: 55
