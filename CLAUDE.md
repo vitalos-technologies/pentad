@@ -46,7 +46,7 @@ any of them.
 6. Work on a branch and open a pull request. `gate-result` must be green before a merge. Nothing is pushed straight to `main`.
    CI runs what the change needs, and everything for a database change (the Owner, 29 Dec 2026, for speed;
    `docs/95-testing-strategy.md`). A draft runs nothing.
-   Every P1 finding from the review bot is fixed or answered before the merge (`REVIEW.md`).
+   Every P1 finding of a review (the Checker's or the Security session's) is fixed or answered before the merge (`REVIEW.md`).
 7. **Needs-you loop.** When only the Owner can resolve something (a key, a sign-in, a decision, an approval), do not
    stop: open a GitHub issue labelled `needs-you`, assigned to the repo owner, titled `Needs you: <short what>`, saying
    what happened, the exact error, what you need and how to give it. Keep working on anything not blocked.
@@ -88,8 +88,9 @@ any of them.
 - Make the simplest change that does what was asked. No extra features, options or layers.
 - **No servers.** Everything runs on Cloudflare Workers, Workflows, D1 and R2, plus the browser. No VM, no Docker, no
   container, no Supabase, no Python in the product (ADR-001, ADR-002).
-- **TypeScript everywhere**, strict mode. Pure logic (indicators, sizing, risk gate, grading, validators) lives in
-  `packages/core` with no I/O, so it is tested in plain Node in milliseconds.
+- **TypeScript everywhere**, strict mode. Pure logic (indicators, sizing, risk gate, grading) lives in `packages/core` with
+  no I/O, so it is tested in plain Node in milliseconds. The agents' validators are as pure and live beside the agents, in
+  `services/worker/src/agents`.
 - **Raw provider data is append-only** with `fetched_at`; never overwrite. Derived rows carry the run they belong to.
 - **Point in time.** Every fact sheet takes `as_of` and may only read rows with `fetched_at <= as_of`. A replay that
   reads the future fails its test.

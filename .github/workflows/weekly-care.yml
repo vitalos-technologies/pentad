@@ -1,0 +1,88 @@
+# What a script can find without a model, every Monday: flaky tests, how long CI takes, unused code
+# (scripts/weekly_care.py, ADR-017). It goes on one issue, labelled `weekly-care`, beside last week's figures; the skill
+# weekly-care says what to do with it. The issue and this log are public (ADR-013): nothing about security is looked for.
+# No secret is used here. A pull request that changes the report tries it out: it goes to the run's summary only.
+name: weekly-care
+on:
+  schedule:
+    - cron: '7 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Days of CI runs to read
+        type: number
+        default: 7
+  pull_request:
+    paths: ['.github/workflows/weekly-care.yml', 'scripts/weekly_care.py', 'scripts/care/**', 'knip.jsonc']
+permissions:
+  contents: read
+concurrency:
+  group: weekly-care-${{ github.event.pull_request.number || 'issue' }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: the report
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+    outputs:
+      text: ${{ steps.report.outputs.text }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # A check that breaks shows in the report as failed and stops no other.
+      - name: Flaky tests and test times
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAYS: ${{ inputs.days || 7 }}
+        run: python3 scripts/weekly_care.py tests --days "$DAYS"
+      - name: Unused code
+        continue-on-error: true
+        run: |
+          corepack enable && make setup
+          npm ci --ignore-scripts --no-audit --no-fund --prefix scripts/care
+          python3 scripts/weekly_care.py unused-code
+      - id: report
+        name: The report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # only the issue this workflow wrote: anyone can open one, and copy this one's text
+          gh api "repos/$GITHUB_REPOSITORY/issues?labels=weekly-care&state=open&creator=github-actions%5Bbot%5D&per_page=1" --jq '.[0].body // empty' > before.md
+          python3 scripts/weekly_care.py report before.md --url "$RUN_URL" > report.md
+          tee -a "$GITHUB_STEP_SUMMARY" < report.md
+          end="$(openssl rand -hex 16)"
+          { echo "text<<$end"; cat report.md; echo "$end"; } >> "$GITHUB_OUTPUT"
+
+  issue:
+    name: on the issue
+    needs: report
+    # a schedule only ever runs from the default branch, and its event does not name the repository
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TEXT: ${{ needs.report.outputs.text }}
+    steps:
+      - run: |
+          printf '%s\n' "$TEXT" > report.md
+          # looked up here and not handed over: the other job runs packages, and may not choose which issue is written
+          ISSUE="$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=weekly-care&state=open&creator=github-actions%5Bbot%5D&per_page=1" --jq '.[0].number // empty')"
+          if [ -n "$ISSUE" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$ISSUE" -F body=@report.md --jq .html_url
+          else gh api "repos/$GITHUB_REPOSITORY/issues" -f title='Weekly care: flaky tests, test times, unused code' -F body=@report.md -f 'labels[]=weekly-care' --jq .html_url; fi
