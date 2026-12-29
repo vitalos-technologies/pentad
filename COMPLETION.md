@@ -226,20 +226,20 @@ block the list.
 
 ## Phase 6: The app (36)
 
-- [ ] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`)
+- [x] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`) | run 52524811115
 - [ ] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`)
 - [ ] APP-004 The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is... (`docs/10-product-spec.md`)
 - [ ] APP-005 The header shows the wordmark (opens Menu), the "Paper mode" pill (opens Agents) and the bell (opens Notifications)... (`docs/10-product-spec.md`)
-- [ ] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`)
+- [x] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`) | run 52524811115
 - [ ] APP-007 Every screen has four states (`docs/10-product-spec.md`)
 - [ ] APP-008 Money, percentages, quantities and times are formatted by one module (`packages/core/format`) (`docs/10-product-spec.md`)
 - [ ] APP-009 Positive numbers are mint, negative coral, neutral white (`docs/10-product-spec.md`)
 - [ ] APP-010 The app passes WCAG 2.2 AA for contrast and focus order (`docs/10-product-spec.md`)
 - [ ] APP-011 The first load ships under 170 KB of JavaScript (gzip) (`docs/10-product-spec.md`)
 - [ ] APP-012 In live mode (after Phase 10) the pill reads "Live" in coral and every paper-only phrase changes as listed in `desi... (`docs/10-product-spec.md`)
-- [ ] APP-013 Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol) (`docs/10-product-spec.md`)
+- [x] APP-013 Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol) (`docs/10-product-spec.md`) | run 52524811115
 - [ ] APP-014 Wording that names a data source follows the configuration (`docs/10-product-spec.md`)
-- [ ] APP-015 The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only (`docs/10-product-spec.md`)
+- [x] APP-015 The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only (`docs/10-product-spec.md`) | run 52524811115
 - [ ] APP-101 Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run... (`docs/10-product-spec.md`)
 - [ ] APP-102 Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's sum... (`docs/10-product-spec.md`)
 - [ ] APP-103 Menu shows the paper portfolio value, the four market tiles and the activity rows with the unread count, the last r... (`docs/10-product-spec.md`)
