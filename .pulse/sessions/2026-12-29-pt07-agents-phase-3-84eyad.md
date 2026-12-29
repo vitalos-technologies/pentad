@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T06:54Z
+updated: 2026-12-29T07:00Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -37,3 +37,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 06:51Z: PR 23: pt09's points: corrected stories, counted headlines, posing outlets, one cleaner with pt06
 - 2026-12-29 06:54Z: PR 5: copies count once, outlet places, 42 plants incl. nine reworded; the limit is written down
 - 2026-12-29 06:57Z: PR 23 merged. PR 3 (client, meter, fake) opens with pt04's four small P2s
+- 2026-12-29 07:00Z: PR 28 (client, meter, fake) is open and green; PRs 4 to 7 are built locally and go up one at a time
