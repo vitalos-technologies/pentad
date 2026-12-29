@@ -20,9 +20,10 @@ import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
-import { calendar, news, notifications, scorecard } from './routes/reports.ts';
+import { calendar, news, notifications } from './routes/reports.ts';
 import { run } from './routes/run.ts';
 import { safety } from './routes/safety.ts';
+import { scorecard } from './routes/scorecard.ts';
 import { today } from './routes/today.ts';
 import { onSchedule } from './run/workflow.ts';
 

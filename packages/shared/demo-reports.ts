@@ -34,8 +34,8 @@ export function demoScorecard(mode: Mode, range: ScoreRange): Scorecard {
   const since = (line: readonly number[]): number => Math.round((line.at(-1)! / line[0]! - 1) * 10_000);
   return {
     ...envelope(mode), range, trial: { week: s.weeks, min_weeks: 8, max_weeks: 12, note: null },
-    pentad_bps: since(pentad), benchmark_bps: since(benchmark), equity: { pentad_cents: pentad, benchmark_cents: benchmark }, max_drawdown_bps: bps(s.max_drawdown_pct),
-    calls: { right: s.calls_correct, total: s.calls_total }, accuracy: s.accuracy.map(a => ({ check: a.key as 'sentiment', pct: a.pct })),
+    pentad_bps: since(pentad), benchmark_bps: since(benchmark), equity: { pentad_cents: pentad, benchmark_cents: benchmark }, marks: [], left_out: [], max_drawdown_bps: bps(s.max_drawdown_pct),
+    calls: { right: s.calls_correct, total: s.calls_total, let_go: 0 }, accuracy: s.accuracy.map(a => ({ check: a.key as 'sentiment', pct: a.pct })),
     recent: s.recent.map((c, k) => {
       const [, way, size] = /^(fell|rose) ([\d.]+)%$/.exec(c.move ?? '') ?? [];
       return { id: `call_demo_${k}`, ...named(c.symbol), action: callOf(c.title.split(' ')[0]!), at: december(c.date), grade: c.grade as 'open', move_bps: way ? bps(Number(size)) * (way === 'fell' ? -1 : 1) : null };

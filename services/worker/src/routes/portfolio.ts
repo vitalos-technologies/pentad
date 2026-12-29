@@ -7,7 +7,9 @@ import type { Desk } from '../broker/state.ts';
 import type { App, Env } from '../env.ts';
 import { nameOf } from '../storage/members.ts';
 import { costsOf, holdingsOf, type Holding } from './holdings.ts';
+import { latestLine } from '../pipeline/line.ts';
 import { accountOf, named } from './rows.ts';
+import { returnsOf } from './scorecard.ts';
 
 /** Slices of the mix with a name of their own; the rest are one, "Other". */
 const SLICES = 6;
@@ -23,7 +25,7 @@ export const portfolio = (deskFor: (env: Env) => Desk | null) => async (c: Conte
   const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env;
   if (DATA_SOURCE === 'demo') return c.json(demoPortfolio(mode));
   const desk = deskFor(c.env), now = desk?.now() ?? new Date().toISOString(), account = await accountOf(db);
-  const all = account === null ? null : await holdingsOf(db, desk, account);
+  const [all, line] = account === null ? [null, null] : await Promise.all([holdingsOf(db, desk, account), latestLine(db, account)]);
   // The largest first; one without a price has no place in that order and comes last.
   const held = [...(all?.held ?? [])].sort((a, b) => Number((b.valueCents ?? -1n) - (a.valueCents ?? -1n)));
   const [costs, names] = !held.length ? [new Map<string, never>(), []] : await Promise.all([
@@ -33,8 +35,7 @@ export const portfolio = (deskFor: (env: Env) => Desk | null) => async (c: Conte
   const value = all?.valueCents ?? null;
   return c.json({
     as_of: now, mode, sample: false, valued_at: all?.at ?? null, value_cents: value === null ? null : Number(value),
-    // It comes with the Scorecard's corrected curve (SCR-004), as on Today.
-    since_start_bps: null,
+    since_start_bps: returnsOf(line?.points ?? []).sinceStartBps, // as on Today (SCR-002)
     invested_cents: value === null ? null : Number(value - all!.cashCents), cash_cents: all ? Number(all.cashCents) : null, mix: mixOf(held),
     holdings: held.map(h => {
       const change = changeBps(h.valueCents, costs.get(h.symbol)?.cents);

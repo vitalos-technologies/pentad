@@ -80,13 +80,13 @@ test('Scorecard: taps, figures and the range', async () => {
 test('Scorecard: behind is said as plainly as ahead, and a few calls prove nothing', async () => {
   const s = demo.demoScorecard('paper', 'all');
   const show = (change: Partial<Scorecard>): void => open('/scorecard', { '/api/scorecard': { ...s, ...change } satisfies Scorecard });
-  show({ pentad_bps: -150, benchmark_bps: 110, calls: { right: 5, total: 9 } });
+  show({ pentad_bps: -150, benchmark_bps: 110, calls: { right: 5, total: 9, let_go: 0 } });
   await screen.findByText('\u22122.60 pts');
   has('Behind buy & hold', 'Not enough calls yet');
   expect(screen.queryByText('56%')).toBeNull();
   expect(screen.getByText('\u22122.60 pts').className).toBe('neg');
   cleanup();
-  show({ calls: { right: 5, total: 10 } });
+  show({ calls: { right: 5, total: 10, let_go: 0 } });
   await screen.findByText('50%');
   cleanup();
   show({ trial: null });
