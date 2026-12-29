@@ -6,7 +6,7 @@ import { Reason, onEnter } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { Chips, Credit, Cta, Heading, Logo, Pick, Spark, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { go, Link, useKept } from '../router.tsx';
+import { go, Link, useKept, isSet, isText, oneOf } from '../router.tsx';
 import { namePath } from '../routes.ts';
 
 const GROUPS = { All: null, 'US stocks': 'us', Crypto: 'crypto' } as const;
@@ -43,13 +43,13 @@ const Row = ({ n, data, offline, onPin, busy }: { n: DiscoverName; data: Data; o
 };
 
 const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boolean; period: Period; onPeriod: (p: Period) => void }) => {
-  const [q, search] = useKept('q', '');
-  const [group, showGroup] = useKept<keyof typeof GROUPS>('group', 'All');
-  const [more, showMore] = useKept('more', false);
-  const [sector, showSector] = useKept<string | null>('sector', null);
-  const [call, showCall] = useKept<keyof typeof CALLS>('call', 'Any call');
-  const [held, showHeld] = useKept<'Held or not' | 'Held'>('held', 'Held or not');
-  const [sort, showSort] = useKept<keyof typeof SORTS>('sort', 'Largest move');
+  const [q, search] = useKept('q', '', isText);
+  const [group, showGroup] = useKept<keyof typeof GROUPS>('group', 'All', oneOf(keys(GROUPS)));
+  const [more, showMore] = useKept('more', false, isSet);
+  const [sector, showSector] = useKept<string | null>('sector', null, v => v === null || isText(v));
+  const [call, showCall] = useKept<keyof typeof CALLS>('call', 'Any call', oneOf(keys(CALLS)));
+  const [held, showHeld] = useKept<'Held or not' | 'Held'>('held', 'Held or not', oneOf(['Held or not', 'Held']));
+  const [sort, showSort] = useKept<keyof typeof SORTS>('sort', 'Largest move', oneOf(keys(SORTS)));
   const { change, busy, problem } = useChange(refresh);
   const words = q.trim().toLowerCase();
   const narrowed = Boolean(words) || sector !== null || CALLS[call] !== null || held === 'Held' || SORTS[sort] === 'name';
@@ -93,7 +93,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
 };
 
 export const Discover = () => {
-  const [period, showPeriod] = useKept<Period>('period', 'today');
+  const [period, showPeriod] = useKept<Period>('period', 'today', oneOf(keys(PERIODS)));
   return (
     <Screen<Data> id="05-discover" path={`/api/discover?period=${period}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Discover', look: 'big' }} loading={<Skeleton blocks={[[44, 19], [32, 17], [77, 15], [25, 21], [280, 15, 'wide'], [73, 24]]} />}>
       {(data, offline) => <Ready data={data} offline={offline} period={period} onPeriod={showPeriod} />}
