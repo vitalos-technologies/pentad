@@ -4,6 +4,7 @@ import type { Env } from '../env.ts';
 
 export type Provider = 'alpaca' | 'finnhub' | 'sec' | 'fred' | 'coingecko';
 
+// Phase 10: assets and calendar are read from the paper host. Live keys do not work there, so both change with the switch.
 /** `{name}` is filled from the call's parameters; every other parameter goes in the query. */
 export const ENDPOINTS = {
   'alpaca.assets': 'https://paper-api.alpaca.markets/v2/assets',

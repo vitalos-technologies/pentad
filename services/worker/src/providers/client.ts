@@ -44,9 +44,11 @@ export class ProviderClient {
   readonly #budgets = new Map<Provider, Promise<Budget>>();
   readonly #failed = new Map<Provider, number>();
 
-  constructor(env: Env, { transport = request => fetch(request), clock = realClock, random = Math.random }: ClientOptions = {}) {
+  constructor(env: Env, { transport, clock = realClock, random = Math.random }: ClientOptions = {}) {
     this.#env = env;
-    this.#transport = transport;
+    // Only a live Pentad reaches a real provider. Anywhere else an answer has to be handed in, or this is a mistake.
+    if (!transport && env.DATA_SOURCE !== 'live') throw new Error('no real provider is called unless DATA_SOURCE is live');
+    this.#transport = transport ?? (request => fetch(request));
     this.#clock = clock;
     this.#random = random;
   }
@@ -84,8 +86,8 @@ export class ProviderClient {
         }
       }
       if (status !== 0 && status !== 429 && status < 500) {
-        // A refused key will be refused again: it counts towards the provider being down.
-        if (status === 401 || status === 403) this.#fail(provider); else this.#failed.set(provider, 0);
+        // A refused key will be refused again: this step makes no more calls to the provider.
+        this.#failed.set(provider, status === 401 || status === 403 ? DOWN_AFTER : 0);
         return giveUp('refused', status, tries);
       }
       used = tries;
@@ -134,7 +136,9 @@ export class ProviderClient {
 
     let payload: Awaited<ReturnType<typeof storePayload>> | null = null;
     let status = response?.status ?? 0;
-    if (response?.body) {
+    // Only a good answer is kept: an error page can repeat the address it was asked at, and FRED's holds the key.
+    if (response?.ok === false) await response.body?.cancel().catch(() => undefined);
+    else if (response?.body) {
       const watched = watch(response.body as ReadableStream<Uint8Array>);
       try {
         payload = await storePayload(this.#env.RAW, key, watched.body);

@@ -38,24 +38,33 @@ export function time(v: unknown): string {
 export function link(v: unknown): string {
   if (typeof v !== 'string' || v.length > 2000 || !URL.canParse(v)) return bad('not a link');
   const url = new URL(v);
-  return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password ? url.href : bad('not a link');
+  return url.protocol === 'https:' && !url.username && !url.password ? url.href : bad('not a link');
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-/** Plain text from text that may hold markup: tags out, entities read once, spaces and control characters squeezed. */
+/** Longer text is cut before it is cleaned, so that no story can use up the run's time. */
+const MAX_RAW = 5000;
+/** Characters that are not seen but can hide or turn round what is: formatting, direction and variation marks. */
+const UNSEEN = /\p{Cf}|[\u{FE00}-\u{FE0F}]|[\u{E0100}-\u{E01EF}]/gu;
+/** Half of a character, left by a cut. */
+const HALF = /[\uD800-\uDBFF]$/;
+
+/** Plain text from text that may hold markup: tags out, entities read once, unseen characters out, spaces squeezed. */
 export const plain = (v: string): string =>
-  v.replace(/<[^>]*>/g, ' ')
+  v.slice(0, MAX_RAW).replace(HALF, '')
+    .replace(/<[^>]*>/g, ' ')
     .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi, (all, dec: string | undefined, hex: string | undefined, name: string | undefined) => {
       if (name) return ENTITIES[name.toLowerCase()] ?? all;
       const code = dec ? Number(dec) : parseInt(hex ?? '', 16);
       return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : ' ';
     })
-    .replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim();
+    .replace(UNSEEN, '')
+    .replace(/[\s\p{Cc}]+/gu, ' ').trim();
 
 /** Cut at a word, with an ellipsis, so that the whole is at most `max` characters. */
 export function clip(v: string, max: number): string {
   if (v.length <= max) return v;
-  const cut = v.slice(0, max - 1);
+  const cut = v.slice(0, max - 1).replace(HALF, '');
   const space = cut.lastIndexOf(' ');
   return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }

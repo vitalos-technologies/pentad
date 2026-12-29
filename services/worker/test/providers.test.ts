@@ -146,7 +146,6 @@ test.each([400, 401, 403, 404])('%i is not tried again', async status => {
   const transport = answers(new Response('{}', { status }));
   expect(await client(transport).get('alpaca.stock_bars')).toMatchObject({ drop: { reason: 'refused', status, tries: 1 } });
   expect(transport.calls()).toBe(1);
-  expect((await rows())[0]!.r2_key).not.toBeNull(); // what it said is kept
 });
 
 test('asked for a long wait, the provider is left alone, and only that one', async () => {
@@ -172,12 +171,27 @@ test('asked for a short wait, every call to that provider waits, not only the on
   expect(Math.min(...at.slice(1))).toBeGreaterThanOrEqual(30_000);
 });
 
-test.each([401, 403])('%i three times in a row: a refused key is not tried on every name', async status => {
+test.each([401, 403])('%i: a refused key ends the calls to that provider at once', async status => {
   const transport = answers(new Response('no', { status }));
   const c = client(transport);
   for (let k = 0; k < 10; k++) await c.get('sec.submissions', { cik: '0000000001' });
-  expect(transport.calls()).toBe(3);
-  expect(c.drops.map(d => d.reason)).toEqual([...Array<string>(3).fill('refused'), ...Array<string>(7).fill('down')]);
+  expect(transport.calls()).toBe(1);
+  expect(c.drops.map(d => d.reason)).toEqual(['refused', ...Array<string>(9).fill('down')]);
+});
+
+test('an error page is not kept: it can repeat the address, and an address can hold a key', async () => {
+  for (const status of [302, 400, 404, 500]) await client(async r => new Response(`you asked for ${r.url}`, { status })).get('fred.release_dates');
+  const kept = await rows();
+  expect(kept).toHaveLength(7); // the 500 was tried four times
+  expect(kept.every(r => r.r2_key === null && r.bytes === 0)).toBe(true);
+});
+
+test('a real provider is only called when the data source is live', () => {
+  for (const DATA_SOURCE of ['demo', 'recorded'] as const) {
+    expect(() => new ProviderClient(makeEnv({ DATA_SOURCE }))).toThrow('unless DATA_SOURCE is live');
+    expect(() => new ProviderClient(makeEnv({ DATA_SOURCE }), { transport: fakeProviders() })).not.toThrow();
+  }
+  expect(() => new ProviderClient(makeEnv({ DATA_SOURCE: 'live' }))).not.toThrow();
 });
 
 test('404 on every name is an answer about the name, not about the provider', async () => {

@@ -4,13 +4,13 @@ const W = 362, INSET = 4;
 type Point = readonly [x: number, y: number];
 const line = (points: readonly Point[]): string => points.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
 
-/** A value over time as a lime area with a ring on the latest point, and a dashed line to compare it with. */
-export function AreaChart({ values, compare, label, height = 90 }: { values: readonly number[]; compare: readonly number[]; label: string; height?: number }) {
+/** A value over time as a lime area with a ring on the latest point, and a dashed line to compare it with. `fill` is how much of the height the lines use. */
+export function AreaChart({ values, compare, label, height = 90, fill = 0.605 }: { values: readonly number[]; compare: readonly number[]; label: string; height?: number; fill?: number }) {
   const id = useId();
   if (values.length < 2) return <svg className="area" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label} />;
   const all = [...values, ...compare];
   const min = Math.min(...all), span = Math.max(...all) - min || 1;
-  const top = 6, room = height * 0.605;
+  const top = 6, room = height * fill;
   const place = (series: readonly number[]): Point[] => series.map((v, k) => [(k / (series.length - 1)) * (W - INSET), top + (1 - (v - min) / span) * room]);
   const points = place(values);
   const [endX, endY] = points.at(-1)!;
