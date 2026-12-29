@@ -76,14 +76,16 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | blocked | Proposals list, Notifications | "Blocked" and the failed check |
 | skipped | Order history is not affected; Scorecard | "Skipped by you" |
 | expired | Proposals | "Expired: a newer run replaced it" |
-| failed re-check | Proposals, Review order | the failed check, then "Nothing was sent."; it still waits on Proposals and can be approved again |
+| failed re-check | Proposals, Review order | every check that failed and every other reason, also when he comes back later, then "Nothing was sent."; it still waits on Proposals and can be approved again |
 | approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
 | cash or market hours not known | Review order | "—" and "Market hours not known", never zero |
 | a stop-loss that sold | Order status, history | "Stop-loss" as the order's type, on the day it sold, with "Stop price" |
 | Alpaca's last answer is over 10 minutes old | Agents | "Last answered today, 14:05 UK". With an order open or something held: "Not connected" and "Pentad is not watching your orders" |
 | queued | Order status, history | "Queued" |
 | not yet known at the broker | Order status, history | "Checking" |
-| partly filled | Order status | "3.200 of 9.895 filled" |
+| partly filled | Order status, history | "4 of 9.895 shares" |
+| ended with a part filled | Order status, history | "Rest cancelled", "Rest expired" or "Rest rejected", with "4 of 9.895 shares"; the history lists it under Filled as well |
+| cancelled by the Owner, Alpaca has not said so | Order status, history | "Cancelling", and "You cancelled this order. Pentad keeps asking Alpaca until it says so. Until then it can still fill." |
 | filled | Order status, history | "Filled" |
 | cancelled | Order status, history | "Cancelled" |
 | not filled by the close | Order status | "Not filled: the limit was not reached today" |

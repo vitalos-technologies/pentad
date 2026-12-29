@@ -42,7 +42,9 @@ const notifications: Notifications = demo.demoNotifications('paper');
 const NO_PRICE = { price: null, change_bps: null, priced_on: null };
 const NOT_YET: Asset['research']['technicals'] = { state: 'none', label: 'No verdict', text: 'No run has looked at it yet.', bullish_bps: null, unchanged_since: null };
 /** A stop-loss that sold: it has a stop price, no limit, and was approved with its buy and not by itself. */
-const stopSold: OrderStatus = { ...order, order: { ...order.order, id: 'stop', side: 'sell', order_type: 'stop', status: 'filled', amount_cents: 376_010 }, filled_qty: '9.895', limit_price: null, stop_price: '380.00', cash_reserved_cents: 0, can_cancel: false, timeline: [{ step: 'filled', state: 'done', at: '2026-12-30T16:01:00Z', opens_at: null }] };
+const stopSold: OrderStatus = { ...order, order: { ...order.order, id: 'stop', side: 'sell', order_type: 'stop', status: 'filled', filled_qty: '9.895', amount_cents: 376_010 }, limit_price: null, stop_price: '380.00', cash_reserved_cents: 0, can_cancel: false, timeline: [{ step: 'filled', state: 'done', at: '2026-12-30T16:01:00Z', opens_at: null }] };
+/** Part of a buy filled, then it ended. What was bought is held, with its stop. */
+const partFilled: OrderStatus = { ...order, order: { ...order.order, id: 'part', status: 'cancelled', filled_qty: '4', amount_cents: 165_200, held: true }, cash_reserved_cents: 0, can_cancel: false, stop_resting: '379.96', timeline: [...order.timeline.slice(0, 2), { step: 'partly_filled', state: 'done', at: '2026-12-29T14:31:00Z', opens_at: null }, { step: 'cancelled', state: 'done', at: '2026-12-29T15:05:00Z', opens_at: null }] };
 
 export const SCREENS: readonly ScreenCase[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
@@ -123,6 +125,7 @@ export const SCREENS: readonly ScreenCase[] = [
     empty: { ...proposals, waiting: [], blocked: [orbt.proposal] } satisfies Proposals,
     stopped: { ...proposals, waiting: [], switch_on: true } satisfies Proposals,
     'failed-recheck': { ...proposals, waiting: [{ ...proposals.waiting[0]!, status: 'failed_recheck', checks: proposals.waiting[0]!.checks.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, value: '2.1% of 2%', title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c)) }] } satisfies Proposals,
+    'failed-elsewhere': { ...proposals, waiting: [{ ...proposals.waiting[0]!, status: 'failed_recheck', reasons: ['There is not enough cash for this order.'] }] } satisfies Proposals,
     several: { ...proposals, waiting: [proposals.waiting[0]!, { ...orbt.proposal, status: 'awaiting_approval', weight_bps: 400, notional_cents: 409_680, qty: '70.784', max_cost_cents: 409_627, checks: nova.proposal.checks, why: nova.proposal.why }] } satisfies Proposals,
   } },
   { id: '16-risk-review', path: '/proposals/prop_demo_orbt/risk', api: '/api/proposals/prop_demo_orbt', answer: orbt, figure: 'Position too large', states: {} },
@@ -133,16 +136,19 @@ export const SCREENS: readonly ScreenCase[] = [
     expired: { ...nova, proposal: { ...nova.proposal, status: 'expired' } } satisfies ProposalDetail,
   } },
   { id: '18-order-status', path: '/orders/demo', api: '/api/orders/demo', answer: order, figure: '0 of 9.895', states: {
-    'partly-filled': { ...order, order: { ...order.order, status: 'partly_filled' }, filled_qty: '3.200' } satisfies OrderStatus,
+    'partly-filled': { ...order, order: { ...order.order, status: 'partly_filled', filled_qty: '3.2', amount_cents: 132_480 } } satisfies OrderStatus,
     filled: demo.demoOrder('paper', 'demo-meri')!,
     cancelled: demo.demoOrder('paper', 'demo-helx')!,
     checking: { ...order, order: { ...order.order, status: 'checking' }, timeline: [...order.timeline.slice(0, 2), { step: 'checking', state: 'waiting', at: null, opens_at: null }] } satisfies OrderStatus,
     rejected,
     'stop-sold': stopSold,
+    'part-filled': partFilled,
+    cancelling: { ...order, can_cancel: false, order: { ...order.order, status: 'cancelling' } } satisfies OrderStatus,
   } },
   { id: '19-order-history', path: '/orders', api: '/api/orders', answer: orders, figure: '$4,096.53', states: {
     empty: { ...orders, orders: [] } satisfies Orders,
     stopped: { ...orders, switch_on: true } satisfies Orders,
+    'part-filled': { ...orders, orders: [partFilled.order, { ...orders.orders[0]!, id: 'c', status: 'cancelling' }, ...orders.orders.slice(1)] } satisfies Orders,
     question: { ...orders, questions: [{ id: 'q1', kind: 'order', symbol: 'KITE', amount_cents: 47_500, at: '2026-12-28T18:05:00Z', text: 'An order to buy 20 shares of KITE for about $475.00 was placed in Alpaca\'s own app.' }] } satisfies Orders,
   } },
   { id: '20-scorecard', path: '/scorecard', api: '/api/scorecard?range=all', answer: scorecard, figure: '24 of 42 calls correct', states: {

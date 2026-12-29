@@ -9,9 +9,9 @@ import { Chevron, Chips, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { positionPath } from '../routes.ts';
-import { ORDER_STATES, TYPES, what } from '../words.ts';
+import { isPart, orderQty, orderState, TYPES, what } from '../words.ts';
 
-const STATES = { All: null, Pending: ['checking', 'queued', 'partly_filled'], Filled: ['filled'], Cancelled: ['cancelled', 'expired', 'rejected'] } as const satisfies Record<string, readonly Order['status'][] | null>;
+const STATES = { All: null, Pending: ['checking', 'queued', 'cancelling', 'partly_filled'], Filled: ['filled'], Cancelled: ['cancelled', 'expired', 'rejected'] } as const satisfies Record<string, readonly Order['status'][] | null>;
 type State = keyof typeof STATES;
 const SIDES = { 'Buys and sells': null, Buys: 'buy', Sells: 'sell' } as const;
 const DATES = { 'Any date': null, '7 days': 7, '30 days': 30 } as const;
@@ -20,11 +20,11 @@ const DATES = { 'Any date': null, '7 days': 7, '30 days': 30 } as const;
 const open = (o: Order): string => (o.status === 'filled' && o.side === 'buy' && o.held ? positionPath(o.symbol) : `/orders/${o.id}`);
 
 const Row = ({ o }: { o: Order }) => {
-  const [label, look] = ORDER_STATES[o.status];
+  const [label, look] = orderState(o);
   return (
     <Link className="row ord" to={open(o)}>
       <Logo symbol={o.symbol} mark={o.logo} size={33} />
-      <div className="row-main"><div className="tk">{what(o)}</div><div className="sub">{`${o.qty} ${o.unit} · ${o.outside ? 'Outside Pentad' : TYPES[o.order_type]}`}</div></div>
+      <div className="row-main"><div className="tk">{what(o)}</div><div className="sub">{`${orderQty(o)} · ${o.outside ? 'Outside Pentad' : TYPES[o.order_type]}`}</div></div>
       <div className="row-num"><div className="num">{o.amount_cents === null ? '—' : money(BigInt(o.amount_cents))}</div><div className={`st ${look}`}>{label}</div></div><Chevron />
     </Link>
   );
@@ -65,7 +65,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const days = new Map<string, Order[]>();
   for (const o of data.orders) {
     const states: readonly Order['status'][] | null = STATES[state];
-    if ((states && !states.includes(o.status)) || (SIDES[side] && o.side !== SIDES[side]) || !o.symbol.includes(q.trim().toUpperCase()) || Date.parse(o.created_at) < since) continue;
+    if ((states && !states.includes(o.status) && !(state === 'Filled' && isPart(o))) || (SIDES[side] && o.side !== SIDES[side]) || !o.symbol.includes(q.trim().toUpperCase()) || Date.parse(o.created_at) < since) continue;
     const day = ukDay(o.created_at, data.as_of);
     days.set(day, [...(days.get(day) ?? []), o]);
   }
