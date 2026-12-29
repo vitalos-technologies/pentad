@@ -10,7 +10,7 @@ import { Heading, Logo, Pick } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { usePhone } from '../push.ts';
 import { go, Link } from '../router.tsx';
-import { assetPath } from '../routes.ts';
+import { apiPath, assetPath } from '../routes.ts';
 
 type Draft = Omit<Alert, 'id' | 'symbol'>;
 const FREQUENCY = { once: 'Once', daily: 'Daily', always: 'Always' } as const;
@@ -43,7 +43,7 @@ const Existing = ({ alert, offline }: { alert: Alert; offline: boolean }) => {
   const { change, busy, problem } = useChange(refresh);
   return (
     <>
-      <div className="set-row"><Icon name="bell" size={22} /><b>{`${DIRECTION[alert.direction]} ${price(alert.target)}`}</b><span className="muted">{FREQUENCY[alert.frequency]}</span><button type="button" className="set-val c-coral" disabled={busy || offline} onClick={() => void change(`/api/alerts/${alert.id}`, { method: 'DELETE' })}>Remove</button></div>
+      <div className="set-row"><Icon name="bell" size={22} /><b>{`${DIRECTION[alert.direction]} ${price(alert.target)}`}</b><span className="muted">{FREQUENCY[alert.frequency]}</span><button type="button" className="set-val c-coral" disabled={busy || offline} onClick={() => void change(apiPath('alerts', alert.id), { method: 'DELETE' })}>Remove</button></div>
       <Reason offline={false} problem={problem} />
     </>
   );
