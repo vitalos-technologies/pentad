@@ -50,3 +50,21 @@ test('the rules read a migration as SQLite would', () => {
   for (const sql of ['update main.runs set a = 1', 'UPDATE OR IGNORE [runs] SET a = 1', 'DELETE /* all */ FROM\n`runs`', 'REPLACE INTO runs VALUES (1)', 'DROP TRIGGER IF EXISTS runs_no_update', 'ALTER TABLE runs RENAME TO old', 'INSERT INTO runs VALUES (1) ON CONFLICT (id) DO UPDATE SET a = 1']) assert.equal(found(sql).length, 1, sql);
   for (const sql of ['UPDATE runs_other SET a = 1', "INSERT INTO runs VALUES ('UPDATE runs')", 'DROP TRIGGER other', 'INSERT INTO runs VALUES (1) ON CONFLICT DO NOTHING']) assert.deepEqual(found(sql), [], sql);
 });
+
+const GONE = "DROP TRIGGER runs_no_update; UPDATE runs SET kind = 'x'; CREATE TRIGGER runs_no_update BEFORE UPDATE ON runs BEGIN SELECT RAISE(ABORT, 'journal is immutable: runs'); END;";
+test('quotes and comments are read in one pass: whichever opens first wins', () => {
+  const found = sql => journalChanges(sql, ['runs'], ['runs_no_update']).length;
+  // These run, so each finds the guard taken away and the rows changed.
+  for (const sql of [`SELECT '--'; ${GONE}`, `SELECT '/*';\n${GONE}\nSELECT '*/';`, `SELECT "--"; ${GONE}`, `SELECT 1 AS [--]; ${GONE}`, `SELECT 1 AS \`/*\`; ${GONE} SELECT '*/';`, `SELECT 'it''s --'; ${GONE}`, `/* ' */ ${GONE} /* ' */`, `-- it's\n${GONE}`]) assert.equal(found(sql), 2, sql);
+  // These do not run.
+  for (const sql of [`-- ${GONE}`, `/* ${GONE} */`, `/* '\n${GONE}\n' */`, `SELECT '${GONE.replaceAll("'", "''")}';`, `SELECT 1; /* ${GONE}`, `-- '\n-- ${GONE}'`]) assert.equal(found(sql), 0, sql);
+});
+test('the whole check catches both tricks', () => {
+  for (const sql of [`SELECT '--'; ${GONE}`, `SELECT '/*';\n${GONE}\nSELECT '*/';`]) { const { status, stderr } = check(sql); assert.equal(status, 1); assert.match(stderr, /takes away the guard runs_no_update/); }
+});
+test('a trigger that leaves rows out silently is refused', () => {
+  const { status, stderr } = check("CREATE TRIGGER fills_quiet BEFORE INSERT ON fills WHEN NEW.id = 'x' BEGIN SELECT RAISE ( ignore ); END;");
+  assert.equal(status, 1);
+  assert.match(stderr, /has RAISE\(IGNORE\)/);
+  assert.deepEqual(journalChanges("-- RAISE(IGNORE)\nSELECT 'RAISE(IGNORE)';", ['runs'], []), []);
+});

@@ -70,3 +70,12 @@ for (const who of ['GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_EMAIL']) test(`a personal 
   assert.equal(status, 1);
   assert.match(stderr, /its author or committer: looks like a email address/);
 });
+
+test('a very long line is read whole, and soon', () => {
+  const secret = `ALPACA_SECRET_KEY=${forty}`, token = `eyJ${'aB3'.repeat(30)}.${'aB3'.repeat(150)}.${short}`, length = 200_000;
+  const began = performance.now();
+  // At the start, at the end, and across every kind of place where the line is cut.
+  for (const what of [secret, token]) for (const at_ of [0, 2990, 3000, 3500, 3990, 4000, 100_123, length]) assert.ok(givesAway(`${'x '.repeat(at_ / 2)}${what} ${' y'.repeat((length - at_) / 2)}`), `${at_}`);
+  for (const text of ['a', 'aB3', 'token', 'x.', '://', 'secret=']) assert.equal(givesAway(text.repeat(length / text.length)) === null || text === 'aB3', true, text);
+  assert.ok(performance.now() - began < 10_000, 'too slow');
+});
