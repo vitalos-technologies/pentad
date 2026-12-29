@@ -41,7 +41,7 @@ test('the three checks send single SELECTs to the preview database and nothing e
     assert.ok(sent.length && sent.every(([method, to]) => method === 'POST' && to === 'd1/database/id/query'), name);
   }
   const nothing = { request: async () => assert.fail('it was sent') };
-  for (const sql of ['DELETE FROM runs', 'SELECT 1; DELETE FROM runs', 'WITH a AS (SELECT 1) DELETE FROM runs', 'PRAGMA table_info(runs)', ' select 1', 'SELECT 1;', 'UPDATE runs SET id = 1', '']) await assert.rejects(reader(nothing, 'id')(sql), /only reads/, sql);
+  for (const sql of ['DELETE FROM runs', 'SELECT 1; DELETE FROM runs', 'WITH a AS (SELECT 1) DELETE FROM runs', 'PRAGMA table_info(runs)', ' select 1', 'SELECT 1;', 'UPDATE runs SET id = 1', '', undefined, ['SELECT 1', 'DELETE FROM runs'], { toString: () => 'SELECT 1' }]) await assert.rejects(reader(nothing, 'id')(sql), /only reads/, String(sql));
   // Nothing in the file reaches Cloudflare but the guard above and the search for the database.
   const code = fs.readFileSync(path.join(root, 'scripts/gate_data.mjs'), 'utf8');
   assert.deepEqual([code.match(/cf\.request\(/g)?.length, code.match(/cf\.list\(/g)?.length, code.match(/fetch\(/g)], [1, 1, null]);

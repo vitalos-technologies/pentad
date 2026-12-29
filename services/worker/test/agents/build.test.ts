@@ -204,6 +204,12 @@ describe('news', () => {
     const fixed = { ...real, summary: 'A fault was found in one batch.', fetched_at: '2026-12-28T21:18:00Z' };
     expect(sentimentSheet(rows({ news: [real, copy, fixed] }), AS_OF, ALL).items).toMatchObject([{ summary: 'A fault was found in one batch.' }]);
   });
+  test('the same headline is a copy for 24 hours after the oldest, and then a story of its own', () => {
+    const shown = (...hours: number[]): (string | false)[] => sentimentSheet(rows({ news: hours.map(h => news('Why the shares are moving today', at(h), { provider_id: `s${h}`, summary: `${h} hours ago.` })) }), AS_OF, ALL).items.map(i => 'summary' in i && i.summary);
+    expect(shown(30, 6)).toEqual(['30 hours ago.']);
+    expect(shown(30, 5.99)).toEqual(['5.99 hours ago.', '30 hours ago.']);
+    expect(shown(60, 50, 30, 20)).toEqual(['30 hours ago.', '60 hours ago.']); // the second story has copies of its own
+  });
   test('only words that change nothing make a copy; a figure, a sign or a "not" keeps both', () => {
     const both = (a: string, b: string): number => sentimentSheet(rows({ news: [news(a, at(1)), news(b, at(2))] }), AS_OF, ALL).items.length;
     const real = 'Novaline says profit rose 40% after the update';

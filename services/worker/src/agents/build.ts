@@ -36,7 +36,7 @@ export interface NameRows {
 }
 
 const HEADLINE = 160, SUMMARY = 300;
-const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30, OUTLET_PLACES = 3, SAME_REPORT_DAYS = 45;
+const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30, OUTLET_PLACES = 3, COPY_HOURS = 24, SAME_REPORT_DAYS = 45;
 const DAY = 86_400_000;
 const VIA: Record<string, string> = { alpaca: 'Alpaca', finnhub: 'Finnhub' };
 
@@ -65,7 +65,7 @@ function versions(rows: readonly NewsRow[]): NewsRow[] {
 const HARMLESS = new Set(['the', 'a', 'an', 'says', 'update']);
 /**
  * Two headlines with the same key are copies of one story, and the oldest stands for them, because a copy comes after
- * the real one and could carry another summary. A publisher's own correction has the story's id and is settled before this. Only words that change nothing are
+ * the real one and could carry another summary. After COPY_HOURS the same headline is a story of its own: an outlet can use one every day. A publisher's own correction has the story's id and is settled before this. Only words that change nothing are
  * left out, and a number in brackets at the end. Any other difference keeps both, above all a figure, a sign or a "not":
  * "cuts its outlook" must never push out "raises its outlook".
  */
@@ -80,12 +80,13 @@ function recentNews(rows: readonly NewsRow[], asOf: string, days: number): NewsR
   const inWindow = versions(known(rows, asOf)).filter(r => r.kind === 'news' && r.provider in VIA && !poses(r) && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
   const order = (r: NewsRow): string => `${r.provider === 'alpaca' ? 0 : 1}${r.headline}`;
   inWindow.sort((a, b) => millis(b.published_at) - millis(a.published_at) || (order(a) < order(b) ? -1 : 1));
-  const oldest = new Map<string, NewsRow>();
-  for (const r of inWindow) {
-    const key = sameStory(r.headline), kept = oldest.get(key);
-    if (key && (!kept || millis(r.published_at) < millis(kept.published_at))) oldest.set(key, r);
+  const oldest = new Map<string, number>(), stand = new Set<NewsRow>();
+  for (const r of [...inWindow].sort((a, b) => millis(a.published_at) - millis(b.published_at))) {
+    const key = sameStory(r.headline), at = millis(r.published_at), first = oldest.get(key);
+    if (!key || (first !== undefined && at - first <= COPY_HOURS * 3_600_000)) continue;
+    oldest.set(key, at);
+    stand.add(r);
   }
-  const stand = new Set(oldest.values());
   return inWindow.filter(r => stand.has(r));
 }
 

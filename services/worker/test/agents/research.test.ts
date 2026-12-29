@@ -277,4 +277,4 @@ test('dry run over the whole universe on the fake: every name covered, inside th
   expect(got.costMicroUsd).toBeLessThan(1_000_000);
   expect(got.agents.map(a => [a.agent, a.calls])).toEqual([['fundamentals', 150], ['sentiment', 150]]);
   expect(Object.keys(prices.models)).toContain(models.research);
-});
+}, 30_000); // 150 names and about 1,500 database calls: more than the usual 5 seconds on a slow runner
