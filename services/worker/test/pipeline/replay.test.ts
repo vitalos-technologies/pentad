@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { replayReport } from '@pentad/core/replay-report';
 import { replayStep, type ReplayRequest } from '../../src/pipeline/replay.ts';
+import { rewrite } from '../helpers.ts';
 
 const DAYS = Array.from({ length: 420 }, (_, k) => new Date(Date.UTC(2025, 10, 4) + k * 86_400_000).toISOString().slice(0, 10)); // to 28 Dec 2026
 const SESSIONS = DAYS.filter(d => new Date(d).getUTCDay() % 6 !== 0);
@@ -60,7 +61,7 @@ test('a coin\'s half day is not replayed as a whole one', async () => {
 test('a name that cannot be read is left out by name, and the others go on', async () => {
   await member('AAA'); await member('BAD'); await member('NOSTEP/USD', { assetClass: 'crypto' });
   await history('AAA', SESSIONS, 0); await history('BAD', SESSIONS, 0); await history('NOSTEP/USD', DAYS, 0);
-  await env.DB.prepare("UPDATE bars_daily SET close = 'n/a' WHERE symbol = 'BAD' AND session_date = '2026-12-28'").run();
+  await rewrite(env.DB, 'bars_daily', "UPDATE bars_daily SET close = 'n/a' WHERE symbol = 'BAD' AND session_date = '2026-12-28'");
   const done = await replayStep(env, request('left-out'));
   expect([done.items, done.dropped, done.note]).toEqual([1, 2, 'BAD: not a decimal: "n/a"; NOSTEP/USD: no price step']);
   expect((await report(done.key)).leftOut).toHaveLength(2);

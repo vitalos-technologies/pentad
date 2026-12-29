@@ -1,6 +1,6 @@
 // ARC-001 to 004, ENG-070, DAT-004, DAT-005, DAT-011 to 013, DAT-021, DAT-022: the evening run on fakes, from the clock to the last row.
 import { env as bindings } from 'cloudflare:workers';
-import { beforeAll, beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import type { Env } from '../src/env.ts';
 import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
@@ -21,8 +21,6 @@ const DB = bindings.DB;
 /** Journal rows cannot be removed, so each test runs under an account of its own. */
 let account = 0;
 const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events'];
-// These tests live the same evening many times over, so here alone what was listed can be cleared between them.
-beforeAll(async () => { for (const t of ['listed_splits', 'listed_events']) await DB.prepare(`DROP TRIGGER ${t}_no_delete`).run(); });
 beforeEach(async () => {
   await DB.batch(TABLES.map(t => DB.prepare(`DELETE FROM ${t}`)));
   account++;

@@ -50,7 +50,7 @@ test('no id, no readable amount and two that disagree are counted and change not
   expect(await seen('A5')).toEqual(['2027-01-11 cash_dividend 1 -']);
 });
 
-test('a row can be neither changed nor removed', async () => {
+test('a row cannot be changed', async () => {
   await hear('2026-12-28', ['A6'], [dividend('A6', 'a6', '1')]);
-  for (const sql of ["UPDATE listed_events SET amount = '9' WHERE symbol = 'A6'", "DELETE FROM listed_events WHERE symbol = 'A6'"]) await expect(DB.prepare(sql).run()).rejects.toThrow('journal is immutable: listed_events');
+  await expect(DB.prepare("UPDATE listed_events SET amount = '9' WHERE symbol = 'A6'").run()).rejects.toThrow('journal is immutable: listed_events');
 });
