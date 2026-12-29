@@ -1,7 +1,7 @@
 import type { Run as Data } from '@pentad/shared/schemas';
 import { plainPct, ukClock, ukDay } from '@pentad/core/format';
 import { Icon, type IconName } from '../components/icon.tsx';
-import { AgentIcon, AGENTS, ArrowButton, CoinCredit, Heading, Logo, type Agent } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, ArrowButton, Credit, Heading, Logo, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { apiPath, assetPath, proposalPath, runPath } from '../routes.ts';
@@ -36,7 +36,7 @@ const Result = ({ run }: { run: Run }) => {
   );
 };
 
-const Ready = ({ data: { run, next_run_at, as_of } }: { data: Data }) => {
+const Ready = ({ data: { run, next_run_at, as_of, credit } }: { data: Data }) => {
   const next = <div className="nextrun"><Icon name="clock" /><b>Next run</b><span className="muted">{nextRun(next_run_at, as_of)}</span></div>;
   if (!run) return <><p className="plain">{`The first run is ${nextEvening(as_of)}.`}</p>{next}</>;
   const [title, icon, tone] = STATES[run.status];
@@ -64,7 +64,7 @@ const Ready = ({ data: { run, next_run_at, as_of } }: { data: Data }) => {
       <Heading>Result</Heading>
       <Result run={run} />
       {next}
-      <CoinCredit names={run.proposals.map(p => p.symbol)} />
+      <Credit of={credit} />
     </>
   );
 };

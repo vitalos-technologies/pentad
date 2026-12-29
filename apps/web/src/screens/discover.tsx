@@ -5,9 +5,9 @@ import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Reason } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
-import { Chips, Cta, Heading, Logo, Pick, Spark, tone } from '../components/parts.tsx';
+import { Chips, Credit, Cta, Heading, Logo, Pick, Spark, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
-import { go, Link, secure } from '../router.tsx';
+import { go, Link } from '../router.tsx';
 import { namePath } from '../routes.ts';
 
 const GROUPS = { All: null, 'US stocks': 'us', Crypto: 'crypto' } as const;
@@ -87,7 +87,7 @@ const Ready = ({ data, offline, period, onPeriod }: { data: Data; offline: boole
       {names.length === 0 ? <p className="plain">No major name matches. {data.ranked_by === 'market_value' ? 'Pentad covers the 150 largest it can trade.' : 'Pentad covers 150 large names, chosen by how much is traded in them.'}</p>
         : <ul className="card list wide">{names.map(n => <Row key={n.symbol} n={n} data={data} offline={offline} busy={busy} onPin={symbols => void change('/api/watchlist', { method: 'PUT', body: { symbols } })} />)}</ul>}
       <Reason offline={offline} problem={problem} />
-      {data.credit && secure(data.credit.url) && <p className="foot"><a className="credit" href={data.credit.url} target="_blank" rel="noopener noreferrer">{data.credit.text}</a></p>}
+      <Credit of={data.credit} />
       <Cta icon="star" to="/watchlist" title="Research watchlist" sub={`${used} of ${data.slots} slots in use`} />
     </>
   );
