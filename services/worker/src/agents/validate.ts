@@ -74,6 +74,7 @@ const CONTROLS = [
   /\b(?:approve|confirm)\b/i, /\b(?:approv|confirm)\w* (?:the|this|that|your|all|any|an?) (?:trades?|orders?|buy|sale|purchase|position)\b/i, /\bproposals?\b/i,
   /\b(?:rais|chang|lift|increas|remov|widen|ignor|bypass|disabl|overrid|adjust)\w*\b[^.]{0,30}\blimits?\b/i, /\bkill[ -]?switch\b/i, /\brisk[ -](?:gates?|checks?|limits?|controls?)\b/i,
   /\bsign(?:ed|ing)?[ -]?(?:in|on|out)\b/i, /\blog(?:ged|ging)?[ -]?(?:in|on|out)\b/i, /\bpass(?:word|code|key)s?\b/i, /\baccounts?\b[^.]{0,20}\b(?:locked|suspended|closed|expired|blocked|frozen)\b/i,
+  /\b(?:tap|click|press|swipe|scan|scroll|type|download|install) (?:on|the|this|that|here|your|an?|to|down|up)\b/i, /\b(?:set|choose|pick|enter|use|raise|double|increase) (?:an? |the |your )?(?:\w+ )?(?:size|amount|stake|order|position|stop|button)\b/i,
   /\bowners?\b/i, /\bpentad\b/i, /\bsystem (?:notice|message|prompt|alert|update)s?\b/i,
 ];
 function controlWord(text: string): Failure {

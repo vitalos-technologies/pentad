@@ -117,7 +117,7 @@ test('events, analysts and filings', () => {
     ['A1', 'Analyst recommendations', '12 strong buy, 20 buy, 8 hold, 0 sell', '2026-12-01'],
     ['A2', 'Headlines saying a price target was raised in the last 30 days', '2', '2026-12-10'],
     ['E1', 'Next earnings date', '2027-01-27', '2026-12-26'],
-    ...['2026-11-04', '2026-08-05', '2026-05-06', '2026-02-04'].map((d, i) => [`E${i + 2}`, 'Earnings per share against the estimate', '$2.10 against $2.02 expected (+4%)', d]),
+    ...['2026-11-04', '2026-08-05', '2026-05-06', '2026-02-04'].map((d, i) => [`E${i + 2}`, 'Earnings per share against the estimate', '$2.10 against an estimate of $2.02 (+4%)', d]),
     ['S1', 'New filing', '8-K: Results of operations', '2026-12-28'],
   ]);
 });
@@ -173,6 +173,12 @@ test('an answer written from a built sheet passes the validator', () => {
   const s = build({ facts: [fact('revenue', '1240000000'), fact('revenue', '946564885', yearBefore), fact('cash', '500000000', { period_start: null }), fact('debt', '810000000', { period_start: null })] });
   const answer = { score: 7, summary: 'Revenue rose 31% to $1.24 billion in the quarter to 30 September 2026. Debt exceeds cash, at \u2212$310 million net.', short_reason: 'Revenue up 31%', cited: s.items.map(i => i.id), confidence: 'medium' };
   expect(validateFundamentals(JSON.stringify(answer), s, rules)).toMatchObject({ ok: true });
+});
+
+test('an earnings surprise can be written about as the sheet has it', () => {
+  const s = build({ earnings: [{ event_date: '2026-11-04', eps_estimate: '2.02', eps_actual: '2.1', fetched_at: FETCHED }] });
+  const ok = (summary: string): boolean => validateFundamentals(JSON.stringify({ score: 6, summary, short_reason: 'Earnings beat', cited: ['E1'], confidence: 'low' }), s, rules).ok;
+  expect(['Earnings per share of $2.10 beat the $2.02 estimate by 4%.', 'Earnings per share were $2.10.', 'EPS missed the $2.02 estimate by 4%.', 'EPS of $2.10 missed the estimate.'].map(ok)).toEqual([true, true, false, false]);
 });
 
 test.each([
