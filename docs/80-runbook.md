@@ -25,6 +25,23 @@ What only the real thing can show, looked at after the first deploy to preview a
 
 A notification cannot be tried yet: see "Going live with the data", step 6.
 
+## Production's own address
+
+`pentad.vitalos.co.uk`, in place of the address Cloudflare gives. In this order, so that the new one is never open and the old one
+does not stay. Until step 5 is done, do not put the app on the phone's home screen, and do not turn live data on: the installed app, its
+notifications and every passkey belong to one address.
+
+1. **provision** has run with this address in `scripts/cloudflare/lib.mjs`: both Access applications cover it before it exists.
+2. The Owner adds it: Cloudflare, Workers & Pages, `pentad`, Settings, Domains & Routes, Add, Custom Domain, with
+   preview addresses off for it. Cloudflare makes the DNS record and the certificate. If it says that a record of that name is there already, stop and tell the build.
+3. `node scripts/gate_access.mjs production` asks both addresses without a sign-in, and `gate_health.mjs` reads the new one.
+4. A pull request sets `workers_dev` to `false` for `production` in `services/worker/wrangler.jsonc`. Its deploy closes the old address.
+   Access goes on covering it, so it would not be open if somebody switched it on again.
+5. The Owner opens the new address on the phone, signs in, then Share, Add to Home Screen.
+
+A deploy never adds or removes such an address, because the file names no route; and going back to the version before changes no
+address. While the name is known and Access does not cover it, a deploy is refused.
+
 ## Going live with the data
 
 A step of its own, on the Owner's word, after a first deploy has worked. Until then every environment is on `demo`: the
