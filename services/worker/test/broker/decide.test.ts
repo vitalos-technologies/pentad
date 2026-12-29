@@ -475,3 +475,36 @@ test('SEC-005: an order leaves from one place, and only confirm leads there', ()
   expect(calls(/\bclearStop\s*\(/g).sort()).toEqual(['broker/send.ts', 'broker/stops.ts', 'broker/stops.ts']);
   expect(calls(/purpose: 'entry', limitPrice/g)).toEqual(['broker/send.ts']);
 });
+
+test('RSK-033: no share is bought with a split listed in the next nine days, or while the list cannot be read; a coin and a sale are not asked about', async () => {
+  const say = async (splits: { exDate: string; factor: number }[] | null, over: Parameters<Bench['propose']>[1] = {}): Promise<string[]> => {
+    const b = await bench(), id = pid();
+    b.desk.splits = { of: async () => splits && { readAt: b.clock.now, splits } };
+    await b.propose(id, over);
+    const answer = await approve(b.desk, id);
+    return 'refused' in answer ? [answer.refused] : answer.checked.reasons;
+  };
+  expect(await say([])).toEqual([]);
+  expect(await say([{ exDate: '2027-01-08', factor: 2 }, { exDate: '2027-01-05', factor: 2 }])).toEqual(['NOVA splits on 5 Jan 2027.']);
+  expect(await say([{ exDate: '2027-01-07', factor: 2 }])).toEqual(['NOVA splits on 7 Jan 2027.']);
+  expect(await say([{ exDate: '2027-01-08', factor: 2 }, { exDate: '2026-12-28', factor: 2 }])).toEqual([]); // later, and before the proposal
+  expect(await say(null)).toEqual(['Whether a split is coming could not be read.']);
+  expect((await say(null, { side: 'sell' })).join()).not.toContain('split');
+  expect((await say(null, { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' })).join()).not.toContain('split');
+});
+
+test('a proposal made for the other kind of account is never approved', async () => {
+  const b = await bench(), id = pid();
+  await b.propose(id);
+  b.desk.tradingMode = 'live';
+  expect(await approve(b.desk, id)).toMatchObject({ checked: { ok: false, reasons: expect.arrayContaining(['This proposal was not made for the account in use.']) } });
+  // One from before migration 0007 has no mode. The database takes no new one like it, so it is read that way here.
+  const old = await bench(), its = pid();
+  await old.propose(its);
+  old.desk.db = new Proxy(old.desk.db, { get: (db, key) => {
+    if (key === 'prepare') return (sql: string) => db.prepare(sql.replace('p.mode, p.created_at', 'NULL AS mode, p.created_at'));
+    const value: unknown = Reflect.get(db, key);
+    return typeof value === 'function' ? (value.bind(db) as unknown) : value;
+  } });
+  expect(await approve(old.desk, its)).toMatchObject({ checked: { ok: false, reasons: ['This proposal is from an older version. Skip it; the next run makes a new one.'] } });
+});

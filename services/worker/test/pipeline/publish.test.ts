@@ -4,12 +4,20 @@ import { beforeEach, expect, test } from 'vitest';
 import type { ManagerDecision } from '@pentad/core/manager';
 import { parseDecimal as d } from '@pentad/core/decimal';
 import type { BrokerAsset, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
-import { publishStep, type PublishInput } from '../../src/pipeline/publish.ts';
+import { journalVersion } from '../../src/broker/ledger.ts';
+import type { Desk, GateState } from '../../src/broker/state.ts';
+import { turnOn } from '../../src/broker/switch.ts';
+import { publishStep as step, type PublishInput } from '../../src/pipeline/publish.ts';
 import type { Run } from '../../src/pipeline/run.ts';
-import { heldSymbols, type GateState } from '../../src/pipeline/state.ts';
+import { heldSymbols, isProtectiveStop, orderedSymbols } from '../../src/pipeline/state.ts';
 import { bought, rewrite } from '../helpers.ts';
 
 const env = { DB: bindings.DB, TRADING_MODE: 'paper' } as const;
+/** The account as a test says it is, in place of what the broker says. */
+interface Given { answer: PublishInput['answer']; state: GateState; broker: Pick<Desk['broker'], 'asset'>; whyNoBuys?: string }
+const deskOf = (broker: Given['broker']): Desk => ({ db: env.DB, broker, tradingMode: 'paper', now: () => new Date().toISOString() }) as unknown as Desk;
+const publishStep = (_: typeof env, run: Run, given: Given, read = (): Promise<GateState> => Promise.resolve(given.state)): ReturnType<typeof step> =>
+  step(deskOf(given.broker), run, { answer: given.answer, whyNoBuys: () => Promise.resolve(given.whyNoBuys ?? null) }, read);
 let runs = 0;
 /** A run of its own for each test, and an account of its own, because the journal cannot be emptied. */
 const fresh = (change: Partial<Run> = {}): Run => { runs++; return { runId: `p${runs}`, accountId: `acc${runs}`, londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1', ...change }; };
@@ -23,14 +31,14 @@ const MERI = position('MERI', '40', '196.02', 784_080n);
 // The mockup's evening: $102,420.00, of which $84,442.20 is cash, 0.2% down on the day.
 const STATE: GateState = {
   mode: 'paper', cashCents: 8_444_220n, reservedCents: 0n, positions: [MERI], openOrders: [], portfolioValueCents: 10_242_000n, previousCloseValueCents: 10_262_525n,
-  netFlowsCents: 0n, buysStopped: false, killSwitchOn: false, approvedBuyIdsToday: [],
+  netFlowsCents: 0n, buysStopped: false, killSwitchOn: false, approvedBuyIdsToday: [], canTrade: true, clock: null, busySymbols: new Set(), stopSymbols: new Set(), withoutStop: [],
 };
 const COIN: Partial<BrokerAsset> = { assetClass: 'crypto', qtyStep: d('0.0001'), priceStep: d('0.01') };
-const asset = (over: Record<string, Partial<BrokerAsset> | null> = {}): PublishInput['broker'] => ({
+const asset = (over: Record<string, Partial<BrokerAsset> | null> = {}): Given['broker'] => ({
   asset: async symbol => (over[symbol] === null ? null : { symbol, assetClass: 'us_equity', tradable: true, fractionable: true, qtyStep: null, priceStep: null, minQty: null, ...over[symbol] }),
 });
 const say = (symbol: string, action: ManagerDecision['action'], weight_pct?: number): ManagerDecision => ({ symbol, action, reason: `Reason for ${symbol}.`, cited: [`${symbol}.T`], ...(weight_pct ? { weight_pct } : {}) });
-const input = (decisions: ManagerDecision[] | null, state: Partial<GateState> = {}, assets = asset()): PublishInput => ({ answer: decisions && { decisions, refused: [] }, state: { ...STATE, ...state }, broker: assets });
+const input = (decisions: ManagerDecision[] | null, state: Partial<GateState> = {}, assets = asset()): Given => ({ answer: decisions && { decisions, refused: [] }, state: { ...STATE, busySymbols: orderedSymbols(state.openOrders ?? []), stopSymbols: new Set((state.openOrders ?? []).filter(isProtectiveStop).map(o => o.symbol)), ...state }, broker: assets });
 const all = async (sql: string, ...values: string[]): Promise<Record<string, unknown>[]> => (await env.DB.prepare(sql).bind(...values).all()).results;
 const proposals = (run: Run) => all('SELECT * FROM proposals WHERE run_id = ? ORDER BY symbol', run.runId);
 const refusals = async (run: Run) => Object.fromEntries((await all('SELECT symbol, reason FROM rejected_actions WHERE run_id = ?', run.runId)).map(r => [r.symbol, r.reason]));
@@ -318,6 +326,100 @@ test('a run that fails before it publishes leaves the last proposals alone (ENG-
   await expect(publishStep(env, next, { ...input([say('NOVA', 'buy', 4)]), broker: { asset: async () => { throw new Error('no answer'); } } })).rejects.toThrow('no answer');
   expect(await all('SELECT status FROM v_proposal_status WHERE account_id = ?', run.accountId)).toEqual([{ status: 'awaiting_approval' }]);
   expect(await all('SELECT id FROM calls WHERE run_id = ?', next.runId)).toEqual([]);
+});
+
+const wholeRun = async (run: Run): Promise<unknown[]> => [
+  await proposals(run), ...await Promise.all(['calls', 'rejected_actions', 'publications'].map(t => all(`SELECT * FROM ${t} WHERE ${t === 'publications' ? 'id' : 'run_id'} = ?`, run.runId))),
+];
+const runRow = (run: Run): Promise<unknown> =>
+  env.DB.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) VALUES (?, ?, ?, 'v1', 'h', '1', 't')").bind(run.runId, run.accountId, run.londonDate).run();
+
+test('the switch goes on between the reading and the writing: it starts over, and proposes nothing', async () => {
+  const run = fresh();
+  await candidates(run, ['NOVA', true]); await price('NOVA', '2026-12-28', '412.60');
+  const given = input([say('NOVA', 'buy', 4)]);
+  let reads = 0;
+  const { note } = await publishStep(env, run, given, async () => {
+    if (++reads > 1) return { ...given.state, killSwitchOn: true };
+    await turnOn(env.DB, run.accountId, 'owner', 'x', new Date().toISOString()); // after this try has read the switch as off
+    return given.state;
+  });
+  expect([reads, note]).toEqual([2, '0 waiting for approval; 0 blocked; trading is stopped: no proposals']);
+  expect(await proposals(run)).toEqual([]);
+  expect((await all('SELECT id FROM calls WHERE run_id = ?', run.runId))).toHaveLength(2);
+});
+
+test('an order that fills in between starts it over; a journal that never rests fails the step and writes nothing', async () => {
+  const run = fresh();
+  await candidates(run, ['NOVA', true]); await price('NOVA', '2026-12-28', '412.60');
+  await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || 'old', 'old', ?2, 'c', 'OLD', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(run.runId, run.accountId).run();
+  const given = input([say('NOVA', 'buy', 4)]);
+  let n = 0;
+  const event = (): Promise<unknown> => env.DB.prepare("INSERT INTO order_events (id, order_id, status, created_at) VALUES (?, 'o', 'filled', 't')").bind(`${run.runId}-${++n}`).run();
+  await expect(publishStep(env, run, given, async () => { await event(); return given.state; })).rejects.toThrow('the journal kept changing');
+  expect(await wholeRun(run)).toEqual([[], [], [], []]);
+  expect(await all('SELECT status FROM v_proposal_status WHERE account_id = ?', run.accountId)).toEqual([{ status: 'awaiting_approval' }]); // the old one is not expired either
+  const before = await journalVersion(env.DB);
+  let reads = 0;
+  await publishStep(env, run, given, async () => { if (++reads === 1) await event(); return given.state; });
+  expect([reads, await journalVersion(env.DB) !== before, (await proposals(run)).length]).toEqual([2, true, 1]);
+});
+
+test('two tries at the same moment publish once', async () => {
+  const run = fresh();
+  await candidates(run, ['NOVA', true], ['BAD', false]); await price('NOVA', '2026-12-28', '412.60');
+  const [a, b] = await Promise.all([1, 2].map(k => publishStep(env, run, input([say('NOVA', 'buy', k + 2), say('BAD', 'buy')]))));
+  expect(a).toEqual(b);
+  expect((await wholeRun(run)).map(rows => (rows as unknown[]).length)).toEqual([1, 3, 1, 1]);
+});
+
+test('an evening without a single call is published once too', async () => {
+  const run = fresh();
+  const first = await publishStep(env, run, input([], { positions: [] }));
+  expect(first).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: '0 waiting for approval; 0 blocked' });
+  await candidates(run, ['NOVA', true]); await price('NOVA', '2026-12-28', '412.60');
+  expect(await publishStep(env, run, input([say('NOVA', 'buy', 4)]))).toEqual(first);
+  expect(await proposals(run)).toEqual([]);
+});
+
+test('an older run never ends a newer one\'s proposals, whichever comes to publish first', async () => {
+  const today = fresh(), yesterday = fresh({ accountId: today.accountId, londonDate: '2026-12-27' });
+  await runRow(today); await runRow(yesterday);
+  for (const run of [today, yesterday]) await candidates(run, ['NOVA', true]);
+  await price('NOVA', '2026-12-28', '412.60');
+  await publishStep(env, today, input([say('NOVA', 'buy', 4)]));
+  expect(await publishStep(env, yesterday, input([say('NOVA', 'sell'), say('MERI', 'sell')]))).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: 'a newer run is already published: nothing was' });
+  expect(await wholeRun(yesterday)).toEqual([[], [], [], []]);
+  expect(await all('SELECT symbol, status FROM v_proposal_status WHERE account_id = ?', today.accountId)).toEqual([{ symbol: 'NOVA', status: 'awaiting_approval' }]);
+  // The newer run publishes while the older one is at work.
+  const newer = fresh(), older = fresh({ accountId: newer.accountId, londonDate: '2026-12-27' });
+  await runRow(newer); await runRow(older); await candidates(newer, ['NOVA', true]);
+  const { note } = await publishStep(env, older, input([say('MERI', 'sell')]), async () => { await publishStep(env, newer, input([say('NOVA', 'buy', 4)])); return STATE; });
+  expect(note).toBe('a newer run is already published: nothing was');
+  expect(await all('SELECT symbol, status FROM v_proposal_status WHERE account_id = ?', newer.accountId)).toEqual([{ symbol: 'NOVA', status: 'awaiting_approval' }]);
+});
+
+test('what is not known blocks a buy, and says so; without the positions nothing is published', async () => {
+  await price('A', '2026-12-28', '50');
+  for (const [state, reason] of [[{ cashCents: null }, 'Not enough cash for the maximum cost.'], [{ reservedCents: null }, 'Not enough cash for the maximum cost.'], [{ portfolioValueCents: null }, "The portfolio's value could not be worked out."],
+    [{ busySymbols: null }, 'An order for this name is already open.'], [{ mode: null }, 'The account is not the kind the trading mode says.'], [{ canTrade: null }, 'Not tradable at the broker.'], [{ canTrade: false }, 'Not tradable at the broker.']] as [Partial<GateState>, string][]) {
+    const run = fresh();
+    await candidates(run, ['A', true]);
+    await publishStep(env, run, input([say('A', 'buy', 4)], state));
+    expect([await refusals(run), await proposals(run)], Object.keys(state)[0]).toEqual([{ A: reason }, []]);
+  }
+  const run = fresh();
+  await expect(publishStep(env, run, input([], { positions: null }))).rejects.toThrow('the positions could not be read');
+  expect(await wholeRun(run)).toEqual([[], [], [], []]);
+});
+
+test('settings that allow no buy: buys are refused with the reason, sales go on', async () => {
+  const run = fresh();
+  await candidates(run, ['A', true], ['MERI', false]);
+  await price('A', '2026-12-28', '50'); await price('MERI', '2026-12-28', '196.02');
+  const { note } = await publishStep(env, run, { ...input([say('A', 'buy', 4), say('MERI', 'sell')]), whyNoBuys: 'Settings: X is not set' });
+  expect(note).toBe('1 waiting for approval; 0 blocked; no buys: Buying is off. Settings: X is not set');
+  expect([(await proposals(run)).map(p => p.symbol), await refusals(run)]).toEqual([['MERI'], { A: 'Buying is off. Settings: X is not set' }]);
 });
 
 test('a call opens only when the action on a name changes (docs/34)', async () => {

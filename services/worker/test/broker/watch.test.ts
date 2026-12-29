@@ -81,7 +81,7 @@ test('BRK-012: "no such order" straight after a silence is not believed: a minut
   b.clock.now = '2026-12-29T21:47:00Z';
   await again(b);
   expect((await states(order)).at(-1)).toBe('not_sent');
-  expect(await notices(b)).toEqual([{ title: 'NOVA buy not sent', body: 'The broker did not get it. Open the order to send it again', link: `/orders/${order}` }]);
+  expect(await notices(b)).toEqual([{ title: 'NOVA buy was not sent', body: 'Alpaca did not get it. Open the order to send it again.', link: `/orders/${order}` }]);
 });
 
 test('an order the Owner cancelled while nobody could say where it was is never sent again', async () => {
@@ -270,7 +270,11 @@ test('the loss check: just under the limit, a deposit is no gain, and no answer 
   const deposit = { id: 'dep', kind: 'deposit', at: '2026-12-29T10:00:00Z', symbol: null, brokerOrderId: null, side: null, qty: null, price: null } as const;
   expect(await dayOf(10_300_000n, b => { b.broker.activities = async () => [{ ...deposit, amountCents: 500_000n }]; })).toEqual([true, 1]);
   expect(await dayOf(9_700_000n, b => { b.broker.activities = async () => [{ ...deposit, amountCents: null }]; })).toEqual([false, 0]);
-  for (const call of ['account', 'positions', 'activities'] as const) expect(await dayOf(9_000_000n, b => b.broker.misbehave(call, 'lost_answer')), call).toEqual([false, 0]);
+  for (const call of ['account', 'positions', 'activities'] as const) {
+    const failing = (times: number) => (b: Bench): void => { for (let k = 0; k < times; k++) b.broker.misbehave(call, 'lost_answer'); };
+    expect(await dayOf(9_000_000n, failing(2)), call).toEqual([true, 1]); // it asks three times
+    expect(await dayOf(9_000_000n, failing(3)), call).toEqual([false, 0]);
+  }
 });
 
 test('expireProposals: only what still waits, and not what is decided before the batch runs', async () => {

@@ -1,6 +1,6 @@
 // The run's last deciding step: what the manager's answer becomes (ENG-050 to ENG-054, ENG-060, ENG-061, ENG-071 to
-// ENG-073, RSK-002, RSK-010, RSK-040). Everything is worked out first and written in one database batch, so a run
-// publishes whole or not at all. Nothing here places an order: a proposal waits for the Owner.
+// ENG-073, RSK-002, RSK-010, RSK-040). Everything is read and worked out first and written in one database batch, so a run
+// publishes whole or not at all, and once. Nothing here places an order: a proposal waits for the Owner.
 import config from '../../../../config/trading.json';
 import { formatDecimal } from '@pentad/core/decimal';
 import { opensCall, type Action } from '@pentad/core/grading';
@@ -9,12 +9,12 @@ import { precheck, type PrecheckInput } from '@pentad/core/prechecks';
 import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
 import { tradingRules } from '@pentad/core/rules';
 import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } from '@pentad/core/sizing';
-import type { Broker, BrokerAsset, BrokerPosition } from '../broker/broker.ts';
-import { paidFor } from '../broker/ledger.ts';
-import type { Env } from '../env.ts';
+import type { BrokerAsset, BrokerPosition } from '../broker/broker.ts';
+import { VERSION, journalJson as json, journalVersion, newId, paidFor } from '../broker/ledger.ts';
+import { readGateStateAgain, type Desk, type GateState } from '../broker/state.ts';
 import { latestPrice } from './bars.ts';
 import { membersOf, type Run, type StepResult } from './run.ts';
-import { heldSymbols, orderedSymbols, positionSymbols, type GateState } from './state.ts';
+import { heldSymbols, positionSymbols } from './state.ts';
 
 const RULES = tradingRules(config);
 
@@ -24,9 +24,12 @@ export interface PublishInput {
    * name holds and nothing is bought.
    */
   answer: { decisions: readonly ManagerDecision[]; refused: readonly { symbol: string; action: string; reason: string }[] } | null;
-  state: GateState;
-  broker: Pick<Broker, 'asset'>;
+  /** Why no buy may be proposed with the settings as they are, or null. Asked anew at each try. */
+  whyNoBuys: () => Promise<string | null>;
 }
+
+/** How often it starts over when the journal moves while it works. After that the step fails, and is tried again later. */
+const TRIES = 5;
 
 interface Proposal {
   id: string; symbol: string; side: 'buy' | 'sell'; weightBps: number | null; notionalCents: number | null; qty: string; orderType: string;
@@ -34,18 +37,38 @@ interface Proposal {
   passed: number; checks: RiskReview['checks'];
 }
 
-export async function publishStep(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, input: PublishInput): Promise<StepResult> {
-  const db = env.DB;
-  if (!(await db.prepare('SELECT 1 FROM calls WHERE run_id = ? LIMIT 1').bind(run.runId).first())) await publish(env, run, input);
-  const made = await db.prepare("SELECT (SELECT COUNT(*) FROM calls WHERE run_id = ?1) AS calls, COUNT(*) FILTER (WHERE initial_status = 'awaiting_approval') AS waiting, COUNT(*) FILTER (WHERE initial_status = 'blocked') AS blocked FROM proposals WHERE run_id = ?1")
-    .bind(run.runId).first<{ calls: number; waiting: number; blocked: number }>();
-  const refused = await db.prepare('SELECT COUNT(*) AS n FROM rejected_actions WHERE run_id = ?').bind(run.runId).first<number>('n');
-  const notes = [`${made!.waiting} waiting for approval`, `${made!.blocked} blocked`, ...(input.state.killSwitchOn === false ? [] : [input.state.killSwitchOn ? 'trading is stopped: no proposals' : 'the kill switch could not be read: no proposals']), ...(input.answer ? [] : ['no answer from the manager'])];
-  return { items: made!.calls, dropped: refused ?? 0, costMicroUsd: 0, note: notes.join('; ') };
+/**
+ * Reads the account, decides, and writes only if nothing in the journal changed in between: a switch turned on, an order
+ * that filled or a tap of the Owner's starts it over, as at approve and confirm. `read` is handed in only by tests.
+ */
+export async function publishStep(desk: Desk, run: Run, input: PublishInput, read = (): Promise<GateState> => readGateStateAgain(desk, run.accountId)): Promise<StepResult> {
+  for (let i = 0; i < TRIES; i++) {
+    const done = await published(desk.db, run);
+    if (done) return done;
+    const version = await journalVersion(desk.db); // read first: whatever is read after it is at least this new
+    await publish(desk, run, input, await read(), await input.whyNoBuys(), version);
+  }
+  const done = await published(desk.db, run);
+  if (done) return done;
+  throw new Error('the journal kept changing while the run was being published');
 }
 
-async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { answer, state, broker }: PublishInput): Promise<void> {
-  const db = env.DB;
+/** What the run published, or that a newer run came first: this one is then too old to say anything. Null when it is still to do. */
+async function published(db: D1Database, run: Run): Promise<StepResult | null> {
+  const note = await db.prepare('SELECT note FROM publications WHERE id = ?').bind(run.runId).first<string>('note');
+  if (note === null) {
+    const newer = await db.prepare(NEWER).bind(run.accountId, run.londonDate).first();
+    return newer ? { items: 0, dropped: 0, costMicroUsd: 0, note: 'a newer run is already published: nothing was' } : null;
+  }
+  const made = await db.prepare(`SELECT (SELECT COUNT(*) FROM calls WHERE run_id = ?1) AS calls, (SELECT COUNT(*) FROM rejected_actions WHERE run_id = ?1) AS refused`).bind(run.runId).first<{ calls: number; refused: number }>();
+  return { items: made!.calls, dropped: made!.refused, costMicroUsd: 0, note };
+}
+const NEWER = 'SELECT 1 FROM publications WHERE account_id = ?1 AND london_date > ?2';
+
+async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: GateState, noBuys: string | null, version: string): Promise<void> {
+  const { db } = desk;
+  // Without the positions nobody can say what is held, and a guess would be stored for good.
+  if (!state.positions) throw new Error('the positions could not be read');
   const positions = new Map(state.positions.map(p => [p.symbol, p]));
   const held = await heldSymbols(db, run, state.positions, RULES.sizing.minOrderValueCents.crypto);
 
@@ -69,40 +92,47 @@ async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { answer
 
   // A holding or an open order under a name Pentad cannot place may be one it is about to buy, written another way: a
   // second full position. No buys until it is gone.
-  const strange = (await membersOf(db, run, [...new Set([...positionSymbols(state.positions), ...orderedSymbols(state.openOrders)])])).outside;
+  const strange = (await membersOf(db, run, [...new Set([...positionSymbols(state.positions), ...state.busySymbols ?? []])])).outside;
+  const stop = noBuys !== null ? `Buying is off. ${noBuys}` : strange.length ? `Held or on order under a name Pentad does not know: ${strange.join(', ')}.` : null;
 
   const proposals: Proposal[] = [];
   if (state.killSwitchOn === false) {
     for (const call of calls.filter(c => c.forward)) {
-      const made = call.action === 'buy' && strange.length ? { refused: `Held or on order under a name Pentad does not know: ${strange.join(', ')}.` } : await propose(env, run, call, positions.get(call.symbol), state, await broker.asset(call.symbol));
+      const made = call.action === 'buy' && stop !== null ? { refused: stop } : await propose(desk, run, call, positions.get(call.symbol), state, await desk.broker.asset(call.symbol));
       if ('refused' in made) rejected.push({ symbol: call.symbol, action: call.action, reason: made.refused });
       else proposals.push(made);
     }
   }
 
-  const now = new Date().toISOString();
-  const json = (rows: unknown): string => JSON.stringify(rows, (_, v: unknown) => (typeof v === 'bigint' ? v.toString() : v));
-  const first = 'NOT EXISTS (SELECT 1 FROM calls WHERE run_id = ?1)'; // the calls are written last, so this holds for the whole batch
+  const count = (status: Proposal['status']): number => proposals.filter(p => p.status === status).length;
+  const note = [
+    `${count('awaiting_approval')} waiting for approval`, `${count('blocked')} blocked`, ...(answer || list.length === 0 ? [] : ['no answer from the manager']), ...(stop === null ? [] : [`no buys: ${stop}`]),
+    ...(state.killSwitchOn === false ? [] : [state.killSwitchOn ? 'trading is stopped: no proposals' : 'the kill switch could not be read: no proposals']),
+  ].join('; ');
+
+  const now = desk.now(), attempt = newId(now);
+  const mine = 'EXISTS (SELECT 1 FROM publications WHERE id = ?1 AND attempt = ?2)';
   await db.batch([
-    // Yesterday's proposals that nobody ended can no longer be approved (ENG-072).
-    db.prepare(`INSERT INTO proposal_events (id, proposal_id, status, note, created_at) SELECT proposal_id || ':expired', proposal_id, 'expired', 'a new run was published', ?3 FROM v_proposal_status
-      WHERE account_id = ?2 AND status IN ('awaiting_approval', 'approved', 'failed_recheck') AND proposal_id NOT IN (SELECT id FROM proposals WHERE run_id = ?1) AND ${first}`).bind(run.runId, run.accountId, now),
-    db.prepare(`INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) SELECT ?1 || ':' || key, ?1, value ->> 'symbol', value ->> 'action', value ->> 'reason', ?3 FROM json_each(?2)
-      WHERE ${first} AND NOT EXISTS (SELECT 1 FROM rejected_actions WHERE run_id = ?1)`).bind(run.runId, json(rejected), now),
+    db.prepare(`INSERT INTO publications (id, account_id, london_date, attempt, note, created_at) SELECT ?3, ?1, ?2, ?4, ?5, ?6
+      WHERE ${VERSION} = ?7 AND NOT EXISTS (SELECT 1 FROM publications WHERE id = ?3) AND NOT EXISTS (${NEWER})`).bind(run.accountId, run.londonDate, run.runId, attempt, note, now, version),
+    // Proposals of earlier runs that nobody ended can no longer be approved (ENG-072). This run's own come after this.
+    db.prepare(`INSERT INTO proposal_events (id, proposal_id, status, note, created_at) SELECT proposal_id || ':expired', proposal_id, 'expired', 'a new run was published', ?4 FROM v_proposal_status
+      WHERE account_id = ?3 AND status IN ('awaiting_approval', 'approved', 'failed_recheck') AND ${mine}`).bind(run.runId, attempt, run.accountId, now),
+    db.prepare(`INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) SELECT ?1 || ':' || key, ?1, value ->> 'symbol', value ->> 'action', value ->> 'reason', ?4 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(rejected), now),
     db.prepare(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, notional_cents, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at)
-      SELECT value ->> 'id', ?1, ?3, ?1 || ':' || (value ->> 'symbol'), value ->> 'symbol', value ->> 'side', value ->> 'weightBps', value ->> 'notionalCents', value ->> 'qty', value ->> 'orderType', value ->> 'limitPrice', value ->> 'stopPrice',
-        value ->> 'maxCostCents', value ->> 'referencePrice', value ->> 'status', ?5, ?4 FROM json_each(?2) WHERE ${first}`).bind(run.runId, json(proposals), run.accountId, now, env.TRADING_MODE),
+      SELECT value ->> 'id', ?1, ?4, ?1 || ':' || (value ->> 'symbol'), value ->> 'symbol', value ->> 'side', value ->> 'weightBps', value ->> 'notionalCents', value ->> 'qty', value ->> 'orderType', value ->> 'limitPrice', value ->> 'stopPrice',
+        value ->> 'maxCostCents', value ->> 'referencePrice', value ->> 'status', ?6, ?5 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), run.accountId, now, desk.tradingMode),
     // The limits and the portfolio of the day, so that the decision can always be explained (RSK-040).
     db.prepare(`INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at)
-      SELECT (value ->> 'id') || ':proposed', value ->> 'id', 'proposed', value ->> 'passed', value -> 'checks', ?3, ?4, ?5 FROM json_each(?2) WHERE ${first}`).bind(run.runId, json(proposals), json(RULES.limits), json(state), now),
+      SELECT (value ->> 'id') || ':proposed', value ->> 'id', 'proposed', value ->> 'passed', value -> 'checks', ?4, ?5, ?6 FROM json_each(?3) WHERE ${mine}`).bind(run.runId, attempt, json(proposals), json(RULES.limits), json({ ...state, busySymbols: state.busySymbols && [...state.busySymbols], stopSymbols: state.stopSymbols && [...state.stopSymbols] }), now),
     db.prepare(`INSERT INTO calls (id, run_id, account_id, symbol, action, weight_bps, reason, cited, held, opened, note, created_at)
-      SELECT ?1 || ':' || (value ->> 'symbol'), ?1, ?3, value ->> 'symbol', value ->> 'action', value ->> 'weightBps', value ->> 'reason', value -> 'cited', value ->> 'held', value ->> 'opened', value ->> 'note', ?4 FROM json_each(?2) WHERE ${first}`)
-      .bind(run.runId, json(calls.map(c => ({ ...c, weightBps: c.weightBps === null ? null : Number(c.weightBps), opened: opensCall(last.get(c.symbol) ?? null, c.action) }))), run.accountId, now),
+      SELECT ?1 || ':' || (value ->> 'symbol'), ?1, ?4, value ->> 'symbol', value ->> 'action', value ->> 'weightBps', value ->> 'reason', value -> 'cited', value ->> 'held', value ->> 'opened', value ->> 'note', ?5 FROM json_each(?3) WHERE ${mine}`)
+      .bind(run.runId, attempt, json(calls.map(c => ({ ...c, weightBps: c.weightBps === null ? null : Number(c.weightBps), opened: opensCall(last.get(c.symbol) ?? null, c.action) }))), run.accountId, now),
   ]);
 }
 
 /** One forwarded call, sized, pre-checked and put to the gate. `refused` never becomes a proposal (RSK-010). */
-async function propose(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, call: ManagerCall, position: BrokerPosition | undefined, state: GateState, asset: BrokerAsset | null): Promise<Proposal | { refused: string }> {
+async function propose(desk: Desk, run: Run, call: ManagerCall, position: BrokerPosition | undefined, state: GateState, asset: BrokerAsset | null): Promise<Proposal | { refused: string }> {
   const assetClass = asset?.assetClass;
   if (!asset || !assetClass || assetClass === 'other') return { refused: 'Not known to the broker.' };
   const { symbol } = call;
@@ -110,16 +140,17 @@ async function propose(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, call: Ma
   // A step of zero is as good as none: that name is refused, and the others go on.
   const qtyStep = coin ? asset.qtyStep || null : RULES.sizing.shareQtyStep;
   const priceSteps: PriceSteps | null = !coin ? RULES.sizing.sharePriceSteps : asset.priceStep ? singleStep(asset.priceStep) : null;
-  const price = await latestPrice(env.DB, run, symbol, assetClass);
+  const price = await latestPrice(desk.db, run, symbol, assetClass);
   const id = `${run.runId}:${symbol}:proposal`;
   const heldQty = position?.qty ?? 0n;
   const type = orderTerms(call.action === 'buy' ? 'buy' : 'sell', assetClass).type;
 
   const common = {
-    stage: 'propose', assetClass, inUniverse: true, tradable: asset.tradable, fractionable: asset.fractionable, lastTradePrice: null, priceSteps, qtyStep, heldQty, paidPrice: heldQty > 0n ? await paidFor(env.DB, run.accountId, symbol) : null,
-    minOrderValueCents: RULES.sizing.minOrderValueCents[assetClass], availableCashCents: state.cashCents - state.reservedCents, // An old stop still open could sell what a buy brings in.
-    hasOpenOrder: orderedSymbols(state.openOrders).has(symbol) || (call.action === 'buy' && state.openOrders.some(o => o.symbol === symbol)),
-    accountMode: state.mode, tradingMode: env.TRADING_MODE,
+    stage: 'propose', assetClass, inUniverse: true, tradable: state.canTrade === null ? null : asset.tradable && state.canTrade, fractionable: asset.fractionable, lastTradePrice: null, priceSteps, qtyStep, heldQty, paidPrice: heldQty > 0n ? await paidFor(desk.db, run.accountId, symbol) : null,
+    minOrderValueCents: RULES.sizing.minOrderValueCents[assetClass], availableCashCents: state.cashCents === null || state.reservedCents === null ? null : state.cashCents - state.reservedCents, 
+    // An old stop still open could sell what a buy brings in.
+    hasOpenOrder: state.busySymbols && state.stopSymbols && (state.busySymbols.has(symbol) || (call.action === 'buy' && state.stopSymbols.has(symbol))),
+    accountMode: state.mode, tradingMode: desk.tradingMode,
   } as const satisfies Partial<PrecheckInput>;
   const gate = {
     proposalId: id, heldQty, portfolioValueCents: state.portfolioValueCents, previousCloseValueCents: state.previousCloseValueCents, netFlowsCents: state.netFlowsCents,
@@ -144,6 +175,7 @@ async function propose(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, call: Ma
   }
 
   if (price === null || qtyStep === null || priceSteps === null) return { refused: price === null ? 'No fresh price.' : 'The size of an order could not be worked out.' };
+  if (state.portfolioValueCents === null) return { refused: "The portfolio's value could not be worked out." };
   let plan;
   try {
     plan = planBuy({ portfolioValueCents: state.portfolioValueCents, weightBps: call.weightBps!, referencePrice: price, limitBufferBps: RULES.sizing.limitBufferBps[assetClass], stopLossBps: RULES.limits.stopLossBps, qtyStep, priceSteps });

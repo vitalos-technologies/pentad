@@ -16,7 +16,8 @@ export interface Prices { latest(symbols: readonly string[]): Promise<ReadonlyMa
 /** A share split by its ex-date. `factor` is the shares held after for each one before: 2 for a 2-for-1 split. */
 export interface Split { exDate: string; factor: number }
 /** The price provider's own list of splits, those that are announced included, and when it was read. Null when it could not be. */
-export interface Splits { of(symbol: string): Promise<{ readAt: string; splits: readonly Split[] } | null> }
+/** `since` is the day a holding was bought, so that none of its splits is missed. */
+export interface Splits { of(symbol: string, since?: string): Promise<{ readAt: string; splits: readonly Split[] } | null> }
 
 /** What the trading code works with. Everything outside it is handed in, the time included. */
 export interface Desk {
@@ -91,6 +92,17 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
     portfolioValueCents: account && positions && quotes && portfolioValue(account, positions, quotes, clock, now), previousCloseValueCents: loss?.closeValueCents ?? null, netFlowsCents: loss?.netFlowsCents ?? null,
     buysStopped, killSwitchOn, approvedBuyIdsToday, withoutStop,
   };
+}
+
+const READS = 3;
+/**
+ * The same for the evening run, which comes once a day: when something could not be read it looks again, twice at most, before
+ * a broken line may cost the evening. What is still not known after that is null, and blocks.
+ */
+export async function readGateStateAgain(desk: Desk, accountId: string): Promise<GateState> {
+  let state = await readGateState(desk, accountId);
+  for (let k = 1; k < READS && Object.values(state).includes(null); k++) state = await readGateState(desk, accountId);
+  return state;
 }
 const isSafe = (a: BrokerAccount): boolean => a.noShorting && a.marginMultiplier === ONE;
 
