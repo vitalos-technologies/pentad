@@ -28,11 +28,11 @@ const recent = (rows: Record<string, unknown>[]): FakeAnswer => () => {
   return Response.json({ filings: { recent: Object.fromEntries(Object.keys(all).map(name => [name, rows.map(r => ({ ...all, ...r })[name])])) } });
 };
 test('only the six forms become filings, each with a link; a bad row is counted', async () => {
-  const { client } = using({ 'sec.submissions': recent([{}, { form: '4' }, { form: '10-K/A' }, { form: '8-K', reportDate: '' }, { accessionNumber: '../x' }, { primaryDocument: '../../x' }, { acceptanceDateTime: 'yesterday' }]) });
+  const { client } = using({ 'sec.submissions': recent([{}, { form: '4' }, { form: '10-K/A' }, { form: '8-K', reportDate: '' }, { accessionNumber: '../x' }, { primaryDocument: '../../x' }, { acceptanceDateTime: 'yesterday' }, { acceptanceDateTime: '2031-01-01T00:00:00.000Z' }]) });
   const got = await new SecFacts(client).filings('AAA', CIK);
   expect(got.rows.map(f => [f.form, f.period])).toEqual([['10-Q', '2026-09-30'], ['8-K', null]]);
   expect(got.rows[0]!.url).toBe('https://www.sec.gov/Archives/edgar/data/1/000000000126000010/a.htm');
-  expect([got.bad, got.complete]).toEqual([3, true]);
+  expect([got.bad, got.complete]).toEqual([4, true]);
 });
 
 const PERIOD = '2026-09-30';
@@ -44,12 +44,12 @@ const concept = (known: Record<string, Record<string, object[]>>): Partial<Recor
 test('the first tag with a figure for the period is used; an old tag is passed over; a fact nobody reports is left out and is no drop', async () => {
   const { client } = using(concept({
     'us-gaap/RevenueFromContractWithCustomerExcludingAssessedTax': { USD: [figure('2024-09-30', 1, { start: '2024-07-01' })] },
-    'us-gaap/Revenues': { USD: [figure(PERIOD, 4_800_000_000), figure('2025-09-30', 4e9, { start: '2025-07-01' }), figure('2020-09-30', 1, { start: '2020-07-01' }), figure('2026-12-31', 1), figure(PERIOD, 'x')] },
+    'us-gaap/Revenues': { USD: [figure(PERIOD, 4_800_000_000), figure('2025-09-30', 4e9, { start: '2025-07-01' }), figure('2020-09-30', 1, { start: '2020-07-01' }), figure('2026-12-31', 1), figure(PERIOD, 'x'), figure(PERIOD, 9, { filed: '2031-01-01' }), figure(PERIOD, 9, { filed: '2026-09-01' })] },
     'us-gaap/SalesRevenueNet': { USD: [figure(PERIOD, 7)] },
   }));
   const got = await new SecFacts(client).facts('AAA', CIK, PERIOD);
   expect(got.rows.map(f => [f.key, f.tag, f.periodEnd, f.value])).toEqual([['revenue', 'Revenues', PERIOD, '4800000000'], ['revenue', 'Revenues', '2025-09-30', '4000000000']]);
-  expect([got.bad, got.complete, client.drops]).toEqual([1, true, []]);
+  expect([got.bad, got.complete, client.drops]).toEqual([4, true, []]); // not a number, and three whose filing date cannot be
 });
 
 test('a foreign filer is read from the IFRS tags, in its own currency, with its period and filing date', async () => {
@@ -91,10 +91,10 @@ test('a margin needs the same period and unit, and names both facts', () => {
 // ---- Finnhub ----
 test('earnings dates: one call for the market, our names only', async () => {
   const e = { date: '2027-01-21', epsActual: null, epsEstimate: 1.25, hour: 'amc', revenueActual: null, revenueEstimate: 5e9, symbol: 'AAA' };
-  const { client, asked } = using({ 'finnhub.earnings_calendar': () => Response.json({ earningsCalendar: [e, { ...e, symbol: 'ZZZ' }, { ...e, date: 'soon' }, { ...e, hour: '' }] }) });
+  const { client, asked } = using({ 'finnhub.earnings_calendar': () => Response.json({ earningsCalendar: [e, { ...e, symbol: 'ZZZ' }, { ...e, date: 'soon' }, { ...e, hour: '' }, { ...e, date: '2026-12-28' }, { ...e, date: '2027-01-29' }] }) });
   const got = await new FinnhubEvents(client).earnings(['AAA'], '2026-12-29', '2027-01-28');
   expect(got.rows.map(r => [r.symbol, r.hour, r.epsEstimate, r.epsActual, r.revenueEstimate])).toEqual([['AAA', 'amc', '1.25', null, '5000000000'], ['AAA', null, '1.25', null, '5000000000']]);
-  expect([got.bad, asked.length]).toEqual([1, 1]);
+  expect([got.bad, asked.length]).toEqual([3, 1]);
 });
 
 test('surprises and recommendation counts', async () => {
@@ -104,6 +104,18 @@ test('surprises and recommendation counts', async () => {
   expect((await events.recommendations('AAA')).rows[0]).toMatchObject({ period: '2026-12-01', strongBuy: 12, buy: 20, hold: 7, sell: 1, strongSell: 0 });
   const bad = using({ 'finnhub.recommendations': () => Response.json([{ period: '2026-12-01', strongBuy: -1, buy: 0, hold: 0, sell: 0, strongSell: 0 }]) });
   expect(await new FinnhubEvents(bad.client).recommendations('AAA')).toMatchObject({ rows: [], bad: 1 });
+});
+
+test('results and counts for a period still to come are refused', async () => {
+  const { client } = using({ 'finnhub.earnings': () => Response.json([{ actual: 1, estimate: 1, period: '2027-03-31' }]), 'finnhub.recommendations': () => Response.json([{ period: '2027-01-01', strongBuy: 1, buy: 1, hold: 1, sell: 1, strongSell: 1 }]) });
+  const events = new FinnhubEvents(client);
+  expect([await events.surprises('AAA'), await events.recommendations('AAA')]).toMatchObject([{ rows: [], bad: 1 }, { rows: [], bad: 1 }]);
+});
+
+test('a story with a bad picture link stays, without the picture', async () => {
+  const n = { id: 5, headline: 'News', datetime: Date.parse('2026-12-28T12:00:00Z') / 1000, summary: '', source: 'Wire', url: 'https://news.example/5' };
+  const { client } = using({ 'finnhub.company_news': () => Response.json(['https://', `https://i.example/${'x'.repeat(2000)}`, 'https://a:b@i.example/', null].map((image, k) => ({ ...n, id: k + 1, image }))) });
+  expect(await new FinnhubNews(client).since(['AAA'], '2026-12-28T06:00:00Z', '2026-12-29T21:15:00Z')).toMatchObject({ bad: 0, rows: [{ imageUrl: null }, { imageUrl: null }, { imageUrl: null }, { imageUrl: null }] });
 });
 
 test('backup news: one call a name, from the time asked for, cleaned like the rest', async () => {

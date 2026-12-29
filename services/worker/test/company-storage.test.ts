@@ -23,23 +23,41 @@ test('an earnings date that moves, and moves back, is right at every moment; the
   expect(await at(4, '2027-01-22')).toEqual([]); // past
 });
 
+test('of two dates the nearer one is the next, also after only the farther one changes; a date taken away is gone', async () => {
+  const near = '2027-01-10', far = '2027-01-28';
+  const at = async (day: number, today = '2026-12-29'): Promise<string[]> => (await nextEarningsAsOf(DB, ['AAA', 'BBB'], today, T(day))).map(e => `${e.symbol} ${e.date} ${e.epsEstimate!}`);
+  expect(await addEarnings(DB, [earnings(1, far), earnings(1, near), earnings(1, near, { symbol: 'BBB' })])).toEqual({ added: 3, lost: 0 });
+  expect(await at(1)).toEqual([`AAA ${near} 1.2`, `BBB ${near} 1.2`]);
+  expect(await addEarnings(DB, [earnings(2, near), earnings(2, far, { epsEstimate: '1.3' }), earnings(2, near, { symbol: 'BBB' })])).toEqual({ added: 2, lost: 0 }); // both of AAA's, none of BBB's
+  expect(await at(2)).toEqual([`AAA ${near} 1.2`, `BBB ${near} 1.2`]);
+  expect(await at(2, '2027-01-11')).toEqual([`AAA ${far} 1.3`]);
+  await addEarnings(DB, [earnings(3, far, { epsEstimate: '1.3' })]);
+  expect(await at(3)).toEqual([`BBB ${near} 1.2`, `AAA ${far} 1.3`]);
+  expect(await at(2)).toEqual([`AAA ${near} 1.2`, `BBB ${near} 1.2`]);
+});
+
+test('facts of several names come together, each with its own', async () => {
+  await addFacts(DB, [fact(1, '1'), fact(1, '2', { symbol: 'BBB' }), fact(1, '3', { symbol: 'CCC' })]);
+  expect((await factsAsOf(DB, ['BBB', 'AAA'], T(1))).map(f => [f.symbol, f.value])).toEqual([['AAA', '1'], ['BBB', '2']]);
+});
+
 const fact = (day: number, value: string, over: Partial<Fact> = {}): Fact & Stored => ({ symbol: 'AAA', key: 'revenue', taxonomy: 'us-gaap', tag: 'Revenues', unit: 'USD', value, periodStart: '2026-07-01', periodEnd: '2026-09-30', fiscalPeriod: 'Q3', form: '10-Q', filedAt: '2026-10-30', accession: 'a1', ...from(day), ...over });
 test('a restated figure replaces the first from the day we had it, and says when it was filed', async () => {
   expect(await addFacts(DB, [fact(1, '100')])).toEqual(ONE);
   expect(await addFacts(DB, [fact(2, '100'), fact(2, '90', { accession: 'a2', filedAt: '2026-12-02' })])).toEqual(ONE);
-  const at = async (day: number): Promise<string[][]> => (await factsAsOf(DB, 'AAA', T(day))).map(f => [f.value, f.filedAt, f.periodEnd]);
+  const at = async (day: number): Promise<string[][]> => (await factsAsOf(DB, ['AAA'], T(day))).map(f => [f.value, f.filedAt, f.periodEnd]);
   expect(await at(1)).toEqual([['100', '2026-10-30', '2026-09-30']]);
   expect(await at(2)).toEqual([['90', '2026-12-02', '2026-09-30']]);
 });
 test('three months and nine months ending the same day, and a balance on that day, are three figures', async () => {
   expect(await addFacts(DB, [fact(1, '1'), fact(1, '2', { periodStart: '2026-01-01' }), fact(1, '3', { periodStart: null })])).toEqual({ added: 3, lost: 0 });
   expect(await addFacts(DB, [fact(2, '3', { periodStart: null })])).toEqual(NONE); // nothing equals nothing here
-  expect(await factsAsOf(DB, 'AAA', T(2))).toHaveLength(3);
+  expect(await factsAsOf(DB, ['AAA'], T(2))).toHaveLength(3);
 });
 test('earnings against what was expected are kept as facts under their own names', async () => {
   const rows = surpriseFacts([{ symbol: 'AAA', period: '2026-09-30', epsActual: '1.2', epsEstimate: null, ...from(1) }, { symbol: 'AAA', period: '2026-06-30', epsActual: '1.1', epsEstimate: '1', ...from(1) }]);
   expect(await addFacts(DB, rows)).toEqual({ added: 3, lost: 0 });
-  expect((await factsAsOf(DB, 'AAA', T(1))).map(f => [f.key, f.periodEnd, f.value])).toEqual([['eps_expected', '2026-06-30', '1'], ['eps_reported', '2026-09-30', '1.2'], ['eps_reported', '2026-06-30', '1.1']]);
+  expect((await factsAsOf(DB, ['AAA'], T(1))).map(f => [f.key, f.periodEnd, f.value])).toEqual([['eps_expected', '2026-06-30', '1'], ['eps_reported', '2026-09-30', '1.2'], ['eps_reported', '2026-06-30', '1.1']]);
 });
 
 const filing = (day: number, over: Partial<Filing> = {}): Filing & Stored => ({ symbol: 'AAA', cik: '0000000001', accession: '0000000001-26-000010', form: '10-Q', filedAt: '2026-12-01T20:05:00.000Z', period: '2026-09-30', title: '10-Q', url: 'https://www.sec.gov/a.htm', ...from(day), ...over });

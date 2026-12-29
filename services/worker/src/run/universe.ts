@@ -1,5 +1,6 @@
 // Who is in the universe (ENG-001 to 003, ENG-006, docs/30-engine-spec.md section 1). Pure: what the providers said comes in,
 // the members and everyone left out, with the reason, go out.
+import { properName } from '../providers/check.ts';
 
 export interface Candidate {
   symbol: string;
@@ -13,10 +14,12 @@ export interface Candidate {
   /** Dollars traded on a usual day: decides between two share classes of one company. */
   dollarVolume: number;
 }
+/** What was wrong with a name, and what is shown in its place. The company stays. */
+export interface Renamed { symbol: string; shown: string }
 export type Group = 'us' | 'global' | 'crypto';
 export interface Member { symbol: string; name: string; group: Group; sector: string; country: string | null; exchange: string; marketCapUsd: number; rank: number }
 export interface Dropped { symbol: string; reason: string }
-export interface Selection { members: Member[]; dropped: Dropped[] }
+export interface Selection { members: Member[]; dropped: Dropped[]; renamed: Renamed[] }
 
 const NOT_A_COMPANY = /\b(ETF|ETN|ETP|Fund|Preferred|Preference|Pfd|Warrants?|Rights?|Units?|Notes?|Debentures?|Bonds?)\b/i;
 /** "Units" and "Rights" can be part of what a real company is called; as the kind of security they come last. */
@@ -25,6 +28,10 @@ export const isExcludedKind = (assetName: string): boolean => {
   if (!kind) return false;
   return /^(rights?|units?|notes?|bonds?)$/i.test(kind) ? new RegExp(`\\b${kind}\\b[^A-Za-z]*(due\\b.*)?$`, 'i').test(assetName) : true;
 };
+
+/** The company's name in Alpaca's list, without the kind of security after it: for when the profile's name is not plain. */
+export const listedName = (assetName: string): string | null =>
+  properName(assetName.replace(/,?\s+(?:Class\s+[A-Z]\s+)?(?:Common (?:Stock|Shares?)|Ordinary Shares?|(?:Sponsored\s+)?American Depositary (?:Shares?|Receipts?)|(?:Sponsored\s+)?ADRs?)\b.*$/i, ''));
 
 const companyKey = (name: string): string => name.toLowerCase().replace(/\b(class|cl)\s+[a-c]\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const byValue = (a: { marketCapUsd: number; symbol: string }, b: { marketCapUsd: number; symbol: string }): number => b.marketCapUsd - a.marketCapUsd || (a.symbol < b.symbol ? -1 : 1);
@@ -39,10 +46,10 @@ export function selectShares(candidates: readonly Candidate[], sizes: { us: numb
     if (!exchanges.has(c.exchange)) { no(`listed on ${c.exchange || 'no exchange'}`); continue; }
     if (isExcludedKind(c.assetName)) { no('not a common share'); continue; }
     if (!c.company) { no('no company profile'); continue; }
-    if (c.company.name === null) { no('its name is not plain text'); continue; }
     if (c.company.marketCapUsd === null) { no('market value not known in dollars'); continue; }
-    const member = { symbol: c.symbol, name: c.company.name, group: c.company.country === 'US' ? 'us' as const : 'global' as const, sector: c.company.sector, country: c.company.country, exchange: c.exchange, marketCapUsd: c.company.marketCapUsd };
-    const key = companyKey(c.company.name);
+    const name = c.company.name ?? listedName(c.assetName) ?? c.symbol;
+    const member = { symbol: c.symbol, name, group: c.company.country === 'US' ? 'us' as const : 'global' as const, sector: c.company.sector, country: c.company.country, exchange: c.exchange, marketCapUsd: c.company.marketCapUsd };
+    const key = companyKey(name);
     const other = companies.get(key);
     if (other && (other.volume > c.dollarVolume || (other.volume === c.dollarVolume && other.member.symbol < c.symbol))) { no(`another share class of ${other.member.symbol}`); continue; }
     if (other) dropped.push({ symbol: other.member.symbol, reason: `another share class of ${c.symbol}` });
@@ -53,7 +60,8 @@ export function selectShares(candidates: readonly Candidate[], sizes: { us: numb
     for (const m of ranked.slice(sizes[group])) dropped.push({ symbol: m.symbol, reason: `below the ${sizes[group]} largest` });
     return ranked.slice(0, sizes[group]).map((m, k) => ({ ...m, rank: k + 1 }));
   });
-  return { members, dropped };
+  const unclear = new Set(candidates.filter(c => c.company?.name === null).map(c => c.symbol));
+  return { members, dropped, renamed: members.filter(m => unclear.has(m.symbol)).map(m => ({ symbol: m.symbol, shown: m.name })) };
 }
 
 export interface CoinCandidate { symbol: string; name: string; tradable: boolean; marketCapUsd: number | null; /** It has a daily bar for the last finished day. */ priced: boolean }
@@ -72,7 +80,7 @@ export function selectCoins(candidates: readonly CoinCandidate[], size: number, 
   }
   kept.sort(byValue);
   for (const m of kept.slice(size)) dropped.push({ symbol: m.symbol, reason: `below the ${size} largest` });
-  return { members: kept.slice(0, size).map((m, k) => ({ ...m, rank: k + 1 })), dropped };
+  return { members: kept.slice(0, size).map((m, k) => ({ ...m, rank: k + 1 })), dropped, renamed: [] };
 }
 
 /** The share of today's members that a rebuild would replace, in percent. A first build replaces nobody. */

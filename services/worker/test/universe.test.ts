@@ -8,7 +8,7 @@ import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { ProviderReference, inDollars } from '../src/providers/reference.ts';
 import type { Bar, PriceChange } from '../src/providers/types.ts';
 import { gaps, historiesDue, utcDays } from '../src/run/history.ts';
-import { changePct, isExcludedKind, selectCoins, selectShares, type Candidate, type CoinCandidate } from '../src/run/universe.ts';
+import { changePct, isExcludedKind, listedName, selectCoins, selectShares, type Candidate, type CoinCandidate } from '../src/run/universe.ts';
 import { makeEnv } from './helpers.ts';
 
 const reference = (over: Partial<Record<Endpoint, FakeAnswer>> = {}): { from: ProviderReference; asked: URL[] } => {
@@ -27,21 +27,31 @@ test('a name Finnhub does not know, a bad profile and a failed call are all "no 
 });
 
 test.each([
-  'Alpha Example Inc', 'Amazon.com Inc', 'JD.com Inc', 'Trip.com Group Ltd', 'Anheuser-Busch InBev SA/NV', 'Eni S.p.A.', 'Stellantis N.V.', 'U.S. Bancorp', 'J.B. Example', 'AT&T Inc.', '3M Co', "Moody's Corp", 'Yum! Brands, Inc.', 'Itaú Example S.A.', 'Example (The)', 'Textiles, Apparel & Luxury Goods',
+  'Alpha Example Inc', 'Amazon.com Inc', 'JD.com Inc', 'JD.Com Inc', 'Trip.com Group Ltd', 'Trip.Com Group Ltd', 'Novo Nordisk A/S', 'NOVO NORDISK A/S', 'Anheuser-Busch InBev SA/NV', 'Eni S.p.A.', 'Stellantis N.V.', 'U.S. Bancorp', 'J.B. Example', 'AT&T Inc.', '3M Co', "Moody's Corp", 'Yum! Brands, Inc.', 'Itaú Example S.A.', 'Example (The)', 'Textiles, Apparel & Luxury Goods',
 ])('%s is a name', name => { expect(properName(name)).toBe(name); });
 test.each([
   'Alpha <b>Example</b> see nova-login.me', 'Alpha \u202eem.nigol', 'Alpha nova\uff0eme', 'Alpha nova\u3002me', 'Alpha a/b', 'www example', 'Alpha http example', 'Amazon.com.nova.me', 'Amazon.com/login', 'evil-Amazon.community', '\u0410lpha', 'Alpha @nova', 'Alpha [x](y)', '...', '', null, 7,
 ])('%j is not', name => { expect(properName(name)).toBeNull(); });
+// Names from the candidate pool as these companies are usually written. Not recorded: no profile can be read without a key.
+test('the names of companies in the pool pass as they are', () => {
+  const names = ["Lowe's Companies Inc", "McDonald's Corp", "Moody's Corp", "O'Reilly Automotive Inc", 'O’Reilly Automotive Inc', 'Procter & Gamble Co', 'AT&T Inc', '3M Co', 'Coca-Cola Co', 'The Coca-Cola Company', 'Toronto-Dominion Bank', 'T-Mobile US Inc',
+    'Telefonaktiebolaget LM Ericsson', 'Petroleo Brasileiro SA Petrobras', 'Petróleo Brasileiro S.A.', 'Itau Unibanco Holding SA', 'Itaú Unibanco Holding S.A.', 'Banco Bilbao Vizcaya Argentaria SA', 'Berkshire Hathaway Inc', 'Booking Holdings Inc.', 'Arthur J. Gallagher & Co.', 'JPMorgan Chase & Co',
+    'Anheuser-Busch InBev SA/NV', 'Eni S.p.A.', 'ENI SpA', 'Ferrari N.V.', 'Novo Nordisk A/S', 'Amazon.com, Inc.', 'JD.com, Inc.', 'Trip.com Group Limited', 'SAP SE', 'Koninklijke Philips NV', 'América Móvil, S.A.B. de C.V.', 'Taiwan Semiconductor Manufacturing Co Ltd', 'HDFC Bank Ltd', 'Ambev S.A.', 'NIKE, Inc.', 'Prologis, Inc.', 'Nu Holdings Ltd.'];
+  expect(names.filter(name => properName(name) !== name)).toEqual([]);
+});
+test.each([['Example N.V. Ordinary Shares', 'Example N.V.'], ['Novo Nordisk A/S American Depositary Shares', 'Novo Nordisk A/S'], ['Example Ltd Sponsored ADR', 'Example Ltd'], ['Example, Inc. Common Stock, $0.01 par value', 'Example, Inc.'], ['Ordinary Example Co', 'Ordinary Example Co']])('Alpaca\'s %s is %s', (listed, name) => { expect(listedName(listed)).toBe(name); });
 test('a name loses its markup and unseen characters and is cut at 80', () => {
   expect(properName(' <b>Alpha</b>\u200b &amp; \u202aBeta\u202c ')).toBe('Alpha & Beta');
   expect(properName('Alpha '.repeat(40))!.length).toBeLessThanOrEqual(80);
 });
-test('a company with such a name is left out, and the reason is said; an odd sector only loses its label', async () => {
+test('an odd name or sector is not kept, and the company is', async () => {
   const profile = (over: object): Partial<Record<Endpoint, FakeAnswer>> => ({ 'finnhub.profile': () => Response.json({ name: 'Alpha', country: 'US', currency: 'USD', finnhubIndustry: 'Technology', marketCapitalization: 5, ...over }) });
   expect(await reference(profile({ name: 'Alpha see nova-login.me' })).from.profile('X')).toMatchObject({ name: null });
   expect(await reference(profile({ finnhubIndustry: 'see nova-login.me' })).from.profile('X')).toMatchObject({ name: 'Alpha', sector: 'Other' });
-  const got = selectShares([{ ...share('BADNAME', 9), company: { name: null, country: 'US', sector: 'Technology', marketCapUsd: 9 } }], { us: 1, global: 1 }, false);
-  expect(got).toMatchObject({ members: [], dropped: [{ symbol: 'BADNAME', reason: 'its name is not plain text' }] });
+  const unnamed = (symbol: string, assetName: string): Candidate => ({ ...share(symbol, 9), assetName, company: { name: null, country: 'US', sector: 'Technology', marketCapUsd: 9 } });
+  const got = selectShares([unnamed('AAA', 'Alpha Example Inc. Class A Common Stock'), unnamed('BBB', 'Beta see nova-login.me Common Stock'), share('CCC', 9)], { us: 3, global: 1 }, false);
+  expect(got.members.map(m => [m.symbol, m.name])).toEqual([['AAA', 'Alpha Example Inc.'], ['BBB', 'BBB'], ['CCC', 'CCC Inc']]);
+  expect([got.dropped, got.renamed]).toEqual([[], [{ symbol: 'AAA', shown: 'Alpha Example Inc.' }, { symbol: 'BBB', shown: 'BBB' }]]);
 });
 
 test('a company whose currency is not given has no profile, so it is never ranked', async () => {
