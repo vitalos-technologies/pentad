@@ -19,6 +19,7 @@ concurrency:
 jobs:
   provision:
     if: github.ref_name == github.event.repository.default_branch
+    environment: pentad
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,7 +34,7 @@ jobs:
         env:
           HEALTH_TOKEN_APPROVED: ${{ inputs.health_token_approved }}
           WRANGLER_SEND_METRICS: 'false'
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_PROVISION_TOKEN: ${{ secrets.CLOUDFLARE_PROVISION_TOKEN }} # the wide one; it lasts a day
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
           SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}

@@ -43,14 +43,16 @@ any of them.
 5. Red: fix it. After three failed attempts at the same gate, write the blocker in `PROGRESS.md` (what failed, what you
    tried, what you need) and move to work that is not blocked. Never lower a threshold in `gates/`: propose it in
    `PROGRESS.md` under "Needs approval" with the reason.
-6. Work on a branch and open a pull request. CI must be green before a merge. Nothing is pushed straight to `main`.
+6. Work on a branch and open a pull request. `gate-result` must be green before a merge. Nothing is pushed straight to `main`.
+   CI runs what the change needs, and everything for a database change (the Owner, 29 Dec 2026, for speed;
+   `docs/95-testing-strategy.md`). A draft runs nothing.
    Every P1 finding from the review bot is fixed or answered before the merge (`REVIEW.md`).
 7. **Needs-you loop.** When only the Owner can resolve something (a key, a sign-in, a decision, an approval), do not
    stop: open a GitHub issue labelled `needs-you`, assigned to the repo owner, titled `Needs you: <short what>`, saying
    what happened, the exact error, what you need and how to give it. Keep working on anything not blocked.
    `scripts/inbox.sh` lists open needs-you issues and pending replies; `scripts/wait_for_reply.sh <issue>` waits on one.
-   Issues here are public (ADR-013): never ask for a secret in one. The Owner types a secret into Settings, Secrets and
-   variables, Actions, then replies "done". If one is posted anyway, treat it as leaked: delete the comment, say so, and
+   Issues here are public (ADR-013): never ask for a secret in one. The Owner types a secret into Settings, Environments,
+   `pentad` (only the default branch can use it), then replies "done". If one is posted anyway, treat it as leaked: delete the comment, say so, and
    ask the Owner to replace that key at the provider. Anything private goes to the Owner's private tracker instead.
 8. Secrets live only in GitHub Actions secrets, the Worker's secret store (`wrangler secret put`), and gitignored
    `.dev.vars` and `.env.local` files. Never commit, print or paste a value. Every new variable goes into `.env.example`
@@ -126,7 +128,7 @@ docs/                specs (source of truth), adr/, reports/
 gates/               phase-N.yaml thresholds and gate.mjs, the runner
 scripts/             pack_check, gen_completion, gen_design_docs, lint_copy, lint_secrets, schema_check, design_check, inbox.sh
 config/              universe.seed.json, trading.json (limits and rules the code reads)
-.github/workflows/   ci.yml, deploy.yml
+.github/workflows/   ci.yml (checks, then deploy), provision.yml, gate.yml
 .pulse/              Vitalos Pulse reporting
 ```
 

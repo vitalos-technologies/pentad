@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { Health } from '@pentad/shared/schemas';
-import { SECRET_NAMES, configProblems, type Env } from '../env.ts';
+import { configProblems, secretNamesFor, type Env } from '../env.ts';
 
 const PROVIDERS = ['alpaca', 'anthropic', 'coingecko', 'finnhub', 'fred', 'sec'];
 
@@ -8,7 +8,7 @@ const PROVIDERS = ['alpaca', 'anthropic', 'coingecko', 'finnhub', 'fred', 'sec']
 export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
   const { env } = c;
   const problems = await configProblems(env);
-  const secrets = Object.fromEntries(SECRET_NAMES.map(n => [n, Boolean(env[n])]));
+  const secrets = Object.fromEntries(secretNamesFor(env).map(n => [n, Boolean(env[n])]));
   for (const [name, set] of Object.entries(secrets)) if (!set) problems.push(`secret ${name} is missing`);
 
   let migration: string | null = null;
