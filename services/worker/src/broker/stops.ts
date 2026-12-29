@@ -199,9 +199,13 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   // What the newest stop, or the buy, still covers after what was sold since.
   const base = stops.at(-1) ?? null, covered = base ? base.qty - base.filledQty : bought.filledQty;
   const sold = sales.slice(base ? sales.indexOf(base) + 1 : 0).reduce((sum, o) => (o.purpose === 'exit' ? sum + o.filledQty : sum), 0n);
-  // An older order may have filled after that stop was made, or turned down: one that was taken off the records and is there after all (returned.ts).
-  const left = covered - sold + (base ? await filledSince(desk.db, base, [entry, ...sales.slice(0, sales.indexOf(base))]) : 0n);
-  if (resting && left !== qty) {
+  let left = covered - sold;
+  /** The stop that rests is for just what is held. */
+  const fits = resting !== undefined && left === qty;
+  // An older order may have filled after the newest stop was made or turned down: one that was taken off the records and is there after all
+  // (returned.ts). Then all that was bought less all that was sold is the number held. After a split it is not, and nothing changes here.
+  if (left !== qty && bought.filledQty - sales.reduce((sum, o) => sum + o.filledQty, 0n) === qty) left = qty;
+  if (resting && !fits) {
     const now = await desk.broker.getOrder(resting.clientOrderId).catch(() => null);
     // It has sold more than the journal knows. Open, it is selling at this moment; closed, it protects nothing until its fills can be read.
     if (now && now.filledQty > resting.filledQty) return isBrokerOpen(now.status) ? null : 'what its stop has sold could not be read';
@@ -209,7 +213,7 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   let moved = false, wanted = base?.stopPrice ?? stopPrice(bought.avgFillPrice, desk.rules.limits.stopLossBps, steps); // never moved down (RSK-032)
   // A stop that rests in the right number is looked at again just before each opening: a split may have been listed since.
   const opensSoon = clock !== null && !clock.isOpen && utcMillis(clock.nextOpen) - utcMillis(desk.now()) <= BEFORE_OPEN_MS;
-  if (clock && (opensSoon || !(resting && left === qty))) {
+  if (clock && (opensSoon || !fits)) {
     const after = await afterSplit(desk, accountId, facts, { boughtAt: ENDED.includes(entry.status) ? entry.statusAt : desk.now(), rests: resting !== undefined, average: bought.avgFillPrice, since: base?.createdAt ?? entry.createdAt, left, wanted, held, steps, clock, price, orders: [entry, ...sales] });
     if (typeof after !== 'bigint') {
       if (resting) await follow(desk, resting, after);
@@ -237,7 +241,7 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
     if (resting.type === 'market' && resting.status !== 'not_sent') return WORKING.includes(resting.status) ? working(resting) : NO_ANSWER;
     // Below its limit a coin's stop will not sell any more: out at 8% means out, so it makes way for a market sale.
     const fellThrough = price !== null && resting.limitPrice !== null && price < resting.limitPrice;
-    const right = resting.type === 'market' || (left === qty && resting.stopPrice === wanted && !fellThrough);
+    const right = resting.type === 'market' || (fits && resting.stopPrice === wanted && !fellThrough);
     if (right && resting.status === 'not_sent') return after(await sendOrder(desk, clearStop(resting)), NO_ANSWER);
     if (right) return WORKING.includes(resting.status) ? working(resting) : NO_ANSWER;
     await follow(desk, resting, fellThrough ? OURS.fell : OURS.changed);
@@ -296,11 +300,6 @@ async function protectAgain(desk: Desk, accountId: string, symbol: string, stopI
 
 /** Why a share has no stop while its old price may belong to shares that have been split. */
 const SPLIT = 'a split may be under way', COUNT = 'the number held has changed and nothing explains it';
-/** What older orders bought less what they sold, by what the journal has learned since this stop was made. */
-async function filledSince(db: D1Database, base: JournalOrder, older: readonly JournalOrder[]): Promise<bigint> {
-  const { results } = await db.prepare('SELECT order_id AS id, qty FROM fills WHERE order_id IN (SELECT value FROM json_each(?)) AND julianday(created_at) > julianday(?)').bind(JSON.stringify(older.map(o => o.id)), base.createdAt).all<{ id: string; qty: string }>();
-  return results.reduce((sum, f) => sum + (older.find(o => o.id === f.id)!.side === 'buy' ? 1n : -1n) * parseDecimal(f.qty), 0n);
-}
 
 interface Holding {
   boughtAt: string; /** Whether a stop is open for it. */ rests: boolean; average: bigint; since: string; left: bigint; wanted: bigint; held: BrokerPosition; steps: PriceSteps; clock: BrokerClock; price: bigint | null; orders: readonly JournalOrder[];
