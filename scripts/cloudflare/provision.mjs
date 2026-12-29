@@ -8,8 +8,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, namesFor, redact, root, run } from './lib.mjs';
 
-/** Secrets the Worker holds, copied from Actions secrets of the same name. */
+/** Secrets the Worker holds, copied from the `pentad` environment's secrets of the same name. */
 export const COPIED = ['OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY'];
+
+/** Keys that can place an order or spend money go to production alone; preview runs on the fake broker. */
+const PRODUCTION_ONLY = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY'];
 
 const say = text => console.log(redact(text));
 
@@ -71,7 +74,7 @@ export async function provision({ cf, env, putSecrets }) {
     else { await cf.request('POST', 'r2/buckets', { name: names.bucket }); say(`created  R2 bucket ${names.bucket}`); }
 
     const secrets = { ACCESS_TEAM_DOMAIN: org.auth_domain, ACCESS_AUD: main.aud, ACCESS_HEALTH_AUD: health.aud, ACCESS_HEALTH_CLIENT_ID: token.client_id };
-    for (const n of COPIED) if (env[n]) secrets[n] = env[n];
+    for (const n of COPIED) if (env[n] && (target === 'production' || !PRODUCTION_ONLY.includes(n))) secrets[n] = env[n];
     hide(main.aud, health.aud);
     putSecrets(target, secrets);
     say(`set      ${Object.keys(secrets).length} Worker secrets: ${Object.keys(secrets).join(', ')}`);
@@ -82,10 +85,10 @@ export async function provision({ cf, env, putSecrets }) {
 
 /** Hands the values to Wrangler on its standard input, so they are never on a command line or on disk. */
 function putSecrets(target, secrets) {
-  const { status, stderr } = spawnSync('pnpm', ['exec', 'wrangler', 'secret', 'bulk', '--env', target], { cwd: path.join(root, 'services/worker'), input: JSON.stringify(secrets), encoding: 'utf8' });
+  const { status, stderr } = spawnSync('pnpm', ['exec', 'wrangler', 'secret', 'bulk', '--env', target], { cwd: path.join(root, 'services/worker'), env: { ...process.env, CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_PROVISION_TOKEN }, input: JSON.stringify(secrets), encoding: 'utf8' });
   if (status !== 0) throw new Error(`wrangler could not set the secrets for ${target}: ${(stderr.match(/code: \d+/) ?? ['no code'])[0]}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await run(() => provision({ cf: client(), env: process.env, putSecrets }));
+  await run(() => provision({ cf: client(process.env, fetch, 'CLOUDFLARE_PROVISION_TOKEN'), env: process.env, putSecrets }));
 }

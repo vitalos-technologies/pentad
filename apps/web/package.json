@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "TZ=Europe/London vitest run && TZ=America/Los_Angeles vitest run && TZ=Pacific/Auckland vitest run && node --test test/app.browser.mjs && node ../../scripts/gate_design.mjs 02 03 04 13 15 16 17 18 19",
+    "test": "TZ=Europe/London vitest run && TZ=America/Los_Angeles vitest run && TZ=Pacific/Auckland vitest run",
+    "test:browser": "node --test test/app.browser.mjs",
+    "test:design": "node ../../scripts/gate_design.mjs 01 02 03 04 13 15 16 17 18 19",
     "pictures": "node test/pictures.mjs",
     "e2e": "node ../../scripts/not_built.mjs e2e 5",
     "typecheck": "tsc --noEmit -p ."

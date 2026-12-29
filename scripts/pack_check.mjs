@@ -62,6 +62,8 @@ const ROOT_FILES = /^(CLAUDE|KICKOFF|PROGRESS|COMPLETION|REVIEW|README)\.md$|^Ma
 const mdFiles = [...walk(root)].filter(f => !rel(f).startsWith('design/reference/fonts') && !rel(f).startsWith('.pulse/README'));
 const open = exists('docs/99-open-questions.md') ? read('docs/99-open-questions.md') : '';
 const adrs = fs.existsSync(path.join(root, 'docs/adr')) ? fs.readdirSync(path.join(root, 'docs/adr')) : [];
+const numbers = adrs.map(a => a.slice(0, 3)).filter(n => /^\d{3}$/.test(n));
+for (const n of new Set(numbers.filter((x, k) => numbers.indexOf(x) !== k))) fail(`two decision records share the number ADR-${n}`);
 let refs = 0;
 for (const f of mdFiles) {
   const text = fs.readFileSync(f, 'utf8');

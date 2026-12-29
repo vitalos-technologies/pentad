@@ -5,7 +5,7 @@ import { Agents, Confirmed, ErrorBody, Health, Menu, OrderStatus, Orders, Portfo
 import { configProblems, SECRET_NAMES, type Env } from '../src/env.ts';
 import { idempotent } from '../src/idempotency.ts';
 import worker, { app } from '../src/index.ts';
-import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { ask, makeEnv, previewEnv, serveKeys } from './helpers.ts';
 import { RULES } from '../../../scripts/secret_rules.mjs';
 
 beforeEach(() => { vi.restoreAllMocks(); serveKeys(); });
@@ -223,6 +223,17 @@ test('FND-005, ARC-007: health names what is missing, never a value', async () =
   const res = await ask('/api/health', { env: { ...makeEnv(), FRED_API_KEY: undefined } as unknown as Env });
   const ill = Health.parse(await res.json());
   expect([res.status, ill.ok, ill.secrets.FRED_API_KEY, ill.problems]).toEqual([503, false, false, ['secret FRED_API_KEY is missing']]);
+});
+
+test('preview holds no key that can trade or spend, and its health does not miss them', async () => {
+  const well = Health.parse(await (await ask('/api/health', { env: previewEnv() })).json());
+  expect([well.ok, well.problems]).toEqual([true, []]);
+  expect(Object.keys(well.secrets)).not.toContain('ALPACA_SECRET_KEY');
+  for (const over of [{ BROKER: 'alpaca' }, { ALPACA_KEY_ID: 'x' }, { ALPACA_SECRET_KEY: 'x' }, { ANTHROPIC_API_KEY: 'x' }] as const) {
+    const env = previewEnv(over);
+    expect((await ask('/api/today', { env })).status).toBe(503);
+    expect(Health.parse(await (await ask('/api/health', { env })).json()).problems).not.toEqual([]);
+  }
 });
 
 test('FND-005: health shows a provider\'s last success and ignores its failures', async () => {
