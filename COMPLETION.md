@@ -294,17 +294,17 @@ block the list.
 - [ ] DAT-060 D1 is exported to R2 every day (`docs/40-data-spec.md`)
 - [ ] DBS-007 A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row (`docs/46-database.md`)
 - [ ] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`)
-- [ ] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`)
-- [ ] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`)
-- [ ] OPS-004 Errors are reported with their run id and step to Workers' own logs and analytics (`docs/70-ops-monitoring.md`)
+- [x] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`) | run 52618288819
+- [x] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`) | run 52618288819
+- [x] OPS-004 Errors are reported with their run id and step to Workers' own logs and analytics (`docs/70-ops-monitoring.md`) | run 52618288819
 - [ ] OPS-005 Pulse (`.pulse/STATUS.md`) is updated when the project's stage or health changes, without any figure of the account (`docs/70-ops-monitoring.md`)
 - [ ] OPS-010 D1 is exported to R2 daily (`docs/70-ops-monitoring.md`)
 - [ ] OPS-011 The recovery order is documented and drilled (`docs/70-ops-monitoring.md`)
-- [ ] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`)
-- [ ] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`)
+- [x] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`) | run 52618288819
+- [x] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
 - [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size, Actions minutes) is part of... (`docs/60-capacity-and-budgets.md`)
-- [ ] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`)
+- [x] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`) | run 52618288819
 - [ ] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`)
 - [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
 - [ ] SEC-012 A key-rotation walk-through for every secret is in the runbook and was performed once in preview (`docs/85-security.md`)
