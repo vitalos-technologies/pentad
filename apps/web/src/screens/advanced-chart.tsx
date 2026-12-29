@@ -8,10 +8,11 @@ import { AgentIcon, Logo, Pick, RANGES, RangeTabs, tone } from '../components/pa
 import { ModePill } from '../components/shell.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
+import { assetPath } from '../routes.ts';
 
 const HEIGHT = 213;
 const FIRST: ChartRange = '3M';
-const address = (symbol: string, range: ChartRange): string => `/api/assets/${symbol}/bars?range=${range}`;
+const address = (symbol: string, range: ChartRange): string => `/api/assets/${encodeURIComponent(symbol)}/bars?range=${range}`;
 const EACH = { '1D': '1D', '1W': '1W' } as const;
 
 interface View { shown: Shown; each: keyof typeof EACH; height: number; drawn: number | null; onDraw?: ((price: number) => void) | undefined }
@@ -46,8 +47,8 @@ const Ready = ({ data }: { data: Data }) => {
   return (
     <>
       <div className="ident chart-ident">
-        <Link className="ident-link" to={`/asset/${symbol}`}><Logo symbol={symbol} mark={data.logo} size={24} /><span className="ident-name">{data.name}</span></Link>
-        <Link className="hit" to={`/asset/${symbol}/alert`} aria-label="Set price alert"><Icon name="bell" size={22} /></Link>
+        <Link className="ident-link" to={assetPath(symbol)}><Logo symbol={symbol} mark={data.logo} size={24} /><span className="ident-name">{data.name}</span></Link>
+        <Link className="hit" to={assetPath(symbol, '/alert')} aria-label="Set price alert"><Icon name="bell" size={22} /></Link>
         <button type="button" className="hit" aria-label="Full screen" onClick={() => setFull(true)}><Icon name="maximize" /></button>
       </div>
       <div className="priceline tight"><span className="hero xs">{price(data.price)}</span><b className={tone(data.change_bps)}>{`${signedPct(BigInt(data.change_bps), 1)} today`}</b></div>
@@ -66,13 +67,13 @@ const Ready = ({ data }: { data: Data }) => {
         <RangeTabs ranges={RANGES} value={range} onChange={show} />
       </div>
       <Trend trend={data.trend} />
-      <Link className="btn primary block" to={`/asset/${symbol}/alert`}><Icon name="bell" />Set price alert</Link>
+      <Link className="btn primary block" to={assetPath(symbol, '/alert')}><Icon name="bell" />Set price alert</Link>
     </>
   );
 };
 
 export const AdvancedChart = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="10-advanced-chart" path={address(symbol, FIRST)} back={{ label: symbol, to: `/asset/${symbol}` }} title={{ text: 'Advanced chart', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[24, 10], [34, 2], [306, 11, 'wide'], [95, 15, 'wide'], [42, 15]]} />}>
+  <Screen<Data> id="10-advanced-chart" path={address(symbol, FIRST)} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Advanced chart', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[24, 10], [34, 2], [306, 11, 'wide'], [95, 15, 'wide'], [42, 15]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

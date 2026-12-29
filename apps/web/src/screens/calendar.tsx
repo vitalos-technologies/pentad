@@ -7,6 +7,7 @@ import { ArrowButton, Chips, Heading, Logo, Pick, Tile } from '../components/par
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useMarks } from '../marks.ts';
 import { Link } from '../router.tsx';
+import { namePath } from '../routes.ts';
 
 const FILTERS = { 'All events': null, Earnings: 'earnings', Economy: 'economy' } as const;
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -22,7 +23,7 @@ const Event = ({ e, on, turn, off }: { e: CalendarEvent; on: boolean; turn: () =
   const body = <><b className="ev-time">{e.at ? ukClock(e.at) : 'Day'}</b>{e.name ? <Logo symbol={e.name.symbol} mark={e.name.logo} /> : <span className="ev-globe"><Icon name="globe" size={26} weight={1.7} /></span>}<div className="row-main"><div className="ev-title">{e.title}</div><div className="sub">{e.note}</div></div></>;
   return (
     <li className="ev-row">
-      {e.name ? <Link className="ev-main" to={e.name.held ? `/portfolio/${e.name.symbol}` : `/asset/${e.name.symbol}`}>{body}</Link> : <div className="ev-main">{body}</div>}
+      {e.name ? <Link className="ev-main" to={namePath(e.name)}>{body}</Link> : <div className="ev-main">{body}</div>}
       <button type="button" className={`hit ${on ? 'c-lime' : ''}`} aria-pressed={on} aria-label={`Remind me: ${e.title}`} disabled={off} onClick={turn}><Icon name="bell" size={22} filled={on} /></button>
     </li>
   );

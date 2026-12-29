@@ -25,18 +25,21 @@ import { Today } from './screens/today.tsx';
 import { Watchlist } from './screens/watchlist.tsx';
 
 /** The 20 screens. `part` is the second part of the address: the name or the id the screen is about. */
+/** The name in an address: null if it cannot be read, and then there is no such screen. */
+const named = (draw: (symbol: string) => ReactNode) => (part: string): ReactNode => { try { return draw(decodeURIComponent(part)); } catch { return null; } };
+
 const SCREENS: Record<string, (part: string) => ReactNode> = {
   '01-today': () => <Today />,
   '02-menu': () => <Menu />,
   '03-portfolio': () => <Portfolio />,
-  '04-position': symbol => <Position key={symbol} symbol={symbol} />,
+  '04-position': named(symbol => <Position key={symbol} symbol={symbol} />),
   '05-discover': () => <Discover />,
   '06-watchlist': () => <Watchlist />,
   '07-market-news': () => <MarketNews />,
   '08-calendar': () => <Calendar />,
-  '09-asset': symbol => <Asset key={symbol} symbol={symbol} />,
-  '10-advanced-chart': symbol => <AdvancedChart key={symbol} symbol={symbol} />,
-  '11-price-alert': symbol => <PriceAlert key={symbol} symbol={symbol} />,
+  '09-asset': named(symbol => <Asset key={symbol} symbol={symbol} />),
+  '10-advanced-chart': named(symbol => <AdvancedChart key={symbol} symbol={symbol} />),
+  '11-price-alert': named(symbol => <PriceAlert key={symbol} symbol={symbol} />),
   '12-notifications': () => <Notifications />,
   '13-agents': () => <Agents />,
   '14-daily-run': id => <DailyRun key={id} id={id} />,
