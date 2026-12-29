@@ -2,6 +2,7 @@
 // without a word: from the run itself, from the next one, or from the night's cron when there was no run at all.
 import { instant } from '../storage/asof.ts';
 import { notice, notify } from '../storage/notify.ts';
+import { hadUniverse } from '../storage/universe.ts';
 
 export const runIdOf = (accountId: string, londonDate: string): string => `daily-${accountId}-${londonDate}`;
 
@@ -59,7 +60,8 @@ export async function tellMissed(db: D1Database, londonDate: string, body: strin
 
 /** For the night's cron and the next run. A day before there was a universe is not missed. */
 export async function tellIfNoRun(db: D1Database, londonDate: string, at: string): Promise<void> {
-  const found = await db.prepare(`SELECT EXISTS (SELECT 1 FROM universe_members WHERE valid_from <= ?1) AND NOT EXISTS (SELECT 1 FROM run_events e JOIN accounts a ON e.run_id = 'daily-' || a.id || '-' || ?1) AS missed`).bind(londonDate).first<number>('missed');
-  if (found === 1) await tellMissed(db, londonDate, `There was no run on ${londonDate.slice(8).replace(/^0/, '')} ${MONTHS[Number(londonDate.slice(5, 7)) - 1]!}.`, at);
+  if (!await hadUniverse(db, londonDate)) return;
+  const found = await db.prepare("SELECT EXISTS (SELECT 1 FROM run_events e JOIN accounts a ON e.run_id = 'daily-' || a.id || '-' || ?) AS found").bind(londonDate).first<number>('found');
+  if (found === 0) await tellMissed(db, londonDate, `There was no run on ${londonDate.slice(8).replace(/^0/, '')} ${MONTHS[Number(londonDate.slice(5, 7)) - 1]!}.`, at);
 }
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

@@ -8,7 +8,6 @@ import type { ClientOptions } from '../providers/client.ts';
 import { credentialsFor } from '../providers/endpoints.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { ensureAccount } from '../storage/account.ts';
-import { instant } from '../storage/asof.ts';
 import { appendOnce } from '../storage/journal.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import { notify } from '../storage/notify.ts';
