@@ -1,13 +1,21 @@
-# Pentad. `make help` lists the targets. Targets marked (now) work on a fresh clone with Node 22 and no install.
-.PHONY: help setup test test-core test-worker test-web lint lint-copy lint-secrets pack-check gen-completion schema-check design-build design-check e2e gate
+# Pentad. `make help` lists the targets. Targets marked (now) work on a fresh clone with Node 22 and no install; the
+# rest need `make setup` once.
+.PHONY: help setup dev seed-local test test-core test-scripts test-worker test-web lint lint-copy lint-secrets pack-check gen-completion schema-check design-build design-check e2e gate
 
 help:
-	@echo "now:    pack-check  test-core  schema-check  lint-copy  lint-secrets  design-build  gen-completion"
-	@echo "phase0: setup  lint  test-worker  test-web  e2e  design-check"
+	@echo "no install: pack-check  test-core  test-scripts  schema-check  lint-copy  lint-secrets  design-build  gen-completion"
+	@echo "installed:  setup  dev  lint  test-worker  test-web  design-check  test (all of them)"
 	@echo "gates:  make gate PHASE=n"
 
-setup: ## install dependencies (Phase 0 adds them)
+setup: ## install dependencies, exactly as the lockfile has them
 	pnpm install --frozen-lockfile
+
+dev: seed-local ## the app and the Worker on this machine, with the demo data and no sign-in: http://localhost:8787
+	pnpm --filter @pentad/web run build
+	pnpm --filter @pentad/worker exec wrangler dev
+
+seed-local: ## a local database with the migrations and the sample data
+	cd services/worker && pnpm exec wrangler d1 migrations apply DB --local && node ../../packages/db/seed.mjs local > .wrangler/seed.sql && pnpm exec wrangler d1 execute DB --local --file .wrangler/seed.sql
 
 pack-check: ## (now) the pack's own consistency
 	node scripts/pack_check.mjs
@@ -15,8 +23,11 @@ pack-check: ## (now) the pack's own consistency
 gen-completion: ## (now) rewrite COMPLETION.md from the specs
 	node scripts/gen_completion.mjs
 
-test-core: ## (now) the rules, including the mockup's numbers
-	node --test "packages/core/test/*.test.ts"
+test-core: ## (now) the rules, including the mockup's numbers: three time zones, 95% of lines covered
+	node scripts/test_core.mjs
+
+test-scripts: ## (now) the repository's own scripts
+	node --test "scripts/test/*.test.mjs"
 
 schema-check: ## (now) migrations apply; journal tables are immutable
 	node scripts/schema_check.mjs
@@ -27,25 +38,27 @@ lint-copy: ## (now) banned words in copy
 design-build: ## (now) rebuild design/reference and design/tokens.css
 	node design/reference/build.mjs
 
-design-check: ## text positions against the mockup; needs Playwright (Phase 0) and a URL (default: the reference)
+design-check: ## text positions against the mockup: the reference's 20 screens, then the app's own (one so far)
 	node scripts/design_check.mjs
+	node scripts/gate_design.mjs 01
 
-lint: ## eslint and tsc across the workspaces (Phase 0)
-	pnpm -r --if-present run lint && pnpm -r --if-present run typecheck
+lint: ## eslint and tsc across the workspaces
+	pnpm exec eslint .
+	pnpm -r --if-present run typecheck
 
-lint-secrets: ## (now) key-shaped strings in the working tree; Phase 0 adds a history scan beside it
+lint-secrets: ## (now) key-shaped strings in the working tree and in the whole history
 	node scripts/lint_secrets.mjs
 
-test-worker: ## Worker tests in the Workers pool (Phase 0)
+test-worker: ## Worker tests in the Workers runtime, then the preview config with no sign-in
 	pnpm --filter @pentad/worker run test
 
-test-web: ## app unit tests (Phase 0)
+test-web: ## app tests in three time zones, then the built app in a browser
 	pnpm --filter @pentad/web run test
 
 e2e: ## Playwright against wrangler dev with the fake broker (Phase 5)
 	pnpm --filter @pentad/web run e2e
 
-test: pack-check test-core schema-check lint-copy test-worker test-web ## everything CI runs
+test: pack-check test-core test-scripts schema-check lint-copy lint-secrets lint test-worker test-web design-check ## everything CI runs
 
 gate: ## make gate PHASE=n
 	@test -n "$(PHASE)" || (echo "usage: make gate PHASE=n" && exit 2)
