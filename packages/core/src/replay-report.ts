@@ -1,0 +1,133 @@
+// The replay's report: results beside buy and hold, what followed the chase guard, and how other limits would have done.
+// It goes to R2, never into this public repository (ADR-013). Pure: the caller stores it (BigInt values become text).
+import { changeBps } from './discover.ts';
+import { checkBooks, prepareReplay, runReplay, type ReplayHistory, type ReplayInput, type ReplayLimits, type ReplayRun } from './replay.ts';
+import { basketValueCents, equalBasket, maxDrawdownBps, sinceStartBps } from './scorecard.ts';
+
+/** Sessions looked ahead, for "what followed". Used only after the run, never by it. */
+const AFTER = 5;
+
+export interface Followed { /** Cases with enough later sessions to say. */ cases: number; rose: number; averageBps: bigint | null }
+export interface ReplayResult { sinceStartBps: bigint; maxDrawdownBps: bigint; trades: number; stopsHit: number; feesCents: bigint }
+export interface ComparisonRow extends ReplayResult {
+  limitBps: bigint;
+  /** True for the value in config/trading.json. */
+  current: boolean;
+  /** Result less the current setting's, in basis points of the starting cash. */
+  differenceBps: bigint;
+  buysStoppedDays: number;
+  /** What buy and hold did in the five sessions after each day on which buys stopped. */
+  marketAfterBuysStopped: Followed;
+}
+export interface ReplayReport {
+  from: string;
+  to: string;
+  sessions: number;
+  result: ReplayResult;
+  benchmark: { sinceStartBps: bigint; maxDrawdownBps: bigint; /** Members with no price on the first day, so not in the basket. */ leftOut: string[] };
+  /** One point per session. */
+  line: { date: string; valueCents: bigint; benchmarkCents: bigint }[];
+  chaseGuard: { fired: number; followed: Followed };
+  blocked: { check: string; times: number }[];
+  notFilled: number;
+  /** Coin buys the live check on the last trade would have refused at send, and what the other rule would have refused. */
+  coinSends: { orders: number; refused: number; /** Refused although the coin had become cheaper. */ refusedCheaper: number; refusedByAlternative: number };
+  dailyLossLimits: ComparisonRow[];
+  stopLosses: ComparisonRow[];
+  /** Empty when the books balance on every day. */
+  bookProblems: string[];
+  notes: string[];
+}
+
+export const REPLAY_NOTES: readonly string[] = [
+  'This replay covers the code-only rules: the trend check, sizing, the pre-checks, the risk gate and stops. The AI agents are not replayed, because a model may already know what happened next. Their worth is measured only on fresh paper days.',
+  "Today's universe is applied to the past. That favours companies that did well since, for Pentad and for buy and hold alike, so both results look better than they would have been.",
+  'With no Fundamentals or Sentiment, a name in a rising trend is bought and a held name whose trend fails is sold. The live rules need two checks to agree.',
+  'Every proposal counts as approved. Fills are worked out from daily bars: a buy fills at the open when that is within its limit, else only if the price trades below the limit; a stop fills at its price, or at the open when the day opens below it.',
+  'A loss during a day is seen only at its close, and the kill switch is taken as off throughout.',
+  'Coins are judged on the last completed UTC day. Their live orders use a fresh price, which daily bars cannot give.',
+  'The count of refused coin buys compares each limit with the price 24 hours after the one it was set from. A real approval usually comes sooner, so the true count would be lower. The replay itself sends every order.',
+  'Trades are charged the cost model in the evaluation protocol. Buy and hold is not charged.',
+];
+
+function followed(moves: readonly (bigint | null)[]): Followed {
+  const known = moves.filter(m => m !== null);
+  const sum = known.reduce((a, b) => a + b, 0n);
+  return { cases: known.length, rose: known.filter(m => m > 0n).length, averageBps: known.length === 0 ? null : sum / BigInt(known.length) };
+}
+
+/**
+ * Today's rule refuses a buy when its limit is more than LIMIT_SANITY_PCT from the last trade, either way. The other rule
+ * put to the Owner refuses only when the last trade is above the limit, or more than 5% below it.
+ */
+export function coinSendCounts(run: Pick<ReplayRun, 'coinSends'>, limitSanityBps: bigint): ReplayReport['coinSends'] {
+  const refused = run.coinSends.filter(({ limitPrice, lastTrade }) => {
+    const gap = limitPrice - lastTrade;
+    return (gap < 0n ? -gap : gap) * 10_000n > limitSanityBps * lastTrade;
+  });
+  return {
+    orders: run.coinSends.length, refused: refused.length, refusedCheaper: refused.filter(s => s.lastTrade < s.limitPrice).length,
+    refusedByAlternative: run.coinSends.filter(s => s.lastTrade > s.limitPrice || s.lastTrade * 100n < s.limitPrice * 95n).length,
+  };
+}
+
+const result = (run: ReplayRun, startingCashCents: bigint): ReplayResult => {
+  const values = [startingCashCents, ...run.days.map(d => d.valueCents)];
+  return {
+    sinceStartBps: sinceStartBps(values.at(-1)!, startingCashCents), maxDrawdownBps: maxDrawdownBps(values), trades: run.trades.length,
+    stopsHit: run.trades.filter(t => t.why === 'stop').length, feesCents: run.trades.reduce((sum, t) => sum + t.feeCents, 0n),
+  };
+};
+
+function compare(history: ReplayHistory, key: keyof ReplayLimits, values: readonly bigint[], base: ReplayRun, market: readonly bigint[]): ComparisonRow[] {
+  const { startingCashCents, rules } = history.input;
+  const current = rules.limits[key];
+  const baseline = result(base, startingCashCents);
+  return values.map(limitBps => {
+    const run = limitBps === current ? base : runReplay(history, { [key]: limitBps });
+    const r = result(run, startingCashCents);
+    const stopped = run.days.flatMap((d, k) => (d.buysStopped ? [changeBps(market[k + AFTER], market[k])] : []));
+    return {
+      ...r, limitBps, current: limitBps === current, differenceBps: r.sinceStartBps - baseline.sinceStartBps, buysStoppedDays: stopped.length,
+      marketAfterBuysStopped: followed(stopped),
+    };
+  });
+}
+
+export function replayReport(input: ReplayInput, tables = { dailyLossBps: [200n, 300n, 400n], stopLossBps: [800n, 1000n, 1200n] }): ReplayReport {
+  const history = prepareReplay(input);
+  const run = runReplay(history);
+  const sessions = history.days.filter(d => d.isSession);
+  const first = sessions[0]!;
+  const basket = equalBasket(input.startingCashCents, input.members.flatMap(m => (first.marks.has(m.symbol) ? [{ symbol: m.symbol, price: first.marks.get(m.symbol)! }] : [])));
+  const market = sessions.map(d => basketValueCents(basket, d.marks));
+
+  const at = new Map(sessions.map((d, k) => [d.date, k]));
+  // The guard also fires for coins on days the US market is closed; those count from the next session.
+  const sessionFrom = (date: string): number => at.get(date) ?? sessions.findIndex(d => d.date > date);
+  const guardMoves = run.guarded.map(({ date, symbol }) => {
+    const k = sessionFrom(date);
+    return changeBps(sessions[k + AFTER]?.marks.get(symbol), sessions[k]!.marks.get(symbol));
+  });
+
+  const blocked = new Map<string, number>();
+  for (const check of run.blocked.flatMap(b => b.checks)) blocked.set(check, (blocked.get(check) ?? 0) + 1);
+
+  return {
+    from: first.date, to: sessions.at(-1)!.date, sessions: sessions.length,
+    result: result(run, input.startingCashCents),
+    benchmark: {
+      sinceStartBps: sinceStartBps(market.at(-1)!, input.startingCashCents), maxDrawdownBps: maxDrawdownBps(market),
+      leftOut: input.members.filter(m => !first.marks.has(m.symbol)).map(m => m.symbol),
+    },
+    line: run.days.map((d, k) => ({ date: d.date, valueCents: d.valueCents, benchmarkCents: market[k]! })),
+    chaseGuard: { fired: run.guarded.length, followed: followed(guardMoves) },
+    blocked: [...blocked].map(([check, times]) => ({ check, times })).sort((a, b) => b.times - a.times || (a.check < b.check ? -1 : 1)),
+    notFilled: run.notFilled.length,
+    coinSends: coinSendCounts(run, input.rules.limitSanityBps),
+    dailyLossLimits: compare(history, 'dailyLossLimitBps', tables.dailyLossBps, run, market),
+    stopLosses: compare(history, 'stopLossBps', tables.stopLossBps, run, market),
+    bookProblems: checkBooks(run, input.startingCashCents),
+    notes: [...REPLAY_NOTES],
+  };
+}

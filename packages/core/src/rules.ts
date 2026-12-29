@@ -45,6 +45,8 @@ export interface TradingRules {
   candidates: CandidateRules;
   chaseGuard: ChaseGuardRules;
   grading: GradingRules;
+  /** COST_MODEL_BPS: what a trade is charged a side, because paper fills cost nothing (EVL-004). */
+  costBps: Record<AssetClass, bigint>;
 }
 
 const whole = (value: unknown, name: string, min = 0): number => {
@@ -99,6 +101,10 @@ export function tradingRules(config: any): TradingRules {
     grading: {
       bandBps: { us_equity: percentToBps(grading.GRADE_BAND_PCT?.us_equity), crypto: percentToBps(grading.GRADE_BAND_PCT?.crypto) },
       horizonSessions: whole(grading.GRADE_HORIZON_DAYS, 'GRADE_HORIZON_DAYS', 1),
+    },
+    costBps: {
+      us_equity: BigInt(whole(grading.COST_MODEL_BPS?.us_equity, 'COST_MODEL_BPS.us_equity')),
+      crypto: BigInt(whole(grading.COST_MODEL_BPS?.crypto, 'COST_MODEL_BPS.crypto')),
     },
   };
 }
