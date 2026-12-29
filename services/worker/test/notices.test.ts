@@ -182,6 +182,19 @@ test('an alert is made, listed and removed; one that has passed already is refus
   expect((await send(`/api/alerts/${alert.id}`, 'DELETE')).status).toBe(404);
 });
 
+test('JRN-005: each change that went well is in the journal with what was asked, and a refused one is not', async () => {
+  await name('AAA', 'Alpha'); await addNews(DB, [story('1')]);
+  await DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES ('AAA', '2026-12-28', '100', '100', '100', '100', '1', 'sip', '2026-12-29T00:00:00.000Z')").run();
+  const from = (await DB.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM owner_actions').first<number>('n'))!, id = (await DB.prepare('SELECT id FROM news_items').first<string>('id'))!;
+  const want = { symbol: 'AAA', target: '110', direction: 'above', frequency: 'once', push: false };
+  const { alert } = AlertSaved.parse(await (await send('/api/alerts', 'POST', want)).json());
+  await send('/api/alerts', 'POST', { ...want, target: '90' }); await send('/api/news/nothing/save', 'POST'); // both refused
+  await send(`/api/alerts/${alert.id}`, 'DELETE'); await send(`/api/news/${id}/save`, 'POST'); await send(`/api/news/${id}/save`, 'DELETE'); await send('/api/notifications/read', 'POST');
+  expect((await DB.prepare('SELECT action, subject_kind AS kind, subject_id AS id, shown_json AS shown FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all<{ action: string; kind: string; id: string | null; shown: string }>()).results.map(r => [r.action, r.kind, r.id, JSON.parse(r.shown)])).toEqual([
+    ['alert_added', 'alert', null, want], ['alert_removed', 'alert', alert.id, {}], ['news_saved', 'news', id, {}], ['news_unsaved', 'news', id, {}], ['all_read', 'notifications', null, {}],
+  ]);
+});
+
 test('fifty alerts are enough', async () => {
   await name('AAA', 'Alpha Inc.'); await close('AAA', '10');
   const add = (k: number): ReturnType<typeof addAlert> => addAlert(DB, account, { symbol: 'AAA', direction: 'above', target: '11', frequency: 'once', push: true }, `many-${k}`, none, NOW);
