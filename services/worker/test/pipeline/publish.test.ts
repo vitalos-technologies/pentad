@@ -401,7 +401,7 @@ test('an older run never ends a newer one\'s proposals, whichever comes to publi
 
 test('what is not known blocks a buy, and says so; without the positions nothing is published', async () => {
   await price('A', '2026-12-28', '50');
-  for (const [state, reason] of [[{ cashCents: null }, 'Not enough cash for the maximum cost.'], [{ reservedCents: null }, 'Not enough cash for the maximum cost.'], [{ portfolioValueCents: null }, "The portfolio's value could not be worked out."],
+  for (const [state, reason] of [[{ cashCents: null }, 'The cash could not be read.'], [{ openOrders: null, busySymbols: null, reservedCents: null }, 'The open orders could not be read.'], [{ reservedCents: null }, 'Not enough cash for the maximum cost.'], [{ portfolioValueCents: null }, "The portfolio's value could not be worked out."],
     [{ busySymbols: null }, 'An order for this name is already open.'], [{ mode: null }, 'The account is not the kind the trading mode says.'], [{ canTrade: null }, 'Not tradable at the broker.'], [{ canTrade: false }, 'Not tradable at the broker.']] as [Partial<GateState>, string][]) {
     const run = fresh();
     await candidates(run, ['A', true]);
