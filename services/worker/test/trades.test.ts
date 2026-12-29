@@ -208,8 +208,12 @@ test('a cancel the broker did not hear: it is being cancelled, is not offered ag
   b.broker.misbehave('cancelOrder', 'lost_request');
   await cancel(b.desk, id);
   expect(await r.order(id)).toMatchObject({ order: { status: 'cancelling' }, can_cancel: false });
-  expect((await r.history()).orders).toMatchObject([{ status: 'cancelling' }]);
-  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n')[1]).toMatch(/,9\.895,0,shares,cancelling,$/); // nothing was spent
+  // It is this order's own cancel that counts: the others keep their button.
+  const { order: other } = await send(b, { symbol: 'WHOL', qty: '10', limit: '10', stop: '9.2', reference: '10' });
+  const beside = await r.order(other);
+  expect([beside.can_cancel, beside.order.status === 'cancelling']).toEqual([true, false]);
+  expect((await r.history()).orders.filter(o => o.status === 'cancelling').map(o => o.id)).toEqual([id]);
+  expect((await (await r.get('/orders/export.csv')).text()).split('\r\n').find(l => l.includes(id))).toMatch(/,9\.895,0,shares,cancelling,$/); // nothing was spent
   await tick(b.desk, b.account);
   expect(await r.order(id)).toMatchObject({ order: { status: 'cancelled', amount_cents: null }, can_cancel: false });
 });
