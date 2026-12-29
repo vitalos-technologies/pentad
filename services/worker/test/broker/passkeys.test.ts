@@ -1,6 +1,7 @@
 // ADR-018, SEC-014, SEC-015: no order and no Resume without the Owner's passkey, made for that one thing and used once.
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { termsHash } from '@pentad/core/passkey';
 import { ErrorBody, NewCode, OrderChallenge, PasskeyChallenge, Passkeys, Switched } from '@pentad/shared/schemas';
 import { ConfirmResult } from '@pentad/shared/schemas/changes';
 import { switchState, turnOn } from '../../src/broker/switch.ts';
@@ -132,6 +133,32 @@ test('one proof twice at the same moment is one order; one that a failed check u
   expect(await all('SELECT 1 AS used FROM passkey_uses u JOIN passkey_challenges q ON q.id = u.challenge_id WHERE q.subject_id = ?', `${c.id}-2`)).toEqual([{ used: 1 }]);
   await c.b.insert('proposal_events', { id: pid(), proposal_id: `${c.id}-2`, status: 'approved', created_at: c.b.clock.now });
   expect(code(await two(its))).toEqual([409, 'proof_needed']);
+});
+
+test('every figure of the order is part of what is signed for, its maximum cost too', async () => {
+  const { b, question } = await ready();
+  await question();
+  expect(await all('SELECT terms_hash AS signed FROM passkey_challenges WHERE account_id = ?', b.account)).toEqual([{ signed: await termsHash(['buy', 'NOVA', '9.895', '414', '379.6', '409653']) }]);
+});
+
+test('the passkey is removed while the checks are being made: the decision starts over and finds it gone', async () => {
+  const { b, send, own, question, confirm, nothing } = await ready(), proof = await own.sign(await question()), { account } = b.broker;
+  let gone = false;
+  vi.spyOn(b.broker, 'account').mockImplementation(async () => { if (!gone) { gone = true; expect((await send(`/passkeys/${own.id}`, undefined, { method: 'DELETE' }))[0]).toBe(200); } return account.call(b.broker); });
+  expect(code(await confirm(proof))).toEqual([401, 'proof_wrong']);
+  expect(gone).toBe(true);
+  await nothing('removed meanwhile');
+});
+
+test('a Resume whose proof runs out while it is being checked ends nothing', async () => {
+  const { b, send, own } = await ready(), start = Date.now(), get = raw.get.bind(raw);
+  vi.useFakeTimers({ toFake: ['Date'], now: start });
+  try {
+    const ends = Switched.parse((await send('/switch', { state: 'on' }))[1]).switch.event!, proof = await own.sign(OrderChallenge.parse((await send('/switch/challenge', { ends }))[1]).challenge);
+    vi.spyOn(raw, 'get').mockImplementation((async (key: string) => { const object = await get(key); vi.setSystemTime(start + 5 * 60_000 + 1); return object; }) as typeof raw.get);
+    expect(code(await send('/switch', { state: 'off', ends, proof }))).toEqual([409, 'proof_needed']);
+    expect((await switchState(db, b.account)).on).toBe(true);
+  } finally { vi.useRealTimers(); }
 });
 
 test('the broker never got it: a repeat without a proof sends nothing, and a new proof sends it once', async () => {
