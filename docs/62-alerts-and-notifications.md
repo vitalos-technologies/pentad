@@ -22,6 +22,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Reminder | Alerts | "Meridian Cloud: Q4 earnings", "Today, 21:15 UK" | Calendar |
 | Safety | Trades | "Trading stopped", the cause | Agents |
 | Device | Trades | "A device was added", "iPhone. It gets your notifications now. Not you? See the devices at the end of Notifications."; the same when one was removed. To every other device, as a safety notice | Notifications |
+| Stop and Resume | Trades | "Trading stopped", "You pressed Stop all trading. Not you? Look at the devices at the end of Notifications."; "Trading is on again", "You pressed Resume with your passkey. Not you? Press Stop all trading, then look at the devices at the end of Notifications.". Once to every device, the one that pressed too, whatever the settings say. Stop pressed again within a minute tells nothing new | Notifications |
 | List of names | Research | "A new list of names is in use", "The list built on 4 January: 12 in, 11 out, 1 of them held. Not you? Open Pentad and stop all trading.", after "Use this list" | Agents |
 | Passkey | Trades | "A passkey was added", "A passkey reset is running", to every device that ever subscribed and whatever the settings say (ADR-018, section 2) | Settings |
 
@@ -35,7 +36,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 - **ALR-006** · P7 · An alert fires when the price crosses the target in its direction since the last check, not merely when it sits beyond it at creation.
 - **ALR-007** · P7 · Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date.
 - **ALR-008** · P7 · A subscription that the push service reports as gone is removed; if no subscription is left, the Agents screen shows alerts as off.
-- **ALR-009** · P7 · Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position without a stop; a difference found while trading is stopped already is not told by itself; the Owner's own Stop is no safety notice, and no other device is told of it yet) are sent even when "Proposal alerts" is off, and repeat every 30 minutes until the Owner opens the app.
+- **ALR-009** · P7 · Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position without a stop) are sent even when "Proposal alerts" is off, and repeat every 30 minutes until the Owner opens the app. What is found while trading is stopped already is told as well, once for each thing until Resume. The Owner's own Stop and Resume are told once to every device, whatever the settings say, and do not repeat.
 - **ALR-010** · P7 · The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears the unread count everywhere it shows.
 - **ALR-012** · P7 · When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, not to Today.
 - **ALR-011** · P7 · On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed" or how to install.
