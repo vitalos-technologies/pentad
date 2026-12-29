@@ -35,7 +35,7 @@ Every step that changes anything in production is one the Owner asked for or one
 
 1. Kill switch on.
 2. The Owner rotates the key at the provider (the agent never asks for the new value in chat: the Owner puts it in
-   with `wrangler secret put <NAME>` or in GitHub's Actions secrets, never in an issue: issues are public, ADR-013).
+   with `wrangler secret put <NAME>` or in GitHub's `pentad` environment, never in an issue: issues are public, ADR-013).
 3. Check `owner_actions` and Alpaca's activity log for anything unexpected. Switch off when clean.
 
 ## Restore the database
