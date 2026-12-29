@@ -1,0 +1,112 @@
+// Proposals, orders and the switch: screens 13 and 15 to 19.
+import { z } from 'zod';
+import { Check, bps, cents, decimal, envelope, named, time } from './common.ts';
+
+const side = z.enum(['buy', 'sell']);
+const orderType = z.enum(['limit', 'market']);
+const quantity = { unit: z.enum(['shares', 'units']), qty: decimal };
+
+export const Proposal = z.strictObject({
+  id: z.string(), ...named, name: z.string(), side,
+  status: z.enum(['awaiting_approval', 'approved', 'blocked', 'skipped', 'expired', 'confirmed', 'failed_recheck', 'closed']),
+  created_at: time,
+  ...quantity, weight_bps: bps.nullable(), notional_cents: cents.nullable(),
+  order_type: orderType, limit_price: decimal.nullable(), time_in_force: z.enum(['day', 'gtc']),
+  /** A buy's stop-loss, and how far below the reference price it sits. A sale has none. */
+  stop_loss: decimal.nullable(), stop_below_bps: bps.nullable(),
+  /** The most a buy can cost: its quantity at its limit price. */
+  max_cost_cents: cents.nullable(),
+  /** One line from each check, written by code. It names the source in use (APP-014). */
+  why: z.strictObject({ fundamentals: z.string().nullable(), sentiment: z.string().nullable(), technicals: z.string().nullable() }),
+  /** The latest pass of the risk gate. */
+  checks: z.array(Check).length(5),
+});
+export type Proposal = z.infer<typeof Proposal>;
+
+export const Proposals = z.strictObject({
+  ...envelope,
+  switch_on: z.boolean(),
+  /** Strongest first: `awaiting_approval`, `approved` but not confirmed, and `failed_recheck`, which may be approved again. */
+  waiting: z.array(Proposal),
+  /** Blocked by the risk gate in the latest run. */
+  blocked: z.array(Proposal),
+});
+export type Proposals = z.infer<typeof Proposals>;
+
+/** Screens 16 and 17. */
+export const ProposalDetail = z.strictObject({
+  ...envelope,
+  proposal: Proposal,
+  position_limit_bps: bps,
+  /** `always` for a coin. */
+  market: z.enum(['open', 'closed', 'always']),
+  cash_before_cents: cents, cash_after_cents: cents.nullable(),
+});
+export type ProposalDetail = z.infer<typeof ProposalDetail>;
+
+export const Order = z.strictObject({
+  id: z.string(), ...named, side, order_type: orderType, ...quantity,
+  /** `checking`: written down, but not yet known at the broker. */
+  status: z.enum(['checking', 'queued', 'partly_filled', 'filled', 'cancelled', 'expired', 'rejected']),
+  /** What it cost or brought in, or the most it can cost while it is open. Null when nothing was bought or sold. */
+  amount_cents: cents.nullable(),
+  created_at: time,
+  /** The name is held now, so a filled buy opens its position. */
+  held: z.boolean(),
+  /** Made in Alpaca's own app, not by Pentad (BRK-032). */
+  outside: z.boolean(),
+});
+export type Order = z.infer<typeof Order>;
+
+/** Screen 19, newest first. */
+export const Orders = z.strictObject({ ...envelope, orders: z.array(Order) });
+export type Orders = z.infer<typeof Orders>;
+
+/** Screen 18. */
+export const OrderStatus = z.strictObject({
+  ...envelope,
+  order: Order,
+  filled_qty: decimal, limit_price: decimal.nullable(), cash_reserved_cents: cents,
+  /** The stop-loss resting for a filled buy. */
+  stop_resting: decimal.nullable(),
+  can_cancel: z.boolean(),
+  /** Why the broker rejected it. */
+  reason: z.string().nullable(),
+  timeline: z.array(z.strictObject({
+    step: z.enum(['checks_passed', 'approved', 'waiting_open', 'awaiting_fill', 'partly_filled', 'checking', 'filled', 'cancelled', 'expired', 'rejected']),
+    state: z.enum(['done', 'waiting', 'todo']),
+    /** When it happened. */
+    at: time.nullable(),
+    /** While waiting for the market: when it opens next. */
+    opens_at: time.nullable(),
+  })),
+});
+export type OrderStatus = z.infer<typeof OrderStatus>;
+
+const switchState = z.strictObject({ on: z.boolean(), cause: z.enum(['owner', 'daily_loss', 'reconciliation', 'broker', 'overspend', 'no_stop']).nullable(), at: time.nullable() });
+
+/** Screen 13. */
+export const Agents = z.strictObject({
+  ...envelope,
+  /** The daily run's London time: "21:15". */
+  run_time: z.string().regex(/^\d\d:\d\d$/),
+  /** Whether posts from X are read. It decides the wording of two rows (APP-014). */
+  x_on: z.boolean(),
+  broker: z.strictObject({ connected: z.boolean(), reason: z.string().nullable() }),
+  live_locked: z.boolean(),
+  limits: z.strictObject({ max_position_bps: bps, daily_loss_bps: bps, daily_budget_cents: cents }),
+  /** `installed` is null for real data: only the phone knows. */
+  device: z.strictObject({ installed: z.boolean().nullable(), proposal_alerts: z.boolean() }),
+  switch: switchState,
+  /** Where Technicals and the Risk gate open: the first pinned name's chart, and the latest blocked proposal. */
+  chart_symbol: z.string().nullable(), blocked_id: z.string().nullable(),
+});
+export type Agents = z.infer<typeof Agents>;
+
+/** The answer to `POST /api/switch`. */
+export const Switched = z.strictObject({ ...envelope, switch: switchState });
+export type Switched = z.infer<typeof Switched>;
+
+/** The answer to `POST` and `DELETE /api/push/subscribe`. */
+export const PushState = z.strictObject({ ...envelope, proposal_alerts: z.boolean() });
+export type PushState = z.infer<typeof PushState>;

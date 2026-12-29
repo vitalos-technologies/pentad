@@ -1,8 +1,8 @@
 // Alpaca: prices, the market calendar, changes to past prices, and news (DAT-010 to 013, DAT-015, DAT-020).
 import type { ProviderClient } from './client.ts';
 import type { Endpoint, Params } from './endpoints.ts';
-import { BadRow, clip, date, decimal, isObject, link, list, object, orNull, plain, rowsOf, text, time } from './check.ts';
-import type { Bar, Bars, Batch, News, NewsItem, PriceChange, Prices, Session, Stored } from './types.ts';
+import { BadRow, clip, date, decimal, isObject, link, list, object, orNull, plain, properName, rowsOf, text, time } from './check.ts';
+import type { Asset, Assets, Bar, Bars, Batch, News, NewsItem, PriceChange, Prices, Session, Stored } from './types.ts';
 import { fromNewYork, newYorkClock } from './zones.ts';
 
 const MAX_PAGES = 60;
@@ -138,6 +138,39 @@ export class AlpacaPrices implements Prices {
       }
       return all;
     });
+  }
+}
+
+export class AlpacaAssets implements Assets {
+  readonly #client: ProviderClient;
+  constructor(client: ProviderClient) { this.#client = client; }
+
+  shares(exchange: string, symbols: readonly string[]): Promise<Batch<Asset>> {
+    return this.#list({ asset_class: 'us_equity', exchange }, new Set(symbols));
+  }
+
+  coins(): Promise<Batch<Asset>> {
+    return this.#list({ asset_class: 'crypto' }, null);
+  }
+
+  async #list(params: Params, wanted: ReadonlySet<string> | null): Promise<Batch<Asset>> {
+    const got = await this.#client.get('alpaca.assets', { status: 'active', ...params });
+    if (!got.ok) return { rows: [], bad: 0, complete: false };
+    if (!Array.isArray(got.json)) return { rows: [], bad: 1, complete: false };
+    const crypto = params.asset_class === 'crypto';
+    const { rows, bad } = rowsOf(got.json.filter(a => wanted === null || (isObject(a) && typeof a.symbol === 'string' && wanted.has(a.symbol))), item => {
+      const a = object(item);
+      if (a.class !== params.asset_class || a.status !== 'active') throw new BadRow('not what was asked for');
+      const symbol = text(a.symbol, 20);
+      // A coin is listed as "Bitcoin / US Dollar". One whose name is not plainly a name goes by its symbol. A share's name
+      // here only says what kind of security it is: the name that is shown comes from its profile.
+      const name = crypto ? properName(typeof a.name === 'string' ? a.name.replace(/\s*\/\s*US Dollar\s*$/i, '') : null) ?? symbol.slice(0, symbol.indexOf('/')) : clip(plain(text(a.name, 1000)), 200);
+      return {
+        symbol, name, exchange: typeof a.exchange === 'string' ? a.exchange : '', tradable: a.tradable === true, fractionable: a.fractionable === true,
+        qtyStep: crypto ? decimal(a.min_trade_increment, 'above zero') : null, priceStep: crypto ? decimal(a.price_increment, 'above zero') : null,
+      };
+    });
+    return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: true };
   }
 }
 

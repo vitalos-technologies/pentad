@@ -7,7 +7,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 ## 1. Rules
 
 - **API-001** · P0 · Every request must carry a valid Cloudflare Access token for the Owner's email; anything else gets 401 before any work is done. The one exception is the service token that may read `/api/health` (ADR-014).
-- **API-002** · P0 · Reads are GET and never change state; every change is a POST with an `Idempotency-Key` header, and repeating a key returns the first result.
+- **API-002** · P0 · Reads are GET and never change state; every change is a POST with an `Idempotency-Key` header and our own address in `Origin`, and repeating a key returns the first result. Four changes run every time instead, because their code is safe to run twice and an old answer can be out of date: `approve`, `confirm` and `skip` of a proposal, and turning the kill switch on. Repeating a key to turn it off is refused, so a late repeat cannot undo a newer "on".
 - **API-003** · P0 · Responses carry `as_of` and `mode` (paper or live); errors are `{ "error": { "code", "message" } }` with a message fit to show the Owner.
 - **API-004** · P0 · Every response is validated against its schema in tests; an API contract test fails if a schema changes without the app's types changing.
 - **API-005** · P5 · Changing routes are rate limited (10 a minute) and logged to `owner_actions`.
@@ -35,7 +35,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks |
 | `GET /api/proposals/:id` | 16, 17 | one proposal with its latest risk review and order preview |
 | `GET /api/orders/:id` | 18 | order, timeline |
-| `GET /api/orders?filter=&q=` | 19 | orders by day |
+| `GET /api/orders` | 19 | every order, newest first; the app groups them by day, searches and filters |
 | `GET /api/orders/export.csv` | 19 | activity as CSV |
 | `GET /api/scorecard?range=` | 20 | series, stats, accuracy, recent calls |
 
@@ -43,8 +43,8 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 
 | Route | Does | Gate |
 | --- | --- | --- |
-| `POST /api/proposals/:id/approve` | runs the risk gate; returns the order preview | RSK-003 |
-| `POST /api/proposals/:id/confirm` | runs the gate again; sends the order once | RSK-003, BRK-010 |
+| `POST /api/proposals/:id/approve` | runs the risk gate; says whether it is approved, for 10 minutes, and which checks failed; sends nothing | RSK-003 |
+| `POST /api/proposals/:id/confirm` | takes the quantity, limit, stop and maximum cost that were on the screen and refuses if they are not the proposal's; runs the gate again; sends the order once; says what happened (`outcome`, `message`), the order's id if there is one, and any failed check | RSK-003, BRK-010 |
 | `POST /api/proposals/:id/skip` | records the skip | none |
 | `POST /api/orders/:id/cancel` | asks the broker to cancel; returns the final state | BRK-022 |
 | `PUT /api/watchlist` | saves order and members | at most `WATCHLIST_SLOTS`, universe members only |
@@ -53,7 +53,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 | `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
 | `POST /api/notifications/read` | marks read | none |
 | `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |
-| `POST /api/switch` | turns the kill switch on or off | off needs the Owner's confirm (RSK-023) |
+| `POST /api/switch` | `{ "state": "on" }` stops trading, `{ "state": "off" }` resumes it | off needs the Owner's confirm (RSK-023) |
 
 - **API-010** · P5 · `approve`, `confirm` and `cancel` are covered by tests for: a repeated key, two taps at once, an expired proposal, a proposal blocked on re-check, the switch on, the broker down, and a time-out followed by a lookup.
 - **API-011** · P6 · No route returns a secret, a provider key, raw provider payloads or another account's data; a test scans every response in the contract suite for key-shaped strings.

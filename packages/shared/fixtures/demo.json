@@ -121,6 +121,12 @@
       "status": "blocked",
       "created_label": "21 Dec",
       "weight_pct": 12,
+      "notional": 12290.4,
+      "limit_price": 57.87,
+      "stop_loss": 52.72,
+      "stop_pct": -8,
+      "qty": 212.379,
+      "max_cost": 12290.37,
       "limit_pct": 10,
       "over_by_pts": 2,
       "block_title": "Position too large",
@@ -163,7 +169,7 @@
       { "symbol": "HELX", "title": "Buy HELX", "sub": "10 shares · Limit", "amount": null, "status": "Cancelled" } ] },
     { "date": "18 Dec", "items": [
       { "symbol": "MERI", "title": "Buy MERI", "sub": "40 shares · Limit", "amount": 7400.0, "status": "Filled" },
-      { "symbol": "ORBT", "title": "Buy ORBT", "sub": "100 units · Market", "amount": 5400.0, "status": "Filled" } ] }
+      { "symbol": "ORBT", "title": "Buy ORBT", "sub": "100 units · Limit", "amount": 5400.0, "status": "Filled" } ] }
   ],
   "news": {
     "feature": { "symbol": "NOVA", "kind": "Company update", "age": "2h", "headline": "Novaline raises guidance as revenue climbs 31%", "image": "news-nova.jpg", "used_by": "Fundamentals", "saved": false },
