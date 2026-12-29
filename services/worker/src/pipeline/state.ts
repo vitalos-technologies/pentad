@@ -21,5 +21,8 @@ export interface GateState {
   approvedBuyIdsToday: string[] | null;
 }
 
+/** What a position is worth, or null when its price is unknown: never zero, or a real holding would look like a leftover. */
+export const heldValue = (p: BrokerPosition): bigint | null => (p.price > 0n ? p.valueCents : null);
+
 /** A resting stop protects a position. Any other open order, one Pentad did not make included, is in the way of a new one. */
 export const isProtectiveStop = (o: BrokerOrder): boolean => o.side === 'sell' && (o.type === 'stop' || o.type === 'stop_limit');

@@ -14,7 +14,7 @@ import type { Broker, BrokerAsset, BrokerPosition } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import type { Run, StepResult } from './run.ts';
-import { isProtectiveStop, type GateState } from './state.ts';
+import { heldValue, isProtectiveStop, type GateState } from './state.ts';
 
 const RULES = tradingRules(config);
 
@@ -47,7 +47,10 @@ async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { decisi
   const db = env.DB;
   const positions = new Map(state.positions.map(p => [p.symbol, p]));
   // A leftover too small to sell is not a holding (docs/33-risk-gate.md section 2).
-  const holds = (p: BrokerPosition): boolean => p.assetClass === 'other' || !isLeftover(p.qty, p.valueCents, minOrderValueCents[p.assetClass]);
+  const holds = (p: BrokerPosition): boolean => {
+    const value = heldValue(p);
+    return p.assetClass === 'other' || value === null || !isLeftover(p.qty, value, minOrderValueCents[p.assetClass]);
+  };
   const held = new Set(state.positions.filter(p => p.qty !== 0n && holds(p)).map(p => p.symbol));
 
   // Judged on what is held now, not on what the manager was shown: a stop may have sold a name since.
@@ -99,7 +102,7 @@ async function propose(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, call: Ma
   const priceSteps: PriceSteps | null = !coin ? RULES.sizing.sharePriceSteps : asset.priceStep ? singleStep(asset.priceStep) : null;
   const price = await latestPrice(env.DB, run, symbol, assetClass);
   const id = `${run.runId}:${symbol}:proposal`;
-  const heldQty = position?.qty ?? 0n, heldValueCents = position?.valueCents ?? 0n;
+  const heldQty = position?.qty ?? 0n, heldValueCents = position ? heldValue(position) : 0n;
   const type = orderTerms(call.action === 'buy' ? 'buy' : 'sell', assetClass).type;
 
   const common = {

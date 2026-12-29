@@ -142,6 +142,15 @@ test('what is held is judged now: a stop has sold one name, a leftover is not a 
   ]);
 });
 
+test('a holding whose price is unknown is held, never a leftover: it is not bought a second time', async () => {
+  const run = fresh();
+  await candidates(run, ['A', true]);
+  await price('A', '2026-12-28', '50');
+  await publishStep(env, run, input([say('A', 'buy')], { positions: [position('A', '10', '0', 0n)] }));
+  expect(await proposals(run)).toEqual([]);
+  expect(await refusals(run)).toEqual({ A: 'already held' });
+});
+
 test('no answer from the manager: every held name holds, nothing is bought', async () => {
   const run = fresh();
   await candidates(run, ['MERI', false], ['NOVA', true]);
