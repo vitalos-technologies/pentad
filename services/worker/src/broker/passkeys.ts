@@ -6,6 +6,7 @@ import { readCode, writeCode } from '@pentad/core/recovery-code';
 import type { NewPasskey, Passkeys, Proof } from '@pentad/shared/schemas';
 import { insertIf, newId, type Row } from './ledger.ts';
 import { notice, type Notice } from './notify.ts';
+import { logError } from '../log.ts';
 
 /** Paper or live, and the exact address the request came to: a passkey belongs to it and to no other (section 4). */
 export interface Here { mode: 'paper' | 'live'; origin: string; host: string }
@@ -128,7 +129,7 @@ export async function addPasskey(db: D1Database, raw: R2Bucket, here: Here, acco
   if (first && !(await raw.put(OBJECT, `${JSON.stringify({ passkey_has_existed: 'yes', generation: stands.generation }, null, 2)}\n`, { onlyIf: { etagMatches: stands.etag }, httpMetadata: { contentType: 'application/json' } }))) return { refused: 'busy' };
   try { await db.batch(rows); } catch (error) {
     if (await db.prepare('SELECT 1 AS x FROM passkey_codes WHERE code_hash = ?').bind(hash).first()) return { code }; // the answer was lost, not the write
-    console.error(JSON.stringify({ at: 'passkeys', error: error instanceof Error ? error.name : 'unknown' }));
+    logError('passkeys', error);
     return { refused: first && !(await known()) ? 'half_done' : 'busy' }; // known by now: the same tap was sent twice, and the other answer has the code
   }
   return { code };

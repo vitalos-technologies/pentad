@@ -70,7 +70,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 - **DAT-040** · P1 · Finnhub's earnings calendar is fetched daily for the next 30 days in one call and stored; earnings surprises are fetched for a member after it reports and in a weekly sweep; recommendation counts weekly.
 - **DAT-041** · P1 · Finnhub's company profile supplies market value, sector and country for the monthly universe build.
 - **DAT-042** · P7 · FRED release dates for the releases in `config/economic-events.json` are fetched weekly; each event takes its usual UK time from the config, and central-bank meeting dates come from the config alone.
-- **DAT-043** · P1 · CoinGecko's markets endpoint is fetched once a day for coin market value, supply and 7 and 30 day change; "Powered by CoinGecko API", with a link to CoinGecko, appears wherever those figures show.
+- **DAT-043** · P1 · CoinGecko's markets endpoint is fetched once a day for coin market value, supply and 7 and 30 day change; "Powered by CoinGecko API", with a link to CoinGecko, appears wherever those figures show, and where an agent wrote of a coin while it could have them. While CoinGecko is not asked, or its data may not go to the model, no such text has them and nothing is credited there.
 
 ## 7. X posts (off)
 

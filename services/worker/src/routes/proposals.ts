@@ -9,6 +9,7 @@ import { isSwitchOn, readGateState, type Desk } from '../broker/state.ts';
 import { isCancelWanted } from '../broker/watch.ts';
 import type { App, Env } from '../env.ts';
 import { fail } from '../respond.ts';
+import { coinCredit } from '../storage/company.ts';
 import { nameOf } from '../storage/members.ts';
 import { LATEST, WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
 
@@ -57,8 +58,8 @@ export const proposals = (deskFor: DeskFor) => async (c: C): Promise<Response> =
     select(db, `p.created_at >= MIN(?3, COALESCE((SELECT created_at FROM runs WHERE id = ${LATEST}), ?3)) AND (s.status IN ${WAITS} OR (p.initial_status = 'blocked' AND p.run_id = ${LATEST}))`, account, mode, stillOpen(now)).all<Row>().then(r => r.results),
     isSwitchOn(db, account),
   ]);
-  const all = rows.map(r => shape(r, now));
-  return c.json({ as_of: now, mode, sample: false, switch_on: stopped, waiting: all.filter(p => WAITING.includes(p.status)), blocked: all.filter(p => p.status === 'blocked') } satisfies Proposals);
+  const all = rows.map(r => shape(r, now)), waiting = all.filter(p => WAITING.includes(p.status)), blocked = all.filter(p => p.status === 'blocked');
+  return c.json({ as_of: now, mode, sample: false, credit: await coinCredit(c.env, [...waiting, ...blocked].map(p => p.symbol), now), switch_on: stopped, waiting, blocked } satisfies Proposals);
 };
 
 /** Screens 16 and 17. The broker is asked only while there is something to confirm. */
@@ -75,7 +76,7 @@ export const proposal = (deskFor: DeskFor) => async (c: C): Promise<Response> =>
   const state = desk && (unsent || WAITING.includes(p.status)) ? await readGateState(desk, account!, id) : null;
   const cash = !state || state.cashCents === null || state.reservedCents === null ? null : Number(state.cashCents - state.reservedCents);
   return c.json({
-    as_of: now, mode, sample: false, proposal: p, position_limit_bps: Number(limitsOf(row).maxPositionBps),
+    as_of: now, mode, sample: false, credit: await coinCredit(c.env, [p.symbol], now), proposal: p, position_limit_bps: Number(limitsOf(row).maxPositionBps),
     market: isCoin(p.symbol) ? 'always' : state?.clock ? (state.clock.isOpen ? 'open' : 'closed') : null,
     cash_before_cents: cash, cash_after_cents: cash === null || p.max_cost_cents === null ? null : cash - p.max_cost_cents, unsent,
   } satisfies ProposalDetail);

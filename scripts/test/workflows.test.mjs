@@ -71,6 +71,31 @@ test('the Worker tests run in every part they are cut into, and one part failing
   for (const less of ['[1]', '[2]', '[1, 1]', '[1, 2, 3]']) assert.equal(whole(worker.replace('[1, 2]', less)), false, less);
   assert.equal(whole(worker.replace('}}/2', '}}/3')), false);
 });
+test('the browser tests run in both halves beside the design check, the app in every time zone, and one part failing does not stop another', () => {
+  const browser = job('ci.yml', 'browser'), web = job('ci.yml', 'web'), root = path.join(dir, '../..');
+  assert.match(browser, /\n {8}part: \[design, 1\/2, 2\/2\]\n/);
+  assert.match(browser, /- if: matrix\.part == 'design'\n +run: make design-check\n +- if: matrix\.part != 'design'\n +run: make test-browser HALF=\$\{\{ matrix\.part \}\}/);
+  const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'apps/web/package.json'), 'utf8'));
+  const zones = [...scripts.test.matchAll(/TZ=(\S+) vitest run/g)].map(m => m[1]);
+  assert.equal(zones.length, 3);
+  assert.deepEqual(/\n {8}zone: \[([^\]]+)\]\n/.exec(web)[1].split(', '), zones);
+  assert.match(web, /run: make test-web-unit ZONE=\$\{\{ matrix\.zone \}\}/);
+  for (const text of [browser, web]) { assert.match(text, /fail-fast: false/); assert.doesNotMatch(text, /exclude:|continue-on-error/); }
+  const told = (...args) => execFileSync('make', ['-n', '-C', root, ...args], { encoding: 'utf8' });
+  assert.match(told('test-browser', 'HALF=2/2'), /^HALF=2\/2 pnpm --filter @pentad\/web run test:browser$/m);
+  assert.match(told('test-browser'), /^pnpm --filter @pentad\/web run test:browser$/m); // by itself, and in a gate, all of them
+  assert.match(told('test-web-unit', 'ZONE=Europe/London'), /TZ=Europe\/London pnpm exec vitest run$/m);
+  assert.match(told('test-web-unit'), /^pnpm --filter @pentad\/web run test$/m);
+});
+test('each browser test is in exactly one half, whatever comes later', () => {
+  const text = fs.readFileSync(path.join(dir, '../../apps/web/test/app.browser.mjs'), 'utf8');
+  const [, take] = /const test = \(name, run\) => \{ if \((.+)\) nodeTest\(name, run\); \};/.exec(text);
+  assert.equal(text.match(/\bnodeTest\b/g).length, 2); // the import and that one line: nothing goes round it
+  const taken = (half, halves) => new Function('half', 'halves', `let count = 0; return Array.from({ length: 91 }, () => ${take});`)(half, halves);
+  assert.ok(taken(1, 1).every(Boolean));
+  const [one, two] = [taken(1, 2), taken(2, 2)];
+  assert.ok(one.every((is, k) => is !== two[k]));
+});
 test('every plain Node test of the Worker is run, by make and by the package alike', () => {
   const root = path.join(dir, '../..'), worker = path.join(root, 'services/worker');
   const { scripts } = JSON.parse(fs.readFileSync(path.join(worker, 'package.json'), 'utf8'));

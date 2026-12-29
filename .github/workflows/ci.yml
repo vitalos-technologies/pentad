@@ -131,8 +131,13 @@ jobs:
       - run: make test-worker HALF=${{ matrix.half }}/2
 
   web:
-    name: app unit tests
+    # The three time zones of the package's own `test`, side by side.
+    name: app unit tests, ${{ matrix.zone }}
     needs: lanes
+    strategy:
+      fail-fast: false
+      matrix:
+        zone: [Europe/London, America/Los_Angeles, Pacific/Auckland]
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'web')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -144,11 +149,15 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
-      - run: make test-web-unit
+      - run: make test-web-unit ZONE=${{ matrix.zone }}
 
   browser:
-    name: design match and browser tests
+    name: ${{ matrix.part == 'design' && 'design match' || format('browser tests, half {0}', matrix.part) }}
     needs: lanes
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [design, 1/2, 2/2]
     if: contains(fromJSON(needs.lanes.outputs.jobs || '[]'), 'browser')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -162,8 +171,10 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable && make setup
-      - run: make design-check
-      - run: make test-browser
+      - if: matrix.part == 'design'
+        run: make design-check
+      - if: matrix.part != 'design'
+        run: make test-browser HALF=${{ matrix.part }}
 
   gate-result:
     # A draft's run never reports under the name a merge waits for: red, it could be the newest on a commit that is ready;

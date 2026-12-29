@@ -1,7 +1,7 @@
 import type { ProposalDetail as Data } from '@pentad/shared/schemas';
 import { plainPct, ukDay } from '@pentad/core/format';
 import { Icon } from '../components/icon.tsx';
-import { Checks, ChecksHeading, Chevron, CoinCredit, Heading, Logo } from '../components/parts.tsx';
+import { Checks, ChecksHeading, Chevron, Credit, Heading, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { what } from '../words.ts';
@@ -18,7 +18,7 @@ const Weight = ({ weight, limit }: { weight: number; limit: number }) => {
   );
 };
 
-const Ready = ({ data: { as_of, position_limit_bps: limit, proposal: p } }: { data: Data }) => {
+const Ready = ({ data: { as_of, credit, position_limit_bps: limit, proposal: p } }: { data: Data }) => {
   const failed = p.checks.filter(c => !c.ok);
   if (p.status !== 'blocked') return <p className="plain">The risk gate did not block this proposal. <Link className="c-lime" to="/proposals">Open Proposals</Link></p>;
   return (
@@ -36,7 +36,7 @@ const Ready = ({ data: { as_of, position_limit_bps: limit, proposal: p } }: { da
       <p className="note lockline"><Icon name="lock" size={16} /><span>Agents cannot override the limit.</span></p>
       <p className="strongline">No order was sent.</p>
       <Link className="btn outline block left" to="/agents">View risk limits<Chevron /></Link>
-      <CoinCredit names={[p.symbol]} />
+      <Credit of={credit} />
     </>
   );
 };
