@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
@@ -42,8 +43,8 @@ const fakeCloudflare = (setup = {}) => {
     log.push(`${method} ${p}`);
     if ([setup.fail].flat().includes(p) || [setup.fail].flat().includes(`${method} ${p}`)) return answer(null, setup.status ?? 403);
     if (p === 'access/organizations') return setup.noOrg ? answer(null, 404) : answer({ auth_domain: 'team.cloudflareaccess.com' });
-    if (p === 'tokens/verify') return answer({ id: 'token-id', status: 'active' });
-    if (/^d1\/database\/[^/]+\/query$/.test(p)) { log[log.length - 1] = `ASK ${p}`; const d = setup.passkeys ?? {}; return answer([{ results: /sqlite_master/.test(sent.sql) ? Object.keys(d).map(name => ({ name })) : (d[/FROM "(.+)" LIMIT/.exec(sent.sql)[1]] ? [{ found: 1 }] : []) }]); }
+    if (p === 'tokens/verify') return answer(setup.noId ? { status: 'active' } : { id: 'token-id', status: 'active' });
+    if (/^d1\/database\/[^/]+\/query$/.test(p)) { log[log.length - 1] = `ASK ${p}`; return answer(setup.asked ?? [{ success: true, results: (setup.tables ?? []).map(name => ({ name })) }]); }
     if (p === 'workers/scripts') return answer([...Array.from({ length: setup.workers ?? 11 }, (_, k) => ({ id: `private-worker-${k}` })), ...(setup.taken ?? []).map(id => ({ id }))]);
     if (/^workers\/scripts\/[^/]+\/(settings|schedules)$/.test(p)) return answer({ bindings: [] });
     if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
@@ -558,13 +559,37 @@ test('an object that is there stays as it is, whatever is in it, and its content
   assert.equal(await store.createOnce('pentad-prod', 'passkeys/state.json', NO_PASSKEY_YET), false);
   assert.equal(kept[STATE[1]], 'private words');
 });
-test('a missing object is not made again once the database knows of passkeys', async () => {
-  const fake = fakeCloudflare({ passkeys: { passkeys: 0, passkey_events: 2 } });
-  await assert.rejects(go(fake), /pentad-preview passkeys\/state\.json is missing, and the database already holds passkey data/);
-  assert.deepEqual(fake.objects, {});
-  const empty = fakeCloudflare({ passkeys: { passkeys: 0, passkey_events: 0 } });
-  await go(empty);
-  assert.equal(Object.keys(empty.objects).length, 2);
+test('a missing object is not made again once the database has tables, whatever is in them', async () => {
+  for (const tables of [['passkeys'], ['runs'], ['d1_migrations'], ['renamed_keys', 'accounts']]) {
+    const fake = fakeCloudflare({ tables });
+    await assert.rejects(go(fake), /pentad-preview passkeys\/state\.json is missing, and the database pentad-preview already has tables/);
+    assert.deepEqual(fake.objects, {});
+  }
+  // With the object there, the tables do not matter.
+  const kept = Object.fromEntries(STATE.map(k => [k, 'x']));
+  assert.deepEqual((await go(fakeCloudflare({ tables: ['passkeys'], objects: kept }))).waiting, []);
+});
+test('an unclear answer of the database is never taken for an empty one', async () => {
+  for (const asked of [[], null, {}, [{ success: false, results: [] }], [{ results: [] }], [{ success: true }], [{ success: true, results: null }], [{ success: 'true', results: [] }], [null], [{ success: true, results: [] }, { success: false }]]) {
+    const fake = fakeCloudflare({ asked: asked ?? [undefined] });
+    await assert.rejects(go(fake), /could not tell whether the database pentad-preview is still empty/, JSON.stringify(asked));
+    assert.deepEqual(fake.objects, {});
+  }
+});
+test('the question to the database finds our tables and not its own', () => {
+  const db = new DatabaseSync(':memory:'), sql = /sql: "(SELECT name FROM sqlite_master[^"]+)"/.exec(readFileSync(new URL('../cloudflare/provision.mjs', import.meta.url), 'utf8'))[1];
+  db.exec('CREATE TABLE _cf_KV (a); CREATE TABLE kept (id INTEGER PRIMARY KEY AUTOINCREMENT);');
+  db.exec("INSERT INTO kept DEFAULT VALUES");
+  assert.deepEqual(db.prepare(sql).all().map(x => x.name), ['kept']);
+  db.exec('DROP TABLE kept');
+  assert.deepEqual(db.prepare(sql).all(), []);
+});
+test("a token that may not read its own id stops the run before anything is made", async () => {
+  for (const setup of [{ fail: 'tokens/verify' }, { noId: true }]) {
+    const fake = fakeCloudflare(setup);
+    await assert.rejects(go(fake), /waiting for one thing\. Nothing was created[\s\S]*the token's own id could not be read .*account token/);
+    assert.ok(fake.log.every(l => l.startsWith('GET')));
+  }
 });
 test('looking only says whether the object is there and writes nothing; an unclear answer is never taken for a yes', async () => {
   const fake = fakeCloudflare(), printed = [], real = console.log;

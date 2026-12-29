@@ -24,7 +24,8 @@ export function signed({ method, host, path, body = '', headers = {}, id, secret
  * false when the object was there. The keys are made from the Cloudflare token, as Cloudflare documents it.
  */
 export async function objects({ cf, account, token, fetcher = fetch, now = () => new Date() }) {
-  const { id } = await cf.request('GET', 'tokens/verify');
+  const { id } = (await cf.request('GET', 'tokens/verify')) ?? {};
+  if (!id) throw new Error('Cloudflare gave no id: no answer to use');
   const secret = sha256(token), host = `${account}.r2.cloudflarestorage.com`;
   hide(id, secret);
   const ask = async (method, bucket, key, body, headers = {}) => {
