@@ -1,13 +1,13 @@
 // The validators (docs/31-agents.md section 5). Pure: text in, verdict out. A failure drops the whole answer; nothing here
 // repairs, trims or explains anything back to the model (AGT-023).
 import type { z } from 'zod';
-import { ATTRIBUTED, measures, sameDate, scan, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
+import { ATTRIBUTED, measures, sameDate, scan, sentences, unsupported, type DateMention, type Scan, type Source } from './figures.ts';
 import { FundamentalsAnswer, SentimentAnswer } from './schemas.ts';
 import { FROM_HEADLINES, type FactSheet, type SheetItem } from './sheet.ts';
 
 export type RejectReason =
   | 'not valid JSON' | 'does not match the schema' | 'cites an item that is not on the sheet' | 'labels are not one per item'
-  | 'not plain text' | 'control word' | 'figure not on the sheet' | 'date not on the sheet' | 'another ticker' | 'banned word' | 'tells the reader what to do';
+  | 'not plain text' | 'control word' | 'figure not on the sheet' | 'claim not on the sheet' | 'date not on the sheet' | 'another ticker' | 'banned word' | 'tells the reader what to do';
 export type Validated<T> = { ok: true; answer: T } | { ok: false; reason: RejectReason; /** For the journal, never for a log or the model. */ detail: string };
 
 export interface TextRules {
@@ -147,6 +147,37 @@ function figuresAndDates(text: string, sheet: FactSheet, cited: readonly SheetIt
   return null;
 }
 
+/** "Analysts raised the price target" has no figure in it, and is still a claim about somebody. What the text says, and what a cited item must speak of. */
+const CLAIMS: [RegExp, RegExp][] = [
+  [/\banalysts?\b/i, /\banalyst/i], [/\bbrok(?:ers?|erages?)\b/i, /\bbroker/i], [/\b(?:price|their|its|raised|raise|lowered|lower|cut|lifted) targets?\b|\bprice objectives?\b/i, /\btargets?\b|\bprice objective/i],
+  [/\bupgrad(?:e|es|ed)\b/i, /\bupgrad/i], [/\bdowngrad(?:e|es|ed)\b/i, /\bdowngrad/i],
+  [/\b(?:ratings?|rated)\b/i, /\b(?:ratings?|rated?|(?<!interest )rates|recommendations?)\b/i],
+  [/\b(?:over|under|equal)[- ]?weight(?:ed)?\b/i, /\b(?:over|under|equal)[- ]?weight/i], [/\b(?:out|under)perform/i, /\b(?:out|under)perform/i],
+  [/\bconsensus\b/i, /\b(?:consensus|estimate|expect)/i], [/\b(?:wall street|the street)\b/i, /\b(?:wall street|the street|analyst|broker)/i], [/\b(?:initiat|start|resum|began|begin|drop)\w* coverage\b/i, /\bcoverage\b/i],
+];
+/** Houses that rate shares. One may be named only when a cited item names it. */
+const HOUSES = /\b(?:Goldman|Morgan Stanley|JP ?Morgan|Bank of America|BofA|Merrill|Citi(?:group|bank)?|Barclays|UBS|Deutsche Bank|Jefferies|Wells Fargo|HSBC|Evercore|Bernstein|Piper Sandler|Raymond James|RBC|BMO|Mizuho|Wedbush|Oppenheimer|Stifel|KeyBanc|Needham|Truist|TD Cowen|Cantor|Nomura|Berenberg|Baird|Morningstar|Moody's|Fitch)\b/gi;
+const plainName = (s: string): string => s.toLowerCase().replace(/[. ]/g, '');
+/** Each claim in the sentence, with the question whether another text speaks of the same thing. */
+const claimsIn = (sentence: string): [string, (said: string) => boolean][] => [
+  ...CLAIMS.flatMap(([claim, on]): [string, (said: string) => boolean][] => { const m = claim.exec(sentence); return m ? [[m[0], said => on.test(said)]] : []; }),
+  ...(sentence.match(HOUSES) ?? []).map((house): [string, (said: string) => boolean] => [house, said => plainName(said).includes(plainName(house))]),
+];
+/** Each such claim needs a cited item that speaks of the same thing. When that item is news, the sentence says so. */
+function analystClaims(text: string, name: string, cited: readonly SheetItem[], newsNeedsSource: boolean): Failure {
+  // Its stops are not the end of a sentence.
+  for (const sentence of sentences(text.replace(/\bJ\. ?P\. ?(?=Morgan)/gi, 'JP'))) for (const [m, says] of claimsIn(sentence)) {
+    if (plainName(name).includes(plainName(m))) continue; // a house's own sheet
+    const found = cited.some(i => {
+      const said = sentences(allText(i).join('. ')).filter(says);
+      const fromNews = isNews(i) || i.source === FROM_HEADLINES ? newsNeedsSource : said.length > 0 && said.every(s => ATTRIBUTED.test(s));
+      return said.length > 0 && (!fromNews || ATTRIBUTED.test(sentence));
+    });
+    if (!found) return { reason: 'claim not on the sheet', detail: m };
+  }
+  return null;
+}
+
 export interface TextOptions {
   /** The manager's own reasons may start with "Hold" or "Buy". */
   manager?: boolean;
@@ -161,7 +192,7 @@ export function checkText(text: string, sheet: FactSheet, cited: readonly SheetI
   let own = text;
   for (const n of [sheet.name, sheet.name.replace(CORPORATE, ''), sheet.symbol]) own = own.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(n)}(?![\\p{L}\\p{N}])`, 'gu'), 'It');
   return plainText(own) ?? bannedWord(text, rules) ?? controlWord(text) ?? instruction(text, manager)
-    ?? otherTicker(text, sheet, cited.flatMap(allText).join(' \n '), rules) ?? figuresAndDates(own, sheet, cited, newsNeedsSource);
+    ?? otherTicker(text, sheet, cited.flatMap(allText).join(' \n '), rules) ?? figuresAndDates(own, sheet, cited, newsNeedsSource) ?? analystClaims(own, sheet.name, cited, newsNeedsSource);
 }
 
 function parse<T>(raw: string, schema: z.ZodType<T>): Validated<T> {
@@ -199,6 +230,6 @@ export function validateSentiment(raw: string, sheet: FactSheet, rules: TextRule
   const stranger = labels.find(l => !items.has(l.id));
   if (stranger) return fail('cites an item that is not on the sheet', stranger.id);
   if (labels.length !== items.size || new Set(labels.map(l => l.id)).size !== labels.length) return fail('labels are not one per item', `${labels.length} labels for ${items.size} items`);
-  const failure = check([bull_case, bear_case], cited, sheet, rules);
+  const failure = check([bull_case, bear_case], cited, sheet, rules, { newsNeedsSource: true });
   return failure ? fail(failure.reason, failure.detail) : got;
 }

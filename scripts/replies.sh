@@ -4,6 +4,7 @@
 #   scripts/replies.sh <issue number>
 # Anyone can comment here (ADR-013), so a marker counts only when a trusted person's account wrote it: a stranger's
 # copy of it must not hide a reply. Trusted: the logins in INBOX_OWNERS when set, or owners, members and collaborators.
+# Sessions write from the Owner's own account, through a GitHub app: what came through one is never his reply.
 # Any failure to read GitHub is an error, never "no replies".
 set -euo pipefail
 NUM="${1:?usage: replies.sh <issue number>}"
@@ -15,9 +16,13 @@ for ((page = 1; ; page++)); do
   all="$(jq -s 'add' <(echo "$all") <(echo "$part"))"
   [ "$count" = 100 ] || break
 done
-jq --arg m '<!-- pentad-agent -->' --arg owners "${INBOX_OWNERS:-}" '
+defs='
   def member: .author_association | IN("OWNER", "MEMBER", "COLLABORATOR");
-  def person: .user.type != "Bot" and (if $owners != "" then .user.login as $l | any($owners | split(" ")[]; . == $l) else member end);
+  def known: .user.type != "Bot" and (if $owners != "" then .user.login as $l | any($owners | split(" ")[]; . == $l) else member end);
+  def person: known and .performed_via_github_app == null;
   def marked: .body | contains($m);
-  ([.[] | select(marked and (member or person)) | .created_at] | max // "") as $since
-  | [.[] | select(person and (marked | not) and .created_at > $since) | { id, login: .user.login, created_at }]' <<<"$all"
+  def fresh: ([.[] | select(marked and (member or known)) | .created_at] | max // "") as $since | .[] | select((marked | not) and .created_at > $since);'
+ask() { jq --arg m '<!-- pentad-agent -->' --arg owners "${INBOX_OWNERS:-}" "$@" <<<"$all"; }
+# Not counted, and said aloud, so that he never waits for nothing.
+ask -r "$defs"' fresh | select(known and (person | not)) | "comment \(.id) on this issue was written through an app, so it does not count as the Owner'"'"'s reply. If it is his, ask him to type it on github.com himself"' | sed "s/^/#$NUM: /" >&2
+ask "$defs"' [fresh | select(person) | { id, login: .user.login, created_at }]'

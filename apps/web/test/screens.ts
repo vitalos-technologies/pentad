@@ -120,6 +120,7 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
   { id: '19-order-history', path: '/orders', api: '/api/orders', answer: orders, figure: '$4,096.53', states: {
     empty: { ...orders, orders: [] } satisfies Orders,
+    question: { ...orders, questions: [{ id: 'q1', kind: 'order', symbol: 'KITE', amount_cents: 47_500, at: '2026-12-28T18:05:00Z', text: 'An order to buy 20 shares of KITE for about $475.00 was placed in Alpaca\'s own app.' }] } satisfies Orders,
   } },
   { id: '20-scorecard', path: '/scorecard', api: '/api/scorecard?range=all', answer: scorecard, figure: '24 of 42 calls correct', states: {
     empty: { ...scorecard, trial: null } satisfies Scorecard,
