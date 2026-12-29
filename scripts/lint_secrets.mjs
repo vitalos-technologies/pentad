@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Secrets scan (SEC-002): keys and email addresses in every file git holds or would add, then in every line any commit
-// ever added, because what is removed later is still public. Ignored files, such as .env.local, are where secrets belong
+// ever added, every commit message and every author's address, because what is removed later is still public. Ignored files, such as .env.local, are where secrets belong
 // and are not read. No dependencies. It names the place, never the value.
 //   node scripts/lint_secrets.mjs [folder]     default: this repository
 import fs from 'node:fs';
@@ -35,6 +35,13 @@ for (const line of git('log', '-p', '--all', '--diff-merges=separate', '--no-col
     const what = givesAway(line.slice(1));
     if (what) hits.push(`commit ${commit}, ${file}: looks like a ${what}`);
   }
+}
+for (const entry of git('log', '--all', '-z', '--format=%h%n%ae%n%ce%n%B').split('\0').filter(Boolean)) {
+  const [id, ...lines] = entry.split('\n');
+  lines.forEach((line, n) => {
+    const what = givesAway(line);
+    if (what) hits.push(`commit ${id}, ${n < 2 ? 'its author or committer' : 'its message'}: looks like a ${what}`);
+  });
 }
 if (hits.length) { console.error(`secrets scan FAILED (${hits.length}):`); for (const h of hits) console.error('  - ' + h); process.exit(1); }
 console.log(`secrets scan passed: ${files.length} files and the whole history`);
