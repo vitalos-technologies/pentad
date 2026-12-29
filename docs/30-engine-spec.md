@@ -68,7 +68,7 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 - A name is **eligible to buy** when: at least two signals are `+`; none is `-`; it has a Technicals signal; its price
   is fresh; it is tradable; it is not already held; no order for it is open.
 - Candidate score (higher first; ties by symbol): `100 x (pluses - minuses) + 3 x fundamentals score + (bullish share
-  - 50) / 5 + min(above_pct, 25) / 5`.
+  - 50) / 5 + min(above_pct, 25) / 5`. It is stored as a whole number of thousandths of a point, which is exact.
 
 - **ENG-040** · P4 · Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and covered by table-driven tests.
 - **ENG-041** · P4 · The manager's shortlist is every open position, every pinned name and the top `MANAGER_SHORTLIST` (default 12) eligible candidates; the manager never sees the other names.

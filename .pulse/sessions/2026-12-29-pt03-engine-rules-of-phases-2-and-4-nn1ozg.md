@@ -9,7 +9,7 @@ branch: claude/pt03-engine
 title: pt03 Engine: rules of Phases 2 and 4
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T05:54Z
+updated: 2026-12-29T05:55Z
 prs: https://github.com/vitalos-technologies/pentad/pull/1 https://github.com/vitalos-technologies/pentad/pull/2
 ---
 
@@ -17,7 +17,7 @@ prs: https://github.com/vitalos-technologies/pentad/pull/1 https://github.com/vi
 pt03 Engine: rules of Phases 2 and 4
 
 ## Next
-- Candidates, shortlist, manager checks and Discover maths (PR 3)
+- Grading (PR 4), then the replay (PR 5)
 
 ## Needs Temitope
 
@@ -31,3 +31,4 @@ pt03 Engine: rules of Phases 2 and 4
 - 2026-12-29 05:49Z: PR 1 merged; PR 2 written: sizing, risk gate, pre-checks
 - 2026-12-29 05:50Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/2
 - 2026-12-29 05:54Z: PR 2: the gate and pre-checks work an order's cost out themselves; stricter daily loss; coin price cap
+- 2026-12-29 05:55Z: PR 3 written: signals, candidates, shortlist, manager checks, Discover maths
