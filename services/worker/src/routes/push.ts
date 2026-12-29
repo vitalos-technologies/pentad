@@ -34,6 +34,6 @@ export const push = new Hono<{ Bindings: Env }>()
   })
   .delete('/push/subscribe', async (c, next) => {
     if (c.env.DATA_SOURCE === 'demo') { await next(); return; }
-    await mute(c.env.DB, await ensureAccount(c.env));
+    await mute(c.env.DB, await ensureAccount(c.env), new Date().toISOString());
     return c.json({ ...envelope(c), proposal_alerts: false } satisfies PushState);
   });

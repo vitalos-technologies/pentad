@@ -80,6 +80,30 @@ test('a name with everything: the last close with its day, the checks of the las
   expect([got.series.prices.at(-1), got.series.average.at(-1), got.series.average[0]]).toEqual(['329', '229.5', null]); // 130 to 329
 });
 
+test('JRN-005: a saved watchlist is a row in the journal with what stood there before and after; a refused one is none', async () => {
+  for (const s of ['NOVA', 'KITE']) await member(s);
+  const from = (await DB.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM owner_actions').first<number>('n'))!;
+  const rows = async (): Promise<unknown[]> => (await DB.prepare('SELECT action, subject_kind, shown_json FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all<{ action: string; subject_kind: string; shown_json: string }>()).results.map(r => [r.action, r.subject_kind, JSON.parse(r.shown_json)]);
+  expect((await save(['NOVA'])).status).toBe(200); expect((await save(['KITE', 'NOVA'])).status).toBe(200); expect((await save([])).status).toBe(200);
+  expect((await save(['ZZZ'])).status).toBe(422);
+  expect(await rows()).toEqual([['pin', 'watchlist', { before: [], after: ['NOVA'] }], ['pin', 'watchlist', { before: ['NOVA'], after: ['KITE', 'NOVA'] }], ['pin', 'watchlist', { before: ['KITE', 'NOVA'], after: [] }]]);
+});
+
+test("ENG-024: a coin's day change is its last complete UTC day against the one before; the day still running counts for nothing", async () => {
+  await member('BTC/USD'); await account();
+  await closes('BTC/USD', [80, 100, 104]);
+  await add('watchlist_items', { account_id: me, slot: 1, symbol: 'BTC/USD', updated_at: 'x' });
+  const shown = async (): Promise<unknown[]> => {
+    const today = await (await get('/api/today')).json<{ watchlist: { price: string | null; change_bps: number | null }[] }>(), chart = await bars('BTC/USD', '1W');
+    return [today.watchlist.map(w => [w.price, w.change_bps]), chart.price, chart.change_bps];
+  };
+  const whole = [[['104', 400]], '104', 400];
+  expect(await shown()).toEqual(whole);
+  // Today's bar so far, fetched a moment ago.
+  await addBars(DB, [{ symbol: 'BTC/USD', sessionDate: day(0), open: '104', high: '200', low: '104', close: '200', volume: '1', source: 'alpaca_us', rawId: 'r', fetchedAt: new Date().toISOString() }]);
+  expect(await shown()).toEqual(whole);
+});
+
 test('the chart: each range from the last close back, the average only where there are 200 closes, and the rule\'s own answer', async () => {
   await member('NOVA'); await member('DOWN'); await member('FLAT'); await member('BTC/USD');
   await closes('FLAT', Array.from({ length: 230 }, () => 50));

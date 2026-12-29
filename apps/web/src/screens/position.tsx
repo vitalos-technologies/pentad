@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { ChartRange, Position as Data } from '@pentad/shared/schemas';
 import { price, signedMoney, signedPct, ukWhen, weightPct } from '@pentad/core/format';
 import { useApi } from '../api.ts';
@@ -7,7 +6,7 @@ import { Icon } from '../components/icon.tsx';
 import { CallPill, Chevron, Credit, Heading, KeyValues, Logo, RANGES, RangeTabs, Tile, tone } from '../components/parts.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
-import { Link } from '../router.tsx';
+import { Link, useKept, oneOf } from '../router.tsx';
 import { apiPath, assetPath } from '../routes.ts';
 
 const HEIGHT = 96;
@@ -31,7 +30,7 @@ const OtherRange = ({ symbol, range }: { symbol: string; range: ChartRange }) =>
 };
 
 const Ready = ({ data }: { data: Data }) => {
-  const [range, show] = useState<ChartRange>('All');
+  const [range, show] = useKept<ChartRange>('range', 'All', oneOf(RANGES));
   const amount = useAmount();
   const { symbol, manager, value_cents: value, return_cents: gain, return_bps: gainBps } = data;
   const row = (label: string, decimal: string | null): [string, string, string?] => (decimal === null ? [label, 'Not known', 'muted'] : [label, price(decimal)]);

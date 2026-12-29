@@ -7,14 +7,14 @@ import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { ProviderReference } from '../src/providers/reference.ts';
 import { SecFacts, sectorOf } from '../src/providers/sec.ts';
-import { buildUniverse, type BuildDeps, type Built, type Do } from '../src/run/build-universe.ts';
+import { NOT_LISTED, buildUniverse, leftOut, type BuildDeps, type Built, type Do } from '../src/run/build-universe.ts';
 import seed from '../../../config/universe.seed.json';
 import trading from '../../../config/trading.json';
 import { rankedBy } from '../src/storage/universe.ts';
 import { makeEnv } from './helpers.ts';
 
 const DB = bindings.DB;
-beforeEach(async () => { await DB.batch(['universe_members', 'raw_fetches'].map(t => DB.prepare(`DELETE FROM ${t}`))); });
+beforeEach(async () => { await DB.batch(['universe_members', 'raw_fetches', 'watchlist_items'].map(t => DB.prepare(`DELETE FROM ${t}`))); });
 
 const SHARES: Record<string, [exchange: string, country: string, currency: string, millions: number]> = {
   AAPL: ['NASDAQ', 'US', 'USD', 300], MSFT: ['NASDAQ', 'US', 'USD', 200], JPM: ['NYSE', 'US', 'USD', 100],
@@ -37,7 +37,9 @@ const market = (over: Over = {}, shares = SHARES): Over => ({
 const build = async (over: Over = market(), londonDate = '2026-12-29', step: Do = (_, work) => work(), sizes: Partial<{ us: number; global: number; crypto: number }> = { us: 2, global: 1, crypto: 2 }, more: Partial<BuildDeps> = { rankBy: 'market_value' }): Promise<Built> => {
   let now = Date.parse(`${londonDate}T09:00:00Z`);
   const clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
-  return buildUniverse({ ...more, db: DB, londonDate, step, sizes, now: () => new Date(now).toISOString(), sources: () => {
+  // A first list comes in by hand only, as a person would let it in here.
+  const letThrough = more.letThrough ?? !(await rows()).length;
+  return buildUniverse({ ...more, letThrough, db: DB, londonDate, step, sizes, now: () => new Date(now).toISOString(), sources: () => {
     const client = new ProviderClient(makeEnv(), { off: more.rankBy === 'market_value' ? new Set() : SWITCHED_OFF, transport: fakeProviders(over), clock });
     return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), companies: new SecFacts(client), prices: new AlpacaPrices(client), drops: client.drops };
   } });
@@ -206,7 +208,34 @@ test('a name that was not traded, or that SEC has no record or no address of, is
   const all = traded({}, records), tickers = all['sec.tickers']!;
   const got = await build({ ...all, 'sec.tickers': async url => Response.json(Object.fromEntries(Object.entries(await (await tickers(url)).json<Record<string, { ticker: string }>>()).filter(([, t]) => t.ticker !== 'SAP'))) }, '2026-12-29', undefined, { us: 2, global: 1, crypto: 2 }, { ...byTrade, unreadMaxPct: 50 });
   expect(got).toMatchObject({ outcome: 'saved', unread: ['AAPL', 'SAP'] });
-  expect(Object.fromEntries(got.dropped.map(d => [d.symbol, d.reason]))).toMatchObject({ JPM: 'not traded on most of the last 30 days', AAPL: 'no company profile', SAP: 'no company profile' });
+  expect(Object.fromEntries(got.dropped.map(d => [d.symbol, d.reason]))).toMatchObject({ JPM: 'not traded on most of the last 30 days', AAPL: 'no company record', SAP: 'no company record' });
+});
+test('the first list stays out of force until it is let in by hand, and says who was left out and why; the rules\u2019 own are not named', async () => {
+  const records = { ...RECORDS, SAP: ['', '', '7372', 16, 60] } as typeof RECORDS, more = { ...byTrade, unreadMaxPct: 50 };
+  const first = await build(traded({}, records), '2026-12-29', undefined, three, { ...more, letThrough: false });
+  expect(first).toMatchObject({ outcome: 'refused', first: { members: 6 }, reason: 'the first list waits until it has been read' });
+  expect(await rows()).toEqual([]);
+  const said = leftOut(first.dropped.filter(d => d.reason !== NOT_LISTED));
+  expect(said).toEqual({ count: 1, words: 'no company record: SAP' }); // not GOOGL, below the largest, nor its second share class
+  expect(await build(traded({}, records), '2026-12-29', undefined, three, { ...more, letThrough: true })).toMatchObject({ outcome: 'saved', members: 6 });
+  expect(await build(traded({}, records), '2026-12-29', undefined, three, { ...more, letThrough: false })).toMatchObject({ outcome: 'saved' }); // the ones after it come by themselves
+});
+test('ENG-012: the very first list fills the watchlist with the largest American companies, once, and never what the Owner has made of it', async () => {
+  const pins = async (): Promise<unknown[]> => (await DB.prepare("SELECT slot, symbol FROM watchlist_items WHERE account_id = 'own' ORDER BY slot").all()).results.map(r => `${String(r.slot)} ${String(r.symbol)}`);
+  const again = (): Promise<Built> => build(traded(), '2026-12-29', undefined, three, { ...byTrade, accountId: 'own' });
+  expect(await build(traded(), '2026-12-29', undefined, three, { ...byTrade, accountId: 'own', letThrough: false })).toMatchObject({ outcome: 'refused' });
+  expect(await pins()).toEqual([]); // not before the list is in force
+  await again();
+  expect(await pins()).toEqual(['1 MSFT', '2 JPM', '3 AAPL']); // no more than there are; TSM and the coins are none
+  await DB.prepare("DELETE FROM watchlist_items WHERE account_id = 'own'").run(); // the Owner empties it
+  expect(await again()).toMatchObject({ outcome: 'saved' });
+  expect(await pins()).toEqual([]);
+});
+test('ENG-012: a watchlist that is there before the first list stays as it is, and only as many are pinned as there are slots', async () => {
+  await DB.prepare("INSERT INTO watchlist_items VALUES ('own', 1, 'JPM', 'x')").run();
+  for (const accountId of ['own', 'new']) { await DB.prepare('DELETE FROM universe_members').run(); await build(traded(), '2026-12-29', undefined, three, { ...byTrade, accountId }); }
+  expect((await DB.prepare('SELECT account_id AS a, COUNT(*) AS n FROM watchlist_items GROUP BY 1 ORDER BY 1').all()).results).toEqual([{ a: 'new', n: 3 }, { a: 'own', n: 1 }]);
+  expect(trading.watchlist.WATCHLIST_SLOTS).toBe(5);
 });
 test('SEC gives a foreign address in one of two ways, and both are read', async () => {
   // The two kinds as pt04 found them in real records: the older fields, or the newer ones with the older empty.
@@ -257,6 +286,20 @@ test('one record in fifty without its industry is counted and stays, in "Other"'
   many.SAP = RECORDS.SAP!;
   expect(await build(traded({}, many), '2026-12-29', undefined, three, byTrade)).toMatchObject({ outcome: 'saved', unread: [seed.stocks[0]] });
   expect(await DB.prepare('SELECT sector FROM universe_members WHERE symbol = ?').bind(seed.stocks[0]!).first('sector')).toBe('Other');
+});
+test('only the first ten of a group stop a rebuild: the eleventh without a price or an address is left out and named', async () => {
+  const many = { ...Object.fromEntries(seed.stocks.slice(0, 14).map((s, k) => [s, ['CA', 'CA', '7372', 100 + k, 1000 - k]])), SAP: RECORDS.SAP! } as typeof RECORDS, sizes = { us: 12, global: 1, crypto: 2 };
+  const make = (over: Record<string, (typeof RECORDS)[string]>): Promise<Built> => build(traded({}, { ...many, ...over }), '2026-12-29', undefined, sizes, { ...byTrade, unreadMaxPct: 50 });
+  expect(await make({})).toMatchObject({ outcome: 'saved', members: 15 });
+  const [tenth, eleventh] = [seed.stocks[9]!, seed.stocks[10]!], lost = (s: string): Record<string, (typeof RECORDS)[string]> => ({ [s]: ['', '', '7372', many[s]![3], many[s]![4]] });
+  expect(await make(lost(tenth))).toMatchObject({ outcome: 'refused', reason: `no company record for ${tenth}, among the first 10 of the list` });
+  expect(await make(lost(eleventh))).toMatchObject({ outcome: 'saved', unread: [eleventh] });
+});
+test('a coin that is listed and hardly traded has no usual day and does not count as one', async () => {
+  const all = traded(), assets = all['alpaca.assets']!;
+  const more = { ...all, 'alpaca.assets': async (url: URL) => { const got = await (await assets(url)).json<{ symbol: string }[]>(); return Response.json(url.searchParams.get('asset_class') === 'crypto' ? [...got, { ...got[0]!, symbol: 'SOL/USD', name: 'SOL/USD' }] : got); } } as Over;
+  expect(seed.coins).toContain('SOL/USD');
+  expect(await build(more, '2026-12-29', undefined, three, byTrade)).toMatchObject({ outcome: 'saved', coinDays: { usual: 2, of: seed.coins.length } });
 });
 test('a record we could not ask for stops the build; it never drops the company', async () => {
   await expect(build(traded({ 'sec.submissions': () => new Response('', { status: 503 }) }), '2026-12-29', undefined, three, byTrade)).rejects.toThrow('company records could not be read');

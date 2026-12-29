@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { News as Data, NewsItem, NewsTab } from '@pentad/shared/schemas';
 import { ukDay } from '@pentad/core/format';
 import { Reason } from '../components/action.tsx';
@@ -6,7 +6,7 @@ import { Icon } from '../components/icon.tsx';
 import { AGENTS, Chevron, Chips, Heading, Logo, nameTone, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useMarks } from '../marks.ts';
-import { Link, secure } from '../router.tsx';
+import { Link, secure, useKept, oneOf } from '../router.tsx';
 import { apiPath, namePath } from '../routes.ts';
 
 const TABS = { Watchlist: 'watchlist', Markets: 'markets', Saved: 'saved' } as const satisfies Record<string, NewsTab>;
@@ -60,7 +60,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const MarketNews = () => {
-  const [tab, show] = useState<keyof typeof TABS>('Watchlist');
+  const [tab, show] = useKept<keyof typeof TABS>('tab', 'Watchlist', oneOf(Object.keys(TABS)));
   const chips = <Chips label="List" chips={Object.keys(TABS) as (keyof typeof TABS)[]} value={tab} onChange={show} icons={{ Saved: 'bookmark' }} />;
   const calendar = <Link className="card linkrow slimrow" to="/calendar"><Tile icon="calendar" size={36} /><b>Market calendar</b><Chevron /></Link>;
   return (

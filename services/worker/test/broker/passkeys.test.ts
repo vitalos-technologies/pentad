@@ -272,7 +272,8 @@ test('the first passkey needs no proof, there is one first, and its code is show
   expect(code(await typed('0'.repeat(26)))).toEqual([422, 'wrong_code']);
   expect(Passkeys.parse((await send('/passkeys', undefined, { method: 'GET' }))[1]).code).toBe(false);
   for (let i = 0; i < 2; i++) expect(Passkeys.parse((await typed(` ${got.new_code.toLowerCase().replaceAll('-', ' ')}`))[1])).toMatchObject({ code: true, notices: [{ kind: 'code' }, { kind: 'added' }].sort(() => 0) });
-  expect((await all<{ title: string }>('SELECT title FROM notifications WHERE account_id = ? ORDER BY rowid', b.account)).map(n => n.title)).toEqual(['Passkey added', 'New recovery code']);
+  expect((await all<{ title: string }>('SELECT title FROM notifications WHERE account_id = ? ORDER BY rowid', b.account)).map(n => n.title)).toEqual(['Passkey added', 'Recovery code set']);
+  expect((await all<{ body: string }>("SELECT body FROM notifications WHERE account_id = ? AND title = 'Recovery code set'", b.account))[0]!.body).toBe('Your recovery code is in force. Keep it away from your devices.'); // there was none before
 });
 
 test('two first passkeys at the same moment: one is made', async () => {

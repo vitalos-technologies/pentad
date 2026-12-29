@@ -447,7 +447,7 @@ test('OPS-030: health tells how the last ten evenings ended, the worse of two en
   for (let n = 1; n <= 12; n++) { await add(`daily-owner-${day(n)}`, 'running', `${day(n)}T21:15:01.000Z`); if (n < 12) await add(`daily-owner-${day(n)}`, 'complete', `${day(n)}T21:40:00.000Z`); }
   await add(`daily-none-${day(11)}`, 'failed', `${day(11)}T21:50:00.000Z`);
   await add(`replay-${day(20)}`, 'failed', `${day(20)}T21:50:00.000Z`);
-  expect(await evenings()).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map(n => ({ date: day(n), began: `${day(n)}T21:15:01.000Z`, status: n === 12 ? 'running' : n === 11 ? 'failed' : 'complete' })));
+  expect(await evenings()).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map(n => ({ date: day(n), began: `${day(n)}T21:15:01.000Z`, ended: n === 12 ? null : `${day(n)}T21:${n === 11 ? 50 : 40}:00.000Z`, status: n === 12 ? 'running' : n === 11 ? 'failed' : 'complete' })));
 });
 
 test('health still answers when the database does not', async () => {

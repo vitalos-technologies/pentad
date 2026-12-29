@@ -2,7 +2,8 @@
 // Gate (Phase 8): so many evenings in a row, up to the last one due, production's run started by itself and was complete.
 //   node scripts/gate_unattended.mjs      GATE_UNATTENDED_RUNS says how many, so run it through make gate
 // "Complete" is meant strictly: an evening that ended degraded breaks the row, though the scorecard counts it as reliable (docs/55).
-// "By itself" is read from the clock: the crons start the run at 21:15 UK, so one that began at another time was started by hand.
+// "By itself" is read from the clock: the crons start the run at 21:15 UK, so one that began at another time was started by hand, and
+// one that ended after 22:15 hung, and may have been brought to its end by hand.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,20 +14,25 @@ import { healthOf, untilWell } from './gate_health.mjs';
 const START = JSON.parse(fs.readFileSync(path.join(root, 'config/trading.json'), 'utf8')).run.RUN_TIME_LONDON;
 /** A run has ten minutes to begin and an hour to end, as for the watchdog. */
 const plus = minutes => { const [h, m] = START.split(':').map(Number), at = h * 60 + m + minutes; return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`; };
-const dayBefore = date => new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10);
+export const dayBefore = date => new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10);
+
+/** The last evening that is due: tonight's counts once it has ended, and is missed when it should have. */
+export function lastDue(evenings, now) {
+  const { date, time } = london(now);
+  return time < plus(60) && (evenings.find(e => e.date === date)?.status ?? 'running') === 'running' ? dayBefore(date) : date;
+}
 
 /** How many evenings in a row were well, counted back from the last one due, and what ended the row. */
 export function inARow(evenings, now) {
-  const by = new Map(evenings.map(e => [e.date, e])), today = london(now);
-  // Tonight's counts once it has ended, and is missed when it should have.
-  let date = today.date, n = 0;
-  if (today.time < plus(60) && (by.get(date)?.status ?? 'running') === 'running') date = dayBefore(date);
-  for (; ; n++, date = dayBefore(date)) {
+  const by = new Map(evenings.map(e => [e.date, e]));
+  for (let n = 0, date = lastDue(evenings, now); ; n++, date = dayBefore(date)) {
     const e = by.get(date);
     if (!e) return { n, why: `${date} has no run` };
     if (e.status !== 'complete') return { n, why: `${date} ended ${e.status}` };
     const began = london(Date.parse(e.began));
     if (began.date !== date || began.time < START || began.time > plus(10)) return { n, why: `${date} was not started by the clock` };
+    const ended = e.ended ? london(Date.parse(e.ended)) : null;
+    if (ended?.date !== date || ended.time > plus(60)) return { n, why: `${date} did not end by ${plus(60)} UK` };
   }
 }
 

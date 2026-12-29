@@ -96,7 +96,7 @@ test('the largest of each group, ranked, with a reason for everyone left out', (
     share('PREF', 99, { assetName: 'Pref Inc. Preferred Stock' }), share('NOPROF', 99, { company: null }), share('YEN', null, {}, 'JP'),
   ], { us: 3, global: 1 }, false, '0.001');
   expect(got.members.map(m => [m.symbol, m.group, m.rank])).toEqual([['BIG', 'us', 1], ['MID', 'us', 2], ['TIEA', 'us', 3], ['JAPAN', 'global', 1]]);
-  expect(reasons(got)).toEqual({ SMALL: 'below the 3 largest', TIEB: 'below the 3 largest', UKCO: 'below the 1 largest', NOFRAC: 'not tradable in fractions', HALT: 'not tradable in fractions', OTCCO: 'listed on OTC', ARCACO: 'listed on ARCA', PREF: 'not a common share', NOPROF: 'no company profile', YEN: 'market value not known in dollars' });
+  expect(reasons(got)).toEqual({ SMALL: 'below the 3 largest', TIEB: 'below the 3 largest', UKCO: 'below the 1 largest', NOFRAC: 'not tradable in fractions', HALT: 'not tradable in fractions', OTCCO: 'listed on OTC', ARCACO: 'listed on ARCA', PREF: 'not a common share', NOPROF: 'no company record', YEN: 'market value not known in dollars' });
 });
 
 test('over-the-counter names only when they are allowed', () => {

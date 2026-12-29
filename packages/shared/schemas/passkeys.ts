@@ -41,6 +41,9 @@ export type Passkeys = z.infer<typeof Passkeys>;
 export const NewCode = z.strictObject({ ...state, new_code: z.string() });
 export type NewCode = z.infer<typeof NewCode>;
 
+/** The body of `POST /api/passkeys/code`. */
+export const Proved = z.strictObject({ proof: Proof });
+
 /** The recovery code as the Owner types it. The Worker reads it kindly (case, spaces, dashes, O for 0), so the app sends it as it is. The body of `POST /api/passkeys/code/confirm` and of `POST /api/passkeys/reset`. */
 const typed = z.string().trim().min(1).max(80);
 export const TypedCode = z.strictObject({ code: typed });
