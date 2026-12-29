@@ -3,7 +3,11 @@ import type { AssetClass } from '@pentad/core/indicators';
 
 export interface Member {
   symbol: string;
+  /** The company's or coin's name, for the fact sheet and the screens. */
+  name: string;
   assetClass: AssetClass;
+  /** At the last rebuild, in whole dollars. Null when no source gave one. */
+  marketCapUsd: number | null;
   /** Decimal text. A null price step means the share rule in config/trading.json. */
   qtyStep: string;
   priceStep: string | null;
@@ -15,8 +19,8 @@ export interface Member {
  */
 export async function membersOn(db: D1Database, londonDate: string, alsoNamed: readonly string[]): Promise<Member[]> {
   const { results } = await db.prepare(
-    `SELECT symbol, assetClass, qtyStep, priceStep FROM (
-       SELECT symbol, asset_class AS assetClass, qty_step AS qtyStep, price_step AS priceStep, (valid_to IS NULL OR valid_to > ?1) AS member,
+    `SELECT symbol, name, assetClass, marketCapUsd, qtyStep, priceStep FROM (
+       SELECT symbol, name, asset_class AS assetClass, market_cap_usd AS marketCapUsd, qty_step AS qtyStep, price_step AS priceStep, (valid_to IS NULL OR valid_to > ?1) AS member,
          ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY valid_from DESC, id DESC) AS newest
        FROM universe_members WHERE valid_from <= ?1)
      WHERE newest = 1 AND (member OR symbol IN (SELECT value FROM json_each(?2))) ORDER BY symbol`,

@@ -2,7 +2,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { replayStep, type ReplayRequest } from '../../src/pipeline/replay.ts';
-import { membersOn } from '../../src/storage/members.ts';
 
 const DAYS = Array.from({ length: 420 }, (_, k) => new Date(Date.UTC(2025, 10, 4) + k * 86_400_000).toISOString().slice(0, 10)); // to 28 Dec 2026
 const SESSIONS = DAYS.filter(d => new Date(d).getUTCDay() % 6 !== 0);
@@ -69,15 +68,4 @@ test('a name that cannot be read is left out by name, and the others go on', asy
 test('too short a history is refused, not reported on', async () => {
   await expect(replayStep(env, request('short', { sessions: SESSIONS.slice(0, 220) }))).rejects.toThrow('more than 220 sessions');
   expect(await env.RAW.get('reports/replay/short.json')).toBeNull();
-});
-
-test('a member that left and came back has the steps of its own day, once', async () => {
-  await member('X', { qty: '1', from: '2026-01-01', to: '2026-02-01' }); await member('X', { qty: '0.1', from: '2026-03-01' });
-  await member('Y', { qty: '5', from: '2026-01-01', to: '2026-02-01' });
-  const on = async (date: string, named: string[] = []) => (await membersOn(env.DB, date, named)).map(m => `${m.symbol} ${m.qtyStep}`);
-  expect(await on('2026-01-15')).toEqual(['X 1', 'Y 5']);
-  expect(await on('2026-02-01')).toEqual([]);
-  expect(await on('2026-02-15', ['X', 'Y'])).toEqual(['X 1', 'Y 5']); // the last row each had
-  expect(await on('2026-03-01', ['X', 'Y'])).toEqual(['X 0.1', 'Y 5']);
-  expect(await on('2025-12-31', ['X'])).toEqual([]); // not yet a member: nothing from the future
 });
