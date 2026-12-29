@@ -201,16 +201,47 @@ in chat, and no value goes into an issue (issues are public, ADR-013).
 
 ## Restore the database
 
-1. Kill switch on.
-2. `pnpm ops restore --from <r2 key> --to <scratch db>`; verify row counts and `pnpm ops verify-journal`.
-3. **Before production uses it:** the Owner raises the passkey generation by one, by hand: Cloudflare dashboard, R2,
+Only the Owner can do this: it needs a Cloudflare token of its own. To practise, do steps 2 and 3 with `preview` in place of
+`production`. Practising changes nothing that is in use. It works also when the live database is gone: the export is found in R2 alone.
+
+An export holds the Owner's email address, the phones' push addresses and the passkeys' public keys, and no secret. It stays in the
+private bucket for 35 days, and that of the first of a month for up to a year.
+
+1. Kill switch on: in the app, Agents, "Stop all trading". Not when you practise.
+2. Get ready, on your own computer:
+   - You need Git, Node 22.19 or later and pnpm. In a terminal: `git clone` this repository, `cd pentad`, `pnpm install`.
+   - Make a token for one day: dash.cloudflare.com, your account, Manage account, Settings, Access management, Account API tokens,
+     **Create token**, Start from scratch. Scope **Entire Account**; permissions **D1: Edit** and **Workers R2 Storage: Read**.
+     Expiration: Custom, tomorrow. Create it and copy it: it is shown once.
+   - In the same terminal, so that it is stored nowhere: `read -s CLOUDFLARE_API_TOKEN`, Enter, paste the token, Enter. Then
+     `read CLOUDFLARE_ACCOUNT_ID`, Enter, paste the account's id (on the right of the account's home page), Enter. Then
+     `export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID`.
+3. Build the newest export up beside the live database:
+   - `node scripts/restore_export.mjs check production` builds it on your own computer first. When all is well it says "the export
+     of <time> restores: <n> tables, <n> rows. All trading is stopped in it. After it, the journal adds up". Go on only then. Anything else is a fault: stop, and
+     read what it names. "There is no export yet" means that the job at 03:20 UTC has never finished.
+   - If the newest is damaged, or from after the fault, put a day behind it: `… check production 2027-01-30`, or `2027-01` for that
+     month's. Do the same in the next command.
+   - `node scripts/restore_export.mjs sql production /tmp/pentad.sql` tries it again and writes it as SQL, with
+     "Stop all trading" as its last row: an export from before you stopped trading would otherwise bring trading back. The file holds
+     everything the database holds: keep it out of the repository, and delete it when you are done (`rm /tmp/pentad.sql`).
+   - `cd services/worker`, then `npx wrangler d1 create pentad-restore`. It has to be new: if that name is taken, use another.
+   - `npx wrangler d1 execute pentad-restore --remote --file /tmp/pentad.sql`. It asks once; answer yes. It must end without an error.
+   - Compare one figure: `npx wrangler d1 execute pentad-restore --remote --command "SELECT COUNT(*) FROM runs"`, and the same with
+     the live database's name, `pentad-prod` or `pentad-preview`. The live one may have the runs since 03:20 more.
+   - After practising, write in `PROGRESS.md` the day, the export's time and that the counts agreed, and no figure (this repository
+     is public). Delete the practice database and the token in the dashboard yourself.
+   An older export: `exports/daily/` holds the last 35 and `exports/monthly/` the last 12. For the last 30 days D1's own Time
+   Travel is finer, to the minute, but it writes over the live database. **It takes the kill switch back in time as well: open the
+   app and press "Stop all trading" right after it, before anything else.**
+4. **Before production uses it:** the Owner raises the passkey generation by one, by hand: Cloudflare dashboard, R2,
    `pentad-prod`, `passkeys/state.json`, download, change only the number, upload under the same name (ADR-018, section 2,
    once passkeys are built). The same goes for D1's own Time Travel. Never lower it, and never delete the object;
    if it is gone, see "The passkey state is gone" below.
-4. Point production at the restored database only on the Owner's word (it replaces data).
-5. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
+5. Point production at the restored database only on the Owner's word (it replaces data).
+6. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
    all the time, and so do the stops at Alpaca.
-6. Reconcile with Alpaca, then switch off, which needs the new passkey.
+7. Reconcile with Alpaca, then switch off, which needs the new passkey.
 
 ## The passkey state is gone
 
@@ -271,4 +302,4 @@ bucket is locked.
 | Reports | `docs/reports/`, R2 `reports/` |
 | Raw payloads | R2 `raw/` |
 | Journal manifests | R2 `journal/` |
-| Exports | R2 `backups/` |
+| Exports | R2 `exports/` |

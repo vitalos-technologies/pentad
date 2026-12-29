@@ -1,5 +1,5 @@
 // The Cloudflare side of the long work: Workflows with the London date in their id, so that a day has one run however often it
-// is started; and the crons that start two of them. The replay is started by hand only.
+// is started; and the crons that start three of them. The replay is started by hand only.
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep, type WorkflowStepConfig, type WorkflowStepContext } from 'cloudflare:workers';
 import trading from '../../../../config/trading.json';
 import { agentDeps } from '../agents/deps.ts';
@@ -20,8 +20,10 @@ import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
 import { checkJournal, checkLock } from '../ops/watchdog.ts';
+import { together } from '../together.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
+import { writeExport } from './export.ts';
 import { recordDrops, recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
@@ -108,6 +110,24 @@ export class Replay extends WorkflowEntrypoint<Env> {
   }
 }
 
+/** Every day, on sample data too: the Owner's pins, passkeys and settings are real either way. */
+export class ExportDatabase extends WorkflowEntrypoint<Env, Day> {
+  override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
+    const { londonDate } = event.payload, inStep = doIn(step), id = `export-${londonDate}`;
+    const startedAt = await inStep('start', () => Promise.resolve(new Date().toISOString()));
+    const write = (ok: boolean, items: number, note: string): Promise<void> =>
+      recordJob(this.env.DB, { id, runId: id, step: 'export', startedAt, finishedAt: new Date().toISOString(), ok, items, dropped: 0, costMicroUsd: 0, note });
+    try {
+      const done = await inStep('export', () => writeExport({ db: this.env.DB, bucket: this.env.RAW }, londonDate, startedAt));
+      await inStep('record', () => write(!done.unfit.length, done.rows, `${done.key}; file ${done.bytes} bytes; database ${done.databaseBytes} bytes${done.unfit.length ? `; cannot be restored: a row that is too long or has a zero byte in ${done.unfit.join(', ')}` : ''}`));
+      return { outcome: 'done' };
+    } catch (error) {
+      await inStep('record failure', () => write(false, 0, `no export today (${error instanceof Error ? error.name : 'unknown'}); the ones before it stay`));
+      return { outcome: 'failed' };
+    }
+  }
+}
+
 export type Started = 'started' | 'exists' | 'not now' | 'off';
 async function startOnce(workflow: Workflow<Day>, id: string, londonDate: string): Promise<Started> {
   try {
@@ -142,17 +162,29 @@ export async function startUniverse(env: Env, scheduledMs: number): Promise<Star
   return startOnce(env.BUILD_UNIVERSE, `universe-${londonDate}`, londonDate);
 }
 
+export async function startExport(env: Env, scheduledMs: number): Promise<Started> {
+  if (!env.EXPORT_DATABASE) return 'off';
+  const londonDate = london(scheduledMs).date;
+  return startOnce(env.EXPORT_DATABASE, `export-${londonDate}`, londonDate);
+}
+
 /** In the night: was there a run last evening at all, does the journal still add up from its first day, and does its lock hold (OPS-001)? */
 export async function checkNight(env: Env, scheduledMs: number): Promise<Started> {
   const now = new Date(scheduledMs).toISOString(), live = env.DATA_SOURCE === 'live';
   // The lock is tried after the look, so that nothing here can change what the look sees.
   const journal = async (): Promise<void> => { try { if (live) await checkJournal(env, now); } finally { await checkLock(env, now); } };
-  const failed = (await Promise.allSettled([live ? tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now) : null, journal()])).find(r => r.status === 'rejected');
-  // It is looked at again tomorrow, and the watchdog shows that it did not come.
-  if (failed) throw failed.reason;
+  // It is looked at again tomorrow, and the watchdog shows a look that did not come.
+  await together(live ? tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now) : Promise.resolve(), journal());
   return live ? 'not now' : 'off';
+}
+
+/** Both of the night's jobs: one that fails never keeps the other from starting. */
+export async function startNight(env: Env, scheduledMs: number): Promise<Started> {
+  const exported = startExport(env, scheduledMs);
+  await together(exported, checkNight(env, scheduledMs));
+  return exported;
 }
 
 const SATURDAY = '30 6 * * 6', NIGHT = '20 3 * * *';
 export const onSchedule = (cron: string, scheduledMs: number, env: Env): Promise<Started> =>
-  (cron === SATURDAY ? startUniverse(env, scheduledMs) : cron === NIGHT ? checkNight(env, scheduledMs) : startDaily(env, scheduledMs));
+  (cron === SATURDAY ? startUniverse(env, scheduledMs) : cron === NIGHT ? startNight(env, scheduledMs) : startDaily(env, scheduledMs));

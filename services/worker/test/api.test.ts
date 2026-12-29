@@ -194,12 +194,12 @@ test('the activity file has a line per order and nothing a spreadsheet would run
   expect(res.headers.get('content-disposition')).toContain('attachment');
   const lines = (await res.text()).trimEnd().split('\r\n');
   expect(lines).toHaveLength(6);
-  expect(lines[1]).toBe('2026-12-28T21:46:00Z,demo,NOVA,buy,limit,9.895,0,shares,queued,');
+  expect(lines[1]).toBe('2026-12-28T21:46:00Z,demo,order,NOVA,buy,limit,9.895,0,shares,queued,');
   for (const cell of lines.flatMap(l => l.split(','))) expect(cell).not.toMatch(/^[=+\-@]/);
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
+const REAL = ['/api/passkeys', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {

@@ -11,6 +11,7 @@ const db = bindings.DB, A = 'acc', live = (): Env => makeEnv({ DATA_SOURCE: 'liv
 const put = (table: string, row: Record<string, unknown>): Promise<unknown> => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
 const told = async (): Promise<string[]> => (await all<{ t: string }>("SELECT title || ': ' || body AS t FROM notifications ORDER BY rowid")).map(r => r.t);
 const state = async (name: 'journal'): Promise<string | undefined> => (await stands(db)).signals[name]?.state;
+const MISSED = "Pentad's records were not checked: The nightly check of all records has not worked for more than a day. Trading goes on as before.";
 const look = (at: string): Promise<void> => watchdog(live(), at);
 
 test('the whole journal: off without a seal, good when it holds, late when the night was missed, and a row that was changed stops trading', async () => {
@@ -26,6 +27,12 @@ test('the whole journal: off without a seal, good when it holds, late when the n
   expect([await state('journal'), (await stands(db)).journal]).toEqual(['ok', good]);
   await look(day('01-07T05:25:00.000Z'));
   expect(await state('journal')).toBe('unknown');
+  // Nobody else would say that the nightly look stays away: once a day, and for as long as it does.
+  await look(day('01-07T09:00:00.000Z'));
+  expect(await told()).toEqual([MISSED]);
+  await look(day('01-08T09:00:00.000Z'));
+  expect(await told()).toEqual([MISSED, MISSED]);
+  await db.prepare('DELETE FROM notifications').run();
 
   // A run that was never sealed may be an honest failure: it is told and shown every day, and trading goes on. After three days it is called what it is.
   await put('runs', { id: 'r', account_id: A, london_date: day('01-05'), universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: day('01-05T22:00:00.000Z') });
@@ -49,4 +56,11 @@ test('the whole journal: off without a seal, good when it holds, late when the n
   await db.prepare('DELETE FROM notifications').run();
   await checkJournal(e, day('01-09T03:20:00.000Z')); await checkJournal(e, day('01-10T03:20:00.000Z'));
   expect(await told()).toEqual(["Pentad's records do not add up: Nothing is traded until that is explained."]);
+
+  // It found something and then stayed away: that is told as well, and what it found stands.
+  await db.prepare('DELETE FROM notifications').run();
+  await look(day('01-11T05:19:00.000Z'));
+  expect([await state('journal'), await told()]).toEqual(['bad', []]);
+  await look(day('01-11T05:21:00.000Z'));
+  expect([await state('journal'), await told()]).toEqual(['bad', [MISSED]]);
 });

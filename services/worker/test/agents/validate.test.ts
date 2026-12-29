@@ -302,7 +302,7 @@ test('a listed product name is no figure when the cited news has it in the same 
   for (const said of ['GLP-2 demand grows', 'glp-1 demand grows', 'Sales rose 1', 'Sales rose 5', 'Sales reached $5G', 'Sales rose 5G%', 'Sales reached iPhone 17 million', 'Sales rose to Phase 3.5', 'Sales rose 17%']) expect(['figure not on the sheet', 'another ticker'], said).toContain(on(all, `News reports say: ${said}.`));
   const beside = [
     ...['percent higher', 'pct', 'per cent', 'per share', 'bn', 'm', 'k', 'cents', 'euros', 'fold', '-fold', ' %', '\u00a0%', '\u2030', '\u20ac', '$', 'USD', 'million', '\u2212 5'].map(after => `Sales are iPhone 17 ${after}`),
-    'Sales are F-150 basis points', 'Sales are S&P 500 points higher', 'Sales are S&P 500 dollars a share', 'Sales are Phase 2 times higher', 'Sales are USD 5G', 'Sales are x 5G', 'Sales are \u22125G', 'Sales are \u2212 5G', 'Sales are \u20ac 5G',
+    'Sales are F-150 basis points', 'Sales are S&P 500 points higher', 'Sales are S&P 500 dollars a share', 'Sales are Phase 2 times higher', 'Sales are iPhone 17 per-cent', 'Sales are iPhone 17 per  cent', 'Sales are iPhone 17 yen', 'Sales are minus 5G', 'Sales are plus 5G', 'Sales are USD 5G', 'Sales are x 5G', 'Sales are \u22125G', 'Sales are \u2212 5G', 'Sales are \u20ac 5G',
   ];
   const everything = `${names.join(' and ')} in one story`;
   for (const said of beside) expect([said, on(everything, `News reports say: ${said}.`)], said).not.toEqual([said, 'ok']);

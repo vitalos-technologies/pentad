@@ -9,7 +9,7 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T14:29Z
+updated: 2026-12-29T15:07Z
 prs: https://github.com/vitalos-technologies/pentad/pull/10 https://github.com/vitalos-technologies/pentad/pull/26
 ---
 
@@ -20,6 +20,7 @@ pt08 Broker: Phase 5 on the fake broker
 - Approve, confirm and skip (after the core and journal pull requests are in)
 - Order watching and stops, then reconciliation and the switch, then the Alpaca adapter
 - Reconciliation, the switch and the outside question, then the Alpaca adapter, then the passkey
+- Accepting the account as it is, the reset with the recovery code, then the Alpaca adapter, still locked
 
 ## Needs Temitope
 
@@ -43,3 +44,4 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-29 13:40Z: #80: Security's six points and the Checker's three fixed: differences by name, late fills and fees known as such, dates without a time, No as a stop of its own
 - 2026-12-29 13:47Z: #80 pushed again with main and #75 merged in; both reviewers read it once more
 - 2026-12-29 14:29Z: #80 joined with #44 and pushed for its last read; passkey routes, accepting the account and the Alpaca adapter wait behind it
+- 2026-12-29 15:07Z: #80 is in main. The passkey routes with migration 0012 go up: no order leaves and trading does not resume without the Owner's passkey

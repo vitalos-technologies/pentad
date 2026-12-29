@@ -767,3 +767,11 @@ test('a proposal about a coin, whose id has a slash, can be approved, reviewed a
   expect(asked).toEqual([`${api}/approve`]);
   expect(at()).toBe('/proposals/daily-a-2026-12-28%3ABTC~USD%3Aproposal/review');
 });
+
+test('Order history: a trade made outside Pentad is marked, and opens its position only while it is held', async () => {
+  const all = demo.demoOrders('paper'), one = { ...all.orders[0]!, order_type: null, status: 'filled', filled_qty: '9.895', outside: true } as const;
+  open('/orders', { '/api/orders': { ...all, orders: [{ ...one, id: 'a', symbol: 'WHOL', held: true }, { ...one, id: 'b', symbol: 'GONE', held: false }, { ...one, id: 'c', symbol: 'SOLD', side: 'sell', held: true }] } satisfies Orders });
+  expect(await screen.findAllByText('9.895 shares · Outside Pentad')).toHaveLength(3);
+  expect(href(/Buy WHOL/)).toBe('/portfolio/WHOL');
+  for (const name of [/Buy GONE/, /Sell SOLD/]) expect(screen.queryByRole('link', { name })).toBeNull();
+});

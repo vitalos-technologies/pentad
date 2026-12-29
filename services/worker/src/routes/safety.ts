@@ -1,19 +1,22 @@
 // The kill switch and "Was this you?" (docs/47-api.md section 3). Both need the database only: a broker that does not answer
 // must never stand between the Owner and the stop button.
 import { Hono, type Context } from 'hono';
-import { OutsideAnswer, SwitchChange, type OutsideAnswered, type Switched } from '@pentad/shared/schemas';
+import { OutsideAnswer, SwitchChange, SwitchQuestion, type OutsideAnswered, type Switched } from '@pentad/shared/schemas';
 import { tick } from '../broker/watch.ts';
 import { answerOutside } from '../broker/reconcile.ts';
 import type { Desk } from '../broker/state.ts';
-import { switchState, turnOn } from '../broker/switch.ts';
+import { prover } from '../broker/passkeys.ts';
+import { switchState, turnOff, turnOn } from '../broker/switch.ts';
 import type { App, Env } from '../env.ts';
 import { fail } from '../respond.ts';
-import { ensureAccount } from '../storage/account.ts';
+import { ensureAccount, theAccount } from '../storage/account.ts';
 import { logFault } from '../log.ts';
+import { askFor, hereOf, refuseProof } from './passkeys.ts';
 
 type Ctx = Context<App>;
 const envelope = (c: Ctx): { as_of: string; mode: 'paper' | 'live'; sample: boolean } => ({ as_of: new Date().toISOString(), mode: c.env.TRADING_MODE, sample: c.env.DATA_SOURCE === 'demo' });
-const account = (c: Ctx): Promise<string | null> => c.env.DB.prepare('SELECT id FROM accounts ORDER BY created_at LIMIT 1').first<string>('id');
+const account = (c: Ctx): Promise<string | null> => theAccount(c.env.DB);
+const STILL = 'Trading is still stopped.';
 
 /** With only the sign-in and the database: a wrong setting or a broker that is not set up cannot stand in the way (index.ts). */
 export function safety(deskFor: (env: Env) => Desk | null): Hono<App> {
@@ -32,10 +35,24 @@ export function safety(deskFor: (env: Env) => Desk | null): Hono<App> {
     const id = body.data.state === 'on' ? await ensureAccount(c.env) : await account(c);
     if (id === null) return fail(c, 503, 'no_account', 'There is no account yet. Nothing was changed.');
     if (body.data.state === 'on') { await turnOn(c.env.DB, id, 'owner', 'You stopped trading.', new Date().toISOString()); cancelNow(c, id); }
-    const now = await switchState(c.env.DB, id);
-    // Resuming takes the Owner's passkey (ADR-018, section 1, point 8). Its routes come next, and until then the database refuses it as well.
-    if (body.data.state === 'off' && now.event === body.data.ends) return fail(c, 409, 'proof_needed', 'Resuming needs your passkey. Nothing was changed.');
-    return c.json({ ...envelope(c), done: body.data.state === 'on', switch: now } satisfies Switched);
+    let done = body.data.state === 'on';
+    // Resuming takes the Owner's passkey, for ending this very stop (ADR-018, section 1, point 8). With a newer stop he sees that one.
+    if (body.data.state === 'off' && (await switchState(c.env.DB, id)).event === body.data.ends) {
+      const { ends, proof } = body.data, proved = await prover(c.env.DB, c.env.RAW, hereOf(c), proof)(id, { purpose: 'resume', subject: ends }, new Date().toISOString());
+      if ('refused' in proved) return refuseProof(c, proved.refused, STILL);
+      const now = new Date().toISOString();
+      if (now > proved.until) return refuseProof(c, 'proof_needed', STILL);
+      done = await turnOff(c.env.DB, id, ends, proved.use(now), now);
+    }
+    return c.json({ ...envelope(c), done, switch: await switchState(c.env.DB, id) } satisfies Switched);
+  });
+
+  routes.post('/switch/challenge', async (c, next) => {
+    if (c.env.DATA_SOURCE === 'demo') { await next(); return; }
+    const body = SwitchQuestion.safeParse(await c.req.json().catch(() => null)), id = await account(c);
+    if (!body.success) return fail(c, 400, 'bad_request', `Say which stop should end. ${STILL}`);
+    if (id === null || (await switchState(c.env.DB, id)).event !== body.data.ends) return fail(c, 409, 'not_this_stop', 'That is not the stop in force any more. Nothing was changed. Look at the switch again.');
+    return askFor(c, id, { purpose: 'resume', subject: body.data.ends }, new Date().toISOString(), STILL);
   });
 
   routes.post('/outside/:id/answer', async (c, next) => {
