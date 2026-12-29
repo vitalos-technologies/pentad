@@ -117,8 +117,8 @@ sessions, then start the reset. Meanwhile Alpaca's own app still sells.
 A passkey belongs to one exact host name. `workers.dev` is a shared domain, so that is the whole name of the Worker, never
 a part of it. Each passkey is stored with its host, and the Worker compares it with the address it was called on. Preview
 has its own host, database and passkeys. If the address changes, every passkey stops working and only the reset
-helps. The Owner keeps the free Cloudflare address (Q-008, 29 Dec 2026), so the first passkeys can be made on it. A move to
-another address later means the reset, planned for that day.
+helps. Production's address is `pentad.vitalos.co.uk` (Q-008, 29 Dec 2026), and Cloudflare's own is switched off before the first
+passkey can be made. A move to another address later means the reset, planned for that day.
 
 ## 5. What is stored, and with what code
 
