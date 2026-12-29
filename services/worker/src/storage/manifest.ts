@@ -131,7 +131,9 @@ export async function sealJournal({ query, files, put, add }: { query: Query; fi
   return { state: 'sealed', rows: manifest.rows.length };
 }
 
-const LATER = 'the manifest is dated later than today', UNNAMED = 'a manifest is in R2 and not on record';
+const LATER = 'the manifest is dated later than today';
+/** What a step that was cut off leaves behind as well, until the next seal puts it right. */
+export const UNNAMED = 'a manifest is in R2 and not on record', UNSEALED = 'a run ended, and no manifest was made after it';
 /** Where one manifest ends the next begins, or a row could be in none or in two. */
 const followsOn = (m: Manifest, before: Manifest | null): boolean => TABLES.every(t => (m.after[t] ?? 0) === (before?.upto[t] ?? 0));
 
@@ -162,7 +164,7 @@ export async function verifyJournal(query: Query, files: Files, now: string, new
   for (const key of await unnamed(files, stored)) faults.push(whole(dayIn(key), UNNAMED));
   // Every evening ends with a manifest. A run that ended more than a day ago and is in none was never sealed.
   const [late] = await query<{ at: string | null }>("SELECT MIN(created_at) AS at FROM run_events WHERE rowid > ? AND status IN ('complete', 'degraded', 'failed') AND created_at < ?", upto?.run_events ?? 0, new Date(Date.parse(now) - DAY).toISOString());
-  if (late?.at) faults.push(whole(late.at.slice(0, 10), 'a run ended, and no manifest was made after it'));
+  if (late?.at) faults.push(whole(late.at.slice(0, 10), UNSEALED));
   const last = stored.at(-1);
   let waiting = 0;
   for (const t of TABLES) waiting += (await query<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE rowid > ?`, upto?.[t] ?? 0))[0]!.n;

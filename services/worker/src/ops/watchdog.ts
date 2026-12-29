@@ -10,7 +10,7 @@ import { switchState, turnOn } from '../broker/switch.ts';
 import type { Env } from '../env.ts';
 import { runIdOf, tellMissed } from '../run/end.ts';
 import { london } from '../run/schedule.ts';
-import { onD1, onR2, verifyJournal } from '../storage/manifest.ts';
+import { UNNAMED, UNSEALED, onD1, onR2, verifyJournal } from '../storage/manifest.ts';
 import { notify } from '../storage/notify.ts';
 import { hadUniverse } from '../storage/universe.ts';
 
@@ -147,16 +147,17 @@ export async function watchTheWatchdog(db: D1Database, now: string): Promise<boo
 /** What the last look at the whole journal found: counts only, because /api/health shows it. */
 export interface Journal { at: string; manifests: number; rows: number; faults: number }
 
-/** Once a night, after the evening's seal: the whole journal, from its first day. A chain that does not hold stops trading. */
+/** Once a night, after the evening's seal: the whole journal, from its first day. A record that was changed stops trading. */
 export async function checkJournal(env: Env, now: string): Promise<Journal | null> {
   const accountId = await theAccount(env.DB);
   if (accountId === null) return null;
   const { manifests, rows, faults } = await verifyJournal(onD1(env.DB), onR2(env.RAW), now);
   if (!manifests && !faults.length) return null;
   if (faults.length) {
-    const why = "Pentad's records do not add up. Nothing is traded until that is explained.";
+    const title = "Pentad's records do not add up", changed = faults.some(f => f.what !== UNNAMED && f.what !== UNSEALED);
+    const why = changed ? 'Nothing is traded until that is explained.' : 'An evening was not sealed as it should be. The next one puts that right, or says that it cannot.';
     // Stopped already, for another reason: then the switch says nothing new, and the Owner still has to know.
-    if (!await turnOn(env.DB, accountId, 'journal', why, now)) await notify(env.DB, { accountId, kind: 'safety', category: 'trades', title: "Pentad's records do not add up", body: why, link: '/agents', dedupeKey: `journal:${faults[0]!.date}:${faults.length}` }, now);
+    if (!changed || !await turnOn(env.DB, accountId, 'journal', `${title}. ${why}`, now)) await notify(env.DB, { accountId, kind: 'safety', category: 'trades', title, body: why, link: '/agents', dedupeKey: `journal:${changed ? 'changed' : 'unsealed'}:${faults[0]!.date}:${faults.length}` }, now);
   }
   const found: Journal = { at: now, manifests, rows, faults: faults.length };
   await keep(env.DB, CHECK, { state: faults.length ? 'bad' : 'ok', about: JSON.stringify(found) }, now).run();
@@ -176,7 +177,7 @@ export async function stands(db: D1Database): Promise<Stands> {
   const { results } = await db.prepare('SELECT name, state, since, about, checked_at AS at FROM signals').all<{ name: string; state: State; since: string; about: string | null; at: string }>();
   const by = new Map(results.map(r => [r.name, r])), about = by.get(CHECK)?.about;
   return {
-    signals: Object.fromEntries(WATCHED.flatMap(n => { const r = by.get(n); return r ? [[n, { state: r.state, since: r.since }]] : []; })) as Stands['signals'],
+    signals: Object.fromEntries(WATCHED.flatMap(n => { const r = by.get(n); return r ? [[n, { state: r.state, since: r.since }]] : []; })),
     watchedAt: by.get(MARK)?.at ?? null, journal: about ? JSON.parse(about) as Journal : null,
   };
 }
