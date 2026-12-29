@@ -18,7 +18,20 @@ ADR-003 explains why D1 and not Supabase.
 | --- | --- | --- |
 | Provider data | `universe_members`, `raw_fetches`, `bars_daily`, `news_items`, `news_symbols`, `sec_filings`, `company_facts`, `earnings_events`, `analyst_recs`, `economic_events`, `coin_stats` | append-only by convention; readers take the newest row with `fetched_at <= as_of` |
 | Owner state | `watchlist_items`, `saved_news`, `price_alerts`, `reminders`, `notifications`, `push_subscriptions`, `idempotency_keys` | ordinary rows, may change |
-| Journal | `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `journal_manifests` | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
+| Journal | `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `journal_manifests` | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
+
+Rules about approval are held by triggers as well as by code (RSK-002):
+
+- An `entry` or `exit` order needs a proposal of the same account, name and side that was not blocked, has a `confirmed`
+  event and is not closed, and it asks for no more than that proposal's quantity.
+- An `entry` buys; an `exit` or a `stop` sells. A `stop` needs no proposal. An `external` order, made in Alpaca's own
+  app, is free.
+- A `confirmed` event needs a proposal that exists, was not blocked and is not closed, and whose newest event is not
+  `failed_recheck` or `blocked`.
+- A proposal ends once and sends one order at most. The confirmation and its order may go in one batch, in that order.
+
+`v_order_status` puts `filled` above every other end and takes the filled quantity and price from the newest event that
+has them, so a part fill that is then cancelled is still seen.
 
 ## 3. Requirements
 
@@ -33,5 +46,6 @@ ADR-003 explains why D1 and not Supabase.
 
 ## 4. Size
 
-Expected growth is small: about 55,000 bar rows and 110,000 news rows a year, a few hundred journal rows a day. Fact
+Expected growth is small: about 55,000 bar rows for new days, about 200,000 more because a name's 500 days are stored
+again after each dividend (estimate: 100 names, four a year), and 110,000 news rows a year, a few hundred journal rows a day. Fact
 sheet bodies and raw payloads live in R2. `docs/60-capacity-and-budgets.md` has the sum.
