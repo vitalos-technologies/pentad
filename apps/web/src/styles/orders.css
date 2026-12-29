@@ -1,0 +1,18 @@
+/* Screens 18 and 19. */
+.state { display: inline-flex; align-items: center; gap: 12px; } .state.queued { color: var(--amber); } .state .call { height: 23px; padding: 0 9px; }
+.call.queued { background: var(--amber); color: var(--on-amber); } .call.filled { background: var(--mint); color: var(--on-mint); } .call.cancelled { background: var(--pill-hold); color: var(--pill-hold-text); } .call.rejected { background: var(--coral); color: var(--on-coral); }
+.status { margin-top: 13px; padding: 12px 15px 10px; } .status .prop-top { padding-bottom: 13px; }
+.progress { height: 13px; margin: 5px 0 11px; border: 1.5px solid var(--text-3); border-radius: var(--r-pill); overflow: hidden; } .progress i { display: block; height: 100%; background: var(--mint); }
+.reserved { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid var(--divider); color: var(--text-2); font-size: 14.5px; } .reserved b { color: var(--text); font-size: 17px; font-weight: 800; }
+.frame[data-screen='order-status'] .h2row { margin: 22px 0 15px; } .frame[data-screen='order-status'] .title { margin-top: 7px; } .frame[data-screen='order-status'] .plain { margin-top: 9px; }
+.timeline.steps .tl-row { min-height: 46.5px; gap: 16px; padding-left: 9px; align-items: flex-start; padding-top: 4px; }
+.timeline.steps li:not(:last-child) > .tl-row::after { left: 20.5px; top: 30px; height: 22px; background: var(--mint); }
+.timeline.steps .tl-row.has-note { min-height: 62px; } .timeline.steps li:not(:last-child) > .tl-row.has-note::after { height: 38px; }
+.timeline.steps .tl-title { font-size: 15.5px; padding-top: 2px; } .timeline.steps .tl-time { padding-top: 1px; font-size: 15px; }
+
+.ordgroup { margin-top: 14px; padding: 0 9px; overflow: hidden; }
+.ord-date { display: block; margin: 0 -9px; padding: 5px 12px 4px; background: var(--surface-2); font-size: 15.5px; letter-spacing: 0; line-height: 1.3; color: var(--text-2); }
+.row.ord { min-height: 49px; gap: 12px; padding: 0 4px 0 6px; } .row.ord .row-num { margin-right: -4px; }
+.frame[data-screen='order-history'] .chips[aria-label='State'] { display: grid; grid-template-columns: 128fr 134fr 122fr 138fr; } .chips[aria-label='State'] .chip { padding: 0; }
+.st { font-size: 14.5px; font-weight: 600; } .st.queued { color: var(--amber); } .st.filled { color: var(--mint); } .st.cancelled { color: var(--text-2); font-weight: 500; } .st.rejected { color: var(--coral); }
+.frame[data-screen='order-history'] .linkrow { min-height: 42px; margin-top: 14px; padding-left: 12px; }
