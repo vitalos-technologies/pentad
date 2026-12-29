@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { deployExpected } from '../lanes.mjs';
-import { Stop, accessProblems, assertMayDeploy, client, hide, hostFor, namesFor, readConfig, root, run } from './lib.mjs';
+import { Stop, accessProblems, assertMayDeploy, client, hide, hostFor, namesFor, readApps, readConfig, root, run } from './lib.mjs';
 
 /** Returns the config to deploy, or throws a Stop. The two locks come first, before Cloudflare is asked for anything. */
 export async function prepare(target, { line, building, newest, connect }) {
@@ -18,7 +18,7 @@ export async function prepare(target, { line, building, newest, connect }) {
   const names = namesFor(target, config);
   const cf = connect();
   const host = await hostFor(cf, names.worker);
-  const problems = accessProblems(await cf.list('access/apps'), names.worker, host);
+  const problems = accessProblems(await readApps(cf), names.worker, host);
   if (problems.length) throw new Stop(`not deployed: ${problems.join('; ')}. Run the provision workflow first.`);
 
   const database = (await cf.list('d1/database')).find(d => d.name === names.database);
