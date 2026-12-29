@@ -92,6 +92,19 @@ test('the price is under the stop before there is one: sold at market, and only 
   expect(await b.broker.positions()).toEqual([]);
 });
 
+test('RSK-021: with trading stopped a holding under its stop, and with none resting, is still sold; one above its stop is not', async () => {
+  for (const [price, held] of [['370', []], ['412.6', [{ symbol: 'NOVA', qty: d('9.895') }]]] as const) {
+    const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-30T15:30:00Z', price: d(price) }]));
+    for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId); // in the broker's own app
+    await b.insert('switch_events', { id: pid(), account_id: b.account, state: 'on', cause: 'owner', created_at: b.clock.now });
+    b.clock.now = '2026-12-30T15:31:00Z';
+    await wait(b, 3);
+    expect(await b.broker.positions(), price).toMatchObject(held);
+    expect((await b.broker.positions()).length, price).toBe(held.length);
+    expect((await stops(b)).at(-1), price).toMatchObject({ type: held.length ? 'stop' : 'market' });
+  }
+});
+
 test('a buy filled in part: the rest is cancelled first, then what was bought gets its stop', async () => {
   const b = await bench('2026-12-29T21:46:00Z', flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
   const id = pid(), shown = await b.propose(id);
