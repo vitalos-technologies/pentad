@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { parseDecimal } from '@pentad/core/decimal';
 import { Agents, Menu, Notifications } from '@pentad/shared/schemas';
 import * as broker from '../src/broker/notify.ts';
+import { turnOn } from '../src/broker/switch.ts';
 import { sendPushes } from '../src/run/notices.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { checkAlerts, waiting } from '../src/storage/alerts.ts';
@@ -94,4 +95,10 @@ test('the phone shows a message without a button', () => {
   const shown = /showNotification\(([\s\S]*?)\n {2}\}\)\);/.exec(sw)![1]!;
   expect([...shown.matchAll(/said\.(\w+)/g)].map(m => m[1]).filter((k, at, all) => all.indexOf(k) === at).sort()).toEqual(['body', 'id', 'link', 'title']);
   expect(sw.replace(/\/\/.*$/gm, '')).not.toMatch(/\bactions?\b|\.\.\.said/);
+});
+
+test.each(['reconciliation', 'no_stop', 'journal', 'broker', 'overspend'] as const)('trading that stops by itself because of %s is a safety notice', async cause => {
+  const own = `${account}-${cause}`; // the switch's rows stay, so each cause has an account of its own
+  expect(await turnOn(DB, own, cause, 'Why.', NOW)).toBe(true);
+  expect(await DB.prepare('SELECT kind, title, body, link FROM notifications').first()).toEqual({ kind: 'safety', title: 'Trading stopped', body: 'Why.', link: '/agents' });
 });
