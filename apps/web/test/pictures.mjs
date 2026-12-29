@@ -31,11 +31,11 @@ const STOPPED = { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:
 const asks = p => p.route('**/challenge', r => r.fulfill(json(200, { challenge: 'eA', rp_id: new URL(app.base).hostname, passkey_ids: [] })));
 /** Trading stopped by a difference with Alpaca: what differs, and what is done with it. */
 const withDifference = (over, then) => async p => {
-  let left = { as_of: at(0), mode: 'paper', sample: false, compared_at: at(-0.01), can_accept: true, differences: [{ kind: 'cash', alpaca_cents: 999_999, pentad_cents: 1_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '11', pentad_qty: '10' }], ...over };
+  let left = { as_of: at(0), mode: 'paper', sample: false, compared_at: at(-0.01), can_accept: true, orders: [], settled: false, differences: [{ kind: 'cash', alpaca_cents: 999_999, pentad_cents: 1_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '11', pentad_qty: '10' }], ...over };
   await p.addInitScript(() => { const b = new Uint8Array([1]).buffer; navigator.credentials.get = () => (window.never ? new Promise(() => {}) : Promise.resolve({ rawId: b, response: { clientDataJSON: b, authenticatorData: b, signature: b } })); });
   await p.route('**/api/agents', r => r.fulfill(json(200, { ...demoAgents('paper'), sample: false, switch: { ...STOPPED, cause: 'reconciliation' } })));
   await p.route('**/api/differences', r => r.fulfill(json(200, left)));
-  await p.route('**/api/differences/accept', r => { left = { ...left, differences: [], can_accept: false }; return r.fulfill(json(200, left)); });
+  await p.route('**/api/differences/accept', r => { left = { ...left, differences: [], orders: [], can_accept: false }; return r.fulfill(json(200, left)); });
   await asks(p);
   await p.reload();
   await p.getByRole('heading', { name: 'The account does not match' }).waitFor();
@@ -71,6 +71,10 @@ const TAPS = {
     'passkeys-none-left': withKeys({ passkeys: [] }, showKeys),
     'ask-remove-passkey': withKeys({ passkeys: demoPasskeys('paper').passkeys.slice(0, 1) }, async p => { await showKeys(p); await p.getByRole('button', { name: 'Remove Phone' }).click(); }),
     difference: withDifference({}),
+    'difference-order-gone': withDifference({ differences: [], orders: [{ id: 'o', symbol: 'NOVA', open_at: 'pentad' }] }),
+    'difference-order-with-figures': withDifference({ orders: [{ id: 'o', symbol: 'NOVA', open_at: 'pentad' }] }),
+    'difference-order-may-fill': withDifference({ differences: [], orders: [{ id: 'o', symbol: 'NOVA', open_at: 'pentad' }], can_accept: false }),
+    'difference-order-at-alpaca': withDifference({ differences: [], orders: [{ id: 'o', symbol: 'NOVA', open_at: 'alpaca' }], can_accept: false }),
     'difference-too-old': withDifference({ can_accept: false, compared_at: at(-0.2) }),
     'difference-passkey-asked': withDifference({}, async p => { await p.evaluate(() => { window.never = true; }); await accept(p); await p.getByText(/^Use your passkey/).waitFor(); }),
     'difference-accepted': withDifference({}, async p => { await accept(p); await p.getByText(/^Accepted/).waitFor(); }),

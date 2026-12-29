@@ -23,10 +23,12 @@ test('fills that do not add up to what is held give no cost: a split, a trade ma
   assert.equal(cost([fill('sell', '10', 100_000)], '1'), null);
   assert.equal(cost([], '5'), null);
   assert.equal(cost([fill('buy', '1', 100)], '0'), null);
+  assert.equal(cost([fill('buy', '1', 100), fill('sell', '1', 100, 'day 2')], '0'), null); // they add up, and nothing is held
 });
 
 test("a coin's fee may come out of the coin; more than that is not a fee, and a cheap coin keeps its digits", () => {
   assert.deepEqual(cost([fill('buy', '2', 40_000)], '1.995', true), [40_000, d('200.5'), 'day 1']);
-  assert.equal(cost([fill('buy', '2', 40_000)], '1.9', true), null);
+  assert.deepEqual(cost([fill('buy', '2', 40_000)], '1.98', true)?.[0], 40_000); // one percent, the most
+  assert.equal(cost([fill('buy', '2', 40_000)], '1.979999999', true), null);
   assert.deepEqual(cost([fill('buy', '10000', 1234)], '10000', true), [1234, d('0.001234'), 'day 1']);
 });
