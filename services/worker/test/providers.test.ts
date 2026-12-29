@@ -3,9 +3,10 @@ import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import allowances from '../../../config/providers.json';
 import { Budget, type Clock } from '../src/providers/budget.ts';
-import { ProviderClient, hashOf, type ClientOptions, type Transport } from '../src/providers/client.ts';
+import { ProviderClient, SWITCHED_OFF, hashOf, read, type ClientOptions, type Transport } from '../src/providers/client.ts';
 import { ENDPOINTS, addressOf, providerOf, type Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders } from '../src/providers/fake.ts';
+import { send } from '../src/providers/push.ts';
 import { ulid } from '../src/storage/ids.ts';
 import { usageOf } from '../src/storage/raw.ts';
 import type { Env } from '../src/env.ts';
@@ -18,7 +19,7 @@ const fakeClock = (start = START): Clock & { slept: number[] } => {
   return { slept, now: () => now, sleep: async ms => { slept.push(ms); now += ms; } };
 };
 const client = (transport: Transport, options: ClientOptions & { env?: Env } = {}): ProviderClient =>
-  new ProviderClient(options.env ?? makeEnv(), { transport, clock: fakeClock(), random: () => 0, ...options });
+  new ProviderClient(options.env ?? makeEnv(), { transport, clock: fakeClock(), random: () => 0, off: new Set(), ...options });
 const rows = async (): Promise<Record<string, unknown>[]> => (await bindings.DB.prepare('SELECT * FROM raw_fetches ORDER BY fetched_at, id').all()).results;
 const unzipped = async (key: string): Promise<string> =>
   new Response((await bindings.RAW.get(key))!.body.pipeThrough(new DecompressionStream('gzip'))).text();
@@ -55,6 +56,31 @@ test('only the client in providers/ calls out: nothing else in the Worker knows 
   expect(outside.length).toBeGreaterThan(50);
 });
 
+test('nothing but reading leaves for a data provider: Alpaca\'s key for prices could place paper orders too', async () => {
+  const out = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({}));
+  try {
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) for (const path of ['/v2/orders', '/v2/positions', '/v2/account/configurations']) {
+      await expect(read(new Request(`https://paper-api.alpaca.markets${path}`, { method })), method).rejects.toThrow('only ever read');
+    }
+    expect(out).not.toHaveBeenCalled();
+    // The client that is made without a way out of its own goes through the same door, at every address in the list.
+    const c = new ProviderClient(makeEnv({ DATA_SOURCE: 'live', BROKER: 'fake', ALPACA_KEY_ID: 'k', ALPACA_SECRET_KEY: 's' }), { clock: fakeClock() });
+    const alpaca = (Object.keys(ENDPOINTS) as Endpoint[]).filter(e => providerOf(e) === 'alpaca');
+    for (const endpoint of alpaca) await c.get(endpoint);
+    const sent = out.mock.calls.map(([r]) => r as Request);
+    expect(sent.map(r => [r.method, r.body])).toEqual(alpaca.map(() => ['GET', null]));
+  } finally { out.mockRestore(); }
+  // One door for data. The other way out is for messages to a phone: it has no provider's key, and goes to the browsers' push services only.
+  const files = import.meta.glob<string>('../src/providers/*.ts', { query: '?raw', import: 'default', eager: true });
+  const calls = Object.entries(files).flatMap(([name, text]) => [...text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').matchAll(/(?<![\w.])fetch\(|globalThis\.fetch/g)].map(() => name));
+  expect(calls.sort()).toEqual(['../src/providers/client.ts', '../src/providers/push.ts']);
+  const push = vi.fn<typeof fetch>();
+  for (const host of ['paper-api.alpaca.markets', 'api.alpaca.markets', 'data.alpaca.markets']) {
+    expect(await send({ endpoint: `https://${host}/v2/orders`, p256dh: '', auth: '' }, { text: '', topic: 't', ttl: 1 }, { publicKey: '', privateKey: '', subject: '' }, START, push)).toEqual({ failed: 'not a push service' });
+  }
+  expect(push).not.toHaveBeenCalled();
+});
+
 test('an address takes its parts from the parameters, and nothing that could change where it goes', () => {
   expect(addressOf('sec.concept', { cik: '0000000001', taxonomy: 'us-gaap', tag: 'Revenues' }).href).toBe('https://data.sec.gov/api/xbrl/companyconcept/CIK0000000001/us-gaap/Revenues.json');
   expect(addressOf('alpaca.news', { symbols: 'BRK.B,BTC/USD' }).searchParams.get('symbols')).toBe('BRK.B,BTC/USD');
@@ -83,6 +109,15 @@ test('each provider gets its own key and no other, and no key is stored or logge
   const kept = JSON.stringify([await rows(), (await bindings.RAW.list()).objects.map(o => o.key), results, c.drops]);
   expect(kept).not.toContain('sentinel-');
   for (const log of logs) expect(log).not.toHaveBeenCalled();
+});
+
+test('a provider switched off by choice is never called, key or no key, and the drop says why (ADR-019)', async () => {
+  expect([...SWITCHED_OFF]).toEqual(['finnhub', 'coingecko']);
+  for (const provider of SWITCHED_OFF) {
+    const transport = vi.fn<Transport>();
+    expect(await client(transport, { off: SWITCHED_OFF }).get(ONE_EACH[provider])).toMatchObject({ ok: false, drop: { provider, reason: 'off', tries: 0 } });
+    expect(transport).not.toHaveBeenCalled();
+  }
 });
 
 test('a provider whose setting is missing is never called, and the drop says why', async () => {

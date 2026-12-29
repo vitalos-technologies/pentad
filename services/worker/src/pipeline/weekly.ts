@@ -214,7 +214,10 @@ export function inWords(w: Weekly): string {
   ].join('\n');
 }
 
-/** Writes the report of the week that ended on `to`, once. A second start of the same Saturday finds its row and does nothing. */
+/** The last Friday before a day: the end of the newest week whose report was due by that day's evening. */
+export const weekEndBefore = (londonDate: string): string => new Date(Date.parse(londonDate) - (((new Date(londonDate).getUTCDay() + 1) % 7) + 1) * 86_400_000).toISOString().slice(0, 10);
+
+/** Writes the report of the week that ended on `to`, once: on Saturday morning, or when that failed after the next evening's run. Whoever comes later finds its row and does nothing. */
 export async function writeWeekly(env: Pick<Env, 'DB' | 'RAW'>, to: string, now: () => string): Promise<string | null> {
   const db = env.DB, accountId = await theAccount(db), startedAt = now();
   if (accountId === null) return null;

@@ -17,6 +17,7 @@ import { theAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { silentProviders } from '../storage/raw.ts';
 import { hadUniverse } from '../storage/universe.ts';
+import { logError } from '../log.ts';
 
 /** `off`: there is nothing to watch yet. `unknown`: it could not be looked at. */
 export type State = 'ok' | 'bad' | 'off' | 'unknown';
@@ -137,7 +138,7 @@ export async function watchdog(env: Env, now: string): Promise<void> {
     try {
       return [name, await LOOKS[name](look)];
     } catch (error) {
-      console.error(JSON.stringify({ at: 'watchdog', signal: name, error: error instanceof Error ? error.name : 'unknown' }));
+      logError('watchdog', error, { signal: name });
       return [name, { state: 'unknown', about: look.before.get(name)?.about ?? null }];
     }
   }));
@@ -188,7 +189,7 @@ export async function checkLock(env: Env, now: string): Promise<boolean | null> 
   const about = await db.prepare(`SELECT about FROM signals WHERE name = '${LOCK}'`).first<string>('about'), last = about ? JSON.parse(about) as { made: boolean; unclear: number } : { made: false, unclear: 0 };
   const { holds, why } = await tryLock(env, last.made), unclear = holds === null ? last.unclear + 1 : 0;
   // A file that is gone is made again the next night.
-  await keep(db, LOCK, { state: holds === null ? 'unknown' : holds ? 'ok' : 'bad', about: JSON.stringify({ made: holds === true || (holds === null && last.made), unclear }) }, now).run();
+  await keep(db, LOCK, { state: holds === null ? 'unknown' : holds ? 'ok' : 'bad', about: JSON.stringify({ made: holds === true || (holds === null && last.made), unclear, why }) }, now).run();
   await recordJob(db, { id: `journal-lock-${date}`, runId: `journal-lock-${date}`, step: 'journal lock', startedAt: now, finishedAt: now, ok: holds === true, items: 0, dropped: 0, costMicroUsd: 0, note: why });
   const accountId = await theAccount(db);
   if (accountId === null || env.APP_ENV === 'local' || holds === true || (holds === null && unclear < UNCLEAR_NIGHTS)) return holds;
@@ -204,13 +205,14 @@ export const notNormal = (rows: readonly { name: string; state: State; at: strin
 ];
 export const readSignals = (db: D1Database): D1PreparedStatement => db.prepare(`SELECT name, state, checked_at AS at FROM signals WHERE name <> '${MARK}' UNION ALL ${MARKED}`);
 
-export interface Stands { signals: Partial<Record<Watched, { state: State; since: string }>>; watchedAt: string | null; journal: Journal | null }
+export interface Stands { signals: Partial<Record<Watched, { state: State; since: string }>>; watchedAt: string | null; journal: Journal | null; /** The last night's try at the lock on the journal's files. */ lock: { at: string; state: 'ok' | 'bad' | 'unknown'; why: string } | null }
 /** How everything stood at the last look. */
 export async function stands(db: D1Database): Promise<Stands> {
   const { results } = await db.prepare('SELECT name, state, since, about, checked_at AS at FROM signals').all<{ name: string; state: State; since: string; about: string | null; at: string }>();
-  const by = new Map(results.map(r => [r.name, r])), about = by.get(CHECK)?.about;
+  const by = new Map(results.map(r => [r.name, r])), about = by.get(CHECK)?.about, lock = by.get(LOCK);
   return {
     signals: Object.fromEntries(WATCHED.flatMap(n => { const r = by.get(n); return r ? [[n, { state: r.state, since: r.since }]] : []; })),
     watchedAt: by.get(MARK)?.at ?? null, journal: about ? JSON.parse(about) as Journal : null,
+    lock: lock ? { at: lock.at, state: lock.state as 'ok' | 'bad' | 'unknown', why: (JSON.parse(lock.about ?? '{}') as { why?: string }).why ?? '' } : null,
   };
 }

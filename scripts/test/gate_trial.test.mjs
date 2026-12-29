@@ -45,8 +45,9 @@ test('a trial that is all right passes them, in production, with single SELECTs'
     const db = world(), cf = { request: async (method, to, { sql }) => { assert.deepEqual([method, to], ['POST', 'd1/database/id/query']); return [{ results: db.prepare(sql).all() }]; } };
     assert.deepEqual((await CHECKS[name](reader(cf, 'id'), LIMITS, NOW)).problems, [], name);
   }
-  assert.equal(targetOf('universe'), 'preview');
 });
+test('the dry runs and the four of the trial read production, and no other check does', () =>
+  assert.deepEqual(Object.keys(CHECKS).filter(name => targetOf(name) === 'production').sort(), ['benchmark-basket', 'dry-runs', 'go-live-conditions', 'trial-baseline', 'weekly-report']));
 test('before the trial begins none passes', async () => {
   for (const name of NAMES) assert.deepEqual((await check(name, { more: 'DROP TRIGGER trial_segments_no_delete; DELETE FROM trial_segments' })).problems, ['the trial has not begun'], name);
 });

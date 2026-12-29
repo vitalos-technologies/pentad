@@ -11,7 +11,7 @@ const using = (over: Partial<Record<Endpoint, FakeAnswer>> = {}): { client: Prov
   const asked: Request[] = [];
   const fake = fakeProviders(over);
   let now = Date.parse('2026-12-29T21:15:00Z');
-  return { asked, client: new ProviderClient(makeEnv(), { transport: r => { asked.push(r); return fake(r); }, clock: { now: () => now, sleep: async ms => { now += ms; } } }) };
+  return { asked, client: new ProviderClient(makeEnv(), { off: new Set(), transport: r => { asked.push(r); return fake(r); }, clock: { now: () => now, sleep: async ms => { now += ms; } } }) };
 };
 const CIK = '0000000001';
 

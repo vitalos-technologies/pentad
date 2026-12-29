@@ -6,7 +6,7 @@ import type { Env } from '../env.ts';
 import type { Run, StepResult } from '../pipeline/run.ts';
 import type { ClientOptions } from '../providers/client.ts';
 import { credentialsFor } from '../providers/endpoints.ts';
-import { ProviderClient } from '../providers/client.ts';
+import { ProviderClient, SWITCHED_OFF } from '../providers/client.ts';
 import { ensureAccount } from '../storage/account.ts';
 import { appendOnce } from '../storage/journal.ts';
 import { membersOfVersion } from '../storage/members.ts';
@@ -18,6 +18,7 @@ import { backupNews, calendar, coinDays, coinPrices, events, facts, filings, fin
 import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
+import { logError, nameOf } from '../log.ts';
 import { rulesHash, settingsOf } from './settings.ts';
 
 /** What the run needs of a Workflow: a step's result is kept, so a later failure never repeats it. */
@@ -55,12 +56,12 @@ const HISTORY_NAMES = 10, NEWS_NAMES = 30, FILING_NAMES = 30, SWEEP_NAMES = 15;
 
 export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
   const db = env.DB;
-  const { clock } = options;
+  const { clock, off = SWITCHED_OFF } = options;
   const now = (): number => (clock ? clock.now() : Date.now());
   const at = (): string => new Date(now()).toISOString();
   const problems: string[] = [];
   /** What the run goes without until somebody sets it up: a state and no fault. */
-  const lasting: string[] = EVENING.flatMap(p => (credentialsFor(p, env) ? [] : [p === 'sec' ? 'SEC is not asked: it has no contact address from us.' : `${NAMES[p]} is not asked: there is no key for it.`]));
+  const lasting: string[] = EVENING.flatMap(p => (p !== 'sec' && off.has(p) ? [`${NAMES[p]} is switched off by choice.`] : credentialsFor(p, env) ? [] : [p === 'sec' ? 'SEC is not asked: it has no contact address from us.' : `${NAMES[p]} is not asked: there is no key for it.`]));
   let incomplete = false;
 
   // A step, so that a run that goes past midnight keeps the answer it began with. Nothing is written for a day that is refused.
@@ -108,7 +109,8 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     } catch (error) {
       incomplete = true;
       // The kind of error only: a message can hold data (SEC-013).
-      const kind = error instanceof Error ? error.name : 'unknown';
+      const kind = nameOf(error);
+      logError('run', error, { run: runId, step: name });
       const keyless = await steps.do(`${name}: failed`, async () => {
         await recordJob(db, { id: `${runId}:${name}:failed`, runId, step: name, startedAt: at(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `gave up after its retries (${kind})` });
         const drops = (await db.prepare('SELECT note FROM job_runs WHERE run_id = ? AND step = ?').bind(runId, `${name}: dropped`).all<{ note: string }>()).results;
@@ -125,7 +127,8 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     return { runId, status };
   } catch (error) {
     // Whatever got past the stages: the run must not look as if it were still going on.
-    const kind = error instanceof Error ? error.name : 'unknown';
+    const kind = nameOf(error);
+    logError('run', error, { run: runId, step: 'broke off' });
     await steps.do('broke off', async () => {
       await recordJob(db, { id: `${runId}:broke-off`, runId, step: 'run', startedAt: new Date(begun).toISOString(), finishedAt: at(), ok: false, items: 0, dropped: 0, costMicroUsd: 0, note: `broke off (${kind})` });
       await end(db, accountId, runId, 'failed', `broke off (${kind})`, 'It stopped before its end.', at());
@@ -228,7 +231,8 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     const everyone = [...shares, ...coins];
     const since = await steps.do('news since', () => lastNewsAt(db, accountId, runId, now()));
     const quiet = await stage('news', c => news(c, everyone, since)) ?? [];
-    for (const [k, group] of inGroups(quiet, NEWS_NAMES).entries()) await stage(`backup news ${k + 1}`, c => backupNews(c, group));
+    // What only a switched-off provider has is not asked for: that is a choice and no fault (ADR-019).
+    if (!off.has('finnhub')) for (const [k, group] of inGroups(quiet, NEWS_NAMES).entries()) await stage(`backup news ${k + 1}`, c => backupNews(c, group));
 
     const names = new Map(universe.names);
     const ids = await stage('company ids', c => secIds(c, shares, londonDate)) ?? [];
@@ -236,8 +240,8 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     for (const [k, group] of inGroups(ids, FILING_NAMES).entries()) reports.push(...await stage(`filings ${k + 1}`, c => filings(c, group, names)) ?? []);
     for (const report of reports) await stage(`facts of ${report.symbol}`, c => facts(c, report));
 
-    await stage('events', c => events(c, shares, coins, londonDate));
-    const weekly = await steps.do('weekly names', () => sweepToday({ db, client: new ProviderClient(env, options), now }, shares, londonDate));
+    if (!off.has('finnhub') || !off.has('coingecko')) await stage('events', c => events(c, off.has('finnhub') ? null : shares, off.has('coingecko') ? null : coins, londonDate));
+    const weekly = off.has('finnhub') ? [] : await steps.do('weekly names', () => sweepToday({ db, client: new ProviderClient(env, options), now }, shares, londonDate));
     for (const [k, group] of inGroups(weekly, SWEEP_NAMES).entries()) await stage(`analysts ${k + 1}`, c => sweep(c, group));
     await stage('coin prices', c => coinPrices(c, coins));
 

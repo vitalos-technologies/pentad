@@ -3,7 +3,7 @@
 import { londonDate } from '@pentad/core/days';
 import { managerStep, storedAnswer } from '../agents/manager.ts';
 import type { ResearchDeps } from '../agents/research.ts';
-import type { Desk } from '../broker/state.ts';
+import { readGateStateAgain, type Desk } from '../broker/state.ts';
 import { lossCheck, takeSnapshot } from '../broker/value.ts';
 import { whyNoBuys, type Env } from '../env.ts';
 import { candidatesStep } from '../pipeline/candidates.ts';
@@ -45,7 +45,7 @@ export function decidingSteps(env: Env, desk: Desk | null, deps: () => ResearchD
       work: async (run, _, attempt = TRIES) => {
         // Read from where the manager's step stored it, so a restart finds the same. No usable answer and not asked are the
         // same here: every holding holds and nothing is bought.
-        return publishStep(desk, run, { answer: await storedAnswer(env, run) ?? null, whyNoBuys: () => whyNoBuys(env), mayTryLater: () => waits(env.DB, run, attempt) });
+        return publishStep(desk, run, { answer: await storedAnswer(env, run) ?? null, whyNoBuys: () => whyNoBuys(env), mayTryLater: () => waits(env.DB, run, attempt) }, () => readGateStateAgain(desk, run.accountId));
       },
     },
     {

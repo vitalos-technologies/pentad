@@ -21,6 +21,20 @@ export function healthProblems(body, { migration, build }) {
   return [...new Set(problems)];
 }
 
+/**
+ * What only the real thing can show, told and not judged: whether the five-minute cron runs, and that last night's try at the lock was
+ * made. This log is public (ADR-013), so anything but "it holds" reads the same here, with R2's number for an answer nobody knows. The
+ * Owner has the real words in the app and on the phone.
+ */
+export function alsoSeen(body, now) {
+  const ago = at => { const m = Math.round((now - Date.parse(at)) / 60_000); return m < 120 ? `${m} minutes ago` : `${Math.round(m / 60)} hours ago`; };
+  const { watched_at: watched, lock } = body, numbers = [...new Set(String(lock?.why ?? '').match(/\(\d{4,6}\)/g))].join(' ');
+  return [
+    watched ? `the watchdog looked ${ago(watched)}` : 'the watchdog has not looked yet',
+    lock ? `the lock on the journal's files, tried ${ago(lock.at)}: ${lock.state === 'ok' ? 'it holds' : `needs a look: the app, Agents${numbers && ` ${numbers}`}`}` : "the lock on the journal's files has not been tried yet: the night has not come",
+  ];
+}
+
 /** Signs in as the health check does, with a fresh secret each time, and gives a way to ask. */
 export async function healthOf(target) {
   const names = namesFor(target);
@@ -73,6 +87,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const migration = fs.readdirSync(path.join(root, 'packages/db/migrations')).filter(f => f.endsWith('.sql')).sort().at(-1);
   const build = process.env.BUILD_SHA;
   const { body, problems } = await untilWell(ask, report => healthProblems(report, { migration, build }));
-  if (!problems.length) { console.log(`${target} is healthy: ${Object.keys(body.secrets).length} secrets present, database at ${migration}`); return; }
+  if (!problems.length) { console.log(`${target} is healthy: ${Object.keys(body.secrets).length} secrets present, database at ${migration}`); for (const line of alsoSeen(body, Date.now())) console.log(`  ${line}`); return; }
   throw new Stop(`${target} is not healthy: ${problems.join('; ')}`);
 });

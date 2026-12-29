@@ -1,29 +1,32 @@
 // Writing the universe (ENG-004). membersOfVersion in storage/members.ts reads it. A version is a set of rows; the next version closes
 // them, which is the only change a row ever sees: valid_to goes from empty to a date.
-import type { Member } from '../run/universe.ts';
+import type { Member, RankBy } from '../run/universe.ts';
 import { instant } from './asof.ts';
 import { ulid } from './ids.ts';
 
 /** The day and what is in it: building the same universe twice on one day gives the same version. */
-export async function versionOf(londonDate: string, members: readonly Member[]): Promise<string> {
+export async function versionOf(londonDate: string, members: readonly Member[], rankBy: RankBy = 'market_value'): Promise<string> {
   const words = members.map(m => [m.symbol, m.group, m.rank, m.sector, m.qtyStep, m.priceStep, m.name, m.nameSource]);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(words)));
-  return `${londonDate}-${Array.from(new Uint8Array(digest).subarray(0, 4), b => b.toString(16).padStart(2, '0')).join('')}`;
+  return `${londonDate}-${Array.from(new Uint8Array(digest).subarray(0, 4), b => b.toString(16).padStart(2, '0')).join('')}${rankBy === 'dollars_traded' ? TRADED : ''}`;
 }
+/** A version says by what it was ranked, so every run, row and export that names it says so too (ADR-019). */
+const TRADED = '-traded';
+export const rankedBy = (version: string): RankBy => (version.endsWith(TRADED) ? 'dollars_traded' : 'market_value');
 
-export interface OpenMember { symbol: string; country: string | null }
+export interface OpenMember { symbol: string; country: string | null; rank: number; version: string }
 /** Who is in the universe now, for comparing with a new one. */
 export async function openMembers(db: D1Database): Promise<OpenMember[]> {
-  return (await db.prepare('SELECT symbol, country FROM universe_members WHERE valid_to IS NULL ORDER BY symbol').all<OpenMember>()).results;
+  return (await db.prepare('SELECT symbol, country, rank, universe_version AS version FROM universe_members WHERE valid_to IS NULL ORDER BY symbol').all<OpenMember>()).results;
 }
 
 /**
  * Closes the version in force and opens this one, both or neither. Doing it again changes nothing. A day before the one in
  * force is refused: its rows would end before they began, and a replay would read a past that never was.
  */
-export async function saveUniverse(db: D1Database, londonDate: string, members: readonly Member[], now: string): Promise<{ version: string; added: number }> {
+export async function saveUniverse(db: D1Database, londonDate: string, members: readonly Member[], now: string, rankBy: RankBy = 'market_value'): Promise<{ version: string; added: number }> {
   if (!members.length) throw new Error('an empty universe is never saved');
-  const version = await versionOf(londonDate, members);
+  const version = await versionOf(londonDate, members, rankBy);
   const newest = await db.prepare('SELECT MAX(valid_from) AS at FROM universe_members WHERE valid_to IS NULL').first<string>('at');
   if (newest !== null && newest > londonDate) throw new Error('the universe in force is from a later day');
   // Asked again inside the batch, because another build can finish in between.

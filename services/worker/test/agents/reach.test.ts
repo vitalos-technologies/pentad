@@ -41,7 +41,7 @@ test('the database: an agent\'s step writes sheets, calls, verdicts and spend, a
 
 test('the manager\'s answer goes one way: to publish, where the rules and the gate are', () => {
   const others = Object.entries(code).filter(([file]) => !file.startsWith('agents/'));
-  expect(found(/\b(?:managerStep|storedAnswer)\(/g, others)).toEqual(['run/deciding.ts: managerStep(', 'run/deciding.ts: storedAnswer(']);
-  expect(found(/\bpublishStep\(/g, others)).toEqual(['pipeline/publish.ts: publishStep(', 'run/deciding.ts: publishStep(']);
+  expect(found(/\b(?:managerStep|storedAnswer)\(/g, others)).toEqual(['run/deciding.ts: managerStep(', 'run/deciding.ts: storedAnswer(', 'run/dry-run.ts: managerStep(', 'run/dry-run.ts: storedAnswer(']);
+  expect(found(/\bpublishStep\(/g, others)).toEqual(['pipeline/publish.ts: publishStep(', 'run/deciding.ts: publishStep(', 'run/dry-run.ts: publishStep(']);
   expect(code['pipeline/publish.ts']).toMatch(/applyDecisions\([^]*precheck\([^]*reviewRisk\(/);
 });
