@@ -178,8 +178,8 @@ test('no list at all: the first one can be asked for here, once; while it is bui
 
 test('the first list failed, is refused, or has no build left: each says so and what can be done', async () => {
   const none = (rest: Rest = {}): WaitingList => list(null, { in_force: null, ...rest });
-  await open(none({ failed: 'The list could not be built: Alpaca did not answer.' }), () => refusal('run_time', 'The evening run needs the providers now. Nothing was changed.'));
-  await screen.findByText('The list could not be built: Alpaca did not answer.');
+  await open(none({ failed: 'The last build gave no list: too few US companies.' }), () => refusal('run_time', 'The evening run needs the providers now. Nothing was changed.'));
+  await screen.findByText('The last build gave no list: too few US companies.');
   fireEvent.click(button('Build it again'));
   await screen.findByText('The evening run needs the providers now. Nothing was changed.');
   await open(none({ builds_left: 0 }));

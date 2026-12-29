@@ -560,10 +560,10 @@ test('a new list of names, against the real Worker, database and files: the firs
     await button('Build the first list').waitFor();
     await real.db.batch([
       real.db.prepare("INSERT INTO owner_actions (id, account_id, action, subject_kind, subject_id, shown_json, created_at) VALUES ('asked', 'acc', 'universe_build', 'universe', ?, '{}', ?)").bind(`universe-asked-${day}-1`, now),
-      real.db.prepare("INSERT INTO job_runs (id, step, started_at, finished_at, ok, created_at, note) VALUES (?1, 'universe', ?2, ?2, 0, ?2, 'refused: not enough names for: us; the one in force stays')").bind(`universe-asked-${day}-1`, now),
+      real.db.prepare("INSERT INTO job_runs (id, step, started_at, finished_at, ok, created_at, note) VALUES (?1, 'universe', ?2, ?2, 0, ?2, 'refused: too few US companies; the one in force stays')").bind(`universe-asked-${day}-1`, now),
     ]);
     await page.reload();
-    await says('The last build gave no list: not enough names for: us.');
+    await says('The last build gave no list: too few US companies.');
     await button('Build it again').waitFor();
     await keep(['AAA', 'BBB', 'CCC'], null);
     await page.reload();

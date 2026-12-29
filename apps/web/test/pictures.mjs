@@ -90,7 +90,7 @@ const TAPS = {
     'new-list-building': withList({}, undefined, { answer: { building: true, builds_left: 1 } }),
     'no-list': withList({}, undefined, { none: true }),
     'no-list-building': withList({}, undefined, { none: true, answer: { building: true } }),
-    'no-list-failed': withList({}, undefined, { none: true, answer: { failed: 'The list could not be built: Alpaca did not answer.' } }),
+    'no-list-failed': withList({}, undefined, { none: true, answer: { failed: 'The last build gave no list: too few US companies.' } }),
     difference: withDifference({}),
     'difference-order-gone': withDifference({ differences: [], orders: [{ id: 'o', symbol: 'NOVA', open_at: 'pentad' }] }),
     'difference-order-with-figures': withDifference({ orders: [{ id: 'o', symbol: 'NOVA', open_at: 'pentad' }] }),
