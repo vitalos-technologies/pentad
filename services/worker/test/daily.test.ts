@@ -309,6 +309,13 @@ test('a dividend on its ex-date fetches the history again, once', async () => {
   expect((await evening('2026-12-30', dividend)).names).not.toContain('history of shares 1');
 });
 
+test('a symbol change fetches the history again, whole, although no price of the last days shows it (DAT-013)', async () => {
+  await evening('2026-12-28');
+  const renamed: World = { price: (s, d) => (s === 'AAA' && d < '2026-12-01' ? 99 : 100), over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { name_changes: [{ old_symbol: 'OLD', new_symbol: 'AAA', process_date: '2026-12-29' }] }, next_page_token: null }) } };
+  expect((await evening('2026-12-29', renamed)).names.filter(n => n.startsWith('history'))).toEqual(['history of shares 1']);
+  expect(await closes('AAA', '2026-11-30', '2026-11-30')).toEqual(['2026-11-30 99']);
+});
+
 test('a listed split is stored the evening it is heard of, and is gone the evening it is off the list', async () => {
   const listed = (on: boolean): World => ({ over: { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: on ? { forward_splits: [{ symbol: 'BBB', new_rate: 3, old_rate: 2, ex_date: '2027-01-11', process_date: '2027-01-11' }] } : {}, next_page_token: null }) } });
   const known = async (): Promise<unknown[]> => (await splitsAsOf(DB, ['AAA', 'BBB'], '2027-12-31T00:00:00Z')).map(s => [s.symbol, s.exDate, s.newRate, s.oldRate]);
