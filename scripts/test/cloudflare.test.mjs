@@ -369,6 +369,14 @@ test('the health gate names what is wrong and passes only when nothing is', () =
   for (const bad of [{ migration: null }, { migration: '0001.sql' }, { build: 'old' }, { mode: 'live' }, { secrets: {} }, { ok: false }]) assert.equal(healthProblems({ ...body, ...bad }, want).length, 1);
 });
 
+test('an error names the call and a number, never the address or the text that came with it', async () => {
+  const says = async fetcher => { try { await client(ENV, fetcher).request('GET', `access/apps/${'b'.repeat(32)}?page=1`); } catch (e) { return e.message; } };
+  assert.equal(await says(async url => { throw new Error(`could not reach ${url}`); }), 'Cloudflare could not be reached for GET access/apps/<id>: no answer');
+  assert.equal(await says(async () => { throw new TypeError('fetch failed', { cause: new Error(ACCOUNT) }); }), 'Cloudflare could not be reached for GET access/apps/<id>: no answer');
+  for (const [errors, code] of [[[{ code: 1010 }], '1010'], [[{ code: `secret ${ACCOUNT}` }, null, { code: 7 }], '7'], [[{ code: '1010' }], 'none'], [undefined, 'none']]) {
+    assert.equal(await says(async () => new Response(JSON.stringify({ success: false, errors }), { status: 403 })), `Cloudflare refused GET access/apps/<id>: HTTP 403, code ${code}`);
+  }
+});
 test('provisioning uses its own token and says which one is missing', () => assert.throws(() => client(ENV, fetch, 'CLOUDFLARE_PROVISION_TOKEN'), /waiting: CLOUDFLARE_PROVISION_TOKEN not set/));
 
 test('without the Cloudflare keys the gates wait, they do not pass', () => assert.throws(() => client({}), /waiting: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID/));

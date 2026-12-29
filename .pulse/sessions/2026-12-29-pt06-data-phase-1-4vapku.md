@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:45Z
+updated: 2026-12-29T07:49Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15 https://github.com/vitalos-technologies/pentad/pull/30
 ---
 
@@ -19,6 +19,7 @@ pt06 Data: Phase 1
 ## Next
 - The six gate checks of Phase 1, the provider-down drills among them, and the provider terms report
 - The six Phase 1 gate checks, on pt02's gate changes once they are merged
+- Discover from stored prices, then the replay started by hand
 
 ## Needs Temitope
 
@@ -44,3 +45,4 @@ pt06 Data: Phase 1
 - 2026-12-29 07:27Z: Pull request 30 merged; name source, the guard for big moves and the terms go up next
 - 2026-12-29 07:35Z: Name source and the big-move guard merged (#39); next pull request: latest prices and a notice for a big move
 - 2026-12-29 07:45Z: Latest prices and the big-move notice merged (#42); next: the list of splits and a time limit for the broker's rounds
+- 2026-12-29 07:49Z: The list of splits and the time limit merged (#49); next pull request: the six Phase 1 gate checks

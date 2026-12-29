@@ -25,10 +25,13 @@ export function allCode() {
 
 export const commitExists = sha => spawnSync('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd: root, stdio: 'ignore' }).status === 0;
 export const repo = () => execFileSync('bash', [path.join(root, 'scripts/repo_name.sh')], { encoding: 'utf8' }).trim();
-export async function comment(id) {
-  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN, where = `repos/${repo()}/issues/comments/${id}`;
+export const commitTime = sha => execFileSync('git', ['show', '-s', '--format=%cI', `${sha}^{commit}`], { cwd: root, encoding: 'utf8' }).trim();
+export const comment = id => ask(`issues/comments/${id}`);
+export const issue = number => ask(`issues/${number}`);
+async function ask(what) {
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN, where = `repos/${repo()}/${what}`;
   if (!token) return JSON.parse(execFileSync('gh', ['api', where], { encoding: 'utf8' }));
   const res = await fetch(`https://api.github.com/${where}`, { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'pentad-ci' } });
-  if (!res.ok) throw new Error(`GitHub answered ${res.status} for comment ${id}`);
+  if (!res.ok) throw new Error(`GitHub answered ${res.status} for ${what}`);
   return res.json();
 }

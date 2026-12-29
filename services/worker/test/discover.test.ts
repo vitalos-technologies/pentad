@@ -79,6 +79,15 @@ test('a day that is not over has no close', async () => {
   expect((await read('today', '2026-12-30T15:30:00.000Z'))!.names[0]!.price).toBe('2');
 });
 
+test('CoinGecko is credited in its own words when coins are listed, and only then', async () => {
+  await member('AAA', 1);
+  await closes('AAA', ['1', '2']);
+  expect((await read())!.credit).toBeNull();
+  await member('BTC/USD', 2, null);
+  await closes('BTC/USD', ['1', '2']);
+  expect((await read())!.credit).toEqual({ text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com' });
+});
+
 test('the route gives the screen its shape with live data, and says so while there is none', async () => {
   serveKeys();
   const env = makeEnv({ DATA_SOURCE: 'live' });

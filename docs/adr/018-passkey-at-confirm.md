@@ -1,7 +1,7 @@
 # ADR-018: A passkey at "Confirm order"
 
 Status: accepted. The Owner's yes, 29 Dec 2026, to a passkey at Confirm and, the same day, at "Resume trading" (Q-013); both
-recorded by the Planner. It only tightens. The rules below are the
+recorded by the Planner, who also chose the recovery code of section 3. It only tightens. The rules below are the
 Security seat's; pt08 builds the Worker's side and pt05 the app's.
 
 **Context.** Signing in proves that somebody can read the Owner's email. An order needs proof that the Owner is there now.
@@ -57,22 +57,39 @@ phone counts as the Owner. So does whoever can change Pentad's code or database;
 - Set up two at the start, on the phone and on the computer. Then a lost phone needs no reset.
 - Making one also uses a 32-byte challenge, once, for 5 minutes, with "user verified" required. Attestation is `none`: it
   would name the phone's maker and prove nothing we need.
-- Every passkey added or removed, and every reset, sends a notification and shows on every screen for 7 days.
+- **The recovery code.** Each new passkey brings one: 128 random bits from the Worker, shown once, for paper. The database
+  keeps only its hash (SHA-2, 256 bits); a random code of that length needs no slow one. One code is valid at a time, the newest.
+  The app asks the Owner to type the new code back, and only then does it replace the old one; the screen says "The code you
+  had before no longer works". Until a first code is typed back, every screen says that there is none.
+- With a proof the Owner can ask for a new code at any time, for example when the paper is lost.
+- **Notices.** Every passkey added or removed, every new code, and every step of a reset sends a notification, whatever the
+  notification settings say, to every device that ever subscribed and that the push service still reaches, until the event is 7 days old. For those 7 days a line on
+  every screen says so and cannot be dismissed. The notice holds no figures and never the code. Removing a push
+  subscription is itself told to the other devices.
 
 ## 3. A lost or a new phone
 
 1. **A new phone of the same make.** Google and Apple copy passkeys to a new phone signed in to the same account, after
    their own checks. Often nothing is needed. It also means that the Google or Apple account must be well protected.
 2. **Another device with a passkey.** Sign in there, remove the phone's passkey, add the new phone's.
-3. **None left: the reset.** It needs two different accounts and a day:
-   - the Owner starts the `passkey-reset` workflow on GitHub, by hand, on the default branch. It writes one row, "reset
-     asked", and shows nothing private. No agent may ever start it;
-   - 24 hours later, and for 24 hours, the signed-in Owner can make one passkey. Then the door is shut again;
-   - all that time every screen says that a reset is running, with a Cancel button that needs no passkey. A second start
-     does not move the time. Passkeys that exist keep working until they are removed.
+3. **None left: the reset.** It needs the sign-in, the recovery code and a day:
+   - the signed-in Owner types the recovery code. The Worker compares hashes and writes "reset asked";
+   - 24 hours later, and for 24 hours, he can make one passkey, and types the code again to do it. Then the door is shut;
+   - all that time every screen says that a reset is running, with a Cancel button that needs no passkey and no code. A
+     second start does not move the time;
+   - passkeys that exist go on working during a reset, for Confirm and for everything else, until they are removed. So a
+     reset that the Owner did not start stops nothing;
+   - the code is used up when the new passkey is made, and not before: after a cancelled reset, or one that ran out, the
+     same code starts the next. The new passkey brings a new code.
+4. **A wrong code shuts nothing.** 128 random bits cannot be guessed, so there is no limit on tries and the right code always
+   works. Wrong tries are counted, and the first of each day sends a notice.
+5. **No device and no paper: the repair by hand.** The Owner, signed in to Cloudflare, puts the hash of a new code into the
+   database (`docs/80-runbook.md`). Nobody else does it and no script offers it. The reset then runs as above, with its 24
+   hours and its notices.
 
-There is no recovery code, no emailed link and no question to answer: each is a door that a thief can use. While the Owner
-waits, stops stay in place, Stop works, and he can sell in Alpaca's own app.
+The recovery code is never enough by itself, and neither is the sign-in. There is no emailed link, no question to answer
+and no workflow on GitHub for any of this. While the Owner waits, stops stay in place, Stop works, and he can sell in
+Alpaca's own app.
 
 After a theft the runbook comes first: securing the email and ending the sessions shuts the thief out within the 24 hours.
 Then the Owner removes the phone's passkey and cancels any reset he did not start.
@@ -92,7 +109,8 @@ another address later means the reset, planned for that day.
 ## 5. What is stored, and with what code
 
 - Stored, insert-only: the passkey's id, its public key, host, a name such as "Phone" and the date; the challenges; each use
-  with its counter; and each adding, removal, reset and cancel. The public key is useless to a thief.
+  with its counter; each adding, removal, reset and cancel; and the recovery code's hash, never the code. The
+  public key is useless to a thief.
 - **WebCrypto alone, no library.** Only ES256 is offered and accepted. With one algorithm and no attestation the checks
   are the list above, a fixed 77-byte key and one signature. The usual library brings ten direct dependencies, for formats
   we refuse, into the Worker that holds the broker's keys. A trial with Chromium's virtual passkey passed: 50 of 50
@@ -104,8 +122,9 @@ another address later means the reset, planned for that day.
 | Always | Only with the proof |
 | --- | --- |
 | Stop all trading, skip, cancel an order that is not a protective stop, approve (it sends nothing) | confirm a buy |
-| remove a passkey, cancel a reset | confirm a sale |
+| remove a passkey, start a reset with the recovery code, cancel a reset | confirm a sale |
 | all screens, alerts and pins; the stops that Pentad places itself | add another passkey |
+| | a new recovery code without a new passkey |
 | | resume trading after a stop |
 
 The rule behind it: what makes things safer never waits for a passkey. Cancelling a protective stop makes nothing safer, so
@@ -120,6 +139,15 @@ Pentad. Cloudflare signs a new token without a code while its session lasts, so 
 Confirm refuses a token older than 24 hours, as an extra limit. A young token proves no recent sign-in, and nothing treats
 it as one: the passkey is the proof. SEC-010 now says this.
 
+## 8. Before Alpaca is connected
+
+The Owner has, and says so once in a needs-you reply, without any detail:
+
+- two-step sign-in, by an app or a security key and not by text message or email, on GitHub, on Cloudflare and on the email
+  account that receives the sign-in code;
+- the recovery codes of GitHub and of the email account on paper, one of each tried;
+- two passkeys on two devices, and Pentad's recovery code on paper, away from both.
+
 ## Tests that must exist before a broker is connected
 
 - each check in section 1 made wrong, one at a time: nothing is sent, and no order row exists;
@@ -128,11 +156,17 @@ it as one: the passkey is the proof. SEC-010 now says this.
 - a proof with the "user verified" flag off;
 - the answer is lost: a repeat finds the order and needs no proof; sending again needs a new one;
 - a second passkey without a proof; a first one when there has ever been one; a reset at 23:59, at 24:00 and after 48 hours;
-- Stop, skip, cancel, removing and cancelling a reset, all with no passkey at all; cancelling a protective stop is refused;
+- a reset without the code, with a wrong one, with a replaced one and with a used one; the new passkey without the code; a
+  hundred wrong codes and then the right one, which works; the same code after a cancelled reset, which works; a new code
+  never typed back, after which the old one still works; Confirm with an old passkey while a reset runs;
+- the code is in no log, no notification and no database row; a notice goes to every device ever subscribed with
+  notifications turned off;
+- Stop, skip, cancel, removing a passkey and cancelling a reset, all with no passkey at all; cancelling a protective stop is refused;
 - the Worker dies after the proof is used up: nothing is sent by itself, and sending again needs a new proof;
 - a sale confirmed at night leaves once at the opening, without a new proof; not when a check fails by then, after Stop, or
   after a cancel; and never after the close of that first session;
 - in a browser with a virtual passkey: approve, confirm and add; and once by hand on the Owner's own phone.
 
 **Consequences.** Someone who only reads the Owner's email can look, but cannot trade. Each order costs the Owner one touch.
-Losing every device costs a day without orders through Pentad.
+Losing every device costs a day without orders through Pentad, and the paper with the
+recovery code is worth keeping apart from the phone.
