@@ -1,0 +1,12 @@
+/* Screen 09. */
+.ident-name.xl { font-size: 20px; letter-spacing: 0; } .sub.xl { font-size: 15px; }
+.ident.big { margin-top: 12px; } .ident.big .call { height: 28px; min-width: 54px; font-size: 15px; }
+.frame[data-screen='asset'] .hero { font-size: 41px; margin-top: 5px; } .frame[data-screen='asset'] .priceline { margin-top: 3px; } .frame[data-screen='asset'] .chart { margin-top: 14px; }
+.frame[data-screen='asset'] .legend { margin-top: 3px; gap: 26px; } .frame[data-screen='asset'] .legend .ln { width: 26px; }
+.frame[data-screen='asset'] .h2row { margin: 25px 0 10px; } .agree { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; }
+.research { padding: 4px 14px; }
+.rs { display: flex; gap: 17px; padding: 11px 0 10px 6px; border-bottom: 1px solid var(--divider); }
+.rs:last-child { border-bottom: 0; } .rs > div { flex: 1; }
+.rs-top { display: flex; justify-content: space-between; font-family: var(--font-display); font-size: 15.5px; } .rs-top b:last-child { font-family: var(--font-ui); font-weight: 600; }
+.rs p { color: var(--text-2); font-size: 14px; line-height: 1.3; margin-top: 5px; } .rs .bar { margin: 8px 0 5px; }
+.frame[data-screen='asset'] .cta-title { font-size: 16px; } .frame[data-screen='asset'] .cta { gap: 13px; margin-top: 24px; min-height: 73px; padding-left: 14px; }

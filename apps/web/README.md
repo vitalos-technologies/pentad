@@ -1,6 +1,6 @@
 # @pentad/web
 
-The app: its shell and screens 01 to 04, 13 and 15 to 19 so far. `make dev` runs it with the sample data. What it must be:
+The app: its shell and screens 01 to 06, 09 to 11, 13 and 15 to 19 so far. `make dev` runs it with the sample data. What it must be:
 
 - Vite + React + TypeScript, built to static files that the Worker serves.
 - Styles: port `design/reference/styles.css` and `design/tokens.css` as they are, then split by component. No utility

@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Agents, ApproveResult, CancelResult, ConfirmResult, ErrorBody, Health, Menu, OrderStatus, Orders, Portfolio, Position, ProposalDetail, Proposals, PushState, SkipResult, Switched, Today } from '@pentad/shared/schemas';
+import { Agents, AlertSaved, Alerts, Asset, Bars, Discover, Watchlist, ApproveResult, CancelResult, ConfirmResult, ErrorBody, Health, Menu, OrderStatus, Orders, Portfolio, Position, ProposalDetail, Proposals, PushState, SkipResult, Switched, Today } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -16,6 +16,8 @@ const ROUTES = [
   ['/api/health', '/api/health', Health], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu],
   ['/api/portfolio', '/api/portfolio', Portfolio], ['/api/positions/:symbol', '/api/positions/MERI?range=1M', Position],
   ['/api/agents', '/api/agents', Agents], ['/api/proposals', '/api/proposals', Proposals], ['/api/proposals/:id', '/api/proposals/prop_demo_nova', ProposalDetail],
+  ['/api/discover', '/api/discover?period=week', Discover], ['/api/watchlist', '/api/watchlist?add=LUMA', Watchlist], ['/api/alerts', '/api/alerts?symbol=NOVA', Alerts],
+  ['/api/assets/:symbol', '/api/assets/NOVA', Asset], ['/api/assets/:symbol/bars', '/api/assets/NOVA/bars?range=3M', Bars],
   ['/api/orders', '/api/orders', Orders], ['/api/orders/:id', '/api/orders/demo', OrderStatus],
 ] as const;
 /** The one read that is not JSON. */
@@ -72,8 +74,11 @@ const CHANGES = [
 /** What Review order shows for the two sample proposals. */
 const ORDERS_SHOWN = { nova: { qty: '9.895', limit_price: '414.00', stop_price: '379.60', max_cost_cents: 409_653 }, orbt: { qty: '212.379', limit_price: '57.87', stop_price: '52.72', max_cost_cents: 1_229_037 } };
 let n = 0;
-const change1 = (method: string, path: string, DATA_SOURCE: Env['DATA_SOURCE'] = 'demo', body = path.endsWith('/confirm') ? JSON.stringify(ORDERS_SHOWN[path.includes('orbt') ? 'orbt' : 'nova']) : '{"state":"on"}'): Promise<Response> =>
-  ask(path, { method, body, headers: { origin: ORIGIN, 'Idempotency-Key': `change-${n++}-xxxxxxxxxxxx` }, env: makeEnv({ DATA_SOURCE }) });
+const change1 = async (method: string, path: string, DATA_SOURCE: Env['DATA_SOURCE'] = 'demo', body = path.endsWith('/confirm') ? JSON.stringify(ORDERS_SHOWN[path.includes('orbt') ? 'orbt' : 'nova']) : '{"state":"on"}'): Promise<Response> => {
+  // The limit of 10 a minute has its own tests; here each change starts a fresh minute.
+  await bindings.DB.prepare('DELETE FROM idempotency_keys').run();
+  return ask(path, { method, body, headers: { origin: ORIGIN, 'Idempotency-Key': `change-${n++}-xxxxxxxxxxxx` }, env: makeEnv({ DATA_SOURCE }) });
+};
 
 test('on the sample data every change answers in its shape, and the journal stays empty', async () => {
   for (const [method, path, schema] of CHANGES) schema.parse(await (await change1(method, path)).json());
@@ -90,8 +95,42 @@ test('on any other data every change is refused and says nothing was changed', a
 
 test('a change about nothing is 404, one that makes no sense is 400, and a blocked proposal gives no order', async () => {
   for (const path of ['/api/proposals/none/approve', '/api/proposals/none/confirm', '/api/proposals/none/skip', '/api/orders/none/cancel']) expect((await change1('POST', path)).status, path).toBe(404);
-  for (const body of ['', '{}', '{"state":"yes"}', '{"on":true}', '{"state":"on","more":1}']) expect((await change1('POST', '/api/switch', 'demo', body)).status, body).toBe(400);
+  for (const body of ['', '{}', '{"state":"yes"}', '{"state":"off"}', '{"state":"on","ends":"x"}', '{"on":true}', '{"state":"on","more":1}']) expect((await change1('POST', '/api/switch', 'demo', body)).status, body).toBe(400);
   expect(ConfirmResult.parse(await (await change1('POST', '/api/proposals/prop_demo_orbt/confirm')).json()).order_id).toBeNull();
+});
+
+test('the market screens: a wrong range or period is 400, a name Pentad does not cover is 404', async () => {
+  for (const [path, status] of [['/api/assets/NOVA/bars?range=5Y', 400], ['/api/discover?period=year', 400], ['/api/assets/ZZZ', 404], ['/api/assets/ZZZ/bars', 404], ['/api/alerts?symbol=ZZZ', 404], ['/api/alerts', 404], ['/api/assets/constructor', 404]] as const) {
+    const res = await ask(path);
+    expect([path, res.status]).toEqual([path, status]);
+    ErrorBody.parse(await res.json());
+  }
+});
+
+test('every name in the sample has its screens, and its chart ends at its price', async () => {
+  const { names, movers } = Discover.parse(await (await ask('/api/discover')).json());
+  expect(movers).toEqual(['LUMA', 'KITE', 'NOVA', 'VOLT', 'ORBT']);
+  for (const { symbol, price } of names) {
+    const asset = Asset.parse(await (await ask(`/api/assets/${symbol}`)).json());
+    const { bars, average } = Bars.parse(await (await ask(`/api/assets/${symbol}/bars`)).json());
+    expect([symbol, asset.price, asset.series.prices.at(-1), bars.at(-1)!.close]).toEqual([symbol, price, price, price]);
+    expect([asset.series.average.length, average.length]).toEqual([asset.series.prices.length, bars.length]);
+    for (const b of bars) expect(Number(b.low) <= Math.min(Number(b.open), Number(b.close)) && Number(b.high) >= Math.max(Number(b.open), Number(b.close)), JSON.stringify(b)).toBe(true);
+    expect(bars.map(b => b.at)).toEqual(bars.map(b => b.at).sort());
+    Alerts.parse(await (await ask(`/api/alerts?symbol=${symbol}`)).json());
+  }
+});
+
+test('saving the watchlist and an alert: what is taken, what is refused, and nothing is stored', async () => {
+  const put = (symbols: unknown, source?: Env['DATA_SOURCE']): Promise<Response> => change1('PUT', '/api/watchlist', source, JSON.stringify({ symbols }));
+  expect(Watchlist.parse(await (await put(['LUMA', 'NOVA'])).json()).items.map(i => i.symbol)).toEqual(['LUMA', 'NOVA']);
+  for (const [symbols, status] of [[['NOVA', 'NOVA'], 400], ['NOVA', 400], [['nova'], 400], [['ZZZ'], 422], [['NOVA', 'MERI', 'ORBT', 'HELX', 'KITE', 'LUMA'], 422]] as const) expect((await put(symbols)).status, JSON.stringify(symbols)).toBe(status);
+  const alert = { symbol: 'NOVA', direction: 'above', target: '420.00', frequency: 'once', push: true };
+  const post = (body: object, source?: Env['DATA_SOURCE']): Promise<Response> => change1('POST', '/api/alerts', source, JSON.stringify(body));
+  expect(AlertSaved.parse(await (await post(alert)).json()).alert).toMatchObject(alert);
+  for (const [more, status] of [[{ target: '-1' }, 400], [{ direction: 'sideways' }, 400], [{ frequency: 'hourly' }, 400], [{ symbol: 'ZZZ' }, 422]] as const) expect((await post({ ...alert, ...more })).status, JSON.stringify(more)).toBe(status);
+  for (const res of [await put(['NOVA'], 'live'), await post(alert, 'live')]) expect(res.status).toBe(503);
+  for (const table of ['watchlist_items', 'price_alerts']) expect(await bindings.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first('n'), table).toBe(0);
 });
 
 test('confirm refuses an order that is not the one proposed', async () => {
@@ -301,7 +340,7 @@ test('API answers are never cached; built files are', async () => {
 
 test('FND-005, ARC-007: health names what is missing, never a value', async () => {
   const well = Health.parse(await (await ask('/api/health')).json());
-  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0005_ai_spend.sql', problems: [] });
+  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0006_name_source.sql', problems: [] });
   const res = await ask('/api/health', { env: { ...makeEnv(), FRED_API_KEY: undefined } as unknown as Env });
   const ill = Health.parse(await res.json());
   expect([res.status, ill.ok, ill.secrets.FRED_API_KEY, ill.problems]).toEqual([503, false, false, ['secret FRED_API_KEY is missing']]);

@@ -14,11 +14,12 @@ export interface Candidate {
   /** Dollars traded on a usual day: decides between two share classes of one company. */
   dollarVolume: number;
 }
-/** What was wrong with a name, and what is shown in its place. The company stays. */
+/** A company Alpaca's list gave no plain name for, and what is shown in its place. The company stays. */
 export interface Renamed { symbol: string; shown: string }
 export type Group = 'us' | 'global' | 'crypto';
 /** `qtyStep` and `priceStep` as in the asset list; a share takes its quantity step from config/trading.json. */
-export interface Member { symbol: string; name: string; group: Group; sector: string; country: string | null; exchange: string; marketCapUsd: number; rank: number; qtyStep: string; priceStep: string | null }
+export interface Member { symbol: string; name: string; group: Group; sector: string; country: string | null; exchange: string; marketCapUsd: number; rank: number; qtyStep: string; priceStep: string | null; /** Where the name came from. */ nameSource: NameSource }
+export type NameSource = 'alpaca' | 'finnhub' | 'symbol';
 export interface Dropped { symbol: string; reason: string }
 export interface Selection { members: Member[]; dropped: Dropped[]; renamed: Renamed[] }
 
@@ -30,9 +31,9 @@ export const isExcludedKind = (assetName: string): boolean => {
   return /^(rights?|units?|notes?|bonds?)$/i.test(kind) ? new RegExp(`\\b${kind}\\b[^A-Za-z]*(due\\b.*)?$`, 'i').test(assetName) : true;
 };
 
-/** The company's name in Alpaca's list, without the kind of security after it: for when the profile's name is not plain. */
+/** The company's name in Alpaca's list, without the kind of security after it. Null when it is not plainly a name. */
 export const listedName = (assetName: string): string | null =>
-  properName(assetName.replace(/,?\s+(?:Class\s+[A-Z]\s+)?(?:Common (?:Stock|Shares?)|Ordinary Shares?|(?:Sponsored\s+)?American Depositary (?:Shares?|Receipts?)|(?:Sponsored\s+)?ADRs?)\b.*$/i, ''));
+  properName(assetName.replace(/,?\s+(?:Class\s+[A-Z]\s+)?(?:Common (?:Stock|Shares?)|Capital Stock|Ordinary Shares?|(?:Sponsored\s+)?American Depositary (?:Shares?|Receipts?)|(?:Sponsored\s+)?ADRs?)\b.*$/i, '').replace(/,?\s+Class\s+[A-Z]$/i, ''));
 
 const companyKey = (name: string): string => name.toLowerCase().replace(/\b(class|cl)\s+[a-c]\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const byValue = (a: { marketCapUsd: number; symbol: string }, b: { marketCapUsd: number; symbol: string }): number => b.marketCapUsd - a.marketCapUsd || (a.symbol < b.symbol ? -1 : 1);
@@ -48,9 +49,12 @@ export function selectShares(candidates: readonly Candidate[], sizes: { us: numb
     if (isExcludedKind(c.assetName)) { no('not a common share'); continue; }
     if (!c.company) { no('no company profile'); continue; }
     if (c.company.marketCapUsd === null) { no('market value not known in dollars'); continue; }
-    const name = c.company.name ?? listedName(c.assetName) ?? c.symbol;
-    const member = { symbol: c.symbol, name, group: c.company.country === 'US' ? 'us' as const : 'global' as const, sector: c.company.sector, country: c.company.country, exchange: c.exchange, marketCapUsd: c.company.marketCapUsd, qtyStep, priceStep: null };
-    const key = companyKey(name);
+    // Alpaca's name first: Finnhub's data is not to reach the model, and a name is on every sheet.
+    const listed = listedName(c.assetName), name = listed ?? c.company.name ?? c.symbol;
+    const nameSource: NameSource = listed ? 'alpaca' : c.company.name ? 'finnhub' : 'symbol';
+    const member = { symbol: c.symbol, name, group: c.company.country === 'US' ? 'us' as const : 'global' as const, sector: c.company.sector, country: c.company.country, exchange: c.exchange, marketCapUsd: c.company.marketCapUsd, qtyStep, priceStep: null, nameSource };
+    // One company by the profile's name, which is the same for all its share classes.
+    const key = companyKey(c.company.name ?? name);
     const other = companies.get(key);
     if (other && (other.volume > c.dollarVolume || (other.volume === c.dollarVolume && other.member.symbol < c.symbol))) { no(`another share class of ${other.member.symbol}`); continue; }
     if (other) dropped.push({ symbol: other.member.symbol, reason: `another share class of ${c.symbol}` });
@@ -61,8 +65,7 @@ export function selectShares(candidates: readonly Candidate[], sizes: { us: numb
     for (const m of ranked.slice(sizes[group])) dropped.push({ symbol: m.symbol, reason: `below the ${sizes[group]} largest` });
     return ranked.slice(0, sizes[group]).map((m, k) => ({ ...m, rank: k + 1 }));
   });
-  const unclear = new Set(candidates.filter(c => c.company?.name === null).map(c => c.symbol));
-  return { members, dropped, renamed: members.filter(m => unclear.has(m.symbol)).map(m => ({ symbol: m.symbol, shown: m.name })) };
+  return { members, dropped, renamed: members.filter(m => m.nameSource !== 'alpaca').map(m => ({ symbol: m.symbol, shown: m.name })) };
 }
 
 export interface CoinCandidate { symbol: string; name: string; tradable: boolean; marketCapUsd: number | null; /** It has a daily bar for the last finished day. */ priced: boolean; qtyStep: string; priceStep: string }
@@ -77,7 +80,7 @@ export function selectCoins(candidates: readonly CoinCandidate[], size: number, 
       : c.marketCapUsd === null ? 'market value not known'
       : !c.priced ? 'no current price history' : null;
     if (reason) dropped.push({ symbol: c.symbol, reason });
-    else kept.push({ symbol: c.symbol, name: c.name, group: 'crypto', sector: 'Crypto', country: null, exchange: 'CRYPTO', marketCapUsd: c.marketCapUsd!, qtyStep: c.qtyStep, priceStep: c.priceStep });
+    else kept.push({ symbol: c.symbol, name: c.name, group: 'crypto', sector: 'Crypto', country: null, exchange: 'CRYPTO', marketCapUsd: c.marketCapUsd!, qtyStep: c.qtyStep, priceStep: c.priceStep, nameSource: c.name === c.symbol.slice(0, c.symbol.indexOf('/')) ? 'symbol' : 'alpaca' });
   }
   kept.sort(byValue);
   for (const m of kept.slice(size)) dropped.push({ symbol: m.symbol, reason: `below the ${size} largest` });

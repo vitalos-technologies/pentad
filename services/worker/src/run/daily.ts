@@ -9,7 +9,7 @@ import { ProviderClient } from '../providers/client.ts';
 import { ensureAccount } from '../storage/account.ts';
 import { instant } from '../storage/asof.ts';
 import { appendOnce } from '../storage/journal.ts';
-import { membersOn } from '../storage/members.ts';
+import { membersOfVersion } from '../storage/members.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
 import { backupNews, calendar, coinDays, coinPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
@@ -118,7 +118,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       const version = await versionOn(db, londonDate);
       if (!version) { await event(db, runId, 'failed', 'there is no universe yet', at()); return null; }
       await appendOnce(db, 'runs', { id: runId, account_id: accountId, london_date: londonDate, us_session_date: market?.usSession ?? null, kind: 'daily', universe_version: version, rules_hash: await hashOfRules(), prompt_version: promptVersion, created_at: at() });
-      const members = await membersOn(db, londonDate, heldNames);
+      const members = await membersOfVersion(db, version, heldNames);
       // A holding that was never in the universe, bought outside Pentad perhaps, still counts by its value: it needs a price (BRK-032).
       const of = (assetClass: AssetClass): string[] => [...new Set([...members, ...(held ?? [])].filter(m => m.assetClass === assetClass).map(m => m.symbol))].sort();
       return { version, shares: of('us_equity'), coins: of('crypto'), names: [...await companyNames(db, members.map(m => m.symbol), londonDate)] };
@@ -152,7 +152,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
         missing = shares;
         // Only the last try's row says a name is missing: until then it may still come.
         for (let k = 1; k <= PRICE_TRIES && missing.length; k++) {
-          const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => k < PRICE_TRIES || o.value.missing.length === 0);
+          const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => o.value.moved.length === 0 && (k < PRICE_TRIES || o.value.missing.length === 0));
           if (got) missing = note(got);
           if (k < PRICE_TRIES && missing.length) await wait(`wait for prices ${k}`, PRICE_WAIT_MS);
         }
@@ -167,7 +167,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       }
       // After the histories, so that a new name has its past before it gets today's bar. A name whose history failed gets none.
       const without = missing.filter(s => !broken.has(s));
-      if (without.length) await stage('prices from one exchange', c => sharePrices(c, without, market, 'iex'), o => o.value.missing.length === 0);
+      if (without.length) await stage('prices from one exchange', c => sharePrices(c, without, market, 'iex'), o => o.value.missing.length + o.value.moved.length === 0);
       // A gap is on record and does not make the run degraded: a halted share has one for good.
       await stage('gaps in shares', c => findGaps(c, shares, market.sessions));
       await stage('gaps in coins', c => findGaps(c, coins, utcDays(new Date(Date.parse(market.coinSession) - 249 * 86_400_000).toISOString().slice(0, 10), market.coinSession)));
