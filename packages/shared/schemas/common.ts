@@ -1,0 +1,27 @@
+// The pieces every answer's shape is made of.
+import { z } from 'zod';
+
+export const cents = z.int();
+export const bps = z.int();
+export const decimal = z.string().regex(/^\d+(\.\d+)?$/);
+export const time = z.iso.datetime();
+
+/** On every successful answer (API-003). `sample` is true only while the demo fixture is being served. */
+export const envelope = { as_of: time, mode: z.enum(['paper', 'live']), sample: z.boolean() };
+
+export const Signal = z.enum(['+', '=', '-', 'none']);
+export const Call = z.enum(['buy', 'hold', 'sell']);
+export const runStatus = z.enum(['scheduled', 'running', 'complete', 'degraded', 'failed']);
+/** The mockup's drawn marks, for the invented sample names only. Real names get their first letter (APP-013). */
+export const logo = z.strictObject({ bg: z.string(), fg: z.string(), glyph: z.string() }).nullable();
+/** A name as a row shows it. `sub` is its second line: the company, or "Orbit · Crypto" for a coin. */
+export const named = { symbol: z.string(), sub: z.string(), logo };
+export const ChartRange = z.enum(['1D', '1W', '1M', '3M', '1Y', 'All']);
+export type ChartRange = z.infer<typeof ChartRange>;
+
+/** One of the five risk checks, as packages/core/risk returns it. A failed one says why (RSK-004). */
+export const Check = z.strictObject({
+  key: z.enum(['position_limit', 'stop_loss', 'new_trades', 'daily_loss', 'kill_switch']),
+  label: z.string(), ok: z.boolean(), value: z.string(), title: z.string().optional(), text: z.string().optional(),
+});
+export type Check = z.infer<typeof Check>;

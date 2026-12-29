@@ -1,0 +1,80 @@
+// Step 3: who may be bought today, in what order, and what the manager sees (ENG-040 to ENG-043). The rules are
+// packages/core/candidates; this gathers what they need and stores the answer.
+import config from '../../../../config/trading.json';
+import { roseTooFast, shortlist, assess, type NameState } from '@pentad/core/candidates';
+import { parseDecimal } from '@pentad/core/decimal';
+import { tradingRules } from '@pentad/core/rules';
+import type { Signal } from '@pentad/core/technicals';
+import type { Broker, BrokerOrder } from '../broker/broker.ts';
+import type { Env } from '../env.ts';
+import { closesOf } from './bars.ts';
+import { membersOf, sessionOf, type Run, type StepResult } from './run.ts';
+
+const RULES = tradingRules(config);
+
+/** A resting stop protects a position. Any other open order, one Pentad did not make included, keeps a name from a buy. */
+const isStop = (o: BrokerOrder): boolean => o.side === 'sell' && (o.type === 'stop' || o.type === 'stop_limit');
+
+interface VerdictRow { symbol: string; check_name: 'fundamentals' | 'sentiment' | 'technicals'; signal: Signal; score: number | null; bullish_pct: number | null; above_200d_pct: string | null; carried: number }
+
+export async function candidatesStep(env: Pick<Env, 'DB'>, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<StepResult> {
+  const db = env.DB;
+  if (!(await stored(db, run))) await decide(db, run, broker);
+  const rows = await db.prepare('SELECT COUNT(*) AS items, SUM(eligible) AS eligible, SUM(shortlisted) AS shortlisted FROM candidates WHERE run_id = ?')
+    .bind(run.runId).first<{ items: number; eligible: number; shortlisted: number }>();
+  return { items: rows!.items, dropped: 0, costMicroUsd: 0, note: `${rows!.eligible} eligible to buy, ${rows!.shortlisted} shown to the manager` };
+}
+
+const stored = async (db: D1Database, run: Run): Promise<boolean> => (await db.prepare('SELECT 1 FROM candidates WHERE run_id = ? LIMIT 1').bind(run.runId).first()) !== null;
+
+async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<void> {
+  const held = new Set((await broker.positions()).filter(p => p.qty !== 0n).map(p => p.symbol));
+  const waiting = new Set((await broker.openOrders()).filter(o => !isStop(o)).map(o => o.symbol));
+  const pinned = new Set((await db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ?').bind(run.accountId).all<{ symbol: string }>()).results.map(r => r.symbol));
+  const verdicts = new Map((await db.prepare("SELECT v.symbol, v.check_name, v.signal, v.score, v.bullish_pct, v.above_200d_pct, COALESCE(c.reject_reason LIKE 'carried forward%', 0) AS carried FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ?").bind(run.runId).all<VerdictRow>())
+    .results.map(v => [`${v.symbol} ${v.check_name}`, v]));
+
+  const names: NameState[] = [];
+  const members = await membersOf(db, run, [...held]);
+  for (const assetClass of ['us_equity', 'crypto'] as const) {
+    const closes = await closesOf(db, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), assetClass, sessionOf(run, assetClass), run.asOf);
+    for (const [symbol, found] of closes) {
+      const readable = found instanceof Error ? null : found;
+      const verdict = (check: VerdictRow['check_name']): VerdictRow | undefined => verdicts.get(`${symbol} ${check}`);
+      const above = verdict('technicals')?.above_200d_pct ?? null;
+      names.push({
+        symbol,
+        signals: { fundamentals: verdict('fundamentals')?.signal ?? 'none', sentiment: verdict('sentiment')?.signal ?? 'none', technicals: verdict('technicals')?.signal ?? 'none' },
+        carried: verdict('fundamentals')?.carried === 1 || verdict('sentiment')?.carried === 1,
+        fundamentalsScore: verdict('fundamentals')?.score ?? null, bullishPct: verdict('sentiment')?.bullish_pct ?? null,
+        aboveBps: above === null ? null : parseDecimal(above) / 10_000_000n,
+        roseTooFast: readable && roseTooFast(readable.closes, RULES.chaseGuard.limitBps[assetClass], RULES.chaseGuard.sessions),
+        // On a day the US market is closed no share is bought (ARC-004).
+        priceFresh: readable !== null && !readable.stale && (assetClass === 'crypto' || run.usSession !== null),
+        tradable: true, held: held.has(symbol), hasOpenOrder: waiting.has(symbol), pinned: pinned.has(symbol),
+      });
+    }
+  }
+
+  // Asking the broker about every name would be 150 calls. Only names that would go to the manager as a buy are asked
+  // about; one it will not trade drops out, and the next in line takes its place and is asked about in turn.
+  const asked = new Set<string>();
+  let list = shortlist(names, RULES.candidates);
+  for (let next = list.filter(c => c.eligible && !asked.has(c.symbol)); next.length; next = list.filter(c => c.eligible && !asked.has(c.symbol))) {
+    for (const { symbol } of next) {
+      asked.add(symbol);
+      names.find(n => n.symbol === symbol)!.tradable = (await broker.asset(symbol))?.tradable === true;
+    }
+    list = shortlist(names, RULES.candidates);
+  }
+
+  // One statement, so the step is stored whole or not at all: positions and pins can change before a second try, and rows
+  // from two different moments must never stand side by side. The first whole answer stands.
+  const shown = new Set(list.map(c => c.symbol));
+  const rows = names.map(n => ({ ...assess(n, RULES.candidates), shown: shown.has(n.symbol) }));
+  await db.prepare(
+    `INSERT INTO candidates (id, run_id, symbol, agree, eligible, ineligible_reason, score, shortlisted, created_at)
+     SELECT ?1 || ':' || (value ->> 'symbol'), ?1, value ->> 'symbol', value ->> 'agree', value ->> 'eligible', value ->> 'ineligibleReason', value ->> 'score', value ->> 'shown', ?3
+     FROM json_each(?2) WHERE NOT EXISTS (SELECT 1 FROM candidates WHERE run_id = ?1)`,
+  ).bind(run.runId, JSON.stringify(rows), new Date().toISOString()).run();
+}
