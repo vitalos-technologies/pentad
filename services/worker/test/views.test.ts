@@ -78,10 +78,12 @@ test('RSK-002: the side fits the purpose and the proposal; an order from Alpaca\
 });
 
 test('RSK-002: an order is for exactly the quantity that was proposed, to the letter', async () => {
-  for (const [n, proposed, asked, fits] of [[1, '9.895', '9.895', true], [2, '9.895', '9.896', false], [3, '9.895', '10', false], [4, '10', '9.895', false], [5, '100', '20', false], [6, '20', '100', false], [7, '9.895', '9.8950', false], [8, '10', '1e1', false], [9, '5', '-5', false], [10, '0', 'abc', false]] as const) {
+  for (const [n, proposed, asked, fits] of [[1, '9.895', '9.895', true], [2, '9.895', '9.896', false], [3, '9.895', '10', false], [4, '10', '9.895', false], [5, '100', '20', false], [6, '20', '100', false], [7, '9.895', '9.8950', false], [8, '10', '1e1', false], [9, '5', '-5', false], [10, '10', 'abc', false], [11, '10', '10.0', false]] as const) {
     await approved(`q${n}`, { qty: proposed });
     const sent = order(`q-${n}`, 'entry', `q${n}`, { qty: asked });
-    if (fits) expect(await sent, asked).toBe(true); else await expect(sent, asked).rejects.toThrow('order refused');
+    if (fits) expect(await sent, asked).toBe(true);
+    // What is no quantity at all is refused by migration 0008 too, and SQLite does not promise which of the two speaks.
+    else await expect(sent, asked).rejects.toThrow(['1e1', '-5', 'abc'].includes(asked) ? /order refused|quantity refused: orders/ : 'order refused');
   }
 });
 
@@ -201,4 +203,14 @@ test('a corrected news item is a second row; the same fetch twice is not', async
   await add('n1', T(1));
   await add('n2', T(2));
   await expect(add('n3', T(2))).rejects.toThrow('UNIQUE');
+});
+
+test('a quantity is plain decimal text above zero, in a proposal, an order and a fill', async () => {
+  const fill = (id: string, qty: string): Promise<boolean> => appendOnce(env.DB, 'fills', { id, order_id: 'o', broker_fill_id: `b-${id}`, qty, price: '1', amount_cents: 1, filled_at: T(0), created_at: T(0) });
+  let n = 0;
+  const all = (qty: string): (() => Promise<boolean>)[] => { n++; return [() => propose(`size-${n}`, { qty }), () => order(`size-${n}`, 'stop', null, { qty }), () => fill(`size-${n}`, qty)]; };
+  for (const qty of ['1', '0.000000001', '9.895', '212.379', '100000', '10', '0.1']) for (const write of all(qty)) expect(await write(), qty).toBe(true);
+  for (const qty of ['0', '0.0', '0.000000000', '-1', '+1', 'abc', '', ' ', ' 1', '1 ', '1e3', '1,5', '.5', '5.', '1.2.3', '0x1', 'NaN', '1.0000000001', '1a']) for (const [k, write] of all(qty).entries()) {
+    await expect(write(), `"${qty}"`).rejects.toThrow(`quantity refused: ${['proposals', 'orders', 'fills'][k]}`);
+  }
 });
