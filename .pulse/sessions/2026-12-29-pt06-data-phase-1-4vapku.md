@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T06:37Z
+updated: 2026-12-29T06:42Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15
 ---
 
@@ -32,3 +32,4 @@ pt06 Data: Phase 1
 - 2026-12-29 06:33Z: Pull request 15 open (Alpaca). Universe rules, reference data and history rules built locally; storing waits for migration 0004
 - 2026-12-29 06:35Z: Pull request 15 updated after two reviews and ready; 11 coins added to the candidate pool locally
 - 2026-12-29 06:37Z: SEC and Finnhub adapters and derived figures built locally on fakes; pull request 15 is green in CI
+- 2026-12-29 06:42Z: Agreed with pt08 for the evening run: settlePartFilledBuys(desk, run), lossCheck(desk, accountId) and expireProposals(db, accountId, now); deskFor(env) may be null, then the step is recorded as not done; positions are read once with desk.broker.positions(), by symbol, without zero or 'other' rows; an error means not known. dropped above 0 marks the run degraded and it carries on

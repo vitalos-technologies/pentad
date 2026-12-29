@@ -1,0 +1,77 @@
+// Filings, facts, events and coin figures: append-only, read as of a moment (DAT-003, DAT-022, DAT-031, DAT-040, DAT-043).
+import type { CoinFigures, Earnings, Fact, Filing, NewsItem, Recommendations, Stored, Surprise } from '../providers/types.ts';
+import { instant } from './asof.ts';
+import { ulid } from './ids.ts';
+import { countLost, noteSlow, writeRows, type Written } from './write.ts';
+
+/** `key` says which thing a row is about, `values` what is said about it: column name to the row's own field name. */
+interface Table { name: string; key: Record<string, string>; values: Record<string, string> }
+
+const FILINGS: Table = { name: 'sec_filings', key: { accession: 'accession' }, values: { symbol: 'symbol', cik: 'cik', form: 'form', filed_at: 'filedAt', period: 'period', title: 'title', url: 'url' } };
+const FACTS: Table = {
+  name: 'company_facts', key: { symbol: 'symbol', fact_key: 'key', taxonomy: 'taxonomy', tag: 'tag', unit: 'unit', period_start: 'periodStart', period_end: 'periodEnd', accession: 'accession' },
+  values: { value: 'value', fiscal_period: 'fiscalPeriod', form: 'form', filed_at: 'filedAt' },
+};
+/** By name alone: a date that moves, and then moves back, is a change each time, and the newest row is the date to show. */
+const EARNINGS: Table = { name: 'earnings_events', key: { symbol: 'symbol' }, values: { event_date: 'date', hour: 'hour', eps_estimate: 'epsEstimate', eps_actual: 'epsActual', revenue_estimate: 'revenueEstimate', revenue_actual: 'revenueActual' } };
+const RECOMMENDATIONS: Table = { name: 'analyst_recs', key: { symbol: 'symbol', period: 'period' }, values: { strong_buy: 'strongBuy', buy: 'buy', hold: 'hold', sell: 'sell', strong_sell: 'strongSell' } };
+const COINS: Table = { name: 'coin_stats', key: { symbol: 'symbol' }, values: { market_cap_usd: 'marketCapUsd', circulating_supply: 'supply', change_7d_pct: 'change7d', change_30d_pct: 'change30d' } };
+
+/** Adds each row that differs from the newest one about the same thing. */
+async function addChanged(db: D1Database, { name, key, values }: Table, rows: readonly Stored[]): Promise<Written> {
+  const all = Object.entries({ id: 'id', ...key, ...values, raw_id: 'rawId', fetched_at: 'fetchedAt' });
+  const same = (columns: Record<string, string>, alias: string): string => Object.entries(columns).map(([column, field]) => `${alias}.${column} IS j.value ->> '${field}'`).join(' AND ');
+  const withIds = rows.map(r => ({ ...r, id: ulid(Date.parse(r.fetchedAt)) }));
+  const added = await writeRows(db, `INSERT OR IGNORE INTO ${name} (${all.map(([column]) => column).join(', ')}) SELECT ${all.map(([, field]) => `j.value ->> '${field}'`).join(', ')} FROM json_each(?1) j
+    WHERE NOT EXISTS (SELECT 1 FROM ${name} b WHERE ${same(key, 'b')} AND ${same(values, 'b')} AND b.fetched_at = (SELECT MAX(v.fetched_at) FROM ${name} v WHERE ${same(key, 'v')}))`, withIds);
+  return { added, lost: await countLost(db, `SELECT COUNT(*) AS n FROM json_each(?1) j WHERE NOT EXISTS (SELECT 1 FROM ${name} b WHERE ${same(key, 'b')} AND ${same(values, 'b')})`, withIds) };
+}
+
+export const addFilings = (db: D1Database, rows: readonly (Filing & Stored)[]): Promise<Written> => addChanged(db, FILINGS, rows);
+export const addFacts = (db: D1Database, rows: readonly (Fact & Stored)[]): Promise<Written> => addChanged(db, FACTS, rows);
+export const addEarnings = (db: D1Database, rows: readonly (Earnings & Stored)[]): Promise<Written> => addChanged(db, EARNINGS, rows);
+export const addRecommendations = (db: D1Database, rows: readonly (Recommendations & Stored)[]): Promise<Written> => addChanged(db, RECOMMENDATIONS, rows);
+export const addCoinFigures = (db: D1Database, rows: readonly (CoinFigures & Stored)[]): Promise<Written> => addChanged(db, COINS, rows);
+
+/** Reported and expected earnings per share are kept as facts, under Finnhub's name and not SEC's. */
+export const surpriseFacts = (rows: readonly (Surprise & Stored)[]): (Fact & Stored)[] => rows.flatMap(({ symbol, period, epsActual, epsEstimate, rawId, fetchedAt }) =>
+  ([['eps_reported', epsActual], ['eps_expected', epsEstimate]] as const).flatMap(([key, value]) => (value === null ? [] : [{
+    symbol, key, taxonomy: 'finnhub', tag: key, unit: 'per share', value, periodStart: null, periodEnd: period, fiscalPeriod: null, form: null, filedAt: fetchedAt.slice(0, 10), accession: null, rawId, fetchedAt,
+  }])));
+
+/** A filing as a news item, with its form as the kind (DAT-022). `company` is the name in the universe. */
+export const filingNews = (f: Filing & Stored, company: string): NewsItem & Stored => ({
+  provider: 'sec', providerId: f.accession, kind: f.form, headline: `${company} filed a form ${f.form} with the SEC`, summary: f.title === f.form ? null : f.title, source: 'SEC EDGAR', author: null,
+  url: f.url, imageUrl: null, publishedAt: f.filedAt, updatedAt: null, symbols: [f.symbol], rawId: f.rawId, fetchedAt: f.fetchedAt,
+});
+
+async function read<T>(db: D1Database, sql: string, ...values: unknown[]): Promise<T[]> {
+  const { results, meta } = await db.prepare(sql).bind(...values).all<T>();
+  noteSlow(sql, meta.duration);
+  return results;
+}
+const NAMES = 't.symbol IN (SELECT value FROM json_each(?1))';
+const newest = (table: string, on: string, asOf: string): string => `t.fetched_at = (SELECT MAX(v.fetched_at) FROM ${table} v WHERE v.symbol = t.symbol${on} AND v.fetched_at <= ${asOf})`;
+
+export type StoredFact = Fact & { fetchedAt: string };
+/** One figure for each fact, unit and period: the one filed last among those we had by `asOf`, so a restated figure replaces the first. */
+export const factsAsOf = (db: D1Database, symbol: string, asOf: string): Promise<StoredFact[]> => read(db, `SELECT symbol, fact_key AS key, taxonomy, tag, unit, value, period_start AS periodStart, period_end AS periodEnd, fiscal_period AS fiscalPeriod, form, filed_at AS filedAt, accession, fetched_at AS fetchedAt
+  FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY fact_key, unit, period_start, period_end ORDER BY filed_at DESC, fetched_at DESC, id DESC) AS place FROM company_facts WHERE symbol = ?1 AND fetched_at <= ?2)
+  WHERE place = 1 ORDER BY fact_key, period_end DESC, period_start DESC`, symbol, instant(asOf));
+
+export type StoredFiling = Pick<Filing, 'symbol' | 'accession' | 'form' | 'filedAt' | 'period' | 'url'> & { fetchedAt: string };
+export const filingsAsOf = (db: D1Database, symbols: readonly string[], since: string, asOf: string): Promise<StoredFiling[]> =>
+  read(db, `SELECT t.symbol, t.accession, t.form, t.filed_at AS filedAt, t.period, t.url, t.fetched_at AS fetchedAt FROM sec_filings t WHERE ${NAMES} AND t.filed_at >= ?2 AND t.fetched_at <= ?3 ORDER BY t.filed_at DESC, t.accession`, JSON.stringify(symbols), instant(since), instant(asOf));
+
+/** Each name's next earnings date on or after `today`, as last heard by `asOf`. */
+export const nextEarningsAsOf = (db: D1Database, symbols: readonly string[], today: string, asOf: string): Promise<(Earnings & { fetchedAt: string })[]> =>
+  read(db, `SELECT t.symbol, t.event_date AS date, t.hour, t.eps_estimate AS epsEstimate, t.eps_actual AS epsActual, t.revenue_estimate AS revenueEstimate, t.revenue_actual AS revenueActual, t.fetched_at AS fetchedAt
+    FROM earnings_events t WHERE ${NAMES} AND t.event_date >= ?2 AND ${newest('earnings_events', '', '?3')} ORDER BY t.event_date, t.symbol`, JSON.stringify(symbols), today, instant(asOf));
+
+/** Each name's counts for its latest month. */
+export const recommendationsAsOf = (db: D1Database, symbols: readonly string[], asOf: string): Promise<(Recommendations & { fetchedAt: string })[]> =>
+  read(db, `SELECT t.symbol, t.period, t.strong_buy AS strongBuy, t.buy, t.hold, t.sell, t.strong_sell AS strongSell, t.fetched_at AS fetchedAt FROM analyst_recs t
+    WHERE ${NAMES} AND t.period = (SELECT MAX(p.period) FROM analyst_recs p WHERE p.symbol = t.symbol AND p.fetched_at <= ?2) AND ${newest('analyst_recs', ' AND v.period = t.period', '?2')} ORDER BY t.symbol`, JSON.stringify(symbols), instant(asOf));
+
+export const coinFiguresAsOf = (db: D1Database, symbols: readonly string[], asOf: string): Promise<(CoinFigures & { fetchedAt: string })[]> =>
+  read(db, `SELECT t.symbol, t.market_cap_usd AS marketCapUsd, t.circulating_supply AS supply, t.change_7d_pct AS change7d, t.change_30d_pct AS change30d, t.fetched_at AS fetchedAt FROM coin_stats t WHERE ${NAMES} AND ${newest('coin_stats', '', '?2')} ORDER BY t.symbol`, JSON.stringify(symbols), instant(asOf));
