@@ -211,6 +211,24 @@ async function everyMinuteCheck(ms: number): Promise<void> {
   }
 }
 
+/** How an evening may end when it does not end whole, and whether it has published then. Any other has to be complete and to have published. */
+const ENDS: Record<string, { status: string; published: boolean }> = {
+  '2026-12-22': { status: 'degraded', published: true }, // the first with a broker: no close yet to measure a loss from
+  '2026-12-28': { status: 'degraded', published: false }, // Alpaca is down
+};
+/** What the Worker may write down as an error, and when: that Alpaca does not answer, while it does not. Any other is a fault, or a swallowed one would not show. */
+const DOWN = ['2026-12-28T21:10', '2026-12-28T22:40'] as const;
+const ALLOWED = [/^\{"at":"watch","order":"[^"]+","error":"BrokerError"\}$/, /^\{"at":"reconcile","error":"BrokerError"\}$/, /^\{"at":"run","run":"daily-[^"]+","step":"(?:positions|candidates|manager)","error":"BrokerError"\}$/, /^\{"at":"run","run":"daily-[^"]+","step":"(?:calendar|publish)","error":"Error"\}$/];
+const strange: string[] = [];
+let looked = 0;
+function logCheck(): void {
+  for (const line of logged.slice(looked)) {
+    const at = line.slice(0, 16), what = line.slice(line.indexOf(' ') + 1);
+    if (!(at >= DOWN[0] && at < DOWN[1] && ALLOWED.some(a => a.test(what)))) strange.push(`${at} ${what}`);
+  }
+  looked = logged.length;
+}
+
 /** After every evening. */
 async function eveningCheck(day: string, practice: boolean): Promise<void> {
   // The journal's manifests hold.
@@ -220,7 +238,10 @@ async function eveningCheck(day: string, practice: boolean): Promise<void> {
   for (const r of await all<{ run_id: string; status: string }>("SELECT run_id, status FROM v_run_status WHERE status NOT IN ('complete', 'degraded', 'failed')")) fault(`the run ${r.run_id.slice(-10)} is still ${r.status}`);
   const run = await one<{ status: string; note: string | null }>('SELECT status, note FROM v_run_status WHERE run_id = ?', `daily-${me}-${day}`);
   if (!run) fault(`no run for ${day}`);
-  tell(`evening ${day}: ${run?.status ?? 'none'} (${run?.note ?? '-'}); ${(await one<{ note: string }>('SELECT note FROM publications WHERE id = ?', `daily-${me}-${day}`))?.note ?? 'nothing published'}`);
+  const published = await one<{ note: string }>('SELECT note FROM publications WHERE id = ?', `daily-${me}-${day}`), may = ENDS[day] ?? { status: 'complete', published: true };
+  if (run && (run.status !== may.status || (published !== null) !== may.published)) fault(`the evening of ${day} ended ${run.status} and published ${published ? 'something' : 'nothing'}: ${run.note ?? '-'}`);
+  logCheck();
+  tell(`evening ${day}: ${run?.status ?? 'none'} (${run?.note ?? '-'}); ${published?.note ?? 'nothing published'}`);
   for (const p of await all<{ symbol: string; status: string; day: string }>("SELECT p.symbol, s.status, substr(p.created_at, 1, 10) AS day FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE s.status IN ('awaiting_approval', 'approved', 'failed_recheck') AND p.created_at < ?", `${day}T21:00`)) fault(`the proposal of ${p.day} for ${p.symbol} is still ${p.status}`);
   for (const p of await all<{ symbol: string; day: string; status: string }>("SELECT p.symbol, substr(p.created_at, 1, 10) AS day, o.status FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id JOIN orders x ON x.proposal_id = p.id JOIN v_order_status o ON o.order_id = x.id WHERE s.status = 'confirmed' AND o.status IN ('filled', 'cancelled', 'expired', 'rejected')")) fault(`the order of ${p.day} for ${p.symbol} is ${p.status}, and its proposal is not closed`);
   const openAtBroker = new Set((await books.openOrders()).map(o => o.clientOrderId));
@@ -290,10 +311,12 @@ beforeAll(async () => {
   env.DAILY_RUN = sim.workflow<{ londonDate: string }>((event, step) => of(DailyRun).run(event, step), (id, output) => { ended[id] = output; });
   env.EXPORT_DATABASE = sim.workflow<{ londonDate: string }>((event, step) => of(ExportDatabase).run(event, step), (id, output) => { ended[id] = output; });
   await saveUniverse(DB, '2026-12-20', listOf(), sim.now);
-});
+  await play();
+}, 1_800_000);
 afterAll(() => { vi.useRealTimers(); });
 
-test('two practice evenings, ten with the pretend broker, and the days between them', async () => {
+/** All of it, once; the tests below look at what came of it. */
+async function play(): Promise<void> {
   const script = [...SCRIPT], checks = ['2026-12-20', '2026-12-21', '2026-12-22', ...Array.from({ length: 10 }, (_, k) => addDay('2026-12-23', k))];
   sim.onMinute = async ms => {
     const at = new Date(ms).toISOString().slice(0, 16);
@@ -308,15 +331,18 @@ test('two practice evenings, ten with the pretend broker, and the days between t
     if (new Date(day).getUTCDay() === 5) { await sim.until(Date.parse(`${addDay(day, 1)}T06:45:00Z`)); await saturdayCheck(day); }
   }
   await sim.until(Date.parse('2027-01-04T16:00:00Z'));
-  // The evening that Alpaca was down breaks the row: a gate that counted past it would pass on evenings that never published.
-  const row = await gate(10, '2027-01-01T23:30:00Z');
-  if (!row.includes('4 of 10 evenings in a row have published; the evening of 2026-12-28 ')) fault(`the gate on the ten evenings: ${row}`);
+  row = await gate(10, '2027-01-01T23:30:00Z');
+  logCheck();
   if (heldNow('NOVA') !== 0n) fault('NOVA was to be sold at the first opening of the year and is still held');
   const orders = await all<{ symbol: string; side: string; purpose: string; qty: string; status: string; filled: string | null; note: string | null; at: string }>('SELECT o.symbol, o.side, o.purpose, o.qty, s.status, s.filled_qty AS filled, s.note, o.created_at AS at FROM orders o JOIN v_order_status s ON s.order_id = o.id ORDER BY o.rowid');
-  const became = orders.filter(o => o.purpose !== 'stop' || o.status === 'filled').map(o => `${o.at.slice(0, 10)} ${o.purpose} ${o.symbol}: ${o.status} ${o.filled ?? '0'} of ${o.qty}`);
-  if (became.join('\n') !== BECAME.join('\n')) fault(`the orders became:\n${became.join('\n')}\nand not:\n${BECAME.join('\n')}`);
+  became = orders.filter(o => o.purpose !== 'stop' || o.status === 'filled').map(o => `${o.at.slice(0, 10)} ${o.purpose} ${o.symbol}: ${o.status} ${o.filled ?? '0'} of ${o.qty}`);
   const notices = await all<{ at: string; title: string; body: string }>('SELECT created_at AS at, title, body FROM notifications ORDER BY rowid');
-  if (faults.length) console.log(['STORY', ...story, '', 'ORDERS', ...orders.map(o => `${o.at.slice(0, 16)} ${o.purpose} ${o.side} ${o.symbol} ${o.qty}: ${o.status} ${o.filled ?? ''} ${o.note ?? ''}`), '', 'HELD', ...positions.map(p => `${p.symbol} ${formatDecimal(p.qty)}`), '', 'NOTICES', ...notices.map(n => `${n.at.slice(0, 16)} ${n.title}: ${n.body}`), '', `LOG (${logged.length})`, ...logged.slice(0, 60), '', `FAULTS (${faults.length})`, ...faults].join('\n'));
-  expect(faults).toEqual([]);
-}, 1_800_000);
+  console.log(faults.length + strange.length === 0 && became.join() === BECAME.join() ? 'played to the end' : ['STORY', ...story, '', 'ORDERS', ...orders.map(o => `${o.at.slice(0, 16)} ${o.purpose} ${o.side} ${o.symbol} ${o.qty}: ${o.status} ${o.filled ?? ''} ${o.note ?? ''}`), '', 'HELD', ...positions.map(p => `${p.symbol} ${formatDecimal(p.qty)}`), '', 'NOTICES', ...notices.map(n => `${n.at.slice(0, 16)} ${n.title}: ${n.body}`), '', `LOG (${logged.length})`, ...logged.slice(0, 60), '', `FAULTS (${faults.length})`, ...faults, ...strange].join('\n'));
+}
 
+let became: string[] = [], row = '';
+test('two practice evenings, ten with the pretend broker and the days between them: nothing is as it should not be', () => { expect(faults).toEqual([]); });
+test('each order became what it had to', () => { expect(became).toEqual(BECAME); });
+// The evening that Alpaca was down breaks the row: a gate that counted past it would pass on evenings that never published.
+test('the gate of Phase 4 counts the ten evenings back to the one that did not publish', () => { expect(row).toContain('4 of 10 evenings in a row have published; the evening of 2026-12-28 '); });
+test('the Worker logged no error but that Alpaca did not answer, while it did not', () => { expect(strange).toEqual([]); expect(logged.length).toBeGreaterThan(0); });
