@@ -71,6 +71,11 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
   Until Alpaca's news and CoinGecko are confirmed, a live run therefore has no news and no coin figures: Sentiment reads
   "No data" for every name, and so does Fundamentals for coins. On sample or recorded data, where the fake answers and
   nothing leaves the Worker, those two are used as well.
+- **What our code works out from Alpaca's prices counts as Alpaca's.** The manager's sheet rests on it: Technicals,
+  eligibility, the portfolio's value and the weights. Until Alpaca is confirmed, a live run does not ask the manager; held
+  names hold, and nothing is bought or sold on its word. This is the strict reading, kept until Alpaca answers in writing:
+  NYSE's agreement counts "all information that derives from any such information" as market data, and the Owner is asking
+  whether it applies to Alpaca's free plan and to a processor that works only for him.
 - **Finnhub is on neither list.** It allows personal use only and forbids passing its data to a third party without written
   approval. Until the Owner has that, a sheet holds no earnings dates or surprises, no recommendation counts, no backup
   news, no market value of a company and no company name taken from its profile
@@ -166,6 +171,18 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
 - When the reading is in doubt the answer is rejected. That costs one verdict; the other mistake shows the Owner an
   invented figure.
 
+The manager's answer is checked decision by decision (`services/worker/src/agents/manager.ts`), because one answer holds up
+to about 25 reasons:
+
+- A decision whose reason breaks a text rule, or that cites nothing or another name's check, is dropped alone and stored in
+  `rejected_actions` with the reason. The rest stand. Nothing is repaired.
+- A dropped buy never comes back in another form. A held name whose decision was dropped holds and is flagged (ENG-051); if
+  the dropped decision was a sell, the Owner is shown "the manager's reason failed its check", not a plain Hold.
+- The whole answer is refused, with the one clean retry, when it breaks the schema or when more than half of its decisions
+  fail. If that fails too, every held name holds and nothing is bought.
+- A figure or a claim that a check took from the news must still be said to come from the news.
+- How many answers and decisions were dropped, and why, is counted for the Phase 4 report.
+
 What a check shows when there is no fresh answer:
 
 | Case | Stored | May support |
@@ -180,8 +197,9 @@ starts with "carried forward".
 A name with no sheet, or with nothing recent to carry forward, gets a row with the outcome `error`, no sheet hash and the
 reason, so every name has a verdict or a recorded reason and none is taken up twice in a run.
 
-The evening run has enough research steps for the largest universe the settings allow. The last one counts any name no step
-reached, and the run is then degraded. On live data without a key nobody is asked, one row says so, and the run is degraded.
+The evening run has enough research steps for the largest universe the settings allow. After them one
+step writes "N of M researched" from the journal. The run is degraded, with the reason and the number, when calls failed, the
+AI budget ran out, a name had no sheet or was not reached, or more than half of the answers were refused. On live data without a key nobody is asked, one row says so, and the run is degraded.
 
 ## 6. Prompts (version 1; kept in the repo, changed only with a version bump)
 
