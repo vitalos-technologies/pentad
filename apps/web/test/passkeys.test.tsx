@@ -5,6 +5,7 @@ import * as demo from '@pentad/shared/demo';
 import { ConfirmSent, NewPasskey, SwitchChange, type Agents, type ConfirmResult, type NewCode, type OrderChallenge, type OrderStatus, type PasskeyChallenge, type Passkeys, type ProposalDetail, type Switched } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 import { letGo } from '../src/passkey.ts';
+import { showCode } from '../src/recovery.ts';
 
 const real = <T extends { sample: boolean }>(x: T): T => ({ ...x, sample: false });
 const NOVA: ProposalDetail = real(demo.demoProposal('paper', 'prop_demo_nova')!);
@@ -47,6 +48,7 @@ const PROOF = { passkey_id: ID, client_data: 'Y2xpZW50', authenticator_data: 'YX
 const made = { rawId: buf('new-key'), response: { clientDataJSON: buf('made'), getAuthenticatorData: () => buf('auth2') } };
 beforeEach(() => {
   asked = 0;
+  showCode(null);
   for (const path of ['/api/proposals/prop_demo_nova', '/api/switch']) letGo(path);
   get.mockReset().mockResolvedValue(touch);
   create.mockReset().mockResolvedValue(made);
@@ -294,6 +296,41 @@ test('a new passkey brings a recovery code: shown once, kept nowhere, and typed 
   await screen.findByText('Your new recovery code works. Any code you had before does not.');
   expect(screen.queryByText(CODE)).toBeNull();
   expect(sent.at(-1)).toMatchObject({ path: '/api/passkeys/code/confirm', body: { code: 'abcd efgh jkmn pqrs tvwx yz01 23' } });
+});
+
+test('the code on the screen: covered while the app is away, there though a read fails, "works" only when the answer says so, gone when the screen is left', async () => {
+  let sure = false, down = false;
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(challenge()) : s.path.endsWith('/confirm') ? answer({ ...KEYS, code: sure }) : answer(added())), { ...KEYS, code: false });
+  await manage();
+  await tap('New recovery code');
+  const code = await screen.findByText(CODE);
+  window.dispatchEvent(new Event('blur'));
+  expect(code.style.visibility).toBe('hidden');
+  window.dispatchEvent(new Event('focus'));
+  expect(code.style.visibility).toBe('');
+  type('Type the code back', CODE);
+  await tap('I have it on paper');
+  await screen.findByText('Pentad could not confirm the new code. Keep any old paper and tap again.');
+  expect(screen.queryByText(/recovery code works/)).toBeNull();
+  const reads = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => (down && !init?.method ? refuse('x', 'x', 500) : reads(url, init)));
+  down = true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  await screen.findByText('Could not load. Try again.');
+  expect(screen.getByText(CODE)).toBeTruthy();
+  sure = true; down = false;
+  type('Type the code back', CODE);
+  await tap('I have it on paper');
+  await screen.findByText('Your new recovery code works. Any code you had before does not.');
+  document.body.innerHTML = '';
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(challenge()) : answer(added())));
+  await manage();
+  await tap('New recovery code');
+  await screen.findByText(CODE);
+  fireEvent.click(screen.getAllByRole('link', { name: 'Proposals' })[0]!);
+  fireEvent.click(await screen.findByRole('link', { name: 'Agents' }));
+  await screen.findByText('Alpaca');
+  expect(screen.queryByText(CODE)).toBeNull();
 });
 
 test('a new code without a new passkey takes a proof', async () => {

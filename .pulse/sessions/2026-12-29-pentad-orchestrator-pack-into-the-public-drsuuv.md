@@ -9,7 +9,7 @@ branch: claude/relaxed-cerf-7ztoly
 title: Pentad orchestrator: pack into the public repo, then Phase 0
 status: active
 started: 2026-12-29T05:29Z
-updated: 2026-12-29T05:29Z
+updated: 2026-12-29T12:54Z
 prs:
 ---
 
@@ -24,3 +24,4 @@ Pentad orchestrator: pack into the public repo, then Phase 0
 
 ## Log
 - 2026-12-29 05:29Z: Started: Pentad orchestrator: pack into the public repo, then Phase 0
+- 2026-12-29 12:54Z: The browser test waits for the app's fonts before it measures; main failed once on a slow font
