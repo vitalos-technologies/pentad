@@ -58,20 +58,26 @@ export function notAdjusted(bars: readonly Pick<Held, 'symbol' | 'sessionDate' |
 
 /** A share's close that moved by more than this since the session before is not taken for a price on the evening it happens. */
 const BIG_MOVE = 1 / 3;
+/** `pct` is whole percent, below zero for a fall. */
+export interface Move { symbol: string; day: string; pct: number }
 /**
  * Shares whose close today is more than a third away from the close before. It may be a split the provider has not listed or
  * not adjusted for, and a holding that only looks halved could be sold for it. A real crash waits one evening too: the day
  * after, the move lies in the past and is stored like any other.
  */
-export function bigMoves(bars: readonly Pick<Held, 'symbol' | 'sessionDate' | 'close'>[], session: string): string[] {
-  const found: string[] = [];
+export function bigMoves(bars: readonly Pick<Held, 'symbol' | 'sessionDate' | 'close'>[], session: string): Move[] {
+  const found: Move[] = [];
   for (const [symbol, own] of bySymbol(bars)) {
     const today = own.find(b => b.sessionDate === session);
     const before = own.filter(b => b.sessionDate < session).reduce<(typeof own)[number] | null>((last, b) => (last && last.sessionDate > b.sessionDate ? last : b), null);
-    if (today && before && Math.abs(Number(today.close) / Number(before.close) - 1) > BIG_MOVE) found.push(symbol);
+    const move = today && before ? Number(today.close) / Number(before.close) - 1 : 0;
+    if (Math.abs(move) > BIG_MOVE) found.push({ symbol, day: session, pct: Math.round(move * 100) });
   }
-  return found.sort();
+  return found.sort((a, b) => (a.symbol < b.symbol ? -1 : 1));
 }
+
+/** What the Owner reads about it, that evening and beside a sale the evening after. */
+export const moveSentence = ({ symbol, pct }: Pick<Move, 'symbol' | 'pct'>): string => `${symbol} moved ${Math.abs(pct)}% in a day and no listed split explains it.`;
 
 /** Every UTC day from `from` to `to`: a coin's calendar. */
 export function utcDays(from: string, to: string): string[] {

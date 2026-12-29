@@ -7,7 +7,7 @@ import type { Endpoint } from '../src/providers/endpoints.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { ProviderReference, inDollars } from '../src/providers/reference.ts';
 import type { Bar, PriceChange } from '../src/providers/types.ts';
-import { bigMoves, gaps, historiesDue, notAdjusted, utcDays } from '../src/run/history.ts';
+import { bigMoves, gaps, historiesDue, moveSentence, notAdjusted, utcDays } from '../src/run/history.ts';
 import { changePct, isExcludedKind, listedName, selectCoins, selectShares, type Candidate, type CoinCandidate } from '../src/run/universe.ts';
 import { makeEnv } from './helpers.ts';
 
@@ -169,9 +169,15 @@ test.each<[string, number | null, string[], boolean]>([
 });
 
 test.each<[string, string, boolean]>([['100', '66.7', false], ['100', '66.6', true], ['100', '133.3', false], ['100', '133.4', true]])('a close from %s to %s is too far: %s', (before, after, far) => {
-  expect(bigMoves([held('A', '2026-12-23', '1'), held('A', '2026-12-28', after), held('A', '2026-12-24', before)], '2026-12-28')).toEqual(far ? ['A'] : []);
+  expect(bigMoves([held('A', '2026-12-23', '1'), held('A', '2026-12-28', after), held('A', '2026-12-24', before)], '2026-12-28').map(m => m.symbol)).toEqual(far ? ['A'] : []);
   expect(bigMoves([held('A', '2026-12-24', before), held('A', '2026-12-28', after), held('A', '2026-12-29', after)], '2026-12-29')).toEqual([]); // the day after
   expect(bigMoves([held('A', '2026-12-28', after)], '2026-12-28')).toEqual([]); // nothing to compare with
+});
+
+test('a move says which way it went, and the sentence how far', () => {
+  const [fall] = bigMoves([held('NOVA', '2026-12-24', '100'), held('NOVA', '2026-12-28', '48.4')], '2026-12-28');
+  expect(fall).toEqual({ symbol: 'NOVA', day: '2026-12-28', pct: -52 });
+  expect(moveSentence(fall!)).toBe('NOVA moved 52% in a day and no listed split explains it.');
 });
 
 test('a missing day in the middle or at the end is a gap; before the first bar is not', () => {

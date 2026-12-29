@@ -9,7 +9,7 @@ import type { Bar, NewsItem, PriceChange, Stored } from '../providers/types.ts';
 import { addBars, addHistory, barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { addCoinFigures, addEarnings, addFacts, addFilings, addRecommendations, companyIds, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, surpriseFacts } from '../storage/company.ts';
 import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
-import { COIN_DAYS, SHARE_SESSIONS, bigMoves, gaps, historiesDue, notAdjusted, utcDays } from './history.ts';
+import { COIN_DAYS, SHARE_SESSIONS, bigMoves, gaps, historiesDue, notAdjusted, utcDays, type Move } from './history.ts';
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
@@ -45,9 +45,9 @@ const delayed = (now: number): string => new Date(now - 16 * MINUTE).toISOString
 /** The closing price is in the feed by then: asked earlier, today's bar can come without it. */
 export const pricesReadyAt = (closesAt: string): string => new Date(Date.parse(closesAt) + 20 * MINUTE).toISOString();
 const RECENT = 10;
-const MOVED = 'moved by more than a third in a day with no listed reason, so no price tonight';
+const MOVED = 'moved by more than a third in a day and no listed split explains it, so no price tonight';
 
-export interface Priced { /** Names with no bar for the session. */ missing: string[]; /** Names whose whole history has to be fetched before anything of theirs is stored. */ due: string[]; /** Shares whose price moved too far today to be believed this evening. */ moved: string[] }
+export interface Priced { /** Names with no bar for the session. */ missing: string[]; /** Names whose whole history has to be fetched before anything of theirs is stored. */ due: string[]; /** Shares whose price moved too far today to be believed this evening. */ moved: Move[] }
 
 /**
  * Stores the days that are new. A day already stored whose close now differs means the past was adjusted: that name is held
@@ -75,12 +75,12 @@ export async function sharePrices({ db, client, now }: Collect, symbols: readonl
   const got = await new AlpacaPrices(client).shares(symbols, feed === 'sip' ? days[0]! : session, delayed(now()), feed);
   // The provider's own days side by side; where it sent only today's, the stored day before. A name held back is judged with its history.
   const sent = new Set(got.rows.map(b => `${b.symbol} ${b.sessionDate}`));
-  const moved = bigMoves([...held.filter(b => b.sessionDate < session && !sent.has(`${b.symbol} ${b.sessionDate}`)), ...got.rows], session).filter(s => !hold.includes(s));
-  const { due, lost } = await storeNew(db, symbols, got.rows, held, session, [...hold, ...moved]);
+  const moved = bigMoves([...held.filter(b => b.sessionDate < session && !sent.has(`${b.symbol} ${b.sessionDate}`)), ...got.rows], session).filter(m => !hold.includes(m.symbol));
+  const { due, lost } = await storeNew(db, symbols, got.rows, held, session, [...hold, ...moved.map(m => m.symbol)]);
   const have = new Set([...held, ...got.rows].filter(b => b.sessionDate === session).map(b => b.symbol));
   // On the last try a name held back has no price either: no history will come after this one.
   const missing = symbols.filter(s => !have.has(s) || (feed === 'iex' && due.includes(s)));
-  return { value: { missing, due, moved }, items: symbols.length - missing.length - moved.length, dropped: missing.length + moved.length + got.bad + lost, note: notes(moved.length > 0 && `${MOVED}: ${few(moved)}`, missing.length > 0 && `no bar for ${session}: ${few(missing)}`, got.bad > 0 && `${got.bad} bad rows`, lost > 0 && `${lost} rows not stored`) };
+  return { value: { missing, due, moved }, items: symbols.length - missing.length - moved.length, dropped: missing.length + moved.length + got.bad + lost, note: notes(moved.length > 0 && `${MOVED}: ${few(moved.map(m => `${m.symbol} (${m.pct}%)`))}`, missing.length > 0 && `no bar for ${session}: ${few(missing)}`, got.bad > 0 && `${got.bad} bad rows`, lost > 0 && `${lost} rows not stored`) };
 }
 
 export async function coinDays({ db, client, now }: Collect, symbols: readonly string[], session: string): Promise<Outcome<Priced>> {
@@ -107,16 +107,16 @@ export async function priceChanges({ db, client, now }: Collect, symbols: readon
  * The whole history of a few names, all or nothing: a cut-off answer would leave a name half old and half new. Gives the
  * names that were left as they are: their split is not in the provider's past prices yet, or a share's price moved too far today.
  */
-export async function history({ db, client, now }: Collect, symbols: readonly string[], market: Market, kind: 'shares' | 'coins', changes: readonly PriceChange[] = []): Promise<Outcome<string[]>> {
+export async function history({ db, client, now }: Collect, symbols: readonly string[], market: Market, kind: 'shares' | 'coins', changes: readonly PriceChange[] = []): Promise<Outcome<{ left: string[]; moved: Move[] }>> {
   const prices = new AlpacaPrices(client);
   const days = kind === 'shares' ? market.sessions : utcDays(addDays(market.coinSession, 1 - COIN_DAYS), market.coinSession);
   const got = kind === 'shares' ? await prices.shares(symbols, days[0]!, delayed(now()), 'sip') : await prices.coins(symbols, days[0]!, days.at(-1)!);
   if (!got.complete) throw new Error('a history came only in part');
   const early = notAdjusted(got.rows, changes, days.at(-1)!);
-  const moved = kind === 'shares' ? bigMoves(got.rows, days.at(-1)!).filter(s => !early.includes(s)) : [];
-  const left = [...early, ...moved];
+  const moved = kind === 'shares' ? bigMoves(got.rows, days.at(-1)!).filter(m => !early.includes(m.symbol)) : [];
+  const left = [...early, ...moved.map(m => m.symbol)];
   const { lost } = await addHistory(db, got.rows.filter(b => !left.includes(b.symbol)));
-  return { value: left, items: symbols.length - got.missing.length - left.length, dropped: got.missing.length + left.length + got.bad + lost, note: notes(moved.length > 0 && `${MOVED}: ${few(moved)}`, early.length > 0 && `split not in the past prices yet, so no price tonight: ${few(early)}`, got.missing.length > 0 && `no history: ${few(got.missing)}`, got.bad > 0 && `${got.bad} bad rows`) };
+  return { value: { left, moved }, items: symbols.length - got.missing.length - left.length, dropped: got.missing.length + left.length + got.bad + lost, note: notes(moved.length > 0 && `${MOVED}: ${few(moved.map(m => `${m.symbol} (${m.pct}%)`))}`, early.length > 0 && `split not in the past prices yet, so no price tonight: ${few(early)}`, got.missing.length > 0 && `no history: ${few(got.missing)}`, got.bad > 0 && `${got.bad} bad rows`) };
 }
 
 /** Days missing from what is stored, the middle included. A hole would shift every average that spans it, unseen. */
