@@ -39,6 +39,11 @@ test('the sheet: held first, then by score, with every number worked out by code
   ]);
 });
 
+test('a position without a price has no weight, and none is guessed', () => {
+  const unpriced = managerSheet(AS_OF, candidates, verdicts, { ...holdings, positions: [{ symbol: 'MERI', valueCents: null }] });
+  expect(unpriced.names[0]).toMatchObject({ symbol: 'MERI', weight: 'not known' });
+});
+
 const nova = { symbol: 'NOVA', action: 'buy', weight_pct: 4, reason: 'All three checks agree after raised guidance.', cited: ['NOVA.F', 'NOVA.S', 'NOVA.T'] };
 const meri = { symbol: 'MERI', action: 'hold', reason: 'Hold while earnings remain on track.', cited: ['MERI.F'] };
 const orbt = { symbol: 'ORBT/USD', action: 'hold', reason: 'Too little agrees.', cited: ['ORBT/USD.T'] };

@@ -33,7 +33,7 @@ export interface ManagerSheet {
 
 export interface VerdictRow { symbol: string; check_name: 'fundamentals' | 'sentiment' | 'technicals'; label: string; text: string | null; carried_from: string | null }
 export interface CandidateRow { symbol: string; agree: number; eligible: number; ineligible_reason: string | null; score: number }
-export interface Holdings { valueCents: bigint; cashCents: bigint; positions: readonly { symbol: string; valueCents: bigint }[] }
+export interface Holdings { valueCents: bigint; cashCents: bigint; positions: readonly { symbol: string; /** Null when the broker gave no price: then no weight is shown. */ valueCents: bigint | null }[] }
 
 const CHECKS = [['fundamentals', 'F', 'Fundamentals'], ['sentiment', 'S', 'Sentiment'], ['technicals', 'T', 'Technicals']] as const;
 
@@ -49,7 +49,7 @@ export function managerSheet(asOf: string, candidates: readonly CandidateRow[], 
     });
     return {
       symbol: c.symbol, held: held(c), eligible: c.eligible === 1, ...(c.ineligible_reason && !held(c) ? { why_not_eligible: c.ineligible_reason } : {}),
-      ...(position && holdings.valueCents > 0n ? { weight: weightPct(position.valueCents, holdings.valueCents) } : {}), agree: `${c.agree} of 3 checks agree`, checks,
+      ...(position && position.valueCents !== null && holdings.valueCents > 0n ? { weight: weightPct(position.valueCents, holdings.valueCents) } : held(c) ? { weight: 'not known' } : {}), agree: `${c.agree} of 3 checks agree`, checks,
     };
   });
   const { minWeightBps, maxWeightBps } = RULES.sizing;
