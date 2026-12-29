@@ -50,7 +50,7 @@ export const REPLAY_NOTES: readonly string[] = [
   'Trades are charged the cost model in the evaluation protocol. Buy and hold is not charged.',
 ];
 
-function followed(moves: readonly (bigint | null)[]): Followed {
+export function followed(moves: readonly (bigint | null)[]): Followed {
   const known = moves.filter(m => m !== null);
   const sum = known.reduce((a, b) => a + b, 0n);
   return { cases: known.length, rose: known.filter(m => m > 0n).length, averageBps: known.length === 0 ? null : sum / BigInt(known.length) };

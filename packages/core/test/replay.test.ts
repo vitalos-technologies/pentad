@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ONE, parseDecimal as d } from '../src/decimal.ts';
-import { REPLAY_NOTES, coinSendCounts, replayReport } from '../src/replay-report.ts';
+import { REPLAY_NOTES, coinSendCounts, followed, replayReport } from '../src/replay-report.ts';
 import { checkBooks, prepareReplay, runReplay, type ReplayBar, type ReplayInput, type ReplayMember, type ReplayRun } from '../src/replay.ts';
 import { tradingRules } from '../src/rules.ts';
 import { SHARE_PRICE_STEPS, singleStep } from '../src/sizing.ts';
@@ -50,6 +50,7 @@ test('the fill model, case by case', () => {
     ['opens lower: the better price', ['49', '50', '48.9', '50'], '49'],
     ['opens above, trades through the limit', ['51', '51', '50.17', '50.5'], '50.18'],
     ['opens above, only touches the limit', ['51', '51', '50.18', '50.5'], null],
+    ['opens at the limit and rises', ['50.18', '51', '50.18', '51'], '50.18'],
     ['opens a cent above and rises', ['50.19', '52', '50.19', '52'], null],
   ];
   for (const [why, day, fills] of cases) {
@@ -101,6 +102,38 @@ test('a held name whose trend fails is sold whole at the next open', () => {
   assert.equal(sold[0]!.why, 'signal');
   assert.equal(sold[0]!.qty, run.trades[0]!.qty);
   assert.deepEqual(checkBooks(run, START), []);
+});
+
+test('cash set aside for one order is not there for the next, fee included', () => {
+  const dates = DATES.slice(0, 232);
+  const names = ['A', 'B', 'C'].map(s => share(s, creep(DATES.slice(0, 230)).concat(DATES.slice(230, 232).map(date => bar(date, '50', '50', '50', '50')))));
+  const at = (weightBps: bigint) => runReplay(prepareReplay({
+    ...input(names, dates, FIRST), rules: { ...rules, limits: { ...rules.limits, maxPositionBps: 10_000n }, sizing: { ...rules.sizing, defaultWeightBps: weightBps } },
+  }));
+  const first = (run: ReplayRun) => run.blocked.filter(b => b.date === FIRST);
+  assert.deepEqual(first(at(4000n)), [{ date: FIRST, symbol: 'C', side: 'buy', checks: ['cash'] }]); // 40% + 40%, no room for a third
+  // Two halves would fit but for the fee of $25 on each.
+  assert.deepEqual(first(at(5000n)).map(b => [b.symbol, b.checks]), [['B', ['cash']], ['C', ['cash']]]);
+  for (const weight of [4000n, 5000n]) assert.deepEqual(checkBooks(at(weight), START), []);
+});
+
+test('a coin too cheap for its own price step is recorded as blocked', () => {
+  const days = allDays('2025-01-01', 260);
+  const at = (price: string) => {
+    const bars = creep(days).map(b => ({ ...b, open: (b.open * d(price)) / d('50'), high: (b.high * d(price)) / d('50'), low: (b.low * d(price)) / d('50'), close: (b.close * d(price)) / d('50') }));
+    return runReplay(prepareReplay(input([coin('C', bars)], days, days[258]!)));
+  };
+  assert.deepEqual(at('0.004').blocked[0], { date: days[258], symbol: 'C', side: 'buy', checks: ['price_step'] });
+  assert.deepEqual(at('50').blocked, []);
+});
+
+test('on a closed day the run covers coins only (ARC-004)', () => {
+  const days = allDays('2026-01-01', 10); // Saturday is the 3rd
+  const flat = days.map(date => bar(date, '10', '10', '10', '10'));
+  const sessions = days.filter(x => new Date(x).getUTCDay() % 6 !== 0);
+  const seen = prepareReplay(input([coin('C', flat), share('S', flat.filter(b => sessions.includes(b.date)))], sessions, sessions[0]!)).days;
+  const names = (date: string) => [...seen.find(x => x.date === date)!.evening.keys()];
+  assert.deepEqual([names('2026-01-02'), names('2026-01-03'), names('2026-01-05')], [['C', 'S'], ['C'], ['C', 'S']]);
 });
 
 test('coins trade on days the US market is closed; shares do not', () => {
@@ -178,6 +211,21 @@ test('the books balance every day, and cash never goes below zero', () => {
   assert.deepEqual(checkBooks(RUN, START), []);
 });
 
+test('a share is marked at the day\'s close; a coin at its last complete close, or at what was paid that day', () => {
+  let paidToday = 0;
+  RUN.days.forEach((x, k) => {
+    const history = HISTORY.days.find(h => h.date === x.date)!;
+    for (const p of x.positions) {
+      const bought = RUN.trades.find(t => t.side === 'buy' && t.symbol === p.symbol && t.date === x.date);
+      if (bought && p.symbol.startsWith('C')) {
+        paidToday++;
+        assert.equal(p.mark, bought.price);
+      } else assert.equal(p.mark, history.marks.get(p.symbol), `${p.symbol} on session ${k}`);
+    }
+  });
+  assert.ok(paidToday > 0);
+});
+
 test('the replay reads no future data (ENG-081)', () => {
   // Plant wild prices in every bar after a day. Nothing decided, traded or valued up to that day may change.
   for (const cut of [235, 300, 420, 498].map(k => SESSIONS[k]!)) {
@@ -240,6 +288,8 @@ test('the check on the books finds every kind of damage', () => {
     assert.match(checkBooks(copy, START).join('\n'), expected, why);
   }
   assert.match(checkBooks(RUN, 0n).join('\n'), /below zero/);
+  const empty = { ...RUN, trades: [], days: [{ date: FROM, cashCents: 0n, valueCents: 0n, positions: [], buysStopped: false }] };
+  assert.deepEqual(checkBooks(empty, 0n), []); // nothing left is not below zero
 });
 
 test('the report', () => {
@@ -263,8 +313,43 @@ test('the report', () => {
   assert.ok(r.stopLosses[0]!.stopsHit > r.stopLosses[2]!.stopsHit, 'a wider stop is hit less often');
 });
 
+test('the report\'s sums, worked out again from the run', () => {
+  const r = replayReport(BIG);
+  assert.equal(r.result.trades, RUN.trades.length);
+  assert.equal(r.result.stopsHit, RUN.trades.filter(t => t.why === 'stop').length);
+  let fees = 0n;
+  for (const t of RUN.trades) fees += t.feeCents;
+  assert.equal(r.result.feesCents, fees);
+
+  const failures = RUN.blocked.flatMap(b => b.checks);
+  assert.ok(failures.length > 0);
+  for (const { check, times } of r.blocked) assert.equal(times, failures.filter(c => c === check).length, check);
+  assert.equal(r.blocked.reduce((sum, b) => sum + b.times, 0), failures.length);
+
+  // After each day on which buys stopped: buy and hold, five sessions later.
+  const after5 = RUN.days.flatMap((x, k) => (x.buysStopped && r.line[k + 5] ? [Number(r.line[k + 5]!.benchmarkCents) / Number(r.line[k]!.benchmarkCents) - 1] : []));
+  const row = r.dailyLossLimits[0]!.marketAfterBuysStopped;
+  assert.deepEqual([row.cases, row.rose], [after5.length, after5.filter(m => m > 0).length]);
+  assert.ok(after5.length > 0 && Math.abs(Number(row.averageBps) - (after5.reduce((a, b) => a + b, 0) / after5.length) * 10_000) < 2);
+});
+
+test('blocked checks are listed by how often, then by name', () => {
+  const names = ['A', 'B', 'C'].map(s => share(s, creep(DATES.slice(0, 230))));
+  const tight = { ...rules, sizing: { ...rules.sizing, defaultWeightBps: 10_000n } }; // the whole portfolio in each name
+  const r = replayReport({ ...input(names, DATES.slice(0, 230), FIRST), rules: tight });
+  assert.deepEqual(r.blocked, [{ check: 'cash', times: 3 }, { check: 'position_limit', times: 3 }]);
+});
+
+test('what followed: cases, how many rose, and the average', () => {
+  assert.deepEqual(followed([100n, -40n, 0n, null, 30n]), { cases: 4, rose: 2, averageBps: 22n });
+  assert.deepEqual(followed([null]), { cases: 0, rose: 0, averageBps: null });
+});
+
 test('coin buys refused at send, by today\'s rule and by the other one', () => {
   const counts = (...prices: string[]) => coinSendCounts({ coinSends: prices.map(p => ({ date: FROM, symbol: 'C', limitPrice: d('101'), lastTrade: d(p) })) }, 200n);
+  const edge = { date: FROM, symbol: 'C', limitPrice: 102n, lastTrade: 100n };
+  assert.equal(coinSendCounts({ coinSends: [edge, { ...edge, limitPrice: 98n }] }, 200n).refused, 0); // exactly 2% either way
+  assert.equal(coinSendCounts({ coinSends: [{ ...edge, limitPrice: 97n }] }, 200n).refusedCheaper, 0); // refused, but dearer
   const none = { orders: 1, refused: 0, refusedCheaper: 0, refusedByAlternative: 0 };
   const cases: [string, Partial<typeof none>][] = [
     ['101', {}],
@@ -279,6 +364,7 @@ test('coin buys refused at send, by today\'s rule and by the other one', () => {
   for (const [price, change] of cases) assert.deepEqual(counts(price), { ...none, ...change }, price);
   assert.equal(counts('101', '99', '90').orders, 3);
   assert.equal(replayReport(BIG).coinSends.orders, RUN.coinSends.length);
+  assert.ok(RUN.coinSends.every(s => s.symbol.startsWith('C')));
   const filled = new Set(RUN.trades.filter(t => t.side === 'buy' && t.symbol.startsWith('C')).map(t => `${t.date}${t.symbol}`));
   assert.ok(filled.size > 0 && [...filled].every(key => RUN.coinSends.some(s => `${s.date}${s.symbol}` === key)));
 });
@@ -291,8 +377,9 @@ test('a guard that fires for a coin on a closed day is followed from the next se
   const bars = creep(days.filter(x => x <= friday)).map(b => (b.date === friday ? bar(friday, '70', '70', '70', '70') : b));
   const later = days.filter(x => x > friday).map(date => (date < '2026-06-12' ? bar(date, '70', '70', '70', '70') : bar(date, '77', '77', '77', '77')));
   const r = replayReport(input([coin('C', [...bars, ...later])], sessions, friday));
-  assert.ok(r.chaseGuard.fired > 0);
-  assert.equal(r.chaseGuard.followed.averageBps !== null && r.chaseGuard.followed.rose > 0, true);
+  // It fires on Saturday the 6th, Sunday, Monday, Tuesday and Wednesday. The first three are followed from Monday the 8th
+  // to Monday the 15th; the last two to the 16th and the 17th. All go from $70 to $77.
+  assert.deepEqual(r.chaseGuard, { fired: 5, followed: { cases: 5, rose: 5, averageBps: 1000n } });
 });
 
 test('the report says plainly what it is not (ENG-082)', () => {

@@ -218,7 +218,10 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
     for (const { symbol } of rank(candidates).filter(c => c.eligible).slice(0, limits.maxNewTradesPerDay)) {
       const m = bySymbol.get(symbol)!;
       const reference = day.marks.get(symbol)!;
-      if (reference * (10_000n - limits.stopLossBps) < 10_000n * m.priceSteps.low) continue; // cheaper than its own price step
+      if (2n * reference * (10_000n + rules.sizing.limitBufferBps[m.assetClass]) < 10_000n * m.priceSteps.low) {
+        run.blocked.push({ date, symbol, side: 'buy', checks: ['price_step'] }); // so cheap that its limit would round to nothing
+        continue;
+      }
       const plan = planBuy({
         portfolioValueCents, weightBps: rules.sizing.defaultWeightBps, referencePrice: reference, limitBufferBps: rules.sizing.limitBufferBps[m.assetClass],
         stopLossBps: limits.stopLossBps, qtyStep: m.qtyStep, priceSteps: m.priceSteps,
