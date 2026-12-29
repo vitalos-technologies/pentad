@@ -182,18 +182,16 @@ const each = expression => Object.fromEntries(Object.entries(EVENTS).map(([name,
 test('no run is cancelled; two on the same commit follow each other, and every other one is on its own', () => {
   const [, group, cancel] = /\nconcurrency:\n(?: +#.*\n)* {2}group: ci-\$\{\{ (.*) \}\}\n {2}cancel-in-progress: (.*)\n/.exec(flow('ci.yml'));
   assert.equal(cancel, 'false');
-  assert.deepEqual(each(group), { push: '7-aaa', ready: '7-aaa', next: '7-bbb', moved: '7-aaa', text: 5, draft: 6, draftText: 7, main: 8, queue: 9 });
+  assert.deepEqual(each(group), { push: '7-aaa', ready: '7-aaa', next: '7-bbb', moved: '7-aaa', text: '7-aaa', draft: 6, draftText: 7, main: 8, queue: 9 });
 });
 
-test('a draft and an edit of the text test nothing, and never report under the name a merge waits for', () => {
+test('a draft tests nothing and never reports under the name a merge waits for; everything else tests and reports, an edit of the text too', () => {
   const result = job('ci.yml', 'gate-result'), one = (text, re) => re.exec(text)[1];
-  assert.deepEqual(each(one(result, /\n {4}name: \$\{\{ (.*) \}\}\n/)), { push: 'gate-result', ready: 'gate-result', next: 'gate-result', moved: 'gate-result', text: 'text edited, nothing tested', draft: 'draft, nothing tested', draftText: 'draft, nothing tested', main: 'gate-result', queue: 'gate-result' });
+  assert.deepEqual(each(one(result, /\n {4}name: \$\{\{ (.*) \}\}\n/)), { push: 'gate-result', ready: 'gate-result', next: 'gate-result', moved: 'gate-result', text: 'gate-result', draft: 'draft, nothing tested', draftText: 'draft, nothing tested', main: 'gate-result', queue: 'gate-result' });
   assert.match(result, /\n {4}if: always\(\)\n/); // skipped would count as passed
   assert.match(result, /DRAFT: \$\{\{ github\.event\.pull_request\.draft/);
-  // Under the name gate-result the result is always looked at, and a draft stays red.
-  const looks = each(one(result, /- if: (.*)\n +run: node scripts\/gate_result\.mjs\n/));
-  assert.deepEqual(Object.keys(looks).filter(k => !looks[k]), ['text']);
-  for (const name of ['lanes', 'quick']) { const runs = each(one(job('ci.yml', name), /\n {4}if: \$\{\{ (.*) \}\}\n/)); assert.deepEqual(Object.keys(runs).filter(k => !runs[k]), ['text', 'draft', 'draftText'], name); }
+  assert.match(result, /\n {6}- run: node scripts\/gate_result\.mjs\n/); // whatever the event
+  for (const name of ['lanes', 'quick']) { const runs = each(one(job('ci.yml', name), /\n {4}if: \$\{\{ (.*) \}\}\n/)); assert.deepEqual(Object.keys(runs).filter(k => !runs[k]), ['draft', 'draftText'], name); }
 });
 
 test('exactly one job in all workflows reports as gate-result, and it is in ci.yml', () => {
