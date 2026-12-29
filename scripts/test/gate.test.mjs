@@ -19,7 +19,7 @@ test('each key goes to the checks that use it, and to no other command of any ga
     for (const key of Object.keys(given)) if (key in env) given[key].push(`${phase} ${run.replace('pnpm run gate:', '')}`);
   }
   assert.deepEqual(given.ANTHROPIC_API_KEY, []);
-  assert.deepEqual(given.CLOUDFLARE_API_TOKEN, ['0 health', '0 access', '1 universe', '1 history', '1 collect', '2 technicals', '2 discover', '4 journal-verify', '8 journal-verify']);
+  assert.deepEqual(given.CLOUDFLARE_API_TOKEN, ['0 health', '0 access', '1 universe', '1 history', '1 collect', '2 technicals', '2 replay-balance', '2 discover', '4 journal-verify', '8 journal-verify', '9 trial-baseline', '9 benchmark-basket', '9 weekly-report', '10 go-live-conditions']);
   assert.deepEqual(given.CLOUDFLARE_ACCOUNT_ID, given.CLOUDFLARE_API_TOKEN);
   for (const run of ['make test', 'pnpm run gate:health && env', 'env # pnpm run gate:health', 'pnpm run gate:dry-run', 'pnpm run gate:redteam-live']) assert.deepEqual(envFor(run, all), { GATE_LIMIT: '5' }, run);
 });
@@ -143,4 +143,11 @@ test('a tick needs the run or the commit it passed in', () => {
 test('our gate files run one make target or one package script, and nothing that could hide a failure', () => {
   for (const ok of ['make test', 'make design-check', 'pnpm run gate:design -- 01', 'pnpm run gate:phases-green -- 5 6 7 8']) assert.ok(plainRun(ok), ok);
   for (const bad of ['make test || true', 'make test; true', 'make test | tee x', '-make test', 'true', 'make', ' make test', 'make test\ntrue', 'make -i test', 'pnpm run a -- $(true)', 'pnpm run a -- --force']) assert.ok(!plainRun(bad), bad);
+});
+
+test('every check that reads Cloudflare gets its key, by the name it has in package.json', () => {
+  const { scripts } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const readers = Object.keys(scripts).filter(name => /\bscripts\/gate_(?:data|health|access|journal)\.mjs\b/.test(scripts[name]));
+  assert.ok(readers.length > 10);
+  for (const name of readers) assert.equal(envFor(`pnpm run ${name}`, { CLOUDFLARE_API_TOKEN: 'x' }).CLOUDFLARE_API_TOKEN, 'x', name);
 });
