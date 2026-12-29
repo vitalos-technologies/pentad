@@ -19,6 +19,7 @@ import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { decidingSteps, heldAt } from './deciding.ts';
+import { checkJournal } from '../ops/watchdog.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
 import { recordJob } from './record.ts';
@@ -132,10 +133,13 @@ export async function startUniverse(env: Env, scheduledMs: number): Promise<Star
   return startOnce(env.BUILD_UNIVERSE, `universe-${londonDate}`, londonDate);
 }
 
-/** In the night: was there a run last evening at all? */
+/** In the night: was there a run last evening at all, and does the journal still add up from its first day (OPS-001)? */
 export async function checkLastEvening(env: Env, scheduledMs: number): Promise<Started> {
   if (env.DATA_SOURCE !== 'live') return 'off';
-  await tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, new Date(scheduledMs).toISOString());
+  const now = new Date(scheduledMs).toISOString();
+  const [, journal] = await Promise.allSettled([tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, now), checkJournal(env, now)]);
+  // It is looked at again tomorrow, and the watchdog shows that it did not come.
+  if (journal.status === 'rejected') throw journal.reason;
   return 'not now';
 }
 

@@ -4,7 +4,7 @@ import { expireProposals, journalJson, newId, writeIf } from './ledger.ts';
 import { notify } from './notify.ts';
 
 /** The words the app shows a sentence for. */
-export type SwitchCause = 'owner' | 'reconciliation' | 'broker' | 'overspend' | 'no_stop';
+export type SwitchCause = 'owner' | 'reconciliation' | 'broker' | 'overspend' | 'no_stop' | 'journal';
 const NOW = "COALESCE((SELECT state FROM v_switch_state WHERE account_id = ?), 'off')";
 
 const ownerAction = (db: D1Database, accountId: string, action: string, now: string): Promise<boolean> =>

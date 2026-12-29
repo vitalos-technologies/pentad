@@ -3,7 +3,8 @@ import { Hono } from 'hono';
 import { callerOf } from './access.ts';
 import { configProblems, type App, type Env } from './env.ts';
 import { idempotent, stopsTrading } from './idempotency.ts';
-import { EVERY_FIVE, EVERY_MINUTE, everyFive, everyMinute } from './broker/cron.ts';
+import { EVERY_FIVE, EVERY_MINUTE, everyMinute } from './broker/cron.ts';
+import { watchTheWatchdog, watchdog } from './ops/watchdog.ts';
 import { deskFor } from './broker/desk.ts';
 import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
@@ -109,11 +110,19 @@ app.onError((error, c) => {
 
 export { BuildUniverse, DailyRun, Replay } from './run/workflow.ts';
 
+/** Waits for both, and fails if one did. */
+async function both(...work: Promise<unknown>[]): Promise<void> {
+  const failed = (await Promise.allSettled(work)).find(r => r.status === 'rejected');
+  if (failed) throw failed.reason;
+}
+
 export default {
   fetch: app.fetch,
   async scheduled(event, env) {
-    if (event.cron === EVERY_MINUTE) await everyMinute(env, deskFor());
-    else if (event.cron === EVERY_FIVE) await everyFive(env);
+    const now = new Date(event.scheduledTime).toISOString();
+    // Side by side, so that a round that fails or hangs never keeps the other look from being made.
+    if (event.cron === EVERY_MINUTE) await both(everyMinute(env, deskFor()), watchTheWatchdog(env.DB, now));
+    else if (event.cron === EVERY_FIVE) await watchdog(env, now);
     else await onSchedule(event.cron, event.scheduledTime, env);
   },
 } satisfies ExportedHandler<Env>;
