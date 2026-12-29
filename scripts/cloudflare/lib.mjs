@@ -31,6 +31,15 @@ export const redact = text => [...hidden].reduce((t, v) => t.split(v).join('***'
 
 export class Stop extends Error {}
 
+/** The second lock on a deploy; the first is in the workflow. A run that was overtaken fails, and does not end green, so
+ *  that the next run still knows its code was never deployed. */
+export function assertMayDeploy({ expected, building, newest }) {
+  if (expected !== true) throw new Stop('not deployed: .github/deploy-expected does not say on');
+  const now = newest();
+  if (!/^[0-9a-f]{40}$/.test(now ?? '')) throw new Stop('not deployed: the newest commit on main could not be read');
+  if (building !== now) throw new Stop('not deployed: main has moved on, and the run for its newest commit deploys instead');
+}
+
 /** A Cloudflare API client for one account. `request(method, path, body)` returns `result`, or throws with codes only. */
 export function client(env = process.env, fetcher = fetch, tokenName = 'CLOUDFLARE_API_TOKEN') {
   const missing = [tokenName, 'CLOUDFLARE_ACCOUNT_ID'].filter(n => !env[n]);

@@ -39,7 +39,7 @@ test('the result waits for every job and always runs', () => {
 test('every job that reads a key is in the environment only the default branch may use', () => {
   for (const [f, text] of flows) for (const [, name] of code(text).slice(code(text).indexOf('\njobs:')).matchAll(/\n {2}([\w-]+):\n/g)) {
     const body = job(f, name);
-    if (/secrets\.(?!CLAUDE_CODE_OAUTH_TOKEN)/.test(body)) assert.match(body, /\n {4}environment: pentad\n/, `${f} ${name}`);
+    if (/secrets\./.test(body)) assert.match(body, /\n {4}environment: pentad\n/, `${f} ${name}`);
   }
 });
 test('Access is checked before the migrations, and they run before the code', () => {

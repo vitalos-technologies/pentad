@@ -7,7 +7,7 @@ The build never blocks on a missing item below: it works against fakes and opens
 
 | # | Do | Where it goes |
 | --- | --- | --- |
-| 1 | In GitHub, this repo: Settings, Environments, New environment, name it `pentad`. **Before typing any key**, set Deployment branches to Selected branches and add `main` only | every secret below is an environment secret of `pentad`: open it, Add environment secret |
+| 1 | In GitHub, this repo: Settings, Environments. If `pentad` already exists, open it; if not, New environment, name it `pentad`. **Before typing any key**, check that Deployment branches says Selected branches, `main` only, and untick "Allow administrators to bypass configured protection rules" | every secret below is an environment secret of `pentad`: open it, Add environment secret |
 | 2 | Sign up at Alpaca; in the **paper** dashboard create an API key | `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` |
 | 3 | In the Anthropic Console create an API key named `pentad` with a monthly limit (suggested $40) | `ANTHROPIC_API_KEY` |
 | 4 | Free keys: Finnhub, FRED, CoinGecko (demo plan) | `FINNHUB_API_KEY`, `FRED_API_KEY`, `COINGECKO_API_KEY` |
@@ -18,9 +18,6 @@ The build never blocks on a missing item below: it works against fakes and opens
 | 9 | Make the **deploy token** (below). It can only be made now, because it names things step 8 created | `CLOUDFLARE_API_TOKEN` |
 | 10 | Tell the build that 1 to 9 are done and that it may go live, on paper money and behind your sign-in | it sets `.github/deploy-expected` to `on`, and the next merge deploys |
 | 11 | After the first deploy to production: open the app's address on your phone, sign in with the code sent to your email, then Share, Add to Home Screen | your phone |
-
-`CLAUDE_CODE_OAUTH_TOKEN` is the one secret that is **not** in `pentad`: it goes in Settings, Secrets and variables,
-Actions, for the review bot, once the care kit is in.
 
 Never paste a key into a chat or an issue: issues here are public. Put each one in GitHub, then reply "done" on the
 needs-you issue that asks for it. If you rename the default branch, change its name in the `pentad` environment too, or

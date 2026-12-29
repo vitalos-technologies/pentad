@@ -33,8 +33,8 @@ Sign-in: Cloudflare Access sends a one-time code to the Owner's email (no passwo
 set up). The session lasts 24 hours on a device; the Owner can change the method or the length in Access.
 
 The provider keys and the Cloudflare token are secrets of the GitHub environment `pentad`, which only the default branch
-may use. A pull request, from a fork or from a branch here, gets none of them, whatever its workflow files say. Only
-`CLAUDE_CODE_OAUTH_TOKEN` is a repository secret, for the review. The keys that can trade or spend (Alpaca, Anthropic) go
+may use. A pull request, from a fork or from a branch here, gets none of them, whatever its workflow files say. No
+key is a repository secret: any branch here could read one. The keys that can trade or spend (Alpaca, Anthropic) go
 to the production Worker alone; preview runs on the fake broker, and refuses to start if it is given one. There are two
 Cloudflare tokens: a wide one that sets things up and lasts a day, and a narrow one for deploys (`KICKOFF.md`).
 

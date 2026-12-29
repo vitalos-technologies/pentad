@@ -1,7 +1,7 @@
 // The Cloudflare scripts, against a fake API: no test calls the real one (TST-001).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { accessProblems, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
+import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { COPIED, provision } from '../cloudflare/provision.mjs';
 import { leak } from '../gate_access.mjs';
 import { healthProblems } from '../gate_health.mjs';
@@ -160,4 +160,12 @@ test('the Worker config: private addresses only, paper only, and a bare deploy c
     assert.notEqual(c.env[t].preview_urls, true);
   }
   assert.deepEqual(namesFor('production', c), { worker: 'pentad', database: 'pentad-prod', bucket: 'pentad-prod', healthToken: 'pentad-health' });
+});
+
+test('a deploy needs the line to say on and the newest commit on main', () => {
+  const now = 'a'.repeat(40), before = 'b'.repeat(40);
+  assert.doesNotThrow(() => assertMayDeploy({ expected: true, building: now, newest: () => now }));
+  for (const bad of [{ expected: false }, { expected: undefined }, { expected: 'on' }, { building: before }, { building: undefined }, { newest: () => '' }, { newest: () => undefined, building: undefined }]) {
+    assert.throws(() => assertMayDeploy({ expected: true, building: now, newest: () => now, ...bad }), /not deployed/, JSON.stringify(bad));
+  }
 });
