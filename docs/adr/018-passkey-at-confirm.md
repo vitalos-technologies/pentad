@@ -1,6 +1,7 @@
 # ADR-018: A passkey at "Confirm order"
 
-Status: accepted. The Owner's yes, 29 Dec 2026, recorded by the Planner. It only tightens. The rules below are the
+Status: accepted. The Owner's yes, 29 Dec 2026, to a passkey at Confirm and, the same day, at "Resume trading" (Q-013); both
+recorded by the Planner. It only tightens. The rules below are the
 Security seat's; pt08 builds the Worker's side and pt05 the app's.
 
 **Context.** Signing in proves that somebody can read the Owner's email. An order needs proof that the Owner is there now.
@@ -8,7 +9,8 @@ A passkey gives it: the phone checks a fingerprint, a face or its own code, and 
 key that never leaves the phone's keeping. The Worker never sees a fingerprint or a face.
 
 **Decision.** No order from a proposal, to buy or to sell, leaves without a passkey proof made for that one order. The stops
-that Pentad places itself need none. Paper and live are the same. No setting turns this off.
+that Pentad places itself need none. "Resume trading" needs a proof of its own (section 1, point 8). Paper and live are the
+same. No setting turns this off.
 
 ## 1. The proof
 
@@ -37,6 +39,11 @@ that Pentad places itself need none. Paper and live are the same. No setting tur
 7. If the Worker dies between using up the proof and sending, the order is in the journal as `created`. That one is never
    sent by itself. The next look asks the broker: either the order is there, or the Owner may send it again, with a new
    proof. The journal must tell the two apart: a waiting sale has a state of its own.
+8. **Resume trading** takes a challenge made for that action alone. It is stored with the account, the host name, paper or
+   live, and the switch event it ends, the one on the screen. The checks of point 3 are the same, with that event in place
+   of the proposal and the figures. The proof is used up in the same database write as the "off". When a newer stop exists,
+   nothing is turned on and the Owner sees the newer one. A proof for an order never resumes, and one for resuming never
+   sends an order. "Stop all trading" needs no proof, ever.
 
 What it does not prove: the phone's own question does not show the order's figures, and Android accepts the screen lock's
 PIN in place of a finger or a face. Expect the same of an iPhone and its passcode. Whoever knows that code and holds the
@@ -79,7 +86,8 @@ sessions, then start the reset. Meanwhile Alpaca's own app still sells.
 A passkey belongs to one exact host name. `workers.dev` is a shared domain, so that is the whole name of the Worker, never
 a part of it. Each passkey is stored with its host, and the Worker compares it with the address it was called on. Preview
 has its own host, database and passkeys. If the address changes, every passkey stops working and only the reset
-helps. So choose a custom domain (Q-008) before the first passkey, or plan the reset for the day of the move.
+helps. The Owner keeps the free Cloudflare address (Q-008, 29 Dec 2026), so the first passkeys can be made on it. A move to
+another address later means the reset, planned for that day.
 
 ## 5. What is stored, and with what code
 
@@ -98,10 +106,12 @@ helps. So choose a custom domain (Q-008) before the first passkey, or plan the r
 | Stop all trading, skip, cancel an order that is not a protective stop, approve (it sends nothing) | confirm a buy |
 | remove a passkey, cancel a reset | confirm a sale |
 | all screens, alerts and pins; the stops that Pentad places itself | add another passkey |
+| | resume trading after a stop |
 
 The rule behind it: what makes things safer never waits for a passkey. Cancelling a protective stop makes nothing safer, so
 the cancel route refuses it, with or without a passkey. Only Pentad's own steps replace or cancel one (RSK-033, or before
-a sale). "Resume trading" is a question for the Owner (Q-013).
+a sale). Resuming makes trading possible again, so it does wait for one. With no passkey left, a stopped Pentad stays
+stopped until the reset is through.
 
 ## 7. The sign-in
 
@@ -113,6 +123,7 @@ it as one: the passkey is the proof. SEC-010 now says this.
 ## Tests that must exist before a broker is connected
 
 - each check in section 1 made wrong, one at a time: nothing is sent, and no order row exists;
+- Resume without a proof, with an order's proof, with a used one, and for a stop that is no longer the newest: trading stays stopped;
 - one proof used twice, also at the same moment; a proof for another proposal, other figures, paper for live, the other host;
 - a proof with the "user verified" flag off;
 - the answer is lost: a repeat finds the order and needs no proof; sending again needs a new one;

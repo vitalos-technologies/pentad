@@ -211,7 +211,7 @@ block the list.
 - [ ] RSK-020 Turning the switch on (`docs/33-risk-gate.md`)
 - [ ] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`)
 - [ ] RSK-022 The switch turns itself on when (`docs/33-risk-gate.md`)
-- [ ] RSK-023 Only the Owner can turn the switch off, from the Agents screen, and the journal records it (`docs/33-risk-gate.md`)
+- [ ] RSK-023 Only the Owner can turn the switch off, from the Agents screen and with a passkey proof made for the stop it ends (... (`docs/33-risk-gate.md`)
 - [ ] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`)
 - [ ] RSK-030 Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute... (`docs/33-risk-gate.md`)
 - [ ] RSK-031 Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session (`docs/33-risk-gate.md`)
