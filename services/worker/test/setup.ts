@@ -1,7 +1,7 @@
-import { applyD1Migrations } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
+import { migrate } from './migrate.ts';
 
-await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+await migrate(env.DB, env.TEST_MIGRATIONS);
 
 // The tests of one file share a database and clear it between them. Provider data and what was listed can't be deleted, so that
 // guard alone is off here. scripts/schema_check.mjs tests it on the migrations as they are.
