@@ -114,11 +114,18 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
 - Direction must be shown, not just left uncontradicted. "+31%" supports "rose 31%" and "+31%"; it does not support
   "fell 31%", "moved 31%" or "did not rise 31%". An amount with no direction of its own takes one only from beside it, as in
   "rose 31% to $1.24 billion".
+- A figure must stand beside its own measure: a word of the cited item's label ("revenue", "margin") is in the same clause,
+  or in the same sentence when the clause names no measure. "Net income rose 31%" is refused when only revenue did.
+- In a Fundamentals answer, a figure that only a news item has must be said to come from the news ("according to news
+  reports"). "The company reported" is not enough, because a planted headline can say that.
 - "Over", "nearly" or "less than" in front of a figure makes it a different figure.
 - A date may come from any item on the sheet, and every part given must match one date: "Q3 2025" does not match "Q3 2026".
   "Tomorrow" or "next week" needs the same words on the sheet.
 - A universe ticker other than the sheet's own is refused in any case, even when the news names it.
-- Text is one plain line in the Latin alphabet, with no markup, link or hidden character.
+- Text is one plain line in the Latin alphabet, with no markup, hidden character or phone number, and no word with a dot or
+  a slash inside it, which could be a link.
+- Pentad's own controls are never named: approve, confirm, proposal, kill switch, risk checks, limits, sign in, password,
+  the Owner, Pentad. A regulator may still have "approved" something.
 - Sentiment gives exactly one label for each item, because a missing or repeated one would move the bullish share.
 - When the reading is in doubt the answer is rejected. That costs one verdict; the other mistake shows the Owner an
   invented figure.

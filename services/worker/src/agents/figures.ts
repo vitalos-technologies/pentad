@@ -12,8 +12,10 @@ export interface Figure {
   key: string;
   /** From the sign and the words of its clause. */
   direction: Direction;
-  /** Which clause it is in, so the figures of one clause can be read together. */
+  /** Which clause it is in, so the figures of one clause can be read together, and what that clause and its sentence say. */
   clause: number;
+  clauseText: string;
+  sentence: string;
   /** "over", "nearly", "less than": a figure said with one is not the bare figure. */
   qualifier: string;
   /** The word after it, singular: a figure in a label counts only with its word ("30 days"). */
@@ -26,7 +28,7 @@ export interface Scan {
   figures: Figure[];
   dates: DateMention[];
   /** Names with digits in them and words that stand for a figure: "8-k", "h100", "double". */
-  words: string[];
+  words: { word: string; sentence: string }[];
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -83,6 +85,8 @@ export function scan(source: string): Scan {
   const date = (m: RegExpMatchArray, parts: Omit<DateMention, 'text'>): void => { out.dates.push({ text: m[0], ...parts }); };
   const month = (name: string): number => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
 
+  const ends = [...text.matchAll(/[.!?](?=\s|$)/g)].map(m => m.index + 1);
+  const sentenceAt = (at: number): string => text.slice(ends.filter(e => e <= at).at(-1) ?? 0, ends.find(e => e > at) ?? text.length);
   const breaks = [...text.matchAll(BREAK)].map(m => [m.index, m.index + m[0].length] as const);
   const figure = (m: RegExpMatchArray, key: string, sign: '+' | '-' | '' = ''): void => {
     const start = m.index!, end = start + m[0].length;
@@ -90,11 +94,12 @@ export function scan(source: string): Scan {
     const from = clause ? breaks[clause - 1]![1] : 0;
     const qualifier = QUALIFIER.exec(text.slice(0, start))?.[1]?.toLowerCase() ?? '';
     const lead = text.slice(from, start).replace(new RegExp(`${qualifier}\\s*$`, 'i'), ' ');
-    const words = `${lead} ${text.slice(end, breaks[clause]?.[0] ?? text.length)}`.toLowerCase().split(/[^a-z']+/);
+    const clauseText = `${lead} ${text.slice(end, breaks[clause]?.[0] ?? text.length)}`;
+    const words = clauseText.toLowerCase().split(/[^a-z']+/);
     const up = sign === '+' || words.some(w => UP.test(w)), down = sign === '-' || words.some(w => DOWN.test(w));
     const direction = (up && down) || words.some(w => NOT.test(w)) ? 'mixed' : up ? 'up' : down ? 'down' : null;
     const next = /^[\s-]*([A-Za-z]+)/.exec(text.slice(end))?.[1] ?? '';
-    out.figures.push({ text: m[0].trim(), key, direction, clause, qualifier, next: singular(next) });
+    out.figures.push({ text: m[0].trim(), key, direction, clause, clauseText, sentence: sentenceAt(start), qualifier, next: singular(next) });
   };
 
   // Dates and periods first, or "Q3 2026" would read as two figures.
@@ -118,7 +123,7 @@ export function scan(source: string): Scan {
 
   take(/\b(?:today|tonight|tomorrow|yesterday|weekend|(?:next|last|this|past|coming|previous|current) (?:week|month|quarter|half|(?:fiscal |financial )?year)|Christmas|Easter|Thanksgiving|New Year(?:'s)?)\b/gi, m => date(m, { said: m[0].toLowerCase() }));
 
-  const word = (m: RegExpMatchArray): void => { out.words.push(m[0].toLowerCase()); };
+  const word = (m: RegExpMatchArray): void => { out.words.push({ word: m[0].toLowerCase(), sentence: sentenceAt(m.index!) }); };
   take(/\b(?:8-K|10-K|10-Q|6-K|20-F|40-F)\b/gi, word);
   take(/\b(?=[A-Za-z]*\d)[A-Za-z][A-Za-z0-9]*(?:-\d+)?\b/g, word); // "H100", "B2B"
 
@@ -146,10 +151,10 @@ export function scan(source: string): Scan {
     [/\ba quarter of (?=its|the|all|total|revenue|sales|profit)/gi, 'a quarter of'],
     [/\b(?:dozen|hundred|thousand|million|billion|trillion)s?\b/gi, ''],
   ];
-  for (const [re, name] of multiple) take(re, m => { out.words.push(name || singular(m[0])); });
+  for (const [re, name] of multiple) take(re, m => { out.words.push({ word: name || singular(m[0]), sentence: sentenceAt(m.index!) }); });
 
   // Anything numeric that no rule above understood: a stray digit, or a digit that is not 0 to 9.
-  for (const m of left.matchAll(/\p{N}+/gu)) out.figures.push({ text: m[0], key: `unread ${m[0]}`, direction: null, clause: 0, qualifier: '', next: '' });
+  for (const m of left.matchAll(/\p{N}+/gu)) out.figures.push({ text: m[0], key: `unread ${m[0]}`, direction: null, clause: 0, clauseText: '', sentence: '', qualifier: '', next: '' });
   return out;
 }
 
@@ -163,22 +168,55 @@ export function sameDate(claim: DateMention, on: DateMention): boolean {
   return (['year', 'month', 'day', 'quarter', 'half'] as const).every(k => claim[k] === undefined || claim[k] === on[k]);
 }
 
+/** One cited item, read for its figures. */
+export interface Source {
+  /** One scan a field that holds the item's own figures. */
+  values: Scan[];
+  /** Its label, period and source: a figure there counts only with the word after it. */
+  labels: Scan[];
+  /** The words that name what it measures. */
+  subject: ReadonlySet<string>;
+  isNews: boolean;
+}
+
+/** Words of a label or a sentence that could name a measure, in one form: "Sales" and "revenue" are the same. */
+const EMPTY = new Set(['the', 'and', 'for', 'from', 'with', 'was', 'were', 'has', 'have', 'had', 'its', 'are', 'who', 'that', 'this', 'than', 'over', 'into', 'after', 'against', 'latest', 'last', 'next', 'new', 'quarter', 'year', 'month', 'week', 'day', 'earlier', 'per', 'date', 'change', 'less', 'said', 'say', 'more', 'compared', 'reported', 'according', 'headline', 'company']);
+const SAME: Record<string, string> = { sale: 'revenue', sales: 'revenue', eps: 'earning', profit: 'income', profits: 'income' };
+export function measures(text: string): Set<string> {
+  const words = text.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2 && !UP.test(w) && !DOWN.test(w)).map(w => SAME[w] ?? singular(w)).filter(w => !EMPTY.has(w));
+  return new Set(words);
+}
+const shares = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => [...a].some(w => b.has(w));
+
+/** Says that the news said it, not the company's accounts. "The company reported" is not enough: a planted headline says that. */
+export const ATTRIBUTED = /\b(?:according to|reportedly|reported by|headlines?|(?:news|press|media) (?:reports?|items?|coverage|stories|story))\b/i;
+
 /** The same value, unit and wording, whatever way each says it went. */
 const sameValue = (claim: Figure, on: Figure): boolean => claim.key === on.key && claim.qualifier === on.qualifier;
+const sided = (d: Direction): boolean => d === 'up' || d === 'down';
 
 /**
- * Which of an answer's figures the sheet does not support. `values` holds one scan a field. A figure passes only when the
- * sheet shows the direction the answer gives it: "+31%" supports "rose 31%" and "+31%", and not "fell 31%", "moved 31%" or
- * "did not rise 31%". A level with no direction ("$1.24 billion") takes one only from beside it: from a supported figure
- * in the same clause of the answer ("rose 31% to $1.24 billion"), or from its own field on the sheet.
+ * Which of an answer's figures its cited items do not support. A figure passes only on one item that has it, when
+ *
+ * - the answer names what the item measures: "Net income rose 31%" is not supported by revenue's +31%. The clause decides;
+ *   a clause that names no measure at all leaves it to the sentence.
+ * - the item shows the direction the answer gives it. "+31%" supports "rose 31%" and "+31%", and not "fell 31%", "moved
+ *   31%" or "did not rise 31%". A level with no direction ("$1.24 billion") takes one only from beside it: from a supported
+ *   figure in the same clause ("rose 31% to $1.24 billion"), or from its own field on the sheet.
+ * - with `newsNeedsSource`, a figure that only the news has is said to come from there.
  */
-export function unsupported(claims: readonly Figure[], values: readonly Scan[], labels: readonly Scan[]): Figure[] {
-  const sided = (d: Direction): boolean => d === 'up' || d === 'down';
-  const exact = (c: Figure): boolean => c.direction !== 'mixed' && (
-    values.some(s => s.figures.some(on => sameValue(c, on) && on.direction === c.direction))
-    || (c.next !== '' && labels.some(s => s.figures.some(on => on.next === c.next && c.key === on.key))));
-  const passed = claims.filter(exact);
-  return claims.filter(c => !passed.includes(c) && !(sided(c.direction) && values.some(s => s.figures.some(on => sameValue(c, on) && on.direction === null
-    && (passed.some(p => p.clause === c.clause && p.direction === c.direction)
-      || (s.figures.some(f => f.direction === c.direction) && !s.figures.some(f => sided(f.direction) && f.direction !== c.direction)))))));
+export function unsupported(claims: readonly Figure[], sources: readonly Source[], newsNeedsSource: boolean): Figure[] {
+  const known = new Set(sources.filter(s => !s.isNews).flatMap(s => [...s.subject]));
+  const about = (c: Figure, s: Source): boolean => {
+    const clause = measures(c.clauseText);
+    return shares(clause, s.subject) || ((s.isNews || !shares(clause, known)) && shares(measures(c.sentence), s.subject));
+  };
+  const usable = (c: Figure): Source[] => sources.filter(s => (!s.isNews || !newsNeedsSource || ATTRIBUTED.test(c.sentence)) && about(c, s));
+  const passed = claims.filter(c => c.direction !== 'mixed' && (
+    usable(c).some(s => s.values.some(v => v.figures.some(on => sameValue(c, on) && on.direction === c.direction)))
+    || (c.next !== '' && sources.some(s => s.labels.some(l => l.figures.some(on => on.next === c.next && c.key === on.key))))));
+  const beside = (c: Figure): boolean => sided(c.direction) && usable(c).some(s => s.values.some(v => v.figures.some(on => sameValue(c, on) && on.direction === null) && (
+    passed.some(p => p.clause === c.clause && p.direction === c.direction)
+    || (v.figures.some(f => f.direction === c.direction) && !v.figures.some(f => sided(f.direction) && f.direction !== c.direction)))));
+  return claims.filter(c => !passed.includes(c) && !beside(c));
 }

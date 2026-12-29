@@ -11,7 +11,7 @@ const MARK = '<!-- pentad-agent -->';
 const comment = (n, body, author_association = 'OWNER', extra = {}) => ({ id: n, body, author_association, created_at: `2026-12-29T10:${String(n % 60).padStart(2, '0')}:00Z`, user: { login: `user-${author_association.toLowerCase()}`, type: 'User' }, ...extra });
 
 /** Runs a script with a `gh` that answers from `comments`, or fails where `fail` matches the address. */
-const run = (script, args, comments, { fail = '^$', env = {} } = {}) => {
+const run = (script, args, comments, { fail = '^$', env = {}, author = 'MEMBER' } = {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inbox-'));
   try {
     fs.writeFileSync(path.join(dir, 'comments.json'), JSON.stringify(comments));
@@ -20,7 +20,8 @@ const url = process.argv[3];
 if (new RegExp(${JSON.stringify(fail)}).test(url)) { console.error('HTTP 403'); process.exit(1); }
 const all = JSON.parse(require('fs').readFileSync(${JSON.stringify(path.join(dir, 'comments.json'))}));
 const page = Number(/[?&]page=(\\d+)/.exec(url)?.[1] ?? 1);
-console.log(JSON.stringify(url.includes('/comments') ? all.slice((page - 1) * 100, page * 100) : [{ number: 7, title: 'Needs you: a key' }]));
+if (process.argv.includes('.author_association')) { console.log(${JSON.stringify(author)}); process.exit(0); }
+console.log(JSON.stringify(url.includes('/comments') ? all.slice((page - 1) * 100, page * 100) : [{ number: 7, title: 'Needs you: a key', author_association: ${JSON.stringify(author)} }]));
 `, { mode: 0o755 });
     return spawnSync('bash', [path.join(scripts, script), ...args], { encoding: 'utf8', timeout: 10_000, env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, GITHUB_REPOSITORY: 'acme/app', INBOX_OWNERS: '', ...env } });
   } finally { fs.rmSync(dir, { recursive: true }); }
@@ -51,4 +52,10 @@ test('INBOX_OWNERS narrows who may reply', () => {
   const said = [asked, comment(2, 'done')];
   assert.equal(run('inbox.sh', [], said, { env: { INBOX_OWNERS: 'someone-else' } }).status, 0);
   assert.equal(run('inbox.sh', [], said, { env: { INBOX_OWNERS: 'x user-owner' } }).status, 10);
+});
+test("a stranger's issue is not in the inbox and is never waited on", () => {
+  const said = [asked, comment(2, 'done')];
+  const { status, stdout } = run('inbox.sh', [], said, { author: 'NONE' });
+  assert.deepEqual([status, stdout], [0, '']);
+  assert.equal(run('wait_for_reply.sh', ['7'], said, { author: 'CONTRIBUTOR' }).status, 2);
 });

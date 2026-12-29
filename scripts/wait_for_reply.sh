@@ -6,6 +6,8 @@ set -euo pipefail
 NUM="${1:?usage: wait_for_reply.sh <issue number>}"
 HERE="$(dirname "${BASH_SOURCE[0]}")"
 REPO="$("$HERE/repo_name.sh")"
+who="$(gh api "repos/$REPO/issues/$NUM" -q .author_association)"
+case "$who" in OWNER | MEMBER | COLLABORATOR) ;; *) echo "#$NUM was not opened by an owner, member or collaborator" >&2; exit 2 ;; esac
 while true; do
   replies="$("$HERE/replies.sh" "$NUM")"
   reply="$(jq -r 'first // empty | "\(.id)\t\(.login)\t\(.created_at)"' <<<"$replies")"

@@ -3,7 +3,7 @@ import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test'
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { vi } from 'vitest';
 import worker from '../src/index.ts';
-import { SECRET_NAMES, type Env } from '../src/env.ts';
+import { SECRET_NAMES, secretNamesFor, type Env } from '../src/env.ts';
 
 export const TEAM = 'team.cloudflareaccess.com';
 export const OWNER = 'owner@example.invalid';
@@ -12,12 +12,18 @@ export const MAIN = 'aud-main', HEALTH = 'aud-health', CLIENT = 'ci.access';
 /** Every secret set to a value no answer may ever contain, then the ones the sign-in check reads. */
 export const makeEnv = (over: Partial<Env> = {}): Env => ({
   ...(Object.fromEntries(SECRET_NAMES.map(n => [n, `sentinel-${n}`])) as Partial<Env>),
-  APP_ENV: 'preview', DATA_SOURCE: 'demo', BROKER: 'fake', TRADING_MODE: 'paper', BUILD: 'abc123',
+  APP_ENV: 'production', DATA_SOURCE: 'demo', BROKER: 'fake', TRADING_MODE: 'paper', BUILD: 'abc123',
   DB: bindings.DB, RAW: bindings.RAW,
   ASSETS: { fetch: async (r: Request) => new Response(`file ${new URL(r.url).pathname}`, { headers: { 'content-type': 'text/javascript' } }) } as unknown as Fetcher,
   OWNER_EMAIL: OWNER, ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: MAIN, ACCESS_HEALTH_AUD: HEALTH, ACCESS_HEALTH_CLIENT_ID: CLIENT,
   ...over,
 });
+/** The same in preview, which holds no key that can trade or spend. */
+export const previewEnv = (over: Partial<Env> = {}): Env => {
+  const env = makeEnv({ APP_ENV: 'preview' }), here = secretNamesFor(env);
+  const held = Object.fromEntries(Object.entries(env).filter(([k]) => here.includes(k as (typeof here)[number]) || !SECRET_NAMES.includes(k as (typeof SECRET_NAMES)[number])));
+  return { ...(held as unknown as Env), ...over };
+};
 
 const good = await generateKeyPair('RS256', { extractable: true });
 const other = await generateKeyPair('RS256', { extractable: true });
