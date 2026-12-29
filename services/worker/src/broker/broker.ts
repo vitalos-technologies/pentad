@@ -4,7 +4,7 @@
 // two in one place, and a name it cannot match is an error.
 // What Pentad sends has narrow types. What it reads may hold things it did not make, and those are 'other'.
 import type { AssetClass } from '@pentad/core/indicators';
-import { orderTerms, type Side } from '@pentad/core/sizing';
+import { costCents, orderTerms, type Side } from '@pentad/core/sizing';
 
 /**
  * The only orders there are (docs/45-broker-spec.md section 2). A short sale, a market buy, an option, an order outside
@@ -16,7 +16,8 @@ export type OrderRequest = {
   symbol: string;
   qty: bigint;
 } & (
-  | { purpose: 'entry'; assetClass: AssetClass; limitPrice: bigint }
+  /** `maxCostCents` is what the Owner approved: the broker's side checks the order against it once more. */
+  | { purpose: 'entry'; assetClass: AssetClass; limitPrice: bigint; maxCostCents: bigint }
   | { purpose: 'exit'; assetClass: AssetClass }
   | { purpose: 'stop'; assetClass: 'us_equity'; stopPrice: bigint }
   | { purpose: 'stop'; assetClass: 'crypto'; stopPrice: bigint; limitPrice: bigint }
@@ -102,6 +103,7 @@ export interface BrokerActivity {
   symbol: string | null;
   brokerOrderId: string | null;
   side: Side | null;
+  /** A fill's quantity; for anything else, how much the holding changed, below zero when it shrank (a coin's fee, a split). */
   qty: bigint | null;
   price: bigint | null;
   /** What it did to the cash: below zero when money left. */
@@ -139,4 +141,10 @@ export class BrokerError extends Error {
     this.name = 'BrokerError';
     this.kind = kind;
   }
+}
+
+/** The last look at an order before it leaves, whichever broker it goes to. */
+export function assertSendable(o: OrderRequest): void {
+  const fits = o.purpose !== 'entry' || (o.limitPrice > 0n && costCents(o.qty, o.limitPrice) <= o.maxCostCents);
+  if (o.qty <= 0n || !fits) throw new BrokerError('refused', 'invalid quantity, or more than its maximum cost');
 }
