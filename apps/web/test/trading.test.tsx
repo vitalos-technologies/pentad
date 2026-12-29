@@ -802,3 +802,18 @@ test('Order history: a trade made outside Pentad is marked, and opens its positi
   expect(href(/Buy WHOL/)).toBe('/portfolio/WHOL');
   for (const name of [/Buy GONE/, /Sell SOLD/]) expect(screen.queryByRole('link', { name })).toBeNull();
 });
+
+test('Agents: "Home screen" says "Installed" when the app was opened from there, and otherwise how to put it there on an iPhone and on Android (ALR-011)', async () => {
+  const agents = { ...demo.demoAgents('paper'), device: { installed: null, proposal_alerts: false } } satisfies Agents; // the Worker cannot know it
+  const row = (): string => screen.getByText('Home screen').parentElement!.textContent;
+  for (const standalone of [true, false]) {
+    document.body.innerHTML = '';
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: standalone && q === '(display-mode: standalone)' }));
+    open('/agents', { '/api/agents': agents });
+    await screen.findByText('Home screen');
+    expect(row()).toContain(standalone ? 'Installed' : 'How to install');
+    expect(row()).not.toContain(standalone ? 'How to install' : 'Installed');
+  }
+  tap('How to install');
+  screen.getByText('On an iPhone: Share, then Add to Home Screen. On Android: the browser menu, then Install app.');
+});

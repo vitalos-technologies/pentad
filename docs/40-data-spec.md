@@ -81,7 +81,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 Kept as a specified, switched-off module so turning it on later is a decision, not a project (ADR-008).
 
 - **DAT-050** · P3 · With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X.
-- **DAT-051** · P3 · If enabled, code picks up to 20 posts per priority name (pinned names and open positions): last 24 hours, the name's cashtag, English, originals only, at most three cashtags, near-duplicates dropped, ranked by likes plus reposts, at most two per account; spend is checked against `X_DAILY_BUDGET_USD` before every request.
+- **DAT-051** · P3 · Off by decision (ADR-008); proved only if it is ever switched on. If enabled, code picks up to 20 posts per priority name (pinned names and open positions): last 24 hours, the name's cashtag, English, originals only, at most three cashtags, near-duplicates dropped, ranked by likes plus reposts, at most two per account; spend is checked against `X_DAILY_BUDGET_USD` before every request.
 
 ## 8. Storage and retention
 

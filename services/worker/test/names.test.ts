@@ -184,6 +184,18 @@ test('the watchlist: saved whole and in order, read back, and a name about to ta
   expect((await watchlist()).items).toEqual([]);
 });
 
+test('ENG-011: unpinning a name that is held sells nothing: no proposal, order or switch event comes of it, and it is still held', async () => {
+  await member('A');
+  await save(['A']);
+  const id = (await DB.prepare('SELECT id FROM accounts').first<string>('id'))!, tables = ['proposals', 'proposal_events', 'orders', 'order_events', 'switch_events', 'equity_snapshots'];
+  await add('equity_snapshots', { id: `${me}-held`, account_id: id, taken_at: 'x', reason: 'close', value_cents: 1, cash_cents: 1, invested_cents: 0, positions_json: '[{"symbol":"A"}]', created_at: 'x' });
+  const counts = async (): Promise<unknown> => DB.prepare(`SELECT ${tables.map(t => `(SELECT COUNT(*) FROM ${t}) AS ${t}`).join(', ')}`).first();
+  const before = await counts();
+  expect((await save([])).status).toBe(200);
+  expect(await counts()).toEqual(before);
+  expect((await watchlist('?add=A')).adding).toMatchObject({ symbol: 'A', held: true });
+});
+
 test('what the watchlist refuses changes nothing; a name that left the list may stay and not come back', async () => {
   for (const s of ['A', 'B', 'C', 'D', 'E', 'F']) await member(s);
   await member('GONE', '2026-12-20');

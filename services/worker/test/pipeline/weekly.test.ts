@@ -153,6 +153,14 @@ test('spend: the highest day of AI, open calls at their worst, and each provider
   await spent('2027-01-05', 600_000, null);
   expect(met(await report())).not.toContain(8);
 });
+test('the size of the database stands in the report, and over 2 GB it says so (DBS-007)', async () => {
+  await segment();
+  const w = (await report())!, words = (bytes: number): string => inWords({ ...w, spend: { ...w.spend, database_bytes: bytes } }).split('\n').find(l => l.startsWith('- Database'))!;
+  expect(w.spend.database_bytes).toBeGreaterThan(0);
+  expect(words(26_300_000)).toBe('- Database: 26.3 MB');
+  expect(words(2_000_000_000)).toBe('- Database: 2000.0 MB');
+  expect(words(2_000_000_001)).toBe('- Database: 2000.0 MB, which is over 2 GB. Something is stored in it that belongs in R2, and at 10 GB it is full');
+});
 test('a provider that has no allowance is over it with one call', async () => {
   await segment();
   await insert('raw_fetches', { id: `${account}f`, provider: 'stranger', endpoint: 'x', params_hash: 'x', status: 200, bytes: 1, fetched_at: '2027-01-05T10:00:00.000Z' });

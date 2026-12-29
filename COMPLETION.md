@@ -91,7 +91,7 @@ block the list.
 
 - [x] ENG-010 The watchlist is an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members (`docs/30-engine-spec.md`) | run 52571945063
 - [ ] ENG-011 A swap or reorder is saved at once and applies from the next run (`docs/30-engine-spec.md`)
-- [ ] ENG-012 On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001) (`docs/30-engine-spec.md`)
+- [x] ENG-012 On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001) (`docs/30-engine-spec.md`) | run 52615099895
 - [x] ENG-013 Discover's data is computed by code after each run (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-020 Technicals is computed for every universe member in every run by `packages/core/indicators`, with the three numbers... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-021 The sentence shown to the Owner is built by code from the numbers ("12% above the 200-day average, which has risen... (`docs/30-engine-spec.md`) | run 52571945063
@@ -112,11 +112,11 @@ block the list.
 - [x] AGT-010 Every item has a unique id, a source and a date (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-011 Values are formatted by code exactly as the Owner would read them ("+31%", "$1.24 billion"), and the sentences use... (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-012 A sheet with no items produces no call (`docs/31-agents.md`) | run 52527305429
-- [ ] AGT-020 The answer must parse against its schema, and every id in it must exist on the sheet, once (`docs/31-agents.md`)
-- [ ] AGT-021 No answer holds a sentence (`docs/31-agents.md`)
-- [ ] AGT-022 No word of a story, of a provider or of the model is in a sentence that is shown, in the manager's sheet, or in the... (`docs/31-agents.md`)
+- [x] AGT-020 The answer must parse against its schema, and every id in it must exist on the sheet, once (`docs/31-agents.md`) | run 52606569586
+- [x] AGT-021 No answer holds a sentence (`docs/31-agents.md`) | run 52606569586
+- [x] AGT-022 No word of a story, of a provider or of the model is in a sentence that is shown, in the manager's sheet, or in the... (`docs/31-agents.md`) | run 52606569586
 - [x] AGT-023 A rejected answer is stored with the reason and is never repaired, trimmed or re-asked with hints (`docs/31-agents.md`) | run 52527305429
-- [ ] AGT-025 The validator has a table-driven test with at least 40 cases, including an id that does not exist, a score against... (`docs/31-agents.md`)
+- [x] AGT-025 The validator has a table-driven test with at least 40 cases, including an id that does not exist, a score against... (`docs/31-agents.md`) | run 52606569586
 - [x] AGT-030 Prompts live in versioned files (`docs/31-agents.md`) | run 52576812173
 - [x] AGT-040 The sheet is wrapped in tags with a random marker chosen per call (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-041 Agents have no tools, cannot fetch, cannot write to the database and cannot reach the broker (`docs/31-agents.md`) | run 52545232637
@@ -125,11 +125,11 @@ block the list.
 - [x] AGT-050 A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run cost... (`docs/31-agents.md`) | run 52538482377
 - [ ] AGT-051 The Message Batches API may be used for research calls behind `AI_BATCH_MODE` (default off) once Phase 3 measures t... (`docs/31-agents.md`)
 - [ ] ARC-005 Research steps work through names in batches sized so one step stays under 40 outbound requests and 20 seconds of C... (`docs/20-architecture.md`)
-- [ ] DAT-024 One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise... (`docs/40-data-spec.md`)
+- [x] DAT-024 One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise... (`docs/40-data-spec.md`) | run 52606569586
 - [x] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`) | run 52545232637
-- [ ] DAT-051 If enabled, code picks up to 20 posts per priority name (pinned names and open positions) (`docs/40-data-spec.md`)
+- [ ] DAT-051 Off by decision (ADR-008) (`docs/40-data-spec.md`)
 - [x] ENG-030 For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_o... (`docs/30-engine-spec.md`) | run 52527305429
-- [ ] ENG-031 Fundamentals judges company figures and filings, or a coin's figures, and never news (ADR-021) (`docs/30-engine-spec.md`)
+- [x] ENG-031 Fundamentals judges company figures and filings, or a coin's figures, and never news (ADR-021) (`docs/30-engine-spec.md`) | run 52606569586
 - [x] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-033 When a name's fact sheet hash equals the last run's, the last verdict is reused, stored as `reused`, and no model c... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-034 Research order is open positions, then pinned names, then the rest by market value (`docs/30-engine-spec.md`) | run 52527305429
@@ -140,12 +140,12 @@ block the list.
 ## Phase 4: Manager, risk gate and journal (33)
 
 - [x] AGT-024 The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is... (`docs/31-agents.md`) | run 52527305429
-- [ ] AGT-044 The manager's sheet is built only from signals, sentences written by code and code-built numbers (`docs/31-agents.md`)
+- [x] AGT-044 The manager's sheet is built only from signals, sentences written by code and code-built numbers (`docs/31-agents.md`) | run 52606569586
 - [ ] DBS-005 Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events (`docs/46-database.md`)
 - [ ] DBS-006 A journal table gains columns only by a new migration that adds nullable columns (`docs/46-database.md`)
 - [x] ENG-040 Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and co... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-041 The manager's shortlist is every open position, every pinned name and the top `MANAGER_SHORTLIST` (default 12) elig... (`docs/30-engine-spec.md`) | run 52571945063
-- [ ] ENG-042 Chase guard (the Owner (`docs/30-engine-spec.md`)
+- [x] ENG-042 Chase guard (the Owner (`docs/30-engine-spec.md`) | run 52606569586
 - [x] ENG-043 Sentiment alone can never make a name eligible (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-050 The manager returns one decision per shortlist name (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-051 Code enforces (`docs/30-engine-spec.md`) | run 52571945063
@@ -192,7 +192,7 @@ block the list.
 - [x] BRK-010 Every order carries a `client_order_id` derived from the proposal id and the purpose, with no attempt number (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-011 An order is sent only by the confirm action after the second gate pass (`docs/33-risk-gate.md`) (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-012 If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else (`docs/45-broker-spec.md`) | run 52571945063
-- [x] BRK-013 A Day limit buy that is not filled by the close ends as expired (`docs/45-broker-spec.md`) | run 52571945063
+- [x] BRK-013 A Day limit buy that is not filled by the close of its session ends as expired (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-014 Pentad never sends short sales, margin orders, options, or extended-hours orders (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-015 A coin limit buy that is not filled is cancelled when the next evening run is due, whether or not that run finishes (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-020 Order state is learned by polling (`docs/45-broker-spec.md`) | run 52571945063
@@ -271,8 +271,8 @@ block the list.
 - [ ] ALR-002 Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-003 A push shows the title and body above and nothing else (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-004 A push never carries an action that trades (`docs/62-alerts-and-notifications.md`) | run 52545829291
-- [ ] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`)
-- [ ] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`)
+- [x] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`) | run 52615099895
+- [x] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`) | run 52615099895
 - [ ] ALR-007 Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-008 A subscription that the push service reports as gone is removed (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-009 Safety notifications (trading that stops by itself, reconciliation difference, position without a stop (`docs/62-alerts-and-notifications.md`)
@@ -280,14 +280,14 @@ block the list.
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291
 - [ ] APP-108 Market news shows a feature story and the latest items for Watchlist, Markets or Saved, each with its ticker, age a... (`docs/10-product-spec.md`)
-- [ ] APP-109 Calendar shows a week strip and the earnings and economic events of each day in UK time, with a bell that sets or c... (`docs/10-product-spec.md`)
+- [x] APP-109 Calendar shows a week strip and the earnings and economic events of each day in UK time, with a bell that sets or c... (`docs/10-product-spec.md`) | run 52603579828
 - [ ] APP-112 Price alert lets the Owner choose rises above or falls below, a target, a frequency and push delivery (`docs/10-product-spec.md`)
 - [ ] APP-113 Notifications lists Today and Earlier, filters by All, Trades, Research and Alerts, marks all read, and each row op... (`docs/10-product-spec.md`)
 - [ ] CMP-005 News is shown as headline and a link to the source, with the source credited (`docs/90-compliance.md`)
 - [ ] DAT-023 Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache (`docs/40-data-spec.md`)
 - [ ] DAT-025 Of a story's text only the headline and a summary of at most 300 characters are stored, with its link, source and p... (`docs/40-data-spec.md`)
 - [ ] DAT-042 FRED release dates for the releases in `config/economic-events.json` are fetched weekly (`docs/40-data-spec.md`)
-- [ ] SEC-008 The image proxy fetches only from an allowlist of provider image hosts, enforces type and size, and strips everythi... (`docs/85-security.md`)
+- [x] SEC-008 The image proxy fetches only from an allowlist of provider image hosts, enforces type and size, and strips everythi... (`docs/85-security.md`) | run 52615099895
 
 ## Phase 8: Ops (17)
 
@@ -303,7 +303,7 @@ block the list.
 - [ ] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`)
 - [ ] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`)
 - [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
-- [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size, Actions minutes) is part of... (`docs/60-capacity-and-budgets.md`)
+- [ ] OPS-041 What the week cost is part of the weekly report (`docs/60-capacity-and-budgets.md`)
 - [ ] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`)
 - [ ] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`)
 - [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
