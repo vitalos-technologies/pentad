@@ -2,7 +2,8 @@
 // Gate (Phase 8): so many evenings in a row, up to the last one due, production's run started by itself and was complete.
 //   node scripts/gate_unattended.mjs      GATE_UNATTENDED_RUNS says how many, so run it through make gate
 // "Complete" is meant strictly: an evening that ended degraded breaks the row, though the scorecard counts it as reliable (docs/55).
-// "By itself" is read from the clock: the crons start the run at 21:15 UK, so one that began at another time was started by hand.
+// "By itself" is read from the clock: the crons start the run at 21:15 UK, so one that began at another time was started by hand, and
+// one that ended after 22:15 hung, and may have been brought to its end by hand.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,8 @@ export function inARow(evenings, now) {
     if (e.status !== 'complete') return { n, why: `${date} ended ${e.status}` };
     const began = london(Date.parse(e.began));
     if (began.date !== date || began.time < START || began.time > plus(10)) return { n, why: `${date} was not started by the clock` };
+    const ended = e.ended ? london(Date.parse(e.ended)) : null;
+    if (ended?.date !== date || ended.time > plus(60)) return { n, why: `${date} did not end by ${plus(60)} UK` };
   }
 }
 
