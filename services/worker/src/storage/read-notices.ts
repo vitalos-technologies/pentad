@@ -1,6 +1,7 @@
 // Screen 12 (APP-113, ALR-010): what Pentad told the Owner, newest first.
 import type { Notification, Notifications } from '@pentad/shared/schemas';
 import { named, shownNames } from './names.ts';
+import { ownerDidIfChanged } from './owner.ts';
 
 const SHOWN = 100;
 const KINDS: Record<string, Notification['kind']> = {
@@ -22,4 +23,4 @@ export async function readNotices(db: D1Database, accountId: string): Promise<Pi
   };
 }
 
-export const markAllRead = async (db: D1Database, accountId: string, now: string): Promise<void> => { await db.prepare('UPDATE notifications SET read_at = ? WHERE account_id = ? AND read_at IS NULL').bind(now, accountId).run(); };
+export const markAllRead = async (db: D1Database, accountId: string, now: string): Promise<void> => { await db.batch([db.prepare('UPDATE notifications SET read_at = ? WHERE account_id = ? AND read_at IS NULL').bind(now, accountId), ownerDidIfChanged(db, accountId, 'all_read', { kind: 'notifications' }, {}, now)]); };

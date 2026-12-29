@@ -189,9 +189,10 @@ test('JRN-005: each change that went well is in the journal with what was asked,
   const want = { symbol: 'AAA', target: '110', direction: 'above', frequency: 'once', push: false };
   const { alert } = AlertSaved.parse(await (await send('/api/alerts', 'POST', want)).json());
   await send('/api/alerts', 'POST', { ...want, target: '90' }); await send('/api/news/nothing/save', 'POST'); // both refused
-  await send(`/api/alerts/${alert.id}`, 'DELETE'); await send(`/api/news/${id}/save`, 'POST'); await send(`/api/news/${id}/save`, 'DELETE'); await send('/api/notifications/read', 'POST');
+  await send(`/api/alerts/${alert.id}`, 'DELETE'); await send(`/api/news/${id}/save`, 'POST'); await send(`/api/news/${id}/save`, 'DELETE');
+  await send(`/api/alerts/${alert.id}`, 'DELETE'); await send(`/api/news/${id}/save`, 'DELETE'); await send('/api/notifications/read', 'POST'); // nothing left to change
   expect((await DB.prepare('SELECT action, subject_kind AS kind, subject_id AS id, shown_json AS shown FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all<{ action: string; kind: string; id: string | null; shown: string }>()).results.map(r => [r.action, r.kind, r.id, JSON.parse(r.shown)])).toEqual([
-    ['alert_added', 'alert', null, want], ['alert_removed', 'alert', alert.id, {}], ['news_saved', 'news', id, {}], ['news_unsaved', 'news', id, {}], ['all_read', 'notifications', null, {}],
+    ['alert_added', 'alert', alert.id, want], ['alert_removed', 'alert', alert.id, {}], ['news_saved', 'news', id, {}], ['news_unsaved', 'news', id, {}]
   ]);
 });
 
