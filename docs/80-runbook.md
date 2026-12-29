@@ -123,7 +123,9 @@ Do these from another device, in this order. The first two matter most: the sign
    (ADR-018, once passkeys are built). Then, from a device that still has a passkey, add the new phone's, or ask for a new
    recovery code if there is no new phone yet. Either way write the new code down and throw the old paper away. With no
    passkey left, start the reset with the recovery code on paper; it takes a day.
-7. Turn the switch off when everything is accounted for.
+7. In Pentad, Notifications, at the end: remove the phone from the devices, and every other one you do not know. It would go on showing
+   your trades on its locked screen. The devices that stay are told.
+8. Turn the switch off when everything is accounted for.
 
 ## No passkey left, and no recovery code
 

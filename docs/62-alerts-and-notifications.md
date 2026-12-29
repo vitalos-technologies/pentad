@@ -19,6 +19,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Price alert | Alerts | "NOVA crossed $410", "Price alert triggered" | Asset detail |
 | Reminder | Alerts | "Meridian Cloud: Q4 earnings", "Today, 21:15 UK" | Calendar |
 | Safety | Trades | "Trading stopped", the cause | Agents |
+| Device | Trades | "A device was added", "iPhone. It gets your notifications now. Not you? See the devices at the end of Notifications."; the same when one was removed. To every other device, as a safety notice | Notifications |
 | Passkey | Trades | "A passkey was added", "A passkey reset is running", to every device that ever subscribed and whatever the settings say (ADR-018, section 2) | Settings |
 
 ## 2. Requirements
@@ -46,7 +47,10 @@ and goes to the push service of its browser only. The app shows it under its `id
   notice goes before all others and is tried again after 1 minute, 2, 3, 4 and then every 5, until a phone has it or it is seen.
   Each kind of failure is one `job_runs` row an hour, with the push service's name and never the device's address.
 - With "Proposal alerts" off, these still go out: safety, passkeys, the journal, price alerts and reminders.
-- "Opens the app" (ALR-009) is any answer the app reads while the Owner is signed in.
+- "Opens the app" (ALR-009) is any answer the app reads while the Owner is signed in and the page can be seen. A tab behind others counts
+  for nothing.
+- A new device is told to all others, as a safety notice, and so is a removed one. At most 10 are kept. The devices stand at the end of
+  the Notifications screen, each with its Remove; while there is none, nothing is shown. A device that asks again is no news.
 - A safety notice that no phone has taken after 30 minutes is said on the Daily run screen and in the `warnings` of `/api/health`,
   for a week or until a phone takes a later message. Opening the app does not end it: the phone still gets nothing.
 - Without the three `VAPID_` secrets nothing is sent and the app is given no key, so it does not ask for permission.

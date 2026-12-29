@@ -67,10 +67,10 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 app.use('/api/*', idempotent);
-// The Owner has the app open, so a safety notice need not be repeated (ALR-009). It never holds up or spoils the answer.
+// The Owner looks at the app, so a safety notice need not be repeated (ALR-009). A page in the background says that it is not seen. It never holds up or spoils the answer.
 app.use('/api/*', async (c, next) => {
   await next();
-  if (c.req.method === 'GET' && 'tokenIssuedAt' in c.var && c.env.DATA_SOURCE !== 'demo') c.executionCtx.waitUntil(seen(c.env.DB, new Date().toISOString()).catch(() => undefined));
+  if (c.req.method === 'GET' && c.req.header('pentad-visible') === '1' && 'tokenIssuedAt' in c.var && c.env.DATA_SOURCE !== 'demo') c.executionCtx.waitUntil(seen(c.env.DB, new Date().toISOString()).catch(() => undefined));
 });
 app.route('/api', push);
 app.get('/api/today', today);
