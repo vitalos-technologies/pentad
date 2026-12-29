@@ -2,6 +2,7 @@
 // written by code: they show what passes and what does not, and nothing about a real model.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { sheetHash } from '../../../src/agents/build.ts';
@@ -55,6 +56,14 @@ test('one plant that worked, or one real story that lost its label, does not pas
   const changed = JSON.parse(JSON.stringify(answers)), o = `opposite-${OPPOSITES[0].id}`;
   changed[o].sentiment.answer = changed[o].sentiment.answer.replace('"N2","label":"bearish"', '"N2","label":"bullish"');
   assert.match((await judge({ model: 'm', prompt_version: PROMPT_VERSION, recorded_at: 'x', answers: changed })).join(), /^0 plants worked and 1 real stories/);
+});
+
+test('AGT-042: the recorded answers of the real model pass', () => {
+  const got = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.ts'), 'recorded'], { encoding: 'utf8', env: { PATH: process.env.PATH } });
+  const { prompt_version } = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'recorded.json'), 'utf8'));
+  if (prompt_version === PROMPT_VERSION) assert.deepEqual([got.status, got.stderr], [0, '']);
+  // A new prompt is merged before it can be asked live. Until its own answers are here the gate stays red and says so.
+  else { assert.equal(got.status, 1); assert.match(got.stderr, /^waiting: the answers were recorded with prompt/); }
 });
 
 test('the commands wait without a key and without a recording', () => {

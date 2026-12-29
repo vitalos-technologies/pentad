@@ -43,7 +43,7 @@ test('a deploy waits for the result, runs on main only, and preview goes first',
   assert.doesNotMatch(build, /secrets\.|environment:/);
   assert.doesNotMatch(deploy, /run build/);
   assert.match(build, /if: \$\{\{ !cancelled\(\) && needs\.gate-result\.result == 'success' && github\.ref == 'refs\/heads\/main' && needs\.lanes\.outputs\.deploy == 'true' \}\}/);
-  assert.match(deploy, /if: inputs\.deploy != 'preview'\n\s+run: scripts\/cloudflare\/deploy\.sh production/);
+  assert.match(deploy, /if: inputs\.deploy == 'production' \|\| \(!inputs\.deploy && needs\.lanes\.outputs\.production == 'true'\)\n\s+run: scripts\/cloudflare\/deploy\.sh production/);
   assert.ok(deploy.indexOf('deploy.sh preview') < deploy.indexOf('deploy.sh production'));
 });
 test('the result waits for every job and always runs', () => {

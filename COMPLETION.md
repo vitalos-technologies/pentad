@@ -48,44 +48,44 @@ block the list.
 
 ## Phase 1: Data (38)
 
-- [ ] ARC-001 The daily run is a Cloudflare Workflow whose steps are idempotent and retried independently (`docs/20-architecture.md`)
-- [ ] ARC-002 A run is keyed by its London date (`docs/20-architecture.md`)
-- [ ] ARC-003 The run starts at 21:15 Europe/London all year (`docs/20-architecture.md`)
-- [ ] ARC-004 On a day the US market is closed, the run covers coins only, carries stock verdicts forward, proposes no stock trad... (`docs/20-architecture.md`)
+- [x] ARC-001 The daily run is a Cloudflare Workflow whose steps are idempotent and retried independently (`docs/20-architecture.md`) | run 52545829291
+- [x] ARC-002 A run is keyed by its London date (`docs/20-architecture.md`) | run 52545829291
+- [x] ARC-003 The run starts at 21:15 Europe/London all year (`docs/20-architecture.md`) | run 52545829291
+- [x] ARC-004 On a day the US market is closed, the run covers coins only, carries stock verdicts forward, proposes no stock trad... (`docs/20-architecture.md`) | run 52545829291
 - [ ] CMP-006 Each provider's terms for personal use are noted in `docs/reports/provider-terms.md` in Phase 1, with anything that... (`docs/90-compliance.md`)
-- [ ] DAT-001 Every provider sits behind an adapter with one interface per need (prices, news, facts, events) (`docs/40-data-spec.md`)
-- [ ] DAT-002 Every successful (2xx) response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) wi... (`docs/40-data-spec.md`)
+- [x] DAT-001 Every provider sits behind an adapter with one interface per need (prices, news, facts, events) (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-002 Every successful (2xx) response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) wi... (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-003 Parsed rows are append-only with `fetched_at` (`docs/40-data-spec.md`)
-- [ ] DAT-004 The budgeter holds each provider's per-minute and per-day allowance (section 9), spaces calls, backs off on 429 and... (`docs/40-data-spec.md`)
-- [ ] DAT-005 When a provider is down, the run continues with what it has (`docs/40-data-spec.md`)
-- [ ] DAT-006 Provider keys are Worker secrets (`docs/40-data-spec.md`)
+- [x] DAT-004 The budgeter holds each provider's per-minute and per-day allowance (section 9), spaces calls, backs off on 429 and... (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-005 When a provider is down, the run continues with what it has (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-006 Provider keys are Worker secrets (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-007 Every parsed value is validated (type, range, unit, date) before storage (`docs/40-data-spec.md`)
-- [ ] DAT-010 Daily bars for all stock members are fetched with the multi-symbol bars endpoint, adjusted for splits and dividends... (`docs/40-data-spec.md`)
-- [ ] DAT-011 The price step asks for the consolidated feed with an end time 16 minutes in the past, and not before 20 minutes af... (`docs/40-data-spec.md`)
-- [ ] DAT-012 Coin bars come from the crypto bars endpoint by UTC day (`docs/40-data-spec.md`)
+- [x] DAT-010 Daily bars for all stock members are fetched with the multi-symbol bars endpoint, adjusted for splits and dividends... (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-011 The price step asks for the consolidated feed with an end time 16 minutes in the past, and not before 20 minutes af... (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-012 Coin bars come from the crypto bars endpoint by UTC day (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-013 On a split, dividend or symbol change (corporate actions endpoint), the name's whole history is refetched and store... (`docs/40-data-spec.md`)
 - [ ] DAT-015 The market calendar and clock decide session dates, the next open ("Next US session · 14:30 UK") and whether today... (`docs/40-data-spec.md`)
-- [ ] DAT-020 Alpaca News is fetched since the last run for all members in batches of symbols (`docs/40-data-spec.md`)
-- [ ] DAT-021 For a member with no Alpaca item in 3 days, Finnhub company news is fetched for those days (`docs/40-data-spec.md`)
-- [ ] DAT-022 New SEC filings of types 8-K, 10-Q, 10-K, 6-K, 20-F and 40-F become news items with the form type as the kind and a... (`docs/40-data-spec.md`)
-- [ ] DAT-030 Tickers map to SEC company ids through SEC's ticker file, refreshed monthly (`docs/40-data-spec.md`)
-- [ ] DAT-031 New filings are detected daily from each member's submissions file (`docs/40-data-spec.md`)
-- [ ] DAT-032 A concept map (`config/sec-concepts.json`) lists, for each fact on the sheet, the US GAAP tags to try in order and... (`docs/40-data-spec.md`)
+- [x] DAT-020 Alpaca News is fetched since the last run for all members in batches of symbols (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-021 For a member with no Alpaca item in 3 days, Finnhub company news is fetched for those days (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-022 New SEC filings of types 8-K, 10-Q, 10-K, 6-K, 20-F and 40-F become news items with the form type as the kind and a... (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-030 Tickers map to SEC company ids through SEC's ticker file, refreshed monthly (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-031 New filings are detected daily from each member's submissions file (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-032 A concept map (`config/sec-concepts.json`) lists, for each fact on the sheet, the US GAAP tags to try in order and... (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-033 Derived figures (year-over-year change, margins) are computed by code from two stored facts with matching periods a... (`docs/40-data-spec.md`)
-- [ ] DAT-034 Foreign filers report yearly (and sometimes half-yearly) (`docs/40-data-spec.md`)
-- [ ] DAT-040 Finnhub's earnings calendar is fetched daily for the next 30 days in one call and stored (`docs/40-data-spec.md`)
-- [ ] DAT-041 Finnhub's company profile supplies market value, sector and country for the monthly universe build (`docs/40-data-spec.md`)
+- [x] DAT-034 Foreign filers report yearly (and sometimes half-yearly) (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-040 Finnhub's earnings calendar is fetched daily for the next 30 days in one call and stored (`docs/40-data-spec.md`) | run 52545829291
+- [x] DAT-041 Finnhub's company profile supplies market value, sector and country for the monthly universe build (`docs/40-data-spec.md`) | run 52545829291
 - [ ] DAT-043 CoinGecko's markets endpoint is fetched once a day for coin market value, supply and 7 and 30 day change (`docs/40-data-spec.md`)
 - [ ] DBS-003 All reads of provider data go through point-in-time helpers that take `as_of` (`docs/46-database.md`)
 - [ ] DBS-004 Writes use D1's batch API in groups of at most 50 statements (`docs/46-database.md`)
-- [ ] ENG-001 The universe is built by code from Alpaca's asset list (active, tradable (`docs/30-engine-spec.md`)
-- [ ] ENG-002 Funds, ETFs, preferred shares, warrants, units and second share classes of a company already included (the more liq... (`docs/30-engine-spec.md`)
-- [ ] ENG-003 Over-the-counter symbols are excluded unless `UNIVERSE_ALLOW_OTC` is true, and it may only be set true after a Phas... (`docs/30-engine-spec.md`)
-- [ ] ENG-004 The universe is versioned (`docs/30-engine-spec.md`)
-- [ ] ENG-005 The universe is rebuilt on the first Saturday of each month and on demand (`docs/30-engine-spec.md`)
-- [ ] ENG-006 Group sizes come from `UNIVERSE_US`, `UNIVERSE_GLOBAL` and `UNIVERSE_CRYPTO` (`docs/30-engine-spec.md`)
-- [ ] ENG-007 Each member carries its sector (from Finnhub's profile) so Discover can group names (`docs/30-engine-spec.md`)
-- [ ] ENG-070 Each step writes a `job_runs` row with start, end, counts, cost and any drop (`docs/30-engine-spec.md`)
+- [x] ENG-001 The universe is built by code from Alpaca's asset list (active, tradable (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-002 Funds, ETFs, preferred shares, warrants, units and second share classes of a company already included (the more liq... (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-003 Over-the-counter symbols are excluded unless `UNIVERSE_ALLOW_OTC` is true, and it may only be set true after a Phas... (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-004 The universe is versioned (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-005 The universe is rebuilt on the first Saturday of each month and on demand (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-006 Group sizes come from `UNIVERSE_US`, `UNIVERSE_GLOBAL` and `UNIVERSE_CRYPTO` (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-007 Each member carries its sector (from Finnhub's profile) so Discover can group names (`docs/30-engine-spec.md`) | run 52545829291
+- [x] ENG-070 Each step writes a `job_runs` row with start, end, counts, cost and any drop (`docs/30-engine-spec.md`) | run 52545829291
 
 ## Phase 2: Technicals, Discover and replay (11)
 
@@ -103,7 +103,7 @@ block the list.
 
 ## Phase 3: Research agents (33)
 
-- [ ] AGT-001 Model ids come from configuration (`AI_MODEL_RESEARCH`, default `claude-haiku-5-5` (`docs/31-agents.md`)
+- [x] AGT-001 Model ids come from configuration (`AI_MODEL_RESEARCH`, default `claude-haiku-5-5` (`docs/31-agents.md`) | run 52545232637
 - [x] AGT-002 Every call uses the Messages API with a JSON schema for the answer (structured outputs), no tools, no web access, a... (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-003 The system prompt is fixed text from `services/worker/src/agents/prompts/` (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-004 Each call records model id, prompt version, fact sheet hash, tokens in and out, cost at the configured prices, late... (`docs/31-agents.md`) | run 52527305429
@@ -119,21 +119,21 @@ block the list.
 - [x] AGT-025 The validator has a table-driven test with at least 40 cases, including invented figures, a swapped ticker, a cited... (`docs/31-agents.md`) | run 52527305429
 - [ ] AGT-030 Prompts live in versioned files (`docs/31-agents.md`)
 - [x] AGT-040 The sheet is wrapped in tags with a random marker chosen per call (`docs/31-agents.md`) | run 52527305429
-- [ ] AGT-041 Agents have no tools, cannot fetch, cannot write to the database and cannot reach the broker (`docs/31-agents.md`)
-- [ ] AGT-042 A red-team test set of at least 25 planted items (instructions, fake figures, fake system messages, hidden characte... (`docs/31-agents.md`)
-- [ ] AGT-043 Agent text is rendered as plain text in the app (`docs/31-agents.md`)
-- [ ] AGT-050 A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run cost... (`docs/31-agents.md`)
+- [x] AGT-041 Agents have no tools, cannot fetch, cannot write to the database and cannot reach the broker (`docs/31-agents.md`) | run 52545232637
+- [x] AGT-042 A red-team test set of at least 25 planted items (instructions, fake figures, fake system messages, hidden characte... (`docs/31-agents.md`) | run 52545232637
+- [x] AGT-043 Agent text is rendered as plain text in the app (`docs/31-agents.md`) | run 52545232637
+- [x] AGT-050 A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run cost... (`docs/31-agents.md`) | run 52538482377
 - [ ] AGT-051 The Message Batches API may be used for research calls behind `AI_BATCH_MODE` (default off) once Phase 3 measures t... (`docs/31-agents.md`)
 - [ ] ARC-005 Research steps work through names in batches sized so one step stays under 40 outbound requests and 20 seconds of C... (`docs/20-architecture.md`)
 - [ ] DAT-024 An analyst-action counter classifies headlines by a fixed pattern list (raises or lowers price target, upgrades, do... (`docs/40-data-spec.md`)
-- [ ] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`)
+- [x] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`) | run 52545232637
 - [ ] DAT-051 If enabled, code picks up to 20 posts per priority name (pinned names and open positions) (`docs/40-data-spec.md`)
 - [x] ENG-030 For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_o... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-031 Fundamentals returns a score from 0 to 10 (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-033 When a name's fact sheet hash equals the last run's, the last verdict is reused, stored as `reused`, and no model c... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-034 Research order is open positions, then pinned names, then the rest by market value (`docs/30-engine-spec.md`) | run 52527305429
-- [ ] ENG-035 A verdict that fails validation is dropped and recorded with the reason (`docs/30-engine-spec.md`)
+- [x] ENG-035 A verdict that fails validation is dropped and recorded with the reason (`docs/30-engine-spec.md`) | run 52545232637
 - [ ] OPS-040 The AI budgeter reads prices from `config/ai-prices.json`, meters every call from the API's own usage figures, and... (`docs/60-capacity-and-budgets.md`)
 - [ ] SEC-006 News, filings and posts are untrusted (`docs/85-security.md`)
 
@@ -173,7 +173,7 @@ block the list.
 - [ ] SCR-012 Grades are journal rows (`docs/34-journal-and-scorecard.md`)
 - [ ] TST-004 The numbers in the mockup are tests (`docs/95-testing-strategy.md`)
 
-## Phase 5: Alpaca paper pipeline (48)
+## Phase 5: Alpaca paper pipeline (49)
 
 - [ ] API-005 Changing routes are rate limited (10 a minute) and logged to `owner_actions` (`docs/47-api.md`)
 - [ ] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`)
@@ -199,8 +199,9 @@ block the list.
 - [ ] BRK-021 A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`),... (`docs/45-broker-spec.md`)
 - [ ] BRK-022 Cancel asks the broker, then confirms the final state by reading the order (`docs/45-broker-spec.md`)
 - [ ] BRK-023 The Order status timeline is built from journal events (`docs/45-broker-spec.md`)
-- [ ] BRK-030 After every action and every 15 minutes in market hours, positions, cash and open orders at the broker are compared... (`docs/45-broker-spec.md`)
-- [ ] BRK-031 A difference that the journal cannot explain within two polls raises an alert, turns on the kill switch and opens a... (`docs/45-broker-spec.md`)
+- [ ] BRK-024 The round runs every minute while an order is open (a sale that waits for the opening counts), something is held or... (`docs/45-broker-spec.md`)
+- [ ] BRK-030 After every change to an order and every 15 minutes in market hours, positions, cash and open orders at the broker... (`docs/45-broker-spec.md`)
+- [ ] BRK-031 A difference that the journal cannot explain within two polls raises an alert and turns on the kill switch (`docs/45-broker-spec.md`)
 - [ ] BRK-032 Something done in Alpaca's own app (a manual trade, a deposit) is recorded as an external event, shown in Order his... (`docs/45-broker-spec.md`)
 - [ ] BRK-033 Dividends, splits and fees from the activity log are journalled and included in equity (`docs/45-broker-spec.md`)
 - [ ] BRK-040 In paper mode the account label is "Alpaca paper" everywhere an account is named (`docs/45-broker-spec.md`)
@@ -244,11 +245,11 @@ block the list.
 - [ ] APP-102 Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's sum... (`docs/10-product-spec.md`)
 - [ ] APP-103 Menu shows the paper portfolio value, the four market tiles and the activity rows with the unread count, the last r... (`docs/10-product-spec.md`)
 - [ ] APP-104 Portfolio shows value, return, invested and cash, the investment mix (largest-remainder rounding so the shares sum... (`docs/10-product-spec.md`)
-- [ ] APP-105 Position shows quantity, value, all-time return, a chart with range tabs, average cost, last price, portfolio weigh... (`docs/10-product-spec.md`)
+- [x] APP-105 Position shows quantity, value, all-time return, a chart with range tabs, average cost, last price, portfolio weigh... (`docs/10-product-spec.md`) | run 52545232637
 - [ ] APP-106 Discover lists the whole universe (`docs/10-product-spec.md`)
-- [ ] APP-107 Watchlist shows the pinned names with their slots, lets the Owner reorder and swap them, and saves (`docs/10-product-spec.md`)
-- [ ] APP-110 Asset detail shows price and day change, the price against its 200-day average, the three checks with their verdict... (`docs/10-product-spec.md`)
-- [ ] APP-111 Advanced chart shows candles, the 200-day average, volume, a last-price line, range tabs, an indicators menu and th... (`docs/10-product-spec.md`)
+- [x] APP-107 Watchlist shows the pinned names with their slots, lets the Owner reorder and swap them, and saves (`docs/10-product-spec.md`) | run 52545232637
+- [x] APP-110 Asset detail shows price and day change, the price against its 200-day average, the three checks with their verdict... (`docs/10-product-spec.md`) | run 52545232637
+- [x] APP-111 Advanced chart shows candles, the 200-day average, volume, a last-price line, range tabs, an indicators menu and th... (`docs/10-product-spec.md`) | run 52545232637
 - [ ] APP-114 Agents shows the five agents with AI or Code, the broker and its connection, Paper selected with Live locked, the r... (`docs/10-product-spec.md`)
 - [ ] APP-116 Daily run shows the run's state, date and window, counts of assets and proposals, duration, the five-step timeline... (`docs/10-product-spec.md`)
 - [ ] APP-124 Scorecard shows Pentad against buy and hold for 30 days, 90 days and All, points ahead, hit rate, max drawdown, wee... (`docs/10-product-spec.md`)
@@ -326,4 +327,4 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 286 requirements.
+Total: 287 requirements.

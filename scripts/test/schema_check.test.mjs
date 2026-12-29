@@ -5,17 +5,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { journalChanges } from '../migration_rules.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { breaksTheCodeBefore, journalChanges, shapeOf } from '../migration_rules.mjs';
 
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const check = extra => {
+const spawnCheck = extra => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-'));
   try {
     fs.cpSync(path.join(scripts, '../packages/db/migrations'), dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, '9999_extra.sql'), extra);
+    for (const [name, sql] of Object.entries(extra)) fs.writeFileSync(path.join(dir, name), sql);
     return spawnSync(process.execPath, [path.join(scripts, 'schema_check.mjs'), dir], { encoding: 'utf8' });
   } finally { fs.rmSync(dir, { recursive: true }); }
 };
+const check = extra => spawnCheck({ '9999_extra.sql': extra });
 test('the schema as it is passes', () => assert.equal(check('').status, 0));
 for (const [what, sql, says] of [
   ['a new table without triggers', 'CREATE TABLE extra (id TEXT PRIMARY KEY, note TEXT);', /extra: UPDATE of note was allowed/],
@@ -47,6 +49,7 @@ for (const [what, sql, says] of [
 ]) test(`caught, with rows in the journal: ${what}`, () => { const { status, stderr } = check(sql); assert.equal(status, 1); assert.match(stderr, says); });
 test('a migration may add a column, a guard and rows, and may change what is not the journal', () => {
   const { status, stderr } = check(`-- DROP TRIGGER runs_no_update; UPDATE runs
+-- The code before: it never changes a fill, the guard of 0001 already refuses it.
     ALTER TABLE runs ADD COLUMN note TEXT; UPDATE watchlist_items SET slot = 2; DELETE FROM reminders;
     CREATE TRIGGER fills_extra BEFORE UPDATE ON fills BEGIN SELECT RAISE(ABORT, 'journal is immutable: UPDATE fills'); END;`);
   assert.equal(stderr.replace(/^.*(ExperimentalWarning|trace-warnings).*\n/gm, ''), '');
@@ -99,4 +102,43 @@ test('the whole check catches names in quotes, on a database that runs them', ()
     assert.match(stderr, /takes away the guard runs_no_update/, sql);
     assert.doesNotMatch(stderr, /does not apply/, sql);
   }
+});
+
+test('a migration leaves room for the code before it: nothing taken away, and a new rule says why that code keeps to it (OPS-012)', () => {
+  const found = sql => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('CREATE TABLE reminders (id TEXT PRIMARY KEY, a TEXT, b TEXT DEFAULT \'x\'); CREATE TABLE orders (id TEXT, a TEXT); CREATE VIEW v AS SELECT id, a FROM orders; CREATE TRIGGER t0 BEFORE DELETE ON orders BEGIN SELECT RAISE(ABORT, \'no\'); END;');
+    const before = shapeOf(db);
+    db.exec(sql);
+    return breaksTheCodeBefore(before, shapeOf(db), sql).join('; ');
+  };
+  const why = '-- The code before: it never writes 1, since 0012 the app asks first.\n';
+  for (const fine of [
+    "CREATE TABLE more (a TEXT NOT NULL); CREATE TRIGGER t BEFORE INSERT ON more BEGIN SELECT RAISE(ABORT, 'x'); END; CREATE UNIQUE INDEX u ON more(a);",
+    'ALTER TABLE orders ADD COLUMN b TEXT;', "ALTER TABLE orders ADD b TEXT NOT NULL DEFAULT 'x';", 'CREATE INDEX i ON orders(a);',
+    'DROP VIEW v; CREATE VIEW v AS SELECT id, a, 1 AS more FROM orders;', "-- DROP TABLE orders\nSELECT 'DROP TABLE orders';", 'DROP TRIGGER t0;',
+    `${why}CREATE TABLE r2 (id TEXT PRIMARY KEY, a TEXT, b TEXT DEFAULT 'x', c TEXT); INSERT INTO r2 (id, a, b) SELECT id, a, b FROM reminders; DROP TABLE reminders; ALTER TABLE r2 RENAME TO reminders;`,
+  ]) assert.equal(found(fine), '', fine);
+  // The reason is for a rule alone: with it, each of these is still refused.
+  for (const [bad, says] of [
+    ['DROP TABLE reminders;', /takes away reminders/], ['DROP VIEW IF EXISTS "v";', /takes away v/], ['DROP VIEW v; CREATE TABLE v (id TEXT, a TEXT);', /takes away v/],
+    ['ALTER TABLE reminders DROP COLUMN a;', /takes the column a away from reminders/], ['ALTER TABLE main.reminders RENAME COLUMN a TO c;', /takes the column a away/], ['ALTER TABLE reminders RENAME TO other;', /takes away reminders/],
+    ['CREATE TABLE r2 (id TEXT PRIMARY KEY, a TEXT); INSERT INTO r2 SELECT id, a FROM reminders; DROP TABLE reminders; ALTER TABLE r2 RENAME TO reminders;', /takes the column b away from reminders/],
+    ['DROP TABLE reminders; CREATE TABLE reminders (id TEXT PRIMARY KEY, other TEXT);', /takes the column a away/], ['DROP VIEW v; CREATE VIEW v AS SELECT id FROM orders;', /takes the column a away from v/],
+    ['ALTER TABLE orders ADD COLUMN c TEXT NOT NULL DEFAULT NULL;', /adds the column c to orders/], ['ALTER TABLE orders ADD COLUMN c TEXT NOT NULL DEFAULT (null);', /adds the column c to orders/],
+    ["DROP TABLE reminders; CREATE TABLE reminders (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT DEFAULT 'x');", /changes the column a/], ['DROP TABLE reminders; CREATE TABLE reminders (id TEXT PRIMARY KEY, a TEXT, b TEXT);', /changes the column b/],
+  ]) assert.match(found(why + bad), says, bad);
+  for (const rule of [
+    "CREATE TRIGGER t BEFORE INSERT ON orders WHEN NEW.a = 1 BEGIN SELECT RAISE(ABORT, 'no'); END;", "DROP TRIGGER t0; CREATE TRIGGER t0 BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT, 'no'); END;",
+    'CREATE UNIQUE INDEX u ON orders(a);', "CREATE UNIQUE INDEX u ON orders(a) WHERE id = '1';", "ALTER TABLE orders ADD COLUMN c TEXT CHECK (c IS NOT NULL);",
+    "DROP TABLE orders; CREATE TABLE orders (id TEXT, a TEXT CHECK (a <> '1'));",
+  ]) {
+    assert.match(found(rule), /new rule on orders and no line/, rule);
+    assert.match(found(`-- The code before: yes\n${rule}`), /no line/); // too short to be a reason
+    assert.equal(found(why + rule), '', rule);
+  }
+});
+test('only the files of the first deploy are spared, by name and not by number', () => {
+  const says = name => spawnCheck({ [name]: 'DROP TABLE reminders;' }).stderr;
+  for (const name of ['0012_x.sql', '0014_x.sql', '9999_x.sql']) assert.match(says(name), new RegExp(`${name}: takes away reminders`), name);
 });

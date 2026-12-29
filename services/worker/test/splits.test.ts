@@ -24,7 +24,7 @@ test('forward, reverse and unit splits and stock dividends of the name asked for
     unit_splits: [{ old_symbol: 'AAA', new_symbol: 'AAB', new_rate: 1, old_rate: 2, effective_date: '2027-02-01', process_date: '2027-02-01' }],
     stock_dividends: [{ symbol: 'AAA', rate: 1.05, additional_rate: 0.05, ex_date: '2027-01-20', process_date: '2027-02-03' }],
   }));
-  expect(await splits.of('AAA')).toEqual({ readAt: '2026-12-29T14:45:00.000Z', splits: [{ exDate: '2027-01-11', factor: 1.5 }, { exDate: '2026-12-28', factor: 0.05 }, { exDate: '2027-02-01', factor: 0.5 }, { exDate: '2027-01-20', factor: 1.05 }] });
+  expect(await splits.of('AAA')).toEqual({ readAt: '2026-12-29T14:45:00.000Z', splits: [{ exDate: '2027-01-11', factor: 1.5, kind: 'forward_split' }, { exDate: '2026-12-28', factor: 0.05, kind: 'reverse_split' }, { exDate: '2027-02-01', factor: 0.5, kind: 'unit_split' }, { exDate: '2027-01-20', factor: 1.05, kind: 'stock_dividend' }] });
   expect(Object.fromEntries(asked[0]!.searchParams)).toMatchObject({ symbols: 'AAA', types: 'forward_split,reverse_split,unit_split,stock_dividend', start: '2026-11-29', end: '2027-04-28' });
 });
 

@@ -151,12 +151,16 @@ with restarts.
 11. From the moment the next evening's run is due, a run that is still going chooses and publishes nothing.
 12. An older run never expires a newer run's proposals.
 13. When publish fails for good, last evening's proposals are untouched and the run is not "complete".
+    When something about the account cannot be read, publish waits for the Workflow's next try, and publishes at the fourth with
+    what it has: the calls are kept, a buy that needs the missing figure is refused or blocked. Without the positions it publishes
+    nothing, because nobody could say what is held. The run is then not "complete",
+    and the Daily run screen says that the account could not be read in full. A wait that worked is no fault.
 
 **After publish**
 
 14. No evening goes by without a word, and each is told once. A run's end and the word about it are one batch: how many of the names were reviewed, and what was not whole. A run that died without an end is told by the next one. A day without any run is told at once when the cron could not start it, and otherwise by the next run or by the cron at 03:20 UTC.
     What a run goes without until somebody sets it up (a provider's key, a source not confirmed for the model, a broker there never was) is told beside it, once, when it appears, changes or goes; the run's record names it every evening. Never a broker does not make a run degraded; the others do. Once there was a broker (an order, or a run that read what is held), none is a fault, told every evening until it is back.
-15. The run's end says what was missing. A name counts as reviewed when all three checks have a verdict of this run and an agent had something to go by; "complete" and "all" are said only when that is every name. A run ends once: the first end that is written down stands.
+15. The run's end says what was missing. A name counts as reviewed when all three checks have a verdict of this run and an agent had something to go by; "complete" and "all" are said only when that is every name. On a day the US market is closed, the word says so. A run ends once: the first end that is written down stands.
 
 ## 9. Replay (walk-forward, code-only)
 

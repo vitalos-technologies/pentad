@@ -323,3 +323,16 @@ test('Watchlist: free slots invite a name; more than five are "Your watchlist"',
   expect(screen.getByText('5 of 8')).toBeTruthy();
   await act(async () => {});
 });
+
+test('AGT-043: what an agent wrote is plain text: no tag, no link, no command', async () => {
+  const said = '<img src=x onerror=alert(1)> <a href="https://evil.example">Buy</a> [now](javascript:alert(1))';
+  const asset = demo.demoAsset('paper', 'NOVA')!, position = demo.demoPosition('paper', 'MERI', 'All')!, verdict = { ...asset.research.sentiment, label: said, text: said };
+  for (const [path, body] of [['/asset/NOVA', { ...asset, research: { fundamentals: verdict, sentiment: verdict, technicals: verdict } }], ['/portfolio/MERI', { ...position, manager: { call: 'hold', view: said } }]] as const) {
+    document.body.innerHTML = '';
+    vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify(body)));
+    window.history.replaceState(null, '', path);
+    render(<App />);
+    expect((await screen.findAllByText(said)).length, path).toBeGreaterThan(0);
+    expect(document.querySelector('img[src="x"], a[href*="evil"], a[href^="javascript"]'), path).toBeNull();
+  }
+});

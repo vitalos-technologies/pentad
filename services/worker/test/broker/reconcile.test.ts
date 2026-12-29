@@ -1,0 +1,444 @@
+// BRK-030 to BRK-033, RSK-020 to RSK-025: the account against the journal, and the switch.
+import { Hono } from 'hono';
+import { expect, test, vi } from 'vitest';
+import { ErrorBody, OutsideAnswered, Switched } from '@pentad/shared/schemas';
+import { approve, confirm } from '../../src/broker/decide.ts';
+import { answerOutside, openQuestions, reconcile, reconcileWhenDue } from '../../src/broker/reconcile.ts';
+import { switchState, turnOff, turnOn } from '../../src/broker/switch.ts';
+import { tick } from '../../src/broker/watch.ts';
+import type { App } from '../../src/env.ts';
+import { safety } from '../../src/routes/safety.ts';
+import { all, bench, pid, quoted, type Bench, type Proposed } from './bench.ts';
+import { sinceLastClose } from '../../src/broker/state.ts';
+import { d, market } from './market.ts';
+
+const flat = { prices: { NOVA: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }], WHOL: [{ at: '2026-12-29T14:30:00Z', price: d('10') }], 'COIN/USD': [{ at: '2026-12-29T21:40:00Z', price: d('183.5') }] } };
+const at = (b: Bench, iso: string): void => { b.clock.now = iso; };
+const round = async (b: Bench): Promise<string[] | null> => { await tick(b.desk, b.account); return reconcile(b.desk, b.account); };
+const minutes = async (b: Bench, n: number): Promise<void> => { for (let i = 0; i < n; i++) { at(b, new Date(Date.parse(b.clock.now) + 60_000).toISOString()); await tick(b.desk, b.account); await reconcileWhenDue(b.desk, b.account); } };
+const buy = async (b: Bench, over: Proposed = {}): Promise<Awaited<ReturnType<typeof confirm>>> => { const id = pid(), shown = await b.propose(id, over); await approve(b.desk, id); const done = await confirm(b.desk, id, shown); if ('refused' in done) throw new Error(done.refused); return done; };
+const state = async (b: Bench): Promise<unknown> => (await all('SELECT state, cause FROM v_switch_state WHERE account_id = ?', b.account))[0];
+const resume = async (b: Bench): Promise<void> => {
+  const stop = (await switchState(b.desk.db, b.account)).event!, challenge = pid();
+  await b.insert('passkey_challenges', { id: challenge, account_id: b.account, purpose: 'resume', subject_id: stop, mode: 'paper', host: 'h', generation: 1, expires_at: b.clock.now, created_at: b.clock.now });
+  await b.insert('passkey_uses', { id: pid(), challenge_id: challenge, passkey_id: 'k', sign_count: 0, created_at: b.clock.now });
+  expect(await turnOff(b.desk.db, b.account, stop, b.clock.now)).toBe(true);
+};
+const titles = async (b: Bench): Promise<string[]> => (await all<{ title: string }>('SELECT title FROM notifications WHERE account_id = ? ORDER BY rowid', b.account)).map(r => r.title);
+const events = (b: Bench): Promise<unknown[]> => all('SELECT kind, symbol, amount_cents AS cents FROM external_events WHERE account_id = ? ORDER BY rowid', b.account);
+const none = { symbol: null, side: null, qty: null, price: null };
+/** A desk that looked at its empty account on Tuesday evening. */
+const started = async (over = {}): Promise<Bench> => { const b = await bench('2026-12-29T21:46:00Z', { ...flat, ...over }); await reconcile(b.desk, b.account); return b; };
+
+test('a buy, its stop, the next day and a sale: to the cent and the share at every round', async () => {
+  const b = await started();
+  await buy(b);
+  for (const time of ['2026-12-30T14:30:00Z', '2026-12-30T14:45:00Z', '2026-12-30T21:00:00Z', '2026-12-31T14:30:00Z']) { at(b, time); expect(await round(b), time).toEqual([]); }
+  b.desk.prices = quoted(d('412.6'), () => b.clock.now);
+  await buy(b, { side: 'sell', madeAt: '2026-12-30T21:42:00Z' });
+  at(b, '2026-12-31T14:45:00Z');
+  expect(await round(b)).toEqual([]);
+  expect(await b.broker.positions()).toEqual([]);
+  expect(await state(b)).toBeUndefined();
+});
+
+test('a deposit, a dividend, a coin\'s fee and a split are written down and explain themselves; only the deposit asks', async () => {
+  const b = await started();
+  await buy(b, { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' });
+  await tick(b.desk, b.account); // the coin has its stop before the next buy
+  await buy(b);
+  at(b, '2026-12-30T14:31:00Z');
+  await round(b);
+  at(b, '2026-12-31T14:29:00Z');
+  // The stop asks the provider's list what the split was: the broker's row alone gives no price.
+  b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ exDate: '2026-12-31', factor: 2, kind: 'forward_split' }] }) };
+  b.broker.outside({ ...none, kind: 'deposit', amountCents: 50_000n });
+  b.broker.outside({ ...none, kind: 'dividend', symbol: 'NOVA', amountCents: 247n });
+  b.broker.outside({ ...none, kind: 'fee', symbol: 'COIN/USD', qty: d('-0.005'), amountCents: null });
+  b.broker.outside({ ...none, kind: 'split', symbol: 'NOVA', qty: d('9.895'), amountCents: null });
+  at(b, '2026-12-31T14:31:00Z');
+  expect(await round(b)).toEqual([]);
+  expect(await round(b)).toEqual([]);
+  expect(await events(b)).toEqual([{ kind: 'transfer', symbol: null, cents: 50_000 }, { kind: 'dividend', symbol: 'NOVA', cents: 247 }, { kind: 'fee', symbol: 'COIN/USD', cents: null }, { kind: 'split', symbol: 'NOVA', cents: null }]);
+  expect((await titles(b)).filter(t => t === 'Was this you?')).toHaveLength(1);
+  expect(await state(b)).toBeUndefined();
+});
+
+test('a trade and an order made elsewhere: asked about once, buying waits, and the answer decides', async () => {
+  for (const mine of [true, false]) {
+    const b = await started();
+    at(b, '2026-12-29T21:46:30Z');
+    b.broker.outside({ kind: 'fill', symbol: 'WHOL', side: 'buy', qty: d('3'), price: d('10'), amountCents: -3_000n });
+    await b.broker.placeOrder({ clientOrderId: 'their-own', symbol: 'WHOL', assetClass: 'us_equity', qty: d('1'), purpose: 'entry', limitPrice: d('9'), maxCostCents: 100_000n });
+    at(b, '2026-12-29T21:47:00Z');
+    expect([await round(b), await round(b)]).toEqual([[], []]);
+    expect((await titles(b)).filter(t => t === 'Was this you?')).toHaveLength(2);
+    const id = pid();
+    await b.propose(id);
+    expect(await approve(b.desk, id)).toMatchObject({ checked: { ok: false, reasons: [expect.stringContaining('outside Pentad')] } });
+    const asked = await openQuestions(b.desk.db, b.account);
+    expect(asked.map(q => [q.kind, q.symbol, q.amount_cents, q.text]).sort()).toEqual([['order', 'WHOL', null, 'An order in WHOL was made outside Pentad.'], ['trade', 'WHOL', -3_000, 'A trade in WHOL was made outside Pentad.']]);
+    expect(asked.map(q => q.at)).toEqual(asked.map(q => q.at).sort().reverse());
+    for (const e of asked) expect(await answerOutside(b.desk.db, b.account, e.id, mine, b.clock.now)).toEqual({ mine });
+    // A "Yes" after a "No" changes nothing.
+    if (!mine) expect([await answerOutside(b.desk.db, b.account, asked[0]!.id, true, b.clock.now), await state(b)]).toEqual([{ mine: false }, { state: 'on', cause: 'reconciliation' }]);
+    expect(await answerOutside(b.desk.db, 'someone-else', asked[0]!.id, true, b.clock.now)).toBeNull();
+    expect(await openQuestions(b.desk.db, b.account)).toEqual([]);
+    if (mine) expect(await approve(b.desk, id)).toMatchObject({ checked: { ok: true } });
+    expect(await state(b)).toEqual(mine ? undefined : { state: 'on', cause: 'reconciliation' });
+  }
+});
+
+test('BRK-031: what nothing explains is looked at again a minute later, and then trading stops; a passing difference does nothing', async () => {
+  const b = await started();
+  await buy(b);
+  at(b, '2026-12-30T14:31:00Z');
+  await minutes(b, 1);
+  b.broker.outside({ ...none, kind: 'other', amountCents: -500n }, false);
+  await minutes(b, 14);
+  expect(await state(b)).toBeUndefined(); // not due yet
+  await minutes(b, 1);
+  expect(await state(b)).toBeUndefined();
+  await minutes(b, 1);
+  expect(await state(b)).toEqual({ state: 'on', cause: 'reconciliation' });
+  expect(await all('SELECT detail FROM switch_events WHERE account_id = ?', b.account)).toEqual([{ detail: 'The account does not match Pentad\'s records: cash.' }]);
+
+  // A share that is gone has its stop placed again at once, and a change to an order brings the comparison forward.
+  const gone = await started();
+  await buy(gone);
+  at(gone, '2026-12-30T14:31:00Z');
+  await minutes(gone, 1);
+  gone.broker.outside({ ...none, kind: 'other', symbol: 'NOVA', qty: d('-1'), amountCents: null }, false);
+  await minutes(gone, 1);
+  expect(await state(gone)).toBeUndefined();
+  await minutes(gone, 1);
+  expect(await all('SELECT detail FROM switch_events WHERE account_id = ?', gone.account)).toEqual([{ detail: 'The account does not match Pentad\'s records: NOVA.' }]);
+
+  const c = await started();
+  const account = c.broker.account.bind(c.broker);
+  c.broker.account = async () => ({ ...(await account()), cashCents: 9_999_999n });
+  expect(await reconcile(c.desk, c.account)).toEqual(['cash:-1']); // one cent
+  c.broker.account = account;
+  expect(await reconcile(c.desk, c.account)).toEqual([]);
+  expect(await state(c)).toBeUndefined();
+});
+
+test('no answer is no result: the round is marked failed, tried again, and nothing is concluded', async () => {
+  const b = await started();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  for (const call of ['account', 'positions', 'activities', 'openOrders', 'clock'] as const) {
+    b.broker.misbehave(call, 'lost_answer');
+    expect(await reconcile(b.desk, b.account), call).toBeNull();
+  }
+  expect(await all("SELECT COUNT(*) AS n FROM job_runs WHERE agent = ? AND step = 'reconcile' AND ok = 0", b.account)).toEqual([{ n: 5 }]);
+  const spy = vi.spyOn(b.broker, 'account');
+  await minutes(b, 1);
+  expect(spy).toHaveBeenCalled();
+  expect(await state(b)).toBeUndefined();
+});
+
+test('the broker is asked only when a round is due: every 15 minutes in market hours, every hour for a coin, else at the open and close', async () => {
+  const rounds = async (b: Bench): Promise<number> => (await all("SELECT 1 FROM job_runs WHERE agent = ? AND step = 'reconcile'", b.account)).length;
+  const count = async (b: Bench, n: number): Promise<number> => { const before = await rounds(b); for (let i = 0; i < n; i++) { at(b, new Date(Date.parse(b.clock.now) + 60_000).toISOString()); await reconcileWhenDue(b.desk, b.account); } return await rounds(b) - before; };
+  const night = await started();
+  expect(await count(night, 120)).toBe(0);
+  at(night, '2026-12-30T14:29:00Z');
+  expect(await count(night, 61)).toBe(5); // 14:30, 14:45, 15:00, 15:15, 15:30
+  const coin = await started();
+  await buy(coin, { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' });
+  await tick(coin.desk, coin.account);
+  await reconcile(coin.desk, coin.account);
+  coin.desk.prices = { latest: async () => new Map() };
+  expect(await count(coin, 121)).toBe(2);
+});
+
+test('the value at the US close is written once, in the first round after it, at the time of the close', async () => {
+  const b = await started();
+  at(b, '2026-12-30T20:50:00Z');
+  await minutes(b, 25);
+  expect(await all("SELECT taken_at, session_date FROM equity_snapshots WHERE account_id = ? AND reason = 'close' AND taken_at > '2026-12-29'", b.account)).toEqual([{ taken_at: '2026-12-30T21:00:00Z', session_date: '2026-12-30' }]);
+});
+
+test('the round looks for the day\'s loss as well', async () => {
+  const b = await started();
+  b.broker.outside({ ...none, kind: 'fee', amountCents: -200_000n });
+  await reconcile(b.desk, b.account);
+  expect(await all('SELECT london_date FROM loss_days WHERE account_id = ?', b.account)).toEqual([{ london_date: '2026-12-29' }]);
+  expect(await state(b)).toBeUndefined();
+});
+
+test('RSK-022: two orders in a row turned down, and a buy that cost too much, each stop trading; after "off" they start from nothing', async () => {
+  const b = await started();
+  const refuse = async (symbol: string): Promise<void> => { b.broker.misbehave('placeOrder', 'refused'); await buy(b, symbol === 'WHOL' ? { symbol, qty: '1', limit: '10', stop: '9.2', reference: '10' } : {}); await tick(b.desk, b.account); };
+  await refuse('NOVA');
+  expect(await state(b)).toBeUndefined();
+  await refuse('WHOL');
+  expect(await state(b)).toEqual({ state: 'on', cause: 'broker' });
+  at(b, '2026-12-29T21:50:00Z');
+  await resume(b);
+  await tick(b.desk, b.account);
+  expect(await state(b)).toEqual({ state: 'off', cause: 'owner' });
+
+  const c = await started();
+  const result = await buy(c) as { orderId: string };
+  await c.insert('fills', { id: pid(), order_id: result.orderId, broker_fill_id: pid(), qty: '9.895', price: '414.1', amount_cents: 409_654, filled_at: c.clock.now, created_at: c.clock.now });
+  await tick(c.desk, c.account);
+  expect(await state(c)).toEqual({ state: 'on', cause: 'overspend' });
+});
+
+test('RSK-020, RSK-021: the switch cancels every open order but the stops, expires what waits, and blocks', async () => {
+  const b = await started();
+  await buy(b);
+  at(b, '2026-12-30T14:31:00Z');
+  await tick(b.desk, b.account);
+  b.desk.prices = { latest: async symbols => new Map(symbols.map(s => [s, { price: s === 'WHOL' ? d('10') : d('412.6'), at: b.clock.now }])) };
+  b.broker.fillAtMost('x', 0n);
+  const low = pid(), shown = await b.propose(low, { symbol: 'WHOL', qty: '1', limit: '9.9', stop: '9.11', reference: '9.9' });
+  await approve(b.desk, low);
+  await confirm(b.desk, low, shown);
+  const waiting = pid(), its = await b.propose(waiting, { side: 'sell' });
+  await approve(b.desk, waiting);
+  expect((await b.broker.openOrders()).map(o => [o.symbol, o.type])).toEqual([['NOVA', 'stop'], ['WHOL', 'limit']]);
+
+  await turnOn(b.desk.db, b.account, 'owner', 'You stopped trading.', b.clock.now);
+  await turnOn(b.desk.db, b.account, 'owner', 'You stopped trading.', b.clock.now);
+  expect(await turnOn(b.desk.db, b.account, 'broker', 'x', b.clock.now)).toBe(false); // it is on already
+  await tick(b.desk, b.account);
+  expect((await b.broker.openOrders()).map(o => [o.symbol, o.type])).toEqual([['NOVA', 'stop']]);
+  expect(await confirm(b.desk, waiting, its)).toEqual({ refused: 'not_waiting' });
+  expect(await all('SELECT status FROM v_proposal_status WHERE proposal_id = ?', waiting)).toEqual([{ status: 'expired' }]);
+  expect(await all("SELECT COUNT(*) AS n FROM switch_events WHERE account_id = ?", b.account)).toEqual([{ n: 2 }]); // each stop is an event of its own
+  const next = pid();
+  await b.propose(next, { side: 'sell' });
+  expect(await approve(b.desk, next)).toMatchObject({ checked: { ok: false } });
+  await resume(b);
+  expect(await approve(b.desk, next)).toMatchObject({ checked: { ok: true } });
+});
+
+test('the Owner\'s stop is written before anything else, and stands when everything after it fails', async () => {
+  const b = await started(), db = b.desk.db, asked: string[] = [];
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const failing = new Proxy(db, { get: (target, key) => {
+    if (key === 'prepare') return (sql: string) => { asked.push(sql); if (asked.length > 1) throw new Error('the database is gone'); return target.prepare(sql); };
+    const value: unknown = Reflect.get(target, key);
+    return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+  } });
+  expect(await turnOn(failing, b.account, 'owner', 'You stopped trading.', b.clock.now)).toBe(true);
+  expect(asked[0]).toMatch(/^INSERT INTO switch_events/);
+  expect(await switchState(db, b.account)).toMatchObject({ on: true });
+});
+
+test('the switch route: "on" needs neither a broker nor any read of it; "off" and a wrong word', async () => {
+  const b = await bench();
+  await b.insert('accounts', { id: b.account, owner_email: `${b.account}@example.invalid`, created_at: '2026-01-01T00:00:00Z' });
+  const app = new Hono<App>().route('/api', safety(() => null));
+  const post = async (path: string, body: unknown): Promise<Response> => app.request(`/api${path}`, { method: 'POST', body: JSON.stringify(body) }, { DB: b.desk.db, DATA_SOURCE: 'live', TRADING_MODE: 'paper' });
+  const send = async (body: object): Promise<Switched> => Switched.parse(await (await post('/switch', body)).json());
+  const first = await send({ state: 'on' }), second = await send({ state: 'on', ends: 'x', more: { from: 'an older app' } }); // never a toggle
+  expect([first, second]).toMatchObject([{ done: true, switch: { on: true, cause: 'owner' } }, { done: true, switch: { on: true, cause: 'owner' } }]);
+  // A Resume for the first stop that was slow on its way: the second stop stands.
+  expect(await send({ state: 'off', ends: first.switch.event })).toMatchObject({ done: false, switch: { on: true, event: second.switch.event } });
+  // Without the passkey nothing resumes.
+  const now = await post('/switch', { state: 'off', ends: second.switch.event });
+  expect([now.status, ErrorBody.parse(await now.json()).error.code, (await switchState(b.desk.db, b.account)).on]).toEqual([409, 'proof_needed', true]);
+  expect((await post('/switch', { state: 'off' })).status).toBe(400);
+  expect((await post('/switch', { state: 'maybe' })).status).toBe(400);
+  expect((await post('/switch', { state: 'off', ends: 'x', more: 1 })).status).toBe(400); // "off" is exact
+  expect(await all("SELECT action FROM owner_actions WHERE account_id = ? ORDER BY rowid", b.account)).toEqual(['on', 'on'].map(a => ({ action: `switch_${a}` })));
+  expect((await post('/outside/none/answer', { mine: false })).status).toBe(404);
+  await b.insert('external_events', { id: `x-${b.account}`, account_id: b.account, kind: 'trade', symbol: 'NOVA', detail_json: '{"change":null}', created_at: b.clock.now });
+  expect(OutsideAnswered.parse(await (await post(`/outside/x-${b.account}/answer`, { mine: false })).json())).toMatchObject({ mine: false, switch: { on: true } });
+});
+
+test('something held or on order under a name that was never in the universe: no buy until it is gone, and a sale passes (BRK-032)', async () => {
+  const b = await started(), id = pid(), sale = pid();
+  await b.propose(id);
+  expect(await approve(b.desk, id)).toMatchObject({ checked: { ok: true } });
+  const open = b.broker.openOrders.bind(b.broker);
+  b.broker.openOrders = async () => [...await open(), { brokerOrderId: 'x', clientOrderId: 'x', symbol: 'NOVA.OLD', side: 'buy', type: 'limit', timeInForce: 'day', limitPrice: d('1'), stopPrice: null, qty: d('1'), status: 'accepted', filledQty: 0n, avgFillPrice: null, submittedAt: b.clock.now, reason: null }];
+  const why = 'NOVA.OLD is held or on order and Pentad does not know it, so buying waits.';
+  expect(await approve(b.desk, id)).toMatchObject({ checked: { ok: false, reasons: [why] } });
+  await b.propose(sale, { side: 'sell' });
+  const answer = await approve(b.desk, sale);
+  expect('refused' in answer ? answer.refused : answer.checked.reasons).not.toContain(why);
+});
+
+const strange = (b: Bench, cents: bigint): void => b.broker.outside({ ...none, kind: 'other', amountCents: cents }, false);
+const detail = async (b: Bench): Promise<unknown> => (await all('SELECT detail FROM switch_events WHERE account_id = ? ORDER BY rowid DESC LIMIT 1', b.account))[0];
+
+test('BRK-031: another amount every minute is the same difference, a silent broker does not make it forgotten, and three rounds of anything stop trading', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const drains = await started();
+  for (const stops of [false, true]) { strange(drains, -50_000n); await reconcile(drains.desk, drains.account); expect((await state(drains)) !== undefined).toBe(stops); }
+
+  const silent = await started();
+  strange(silent, -50_000n);
+  await reconcile(silent.desk, silent.account);
+  for (let i = 0; i < 2; i++) { silent.broker.misbehave('account', 'lost_answer'); expect(await reconcile(silent.desk, silent.account)).toBeNull(); }
+  expect(await state(silent)).toBeUndefined(); // a round that did not finish says nothing
+  strange(silent, -50_000n);
+  await reconcile(silent.desk, silent.account);
+  expect(await state(silent)).toEqual({ state: 'on', cause: 'reconciliation' });
+
+  const moves = await started(), account = moves.broker.account.bind(moves.broker), positions = moves.broker.positions.bind(moves.broker);
+  const cash = (off: bigint): void => { moves.broker.account = async () => { const a = await account(); return { ...a, cashCents: a.cashCents + off }; }; };
+  const shares = (off: boolean): void => { moves.broker.positions = async () => [...await positions(), ...(off ? [{ symbol: 'WHOL', assetClass: 'us_equity' as const, qty: d('1'), price: d('10'), valueCents: 1_000n, averageCost: d('10') }] : [])]; };
+  cash(-1n); await reconcile(moves.desk, moves.account);
+  cash(0n); shares(true); await reconcile(moves.desk, moves.account);
+  expect(await state(moves)).toBeUndefined();
+  cash(-1n); shares(false); await reconcile(moves.desk, moves.account);
+  expect(await detail(moves)).toEqual({ detail: 'The account does not match Pentad\'s records: cash.' });
+});
+
+test('a coin\'s fee that is not listed yet is waited for until the next day is over; one unit more than the highest fee is a difference', async () => {
+  const bought = async (fee: string): Promise<Bench> => {
+    const b = await started();
+    await buy(b, { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' });
+    await tick(b.desk, b.account);
+    b.broker.outside({ ...none, kind: 'other', symbol: 'COIN/USD', qty: d(fee), amountCents: null }, false);
+    return b;
+  };
+  const b = await bought('-0.005'); // 0.25% of 2
+  expect(await reconcile(b.desk, b.account)).toEqual([]);
+  at(b, '2026-12-30T23:59:00Z');
+  expect(await reconcile(b.desk, b.account)).toEqual([]);
+  at(b, '2026-12-31T00:01:00Z');
+  expect(await reconcile(b.desk, b.account)).toEqual(['COIN/USD:-0.005']);
+
+  const more = await bought('-0.005000001');
+  expect(await reconcile(more.desk, more.account)).toEqual(['COIN/USD:-0.005000001']);
+  const gained = await bought('0.001');
+  expect(await reconcile(gained.desk, gained.account)).toEqual(['COIN/USD:0.001']);
+  // Once the fee is listed nothing more is owed: the next bit that goes missing is a difference.
+  const listed = await started();
+  await buy(listed, { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' });
+  await tick(listed.desk, listed.account);
+  listed.broker.outside({ ...none, kind: 'fee', symbol: 'COIN/USD', qty: d('-0.005'), amountCents: 0n }, true, '2026-12-29');
+  expect(await reconcile(listed.desk, listed.account)).toEqual([]);
+  listed.broker.outside({ ...none, kind: 'other', symbol: 'COIN/USD', qty: d('-0.001'), amountCents: null }, false);
+  expect(await reconcile(listed.desk, listed.account)).toEqual(['COIN/USD:-0.001']);
+});
+
+test('a coin that is sold pays its fee in dollars, waited for in the same way', async () => {
+  const b = await started();
+  await buy(b, { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' });
+  await tick(b.desk, b.account);
+  b.desk.prices = quoted(d('183.5'), () => b.clock.now);
+  await buy(b, { symbol: 'COIN/USD', side: 'sell', qty: '2' });
+  await tick(b.desk, b.account);
+  expect(await b.broker.positions()).toEqual([]);
+  strange(b, -92n); // 0.25% of $367.00, rounded up
+  expect(await reconcile(b.desk, b.account)).toEqual([]);
+  strange(b, -1n);
+  expect(await reconcile(b.desk, b.account)).toEqual(['cash:-93']);
+});
+
+test('BRK-033: a row with a day and no time: what was listed at the start is part of it, what comes later that day counts', async () => {
+  const b = await bench('2026-12-29T21:46:00Z', flat);
+  b.broker.outside({ ...none, kind: 'deposit', amountCents: 70_000n }, true, '2026-12-29');
+  b.broker.outside({ ...none, kind: 'dividend', symbol: 'WHOL', amountCents: 300n }, true, '2026-12-28');
+  expect(await reconcile(b.desk, b.account)).toEqual([]);
+  expect(await events(b)).toEqual([]);
+  at(b, '2026-12-29T22:00:00Z');
+  b.broker.outside({ ...none, kind: 'deposit', amountCents: 50_000n }, true, '2026-12-29');
+  b.broker.outside({ ...none, kind: 'dividend', symbol: 'NOVA', amountCents: 247n }, true, '2026-12-28'); // a day late as well
+  expect([await round(b), await round(b)]).toEqual([[], []]);
+  expect(await events(b)).toEqual([{ kind: 'transfer', symbol: null, cents: 50_000 }, { kind: 'dividend', symbol: 'NOVA', cents: 247 }]);
+  // It is asked about at the time Pentad saw it, not at a midnight nobody knows anything about.
+  expect((await openQuestions(b.desk.db, b.account)).map(q => q.at)).toEqual(['2026-12-29T22:00:00Z']);
+
+  // Listed while the account was first looked at: nobody can say which side it is on, so that look does not count.
+  const c = await bench('2026-12-29T21:46:00Z', flat), list = c.broker.activities.bind(c.broker);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  c.broker.activities = async from => { const was = await list(from); c.broker.activities = list; c.broker.outside({ ...none, kind: 'deposit', amountCents: 1n }, true, '2026-12-29'); return was; };
+  expect(await reconcile(c.desk, c.account)).toBeNull();
+  expect(await reconcile(c.desk, c.account)).toEqual([]);
+});
+
+test('RSK-025: a deposit with a day and no time is money paid in since the close, unless Pentad had seen it when the close was valued', async () => {
+  const b = await started();
+  const flows = async (): Promise<bigint> => (await sinceLastClose(b.desk, b.account, b.clock.now)).netFlowsCents;
+  at(b, '2026-12-30T20:55:00Z');
+  await minutes(b, 1);
+  b.broker.outside({ ...none, kind: 'deposit', amountCents: 50_000n }, true, '2026-12-30');
+  await minutes(b, 10); // the close is valued with it
+  at(b, '2026-12-31T15:00:00Z');
+  expect(await flows()).toBe(0n);
+  b.broker.outside({ ...none, kind: 'deposit', amountCents: 7_000n }, true, '2026-12-30'); // dated the day of the close, listed after it
+  expect(await flows()).toBe(7_000n);
+  await reconcile(b.desk, b.account);
+  expect(await flows()).toBe(7_000n);
+});
+
+test('a "No" stops trading first and by a stop of its own: it holds when the answer cannot be written, and a Resume for an older stop ends nothing', async () => {
+  const b = await started();
+  at(b, '2026-12-29T21:47:00Z');
+  b.broker.outside({ ...none, kind: 'deposit', amountCents: 50_000n });
+  await round(b);
+  const [asked] = await openQuestions(b.desk.db, b.account), db = b.desk.db;
+  const failing = new Proxy(db, { get: (target, key) => {
+    if (key === 'prepare') return (sql: string) => { if (sql.includes('INTO owner_actions')) throw new Error('the database is gone'); return target.prepare(sql); };
+    const value: unknown = Reflect.get(target, key);
+    return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+  } });
+  await expect(answerOutside(failing, b.account, asked!.id, false, b.clock.now)).rejects.toThrow('the database is gone');
+  expect([await state(b), (await openQuestions(db, b.account)).length]).toEqual([{ state: 'on', cause: 'reconciliation' }, 1]);
+
+  const older = (await switchState(db, b.account)).event!;
+  await answerOutside(db, b.account, asked!.id, false, b.clock.now);
+  expect((await switchState(db, b.account)).event).not.toBe(older);
+  expect(await turnOff(db, b.account, older, b.clock.now)).toBe(false);
+  expect(await state(b)).toEqual({ state: 'on', cause: 'reconciliation' });
+});
+
+test('RSK-021: Stop with half of its cancels lost: the rest go in the next round, until nothing but the stops is open', async () => {
+  for (const fault of ['lost_request', 'lost_answer', 'late', 'refused'] as const) {
+    const b = await bench('2026-12-29T21:46:00Z', { ...flat, assets: [...market().assets, ...['AAA', 'BBB', 'CCC'].map(symbol => ({ symbol, assetClass: 'us_equity' as const, tradable: true, fractionable: true, qtyStep: null, priceStep: null, minQty: null }))], prices: { ...flat.prices, ...Object.fromEntries(['AAA', 'BBB', 'CCC'].map(s => [s, flat.prices.NOVA])) } });
+    await reconcile(b.desk, b.account);
+    for (const symbol of ['NOVA', 'AAA', 'BBB', 'CCC']) { if (symbol === 'BBB') at(b, '2026-12-30T00:01:00Z'); await buy(b, { symbol, qty: '1' }); } // two a day
+    expect(await b.broker.openOrders()).toHaveLength(4);
+    await turnOn(b.desk.db, b.account, 'owner', 'You stopped trading.', b.clock.now);
+    b.broker.misbehave('cancelOrder', fault); b.broker.misbehave('cancelOrder', fault);
+    await tick(b.desk, b.account);
+    if (fault === 'lost_request' || fault === 'refused') expect(await b.broker.openOrders(), fault).toHaveLength(2);
+    await minutes(b, 2);
+    expect(await b.broker.openOrders(), fault).toEqual([]);
+    expect(await all("SELECT DISTINCT s.status FROM orders o JOIN v_order_status s ON s.order_id = o.id WHERE o.account_id = ?", b.account), fault).toEqual([{ status: 'cancelled' }]);
+    expect(await state(b), fault).toEqual({ state: 'on', cause: 'owner' });
+  }
+});
+
+test('BRK-031: fills that the broker lists late are counted from the order itself, however late, and nothing hides behind them', async () => {
+  const coin = { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' };
+  for (const over of [{}, coin]) for (const missing of [0n, -500n]) {
+    const b = await started(), list = b.broker.activities.bind(b.broker);
+    b.broker.activities = async from => (await list(from)).filter(a => a.kind !== 'fill');
+    await buy(b, over);
+    at(b, '2026-12-30T14:31:00Z');
+    b.desk.prices = quoted(d('symbol' in over ? '183.5' : '412.6'), () => b.clock.now);
+    await minutes(b, 1);
+    if (missing) strange(b, missing);
+    await minutes(b, 20);
+    expect(await state(b)).toEqual(missing ? { state: 'on', cause: 'reconciliation' } : undefined);
+    if (missing) { expect(await detail(b)).toEqual({ detail: 'The account does not match Pentad\'s records: cash.' }); continue; }
+    b.broker.activities = list;
+    await minutes(b, 2);
+    expect(await reconcile(b.desk, b.account)).toEqual([]);
+    expect(await all('SELECT COUNT(*) AS n FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ?', b.account)).toEqual([{ n: 1 }]);
+  }
+});
+
+test('BRK-031: beside a late fill of a very cheap coin only a thousandth of its value may be missing, whatever the number of coins', async () => {
+  for (const [price, qty, limit, stop] of [['0.00001', '40000000', '0.0000101', '0.0000092'], ['0.000012', '30000000', '0.00001212', '0.00001104']] as const) for (const gone of [36n, 5_000n]) {
+    const asset = { symbol: 'COIN/USD', assetClass: 'crypto' as const, tradable: true, fractionable: true, qtyStep: d('1'), priceStep: d('0.00000001'), minQty: d('1') };
+    const b = await started({ assets: [asset], prices: { 'COIN/USD': [{ at: '2026-12-29T21:40:00Z', price: d(price) }] } }), list = b.broker.activities.bind(b.broker);
+    b.broker.activities = async from => (await list(from)).filter(a => a.kind !== 'fill');
+    b.desk.prices = quoted(d(price), () => b.clock.now);
+    await buy(b, { symbol: 'COIN/USD', qty, limit, stop, reference: price });
+    strange(b, -gone);
+    await reconcile(b.desk, b.account);
+    await reconcile(b.desk, b.account);
+    // The coin's own fee allowance is for what is sold, and nothing was.
+    expect(await state(b), `${price} ${gone}`).toEqual(gone === 36n ? undefined : { state: 'on', cause: 'reconciliation' });
+  }
+});

@@ -477,7 +477,7 @@ test('SEC-005: an order leaves from one place, and only confirm leads there', ()
 });
 
 test('RSK-033: no share is bought with a split listed in the next nine days, or while the list cannot be read; a coin and a sale are not asked about', async () => {
-  const say = async (splits: { exDate: string; factor: number }[] | null, over: Parameters<Bench['propose']>[1] = {}): Promise<string[]> => {
+  const say = async (splits: { exDate: string; factor: number; kind: string }[] | null, over: Parameters<Bench['propose']>[1] = {}): Promise<string[]> => {
     const b = await bench(), id = pid();
     b.desk.splits = { of: async () => splits && { readAt: b.clock.now, splits } };
     await b.propose(id, over);
@@ -485,9 +485,9 @@ test('RSK-033: no share is bought with a split listed in the next nine days, or 
     return 'refused' in answer ? [answer.refused] : answer.checked.reasons;
   };
   expect(await say([])).toEqual([]);
-  expect(await say([{ exDate: '2027-01-08', factor: 2 }, { exDate: '2027-01-05', factor: 2 }])).toEqual(['NOVA splits on 5 Jan 2027.']);
-  expect(await say([{ exDate: '2027-01-07', factor: 2 }])).toEqual(['NOVA splits on 7 Jan 2027.']);
-  expect(await say([{ exDate: '2027-01-08', factor: 2 }, { exDate: '2026-12-28', factor: 2 }])).toEqual([]); // later, and before the proposal
+  expect(await say([{ exDate: '2027-01-08', factor: 2, kind: 'forward_split' }, { exDate: '2027-01-05', factor: 2, kind: 'forward_split' }])).toEqual(['NOVA splits on 5 Jan 2027.']);
+  expect(await say([{ exDate: '2027-01-07', factor: 2, kind: 'forward_split' }])).toEqual(['NOVA splits on 7 Jan 2027.']);
+  expect(await say([{ exDate: '2027-01-08', factor: 2, kind: 'forward_split' }, { exDate: '2026-12-28', factor: 2, kind: 'forward_split' }])).toEqual([]); // later, and before the proposal
   expect(await say(null)).toEqual(['Whether a split is coming could not be read.']);
   expect((await say(null, { side: 'sell' })).join()).not.toContain('split');
   expect((await say(null, { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' })).join()).not.toContain('split');
