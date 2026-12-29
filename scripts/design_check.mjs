@@ -6,7 +6,7 @@
 //   node scripts/design_check.mjs 01 15                   two screens
 //   node scripts/design_check.mjs --base http://localhost:5173   the app (DATA_SOURCE=demo)
 // Set PW_CHROME_PATH to use an installed Chrome.
-// Thresholds: GATE_DESIGN_TOLERANCE_PX (default 6), GATE_DESIGN_ANCHOR_PASS_MIN_PCT (default 95, for each screen by itself),
+// Thresholds: GATE_DESIGN_TOLERANCE_PX (default 6), GATE_DESIGN_ANCHOR_PASS_MIN_PCT (default 95, over all screens; no screen may miss more than one),
 // GATE_SCREENS (how many must be checked).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,6 +41,11 @@ const COLLECT = () => {
     const r = document.createRange(); r.selectNodeContents(n);
     const b = r.getBoundingClientRect();
     if (b.width) out.push({ t, x: b.left - f.left, y: b.top - f.top + b.height / 2 });
+  }
+  // The words an empty field shows are not text on the page, but the Owner reads them there.
+  for (const el of frame.querySelectorAll('input[placeholder]')) {
+    const b = el.getBoundingClientRect(), css = getComputedStyle(el);
+    if (b.width && !el.value) out.push({ t: norm(el.placeholder), x: b.left - f.left + parseFloat(css.paddingLeft) + parseFloat(css.borderLeftWidth), y: b.top - f.top + b.height / 2 });
   }
   for (const el of frame.querySelectorAll('*')) {
     if (el.children.length === 0 || el.children.length > 4) continue;
@@ -82,7 +87,7 @@ for (const [id, spec] of Object.entries(anchors.screens)) {
 await browser.close();
 for (const l of lines) console.log(l);
 const pct = total ? (100 * passed) / total : 0;
-console.log(`\n${passed} of ${total} text anchors within ${TOL} px (${pct.toFixed(1)}%); each screen needs ${MIN_PCT}%. Largest vertical miss: ${worst.toFixed(0)} px.`);
+console.log(`\n${passed} of ${total} text anchors within ${TOL} px (${pct.toFixed(1)}%); the gate needs ${MIN_PCT}%, and no screen with more than one miss. Largest vertical miss: ${worst.toFixed(0)} px.`);
 const problems = designProblems(rows, MIN_PCT, Number(process.env.GATE_SCREENS || 1));
 for (const p of problems) console.error(`FAIL  ${p}`);
 process.exit(problems.length ? 1 : 0);

@@ -88,13 +88,17 @@ test('Phase 0 checks coverage and time zones, dependencies and the scripts', () 
   for (const run of ['make test-core', 'make audit', 'make test-scripts', 'make test-web']) assert.ok(checks.some(c => c.run === run), run);
 });
 
-test('the design pass mark holds for each screen, so a blank one fails', () => {
+test('the design pass mark: one miss on a screen at most, and the share over all', () => {
   const good = Array.from({ length: 19 }, (_, k) => ({ id: `s${k}`, ok: 23, total: 23 }));
-  assert.deepEqual(designProblems([...good, { id: 'last', ok: 22, total: 23 }], 95, 20), []);
-  assert.match(designProblems([...good, { id: 'blank', ok: 0, total: 4 }], 95, 20)[0], /^blank: 0 of 4/); // 99% over all of them
-  assert.match(designProblems([...good, { id: 'none', ok: 0, total: 0 }], 95, 20)[0], /^none/);
+  assert.deepEqual(designProblems([...good, { id: 'last', ok: 11, total: 12 }], 95, 20), []);
+  for (const [row, says] of [[{ id: 'broken', ok: 54, total: 56 }, /^broken: 54 of 56/], [{ id: 'blank', ok: 0, total: 4 }, /^blank: 0 of 4/], [{ id: 'none', ok: 0, total: 0 }, /^none/]]) {
+    const problems = designProblems([...good, row], 95, 20); // each is above 95% over all
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], says);
+  }
+  assert.match(designProblems(good.map(r => ({ ...r, ok: 11, total: 12 })), 95)[0], /over all screens, below 95%/);
   assert.match(designProblems(good, 95, 20)[0], /19 screen\(s\) checked/);
-  assert.equal(designProblems([], 95).length, 1);
+  assert.equal(designProblems([], 95).length, 2);
 });
 
 test('a tick needs the run or the commit it passed in', () => {
