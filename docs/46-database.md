@@ -22,7 +22,8 @@ ADR-003 explains why D1 and not Supabase.
 | Owner state | `watchlist_items`, `saved_news`, `price_alerts`, `reminders`, `notifications`, `push_subscriptions`, `push_deliveries`, `idempotency_keys` | ordinary rows, may change |
 | Working rows | `ai_spend` | one a model call, written with its worst cost before the call; `settled_micro` is set once, and triggers keep the rest of the row and the row itself |
 | | `broker_rounds` | one an account: when the round over the orders started, ended and last went well |
-| Journal | `publications`, `value_lines`, `value_corrections`, `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `listed_splits`, `listed_events`, `journal_manifests`, `passkeys`, `passkey_challenges`, `passkey_uses`, `passkey_removals` | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
+| | `signals` | one a watched thing: how it stands and since when, written over at every look (migration 0016) |
+| Journal | `publications`, `value_lines`, `value_corrections`, `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `listed_splits`, `listed_events`, `journal_manifests`, `passkeys`, `passkey_challenges`, `passkey_uses`, `passkey_removals`, `passkey_questions`, `passkey_codes`, `passkey_codes_typed`, `passkey_resets`, `passkey_reset_cancels` | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
 
 Rules about approval are held by triggers as well as by code (RSK-002):
 
@@ -35,15 +36,22 @@ Rules about approval are held by triggers as well as by code (RSK-002):
 - A quantity in `proposals`, `orders` and `fills` is plain decimal text above zero, with at most nine places
   (migration 0008).
 - A proposal says whether it was made for paper or live; one without that is refused.
-- An `entry` or `exit` order has exactly its proposal's quantity, as text, prices, highest cost and mode.
-- A `confirmed` event directly follows an `approved` one.
+- An `entry` or `exit` order has exactly its proposal's type, quantity, as text, prices, highest cost and mode.
+- A `confirmed` event directly follows an `approved` one, and needs a passkey's proof for that very proposal, used in the same
+  write (ADR-018, migration 0012).
 - Turning the switch off needs a used passkey proof for the stop that is in force (RSK-023).
 - A proposal ends once and sends one order at most. The confirmation and its order may go in one batch, in that order.
 
 Passkeys (ADR-018) are held the same way:
 
-- A passkey made without a proof is refused once the account has ever had one, removed ones included. A proof allows one.
-- A challenge is used once. Its use is written in the same batch as the decision it proves.
+- A passkey made without a proof is refused once the account has ever had one, removed ones included. Any other needs a proof given for
+  adding one, used in the same write, or a reset that was asked for 24 to 48 hours ago, not cancelled, and
+  whose code is still the one in force; each allows one.
+- A reset needs the code in force: the one typed back last, of the account and generation, that no reset has used up.
+- A challenge is used once. Its use is written in the same batch as the decision it proves, and is refused unless the challenge
+  and the passkey belong together (account, host, generation), the passkey is not removed and the time has not run out.
+- `passkey_challenges` holds the questions of migration 0007's four purposes, `passkey_questions` those that came later.
+- `passkey_codes` holds a recovery code's hash and never the code; it counts from its row in `passkey_codes_typed` on.
 
 `v_order_status` puts `filled` above every other end and takes the filled quantity and price from the newest event that
 has them, so a part fill that is then cancelled is still seen.

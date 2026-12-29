@@ -110,6 +110,7 @@ export const SCREENS: readonly ScreenCase[] = [
     stopped: { ...agents, switch: { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' } } satisfies Agents,
     // On real data only: alerts are on, and this phone is not among those that get them.
     'not-on-this-phone': { ...agents, sample: false } satisfies Agents,
+    'not-normal': { ...agents, not_normal: ['run', 'quality', 'orders', 'round', 'stops', 'reconciliation', 'providers', 'spend', 'journal', 'watchdog'] } satisfies Agents,
     'buys-stopped': { ...agents, buys_stopped: '2026-12-28' } satisfies Agents,
     'not-connected': { ...agents, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: '2026-12-28T21:31:00Z' } } satisfies Agents,
     'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 100 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,

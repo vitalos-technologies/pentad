@@ -56,10 +56,12 @@ Token expiration: **Custom**, tomorrow. Leave the IP filter empty, Review token,
 | Entire Account | Access: Apps and Policies | Read | refusing to deploy unless the sign-in is in place |
 | Entire Account | Access: Service Tokens | Read | finding the two passes; it shows no secret |
 
-Cloudflare's documentation says this token may set the Workers' timers (crons) and update their Workflows. It does not say
-plainly whether it may make a Workflow that is not there yet. If the first deploy that brings one is refused for its
-permission, that is why, and nothing is broken: tell the build. The way out is **Workers**, Editor, on the Entire Account
-in place of the first line; it reaches every Worker in the account, so only if it is needed.
+This token cannot make a Workflow that is not there yet: Cloudflare refused it on 29 December 2026 (code 10105). **provision** makes
+them with the one-day token, and only once the code that has them is up. So the first deploy of an environment, and any deploy
+that brings a new Workflow, goes in three steps: the deploy, which puts the code up and ends red at its Workflows; **provision**,
+with a new one-day token if the last one has ended; then the deploy again. Others report that Cloudflare now and then also refuses
+this token a Workflow that is there, so a deploy tries three times. If that is not enough, tell the build. **Workers**, Editor, on the
+Entire Account would end it, but it reaches every Worker in the account, so it is not the way.
 
 If **check-deploy-token** says that renewing a health token is refused, Cloudflare wants **Access: Service Tokens**, Edit, on
 the Entire Account in place of Read. That also reaches the service tokens of your other projects, so only if it is needed.

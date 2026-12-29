@@ -3,16 +3,18 @@
 import { Hono, type Context, type Next } from 'hono';
 import { formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { orderTerms } from '@pentad/core/sizing';
-import { ConfirmBody, type ApproveResult, type ConfirmResult, type SkipResult } from '@pentad/shared/schemas/changes';
-import { approve, confirm, skip, type Confirmed, type Refusal } from '../broker/decide.ts';
+import { ConfirmBody, ConfirmSent, type ApproveResult, type ConfirmResult, type SkipResult } from '@pentad/shared/schemas/changes';
+import { approve, askable, confirm, skip, type Confirmed, type Refusal, type Shown } from '../broker/decide.ts';
+import { prover, type ProofRefusal } from '../broker/passkeys.ts';
 import type { Checked } from '../broker/check.ts';
 import type { Desk } from '../broker/state.ts';
 import type { App, Env } from '../env.ts';
 import { fail } from '../respond.ts';
+import { askFor, hereOf, refuseProof } from './passkeys.ts';
 
 type Ctx = Context<App>;
 
-const REFUSALS: Record<Refusal, [status: 404 | 409, message: string]> = {
+const REFUSALS: Record<Exclude<Refusal, ProofRefusal>, [status: 404 | 409, message: string]> = {
   not_found: [404, 'There is no such proposal.'],
   not_waiting: [409, 'This proposal is no longer open. Nothing was sent.'],
   expired: [409, 'This proposal has expired. The next evening run takes its place.'],
@@ -22,18 +24,20 @@ const REFUSALS: Record<Refusal, [status: 404 | 409, message: string]> = {
   screen_differs: [409, 'The figures on your screen are not the proposal\'s. Nothing was sent. Open the proposal again.'],
   busy: [409, 'Something else changed at the same moment, so this was not done. Try again.'],
 };
-const refuse = (c: Ctx, why: Refusal): Response => fail(c, REFUSALS[why][0], why, REFUSALS[why][1]);
+const NOTHING = 'Nothing was sent.';
+function refuse(c: Ctx, why: Refusal): Response {
+  if (why === 'proof_needed' || why === 'proof_wrong' || why === 'no_passkey' || why === 'passkeys_unavailable') return refuseProof(c, why, NOTHING);
+  return fail(c, REFUSALS[why][0], why, REFUSALS[why][1]);
+}
 
 const envelope = (c: Ctx, desk: Desk): { as_of: string; mode: 'paper' | 'live'; sample: boolean } => ({ as_of: desk.now(), mode: desk.tradingMode, sample: c.env.DATA_SOURCE === 'demo' });
 const text = (v: bigint | null): string | null => (v === null ? null : formatDecimal(v));
 const cents = (v: bigint | null): number | null => (v === null ? null : Number(v));
 const checks = ({ risk, reasons }: Checked): Pick<ApproveResult, 'risk' | 'reasons'> => ({ risk: { passed: risk.passed, of: risk.of, checks: risk.checks }, reasons });
 
-/**
- * The one place for a further proof that it is the Owner who confirms (a passkey, if he decides on one). Today the
- * signed-in session is the proof, and it was checked before this route ran.
- */
-const ownerProof = (c: Ctx): Promise<boolean> => Promise.resolve(c.req.method === 'POST');
+const units = (v: string | null): bigint | null => (v === null ? null : parseDecimal(v));
+const shownOf = (b: ConfirmBody): Shown => ({ qty: parseDecimal(b.qty), limitPrice: units(b.limit_price), stopPrice: units(b.stop_price), maxCostCents: b.max_cost_cents === null ? null : BigInt(b.max_cost_cents) });
+const noFigures = (c: Ctx): Response => fail(c, 400, 'bad_request', `This confirmation came without the order's figures. ${NOTHING}`);
 
 /** What the Owner is told. "Nothing was sent" is said only when that is known. */
 function told({ outcome, orderId }: Confirmed): Pick<ConfirmResult, 'outcome' | 'message'> {
@@ -76,13 +80,18 @@ export function proposalChanges(deskFor: (env: Env) => Desk | null): Hono<App> {
     } satisfies ApproveResult);
   }));
 
-  routes.post('/:id/confirm', withDesk(async (c, desk, id) => {
+  routes.post('/:id/challenge', withDesk(async (c, desk, id) => {
     const body = ConfirmBody.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return fail(c, 400, 'bad_request', 'This confirmation came without the order\'s figures. Nothing was sent.');
-    if (!(await ownerProof(c))) return fail(c, 401, 'proof_needed', 'Confirm that it is you. Nothing was sent.');
-    const { qty, limit_price, stop_price, max_cost_cents } = body.data;
-    const units = (v: string | null): bigint | null => (v === null ? null : parseDecimal(v));
-    const result = await confirm(desk, id, { qty: parseDecimal(qty), limitPrice: units(limit_price), stopPrice: units(stop_price), maxCostCents: max_cost_cents === null ? null : BigInt(max_cost_cents) });
+    if (!body.success) return noFigures(c);
+    const may = await askable(desk, id, shownOf(body.data));
+    return 'refused' in may ? refuse(c, may.refused) : askFor(c, may.accountId, may.about, desk.now(), NOTHING);
+  }));
+
+  routes.post('/:id/confirm', withDesk(async (c, desk, id) => {
+    const body = ConfirmSent.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return noFigures(c);
+    const { proof, ...figures } = body.data;
+    const result = await confirm(desk, id, shownOf(figures), prover(desk.db, c.env.RAW, hereOf(c), proof));
     if ('refused' in result) return refuse(c, result.refused);
     const { risk, reasons } = result.checked ? checks(result.checked) : { risk: null, reasons: [] };
     return c.json({ ...envelope(c, desk), ...told(result), proposal_id: id, order_id: result.orderId, risk, reasons } satisfies ConfirmResult);
