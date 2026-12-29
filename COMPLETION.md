@@ -257,7 +257,7 @@ block the list.
 - [ ] CMP-003 While trading is paper, every screen shows the Paper mode pill and every order surface says "Alpaca paper" and "No... (`docs/90-compliance.md`)
 - [ ] CMP-004 Sample data is always labelled "Sample data" and can never be mixed with real data on one screen (`docs/90-compliance.md`)
 - [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
-- [ ] SCR-002 "Since start" is (value now / starting value - 1) (`docs/34-journal-and-scorecard.md`)
+- [ ] SCR-002 "Since start" is (value now / starting value - 1), without what was paid in or out (below) (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`)
 - [ ] SCR-013 The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final... (`docs/34-journal-and-scorecard.md`)

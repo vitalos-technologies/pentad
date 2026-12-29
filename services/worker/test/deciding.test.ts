@@ -8,6 +8,7 @@ import type { Env } from '../src/env.ts';
 import type { Run } from '../src/pipeline/run.ts';
 import { decidingSteps, heldAt } from '../src/run/deciding.ts';
 import { turnOn } from '../src/broker/switch.ts';
+import { latestLine } from '../src/pipeline/line.ts';
 import { rules } from './agents/sheets.ts';
 import { all, bench, db, type Bench } from './broker/bench.ts';
 import { d } from './broker/market.ts';
@@ -65,8 +66,31 @@ test('three good checks become one proposal that waits for the Owner, and no ord
 
 test('candidates, manager and publish decide, so a late run leaves them out; the day\'s loss is measured all the same', async () => {
   const b = await bench();
-  expect(decidingSteps(makeEnv(), b.desk, () => { throw new Error('not asked for'); }).map(s => [s.name, s.decides ?? false])).toEqual([['candidates', true], ['manager', true], ['loss_check', false], ['publish', true]]);
+  expect(decidingSteps(makeEnv(), b.desk, () => { throw new Error('not asked for'); }).map(s => [s.name, s.decides ?? false])).toEqual([['candidates', true], ['manager', true], ['loss_check', false], ['publish', true], ['line', false]]);
 });
+test('the evening ends with the account at the close and the line, once for each session', async () => {
+  const w = await world();
+  expect((await evening(w)).results).toMatchObject({ line: { items: 2, note: null } }); // with the close of the day before
+  await evening(w);
+  expect(await all("SELECT session_date AS day, value_cents AS value FROM equity_snapshots WHERE account_id = ? AND reason = 'close' ORDER BY session_date", w.b.account)).toEqual([{ day: '2026-12-28', value: 10_000_000 }, { day: DAY, value: 10_000_000 }]);
+  expect((await latestLine(db, w.b.account))!.points.at(-1)).toEqual({ date: DAY, value_cents: 10_000_000, raw_cents: 10_000_000, benchmark_cents: null });
+});
+
+test('a close that a round has taken already stands, and the run takes no second one', async () => {
+  const w = await world(), id = `close-${w.b.account}-round`;
+  await w.b.insert('equity_snapshots', { id, account_id: w.b.account, taken_at: '2026-12-29T21:00:00Z', session_date: DAY, reason: 'close', value_cents: 9_999_900, cash_cents: 9_999_900, invested_cents: 0, positions_json: '[]', created_at: '2026-12-29T21:01:00Z' });
+  await evening(w);
+  expect(await all("SELECT id FROM equity_snapshots WHERE account_id = ? AND reason = 'close' AND session_date = ?", w.b.account, DAY)).toEqual([{ id }]);
+  expect((await latestLine(db, w.b.account))!.points.at(-1)!.value_cents).toBe(9_999_900);
+});
+
+test('a run that gets there after midnight records no close', async () => {
+  const w = await world();
+  w.b.clock.now = '2026-12-30T00:05:00Z';
+  await evening(w);
+  expect(await all("SELECT session_date AS day FROM equity_snapshots WHERE account_id = ? AND reason = 'close'", w.b.account)).toEqual([{ day: '2026-12-28' }]);
+});
+
 test('without a broker there are no such steps', () => { expect(decidingSteps(makeEnv(), null, () => { throw new Error('not asked for'); })).toEqual([]); });
 
 test('the Worker dies at every database call, before it or just after it: the evening ends the same', async () => {
@@ -126,7 +150,7 @@ test('a value that stays unknown refuses the buy, and the calls are kept; withou
   const x = await world(), { positions } = x.b.broker;
   let done = false; // the broker's list goes away once the manager was asked
   x.b.broker.positions = async () => { if (done) throw new Error('down'); return positions.call(x.b.broker); };
-  expect((await evening(x, { model: r => { done = true; return fakeModel()(r); } })).broken).toEqual(['publish: the positions could not be read']);
+  expect((await evening(x, { model: r => { done = true; return fakeModel()(r); } })).broken).toEqual(['publish: the positions could not be read', 'line: down']);
   expect(await decided(x)).toEqual({ calls: [], proposals: [], refused: [] });
 });
 
@@ -148,7 +172,8 @@ test.each(['account', 'openOrders'] as const)('the broker does not give its %s: 
   const back = await down(3);
   expect([back.got.tries.publish, back.got.results.publish]).toMatchObject([4, { note: '1 waiting for approval; 0 blocked', whole: true }]);
   const gone = await down(99);
-  expect([gone.got.tries.publish, gone.got.broken, gone.got.results.publish]).toMatchObject([4, [], { whole: false }]);
+  // Without the account no close can be taken either.
+  expect([gone.got.tries.publish, gone.got.broken, gone.got.results.publish]).toMatchObject([4, call === 'account' ? ['line: down'] : [], { whole: false }]);
   expect(await decided(gone.w)).toMatchObject({ calls: [{ symbol: 'NOVA', action: 'buy' }], proposals: [], refused: [{ reason: call === 'account' ? 'The cash could not be read.' : 'The open orders could not be read.' }] });
   expect(await all("SELECT ok FROM job_runs WHERE run_id = ? AND step = 'publish_waits'", gone.w.run.runId)).toEqual([{ ok: 1 }, { ok: 1 }, { ok: 1 }]);
 });
@@ -162,7 +187,7 @@ test('a first try of publish that dies for another reason, and then an account t
     model: r => { asked = true; return fakeModel()(r); },
     wrap: real => new Proxy(real, { get: (target, key) => (key === 'prepare' ? (sql: string) => { if (asked && !cut && sql.includes('publications')) { cut = true; throw new Error('cut'); } return target.prepare(sql); } : target.batch.bind(target)) }),
   });
-  expect([cut, got.tries.publish, got.broken]).toEqual([true, 4, []]);
+  expect([cut, got.tries.publish, got.broken]).toEqual([true, 4, ['line: down']]);
   expect(await decided(w)).toMatchObject({ calls: [{ symbol: 'NOVA', action: 'buy' }], proposals: [], refused: [{ reason: 'The cash could not be read.' }] });
 });
 
