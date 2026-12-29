@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import { demoRun } from '@pentad/shared/demo';
+import { ukWhen } from '@pentad/core/format';
 import type { Run } from '@pentad/shared/schemas';
 import type { ProposalStatus } from '../broker/ledger.ts';
 import type { Env } from '../env.ts';
@@ -7,6 +8,7 @@ import { UNREAD } from '../pipeline/publish.ts';
 import { fail } from '../respond.ts';
 import { accountOf, headOf, named, nextRunAt, runHead, statusNow, type RunHead } from './rows.ts';
 import { nameOf } from '../storage/members.ts';
+import { unheardSince } from '../storage/push.ts';
 
 type Shown = NonNullable<Run['run']>;
 type Agent = Shown['timeline'][number]['agent'];
@@ -67,9 +69,11 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
   const jobs = steps!.results as unknown as Job[], made = proposals!.results as unknown as Made[];
   const bad = jobs.filter(j => !j.ok).map(j => (j.note?.includes('no key for the model') ? 'No name was researched: the AI has no key yet.' : j.step === 'publish' && j.note?.includes(UNREAD) ? 'Your account could not be read in full, so a trade may be missing.' : says(j.step)));
   if (head.note === 'there is no universe yet') bad.unshift('There is no list of names yet.');
+  const unheard = id === 'latest' ? await unheardSince(db, new Date(now).toISOString()) : null;
+  const deaf = unheard ? [`A safety message of ${ukWhen(unheard, new Date(now).toISOString())} UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.`] : [];
   return answer({
     id: head.id, status: head.status, started_at: head.startedAt, finished_at: head.finishedAt, done: head.done, total: head.total, coins_only: head.coinsOnly,
-    missing: head.status === 'complete' ? [] : [...new Set(bad)], last_good_id: head.status === 'failed' ? (good!.results[0] as { id: string } | undefined)?.id ?? null : null,
+    missing: [...deaf, ...(head.status === 'complete' ? [] : new Set(bad))], last_good_id: head.status === 'failed' ? (good!.results[0] as { id: string } | undefined)?.id ?? null : null,
     timeline: timeline(head, jobs, made),
     proposals: made.map(p => ({ id: p.id, ...named(p.symbol, p.name), side: p.side, weight_bps: p.weight, status: statusNow(p, new Date(now).toISOString()) })),
     no_trade: made.length || head.finishedAt === null ? null : whyNoTrade(jobs, picks!.results[0] as { all: number; ok: number }),

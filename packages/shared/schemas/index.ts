@@ -92,6 +92,8 @@ export const Health = z.strictObject({
   providers: z.record(z.string(), time.nullable()),
   /** When the round over the orders last went well, or null when it never has: before a broker is connected (docs/45-broker-spec.md section 3). */
   last_round_at: time.nullable(),
+  /** What the Owner should know and no deploy waits for: a safety notice that has reached no phone (ALR-009). */
+  warnings: z.array(z.string()),
   problems: z.array(z.string()),
 });
 export type Health = z.infer<typeof Health>;

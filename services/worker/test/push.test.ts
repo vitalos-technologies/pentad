@@ -2,13 +2,14 @@
 // Companies and figures are invented. No push service is ever called.
 import { env as bindings } from 'cloudflare:workers';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
-import { ErrorBody, PushKey, PushState } from '@pentad/shared/schemas';
+import { ErrorBody, Health, PushKey, PushState, Run } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
 import worker from '../src/index.ts';
 import { base64url, encrypted, isPushService, send, vapid, type Device, type Keys } from '../src/providers/push.ts';
 import { noticesRound, sendPushes } from '../src/run/notices.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { notify } from '../src/storage/notify.ts';
+import { unheardSince } from '../src/storage/push.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB;
@@ -137,6 +138,32 @@ test('a safety notice goes first, a new one before one that repeats, and is trie
   for (let m = 101; m <= 101 + 36 * 60; m += m < 140 ? 1 : 60) await sendPushes(env, at(m), service(() => { tried.push(m); return 503; }).transport);
   expect([...new Set(tried)].slice(0, 7)).toEqual([101, 102, 104, 107, 111, 116, 121]);
   expect(Math.max(...tried)).toBeGreaterThan(24 * 60 + 100); // longer than any other notice is tried
+});
+test('a safety notice no phone has after half an hour is said in the health report and on the Daily run, until a phone hears again', async () => {
+  const told = async (more: Partial<Env> = {}): Promise<[string[], string[]]> => {
+    const e = { ...env, ...more }, h = Health.parse(await (await ask('/api/health', { env: e })).json()), r = Run.parse(await (await ask('/api/runs/latest', { env: e })).json());
+    expect(h.problems.some(p => p.includes('phone'))).toBe(false); // no deploy waits for it
+    return [h.warnings, r.run!.missing];
+  };
+  await DB.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) SELECT ?1, ?2, '2026-12-28', 'v', 'h', 'p', ?3 WHERE NOT EXISTS (SELECT 1 FROM runs WHERE id = ?1)").bind(`daily-${account}-2026-12-28`, account, at(-900)).run();
+  await DB.prepare("INSERT INTO run_events (id, run_id, status, created_at) VALUES (?1 || ':running', ?1, 'running', ?2), (?1 || ':complete', ?1, 'complete', ?2)").bind(`daily-${account}-2026-12-28`, at(-880)).run();
+  const now = Date.now(), ago = (m: number): string => new Date(now - m * 60_000).toISOString();
+  await tell('safety', 'fresh', ago(29)); expect(await told()).toEqual([[], []]);
+  await DB.prepare("DELETE FROM notifications").run(); await tell('safety', 'Trading stopped', ago(31));
+  const deaf = [[`a safety notice of ${ago(31)} has reached no phone`], [expect.stringMatching(/^A safety message of .*\d\d:\d\d UK has reached no phone\. Turn "Proposal alerts" on again on the Agents screen\.$/)]];
+  expect(await told()).toEqual(deaf); // no phone at all
+  expect((await told({ VAPID_PRIVATE_KEY: '' }))[0]).toEqual(deaf[0]); // nor pushes set up
+  await device(PHONE); await sendPushes(env, ago(20), service(() => 503).transport);
+  expect(await told()).toEqual(deaf); // and the Owner has had the app open since: the phone is still deaf
+  await tell('order_filled', 'filled', ago(3)); await sendPushes(env, ago(2), service().transport);
+  expect(await told()).toEqual([[], []]);
+});
+test('a safety notice the Owner saw in the app at once, or that is a week old, is not held against the phone', async () => {
+  const now = Date.now(), ago = (m: number): string => new Date(now - m * 60_000).toISOString();
+  await tell('safety', 'seen', ago(60)); await DB.prepare('UPDATE notifications SET seen_at = ?').bind(ago(45)).run(); await tell('safety', 'old', ago(8 * 24 * 60));
+  expect(await unheardSince(DB, ago(0))).toBeNull();
+  await DB.prepare("UPDATE notifications SET seen_at = ? WHERE title = 'seen'").bind(ago(5)).run();
+  expect(await unheardSince(DB, ago(0))).toBe(ago(60));
 });
 test('one phone whose push service does not answer holds up no other', async () => {
   await device(PHONE); await device(LAPTOP); await tell('safety', 'Trading stopped', at(0));
