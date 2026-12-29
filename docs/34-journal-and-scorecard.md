@@ -5,14 +5,14 @@ answer the only question that matters before real money: is this better than doi
 
 ## 1. The journal (immutable)
 
-Insert-only tables, each row carrying `created_at`, the run it belongs to, and the versions of the rules and prompts in
-force: `runs`, `job_runs`, `fact_sheets` (hash and R2 key), `agent_calls`, `verdicts`, `calls`, `rejected_actions`,
+Insert-only tables. Each row carries `created_at` and, where a run made it, that run and so the versions of the rules and
+prompts in force; a row made outside a run says what caused it (JRN-002): `runs`, `job_runs`, `fact_sheets` (hash and R2 key), `agent_calls`, `verdicts`, `calls`, `rejected_actions`,
 `proposals`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `stops`, `equity_snapshots`, `grades`,
 `switch_events`. State that changes (a proposal's or an order's current status) is a view over its events, never an
 updated cell.
 
 - **JRN-001** · P4 · Journal tables reject UPDATE and DELETE through database triggers; a test tries both on every journal table and expects failure.
-- **JRN-002** · P4 · Every journal row stores the versions that produced it: rules (`config/trading.json` hash), prompt version, model id, universe version.
+- **JRN-002** · P4 · Every journal row stores the versions that produced it, or points at the run that does: rules (`config/trading.json` hash), prompt version, model id, universe version. A row made outside a run (an order, a fill, the switch, a comparison with the broker) points at what caused it (the proposal, the order, the Owner's action) or names it in words, as the switch and an order Pentad did not make do.
 - **JRN-003** · P4 · After each run a manifest of the day's journal rows (table, id, row hash) is written to R2 with a hash that chains to the previous day's; `verify-journal` recomputes the chain and fails on any difference. There is one manifest a London day, made after the run's end. It takes every row that came since the last one, by SQLite's row number and not by time, so a second run, a run that died and a fill in the night are each in exactly one. The run looks at the last manifest and its rows first, and builds nothing on what does not fit. A manifest whose record is missing, from a run that died in between or because somebody took the record out, goes back on record when it follows the last one and all its rows still fit; otherwise the journal is broken. An evening that could not be sealed is told. The evening's word to the Owner names the day and the first twelve characters of the seal before it, so a copy is kept outside Cloudflare.
 - **JRN-004** · P4 · A correction is a new row that points at the row it corrects; the scorecard reads corrections, and the original stays.
 - **JRN-005** · P5 · Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what was shown to him.
