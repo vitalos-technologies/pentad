@@ -16,17 +16,22 @@ const json = (status, body) => ({ status, contentType: 'application/json', body:
 const app = await serveApp();
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROME_PATH || undefined });
 
+const hideCash = async p => { await p.evaluate(() => window.localStorage.setItem('pentad:hide-amounts', '1')); await p.reload(); await p.getByText('••••').first().waitFor(); };
 /** Pictures that need a tap first. */
 const TAPS = {
-  '13-agents': { 'ask-stop': p => p.getByRole('button', { name: 'Stop all trading' }).click() },
-  '15-proposals': { skipping: async p => { await p.getByRole('button', { name: 'Skip' }).click(); await p.getByRole('button', { name: 'Undo' }).waitFor(); await p.getByText('Watchlist').first().waitFor(); } },
-  '17-review-order': { refused: async p => {
+  '13-agents': {
+    'ask-stop': p => p.getByRole('button', { name: 'Stop all trading' }).click(),
+    'stop-not-confirmed': async p => { await p.route('**/switch', r => r.abort()); await p.getByRole('button', { name: 'Stop all trading' }).click(); await p.getByRole('button', { name: 'Stop trading' }).click(); await p.getByText('confirm it. Tap again.').waitFor(); },
+  },
+  '15-proposals': { skipping: async p => { await p.getByRole('button', { name: 'Skip' }).click(); await p.getByRole('button', { name: 'Undo' }).waitFor(); await p.getByText('Watchlist').first().waitFor(); },
+    'skip-waiting': async p => { await p.getByRole('button', { name: 'Skip' }).click(); await p.getByRole('link', { name: 'Proposals' }).click(); await p.getByText('Skipping NOVA', { exact: true }).waitFor(); } },
+  '17-review-order': { 'cash-hidden': hideCash, refused: async p => {
     const b = demoConfirm('paper', 'prop_demo_nova');
     await p.route('**/confirm', r => r.fulfill(json(200, { ...b, order_id: null, outcome: 'blocked', message: 'Nothing was sent.', risk: { passed: 4, of: 5, checks: b.risk.checks.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, value: '2.1% of 2%', title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c)) } })));
     await p.getByRole('button', { name: 'Confirm paper order' }).click();
     await p.getByText('Nothing was sent.').waitFor();
   } },
-  '18-order-status': { 'ask-cancel': p => p.getByRole('button', { name: 'Cancel paper order' }).click() },
+  '18-order-status': { 'cash-hidden': hideCash, 'ask-cancel': p => p.getByRole('button', { name: 'Cancel paper order' }).click() },
   '19-order-history': { filters: p => p.getByRole('button', { name: 'Date and side' }).click() },
 };
 

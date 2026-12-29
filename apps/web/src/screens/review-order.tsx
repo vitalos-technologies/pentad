@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ApproveResult, Check, ConfirmBody, ConfirmResult, ProposalDetail as Data, Proposal } from '@pentad/shared/schemas';
 import { money, price } from '@pentad/core/format';
 import { refresh } from '../api.ts';
-import { useChange } from '../change.ts';
+import { settled, useChange } from '../change.ts';
 import { Action } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Checks, Chevron, Heading, KeyValues, Logo, passed } from '../components/parts.tsx';
@@ -42,6 +42,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   }, [clear]));
   // The proposal is not what this screen drew: draw it as it is now, under the Worker's reason, and ask again.
   useEffect(() => { if (code === 'screen_differs') refresh(); }, [code]);
+  // A read that shows the proposal has moved on settles what an unanswered tap did. While it still reads `approved`, a Confirm may be on its way.
+  useEffect(() => { if (p.status !== 'approved') settled(`/api/proposals/${p.id}`); }, [data, p.id, p.status]);
   const lapsed = code === 'approval_lapsed' || p.status === 'awaiting_approval';
   const amount = useAmount(); // the Owner's cash; what the order costs always shows
   const skipping = useSkipping(p.id);

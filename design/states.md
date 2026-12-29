@@ -57,6 +57,17 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | Cancel order | "Cancel this paper order?" | "Buy NOVA, 9.895 shares at $414.00." | "Cancel order" (coral), "Keep order" |
 | Skip proposal | none: Skip acts at once and offers "Undo" for 5 seconds | | |
 
+## A change without an answer
+
+| Case | Wording |
+| --- | --- |
+| approve, confirm, skip or cancel: no answer in 15 seconds | "No answer came back. Try again: the same tap is never done twice." |
+| stop or resume: no answer | "We couldn't confirm it. Tap again." The button works while an earlier tap is still running |
+| too many in a minute | "Too many changes in a minute. Nothing was changed. Wait a moment, then tap again." |
+| sent from another address | "Pentad did not accept this from here. Nothing was changed. Open the app at its own address and try again." |
+
+"Trading is stopped" is shown only from an answer or a read that carries the state, never from the tap.
+
 ## Kill switch on
 
 When the Agents screen's answer does not come, "Stop all trading" stays, and "Resume trading" is never offered there.

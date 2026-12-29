@@ -1,37 +1,70 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 interface Change { method?: 'POST' | 'DELETE'; body?: object }
-type Sent = { ok: true; data: unknown } | { ok: false; message: string; code: string | null; /** The Worker may still have done it: only the same key may ask again. */ unsure: boolean };
+type Sent = { ok: true; data: unknown } | { ok: false; message: string; code: string | null; /** The Worker may have done it, or has not started: the same key may ask again. */ unsure: boolean };
+
+const NO_ANSWER_MS = 15_000;
+const KEY_MS = 120_000;
+/** Refusals from in front of a route, in the app's own words. */
+const REFUSED: Record<string, string> = {
+  wrong_origin: 'Pentad did not accept this from here. Nothing was changed. Open the app at its own address and try again.',
+  too_many_changes: 'Too many changes in a minute. Nothing was changed. Wait a moment, then tap again.',
+};
+/** The first tap is still being done, or was turned away before it began: only its own key may ask again. */
+const SAME_KEY = new Set(['in_progress', 'too_many_changes']);
+
+/** Fails when there is no answer in 15 seconds, so that a request that hangs never holds a button. */
+async function answered(path: string, init: RequestInit): Promise<Response> {
+  const stop = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, no) => { timer = setTimeout(() => { stop.abort(); no(new Error('no answer')); }, NO_ANSWER_MS); });
+  try { return await Promise.race([fetch(path, { ...init, signal: stop.signal }), late]); } finally { clearTimeout(timer); }
+}
 
 /** One change, with the key that makes a repeat of it harmless (API-002). */
 async function post(path: string, key: string, { method = 'POST', body }: Change = {}): Promise<Sent> {
   let res: Response;
   try {
     // `keepalive` lets a change finish when the app is put away in the same moment.
-    res = await fetch(path, { method, redirect: 'manual', keepalive: true, headers: { accept: 'application/json', 'content-type': 'application/json', 'idempotency-key': key }, body: JSON.stringify(body ?? {}) });
+    res = await answered(path, { method, redirect: 'manual', keepalive: true, headers: { accept: 'application/json', 'content-type': 'application/json', 'idempotency-key': key }, body: JSON.stringify(body ?? {}) });
   } catch {
     return { ok: false, code: null, unsure: true, message: 'No answer came back. Try again: the same tap is never done twice.' };
   }
-  // The sign-in page answered, so the change never reached the Worker.
-  if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) return { ok: false, code: 'signed_out', unsure: false, message: 'You are signed out. Nothing was sent. Open Pentad again to sign in.' };
+  // The sign-in answered, so the change never reached its route.
+  const signedOut = { ok: false, code: 'signed_out', unsure: false, message: 'You are signed out. Nothing was sent. Open Pentad again to sign in.' } as const;
+  if (res.type === 'opaqueredirect' || res.status === 401) return signedOut;
   const answer = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
-  if (res.ok && answer) return { ok: true, data: answer };
   const { message: said, code = null } = answer?.error ?? {};
-  // `in_progress` is the first tap still being done: only its own key may ask again. Every other refusal is final for its key.
-  return { ok: false, code, unsure: code === 'in_progress' || !said, message: said ?? 'Something went wrong. Check what happened before trying again.' };
+  if (res.status === 403 && !(code && code in REFUSED)) return signedOut;
+  if (res.ok && answer) return { ok: true, data: answer };
+  return { ok: false, code, unsure: !said || (code !== null && SAME_KEY.has(code)), message: (code && REFUSED[code]) ?? said ?? 'Something went wrong. Check what happened before trying again.' };
 }
 
-/** A change whose answer nobody reads but for whether it worked. */
-export const send = async (path: string): Promise<boolean> => (await post(path, crypto.randomUUID())).ok;
+/** A change that no screen waits for: whether it was done, was refused, or cannot be known. */
+export const send = async (path: string): Promise<'done' | 'refused' | 'unknown'> => {
+  const sent = await post(path, crypto.randomUUID());
+  return sent.ok ? 'done' : sent.unsure ? 'unknown' : 'refused';
+};
 
 // Kept here and not in a screen: a screen can be drawn again, or left and opened again, while a change has no answer yet.
 const running = new Set<string>();
-const unsure = new Map<string, string>();
+/** Keys of changes with no sure answer, by what they are about: "/api/proposals/<id>" for approve, confirm and skip. */
+const waiting = new Map<string, Map<string, { key: string; at: number }>>();
+const subject = (path: string): string => path.split('/').slice(0, 4).join('/');
+const waitingKey = (path: string, what: string): string | null => {
+  const w = waiting.get(subject(path))?.get(what);
+  return w && Date.now() - w.at < KEY_MS ? w.key : null;
+};
+/** An old key brings back an old answer. So once anything about a proposal or an order is known for sure, its waiting keys are gone. */
+export const settled = (path: string): void => { waiting.delete(subject(path)); };
+
+interface Problem { message: string; code: string | null }
+interface Changing { change: (path: string, c?: Change) => Promise<void>; busy: boolean; problem: string | null; code: string | null; clear: () => void }
 
 /** A button's change: one at a time to an address, and after no answer the next tap repeats the same one. `done` names the shape it expects. */
-export function useChange(done: (data: never) => void): { change: (path: string, c?: Change) => Promise<void>; busy: boolean; problem: string | null; code: string | null; clear: () => void } {
+export function useChange(done: (data: never) => void): Changing {
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<{ message: string; code: string | null } | null>(null);
+  const [failed, setFailed] = useState<Problem | null>(null);
   const clear = useCallback(() => setFailed(null), []);
   const change = useCallback(async (path: string, c: Change = {}): Promise<void> => {
     if (running.has(path)) { setFailed({ message: 'The first tap is still being sent. Wait for its answer.', code: 'running' }); return; }
@@ -39,12 +72,42 @@ export function useChange(done: (data: never) => void): { change: (path: string,
     setBusy(true);
     setFailed(null);
     const what = `${c.method ?? 'POST'} ${path} ${JSON.stringify(c.body ?? {})}`;
-    const key = unsure.get(what) ?? crypto.randomUUID();
+    const key = waitingKey(path, what) ?? crypto.randomUUID();
     const sent = await post(path, key, c);
-    if (!sent.ok && sent.unsure) unsure.set(what, key); else unsure.delete(what);
+    if (sent.ok || !sent.unsure) settled(path);
+    else {
+      const about = waiting.get(subject(path)) ?? new Map<string, { key: string; at: number }>();
+      // Two minutes from the first tap, however often it is repeated.
+      if (about.get(what)?.key !== key) about.set(what, { key, at: Date.now() });
+      waiting.set(subject(path), about);
+    }
     running.delete(path);
     setBusy(false);
     if (sent.ok) done(sent.data as never); else setFailed(sent);
   }, [done]);
+  return { change, clear, busy, problem: failed?.message ?? null, code: failed?.code ?? null };
+}
+
+/**
+ * The switch. Doing it twice does no harm, but an old answer would: it could say "stopped" when trading goes on. So every
+ * tap has its own key, goes at once whatever is still running, and only the answer to the last tap counts.
+ */
+export function useSwitch(done: (data: never) => void, unknown: () => void): Changing {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<Problem | null>(null);
+  const last = useRef(0);
+  const clear = useCallback(() => setFailed(null), []);
+  const change = useCallback(async (path: string, c: Change = {}): Promise<void> => {
+    const tap = ++last.current;
+    setBusy(true);
+    setFailed(null);
+    const sent = await post(path, crypto.randomUUID(), c);
+    if (tap !== last.current) return;
+    setBusy(false);
+    if (sent.ok) { done(sent.data as never); return; }
+    const known = !sent.unsure || sent.code === 'too_many_changes';
+    setFailed({ code: sent.code, message: known ? sent.message : "We couldn't confirm it. Tap again." });
+    if (!known) unknown();
+  }, [done, unknown]);
   return { change, clear, busy, problem: failed?.message ?? null, code: failed?.code ?? null };
 }

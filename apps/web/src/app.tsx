@@ -35,7 +35,7 @@ function SkipNotice() {
   return (
     <div className="toast" role="status">
       {now.state === 'waiting' ? <><span>{`Skipping ${now.symbol}.`}</span><button type="button" onClick={undo}>Undo</button></>
-        : <><span>{`${now.symbol} was not skipped. Try again from Proposals.`}</span><button type="button" onClick={dismiss}>Close</button></>}
+        : <><span>{now.state === 'refused' ? `${now.symbol} was not skipped. Try again from Proposals.` : `We couldn't confirm that ${now.symbol} was skipped. Look at Proposals.`}</span><button type="button" onClick={dismiss}>Close</button></>}
     </div>
   );
 }

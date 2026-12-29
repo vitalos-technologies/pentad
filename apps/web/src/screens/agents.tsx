@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { Agents as Data, PushState, Switched } from '@pentad/shared/schemas';
 import { money, plainPct, ukWhen } from '@pentad/core/format';
 import { refresh } from '../api.ts';
-import { useChange } from '../change.ts';
+import { useChange, useSwitch } from '../change.ts';
 import { Action, Confirm, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { AgentIcon, AGENTS, Heading, KeyValues, type Agent } from '../components/parts.tsx';
@@ -31,7 +31,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [stored, setStored] = useState<{ since: string; on: boolean } | null>(null);
   const alerts = stored?.since === data.as_of ? stored.on : data.device.proposal_alerts;
   const [how, showHow] = useState(false);
-  const trading = useChange(useCallback((r: Switched) => { setTurned({ since: data.as_of, to: r.switch }); refresh(); }, [data.as_of]));
+  const trading = useSwitch(useCallback((r: Switched) => { setTurned({ since: data.as_of, to: r.switch }); refresh(); }, [data.as_of]), refresh);
   const push = useChange(useCallback((r: PushState) => setStored({ since: data.as_of, on: r.proposal_alerts }), [data.as_of]));
   const close = useCallback(() => ask(false), []);
   const paper = data.mode === 'paper';
@@ -42,7 +42,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <section className="card stopped" role="status">
           <h2>Trading is stopped</h2>
           <p className="sub">{[now.cause && CAUSES[now.cause], now.at && ukWhen(now.at, data.as_of).replace('Today, ', 'at ')].filter(Boolean).join(' ')}</p>
-          <Action look="primary" busy={trading.busy} offline={offline} problem={trading.problem} onClick={() => ask(true)}>Resume trading</Action>
+          <Action look="primary" busy={false} offline={offline} problem={trading.problem} onClick={() => ask(true)}>Resume trading</Action><Sending busy={trading.busy} />
         </section>
       )}
       <div className="card aglist">
@@ -69,22 +69,26 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       </div>
       <Reason offline={false} problem={push.problem} />
       {now.on ? <button type="button" className="btn danger block" disabled><Icon name="octagon" size={22} />Trading is stopped</button>
-        : <Action look="danger" busy={trading.busy} offline={offline} problem={trading.problem} onClick={() => ask(true)}><Icon name="octagon" size={22} />Stop all trading</Action>}
+        : <><Action look="danger" busy={false} offline={offline} problem={trading.problem} onClick={() => ask(true)}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={trading.busy} /></>}
       {asking && <Confirm ask={now.on ? resume(paper) : STOP} onNo={close} onYes={() => { close(); void trading.change('/api/switch', { body: { state: now.on ? 'off' : 'on' } }); }} />}
     </>
   );
 };
 
+const nothing = (): void => { /* this screen's own read has failed: there is nothing to look at again */ };
+/** Under the switch's button while its answer is on the way. The button itself always works. */
+const Sending = ({ busy }: { busy: boolean }) => busy && <p className="foot" role="status">Sending. You can tap again.</p>;
+
 /** The way to stop trading when this screen's own answer did not come, which is when it may be needed most. The state is not known here, so it never offers to resume. */
 const StopWithout = () => {
   const [asking, ask] = useState(false);
   const [stopped, setStopped] = useState(false);
-  const { change, busy, problem } = useChange(useCallback((r: Switched) => setStopped(r.switch.on), []));
+  const { change, busy, problem } = useSwitch(useCallback((r: Switched) => setStopped(r.switch.on), []), nothing);
   const close = useCallback(() => ask(false), []);
   if (stopped) return <p className="strongline" role="status">Trading is stopped</p>;
   return (
     <>
-      <Action look="danger" busy={busy} offline={false} problem={problem} onClick={() => ask(true)}><Icon name="octagon" size={22} />Stop all trading</Action>
+      <Action look="danger" busy={false} offline={false} problem={problem} onClick={() => ask(true)}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={busy} />
       {asking && <Confirm ask={STOP} onNo={close} onYes={() => { close(); void change('/api/switch', { body: { state: 'on' } }); }} />}
     </>
   );

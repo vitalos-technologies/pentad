@@ -376,6 +376,123 @@ test('the eye hides the Owner\'s cash on the order screens, never what an order 
   expect(screen.getByText('Cash reserved').parentElement!.textContent).toBe('Cash reserved••••');
 });
 
+/** A Worker with the real rule for keys: a key it has seen gets its first answer again, and nothing is done. */
+const keyed = (act: (s: Sent) => object): ((s: Sent) => Response) => {
+  const seen = new Map<string, object>();
+  return s => { if (!seen.has(s.key)) seen.set(s.key, act(s)); return answer(seen.get(s.key)); };
+};
+
+test('Stop, its answer lost; Resume; Stop again: the last Stop really stops', async () => {
+  let on = false, lose = true;
+  const worker = keyed(s => { on = (s.body as { state: string }).state === 'on'; return demo.demoSwitch('paper', on); });
+  open('/agents', {}, s => { const r = worker(s); if (lose) { lose = false; throw new TypeError('lost'); } return r; });
+  // Every read says what is true then.
+  const change = vi.mocked(fetch).getMockImplementation()!;
+  let reads = 0;
+  vi.mocked(fetch).mockImplementation(async (url, init) => (init?.method ? change(url, init) : answer({ ...demo.demoAgents('paper'), as_of: `2026-12-28T21:5${reads++}:00Z`, switch: demo.demoSwitch('paper', on).switch })));
+  await screen.findByText('$2/day');
+  tap('Stop all trading'); tap('Stop trading');
+  await screen.findByRole('heading', { name: 'Trading is stopped' }); // from the fresh read
+  tap('Resume trading'); tap('Resume');
+  await screen.findByRole('button', { name: 'Stop all trading' });
+  expect(on).toBe(false);
+  tap('Stop all trading'); tap('Stop trading');
+  await screen.findByRole('heading', { name: 'Trading is stopped' });
+  expect(on).toBe(true);
+  expect(new Set(sent.map(s => s.key)).size).toBe(3);
+});
+
+test('Stop that hangs: a second Stop goes at once, and only the last tap\'s answer counts', async () => {
+  const answers: ((r: Response) => void)[] = [];
+  open('/agents', {}, () => new Promise<Response>(r => { answers.push(r); }));
+  await screen.findByText('$2/day');
+  tap('Stop all trading'); tap('Stop trading');
+  await screen.findByText('Sending. You can tap again.');
+  expect(screen.queryByRole('heading', { name: 'Trading is stopped' })).toBeNull(); // a tap is not an answer
+  tap('Stop all trading'); tap('Stop trading');
+  expect(sent).toHaveLength(2);
+  await act(async () => answers[1]!(answer(demo.demoSwitch('paper', true))));
+  await screen.findByRole('heading', { name: 'Trading is stopped' });
+  await act(async () => answers[0]!(answer(demo.demoSwitch('paper', false))));
+  expect(screen.getByRole('heading', { name: 'Trading is stopped' })).toBeTruthy();
+});
+
+test('Stop with no answer in 15 seconds and no read either: says it could not confirm, never "stopped"', async () => {
+  open('/agents', {}, () => new Promise<Response>(() => {}));
+  const change = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => (init?.method ? change(url, init) : failure('down', 500)));
+  act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  await screen.findByText('Could not load. Try again.');
+  vi.useFakeTimers();
+  tap('Stop all trading'); tap('Stop trading');
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  expect(screen.getByText("We couldn't confirm it. Tap again.")).toBeTruthy();
+  expect(screen.queryByText('Trading is stopped')).toBeNull();
+});
+
+test('an old approve key never brings back an approval that ran out', async () => {
+  let approvals = 0, lose = true;
+  const worker = keyed(s => (s.path.endsWith('approve') ? (approvals++, demo.demoApprove('paper', 'prop_demo_nova')!) : demo.demoConfirm('paper', 'prop_demo_nova')!));
+  let lapsed = false;
+  open('/proposals', {}, s => {
+    if (s.path.endsWith('confirm') && lapsed) return answer({ error: { code: 'approval_lapsed', message: 'The approval has run out.' } }, 409);
+    const r = worker(s);
+    if (lose) { lose = false; throw new TypeError('lost'); }
+    return r;
+  });
+  await screen.findByText('$414.00');
+  tap('Approve paper trade');
+  await screen.findByText(/^No answer came back/);
+  expect(approvals).toBe(1);
+  act(() => { window.history.pushState(null, '', '/proposals/prop_demo_nova/review'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await screen.findByText('$80,345.67');
+  lapsed = true;
+  tap('Confirm paper order');
+  await screen.findByRole('button', { name: 'Review it again' });
+  tap('Review it again');
+  await screen.findByRole('button', { name: 'Confirm paper order' });
+  expect(approvals).toBe(2); // a new approval, not the first one's answer again
+});
+
+test('a waiting key lives two minutes; a hanging Confirm frees its button after 15 seconds and keeps its key', async () => {
+  open('/proposals/prop_demo_nova/review', {}, () => new Promise<Response>(() => {}));
+  await screen.findByText('$80,345.67');
+  vi.useFakeTimers();
+  tap('Confirm paper order');
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  expect(screen.getByText(/^No answer came back/)).toBeTruthy();
+  tap('Confirm paper order');
+  expect(sent[1]!.key).toBe(sent[0]!.key);
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+  await act(() => vi.advanceTimersByTimeAsync(120_000));
+  tap('Confirm paper order');
+  expect(sent[2]!.key).not.toBe(sent[0]!.key);
+  await act(() => vi.advanceTimersByTimeAsync(15_000));
+});
+
+test('refused in front of the route: each has its plain sentence, and too many changes may ask again with the same key', async () => {
+  let n = 0;
+  open('/proposals/prop_demo_nova/review', {}, () => [answer({ error: { code: 'wrong_origin', message: 'x' } }, 403), answer({ error: { code: 'too_many_changes', message: 'x' } }, 429), answer(demo.demoConfirm('paper', 'prop_demo_nova'))][n++]!);
+  await screen.findByText('$80,345.67');
+  tap('Confirm paper order');
+  await screen.findByText(/^Pentad did not accept this from here\. Nothing was changed\./);
+  tap('Confirm paper order');
+  await screen.findByText(/^Too many changes in a minute\. Nothing was changed\./);
+  tap('Confirm paper order');
+  await screen.findByText('0 of 9.895');
+  expect(sent[1]!.key).not.toBe(sent[0]!.key);
+  expect(sent[2]!.key).toBe(sent[1]!.key);
+});
+
+test('a skip with no answer is not called "not skipped"', async () => {
+  open('/proposals', {}, () => { throw new TypeError('lost'); });
+  await screen.findByText('$414.00');
+  tap('Skip');
+  act(() => { window.dispatchEvent(new Event('pagehide')); });
+  await screen.findByText("We couldn't confirm that NOVA was skipped. Look at Proposals.");
+  tap('Close');
+});
+
 test('Stop all trading is there when the Agents answer fails, and Resume never is', async () => {
   open('/agents', {}, s => answer(demo.demoSwitch('paper', (s.body as { state: string }).state === 'on')));
   const first = vi.mocked(fetch).getMockImplementation()!;
