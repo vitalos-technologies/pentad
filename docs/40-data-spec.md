@@ -78,7 +78,7 @@ Kept as a specified, switched-off module so turning it on later is a decision, n
 | Bars, news items, facts, events | D1 | kept |
 | Fact sheets | R2 (body), D1 (hash, key) | kept |
 | Journal | D1, manifests in R2 | kept, immutable |
-| D1 export | R2, daily | 35 daily, 12 monthly |
+| D1 export | R2, daily | 35 daily, 12 monthly, by number and not by age |
 
 - **DAT-060** · P8 · D1 is exported to R2 every day; a restore into a scratch database is tested in the Phase 8 gate.
 

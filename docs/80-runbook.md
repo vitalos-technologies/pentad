@@ -176,7 +176,15 @@ in chat, and no value goes into an issue (issues are public, ADR-013).
 ## Restore the database
 
 1. Kill switch on.
-2. `pnpm ops restore --from <r2 key> --to <scratch db>`; verify row counts and `pnpm ops verify-journal`.
+2. Build the newest export up beside the live database, with the Cloudflare token in the environment:
+   - `node scripts/restore_export.mjs check production` builds it on your own computer first, counts every table and verifies
+     the journal. Go on only when it says that both are right.
+   - `node scripts/restore_export.mjs sql production /tmp/pentad.sql` tries it again and writes it as SQL. The file holds
+     everything the database holds: keep it out of the repository, and delete it when you are done.
+   - `cd services/worker`, `npx wrangler d1 create pentad-restore`, then
+     `npx wrangler d1 execute pentad-restore --remote --file /tmp/pentad.sql`. The database has to be new and empty.
+   An older export: `exports/daily/` holds the last 35 and `exports/monthly/` the last 12. For the last 30 days D1's own Time
+   Travel is finer, to the minute, but it writes over the live database.
 3. **Before production uses it:** the Owner raises the passkey generation by one, by hand: Cloudflare dashboard, R2,
    `pentad-prod`, `passkeys/state.json`, download, change only the number, upload under the same name (ADR-018, section 2,
    once passkeys are built). The same goes for D1's own Time Travel. Never lower it, and never delete the object;
@@ -242,4 +250,4 @@ bucket is locked.
 | Reports | `docs/reports/`, R2 `reports/` |
 | Raw payloads | R2 `raw/` |
 | Journal manifests | R2 `journal/` |
-| Exports | R2 `backups/` |
+| Exports | R2 `exports/` |

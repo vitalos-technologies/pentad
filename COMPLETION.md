@@ -290,7 +290,7 @@ block the list.
 ## Phase 8: Ops (17)
 
 - [ ] DAT-060 D1 is exported to R2 every day (`docs/40-data-spec.md`)
-- [ ] DBS-007 A daily job exports the database to R2 and records size and row counts (`docs/46-database.md`)
+- [ ] DBS-007 A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row (`docs/46-database.md`)
 - [ ] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`)
 - [ ] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`)
 - [ ] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`)

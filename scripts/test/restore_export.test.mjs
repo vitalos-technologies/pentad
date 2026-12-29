@@ -1,0 +1,96 @@
+// DAT-060, OPS-010: a database with everything in it goes out as an export and comes back the same, guards and all.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { exportLines, restorable } from '../../services/worker/src/storage/export.ts';
+import { sealJournal } from '../../services/worker/src/storage/manifest.ts';
+import { drill, queryOf, rebuild } from '../restore_export.mjs';
+
+const dir = path.join(import.meta.dirname, '..', '..', 'packages/db/migrations');
+const T = '2027-01-04T21:40:00.000Z';
+const kept = files => ({ read: async k => files.get(k) ?? null, list: async () => [...files.keys()] });
+/** The live database: as D1 has it, with its own two tables, and rows that only the right order of events lets in. */
+async function live() {
+  const db = new DatabaseSync(':memory:'), files = new Map();
+  db.exec('CREATE TABLE _cf_KV (key TEXT PRIMARY KEY, value BLOB) WITHOUT ROWID; CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)');
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) { db.exec(fs.readFileSync(path.join(dir, f), 'utf8')); db.prepare('INSERT INTO d1_migrations (name) VALUES (?)').run(f); }
+  const add = (table, row) => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).run(...Object.values(row));
+  add('accounts', { id: 'a', owner_email: 'owner@example.invalid', created_at: T });
+  add('proposals', { id: 'p', run_id: 'r', account_id: 'a', call_id: 'c', symbol: 'NOVA', side: 'buy', qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: T });
+  for (const status of ['approved', 'confirmed']) add('proposal_events', { id: status, proposal_id: 'p', status, note: "It's; a \"note\"\nof two lines, 50% £ — 日本", created_at: T });
+  add('orders', { id: 'o', account_id: 'a', proposal_id: 'p', client_order_id: 'x', broker: 'fake', mode: 'paper', symbol: 'NOVA', side: 'buy', purpose: 'entry', order_type: 'limit', time_in_force: 'day', qty: '1', created_at: T });
+  for (let k = 0; k < 2500; k++) add('bars_daily', { symbol: `S${k}`, session_date: '2027-01-04', open: '1.10', high: '2', low: '1', close: '1.5', volume: '0', price_source: 'sip', fetched_at: T });
+  for (const slot of [1, 2, 3]) add('watchlist_items', { account_id: 'a', slot, symbol: `S${slot}`, updated_at: T });
+  db.exec('DELETE FROM watchlist_items WHERE slot = 2'); // a gap in the row numbers
+  await sealJournal({ query: queryOf(db), files: kept(files), put: async (k, t) => { files.set(k, t); }, add: async r => { add('journal_manifests', r); } }, '2027-01-04', T);
+  return { db, files, add };
+}
+const lines = async db => { const all = []; for await (const l of exportLines(queryOf(db), T)) all.push(l); return `${all.join('\n')}\n`; };
+const contents = db => Object.fromEntries(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite!_%' ESCAPE '!' AND name NOT LIKE '!_cf%' ESCAPE '!' ORDER BY name").all().map(({ name }) => [name, db.prepare(`SELECT rowid AS place, * FROM ${name} ORDER BY rowid`).all().map(r => ({ ...r }))]));
+const schema = db => db.prepare("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite!_%' ESCAPE '!' AND name <> '_cf_KV' ORDER BY type, name").all().map(r => ({ ...r }));
+
+test('it comes back the same: every row with its number, every table, index, view and guard', async () => {
+  const { db } = await live(), { db: back, counts } = rebuild(await lines(db));
+  assert.deepEqual(contents(back), contents(db));
+  assert.deepEqual(schema(back), schema(db));
+  assert.deepEqual([counts.bars_daily, counts.d1_migrations, counts._cf_KV], [2500, fs.readdirSync(dir).length, undefined]);
+  assert.throws(() => back.exec("UPDATE bars_daily SET close = '9'"), /provider data is kept/);
+  assert.throws(() => back.exec('DELETE FROM orders'), /journal is immutable/);
+  back.exec("INSERT INTO d1_migrations (name) VALUES ('next')"); // the next migration goes on where they stopped
+});
+
+test('the journal verifies on the copy, and the chain goes on from there', async () => {
+  const { db, files } = await live(), text = await lines(db);
+  files.set('journal/2027-01-04-made-after-the-export.json', 'x'); files.set('journal/2027-01-05-x.json', 'x');
+  assert.match(await drill(text, kept(files)), /^the export of 2027-01-04T21:40:00\.000Z restores: \d+ tables, \d+ rows\. After it, the journal adds up: 1 manifests, 4 rows, 0 rows wait/);
+  for (const k of [...files.keys()].slice(1)) files.delete(k);
+  const { db: back } = rebuild(text);
+  back.exec("INSERT INTO run_events (id, run_id, status, created_at) VALUES ('new', 'r', 'running', 'x')");
+  assert.deepEqual(await sealJournal({ query: queryOf(back), files: kept(files), put: async () => {}, add: async () => {} }, '2027-01-05', T), { state: 'sealed', rows: 1 });
+});
+
+test('a journal row changed in the export is found; so is one that is missing', async () => {
+  const { db, files } = await live(), text = await lines(db);
+  await assert.rejects(drill(text.replace('"x","fake"', '"y","fake"'), kept(files)), /2027-01-04 orders: a row was changed/);
+  assert.throws(() => restorable(text.replace(/\n\[1,"o",[^\n]*/, '')), /says 1 rows of orders and holds 0/);
+});
+
+test('a manifest from before the export that its database does not know is found', async () => {
+  const { db, files } = await live(), text = await lines(db);
+  files.set('journal/2027-01-03-x.json', 'x');
+  await assert.rejects(drill(text, kept(files)), /2027-01-03 manifest: a manifest is in R2 and not on record/);
+});
+
+test('a file that is cut off, or something else, is refused', async () => {
+  const text = await lines((await live()).db), all = text.trim().split('\n');
+  for (const n of [1, 2, 5, all.length - 1]) assert.throws(() => restorable(all.slice(0, n).join('\n')), /cut off|not an export/);
+  for (const other of ['', '{}', '{"pentad":"export","version":2}\n{}']) assert.throws(() => restorable(other), /not an export/);
+  assert.throws(() => restorable(text.slice(0, -40)));
+});
+
+test('no statement is longer than D1 takes, and one row that would be is an error', async () => {
+  const { db, add } = await live(), size = async () => Math.max(...restorable(await lines(db)).statements.map(s => Buffer.byteLength(s)));
+  assert.ok(await size() <= 100_000);
+  add('news_items', { id: 'n1', provider: 'p', provider_id: '1', headline: 'é'.repeat(45_000), url: 'u', published_at: T, headline_key: 'k', fetched_at: T });
+  assert.ok(await size() <= 100_000);
+  add('news_items', { id: 'n2', provider: 'p', provider_id: '2', headline: 'é'.repeat(55_000), url: 'u', published_at: T, headline_key: 'k', fetched_at: T });
+  await assert.rejects(size(), /news_items is too long/);
+});
+
+test('rows that come while it is read are for the next one', async () => {
+  const { db, add } = await live(); let once = true;
+  const query = async (sql, ...v) => { const got = await queryOf(db)(sql, ...v); if (once && sql.includes('MAX(rowid)')) { once = false; add('accounts', { id: 'b', owner_email: 'b@example.invalid', created_at: T }); } return got; };
+  const all = []; for await (const l of exportLines(query, T)) all.push(l);
+  assert.equal(restorable(all.join('\n')).counts.accounts, 1);
+});
+
+test('passkeys come back with the generation they were made in, so raising it in R2 ends them all', async () => {
+  const { db, add } = await live();
+  const columns = db.prepare("SELECT name, type FROM pragma_table_info('passkeys')").all();
+  add('passkeys', Object.fromEntries(columns.map(({ name, type }) => [name, name === 'generation' ? 3 : /INT/i.test(type) ? 1 : `v-${name}`])));
+  const { db: back } = rebuild(await lines(db)), count = generation => back.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE generation = ?').get(generation).n;
+  assert.deepEqual([count(3), count(4)], [1, 0]); // the number in force stands in R2 and not in here: the runbook has it raised by hand
+});

@@ -18,7 +18,7 @@ export default defineConfig(async () => ({
         // The other three are for migrate.test.ts alone.
         d1Databases: ['DB', 'EMPTY', 'BATCHED', 'BROKEN'],
         r2Buckets: ['RAW'],
-        workflows: { DAILY_RUN: { name: 'daily-run', className: 'DailyRun' }, BUILD_UNIVERSE: { name: 'build-universe', className: 'BuildUniverse' }, REPLAY: { name: 'replay', className: 'Replay' } },
+        workflows: { DAILY_RUN: { name: 'daily-run', className: 'DailyRun' }, BUILD_UNIVERSE: { name: 'build-universe', className: 'BuildUniverse' }, REPLAY: { name: 'replay', className: 'Replay' }, EXPORT_DATABASE: { name: 'export-database', className: 'ExportDatabase' } },
         // `live` with no key at all: a Workflow run for real here gets as far as asking for one.
         bindings: { DATA_SOURCE: 'live', TEST_MIGRATIONS: await readD1Migrations(path.join(import.meta.dirname, '../../packages/db/migrations')) },
         // TST-001: a test that reaches for the network fails.
