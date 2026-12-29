@@ -33,9 +33,10 @@ nothing needs the key.
 
 `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_HEALTH_AUD`, `ACCESS_HEALTH_CLIENT_ID` and `CLOUDFLARE_ACCOUNT_ID` are names and no keys: nobody gets in with them.
 
-**What preview can't show.** On sample data it never asks a provider, so there a new data key can be seen to be *there* and not to *work*. Three ways to close
-that, the first being the recommended one: a small workflow, started by hand, that asks each provider one free question with GitHub's copy
-and prints only "works" or "refused"; or to take the first real evening as the proof; or to say so and leave it.
+**What preview can't show.** On sample data it never asks a provider, so there a new data key can be seen to be *there* and not to *work*.
+That is what GitHub, Actions, **check-key**, Run workflow is for: choose one provider, and it asks one free question with GitHub's copy and says "works",
+"refused" or "no answer". "No answer" says nothing about the key: try again later. **Not for Alpaca before the Owner has said yes to live data.** Finnhub and
+CoinGecko are not in it while they are switched off (ADR-019).
 
 ## The walk on preview, step by step
 
