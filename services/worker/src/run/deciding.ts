@@ -12,7 +12,8 @@ import { publishStep } from '../pipeline/publish.ts';
 import type { Run } from '../pipeline/run.ts';
 import type { Held, ThinkingStep } from './daily.ts';
 import { recordJob } from './record.ts';
-import { segmentStep, settingsOf } from './settings.ts';
+import { segmentStep } from './settings.ts';
+import { settingsOf } from './trial-settings.ts';
 
 /** What is held, for the research. A kind of holding Pentad does not know has no research and counts by its value in the limits. */
 export const heldAt = async (desk: Desk): Promise<Held[]> =>
