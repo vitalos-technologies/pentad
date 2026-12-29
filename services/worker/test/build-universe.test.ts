@@ -1,6 +1,7 @@
 // ENG-001 to 007: the whole build, from the providers' answers to the rows. The companies' figures are invented.
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
+import { sec } from '../../../config/providers.json';
 import { AlpacaAssets, AlpacaPrices } from '../src/providers/alpaca.ts';
 import { ProviderClient, SWITCHED_OFF } from '../src/providers/client.ts';
 import type { Endpoint } from '../src/providers/endpoints.ts';
@@ -256,7 +257,7 @@ test('exactly the list that was read comes into force, whatever a later build wo
   const done = await enter(name, '2026-12-31');
   expect(done).toMatchObject({ outcome: 'saved', members: 6 });
   expect((await rows()).map(r => [r.symbol, r.valid_from])).toEqual(['MSFT', 'JPM', 'AAPL', 'TSM', 'ETH/USD', 'BTC/USD'].map(s => [s, '2026-12-31']));
-  expect(await enter(name, '2026-12-31')).toEqual(done);
+  expect(await enter(name, '2026-12-31')).toEqual({ ...done, added: 0 });
   expect(await rows()).toHaveLength(6);
   expect(await enter(other)).toEqual({ outcome: 'refused', reason: 'another list has come into force since: build again and read it' });
 });
@@ -352,6 +353,13 @@ test('a record we could not ask for stops the build; it never drops the company'
   await expect(build(traded({ 'sec.submissions': () => new Response('', { status: 503 }) }), '2026-12-29', undefined, three, byTrade)).rejects.toThrow('company records could not be read');
   await expect(build(traded({ 'sec.tickers': () => new Response('', { status: 503 }) }), '2026-12-29', undefined, three, byTrade)).rejects.toThrow("SEC's list of companies could not be read");
   expect(await rows()).toEqual([]);
+});
+test("when SEC's calls of the day are used up half-way, there is no half list: the build fails, nothing waits, and the list in force stays", async () => {
+  await build(traded(), '2026-12-29', undefined, three, byTrade);
+  const before = await rows(), kept = async (): Promise<number> => (await RAW.list({ prefix: 'universe/' })).objects.length, waiting = await kept();
+  await DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < ?) SELECT 'used' || n, 'sec', 'x', 'x', 200, 0, '2026-12-30T06:30:00.000Z' FROM k").bind(sec.per_day - 3).run();
+  await expect(build(traded(), '2026-12-30', undefined, three, byTrade)).rejects.toThrow(/^\d company records could not be read$/);
+  expect([await rows(), await kept()]).toEqual([before, waiting]);
 });
 test('the change of the ranking is stopped like any other, is let through by hand only, and that word works for no other rebuild', async () => {
   await build(traded(), '2026-12-29', undefined, three, byTrade);

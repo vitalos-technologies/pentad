@@ -31,3 +31,5 @@ done
 node scripts/gate_access.mjs "$TARGET"
 [ "$STATUS" = 0 ] || exit "$STATUS"
 node scripts/gate_health.mjs "$TARGET"
+# Last, so that it keeps no other look from being made.
+node scripts/cloudflare/gate_limit.mjs "$TARGET"

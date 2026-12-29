@@ -31,5 +31,5 @@ export async function serveApp({ source = 'demo', build = true } = {}) {
     for (const sql of statements(fs.readFileSync(path.join(dir, file), 'utf8'))) await DB.prepare(sql).run();
     await DB.prepare('INSERT INTO d1_migrations (name) VALUES (?)').bind(file).run();
   }
-  return { base: url.origin, db: DB, close: () => server.close() };
+  return { base: url.origin, db: DB, files: RAW, close: () => server.close() };
 }

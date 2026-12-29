@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T19:25Z
+updated: 2026-12-29T20:19Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15 https://github.com/vitalos-technologies/pentad/pull/30
 ---
 
@@ -72,3 +72,4 @@ pt06 Data: Phase 1
 - 2026-12-29 18:37Z: Market news, Calendar, Price alert and Notifications on the real database, with alert checks and reminders
 - 2026-12-29 19:07Z: SPY for the weekly comparison; the newest price on Asset, the chart and Today
 - 2026-12-29 19:25Z: Weekly look at the newest export: joined with the newest prices, repeated nightly after a fault, two missed weeks count as a fault
+- 2026-12-29 20:19Z: A run may make 50,000 requests; a company's facts are stored all or none

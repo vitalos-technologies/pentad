@@ -8,7 +8,7 @@ import { App } from '../src/app.tsx';
 type Waiting = NonNullable<WaitingList['waiting']>;
 const n = (...symbols: string[]): { symbol: string; name: string }[] => symbols.map(symbol => ({ symbol, name: `${symbol} Inc` }));
 const LIST: Waiting = {
-  name: '2027-01-02-0a1b', built_on: '2027-01-02', first: false, counts: { us: 100, global: 29, crypto: 20 }, comes_in: n('LUMA', 'VOLT'),
+  name: '2027-01-02-0a1b2c3d4e5f6071', built_on: '2027-01-02', first: false, counts: { us: 100, global: 29, crypto: 20 }, comes_in: n('LUMA', 'VOLT'),
   goes_out: [{ ...n('MERI')[0]!, held: true }, { ...n('KITE')[0]!, held: false }, { ...n('ZED')[0]!, held: false }],
   left_out: [{ reason: 'no address at SEC', symbols: ['QRS', 'TUV'] }], can_use: true, building: false, builds_left: 2,
 };
@@ -54,7 +54,7 @@ test('"Use this list" asks once more, names the held ones again, and sends back 
   expect(sent).toEqual([]);
   fireEvent.click(button('Use this list'));
   // A newer list arrives while the question stands.
-  now = list({ ...LIST, name: 'newer', goes_out: [], comes_in: n('NEW') });
+  now = list({ ...LIST, name: '2027-01-03-0a1b2c3d4e5f6071', goes_out: [], comes_in: n('NEW') });
   document.dispatchEvent(new Event('visibilitychange'));
   await screen.findByText('In: NEW');
   ask = screen.getByRole('alertdialog', { name: 'Use this list?' });
