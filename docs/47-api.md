@@ -56,7 +56,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `POST /api/proposals/:id/skip` | records the skip | none |
 | `POST /api/orders/:id/cancel` | asks the broker to cancel; returns the final state | BRK-022 |
 | `POST /api/universe/let-in` | takes the name of the list on the screen and brings it into force. Only the newest list that waits, whole, at most three days old, and made after the list in force; not while a build runs. A run that has begun keeps its own list. The phone is told each time | the sign-in, no passkey: the list is one Pentad built, and every buy still needs the passkey on a screen that names the share. **To be decided again before real money**, or if an order could ever go without a passkey (ADR-019) |
-| `POST /api/universe/build` | builds the list anew, and takes nothing from the request | 3 a London day, a failed one counted; never two at once; not from 15 minutes before the evening run until it has ended, or until 22:15 UK when it hangs |
+| `POST /api/universe/build` | builds the list anew, and takes nothing from the request | 3 a London day, a failed one counted; never two at once; not from 15 minutes before the evening run until it has ended, or until 22:15 UK when it hangs. The phone is told when the new list comes into force by itself |
 | `PUT /api/watchlist` | saves order and members | at most `WATCHLIST_SLOTS`, universe members only |
 | `POST /api/alerts`, `DELETE /api/alerts/:id` | creates or removes a price alert | none |
 | `POST /api/reminders/:id`, `DELETE /api/reminders/:id` | sets or clears the reminder for a calendar event, by the event's id | none |

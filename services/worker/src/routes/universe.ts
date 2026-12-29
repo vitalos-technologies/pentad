@@ -8,7 +8,7 @@ import { ENDED_BY, after } from '../ops/watchdog.ts';
 import { runIdOf } from '../run/end.ts';
 import { fail } from '../respond.ts';
 import { missed } from '../run/build-universe.ts';
-import { letIn, newestWaiting, tooOld, type Waiting } from '../run/let-in.ts';
+import { ASKED, letIn, newListNotice, newestWaiting, tooOld, type Waiting } from '../run/let-in.ts';
 import { WAITS_AS } from '../run/record.ts';
 import { london } from '../run/schedule.ts';
 import { startOnce } from '../run/workflow.ts';
@@ -16,15 +16,14 @@ import { ensureAccount, theAccount } from '../storage/account.ts';
 import { heldNames } from '../storage/names.ts';
 import { notice } from '../storage/notify.ts';
 import { ownerDidIfChanged, ownerDidOnce } from '../storage/owner.ts';
-import { companyNames, inForceNow, openMembers } from '../storage/universe.ts';
+import { companyNames, lastChange, openMembers } from '../storage/universe.ts';
 
 type Ctx = Context<App>;
 const NOTHING = 'Nothing was changed.', BUILD = 'universe_build', LET_IN = 'universe_let_in';
 /** Each build spends calls that the evening run needs too. One that fails counts as well. */
 const BUILDS_A_DAY = 3;
 const ENDED = ['complete', 'errored', 'terminated', 'unknown'];
-const dayInWords = (date: string): string => new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-const buildId = (day: string, n: number): string => `universe-asked-${day}-${n}`;
+const buildId = (day: string, n: number): string => `${ASKED}${day}-${n}`;
 
 const today = (): { now: string; day: string; time: string } => { const ms = Date.now(), { date, time } = london(ms); return { now: new Date(ms).toISOString(), day: date, time }; };
 const NONE = { waiting: null, in_force: null, building: false, builds_left: 0, failed: null };
@@ -34,7 +33,7 @@ const answer = (c: Ctx, now: string, what: Pick<WaitingList, keyof typeof NONE>)
 /** The last build the Owner asked for, and how many there were today. */
 async function builds(c: Ctx, account: string, day: string): Promise<{ last: string | null; today: number }> {
   const got = await c.env.DB.prepare(`SELECT (SELECT subject_id FROM owner_actions WHERE account_id = ?1 AND action = ?2 ORDER BY rowid DESC LIMIT 1) AS last,
-    (SELECT COUNT(*) FROM owner_actions WHERE account_id = ?1 AND action = ?2 AND subject_id LIKE ?3) AS today`).bind(account, BUILD, `universe-asked-${day}-%`).first<{ last: string | null; today: number }>();
+    (SELECT COUNT(*) FROM owner_actions WHERE account_id = ?1 AND action = ?2 AND subject_id LIKE ?3) AS today`).bind(account, BUILD, `${ASKED}${day}-%`).first<{ last: string | null; today: number }>();
   return got!;
 }
 /** The one asked for last, or the month's own. */
@@ -73,9 +72,9 @@ async function changeOf(c: Ctx, account: string, waiting: Waiting, day: string):
   };
 }
 async function show(c: Ctx, account: string, now: string, day: string): Promise<Response> {
-  const [found, asked, in_force] = await Promise.all([newestWaiting(c.env.DB, c.env.RAW, day), builds(c, account, day), inForceNow(c.env.DB)]);
+  const [found, asked, last] = await Promise.all([newestWaiting(c.env.DB, c.env.RAW, day), builds(c, account, day), lastChange(c.env.DB)]);
   const building = await isBuilding(c, asked.last, day), builds_left = Math.max(0, BUILDS_A_DAY - asked.today), failed = building ? null : await whyFailed(c, account, asked.last);
-  const all = { in_force, building, builds_left, failed };
+  const all = { in_force: last && { version: last.version, comes_in: last.came.length, goes_out: last.went.length }, building, builds_left, failed };
   if (!found) return answer(c, now, { ...all, waiting: null });
   const { name, waiting } = found, of = (group: string): number => waiting.members.filter(m => m.group === group).length;
   return answer(c, now, { ...all, waiting: {
@@ -107,10 +106,7 @@ export const universe = new Hono<App>()
     const { comes_in, goes_out } = await changeOf(c, account, waiting, day), held = goes_out.filter(n => n.held).map(n => n.symbol);
     const done = await letIn({ db: DB, bucket: RAW, name, londonDate: day, now, accountId: account, also: version => [
       ownerDidIfChanged(DB, account, LET_IN, { kind: 'universe', id: name }, { version, comes_in: comes_in.map(n => n.symbol), goes_out: goes_out.map(n => n.symbol), held }, now),
-      notice(DB, {
-        accountId: account, kind: 'list_let_in', category: 'research', title: 'A new list of names is in use', link: '/agents', dedupeKey: `let-in:${account}:${version}`,
-        body: `The list built on ${dayInWords(waiting.londonDate)}: ${comes_in.length} in, ${goes_out.length} out${held.length ? `, ${held.length} of them held` : ''}. Not you? Open Pentad and stop all trading.`,
-      }, now, 'changes() > 0'),
+      notice(DB, newListNotice({ accountId: account, version, builtOn: waiting.londonDate, came: comes_in.length, went: goes_out.length, held: held.length, byTap: true }), now, 'changes() > 0'),
     ] });
     return done.outcome === 'saved' && done.added > 0 ? show(c, account, now, day) : moved();
   })
