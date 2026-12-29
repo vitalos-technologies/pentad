@@ -21,6 +21,8 @@ export interface ReplayBar { date: string; open: bigint; high: bigint; low: bigi
 export interface ReplayMember { symbol: string; assetClass: AssetClass; qtyStep: bigint; priceSteps: PriceSteps; /** Oldest first. */ bars: readonly ReplayBar[] }
 export interface ReplayInput {
   members: readonly ReplayMember[];
+  /** Names of the universe whose history could not be read: not replayed, and counted as such in the report. */
+  leftOut?: readonly string[];
   /** US trading days, oldest first. The last one ends the replay. */
   sessions: readonly string[];
   /** The first simulated session. Earlier bars are only history for the averages. */

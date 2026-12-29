@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ONE, parseDecimal as d } from '../src/decimal.ts';
-import { REPLAY_NOTES, coinSendCounts, followed, replayReport } from '../src/replay-report.ts';
+import { COVERAGE_MIN_PCT, REPLAY_NOTES, coinSendCounts, followed, replayReport } from '../src/replay-report.ts';
 import { checkBooks, prepareReplay, runReplay, type ReplayBar, type ReplayInput, type ReplayMember, type ReplayRun } from '../src/replay.ts';
 import { tradingRules } from '../src/rules.ts';
 import { SHARE_PRICE_STEPS, singleStep } from '../src/sizing.ts';
@@ -520,7 +520,7 @@ test('over the long replay, a wait keeps every stopped name out for its length',
 });
 
 test('the report says plainly what it is not (ENG-082)', () => {
-  assert.deepEqual(REPLAY_NOTES.slice(0, 3).map(n => n.slice(0, 26)), ['With no Fundamentals or Se', 'The count of refused coin ', 'A name sold by its stop ca']);
+  assert.deepEqual(REPLAY_NOTES.slice(0, 4).map(n => n.slice(0, 26)), ['This is a replay of the pa', 'With no Fundamentals or Se', 'The count of refused coin ', 'A name sold by its stop ca']);
   assert.ok(REPLAY_NOTES.some(n => n.includes('The AI agents are not replayed')));
   assert.ok(REPLAY_NOTES.some(n => n.includes("Today's universe is applied to the past")));
 });
@@ -529,6 +529,33 @@ test('a name with no price on the first day is left out of buy and hold, and nam
   const late = share('LATE', walk('L', SESSIONS.slice(240), 3, 200));
   const r = replayReport(input([MEMBERS[0]!, late], SESSIONS, FROM));
   assert.deepEqual(r.benchmark.leftOut, ['LATE']);
+});
+
+test('what had no price is counted and named, and a replay of too little of the universe is not usable', () => {
+  assert.deepEqual(REPORT.coverage, { names: 29, judgedPct: 100, usable: true, neverJudged: [], heldWithoutPrice: [] });
+  assert.deepEqual(REPORT.notes, REPLAY_NOTES);
+  const cover = (members: ReplayMember[], leftOut: string[] = []) => replayReport({ ...input(members, DATES, FIRST), leftOut });
+  const whole = (symbol: string): ReplayMember => share(symbol, creep(DATES));
+  const without = (symbol: string, gone: (date: string) => boolean): ReplayMember => share(symbol, creep(DATES).filter(b => !gone(b.date)));
+
+  // Eleven sessions, from DATES[229] to DATES[239]. All are bought on the second. STOPS has prices on the first three and
+  // HOLE on all but one, so 3 + 10 + 11 of 5 x 11 could be judged: 43.6%.
+  const r = cover([without('STOPS', x => x > D2), without('HOLE', x => x === DATES[234]), whole('WHOLE'), share('NONE', [])], ['UNREAD']);
+  assert.deepEqual(r.coverage, { names: 5, judgedPct: 43, usable: false, neverJudged: ['NONE', 'UNREAD'], heldWithoutPrice: [{ symbol: 'HOLE', sessions: 1 }, { symbol: 'STOPS', sessions: 8 }] });
+  assert.deepEqual(r.bookProblems, []); // the books balance all the same: only the coverage tells
+  assert.match(r.notes[0]!, /^Not usable: only 43% of the universe could be judged, and at least 95% is needed\./);
+
+  // A price every day, but too short a history for the 200-day average: it was there and could not be judged.
+  assert.deepEqual(cover([share('YOUNG', creep(DATES).slice(100)), whole('WHOLE')]).coverage, { names: 2, judgedPct: 50, usable: false, neverJudged: ['YOUNG'], heldWithoutPrice: [] });
+
+  // A coin is judged on the day before, so its last bar, on a Tuesday, still serves on the Wednesday.
+  const days = creep(allDays(DATES[0]!, 400).filter(x => x <= D2));
+  assert.deepEqual(cover([coin('C/USD', days), whole('WHOLE')]).coverage.heldWithoutPrice, [{ symbol: 'C/USD', sessions: 7 }]);
+
+  const names = (count: number): ReplayMember[] => Array.from({ length: count }, (_, k) => whole(`N${k}`));
+  assert.deepEqual([cover(names(19), ['X']).coverage.usable, cover(names(18), ['X']).coverage.usable], [true, false]); // 95% exactly, and 94.7%
+  const gate = readFileSync(new URL('../../../gates/phase-1.yaml', import.meta.url), 'utf8');
+  assert.equal(COVERAGE_MIN_PCT, Number(/"history_coverage_min_pct": (\d+)/.exec(gate)![1]));
 });
 
 test('bad history is refused', () => {

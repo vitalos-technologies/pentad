@@ -128,6 +128,10 @@ published). The Daily run screen shows the state, the five agent steps with thei
 ## 9. Replay (walk-forward, code-only)
 
 - **ENG-080** · P2 · `replay` runs the code-only rules (Technicals, sizing, risk gate, stops, a fill model) day by day over stored history, reading only data dated before each simulated day, and writes a report to R2, never to this public repository (ADR-013).
+  The report opens with what it had prices for: the share of the universe that could be judged, the names that never
+  could, and each holding that was without a price, with the number of sessions. A holding whose prices stop keeps its
+  last one, so the books balance and only this tells. Below 95%, the history gate's floor, the report says that no figure
+  in it may be used. It also says that it is a replay of the past and not what is going to happen.
 - **ENG-081** · P2 · A test plants a future-dated row and proves the replay does not read it.
 - **ENG-082** · P4 · The Phase 4 replay report states plainly that the AI agents are not replayed on history (a model may already know what happened next), so their worth is measured only on fresh paper days (`docs/55-evaluation-protocol.md`).
 
