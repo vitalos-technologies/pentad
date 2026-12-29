@@ -49,8 +49,20 @@ const Existing = ({ alert, offline }: { alert: Alert; offline: boolean }) => {
   );
 };
 
-const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  const [draft, set] = useState<Draft>(data.suggested);
+const Ident = ({ data, last }: { data: Data; last?: string }) => <div className="ident alert-ident"><Logo symbol={data.symbol} mark={data.logo} size={36} /><div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{data.symbol}</div></div>{last !== undefined && <b className="alert-price">{price(last)}</b>}</div>;
+const AlertsSet = ({ data, offline }: { data: Data; offline: boolean }) => data.alerts.length > 0 && <div className="card settings wide" aria-label="Alerts set">{data.alerts.map(a => <Existing key={a.id} alert={a} offline={offline} />)}</div>;
+
+/** What was set can be removed; a new one cannot be set. */
+const Closed = ({ data, offline }: { data: Data; offline: boolean }) => (
+  <>
+    <Ident data={data} />
+    <AlertsSet data={data} offline={offline} />
+    <p className="note small"><Icon name="info" size={18} /><span>{data.covered ? 'There is no price for this name now, so a new alert cannot be set.' : 'This name has left the list Pentad covers. Its alerts still tell you until you remove them; a new one cannot be set.'}</span></p>
+  </>
+);
+
+const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['form']>; offline: boolean }) => {
+  const [draft, set] = useState<Draft>(form.suggested);
   const [text, setText] = useState<string | null>(null);
   const { change, busy, problem } = useChange(useCallback(() => go('/notifications'), []));
   const { symbol } = data;
@@ -69,7 +81,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
     }
     await change('/api/alerts', { body: { symbol, ...draft } });
   };
-  const last = parseDecimal(data.price), step = parseDecimal(data.price_step), target = parseDecimal(draft.target);
+  const last = parseDecimal(form.price), step = parseDecimal(form.price_step), target = parseDecimal(draft.target);
   const aim = (units: bigint, more: Partial<Draft> = {}): void => set({ ...draft, ...more, target: fixed(onStep(units, step)) });
   /** Turned round, the target stays as far from the price, on the other side. */
   const turn = (direction: Draft['direction']): void => { if (direction !== draft.direction) aim(2n * last - target, { direction }); };
@@ -79,8 +91,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const size = away < 0n ? -away : away, bps = (size * 10_000n + last / 2n) / last;
   return (
     <>
-      <div className="ident alert-ident"><Logo symbol={symbol} mark={data.logo} size={36} /><div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{symbol}</div></div><b className="alert-price">{price(data.price)}</b></div>
-      {data.alerts.length > 0 && <div className="card settings wide" aria-label="Alerts set">{data.alerts.map(a => <Existing key={a.id} alert={a} offline={offline} />)}</div>}
+      <Ident data={data} last={form.price} />
+      <AlertsSet data={data} offline={offline} />
       <div className="card alertcard wide">
         <div className="seg2" role="group" aria-label="Direction">{(['above', 'below'] as const).map(d => <button key={d} type="button" className={d === draft.direction ? 'on' : ''} aria-pressed={d === draft.direction} onClick={() => turn(d)}>{DIRECTION[d]}</button>)}</div>
         <div className="target-label">Target price</div>
@@ -92,7 +104,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         </div>
         {wrong ? <div className="target-diff c-coral" role="alert">{`${symbol} is already ${draft.direction} ${price(draft.target)}.`}</div>
           : <div className={`target-diff ${away > 0n ? 'c-mint' : 'c-coral down'}`}><Icon name="arrow-up-right" weight={2.2} /><b>{`${signedPct(away < 0n ? -bps : bps, 2)} from last price`}</b></div>}
-        <Chart symbol={symbol} series={data.series} target={Number(draft.target)} label={`${data.name}: last price ${price(data.price)}, target ${price(draft.target)}.`} />
+        <Chart symbol={symbol} series={form.series} target={Number(draft.target)} label={`${data.name}: last price ${price(form.price)}, target ${price(draft.target)}.`} />
       </div>
       <Heading>Delivery</Heading>
       <div className="card settings wide">
@@ -107,6 +119,6 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 
 export const PriceAlert = ({ symbol }: { symbol: string }) => (
   <Screen<Data> id="11-price-alert" path={`/api/alerts?symbol=${encodeURIComponent(symbol)}`} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Price alert', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[37, 13], [258, 12, 'wide'], [23, 17], [88, 9, 'wide'], [18, 12], [44, 17]]} />} without={<p className="plain"><Link className="c-lime" to="/discover">Open Discover</Link></p>}>
-    {(data, offline) => <Ready data={data} offline={offline} />}
+    {(data, offline) => (data.form ? <Ready data={data} form={data.form} offline={offline} /> : <Closed data={data} offline={offline} />)}
   </Screen>
 );

@@ -2,14 +2,17 @@
 // Companies and figures are invented. No push service is ever called.
 import { env as bindings } from 'cloudflare:workers';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { parseDecimal } from '@pentad/core/decimal';
 import { ErrorBody, Health, PushDevices, PushKey, PushState, Run } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
 import worker from '../src/index.ts';
 import { base64url, encrypted, isPushService, send, vapid, type Device, type Keys } from '../src/providers/push.ts';
 import { noticesRound, sendLast, sendPushes, usMarketHours } from '../src/run/notices.ts';
 import { ensureAccount } from '../src/storage/account.ts';
+import { checkAlerts, waiting } from '../src/storage/alerts.ts';
 import { notify } from '../src/storage/notify.ts';
 import { devicesOf, nameOfDevice, subscribe, unheardSince } from '../src/storage/push.ts';
+import { setReminder } from '../src/storage/read-calendar.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 import phase8 from '../../../gates/phase-8.yaml';
 
@@ -46,7 +49,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.restoreAllMocks(); vi.useRealTimers(); serveKeys();
   env = makeEnv({ DATA_SOURCE: 'recorded', VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey, VAPID_SUBJECT: keys.subject });
-  await DB.batch(['notifications', 'push_subscriptions', 'push_deliveries', 'price_alerts', 'reminders', 'earnings_events', 'universe_members', 'raw_fetches', 'idempotency_keys'].map(t => DB.prepare(`DELETE FROM ${t}`)));
+  await DB.batch(['notifications', 'push_subscriptions', 'push_deliveries', 'price_alerts', 'reminders', 'earnings_events', 'economic_events', 'universe_members', 'raw_fetches', 'idempotency_keys'].map(t => DB.prepare(`DELETE FROM ${t}`)));
   account = await ensureAccount(env);
 });
 
@@ -354,7 +357,7 @@ test('an address that is no push service, or keys that are none, are refused; so
 
 // ---- price alerts ----
 let made = 0;
-const alert = (symbol: string, direction: string, target: string, frequency: string, last: string | null, push = 1): Promise<unknown> => DB.prepare('INSERT INTO price_alerts (id, account_id, symbol, direction, target, frequency, push, created_at, last_price, last_price_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)').bind(`a${made++}`, account, symbol, direction, target, frequency, push, at(-60), last, last && at(-60)).run();
+const alert = (symbol: string, direction: string, target: string, frequency: string, last: string | null, push = 1): Promise<unknown> => DB.prepare('INSERT INTO price_alerts (id, account_id, symbol, direction, target, frequency, push, created_at, last_price, last_price_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)').bind(`a${String(made++).padStart(4, '0')}`, account, symbol, direction, target, frequency, push, at(-60), last, last && at(-60)).run();
 /** One look, with the coin at this price a moment before. */
 const look = async (minute: number, price: number, from?: string): Promise<string[]> => {
   const now = at(minute, from), t = new Date(Date.parse(now) - 1000).toISOString();
@@ -405,6 +408,43 @@ test('no price, an old price or two looks at once never fire twice or by mistake
   expect(await look(610, 101)).toHaveLength(1);
 });
 
+/** One check by itself, with this price of this moment. */
+const checked = async (all: Awaited<ReturnType<typeof waiting>>, symbol: string, price: string, t: string, now: string): Promise<number> => checkAlerts(DB, all, new Map([[symbol, { price: parseDecimal(price), at: t }]]), x => x.slice(0, 10), now);
+const notes = async (): Promise<unknown[]> => (await DB.prepare("SELECT title, body, link FROM notifications ORDER BY rowid").all()).results.map(r => Object.values(r));
+const share = (id: string, target: string, last: string, lastAt: string | null, direction = 'below'): Promise<unknown> => DB.prepare("INSERT INTO price_alerts (id, account_id, symbol, direction, target, frequency, push, created_at, last_price, last_price_at) VALUES (?1, ?2, ?3, ?4, ?5, 'always', 1, '2026-12-28T20:00:00.000Z', ?6, ?7)").bind(id, account, splitting, direction, target, last, lastAt).run();
+let splitting = '', named = 0;
+const splitOn = (exDate: string): Promise<unknown> => { splitting = `SPL${++named}`; return DB.prepare("INSERT INTO listed_splits (id, symbol, kind, ex_date, new_rate, old_rate, fetched_at) VALUES (?1, ?1, 'forward_split', ?2, '4', '1', '2026-12-28T21:30:00.000Z')").bind(splitting, exDate).run(); };
+
+test('a split is no crossing: the alert ends, says so once, and never fires on the new price', async () => {
+  await splitOn('2026-12-29');
+  await share('down', '300', '412', '2026-12-28T20:55:00.000Z'); await share('up', '450', '412', '2026-12-28T20:55:00.000Z', 'above'); await share('never', '300', '412', null);
+  for (const m of ['14:35', '14:40']) await checked(await waiting(DB, true), splitting, '103', `2026-12-29T${m}:00.000Z`, `2026-12-29T${m}:01.000Z`);
+  const said = (target: string): string[] => [`${splitting} split 4 for 1`, `Your alert at ${target} has ended. Set a new one.`, `/asset/${splitting}/alert`];
+  expect((await notes()).sort()).toEqual([said('$300.00'), said('$300.00'), said('$450.00')].sort());
+  expect((await DB.prepare('SELECT DISTINCT status FROM price_alerts').all()).results).toEqual([{ status: 'split' }]);
+});
+test('a split still to come, one that is over, and one of another name end no alert', async () => {
+  await splitOn('2026-12-30'); await share('before', '300', '412', '2026-12-29T14:35:00.000Z');
+  expect(await checked(await waiting(DB, true), splitting, '299', '2026-12-29T14:40:00.000Z', '2026-12-29T14:40:01.000Z')).toBe(1);
+  await splitOn('2026-12-29'); await share('after', '100', '103', '2026-12-29T14:35:00.000Z'); // set, or looked at, at the new price already
+  expect(await checked((await waiting(DB, true)).filter(a => a.id === 'after'), splitting, '99', '2026-12-29T14:40:00.000Z', '2026-12-29T14:40:01.000Z')).toBe(1);
+  expect((await notes()).map(n => (n as string[])[0]!.split(' ')[1])).toEqual(['crossed', 'crossed']);
+});
+test('an alert that is removed while its price is being asked for tells nothing; nor does the second of two looks, or a price older than the last', async () => {
+  await alert('NOVA/USD', 'above', '100', 'always', '90');
+  const now = at(0), t = '2026-12-29T11:59:59.000Z', all = await waiting(DB, false);
+  await DB.prepare("UPDATE price_alerts SET status = 'removed'").run();
+  expect([await checked(all, 'NOVA/USD', '105', t, now), await notes()]).toEqual([0, []]);
+  await DB.prepare("UPDATE price_alerts SET status = 'active'").run();
+  const stale = '2026-12-29T10:00:00.000Z'; // the last look had one of an hour before noon
+  await DB.prepare("UPDATE price_alerts SET last_price_at = '2026-12-29T11:00:00.000Z'").run();
+  expect(await checked(await waiting(DB, false), 'NOVA/USD', '105', stale, now)).toBe(0);
+  expect(await DB.prepare('SELECT last_price AS p FROM price_alerts').first('p')).toBe('90');
+  const both = await waiting(DB, false);
+  expect((await Promise.all([checked(both, 'NOVA/USD', '105', t, now), checked(both, 'NOVA/USD', '106', '2026-12-29T11:59:59.500Z', now)])).sort()).toEqual([0, 1]);
+  expect(await notes()).toHaveLength(1);
+});
+
 // ---- reminders ----
 const remind = (event: string, fireAt: string): Promise<unknown> => DB.prepare("INSERT INTO reminders (id, account_id, event_kind, event_id, fire_at, created_at) VALUES (?1, ?2, 'earnings', ?1, ?3, 'x')").bind(event, account, fireAt).run();
 const reminders = async (): Promise<unknown[]> => (await DB.prepare("SELECT title, body FROM notifications WHERE kind = 'reminder' ORDER BY created_at, title").all()).results.map(r => Object.values(r));
@@ -417,6 +457,29 @@ test('a reminder is told when its time comes, once; one whose event has moved sa
   await round('2026-12-29T08:00:00Z'); await round('2026-12-29T08:05:00Z');
   expect(await reminders()).toEqual([['Alpha Inc.: earnings', 'Today. Earnings, after the US market closes'], ['Beta Inc.: the date has moved', 'The calendar no longer shows it on 29 Dec.']]);
   expect((await DB.prepare('SELECT status, COUNT(*) AS n FROM reminders GROUP BY status ORDER BY status').all()).results).toEqual([{ status: 'missed', n: 1 }, { status: 'told', n: 2 }]);
+});
+test('"the date has moved" is said only when a newer answer names another day; a provider that is silent leaves it unconfirmed', async () => {
+  const heard = (id: string, symbol: string, date: string, when: string): Promise<unknown> => DB.prepare("INSERT INTO earnings_events (id, symbol, event_date, hour, raw_id, fetched_at) VALUES (?, ?, ?, 'amc', 'r', ?)").bind(id, symbol, date, when).run();
+  await heard('s1', 'SIL', '2026-12-29', '2026-12-19T21:20:00.000Z'); // ten days ago, and nothing since
+  await heard('m1', 'MOV', '2026-12-29', '2026-12-19T21:20:00.000Z'); await heard('m2', 'MOV', '2027-01-14', '2026-12-28T21:20:00.000Z');
+  for (const s of ['SIL', 'MOV', 'NIL']) await remind(`earnings:${s}:2026-12-29`, '2026-12-29T08:00:00.000Z');
+  await noticesRound(env, Date.parse('2026-12-29T08:00:00Z'), { transport: service().transport });
+  const open = ['It was planned for 29 Dec. Nothing newer has been heard.'];
+  expect(await reminders()).toEqual([['An event: the date could not be confirmed', ...open], ['An event: the date could not be confirmed', ...open], ['An event: the date has moved', 'The calendar no longer shows it on 29 Dec.']]);
+});
+test('in summer the notice has the UK time and says "Today"; one that is set again after it was told, tells again', async () => {
+  await DB.prepare("INSERT INTO economic_events (id, event_key, title, event_date, time_london, source, fetched_at) VALUES ('cpi', 'us_cpi', 'US inflation', '2027-07-13', '13:30', 'fred', '2027-07-12T20:30:00.000Z')").run();
+  const id = 'economy:us_cpi:2027-07-13', round = (t: string): Promise<void> => noticesRound(env, Date.parse(t), { transport: service().transport });
+  expect(await setReminder(DB, account, id, true, '2027-07-12T21:00:00.000Z', 'r1')).toBe('done');
+  await round('2027-07-13T11:55:00Z'); expect(await reminders()).toEqual([]);
+  await round('2027-07-13T12:00:00Z');
+  expect(await reminders()).toEqual([['US inflation', 'Today, 13:30 UK']]);
+  expect(await setReminder(DB, account, id, true, '2027-07-13T12:01:00.000Z', 'r2')).toBe('late');
+  // Missed, because nothing ran for a day: set again for the same day it is told when its time comes.
+  await DB.batch([DB.prepare("UPDATE reminders SET status = 'missed'"), DB.prepare('DELETE FROM notifications')]);
+  expect(await setReminder(DB, account, id, true, '2027-07-13T06:00:00.000Z', 'r3')).toBe('done');
+  await round('2027-07-13T12:00:00Z');
+  expect(await reminders()).toHaveLength(1);
 });
 test('in the minute that asks for prices, what waits goes to the phone first', async () => {
   await device(PHONE); await alert('NOVA/USD', 'above', '100', 'once', '90'); await tell('safety', 'Trading stopped', at(-1));
