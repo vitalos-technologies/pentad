@@ -66,6 +66,11 @@ test('an export with a row that cannot be put back is on record as not good, and
     expect([row.ok, row.note.split('; ').at(-1)]).toEqual([0, 'cannot be restored: a row that is too long or has a zero byte in watchlist_items']);
     expect(await keys('exports/')).toEqual(['exports/daily/2026-01-01.ndjson.gz', 'exports/daily/2027-03-01.ndjson.gz']); // no monthly one
   } finally { await DB.prepare("DELETE FROM watchlist_items WHERE account_id = 'zero'").run(); }
+  // Put right and started by hand on the same day (docs/80-runbook.md): it has a row of its own, so the watchdog sees it.
+  await using again = await introspectWorkflowInstance(bindings.EXPORT_DATABASE, 'by-hand');
+  await bindings.EXPORT_DATABASE.create({ id: 'by-hand', params: { londonDate: '2027-03-01' } });
+  await again.waitForStatus('complete');
+  expect(await DB.prepare("SELECT ok, step FROM job_runs WHERE id = 'by-hand'").first()).toEqual({ ok: 1, step: 'export' });
 });
 
 test('35 daily and 12 monthly ones are kept, by number and not by age, and nothing else is touched', async () => {

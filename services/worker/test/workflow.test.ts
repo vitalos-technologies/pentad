@@ -116,10 +116,10 @@ test('a renewed list says who changed country; one that would replace too many n
     vi.spyOn(AlpacaPrices.prototype, 'coins').mockImplementation(async (symbols, _from, to) => ({ ...whole, missing: [], rows: symbols.map((s, k) => day(s, to, BigInt(1000 - k), 'alpaca_us')) })),
   ];
   const yesterday = london(Date.now() - 86_400_000).date;
-  const build = async (id: string, londonDate: string, letThrough?: boolean): Promise<unknown> => {
+  const build = async (id: string, londonDate: string, letIn?: string): Promise<unknown> => {
     await using instance = await introspectWorkflowInstance(bindings.BUILD_UNIVERSE, id);
     await instance.modify(async m => { await m.disableRetryDelays(); });
-    await bindings.BUILD_UNIVERSE.create({ id, params: { londonDate, ...(letThrough && { letThrough }) } });
+    await bindings.BUILD_UNIVERSE.create({ id, params: { londonDate, ...(letIn !== undefined && { letIn }) } });
     await instance.waitForStatus('complete');
     return await instance.getOutput();
   };
@@ -128,7 +128,7 @@ test('a renewed list says who changed country; one that would replace too many n
     // The very first list waits for a person, who is told who is not in it.
     expect(await build('renewed-0', yesterday)).toEqual({ outcome: 'refused' });
     expect(await row('renewed-0')).toMatchObject({ ok: 0, note: expect.stringMatching(/^150 names, not in force: the first list waits until it has been read; /) as string });
-    expect(await DB.prepare("SELECT title, body FROM notifications WHERE kind = 'universe_first' AND account_id = ?").bind(account()).first()).toEqual({ title: 'The first list of names is ready to read', body: '150 names. 1 was left out. Not a common share: ETN. No daily run starts before the list is let in by hand.' });
+    expect(await DB.prepare("SELECT title, body FROM notifications WHERE kind = 'universe_first' AND account_id = ?").bind(account()).first()).toEqual({ title: 'The first list of names is ready to read', body: expect.stringMatching(/^150 names\. 1 was left out\. Not a common share: ETN\. No daily run starts before this list, \d{4}-\d\d-\d\d-[0-9a-f]{16}, is let in by hand\.$/) as string });
     expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members').first('n')).toBe(0);
   } catch (error) { for (const s of spies) s.mockRestore(); throw error; }
   // The list in force: the 100 largest American companies, 30 others and 20 coins, as the figures above rank them.
@@ -138,17 +138,19 @@ test('a renewed list says who changed country; one that would replace too many n
     // Another set of companies is the largest now: too many names would go.
     cap = k => BigInt(k + 1);
     expect(await build('renewed-1', yesterday)).toEqual({ outcome: 'refused' });
-    const refused = await row('renewed-1') as { ok: number; note: string }, why = /^refused: (it would replace \d+% of the names, because they are ranked in another way now); the one in force stays; \d+ of 34 coins had a usual day$/.exec(refused.note)?.[1];
-    expect([refused.ok, why]).toEqual([0, expect.any(String)]);
-    expect((await DB.prepare("SELECT body FROM notifications WHERE kind = 'universe_refused' AND account_id = ?").bind(account()).all()).results).toEqual([{ body: `The monthly rebuild was stopped: ${why!}. Pentad goes on with the list it has.` }]);
+    const refused = await row('renewed-1') as { ok: number; note: string }, why = /^refused: (it would replace \d+% of the names, because they are ranked in another way now); the one in force stays; it waits as (\S+); \d+ of 34 coins had a usual day$/.exec(refused.note)?.slice(1);
+    expect([refused.ok, why]).toEqual([0, [expect.any(String), expect.any(String)]]);
+    expect((await DB.prepare("SELECT body FROM notifications WHERE kind = 'universe_refused' AND account_id = ?").bind(account()).all()).results).toEqual([{ body: `The monthly rebuild was stopped: ${why![0]!}. The new list waits as ${why![1]!}. Pentad goes on with the list it has.` }]);
     expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL AND universe_version = ?').bind('v1').first('n')).toBe(150);
     // The change of the ranking is let through by hand, and by nothing else.
-    expect(await build('renewed-2', yesterday, true)).toEqual({ outcome: 'saved' });
+    expect(await build('renewed-2', yesterday, why![1])).toEqual({ outcome: 'saved' });
     expect(await row('renewed-1')).toMatchObject({ ok: 0 }); // the refusal of the same day stays on record beside it
-    expect(await row('renewed-2')).toMatchObject({ ok: 1, items: 150, note: expect.stringMatching(/^\d+% changed; more than a rebuild may on its own: let through by hand; ranked by dollars traded; .*\d+ of 34 coins had a usual day/) as string });
-    // Once only: the next rebuild is ranked the same way, and the same word changes nothing.
+    expect(await row('renewed-2')).toMatchObject({ ok: 1, items: 150, note: `let in by hand: the list ${why![1]!}` });
+    expect(await build('renewed-2b', yesterday, '2026-01-01-0000000000000000')).toEqual({ outcome: 'refused' });
+    expect(await DB.prepare("SELECT body FROM notifications WHERE title = 'The list of names was not let in'").first('body')).toBe('There is no list of that name: build again and read it. Nothing was changed.');
+    // Once only: the next rebuild is ranked the same way, so nothing waits.
     cap = k => BigInt(1000 - k);
-    expect(await build('renewed-3', yesterday, true)).toEqual({ outcome: 'refused' });
+    expect(await build('renewed-3', yesterday)).toEqual({ outcome: 'refused' });
     expect(await row('renewed-3')).toMatchObject({ ok: 0, note: expect.stringMatching(/^refused: it would replace \d+% of the names; the one in force stays; \d+ of 34 coins had a usual day$/) as string });
     // The same order, and one company was German and is American now.
     const one = seed.stocks.length - (seed.stocks.length % 2 ? 2 : 1);

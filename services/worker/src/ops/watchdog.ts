@@ -28,6 +28,8 @@ const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const STARTED_BY = 10, ENDED_BY = 60, SILENT_MS = 5 * MINUTE, WATCH_LATE_MS = 15 * MINUTE;
 /** The look at the whole journal comes once a day, so a second one that is missed shows. */
 const JOURNAL_LATE_MS = 26 * HOUR;
+/** One export a day, so this long without one is more than a night that was missed by an hour. */
+const EXPORT_LATE_MS = 36 * HOUR;
 /** So many nights without a clear answer are told as well. */
 const UNCLEAR_NIGHTS = 3;
 /** So long without its seal, an evening was not just interrupted. */
@@ -122,7 +124,13 @@ async function journal({ db, accountId, now }: Look): Promise<Stand> {
   return { state: open || last?.state === 'bad' ? 'bad' : late ? 'unknown' : last ? 'ok' : 'off' };
 }
 
-const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orders, round, stops, reconciliation, providers, spend, journal };
+/** The last export that can be restored; before the first one, since there is an account. Told by an issue (scripts/needs_you.mjs), not by a push. */
+async function backups({ db, now }: Look): Promise<Stand> {
+  const last = await db.prepare("SELECT COALESCE((SELECT MAX(finished_at) FROM job_runs WHERE step = 'export' AND ok = 1), (SELECT MIN(created_at) FROM accounts)) AS at").first<string>('at');
+  return { state: utcMillis(now) - Date.parse(last ?? '') <= EXPORT_LATE_MS ? 'ok' : 'bad' };
+}
+
+const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orders, round, stops, reconciliation, providers, spend, journal, backups };
 
 const keep = (db: D1Database, name: string, { state, about = null }: Stand, now: string): D1PreparedStatement =>
   db.prepare(`INSERT INTO signals (name, state, since, about, checked_at) VALUES (?1, ?2, ?3, ?4, ?3)

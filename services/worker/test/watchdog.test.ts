@@ -173,3 +173,16 @@ test('on sample data only the round is looked at, and nothing is told', async ()
   expect([Object.keys((await stands(db)).signals), await told()]).toEqual([['round'], []]);
   await everyMinute(makeEnv(), null);
 });
+
+test('no export that can be restored for 36 hours is bad; before the first one the age of the account counts', async () => {
+  await member('2030-01-01');
+  await db.prepare('UPDATE accounts SET created_at = ?').bind(day('01-05T00:00:00.000Z')).run();
+  const looked = async (at: string): Promise<string | undefined> => { await look(day(at)); return state('backups'); };
+  expect([await looked('01-06T12:00:00.000Z'), await looked('01-06T12:01:00.000Z')]).toEqual(['ok', 'bad']);
+  const job = (id: string, at: string, ok: number): Promise<unknown> => put('job_runs', { id, run_id: id, step: 'export', started_at: at, finished_at: at, ok, created_at: at });
+  await job(`export-${year}-1`, day('01-07T03:21:00.000Z'), 1);
+  // One that cannot be restored is none.
+  await job(`export-${year}-2`, day('01-08T03:21:00.000Z'), 0);
+  expect([await looked('01-08T15:20:00.000Z'), await looked('01-08T15:22:00.000Z')]).toEqual(['ok', 'bad']);
+  expect(await told()).not.toContainEqual(expect.stringMatching(/copy|export/i));
+});

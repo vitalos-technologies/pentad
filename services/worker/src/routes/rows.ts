@@ -83,3 +83,6 @@ export async function lastCloses(db: D1Database, symbols: readonly string[], now
 }
 
 export type Mark = Today['watchlist'][number]['signals']['F'];
+
+/** The newest evening run that finished, for the account at ?1. */
+export const LATEST = "(SELECT s.run_id FROM v_run_status s JOIN runs r ON r.id = s.run_id WHERE r.account_id = ?1 AND r.kind = 'daily' AND s.status IN ('complete', 'degraded') ORDER BY r.london_date DESC LIMIT 1)";
