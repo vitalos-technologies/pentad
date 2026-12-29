@@ -458,6 +458,11 @@ test("a coin's bar from a day that was still running is replaced, and is not tak
   expect(await closes('BTC/USD', '2026-12-27', '2026-12-29')).toEqual(['2026-12-27 100', '2026-12-28 95', '2026-12-29 100']);
 });
 
+test("a manifest that was put back on record is in the step's note", async () => {
+  const note = async (d: string, got: Sealed): Promise<unknown> => (await evening(d, {}, { seal: async () => got })).jobs.journal!.note;
+  expect(await note('2026-12-28', { state: 'sealed', rows: 1, putBack: ['2026-12-26', '2026-12-27'] })).toBe('put back on record: the manifest of 2026-12-26, 2026-12-27');
+  expect(await note('2026-12-29', { state: 'already today', putBack: ['2026-12-29'] })).toBe('there is a manifest of today: these rows are in the next one; put back on record: the manifest of 2026-12-29');
+});
 test('an evening that could not be sealed is told; the word names the seal of the evening before', async () => {
   const seals = async (): Promise<unknown[]> => (await DB.prepare("SELECT title FROM notifications WHERE account_id = ? AND kind = 'journal_broken'").bind(`acc${account}`).all()).results.map(r => r.title);
   await evening('2026-12-28', {}, { thinking: [review], seal: async () => { throw new Error('no R2'); } });
