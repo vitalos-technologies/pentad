@@ -453,7 +453,7 @@ test('an answer about passkeys that does not fit takes nothing else down', async
 
 const apart = { ...stopped, switch: { ...stopped.switch, cause: 'reconciliation' } } satisfies Agents;
 const LESS = { kind: 'cash', alpaca_cents: 999_999, pentad_cents: 1_000_000 } as const, SHARE = { kind: 'holding', symbol: 'NOVA', alpaca_qty: '11', pentad_qty: '10' } as const;
-const TWO: Differences = { ...head, compared_at: '2026-12-29T08:59:30Z', differences: [LESS, SHARE], can_accept: true };
+const TWO: Differences = { ...head, compared_at: '2026-12-29T08:59:30Z', differences: [LESS, SHARE], orders: [], settled: false, can_accept: true };
 const NONE: Differences = { ...TWO, differences: [], can_accept: false };
 const differ = (changes: (s: Sent) => Response, now: () => Differences | null, agents: Agents = apart): void => {
   open('/agents', changes, KEYS, NOVA, agents, undefined, () => { const d = now(); return d ? { '/api/differences': Differences.parse(d) } : {}; });
@@ -471,7 +471,7 @@ test('a difference stopped trading: each is said exactly, the passkey accepts ju
   expect(sent.map(s => s.path)).toEqual(['/api/differences/challenge']);
   touched(touch);
   await screen.findByText('Accepted. You can resume trading now.');
-  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/differences/challenge', { differences: [LESS, SHARE] }], ['/api/differences/accept', { differences: [LESS, SHARE], proof: PROOF }]]);
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/differences/challenge', { differences: [LESS, SHARE], orders: [] }], ['/api/differences/accept', { differences: [LESS, SHARE], orders: [], proof: PROOF }]]);
   AcceptAsked.parse(sent[0]!.body); AcceptSent.parse(sent[1]!.body);
   expect(screen.getByRole('button', { name: 'Resume trading' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: ACCEPT })).toBeNull();
@@ -522,7 +522,7 @@ test('no touch and no passkey accept nothing; no answer sends the same proof aga
 test('an old or failed comparison offers nothing to accept, one that cannot be read says so, and another stop shows none of it', async () => {
   let now: Differences | null = { ...TWO, can_accept: false };
   differ(order, () => now);
-  await screen.findByText('These figures are not fresh, or not settled yet, so nothing can be accepted now. Try again in a minute.');
+  await screen.findByText('These figures are not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear.');
   expect(screen.queryByRole('button', { name: ACCEPT })).toBeNull();
   now = TWO;
   await tap('Look again');
@@ -531,8 +531,12 @@ test('an old or failed comparison offers nothing to accept, one that cannot be r
   differ(order, () => null);
   await screen.findByText('This could not be read. Trading stays stopped until you resume it.');
   document.body.innerHTML = '';
-  differ(order, () => NONE);
+  differ(order, () => ({ ...NONE, settled: true }));
   await screen.findByText('Nothing is left that does not match. Last compared today, 08:59 UK.');
+  document.body.innerHTML = '';
+  differ(order, () => NONE); // two empty lists alone do not say that
+  await screen.findByText('Last compared today, 08:59 UK. Pentad compares again within a minute.');
+  expect(screen.queryByText(/Nothing is left|Accepted/)).toBeNull();
   for (const other of [stopped, demo.demoAgents('paper'), { ...apart, sample: true }]) {
     document.body.innerHTML = '';
     differ(order, () => TWO, other);
@@ -552,4 +556,84 @@ test('accepted figures do not come back with a read before the next comparison, 
   now = { ...TWO, compared_at: '2026-12-29T09:00:30Z', differences: [LESS] };
   fireEvent(document, new Event('visibilitychange'));
   await screen.findByText('Cash: Alpaca has $0.01 less.');
+});
+
+const GONE = { id: 'o-1', symbol: 'NOVA', open_at: 'pentad' } as const, BACK = { id: 'o-2', symbol: 'BTC/USD', open_at: 'alpaca' } as const;
+const only = (orders: Differences['orders'], can_accept = true): Differences => ({ ...TWO, differences: [], orders, can_accept });
+const GONE_LINE = 'NOVA: Alpaca does not list an order that Pentad has open.', BACK_LINE = "BTC: Alpaca has an order open that has ended in Pentad's records.";
+
+test('an order that Alpaca does not have is named, and taken off with the passkey for just that order', async () => {
+  let now = only([GONE]);
+  differ(s => { if (s.path.endsWith('/challenge')) return answer(challenge()); now = NONE; return answer(NONE); }, () => now);
+  await screen.findByText(GONE_LINE);
+  expect(screen.getByText(/^Alpaca says it has no such order\. Pentad can take it off its records\. .* Trading stays stopped until you resume it\./)).toBeTruthy();
+  expect(screen.queryByText(/figures/)).toBeNull(); // there are none
+  expect(screen.getByText(/If it turns up at Alpaca after all, Pentad tells you, and cancels it unless it is a stop-loss\.$/)).toBeTruthy();
+  await tap("Take it off Pentad's records");
+  await screen.findByText('Accepted. You can resume trading now.');
+  expect(sent.map(s => s.body)).toEqual([{ differences: [], orders: [GONE] }, { differences: [], orders: [GONE], proof: PROOF }]);
+  AcceptAsked.parse(sent[0]!.body); AcceptSent.parse(sent[1]!.body);
+  document.body.innerHTML = '';
+  differ(order, () => only([GONE, { ...GONE, id: 'o-3', symbol: 'KITE' }]));
+  await screen.findByRole('button', { name: "Take them off Pentad's records" });
+});
+
+test('figures and an order together: one touch for both, and it says that the order goes with them', async () => {
+  differ(s => (s.path.endsWith('/challenge') ? answer(challenge()) : answer(NONE)), () => ({ ...TWO, orders: [GONE] }));
+  await screen.findByText(GONE_LINE);
+  expect(screen.getByText(/Pentad takes it off its records with the figures\./)).toBeTruthy();
+  await tap(ACCEPT);
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]!.body).toEqual({ differences: [LESS, SHARE], orders: [GONE], proof: PROOF });
+});
+
+test('an order that may still fill, and one that is open at Alpaca, are named and never offered, offline too', async () => {
+  const buttons = (): string[] => [...screen.getByRole('region', { name: 'What does not match' }).querySelectorAll('button')].map(b => b.textContent);
+  differ(order, () => only([GONE], false));
+  await screen.findByText('The order may still fill, or have filled. Pentad keeps asking.');
+  expect(screen.queryByText(/Alpaca says it has no such order/)).toBeNull();
+  expect(buttons()).toEqual(['Look again']);
+  document.body.innerHTML = '';
+  differ(order, () => ({ ...TWO, orders: [BACK], can_accept: false }));
+  await screen.findByText(BACK_LINE);
+  // Never "cancel it" for one that may be the only stop-loss of a holding.
+  await screen.findByText("Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then.");
+  expect(buttons()).toEqual(['Look again']);
+  document.body.innerHTML = '';
+  const reads = vi.mocked(fetch).getMockImplementation()!; // what was read is saved: now the connection goes
+  vi.mocked(fetch).mockImplementation(async (url, init) => { if (init?.method) return reads(url, init); throw new TypeError('offline'); });
+  render(<App />);
+  await screen.findByText(BACK_LINE);
+  expect(buttons()).toEqual(['Look again']);
+});
+
+test('an order that changed before the touch: nothing was accepted, and what is there now can be looked at', async () => {
+  let now = only([GONE]);
+  differ(() => { now = only([{ ...GONE, symbol: 'KITE', id: 'o-9' }]); return refuse('figures_moved', 'Moved.', 409); }, () => now);
+  await tap("Take it off Pentad's records");
+  await screen.findByText('This has changed. Look at it again. Nothing was accepted.');
+  await screen.findByText('KITE: Alpaca does not list an order that Pentad has open.');
+  expect(screen.queryByText(/^Accepted/)).toBeNull();
+});
+
+test('an answer that is no accept is never called one', async () => {
+  for (const odd of [TWO, { ...NONE, orders: [GONE] }, { ...NONE, compared_at: null }]) {
+    letGo('/api/differences');
+    differ(s => (s.path.endsWith('/challenge') ? answer(challenge()) : answer(odd)), () => TWO);
+    await tap(ACCEPT);
+    await screen.findByText('Pentad could not confirm that. Look at it again.');
+    expect(screen.queryByText(/^Accepted/)).toBeNull();
+    document.body.innerHTML = '';
+  }
+});
+
+test('an answer saved before the app knew of orders leaves the screen and its Stop whole', async () => {
+  const { orders, settled, ...old } = TWO;
+  expect([orders, settled]).toEqual([[], false]); // what it did not have
+  open('/agents', order, KEYS, NOVA, apart, undefined, () => ({ '/api/differences': old }));
+  await screen.findByText('NOVA: Alpaca has 1 share more.');
+  await screen.findByText('Risk limits');
+  document.body.innerHTML = '';
+  open('/agents', order, KEYS, NOVA, apart, undefined, () => ({ '/api/differences': { ...old, differences: [] } }));
+  await screen.findByText(/Pentad compares again within a minute\.$/);
 });

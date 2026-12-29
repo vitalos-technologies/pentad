@@ -30,10 +30,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  # A new push replaces the older run of its own pull request. Runs on the default branch are never cancelled. A push, an
-  # edit and "ready" in the same second start runs in any order, so a draft's run may only replace a draft's.
-  group: ci-${{ github.event.pull_request.number || github.run_id }}${{ github.event.pull_request.draft && '-draft' || '' }}
-  cancel-in-progress: true
+  # No run that has begun is ever cancelled. GitHub counts the newest run of a commit, and one that was cancelled, or has no
+  # gate-result, blocks the merge. So of two on the same commit, a push and "ready" or an edit of the text, the second waits and then
+  # tests everything again. A draft's run tests nothing and waits for nobody.
+  group: ci-${{ github.event.pull_request && !github.event.pull_request.draft && format('{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   lanes:
