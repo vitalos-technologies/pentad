@@ -20,10 +20,10 @@ const bars = (symbol: string, last: string, count: number, first: number, step: 
   env.DB.prepare(
     `WITH RECURSIVE n(k) AS (SELECT 0 UNION ALL SELECT k + 1 FROM n WHERE k + 1 < ?2)
      INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at)
-     SELECT ?1, date(?3, '-' || (?2 - 1 - k) || ' days'), c, c, c, c, '1', 'sip', ?6 FROM (SELECT k, printf('%d.%02d', (?4 + k * ?5) / 100, (?4 + k * ?5) % 100) AS c FROM n)`,
+     SELECT ?1, date(?3, '-' || (?2 - 1 - k) || ' days'), c, c, c, c, '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), ?6 FROM (SELECT k, printf('%d.%02d', (?4 + k * ?5) / 100, (?4 + k * ?5) % 100) AS c FROM n)`,
   ).bind(symbol, count, last, first, step, fetchedAt).run();
 const bar = (symbol: string, date: string, close: string, fetchedAt: string): Promise<unknown> =>
-  env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, ?2, ?3, ?3, ?3, ?3, '1', 'sip', ?4)").bind(symbol, date, close, fetchedAt).run();
+  env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, ?2, ?3, ?3, ?3, ?3, '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), ?4)").bind(symbol, date, close, fetchedAt).run();
 const verdicts = async (run: Run): Promise<Record<string, Record<string, unknown>>> => {
   const { results } = await env.DB.prepare('SELECT * FROM verdicts WHERE run_id = ?').bind(run.runId).all();
   return Object.fromEntries(results.map(r => [r.symbol as string, r]));
@@ -158,11 +158,13 @@ test('a name is read as it was in that version, once, whatever was built later',
   expect(await of('v2')).toEqual([z2]);
   expect(await of('v2', ['X', 'Y', 'GHOST'])).toEqual([x1, y1, z2]); // the last row each had before it
   expect(await of('v3', ['X', 'Y'])).toEqual([x3, y1]);
+  await env.DB.prepare("UPDATE universe_members SET name_source = 'finnhub' WHERE id = '6'").run();
+  expect((await membersOfVersion(env.DB, 'v3', ['Y'])).map(m => m.nameSource)).toEqual(['finnhub', null]);
 });
 
 test('more names than one query takes', async () => {
   const names = Array.from({ length: 60 }, (_, k) => `N${String(k).padStart(2, '0')}`);
-  await env.DB.batch(names.map((n, k) => env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, '2026-12-28', ?2, ?2, ?2, ?2, '1', 'sip', '2026-12-28T21:16:00.000Z')").bind(n, String(k + 1))));
+  await env.DB.batch(names.map((n, k) => env.DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES (?1, '2026-12-28', ?2, ?2, ?2, ?2, '1', IIF(instr(?1, '/'), 'alpaca_us', 'sip'), '2026-12-28T21:16:00.000Z')").bind(n, String(k + 1))));
   const got = await closesOf(env.DB, names, 'us_equity', '2026-12-28', RUN.asOf);
   expect([...got].map(([n, c]) => [n, (c as { closes: bigint[] }).closes[0]])).toEqual(names.map((n, k) => [n, BigInt(k + 1) * 1_000_000_000n]));
 });

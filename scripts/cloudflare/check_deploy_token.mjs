@@ -28,6 +28,9 @@ export async function check(cf, { renew = false } = {}) {
     let host;
     await tries('the Worker\'s address', '"Workers", Metadata Read-only, on the Entire Account', async () => { host = await hostFor(cf, names.worker); });
     await tries(`the Worker ${names.worker}`, `"Individual Workers", Editor, on ${names.worker}`, async () => { await cf.request('GET', `workers/scripts/${names.worker}/settings`); });
+    await tries('its timers', `"Individual Workers", Editor, on ${names.worker}`, async () => { await cf.request('GET', `workers/scripts/${names.worker}/schedules`); });
+    // A deploy asks for each Workflow before it changes anything. One that is not there yet is "not found", which is fine.
+    for (const name of names.workflows) await tries(`the Workflow ${name}`, `"Workers", Editor, on the Entire Account: "Individual Workers", Editor, was not enough`, async () => { await cf.request('GET', `workflows/${name}`).catch(e => { if (e.status !== 404) throw e; }); });
     if (host) await tries('the sign-in in front of it', '"Access: Apps and Policies", Read, on the Entire Account', async () => accessProblems(await readApps(cf), names.worker, host).join('; '));
     await tries(`the database ${names.database}`, '"D1", Edit, on the Entire Account', async () => ((await cf.list('d1/database')).some(d => d.name === names.database) ? '' : 'it is not in the list: run provision first, or the token may not see it'));
     await tries(`the service token ${names.healthToken}`, '"Access: Service Tokens", Read, on the Entire Account', async () => {
@@ -40,7 +43,7 @@ export async function check(cf, { renew = false } = {}) {
   if (renew && missing.length) say('Nothing was renewed: the reading comes first.');
   else if (renew) for (const { id, name } of tokens) await tries(`renewing ${name}`, `"Individual Access Service Token", Admin, on ${name}; if it has that, Cloudflare wants "Access: Service Tokens", Edit, on the Entire Account, which also reaches other projects' tokens`, async () => { await cf.request('POST', `access/service_tokens/${id}/refresh`, {}); });
   if (missing.length) throw new Stop(`\nThe deploy token is not ready:\n${missing.map(m => `  - ${m}`).join('\n')}`);
-  say(`\nThe deploy token can ${renew ? 'do all that can be tried without a deploy' : 'read all that a deploy reads. Not tried: renewing the health tokens. Tick the box to try it'}. Changing the Workers' code, the database and a first Workflow is proved by the first deploy.`);
+  say(`\nThe deploy token can ${renew ? 'do all that can be tried without a deploy' : 'read all that a deploy reads. Not tried: renewing the health tokens. Tick the box to try it'}. Changing the Workers' code, the database and making a first Workflow is proved by the first deploy.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(() => check(client(), { renew: process.env.RENEW === 'true' }));
