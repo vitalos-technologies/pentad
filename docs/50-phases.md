@@ -78,7 +78,7 @@ writes their part of the Phase 4 report anew, `reports/practice/<date>.md` in R2
 its checks and what the price did after, what was dropped, the cost and what was missing. The dry
 run of Phase 3 stops at the manager's answer and is none of them.
 
-**The dress rehearsal.** `pnpm run gate:rehearsal` plays two practice evenings and ten with the pretend broker in seven minutes, on
+**The dress rehearsal.** `pnpm run gate:rehearsal` plays two practice evenings and ten with the pretend broker in about ten minutes, on
 invented data and through the Worker's own crons, Workflows and routes: a split, a dividend, a half day, Christmas and New Year, a part
 fill, an outage, Stop and Resume. The gate runs it; run it by hand before the first practice evening too.
 

@@ -1,6 +1,6 @@
 // The dress rehearsal (docs/50-phases.md, Phase 4): two practice evenings and then ten with the pretend broker, through the Worker's own
 // doors: the crons of wrangler.jsonc, the Workflows, the minute's round and the Owner's routes, on one clock and invented data.
-// It takes seven minutes, so it is no part of the usual suite: `pnpm run gate:rehearsal`, which the gate of Phase 4 runs. Every name, price and story
+// It takes about ten minutes, so it is no part of the usual suite: `pnpm run gate:rehearsal`, which the gate of Phase 4 runs. Every name, price and story
 // is invented, so what it prints may be public.
 import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
