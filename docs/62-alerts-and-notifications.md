@@ -42,7 +42,8 @@ Every minute the Worker looks for notices a device has not had. A device gets wh
 app meanwhile and is less than a day old. The message is `{ id, title, body, link }`, encrypted for that one device (RFC 8291),
 and goes to the push service of its browser only. The app shows it under its `id`, so a second one replaces the first.
 
-- What fails is tried again after 1 minute, 4, 9, 16, 25 and then every 30, for a day; a safety notice until it is through or seen.
+- What fails is tried again after 1 minute, 4, 9, 16, 25 and then every 30, for a day. A safety
+  notice goes before all others and is tried again after 1 minute, 2, 3, 4 and then every 5, until a phone has it or it is seen.
   Each kind of failure is one `job_runs` row an hour, with the push service's name and never the device's address.
 - With "Proposal alerts" off, these still go out: safety, passkeys, the journal, price alerts and reminders.
 - "Opens the app" (ALR-009) is any answer the app reads while the Owner is signed in.

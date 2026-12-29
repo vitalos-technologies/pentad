@@ -89,7 +89,8 @@ test('on the sample data every change answers in its shape, and the journal stay
 });
 
 test('on any other data every change is refused and says nothing was changed', async () => {
-  for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const [k, [method, path]] of CHANGES.filter(([, p]) => !p.startsWith('/api/push/')).entries()) { // a device is built: push.test.ts
+  // The switch and the phones are built: test/broker/reconcile.test.ts and push.test.ts.
+  for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const [k, [method, path]] of CHANGES.filter(c => c[1] !== '/api/switch' && !c[1].startsWith('/api/push/')).entries()) {
     if (k === 0) await bindings.DB.prepare('DELETE FROM idempotency_keys').run(); // a minute later: ten changes a minute (API-005)
     const res = await change1(method, path, DATA_SOURCE);
     expect([path, res.status, ErrorBody.parse(await res.json()).error.message]).toEqual([path, 503, 'This is not built yet. Nothing was changed.']);

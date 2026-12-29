@@ -4,6 +4,7 @@ import { env as bindings } from 'cloudflare:workers';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { ErrorBody, PushKey, PushState } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
+import worker from '../src/index.ts';
 import { base64url, encrypted, isPushService, send, vapid, type Device, type Keys } from '../src/providers/push.ts';
 import { noticesRound, sendPushes } from '../src/run/notices.ts';
 import { ensureAccount } from '../src/storage/account.ts';
@@ -123,6 +124,35 @@ test('a safety notice comes again every half hour until the Owner opens the app'
   expect(await DB.prepare("SELECT seen_at FROM notifications WHERE kind = 'safety'").first('seen_at')).toBeNull();
   await ask('/api/notifications', { env });
   expect((await sendPushes(env, at(125), s.transport)).sent).toBe(0);
+});
+test('a safety notice goes first, a new one before one that repeats, and is tried until the phone has it', async () => {
+  await device(PHONE);
+  await tell('safety', 'repeats', at(0)); await sendPushes(env, at(1), service().transport);
+  for (const [k, title] of ['one', 'two'].entries()) await tell('order_filled', title, at(10 + k));
+  await tell('safety', 'Trading stopped', at(20));
+  const s = service(); await sendPushes(env, at(31), s.transport);
+  expect(s.sent.map(x => x[1])).toEqual(['Trading stopped', 'repeats', 'one', 'two']);
+  await tell('safety', 'No stop for NOVA', at(100));
+  const tried: number[] = [];
+  for (let m = 101; m <= 101 + 36 * 60; m += m < 140 ? 1 : 60) await sendPushes(env, at(m), service(() => { tried.push(m); return 503; }).transport);
+  expect([...new Set(tried)].slice(0, 7)).toEqual([101, 102, 104, 107, 111, 116, 121]);
+  expect(Math.max(...tried)).toBeGreaterThan(24 * 60 + 100); // longer than any other notice is tried
+});
+test('one phone whose push service does not answer holds up no other', async () => {
+  await device(PHONE); await device(LAPTOP); await tell('safety', 'Trading stopped', at(0));
+  let answer = (): void => undefined; const held = new Promise<void>(done => { answer = done; }), s = service(); let laptop = false;
+  const transport = (async (url: string, init: RequestInit) => { if (url === PHONE) await held; else laptop = true; return s.transport(url, init); }) as typeof fetch;
+  const round = sendPushes(env, at(1), transport);
+  await vi.waitFor(() => expect(laptop).toBe(true));
+  answer();
+  expect(await round).toEqual({ sent: 2, failed: 0 });
+});
+test('the cron of every minute sends, also when there is no broker', async () => {
+  await device(PHONE); await tell('safety', 'Trading stopped', new Date(Date.now() - 1000).toISOString());
+  const called: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async input => { called.push(input instanceof Request ? input.url : input.toString()); return new Response(null, { status: 201 }); });
+  await worker.scheduled({ cron: '* * * * *', scheduledTime: Date.now(), noRetry: () => undefined }, { ...env, DATA_SOURCE: 'live' });
+  expect(called).toEqual([PHONE]);
 });
 test('a device that is gone is forgotten, and the others still get theirs', async () => {
   await device(PHONE); await device(LAPTOP); await tell('order_filled', 'one', at(0)); await tell('order_filled', 'two', at(0));

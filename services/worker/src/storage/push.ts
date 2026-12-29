@@ -10,7 +10,8 @@ const AT_ONCE = 40;
 /**
  * What a device has not had yet: a notice of the last day that came after the device did and was not read in the app meanwhile. And
  * a safety notice again, half an hour after it last went out, until the Owner has the app open. What failed is tried again after 1
- * minute, 4, 9, 16, 25 and then every 30; a safety notice for as long as it takes.
+ * minute, 4, 9, 16, 25 and then every 30. A safety notice goes before all others, a new one before one that repeats, and is tried again
+ * after 1 minute, 2, 3, 4 and then every 5, for as long as it takes.
  */
 export async function duePushes(db: D1Database, now: string): Promise<Due[]> {
   const before = (minutes: number): string => new Date(Date.parse(now) - minutes * 60_000).toISOString();
@@ -18,9 +19,9 @@ export async function duePushes(db: D1Database, now: string): Promise<Due[]> {
     FROM notifications n JOIN push_subscriptions s ON s.account_id = n.account_id AND s.created_at <= n.created_at
     LEFT JOIN push_deliveries d ON d.notification_id = n.id AND d.subscription_id = s.id
     WHERE n.silent = 0 AND n.read_at IS NULL AND (s.proposal_alerts = 1 OR n.kind IN ${ALWAYS})
-      AND (COALESCE(d.tries, 0) = 0 OR (julianday(?3) - julianday(d.tried_at)) * 1440 >= MIN(d.tries * d.tries, 30) - 0.1)
+      AND (COALESCE(d.tries, 0) = 0 OR (julianday(?3) - julianday(d.tried_at)) * 1440 >= CASE n.kind WHEN 'safety' THEN MIN(d.tries, 5) ELSE MIN(d.tries * d.tries, 30) END - 0.1)
       AND ((d.ok_at IS NULL AND (n.created_at > ?1 OR (n.kind = 'safety' AND n.seen_at IS NULL))) OR (n.kind = 'safety' AND n.seen_at IS NULL AND d.ok_at <= ?2))
-    ORDER BY n.kind = 'safety' DESC, n.created_at, n.id LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now).all<Due>()).results;
+    ORDER BY n.kind = 'safety' DESC, d.ok_at IS NULL DESC, n.created_at, n.id LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now).all<Due>()).results;
 }
 
 export const pushed = async (db: D1Database, d: Due, now: string): Promise<void> => {

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { exportLines, restorable } from '../../services/worker/src/storage/export.ts';
 import { sealJournal } from '../../services/worker/src/storage/manifest.ts';
-import { drill, queryOf, rebuild } from '../restore_export.mjs';
+import { drill, keyFor, queryOf, rebuild, stopAll, stopped, unpacked } from '../restore_export.mjs';
 
 const dir = path.join(import.meta.dirname, '..', '..', 'packages/db/migrations');
 const T = '2027-01-04T21:40:00.000Z';
@@ -45,7 +45,7 @@ test('it comes back the same: every row with its number, every table, index, vie
 test('the journal verifies on the copy, and the chain goes on from there', async () => {
   const { db, files } = await live(), text = await lines(db);
   files.set('journal/2027-01-04-made-after-the-export.json', 'x'); files.set('journal/2027-01-05-x.json', 'x');
-  assert.match(await drill(text, kept(files)), /^the export of 2027-01-04T21:40:00\.000Z restores: \d+ tables, \d+ rows\. After it, the journal adds up: 1 manifests, 4 rows, 0 rows wait/);
+  assert.match(await drill(text, kept(files)), /^the export of 2027-01-04T21:40:00\.000Z restores: \d+ tables, \d+ rows\. All trading is stopped in it\. After it, the journal adds up: 1 manifests, 4 rows, 0 rows wait/);
   for (const k of [...files.keys()].slice(1)) files.delete(k);
   const { db: back } = rebuild(text);
   back.exec("INSERT INTO run_events (id, run_id, status, created_at) VALUES ('new', 'r', 'running', 'x')");
@@ -62,6 +62,58 @@ test('a manifest from before the export that its database does not know is found
   const { db, files } = await live(), text = await lines(db);
   files.set('journal/2027-01-03-x.json', 'x');
   await assert.rejects(drill(text, kept(files)), /2027-01-03 manifest: a manifest is in R2 and not on record/);
+});
+
+test('a restore never brings trading back: every account starts stopped, whatever the export says', async () => {
+  const { db, add } = await live(), state = d => d.prepare('SELECT account_id AS a, state AS s FROM v_switch_state ORDER BY account_id').all().map(r => `${r.a} ${r.s}`);
+  add('accounts', { id: 'b', owner_email: 'b@example.invalid', created_at: T });
+  const text = await lines(db); // before the Owner stops trading
+  add('switch_events', { id: 's', account_id: 'a', state: 'on', cause: 'owner', created_at: T });
+  const { db: back } = rebuild(text);
+  assert.deepEqual([state(db), state(back)], [['a on'], []]);
+  stopped(back, '2027-01-05T09:00:00.000Z');
+  assert.deepEqual(state(back), ['a on', 'b on']);
+  // What `sql` writes: the statements of the export, and this one last.
+  const again = new DatabaseSync(':memory:'); again.exec([...restorable(text).statements, stopAll('2027-01-05T09:00:00.000Z')].map(s => `${s};`).join('\n'));
+  assert.deepEqual(state(again), ['a on', 'b on']);
+  const broken = rebuild(text).db; broken.exec('DROP VIEW v_switch_state; CREATE VIEW v_switch_state AS SELECT account_id, \'off\' AS state FROM switch_events');
+  assert.throws(() => stopped(broken, T), /would not be stopped/);
+});
+
+test('the export is found by the files alone, the newest or a day', () => {
+  const keys = ['exports/monthly/2027-01.ndjson.gz', 'exports/daily/2027-01-09.ndjson.gz', 'exports/daily/2027-01-10.ndjson.gz', 'exports/daily/zz.ndjson.gz', 'exports/daily/2027-01-11.ndjson.gz.old'];
+  assert.equal(keyFor(keys), 'exports/daily/2027-01-10.ndjson.gz');
+  assert.equal(keyFor(keys, '2027-01-09'), 'exports/daily/2027-01-09.ndjson.gz');
+  assert.equal(keyFor(keys, '2027-01'), 'exports/monthly/2027-01.ndjson.gz');
+  assert.throws(() => keyFor(keys, '2027-01-08'), /no export of 2027-01-08\. The daily ones go from 2027-01-09 to 2027-01-10/);
+  assert.throws(() => keyFor(keys, '../x'), /a day is written/);
+  assert.throws(() => keyFor([]), /there is no export yet/);
+});
+
+test('a damaged file never prints a piece of itself', async () => {
+  const text = (await lines((await live()).db)).replace(/owner@example\.invalid/g, 'SECRET-WORD'), all = text.trim().split('\n');
+  const at = all.findIndex(l => l.includes('SECRET-WORD')), swap = (k, to) => all.map((l, i) => (i === k ? to(l) : l)).join('\n');
+  const damaged = [
+    swap(at, l => l.replace('"SECRET-WORD"', '"SECRET-WORD')), swap(at, l => l.replace('"SECRET-WORD"', 'SECRET-WORD')), swap(at, l => l.replace(/^\[1/, '["SECRET-WORD"')),
+    swap(1, l => l.replace('CREATE TABLE accounts', 'CREATE TABLE SECRET-WORD accounts')), swap(1, l => l.replace('"name":"accounts"', '"name":"SECRET-WORD"')),
+    swap(0, l => l.replace(T, 'SECRET-WORD')), swap(all.length - 1, l => l.replace('"accounts"', '"SECRET-WORD"')), swap(at - 1, l => l.replace('"accounts"', '"SECRET-WORD"')),
+    text.replace('"SECRET-WORD"', '"SECRET\\u0000-WORD"'),
+  ];
+  for (const [k, d] of damaged.entries()) await assert.rejects(drill(d, kept(new Map())), e => e.message.length > 10 && !/SECRET|WORD/.test(e.message), `case ${k}`);
+  assert.throws(() => unpacked(Buffer.from('SECRET-WORD')), /cannot be unpacked/);
+});
+
+test('a row that could not be put back is named as the export is written', async () => {
+  // Node's SQLite reads a text only up to a zero byte, and D1 reads all of it (export.test.ts has it on D1).
+  const asD1 = db => async (sql, ...v) => (await queryOf(db)(sql, ...v)).map(r => (r.symbol === 'ZERO' ? { ...r, symbol: 'a\0b' } : r));
+  const end = async db => { const all = exportLines(asD1(db), T); for (;;) { const n = await all.next(); if (n.done) return n.value; } };
+  const { db, add } = await live(), story = (id, headline) => add('news_items', { id, provider: 'p', provider_id: id, headline, url: 'u', published_at: T, headline_key: 'k', fetched_at: T });
+  story('n1', 'é'.repeat(45_000)); story('n2', 'a text that says \\u0000 in letters');
+  assert.deepEqual(await end(db), []);
+  add('watchlist_items', { account_id: 'a', slot: 9, symbol: 'ZERO', updated_at: T });
+  assert.deepEqual(await end(db), ['watchlist_items']);
+  story('n3', 'é'.repeat(55_000));
+  assert.deepEqual((await end(db)).sort(), ['news_items', 'watchlist_items']);
 });
 
 test('a file that is cut off, or something else, is refused', async () => {

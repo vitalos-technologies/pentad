@@ -18,17 +18,20 @@ const HOURS = 3600;
 export async function sendPushes(env: Env, now: string, transport?: typeof fetch): Promise<{ sent: number; failed: number }> {
   const keys = keysOf(env), done = { sent: 0, failed: 0 };
   if (!keys) return done;
-  const gone = new Set<string>();
-  for (const d of await duePushes(env.DB, now)) {
-    if (gone.has(d.deviceId)) continue;
+  const byDevice = new Map<string, Due[]>();
+  for (const d of await duePushes(env.DB, now)) byDevice.set(d.deviceId, [...(byDevice.get(d.deviceId) ?? []), d]);
+  const one = async (d: Due): Promise<'gone' | null> => {
     // A safety notice comes again in half an hour, so an old one need not wait for the phone.
     const got = await send(d, { text: textOf(d), topic: d.noticeId, ttl: d.kind === 'safety' ? HOURS / 2 : 12 * HOURS }, keys, Date.parse(now), transport);
-    if (got === 'ok') { await pushed(env.DB, d, now); done.sent++; continue; }
-    if (got === 'gone') { gone.add(d.deviceId); await forget(env.DB, d.deviceId); continue; }
+    if (got === 'ok') { await pushed(env.DB, d, now); done.sent++; return null; }
+    if (got === 'gone') { await forget(env.DB, d.deviceId); return 'gone'; }
     await notPushed(env.DB, d, now);
     done.failed++;
     await recordJob(env.DB, { id: `${hourOf(now)}:push:${got.failed}`, runId: hourOf(now), step: 'push', startedAt: now, finishedAt: now, ok: false, items: 0, dropped: 1, costMicroUsd: 0, note: `${new URL(d.endpoint).hostname} ${got.failed}` });
-  }
+    return null;
+  };
+  // The devices side by side, so that one whose push service does not answer never holds up another; safety first on each.
+  await Promise.all([...byDevice.values()].map(async due => { for (const d of due) if (await one(d) === 'gone') return; }));
   return done;
 }
 
