@@ -9,10 +9,11 @@ import { DEFAULT_TECHNICALS_RULES, WEEK_CLOSES, technicals } from '@pentad/core/
 import { demoAsset, demoBars } from '@pentad/shared/demo';
 import { ChartRange, type Asset, type Bars } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
+import { WAITING, type ProposalStatus } from '../broker/ledger.ts';
 import { fail, noDataYet } from '../respond.ts';
 import { barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
 import { anyName, nameRow, type NameRow } from '../storage/names.ts';
-import { WAITING, accountOf, named } from './rows.ts';
+import { WAITS, accountOf, named, statusNow, stillOpen } from './rows.ts';
 import { signalsOf, verdictReads, verdictsOf } from './verdicts.ts';
 
 type C<P extends string> = Context<{ Bindings: Env }, P>;
@@ -41,6 +42,8 @@ async function historyOf(db: D1Database, symbol: string, now: string): Promise<H
 }
 const quoteOf = ({ price, change_bps, priced_on }: History): Pick<Asset, 'price' | 'change_bps' | 'priced_on'> => ({ price, change_bps, priced_on });
 
+interface Waiting { side: 'buy' | 'sell'; weight: number | null; status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string }
+
 /** Screen 09. */
 export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
   const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, symbol = c.req.param('symbol');
@@ -49,13 +52,13 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
   const mine = account === null ? [] : [
     db.prepare('SELECT 1 AS found FROM watchlist_items WHERE account_id = ? AND symbol = ?').bind(account, symbol),
     db.prepare('SELECT action, run_id AS run FROM calls WHERE account_id = ? AND symbol = ? ORDER BY created_at DESC, rowid DESC LIMIT 1').bind(account, symbol),
-    db.prepare(`SELECT p.side, p.weight_bps AS weight FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ? AND p.symbol = ? AND p.mode = ? AND s.status IN ${WAITING} ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1`).bind(account, symbol, mode),
+    db.prepare(`SELECT p.side, p.weight_bps AS weight, p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ? AND p.symbol = ? AND p.mode = ? AND p.created_at >= ? AND s.status IN ${WAITS} ORDER BY p.created_at DESC, p.rowid DESC LIMIT 1`).bind(account, symbol, mode, stillOpen(now)),
     ...verdictReads(db, account, symbol),
   ];
   const [[row, any, pin, call, waiting, made, asked], history] = await Promise.all([db.batch([nameRow(db, symbol), anyName(db), ...mine]), historyOf(db, symbol, now)]);
   const name = row?.results[0] as NameRow | undefined;
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
-  const last = call?.results[0] as { action: Action; run: string } | undefined, p = waiting?.results[0] as { side: 'buy' | 'sell'; weight: number | null } | undefined;
+  const last = call?.results[0] as { action: Action; run: string } | undefined, p = waiting?.results[0] as Waiting | undefined;
   const { run, research } = verdictsOf(made?.results ?? [], asked?.results ?? [], now), from = within(history.days, '3M');
   return c.json({
     as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(history),
@@ -63,7 +66,7 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
     series: { prices: history.days.slice(from).map(b => b.close), average: history.average.slice(from) },
     // Only a call of the same evening can agree with these checks.
     research, agree: agreement(last && last.run === run ? last.action : null, signalsOf(made?.results ?? [])),
-    proposal: p ? { side: p.side, weight_bps: p.weight } : null,
+    proposal: p && WAITING.includes(statusNow(p, now)) ? { side: p.side, weight_bps: p.weight } : null,
   } satisfies Asset);
 }
 

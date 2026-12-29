@@ -41,6 +41,8 @@ const notifications: Notifications = demo.demoNotifications('paper');
 
 const NO_PRICE = { price: null, change_bps: null, priced_on: null };
 const NOT_YET: Asset['research']['technicals'] = { state: 'none', label: 'No verdict', text: 'No run has looked at it yet.', bullish_bps: null, unchanged_since: null };
+/** A stop-loss that sold: it has a stop price, no limit, and was approved with its buy and not by itself. */
+const stopSold: OrderStatus = { ...order, order: { ...order.order, id: 'stop', side: 'sell', order_type: 'stop', status: 'filled', amount_cents: 376_010 }, filled_qty: '9.895', limit_price: null, stop_price: '380.00', cash_reserved_cents: 0, can_cancel: false, timeline: [{ step: 'filled', state: 'done', at: '2026-12-30T16:01:00Z', opens_at: null }] };
 
 export const SCREENS: readonly ScreenCase[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
@@ -99,7 +101,7 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '13-agents', path: '/agents', api: '/api/agents', answer: agents, figure: 'X data budget', states: {
     stopped: { ...agents, switch: { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' } } satisfies Agents,
     'buys-stopped': { ...agents, buys_stopped: '2026-12-28' } satisfies Agents,
-    'not-connected': { ...agents, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer' } } satisfies Agents,
+    'not-connected': { ...agents, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: '2026-12-28T21:31:00Z' } } satisfies Agents,
     'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 100 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,
   } },
   { id: '14-daily-run', path: '/runs/latest', api: '/api/runs/latest', answer: run, figure: '27 min', states: {
@@ -118,6 +120,7 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '16-risk-review', path: '/proposals/prop_demo_orbt/risk', api: '/api/proposals/prop_demo_orbt', answer: orbt, figure: 'Position too large', states: {} },
   { id: '17-review-order', path: '/proposals/prop_demo_nova/review', api: '/api/proposals/prop_demo_nova', answer: nova, figure: '$4,096.53', states: {
     'market-open': { ...nova, market: 'open' } satisfies ProposalDetail,
+    'not-known': { ...nova, market: null, cash_before_cents: null, cash_after_cents: null } satisfies ProposalDetail,
     'review-again': { ...nova, proposal: { ...nova.proposal, status: 'awaiting_approval' } } satisfies ProposalDetail,
     expired: { ...nova, proposal: { ...nova.proposal, status: 'expired' } } satisfies ProposalDetail,
   } },
@@ -127,6 +130,7 @@ export const SCREENS: readonly ScreenCase[] = [
     cancelled: demo.demoOrder('paper', 'demo-helx')!,
     checking: { ...order, order: { ...order.order, status: 'checking' }, timeline: [...order.timeline.slice(0, 2), { step: 'checking', state: 'waiting', at: null, opens_at: null }] } satisfies OrderStatus,
     rejected,
+    'stop-sold': stopSold,
   } },
   { id: '19-order-history', path: '/orders', api: '/api/orders', answer: orders, figure: '$4,096.53', states: {
     empty: { ...orders, orders: [] } satisfies Orders,

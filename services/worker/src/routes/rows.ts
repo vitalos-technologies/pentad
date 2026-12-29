@@ -5,13 +5,12 @@ import { parseDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
 import type { Run, Today } from '@pentad/shared/schemas';
 import { london } from '../run/schedule.ts';
+import { WAITING, isLive, isOld, type ProposalStatus } from '../broker/ledger.ts';
 import { barsAsOf, finalAt } from '../storage/bars.ts';
 import { countOf } from '../storage/members.ts';
 
 const DAY = 86_400_000;
 const { RUN_TIME_LONDON } = trading.run;
-/** A proposal the Owner can still decide on. The ones before it end when a run is published. */
-export const WAITING = "('awaiting_approval', 'approved', 'failed_recheck')";
 export type RunStatus = NonNullable<Run['run']>['status'];
 
 /** Null before anything has made it. A read never makes it: that would change something (API-002). */
@@ -24,6 +23,16 @@ export const named = (symbol: string, name: string | null): { symbol: string; su
 
 /** The account's value at the newest snapshot: at a US close or a fill. */
 export const lastValue = (db: D1Database, account: string): D1PreparedStatement => db.prepare('SELECT value_cents AS value FROM equity_snapshots WHERE account_id = ? ORDER BY taken_at DESC LIMIT 1').bind(account);
+/** Where a proposal stands now: an approval lasts ten minutes, and nothing outlives the time the next evening run was due. The broker's own checks read it the same way. */
+export const statusNow = (p: { status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string }, now: string): ProposalStatus => {
+  if (p.initial === 'blocked') return 'blocked';
+  if (!WAITING.includes(p.status)) return p.status;
+  return isOld(p.madeAt, now, RUN_TIME_LONDON) ? 'expired' : p.status === 'approved' && !isLive(p.since, now) ? 'awaiting_approval' : p.status;
+};
+/** Nothing made before this can still wait: it is longer than from one evening run to the next, on the day the clocks go back too. */
+export const stillOpen = (now: string): string => new Date(Date.parse(now) - 26 * 3_600_000).toISOString();
+/** `WAITING` as a list for `IN`. */
+export const WAITS = `(${WAITING.map(s => `'${s}'`).join(', ')})`;
 export const firstPin = (db: D1Database, account: string): D1PreparedStatement => db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ? ORDER BY slot LIMIT 1').bind(account);
 
 export interface RunHead { id: string; status: RunStatus; note: string | null; startedAt: string; finishedAt: string | null; coinsOnly: boolean; total: number; done: number }

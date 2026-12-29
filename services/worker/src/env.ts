@@ -35,6 +35,10 @@ export interface Env {
   FINNHUB_API_KEY?: string;
   FRED_API_KEY?: string;
   COINGECKO_API_KEY?: string;
+  /** The pair that signs notifications, made by the provision script, and the app's own address (ALR-002). */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 }
 
 /** What a route's context holds. `tokenIssuedAt` is unset only for CI's health check. It is NOT proof of a recent sign-in (access.ts). */
@@ -43,6 +47,7 @@ export interface App { Bindings: Env; Variables: { tokenIssuedAt: Date } }
 export const SECRET_NAMES = [
   'OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACCESS_HEALTH_AUD', 'ACCESS_HEALTH_CLIENT_ID',
   'ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY',
+  'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT',
 ] as const satisfies readonly (keyof Env)[];
 
 /** Keys that can place an order or spend money. Production alone has them; preview runs on the fake broker (ADR-013). */

@@ -1,6 +1,6 @@
 // Asset detail, Advanced chart and Watchlist from the database (APP-107, APP-110, APP-111, ENG-035). Names are invented.
 import { env as bindings } from 'cloudflare:workers';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Asset, Bars, Watchlist } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
 import { addBars } from '../src/storage/bars.ts';
@@ -10,9 +10,11 @@ const DB = bindings.DB;
 let n = 0, me = '';
 /** The journal cannot be emptied, so each test has an account and a name of its own. */
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-30T10:00:00Z') }); // a Wednesday morning, before the evening's run
   vi.restoreAllMocks(); serveKeys(); me = `n${++n}`;
   await DB.batch(['accounts', 'bars_daily', 'universe_members', 'watchlist_items', 'idempotency_keys'].map(t => DB.prepare(`DELETE FROM ${t}`)));
 });
+afterEach(() => { vi.useRealTimers(); });
 type Row = Record<string, string | number | null>;
 const add = (table: string, row: Row): Promise<unknown> => DB.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
 const account = (id = me): Promise<unknown> => add('accounts', { id, owner_email: `${id}@example.invalid`, created_at: '2026-12-01T00:00:00Z' });
@@ -64,7 +66,7 @@ test('the first day: no list of names is "no data yet", a name without a price o
 test('a name with everything: the last close with its day, the checks of the last finished run, and the waiting proposal', async () => {
   await account(); await member('NOVA');
   await closes('NOVA', Array.from({ length: 230 }, (_, k) => 100 + k));
-  const old = await run(day(3)), id = await run(day(2)), going = await run(day(1), null);
+  const old = await run(day(2)), id = await run(day(1)), going = await run(day(0), null);
   await verdict(old, 'NOVA', 'fundamentals', '-', { label: 'Old' }); await call(old, 'NOVA', 'sell');
   await verdict(id, 'NOVA', 'fundamentals', '+', { label: 'Positive \u00b7 7/10', text: 'Revenue <b>rose</b> 31%.' }); await verdict(id, 'NOVA', 'sentiment', '=', { label: '50% bullish', bullish_pct: 50 }); await verdict(id, 'NOVA', 'technicals', '+', { label: 'Pass' });
   await verdict(going, 'NOVA', 'technicals', '-', { label: 'Tonight' }); // this evening is not over: half of it is not shown
@@ -125,6 +127,13 @@ test('a verdict from an earlier day: unchanged is one thing, carried over is ano
   expect(research.sentiment).toMatchObject({ text: "Reason. From 27 Dec: the day's AI budget was used up.", unchanged_since: null });
   expect(research.technicals).toMatchObject({ state: 'none', label: 'No data', text: 'There was nothing to judge it on.' });
   expect([last, agree]).toEqual(['buy', { count: 0, of: 0 }]); // the call is of an earlier evening than these checks
+});
+
+test('a proposal stands until the next evening run is due, and no longer', async () => {
+  await account(); await member('NOVA'); await proposal(await run(day(1)), 'NOVA');
+  expect((await asset('NOVA')).proposal).toEqual({ side: 'buy', weight_bps: 400 });
+  vi.setSystemTime(new Date('2026-12-30T21:16:00Z'));
+  expect((await asset('NOVA')).proposal).toBeNull();
 });
 
 test('another account, the other mode and an ended proposal count for nothing', async () => {
