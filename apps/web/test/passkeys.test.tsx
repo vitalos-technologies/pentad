@@ -568,6 +568,7 @@ test('an order that Alpaca does not have is named, and taken off with the passke
   await screen.findByText(GONE_LINE);
   expect(screen.getByText(/^Alpaca says it has no such order\. Pentad can take it off its records\. .* Trading stays stopped until you resume it\./)).toBeTruthy();
   expect(screen.queryByText(/figures/)).toBeNull(); // there are none
+  expect(screen.getByText(/If it turns up at Alpaca after all, Pentad tells you, and cancels it unless it is a stop-loss\.$/)).toBeTruthy();
   await tap("Take it off Pentad's records");
   await screen.findByText('Accepted. You can resume trading now.');
   expect(sent.map(s => s.body)).toEqual([{ differences: [], orders: [GONE] }, { differences: [], orders: [GONE], proof: PROOF }]);
@@ -595,7 +596,8 @@ test('an order that may still fill, and one that is open at Alpaca, are named an
   document.body.innerHTML = '';
   differ(order, () => ({ ...TWO, orders: [BACK], can_accept: false }));
   await screen.findByText(BACK_LINE);
-  await screen.findByText(/cancel it in Alpaca's own app\. Nothing can be accepted until then\.$/);
+  // Never "cancel it" for one that may be the only stop-loss of a holding.
+  await screen.findByText("Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then.");
   expect(buttons()).toEqual(['Look again']);
   document.body.innerHTML = '';
   const reads = vi.mocked(fetch).getMockImplementation()!; // what was read is saved: now the connection goes
