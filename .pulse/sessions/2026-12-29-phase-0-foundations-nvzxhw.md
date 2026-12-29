@@ -9,8 +9,8 @@ branch: claude/pentad-phase-0
 title: Phase 0: Foundations
 status: active
 started: 2026-12-29T05:36Z
-updated: 2026-12-29T05:36Z
-prs:
+updated: 2026-12-29T05:56Z
+prs: https://github.com/vitalos-technologies/pentad/pull/4
 ---
 
 ## Goal
@@ -24,3 +24,5 @@ Phase 0: Foundations
 
 ## Log
 - 2026-12-29 05:36Z: Started: Phase 0: Foundations
+- 2026-12-29 05:56Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/4
+- 2026-12-29 05:56Z: Worker, app shell, Today, provisioning and CI pushed; draft pull request open

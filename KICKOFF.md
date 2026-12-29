@@ -9,14 +9,32 @@ The build never blocks on a missing item below: it works against fakes and opens
 | --- | --- | --- | --- |
 | 1 | Create the public repo `vitalos-technologies/pentad` (ADR-013) and push this pack | the build's home | GitHub |
 | 2 | Sign up at Alpaca; in the **paper** dashboard create an API key | the broker, prices and news | Actions secrets `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY`; the agent copies them to the Worker's secrets |
-| 3 | In Cloudflare (the account that has Workers Paid): create an API token limited to Workers, D1, R2, Workflows and Access for this account | deploys | Actions secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
+| 3 | In Cloudflare (the account that has Workers Paid): turn on Zero Trust (the free plan) if it is off, then create the API token described below | sign-in and deploys | Actions secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | 4 | In the Anthropic Console: create an API key named `pentad` with a monthly limit (suggested $40) | the three AI agents | Actions secret `ANTHROPIC_API_KEY` |
 | 5 | Free keys: Finnhub, FRED, CoinGecko (demo plan) | earnings dates, economic dates, coin sizes | `FINNHUB_API_KEY`, `FRED_API_KEY`, `COINGECKO_API_KEY` |
 | 6 | Decide the email for sign-in and for the SEC contact header (default: your Vitalos work address) | Access policy; SEC asks for a contact | Actions **secrets** `OWNER_EMAIL`, `SEC_CONTACT_EMAIL` (logs are public, and only secrets are masked) |
 | 7 | Connect the repo to Claude Code on your Team seat | the build | claude.ai/code |
+| 8 | When 2 to 6 are in: Actions, **provision**, Run workflow | creates the databases, buckets, sign-in and the Worker's secrets; safe to run again | GitHub |
+| 9 | After the first deploy to production: open the app's address on your phone, sign in with the code sent to your email, then Share, Add to Home Screen | the app is on your phone | your phone |
+
+**The Cloudflare token.** My Profile, API Tokens, Create Token, Custom token. Limit it to this one account, with these
+account permissions and no others (names checked against Cloudflare's documentation on 29 Dec 2026):
+
+| Permission | Level | Used for |
+| --- | --- | --- |
+| Workers Scripts | Edit | the Worker, its secrets and its address |
+| D1 | Edit | the databases and their migrations |
+| Workers R2 Storage | Edit | the buckets |
+| Access: Apps and Policies | Edit | the sign-in in front of every address |
+| Access: Service Tokens | Edit | the pass that lets CI read the health check and nothing else (ADR-014) |
+| Access: Organizations, Identity Providers, and Groups | Read | finding the sign-in address and the one-time code method |
+
+The app's address is on the Worker's page in Cloudflare (Workers & Pages, `pentad`). Public logs hide it.
 
 Never paste a key into a chat or an issue: issues here are public. Put each one in GitHub (Settings, Secrets and
 variables, Actions), then reply "done" on the needs-you issue that asks for it.
+
+`CLAUDE_CODE_OAUTH_TOKEN` is one more Actions secret: the review bot uses it once the care kit is in.
 
 Not needed on day 0: live Alpaca keys (Phase 10 at the earliest), an X API account (off), a domain (the Workers default
 address is used until you choose one; DNS is yours to change).
