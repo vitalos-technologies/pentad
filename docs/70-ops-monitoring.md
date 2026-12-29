@@ -17,13 +17,6 @@ Pentad runs unattended. This page is how it notices trouble, tells the Owner, an
 | Journal | manifest chain does not verify | safety push, kill switch on |
 | Backups | no export for 36 hours | needs-you issue |
 
-How it stands: `services/worker/src/ops/watchdog.ts` looks at every row but the backups, on the five-minute cron, and at the whole
-journal once a night at 03:20 UTC. The every-minute cron looks whether the watchdog itself still runs. What stops trading does so
-where it is found. A journal record that was changed stops trading; an evening that was not sealed, or a file that is not on record,
-can also come from a step that was cut off, so it is told every day until it is put right and stops nothing. A nightly look that
-stays away for more than a day is told every day, and so is a watchdog that has never once finished. Still to come: the
-backups (OPS-010), the needs-you issues, and a look from outside Cloudflare, for the day when no cron runs there at all.
-
 - **OPS-001** · P8 · A watchdog cron checks each row of the table every 5 minutes and acts as it says; the watchdog's own heartbeat is checked by a second scheduled trigger so a dead cron is noticed.
 - **OPS-002** · P8 · `/api/health` shows each signal's state; the Agents screen shows a single line when anything is not normal.
 - **OPS-003** · P8 · Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provider payload.

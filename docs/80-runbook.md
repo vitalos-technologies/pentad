@@ -11,20 +11,6 @@ Every step that changes anything in production is one the Owner asked for or one
 3. To sell something anyway, use Alpaca's own app. Pentad will record it as "Outside Pentad".
 4. Turning it back on is the Owner's tap on the Agents screen.
 
-## The first day on preview
-
-What only the real thing can show, looked at after the first deploy to preview and before production. Nothing else is merged meanwhile.
-
-1. The deploy's own checks are green: nothing answers without a sign-in, `/api/health` has every secret and every migration.
-2. The Owner opens preview on the phone and signs in with the code. Today, Proposals, Portfolio and Agents show the sample.
-3. The Owner opens `/asset/BTC~USD` there, straight from the address bar, and reloads it. It must say "Pentad does not cover this
-   name.", because the sample has no coin. The app asks `/api/assets/BTC%2FUSD` for it, and a coin's proposal the same way
-   (`/api/proposals/...%2F...`). "There is nothing here." means that the slash does not get through Cloudflare unchanged: then
-   nothing about a coin works, and the build has to find another sign for it in the API first.
-4. `node scripts/gate_ci_time.mjs` on that commit says how long the deploy took, part by part.
-
-A notification cannot be tried yet: see "Going live with the data", step 5.
-
 ## Going live with the data
 
 A step of its own, on the Owner's word, after a first deploy has worked. Until then every environment is on `demo`: the
@@ -62,8 +48,7 @@ such as the names of the models. The database keeps its data and its newer shape
 use (OPS-012). If orders are at risk, stop everything first.
 That holds only while each migration leaves room for the code before it. From the first deploy on, `make schema-check` refuses
 one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it. The migrations of the first deploy are spared by
-name in `scripts/migration_rules.mjs`. From the moment the first word lets a deploy to preview happen,
-`make schema-check` refuses a longer list, and CI has always refused a merged migration that is edited, renamed or deleted.
+name in `scripts/migration_rules.mjs`. After that deploy the list never grows.
 
 **First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
 pull request while the Owner does step 1; until it is merged, nobody merges anything else.
@@ -86,9 +71,8 @@ in front of it, and on `demo` data nothing runs.
 ## Check that the journal adds up
 
 `node scripts/verify_journal.mjs preview` (or `production`), with the Cloudflare token in the environment. It works every manifest
-and every journal row out again and says on which day and in which table something does not fit. The Worker does the same
-every night at 03:20 UTC and tells you when something is wrong; `/api/health` shows when and with what counts, and Phase 4's gate
-reads it there (`scripts/gate_journal.mjs`). If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
+and every journal row out again and says on which day and in which table something does not fit. Phase 4's
+gate runs it. If it fails, turn trading off first (section "Stop everything, now"). A row can only have changed by somebody with
 the Cloudflare account: restore a copy from before that day beside the live one, and compare that table.
 
 It prints the last ten seals: each one's day and the first twelve characters of its hash. The evening's message to the Owner names
@@ -201,16 +185,47 @@ in chat, and no value goes into an issue (issues are public, ADR-013).
 
 ## Restore the database
 
-1. Kill switch on.
-2. `pnpm ops restore --from <r2 key> --to <scratch db>`; verify row counts and `pnpm ops verify-journal`.
-3. **Before production uses it:** the Owner raises the passkey generation by one, by hand: Cloudflare dashboard, R2,
+Only the Owner can do this: it needs a Cloudflare token of its own. To practise, do steps 2 and 3 with `preview` in place of
+`production`. Practising changes nothing that is in use. It works also when the live database is gone: the export is found in R2 alone.
+
+An export holds the Owner's email address, the phones' push addresses and the passkeys' public keys, and no secret. It stays in the
+private bucket for 35 days, and that of the first of a month for up to a year.
+
+1. Kill switch on: in the app, Agents, "Stop all trading". Not when you practise.
+2. Get ready, on your own computer:
+   - You need Git, Node 22.19 or later and pnpm. In a terminal: `git clone` this repository, `cd pentad`, `pnpm install`.
+   - Make a token for one day: dash.cloudflare.com, your account, Manage account, Settings, Access management, Account API tokens,
+     **Create token**, Start from scratch. Scope **Entire Account**; permissions **D1: Edit** and **Workers R2 Storage: Read**.
+     Expiration: Custom, tomorrow. Create it and copy it: it is shown once.
+   - In the same terminal, so that it is stored nowhere: `read -s CLOUDFLARE_API_TOKEN`, Enter, paste the token, Enter. Then
+     `read CLOUDFLARE_ACCOUNT_ID`, Enter, paste the account's id (on the right of the account's home page), Enter. Then
+     `export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID`.
+3. Build the newest export up beside the live database:
+   - `node scripts/restore_export.mjs check production` builds it on your own computer first. When all is well it says "the export
+     of <time> restores: <n> tables, <n> rows. All trading is stopped in it. After it, the journal adds up". Go on only then. Anything else is a fault: stop, and
+     read what it names. "There is no export yet" means that the job at 03:20 UTC has never finished.
+   - If the newest is damaged, or from after the fault, put a day behind it: `… check production 2027-01-30`, or `2027-01` for that
+     month's. Do the same in the next command.
+   - `node scripts/restore_export.mjs sql production /tmp/pentad.sql` tries it again and writes it as SQL, with
+     "Stop all trading" as its last row: an export from before you stopped trading would otherwise bring trading back. The file holds
+     everything the database holds: keep it out of the repository, and delete it when you are done (`rm /tmp/pentad.sql`).
+   - `cd services/worker`, then `npx wrangler d1 create pentad-restore`. It has to be new: if that name is taken, use another.
+   - `npx wrangler d1 execute pentad-restore --remote --file /tmp/pentad.sql`. It asks once; answer yes. It must end without an error.
+   - Compare one figure: `npx wrangler d1 execute pentad-restore --remote --command "SELECT COUNT(*) FROM runs"`, and the same with
+     the live database's name, `pentad-prod` or `pentad-preview`. The live one may have the runs since 03:20 more.
+   - After practising, write in `PROGRESS.md` the day, the export's time and that the counts agreed, and no figure (this repository
+     is public). Delete the practice database and the token in the dashboard yourself.
+   An older export: `exports/daily/` holds the last 35 and `exports/monthly/` the last 12. For the last 30 days D1's own Time
+   Travel is finer, to the minute, but it writes over the live database. **It takes the kill switch back in time as well: open the
+   app and press "Stop all trading" right after it, before anything else.**
+4. **Before production uses it:** the Owner raises the passkey generation by one, by hand: Cloudflare dashboard, R2,
    `pentad-prod`, `passkeys/state.json`, download, change only the number, upload under the same name (ADR-018, section 2,
    once passkeys are built). The same goes for D1's own Time Travel. Never lower it, and never delete the object;
    if it is gone, see "The passkey state is gone" below.
-4. Point production at the restored database only on the Owner's word (it replaces data).
-5. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
+5. Point production at the restored database only on the Owner's word (it replaces data).
+6. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
    all the time, and so do the stops at Alpaca.
-6. Reconcile with Alpaca, then switch off, which needs the new passkey.
+7. Reconcile with Alpaca, then switch off, which needs the new passkey.
 
 ## The passkey state is gone
 
@@ -269,4 +284,4 @@ bucket is locked.
 | Reports | `docs/reports/`, R2 `reports/` |
 | Raw payloads | R2 `raw/` |
 | Journal manifests | R2 `journal/` |
-| Exports | R2 `backups/` |
+| Exports | R2 `exports/` |

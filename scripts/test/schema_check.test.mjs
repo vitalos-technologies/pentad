@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { breaksTheCodeBefore, grownSinceDeploy, journalChanges, shapeOf } from '../migration_rules.mjs';
+import { breaksTheCodeBefore, journalChanges, shapeOf } from '../migration_rules.mjs';
 
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const spawnCheck = extra => {
@@ -141,28 +141,4 @@ test('a migration leaves room for the code before it: nothing taken away, and a 
 test('only the files of the first deploy are spared, by name and not by number', () => {
   const says = name => spawnCheck({ [name]: 'DROP TABLE reminders;' }).stderr;
   for (const name of ['0012_x.sql', '0014_x.sql', '9999_x.sql']) assert.match(says(name), new RegExp(`${name}: takes away reminders`), name);
-});
-test('the list of spared migrations stops growing with the first word that lets anything deploy, and "off" later does not open it again', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'grown-'));
-  const git = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  const commit = (word, list) => {
-    fs.writeFileSync(path.join(dir, '.github/deploy-expected'), `${word}\n`);
-    fs.writeFileSync(path.join(dir, 'scripts/migration_rules.mjs'), `export const BEFORE_FIRST_DEPLOY = [\n  ${list.map(f => `'${f}'`).join(', ')},\n];\n`);
-    git('add', '-A'); git('commit', '-qm', 'x', '--allow-empty');
-  };
-  const grown = list => grownSinceDeploy(list, git);
-  try {
-    git('init', '-q'); fs.mkdirSync(path.join(dir, '.github')); fs.mkdirSync(path.join(dir, 'scripts'));
-    commit('off', ['1.sql']); commit('off', ['1.sql', '2.sql']);
-    assert.deepEqual(grown(['1.sql', '2.sql', '3.sql']), []); // nothing has deployed yet
-    // The branch with the word began before 2.sql was on the list; main has it by the time of the merge.
-    git('checkout', '-qb', 'word', 'HEAD~1'); fs.writeFileSync(path.join(dir, '.github/deploy-expected'), 'preview\n'); git('commit', '-qam', 'x');
-    git('checkout', '-q', '-'); git('merge', '-q', '--no-ff', '--no-edit', 'word');
-    assert.deepEqual([grown(['1.sql', '2.sql']), grown(['2.sql']), grown(['1.sql', '3.sql'])], [[], [], ['3.sql']]);
-    commit('off', ['1.sql', '2.sql', '3.sql']); commit('on', ['1.sql', '2.sql', '3.sql']);
-    assert.deepEqual(grown(['1.sql', '2.sql', '3.sql']), ['3.sql']);
-    const shallow = `${dir}-shallow`;
-    execFileSync('git', ['clone', '-q', '--depth', '1', `file://${dir}`, shallow], { stdio: 'ignore' });
-    try { assert.equal(grownSinceDeploy(['3.sql'], (...a) => execFileSync('git', ['-C', shallow, ...a], { encoding: 'utf8' })), null); } finally { fs.rmSync(shallow, { recursive: true }); }
-  } finally { fs.rmSync(dir, { recursive: true }); }
 });

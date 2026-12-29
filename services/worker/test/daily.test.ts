@@ -396,13 +396,18 @@ test('a day without any run is told by the next run and by the night, once; a ru
   expect((await evening('2026-12-29', {}, { startAt: '2026-12-30T09:00:00Z' })).events).toEqual(['running', 'complete']);
   expect(await said()).toHaveLength(2);
 });
+test('an export that cannot start fails aloud, and the missed evening is told all the same', async () => {
+  await evening('2026-12-28');
+  const broken = { create: async () => { throw new Error('no export'); }, get: async () => { throw new Error('none'); } } as unknown as Workflow<{ londonDate: string }>;
+  await expect(onSchedule('20 3 * * *', Date.parse('2026-12-30T03:20:00Z'), makeEnv({ DATA_SOURCE: 'live', EXPORT_DATABASE: broken }))).rejects.toThrow('no export');
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE account_id = ? AND body = 'There was no run on 29 December.'").bind(`acc${account}`).first('n')).toBe(1);
+});
 test('a run that the cron could not start is told at once, and not again by the night', async () => {
   const at = Date.parse('2026-12-28T21:15:00Z'), broken = { create: async () => { throw new Error('down'); }, get: async () => { throw new Error('none'); } } as unknown as Workflow<{ londonDate: string }>;
   const env = makeEnv({ DATA_SOURCE: 'live', DAILY_RUN: broken });
   await expect(startDaily(env, at)).rejects.toThrow('down');
   await onSchedule('20 3 * * *', Date.parse('2026-12-29T03:20:00Z'), env);
-  // The night looks at the journal as well, which has its own test.
-  expect((await DB.prepare("SELECT title, body FROM notifications WHERE account_id = ? AND kind = 'run_problem'").bind(`acc${account}`).all()).results).toEqual([{ title: 'Daily run incomplete', body: 'It could not start.' }]);
+  expect((await DB.prepare("SELECT title, body FROM notifications WHERE account_id = ?").bind(`acc${account}`).all()).results).toEqual([{ title: 'Daily run incomplete', body: 'It could not start.' }]);
 });
 test('a run that broke off, or had no names, says so too', async () => {
   await evening('2026-12-28', {}, { wrap: s => ({ ...s, do: (name, work) => (name === 'collected' ? Promise.reject(new RangeError('x')) : s.do(name, work)) }) });

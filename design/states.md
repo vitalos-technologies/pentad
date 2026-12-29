@@ -19,9 +19,6 @@ known yet" until the first one; Menu says "Not known yet"; a pinned name without
 Asset detail and Advanced chart say "No price yet" and draw no line ("No prices yet." where the candles would be). They show the
 last close that is final; when it is not of today, the change says its day: "+1.8% on 28 Dec".
 
-When something that is watched is not as it should be, Agents says so in one amber line above the agents: "Not normal: the daily run,
-a stop-loss."
-
 When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. An address
 that belongs to no screen shows "There is no screen at this address."
 
@@ -138,6 +135,9 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 At the top of Order history, for each thing done in the Alpaca account that Pentad did not do: "Was this you?", one sentence
 of what happened, "Outside Pentad. Buying waits for your answer.", and "Yes, it was me" and "No". No asks once more, as it stops
 all trading: "Not me: stop trading" and "Go back". While trading is stopped, for whatever cause, the screen says "Trading is stopped." with "Open Agents".
+
+A trade made outside stands in the history from then on, whatever the answer: "20 shares · Outside Pentad". It opens its position while the
+name is held, and nothing otherwise, because Pentad has no order of its own to show.
 
 ## Notices about orders and stop-losses
 

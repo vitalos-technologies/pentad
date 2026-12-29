@@ -102,7 +102,7 @@ export const demoAgents = (mode: Mode): Agents => ({
   ...envelope(mode), run_time: demo.meta.run_time_uk, x_on: true,
   broker: { set_up: true, connected: demo.broker.connected, reason: null, answered_at: null }, live_locked: demo.broker.live_locked,
   limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 200 },
-  device: { installed: demo.device.installed, proposal_alerts: demo.device.proposal_alerts }, switch: { on: false, event: null, cause: null, at: null }, buys_stopped: null, not_normal: [],
+  device: { installed: demo.device.installed, proposal_alerts: demo.device.proposal_alerts }, switch: { on: false, event: null, cause: null, at: null }, buys_stopped: null,
   chart_symbol: demo.watchlist.items[0]?.symbol ?? null, blocked_id: demo.proposals.find(p => p.status === 'blocked')?.id ?? null,
 });
 export const demoSwitch = (mode: Mode, on: boolean): Switched => ({ ...envelope(mode), done: true, switch: on ? { on, event: 'stop_demo', cause: 'owner', at: demo.meta.as_of } : { on, event: null, cause: null, at: null } });

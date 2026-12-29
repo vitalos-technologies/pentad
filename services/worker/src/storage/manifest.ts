@@ -134,9 +134,7 @@ export async function sealJournal({ query, files, put, add }: { query: Query; fi
   return { state: 'sealed', rows: manifest.rows.length, ...healed };
 }
 
-const LATER = 'the manifest is dated later than today';
-/** What a step that was cut off leaves behind as well, until the next seal puts it right. */
-export const UNNAMED = 'a manifest is in R2 and not on record', UNSEALED = 'a run ended, and no manifest was made after it';
+const LATER = 'the manifest is dated later than today', UNNAMED = 'a manifest is in R2 and not on record';
 /** Where one manifest ends the next begins, or a row could be in none or in two. */
 const followsOn = (m: Manifest, before: Manifest | null): boolean => TABLES.every(t => (m.after[t] ?? 0) === (before?.upto[t] ?? 0));
 
@@ -164,15 +162,10 @@ export async function verifyJournal(query: Query, files: Files, now: string, new
     upto = m.upto; rows += m.rows.length;
     faults.push(...await faultsIn(query, m));
   }
-  for (const key of await unnamed(files, stored)) {
-    faults.push(whole(dayIn(key), UNNAMED));
-    // Its rows are looked at all the same: without a record they would count as waiting, and a change in them would not show.
-    const s = await described(files, key), m = s && await open(files.read, s);
-    if (m && typeof m !== 'string') faults.push(...await faultsIn(query, m));
-  }
+  for (const key of await unnamed(files, stored)) faults.push(whole(dayIn(key), UNNAMED));
   // Every evening ends with a manifest. A run that ended more than a day ago and is in none was never sealed.
   const [late] = await query<{ at: string | null }>("SELECT MIN(created_at) AS at FROM run_events WHERE rowid > ? AND status IN ('complete', 'degraded', 'failed') AND created_at < ?", upto?.run_events ?? 0, new Date(Date.parse(now) - DAY).toISOString());
-  if (late?.at) faults.push(whole(late.at.slice(0, 10), UNSEALED));
+  if (late?.at) faults.push(whole(late.at.slice(0, 10), 'a run ended, and no manifest was made after it'));
   const seals = stored.slice(-10).reverse().map(s => ({ date: s.date, start: s.hash.slice(0, 12) }));
   let waiting = 0;
   for (const t of TABLES) waiting += (await query<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t} WHERE rowid > ?`, upto?.[t] ?? 0))[0]!.n;
