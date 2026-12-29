@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T19:56Z
+updated: 2026-12-29T21:30Z
 prs:
 ---
 
@@ -85,3 +85,4 @@ pt04 Checker: reviews and gates
 - 2026-12-29 18:17Z: #151 and #153 checked: both can be merged; the first list should be the one that was read
 - 2026-12-29 18:23Z: #142 checked on its joined head: can be merged
 - 2026-12-29 19:56Z: Read #163, #164, #173 and #177 (lines given), #159 (one tick to take back) and #166 (waiting for its next head)
+- 2026-12-29 21:30Z: Read #165 onwards: lines for #166, #172, #177, #179, #181-#183, #185, #186, #188, #191, #192, #194; Phase 8 lines checked
