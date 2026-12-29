@@ -129,8 +129,9 @@ describe('the step', () => {
     const run = await ready(), model = spy();
     const research = (await env.DB.prepare('SELECT r2_key FROM fact_sheets WHERE run_id = ?').bind(run.runId).all<{ r2_key: string }>()).results;
     const read = (await Promise.all(research.map(async r => (await env.RAW.get(r.r2_key))!.text()))).join(' ');
-    // The test would prove nothing if the research sheets did not hold them. A filing's title is not read even there.
-    expect(PLANTED.filter(p => !read.includes(p))).toEqual(['CANARYTITLE']);
+    // The test would prove nothing if the research sheets did not hold them. A filing's title and a share's
+    // name are not on those either.
+    expect(PLANTED.filter(p => !read.includes(p))).toEqual(['CANARYTITLE', 'CANARYNAME']);
     const got = await managerStep(env, run, broker, { model, models, rules, clock });
     expect(got.answer?.decisions).toMatchObject([{ action: 'buy', weight_pct: 4 }]);
     const sent = model.seen.map(r => r.system + r.user).join(' ');
