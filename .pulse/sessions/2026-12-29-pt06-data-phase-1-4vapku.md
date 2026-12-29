@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T13:26Z
+updated: 2026-12-29T14:43Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15 https://github.com/vitalos-technologies/pentad/pull/30
 ---
 
@@ -25,6 +25,7 @@ pt06 Data: Phase 1
 - Migration 0011: listed dividends, spin-offs and mergers
 - Count one whole evening's calls per provider over 150 names
 - Connect candidates, manager and publish when the broker's desk is in main
+- Daily export with restore, then the push sender, then the four screens
 
 ## Needs Temitope
 
@@ -57,3 +58,7 @@ pt06 Data: Phase 1
 - 2026-12-29 08:17Z: The replay started by hand merged (#62); next pull request: migration 0011, listed dividends and mergers, and a guard on all provider data
 - 2026-12-29 12:40Z: Counted a whole evening's calls over 150 names; the run now tells the Owner how it ended and a late run decides nothing
 - 2026-12-29 13:26Z: Every evening tells the Owner how many names were reviewed; a day without a run is told too; checks green, #74 ready
+- 2026-12-29 13:54Z: The journal is sealed every evening and can be verified (JRN-003); PR going up
+- 2026-12-29 14:03Z: Journal seals: every file and the order of rows are checked, an unsealed evening is told, the newest seal is in the evening's message
+- 2026-12-29 14:27Z: The two evening tests that failed once in CI: one cause, reproduced and closed; the seal check lists the last ten seals
+- 2026-12-29 14:43Z: Journal seals merged (#94); tests for 29 Phase 1 lines go up

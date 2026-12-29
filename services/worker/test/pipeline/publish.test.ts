@@ -434,3 +434,12 @@ test('a call opens only when the action on a name changes (docs/34)', async () =
   }
   expect(opened).toEqual([1, 0, 1, 0, 1]);
 });
+
+test('a day the US market is closed proposes no share, neither to buy nor to sell; a coin as ever (ARC-004)', async () => {
+  const run = fresh({ usSession: null });
+  await candidates(run, ['NOVA', true], ['C/USD', true], ['MERI', false]);
+  await price('NOVA', '2026-12-24', '412.60'); await price('MERI', '2026-12-24', '196.02'); await price('C/USD', '2026-12-28', '50');
+  await publishStep(env, run, input([say('NOVA', 'buy', 4), say('MERI', 'sell'), say('C/USD', 'buy', 4)], {}, asset({ 'C/USD': COIN })));
+  expect((await proposals(run)).map(p => [p.symbol, p.side])).toEqual([['C/USD', 'buy']]);
+  expect(await refusals(run)).toEqual({ MERI: 'No fresh price.', NOVA: 'No fresh price.' });
+});

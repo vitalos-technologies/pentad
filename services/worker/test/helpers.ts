@@ -58,6 +58,12 @@ export const ask = async (path: string, init: RequestInit & { env?: Env; jwt?: s
   return res;
 };
 
+/** No seals: those of another test file would be named in this one's messages. Nothing outside a test can do this. */
+export async function noSeals(db: D1Database): Promise<void> {
+  const guard = await db.prepare("SELECT sql FROM sqlite_master WHERE name = 'journal_manifests_no_delete'").first<string>('sql');
+  await db.batch([db.prepare('DROP TRIGGER journal_manifests_no_delete'), db.prepare('DELETE FROM journal_manifests'), db.prepare(guard!)]);
+}
+
 /** Changes a row of provider data to set a case up. Nothing outside a test can: the guard is off for this one statement (migration 0011). */
 export async function rewrite(db: D1Database, table: string, sql: string): Promise<void> {
   const guard = await db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = ?").bind(`${table}_no_update`).first<string>('sql');
