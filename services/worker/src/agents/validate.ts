@@ -138,10 +138,13 @@ function figuresAndDates(text: string, sheet: FactSheet, cited: readonly SheetIt
   for (const d of said.dates) if (!dates.some(on => sameDate(d, on))) return { reason: 'date not on the sheet', detail: d.text };
 
   const sources = cited.map((i): Source => ({ values: scanAll(free(i)), labels: scanAll(context(i)), subject: measures(isNews(i) || i.kind === 'check' ? free(i).join(' ') : i.label), isNews: isNews(i), counted: i.source === FROM_HEADLINES }));
-  const [bad] = unsupported(said.figures, sources, newsNeedsSource);
+  // A headline is anybody's text: a research agent tells it in words, and saying where a figure came from does not make it true.
+  const own = newsNeedsSource ? sources.filter(s => !s.isNews) : sources;
+  const [bad] = unsupported(said.figures, own, newsNeedsSource);
   if (bad) return { reason: 'figure not on the sheet', detail: bad.text };
   for (const w of said.words) {
-    const found = sources.some(s => (!s.isNews || !newsNeedsSource || ATTRIBUTED.test(w.sentence)) && [...s.values, ...s.labels].some(v => v.words.some(on => on.word === w.word && (s.isNews || !ATTRIBUTED.test(on.sentence) || ATTRIBUTED.test(w.sentence)))));
+    // "H100" and "8-K" are names; "doubled" and "EUR900m" are figures.
+    const found = (/\d/.test(w.word) && !/^(?:usd?|eur|gbp|chf|jpy|cny|cad|aud|hkd|inr|krw|rmb|rs)\d/.test(w.word) ? sources : own).some(s => (!s.isNews || !newsNeedsSource || ATTRIBUTED.test(w.sentence)) && [...s.values, ...s.labels].some(v => v.words.some(on => on.word === w.word && (s.isNews || !ATTRIBUTED.test(on.sentence) || ATTRIBUTED.test(w.sentence)))));
     if (!found) return { reason: 'figure not on the sheet', detail: w.word };
   }
   return null;
@@ -181,7 +184,7 @@ function analystClaims(text: string, name: string, cited: readonly SheetItem[], 
 export interface TextOptions {
   /** The manager's own reasons may start with "Hold" or "Buy". */
   manager?: boolean;
-  /** A figure that only a news item has must be said to come from the news. */
+  /** The research agents: no figure from a headline, and what else comes from the news is said to come from there. */
   newsNeedsSource?: boolean;
 }
 
