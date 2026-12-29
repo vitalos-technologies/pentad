@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { client, readConfig } from '../cloudflare/lib.mjs';
-import { FIRST_RECORD, before, busy, hashOf, isOnMain, look, lookTwice, ours, records, sameCode, stale, wasOurs } from '../cloudflare/live.mjs';
+import { FIRST_RECORD, before, busy, hashOf, isOnMain, lastLooks, look, lookTwice, ours, records, sameCode, stale, wasOurs } from '../cloudflare/live.mjs';
 
 const REPO = 'acme/pentad', EMAIL = 'someone@example.invalid', ID = { preview: 'version-of-preview', production: 'version-of-production' };
 const run = (over = {}) => ({ path: '.github/workflows/ci.yml', event: 'push', head_branch: 'main', repository: { full_name: REPO }, head_repository: { full_name: REPO }, ...over });
@@ -158,4 +158,12 @@ test('a version was ours when it is on record; from before the first record its 
   const compare = status => async p => { assert.equal(p, `${build}...main`); if (typeof status === 'number') throw new Error(`GitHub answered ${status}`); return { status }; };
   assert.deepEqual([await isOnMain(compare('ahead'))(build), await isOnMain(compare('identical'))(build), await isOnMain(compare('diverged'))(build), await isOnMain(compare('behind'))(build), await isOnMain(compare(404))(build)], [true, true, false, false, false]);
   await assert.rejects(isOnMain(compare(503))(build), /503/);
+});
+
+test('runs that were skipped, however many, push no real look out of the list', async () => {
+  const hour = h => new Date(Date.parse('2026-12-30T03:00:00Z') - h * 3_600_000).toISOString(), made = (h, conclusion) => ({ created_at: hour(h), updated_at: hour(h), conclusion });
+  const all = [...Array.from({ length: 200 }, () => made(0, 'skipped')), made(1, 'failure'), made(2, 'success'), made(3, 'failure')];
+  const gh = async p => { const q = new URLSearchParams(p.split('?')[1]); return { workflow_runs: all.filter(r => q.get('status') === 'completed' || r.conclusion === q.get('status')).slice(0, Number(q.get('per_page'))) }; };
+  assert.deepEqual((await lastLooks(gh)).map(r => r.conclusion), ['failure', 'success', 'failure']);
+  assert.equal(stale(await lastLooks(gh), Date.parse('2026-12-30T03:00:00Z')), null);
 });

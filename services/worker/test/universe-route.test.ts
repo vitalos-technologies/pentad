@@ -196,8 +196,8 @@ test('with no list at all the first can be asked for, and what came of the last 
   expect(await state()).toEqual([true, false, 3, null]);
   expect((await send('build')).status).toBe(200);
   expect(await state()).toEqual([true, true, 2, null]);
-  await ends(1, 'complete', false, 'refused: not enough names for: us; the one in force stays; 3 of 34 coins had a usual day', `${DAY}T12:05:00.000Z`);
-  expect(await state()).toEqual([true, false, 2, 'The last build gave no list: not enough names for: us.']);
+  await ends(1, 'complete', false, 'refused: too few US companies; the one in force stays; 3 of 34 coins had a usual day', `${DAY}T12:05:00.000Z`);
+  expect(await state()).toEqual([true, false, 2, 'The last build gave no list: too few US companies.']);
   vi.setSystemTime(Date.parse(`${DAY}T12:10:00Z`));
   await send('build');
   expect(await state()).toEqual([true, true, 1, null]); // a new one runs

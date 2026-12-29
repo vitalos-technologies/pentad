@@ -168,6 +168,26 @@ test('Price alert: a target already passed is refused before it is sent, and non
   expect(sent).toEqual([]);
 });
 
+test.each([[false, 'This name has left the list Pentad covers.'], [true, 'There is no price for this name now']] as const)('Price alert without a form (covered: %s): what is set can be removed, and no new one is offered', async (covered, says) => {
+  open('/asset/NOVA/alert', { '/api/alerts': { ...demo.demoAlerts('paper', 'NOVA')!, covered, form: null, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'always', push: true }] } satisfies Alerts });
+  await screen.findByText(new RegExp(says));
+  expect(screen.queryByRole('button', { name: 'Create alert' })).toBeNull();
+  tap(/^Remove/);
+  await vi.waitFor(() => expect(sent.map(s => [s.method, s.path])).toEqual([['DELETE', '/api/alerts/a1']]));
+});
+
+test('Price alert: an answer saved before it said whether the name is covered claims nothing about the name', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { form, covered, ...rest } = demo.demoAlerts('paper', 'NOVA')!;
+  expect(covered).toBe(true);
+  localStorage.setItem('pentad:saved:/api/alerts?symbol=NOVA', JSON.stringify({ at: new Date().toISOString(), data: { ...rest, ...form } }));
+  window.history.replaceState(null, '', '/asset/NOVA/alert');
+  vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+  render(<App />);
+  await screen.findByText('Could not load. Try again.');
+  expect(document.body.textContent).not.toMatch(/left the list|no price/);
+});
+
 test('Price alert: the alerts already set are listed, and Remove removes that one', async () => {
   const a = demo.demoAlerts('paper', 'NOVA')!;
   open('/asset/NOVA/alert', { '/api/alerts': { ...a, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'daily', push: true }] } satisfies Alerts }, () => answer({}));

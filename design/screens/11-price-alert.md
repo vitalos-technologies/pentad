@@ -65,7 +65,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-Existing alerts for the name are listed above the form with a remove control.
+Existing alerts for the name are listed above the form with a remove control. For a name that has left the list, or has no price now, they stand alone, with a line that says why no new one can be set.
 
 ## Acceptance
 

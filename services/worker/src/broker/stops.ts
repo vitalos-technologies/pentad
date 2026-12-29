@@ -203,8 +203,9 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   /** The stop that rests is for just what is held. */
   const fits = resting !== undefined && left === qty;
   // An older order may have filled after the newest stop was made or turned down: one that was taken off the records and is there after all
-  // (returned.ts). Then all that was bought less all that was sold is the number held. After a split it is not, and nothing changes here.
-  if (left !== qty && bought.filledQty - sales.reduce((sum, o) => sum + o.filledQty, 0n) === qty) left = qty;
+  // (returned.ts). Then all that was bought less all that was sold is the number held, or that number times a listed split (afterSplit).
+  const net = bought.filledQty - sales.reduce((sum, o) => sum + o.filledQty, 0n);
+  if (left !== qty && net === qty) left = qty;
   if (resting && !fits) {
     const now = await desk.broker.getOrder(resting.clientOrderId).catch(() => null);
     // It has sold more than the journal knows. Open, it is selling at this moment; closed, it protects nothing until its fills can be read.
@@ -214,7 +215,9 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   // A stop that rests in the right number is looked at again just before each opening: a split may have been listed since.
   const opensSoon = clock !== null && !clock.isOpen && utcMillis(clock.nextOpen) - utcMillis(desk.now()) <= BEFORE_OPEN_MS;
   if (clock && (opensSoon || !fits)) {
-    const after = await afterSplit(desk, accountId, facts, { boughtAt: ENDED.includes(entry.status) ? entry.statusAt : desk.now(), rests: resting !== undefined, average: bought.avgFillPrice, since: base?.createdAt ?? entry.createdAt, left, wanted, held, steps, clock, price, orders: [entry, ...sales] });
+    // The broker's time of the last fill, and not when Pentad heard of it: a split may lie between the two.
+    const boughtAt = ENDED.includes(entry.status) ? await desk.db.prepare('SELECT MAX(filled_at) AS at FROM fills WHERE order_id = ?').bind(entry.id).first<string>('at') ?? entry.statusAt : desk.now();
+    const after = await afterSplit(desk, accountId, facts, { boughtAt, rests: resting !== undefined, average: bought.avgFillPrice, since: base?.createdAt ?? entry.createdAt, left, net, wanted, held, steps, clock, price, orders: [entry, ...sales] });
     if (typeof after !== 'bigint') {
       if (resting) await follow(desk, resting, after);
       return after;
@@ -302,7 +305,7 @@ async function protectAgain(desk: Desk, accountId: string, symbol: string, stopI
 const SPLIT = 'a split may be under way', COUNT = 'the number held has changed and nothing explains it';
 
 interface Holding {
-  boughtAt: string; /** Whether a stop is open for it. */ rests: boolean; average: bigint; since: string; left: bigint; wanted: bigint; held: BrokerPosition; steps: PriceSteps; clock: BrokerClock; price: bigint | null; orders: readonly JournalOrder[];
+  boughtAt: string; /** Whether a stop is open for it. */ rests: boolean; average: bigint; since: string; left: bigint; /** All that was bought less all that was sold. */ net: bigint; wanted: bigint; held: BrokerPosition; steps: PriceSteps; clock: BrokerClock; price: bigint | null; orders: readonly JournalOrder[];
 }
 /**
  * RSK-033, for shares only: the stop's price for what is held now, or why none can be told: a split may be under way, or the number does not add up. A stop at the
@@ -312,25 +315,33 @@ interface Holding {
 async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holding): Promise<bigint | typeof SPLIT | typeof COUNT> {
   const { wanted, left, held } = h, session = h.clock.nextClose.slice(0, 10);
   const bought = h.boughtAt.slice(0, 10), list = await facts.splits(held.symbol, bought);
-  const all = list?.splits.filter(s => s.exDate > bought && s.exDate <= session) ?? [], small = all.filter(isSmall), due = all.filter(s => !isSmall(s));
+  const all = list?.splits.filter(s => s.exDate > bought && s.exDate <= session) ?? [], small = all.filter(isSmall), large = all.filter(s => !isSmall(s));
+  const factorOf = (splits: readonly { factor: number }[]): bigint => splits.reduce((all, s) => (all * ratio(s.factor)) / ONE, ONE);
+  const stopFor = (factor: bigint): bigint => roundPrice(h.average * ONE * (10_000n - desk.rules.limits.stopLossBps), h.steps, factor * 10_000n);
+  // One that was settled as not happened stays on the provider's list. It is left out, or a later one would be measured with it, unless its shares have come after all.
+  const none = large.length ? await notHappened(desk.db, accountId, held.symbol) : new Set<string>(), withAll = factorOf(large);
+  const came = none.size > 0 && held.qty !== left && withAll > 0n && apart(held.qty, (left * wanted) / stopFor(withAll)) < ONE;
+  const due = came ? large : large.filter(s => !none.has(s.exDate));
   // The last look before the opening, still no fresh list, and none from the last evening's run: the stop stays, and a split today would
   // make it sell everything. Nobody can know, so the Owner is told in time.
   if (h.rests && !due.length && !h.clock.isOpen && utcMillis(h.clock.nextOpen) - utcMillis(desk.now()) <= LAST_LOOK_MS && (!list || utcMillis(desk.now()) - utcMillis(list.readAt) > BEFORE_OPEN_MS) && !(await readLastEvening(desk))) {
     await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: `${held.symbol} was not checked for a split`, body: 'The list could not be read. Its stop-loss stays. If it splits today, that could sell all of it at the opening.', symbol: held.symbol, link: '/agents', key: `splits-unread:${held.symbol}:${session}` }, desk.now());
   }
   if (due.length) {
-    const factor = due.reduce((all, s) => (all * ratio(s.factor)) / ONE, ONE);
+    const factor = factorOf(due);
     if (factor <= 0n) return SPLIT;
-    const after = roundPrice(h.average * ONE * (10_000n - desk.rules.limits.stopLossBps), h.steps, factor * 10_000n);
+    const after = stopFor(factor);
+    // A fill that was heard of only after the split (returned.ts): what is held is all of it times the listed ratio, and not nearly but exactly.
+    const late = h.net !== left && apart(held.qty, (h.net * factor) / ONE) <= SPECK;
     // Within 2% the stop has followed these splits already. Otherwise the shares must have: a rest may be paid out in cash.
     if (apart(after, wanted) * 50n > wanted) {
-      if (held.qty !== left && apart(held.qty, (left * wanted) / after) < ONE) return after;
+      if (held.qty !== left && (late || apart(held.qty, (left * wanted) / after) < ONE)) return after;
       const exDate = due.map(s => s.exDate).sort().at(-1)!;
       // Told beforehand, once for each split. The shares may take days to follow.
       if (!h.clock.isOpen && exDate === session) await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: `${held.symbol} splits on ${ukLongDay(`${exDate}T12:00:00Z`).split(',')[0]!}`, body: 'Its price and number of shares change. Pentad places a new stop-loss once Alpaca shows the new shares.', symbol: held.symbol, link: '/portfolio', key: `split:${held.symbol}:${exDate}` }, desk.now());
       return held.qty === left ? await notCarriedOut(desk, accountId, h, { exDate, session, after }) ?? SPLIT : SPLIT;
     }
-    if (held.qty === left) return wanted;
+    if (held.qty === left || late) return wanted;
     // The stop went on with the old number, and the shares have come after all: as many as the list says, for a holding that never changed before.
     const [entry, ...sales] = h.orders, unchanged = left === sales.reduce((n, o) => (o.side === 'sell' ? n - o.filledQty : n), entry!.filledQty);
     if (unchanged && apart(held.qty, (left * factor) / ONE) < ONE) return wanted;
@@ -379,6 +390,13 @@ async function notCarriedOut(desk: Desk, accountId: string, h: Holding, { exDate
   await tell(`${symbol}: was there a split?`, 'Its price does not tell, and your account has the old number of shares. The lower of the two stop-losses is placed.', unclear);
   return lower;
 }
+/** The days of listed splits that `notCarriedOut` settled as not happened. */
+async function notHappened(db: D1Database, accountId: string, symbol: string): Promise<Set<string>> {
+  const start = `${accountId}:split-none:${symbol}:`;
+  const { results } = await db.prepare('SELECT dedupe_key AS key FROM notifications WHERE substr(dedupe_key, 1, length(?1)) = ?1').bind(start).all<{ key: string }>();
+  return new Set(results.map(r => r.key.slice(start.length)));
+}
+
 /** Whether an evening run of the last day read the whole list of splits, for every share it looked at. */
 const readLastEvening = async (desk: Desk): Promise<boolean> => (await desk.db.prepare("SELECT 1 AS whole FROM job_runs WHERE step = 'price changes' AND ok = 1 AND dropped = 0 AND COALESCE(note, '') NOT LIKE '%not whole%' AND julianday(finished_at) BETWEEN julianday(?1) - 1 AND julianday(?1) LIMIT 1")
   .bind(desk.now()).first()) !== null;

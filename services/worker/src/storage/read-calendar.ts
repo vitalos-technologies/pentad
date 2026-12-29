@@ -64,6 +64,17 @@ export async function setReminder(db: D1Database, accountId: string, id: string,
   return 'done';
 }
 
+/**
+ * Whether a newer answer names another day for this event, and not this one. A provider that has been silent since says nothing of a
+ * move, and an event from the config that is not in it any more was taken out by us.
+ */
+async function hasMoved(db: D1Database, id: string, date: string, now: string): Promise<boolean> {
+  const [kind, key] = id.split(':') as [string, string], [table, column] = kind === 'earnings' ? ['earnings_events', 'symbol'] : ['economic_events', 'event_key'];
+  if (config.fixed.some(f => f.key === key)) return true;
+  const { results } = await db.prepare(`SELECT event_date AS date FROM ${table} WHERE ${column} = ?1 AND fetched_at = (SELECT MAX(fetched_at) FROM ${table} WHERE ${column} = ?1 AND fetched_at <= ?2)`).bind(key, now).all<{ date: string }>();
+  return results.length > 0 && !results.some(r => r.date === date);
+}
+
 /** Tells of what is due. A reminder more than half a day late says nothing any more. Gives how many were told. */
 export async function tellReminders(db: D1Database, today: string, now: string): Promise<number> {
   const { results } = await db.prepare("SELECT id, account_id AS accountId, event_id AS eventId, fire_at AS fireAt FROM reminders WHERE status = 'set' AND fire_at <= ? ORDER BY fire_at, id LIMIT 50").bind(now).all<{ id: string; accountId: string; eventId: string; fireAt: string }>();
@@ -74,14 +85,16 @@ export async function tellReminders(db: D1Database, today: string, now: string):
     const date = r.eventId.slice(-10), late = Date.parse(now) - Date.parse(r.fireAt) > DAY / 2;
     const event = late ? undefined : (await eventsOf(db, date, date, now, names)).find(e => e.id === r.eventId);
     const subject = event?.title ?? names.get(r.eventId.split(':')[1] ?? '')?.name ?? 'An event';
-    const day = date === today ? 'Today' : `${Number(date.slice(8))} ${MONTHS[Number(date.slice(5, 7)) - 1]!}`;
+    const dayAndMonth = `${Number(date.slice(8))} ${MONTHS[Number(date.slice(5, 7)) - 1]!}`, day = date === today ? 'Today' : dayAndMonth;
     const word = event ? { title: event.kind === 'earnings' ? `${subject}: earnings` : subject, body: event.at ? `${day}, ${ukClock(event.at)} UK` : `${day}. ${event.note}` }
-      : { title: `${subject}: the date has moved`, body: `The calendar no longer shows it on ${Number(date.slice(8))} ${MONTHS[Number(date.slice(5, 7)) - 1]!}.` };
-    await db.batch([
-      ...(late ? [] : [notice(db, { accountId: r.accountId, kind: 'reminder', category: 'alerts', ...word, link: '/calendar', dedupeKey: `reminder:${r.id}:${r.fireAt}`, ...(event?.symbol && { symbol: event.symbol }) }, now)]),
+      : !late && await hasMoved(db, r.eventId, date, now) ? { title: `${subject}: the date has moved`, body: `The calendar no longer shows it on ${dayAndMonth}.` }
+        : { title: `${subject}: the date could not be confirmed`, body: `It was planned for ${dayAndMonth}. Nothing newer has been heard.` };
+    // The change first: one that was cleared or set anew meanwhile is not told.
+    const [done] = await db.batch([
       db.prepare("UPDATE reminders SET status = ?2 WHERE id = ?1 AND status = 'set' AND fire_at = ?3").bind(r.id, late ? 'missed' : 'told', r.fireAt),
+      ...(late ? [] : [notice(db, { accountId: r.accountId, kind: 'reminder', category: 'alerts', ...word, link: '/calendar', dedupeKey: `reminder:${r.id}:${r.fireAt}`, ...(event?.symbol && { symbol: event.symbol }) }, now, 'changes() > 0')]),
     ]);
-    if (!late) told++;
+    if (!late) told += done!.meta.changes;
   }
   return told;
 }

@@ -127,7 +127,7 @@ test('a rebuild that would replace more than a fifth is refused, and the univers
 test('coins with no price for the day before are left out, so a build on stale prices is refused', async () => {
   const stale = market({ 'alpaca.coin_bars': () => Response.json({ bars: { 'BTC/USD': [{ t: '2026-12-20T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 5 }] }, next_page_token: null }) });
   const got = await build(stale);
-  expect(got).toMatchObject({ outcome: 'refused', reason: 'not enough names for: crypto' });
+  expect(got).toMatchObject({ outcome: 'refused', reason: 'too few coins' });
   expect(got.dropped).toContainEqual({ symbol: 'BTC/USD', reason: 'no current price history' });
 });
 
@@ -141,7 +141,7 @@ test('a build for a day before the universe in force is refused, and no row chan
 });
 
 test('too few names for a group is refused', async () => {
-  expect(await build(market(), '2026-12-29', undefined, { us: 2, global: 1, crypto: 3 })).toMatchObject({ outcome: 'refused', reason: 'not enough names for: crypto' });
+  expect(await build(market(), '2026-12-29', undefined, { us: 2, global: 1, crypto: 3 })).toMatchObject({ outcome: 'refused', reason: 'too few coins' });
   expect(await rows()).toEqual([]);
 });
 
