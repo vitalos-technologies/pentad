@@ -70,6 +70,14 @@ describe('company facts', () => {
     });
   });
 
+  test('operating margin: operating income by revenue of the same period and unit, and none otherwise', () => {
+    const margin = (...f: FactRow[]): unknown => values(build({ facts: f }))['Operating margin'];
+    expect(margin(fact('revenue', '1240000000'), fact('operating_income', '310000000'))).toBe('25%');
+    expect(margin(fact('revenue', '1240000000'), fact('operating_income', '-62000000'))).toBe('\u22125%');
+    expect(margin(fact('revenue', '1240000000'), fact('operating_income', '310000000', yearBefore))).toBeUndefined();
+    expect(margin(fact('revenue', '1240000000'), fact('operating_income', '310000000', { unit: 'EUR' }))).toBeUndefined();
+  });
+
   test('each says its period, its filing and the date, and a derived one names both facts', () => {
     const [yoy, margin] = build({ facts }).items;
     expect(yoy).toEqual({

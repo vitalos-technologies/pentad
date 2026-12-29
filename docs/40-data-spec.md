@@ -24,7 +24,7 @@ The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered
 
 - **DAT-001** · P1 · Every provider sits behind an adapter with one interface per need (prices, news, facts, events); the engine never calls a provider directly, and each adapter has a recorded-payload fake for tests.
 - **DAT-002** · P1 · Every successful (2xx) response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) with a `raw_fetches` row (provider, endpoint, parameter hash, status, bytes, `fetched_at`); parsed rows point back to it. Any other answer gets its row only, because an error page can repeat the address it was asked at and FRED's address holds the key.
-- **DAT-003** · P1 · Parsed rows are append-only with `fetched_at`; a later correction from a provider is a new row, and readers take the newest row at or before their `as_of`.
+- **DAT-003** · P1 · Parsed rows are append-only with `fetched_at`; a later correction from a provider is a new row, and readers take the newest row at or before their `as_of`. A filing is its accession number: SEC corrects with a new filing (10-K/A), so another text under the same number is counted in the run's row and not stored again.
 - **DAT-004** · P1 · The budgeter holds each provider's per-minute and per-day allowance (section 9), spaces calls, backs off on 429 and 5xx with jitter, and records every call it drops in `job_runs`.
 - **DAT-005** · P1 · When a provider is down, the run continues with what it has: names without a fresh price are `stale` and cannot be bought; names without fresh news or facts carry forward; the Daily run screen lists what was missing.
 - **DAT-006** · P1 · Provider keys are Worker secrets; a key is never logged, never stored in D1 or R2, and never sent to the app.
@@ -84,7 +84,7 @@ Kept as a specified, switched-off module so turning it on later is a decision, n
 | Bars, news items, facts, events | D1 | kept |
 | Fact sheets | R2 (body), D1 (hash, key) | kept |
 | Journal | D1, manifests in R2 | kept, immutable |
-| D1 export | R2, daily | 35 daily, 12 monthly |
+| D1 export | R2, daily | 35 daily, 12 monthly, by number and not by age |
 
 - **DAT-060** · P8 · D1 is exported to R2 every day; a restore into a scratch database is tested in the Phase 8 gate.
 
