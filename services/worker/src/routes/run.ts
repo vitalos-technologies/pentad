@@ -1,0 +1,74 @@
+import type { Context } from 'hono';
+import { demoRun } from '@pentad/shared/demo';
+import type { Run } from '@pentad/shared/schemas';
+import type { Env } from '../env.ts';
+import { fail } from '../respond.ts';
+import { accountOf, headOf, named, nextRunAt, runHead, type RunHead } from './rows.ts';
+import { nameOf } from '../storage/members.ts';
+
+type Shown = NonNullable<Run['run']>;
+type Agent = Shown['timeline'][number]['agent'];
+interface Job { step: string; ok: number; at: string | null; note: string | null }
+interface Made { id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; status: Shown['proposals'][number]['status']; initial: 'awaiting_approval' | 'blocked' }
+
+/** What a step that did not go well means for the Owner. The step's own note is for the log: it names providers and addresses. The first that fits counts. */
+const MISSING: readonly (readonly [step: RegExp, says: string])[] = [
+  [/^start/, 'The run could not start.'], [/^positions/, 'What you hold at Alpaca could not be read.'], [/^calendar/, 'The market calendar could not be read.'],
+  [/^(price|coin|history|gaps)/, 'Some prices could not be collected.'], [/^(news|backup news)/, 'News could not be collected for some names.'],
+  [/^(company|filings|facts|events|analysts)/, 'Some company figures could not be collected.'], [/^technicals/, 'Some price trends could not be checked.'],
+  [/^(sheets|research)/, 'Some names were not researched.'], [/^manager/, 'The portfolio manager gave no answer.'], [/^run/, 'The run broke off.'],
+];
+const says = (step: string): string => MISSING.find(([is]) => is.test(step))?.[1] ?? 'A step of the run did not finish.';
+
+/** The steps that are an agent's work, and what it says when they went well. Research is one step for two agents. */
+const WORK: readonly (readonly [agent: Agent, step: RegExp, done: string])[] = [
+  ['fundamentals', /^research( result)?$/, 'Earnings and news reviewed'], ['sentiment', /^research( result)?$/, 'Bull and bear cases compared'], ['technicals', /^technicals$/, 'Price trends checked'],
+];
+
+function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[]): Shown['timeline'] {
+  const over = head.finishedAt !== null;
+  const row = (agent: Agent, step: RegExp, done: string): Shown['timeline'][number] => {
+    const job = jobs.filter(j => step.test(j.step)).at(-1);
+    return job ? { agent, note: job.ok ? done : 'Not finished', at: job.at } : { agent, note: over ? 'Not done' : 'Waiting', at: null };
+  };
+  const passed = made.filter(p => p.initial === 'awaiting_approval').map(p => p.symbol), blocked = made.length - passed.length;
+  return [
+    ...WORK.map(w => row(...w)),
+    row('manager', /^manager$/, passed.length ? `Selected ${passed.join(', ')} for review` : 'Selected nothing'),
+    row('risk', /^publish$/, blocked ? `${blocked} blocked` : made.length ? 'All five checks passed' : 'Nothing to check'),
+  ];
+}
+
+function whyNoTrade(jobs: readonly Job[], eligible: { all: number; ok: number }): string | null {
+  if (jobs.some(j => j.step === 'publish' && j.note?.includes('trading is stopped'))) return 'Trading was stopped.';
+  return eligible.all > 0 && eligible.ok === 0 ? 'No name passed two checks.' : null;
+}
+
+/** Screen 14: `latest`, or one run by its id. Three trips to the database. */
+export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promise<Response> {
+  const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, id = c.req.param('id');
+  const missing = (): Response => fail(c, 404, 'not_found', 'There is no such run.');
+  if (DATA_SOURCE === 'demo') { const found = demoRun(mode, id); return found ? c.json(found) : missing(); }
+  const now = Date.now(), account = await accountOf(db);
+  const head = account === null ? null : headOf(await runHead(db, account, id === 'latest' ? null : id).first());
+  if (!head && id !== 'latest') return missing();
+  const answer = (shown: Run['run']): Response => c.json({ as_of: new Date(now).toISOString(), mode, sample: false, next_run_at: nextRunAt(now), run: shown } satisfies Run);
+  if (!head) return answer(null);
+  const [steps, proposals, picks, good] = await db.batch([
+    db.prepare('SELECT step, ok, finished_at AS at, note FROM job_runs WHERE run_id = ? ORDER BY rowid').bind(head.id),
+    db.prepare(`SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, s.status, p.initial_status AS initial FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
+      WHERE p.run_id = ? AND p.mode = ? ORDER BY p.initial_status = 'blocked', k.score DESC, p.weight_bps DESC, p.symbol`).bind(head.id, mode),
+    db.prepare('SELECT COUNT(*) AS "all", COALESCE(SUM(eligible), 0) AS ok FROM candidates WHERE run_id = ?').bind(head.id),
+    db.prepare("SELECT run_id AS id FROM run_events WHERE status = 'complete' AND substr(run_id, 1, length(?1)) = ?1 ORDER BY rowid DESC LIMIT 1").bind(`daily-${account!}-`),
+  ]);
+  const jobs = steps!.results as unknown as Job[], made = proposals!.results as unknown as Made[];
+  const bad = jobs.filter(j => !j.ok).map(j => (j.note?.includes('no key for the model') ? 'No name was researched: the AI has no key yet.' : says(j.step)));
+  if (head.note === 'there is no universe yet') bad.unshift('There is no list of names yet.');
+  return answer({
+    id: head.id, status: head.status, started_at: head.startedAt, finished_at: head.finishedAt, done: head.done, total: head.total, coins_only: head.coinsOnly,
+    missing: head.status === 'complete' ? [] : [...new Set(bad)], last_good_id: head.status === 'failed' ? (good!.results[0] as { id: string } | undefined)?.id ?? null : null,
+    timeline: timeline(head, jobs, made),
+    proposals: made.map(p => ({ id: p.id, ...named(p.symbol, p.name), side: p.side, weight_bps: p.weight, status: p.status })),
+    no_trade: made.length || head.finishedAt === null ? null : whyNoTrade(jobs, picks!.results[0] as { all: number; ok: number }),
+  });
+}

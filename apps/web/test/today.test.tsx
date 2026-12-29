@@ -75,3 +75,16 @@ test('every screen has one address, and a wrong one says so', () => {
   render(<App />);
   expect(screen.getByText('There is no screen at this address.')).toBeTruthy();
 });
+
+test('what is not known is said, never shown as zero', async () => {
+  show({ portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, watchlist: demoToday('paper').watchlist.slice(0, 1).map(w => ({ ...w, price: null, change_bps: null, call: null })) });
+  await screen.findByText('Your value shows here once Alpaca is connected and has answered.');
+  expect(screen.getByText('No price')).toBeTruthy();
+  expect(texts()).not.toMatch(/\$|%(?! of portfolio)|since start|Buy & hold/);
+});
+
+test('a value is known before its return is', async () => {
+  show({ portfolio: { value_cents: 10_000_000, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] } });
+  await screen.findByText('$100,000');
+  expect(screen.getByText('Return not known yet')).toBeTruthy();
+});
