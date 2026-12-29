@@ -29,6 +29,9 @@ for (const [what, sql, says] of [
   ['the guard against removing news taken away', 'DROP TRIGGER news_items_no_delete;', /news_items: DELETE was allowed/],
   ['the guard against writing over a filing taken away', 'DROP TRIGGER sec_filings_no_replace;', /sec_filings: INSERT OR REPLACE on accession was allowed/],
   ['a new column of the universe that its guard does not know', 'ALTER TABLE universe_members ADD COLUMN extra TEXT;', /universe_members: UPDATE of extra was allowed/],
+  ['stored prices changed behind a guard that is put back', "DROP TRIGGER bars_daily_no_update; UPDATE bars_daily SET close = '1'; CREATE TRIGGER bars_daily_no_update BEFORE UPDATE ON bars_daily BEGIN SELECT RAISE(ABORT, 'provider data is kept: bars_daily'); END;", /9999_extra\.sql: takes away the guard bars_daily_no_update[\s\S]*has UPDATE on the journal table bars_daily[\s\S]*changed or lost journal rows in bars_daily/],
+  ['news removed behind a guard that is put back', "DROP TRIGGER news_items_no_delete; DELETE FROM news_items; CREATE TRIGGER news_items_no_delete BEFORE DELETE ON news_items BEGIN SELECT RAISE(ABORT, 'provider data is kept: news_items'); END;", /changed or lost journal rows in news_items/],
+  ['the end of a universe set by a migration', "UPDATE universe_members SET valid_to = '2027-01-01' WHERE valid_to IS NULL;", /has UPDATE on the journal table universe_members/],
   ['a universe that can end twice', 'DROP TRIGGER universe_members_ends_once;', /universe_members: a second end was allowed/],
   ['an update trigger that watches one column', "DROP TRIGGER runs_no_update; CREATE TRIGGER runs_no_update BEFORE UPDATE OF id ON runs BEGIN SELECT RAISE(ABORT, 'journal is immutable: runs'); END;", /runs: UPDATE of kind was allowed/],
 ]) test(`caught: ${what}`, () => { const { status, stderr } = check(sql); assert.equal(status, 1); assert.match(stderr, says); });

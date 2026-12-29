@@ -348,4 +348,9 @@ test('no code outside storage/ selects from the provider tables', () => {
   // The health check shows each provider's last answer: it is about now, and no run reads it.
   expect(found.filter(f => !f.startsWith('storage/'))).toEqual(['routes/health.ts']);
   expect(found).toContain('storage/bars.ts'); // the search does find things
+  // Test databases have no guard against DELETE (setup.ts), so a DELETE in the product would pass here and fail live. A table whose
+  // name is put in by code counts as well.
+  const changes = (code: string): string[] => [...code.matchAll(new RegExp(`\\b(DELETE\\s+FROM|UPDATE(?:\\s+OR\\s+\\w+)?|(?<!OR\\s)REPLACE\\s+INTO|INSERT\\s+OR\\s+REPLACE\\s+INTO)\\s+(?:(?:${tables})\\b|\\$\\{)[^\\n]{0,24}`, 'gi'))].map(m => m[0].trim());
+  expect(Object.entries(files).flatMap(([name, code]) => changes(code).map(what => `${name.replace('../src/', '')}: ${what}`))).toEqual(['storage/universe.ts: UPDATE universe_members SET valid_to = ?1 WHERE']);
+  for (const planted of ["db.prepare('DELETE FROM bars_daily WHERE 1')", '`DELETE FROM ${table}`', '"update news_items set url = 1"', "'INSERT OR REPLACE INTO coin_stats'"]) expect(changes(planted), planted).toHaveLength(1);
 });
