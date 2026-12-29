@@ -198,11 +198,14 @@ test('the activity file has a line per order and nothing a spreadsheet would run
   for (const cell of lines.flatMap(l => l.split(','))) expect(cell).not.toMatch(/^[=+\-@]/);
 });
 
-test('with no real data yet, every screen says so and never shows the sample', async () => {
+/** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
+const REAL = ['/api/today', '/api/menu', '/api/agents', '/api/runs/latest'];
+test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {
   for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const path of READS.slice(1)) {
     const res = await ask(path, { env: makeEnv({ DATA_SOURCE }) });
+    if (REAL.includes(path)) { expect([path, res.status, (await res.json<{ sample: boolean }>()).sample]).toEqual([path, 200, false]); continue; }
     expect(res.status).toBe(503);
-    expect(ErrorBody.parse(await res.json()).error.code).toBe('no_data_yet');
+    expect(ErrorBody.parse(await res.json())).toMatchObject({ error: { code: 'no_data_yet' }, mode: 'paper' });
   }
 });
 

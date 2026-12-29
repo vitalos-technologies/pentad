@@ -7,7 +7,8 @@ export const decimal = z.string().regex(/^\d+(\.\d+)?$/);
 export const time = z.iso.datetime();
 
 /** On every successful answer (API-003). `sample` is true only while the demo fixture is being served. */
-export const envelope = { as_of: time, mode: z.enum(['paper', 'live']), sample: z.boolean() };
+export const mode = z.enum(['paper', 'live']);
+export const envelope = { as_of: time, mode, sample: z.boolean() };
 
 export const Signal = z.enum(['+', '=', '-', 'none']);
 export const Call = z.enum(['buy', 'hold', 'sell']);
