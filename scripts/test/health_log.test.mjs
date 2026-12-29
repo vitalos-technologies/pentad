@@ -24,5 +24,7 @@ test('no script names the spend, and none writes a whole report out', () => {
   const files = ['scripts', 'scripts/cloudflare'].flatMap(d => fs.readdirSync(path.join(root, d)).filter(f => /\.(?:mjs|sh)$/.test(f)).map(f => path.join(d, f)));
   const readers = files.filter(f => /healthOf|api\/health/.test(fs.readFileSync(path.join(root, f), 'utf8')));
   assert.ok(readers.length >= 5);
-  for (const f of readers) assert.doesNotMatch(fs.readFileSync(path.join(root, f), 'utf8'), /\.spend\b|\b(?:console\.\w+|say|Stop)\((?:\s*(?:body|report)\s*[,)]|[^\n]*(?:JSON\.stringify\(\s*(?:body|report)\b|\$\{\s*(?:body|report)\s*\}))/, f);
+  // The word itself, however it is written, but for two places that mean something else: a key's right, and the name of a signal.
+  const other = { 'scripts/cloudflare/provision.mjs': 'spend money', 'scripts/needs_you.mjs': "['providers', 'spend']" };
+  for (const f of readers) assert.doesNotMatch(fs.readFileSync(path.join(root, f), 'utf8').replace(other[f] ?? /$^/, ''), /\bspend\b|\b(?:console\.\w+|say|Stop)\((?:\s*(?:body|report)\s*[,)]|[^\n]*(?:JSON\.stringify\(\s*(?:body|report)\b|\$\{\s*(?:body|report)\s*\}))/, f);
 });

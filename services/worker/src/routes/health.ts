@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import type { Health } from '@pentad/shared/schemas';
 import { configProblems, secretNamesFor, type Env } from '../env.ts';
+import { logError } from '../log.ts';
 import { stands, type Stands } from '../ops/watchdog.ts';
 import { spendBetween, type WeekSpend } from '../pipeline/spend.ts';
 import { SWITCHED_OFF } from '../providers/client.ts';
@@ -32,8 +33,6 @@ export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
     const looked = await lastExportCheck(env.DB);
     exported = looked && { at: looked.at, ok: looked.ok };
     evenings = await lastEvenings(env.DB, 10);
-    const today = london(Date.parse(now)).date;
-    spend = await spendBetween(env.DB, new Date(Date.parse(today) - 6 * 86_400_000).toISOString().slice(0, 10), today);
     const unheard = await unheardSince(env.DB, now);
     if (unheard) warnings.push(`a safety notice of ${unheard} has reached no phone`);
     const { results } = await env.DB.prepare(
@@ -42,6 +41,13 @@ export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
     for (const { provider, at } of results) if (provider in providers) providers[provider] = at;
   } catch {
     problems.push('the database did not answer');
+  }
+  // Last and by itself: a figure for the Owner's interest hides no warning and turns no deploy red when it cannot be read.
+  try {
+    const today = london(Date.parse(now)).date;
+    spend = await spendBetween(env.DB, new Date(Date.parse(today) - 6 * 86_400_000).toISOString().slice(0, 10), today);
+  } catch (error) {
+    logError('health spend', error);
   }
 
   const body: Health = {
