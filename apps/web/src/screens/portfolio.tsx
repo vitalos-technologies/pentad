@@ -12,14 +12,14 @@ import { positionPath } from '../routes.ts';
 const COLOURS = ['var(--blue)', 'var(--amber)', 'var(--cyan)', 'var(--purple)', 'var(--mint)', 'var(--coral)', 'var(--text-3)'] as const;
 
 const Mix = ({ mix, count }: { mix: Data['mix']; count: number }) => {
-  const parts = mix.map((m, k) => ({ label: m.symbol ?? 'Other', pct: m.pct, colour: COLOURS[k]! }));
+  const parts = mix.map((m, k) => ({ symbol: m.symbol, label: m.symbol ?? 'Other', pct: m.pct, colour: COLOURS[k]! }));
   return (
     <section className="card mix wide">
       <h2>Investment mix</h2>
       {parts.length === 0 ? <p className="plain">{count === 0 ? 'All cash' : 'Not known while a holding has no price.'}</p> : (
         <div className="mix-body">
           <Donut parts={parts} big={count} small={count === 1 ? 'asset' : 'assets'} />
-          <div className="mix-legend">{parts.map(p => <div key={p.label} className="mix-row"><i style={{ background: p.colour }} /><b>{p.label}</b><b>{`${p.pct}%`}</b></div>)}</div>
+          <div className="mix-legend">{parts.map(p => { const row = <><i style={{ background: p.colour }} /><b>{p.label}</b><b>{`${p.pct}%`}</b></>; return p.symbol === null ? <div key={p.label} className="mix-row">{row}</div> : <Link key={p.label} className="mix-row" to={positionPath(p.symbol)}>{row}</Link>; })}</div>
         </div>
       )}
     </section>

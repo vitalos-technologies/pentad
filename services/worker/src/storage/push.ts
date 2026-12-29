@@ -1,0 +1,71 @@
+// The devices that get a push, and which notice still has to reach which of them (ALR-001, ALR-008, ALR-009).
+import type { Device } from '../providers/push.ts';
+
+export interface Due extends Device { noticeId: string; deviceId: string; kind: string; title: string; body: string; link: string; tries: number }
+
+/** These go out whatever "Proposal alerts" says: safety and passkeys always do, and a price alert or a reminder was asked for by itself. */
+const ALWAYS = "('safety', 'journal_broken', 'passkey', 'price_alert', 'reminder')";
+const AT_ONCE = 40;
+
+/**
+ * What a device has not had yet: a notice of the last day that came after the device did and was not read in the app meanwhile. And
+ * a safety notice again, half an hour after it last went out, until the Owner has the app open. What failed is tried again after 1
+ * minute, 4, 9, 16, 25 and then every 30. A safety notice goes before all others, a new one before one that repeats, and is tried again
+ * after 1 minute, 2, 3, 4 and then every 5, for as long as it takes.
+ */
+export async function duePushes(db: D1Database, now: string): Promise<Due[]> {
+  const before = (minutes: number): string => new Date(Date.parse(now) - minutes * 60_000).toISOString();
+  return (await db.prepare(`SELECT n.id AS noticeId, s.id AS deviceId, n.kind, n.title, n.body, n.link, COALESCE(d.tries, 0) AS tries, s.endpoint, s.p256dh, s.auth
+    FROM notifications n JOIN push_subscriptions s ON s.account_id = n.account_id AND s.created_at <= n.created_at
+    LEFT JOIN push_deliveries d ON d.notification_id = n.id AND d.subscription_id = s.id
+    WHERE n.silent = 0 AND n.read_at IS NULL AND (s.proposal_alerts = 1 OR n.kind IN ${ALWAYS})
+      AND (COALESCE(d.tries, 0) = 0 OR (julianday(?3) - julianday(d.tried_at)) * 1440 >= CASE n.kind WHEN 'safety' THEN MIN(d.tries, 5) ELSE MIN(d.tries * d.tries, 30) END - 0.1)
+      AND ((d.ok_at IS NULL AND (n.created_at > ?1 OR (n.kind = 'safety' AND n.seen_at IS NULL))) OR (n.kind = 'safety' AND n.seen_at IS NULL AND d.ok_at <= ?2))
+    ORDER BY n.kind = 'safety' DESC, d.ok_at IS NULL DESC, n.created_at, n.id LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now).all<Due>()).results;
+}
+
+export const pushed = async (db: D1Database, d: Due, now: string): Promise<void> => {
+  await db.batch([
+    db.prepare('INSERT INTO push_deliveries (notification_id, subscription_id, tries, tried_at, ok_at) VALUES (?1, ?2, 0, ?3, ?3) ON CONFLICT DO UPDATE SET tries = 0, tried_at = ?3, ok_at = ?3').bind(d.noticeId, d.deviceId, now),
+    db.prepare('UPDATE notifications SET pushed_at = ? WHERE id = ? AND pushed_at IS NULL').bind(now, d.noticeId),
+    db.prepare('UPDATE push_subscriptions SET last_ok_at = ? WHERE id = ?').bind(now, d.deviceId),
+  ]);
+};
+export const notPushed = async (db: D1Database, d: Due, now: string): Promise<void> => {
+  await db.prepare('INSERT INTO push_deliveries (notification_id, subscription_id, tries, tried_at) VALUES (?1, ?2, 1, ?3) ON CONFLICT DO UPDATE SET tries = tries + 1, tried_at = ?3').bind(d.noticeId, d.deviceId, now).run();
+};
+
+/** The push service says that this device is no more. */
+export const forget = async (db: D1Database, deviceId: string): Promise<void> => { await db.prepare('DELETE FROM push_subscriptions WHERE id = ?').bind(deviceId).run(); };
+
+const MOST_DEVICES = 10;
+/**
+ * Keeps the device, and turns "Proposal alerts" on for every device: the switch on the screen is one. With `alertsOnly` the switch
+ * stays as it is: the Owner only asked for a price alert. Gives how the switch is then, or null when there are too many devices.
+ */
+export async function subscribe(db: D1Database, accountId: string, id: string, device: Device, alertsOnly: boolean, userAgent: string | null, now: string): Promise<boolean | null> {
+  const { meta } = await db.prepare(`INSERT INTO push_subscriptions (id, account_id, endpoint, p256dh, auth, user_agent, proposal_alerts, created_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, EXISTS (SELECT 1 FROM push_subscriptions WHERE account_id = ?2 AND proposal_alerts = 1), ?7
+    WHERE EXISTS (SELECT 1 FROM push_subscriptions WHERE endpoint = ?3) OR (SELECT COUNT(*) FROM push_subscriptions WHERE account_id = ?2) < ${MOST_DEVICES}
+    ON CONFLICT (endpoint) DO UPDATE SET account_id = ?2, p256dh = ?4, auth = ?5, user_agent = ?6`).bind(id, accountId, device.endpoint, device.p256dh, device.auth, userAgent?.slice(0, 200) ?? null, now).run();
+  if (!meta.changes) return null;
+  if (!alertsOnly) await db.prepare('UPDATE push_subscriptions SET proposal_alerts = 1 WHERE account_id = ?').bind(accountId).run();
+  return (await db.prepare('SELECT MAX(proposal_alerts) AS isOn FROM push_subscriptions WHERE account_id = ?').bind(accountId).first<number>('isOn')) === 1;
+}
+/** Turns "Proposal alerts" off. The devices are kept: safety and passkey notices still reach them (ALR-009, ADR-018). */
+export const mute = async (db: D1Database, accountId: string): Promise<void> => { await db.prepare('UPDATE push_subscriptions SET proposal_alerts = 0 WHERE account_id = ?').bind(accountId).run(); };
+
+/**
+ * Since when a safety notice has reached no phone, or null. It counts from half an hour after it was written, for a week, also when no
+ * phone is there or pushes are not set up. It ends when a phone takes any later message, and not when the Owner opens the app: the phone is
+ * still deaf. A notice the Owner had open within that half hour needed no phone.
+ */
+export const unheardSince = (db: D1Database, now: string): Promise<string | null> => {
+  const before = (minutes: number): string => new Date(Date.parse(now) - minutes * 60_000).toISOString();
+  return db.prepare(`SELECT MIN(n.created_at) AS at FROM notifications n WHERE n.kind = 'safety' AND n.created_at <= ?1 AND n.created_at > ?2
+    AND (n.seen_at IS NULL OR julianday(n.seen_at) - julianday(n.created_at) > 30.0 / 1440)
+    AND NOT EXISTS (SELECT 1 FROM push_deliveries d WHERE d.notification_id = n.id AND d.ok_at IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.account_id = n.account_id AND s.last_ok_at > n.created_at)`).bind(before(30), before(7 * 24 * 60)).first<string>('at');
+};
+
+/** The Owner has the app open. */
+export const seen = async (db: D1Database, now: string): Promise<void> => { await db.prepare("UPDATE notifications SET seen_at = ? WHERE kind = 'safety' AND seen_at IS NULL").bind(now).run(); };

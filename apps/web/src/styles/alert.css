@@ -5,6 +5,6 @@
 .target { display: flex; align-items: center; justify-content: center; gap: 26px; margin-top: 8px; } .target-price, .target-price b { font-size: 40px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.1; }
 input.target-price { width: 190px; border: 0; border-bottom: 2px solid var(--lime); background: none; color: var(--text); text-align: center; outline: 0; }
 .target-diff { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 20px; font-size: 14.5px; margin-top: 6px; } .target-diff.down .ic { transform: rotate(90deg); }
-.alert-chart { margin: 10px -14px 0 -6px; }
+.alert-chart { display: block; margin: 10px -14px 0 -6px; }
 .frame[data-screen='price-alert'] .h2row { margin: 17px 0 9px; } .frame[data-screen='price-alert'] h2 { font-size: 19px; }
 .frame[data-screen='price-alert'] .settings { margin-top: 0; } .frame[data-screen='price-alert'] .alert-ident + .settings { margin-top: 12px; } .frame[data-screen='price-alert'] .settings .set-val { margin-left: 12px; } .frame[data-screen='price-alert'] .settings .muted, .frame[data-screen='price-alert'] .pick.set-val { margin-left: auto; font-size: 14.5px; } .frame[data-screen='price-alert'] .btn.block { margin-top: 17px; }

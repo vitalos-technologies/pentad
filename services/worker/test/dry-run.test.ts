@@ -15,7 +15,7 @@ import { proposals } from '../src/routes/proposals.ts';
 import { publishStep } from '../src/pipeline/publish.ts';
 import { gradeStep } from '../src/pipeline/grading.ts';
 import { dryRunSteps, isDryRun } from '../src/run/dry-run.ts';
-import { hadBroker } from '../src/run/end.ts';
+import { hadBroker, tellProposals } from '../src/run/end.ts';
 import { rules } from './agents/sheets.ts';
 import { all, bench, confirm, db, type Bench } from './broker/bench.ts';
 import { d } from './broker/market.ts';
@@ -70,6 +70,7 @@ test('the evening publishes a proposal that breaks no rule, and says what it is'
 test('no pretend sum is written down as the account\'s: no snapshot, no line, no loss day, and no step that would', async () => {
   await evening();
   expect(await made()).toHaveLength(1);
+  await tellProposals(db, me, run.runId, NOW); // as the run does after publish
   for (const t of ['equity_snapshots', 'value_lines', 'loss_days', 'trial_segments', 'orders', 'notifications']) expect([t, await all(`SELECT * FROM ${t} WHERE account_id = ?`, me)]).toEqual([t, []]);
   expect(await all('SELECT f.* FROM fills f LEFT JOIN orders o ON o.id = f.order_id WHERE o.id IS NULL OR o.account_id = ?', me)).toEqual([]);
   expect(await hadBroker(db, me, `daily-${me}-`)).toBe(false);
