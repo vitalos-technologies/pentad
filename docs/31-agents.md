@@ -55,9 +55,10 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
 - Periods are written as dates ("quarter to 30 September 2026"), because a company's Q3 is often not the calendar's.
 - A fact is the newest filed for its period, from the last two years. A derived figure names both facts' periods and filings.
 - Analyst actions are counted from headlines, so the label says "Headlines saying a price target was raised in the last
-  30 days", not how many analysts did.
+  30 days", not how many analysts did. An answer must say such a count comes from headlines.
 - News is the newest 20 items of 3 days for Sentiment and the newest 8 of 7 days for Fundamentals, one per headline.
-  SEC filings are listed as filings, not as news.
+  SEC filings are listed as filings, not as news. A corrected story takes the place of the first version. A story whose
+  outlet calls itself one of our own sources is left out.
 - The hash covers everything but `as_of`, so a sheet that says the same thing on the next day is reused (ENG-033).
 
 ## 4. Answers (what the model returns)
