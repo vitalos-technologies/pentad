@@ -136,6 +136,9 @@ export async function sameCode(cf, worker, code) {
   return typeof id === 'string' && /^[0-9a-f]{64}$/.test(code ?? '') && await codeOf(cf, worker, id) === code ? id : null;
 }
 
+/** The looks that ended with a result, the newest first. Asked for by their result: runs that were skipped are many, and would push the real ones out of a list. */
+export const lastLooks = async gh => (await Promise.all(['success', 'failure'].map(s => gh(`workflows/${LOOK}/runs?branch=main&status=${s}&per_page=20`)))).flatMap(r => r.workflow_runs).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+
 const OLD_MS = 6 * 3_600_000;
 /** Why the hourly look cannot be relied on, or null: GitHub starts a timer late, or stops it for good after sixty quiet days. A red look found something or could not find out, so it is none. */
 export const stale = (runs, now) => (runs.some(r => r.conclusion === 'success' && now - Date.parse(r.updated_at) <= OLD_MS) ? null : 'the look at the live version has not ended well in the last six hours: Actions, live version, read the last run, then Run workflow');
@@ -156,7 +159,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const cf = client();
     for (const [t, code] of targets.map(x => x.split('=')).filter(([x]) => TARGETS.includes(x))) { const id = await sameCode(cf, namesFor(t).worker, code); if (id) writeDown(t, id); console.log(`${t}: ${id ? 'the live version is on record' : 'the code is not what it was before, or that could not be told, so nothing is put on record: run ci by hand'}`); }
   } else if (what === 'fresh') {
-    const why = stale((await gh(`workflows/${LOOK}/runs?branch=main&status=completed&per_page=50`)).workflow_runs, Date.now());
+    const why = stale(await lastLooks(gh), Date.now());
     if (why) throw new Stop(why);
     console.log('the live version was looked at in the last six hours');
   } else throw new Stop('usage: live.mjs look | before | record [preview] [production] | fresh');
