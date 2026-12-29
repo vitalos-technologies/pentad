@@ -16,12 +16,15 @@ Every step that changes anything in production is one the Owner asked for or one
 A step of its own, on the Owner's word, after a first deploy has worked. Until then every environment is on `demo`: the
 crons are registered and start nothing. This is about data only; `BROKER` and `TRADING_MODE` stay as they are.
 
-1. `GET /api/health` shows every provider key and `SEC_CONTACT_EMAIL` as present.
-2. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
-3. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
+1. Finnhub's written answer first (`docs/reports/provider-terms.md` section 1): may its data be used this way, and may it
+   be sent to the Claude API? Until it is there, this step waits, and Finnhub's data stays out of what the model reads.
+   The same page has a question to Alpaca (4) and one to CoinGecko (5): their answers come before this step too.
+2. `GET /api/health` shows every provider key and `SEC_CONTACT_EMAIL` as present.
+3. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
+4. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
    out and why. Without a universe the evening run stops and says so.
-4. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
-5. Then the same change for `production`.
+5. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
+6. Then the same change for `production`.
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 

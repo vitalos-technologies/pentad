@@ -29,7 +29,7 @@ A check that waits is not a pass. It fails until what it waits for is there.
 | provider facts marked P0 re-checked | passes, evidence below |
 | the app is installed on the Owner's phone and shows Today | waiting: the first production deploy, then the Owner's phone |
 
-evidence: phase-0-provider-facts read on 29 Dec 2026 on Cloudflare's Workers, Workflows, D1 and pricing pages, GitHub's Actions billing page and Alpaca's paper trading page; results in `docs/40-data-spec.md` section 9
+evidence: phase-0-provider-facts 2026-12-29 50e1700 read on Cloudflare's Workers, Workflows, D1 and pricing pages, GitHub's Actions billing page and Alpaca's paper trading page; results in `docs/40-data-spec.md` section 9
 
 Checklist lines of Phase 0 not ticked: FND-003, FND-004, SEC-001 and OPS-020 wait for a real deploy; FND-006 for the
 Owner's phone; FND-008 for the care kit; TST-003 for
@@ -44,11 +44,16 @@ name, purpose and the date. Values are never written here: name the variable.
 | Provider | What | Name | Purpose | Date |
 | --- | --- | --- | --- | --- |
 | GitHub | labels | `needs-you`, `needs-approval`, `needs-decision`, `blocked-external` | the needs-you loop | 29 Dec 2026 |
+| Cloudflare | D1 databases | `pentad-preview`, `pentad-prod` | the app's data | 29 Dec 2026 |
+| Cloudflare | R2 buckets | `pentad-preview`, `pentad-prod` | raw provider data and exports | 29 Dec 2026 |
+| Cloudflare | Access policy | `pentad owner` | one email may sign in | 29 Dec 2026 |
+| Cloudflare | Access applications | `pentad-preview`, `pentad-preview health`, `pentad`, `pentad health` | the sign-in in front of every page | 29 Dec 2026 |
+| Cloudflare | Workers, with secrets and no code yet | `pentad-preview` (8 secrets), `pentad` (11 secrets) | the app | 29 Dec 2026 |
 
-Nothing exists in Cloudflare yet. The `provision` workflow will create, for preview and production: D1 `pentad-preview`
-and `pentad-prod`; R2 `pentad-preview` and `pentad-prod`; Access applications `pentad-preview`, `pentad-preview health`,
-`pentad`, `pentad health`; Access policies `pentad owner`, `pentad-preview-health`, `pentad-health`; service tokens
-`pentad-preview-health` and `pentad-health`; and the Workers `pentad-preview` and `pentad` with their secrets.
+Made by the `provision` workflow, run 52473710298. Not made: the service tokens `pentad-preview-health` and `pentad-health`
+and the two Access policies of the same names. Cloudflare refused them (HTTP 403, code 1010); until they exist the health
+check waits, nothing is deployed, and `/api/health` lets in the Owner alone. The two Cloudflare tokens are the Owner's:
+`CLOUDFLARE_PROVISION_TOKEN` (one day), and `CLOUDFLARE_API_TOKEN`, still to be made.
 
 ## Needs approval
 

@@ -5,17 +5,19 @@
   "thresholds": { "ci_max_seconds": 300, "design_tolerance_px": 6, "core_coverage_min_pct": 95 },
   "checks": [
     { "name": "pack check: ids, links, screens, gates, fixture sums", "run": "make pack-check" },
-    { "name": "rules reproduce the mockup's numbers", "run": "make test-core" },
+    { "name": "rules reproduce the mockup's numbers, in three time zones, with coverage of packages/core at its floor", "run": "make test-core", "reads": ["core_coverage_min_pct"] },
     { "name": "migrations apply; journal tables are immutable", "run": "make schema-check" },
     { "name": "copy lint", "run": "make lint-copy" },
     { "name": "lint and types", "run": "make lint" },
+    { "name": "no known hole in a dependency, high or worse", "run": "make audit" },
+    { "name": "the repository's own scripts", "run": "make test-scripts" },
     { "name": "no secrets committed", "run": "make lint-secrets" },
     { "name": "Worker tests", "run": "make test-worker" },
-    { "name": "app unit tests", "run": "make test-web" },
+    { "name": "app unit tests, in three time zones", "run": "make test-web" },
     { "name": "preview answers /api/health with every secret present by name", "run": "pnpm run gate:health" },
     { "name": "an unauthenticated request is refused before the Worker", "run": "pnpm run gate:access" },
-    { "name": "Today matches the mockup's text positions in demo mode", "run": "pnpm run gate:design -- 01" },
-    { "name": "the whole CI run is under the time budget", "run": "pnpm run gate:ci-time" },
+    { "name": "Today matches the mockup's text positions in demo mode", "run": "pnpm run gate:design -- 01", "reads": ["design_tolerance_px"] },
+    { "name": "the whole CI run is under the time budget", "run": "pnpm run gate:ci-time", "reads": ["ci_max_seconds"] },
     { "name": "provider facts marked P0 re-checked", "evidence": "phase-0-provider-facts" },
     { "name": "the app is installed on the Owner's phone and shows Today", "evidence": "phase-0-phone" }
   ]

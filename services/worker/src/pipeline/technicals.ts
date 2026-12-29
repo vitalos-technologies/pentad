@@ -12,7 +12,7 @@ const NO_VERDICT: Technicals = { signal: 'none', label: 'No verdict', text: 'A s
 const shortReason = (t: Technicals): string | null => (t.signal === '+' ? t.text.replace(/ the (\d+-day average), .*$/, ' a rising $1') : null);
 
 export async function technicalsStep(env: Pick<Env, 'DB'>, run: Run, held: readonly string[]): Promise<StepResult> {
-  const members = await membersOf(env.DB, run, held);
+  const { members, outside } = await membersOf(env.DB, run, held);
   let items = 0, dropped = 0;
   const notes: string[] = [];
   const stale: string[] = [];
@@ -33,5 +33,6 @@ export async function technicalsStep(env: Pick<Env, 'DB'>, run: Run, held: reado
     }
   }
   if (stale.length) notes.push(`no bar for this session: ${stale.join(', ')}`);
+  if (outside.length) notes.push(`held but never in the universe, so not researched: ${outside.join(', ')}`);
   return { items, dropped, costMicroUsd: 0, note: notes.join('; ') || null };
 }
