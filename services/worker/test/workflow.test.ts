@@ -6,8 +6,10 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import wranglerText from '../wrangler.jsonc?raw';
 import { PROMPT_VERSION } from '../src/agents/setups.ts';
 import type { Env } from '../src/env.ts';
+import { sec } from '../../../config/providers.json';
 import seed from '../../../config/universe.seed.json';
 import { AlpacaAssets, AlpacaPrices } from '../src/providers/alpaca.ts';
+import { ProviderClient } from '../src/providers/client.ts';
 import { ProviderReference } from '../src/providers/reference.ts';
 import { SecFacts } from '../src/providers/sec.ts';
 import type { Asset, Stored } from '../src/providers/types.ts';
@@ -109,11 +111,15 @@ test('a universe for another day is refused and nothing is written', async () =>
 
 test('a universe that cannot be built leaves the one in force and says so', async () => {
   await member();
+  const asks = vi.spyOn(ProviderClient.prototype, 'get');
   await using instance = await introspectWorkflowInstance(bindings.BUILD_UNIVERSE, `universe-${TODAY}`);
   await instance.modify(async m => { await m.disableRetryDelays(); });
   await bindings.BUILD_UNIVERSE.create({ id: `universe-${TODAY}`, params: { londonDate: TODAY } });
   await instance.waitForStatus('complete');
   expect(await instance.getOutput()).toEqual({ outcome: 'failed' });
+  // Each client of a real build stops at the list's own part of SEC's day (DAT-004).
+  expect(new Set(asks.mock.contexts.map(c => c.within.sec))).toEqual(new Set([sec.list_per_day]));
+  asks.mockRestore();
   expect(await DB.prepare('SELECT ok, note FROM job_runs WHERE id = ?').bind(`universe-${TODAY}`).first()).toEqual({ ok: 0, note: 'could not be built (Error); the one in force stays' });
   expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL').first('n')).toBe(1);
   expect((await DB.prepare("SELECT step, ok, dropped, note FROM job_runs WHERE run_id = ? AND step LIKE '%dropped'").bind(`universe-${TODAY}`).all()).results).toEqual([{ step: 'universe assets: dropped', ok: 0, dropped: 1, note: 'alpaca.assets no_key' }]);

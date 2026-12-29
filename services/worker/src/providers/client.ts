@@ -71,7 +71,7 @@ export class ProviderClient {
   readonly #until: number;
   readonly #timeoutMs: number;
   readonly #off: ReadonlySet<Provider>;
-  readonly #within: Partial<Record<Provider, number>>;
+  readonly within: Partial<Record<Provider, number>>;
   readonly #budgets = new Map<Provider, Promise<Budget>>();
   readonly #failed = new Map<Provider, number>();
 
@@ -82,7 +82,7 @@ export class ProviderClient {
     this.#transport = transport ?? read;
     this.#clock = clock;
     this.#off = off;
-    this.#within = within;
+    this.within = within;
     this.#random = random;
     this.#until = clock.now() + patienceMs;
     this.#timeoutMs = Math.min(TIMEOUT_MS, patienceMs / 2);
@@ -148,7 +148,7 @@ export class ProviderClient {
   #budgetOf(provider: Provider): Promise<Budget> {
     let budget = this.#budgets.get(provider);
     if (!budget) {
-      budget = usageOf(this.#env.DB, provider, this.#clock.now()).then(used => new Budget({ ...allowances[provider], per_day: Math.min(allowances[provider].per_day, this.#within[provider] ?? Infinity) }, used, this.#clock));
+      budget = usageOf(this.#env.DB, provider, this.#clock.now()).then(used => new Budget({ ...allowances[provider], per_day: Math.min(allowances[provider].per_day, this.within[provider] ?? Infinity) }, used, this.#clock));
       this.#budgets.set(provider, budget);
     }
     return budget;

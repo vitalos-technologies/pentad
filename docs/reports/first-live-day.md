@@ -75,7 +75,7 @@ Times marked "about" are worked out from the number of calls and made-up answers
 ### Steps 4 and 6: the card on Agents
 
 The card is there while a list waits, with its names, who was left out and both buttons (`docs/47-api.md`, `/api/universe`). For the very first list,
-when none waits yet, its button is "Build the first list" (pull request #207, which has to be in before the day). Three builds a day are allowed, and none from
+when none waits yet, its button is "Build the first list". Three builds a day are allowed, and none from
 15 minutes before the evening run until that has ended. Without the card both steps need a computer and a one-day Cloudflare token: the
 runbook, "Let a list of names in". Nobody has tried which rights that token needs.
 
