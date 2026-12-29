@@ -7,6 +7,7 @@ import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { mergeStories, pricesReadyAt } from '../src/run/collect.ts';
 import type { Run } from '../src/pipeline/run.ts';
 import { dailyRun, type DailyDeps, type Steps } from '../src/run/daily.ts';
+import { unexplainedMoves } from '../src/run/moves.ts';
 import { london, mayRunFor, runDate } from '../src/run/schedule.ts';
 import { startDaily } from '../src/run/workflow.ts';
 import { fromNewYork } from '../src/providers/zones.ts';
@@ -17,7 +18,7 @@ import { makeEnv } from './helpers.ts';
 const DB = bindings.DB;
 /** Journal rows cannot be removed, so each test runs under an account of its own. */
 let account = 0;
-const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts'];
+const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'coin_stats', 'accounts', 'notifications'];
 beforeEach(async () => {
   await DB.batch(TABLES.map(t => DB.prepare(`DELETE FROM ${t}`)));
   account++;
@@ -200,12 +201,27 @@ test('a share that halves with no listed reason has no price that evening; the e
   const crash = (s: string, d: string): number => (s === 'AAA' && d >= '2026-12-29' ? 50 : s === 'BTC/USD' && d >= '2026-12-28' ? 40 : 100);
   const got = await evening('2026-12-29', { price: crash });
   expect(got.status).toBe('degraded');
-  expect(got.jobs['prices 1']).toMatchObject({ ok: 0, note: 'moved by more than a third in a day with no listed reason, so no price tonight: AAA' });
+  expect(got.jobs['prices 1']).toMatchObject({ ok: 0, note: 'moved by more than a quarter in a day and no listed split explains it, so no price tonight: AAA (-50%)' });
   expect(got.asked.some(a => a.url.searchParams.get('feed') === 'iex')).toBe(false);
   expect(await closes('AAA', '2026-12-28', '2026-12-29')).toEqual(['2026-12-28 100']);
   expect(await closes('BTC/USD', '2026-12-28', '2026-12-28')).toEqual(['2026-12-28 40']); // a coin can do that
-  expect((await evening('2026-12-30', { price: crash })).status).toBe('complete');
+  const told = async (): Promise<unknown[]> => (await DB.prepare("SELECT title, body, link FROM notifications WHERE kind = 'big_move' AND account_id = ?").bind(`acc${account}`).all()).results;
+  expect(await told()).toEqual([{ title: 'AAA has no price tonight', body: 'AAA moved 50% in a day and no listed split explains it. It has no price tonight.', link: '/asset/AAA' }]);
+  expect(await DB.prepare("SELECT note FROM run_events WHERE run_id = ? AND status = 'degraded'").bind(`daily-acc${account}-2026-12-29`).first('note')).toMatch(/^no price after a big move: AAA \(-50%\); not whole: prices 1/);
+  const seen = async (r: Ran): Promise<unknown[]> => [...await unexplainedMoves(DB, ['AAA', 'BBB', 'BTC/USD'], r.run!.usSession!, r.run!.asOf)];
+  expect(await seen(got)).toEqual([]); // that evening the price is not stored, so there is nothing to sell on
+  const after = await evening('2026-12-30', { price: crash });
+  expect(after.status).toBe('complete');
+  expect(await seen(after)).toEqual([['AAA', { symbol: 'AAA', day: '2026-12-29', pct: -50 }]]);
+  expect(await told()).toHaveLength(1);
   expect(await closes('AAA', '2026-12-28', '2026-12-30')).toEqual(['2026-12-28 100', '2026-12-29 50', '2026-12-30 50']);
+});
+
+test('a split put right late: the move is gone from the stored prices, and with it the warning', async () => {
+  await evening('2026-12-28');
+  await evening('2026-12-29', { price: (s, d) => (s === 'AAA' && d >= '2026-12-29' ? 50 : 100) });
+  const after = await evening('2026-12-30', { price: s => (s === 'AAA' ? 50 : 100) });
+  expect((await unexplainedMoves(DB, ['AAA'], '2026-12-30', after.run!.asOf)).size).toBe(0);
 });
 
 test('one exchange alone cannot bring in such a price either, nor can a history fetched on that day', async () => {
@@ -215,7 +231,7 @@ test('one exchange alone cannot bring in such a price either, nor can a history 
   const got = await evening('2026-12-29', { price, over: dividend, has: (s, d, feed) => !(s === 'AAA' && d === '2026-12-29' && feed === 'sip') });
   expect(got.asked.some(a => a.url.searchParams.get('feed') === 'iex')).toBe(true);
   expect([await closes('AAA', '2026-12-29', '2026-12-29'), await closes('BBB', '2026-12-29', '2026-12-29')]).toEqual([[], []]);
-  expect(got.jobs['history of shares 1']!.note).toMatch(/moved by more than a third.*BBB/);
+  expect(got.jobs['history of shares 1']!.note).toMatch(/moved by more than a quarter.*BBB/);
 });
 
 test('a history that came only in part is not stored, and one exchange gives no price to a name whose history failed', async () => {
