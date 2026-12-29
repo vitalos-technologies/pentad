@@ -26,9 +26,9 @@ start if the keys do not belong to that host's kind of account.
 | Stop on shares | stop (sell) | Day, re-placed before each session | quantity = filled quantity |
 | Stop on coins | stop-limit (sell) | gtc | limit 1% below the stop |
 
-- **BRK-010** · P5 · Every order carries a `client_order_id` derived from the proposal id and the attempt kind; sending the same proposal twice returns the first order and never creates a second.
+- **BRK-010** · P5 · Every order carries a `client_order_id` derived from the proposal id and the purpose, with no attempt number; sending the same proposal twice returns the first order and never creates a second.
 - **BRK-011** · P5 · An order is sent only by the confirm action after the second gate pass (`docs/33-risk-gate.md`); no other code path can place a buy.
-- **BRK-012** · P5 · If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else; only a confirmed "not found" lets the Owner try again.
+- **BRK-012** · P5 · If the send fails or times out, the adapter looks the order up by `client_order_id` before anything else; one "not found" straight after a time-out proves nothing, so only a "not found" at least a minute later lets the Owner try again, with the same id.
 - **BRK-013** · P5 · A Day limit buy that is not filled by the close ends as expired; the proposal is closed as "not filled" and graded as a call.
 - **BRK-015** · P5 · A coin limit buy that is not filled is cancelled when the next evening run publishes; the proposal is closed as "not filled" and graded as a call.
 - **BRK-014** · P5 · Pentad never sends short sales, margin orders, options, or extended-hours orders.
