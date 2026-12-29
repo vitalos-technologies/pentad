@@ -71,6 +71,9 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
   Until Alpaca's news and CoinGecko are confirmed, a live run therefore has no news and no coin figures: Sentiment reads
   "No data" for every name, and so does Fundamentals for coins. On sample or recorded data, where the fake answers and
   nothing leaves the Worker, those two are used as well.
+- **What our code works out from Alpaca's prices counts as Alpaca's.** The manager's sheet rests on it: Technicals,
+  eligibility, the portfolio's value and the weights. Until Alpaca is confirmed, a live run does not ask the manager; held
+  names hold, and nothing is bought or sold on its word.
 - **Finnhub is on neither list.** It allows personal use only and forbids passing its data to a third party without written
   approval. Until the Owner has that, a sheet holds no earnings dates or surprises, no recommendation counts, no backup
   news, no market value of a company and no company name taken from its profile (the ticker stands in).

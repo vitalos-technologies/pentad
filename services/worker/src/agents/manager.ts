@@ -17,6 +17,7 @@ import { Meter } from './meter.ts';
 import { CARRIED, type ResearchDeps } from './research.ts';
 import { ManagerAnswer } from './schemas.ts';
 import { agentSetups } from './setups.ts';
+import { mayGoToTheModel } from './sources.ts';
 import type { FactItem } from './sheet.ts';
 import { checkText, parseAnswer, type RejectReason, type TextRules, type Validated } from './validate.ts';
 
@@ -97,11 +98,14 @@ export function validateManager(raw: string, sheet: ManagerSheet, rules: TextRul
 /** `answer` is null when the call failed or was refused as a whole: `applyDecisions([])` then holds every held name. */
 export interface ManagerResult extends StepResult { answer: ManagerDecisions | null }
 
-export async function managerStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, broker: Pick<Broker, 'account' | 'positions'>, deps: ResearchDeps): Promise<ManagerResult> {
+export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, run: Run, broker: Pick<Broker, 'account' | 'positions'>, deps: ResearchDeps): Promise<ManagerResult> {
   const db = env.DB, base = `${run.runId}:manager`, folder = `sheets/${run.londonDate}/${run.runId}/manager`;
   const result = (answer: ManagerDecisions | null, costMicroUsd: number, note: string | null): ManagerResult => ({
     answer, items: answer?.decisions.length ?? 0, dropped: answer?.refused.length ?? 0, costMicroUsd, note,
   });
+  // Technicals, eligibility, the portfolio's value and every weight are worked out from Alpaca's prices. Without them there is
+  // nothing to decide on, so while Alpaca is not confirmed for the model the manager is not asked at all.
+  if (!mayGoToTheModel(env.DATA_SOURCE).has('alpaca')) return result(null, 0, "the manager was not asked: its sheet rests on Alpaca's prices, and those are not confirmed for the model");
   // The first whole answer stands: a second go neither asks nor pays again.
   const kept = await env.RAW.get(`${folder}/answer.json`);
   if (kept) return result(await kept.json<ManagerDecisions>(), 0, null);
