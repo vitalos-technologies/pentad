@@ -76,7 +76,7 @@ export async function reconcile(desk: Desk, accountId: string, before?: Round): 
     return null;
   }
   const twice = new Set(last.note?.differences.map(nameOf)), names = differences.map(nameOf), rounds = differences.length ? (last.note?.rounds ?? 0) + 1 : 0;
-  await write(differences.length === 0, { open: clock.isOpen, next_open: clock.nextOpen, next_close: clock.nextClose, held_since: held ? last.note?.held_since ?? startedAt : null, coins, differences, rounds, account: { ...account, whole: account.whole && names.every(n => twice.has(n)) && !account.figures.some(f => f.kind === 'holding' && account.orders?.some(o => o.symbol === f.symbol)) && (account.orders ?? []).every(o => o.gone && last.note?.account.orders?.some(b => b.id === o.id && b.gone)), at: desk.now() } });
+  await write(differences.length === 0, { open: clock.isOpen, next_open: clock.nextOpen, next_close: clock.nextClose, held_since: held ? last.note?.held_since ?? startedAt : null, coins, differences, rounds, account: { ...account, whole: account.whole && names.every(n => twice.has(n)) && (account.orders ?? []).every(o => o.gone && last.note?.account.orders?.some(b => b.id === o.id && b.gone)), at: desk.now() } });
   // The same thing differs in two finished rounds running, by whatever amount, or something or other in three: nothing that was on its way explains that.
   const still = rounds >= 3 ? names : names.filter(n => twice.has(n));
   if (still.length) await turnOn(desk.db, accountId, 'reconciliation', `The account does not match Pentad's records: ${still.join(', ')}.`, desk.now());
@@ -162,6 +162,9 @@ async function compare(desk: Desk, accountId: string, last: Round): Promise<{ di
   // The other way round: ended here and still open there. It can buy or sell, so the two do not agree until it is gone.
   const returned = new Map(once(openOrders, x => x.brokerOrderId).flatMap(x => { const o = mine.find(m => m.clientOrderId === x.clientOrderId); return o && o.status !== 'filled' && ENDED.includes(o.status) ? [[o, x] as const] : []; }).map(([o, x]) => { missing.push({ id: o.id, symbol: o.symbol, open_at: 'alpaca', gone: false, seen: o.seen }); return [o.id, x]; }));
   for (const o of missing) differences.push(`order for ${o.symbol}:${o.id}`);
+  // A gap that such an order would explain, or one that was taken off and may still fill, is not to be accepted: heard of later, its fill would count twice.
+  const open = new Set(missing.map(o => o.id)), taken = await loadOrders(db, `o.account_id = ? AND ${MAY_FILL.replace('?NOW', '?')}`, accountId, desk.now());
+  unsure ||= [...mine.filter(o => open.has(o.id)), ...taken].some(o => { const gap = (real.get(o.symbol) ?? 0n) - (held.get(o.symbol) ?? 0n); return o.side === 'buy' ? gap > 0n : gap < 0n; });
   // A coin's crumb is no holding: it needs no stop, so it does not keep the round going every minute (RSK-030), only every hour, because it may grow. What cannot be told to be one is.
   const coins = positions.filter(p => p.assetClass === 'crypto' && p.qty > 0n), quotes = coins.length ? await orNull(desk.prices.latest(coins.map(p => p.symbol))) : null;
   const holdings = await Promise.all(coins.map(async p => needsStop(p, {

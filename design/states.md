@@ -184,7 +184,7 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | a whole session later its price does not tell | "NOVA: was there a split?" | "Its price does not tell, and your account has the old number of shares. The lower of the two stop-losses is placed." |
 | an order that was accepted as gone is open at Alpaca | "An order for NOVA came back" | "Alpaca has it open after all. Pentad cancels it there. If it stays open, cancel it in Alpaca's own app." |
 | the same, and it had filled | "An order for NOVA had filled" | "Alpaca had it after all, and it filled. It is in your records, and what you hold gets its stop-loss." For a stop-loss: "Its old stop-loss sold at Alpaca after all. The sale is in your records." |
-| the same for a stop-loss that is still open | "NOVA's old stop-loss is back" | "Alpaca has it open after all. Pentad leaves it. If there are two, cancel one in Alpaca's own app." |
+| the same for a stop-loss that is still open | "NOVA's old stop-loss is back" | "Alpaca has it open after all, so it protects you. Cancel it in Alpaca's own app, and Pentad places its own." |
 | Alpaca turned the stop-loss down twice | "NOVA has no stop-loss" | "Alpaca turned it down twice. Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
 | a holding without a working stop-loss, for another reason | "NOVA has no stop-loss" | the reason from the next table, then "Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
 | the stop-loss was changed at Alpaca: it does not cover the holding, or has another price | "Check NOVA's stop-loss" | "It was changed at Alpaca. Cancel it in Alpaca's app and Pentad places a new one." |
@@ -201,6 +201,7 @@ said only when one is resting.
 | Why there is no working stop-loss | Sentence |
 | --- | --- |
 | a split may be under way | "A split may be under way, so the right price is not known." |
+| the number held is not what the records say, and neither a trade nor a listed split explains it | "The number held changed and nothing explains it yet." |
 | Alpaca does not show the stop, or did not keep it | "Alpaca does not show it as open." |
 | Alpaca did not answer, or the stop did not reach it | "Alpaca has not answered." |
 | part of the buy is still open | "Part of the buy is still open." |
