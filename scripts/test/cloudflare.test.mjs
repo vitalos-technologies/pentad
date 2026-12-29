@@ -31,7 +31,7 @@ const fakeCloudflare = (setup = {}) => {
     const listed = area === 'access/apps' && setup.idsOnly ? rows[area].map(a => ({ ...a, policies: a.policies.map(({ id: only }) => ({ id: only, precedence: 1 })) })) : rows[area];
     if (method === 'GET') return answer(!query || /page=1&/.test(query) ? listed : []);
     const policies = sent.policies?.map(x => ({ ...rows['access/policies'].find(r => r.id === x.id) }));
-    const row = { ...sent, ...(policies && { policies, ...(setup.ways && { allowed_idps: setup.ways }) }), id: id ?? `id-${++n}`, ...(area === 'access/apps' && { aud: `aud-${sent.name}` }), ...(area === 'access/service_tokens' && { client_id: `client-${sent.name}`, client_secret: 'shown-once' }) };
+    const row = { ...sent, ...(policies && { policies, ...(setup.ways && { allowed_idps: setup.ways }) }), id: id ?? `id-${++n}`, ...(area === 'access/apps' && { aud: `aud-${sent.name}` }), ...(area === 'access/service_tokens' && { client_id: `client-${sent.name}${setup.mark ?? ''}`, client_secret: `shown-once${setup.mark ?? ''}` }) };
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
     return answer(row);
   };
@@ -143,6 +143,42 @@ test('the look says whether this is a busy account, without a name or a number',
     assert.equal(printed.split('\n').find(l => l.startsWith('More than')), `More than ten Workers in this account: ${says} (expected: yes)`);
     assert.ok(!printed.includes('private-worker'));
   }
+});
+test('what is in the way in Access is found before anything is made', async () => {
+  const at = uri => [{ type: 'public', uri }], theirs = 'their-app';
+  for (const [apps, says] of [
+    [[{ id: '1', name: theirs, destinations: at('*.someone.workers.dev') }], /2 things[\s\S]*covers pentad-preview:[\s\S]*covers pentad:/],
+    [[{ id: '1', name: theirs, destinations: at('pentad.someone.workers.dev/open') }], /another Access application also covers pentad:/],
+    [[{ id: '1', name: 'pentad', destinations: at('elsewhere.example') }], /called pentad covers an address that is not ours/],
+    [[{ id: '1', name: 'pentad' }, { id: '2', name: 'pentad' }], /more than one Access application called pentad:/],
+  ]) {
+    const fake = fakeCloudflare({ rows: { 'access/apps': apps } });
+    await assert.rejects(go(fake), e => says.test(e.message) && /Nothing was created/.test(e.message) && !e.message.includes(theirs));
+    assert.ok(fake.log.every(l => l.startsWith('GET')));
+  }
+});
+test('an account that never turned Zero Trust on is told so beside the refusal', async () => {
+  await assert.rejects(go(fakeCloudflare({ fail: ['access/organizations', 'access/identity_providers', 'access/apps', 'access/policies', 'access/service_tokens'] })), e => e.message.match(/or Zero Trust was never turned on/g).length === 2);
+});
+test('two rows of one name stop the run', async () => {
+  const fake = fakeCloudflare({ rows: { 'access/policies': [{ id: '1', name: 'pentad owner' }, { id: '2', name: 'pentad owner' }] } });
+  await assert.rejects(go(fake), /there are 2 of Access policy called pentad owner/);
+  assert.ok(fake.log.every(l => l.startsWith('GET')));
+});
+test('a policy whose rules cannot be read is never taken for a good one', async () => {
+  for (const p of [{ id: 'x' }, { id: 'x', decision: 'allow' }, { id: 'x', decision: 'allow', include: null }, 'x']) for (const k of [0, 1]) {
+    const a = good();
+    a[k].policies = a[k].policies.map(q => (q === owner ? p : q));
+    assert.equal(accessProblems(a, 'pentad', HOST).length, 1);
+  }
+});
+test("the service token's id and secret are masked in the log before anything else can print them", async () => {
+  const was = process.env.GITHUB_ACTIONS;
+  process.env.GITHUB_ACTIONS = 'true';
+  try {
+    const { printed } = await go(fakeCloudflare({ mark: '-masked' }));
+    for (const v of ['shown-once-masked', 'client-pentad-health-masked', 'client-pentad-preview-health-masked']) assert.ok(printed.split('\n').includes(`::add-mask::${v}`), v);
+  } finally { if (was === undefined) delete process.env.GITHUB_ACTIONS; else process.env.GITHUB_ACTIONS = was; }
 });
 test('Cloudflare being down is not told as something the Owner must put right', async () => {
   const fake = fakeCloudflare({ fail: 'd1/database', status: 500 });
