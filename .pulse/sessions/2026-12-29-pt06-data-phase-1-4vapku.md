@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:00Z
+updated: 2026-12-29T07:02Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15
 ---
 
@@ -35,3 +35,4 @@ pt06 Data: Phase 1
 - 2026-12-29 06:42Z: Agreed with pt08 for the evening run: settlePartFilledBuys(desk, run), lossCheck(desk, accountId) and expireProposals(db, accountId, now); deskFor(env) may be null, then the step is recorded as not done; positions are read once with desk.broker.positions(), by symbol, without zero or 'other' rows; an error means not known. dropped above 0 marks the run degraded and it carries on
 - 2026-12-29 06:48Z: Pull request 15 merged; next up: universe and history rules, SEC and Finnhub, their storage and readers
 - 2026-12-29 07:00Z: Pull request 24 updated after the checks. The universe build and the evening run's collect steps are built and tested locally on fakes; the Workflow is not wired to its cron yet
+- 2026-12-29 07:02Z: Pull request 24 merged; the universe build goes up next

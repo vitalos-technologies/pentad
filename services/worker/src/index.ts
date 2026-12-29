@@ -9,6 +9,7 @@ import { menu } from './routes/menu.ts';
 import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { today } from './routes/today.ts';
+import { onSchedule } from './run/workflow.ts';
 
 /** SEC-007: this site only. No inline script or style, nothing from anywhere else, and nobody may frame it. */
 const HEADERS = {
@@ -68,4 +69,11 @@ app.onError((error, c) => {
   return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
-export default app;
+export { BuildUniverse, DailyRun } from './run/workflow.ts';
+
+export default {
+  fetch: app.fetch,
+  async scheduled(event, env) {
+    await onSchedule(event.cron, event.scheduledTime, env);
+  },
+} satisfies ExportedHandler<Env>;

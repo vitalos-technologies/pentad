@@ -28,16 +28,21 @@ async function addChanged(db: D1Database, { name, key, values }: Table, rows: re
 
 export const addFilings = (db: D1Database, rows: readonly (Filing & Stored)[]): Promise<Written> => addChanged(db, FILINGS, rows);
 export const addFacts = (db: D1Database, rows: readonly (Fact & Stored)[]): Promise<Written> => addChanged(db, FACTS, rows);
+const DAY = 86_400_000;
+/** An answer that does not change is stored again after this long, and one older than KEEP_DAYS is not believed any more. */
+const REPEAT_DAYS = 6, KEEP_DAYS = 9;
 /**
  * A name's dates are kept as one answer: when any of them changes, all of them are stored again together. A reader takes the
- * newest answer whole, so a date that was dropped is gone and one that did not change is still there.
+ * newest answer whole, so a date that was dropped is gone and one that did not change is still there. A name that
+ * vanished from the calendar brings no answer at all: its last one runs out.
  */
 export async function addEarnings(db: D1Database, rows: readonly (Earnings & Stored)[]): Promise<Written> {
   const words = (e: Earnings): string => JSON.stringify([e.date, e.hour, e.epsEstimate, e.epsActual, e.revenueEstimate, e.revenueActual]);
   const answers = (all: readonly Earnings[]): Map<string, string[]> => { const by = new Map<string, string[]>(); for (const e of all) by.set(e.symbol, [...(by.get(e.symbol) ?? []), words(e)].sort()); return by; };
   const once = [...new Map(rows.map(e => [`${e.symbol} ${e.date}`, e])).values()]; // the same date twice in one answer: the last one
-  const now = answers(once), was = answers(await read<Earnings>(db, `SELECT ${EARNINGS_FIELDS} FROM earnings_events t WHERE ${NAMES} AND t.fetched_at = (SELECT MAX(v.fetched_at) FROM earnings_events v WHERE v.symbol = t.symbol)`, JSON.stringify([...now.keys()])));
-  return addChanged(db, EARNINGS, once.filter(e => JSON.stringify(now.get(e.symbol)) !== JSON.stringify(was.get(e.symbol))), true);
+  const now = answers(once), before = await read<Earnings & { fetchedAt: string }>(db, `SELECT ${EARNINGS_FIELDS} FROM earnings_events t WHERE ${NAMES} AND t.fetched_at = (SELECT MAX(v.fetched_at) FROM earnings_events v WHERE v.symbol = t.symbol)`, JSON.stringify([...now.keys()])), was = answers(before);
+  const old = new Set(before.filter(e => rows[0] && Date.parse(rows[0].fetchedAt) - Date.parse(e.fetchedAt) >= REPEAT_DAYS * DAY).map(e => e.symbol));
+  return addChanged(db, EARNINGS, once.filter(e => old.has(e.symbol) || JSON.stringify(now.get(e.symbol)) !== JSON.stringify(was.get(e.symbol))), true);
 }
 export const addRecommendations = (db: D1Database, rows: readonly (Recommendations & Stored)[]): Promise<Written> => addChanged(db, RECOMMENDATIONS, rows);
 export const addCoinFigures = (db: D1Database, rows: readonly (CoinFigures & Stored)[]): Promise<Written> => addChanged(db, COINS, rows);
@@ -77,8 +82,8 @@ export const filingsAsOf = (db: D1Database, symbols: readonly string[], since: s
 /** Each name's next earnings date on or after `today`, as last heard by `asOf`. */
 export const nextEarningsAsOf = (db: D1Database, symbols: readonly string[], today: string, asOf: string): Promise<(Earnings & { fetchedAt: string })[]> =>
   read(db, `SELECT ${EARNINGS_FIELDS}
-    FROM earnings_events t WHERE ${NAMES} AND t.event_date >= ?2 AND ${newest('earnings_events', '', '?3')}
-      AND NOT EXISTS (SELECT 1 FROM earnings_events n WHERE n.symbol = t.symbol AND n.fetched_at = t.fetched_at AND n.event_date >= ?2 AND n.event_date < t.event_date) ORDER BY t.event_date, t.symbol`, JSON.stringify(symbols), today, instant(asOf));
+    FROM earnings_events t WHERE ${NAMES} AND t.event_date >= ?2 AND t.fetched_at >= ?4 AND ${newest('earnings_events', '', '?3')}
+      AND NOT EXISTS (SELECT 1 FROM earnings_events n WHERE n.symbol = t.symbol AND n.fetched_at = t.fetched_at AND n.event_date >= ?2 AND n.event_date < t.event_date) ORDER BY t.event_date, t.symbol`, JSON.stringify(symbols), today, instant(asOf), new Date(Date.parse(instant(asOf)) - KEEP_DAYS * DAY).toISOString());
 
 /** Each name's counts for its latest month. */
 export const recommendationsAsOf = (db: D1Database, symbols: readonly string[], asOf: string): Promise<(Recommendations & { fetchedAt: string })[]> =>

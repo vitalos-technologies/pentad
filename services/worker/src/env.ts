@@ -14,6 +14,7 @@ export interface Env {
   ASSETS: Fetcher;
   /** The evening run. Not there on a deploy without the Workflow. */
   DAILY_RUN?: Workflow<{ londonDate: string }>;
+  BUILD_UNIVERSE?: Workflow<{ londonDate: string }>;
 
   OWNER_EMAIL?: string;
   SEC_CONTACT_EMAIL?: string;

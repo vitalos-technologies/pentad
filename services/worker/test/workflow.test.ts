@@ -1,0 +1,85 @@
+// ARC-001 to 003, ENG-005: the two Workflows in Cloudflare's own runtime, and the crons that start them. There is no key here, so
+// every provider is refused before any call: the run must still reach its end and say what was missing.
+import { introspectWorkflowInstance } from 'cloudflare:test';
+import { env as bindings } from 'cloudflare:workers';
+import { beforeEach, expect, test } from 'vitest';
+import wranglerText from '../wrangler.jsonc?raw';
+import type { Env } from '../src/env.ts';
+import worker from '../src/index.ts';
+import { onSchedule, startUniverse } from '../src/run/workflow.ts';
+import { makeEnv } from './helpers.ts';
+
+const DB = bindings.DB;
+let k = 0;
+const account = (): string => `wf${k}`;
+beforeEach(async () => {
+  k++;
+  await DB.batch(['universe_members', 'accounts', 'bars_daily'].map(t => DB.prepare(`DELETE FROM ${t}`)));
+  await DB.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES (?, 'owner@example.invalid', '2026-01-01T00:00:00.000Z')").bind(account()).run();
+});
+const member = (): Promise<unknown> => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES ('m', 'v1', 'AAA', 'Alpha', 'us_equity', 'us', 1, '1', '2026-01-01')").run();
+
+test('the evening run goes to its end in the real runtime, degraded, with a row for each step', async () => {
+  await member();
+  await using instance = await introspectWorkflowInstance(bindings.DAILY_RUN, 'daily-2026-12-28');
+  await instance.modify(async m => { await m.disableSleeps(); await m.disableRetryDelays(); });
+  await bindings.DAILY_RUN.create({ id: 'daily-2026-12-28', params: { londonDate: '2026-12-28' } });
+  await instance.waitForStatus('complete');
+  const runId = `daily-${account()}-2026-12-28`;
+  expect(await instance.getOutput()).toEqual({ runId, status: 'degraded' });
+  const { results } = await DB.prepare('SELECT step, ok, note FROM job_runs WHERE run_id = ?').bind(runId).all<{ step: string; ok: number; note: string | null }>();
+  const jobs = new Map(results.map(r => [r.step, r]));
+  expect(jobs.get('calendar')).toMatchObject({ ok: 0, note: 'gave up after its retries (Error)' });
+  expect(jobs.get('calendar: dropped')).toMatchObject({ ok: 0, note: 'alpaca.calendar no_key' }); // kept although the step failed
+  expect(jobs.get('events: dropped')?.note).toMatch(/no_key$/);
+  expect(jobs.get('technicals')).toMatchObject({ ok: 1 });
+  expect(await DB.prepare("SELECT label FROM verdicts WHERE run_id = ? AND symbol = 'AAA'").bind(runId).first('label')).toBe('Not enough history');
+  expect((await DB.prepare('SELECT status FROM run_events WHERE run_id = ? ORDER BY rowid').bind(runId).all()).results).toEqual([{ status: 'running' }, { status: 'degraded' }]);
+});
+
+test('a universe that cannot be built leaves the one in force and says so', async () => {
+  await member();
+  await using instance = await introspectWorkflowInstance(bindings.BUILD_UNIVERSE, 'universe-2027-01-02');
+  await instance.modify(async m => { await m.disableRetryDelays(); });
+  await bindings.BUILD_UNIVERSE.create({ id: 'universe-2027-01-02', params: { londonDate: '2027-01-02' } });
+  await instance.waitForStatus('complete');
+  expect(await instance.getOutput()).toEqual({ outcome: 'failed' });
+  expect(await DB.prepare("SELECT ok, note FROM job_runs WHERE id = 'universe-2027-01-02'").first()).toEqual({ ok: 0, note: 'could not be built (Error); the one in force stays' });
+  expect(await DB.prepare('SELECT COUNT(*) AS n FROM universe_members WHERE valid_to IS NULL').first('n')).toBe(1);
+});
+
+const fakeWorkflow = (): { workflow: NonNullable<Env['DAILY_RUN']>; ids: string[] } => {
+  const ids: string[] = [];
+  return { ids, workflow: { create: async ({ id }: { id: string }) => { if (ids.includes(id)) throw new Error('taken'); ids.push(id); }, get: async (id: string) => { if (!ids.includes(id)) throw new Error('none'); return {}; } } as unknown as NonNullable<Env['DAILY_RUN']> };
+};
+
+test('the universe is built on the first Saturday, and on any other only while there is none', async () => {
+  const { workflow, ids } = fakeWorkflow();
+  const env = makeEnv({ DATA_SOURCE: 'live', BUILD_UNIVERSE: workflow });
+  const at = (d: string): number => Date.parse(`${d}T06:30:00Z`);
+  expect(await startUniverse(env, at('2027-01-09'))).toBe('started');
+  await member();
+  expect([await startUniverse(env, at('2027-01-16')), await startUniverse(env, at('2027-02-06')), await startUniverse(env, at('2027-02-06'))]).toEqual(['not now', 'started', 'exists']);
+  expect(ids).toEqual(['universe-2027-01-09', 'universe-2027-02-06']);
+  expect(await startUniverse(makeEnv({ BUILD_UNIVERSE: workflow }), at('2027-03-06'))).toBe('off');
+});
+
+test('every cron in the config leads to its own work, in each environment', async () => {
+  const config = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] }; workflows: { binding: string; name: string }[]; env: Record<string, { workflows: { binding: string; name: string }[]; triggers?: unknown }> };
+  expect(config.triggers.crons).toEqual(['15 20 * * *', '15 21 * * *', '30 6 * * 6']);
+  const all = [config, ...Object.values(config.env)];
+  expect(all.map(e => e.workflows.map(w => w.binding))).toEqual(all.map(() => ['DAILY_RUN', 'BUILD_UNIVERSE']));
+  expect(new Set(all.flatMap(e => e.workflows.map(w => w.name))).size).toBe(6); // a name is the account's, not the Worker's
+  const daily = fakeWorkflow(), universe = fakeWorkflow();
+  const env = makeEnv({ DATA_SOURCE: 'live', DAILY_RUN: daily.workflow, BUILD_UNIVERSE: universe.workflow });
+  await onSchedule('15 20 * * *', Date.parse('2027-01-02T20:15:00Z'), env);
+  await onSchedule('15 21 * * *', Date.parse('2027-01-02T21:15:00Z'), env);
+  await onSchedule('30 6 * * 6', Date.parse('2027-01-02T06:30:00Z'), env);
+  expect([daily.ids, universe.ids]).toEqual([['daily-2027-01-02'], ['universe-2027-01-02']]);
+});
+
+test('on sample data a cron starts nothing', async () => {
+  const daily = fakeWorkflow();
+  await worker.scheduled({ cron: '15 21 * * *', scheduledTime: Date.parse('2026-12-29T21:15:00Z'), noRetry: () => undefined }, makeEnv({ DAILY_RUN: daily.workflow }));
+  expect(daily.ids).toEqual([]);
+});

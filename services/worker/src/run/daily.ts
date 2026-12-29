@@ -2,6 +2,7 @@
 // job_runs row. A stage that fails for good marks the run degraded and the ones after it still run (ARC-001).
 import trading from '../../../../config/trading.json';
 import type { Env } from '../env.ts';
+import type { Run, StepResult } from '../pipeline/run.ts';
 import type { ClientOptions } from '../providers/client.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { instant } from '../storage/asof.ts';
@@ -18,10 +19,6 @@ export interface Steps {
   sleepUntil(name: string, at: string): Promise<void>;
 }
 
-/** What every step after `collected` is given. */
-export interface Run { runId: string; accountId: string; londonDate: string; asOf: string; usSession: string | null; coinSession: string; universeVersion: string }
-export interface StepResult { items: number; dropped: number; costMicroUsd: number; note: string | null }
-
 export interface DailyDeps {
   env: Env;
   steps: Steps;
@@ -29,8 +26,8 @@ export interface DailyDeps {
   options?: ClientOptions;
   /** Names held at the broker. Null when that is not known, which is never the same as none. */
   positions?: () => Promise<string[] | null>;
-  /** What comes after the collect steps, in order. */
-  thinking?: { name: string; work: (run: Run) => Promise<StepResult> }[];
+  /** What comes after the collect steps, in order. `held` is empty when the positions are not known: the run is degraded then. */
+  thinking?: { name: string; work: (run: Run, held: string[]) => Promise<StepResult> }[];
   promptVersion?: string;
 }
 
@@ -62,9 +59,12 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       return await steps.do(name, async () => {
         const startedAt = at();
         const client = new ProviderClient(env, options);
-        const got = await work({ db, client, now });
-        // A 403 on one feed or a tag nobody uses can be part of a good answer; a call given up on never is.
-        await recordDrops(db, runId, name, client.drops, at());
+        let got: Outcome<T> & { costMicroUsd?: number };
+        try {
+          got = await work({ db, client, now });
+        } finally {
+          await recordDrops(db, runId, name, client.drops, at()); // also when the step fails: that is when it matters most
+        }
         const fine = ok(got) && client.drops.length === 0;
         await recordJob(db, { id: `${runId}:${name}`, runId, step: name, startedAt, finishedAt: at(), ok: fine, items: got.items, dropped: got.dropped + client.drops.length, costMicroUsd: got.costMicroUsd ?? 0, note: got.note });
         return { value: got.value, fine };
@@ -145,7 +145,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
 
   // From here on nothing is fetched. Every later step reads what was there at this moment and nothing after it.
   const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
-  for (const { name, work } of thinking) await stage(name, async () => { const { items, dropped, costMicroUsd, note } = await work(run); return { value: null, items, dropped, note, costMicroUsd }; });
+  for (const { name, work } of thinking) await stage(name, async () => { const { items, dropped, costMicroUsd, note } = await work(run, held ?? []); return { value: null, items, dropped, note, costMicroUsd }; });
 
   const status = problems.length ? 'degraded' : 'complete';
   await steps.do('finish', () => event(db, runId, status, problems.length ? `not whole: ${[...new Set(problems)].join(', ')}`.slice(0, 1000) : null, at()));
