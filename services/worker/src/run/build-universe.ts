@@ -36,9 +36,14 @@ export const NOT_LISTED = 'not in the list of what Alpaca trades', FIRST_LIST = 
 const BY_RULE = /^(below the |another share class|a stablecoin)/;
 /** Who was left out and why, in words for the Owner: "no address at SEC: AAA, BBB". */
 export function leftOut(dropped: readonly Dropped[]): { count: number; words: string } {
+  const by = missed(dropped);
+  return { count: by.flatMap(b => b.symbols).length, words: by.map(b => `${b.reason}: ${few(b.symbols)}`).join('. ') };
+}
+/** The same by reason, every name. */
+export function missed(dropped: readonly Dropped[]): { reason: string; symbols: string[] }[] {
   const by = new Map<string, string[]>();
   for (const { symbol, reason } of dropped) if (!BY_RULE.test(reason)) by.set(reason, [...(by.get(reason) ?? []), symbol]);
-  return { count: [...by.values()].flat().length, words: [...by].map(([reason, all]) => `${reason}: ${few(all)}`).join('. ') };
+  return [...by].map(([reason, symbols]) => ({ reason, symbols }));
 }
 const dayBefore = (date: string, days: number): string => new Date(Date.parse(date) - days * DAY).toISOString().slice(0, 10);
 /**
@@ -175,7 +180,7 @@ export async function buildUniverse({ db, sources, step, londonDate, now, keep, 
     if (short.length) return { outcome: 'refused', reason: `not enough names for: ${short.join(', ')}`, changedPct, dropped, unread, unpriced, coinDays };
     const inForce = current[0]?.version ?? null, tooMuch = changedPct > REBUILD_MAX_CHANGE_PCT, may = mayWait(inForce, rankBy);
     if (inForce === null || tooMuch) {
-      const waits = may && { name: await keep({ londonDate, rankBy, replaces: inForce, members }), members: members.length, first: inForce === null };
+      const waits = may && { name: await keep({ londonDate, rankBy, replaces: inForce, members, dropped }), members: members.length, first: inForce === null };
       const reason = inForce === null ? FIRST_LIST : `it would replace ${Math.round(changedPct)}% of the names${may ? ', because they are ranked in another way now' : ''}`;
       return { outcome: 'refused', ...(waits && { waits }), reason, changedPct, dropped, unread, unpriced, coinDays };
     }

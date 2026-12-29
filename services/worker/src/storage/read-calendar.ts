@@ -4,7 +4,7 @@ import config from '../../../../config/economic-events.json';
 import { FRED } from '@pentad/shared/credits';
 import { ukClock } from '@pentad/core/format';
 import { fromLondon, fromNewYork } from '../providers/zones.ts';
-import { noticeIfChanged } from './notify.ts';
+import { notice } from './notify.ts';
 import { heldNames, named, pinnedNames, shownNames, type ShownName } from './names.ts';
 import { ownerDidIfChanged } from './owner.ts';
 
@@ -92,7 +92,7 @@ export async function tellReminders(db: D1Database, today: string, now: string):
     // The change first: one that was cleared or set anew meanwhile is not told.
     const [done] = await db.batch([
       db.prepare("UPDATE reminders SET status = ?2 WHERE id = ?1 AND status = 'set' AND fire_at = ?3").bind(r.id, late ? 'missed' : 'told', r.fireAt),
-      ...(late ? [] : [noticeIfChanged(db, { accountId: r.accountId, kind: 'reminder', category: 'alerts', ...word, link: '/calendar', dedupeKey: `reminder:${r.id}:${r.fireAt}`, ...(event?.symbol && { symbol: event.symbol }) }, now)]),
+      ...(late ? [] : [notice(db, { accountId: r.accountId, kind: 'reminder', category: 'alerts', ...word, link: '/calendar', dedupeKey: `reminder:${r.id}:${r.fireAt}`, ...(event?.symbol && { symbol: event.symbol }) }, now, 'changes() > 0')]),
     ]);
     if (!late) told += done!.meta.changes;
   }
