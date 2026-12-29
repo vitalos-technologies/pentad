@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Gate checks of Phases 1 and 2 that are about data: what a live run left in the database of `preview`.
-//   node scripts/gate_data.mjs universe | history | collect | technicals | discover     (through `make gate PHASE=n`, where the secrets are)
-// Counts and names of public companies only are printed: this log is public (ADR-013).
+//   node scripts/gate_data.mjs universe | history | collect | technicals | discover | replay-balance     (through `make gate PHASE=n`, where the secrets are)
+// Counts and names of public companies only are printed: this log is public (ADR-013). Of the replay's report, which holds results,
+// nothing is printed but whether it passed and which of the fixed sentences below says why not.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,10 +18,10 @@ const need = (limits, name) => { const v = Number(limits[name]); if (limits[name
 const limitsFromGate = () => ({
   GATE_UNIVERSE_US: process.env.GATE_UNIVERSE_US, GATE_UNIVERSE_GLOBAL: process.env.GATE_UNIVERSE_GLOBAL, GATE_UNIVERSE_CRYPTO: process.env.GATE_UNIVERSE_CRYPTO,
   GATE_HISTORY_COVERAGE_MIN_PCT: process.env.GATE_HISTORY_COVERAGE_MIN_PCT, GATE_DROPPED_CALLS_MAX: process.env.GATE_DROPPED_CALLS_MAX,
-  GATE_TECHNICALS_COVERAGE_MIN_PCT: process.env.GATE_TECHNICALS_COVERAGE_MIN_PCT,
+  GATE_TECHNICALS_COVERAGE_MIN_PCT: process.env.GATE_TECHNICALS_COVERAGE_MIN_PCT, GATE_REPLAY_MIN_SESSIONS: process.env.GATE_REPLAY_MIN_SESSIONS,
 });
 
-/** `query(sql)` gives rows. Each check gives what is wrong; nothing wrong is a pass, and no data at all is wrong. */
+/** `query(sql)` gives rows, `file(key)` a file from R2 as bytes or null. Each check gives what is wrong; nothing wrong is a pass, and no data at all is wrong. */
 export const CHECKS = {
   async universe(query, limits) {
     const members = await query(`SELECT symbol, name, grp, exchange, sector, price_step FROM universe_members WHERE ${OPEN}`);
@@ -89,6 +90,23 @@ export const CHECKS = {
     if (!priced.some(r => r.grp !== 'crypto' && r.sector)) problems.push('no sector has a name with two recent closes');
     return { problems, said: `${priced.length} of ${rows.length} names have a recent move` };
   },
+
+  /** The newest replay: its books balance on every day, over as many sessions as the gate asks for. Two figures are read, and neither is said. */
+  async 'replay-balance'(query, limits, file) {
+    const want = need(limits, 'GATE_REPLAY_MIN_SESSIONS'), no = why => ({ problems: [why], said: '' });
+    const [last] = await query("SELECT ok, note FROM job_runs WHERE step = 'replay' ORDER BY rowid DESC LIMIT 1");
+    if (!last) return no('no replay has run yet');
+    const key = /^report: (reports\/replay\/replay-[0-9T-]+\.json)(;|$)/.exec(last.note ?? '')?.[1];
+    if (last.ok !== 1 || !key) return no('the newest replay did not come to a good end');
+    const bytes = await file(key);
+    if (!bytes) return no('the newest replay has no report in R2');
+    let report;
+    try { report = JSON.parse(bytes.toString()); } catch { return no('the report of the newest replay cannot be read'); }
+    const { sessions, line, bookProblems } = report ?? {};
+    if (!Number.isInteger(sessions) || !Array.isArray(line) || line.length !== sessions || !Array.isArray(bookProblems)) return no('the report of the newest replay is not in the shape this check knows');
+    if (sessions < want) return no('the newest replay is shorter than the gate asks for');
+    return bookProblems.length ? no("the newest replay's books do not balance on every day") : { problems: [], said: 'passed' };
+  },
 };
 
 /** The only way a statement leaves this file. One SELECT at a time: the token it goes with could write as well. */
@@ -100,10 +118,10 @@ export const reader = (cf, databaseId) => async sql => {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const check = CHECKS[process.argv[2]];
   if (!check) throw new Stop(`usage: gate_data.mjs ${Object.keys(CHECKS).join(' | ')}`);
-  const cf = client(), { database } = namesFor('preview');
+  const cf = client(), { database, bucket } = namesFor('preview');
   const found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}. Run the provision workflow first.`);
-  const { problems, said } = await check(reader(cf, found.uuid), limitsFromGate());
+  const { problems, said } = await check(reader(cf, found.uuid), limitsFromGate(), key => cf.object(bucket, key));
   if (problems.length) throw new Stop(problems.join('\n'));
   console.log(`${process.argv[2]}: ${said}`);
 });

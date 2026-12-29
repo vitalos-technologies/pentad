@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Gate checks that are about code: the Worker tests that prove them are run (for X off and Discover the app's too), and every one named here must have
+// Gate checks that are about code: the Worker tests that prove them are run (for X off and Discover the app's too, for the replay the core's), and every one named here must have
 // run and passed. A test that was renamed, removed or skipped fails the gate; it never passes by being absent.
-//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | discover
+//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | discover | replay-no-lookahead
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -38,6 +38,14 @@ export const CHECKS = {
     must: ['nothing stored is no data, never an empty screen', 'each period runs from the close it starts at', 'the largest moves come first, falls too, and a name with a day missing is not among them', 'every share of a sector weighs the same, whatever its price; coins and names without a sector are left out', 'the route gives the screen its shape with live data, and says so while there is none'],
     app: { files: ['test/markets.test.tsx'], must: ['Discover: movers, groups, search, filters and the period'] },
   },
+  'replay-no-lookahead': {
+    files: ['test/pipeline/replay.test.ts', 'test/replay-run.test.ts'],
+    must: ['rows fetched after as_of change nothing, so a report can be made again', 'a coin\'s half day is not replayed as a whole one', 'taken up again after a break it reads what it was to read at the start, past midnight too'],
+    core: {
+      files: ['test/replay.test.ts'],
+      must: ['the replay reads no future data (ENG-081)', 'of a coin\'s bar for the day, only the open is known that evening: its high, low and close change nothing (ENG-081)', 'the evening run knows a share\'s close for the day, and a coin\'s only to the day before', 'a coin\'s close for the day still running decides nothing that evening', 'nothing after the last evening run is counted'],
+    },
+  },
   'manager-sheet': {
     files: ['test/agents/manager.test.ts'],
     must: ['no raw provider text reaches the manager, although the research sheets held it', 'its code reads no table that holds provider text', 'the sheet: held first, then by score, with every number worked out by code', 'on live data nothing worked out from Alpaca prices is sent: the manager is not asked while Alpaca is not confirmed'],
@@ -55,6 +63,12 @@ export function problemsIn(report, must) {
   for (const title of must) if (!tests.some(t => t.title === title && t.status === 'passed')) problems.push(`did not run and pass: ${title}`);
   if (!report.success && !problems.length) problems.push('the test run did not finish well');
   return [...new Set(problems)];
+}
+
+/** What Node's own runner says in its TAP output, in the shape of Vitest's report. Only whole tests count, not the steps inside one. */
+export function fromTap(tap, status) {
+  const tests = [...tap.matchAll(/^(not )?ok \d+ - (.*?)( # (?:SKIP|TODO).*)?$/gm)].map(([, not, title, left]) => ({ title: title.replace(/\\([#\\])/g, '$1'), status: not ? 'failed' : left ? 'skipped' : 'passed' }));
+  return { success: status === 0, testResults: [{ assertionResults: tests }] };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -77,7 +91,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   };
   run('services/worker', check);
   if (check.app) run('apps/web', check.app);
+  if (check.core) {
+    const { stdout, status } = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...check.core.files], { cwd: path.join(root, 'packages/core'), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
+    problems.push(...problemsIn(fromTap(stdout ?? '', status), check.core.must));
+  }
   fs.rmSync(dir, { recursive: true });
   if (problems.length) { for (const p of problems) console.error(p); process.exit(1); }
-  console.log(`${name}: ${check.must.length + (check.app?.must.length ?? 0)} named tests ran and passed`);
+  console.log(`${name}: ${check.must.length + (check.app?.must.length ?? 0) + (check.core?.must.length ?? 0)} named tests ran and passed`);
 }
