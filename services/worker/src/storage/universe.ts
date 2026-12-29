@@ -30,3 +30,13 @@ export async function saveUniverse(db: D1Database, londonDate: string, members: 
   ]);
   return { version, added: opened?.meta.changes ?? 0 };
 }
+
+/** The version in force on a London date, or null before there is one. */
+export const versionOn = (db: D1Database, londonDate: string): Promise<string | null> =>
+  db.prepare('SELECT universe_version AS version FROM universe_members WHERE valid_from <= ?1 AND (valid_to IS NULL OR valid_to > ?1) ORDER BY valid_from DESC LIMIT 1').bind(londonDate).first<string>('version');
+
+/** Each name's own name, the newest we had by that date. */
+export async function companyNames(db: D1Database, symbols: readonly string[], londonDate: string): Promise<Map<string, string>> {
+  const { results } = await db.prepare('SELECT symbol, name FROM universe_members WHERE valid_from <= ?2 AND symbol IN (SELECT value FROM json_each(?1)) ORDER BY valid_from').bind(JSON.stringify(symbols), londonDate).all<{ symbol: string; name: string }>();
+  return new Map(results.map(r => [r.symbol, r.name]));
+}

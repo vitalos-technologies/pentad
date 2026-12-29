@@ -75,3 +75,8 @@ export const recommendationsAsOf = (db: D1Database, symbols: readonly string[], 
 
 export const coinFiguresAsOf = (db: D1Database, symbols: readonly string[], asOf: string): Promise<(CoinFigures & { fetchedAt: string })[]> =>
   read(db, `SELECT t.symbol, t.market_cap_usd AS marketCapUsd, t.circulating_supply AS supply, t.change_7d_pct AS change7d, t.change_30d_pct AS change30d, t.fetched_at AS fetchedAt FROM coin_stats t WHERE ${NAMES} AND ${newest('coin_stats', '', '?2')} ORDER BY t.symbol`, JSON.stringify(symbols), instant(asOf));
+
+/** The company ids we have learned from filings, by name. */
+export async function companyIds(db: D1Database, symbols: readonly string[]): Promise<Map<string, string>> {
+  return new Map((await read<{ symbol: string; cik: string }>(db, `SELECT t.symbol, MAX(t.cik) AS cik FROM sec_filings t WHERE ${NAMES} GROUP BY t.symbol ORDER BY t.symbol`, JSON.stringify(symbols))).map(r => [r.symbol, r.cik]));
+}
