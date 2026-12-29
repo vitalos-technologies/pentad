@@ -25,8 +25,8 @@ export function typeOf(b: Uint8Array): string | null {
 export async function fetchPicture(address: string, transport: typeof fetch = (...a) => fetch(...a)): Promise<Picture | null> {
   if (!isPictureAddress(address)) return null;
   try {
-    // A redirect could lead anywhere, so none is followed. Cloudflare keeps the answer for a day, so the other side is asked once.
-    const res = await transport(address, { headers: { accept: 'image/webp,image/png,image/jpeg,image/gif' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS), cf: { cacheEverything: true, cacheTtl: 86_400 } });
+    // A redirect could lead anywhere, so none is followed. Cloudflare keeps a good answer for a day, so the other side is asked once, and no other: a fault that passes must not hide a picture.
+    const res = await transport(address, { headers: { accept: 'image/webp,image/png,image/jpeg,image/gif' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS), cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 86_400, '300-599': 0 } } });
     if (res.status !== 200 || !res.body) { await res.body?.cancel(); return null; }
     const parts: Uint8Array[] = [];
     let size = 0;
