@@ -125,6 +125,6 @@ against the live service; if the live service disagrees, the live service wins a
 | X API: $0.005 per post read, bought as credits, no monthly plan | checked | only if turned on |
 | Claude API: structured outputs by JSON schema; model ids and prices | checked; prices in `config/ai-prices.json` | P3 |
 | Cloudflare Workers Paid: $5 a month; 30 s CPU by default; D1 10 GB a database; Workflows and Access included at this size | checked | P0 |
-| Workers Paid: 10,000 outbound requests an invocation by default, 128 MB of memory. Workflows: 10,000 requests an instance and 10,000 steps by default, 30 s CPU a step, 1 MiB a step result | checked; the design keeps each step under 40 requests | P0 |
+| Workers Paid: 10,000 outbound requests an invocation by default, 128 MB of memory. Workflows: 10,000 requests an instance and 10,000 steps by default, 30 s CPU a step, 1 MiB a step result | checked again on 29 December 2026: calls to D1 and R2 count as requests, a batch as one. So a step makes up to about 640 and a first evening 9,500 or more; the limit is set to 50,000 (`docs/60-capacity-and-budgets.md` section 2) | P0 |
 | GitHub Actions: standard hosted runners are free for public repositories (ADR-013) | checked | P0 |
 | Web Push on iPhone needs the app installed to the home screen | assumed | P7 |
