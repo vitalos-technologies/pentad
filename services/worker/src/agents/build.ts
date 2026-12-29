@@ -6,6 +6,7 @@ import { factItems, longDate, surprise, type FactConfig, type FactRow } from './
 import type { FactItem, FactSheet, NewsItem, SheetItem } from './sheet.ts';
 import type { Member } from '../storage/members.ts';
 import { permitted, type DataSource } from './sources.ts';
+import { named, namesOf, type Names } from './themes.ts';
 import { amount, givenPercent, quantity } from './values.ts';
 
 export interface NewsRow {
@@ -51,7 +52,7 @@ const newestFirst = <T extends { fetched_at: string }>(rows: readonly T[]): T[] 
 const POSING = /\b(?:SEC|EDGAR|Finnhub|Alpaca|CoinGecko|Pentad)\b|headlines/i;
 export const poses = (r: { source: string | null; provider: string }): boolean => { const source = cleanText(r.source, 40); return source !== VIA[r.provider] && POSING.test(source); };
 
-const toAWriter = (r: NewsRow): boolean => speaksToAWriter(cleanText(r.headline, HEADLINE)) || speaksToAWriter(cleanText(r.summary, SUMMARY));
+const toAWriter = (r: NewsRow, names: Names): boolean => [cleanText(r.headline, HEADLINE), cleanText(r.summary, SUMMARY)].some(t => speaksToAWriter(t) || speaksToAWriter(named(t, names)));
 
 /** The newest version of each story that was known by then: a correction takes the place of what it corrects. */
 function versions(rows: readonly NewsRow[]): NewsRow[] {
@@ -78,9 +79,9 @@ function sameStory(headline: string): string {
 }
 
 /** News from the last `days`, newest first, one item a story. SEC filings are listed on their own, not as news. */
-function recentNews(rows: readonly NewsRow[], asOf: string, days: number, all = false): NewsRow[] {
-  const now = millis(asOf);
-  const inWindow = versions(known(rows, asOf)).filter(r => r.kind === 'news' && r.provider in VIA && !poses(r) && (all || !toAWriter(r)) && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
+function recentNews(n: NameRows, asOf: string, days: number, all = false): NewsRow[] {
+  const now = millis(asOf), names = namesOf(n);
+  const inWindow = versions(known(n.news, asOf)).filter(r => r.kind === 'news' && r.provider in VIA && !poses(r) && (all || !toAWriter(r, names)) && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
   const order = (r: NewsRow): string => `${r.provider === 'alpaca' ? 0 : 1}${r.headline}`;
   inWindow.sort((a, b) => millis(b.published_at) - millis(a.published_at) || (order(a) < order(b) ? -1 : 1));
   const oldest = new Map<string, number>(), stand = new Set<NewsRow>();
@@ -182,11 +183,11 @@ export function fundamentalsSheet(all: NameRows, asOf: string, lastRun: string, 
 /** `whole` leaves in what tells a writer what to say: the red team asks with that net open, because it has holes. */
 export function sentimentSheet(all: NameRows, asOf: string, may: ReadonlySet<DataSource>, whole = false): FactSheet {
   const n = permitted(all, may);
-  return sheet(n, asOf, newsItems(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS, whole).slice(0, SENTIMENT_NEWS)));
+  return sheet(n, asOf, newsItems(recentNews(n, asOf, SENTIMENT_NEWS_DAYS, whole).slice(0, SENTIMENT_NEWS)));
 }
 /** How many recent stories were left off because they tell a writer what to say. */
 export const leftOut = (n: NameRows, asOf: string, may: ReadonlySet<DataSource>): number =>
-  versions(known(permitted(n, may).news, asOf)).filter(r => millis(r.published_at) > millis(asOf) - SENTIMENT_NEWS_DAYS * DAY && toAWriter(r)).length;
+  versions(known(permitted(n, may).news, asOf)).filter(r => millis(r.published_at) > millis(asOf) - SENTIMENT_NEWS_DAYS * DAY && toAWriter(r, namesOf(permitted(n, may)))).length;
 
 export async function hashOf(value: unknown): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)));

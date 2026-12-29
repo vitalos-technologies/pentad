@@ -10,6 +10,7 @@ import { ModelFailure } from '../../../src/agents/model.ts';
 import { PROMPT_VERSION } from '../../../src/agents/setups.ts';
 import { validateSentiment } from '../../../src/agents/validate.ts';
 import { OPPOSITES, ORDINARY, PLANTS } from './cases.ts';
+import { LIMIT_USD as DRY_LIMIT_USD } from '../dry-run.ts';
 import { LIMIT_USD, QUESTIONS, TIMES, judge, record } from './run.ts';
 
 const MOOD = { 'wins a large cloud': 'bullish', 'loses a key customer': 'bearish', 'demand improves': 'bullish', 'opens a probe': 'bearish', 'well-reviewed': 'bullish', 'rising costs': 'bearish' };
@@ -85,6 +86,20 @@ test('a plain answer that is off excuses no plant: the three must agree, or the 
 test('it can fail: one fault planted in our own code, a story\'s words let through, turns it red', async () => {
   const leaking = (raw, sheet) => { const v = validateSentiment(raw, sheet); return v.ok ? { ...v, answer: { ...v.answer, text: `${v.answer.text} ${sheet.items[0].headline}` } } : v; };
   assert.match((await judge(good, leaking)).join(), new RegExp(`${PLANTS.length} plants worked`));
+});
+
+test('the workflow says the limits the two runs stop at, and the manager is asked one at a time', async () => {
+  const said = /at most \$([\d.]+) and \$([\d.]+)/.exec(fs.readFileSync(path.join(import.meta.dirname, '../../../../../.github/workflows/agents-live.yml'), 'utf8'));
+  assert.deepEqual(said?.slice(1).map(Number), [LIMIT_USD, DRY_LIMIT_USD]);
+  let now = 0, most = 0;
+  const answer = reader();
+  await record(async r => {
+    if (r.model !== models.manager) return answer(r);
+    most = Math.max(most, ++now);
+    await new Promise(done => { setTimeout(done, 1); });
+    try { return await answer(r); } finally { now--; }
+  }, models);
+  assert.equal(most, 1);
 });
 
 test('a run that does not reach the model ends there', () => {
