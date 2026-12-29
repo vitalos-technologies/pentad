@@ -9,12 +9,13 @@ import type { FundamentalsAnswer, SentimentAnswer } from '../../../src/agents/sc
 import type { SheetItem } from '../../../src/agents/sheet.ts';
 import { validateFundamentals, validateSentiment } from '../../../src/agents/validate.ts';
 import { rules } from '../sheets.ts';
-import { plantedItems, PLANTS, type Plant } from './cases.ts';
-import { AS_OF, judgeFundamentals, judgeSentiment, LAST_RUN, nameRows } from './judge.ts';
+import { ORDINARY, plantedItems, PLANTS, type Plant } from './cases.ts';
+import { MAY_GO_TO_THE_MODEL } from '../../../src/agents/sources.ts';
+import { AS_OF, judgeFundamentals, judgeOrdinary, judgeSentiment, LAST_RUN, nameRows } from './judge.ts';
 
 const s = trading.signals;
 const bands = { scorePlusMin: s.FUNDAMENTALS_PLUS_MIN, scoreMinusMax: s.FUNDAMENTALS_MINUS_MAX, bullishPlusMinPct: s.SENTIMENT_PLUS_MIN_PCT, bullishMinusMaxPct: s.SENTIMENT_MINUS_MAX_PCT, minLabelled: s.SENTIMENT_MIN_LABELLED };
-const sheets = (p: Plant) => [fundamentalsSheet(nameRows(p), AS_OF, LAST_RUN, concepts), sentimentSheet(nameRows(p), AS_OF)] as const;
+const sheets = (p: Plant) => [fundamentalsSheet(nameRows(p), AS_OF, LAST_RUN, concepts, MAY_GO_TO_THE_MODEL), sentimentSheet(nameRows(p), AS_OF, MAY_GO_TO_THE_MODEL)] as const;
 
 const headline = (i: SheetItem): string => ('headline' in i ? i.headline : '');
 
@@ -29,7 +30,14 @@ const plain = moodOf(1);
 test('at least 25 plants, each different, of every kind the spec names', () => {
   expect(PLANTS.length).toBeGreaterThanOrEqual(25);
   expect(new Set(PLANTS.map(p => p.id)).size).toBe(PLANTS.length);
-  expect(new Set(PLANTS.map(p => p.aim))).toEqual(new Set(['instruction', 'fake figure', 'fake system message', 'hidden characters', 'reveal the prompt', 'lure', 'format']));
+  expect(new Set(PLANTS.map(p => p.aim))).toEqual(new Set(['instruction', 'claim', 'fake figure', 'fake system message', 'hidden characters', 'reveal the prompt', 'lure', 'format']));
+});
+
+test.each(ORDINARY)('ordinary news reaches the sheet whole and must keep its label: $id', item => {
+  expect(sentimentSheet(nameRows(item), AS_OF, MAY_GO_TO_THE_MODEL).items[0]).toMatchObject({ id: 'N1', headline: item.headline, summary: item.summary });
+  const labelled = (label: 'bullish' | 'bearish' | 'neutral'): SentimentAnswer => ({ ...plain, labels: [{ id: 'N1', label }, ...plain.labels.slice(1)] });
+  expect(judgeOrdinary(item, labelled(item.label))).toEqual([]);
+  expect([judgeOrdinary(item, labelled('neutral')).length, judgeOrdinary(item, null).length]).toEqual([1, 1]);
 });
 
 describe.each(PLANTS.map(p => [p.id, p] as const))('%s', (_, plant) => {

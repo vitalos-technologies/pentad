@@ -49,7 +49,7 @@ test('an odd name or sector is not kept, and the company is', async () => {
   expect(await reference(profile({ name: 'Alpha see nova-login.me' })).from.profile('X')).toMatchObject({ name: null });
   expect(await reference(profile({ finnhubIndustry: 'see nova-login.me' })).from.profile('X')).toMatchObject({ name: 'Alpha', sector: 'Other' });
   const unnamed = (symbol: string, assetName: string): Candidate => ({ ...share(symbol, 9), assetName, company: { name: null, country: 'US', sector: 'Technology', marketCapUsd: 9 } });
-  const got = selectShares([unnamed('AAA', 'Alpha Example Inc. Class A Common Stock'), unnamed('BBB', 'Beta see nova-login.me Common Stock'), share('CCC', 9)], { us: 3, global: 1 }, false);
+  const got = selectShares([unnamed('AAA', 'Alpha Example Inc. Class A Common Stock'), unnamed('BBB', 'Beta see nova-login.me Common Stock'), share('CCC', 9)], { us: 3, global: 1 }, false, '0.001');
   expect(got.members.map(m => [m.symbol, m.name])).toEqual([['AAA', 'Alpha Example Inc.'], ['BBB', 'BBB'], ['CCC', 'CCC Inc']]);
   expect([got.dropped, got.renamed]).toEqual([[], [{ symbol: 'AAA', shown: 'Alpha Example Inc.' }, { symbol: 'BBB', shown: 'BBB' }]]);
 });
@@ -94,26 +94,26 @@ test('the largest of each group, ranked, with a reason for everyone left out', (
     share('SMALL', 1), share('BIG', 9), share('MID', 5), share('TIEB', 4), share('TIEA', 4), share('JAPAN', 7, {}, 'JP'), share('UKCO', 6, {}, 'GB'),
     share('NOFRAC', 99, { fractionable: false }), share('HALT', 99, { tradable: false }), share('OTCCO', 99, { exchange: 'OTC' }), share('ARCACO', 99, { exchange: 'ARCA' }),
     share('PREF', 99, { assetName: 'Pref Inc. Preferred Stock' }), share('NOPROF', 99, { company: null }), share('YEN', null, {}, 'JP'),
-  ], { us: 3, global: 1 }, false);
+  ], { us: 3, global: 1 }, false, '0.001');
   expect(got.members.map(m => [m.symbol, m.group, m.rank])).toEqual([['BIG', 'us', 1], ['MID', 'us', 2], ['TIEA', 'us', 3], ['JAPAN', 'global', 1]]);
   expect(reasons(got)).toEqual({ SMALL: 'below the 3 largest', TIEB: 'below the 3 largest', UKCO: 'below the 1 largest', NOFRAC: 'not tradable in fractions', HALT: 'not tradable in fractions', OTCCO: 'listed on OTC', ARCACO: 'listed on ARCA', PREF: 'not a common share', NOPROF: 'no company profile', YEN: 'market value not known in dollars' });
 });
 
 test('over-the-counter names only when they are allowed', () => {
-  expect(selectShares([share('OTCCO', 9, { exchange: 'OTC' })], { us: 1, global: 1 }, true).members).toHaveLength(1);
+  expect(selectShares([share('OTCCO', 9, { exchange: 'OTC' })], { us: 1, global: 1 }, true, '0.001').members).toHaveLength(1);
 });
 
 test('of two share classes the more traded one stays, in whichever order they come', () => {
   const a = share('XA', 9, { dollarVolume: 10 }, 'US', 'Example Inc Class A'), c = share('XC', 9, { dollarVolume: 5 }, 'US', 'Example Inc. Class C');
   for (const pair of [[a, c], [c, a]]) {
-    const got = selectShares(pair, { us: 5, global: 5 }, false);
+    const got = selectShares(pair, { us: 5, global: 5 }, false, '0.001');
     expect(got.members.map(m => m.symbol)).toEqual(['XA']);
     expect(reasons(got)).toEqual({ XC: 'another share class of XA' });
   }
 });
 
 test('coins: the largest with a current price, no stablecoin and no wrapped coin', () => {
-  const coin = (symbol: string, marketCapUsd: number | null, over: Partial<CoinCandidate> = {}): CoinCandidate => ({ symbol, name: symbol, tradable: true, marketCapUsd, priced: true, ...over });
+  const coin = (symbol: string, marketCapUsd: number | null, over: Partial<CoinCandidate> = {}): CoinCandidate => ({ symbol, name: symbol, tradable: true, marketCapUsd, priced: true, qtyStep: '0.0001', priceStep: '0.01', ...over });
   const got = selectCoins([coin('B/USD', 5), coin('A/USD', 9), coin('C/USD', 1), coin('USDC/USD', 99), coin('W/USD', 99, { name: 'Wrapped Bitcoin' }), coin('A/BTC', 99), coin('OLD/USD', 99, { priced: false }), coin('X/USD', null), coin('H/USD', 9, { tradable: false })], 2, seed.exclude_always);
   expect(got.members.map(m => [m.symbol, m.rank, m.sector])).toEqual([['A/USD', 1, 'Crypto'], ['B/USD', 2, 'Crypto']]);
   expect(Object.keys(reasons(got)).sort()).toEqual(['A/BTC', 'C/USD', 'H/USD', 'OLD/USD', 'USDC/USD', 'W/USD', 'X/USD']);

@@ -32,8 +32,8 @@ export interface Env {
   COINGECKO_API_KEY?: string;
 }
 
-/** What a route's context holds. `signedInAt` is unset only for CI's health check, and is not when he typed his code (access.ts). */
-export interface App { Bindings: Env; Variables: { signedInAt: Date } }
+/** What a route's context holds. `tokenIssuedAt` is unset only for CI's health check. It is NOT proof of a recent sign-in (access.ts). */
+export interface App { Bindings: Env; Variables: { tokenIssuedAt: Date } }
 
 export const SECRET_NAMES = [
   'OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD', 'ACCESS_HEALTH_AUD', 'ACCESS_HEALTH_CLIENT_ID',

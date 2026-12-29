@@ -22,3 +22,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 015 | Coin buys are limit orders | 29 Dec 2026 |
 | 016 | A 2% loss day stops buys only (the Owner: "Yes to all") | 29 Dec 2026 |
 | 017 | The care kit: a weekly report and two skills | 29 Dec 2026 |
+| 018 | A passkey at "Confirm order" (the Owner's yes) | 29 Dec 2026 |

@@ -17,14 +17,14 @@ const same = (a: unknown, b: string): boolean => typeof a === 'string' && a.trim
 const isLocal = (url: URL, env: Env): boolean => env.APP_ENV === 'local' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 
 /**
- * Who asked. `signedInAt` is when Access signed the Owner's token for this app (SEC-010). That is not when he typed his
- * code: while his Cloudflare session lasts, Access signs a new token without asking him again (KICKOFF.md, step 6).
+ * Who asked. `tokenIssuedAt` is when Access signed this token. It is NOT proof of a recent sign-in, and no route may use
+ * it as one: while the Owner's Cloudflare session lasts, Access signs a new token without asking him for a code.
  */
-export type Caller = { kind: 'owner'; signedInAt: Date } | { kind: 'health' };
+export type Caller = { kind: 'owner'; tokenIssuedAt: Date } | { kind: 'health' };
 
 export async function callerOf(request: Request, env: Env): Promise<Caller | null> {
   const url = new URL(request.url);
-  if (isLocal(url, env)) return { kind: 'owner', signedInAt: new Date() };
+  if (isLocal(url, env)) return { kind: 'owner', tokenIssuedAt: new Date() };
 
   const { ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud, ACCESS_HEALTH_AUD: healthAud, ACCESS_HEALTH_CLIENT_ID: healthClient, OWNER_EMAIL: owner } = env;
   const token = request.headers.get('cf-access-jwt-assertion');
@@ -40,7 +40,7 @@ export async function callerOf(request: Request, env: Env): Promise<Caller | nul
   };
 
   // `iat` is there: the check above requires it.
-  const asOwner = (p: JWTPayload): Caller | null => (same(p.email, owner) ? { kind: 'owner', signedInAt: new Date(p.iat! * 1000) } : null);
+  const asOwner = (p: JWTPayload): Caller | null => (same(p.email, owner) ? { kind: 'owner', tokenIssuedAt: new Date(p.iat! * 1000) } : null);
 
   const main = await verified(aud);
   if (main) return asOwner(main);
