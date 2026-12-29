@@ -1,6 +1,6 @@
 {
-  "_about": "What the budgeter allows each provider (DAT-004). Every figure sits below the provider's own limit in docs/40-data-spec.md section 9, so the app and the broker calls keep room. per_day is a UTC day. Where a provider publishes no daily limit, per_day is our own stop against a runaway loop.",
-  "alpaca": { "min_gap_ms": 100, "per_minute": 150, "per_day": 5000 },
+  "_about": "What the budgeter allows each provider (DAT-004). Every figure sits below the provider's own limit in docs/40-data-spec.md section 9, so the app and the broker calls keep room. per_day is a UTC day. Where a provider publishes no daily limit, per_day is our own stop against a runaway loop. splits_per_day is what the stop rule may use of alpaca's day to ask for one share's splits, so that it never uses up the evening run's calls.",
+  "alpaca": { "min_gap_ms": 100, "per_minute": 150, "per_day": 5000, "splits_per_day": 1000 },
   "finnhub": { "min_gap_ms": 100, "per_minute": 50, "per_day": 5000 },
   "sec": { "min_gap_ms": 150, "per_minute": 400, "per_day": 5000 },
   "fred": { "min_gap_ms": 500, "per_minute": 60, "per_day": 500 },

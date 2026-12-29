@@ -1,0 +1,13 @@
+/* Screen 07. The mockup's content starts 12 px from the edge here, not 14. */
+.frame[data-screen='market-news'] .chips { margin: 5px -2px 0; } .frame[data-screen='market-news'] .h2row { margin: 10px 0 2px; } .frame[data-screen='market-news'] .feature, .frame[data-screen='market-news'] .linkrow { margin-left: -2px; margin-right: -2px; }
+.feature { margin-top: 8px; overflow: hidden; background: var(--surface-2); } .feature-pic { display: block; }
+.picture { display: block; overflow: hidden; background: var(--surface-3); } .picture img { display: block; width: 100%; object-fit: cover; } .picture img[hidden] { display: none; }
+.feature-body { padding: 10px 12px; }
+.feature-meta { display: flex; align-items: center; gap: 9px; color: var(--text-2); font-size: 12.5px; white-space: nowrap; } .feature-meta span:not(.logo, .logo *) { overflow: hidden; text-overflow: ellipsis; }
+.feature-meta b { color: var(--text); font-size: 12.5px; } .feature-meta .hit { margin-left: auto; } .feature-meta .hit:not(.c-lime) { color: var(--text); }
+.feature-title { display: block; font-family: var(--font-display); font-size: 19px; font-weight: 700; letter-spacing: -0.2px; line-height: 1.12; margin-top: 6px; text-wrap: balance; }
+.feature-used { display: flex; align-items: center; gap: 9px; margin-top: 4px; color: var(--text-2); font-size: 13.5px; }
+.news-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; } .news-row:not(:last-child) { border-bottom: 1px solid var(--divider); }
+.news-row .picture { flex: none; width: 98px; border-radius: var(--r-tag); }
+.news-meta { color: var(--text-2); font-size: 12.5px; } .news-title { font-family: var(--font-display); font-size: 14px; font-weight: 700; margin-top: 1px; }
+.linkrow.slimrow { min-height: 41px; margin-top: 10px; }

@@ -37,15 +37,15 @@ export class Budget {
     this.#heldUntil = Math.max(this.#heldUntil, this.#clock.now() + ms);
   }
 
-  /** Waits for this call's turn. Anything but 'go' means the call must not be made: the day is used up, or the wait is too long. */
-  take(): Promise<'go' | 'allowance' | 'held'> {
+  /** Waits for this call's turn, but not to `until` or beyond. Anything but 'go' means the call must not be made: the day is used up, or the wait is too long. */
+  take(until = Infinity): Promise<'go' | 'allowance' | 'held'> {
     // One at a time, or two callers would both see the same free place.
-    const turn = this.#queue.then(() => this.#next());
+    const turn = this.#queue.then(() => this.#next(until));
     this.#queue = turn;
     return turn;
   }
 
-  async #next(): Promise<'go' | 'allowance' | 'held'> {
+  async #next(until: number): Promise<'go' | 'allowance' | 'held'> {
     const { min_gap_ms, per_minute, per_day } = this.#allowance;
     for (;;) {
       const now = this.#clock.now();
@@ -63,6 +63,7 @@ export class Budget {
         this.#today++;
         return 'go';
       }
+      if (now + wait >= until) return 'held';
       await this.#clock.sleep(wait);
     }
   }

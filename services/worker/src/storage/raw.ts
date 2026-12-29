@@ -24,6 +24,10 @@ export interface Usage {
   today: number;
 }
 
+/** Calls to one endpoint so far this UTC day. */
+export const callsTo = async (db: D1Database, provider: string, endpoint: string, now: number): Promise<number> =>
+  (await db.prepare('SELECT COUNT(*) AS n FROM raw_fetches WHERE provider = ? AND fetched_at >= ? AND endpoint = ?').bind(provider, `${new Date(now).toISOString().slice(0, 10)}T00:00:00.000Z`, endpoint).first<number>('n')) ?? 0;
+
 export async function usageOf(db: D1Database, provider: string, now: number): Promise<Usage> {
   const day = new Date(now).toISOString().slice(0, 10);
   const [count, recent] = await db.batch<{ n: number; at: string }>([

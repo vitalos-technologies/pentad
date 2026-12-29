@@ -21,6 +21,9 @@ const pwa = (): Plugin => ({
         icons: [icon('icon-192.png', 192, 'any'), icon('icon-512.png', 512, 'any'), icon('icon-maskable-512.png', 512, 'maskable')],
       }),
     });
+    // The sample's news pictures, from the design. No real name's picture is ever one of these.
+    const pictures = path.join(here, '../../design/reference/img');
+    for (const f of fs.readdirSync(pictures)) this.emitFile({ type: 'asset', fileName: `sample/${f}`, source: fs.readFileSync(path.join(pictures, f)) });
     const files = ['/', ...Object.keys(bundle).filter(f => f.startsWith('assets/')).sort().map(f => `/${f}`), '/icons/icon-192.png'];
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: fs.readFileSync(path.join(here, 'src/sw.js'), 'utf8').replace("['FILES']", JSON.stringify(files)) });
   },

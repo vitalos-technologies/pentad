@@ -5,6 +5,7 @@ import { Icon } from '../components/icon.tsx';
 import { AgentIcon, AGENTS, CallPill, Cta, Heading, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
+import { assetPath } from '../routes.ts';
 import { what } from '../words.ts';
 
 const TONES: Record<Verdict['state'], string> = { positive: 'c-mint', neutral: 'muted', negative: 'c-coral', none: 'muted' };
@@ -24,7 +25,7 @@ const Research = ({ data: { symbol, research, as_of } }: { data: Data }) => (
         </>
       );
       // Sentiment has no place of its own to open (design/navigation.md).
-      return check === 'sentiment' ? <div key={check} className="rs">{body}</div> : <Link key={check} className="rs" to={check === 'fundamentals' ? '/news' : `/asset/${symbol}/chart`}>{body}</Link>;
+      return check === 'sentiment' ? <div key={check} className="rs">{body}</div> : <Link key={check} className="rs" to={check === 'fundamentals' ? '/news' : assetPath(symbol, '/chart')}>{body}</Link>;
     })}
   </div>
 );
@@ -36,7 +37,7 @@ const Ready = ({ data }: { data: Data }) => {
     <>
       <div className="ident big"><Logo symbol={symbol} mark={data.logo} size={40} /><div className="ident-main"><h1 className="ident-name xl">{data.name}</h1><div className="sub xl">{symbol}</div></div>{data.call && <CallPill call={data.call} />}</div>
       <div className="priceline"><span className="hero small">{price(data.price)}</span><b className={tone(data.change_bps)}>{`${signedPct(BigInt(data.change_bps), 1)} today`}</b></div>
-      <Link className="chart" to={`/asset/${symbol}/chart`} aria-label="Advanced chart"><AreaChart values={data.series.prices.map(Number)} compare={data.series.average.map(v => v === null ? null : Number(v))} height={112} fill={0.75} label={`${data.name} against its 200-day average: ${now}.`} /></Link>
+      <Link className="chart" to={assetPath(symbol, '/chart')} aria-label="Advanced chart"><AreaChart values={data.series.prices.map(Number)} compare={data.series.average.map(v => v === null ? null : Number(v))} height={112} fill={0.75} label={`${data.name} against its 200-day average: ${now}.`} /></Link>
       <div className="legend under"><span className="lg"><i className="ln" />Price</span><span className="lg"><i className="ln dash" />200-day average</span></div>
       <Heading right={agree.of > 0 && <span className="agree"><span className={agree.count === agree.of ? 'c-mint' : 'muted'}><Icon name="circle-check" /></span><b>{`${agree.count} of ${agree.of} agree`}</b></span>}>Research</Heading>
       <Research data={data} />
@@ -46,10 +47,10 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Asset = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="09-asset" path={`/api/assets/${symbol}`} back={{ label: 'Today', to: '/' }} missing="Pentad does not cover this name."
+  <Screen<Data> id="09-asset" path={`/api/assets/${encodeURIComponent(symbol)}`} back={{ label: 'Today', to: '/' }} missing="Pentad does not cover this name."
     right={(data, pill) => (
       // The mockup has "Sample data" where every other screen has the mode; on real data the mode is back in its place.
-      <span className="hdr-right">{data?.sample && data.mode === 'paper' ? <span className="sample">Sample data</span> : pill}<Link className="star" to={data && !data.pinned ? `/watchlist?add=${symbol}` : '/watchlist'} aria-label={data && !data.pinned ? 'Add to watchlist' : 'Watchlist'}><Icon name="star" size={24} /></Link></span>
+      <span className="hdr-right">{data?.sample && data.mode === 'paper' ? <span className="sample">Sample data</span> : pill}<Link className="star" to={data && !data.pinned ? `/watchlist?add=${encodeURIComponent(symbol)}` : '/watchlist'} aria-label={data && !data.pinned ? 'Add to watchlist' : 'Watchlist'}><Icon name="star" size={24} /></Link></span>
     )}
     loading={<Skeleton blocks={[[44, 12], [42, 3], [112, 14], [18, 3], [25, 25], [270, 10, 'wide'], [73, 24]]} />}>
     {data => <Ready data={data} />}
