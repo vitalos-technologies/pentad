@@ -32,7 +32,7 @@ Definitions:
 - A missing or invalid input fails the check that needs it, shown as "Unknown". That includes the kill switch's state.
 
 - **RSK-001** · P4 · The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results; it has a table-driven test with at least 60 cases including each boundary value on both sides.
-- **RSK-002** · P4 · A proposal is created as `awaiting_approval` only if all five pass; otherwise it is created as `blocked` with every check's result stored, and no order can ever be made from it.
+- **RSK-002** · P4 · A proposal is created as `awaiting_approval` only if all five pass; otherwise it is created as `blocked` with every check's result stored, and no order can ever be made from it. The database holds this too: it refuses an order to enter or to leave unless it names a proposal of the same account and name that was not blocked, that the Owner confirmed and that is not closed, and it refuses a `confirmed` for any other proposal.
 - **RSK-003** · P5 · The gate runs again when the Owner approves and again when he confirms, on fresh prices and positions; if any check now fails, nothing is sent and the screen shows which check failed.
 - **RSK-004** · P4 · The block reason shown to the Owner is built by code from the numbers ("This purchase would exceed the limit by 2 percentage points."); no model writes it.
 

@@ -20,6 +20,11 @@ ADR-003 explains why D1 and not Supabase.
 | Owner state | `watchlist_items`, `saved_news`, `price_alerts`, `reminders`, `notifications`, `push_subscriptions`, `idempotency_keys` | ordinary rows, may change |
 | Journal | `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `journal_manifests` | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
 
+Two rules about approval are held by triggers as well as by code (RSK-002). An `entry` or `exit` order needs a proposal
+of the same account and name that was not blocked, has a `confirmed` event and is not closed; a `stop` or an `external`
+order needs none. A `confirmed` event needs a proposal that exists, was not blocked and is not closed. A proposal ends
+once and sends one order at most. The confirmation and its order may be written in one batch, in that order.
+
 ## 3. Requirements
 
 - **DBS-001** · P0 · Migrations are numbered SQL files applied by `wrangler d1 migrations apply`; a migration is never edited after it has merged, and CI applies all of them to an empty database on every run.

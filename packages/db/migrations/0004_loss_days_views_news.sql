@@ -22,6 +22,19 @@ CREATE TRIGGER proposal_events_one_end BEFORE INSERT ON proposal_events WHEN NEW
 CREATE UNIQUE INDEX one_order ON orders(proposal_id) WHERE purpose IN ('entry','exit');
 CREATE TRIGGER orders_one_order BEFORE INSERT ON orders WHEN NEW.purpose IN ('entry','exit') AND EXISTS (SELECT 1 FROM orders WHERE proposal_id = NEW.proposal_id AND purpose IN ('entry','exit')) BEGIN SELECT RAISE(ABORT, 'journal is immutable: orders'); END;
 
+-- No order without the Owner's yes, held by the database itself (RSK-002). An order to enter or to leave needs its own
+-- proposal: the same account and name, not blocked by the risk gate, confirmed, and not closed since. A stop needs none.
+CREATE TRIGGER orders_approved BEFORE INSERT ON orders WHEN NEW.purpose IN ('entry','exit') AND NOT EXISTS (
+  SELECT 1 FROM proposals p WHERE p.id = NEW.proposal_id AND p.account_id = NEW.account_id AND p.symbol = NEW.symbol AND p.initial_status = 'awaiting_approval'
+    AND EXISTS (SELECT 1 FROM proposal_events e WHERE e.proposal_id = p.id AND e.status = 'confirmed')
+    AND NOT EXISTS (SELECT 1 FROM proposal_events e WHERE e.proposal_id = p.id AND e.status = 'closed')
+) BEGIN SELECT RAISE(ABORT, 'order refused: no confirmed proposal'); END;
+-- And no yes to a proposal that does not exist, that the risk gate blocked, or that is already closed.
+CREATE TRIGGER proposal_events_confirmable BEFORE INSERT ON proposal_events WHEN NEW.status = 'confirmed' AND NOT EXISTS (
+  SELECT 1 FROM proposals p WHERE p.id = NEW.proposal_id AND p.initial_status = 'awaiting_approval'
+    AND NOT EXISTS (SELECT 1 FROM proposal_events e WHERE e.proposal_id = p.id AND e.status = 'closed')
+) BEGIN SELECT RAISE(ABORT, 'confirmation refused: this proposal cannot be confirmed'); END;
+
 -- The state now (DBS-005). The newest event is the one written last, by rowid: two can share a millisecond, and journal
 -- rows are never removed. An end wins over anything written after it by mistake; `closed` follows a confirmed proposal.
 CREATE VIEW v_proposal_status AS
