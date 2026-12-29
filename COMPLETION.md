@@ -90,7 +90,7 @@ block the list.
 ## Phase 2: Technicals, Discover and replay (11)
 
 - [x] ENG-010 The watchlist is an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members (`docs/30-engine-spec.md`) | run 52571945063
-- [x] ENG-011 A swap or reorder is saved at once and applies from the next run (`docs/30-engine-spec.md`) | run 52635213199
+- [ ] ENG-011 A swap or reorder is saved at once and applies from the next run (`docs/30-engine-spec.md`)
 - [x] ENG-012 On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001) (`docs/30-engine-spec.md`) | run 52615099895
 - [x] ENG-013 Discover's data is computed by code after each run (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-020 Technicals is computed for every universe member in every run by `packages/core/indicators`, with the three numbers... (`docs/30-engine-spec.md`) | run 52571945063
