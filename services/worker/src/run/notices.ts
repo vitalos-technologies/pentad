@@ -5,7 +5,7 @@ import { ProviderClient, type ClientOptions } from '../providers/client.ts';
 import { LatestPrices } from '../providers/latest.ts';
 import { newYorkClock } from '../providers/zones.ts';
 import { send, type Keys } from '../providers/push.ts';
-import { checkAlerts, waiting } from '../storage/alerts.ts';
+import { checkAlerts, waiting as alertsToCheck } from '../storage/alerts.ts';
 import { tellReminders } from '../storage/read-calendar.ts';
 import { duePushes, forget, notPushed, pushed, type Due } from '../storage/push.ts';
 import { recordDrops, recordJob } from './record.ts';
@@ -48,7 +48,7 @@ export function usMarketHours(ms: number): boolean {
 }
 
 export async function lookAtAlerts(env: Env, now: string, options: ClientOptions = {}): Promise<number> {
-  const all = await waiting(env.DB, usMarketHours(Date.parse(now)));
+  const all = await alertsToCheck(env.DB, usMarketHours(Date.parse(now)));
   if (!all.length) return 0;
   const client = new ProviderClient(env, { patienceMs: 20_000, ...options });
   const prices = await new LatestPrices(() => client).latest(all.map(a => a.symbol));
@@ -61,7 +61,9 @@ export async function noticesRound(env: Env, scheduledMs: number, { options, tra
   if (env.DATA_SOURCE === 'demo') return; // the sample has nothing to tell
   const now = new Date(scheduledMs).toISOString();
   const fifth = new Date(scheduledMs).getUTCMinutes() % 5 === 0;
+  // What waits goes first: asking for prices can take twenty seconds.
+  const waiting = fifth ? await Promise.allSettled([sendPushes(env, now, transport)]) : [];
   const first = fifth ? await Promise.allSettled([lookAtAlerts(env, now, options), tellReminders(env.DB, london(scheduledMs).date, now)]) : [];
   const last = await Promise.allSettled([sendPushes(env, now, transport)]);
-  for (const r of [...first, ...last]) if (r.status === 'rejected') throw r.reason;
+  for (const r of [...waiting, ...first, ...last]) if (r.status === 'rejected') throw r.reason;
 }

@@ -277,3 +277,12 @@ test('a reminder is told when its time comes, once; one whose event has moved sa
   expect(await reminders()).toEqual([['Alpha Inc.: earnings', 'Today. Earnings, after the US market closes'], ['Beta Inc.: the date has moved', 'The calendar no longer shows it on 29 Dec.']]);
   expect((await DB.prepare('SELECT status, COUNT(*) AS n FROM reminders GROUP BY status ORDER BY status').all()).results).toEqual([{ status: 'missed', n: 1 }, { status: 'told', n: 2 }]);
 });
+test('in the minute that asks for prices, what waits goes to the phone first', async () => {
+  await device(PHONE); await alert('NOVA/USD', 'above', '100', 'once', '90'); await tell('safety', 'Trading stopped', at(-1));
+  const order: string[] = [], s = service(), now = at(0);
+  await noticesRound(env, Date.parse(now), {
+    options: { transport: async () => { order.push('price'); return new Response('', { status: 403 }); }, clock: { now: () => Date.parse(now), sleep: async () => undefined } },
+    transport: (async (url: string, init: RequestInit) => { order.push('push'); return s.transport(url, init); }) as typeof fetch,
+  });
+  expect(order).toEqual(['push', 'price']);
+});
