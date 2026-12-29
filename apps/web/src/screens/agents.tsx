@@ -68,7 +68,8 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       </div>
       <Heading>Broker</Heading>
       <div className="card broker">
-        <Link className="broker-top" to="/portfolio"><span className="logo alpaca"><Icon name="alpaca" size={24} /></span><div className="row-main"><div className="ag-title">Alpaca</div><div className="sub">{data.broker.connected ? 'US stocks & crypto' : data.broker.reason}</div>{answered && <div className="sub">{answered}</div>}</div>{data.broker.connected ? <span className="c-mint conn"><Icon name="circle-check" /><b>Connected</b></span> : <span className="c-coral conn"><Icon name="circle-x" /><b>Not connected</b></span>}</Link>
+        <Link className="broker-top" to="/portfolio"><span className="logo alpaca"><Icon name="alpaca" size={24} /></span><div className="row-main"><div className="ag-title">Alpaca</div><div className="sub">{data.broker.connected ? 'US stocks & crypto' : data.broker.reason}</div></div>{data.broker.connected ? <span className="c-mint conn"><Icon name="circle-check" /><b>Connected</b></span> : <span className="c-coral conn"><Icon name="circle-x" /><b>Not connected</b></span>}</Link>
+        {answered && <p className="cta-sub">{answered}</p>}
         {data.broker.set_up && !data.broker.connected && <button type="button" className="btn outline block" onClick={refresh}>Try again</button>}
         <div className="seg2 flat"><span className={paper ? 'on' : ''}>Paper</span><span className={paper ? '' : 'on'}>{data.live_locked && <Icon name="lock" size={16} />}{data.live_locked ? 'Live locked' : 'Live'}</span></div>
         {data.live_locked && <p className="cta-sub">Live trading needs your approval after the paper trial.</p>}
