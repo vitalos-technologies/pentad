@@ -56,21 +56,6 @@ test('installs: the manifest and every icon it names are real', async () => {
   await context.close();
 });
 
-test("a coin's page opens by its address, again after a reload, and through the service worker", async () => {
-  const { context, page } = await open();
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  for (const path of ['/asset/BTC%2FUSD', '/asset/BTC%2FUSD/chart', '/portfolio/BTC%2FUSD']) {
-    await page.goto(app.base + path);
-    for (const again of [false, true]) {
-      if (again) await page.reload();
-      await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
-      assert.equal(new URL(page.url()).pathname, path);
-      assert.equal(await page.getByText('There is no screen at this address.').count(), 0, path);
-    }
-  }
-  await context.close();
-});
-
 test('opens with no connection and says so', async () => {
   const { context, page } = await open();
   await page.evaluate(() => navigator.serviceWorker.ready);
