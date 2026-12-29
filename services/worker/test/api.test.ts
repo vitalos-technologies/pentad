@@ -110,6 +110,13 @@ test('a coin\'s name, slash and all, reaches its route when it is encoded', asyn
   expect((await ask('/api/assets/%4EOVA')).status).toBe(200); // the route reads the name decoded
 });
 
+test('a notification leads to a place in the app, a coin\'s screen included, and nowhere else', async () => {
+  const body = Notifications.parse(await (await ask('/api/notifications')).json());
+  const fits = (link: string): boolean => Notifications.safeParse({ ...body, items: [{ ...body.items[0]!, link }] }).success;
+  for (const link of ['/asset/BTC%2FUSD', '/asset/BTC%2FUSD/chart', '/portfolio/ETH%2FUSD', '/orders?q=NOVA', '/']) expect([link, fits(link)]).toEqual([link, true]);
+  for (const link of ['//evil.example', '/%2Fevil.example', '/%2F%2Fevil.example', '/asset/%2FBTC', '/asset/BTC%2F', '/asset/BTC%2F%2FUSD', '/asset/BTC%5CUSD', '/asset/BTC%2fUSD', '/\\evil.example', 'https://evil.example', 'javascript:alert(1)', '']) expect([link, fits(link)]).toEqual([link, false]);
+});
+
 test('the market screens: a wrong range or period is 400, a name Pentad does not cover is 404', async () => {
   for (const [path, status] of [['/api/assets/NOVA/bars?range=5Y', 400], ['/api/discover?period=year', 400], ['/api/assets/ZZZ', 404], ['/api/assets/ZZZ/bars', 404], ['/api/alerts?symbol=ZZZ', 404], ['/api/alerts', 404], ['/api/assets/constructor', 404]] as const) {
     const res = await ask(path);
