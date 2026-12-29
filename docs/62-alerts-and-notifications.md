@@ -34,7 +34,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 - **ALR-006** · P7 · An alert fires when the price crosses the target in its direction since the last check, not merely when it sits beyond it at creation.
 - **ALR-007** · P7 · Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date.
 - **ALR-008** · P7 · A subscription that the push service reports as gone is removed; if no subscription is left, the Agents screen shows alerts as off.
-- **ALR-009** · P7 · Safety notifications (trading that stops by itself, reconciliation difference, position without a stop; the Owner's own Stop is no safety notice, and no other device is told of it yet) are sent even when "Proposal alerts" is off, and repeat every 30 minutes until the Owner opens the app.
+- **ALR-009** · P7 · Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position without a stop; a difference found while trading is stopped already is not told by itself; the Owner's own Stop is no safety notice, and no other device is told of it yet) are sent even when "Proposal alerts" is off, and repeat every 30 minutes until the Owner opens the app.
 - **ALR-010** · P7 · The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears the unread count everywhere it shows.
 - **ALR-012** · P7 · When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, not to Today.
 - **ALR-011** · P7 · On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed" or how to install.

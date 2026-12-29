@@ -367,17 +367,18 @@ test('an alert fires when the price goes over its target, not for lying beyond i
   expect(await look(2, 415)).toEqual([]); // not a fifth minute
   expect(await look(5, 410)).toEqual(['NOVA/USD crossed $410.00']);
   await look(10, 400); expect(await look(15, 420)).toHaveLength(1);
+  await look(70, 400); expect(await look(75, 420)).toHaveLength(1); // nor when the hour of rest is over
   await alert('NOVA/USD', 'above', '390', 'always', null); // never compared yet: the first look only learns where the price is
-  expect(await look(20, 420)).toHaveLength(1);
+  expect(await look(80, 420)).toHaveLength(1);
   await alert('NOVA/USD', 'below', '400', 'once', '420');
-  expect(await look(25, 400)).toHaveLength(2);
+  expect(await look(85, 400)).toHaveLength(2);
   expect(await DB.prepare("SELECT body, link, symbol FROM notifications WHERE kind = 'price_alert' LIMIT 1").first()).toEqual({ body: 'Price alert triggered', link: '/asset/NOVA%2FUSD', symbol: 'NOVA/USD' });
 });
 test('"always" is at most once an hour, and "daily" once a London day', async () => {
   await alert('NOVA/USD', 'above', '100', 'always', '90');
   const counts: number[] = [];
-  for (const [m, p] of [[0, 101], [5, 90], [10, 101], [55, 90], [60, 101]] as const) counts.push((await look(m, p)).length);
-  expect(counts).toEqual([1, 1, 1, 1, 2]);
+  for (const [m, p] of [[0, 101], [5, 90], [10, 101], [35, 90], [40, 101], [55, 90], [60, 101]] as const) counts.push((await look(m, p)).length);
+  expect(counts).toEqual([1, 1, 1, 1, 1, 1, 2]);
   await DB.batch([DB.prepare('DELETE FROM price_alerts'), DB.prepare('DELETE FROM notifications')]);
   await alert('NOVA/USD', 'below', '100', 'daily', '110');
   const day: number[] = [];
