@@ -231,6 +231,20 @@ test('the list of open orders cannot be read: said once for the account and only
   expect(await isStopped(b)).toEqual({ state: 'on', cause: 'no_stop' });
 }, 30_000);
 
+test('a list of open orders that fails now and then: the Owner is warned before trading stops, also when it fails from the first round after the stop', async () => {
+  for (const every of [2, 3, 6]) {
+    const b = await holding(), open = b.broker.openOrders.bind(b.broker);
+    let warned = 0, minutes = 0;
+    while (!(await isStopped(b)) && minutes < 90) {
+      minutes++;
+      b.broker.openOrders = minutes % every === 1 % every ? () => Promise.reject(new Error('down')) : open;
+      await wait(b, 1);
+      if (!warned && (await titles(b)).includes('The stops could not be checked')) warned = minutes;
+    }
+    expect([await isStopped(b), warned > 0 && warned <= every + 2, (await titles(b)).filter(t => t === 'The stops could not be checked').length], `${every}: ${warned} of ${minutes}`).toEqual([{ state: 'on', cause: 'no_stop' }, true, 1]);
+  }
+}, 30_000);
+
 test('the keeper gives way when the journal moved after it looked', async () => {
   const b = await holding();
   for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId);
@@ -334,6 +348,41 @@ test('RSK-033: a split listed for the next session: no stop rests at the old pri
   splitInTwo(b);
   await wait(b, 1);
   expect(place.mock.calls).toMatchObject([[{ purpose: 'stop', qty: d('19.79'), stopPrice: d('189.8') }]]);
+});
+
+test('RSK-033: a list of splits that cannot be read counts for its own name only, and one the evening stored still holds the old price back', async () => {
+  const WHOL: Proposed = { symbol: 'WHOL', qty: '10', limit: '10', stop: '9.2', reference: '10' };
+  for (const how of ['null', 'throws', 'stored', 'slow']) {
+    const b = await bench('2026-12-29T21:46:00Z', { prices: { NOVA: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }], WHOL: [{ at: '2026-12-29T14:30:00Z', price: d('10') }] } });
+    b.desk.prices = { latest: async names => new Map(names.map(n => [n, { price: d(n === 'WHOL' ? '10' : '412.6'), at: b.clock.now }])) };
+    await order(b, WHOL);
+    await order(b);
+    b.clock.now = MORNING;
+    await tick(b.desk, b.account);
+    const split = { exDate: '2026-12-31', factor: 2 };
+    b.desk.splits = { of: symbol => {
+      if (how === 'stored' || how === 'slow') return how === 'slow' ? new Promise(() => undefined) : Promise.resolve(null);
+      if (symbol !== 'WHOL') return Promise.resolve({ readAt: b.clock.now, splits: [split] });
+      return how === 'null' ? Promise.resolve(null) : Promise.reject(new Error('down'));
+    } };
+    if (how === 'stored') await b.insert('listed_splits', { id: pid(), symbol: 'NOVA', kind: 'forward_split', ex_date: '2026-12-31', new_rate: '2', old_rate: '1', fetched_at: '2026-12-29T21:20:00.000Z' });
+    b.clock.now = '2026-12-30T21:00:00Z';
+    if (how === 'slow') vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      let done = false;
+      const round = tick(b.desk, b.account).finally(() => { done = true; });
+      if (how === 'slow') await vi.waitFor(async () => { await vi.advanceTimersByTimeAsync(10_000); expect(done).toBe(true); });
+      await round;
+    } finally { vi.useRealTimers(); }
+    expect((await resting(b)).map(o => (o as unknown[])[0]), how).toEqual(['WHOL']);
+  }
+}, 30_000);
+
+test('RSK-033: a split is announced once, by its own date, however long the shares take to follow', async () => {
+  const b = await holding();
+  b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ exDate: '2026-12-31', factor: 2 }] }) };
+  for (const evening of ['2026-12-30T21:00:00Z', '2026-12-30T21:05:00Z', '2026-12-31T21:00:00Z']) { b.clock.now = evening; await tick(b.desk, b.account); }
+  expect((await titles(b)).filter(t => t.includes('splits on'))).toEqual(['NOVA splits on Thursday']);
 });
 
 test('a share that has lost more than a quarter and has no stop resting: sold only once a list read after the opening shows no split', async () => {
