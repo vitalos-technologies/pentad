@@ -1,6 +1,5 @@
 // Screen 07 (APP-108, CMP-005): a headline, who published it and a link. Never a story's text, and no summary on the screen.
 import type { News, NewsItem, NewsTab } from '@pentad/shared/schemas';
-import { analystActions } from '../agents/analyst-actions.ts';
 import { poses } from '../agents/build.ts';
 import { cleanText } from '../agents/clean.ts';
 import type { FactSheet } from '../agents/sheet.ts';
@@ -11,10 +10,11 @@ import { ownerDidIfChanged } from './owner.ts';
 
 const DAYS = 3, SHOWN = 30;
 const EARNINGS = /\b(?:earnings|quarterly (?:results|profit|sales|revenue)|(?:first|second|third|fourth)[- ]quarter|q[1-4]|eps)\b/i;
+const ANALYST = /\bprice targets?\b|\bpt\b|\bdowngrad(?:es|ed)\b|\bupgrad(?:es|ed)\b[^.;]{0,60}\b(?:to|from|at|by|rating|buy|hold|neutral|overweight|outperform)\b|\b(?:initiat|start|begin|assum|resum)\w*\b[^.;]{0,40}\bcoverage\b|\bcoverage (?:initiated|started)\b/i;
 
-/** From the headline's words, as the fact sheets count them. */
-const kindOf = (n: Pick<StoredNews, 'provider' | 'headline'>): NewsItem['kind'] =>
-  (n.provider === 'sec' ? 'filing' : analystActions(n.headline).length ? 'analyst' : EARNINGS.test(n.headline) ? 'earnings' : 'company');
+/** From the headline's words. It is a tag on the row and says nothing of what happened. */
+export const kindOf = (n: Pick<StoredNews, 'provider' | 'headline'>): NewsItem['kind'] =>
+  (n.provider === 'sec' ? 'filing' : ANALYST.test(n.headline) ? 'analyst' : EARNINGS.test(n.headline) ? 'earnings' : 'company');
 const PROVIDER: Record<string, string> = { alpaca: 'Alpaca', finnhub: 'Finnhub', sec: 'SEC EDGAR' };
 
 export async function readNews(env: { DB: D1Database; RAW: R2Bucket }, accountId: string, tab: NewsTab, now: string): Promise<Pick<News, 'feature' | 'latest'>> {

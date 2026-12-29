@@ -81,7 +81,7 @@ facts were read on the providers' own pages and which phase re-checks each.
 - **The evaluation rules are one reasonable choice, not the only one.** The band, the horizon, the benchmark and the
   eight go-live conditions are defaults for the Owner to confirm before Phase 9 (Q-003). Eight to twelve weeks of paper
   trading cannot prove an edge, and the pack says so wherever a result is shown.
-- **Foreign companies have thinner figures.** They file full accounts yearly, so Fundamentals leans on news for them.
+- **Foreign companies have thinner figures.** They file full accounts yearly, so Fundamentals rests on older figures for them.
 - **Sentiment from news is not sentiment from the crowd.** It is cheaper and less noisy than X, and it may simply
   repeat what Fundamentals already read. The scorecard grades it separately so that will show.
 - **Nothing here is legal or financial advice.** The single-user position is the simple one; anything wider needs a UK

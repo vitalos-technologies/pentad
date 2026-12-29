@@ -713,6 +713,17 @@ test('Proposal alerts: the switch shows what was stored, not what was tapped', a
   expect(sent.map(s => s.method)).toEqual(['DELETE', 'DELETE']);
 });
 
+test('Agents: one line says what is not normal, and there is none when all is well (OPS-002)', async () => {
+  const a = demo.demoAgents('paper'), line = (): string[] => screen.queryAllByRole('status').map(e => e.textContent).filter(x => x.startsWith('Not normal'));
+  open('/agents', { '/api/agents': { ...a, not_normal: ['orders', 'backups', 'watchdog'] } satisfies Agents });
+  await screen.findByText('X data budget');
+  expect(line()).toEqual(['Not normal: an order without an answer, the daily copy of the database, Pentad is not watching itself.']);
+  document.body.innerHTML = '';
+  open('/agents', { '/api/agents': { ...a, not_normal: [] } satisfies Agents });
+  await screen.findByText('X data budget');
+  expect(line()).toEqual([]);
+});
+
 test('Agents: buys stopped after a loss day says why and until when, with no button', async () => {
   const a = demo.demoAgents('paper');
   for (const [day, until] of [['2026-12-28', "tomorrow's"], ['2026-12-27', "tonight's"]] as const) {
