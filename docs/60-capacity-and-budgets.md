@@ -44,6 +44,47 @@ Finnhub is the one that sets the pace: on a busy evening it is asked as often as
 kindest case, 11 calls for a company's facts; one that uses other tags can take up to 28, so the very first evening can take
 about 3,800 calls and a good while longer.
 
+### The first evening at full size
+
+Played on 29 December 2026 with 150 names, 500 sessions and 700 days of bars, a twelfth story for every name, SEC files of 1,000 filings, a second
+for every answer of the first evening, and the fake model. Research, the practice proposals and the seal are in it. It is no measurement of the real providers.
+
+| | First evening | First evening, SEC's worst case | A busy second evening | Limit | |
+| --- | --- | --- | --- | --- | --- |
+| Requests of one run, D1 and R2 included | 9,543 | 11,990 | 5,893 | 10,000 by default | **raised to 50,000** in `wrangler.jsonc`: the run would have ended before its end |
+| Calls to SEC in a day | 1,690 | 3,771 | 609 | 5,000, our own | **within a third** in the worst case; two builds of the list the same day add about 600 |
+| Calls to SEC in a minute | 60 | 60 | 195 | 400, our own | |
+| Calls to Alpaca in a day, in a minute | 59, 56 | the same | 43, 40 | 5,000 and 150, our own | |
+| Minutes, without the model's own time | 35 | 69 | 8 | 60 before the Owner is told that it is late | **over it** in the worst case: "It had not finished by 22:15 UK." The run goes on and ends |
+| Steps | 194 | 194 | 89 | 10,000 | |
+| Calls to Claude, tokens in | 301, 0.7 million | | 301, 0.85 million | $1.00 a day | about $0.11 at the fake model's token count |
+| D1 after it | 24 MB | | 26 MB | 10 GB | most of it is the history, which comes once |
+| Largest answer of one query | 2.7 MB | | 2.8 MB | 50 MB | |
+| Largest value written in one statement | 0.4 MB | | 0.4 MB | 2 MB | the news of one evening, 500 rows at a time |
+| Largest result of a step | 7 KB | | 7 KB | 1 MiB | |
+| Longest step, our own computing with the database | 1 s | | 1 s | 30 s | the sheets |
+| Rows read and written in D1 | 1.3 and 0.24 million | | 0.9 and 0.02 million | 25,000 and 50 million a month are included | |
+
+The other long jobs, against the same limit:
+
+| Job | Requests | How it grows |
+| --- | --- | --- |
+| Build of the list, 320 names in the pool | about 900, of them 291 to the providers | with the pool |
+| Replay over the whole history | 15 | hardly |
+| Nightly export | about 260 | by one for each 500 or so rows |
+| Weekly look at the export | 4 | one for each evening it looks at, ten at most |
+| Nightly look at the whole journal | about 50 after the first evening, 13 more with each | about 4,800 after a year: half of the usual limit, a tenth of ours |
+
+**What the limit counts.** Cloudflare's Workflows page says "Maximum number of subrequests per Workflow instance", 10,000, "configurable up to 10 million" on the paid plan by
+`limits.subrequests`; its Wrangler page says "The maximum number of subrequests allowed per invocation". Neither says whether the count begins again when a
+run wakes up. We take the stricter reading, one count for the whole run, and 50,000 is enough for that. Both pages count calls to D1 and R2 (all read on 29 December 2026).
+
+**When SEC's day is used up** the budgeter makes no further call and writes the drop down as `allowance`. A build then fails whole: no half list, nothing waits, the list in force
+stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again.
+
+The memory of a step can't be measured here. What a step holds at once is at most a few MB of text (the largest file is SEC's list of
+companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/test/evening-size.test.ts` counts the requests at every change.
+
 ## 3. Money
 
 | Item | Estimate | Hard stop |

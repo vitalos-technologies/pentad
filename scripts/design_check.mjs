@@ -6,7 +6,7 @@
 //   node scripts/design_check.mjs 01 15                   two screens
 //   node scripts/design_check.mjs --base http://localhost:5173   the app (DATA_SOURCE=demo)
 // Set PW_CHROME_PATH to use an installed Chrome.
-// Thresholds: GATE_DESIGN_TOLERANCE_PX (default 6), GATE_DESIGN_ANCHOR_PASS_MIN_PCT (default 95, over all screens; no screen may miss more than one),
+// Thresholds: GATE_DESIGN_TOLERANCE_PX (default 6), GATE_DESIGN_ANCHOR_PASS_MIN_PCT (default 95, over all screens; no screen may miss more than one, and none a figure),
 // GATE_SCREENS (how many must be checked).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,6 +27,9 @@ const ROUTES = { '01-today': '/', '02-menu': '/menu', '03-portfolio': '/portfoli
 let chromium;
 try { ({ chromium } = await import('playwright')); } catch { console.error('design check needs the `playwright` package: pnpm add -D playwright (Phase 0)'); process.exit(2); }
 const anchors = JSON.parse(fs.readFileSync(path.join(root, 'design/mockups/measurements/anchors.json'), 'utf8'));
+
+/** Where the app has another text on purpose (design/README.md). It still counts as a miss, but its figure is not missing while the other text stands in that place. */
+const ON_PURPOSE = { '19-order-history': { '100 units · Market': '100 units · Limit' } }; // ADR-015
 
 const COLLECT = () => {
   const frame = document.querySelector('[data-screen]') || document.body;
@@ -79,10 +82,10 @@ async function measure({ id, spec }) {
 for (const [k, [id, spec]] of screens.entries()) {
   const dom = measured[k];
   let ok = 0;
-  const misses = [];
+  const misses = [], gone = [];
   for (const a of spec.anchors) {
     const cands = dom.filter(d => d.t === a.text);
-    if (!cands.length) { misses.push(`missing "${a.text}"`); continue; }
+    if (!cands.length) { misses.push(`missing "${a.text}"`); if (!dom.some(d => d.t === ON_PURPOSE[id]?.[a.text] && Math.abs(d.y - a.y) <= TOL)) gone.push(a.text); continue; }
     const far = c => Math.hypot(a.x === null ? 0 : c.x - a.x, c.y - a.y);
     const best = cands.reduce((p, c) => (far(c) < far(p) ? c : p));
     const dy = best.y - a.y, dx = a.x === null ? 0 : best.x - a.x; // x is null where the mockup reading could not separate an icon from the words
@@ -91,13 +94,13 @@ for (const [k, [id, spec]] of screens.entries()) {
     else misses.push(`"${a.text}" is off by ${dx.toFixed(0)}, ${dy.toFixed(0)} px`);
   }
   total += spec.anchors.length; passed += ok;
-  rows.push({ id, ok, total: spec.anchors.length });
+  rows.push({ id, ok, total: spec.anchors.length, gone });
   lines.push(`${ok === spec.anchors.length ? 'PASS' : 'near'}  ${id}  ${ok}/${spec.anchors.length}${misses.length ? '   ' + misses.slice(0, 4).join('; ') : ''}`);
 }
 await browser.close();
 for (const l of lines) console.log(l);
 const pct = total ? (100 * passed) / total : 0;
-console.log(`\n${passed} of ${total} text anchors within ${TOL} px (${pct.toFixed(1)}%); the gate needs ${MIN_PCT}%, and no screen with more than one miss. Largest vertical miss: ${worst.toFixed(0)} px.`);
+console.log(`\n${passed} of ${total} text anchors within ${TOL} px (${pct.toFixed(1)}%); the gate needs ${MIN_PCT}%, no screen with more than one miss, and no figure missing. Largest vertical miss: ${worst.toFixed(0)} px.`);
 const problems = designProblems(rows, MIN_PCT, Number(process.env.GATE_SCREENS || 1));
 for (const p of problems) console.error(`FAIL  ${p}`);
 process.exit(problems.length ? 1 : 0);
