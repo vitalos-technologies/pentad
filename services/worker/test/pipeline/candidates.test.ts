@@ -59,6 +59,20 @@ test('a dropped research verdict keeps a name out', async () => {
   expect((await rows(run)).A).toMatchObject({ agree: 2, eligible: 0, ineligible_reason: 'No verdict' });
 });
 
+test('a verdict carried forward keeps a name out; one reused because nothing changed does not', async () => {
+  const run = fresh();
+  for (const [symbol, reason] of [['CARRIED', 'carried forward: the budget is used up'], ['REUSED', null]] as const) {
+    await name(symbol);
+    const id = `${run.runId}${symbol}`;
+    await env.DB.prepare("INSERT INTO agent_calls (id, run_id, symbol, agent, model, prompt_version, sheet_hash, outcome, reject_reason, created_at) VALUES (?, ?, ?, 'sentiment', 'm', '1', 'h', 'reused', ?, 't')").bind(id, run.runId, symbol, reason).run();
+    await env.DB.batch(['fundamentals', 'sentiment', 'technicals'].map(check => env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, agent_call_id, created_at) VALUES (?, ?, ?, ?, '+', 'x', ?, 't')")
+      .bind(`${id}${check}`, run.runId, symbol, check, check === 'sentiment' ? id : null)));
+  }
+  await candidatesStep(env, run, broker());
+  const r = await rows(run);
+  expect([r.CARRIED!.ineligible_reason, r.CARRIED!.agree, r.REUSED!.ineligible_reason]).toEqual(['A check is from an earlier day', 3, null]);
+});
+
 test('pinned names are always shown; the top twelve and no more', async () => {
   const run = fresh();
   const names = Array.from({ length: 15 }, (_, k) => `N${String(k).padStart(2, '0')}`);
@@ -71,6 +85,15 @@ test('pinned names are always shown; the top twelve and no more', async () => {
   expect(Object.keys(r).filter(s => r[s]!.shortlisted).sort()).toEqual([...names.filter(s => !['N03', 'N12'].includes(s)).slice(0, 12), 'PIN'].sort());
   expect(r.N03).toMatchObject({ eligible: 0, ineligible_reason: 'Not tradable at the broker' });
   expect(b.asset.mock.calls.map(c => c[0] as string).sort()).toEqual(names.slice(0, 14)); // each once, and only those in line
+});
+
+test('a leftover is not a holding; a holding whose price is unknown is', async () => {
+  const run = fresh();
+  for (const s of ['DUST', 'EDGE', 'BLIND']) { await name(s); await verdicts(run, s, '+ + +'); }
+  const at = (symbol: string, price: bigint, valueCents: bigint) => ({ symbol, assetClass: 'us_equity', qty: 1n, price, valueCents }) as BrokerPosition;
+  await candidatesStep(env, run, { ...broker(), positions: async () => [at('DUST', 1n, 99n), at('EDGE', 1n, 100n), at('BLIND', 0n, 0n)] });
+  const r = await rows(run);
+  expect([r.DUST!.eligible, r.EDGE!.ineligible_reason, r.BLIND!.ineligible_reason]).toEqual([1, 'Already held', 'Already held']);
 });
 
 test('a name the broker does not know is not bought', async () => {

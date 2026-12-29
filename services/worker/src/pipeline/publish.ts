@@ -9,12 +9,12 @@ import { applyDecisions, type ManagerCall, type ManagerDecision } from '@pentad/
 import { precheck, type PrecheckInput } from '@pentad/core/prechecks';
 import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
 import { tradingRules } from '@pentad/core/rules';
-import { costCents, isLeftover, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } from '@pentad/core/sizing';
+import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } from '@pentad/core/sizing';
 import type { Broker, BrokerAsset, BrokerPosition } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import type { Run, StepResult } from './run.ts';
-import { heldValue, isProtectiveStop, type GateState } from './state.ts';
+import { heldValue, isLeftoverPosition, isProtectiveStop, type GateState } from './state.ts';
 
 const RULES = tradingRules(config);
 
@@ -23,8 +23,6 @@ export interface PublishInput {
   decisions: readonly ManagerDecision[] | null;
   state: GateState;
   broker: Pick<Broker, 'asset'>;
-  /** The smallest order the broker takes, by value. */
-  minOrderValueCents: Record<AssetClass, bigint>;
 }
 
 interface Proposal {
@@ -43,15 +41,10 @@ export async function publishStep(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Ru
   return { items: made!.calls, dropped: refused ?? 0, costMicroUsd: 0, note: notes.join('; ') };
 }
 
-async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { decisions, state, broker, minOrderValueCents }: PublishInput): Promise<void> {
+async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { decisions, state, broker }: PublishInput): Promise<void> {
   const db = env.DB;
   const positions = new Map(state.positions.map(p => [p.symbol, p]));
-  // A leftover too small to sell is not a holding (docs/33-risk-gate.md section 2).
-  const holds = (p: BrokerPosition): boolean => {
-    const value = heldValue(p);
-    return p.assetClass === 'other' || value === null || !isLeftover(p.qty, value, minOrderValueCents[p.assetClass]);
-  };
-  const held = new Set(state.positions.filter(p => p.qty !== 0n && holds(p)).map(p => p.symbol));
+  const held = new Set(state.positions.filter(p => p.qty !== 0n && !isLeftoverPosition(p, RULES.sizing.minOrderValueCents)).map(p => p.symbol));
 
   // Judged on what is held now, not on what the manager was shown: a stop may have sold a name since.
   const shown = (await db.prepare('SELECT symbol, eligible FROM candidates WHERE run_id = ? AND shortlisted = 1 ORDER BY symbol').bind(run.runId).all<{ symbol: string; eligible: number }>()).results;
@@ -64,7 +57,7 @@ async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { decisi
   const proposals: Proposal[] = [];
   if (state.killSwitchOn === false) {
     for (const call of calls.filter(c => c.forward)) {
-      const made = await propose(env, run, call, positions.get(call.symbol), state, await broker.asset(call.symbol), minOrderValueCents);
+      const made = await propose(env, run, call, positions.get(call.symbol), state, await broker.asset(call.symbol));
       if ('refused' in made) rejected.push({ symbol: call.symbol, action: call.action, reason: made.refused });
       else proposals.push(made);
     }
@@ -92,7 +85,7 @@ async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { decisi
 }
 
 /** One forwarded call, sized, pre-checked and put to the gate. `refused` never becomes a proposal (RSK-010). */
-async function propose(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, call: ManagerCall, position: BrokerPosition | undefined, state: GateState, asset: BrokerAsset | null, smallest: Record<AssetClass, bigint>): Promise<Proposal | { refused: string }> {
+async function propose(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, call: ManagerCall, position: BrokerPosition | undefined, state: GateState, asset: BrokerAsset | null): Promise<Proposal | { refused: string }> {
   const assetClass = asset?.assetClass;
   if (!asset || !assetClass || assetClass === 'other') return { refused: 'Not known to the broker.' };
   const { symbol } = call;
@@ -107,7 +100,7 @@ async function propose(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, call: Ma
 
   const common = {
     stage: 'propose', assetClass, inUniverse: true, tradable: asset.tradable, fractionable: asset.fractionable, lastTradePrice: null, priceSteps, qtyStep, heldQty, heldValueCents,
-    minOrderValueCents: smallest[assetClass], availableCashCents: state.cashCents - state.reservedCents, hasOpenOrder: state.openOrders.some(o => o.symbol === symbol && !isProtectiveStop(o)),
+    minOrderValueCents: RULES.sizing.minOrderValueCents[assetClass], availableCashCents: state.cashCents - state.reservedCents, hasOpenOrder: state.openOrders.some(o => o.symbol === symbol && !isProtectiveStop(o)),
     accountMode: state.mode, tradingMode: env.TRADING_MODE,
   } as const satisfies Partial<PrecheckInput>;
   const gate = {
