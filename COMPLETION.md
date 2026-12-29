@@ -117,7 +117,7 @@ block the list.
 - [x] AGT-022 No ticker other than the sheet's own may appear (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-023 A rejected answer is stored with the reason and is never repaired, trimmed or re-asked with hints (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-025 The validator has a table-driven test with at least 40 cases, including invented figures, a swapped ticker, a cited... (`docs/31-agents.md`) | run 52527305429
-- [x] AGT-030 Prompts live in versioned files (`docs/31-agents.md`)
+- [x] AGT-030 Prompts live in versioned files (`docs/31-agents.md`) | run 52576812173
 - [x] AGT-040 The sheet is wrapped in tags with a random marker chosen per call (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-041 Agents have no tools, cannot fetch, cannot write to the database and cannot reach the broker (`docs/31-agents.md`) | run 52545232637
 - [x] AGT-042 A red-team test set of at least 25 planted items (instructions, fake figures, fake system messages, hidden characte... (`docs/31-agents.md`) | run 52545232637
