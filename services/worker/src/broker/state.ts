@@ -81,7 +81,7 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
     for (const o of openOrders) if (o.side === 'buy') reservedCents += o.limitPrice === null ? account.cashCents : costCents(o.qty - o.filledQty, o.limitPrice);
     for (const o of journal.orders) if (o.side === 'buy' && !listed.has(o.clientOrderId)) reservedCents += o.maxCostCents ?? account.cashCents;
   }
-  const withoutStop = positions && await orNull(namesWithoutStop(db, accountId, positions, clock));
+  const withoutStop = positions && allOpen && await orNull(namesWithoutStop(db, accountId, positions, allOpen, clock));
   return {
     mode: account && isSafe(account) ? account.mode : null, canTrade: account && account.canTrade, clock, cashCents: account && account.cashCents, reservedCents, positions, openOrders, busySymbols,
     portfolioValueCents: account && positions && quotes && portfolioValue(account, positions, quotes, clock, now), previousCloseValueCents: loss?.closeValueCents ?? null, netFlowsCents: loss?.netFlowsCents ?? null,
@@ -132,12 +132,15 @@ async function ordersInPlay(db: D1Database, accountId: string, except: string | 
  */
 export const needsStop = (p: BrokerPosition): boolean => p.qty > 0n;
 
-async function namesWithoutStop(db: D1Database, accountId: string, positions: readonly BrokerPosition[], clock: BrokerClock | null): Promise<string[]> {
+async function namesWithoutStop(db: D1Database, accountId: string, positions: readonly BrokerPosition[], open: readonly BrokerOrder[], clock: BrokerClock | null): Promise<string[]> {
   const { results } = await db.prepare(`
-    SELECT o.symbol, MAX(o.side = 'sell' AND e.status IN ('accepted', 'partially_filled')) AS covered, MAX(o.purpose = 'entry' AND e.status = 'partially_filled') AS half
-    FROM orders o JOIN v_order_status e ON e.order_id = o.id WHERE o.account_id = ? GROUP BY o.symbol HAVING MAX(o.purpose = 'entry')`).bind(accountId).all<{ symbol: string; covered: number; half: number }>();
+    SELECT o.symbol, json_group_array(o.client_order_id) FILTER (WHERE o.side = 'sell') AS sales, MAX(o.purpose = 'entry' AND e.status = 'partially_filled') AS half
+    FROM orders o JOIN v_order_status e ON e.order_id = o.id WHERE o.account_id = ? GROUP BY o.symbol HAVING MAX(o.purpose = 'entry')`).bind(accountId).all<{ symbol: string; sales: string; half: number }>();
   const trades = (symbol: string): boolean => positions.some(p => p.symbol === symbol && needsStop(p) && (p.assetClass === 'crypto' || clock?.isOpen !== false));
-  return results.filter(r => r.half || (!r.covered && trades(r.symbol))).map(r => r.symbol);
+  // What the broker shows as open now, not what the journal last heard.
+  const working = new Set(open.map(o => o.clientOrderId));
+  const covered = (sales: string): boolean => (JSON.parse(sales) as string[]).some(id => working.has(id));
+  return results.filter(r => r.half || (!covered(r.sales) && trades(r.symbol))).map(r => r.symbol);
 }
 
 /** Off until it is first turned on. */

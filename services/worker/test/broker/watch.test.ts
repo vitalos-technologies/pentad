@@ -51,6 +51,53 @@ test('a fill: its row, a snapshot, a notification, the end of the order and of t
   expect(await closed(id)).toEqual([{ note: 'filled' }]);
 });
 
+test('BRK-020: the snapshot after a fill is taken in the next round when the account could not be read, and an order never waits for it for good', async () => {
+  const b = await bench(), { order } = await ordered(b), account = b.broker.account.bind(b.broker);
+  const shots = async (): Promise<number> => (await all("SELECT 1 FROM equity_snapshots WHERE account_id = ? AND reason = 'fill'", b.account)).length;
+  b.clock.now = MORNING;
+  b.broker.account = () => Promise.reject(new Error('down'));
+  await again(b);
+  expect([await shots(), (await states(order)).at(-1), (await b.broker.openOrders()).map(o => o.type)]).toEqual([0, 'accepted:0', ['stop']]); // the stop does not wait
+  b.broker.account = account;
+  await again(b);
+  expect([await shots(), (await states(order)).at(-1)]).toEqual([1, 'filled:9.895']);
+
+  const c = await bench(), its = await ordered(c);
+  c.clock.now = MORNING;
+  c.broker.account = () => Promise.reject(new Error('down'));
+  await again(c);
+  c.clock.now = '2026-12-30T15:10:00Z';
+  await again(c);
+  expect((await states(its.order)).at(-1)).toBe('filled:9.895');
+});
+
+test('BRK-012: "no such order" straight after a silence is not believed: a minute has to pass', async () => {
+  const b = await bench();
+  b.broker.misbehave('placeOrder', 'lost_request');
+  const { order } = await ordered(b);
+  b.clock.now = '2026-12-29T21:46:50Z';
+  await again(b);
+  expect((await states(order)).at(-1)).toBe('unknown');
+  b.clock.now = '2026-12-29T21:47:00Z';
+  await again(b);
+  expect((await states(order)).at(-1)).toBe('not_sent');
+  expect(await notices(b)).toEqual([{ title: 'NOVA buy not sent', body: 'The broker did not get it. Open the order to send it again', link: `/orders/${order}` }]);
+});
+
+test('an order the Owner cancelled while nobody could say where it was is never sent again', async () => {
+  const b = await bench(), id = pid(), shown = await b.propose(id);
+  await approve(b.desk, id);
+  b.broker.misbehave('placeOrder', 'lost_request');
+  const { orderId } = await confirm(b.desk, id, shown) as { orderId: string }, get = b.broker.getOrder.bind(b.broker);
+  b.broker.getOrder = () => Promise.reject(new Error('down'));
+  await cancel(b.desk, orderId);
+  b.broker.getOrder = get;
+  b.clock.now = '2026-12-29T21:48:00Z';
+  const place = vi.spyOn(b.broker, 'placeOrder');
+  expect(await confirm(b.desk, id, shown)).toMatchObject({ outcome: 'not_sent' });
+  expect(place).not.toHaveBeenCalled();
+});
+
 test('BRK-013: a Day limit that was not reached expires at the close', async () => {
   const b = await bench();
   b.desk.prices = quoted(d('400'), () => '2026-12-29T20:59:00Z');

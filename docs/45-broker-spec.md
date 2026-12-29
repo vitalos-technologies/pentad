@@ -50,7 +50,7 @@ approved -> confirmed -> (a share sale waits for the open) -> submitted -> accep
 Shown to the Owner as: Queued (amber), Filled (mint), Cancelled (grey). The "Pending" filter covers submitted,
 accepted, queued and partially filled.
 
-- **BRK-020** · P5 · Order state is learned by polling: every minute while any Pentad order is open (and never when none is), the Worker lists open orders and recent activities and writes each change as an `order_events` row. An order's end is written last, after its fills, snapshot and notification, so a round that was cut short is done again.
+- **BRK-020** · P5 · Order state is learned by polling: every minute while any Pentad order is open (and never when none is), the Worker lists open orders and recent activities and writes each change as an `order_events` row. An order's end is written last, after its fills, snapshot and notification, so a round that was cut short is done again. Only a snapshot that cannot be taken for 10 minutes no longer holds the end back.
 - **BRK-021** · P5 · A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`), an equity snapshot and a notification.
 - **BRK-022** · P5 · Cancel asks the broker, then confirms the final state by reading the order; the screen shows "Cancelled" only after the broker says so, and "Too late: already filled" when that is what happened. The Owner's wish is written down first, so an order that turns up late is still cancelled. A protective stop cannot be cancelled this way.
 - **BRK-023** · P5 · The Order status timeline is built from journal events: risk checks passed, approved by you, waiting for market open (with the next session's UK time), awaiting fill, filled or ended.

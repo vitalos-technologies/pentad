@@ -9,7 +9,7 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:35Z
+updated: 2026-12-29T07:53Z
 prs: https://github.com/vitalos-technologies/pentad/pull/10 https://github.com/vitalos-technologies/pentad/pull/26
 ---
 
@@ -36,3 +36,4 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-29 07:23Z: Pull request 26 merged; watching, cancel and stops goes up
 - 2026-12-29 07:34Z: Splits can no longer sell a holding by mistake, and a waiting sale ends with its session (review of #38)
 - 2026-12-29 07:35Z: Splits can no longer sell a holding by mistake, and a waiting sale ends with its session (review of #38)
+- 2026-12-29 07:53Z: A stop counts as working only when the broker shows it as open (P1 of the review of #38)

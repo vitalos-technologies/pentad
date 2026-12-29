@@ -2,8 +2,9 @@
 import { expect, test, vi } from 'vitest';
 import { approve, confirm } from '../../src/broker/decide.ts';
 import type { FakeMarket } from '../../src/broker/fake.ts';
-import { settlePartFilledBuys } from '../../src/broker/stops.ts';
-import { cancel, tick } from '../../src/broker/watch.ts';
+import { keepStops, settlePartFilledBuys } from '../../src/broker/stops.ts';
+import { readGateState } from '../../src/broker/state.ts';
+import { cancel, tick, watch } from '../../src/broker/watch.ts';
 import { MORNING, all, bench, pid, quoted, type Bench, type Proposed } from './bench.ts';
 import { d } from './market.ts';
 
@@ -108,6 +109,7 @@ test('a buy filled in part: the rest is cancelled first, then what was bought ge
 
 test('RSK-030: no working stop: said at once, tried again every minute, and after ten minutes trading stops', async () => {
   const b = await holding(), place = b.broker.placeOrder.bind(b.broker);
+  await wait(b, 1); // a later round has seen the stop open
   for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId); // in the broker's own app
   b.broker.placeOrder = async () => { throw Object.assign(new Error('x'), { name: 'BrokerError' }); };
   b.broker.getOrder = ((get) => async (id: string) => (id.endsWith('stop-2') ? null : get(id)))(b.broker.getOrder.bind(b.broker));
@@ -122,6 +124,96 @@ test('RSK-030: no working stop: said at once, tried again every minute, and afte
   b.broker.placeOrder = place;
   await wait(b, 2);
   expect(await resting(b)).toEqual([['NOVA', 'sell', 'stop', d('9.895')]]);
+});
+
+const alarms = async (b: Bench): Promise<number> => (await titles(b)).filter(t => t === 'NOVA has no stop-loss').length;
+const attempts = async (b: Bench): Promise<number> => (await stops(b)).length;
+
+test('RSK-030: a broker that takes each stop and turns it down a moment later: told once, stopped after ten minutes, and not a new row a minute', async () => {
+  const b = await bench('2026-12-29T21:46:00Z', flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+  await order(b);
+  b.clock.now = MORNING;
+  for (let i = 0; i < 100; i++) b.broker.misbehave('placeOrder', 'rejected');
+  await tick(b.desk, b.account);
+  expect(await alarms(b)).toBe(0); // the first one is on its way
+  await wait(b, 9);
+  expect([await alarms(b), await isStopped(b)]).toEqual([1, undefined]);
+  await wait(b, 2);
+  expect(await isStopped(b)).toEqual({ state: 'on', cause: 'no_stop' });
+  await wait(b, 49);
+  expect(await alarms(b)).toBe(1);
+  expect(await attempts(b)).toBeLessThan(16);
+  b.broker.behave();
+  await wait(b, 7);
+  expect(await resting(b)).toEqual([['NOVA', 'sell', 'stop', d('9.895')]]);
+});
+
+test('RSK-030: a stop closed at the broker that cannot be read does not count as working, for the alarm nor for a new buy', async () => {
+  for (const part of [false, true]) {
+    const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, ...(part ? [{ at: '2026-12-30T15:01:30Z', price: d('379') }] : [])]));
+    const [stop] = await b.broker.openOrders();
+    if (part) b.broker.fillAtMost(stop!.clientOrderId, d('4'));
+    await wait(b, 1);
+    if (part) { b.clock.now = '2026-12-30T15:01:40Z'; await b.broker.positions(); }
+    await b.broker.cancelOrder(stop!.brokerOrderId);
+    if (part) vi.spyOn(b.broker, 'activities').mockRejectedValue(new Error('down'));
+    else b.broker.getOrder = ((get) => async (id: string) => { if (id === stop!.clientOrderId) throw new Error('down'); return get(id); })(b.broker.getOrder.bind(b.broker));
+    await wait(b, 1);
+    expect(await alarms(b), String(part)).toBe(1);
+    expect((await readGateState(b.desk, b.account)).withoutStop, String(part)).toEqual(['NOVA']);
+    await wait(b, 11);
+    expect(await isStopped(b), String(part)).toEqual({ state: 'on', cause: 'no_stop' });
+  }
+});
+
+test('RSK-030: once a later round sees the stop open, the next time without one starts a new count and a new notice', async () => {
+  const b = await holding(), open = b.broker.openOrders.bind(b.broker);
+  for (let i = 0; i < 2; i++) {
+    await wait(b, 1);
+    b.broker.openOrders = () => Promise.reject(new Error('down'));
+    await wait(b, 8);
+    b.broker.openOrders = open;
+    await wait(b, 8);
+  }
+  expect([await alarms(b), await isStopped(b)]).toEqual([2, undefined]);
+});
+
+test('the keeper gives way when the journal moved after it looked', async () => {
+  const b = await holding();
+  for (const o of await b.broker.openOrders()) await b.broker.cancelOrder(o.brokerOrderId);
+  const clock = b.broker.clock.bind(b.broker), place = vi.spyOn(b.broker, 'placeOrder');
+  await watch(b.desk, b.account);
+  b.broker.clock = async () => { await b.insert('owner_actions', { id: pid(), account_id: b.account, action: 'confirm', subject_kind: 'proposal', subject_id: 'x', created_at: b.clock.now }); return clock(); };
+  await keepStops(b.desk, b.account);
+  expect(place).not.toHaveBeenCalled();
+});
+
+test('a stop that is selling at this moment is left alone', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-30T15:01:30Z', price: d('379') }]));
+  b.broker.fillAtMost((await b.broker.openOrders())[0]!.clientOrderId, d('4'));
+  await wait(b, 1);
+  b.clock.now = '2026-12-30T15:02:00Z';
+  const cancelled = vi.spyOn(b.broker, 'cancelOrder'), place = vi.spyOn(b.broker, 'placeOrder');
+  await keepStops(b.desk, b.account); // before `watch` has its fills
+  expect([cancelled.mock.calls.length, place.mock.calls.length]).toEqual([0, 0]);
+});
+
+test('no new stop goes out while the old one is still being cancelled', async () => {
+  const b = await holding(), place = vi.spyOn(b.broker, 'placeOrder');
+  await wait(b, 1);
+  b.broker.outside({ kind: 'fill', symbol: 'NOVA', side: 'sell', price: d('412.6'), amountCents: 0n, qty: d('2') });
+  b.broker.misbehave('cancelOrder', 'lost_request');
+  await wait(b, 1);
+  expect([place.mock.calls.length, await resting(b)]).toEqual([0, [['NOVA', 'sell', 'stop', d('9.895')]]]);
+  await wait(b, 1);
+  expect(await resting(b)).toEqual([['NOVA', 'sell', 'stop', d('7.895')]]);
+});
+
+test('RSK-021: the switch does not cancel a stop, not even for a moment', async () => {
+  const b = await holding(), cancelled = vi.spyOn(b.broker, 'cancelOrder');
+  await b.insert('switch_events', { id: pid(), account_id: b.account, state: 'on', cause: 'owner', created_at: b.clock.now });
+  await wait(b, 2);
+  expect(cancelled).not.toHaveBeenCalled();
 });
 
 test('a stop that never reached the broker is sent again under its own id', async () => {
@@ -336,6 +428,29 @@ test('ADR-018: a sale that waited for the opening goes on trying, and leaves onc
     await wait(b, 5);
     expect([await sold(b), await b.broker.positions()], how[0] + how[1]).toEqual([[d('9.895')], []]);
   }
+});
+
+test('a sale does not go out when the holding is no longer the size that was confirmed', async () => {
+  const b = await holding(), cancel = b.broker.cancelOrder.bind(b.broker);
+  b.broker.cancelOrder = async id => { await cancel(id); b.broker.outside({ kind: 'fill', symbol: 'NOVA', side: 'sell', price: d('412.6'), amountCents: 0n, qty: d('2') }); b.broker.cancelOrder = cancel; };
+  const place = vi.spyOn(b.broker, 'placeOrder');
+  expect(await order(b, SELL)).toMatchObject({ outcome: 'cancelled' });
+  expect(place).not.toHaveBeenCalled();
+  await wait(b, 1);
+  expect(await resting(b)).toEqual([['NOVA', 'sell', 'stop', d('7.895')]]);
+});
+
+test('ADR-018: a Worker that dies between taking up a waiting sale and sending it: the sale is not sent, and the Owner is told once', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+  b.clock.now = '2026-12-30T21:46:00Z';
+  await tick(b.desk, b.account);
+  b.desk.prices = quoted(d('412.6'), () => b.clock.now);
+  const sale = await order(b, { ...SELL, madeAt: '2026-12-30T21:42:00Z' }) as { orderId: string };
+  b.clock.now = '2026-12-31T14:31:00Z';
+  await b.insert('order_events', { id: pid(), order_id: sale.orderId, status: 'created', created_at: b.clock.now });
+  await wait(b, 30);
+  expect((await titles(b)).filter(t => t === 'NOVA sale not sent')).toHaveLength(1);
+  expect([await sold(b), await resting(b)]).toEqual([[], [['NOVA', 'sell', 'stop', d('9.895')]]]);
 });
 
 test('the broker turns the sale down: the stop is back in the next round', async () => {

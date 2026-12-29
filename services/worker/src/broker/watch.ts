@@ -78,7 +78,10 @@ export async function follow(desk: Desk, order: JournalOrder, because: string | 
     const status = await lookUp(desk, order.id, order.clientOrderId, settled);
     // The broker has just said again that it has no such order. Once the Owner can no longer send it, it is over: it frees its name and its cash.
     why ??= await isPastSending(desk, order) ? 'not sent in time' : null;
-    if (status === 'not_sent' && why) await end(desk, order, { status: 'cancelled', filledQty: 0n, text: `${why}; it never reached the broker` });
+    if (status !== 'not_sent') return;
+    if (why) { await tellEnd(desk, order, null, why); await end(desk, order, { status: 'cancelled', filledQty: 0n, text: `${why}; it never reached the broker` }); }
+    // The Owner confirmed it and believes it is on its way. Only his next tap sends it (ADR-018).
+    else if (order.status !== 'not_sent' && order.purpose !== 'stop') await notify(desk.db, order.accountId, { kind: 'order_ended', category: 'trades', title: `${order.symbol} ${order.side === 'buy' ? 'buy' : 'sale'} not sent`, body: 'The broker did not get it. Open the order to send it again', symbol: order.symbol, link: `/orders/${order.id}`, key: `unsent:${order.id}:${order.seen}` }, desk.now());
     return;
   }
   // The broker takes no stop while any of the buy is still open, so the rest of it goes first.
@@ -98,7 +101,27 @@ export async function follow(desk: Desk, order: JournalOrder, because: string | 
 
 /** Writes the fills that are not in the journal yet (BRK-021). False while the broker's list does not add up to the order. */
 async function takeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): Promise<boolean> {
-  if ((await filledInJournal(desk.db, order.id)) === found.filledQty) return true;
+  if ((await filledInJournal(desk.db, order.id)) !== found.filledQty) await writeFills(desk, order, found);
+  await snapshotOf(desk, order);
+  return (await filledInJournal(desk.db, order.id)) === found.filledQty;
+}
+
+/** The account after the newest fill. Tried in each round until it is there; after ten minutes the order's end no longer waits for it. */
+async function snapshotOf(desk: Desk, order: JournalOrder): Promise<void> {
+  const last = await desk.db.prepare('SELECT broker_fill_id AS id, created_at AS at FROM fills WHERE order_id = ? ORDER BY rowid DESC LIMIT 1').bind(order.id).first<{ id: string; at: string }>();
+  if (!last) return;
+  const id = `fill-${last.id}`;
+  if (await desk.db.prepare('SELECT 1 AS taken FROM equity_snapshots WHERE id = ?').bind(id).first()) return;
+  try {
+    await takeSnapshot(desk, order.accountId, id, 'fill', desk.now(), null);
+  } catch (error) {
+    if (utcMillis(desk.now()) - utcMillis(last.at) < SNAPSHOT_MS) throw error;
+    console.error(JSON.stringify({ at: 'snapshot', order: order.id, error: 'given up' }));
+  }
+}
+const SNAPSHOT_MS = 10 * 60_000;
+
+async function writeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): Promise<void> {
   const mine = once(await desk.broker.activities(order.createdAt), a => a.id).filter(a => a.kind === 'fill' && a.brokerOrderId === found.brokerOrderId);
   for (const a of mine) {
     if (a.qty === null || a.price === null) throw new Error('a fill has no quantity or price');
@@ -107,9 +130,6 @@ async function takeFills(desk: Desk, order: JournalOrder, found: BrokerOrder): P
       id: newId(now), order_id: order.id, broker_fill_id: a.id, qty: formatDecimal(a.qty), price: formatDecimal(a.price), amount_cents: Number(amountCents(a, a.qty, a.price)), filled_at: a.at, created_at: now,
     }, 'NOT EXISTS (SELECT 1 FROM fills WHERE broker_fill_id = ?)', a.id);
   }
-  const last = mine.at(-1);
-  if (last) await takeSnapshot(desk, order.accountId, `fill-${last.id}`, 'fill', desk.now(), null);
-  return (await filledInJournal(desk.db, order.id)) === found.filledQty;
 }
 
 /** What a fill moved, without a sign: the broker's figure, or the nearest cent when it gives none. */
