@@ -39,12 +39,14 @@ export function jobsFor(files, merged) {
   return JOBS.filter(j => need.has(j));
 }
 
-/** Whether anything may deploy, after a merge or by hand. `off` until the Owner says yes to the first one, and then a merge
- *  ends green with a notice: a red that is always there hides a real one. Anything but the two words is an error. */
+const WORDS = { off: [], preview: ['preview'], on: ['preview', 'production'] };
+/** Where anything may deploy, after a merge or by hand. `off` until the Owner says yes to the first one, and then a merge ends
+ *  green with a notice: a red that is always there hides a real one. `preview` stops before production, so that somebody can look
+ *  first. Anything but the three words is an error. */
 export function deployExpected(text) {
   const word = text.trim();
-  if (word !== 'on' && word !== 'off') throw new Error('.github/deploy-expected must say on or off');
-  return word === 'on';
+  if (!Object.hasOwn(WORDS, word)) throw new Error('.github/deploy-expected must say off, preview or on');
+  return WORDS[word];
 }
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
@@ -74,14 +76,14 @@ export async function choose(event, { green, diff, line }) {
     try { if (from) files = diff(from, 'HEAD'); } catch { /* that commit is not here: run everything */ }
     if (files) { jobs = jobsFor(files, true); deploy = jobs.length > 1; }
   }
-  const held = deploy && !deployExpected(line);
-  return { jobs, deploy: deploy && !held, held };
+  const targets = deployExpected(line), held = deploy && !targets.length;
+  return { jobs, deploy: deploy && !held, production: deploy && targets.includes('production'), held };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { env } = process;
-  const { jobs, deploy, held } = await choose(env.GITHUB_EVENT_NAME, { green: () => lastGreen(env), diff: changed, line: fs.readFileSync('.github/deploy-expected', 'utf8') });
+  const { jobs, deploy, production, held } = await choose(env.GITHUB_EVENT_NAME, { green: () => lastGreen(env), diff: changed, line: fs.readFileSync('.github/deploy-expected', 'utf8') });
   if (held) console.log('::notice title=Not deployed::Not deployed: waiting for the Owner (.github/deploy-expected says off). The health and access gates still fail.');
-  console.log(`needed: ${jobs.join(', ')}${deploy ? '; then a deploy' : ''}`);
-  if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `jobs=${JSON.stringify(jobs)}\ndeploy=${deploy}\n`);
+  console.log(`needed: ${jobs.join(', ')}${deploy ? `; then a deploy to preview${production ? ' and production' : ' alone'}` : ''}`);
+  if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `jobs=${JSON.stringify(jobs)}\ndeploy=${deploy}\nproduction=${production}\n`);
 }
