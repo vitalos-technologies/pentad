@@ -173,7 +173,7 @@ block the list.
 - [ ] SCR-012 Grades are journal rows (`docs/34-journal-and-scorecard.md`)
 - [ ] TST-004 The numbers in the mockup are tests (`docs/95-testing-strategy.md`)
 
-## Phase 5: Alpaca paper pipeline (46)
+## Phase 5: Alpaca paper pipeline (48)
 
 - [ ] API-005 Changing routes are rate limited (10 a minute) and logged to `owner_actions` (`docs/47-api.md`)
 - [ ] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`)
@@ -219,7 +219,9 @@ block the list.
 - [ ] RSK-033 After a share split or a symbol change, the resting stop is cancelled and re-placed at the adjusted price and quant... (`docs/33-risk-gate.md`)
 - [ ] SEC-004 Alpaca keys used in preview and production until Phase 10 are paper keys (`docs/85-security.md`)
 - [ ] SEC-005 The only code path that can place an entry order is `confirm`, after two gate passes and an idempotency check (`docs/85-security.md`)
-- [ ] SEC-010 Changing routes are idempotent, rate limited and require a fresh Access session no older than 24 hours (`docs/85-security.md`)
+- [ ] SEC-010 Changing routes are idempotent and rate limited (`docs/85-security.md`)
+- [ ] SEC-014 No order from a proposal, to buy or to sell, is sent without a passkey proof made for that one order (the stops tha... (`docs/85-security.md`)
+- [ ] SEC-015 A passkey is added only with a proof from an existing one, except the very first, and after a reset that the Owner... (`docs/85-security.md`)
 - [ ] TST-005 Money paths have property tests (`docs/95-testing-strategy.md`)
 
 ## Phase 6: The app (35)
@@ -323,4 +325,4 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 283 requirements.
+Total: 285 requirements.
