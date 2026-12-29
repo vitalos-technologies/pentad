@@ -128,7 +128,7 @@ docs/                specs (source of truth), adr/, reports/
 gates/               phase-N.yaml thresholds and gate.mjs, the runner
 scripts/             pack_check, gen_completion, gen_design_docs, lint_copy, lint_secrets, schema_check, design_check, inbox.sh
 config/              universe.seed.json, trading.json (limits and rules the code reads)
-.github/workflows/   ci.yml (checks, then deploy), provision.yml, gate.yml
+.github/workflows/   ci.yml (checks, then deploy), provision.yml, gate.yml, agents-live.yml
 .pulse/              Vitalos Pulse reporting
 ```
 

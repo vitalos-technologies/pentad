@@ -62,6 +62,14 @@ describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states, pi
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findAllByText(figure);
   });
+  test('no real data yet: says so, with no figure and nothing to try again', async () => {
+    vi.mocked(fetch).mockImplementation(async () => answer({ error: { code: 'no_data_yet', message: 'x' }, mode: 'paper' }, 503));
+    open(path);
+    await screen.findByText('There is no real data here yet.');
+    expect(screen.getByText('Paper mode')).toBeTruthy();
+    expect(screen.queryByText(figure)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
   test('offline: the saved figures, with the UK date and time they were saved', async () => {
     vi.useFakeTimers({ now: new Date('2026-07-02T19:42:00Z'), toFake: ['Date'] });
     save(api, body, 23);
