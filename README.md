@@ -4,5 +4,6 @@ This branch holds pictures only and is never merged. Every picture shows the sam
 
 - `<screen>/<state>.png`: the app at 390 px wide, double sharpness.
 - `<screen>/first-day.png`: the real Worker with an empty database, as on the first day (no sample data in it).
+- `<screen>/first-day-sample.png`: the same state drawn from the sample, where a screen has one.
 - `<screen>/touch-areas.png` and `touch-areas-small-phone.png`: where a tap counts, drawn in pink for the picture only.
 - `<screen>/beside-mockup.png`: the app on the left, the Owner's mockup on the right.
