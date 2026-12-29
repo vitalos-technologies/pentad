@@ -8,6 +8,7 @@ import { researchSteps } from '../agents/steps.ts';
 import { deskFor } from '../broker/desk.ts';
 import type { Desk } from '../broker/state.ts';
 import type { Env } from '../env.ts';
+import { gradeStep } from '../pipeline/grading.ts';
 import { technicalsStep } from '../pipeline/technicals.ts';
 import { AlpacaAssets, AlpacaPrices } from '../providers/alpaca.ts';
 import { ProviderClient } from '../providers/client.ts';
@@ -18,6 +19,7 @@ import { openMembers } from '../storage/universe.ts';
 import { buildUniverse, type Built } from './build-universe.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { decidingSteps, heldAt } from './deciding.ts';
+import { tellIfNoRun, tellMissed } from './end.ts';
 import { recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
@@ -29,14 +31,15 @@ const doIn = (step: WorkflowStep) => <T>(name: string, work: () => Promise<T>): 
   (step as unknown as { do(n: string, c: WorkflowStepConfig, w: () => Promise<T>): Promise<T> }).do(name, CONFIG, work);
 
 /**
- * The steps that think, in the agreed order. Each seat's step takes its place here when it is merged:
- *   technicals (in) · sheets (in) · research, 10 names a step (in) · candidates · manager · loss_check · publish (these four in, once deskFor gives a desk) · grading
+ * The steps that think, in the agreed order:
+ *   technicals · sheets · research, 10 names a step · candidates · manager · loss_check · publish (these four once deskFor gives a desk) · grading
  * Before `positions` comes part_filled_buys.
  */
 const thinkingSteps = (env: Env, desk: Desk | null): ThinkingStep[] => [
   { name: 'technicals', work: (run, held) => technicalsStep(env, run, held) },
   ...researchSteps(env),
   ...decidingSteps(env, desk, () => agentDeps(env)),
+  { name: 'grading', work: run => gradeStep(env, run) },
 ];
 
 export class DailyRun extends WorkflowEntrypoint<Env, Day> {
@@ -107,7 +110,12 @@ export async function startDaily(env: Env, scheduledMs: number): Promise<Started
   if (!londonDate) return 'not now';
   // On sample data there is nothing to collect.
   if (env.DATA_SOURCE !== 'live' || !env.DAILY_RUN) return 'off';
-  return startOnce(env.DAILY_RUN, `daily-${londonDate}`, londonDate);
+  try {
+    return await startOnce(env.DAILY_RUN, `daily-${londonDate}`, londonDate);
+  } catch (error) {
+    await tellMissed(env.DB, londonDate, 'It could not start.', new Date(scheduledMs).toISOString());
+    throw error;
+  }
 }
 
 /** On the first Saturday of the month (ENG-005), and on any Saturday while there is no universe at all. */
@@ -118,5 +126,13 @@ export async function startUniverse(env: Env, scheduledMs: number): Promise<Star
   return startOnce(env.BUILD_UNIVERSE, `universe-${londonDate}`, londonDate);
 }
 
-const SATURDAY = '30 6 * * 6';
-export const onSchedule = (cron: string, scheduledMs: number, env: Env): Promise<Started> => (cron === SATURDAY ? startUniverse(env, scheduledMs) : startDaily(env, scheduledMs));
+/** In the night: was there a run last evening at all? */
+export async function checkLastEvening(env: Env, scheduledMs: number): Promise<Started> {
+  if (env.DATA_SOURCE !== 'live') return 'off';
+  await tellIfNoRun(env.DB, london(scheduledMs - 86_400_000).date, new Date(scheduledMs).toISOString());
+  return 'not now';
+}
+
+const SATURDAY = '30 6 * * 6', NIGHT = '20 3 * * *';
+export const onSchedule = (cron: string, scheduledMs: number, env: Env): Promise<Started> =>
+  (cron === SATURDAY ? startUniverse(env, scheduledMs) : cron === NIGHT ? checkLastEvening(env, scheduledMs) : startDaily(env, scheduledMs));

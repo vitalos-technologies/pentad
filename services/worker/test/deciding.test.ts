@@ -63,6 +63,10 @@ test('three good checks become one proposal that waits for the Owner, and no ord
   expect([await w.b.broker.openOrders(), await all('SELECT id FROM orders WHERE account_id = ?', w.b.account)]).toEqual([[], []]);
 });
 
+test('candidates, manager and publish decide, so a late run leaves them out; the day\'s loss is measured all the same', async () => {
+  const b = await bench();
+  expect(decidingSteps(makeEnv(), b.desk, () => { throw new Error('not asked for'); }).map(s => [s.name, s.decides ?? false])).toEqual([['candidates', true], ['manager', true], ['loss_check', false], ['publish', true]]);
+});
 test('without a broker there are no such steps', () => { expect(decidingSteps(makeEnv(), null, () => { throw new Error('not asked for'); })).toEqual([]); });
 
 test('the Worker dies at every database call, before it or just after it: the evening ends the same', async () => {

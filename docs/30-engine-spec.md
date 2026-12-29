@@ -125,6 +125,39 @@ published). The Daily run screen shows the state, the five agent steps with thei
 - **ENG-072** · P4 · Waiting proposals from the previous run expire when a new run publishes; an expired proposal can no longer be approved and is graded like any call.
 - **ENG-073** · P4 · A run that publishes while the kill switch is on stores calls but creates no proposals, and says so.
 
+### Where the steps join
+
+What must hold whenever a step is cut off, tried again or fails for good. Written down by the Checker, who tests each point
+with restarts.
+
+**Research to candidates**
+
+1. Candidates start only when every research step has ended, a failed one included. A missing verdict counts as "=" and never makes a name eligible.
+2. The list is written once, from one moment. After a restart the stored list stands.
+3. When the broker cannot be read, nothing is stored and the run is degraded. No rows means there is no list, and the manager is not asked; rows with none shown mean a list with nobody on it.
+
+**Candidates to manager**
+
+4. The answer, the record of its call and "no usable answer" are stored in one batch before anyone uses them. After a restart the stored one is used.
+5. No usable answer stays that for the whole run: holdings hold, nothing is bought, and the run is degraded. A restart is no second chance.
+6. When the step died before storing, asking again is right, and the first asking still counts against the day's cap.
+7. The answer belongs to the exact sheet, whose hash is stored with it. A name that is not on the sheet cannot become a call.
+
+**Manager to publish**
+
+8. Cash, positions, open orders, the loss check, the switch and the reason for no buys are read inside publish, in the same try that writes.
+9. Nothing changes between that reading and the writing, by the same check as approve and confirm.
+10. All or nothing, once a run, in one batch, with a mark of its own: an evening without calls leaves none.
+11. From the moment the next evening's run is due, a run that is still going chooses and publishes nothing.
+12. An older run never expires a newer run's proposals.
+13. When publish fails for good, last evening's proposals are untouched and the run is not "complete".
+
+**After publish**
+
+14. No evening goes by without a word, and each is told once. A run's end and the word about it are one batch: how many of the names were reviewed, and what was not whole. A run that died without an end is told by the next one. A day without any run is told at once when the cron could not start it, and otherwise by the next run or by the cron at 03:20 UTC.
+    What a run goes without until somebody sets it up (a provider's key, a source not confirmed for the model, a broker there never was) is told beside it, once, when it appears, changes or goes; the run's record names it every evening. Never a broker does not make a run degraded; the others do. Once there was a broker (an order, or a run that read what is held), none is a fault, told every evening until it is back.
+15. The run's end says what was missing. A name counts as reviewed when all three checks have a verdict of this run and an agent had something to go by; "complete" and "all" are said only when that is every name. A run ends once: the first end that is written down stands.
+
 ## 9. Replay (walk-forward, code-only)
 
 - **ENG-080** · P2 · `replay` runs the code-only rules (Technicals, sizing, risk gate, stops, a fill model) day by day over stored history, reading only data dated before each simulated day, and writes a report to R2, never to this public repository (ADR-013).
