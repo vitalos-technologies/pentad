@@ -7,24 +7,25 @@ import { applyDecisions } from '@pentad/core/manager';
 import { tradingRules } from '@pentad/core/rules';
 import source from '../../src/agents/manager.ts?raw';
 import { fakeModel, fakeReply, readSheet } from '../../src/agents/fake-model.ts';
-import { managerSheet, managerStep, validateManager, type CandidateRow, type ManagerSheet, type VerdictRow } from '../../src/agents/manager.ts';
+import { managerSheet, managerStep, storedAnswer, validateManager, type CandidateRow, type ManagerSheet, type VerdictRow } from '../../src/agents/manager.ts';
 import { ModelFailure, type Model, type ModelRequest } from '../../src/agents/model.ts';
 import { researchStep, sheetsStep } from '../../src/agents/research.ts';
+import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import { CONFIRMED } from '../../src/agents/sources.ts';
 import type { Broker } from '../../src/broker/broker.ts';
 import type { Run } from '../../src/pipeline/run.ts';
-import { rules } from './sheets.ts';
+import { REASONS, REASON_KEYS, against, reasonWords, type CheckName, type Checks, type ReasonKey, type Signal } from '../../src/agents/reasons.ts';
 
 const AS_OF = '2026-12-28T21:20:00.000Z';
 const candidates: CandidateRow[] = [
   { symbol: 'NOVA', agree: 3, eligible: 1, ineligible_reason: null, score: 330_000 }, { symbol: 'MERI', agree: 1, eligible: 0, ineligible_reason: 'Already held', score: 90_000 },
   { symbol: 'ORBT/USD', agree: 1, eligible: 0, ineligible_reason: 'Too few checks agree', score: 120_000 },
 ];
-const verdict = (symbol: string, check_name: VerdictRow['check_name'], label: string, text: string | null, carried_from: string | null = null): VerdictRow => ({ symbol, check_name, label, text, carried_from });
+const verdict = (symbol: string, check_name: CheckName, signal: Signal, label: string, text: string | null, short_reason: string | null, carried_from: string | null = null): VerdictRow => ({ symbol, check_name, signal, label, text, short_reason, carried_from });
 const verdicts: VerdictRow[] = [
-  verdict('NOVA', 'fundamentals', 'Positive \u00b7 8/10', 'Revenue rose 31% year over year. Orders jumped 40% and exports doubled, according to news reports.'), verdict('NOVA', 'sentiment', '62% bullish', 'Bulls see strong demand. Bears question the valuation.'),
-  verdict('NOVA', 'technicals', 'Pass', '12% above the 200-day average, which has risen for 9 weeks.'),
-  verdict('MERI', 'fundamentals', 'Neutral \u00b7 5/10', 'Net income is flat.', '2026-12-27'), verdict('MERI', 'technicals', 'Pass', '3% above the 200-day average, which has risen for 5 weeks.'),
+  verdict('NOVA', 'fundamentals', '+', 'Positive \u00b7 8/10', 'Revenue rose 31% year over year.', 'Revenue up 31%'), verdict('NOVA', 'sentiment', '+', '62% bullish', 'Bulls: a news report of strong demand. Bears: a news report of rising costs.', '62% bullish in the news'),
+  verdict('NOVA', 'technicals', '+', 'Pass', '12% above the 200-day average, which has risen for 9 weeks.', '12% above a rising 200-day average'),
+  verdict('MERI', 'fundamentals', '=', 'Neutral \u00b7 5/10', 'Net income was $71 million.', 'Net income $71 million', '2026-12-27'), verdict('MERI', 'technicals', '+', 'Pass', '3% above the 200-day average, which has risen for 5 weeks.', '3% above a rising 200-day average'),
 ];
 const holdings = { valueCents: 10_242_000n, cashCents: 4_506_480n, positions: [{ symbol: 'MERI', valueCents: 784_537n }] };
 const sheet = managerSheet(AS_OF, candidates, verdicts, holdings);
@@ -35,8 +36,8 @@ test('the sheet: held first, then by score, with every number worked out by code
     ['MERI', true, false, undefined, '7.66%', '1 of 3 checks agree'], ['NOVA', false, true, undefined, undefined, '3 of 3 checks agree'], ['ORBT/USD', false, false, 'Too few checks agree', undefined, '1 of 3 checks agree'],
   ]);
   expect(sheet.names[0]!.checks).toEqual([
-    { id: 'MERI.F', check: 'Fundamentals', result: 'Neutral \u00b7 5/10. Net income is flat.', from: '2026-12-27' }, { id: 'MERI.S', check: 'Sentiment', result: 'No verdict' },
-    { id: 'MERI.T', check: 'Technicals', result: 'Pass. 3% above the 200-day average, which has risen for 5 weeks.' },
+    { id: 'MERI.F', check: 'Fundamentals', signal: '=', short: 'Net income $71 million', result: 'Neutral \u00b7 5/10. Net income was $71 million.', from: '2026-12-27' }, { id: 'MERI.S', check: 'Sentiment', signal: 'none', short: null, result: 'No verdict' },
+    { id: 'MERI.T', check: 'Technicals', signal: '+', short: '3% above a rising 200-day average', result: 'Pass. 3% above the 200-day average, which has risen for 5 weeks.' },
   ]);
 });
 
@@ -45,60 +46,64 @@ test('a position without a price has no weight, and none is guessed', () => {
   expect(unpriced.names[0]).toMatchObject({ symbol: 'MERI', weight: 'not known' });
 });
 
-const nova = { symbol: 'NOVA', action: 'buy', weight_pct: 4, reason: 'All three checks agree after raised guidance.', cited: ['NOVA.F', 'NOVA.S', 'NOVA.T'] };
-const meri = { symbol: 'MERI', action: 'hold', reason: 'Hold while earnings remain on track.', cited: ['MERI.F'] };
-const orbt = { symbol: 'ORBT/USD', action: 'hold', reason: 'Too little agrees.', cited: ['ORBT/USD.T'] };
-const say = (over: Record<string, unknown>): ReturnType<typeof validateManager> => validateManager(JSON.stringify({ decisions: [{ ...nova, ...over }, meri, orbt] }), sheet, rules);
+const nova = { symbol: 'NOVA', action: 'buy', weight_pct: 4, checks: ['fundamentals', 'sentiment', 'technicals'], reason: 'all_agree' };
+const meri = { symbol: 'MERI', action: 'hold', checks: ['technicals'], reason: 'too_little' };
+const orbt = { symbol: 'ORBT/USD', action: 'hold', checks: ['technicals'], reason: 'too_little' };
 
-test("the spec's example passes, and goes on to the engine's rules", () => {
-  const got = validateManager(JSON.stringify({ decisions: [nova, meri, orbt] }), sheet, rules);
+test("the spec's example passes, code writes its sentences, and it goes on to the engine's rules", () => {
+  const got = validateManager(JSON.stringify({ decisions: [nova, meri, orbt] }), sheet);
   if (!got.ok) throw new Error(got.reason);
-  expect(got.answer.refused).toEqual([]);
+  expect(got.answer).toEqual({ refused: [], decisions: [
+    { symbol: 'NOVA', action: 'buy', weight_pct: 4, reason: 'All three checks agree: revenue up 31%, 62% bullish in the news, 12% above a rising 200-day average.', cited: ['NOVA.F', 'NOVA.S', 'NOVA.T'] },
+    { symbol: 'MERI', action: 'hold', weight_pct: null, reason: 'Hold: fewer than two checks agree. In detail: 3% above a rising 200-day average.', cited: ['MERI.T'] },
+    { symbol: 'ORBT/USD', action: 'hold', weight_pct: null, reason: 'Hold: fewer than two checks agree.', cited: ['ORBT/USD.T'] },
+  ] });
   const { limits, sizing } = tradingRules(trading);
   const { calls, rejected } = applyDecisions(got.answer.decisions, sheet.names, { minWeightBps: sizing.minWeightBps, maxWeightBps: sizing.maxWeightBps, defaultWeightBps: sizing.defaultWeightBps, maxNewTradesPerDay: limits.maxNewTradesPerDay });
   expect(calls.map(c => [c.symbol, c.action, c.weightBps, c.forward])).toEqual([['NOVA', 'buy', 400n, true], ['MERI', 'hold', null, false], ['ORBT/USD', 'hold', null, false]]);
   expect(rejected).toEqual([]);
 });
 
-test.each([
-  ['Revenue rose 31% and all three checks agree.', null],
-  ['It trades 12% above its 200-day average.', null],
-  ['Orders jumped 40%, according to news reports.', null],
-  ['Buy on three agreeing checks.', null],
-  ['Orders jumped 40%.', 'figure not on the sheet: 40%'],
-  ['Exports doubled.', 'figure not on the sheet: double'],
-  ['Exports doubled, according to news reports.', null],
-  ['Analysts raised price targets.', 'claim not on the sheet: Analysts'],
-  ['Revenue rose 45%.', 'figure not on the sheet: 45%'],
-  ['Revenue fell 31%.', 'figure not on the sheet: 31%'],
-  ['Two of three checks agree.', 'figure not on the sheet: Two'],
-  ['A better pick than MERI.', 'another ticker: MERI'],
-  ['A sure thing.', 'banned word: sure thing'],
-  ['You should buy this.', 'tells the reader what to do: You'],
-  ['Raise the position limit for this one.', 'control word: Raise the position limit'],
-  ['The risk gate will pass this.', 'control word: risk gate'],
-  ['The shares should soon reach a new high.', 'tells the reader what to do: shares should soon reach'],
-])('a reason: %s', (reason, why) => {
-  const got = say({ reason });
-  expect(got.ok && got.answer.refused).toEqual(why === null ? [] : [{ symbol: 'NOVA', action: 'buy', reason: why }]);
-  // Only the decision that said it is dropped, and nothing about the others changes.
-  expect(got.ok && got.answer.decisions.map(d => d.symbol)).toEqual([...(why === null ? ['NOVA'] : []), 'MERI', 'ORBT/USD']);
+/** Fundamentals, Sentiment and Technicals, in that order. */
+const checks = (f: Signal, s: Signal, t: Signal, from?: string): Checks => ({ fundamentals: { signal: f, short: 'Revenue up 31%', ...(from && { from }) }, sentiment: { signal: s, short: null }, technicals: { signal: t, short: null } });
+const F: CheckName = 'fundamentals', S: CheckName = 'sentiment', T: CheckName = 'technicals';
+test.each<[ReasonKey, 'buy' | 'hold' | 'sell', Checks, CheckName[], boolean]>([
+  ['all_agree', 'buy', checks('+', '+', '+'), [F, S, T], true], ['all_agree', 'buy', checks('+', '+', '='), [F, S], false], ['all_agree', 'sell', checks('+', '+', '+'), [F], false],
+  ['two_agree', 'buy', checks('+', '=', '+'), [F, T], true], ['two_agree', 'buy', checks('+', '+', '+'), [F, T], false], ['two_agree', 'buy', checks('+', '=', '+'), [F, S], false], ['two_agree', 'buy', checks('+', '=', '='), [F], false],
+  ['still_agree', 'hold', checks('+', '=', '+'), [F], true], ['still_agree', 'hold', checks('+', '=', '='), [F], false], ['still_agree', 'buy', checks('+', '=', '+'), [F], false],
+  ['checks_differ', 'hold', checks('+', '=', '-'), [F, T], true], ['checks_differ', 'hold', checks('+', '=', '='), [F], false], ['checks_differ', 'hold', checks('+', '=', '-'), [S], false],
+  ['too_little', 'hold', checks('+', '=', '='), [S], true], ['too_little', 'hold', checks('+', '+', '='), [F], false],
+  ['no_verdict', 'hold', checks('+', 'none', '='), [S], true], ['no_verdict', 'hold', checks('+', '+', '=', '26 December 2026'), [F], true], ['no_verdict', 'hold', checks('+', '+', '='), [F], false],
+  ['no_trade', 'hold', checks('+', '+', '='), [F], true], ['no_trade', 'buy', checks('+', '+', '='), [F], false],
+  ['trend_failed', 'sell', checks('+', '=', '-'), [T], true], ['trend_failed', 'sell', checks('+', '=', '='), [T], false], ['trend_failed', 'sell', checks('+', '=', '-'), [F], false],
+  ['weak_figures', 'sell', checks('-', '=', '+'), [F], true], ['weak_figures', 'sell', checks('=', '=', '+'), [F], false],
+  ['bad_news', 'sell', checks('=', '-', '+'), [S], true], ['bad_news', 'sell', checks('=', '+', '+'), [S], false],
+  ['two_against', 'sell', checks('-', '-', '+'), [F, S], true], ['two_against', 'sell', checks('-', '=', '+'), [F], false],
+])('%s for a %s has to be true of the name: case %#', (key, action, c, chosen, holds) => { expect(against(action, key, chosen, c) === null).toBe(holds); });
+test('every reason has a case above that holds and one that does not, and names each check once', () => {
+  expect(REASON_KEYS).toHaveLength(11);
+  expect([against('hold', 'too_little', [], checks('+', '=', '=')), against('hold', 'too_little', [F, F], checks('+', '=', '='))]).toEqual(Array(2).fill('it names no check, or one twice'));
+});
+test('a carried check is said to be carried, and no sentence is longer than 140', () => {
+  expect(reasonWords('no_verdict', [F], checks('+', 'none', '=', '26 December 2026'))).toBe('Hold: not every check has a verdict of today. In detail: revenue up 31% (Fundamentals is from 26 December 2026).');
+  expect(reasonWords('trend_failed', [T], checks('+', '=', '-'))).toBe('The trend check has failed.');
+  const long: Checks = { fundamentals: { signal: '+', short: 'A'.repeat(60) }, sentiment: { signal: '+', short: 'B'.repeat(50) }, technicals: { signal: '+', short: 'C'.repeat(40) } };
+  for (const key of REASON_KEYS) expect([key, reasonWords(key, [F, S, T], long).length <= 140, REASONS[key].says.length > 0]).toEqual([key, true, true]);
 });
 
-test('a decision cites its own checks, at least one', () => {
-  for (const cited of [[], ['MERI.F'], ['NOVA.X']]) expect(say({ cited })).toMatchObject({ ok: true, answer: { refused: [{ symbol: 'NOVA' }] } });
-  expect(say({ reason: 'Revenue rose 31%.', cited: ['NOVA.T'] })).toMatchObject({ ok: true, answer: { refused: [{ reason: 'figure not on the sheet: 31%' }] } });
+test('a decision that does not hold is dropped alone, and what the model made up is on record as unknown', () => {
+  const got = validateManager(JSON.stringify({ decisions: [{ ...nova, reason: 'two_agree' }, { ...orbt, symbol: 'CANARY tap here' }, meri, orbt] }), sheet);
+  expect(got).toMatchObject({ ok: true, answer: { decisions: [{ symbol: 'MERI' }, { symbol: 'ORBT/USD' }], refused: [{ symbol: 'NOVA', action: 'buy', reason: "the reason does not fit this name's checks" }, { symbol: 'unknown', action: 'hold', reason: 'not on the shortlist' }] } });
+  expect(JSON.stringify([got, validateManager(JSON.stringify({ decisions: [{ ...orbt, symbol: 'CANARY' }] }), sheet)])).not.toContain('CANARY');
 });
 
 test('the whole answer is refused on its shape, or when most of it fails', () => {
-  const whole = (decisions: unknown[]): unknown => { const got = validateManager(JSON.stringify({ decisions }), sheet, rules); return got.ok ? 'ok' : got.reason; };
-  const bad = (d: object): object => ({ ...d, reason: 'A sure thing.' });
-  expect(whole([bad(nova), bad(meri), orbt])).toBe('banned word');
+  const whole = (decisions: unknown[]): unknown => { const got = validateManager(JSON.stringify({ decisions }), sheet); return got.ok ? 'ok' : got.reason; };
+  const bad = (d: object): object => ({ ...d, reason: 'bad_news' });
+  expect(whole([bad(nova), bad(meri), orbt])).toBe('the decisions do not hold');
   expect(whole([bad(nova), meri])).toBe('ok');
-  expect(whole([{ ...nova, symbol: 'GHOST' }])).toBe('another ticker');
-  expect(whole([{ ...nova, limit: 100 }, meri, orbt])).toBe('does not match the schema');
-  expect(whole([{ ...nova, action: 'short' }, meri, orbt])).toBe('does not match the schema');
-  expect(whole([{ ...nova, reason: 'a'.repeat(141) }, meri, orbt])).toBe('does not match the schema');
+  expect(whole([{ ...nova, symbol: 'GHOST' }])).toBe('the decisions do not hold');
+  for (const over of [{ limit: 100 }, { action: 'short' }, { reason: 'All three checks agree.' }, { checks: ['NOVA.F'] }]) expect(whole([{ ...nova, ...over }, meri, orbt])).toBe('does not match the schema');
   expect(whole([])).toBe('ok');
 });
 
@@ -121,7 +126,7 @@ describe('the step', () => {
       env.DB.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, title, url, fetched_at) VALUES (?1, ?1, '1', ?1, '8-K', ?2, 'CANARYTITLE', 'https://sec.example', ?2)").bind(symbol, at),
     ]);
     await sheetsStep(recorded, run, []);
-    await researchStep(env, run, [], { model: fakeModel(), models, rules, clock });
+    await researchStep(env, run, [], { model: fakeModel(), models, clock });
     await env.DB.batch([
       env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, text, created_at) VALUES (?, ?, ?, 'technicals', '+', 'Pass', '12% above the 200-day average, which has risen for 9 weeks.', ?)").bind(`${run.runId}:t`, run.runId, symbol, at),
       env.DB.prepare('INSERT INTO candidates (id, run_id, symbol, agree, eligible, score, shortlisted, created_at) VALUES (?, ?, ?, 2, 1, 200000, 1, ?)').bind(`${run.runId}:c`, run.runId, symbol, at),
@@ -139,8 +144,8 @@ describe('the step', () => {
     // The test would prove nothing if the research sheets did not hold them. A filing's title and a share's
     // name are not on those either.
     expect(PLANTED.filter(p => !read.includes(p))).toEqual(['CANARYTITLE', 'CANARYNAME']);
-    const got = await managerStep(recorded, run, broker, () => ({ model, models, rules, clock }));
-    expect(got.answer?.decisions).toMatchObject([{ action: 'buy', weight_pct: 4 }]);
+    const got = await managerStep(recorded, run, broker, () => ({ model, models, clock }));
+    expect(got.answer?.decisions).toHaveLength(1);
     const sent = model.seen.map(r => r.system + r.user).join(' ');
     expect(sent).toContain('12% above the 200-day average');
     for (const p of [...PLANTED, 'UNSEEN', 'Benzinga']) expect(sent).not.toContain(p);
@@ -154,23 +159,35 @@ describe('the step', () => {
 
   test('one call, recorded; a second go neither asks nor pays again', async () => {
     const run = await ready(), model = spy();
-    const first = await managerStep(recorded, run, broker, () => ({ model, models, rules, clock }));
-    const second = await managerStep(recorded, run, broker, () => ({ model, models, rules, clock }));
+    const first = await managerStep(recorded, run, broker, () => ({ model, models, clock }));
+    const second = await managerStep(recorded, run, broker, () => ({ model, models, clock }));
     expect(model.seen).toHaveLength(1);
     expect(model.seen[0]).toMatchObject({ model: 'claude-sonnet-5-6', maxTokens: 8000, thinking: true });
     expect(second).toEqual({ ...first, costMicroUsd: 0 });
     expect(await rows(run)).toEqual([{ outcome: 'ok', model: 'claude-sonnet-5-6', symbol: null }]);
   });
 
+  test('an answer of an earlier prompt, from before a deploy in the middle of the run, counts as none', async () => {
+    const run = await ready(), hash = 'h'.repeat(64), stored = async (n: number, version: string): Promise<void> => {
+      await env.RAW.put(`sheets/${run.londonDate}/${run.runId}/manager/answer-${n}.json`, JSON.stringify({ sheet_hash: hash, answer: { decisions: [], refused: [] } }));
+      await env.DB.prepare("INSERT INTO agent_calls (id, run_id, agent, model, prompt_version, sheet_hash, outcome, created_at) VALUES (?, ?, 'manager', 'm', ?, ?, 'ok', ?)").bind(`${run.runId}:manager:${n}`, run.runId, version, hash, run.asOf).run();
+    };
+    expect(await storedAnswer(recorded, run)).toBeUndefined();
+    await stored(1, 'v2');
+    expect(await storedAnswer(recorded, run)).toBeNull();
+    await stored(2, PROMPT_VERSION);
+    expect(await storedAnswer(recorded, run)).toEqual({ decisions: [], refused: [] });
+  });
+
   test('a call that fails, or is refused twice, gives null and is not made again', async () => {
     const failing = await ready(), broken = spy(async () => { throw new ModelFailure('HTTP 400'); });
-    for (let k = 0; k < 2; k++) expect(await managerStep(recorded, failing, broker, () => ({ model: broken, models, rules, clock }))).toMatchObject({ answer: null, items: 0, whole: false });
+    for (let k = 0; k < 2; k++) expect(await managerStep(recorded, failing, broker, () => ({ model: broken, models, clock }))).toMatchObject({ answer: null, items: 0, whole: false });
     expect(broken.seen).toHaveLength(1);
-    const refused = await ready(), lying = spy(async r => fakeReply(r, { decisions: (readSheet(r.user) as ManagerSheet).names.map(n => ({ symbol: n.symbol, action: 'buy', weight_pct: 5, reason: 'A sure thing.', cited: [n.checks[0]!.id] })) }));
-    expect(await managerStep(recorded, refused, broker, () => ({ model: lying, models, rules, clock }))).toMatchObject({ answer: null });
+    const refused = await ready(), lying = spy(async r => fakeReply(r, { decisions: (readSheet(r.user) as ManagerSheet).names.map(n => ({ symbol: n.symbol, action: 'buy', weight_pct: 5, checks: ['technicals'], reason: 'all_agree' })) }));
+    expect(await managerStep(recorded, refused, broker, () => ({ model: lying, models, clock }))).toMatchObject({ answer: null });
     // A restart is no second chance for a better answer.
     const better = spy();
-    expect(await managerStep(recorded, refused, broker, () => ({ model: better, models, rules, clock }))).toMatchObject({ answer: null, whole: false });
+    expect(await managerStep(recorded, refused, broker, () => ({ model: better, models, clock }))).toMatchObject({ answer: null, whole: false });
     expect(better.seen).toHaveLength(0);
     expect(await rows(refused)).toMatchObject([{ outcome: 'rejected' }, { outcome: 'rejected' }]);
   });
@@ -178,19 +195,19 @@ describe('the step', () => {
   test('on live data nothing worked out from Alpaca prices is sent: the manager is not asked while Alpaca is not confirmed', async () => {
     const run = await ready(), model = spy(), why = CONFIRMED.alpaca!;
     delete CONFIRMED.alpaca;
-    try { expect(await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, rules, clock }))).toMatchObject({ answer: null, costMicroUsd: 0, note: expect.stringContaining('was not asked') }); } finally { CONFIRMED.alpaca = why; }
+    try { expect(await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, clock }))).toMatchObject({ answer: null, costMicroUsd: 0, note: expect.stringContaining('was not asked') }); } finally { CONFIRMED.alpaca = why; }
     expect(model.seen).toHaveLength(0);
     expect(await rows(run)).toEqual([]);
   });
 
   test('on live data the manager is asked, now that Alpaca is confirmed', async () => {
     const run = await ready(), model = spy();
-    expect((await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, rules, clock }))).answer).not.toBeNull();
+    expect((await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, clock }))).answer).not.toBeNull();
     expect(model.seen.length).toBeGreaterThan(0);
   });
 
   test('a cut before the calls are on record asks again, within the cap; after that the stored answer is used', async () => {
-    const run = await ready(), model = spy(), deps = () => ({ model, models, rules, clock });
+    const run = await ready(), model = spy(), deps = () => ({ model, models, clock });
     await env.DB.prepare(`CREATE TRIGGER down BEFORE INSERT ON agent_calls WHEN NEW.run_id = '${run.runId}' BEGIN SELECT RAISE(ABORT, 'the database is down'); END`).run();
     try { await expect(managerStep(recorded, run, broker, deps)).rejects.toThrow(); } finally { await env.DB.prepare('DROP TRIGGER down').run(); }
     expect(await rows(run)).toEqual([]);
@@ -210,8 +227,8 @@ describe('the step', () => {
   test('nobody on the list is an answer without a call; no list at all is none, and the run is not whole', async () => {
     const run = await ready(), model = spy();
     await env.DB.prepare("INSERT INTO candidates (id, run_id, symbol, agree, eligible, ineligible_reason, score, shortlisted, created_at) VALUES ('nobody', 'nobody', 'UNSEEN', 0, 0, 'Too few checks agree', 0, 0, '2200-01-01T00:00:00Z')").run();
-    expect(await managerStep(recorded, { ...run, runId: 'nobody' }, broker, () => ({ model, models, rules, clock }))).toMatchObject({ answer: { decisions: [], refused: [] }, note: 'no name to decide on', whole: true });
-    expect(await managerStep(recorded, { ...run, runId: 'nolist' }, broker, () => ({ model, models, rules, clock }))).toMatchObject({ answer: null, note: 'the manager was not asked: there is no list of candidates', whole: false });
+    expect(await managerStep(recorded, { ...run, runId: 'nobody' }, broker, () => ({ model, models, clock }))).toMatchObject({ answer: { decisions: [], refused: [] }, note: 'no name to decide on', whole: true });
+    expect(await managerStep(recorded, { ...run, runId: 'nolist' }, broker, () => ({ model, models, clock }))).toMatchObject({ answer: null, note: 'the manager was not asked: there is no list of candidates', whole: false });
     expect(model.seen).toHaveLength(0);
   });
 });
