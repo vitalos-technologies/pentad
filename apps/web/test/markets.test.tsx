@@ -105,8 +105,10 @@ test('Advanced chart: ranges, candles or a line, each indicator, and a line draw
   expect(svg().querySelectorAll('line[stroke="var(--amber)"]')).toHaveLength(0);
   tap('Full screen');
   expect(document.querySelector('.full .paper')?.textContent).toBe('Paper mode'); // it covers the header, so it says the mode itself
+  expect(window.history.state).toMatchObject({ full: true });
   tap('Close');
   expect(document.querySelector('.full')).toBeNull();
+  await vi.waitFor(() => expect(window.history.state).not.toMatchObject({ full: true })); // its step back, which would end in the next test
 });
 
 test('weekly candles: the first open, the extremes, the last close and all the volume, Monday to Sunday', () => {

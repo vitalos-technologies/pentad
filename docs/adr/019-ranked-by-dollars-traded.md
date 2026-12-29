@@ -27,15 +27,17 @@ values and the currency rates from CoinGecko. Without them there is no universe,
   off by choice", and the Owner is told once.
 
 - The first list never comes into force by itself: nothing would show that a large name is missing. The Owner is told who was left
-  out and why, and the list is let in by hand (`docs/80-runbook.md`, "Let the first list of names in").
+  out and why, and the list is let in by hand (`docs/80-runbook.md`, "Let a list of names in").
+- A list that waits is kept under a name made from what it holds, and the word by hand carries that name. So what comes into force is
+  exactly what was read: nothing is built anew, and after three days it has to be built and read again.
 
 **What is missing meanwhile.** Earnings dates and results against estimates, analyst recommendations, news from the second
 source, market values, and the coins' supply and longer changes.
 
 **The change back.** Take both names out of `switched_off` and set `RANK_BY` to `market_value`, in one pull request. The next
 rebuild may then replace more than 20% of the names, which ENG-006 stops. That one rebuild is let through by hand, by the Owner
-or the planner, after reading what the refusal says: `docs/80-runbook.md`, "Let a rebuild through". No cron does it. The word
-works only while the universe in force was ranked in the other way, so it can't let any later rebuild through.
+or the planner, after reading what the refusal says: `docs/80-runbook.md`, "Let a list of names in". No cron does it. Only a list
+that was made while the one in force was ranked in the other way can be let in, so no later rebuild gets through like this.
 
 **Consequences.** The names are the most traded of the pool, not the largest: a much traded smaller company can take the place
 of a larger quiet one. Dollars traded in a coin are those on Alpaca alone, which is a small part of the whole market. The Phase 1
