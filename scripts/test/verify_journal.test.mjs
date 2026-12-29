@@ -1,0 +1,204 @@
+// JRN-003 on the real migrations: every journal row is in exactly one manifest, and whatever is done to a row or a manifest shows.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { rowHash, sealJournal, sha256, verifyJournal } from '../../services/worker/src/storage/manifest.ts';
+import { client } from '../cloudflare/lib.mjs';
+import { readerOf, verdict } from '../verify_journal.mjs';
+
+const root = path.join(import.meta.dirname, '..', '..');
+const { tables } = JSON.parse(fs.readFileSync(path.join(root, 'config/journal-tables.json'), 'utf8'));
+
+function world() {
+  const db = new DatabaseSync(':memory:'), files = new Map(), dir = path.join(root, 'packages/db/migrations');
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) db.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
+  const query = async (sql, ...values) => { assert.match(sql, /^SELECT\s[^;]*$/); return db.prepare(sql).all(...values).map(r => ({ ...r })); };
+  const kept = { read: async key => files.get(key) ?? null, list: async () => [...files.keys()] };
+  const add = async r => { db.prepare(`INSERT INTO journal_manifests (${Object.keys(r).join(', ')}) VALUES (${Object.keys(r).map(() => '?').join(', ')})`).run(...Object.values(r)); };
+  const put = async (key, text) => { assert.ok(!files.has(key) || files.get(key) === text, 'a manifest is never written over'); files.set(key, text); };
+  let n = 0;
+  return {
+    db, files, query, add, put,
+    /** An event of a run, at whatever time it says it happened. */
+    row: (id = `r${++n}`, at = 'x') => db.prepare("INSERT INTO run_events (id, run_id, status, note, created_at) VALUES (?, 'run', 'running', 'n', ?)").run(id, at),
+    grade: id => db.prepare("INSERT INTO switch_events (id, account_id, state, cause, created_at) VALUES (?, 'a', 'on', 'owner', 'x')").run(id),
+    seal: (date, over = {}, now = `${date}T21:40:00.000Z`) => sealJournal({ query, files: kept, put, add, ...over }, date, now),
+    verify: (now = '2027-01-06T22:00:00.000Z', newest = undefined) => verifyJournal(query, kept, now, newest),
+    /** A run comes to its end. */
+    ended: (id, at) => db.prepare("INSERT INTO run_events (id, run_id, status, created_at) VALUES (?, 'run', 'complete', ?)").run(id, at),
+    /** What no part of Pentad can do. */
+    force: sql => { for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'").all()) db.exec(`DROP TRIGGER ${name}`); db.exec(sql); },
+  };
+}
+const said = v => v.faults.map(f => `${f.date} ${f.table ?? 'manifest'}: ${f.what}`);
+/** Three evenings with rows between them. */
+async function three() {
+  const w = world();
+  w.row('a1'); w.row('a2'); w.grade('g1'); await w.seal('2027-01-04');
+  w.row('b1'); await w.seal('2027-01-05');
+  w.row('c1'); w.row('c2'); await w.seal('2027-01-06');
+  return w;
+}
+
+test('three evenings: every row once, chained, and the check finds nothing', async () => {
+  const w = await three(), v = await w.verify();
+  const newest = { date: '2027-01-06', start: (await sha256([...w.files.values()][2])).slice(0, 12) };
+  assert.deepEqual(v, { manifests: 3, rows: 6, newest, waiting: 0, faults: [] });
+  const all = [...w.files.values()].map(t => JSON.parse(t)), ids = all.flatMap(m => m.rows.map(r => r[1]));
+  assert.deepEqual(ids.sort(), ['a1', 'a2', 'b1', 'c1', 'c2', 'g1']);
+  assert.deepEqual(all.map(m => m.previous), [null, await sha256([...w.files.values()][0]), await sha256([...w.files.values()][1])]);
+  assert.equal(verdict(v), `the journal adds up: 3 manifests, 6 rows, 0 rows wait for the next one. The newest seal: 2027-01-06, ${newest.start}`);
+});
+
+test('every journal table is in it', async () => {
+  const w = world(); await w.seal('2027-01-04');
+  assert.deepEqual(Object.keys(JSON.parse([...w.files.values()][0]).upto), tables);
+});
+
+test('a row that comes later is in the next one, whatever day it says it is from', async () => {
+  const w = world(); w.row('a'); await w.seal('2027-01-04');
+  w.row('late', '2027-01-04T21:00:00.000Z');
+  assert.equal((await w.verify()).waiting, 1);
+  await w.seal('2027-01-05');
+  assert.deepEqual([...w.files.values()].map(t => JSON.parse(t).rows.map(r => r[1])), [['a'], ['late']]);
+});
+
+test('two runs on one day: the rows of the second are in the next one', async () => {
+  const w = world(); w.row('a'); assert.deepEqual(await w.seal('2027-01-04'), { state: 'sealed', rows: 1 });
+  w.row('b'); assert.deepEqual(await w.seal('2027-01-04'), { state: 'already today' });
+  assert.deepEqual(await w.seal('2027-01-03', {}, '2027-01-04T22:00:00.000Z'), { state: 'already today' }); // nor for a day before
+  await w.seal('2027-01-05');
+  const v = await w.verify();
+  assert.deepEqual({ ...v, newest: 0 }, { newest: 0, manifests: 2, rows: 2, waiting: 0, faults: [] });
+});
+
+test('a run that dies before its manifest, or between the file and its record, loses nothing', async () => {
+  const w = world(); w.row('a'); await w.seal('2027-01-04'); w.row('b'); // the 5th dies
+  w.row('c');
+  await assert.rejects(w.seal('2027-01-06', { add: async () => { throw new Error('died'); } }));
+  assert.deepEqual(said(await w.verify()), ['2027-01-06 manifest: a manifest is in R2 and not on record']);
+  w.row('d'); assert.deepEqual(await w.seal('2027-01-06'), { state: 'already today' }); // the file that was there goes on record
+  assert.equal(w.files.size, 2);
+  await w.seal('2027-01-07');
+  const v = await w.verify('2027-01-07T22:00:00.000Z');
+  assert.deepEqual({ ...v, newest: 0 }, { newest: 0, manifests: 3, rows: 4, waiting: 0, faults: [] });
+});
+
+test('rows that come while a manifest is made are for the next one', async () => {
+  const w = world(); w.row('a'); let once = true;
+  const query = async (sql, ...v) => { const got = await w.query(sql, ...v); if (once && sql.includes('MAX(rowid)')) { once = false; w.row('during'); } return got; };
+  assert.deepEqual(await w.seal('2027-01-04', { query }), { state: 'sealed', rows: 1 });
+  assert.equal((await w.verify()).waiting, 1);
+});
+
+test('more rows than one page', async () => {
+  const w = world(); for (let k = 0; k < 1234; k++) w.row();
+  assert.deepEqual(await w.seal('2027-01-04'), { state: 'sealed', rows: 1234 });
+  assert.deepEqual((await w.verify()).faults, []);
+});
+
+const FAULTS = [
+  ['a row changed', w => w.force("UPDATE run_events SET note = 'other' WHERE id = 'b1'"), ['2027-01-05 run_events: a row was changed']],
+  ['a value taken away', w => w.force("UPDATE run_events SET note = NULL WHERE id = 'b1'"), ['2027-01-05 run_events: a row was changed']],
+  ['a row removed', w => w.force("DELETE FROM run_events WHERE id = 'a2'"), ['2027-01-04 run_events: a row is gone']],
+  ['a row slipped in', w => w.force("DELETE FROM run_events WHERE id = 'a2'; INSERT INTO run_events (rowid, id, run_id, status, created_at) VALUES (2, 'x', 'run', 'running', 'x')"), ['2027-01-04 run_events: a row is gone', '2027-01-04 run_events: a row was slipped in']],
+  ['a file changed', w => { const [k, t] = [...w.files][1]; w.files.set(k, t.replace('"b1"', '"b9"')); }, ['2027-01-05 manifest: the manifest was changed']],
+  ['a file gone', w => { w.files.delete([...w.files.keys()][1]); }, ['2027-01-05 manifest: the manifest is gone']],
+  ['the newest record taken out', w => w.force("DELETE FROM journal_manifests WHERE london_date = '2027-01-06'"), ['2027-01-06 manifest: a manifest is in R2 and not on record']],
+  ['every record taken out', w => w.force('DELETE FROM journal_manifests'), ['2027-01-04 manifest: a manifest is in R2 and not on record', '2027-01-05 manifest: a manifest is in R2 and not on record', '2027-01-06 manifest: a manifest is in R2 and not on record']],
+  ['two rows that changed places', w => w.force("UPDATE run_events SET rowid = 99 WHERE id = 'c1'; UPDATE run_events SET rowid = 4 WHERE id = 'c2'; UPDATE run_events SET rowid = 5 WHERE id = 'c1'"), ['2027-01-06 run_events: the rows stand in another order']],
+  ['a manifest from the future', w => w.db.exec("INSERT INTO journal_manifests VALUES ('9999-01-01', 0, 'h', 'p', 'journal/9999-01-01-h.json', 'x')"), ['9999-01-01 manifest: the chain breaks: it does not follow the manifest before it', '9999-01-01 manifest: the manifest is dated later than today', '9999-01-01 manifest: the manifest is gone']],
+  ['a manifest taken out of the middle', w => w.force("DELETE FROM journal_manifests WHERE london_date = '2027-01-05'"), ['2027-01-06 manifest: the chain breaks: it does not follow the manifest before it', '2027-01-06 run_events: it does not begin where the one before it ends', '2027-01-05 manifest: a manifest is in R2 and not on record']],
+];
+for (const [what, does, says] of FAULTS) test(`found: ${what}`, async () => { const w = await three(); does(w); assert.deepEqual(said(await w.verify()), says); });
+
+test('a row changed and its manifest made again to fit: the next one no longer follows', async () => {
+  const w = await three(); w.force("UPDATE run_events SET note = 'other' WHERE id = 'b1'");
+  const [key, text] = [...w.files][1], m = JSON.parse(text);
+  m.rows[0][2] = await rowHash('run_events', w.db.prepare("SELECT * FROM run_events WHERE id = 'b1'").get());
+  const forged = JSON.stringify(m); w.files.set(key, forged); w.db.prepare('UPDATE journal_manifests SET manifest_hash = ? WHERE r2_key = ?').run(await sha256(forged), key);
+  assert.deepEqual(said(await w.verify()), ['2027-01-06 manifest: the chain breaks: it does not follow the manifest before it']);
+});
+
+test('nothing is built on what does not fit', async () => {
+  for (const does of [w => w.force("UPDATE run_events SET note = 'other' WHERE id = 'c1'"), w => w.files.delete([...w.files.keys()][2]),
+    // The newest record out, then a row of that evening changed, removed, or two swapped: only the database was touched.
+    ...["UPDATE run_events SET note = 'other' WHERE id = 'c1'", "DELETE FROM run_events WHERE id = 'c2'", "UPDATE run_events SET rowid = 99 WHERE id = 'c1'; UPDATE run_events SET rowid = 4 WHERE id = 'c2'; UPDATE run_events SET rowid = 5 WHERE id = 'c1'"].map(sql => w => w.force(`DELETE FROM journal_manifests WHERE london_date = '2027-01-06'; ${sql}`)),
+    w => w.db.exec("INSERT INTO journal_manifests VALUES ('9999-01-01', 0, 'h', 'p', 'k', 'x')"),
+    w => w.files.set('journal/2027-01-07-0123456789abcdef.json', '{}'), w => w.files.set('journal/note.txt', 'x')]) {
+    const w = await three(); does(w); w.row('d1');
+    const before = w.db.prepare('SELECT COUNT(*) AS n FROM journal_manifests').get().n;
+    assert.equal((await w.seal('2027-01-07')).state, 'broken');
+    assert.equal(w.db.prepare('SELECT COUNT(*) AS n FROM journal_manifests').get().n, before);
+    assert.ok((await w.verify()).faults.length);
+  }
+});
+
+test('a record that was only taken out is put back, and the chain goes on', async () => {
+  const w = await three(); w.force("DELETE FROM journal_manifests WHERE london_date >= '2027-01-05'"); w.row('d1');
+  assert.deepEqual(await w.seal('2027-01-07'), { state: 'sealed', rows: 1 });
+  assert.deepEqual([(await w.verify('2027-01-07T22:00:00.000Z')).manifests, (await w.verify('2027-01-07T22:00:00.000Z')).faults], [4, []]);
+});
+
+test('a run that ended more than a day ago without a manifest is a fault, however few or many rows wait', async () => {
+  const w = await three(); for (let k = 0; k < 1000; k++) w.row();
+  assert.deepEqual(said(await w.verify('2027-03-01T00:00:00.000Z')), []); // rows alone say nothing: no run has ended since
+  w.ended('e', '2027-01-07T21:30:00.000Z');
+  assert.deepEqual(said(await w.verify('2027-01-08T21:29:00.000Z')), []);
+  assert.deepEqual(said(await w.verify('2027-01-08T21:31:00.000Z')), ['2027-01-07 manifest: a run ended, and no manifest was made after it']);
+  await w.seal('2027-01-08');
+  assert.deepEqual(said(await w.verify('2027-02-01T00:00:00.000Z')), []);
+});
+
+test('the newest evenings alone: their rows, and still the whole chain and every file', async () => {
+  const newest = async does => { const w = await three(); does(w); return w.verify(undefined, 1); };
+  const v = await newest(() => {});
+  assert.deepEqual([v.manifests, v.rows, v.faults], [3, 2, []]);
+  assert.deepEqual(said(await newest(w => w.force("UPDATE run_events SET note = 'other' WHERE id = 'a1'"))), []); // for the check of all of them
+  assert.deepEqual(said(await newest(w => w.force("UPDATE run_events SET note = 'other' WHERE id = 'c1'"))), ['2027-01-06 run_events: a row was changed']);
+  assert.ok(said(await newest(w => w.force("DELETE FROM journal_manifests WHERE london_date = '2027-01-04'"))).includes('2027-01-04 manifest: a manifest is in R2 and not on record'));
+});
+
+test('a file is never written twice: the same one counts, another one in its place is a fault', async () => {
+  const w = world(); w.row('a'); let hidden = true;
+  // Two runs at once: the list is read before the other one's file is there.
+  await w.seal('2027-01-04', { add: async () => {} });
+  const [key, text] = [...w.files][0], files = { read: async k => w.files.get(k) ?? null, list: async () => (hidden ? [] : [key]) }, put = async () => assert.fail('written twice');
+  w.files.set(key, 'other');
+  assert.equal((await w.seal('2027-01-04', { files, put })).state, 'broken');
+  w.files.set(key, text);
+  assert.deepEqual(await w.seal('2027-01-04', { files, put }), { state: 'sealed', rows: 1 });
+  hidden = false;
+  assert.deepEqual(said(await w.verify('2027-01-04T22:00:00.000Z')), []);
+});
+
+test('the list of files is read to its end, and never taken for whole when it is not', async () => {
+  const pages = { '': { keys: ['journal/a', 'journal/b'], cursor: 'n x' }, 'n x': { keys: ['journal/c'] } }, asked = [];
+  const cf = over => client({ CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'acc' }, async url => {
+    const q = new URL(url).searchParams, page = pages[q.get('cursor') ?? '']; asked.push(q.get('prefix'));
+    return Response.json({ success: true, result: page.keys.map(key => ({ key })), result_info: { is_truncated: Boolean(page.cursor), cursor: page.cursor, ...over } });
+  });
+  assert.deepEqual(await cf({}).objects('b', 'journal/'), ['journal/a', 'journal/b', 'journal/c']);
+  assert.deepEqual(asked, ['journal/', 'journal/']);
+  await assert.rejects(cf({ is_truncated: true, cursor: undefined }).objects('b', 'journal/'), /only a part/);
+});
+
+test('a column added later changes no hash', async () => {
+  const w = await three(); w.db.exec('ALTER TABLE run_events ADD COLUMN extra TEXT');
+  assert.deepEqual((await w.verify()).faults, []);
+  assert.notEqual(await rowHash('run_events', { id: 'a', extra: '' }), await rowHash('run_events', { id: 'a' })); // empty is not absent
+  assert.notEqual(await rowHash('runs', { id: 'a' }), await rowHash('calls', { id: 'a' }));
+});
+
+test('the log says where and how often, and never which row', () => {
+  const fault = id => ({ date: '2027-01-05', table: 'calls', what: 'a row was changed', id });
+  assert.throws(() => verdict({ manifests: 3, rows: 1, waiting: 0, faults: [fault('run:NOVA'), fault('run:KITE')] }), e => /2027-01-05 calls: a row was changed \(2 times\)/.test(e.message) && !/NOVA|KITE/.test(e.message));
+  assert.throws(() => verdict({ manifests: 0, rows: 0, waiting: 5, faults: [] }), /no manifest yet/);
+});
+
+test('it only reads', async () => {
+  const query = readerOf({ request: async () => assert.fail('it was sent') }, 'id');
+  for (const sql of ['DELETE FROM runs', 'SELECT 1; DELETE FROM runs', ['SELECT 1'], '']) await assert.rejects(query(sql), /only reads/);
+});
