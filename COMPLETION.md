@@ -175,7 +175,7 @@ block the list.
 
 ## Phase 5: Alpaca paper pipeline (50)
 
-- [ ] API-005 Changing routes are rate limited (10 a minute) and logged to `owner_actions` (`docs/47-api.md`)
+- [ ] API-005 Changing routes are rate limited (10 a minute) and written in the journal (`docs/47-api.md`)
 - [x] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`) | run 52571945063
 - [x] APP-115 "Stop all trading" asks for confirmation, then sets the kill switch (`docs/33-risk-gate.md`) and the screen shows t... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
