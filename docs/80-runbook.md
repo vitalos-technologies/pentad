@@ -48,7 +48,8 @@ such as the names of the models. The database keeps its data and its newer shape
 use (OPS-012). If orders are at risk, stop everything first.
 That holds only while each migration leaves room for the code before it. From the first deploy on, `make schema-check` refuses
 one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it. The migrations of the first deploy are spared by
-name in `scripts/migration_rules.mjs`. After that deploy the list never grows.
+name in `scripts/migration_rules.mjs`. From the moment the first word lets a deploy to preview happen,
+`make schema-check` refuses a longer list, and CI has always refused a merged migration that is edited, renamed or deleted.
 
 **First set `.github/deploy-expected` to `off`. Otherwise the next merge puts the fault straight back.** A session does it in a
 pull request while the Owner does step 1; until it is merged, nobody merges anything else.
