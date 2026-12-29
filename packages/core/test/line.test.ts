@@ -43,6 +43,11 @@ test('reverse splits, 3-for-2 and a stock dividend, with a rest paid in cash', (
   assert.deepEqual([out.values, out.rows], [[45_000n, 45_000n], []]);
 });
 
+test('less than a share: the account still holds the old number, so it did not carry the split out', () => {
+  const out = line([close(0, '0.5', '100'), close(1, '0.5', '50')], { splits: [split(1)] });
+  assert.deepEqual([out.values, out.rows], [[105_000n, 105_000n], [[DAYS[1], 'split', d('0.5'), 0n]]]);
+});
+
 test('sold after a split that was left out: the missing shares go at the same price, in the same part', () => {
   const out = line([close(0, '10', '100'), close(1, '10', '50'), close(2, '4', '60', 136_000n), close(3, '0', '0', 164_000n)],
     { splits: [split(1)], fills: [fill(2, 'sell', '6', '60'), fill(3, 'sell', '4', '70')] });

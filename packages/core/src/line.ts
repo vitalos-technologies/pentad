@@ -84,7 +84,7 @@ export function correctedLine(input: LineInput): Line {
           for (const f of fills.filter(x => dayOf(x.at) === day)) {
             // The account sells what it has. The shares it is short of go with them, in the same part and at the same price.
             if (f.side === 'sell' && s.extra !== 0n && s.raw > 0n) {
-              const part = f.qty >= s.raw ? s.extra : roundDiv(s.extra * f.qty, s.raw);
+              const part = roundDiv(s.extra * f.qty, s.raw);
               add('sold', null, f.at, -part, cents(part, f.price));
             }
             s.raw += f.side === 'buy' ? f.qty : -f.qty;
