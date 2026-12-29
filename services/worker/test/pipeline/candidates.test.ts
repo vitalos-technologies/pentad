@@ -18,9 +18,11 @@ const name = async (symbol: string, given: { assetClass?: 'us_equity' | 'crypto'
 };
 const verdicts = async (run: Run, symbol: string, signals: string, { score = 7, bullish = 62, above = '12' } = {}): Promise<void> => {
   const add = (check: string, signal: string, s: number | null, b: number | null, a: string | null): D1PreparedStatement =>
-    env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, score, bullish_pct, above_200d_pct, created_at) VALUES (?, ?, ?, ?, ?, 'x', ?, ?, ?, 't')").bind(`${run.runId}:${symbol}:${check}`, run.runId, symbol, check, signal, s, b, a);
+    env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, score, bullish_pct, above_200d_pct, agent_call_id, created_at) VALUES (?1, ?2, ?3, ?4, ?5, 'x', ?6, ?7, ?8, IIF(?4 = 'technicals', NULL, ?1), 't')").bind(`${run.runId}:${symbol}:${check}`, run.runId, symbol, check, signal, s, b, a);
   const [f, s, t] = signals.split(' ') as [string, string, string];
-  await env.DB.batch([add('fundamentals', f, score, null, null), add('sentiment', s, null, bullish, null), add('technicals', t, null, null, above)]);
+  const call = (check: string): D1PreparedStatement =>
+    env.DB.prepare("INSERT INTO agent_calls (id, run_id, symbol, agent, model, prompt_version, sheet_hash, outcome, created_at) VALUES (?1 || ':' || ?2 || ':' || ?3, ?1, ?2, ?3, 'm', '1', 'h', 'ok', 't')").bind(run.runId, symbol, check);
+  await env.DB.batch([call('fundamentals'), call('sentiment'), add('fundamentals', f, score, null, null), add('sentiment', s, null, bullish, null), add('technicals', t, null, null, above)]);
 };
 type Part = Pick<Broker, 'positions' | 'openOrders' | 'asset'>;
 const broker = ({ held = [] as string[], orders = [] as Partial<BrokerOrder>[], refuses = [] as string[] } = {}): Part & { asset: ReturnType<typeof vi.fn> } => ({
@@ -67,18 +69,55 @@ test('a coin known only by last night\'s half day cannot be bought', async () =>
   expect((await rows(run))['C/USD']).toMatchObject({ eligible: 0, ineligible_reason: 'No fresh price' });
 });
 
-test('a verdict carried forward keeps a name out; one reused because nothing changed does not', async () => {
+/** The agents' call that a verdict came from. */
+const CALL = { run_id: '', symbol: '', agent: '', outcome: 'ok', reject_reason: null as string | null };
+const linked = async (run: Run, symbol: string, check: string, call: Partial<typeof CALL> | null, stored = true): Promise<void> => {
+  const id = `${run.runId}:${symbol}:${check}:call`;
+  const c = { ...CALL, run_id: run.runId, symbol, agent: check, ...call };
+  if (call && stored) await env.DB.prepare("INSERT INTO agent_calls (id, run_id, symbol, agent, model, prompt_version, sheet_hash, outcome, reject_reason, created_at) VALUES (?, ?, ?, ?, 'm', '1', 'h', ?, ?, 't')").bind(id, c.run_id, c.symbol, c.agent, c.outcome, c.reject_reason).run();
+  await env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, agent_call_id, created_at) VALUES (?, ?, ?, ?, '+', 'x', ?, 't')").bind(`${run.runId}:${symbol}:${check}`, run.runId, symbol, check, call && id).run();
+};
+
+test.each(['fundamentals', 'sentiment'])('a %s verdict counts for a buy only when its call proves that it is today\'s', async check => {
   const run = fresh();
-  for (const [symbol, reason] of [['CARRIED', 'carried forward: the budget is used up'], ['REUSED', null]] as const) {
+  const other = check === 'sentiment' ? 'fundamentals' : 'sentiment';
+  const old = 'A check is from an earlier day';
+  const cases: [string, Partial<typeof CALL> | null, string | null, stored?: boolean][] = [
+    ['OK', {}, null], ['REUSED', { outcome: 'reused' }, null],
+    ['NOCALL', null, old], ['MISSING', {}, old, false], ['YESTERDAY', { run_id: 'the run before' }, old],
+    ['ERROR', { outcome: 'error' }, old], ['REJECTED', { outcome: 'rejected', reject_reason: 'a figure is not in the sheet' }, old],
+    ['SKIPPED', { outcome: 'skipped_budget' }, old], ['WORDED', { outcome: 'reused', reject_reason: 'budget; carried forward' }, old],
+    ['CARRIED', { outcome: 'reused', reject_reason: 'carried forward: the budget is used up' }, old],
+    ['OTHERNAME', { symbol: 'OK' }, old], ['OTHERCHECK', { agent: other }, old],
+  ];
+  for (const [symbol, call, , stored] of cases) {
     await name(symbol);
-    const id = `${run.runId}${symbol}`;
-    await env.DB.prepare("INSERT INTO agent_calls (id, run_id, symbol, agent, model, prompt_version, sheet_hash, outcome, reject_reason, created_at) VALUES (?, ?, ?, 'sentiment', 'm', '1', 'h', 'reused', ?, 't')").bind(id, run.runId, symbol, reason).run();
-    await env.DB.batch(['fundamentals', 'sentiment', 'technicals'].map(check => env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, agent_call_id, created_at) VALUES (?, ?, ?, ?, '+', 'x', ?, 't')")
-      .bind(`${id}${check}`, run.runId, symbol, check, check === 'sentiment' ? id : null)));
+    await linked(run, symbol, check, call, stored); await linked(run, symbol, other, {}); await linked(run, symbol, 'technicals', null);
   }
   await candidatesStep(env, run, broker());
   const r = await rows(run);
-  expect([r.CARRIED!.ineligible_reason, r.CARRIED!.agree, r.REUSED!.ineligible_reason]).toEqual(['A check is from an earlier day', 3, null]);
+  expect(Object.fromEntries(cases.map(([s]) => [s, r[s]!.ineligible_reason]))).toEqual(Object.fromEntries(cases.map(([s, , why]) => [s, why])));
+  expect(r.CARRIED!.agree).toBe(3); // it still counts for a hold or a sell
+});
+
+test('"No data" needs no call, and only as an equals sign (AGT-012)', async () => {
+  const run = fresh();
+  for (const [symbol, signal, label, callId] of [['NODATA', '=', 'No data', null], ['PLUS', '+', 'No data', null], ['OTHER', '=', 'Not enough news', null], ['LINKED', '=', 'No data', 'gone']] as const) {
+    await name(symbol);
+    await linked(run, symbol, 'fundamentals', {}); await linked(run, symbol, 'technicals', null);
+    await env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, agent_call_id, created_at) VALUES (?, ?, ?, 'sentiment', ?, ?, ?, 't')").bind(`${run.runId}:${symbol}:s`, run.runId, symbol, signal, label, callId).run();
+  }
+  await candidatesStep(env, run, broker());
+  const r = await rows(run);
+  const old = 'A check is from an earlier day';
+  expect(Object.fromEntries(Object.entries(r).map(([s, x]) => [s, x.ineligible_reason]))).toEqual({ NODATA: null, PLUS: old, OTHER: old, LINKED: old });
+});
+
+test('what the broker holds or has on order that is not in the universe is noted, and the run goes on', async () => {
+  const run = fresh();
+  await name('A'); await verdicts(run, 'A', '+ + +');
+  const b = broker({ held: ['GHOST'], orders: [{ symbol: 'BTCUSD', side: 'buy', type: 'limit' }, { symbol: 'GHOST', side: 'sell', type: 'stop' }] });
+  expect(await candidatesStep(env, run, b)).toEqual({ items: 1, dropped: 0, costMicroUsd: 0, note: '1 eligible to buy, 1 shown to the manager; held or on order under a name that was never in the universe, so no buys: BTCUSD, GHOST' });
 });
 
 test('pinned names are always shown; the top twelve and no more', async () => {
@@ -93,6 +132,13 @@ test('pinned names are always shown; the top twelve and no more', async () => {
   expect(Object.keys(r).filter(s => r[s]!.shortlisted).sort()).toEqual([...names.filter(s => !['N03', 'N12'].includes(s)).slice(0, 12), 'PIN'].sort());
   expect(r.N03).toMatchObject({ eligible: 0, ineligible_reason: 'Not tradable at the broker' });
   expect(b.asset.mock.calls.map(c => c[0] as string).sort()).toEqual(names.slice(0, 14)); // each once, and only those in line
+});
+
+test('any position is a holding, however small', async () => {
+  const run = fresh();
+  await name('DUST'); await verdicts(run, 'DUST', '+ + +');
+  await candidatesStep(env, run, { ...broker(), positions: async () => [{ symbol: 'DUST', assetClass: 'us_equity', qty: 1n, price: 1n, valueCents: 0n }] });
+  expect((await rows(run)).DUST).toMatchObject({ eligible: 0, ineligible_reason: 'Already held' });
 });
 
 test('a name the broker does not know is not bought', async () => {
