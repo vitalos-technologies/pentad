@@ -29,8 +29,8 @@ told and the journal counts as not normal. A Cloudflare spending alert is Cloudf
 we deployed, for preview and production, and whether the settings that belong to no version are as `services/worker/wrangler.jsonc`
 has them: who else may read the log, the addresses, the timers. Which one is ours is written down on GitHub by whatever makes a new one:
 a deploy, provision and a rollback. Its log says "ours" or "not ours" and nothing else; when it is not ours, one needs-you issue is opened, in
-words that give nothing away. A setting the deploy token may not read is said as "not looked at". The nightly ci run is red when the last
-look is older than six hours. What to do: `docs/80-runbook.md`, "The live version is not ours".
+words that give nothing away. A setting the deploy token may not read is said as "not looked at". The nightly ci run is red when no look
+ended well in the last six hours. What to do: `docs/80-runbook.md`, "The live version is not ours".
 
 **The needs-you issues** are opened by the same hourly run (`scripts/needs_you.mjs`), because it runs outside Cloudflare and so also
 notices the day when nothing runs there. It reads production's `/api/health` and opens one issue when
