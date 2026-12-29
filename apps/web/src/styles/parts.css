@@ -24,7 +24,6 @@
 .call.sell, .call.blocked { background: var(--coral); color: var(--on-coral); }
 .chips { display: flex; gap: 9px; margin-top: 12px; }
 .chip { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 17px; border: 1px solid var(--pill-paper-border); border-radius: var(--r-pill); background: var(--surface); font-size: 14.5px; font-weight: 500; white-space: nowrap; }
-.chip::after { content: ''; position: absolute; inset: -6px 0; }
 .chip[aria-pressed='true'] { background: var(--lime); border-color: var(--lime); color: var(--on-lime); font-weight: 700; }
 
 .badge { display: inline-grid; place-items: center; min-width: 23px; height: 17px; padding: 0 6px; border-radius: var(--r-pill); background: var(--lime); color: var(--on-lime); font-size: 12px; font-weight: 800; }
@@ -58,14 +57,15 @@
 .field { display: flex; align-items: center; gap: 14px; height: 44px; margin-top: 12px; padding: 0 12px 0 16px; border: 1px solid var(--border); border-radius: var(--r-field); background: var(--surface); font-size: 15.5px; }
 .field input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; outline: 0; } .field input::placeholder { color: var(--text-2); font-size: 15.5px; opacity: 1; } .field input::-webkit-search-cancel-button { display: none; }
 .field:focus-within { border-color: var(--lime); }
-.field button { margin: -11px; padding: 11px; } .field .vr { align-self: center; height: 22px; }
+.field input { height: 44px; margin: -4px 0; } .field button { margin: -11px; padding: 11px; } .field .vr { align-self: center; height: 22px; }
 .field.slim { height: 38px; margin-top: 8px; }
-.seg2 { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--pill-paper-border); border-radius: var(--r-tile); overflow: hidden; background: var(--surface-3); }
+.seg2 { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--pill-paper-border); border-radius: var(--r-tile); background: var(--surface-3); }
+.seg2 > :first-child { border-top-left-radius: var(--r-tile); border-bottom-left-radius: var(--r-tile); } .seg2 > :last-child { border-top-right-radius: var(--r-tile); border-bottom-right-radius: var(--r-tile); }
+.seg2.flat > :first-child { border-top-left-radius: var(--r-tag); border-bottom-left-radius: var(--r-tag); } .seg2.flat > :last-child { border-top-right-radius: var(--r-tag); border-bottom-right-radius: var(--r-tag); }
 .seg2 > * { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; font-size: 15px; font-weight: 600; color: var(--text-2); }
 .seg2 > .on { background: var(--lime); color: var(--on-lime); font-weight: 700; }
 .seg2.flat { background: transparent; border-radius: var(--r-tag); } .seg2.flat > * { height: 32px; }
 .toggle { flex: none; position: relative; width: 38px; height: 21px; border-radius: var(--r-pill); background: var(--track); margin-left: auto; }
-.toggle::after { content: ''; position: absolute; inset: -12px -4px; }
 .toggle i { position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; border-radius: 50%; background: var(--text); }
 .toggle[aria-checked='true'] { background: var(--mint); } .toggle[aria-checked='true'] i { left: 19px; }
 .settings { padding: 0 12px 0 18px; margin-top: 11px; }
@@ -73,7 +73,7 @@
 .set-row:not(:last-child) { border-bottom: 1px solid var(--divider); } .set-row b { font-family: var(--font-display); font-size: 14.5px; }
 .set-val { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
 .tl-row { position: relative; display: flex; align-items: center; gap: 22px; min-height: 41.6px; padding-left: 16px; } .timeline { list-style: none; }
-li:not(:last-child) > .tl-row::after { content: ''; position: absolute; left: 27.5px; top: 34px; height: 12px; width: 1px; background: var(--text-3); }
+li:not(:last-child) > .tl-row::before { content: ''; position: absolute; left: 27.5px; top: 34px; height: 12px; width: 1px; background: var(--text-3); }
 .tl-title { font-family: var(--font-display); font-size: 14.5px; font-weight: 700; } .tl-title.dim { color: var(--text-2); font-weight: 600; }
 .tl-time { font-size: 13.5px; color: var(--text-2); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
@@ -82,7 +82,7 @@ li:not(:last-child) > .tl-row::after { content: ''; position: absolute; left: 27
 .split-item { display: flex; align-items: center; gap: 14px; flex: 1; }
 .split b { display: block; font-size: 19px; font-weight: 800; line-height: 1.15; }
 .split .vr { height: 42px; align-self: center; }
-.hit { position: relative; display: inline-flex; align-items: center; } .hit::after { content: ''; position: absolute; inset: -12px -10px; }
+.hit { position: relative; display: inline-flex; align-items: center; }
 .hit.words { gap: 6px; font-weight: inherit; } .hit:disabled, .pick:has(select:disabled) { opacity: 0.45; }
 .pick { position: relative; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
 .pick select { position: absolute; inset: -13px -10px; width: calc(100% + 20px); opacity: 0; font-size: 16px; cursor: pointer; } .pick:focus-within { outline: 2px solid var(--lime); outline-offset: 4px; }
@@ -103,8 +103,6 @@ li:not(:last-child) > .tl-row::after { content: ''; position: absolute; left: 27
 
 .ranges { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; padding: 0 1px 0 13px; color: var(--text-2); font-size: 13px; }
 .ranges button { position: relative; min-width: 30px; height: 23px; border-radius: var(--r-pill); font-weight: 700; }
-/* 44 px to tap around a 23 px tab. */
-.ranges button::after { content: ''; position: absolute; inset: -11px -7px; }
 .ranges button[aria-pressed='true'] { min-width: 51px; background: var(--lime); color: var(--on-lime); }
 
 .h2row { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 9px; }
@@ -117,3 +115,5 @@ li:not(:last-child) > .tl-row::after { content: ''; position: absolute; left: 27
 .ln.dash { border-top: 0; height: 2px; background: repeating-linear-gradient(90deg, var(--text-3) 0 5px, transparent 5px 8px); }
 
 .sk { display: block; border-radius: var(--r-tile); background: var(--surface-2); }
+/* A row that opens something answers over the edge of one that does not. */
+a.tl-row { z-index: 1; }

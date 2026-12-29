@@ -1,7 +1,7 @@
 // The three agents: which model, which prompt, which limits (AGT-001, AGT-002). Model ids are handed in from the
 // environment; none is written here.
 import type { AgentSetup } from './ask.ts';
-import * as prompts from './prompts/v1.ts';
+import * as prompts from './prompts/v2.ts';
 import { FundamentalsAnswer, ManagerAnswer, SentimentAnswer } from './schemas.ts';
 
 export const PROMPT_VERSION = prompts.VERSION;

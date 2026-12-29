@@ -18,9 +18,11 @@ const age = (at: string, asOf: string): string => {
   return hours < 1 ? `${Math.max(1, Math.round(hours * 60))}m` : hours < 24 ? `${Math.floor(hours)}h` : ukDay(at, asOf);
 };
 
+/** For a second link to the same place, right beside the first: named once, and one stop for a keyboard. */
+const AGAIN = { 'aria-hidden': true, tabIndex: -1 } as const;
 /** To the story itself, in a new tab, when there is one: https only, whatever the answer says. Otherwise to the name. */
-const Story = ({ n, className, children }: { n: NewsItem; className: string; children: ReactNode }) =>
-  n.url && secure(n.url) ? <a className={className} href={n.url} target="_blank" rel="noopener noreferrer">{children}</a> : <Link className={className} to={namePath(n)}>{children}</Link>;
+const Story = ({ n, className, children, again }: { n: NewsItem; className: string; children: ReactNode; again?: true }) =>
+  n.url && secure(n.url) ? <a className={className} {...(again && AGAIN)} href={n.url} target="_blank" rel="noopener noreferrer">{children}</a> : <Link className={className} to={namePath(n)} {...(again && AGAIN)}>{children}</Link>;
 
 /** A picture that does not come leaves its space empty, and nothing moves. */
 const Picture = ({ src, height }: { src: string | null; height: number }) => <span className="picture" style={{ height }}>{src && <img src={src} alt="" height={height} onError={e => { e.currentTarget.hidden = true; }} />}</span>;
@@ -33,7 +35,7 @@ const Save = ({ n, marks, offline }: { n: NewsItem; marks: Marks; offline: boole
 
 const Feature = ({ n, asOf, marks, offline }: { n: NewsItem; asOf: string; marks: Marks; offline: boolean }) => (
   <article className="card feature">
-    <Story n={n} className="feature-pic"><Picture src={n.image} height={122} /></Story>
+    <Story n={n} className="feature-pic" again><Picture src={n.image} height={122} /></Story>
     <div className="feature-body">
       <div className="feature-meta"><Logo symbol={n.symbol} mark={n.logo} size={23} /><b>{n.symbol}</b><span>{`· \u00a0${KINDS[n.kind]} \u00a0· \u00a0${age(n.published_at, asOf)}${n.source ? ` \u00a0· \u00a0${n.source}` : ''}`}</span><Save n={n} marks={marks} offline={offline} /></div>
       <Story n={n} className="feature-title">{n.headline.split('\n').map((l, k) => <Fragment key={l}>{k > 0 && <br />}{l}</Fragment>)}</Story>
