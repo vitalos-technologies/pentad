@@ -9,7 +9,7 @@ branch: claude/pt05-app
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T14:03Z
+updated: 2026-12-29T13:34Z
 prs: https://github.com/vitalos-technologies/pentad/pull/18
 ---
 
@@ -35,4 +35,3 @@ pt05 App: the screens
 - 2026-12-29 13:00Z: Every screen fits a 360 px phone and text at 200%; the recovery code stays on the screen and is covered in the background
 - 2026-12-29 13:17Z: Today, Menu, Agents and Daily run answer from the real database, empty first day included; pictures of all 20 screens on that day
 - 2026-12-29 13:34Z: Proposals, Risk review, Review order, Order status and Order history read the journal; migration 0015 (indexes); a test that no screen names X
-- 2026-12-29 14:03Z: An order with a part filled, a cancel not yet heard, and why an approval failed are now said as they are (pt04's findings on #89)
