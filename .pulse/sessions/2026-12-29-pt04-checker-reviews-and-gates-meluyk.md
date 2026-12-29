@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T05:52Z
+updated: 2026-12-29T05:56Z
 prs:
 ---
 
@@ -29,3 +29,4 @@ pt04 Checker: reviews and gates
 - 2026-12-29 05:43Z: Boundary table for the risk gate and sizing written from the specs, kept outside the repository
 - 2026-12-29 05:46Z: Reviewed PR 1 at 91b53d3: no P1, two P2
 - 2026-12-29 05:52Z: Reviewed PR 2 at f4c0290: not yet, one P1 and one P2 on the pull request
+- 2026-12-29 05:56Z: Reviewed PR 2 at c4c78f7: no P1, one P2 (a missing test)
