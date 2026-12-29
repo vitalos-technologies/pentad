@@ -18,7 +18,7 @@ import { SCREENS } from './screens.ts';
 const [half, halves] = (process.env.HALF || '1/1').split('/').map(Number);
 if (!(half >= 1 && half <= halves)) throw new Error('HALF is not one part of so many, as in 1/2');
 let count = 0;
-const test = (name, run) => { if (count++ % halves === half - 1) nodeTest(name, run); };
+const test = (...told) => { if (count++ % halves === half - 1) nodeTest(...told); };
 
 const { chromium } = createRequire(new URL('../../../package.json', import.meta.url))('playwright');
 // The whole browser, as in CI: the small headless one that Playwright takes by itself refuses every notification.

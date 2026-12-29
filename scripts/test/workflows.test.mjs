@@ -91,7 +91,7 @@ test('the browser tests run in both halves beside the design check, the app in e
 });
 test('each browser test is in exactly one half, whatever comes later', () => {
   const text = fs.readFileSync(path.join(dir, '../../apps/web/test/app.browser.mjs'), 'utf8');
-  const [, take] = /const test = \(name, run\) => \{ if \((.+)\) nodeTest\(name, run\); \};/.exec(text);
+  const [, take] = /const test = \(\.\.\.told\) => \{ if \((.+)\) nodeTest\(\.\.\.told\); \};/.exec(text);
   assert.equal(text.match(/\bnodeTest\b/g).length, 2); // the import and that one line: nothing goes round it
   const taken = (half, halves) => new Function('half', 'halves', `let count = 0; return Array.from({ length: 91 }, () => ${take});`)(half, halves);
   assert.ok(taken(1, 1).every(Boolean));
