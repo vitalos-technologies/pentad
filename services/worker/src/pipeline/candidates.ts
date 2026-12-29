@@ -5,37 +5,44 @@ import { roseTooFast, shortlist, assess, type NameState } from '@pentad/core/can
 import { parseDecimal } from '@pentad/core/decimal';
 import { tradingRules } from '@pentad/core/rules';
 import type { Signal } from '@pentad/core/technicals';
-import type { Broker, BrokerOrder } from '../broker/broker.ts';
+import type { Broker } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
 import { closesOf } from './bars.ts';
+import { heldSymbols, orderedSymbols } from './state.ts';
 import { membersOf, sessionOf, type Run, type StepResult } from './run.ts';
 
 const RULES = tradingRules(config);
 
-/** A resting stop protects a position. Any other open order, one Pentad did not make included, keeps a name from a buy. */
-const isStop = (o: BrokerOrder): boolean => o.side === 'sell' && (o.type === 'stop' || o.type === 'stop_limit');
+interface VerdictRow { symbol: string; check_name: 'fundamentals' | 'sentiment' | 'technicals'; signal: Signal; score: number | null; bullish_pct: number | null; above_200d_pct: string | null; todays: number }
 
-interface VerdictRow { symbol: string; check_name: 'fundamentals' | 'sentiment' | 'technicals'; signal: Signal; score: number | null; bullish_pct: number | null; above_200d_pct: string | null; carried: number }
+/**
+ * A verdict of the AI agents counts for a new buy only when its call proves that it is today's: a call of this run, for this
+ * name and this check, that was answered, or reused because nothing changed. Anything else is from an earlier day.
+ * One needs no call: "No data", which is always '=' and so never a reason to buy (AGT-012).
+ */
+const TODAYS = `((v.agent_call_id IS NULL AND v.signal = '=' AND v.label = 'No data') OR COALESCE(c.run_id = v.run_id AND c.symbol = v.symbol AND c.agent = v.check_name AND (c.outcome = 'ok' OR (c.outcome = 'reused' AND c.reject_reason IS NULL)), 0))`
 
 export async function candidatesStep(env: Pick<Env, 'DB'>, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<StepResult> {
   const db = env.DB;
-  if (!(await stored(db, run))) await decide(db, run, broker);
+  const unknown = (await stored(db, run)) ? [] : await decide(db, run, broker);
   const rows = await db.prepare('SELECT COUNT(*) AS items, SUM(eligible) AS eligible, SUM(shortlisted) AS shortlisted FROM candidates WHERE run_id = ?')
     .bind(run.runId).first<{ items: number; eligible: number; shortlisted: number }>();
-  return { items: rows!.items, dropped: 0, costMicroUsd: 0, note: `${rows!.eligible} eligible to buy, ${rows!.shortlisted} shown to the manager` };
+  return { items: rows!.items, dropped: 0, costMicroUsd: 0, note: [`${rows!.eligible} eligible to buy, ${rows!.shortlisted} shown to the manager`, ...unknown].join('; ') };
 }
 
 const stored = async (db: D1Database, run: Run): Promise<boolean> => (await db.prepare('SELECT 1 FROM candidates WHERE run_id = ? LIMIT 1').bind(run.runId).first()) !== null;
 
-async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<void> {
-  const held = new Set((await broker.positions()).filter(p => p.qty !== 0n).map(p => p.symbol));
-  const waiting = new Set((await broker.openOrders()).filter(o => !isStop(o)).map(o => o.symbol));
+/** Returns what the broker holds or has on order that Pentad does not know, for the step's note. */
+async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<string[]> {
+  const held = heldSymbols(await broker.positions());
+  const waiting = orderedSymbols(await broker.openOrders());
   const pinned = new Set((await db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ?').bind(run.accountId).all<{ symbol: string }>()).results.map(r => r.symbol));
-  const verdicts = new Map((await db.prepare("SELECT v.symbol, v.check_name, v.signal, v.score, v.bullish_pct, v.above_200d_pct, COALESCE(c.reject_reason LIKE 'carried forward%', 0) AS carried FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ?").bind(run.runId).all<VerdictRow>())
+  const verdicts = new Map((await db.prepare(`SELECT v.symbol, v.check_name, v.signal, v.score, v.bullish_pct, v.above_200d_pct, ${TODAYS} AS todays FROM verdicts v LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ?`).bind(run.runId).all<VerdictRow>())
     .results.map(v => [`${v.symbol} ${v.check_name}`, v]));
 
   const names: NameState[] = [];
-  const members = await membersOf(db, run, [...held]);
+  const { members } = await membersOf(db, run, [...held]);
+  const strange = (await membersOf(db, run, [...new Set([...held, ...waiting])])).outside; // publish refuses the buys
   for (const assetClass of ['us_equity', 'crypto'] as const) {
     const closes = await closesOf(db, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), assetClass, sessionOf(run, assetClass), run.asOf);
     for (const [symbol, found] of closes) {
@@ -45,7 +52,7 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
       names.push({
         symbol,
         signals: { fundamentals: verdict('fundamentals')?.signal ?? 'none', sentiment: verdict('sentiment')?.signal ?? 'none', technicals: verdict('technicals')?.signal ?? 'none' },
-        carried: verdict('fundamentals')?.carried === 1 || verdict('sentiment')?.carried === 1,
+        carried: verdict('fundamentals')?.todays === 0 || verdict('sentiment')?.todays === 0,
         fundamentalsScore: verdict('fundamentals')?.score ?? null, bullishPct: verdict('sentiment')?.bullish_pct ?? null,
         aboveBps: above === null ? null : parseDecimal(above) / 10_000_000n,
         roseTooFast: readable && roseTooFast(readable.closes, RULES.chaseGuard.limitBps[assetClass], RULES.chaseGuard.sessions),
@@ -77,4 +84,5 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
      SELECT ?1 || ':' || (value ->> 'symbol'), ?1, value ->> 'symbol', value ->> 'agree', value ->> 'eligible', value ->> 'ineligibleReason', value ->> 'score', value ->> 'shown', ?3
      FROM json_each(?2) WHERE NOT EXISTS (SELECT 1 FROM candidates WHERE run_id = ?1)`,
   ).bind(run.runId, JSON.stringify(rows), new Date().toISOString()).run();
+  return strange.length ? [`held or on order under a name that was never in the universe, so no buys: ${strange.join(', ')}`] : [];
 }

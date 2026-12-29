@@ -191,8 +191,8 @@ test('RSK-033: a split listed for the next session: no stop rests at the old pri
   expect(place.mock.calls).toMatchObject([[{ purpose: 'stop', qty: d('19.79'), stopPrice: d('189.8') }]]);
 });
 
-test('a share that has lost more than a third and has no stop resting: sold only once a list read after the opening shows no split', async () => {
-  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-31T14:30:00Z', price: d('250') }]));
+test('a share that has lost more than a quarter and has no stop resting: sold only once a list read after the opening shows no split', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-31T14:30:00Z', price: d('300') }]));
   await b.desk.db.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, raw_id, fetched_at) VALUES ('NOVA', '2026-12-30', '412', '413', '411', '412.6', '1', 'sip', 'r', '2026-12-30T21:20:00Z')").run();
   // No round ran overnight, so Wednesday's stop has ended and Thursday has none.
   b.clock.now = '2026-12-31T14:31:00Z';
@@ -207,8 +207,8 @@ test('a share that has lost more than a third and has no stop resting: sold only
   expect(await b.broker.positions()).toEqual([]);
 });
 
-test('a coin that has lost more than a third is a real fall: it is sold', async () => {
-  const b = await bench(NIGHT, flat([], [{ at: '2026-12-29T23:07:30Z', price: d('90') }]));
+test('a coin that has lost more than a quarter is a real fall: it is sold', async () => {
+  const b = await bench(NIGHT, flat([], [{ at: '2026-12-29T23:07:30Z', price: d('120') }]));
   await order(b, COIN);
   await wait(b, 5);
   expect(await b.broker.positions()).toEqual([]);

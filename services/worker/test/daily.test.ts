@@ -195,6 +195,29 @@ test('a split the provider has not put into its past prices yet: no price that e
   expect(new Set((await closes('AAA', '2026-10-01', '2026-12-30')).map(c => c.split(' ')[1]))).toEqual(new Set(['50']));
 });
 
+test('a share that halves with no listed reason has no price that evening; the evening after, a real crash is stored as it was', async () => {
+  await evening('2026-12-28');
+  const crash = (s: string, d: string): number => (s === 'AAA' && d >= '2026-12-29' ? 50 : s === 'BTC/USD' && d >= '2026-12-28' ? 40 : 100);
+  const got = await evening('2026-12-29', { price: crash });
+  expect(got.status).toBe('degraded');
+  expect(got.jobs['prices 1']).toMatchObject({ ok: 0, note: 'moved by more than a third in a day with no listed reason, so no price tonight: AAA' });
+  expect(got.asked.some(a => a.url.searchParams.get('feed') === 'iex')).toBe(false);
+  expect(await closes('AAA', '2026-12-28', '2026-12-29')).toEqual(['2026-12-28 100']);
+  expect(await closes('BTC/USD', '2026-12-28', '2026-12-28')).toEqual(['2026-12-28 40']); // a coin can do that
+  expect((await evening('2026-12-30', { price: crash })).status).toBe('complete');
+  expect(await closes('AAA', '2026-12-28', '2026-12-30')).toEqual(['2026-12-28 100', '2026-12-29 50', '2026-12-30 50']);
+});
+
+test('one exchange alone cannot bring in such a price either, nor can a history fetched on that day', async () => {
+  await evening('2026-12-28');
+  const price = (s: string, d: string): number => (d >= '2026-12-29' && s !== 'BTC/USD' ? 50 : 100);
+  const dividend: Over = { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { cash_dividends: [{ symbol: 'BBB', ex_date: '2026-12-29', process_date: '2027-01-14' }] }, next_page_token: null }) };
+  const got = await evening('2026-12-29', { price, over: dividend, has: (s, d, feed) => !(s === 'AAA' && d === '2026-12-29' && feed === 'sip') });
+  expect(got.asked.some(a => a.url.searchParams.get('feed') === 'iex')).toBe(true);
+  expect([await closes('AAA', '2026-12-29', '2026-12-29'), await closes('BBB', '2026-12-29', '2026-12-29')]).toEqual([[], []]);
+  expect(got.jobs['history of shares 1']!.note).toMatch(/moved by more than a third.*BBB/);
+});
+
 test('a history that came only in part is not stored, and one exchange gives no price to a name whose history failed', async () => {
   await evening('2026-12-28');
   const price = (s: string): number => (s === 'AAA' ? 50 : 100);

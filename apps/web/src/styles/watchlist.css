@@ -1,0 +1,12 @@
+/* Screen 06. The mockup's cards start 11 px from the edge here, not 14. */
+.frame[data-screen='watchlist'] .card { margin-left: -3px; margin-right: -3px; }
+.daily { display: flex; gap: 11px; align-items: center; margin-top: 13px; padding: 9px 11px; background: var(--surface-2); }
+.daily-main { flex: 1; min-width: 0; } .daily-top { display: flex; justify-content: space-between; font-family: var(--font-display); font-size: 16px; }
+.daily-top b:last-child { font-family: var(--font-ui); font-size: 14.5px; } .daily .cta-sub { font-size: 12.3px; white-space: nowrap; }
+.segs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: 6px 0 4px; } .segs i { height: 6px; border-radius: var(--r-pill); background: var(--track); } .segs i.on { background: var(--lime); }
+.frame[data-screen='watchlist'] .h2row { margin: 15px 0 9px; } .frame[data-screen='watchlist'] .list { list-style: none; } .frame[data-screen='watchlist'] .note { align-items: center; } .frame[data-screen='watchlist'] .note span { max-width: 252px; }
+.row.swap { min-height: 48.6px; gap: 12px; padding: 0 0 0 6px; } li:not(:last-child) > .row.free { border-bottom: 1px solid var(--divider); }
+.row.free { justify-content: center; margin: 5px 0; border: 1px dashed var(--text-3); border-radius: var(--r-tile); color: var(--text-2); }
+.grip { position: relative; margin-right: 4px; color: var(--text-2); touch-action: none; cursor: grab; } .grip::after { content: ''; position: absolute; inset: -12px; }
+.swap-btn { position: relative; display: inline-flex; align-items: center; gap: 9px; height: 27px; padding: 0 11px; border: 1px solid var(--text-3); border-radius: var(--r-pill); font-size: 13.5px; font-weight: 600; } .swap-btn::after { content: ''; position: absolute; inset: -9px 0; } .swap-btn:disabled { opacity: 0.35; }
+.moves { display: inline-flex; gap: 9px; } .moves .swap-btn { width: 44px; justify-content: center; } .moves .swap-btn:first-child .ic { transform: rotate(180deg); }

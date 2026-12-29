@@ -71,7 +71,8 @@ maximize, pencil, chart-candlestick, chart-no-axes-column, trending-up, square-c
 top knob on the right).
 
 Drawn for the pack because nothing matched the mockup: `logo` (the mark), `home` and `agents` (bottom bar), `chat`
-(Sentiment), `wallet`, `newspaper`, `calendar-days`, `briefcase` (the manager) and `briefcase-business` (Manager view), `alpaca`, and the sample marks `nova`, `kite`, `planet`, `dna`.
+(Sentiment), `wallet`, `newspaper`, `calendar-days`, `server`, `chart-candlestick`,
+`arrow-left-right`, `arrow-up-down`, `briefcase` (the manager) and `briefcase-business` (Manager view), `alpaca`, and the sample marks `nova`, `kite`, `planet`, `dna`.
 
 Agent colours, the same everywhere: Fundamentals `purple`, Sentiment `cyan`, Technicals `amber`, Portfolio manager
 `lime`, Risk gate `mint`.

@@ -1,0 +1,18 @@
+/* Screen 10. */
+.chart-ident { margin-top: 10px; gap: 22px; } .chart-ident .ident-name { font-size: 17px; }
+.ident-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.priceline.tight { margin-top: 2px; font-size: 15px; gap: 10px; } .frame[data-screen='advanced-chart'] .hero { margin-top: 5px; }
+.chartcard { margin-top: 11px; padding-bottom: 6px; overflow: hidden; }
+.toolbar { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 30px 0 26px; font-size: 12.5px; font-weight: 700; border-bottom: 1px solid var(--divider); }
+.toolbar .pick { font-size: 12.5px; } .toolbar em { font-size: 14px; } .toolbar > i { width: 1px; height: 16px; background: var(--text-3); }
+.toolbar .hit[aria-expanded='true'] { color: var(--lime-text); }
+.indicators { display: flex; gap: 24px; padding: 10px 26px; border-bottom: 1px solid var(--divider); font-size: 13.5px; } .indicators label { display: inline-flex; align-items: center; gap: 9px; min-height: 24px; } .indicators input { width: 18px; height: 18px; accent-color: var(--lime); }
+.candles { width: calc(100% - 6px); height: auto; margin-left: 6px; } .candles.drawing { cursor: crosshair; touch-action: none; }
+.chartlegend { min-height: 21px; padding: 5px 14px 0; gap: 40px; font-size: 11.5px; }
+.chartcard .ranges { margin-top: 7px; padding: 0 26px; color: var(--text); } .chartcard .ranges button[aria-pressed='true'] { min-width: 47px; border-radius: var(--r-tag); }
+.chartcard > .notice { padding: 0 14px 12px; }
+.chartcard.full { position: fixed; inset: 0; z-index: 2; margin: 0 auto; max-width: 430px; padding-top: env(safe-area-inset-top); border: 0; background: var(--bg); }
+.full-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; font-size: 17px; }
+.trend { margin-top: 10px; padding: 6px 12px 2px 14px; background: var(--surface-2); } .trend .kv-row { min-height: 25px; }
+.trend-top { display: flex; align-items: center; gap: 13px; padding-bottom: 5px; border-bottom: 1px solid var(--divider); font-family: var(--font-display); font-size: 16.5px; } .trend-top b:last-child { margin-left: auto; font-family: var(--font-ui); font-size: 15px; }
+.frame[data-screen='advanced-chart'] .btn.block { margin-top: 12px; height: 42px; }

@@ -153,6 +153,8 @@ async function protectAgain(desk: Desk, accountId: string, symbol: string, stopI
 
 /** Why a share has no stop while its old price may belong to shares that have been split. */
 const SPLIT = 'a split may be under way';
+/** A share that lost more than this since the last close may have been split: a 3-for-2 split takes a third. The evening's prices use the same limit. */
+const BIG_MOVE_BPS = 2_500n;
 
 interface Holding {
   boughtAt: string; average: bigint; since: string; left: bigint; wanted: bigint; held: BrokerPosition; steps: PriceSteps; clock: BrokerClock; price: bigint | null; orders: readonly JournalOrder[];
@@ -180,7 +182,7 @@ async function afterSplit(desk: Desk, h: Holding): Promise<bigint | null> {
     const outside = listed.reduce((sum, a) => sum + (a.kind === 'split' || a.qty === null ? 0n : a.kind === 'fill' && a.side === 'sell' ? -a.qty : a.qty), 0n);
     if (held.qty - left === outside) return wanted;
     if (listed.some(a => a.kind === 'split')) return roundPrice(wanted * left, h.steps, held.qty);
-  } else if (h.price === null || 3n * h.price >= 2n * await lastKnown(desk, h, session)) return wanted;
+  } else if (h.price === null || 10_000n * h.price >= (10_000n - BIG_MOVE_BPS) * await lastKnown(desk, h, session)) return wanted;
   return h.clock.isOpen && list && utcMillis(list.readAt) >= utcMillis(fromNewYork(session, '09:30')) ? wanted : null;
 }
 const apart = (a: bigint, b: bigint): bigint => (a > b ? a - b : b - a);
