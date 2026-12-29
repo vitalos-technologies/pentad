@@ -14,7 +14,7 @@ const ENV = { CLOUDFLARE_API_TOKEN: 'fake-token', CLOUDFLARE_ACCOUNT_ID: ACCOUNT
 /** A small Cloudflare: enough of each list to create, find and correct rows, and a log of what was asked. */
 const fakeCloudflare = (setup = {}) => {
   const rows = { 'access/policies': [], 'access/apps': [], 'access/service_tokens': [], 'd1/database': [], 'access/identity_providers': [{ id: 'idp', name: '', type: 'onetimepin' }], ...setup.rows };
-  const buckets = [];
+  const buckets = setup.buckets ?? [];
   const log = [];
   let n = 0;
   const answer = (result, status = 200) => new Response(JSON.stringify({ success: status < 300, result, errors: status < 300 ? [] : [{ code: 1000, message: `quoted ${ENV.OWNER_EMAIL}` }] }), { status });
@@ -24,13 +24,14 @@ const fakeCloudflare = (setup = {}) => {
     log.push(`${method} ${p}`);
     if ([setup.fail].flat().includes(p) || [setup.fail].flat().includes(`${method} ${p}`)) return answer(null, setup.status ?? 403);
     if (p === 'access/organizations') return setup.noOrg ? answer(null, 404) : answer({ auth_domain: 'team.cloudflareaccess.com' });
+    if (p === 'workers/scripts') return answer([...Array.from({ length: setup.workers ?? 11 }, (_, k) => ({ id: `private-worker-${k}` })), ...(setup.taken ?? []).map(id => ({ id }))]);
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
     if (p === 'r2/buckets') { if (method === 'POST') buckets.push(sent); return answer({ buckets }); }
     const [area, id] = rows[p] ? [p] : [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1)];
     const listed = area === 'access/apps' && setup.idsOnly ? rows[area].map(a => ({ ...a, policies: a.policies.map(({ id: only }) => ({ id: only, precedence: 1 })) })) : rows[area];
     if (method === 'GET') return answer(!query || /page=1&/.test(query) ? listed : []);
     const policies = sent.policies?.map(x => ({ ...rows['access/policies'].find(r => r.id === x.id) }));
-    const row = { ...sent, ...(policies && { policies, ...(setup.ways && { allowed_idps: setup.ways }) }), id: id ?? `id-${++n}`, ...(area === 'access/apps' && { aud: `aud-${sent.name}` }), ...(area === 'access/service_tokens' && { client_id: `client-${sent.name}`, client_secret: 'shown-once' }) };
+    const row = { ...sent, ...(policies && { policies, ...(setup.ways && { allowed_idps: setup.ways }) }), id: id ?? `id-${++n}`, ...(area === 'access/apps' && { aud: `aud-${sent.name}` }), ...(area === 'access/service_tokens' && { client_id: `client-${sent.name}${setup.mark ?? ''}`, client_secret: `shown-once${setup.mark ?? ''}` }) };
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
     return answer(row);
   };
@@ -41,7 +42,7 @@ const fakeCloudflare = (setup = {}) => {
 const go = async (fake, env = ENV) => {
   const set = {}, printed = [], real = console.log;
   console.log = t => printed.push(t);
-  try { return { ...(await provision({ connect: () => client(env, fake.fetcher), env, putSecrets: (t, s) => { fake.log.push(`secrets ${t}`); set[t] = s; } })), set, printed: printed.join('\n') }; } finally { console.log = real; }
+  try { return { ...(await provision({ connect: e => client(e, fake.fetcher), env, putSecrets: (t, s) => { fake.log.push(`secrets ${t}`); set[t] = s; } })), set, printed: printed.join('\n') }; } finally { console.log = real; }
 };
 
 test('creates everything once, and nothing the second time', async () => {
@@ -93,7 +94,7 @@ test('everything that is missing is told in one go, and nothing is made', async 
 });
 test('missing Cloudflare keys are told with the rest; a token refused for everything is told once', async () => {
   await assert.rejects(go(fakeCloudflare(), { ...ENV, OWNER_EMAIL: '', CLOUDFLARE_API_TOKEN: '' }), /2 things[\s\S]*OWNER_EMAIL[\s\S]*CLOUDFLARE_API_TOKEN not set/);
-  const all = ['access/organizations', 'access/identity_providers', 'access/policies', 'access/apps', 'access/service_tokens', 'workers/subdomain', 'd1/database', 'r2/buckets'];
+  const all = ['access/organizations', 'access/identity_providers', 'access/policies', 'access/apps', 'access/service_tokens', 'workers/subdomain', 'workers/scripts', 'd1/database', 'r2/buckets'];
   await assert.rejects(go(fakeCloudflare({ fail: all })), /one thing\.[\s\S]*refused CLOUDFLARE_PROVISION_TOKEN for everything/);
 });
 test('each permission is named as on the screen, with whether it could be read, was refused or could not be told', async () => {
@@ -104,16 +105,122 @@ test('each permission is named as on the screen, with whether it could be read, 
     return printed.filter(l => /^ {2}(read|refused|could not tell) /.test(l));
   };
   const kickoff = readFileSync(new URL('../../KICKOFF.md', import.meta.url), 'utf8');
-  const read = await lines({});
+  const used = { 'access/policies': [{ id: 'p', name: 'x' }], 'access/apps': [{ id: 'a', name: 'x' }], 'access/service_tokens': [{ id: 't', name: 'x' }] };
+  const read = await lines({ rows: used });
   assert.equal(read.length, 6);
   for (const l of read) {
     const [, name, level] = /^ {2}read +(.+), (Admin|Edit|Read)( \(|$)/.exec(l);
     assert.ok(kickoff.includes(`| ${name} | ${level} |`), `${name}, ${level} is not in KICKOFF.md`);
   }
   // One of the two reads refused is enough, and a refused service token is told although it stops nothing.
-  const no = await lines({ fail: ['access/policies', 'access/service_tokens'] });
+  const no = await lines({ rows: used, fail: ['access/policies', 'access/service_tokens'] });
   assert.deepEqual(no.filter(l => l.startsWith('  refused')).map(l => /refused +(.+), Edit \(.*HTTP 403, code 1000\)$/.exec(l)[1]), ['Access: Apps and Policies', 'Access: Service Tokens']);
   assert.match((await lines({ fail: 'r2/buckets', status: 502 })).find(l => l.includes('R2')), /^ {2}could not tell +Workers R2 Storage, Edit \(.*HTTP 502/);
+});
+test('an empty list is not taken for a right, nor for a One-time PIN that is off', async () => {
+  const printed = [], real = console.log, run = setup => provision({ connect: () => client(ENV, fakeCloudflare(setup).fetcher), env: { ...ENV, HEALTH_TOKEN_APPROVED: 'false' }, putSecrets: () => {} });
+  console.log = t => printed.push(t);
+  try {
+    // A first run: the three lists are empty, which is told and stops nothing.
+    await assert.rejects(run({}), /waiting for one thing/);
+    assert.deepEqual(printed.filter(l => /could not tell.*the list is empty/.test(l)).map(l => /tell +(.+), Edit/.exec(l)[1]), ['Access: Apps and Policies', 'Access: Service Tokens']);
+    printed.length = 0;
+    await assert.rejects(run({ rows: { 'access/identity_providers': [] } }), /2 things[\s\S]*either One-time PIN is off .* or the token may not see it/);
+    assert.ok(printed.some(l => /could not tell +Access: Organizations.*the list is empty/.test(l)));
+  } finally { console.log = real; }
+});
+test('the look says whether this is a busy account, without a name or a number', async () => {
+  for (const [setup, says] of [[{ workers: 11 }, 'yes'], [{ workers: 10 }, 'no']]) {
+    const { printed } = await go(fakeCloudflare(setup));
+    assert.equal(printed.split('\n').find(l => l.startsWith('More than')), `More than ten Workers in this account: ${says} (expected: yes)`);
+    assert.ok(!printed.includes('private-worker'));
+  }
+});
+test('what is in the way in Access is found before anything is made', async () => {
+  const at = uri => [{ type: 'public', uri }], theirs = 'their-app';
+  for (const [apps, says] of [
+    [[{ id: '1', name: theirs, destinations: at('*.someone.workers.dev') }], /2 things[\s\S]*covers pentad-preview:[\s\S]*covers pentad:/],
+    [[{ id: '1', name: theirs, destinations: at('pentad.someone.workers.dev/open') }], /another Access application also covers pentad:/],
+    [[{ id: '1', name: 'pentad', destinations: at('elsewhere.example') }], /called pentad covers an address that is not ours/],
+    [[{ id: '1', name: 'pentad' }, { id: '2', name: 'pentad' }], /more than one Access application called pentad:/],
+  ]) {
+    const fake = fakeCloudflare({ rows: { 'access/apps': apps } });
+    await assert.rejects(go(fake), e => says.test(e.message) && /Nothing was created/.test(e.message) && !e.message.includes(theirs));
+    assert.ok(fake.log.every(l => l.startsWith('GET')));
+  }
+});
+test('an account that never turned Zero Trust on is told so beside the refusal', async () => {
+  await assert.rejects(go(fakeCloudflare({ fail: ['access/organizations', 'access/identity_providers', 'access/apps', 'access/policies', 'access/service_tokens'] })), e => e.message.match(/or Zero Trust was never turned on/g).length === 2);
+});
+test('two rows of one name stop the run', async () => {
+  const fake = fakeCloudflare({ rows: { 'access/policies': [{ id: '1', name: 'pentad owner' }, { id: '2', name: 'pentad owner' }] } });
+  await assert.rejects(go(fake), /there are 2 of Access policy called pentad owner/);
+  assert.ok(fake.log.every(l => l.startsWith('GET')));
+});
+test('a policy whose rules cannot be read is never taken for a good one', async () => {
+  for (const p of [{ id: 'x' }, { id: 'x', decision: 'allow' }, { id: 'x', decision: 'allow', include: null }, 'x']) for (const k of [0, 1]) {
+    const a = good();
+    a[k].policies = a[k].policies.map(q => (q === owner ? p : q));
+    assert.equal(accessProblems(a, 'pentad', HOST).length, 1);
+  }
+});
+test("the service token's id and secret are masked in the log before anything else can print them", async () => {
+  const was = process.env.GITHUB_ACTIONS;
+  process.env.GITHUB_ACTIONS = 'true';
+  try {
+    const { printed } = await go(fakeCloudflare({ mark: '-masked' }));
+    for (const v of ['shown-once-masked', 'client-pentad-health-masked', 'client-pentad-preview-health-masked']) assert.ok(printed.split('\n').includes(`::add-mask::${v}`), v);
+  } finally { if (was === undefined) delete process.env.GITHUB_ACTIONS; else process.env.GITHUB_ACTIONS = was; }
+});
+test('a Worker, a database or a bucket of our name without our Access application is not ours: nothing is made or set', async () => {
+  for (const [setup, says] of [
+    [{ taken: ['pentad'] }, /Worker pentad already exists, .*not ours/], [{ taken: ['pentad-preview'] }, /Worker pentad-preview already exists/],
+    [{ rows: { 'd1/database': [{ uuid: 'u', name: 'pentad-prod' }] } }, /D1 database pentad-prod already exists/],
+    [{ buckets: [{ name: 'pentad-preview' }] }, /R2 bucket pentad-preview already exists/],
+    // The application of the other environment, or the health one alone, does not vouch for it.
+    [{ taken: ['pentad'], rows: { 'access/apps': [{ id: '1', name: 'pentad-preview', domain: 'pentad-preview.someone.workers.dev' }, { id: '2', name: 'pentad health', domain: `${HOST}/api/health` }] } }, /Worker pentad already exists/],
+  ]) {
+    const fake = fakeCloudflare(setup);
+    await assert.rejects(go(fake), e => says.test(e.message) && /waiting for one thing\. Nothing was created/.test(e.message));
+    assert.ok(fake.log.every(l => l.startsWith('GET')), 'something was made or a secret was set');
+  }
+});
+test('a list of Workers that cannot be read, or is empty, stops the run', async () => {
+  for (const setup of [{ fail: 'workers/scripts' }, { fail: 'workers/scripts', status: 500 }, { workers: 0 }]) {
+    const fake = fakeCloudflare(setup);
+    await assert.rejects(go(fake), /the list of Workers could not be read[\s\S]*/);
+    assert.ok(fake.log.every(l => l.startsWith('GET')));
+  }
+});
+test('a list that was read once and not again stops the run', async () => {
+  for (const [list, kind] of [['d1/database', 'D1 database'], ['r2/buckets', 'R2 bucket'], ['access/apps', 'Access application'], ['access/policies', 'Access policy']]) {
+    const fake = fakeCloudflare({ taken: list === 'access/apps' ? ['pentad'] : [] });
+    let asked = 0;
+    const fetcher = (url, init) => (url.includes(`/${list}`) && ++asked > 1 ? new Response('{}', { status: 502 }) : fake.fetcher(url, init));
+    await assert.rejects(go({ ...fake, fetcher }), new RegExp(`could not read these lists a second time: ${kind}`));
+    assert.ok(fake.log.every(l => l.startsWith('GET')));
+  }
+});
+test('an earlier run of ours that stopped half way goes on', async () => {
+  for (const stop of ['d1/database', 'r2/buckets']) {
+    const first = fakeCloudflare({ fail: `POST ${stop}` });
+    await assert.rejects(go(first), /HTTP 403/);
+    const again = fakeCloudflare({ rows: first.rows, buckets: first.buckets, taken: ['pentad-preview'] });
+    assert.deepEqual((await go(again)).waiting, []);
+    assert.equal(again.rows['access/apps'].length, 4);
+  }
+});
+test('the look lists what is there under our names, and nobody else\'s', async () => {
+  const line = t => t.split('\n').find(l => l.startsWith('Already there'));
+  const fake = fakeCloudflare({ rows: { 'access/policies': [{ id: 'z', name: 'private-policy' }] } });
+  const first = (await go(fake)).printed;
+  assert.equal(line(first), 'Already there under our names: none');
+  assert.match(first, /the list was empty, which proves nothing: Access application, service token/);
+  const again = (await go(fakeCloudflare({ rows: fake.rows, buckets: fake.buckets, taken: ['pentad', 'pentad-preview'] }))).printed;
+  for (const what of ['Access policy pentad owner', 'Access application pentad health', 'Access policy pentad-health', 'service token pentad-preview-health', 'Worker pentad', 'D1 database pentad-prod', 'R2 bucket pentad-prod']) assert.ok(line(again).includes(what), what);
+  assert.ok(!(first + again).includes('private-'));
+  const refused = (await go(fakeCloudflare({ fail: 'access/service_tokens' }))).printed;
+  assert.match(refused, /could not be read: service token/);
 });
 test('Cloudflare being down is not told as something the Owner must put right', async () => {
   const fake = fakeCloudflare({ fail: 'd1/database', status: 500 });
@@ -176,6 +283,23 @@ test('missing provider keys are named, and the rest is still set', async () => {
   const { missing, set } = await go(fakeCloudflare(), { ...ENV, FRED_API_KEY: '' });
   assert.deepEqual(missing, ['FRED_API_KEY']);
   assert.ok(!('FRED_API_KEY' in set.preview) && 'ALPACA_KEY_ID' in set.production);
+});
+
+test('blanks around a secret are left out before it is hidden, used or handed on, and only its name is told', async () => {
+  const was = process.env.GITHUB_ACTIONS;
+  process.env.GITHUB_ACTIONS = 'true';
+  try {
+    const { set, printed, missing } = await go(fakeCloudflare(), { ...ENV, FRED_API_KEY: ' fred-trimmed', OWNER_EMAIL: `${ENV.OWNER_EMAIL}\n`, FINNHUB_API_KEY: ' \n', CLOUDFLARE_ACCOUNT_ID: `${ACCOUNT} ` });
+    assert.equal(set.production.FRED_API_KEY, 'fred-trimmed');
+    assert.equal(set.production.OWNER_EMAIL, ENV.OWNER_EMAIL);
+    assert.deepEqual(missing, ['FINNHUB_API_KEY']);
+    const lines = printed.split('\n');
+    assert.ok(lines.includes('Blanks around these were left out: OWNER_EMAIL, FINNHUB_API_KEY, FRED_API_KEY, CLOUDFLARE_ACCOUNT_ID'));
+    assert.ok(lines.includes('::add-mask::fred-trimmed'));
+    assert.ok(!lines.filter(l => !l.startsWith('::add-mask::')).join().includes('fred-trimmed'));
+  } finally { if (was === undefined) delete process.env.GITHUB_ACTIONS; else process.env.GITHUB_ACTIONS = was; }
+  await assert.rejects(go(fakeCloudflare(), { ...ENV, OWNER_EMAIL: '  ' }), /OWNER_EMAIL is not set/);
+  await assert.rejects(go(fakeCloudflare(), { ...ENV, CLOUDFLARE_API_TOKEN: '' }), /CLOUDFLARE_API_TOKEN not set/);
 });
 
 test('a policy someone widened by hand is put back', async () => {
