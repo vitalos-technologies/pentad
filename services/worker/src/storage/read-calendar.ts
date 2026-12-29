@@ -5,6 +5,7 @@ import { ukClock } from '@pentad/core/format';
 import { fromLondon } from '../providers/zones.ts';
 import { notice } from './notify.ts';
 import { heldNames, named, pinnedNames, shownNames, type ShownName } from './names.ts';
+import { ownerDidIfChanged } from './owner.ts';
 
 const DAY = 86_400_000;
 const plus = (day: string, n: number): string => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
@@ -48,7 +49,7 @@ export async function readCalendar(db: D1Database, accountId: string, week: stri
 
 /** 'unknown' when there is no such event, 'late' when its reminder would lie in the past. */
 export async function setReminder(db: D1Database, accountId: string, id: string, on: boolean, now: string, newId: string): Promise<'done' | 'unknown' | 'late'> {
-  if (!on) { await db.prepare("DELETE FROM reminders WHERE account_id = ? AND event_id = ? AND status = 'set'").bind(accountId, id).run(); return 'done'; }
+  if (!on) { await db.batch([db.prepare("DELETE FROM reminders WHERE account_id = ? AND event_id = ? AND status = 'set'").bind(accountId, id), ownerDidIfChanged(db, accountId, 'reminder_removed', { kind: 'event', id }, {}, now)]); return 'done'; }
   const date = /:(\d{4}-\d{2}-\d{2})$/.exec(id)?.[1];
   if (!date || Number.isNaN(Date.parse(date))) return 'unknown';
   const event = (await eventsOf(db, date, date, now, new Map())).find(e => e.id === id);
@@ -56,7 +57,7 @@ export async function setReminder(db: D1Database, accountId: string, id: string,
   // Half an hour before, or at eight in the morning when only the day is known.
   const fireAt = event.at ? new Date(Date.parse(event.at) - 30 * 60_000).toISOString() : fromLondon(date, '08:00');
   if (fireAt <= now) return 'late';
-  await db.prepare("INSERT INTO reminders (id, account_id, event_kind, event_id, fire_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (account_id, event_kind, event_id) DO UPDATE SET status = 'set', fire_at = ?5").bind(newId, accountId, event.kind, id, fireAt, now).run();
+  await db.batch([db.prepare("INSERT INTO reminders (id, account_id, event_kind, event_id, fire_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (account_id, event_kind, event_id) DO UPDATE SET status = 'set', fire_at = ?5").bind(newId, accountId, event.kind, id, fireAt, now), ownerDidIfChanged(db, accountId, 'reminder_set', { kind: 'event', id }, { title: event.title, fire_at: fireAt }, now)]);
   return 'done';
 }
 

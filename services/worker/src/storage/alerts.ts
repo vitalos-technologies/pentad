@@ -6,6 +6,7 @@ import type { LatestPrice } from '../providers/latest.ts';
 import { barsAsOf, finalAt } from './bars.ts';
 import { named, shownNames } from './names.ts';
 import { notice } from './notify.ts';
+import { ownerDidIfChanged } from './owner.ts';
 
 const POINTS = 60, MOST = 50;
 const COLUMNS = 'id, symbol, direction, target, frequency, push';
@@ -51,15 +52,16 @@ export async function addAlert(db: D1Database, accountId: string, a: Omit<Alert,
   const k = await known(db, a.symbol, latest, now), target = parseDecimal(a.target);
   if (!k) return { refused: 'unknown' };
   if (target <= 0n || (a.direction === 'above' ? k.price >= target : k.price <= target)) return { refused: 'passed', direction: a.direction };
-  const { meta } = await db.prepare(`INSERT INTO price_alerts (id, account_id, symbol, direction, target, frequency, push, created_at, last_price, last_price_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?8 WHERE (SELECT COUNT(*) FROM price_alerts WHERE account_id = ?2 AND status = 'active') < ${MOST}`)
-    .bind(id, accountId, a.symbol, a.direction, formatDecimal(target), a.frequency, a.push ? 1 : 0, now, formatDecimal(k.price)).run();
-  return meta.changes ? { alert: { ...a, id, target: formatDecimal(target) } } : { refused: 'full' };
+  const [made] = await db.batch([db.prepare(`INSERT INTO price_alerts (id, account_id, symbol, direction, target, frequency, push, created_at, last_price, last_price_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?8 WHERE (SELECT COUNT(*) FROM price_alerts WHERE account_id = ?2 AND status = 'active') < ${MOST}`)
+    .bind(id, accountId, a.symbol, a.direction, formatDecimal(target), a.frequency, a.push ? 1 : 0, now, formatDecimal(k.price)), ownerDidIfChanged(db, accountId, 'alert_added', { kind: 'alert', id }, a, now)]);
+  return made!.meta.changes ? { alert: { ...a, id, target: formatDecimal(target) } } : { refused: 'full' };
 }
 
 /** The alert it was, or null when there is none. */
-export async function removeAlert(db: D1Database, accountId: string, id: string): Promise<Alert | null> {
-  const row = await db.prepare(`UPDATE price_alerts SET status = 'removed' WHERE id = ? AND account_id = ? AND status = 'active' RETURNING ${COLUMNS}`).bind(id, accountId).first<Row>();
-  return row && alertOf(row);
+export async function removeAlert(db: D1Database, accountId: string, id: string, now: string): Promise<Alert | null> {
+  const [removed] = await db.batch<Row>([db.prepare(`UPDATE price_alerts SET status = 'removed' WHERE id = ? AND account_id = ? AND status = 'active' RETURNING ${COLUMNS}`).bind(id, accountId), ownerDidIfChanged(db, accountId, 'alert_removed', { kind: 'alert', id }, {}, now)]);
+  const row = removed?.results[0];
+  return row ? alertOf(row) : null;
 }
 
 interface Waiting { id: string; accountId: string; symbol: string; direction: 'above' | 'below'; target: string; frequency: 'once' | 'daily' | 'always'; push: number; lastPrice: string | null; lastPriceAt: string | null; lastFiredAt: string | null }
