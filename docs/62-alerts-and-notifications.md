@@ -16,6 +16,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Price alert | Alerts | "NOVA crossed $410", "Price alert triggered" | Asset detail |
 | Reminder | Alerts | "Meridian Cloud: Q4 earnings", "Today, 21:15 UK" | Calendar |
 | Safety | Trades | "Trading stopped", the cause | Agents |
+| Passkey | Trades | "A passkey was added", "A passkey reset is running", to every device that ever subscribed and whatever the settings say (ADR-018, section 2) | Settings |
 
 ## 2. Requirements
 
