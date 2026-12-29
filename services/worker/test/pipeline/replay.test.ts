@@ -6,11 +6,11 @@ import { replayStep, type ReplayRequest } from '../../src/pipeline/replay.ts';
 const DAYS = Array.from({ length: 420 }, (_, k) => new Date(Date.UTC(2025, 10, 4) + k * 86_400_000).toISOString().slice(0, 10)); // to 28 Dec 2026
 const SESSIONS = DAYS.filter(d => new Date(d).getUTCDay() % 6 !== 0);
 const FETCHED = '2026-12-28T21:16:00.000Z';
-const request = (id: string, change: Partial<ReplayRequest> = {}): ReplayRequest => ({ id, asOf: '2026-12-28T21:20:00.000Z', sessions: SESSIONS, ...change });
+const request = (id: string, change: Partial<ReplayRequest> = {}): ReplayRequest => ({ id, asOf: '2026-12-28T21:20:00.000Z', universeVersion: 'v1', sessions: SESSIONS, ...change });
 
-const member = (symbol: string, { assetClass = 'us_equity', qty = '0.001', price = null as string | null, from = '2025-01-01', to = null as string | null } = {}): Promise<unknown> =>
-  env.DB.prepare('INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, price_step, valid_from, valid_to) VALUES (?1 || ?6, ?6, ?1, ?1, ?2, ?3, 1, ?4, ?5, ?6, ?7)')
-    .bind(symbol, assetClass, assetClass === 'crypto' ? 'crypto' : 'us', qty, price, from, to).run();
+const member = (symbol: string, { assetClass = 'us_equity', qty = '0.001', price = null as string | null } = {}): Promise<unknown> =>
+  env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, price_step, valid_from) VALUES (?1, 'v1', ?1, ?1, ?2, ?3, 1, ?4, ?5, '2025-01-01')")
+    .bind(symbol, assetClass, assetClass === 'crypto' ? 'crypto' : 'us', qty, price).run();
 /** A slow climb with a wave in it, so that names are bought, stopped and sold. */
 const history = (symbol: string, days: readonly string[], phase: number, fetchedAt = FETCHED): Promise<unknown> => {
   const rows = days.map((date, k) => {
@@ -67,5 +67,6 @@ test('a name that cannot be read is left out by name, and the others go on', asy
 
 test('too short a history is refused, not reported on', async () => {
   await expect(replayStep(env, request('short', { sessions: SESSIONS.slice(0, 220) }))).rejects.toThrow('more than 220 sessions');
-  expect(await env.RAW.get('reports/replay/short.json')).toBeNull();
+  await expect(replayStep(env, request('nobody', { universeVersion: 'none' }))).rejects.toThrow('there is no universe none');
+  for (const id of ['short', 'nobody']) expect(await env.RAW.get(`reports/replay/${id}.json`)).toBeNull();
 });

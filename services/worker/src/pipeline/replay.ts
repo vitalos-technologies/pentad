@@ -25,14 +25,17 @@ export interface ReplayRequest {
   id: string;
   /** Only rows fetched by then are read, so the same request always gives the same report. UTC. */
   asOf: string;
+  /** Its members are simulated throughout. */
+  universeVersion: string;
   /** US trading days, oldest first. The last one ends the replay. */
   sessions: readonly string[];
 }
 
-export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, sessions }: ReplayRequest): Promise<StepResult & { sessions: number; key: string }> {
+export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, universeVersion, sessions }: ReplayRequest): Promise<StepResult & { sessions: number; key: string }> {
   const from = sessions[WARM_UP], last = sessions.at(-1);
   if (!from || !last) throw new Error(`a replay needs more than ${WARM_UP} sessions`);
-  const members = await membersOn(env.DB, last, []);
+  const members = await membersOn(env.DB, universeVersion, []);
+  if (!members.length) throw new Error(`there is no universe ${universeVersion}`);
   const ready: ReplayMember[] = [];
   const dropped: string[] = [];
   for (let k = 0; k < members.length; k += NAMES_A_QUERY) {
@@ -59,7 +62,7 @@ export async function replayStep(env: Pick<Env, 'DB' | 'RAW'>, { id, asOf, sessi
     minOrderValueCents: smallest.crypto > smallest.us_equity ? smallest.crypto : smallest.us_equity,
   });
   const key = `reports/replay/${id}.json`;
-  await env.RAW.put(key, JSON.stringify({ asOf, leftOut: dropped, ...report }, (_, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)), { httpMetadata: { contentType: 'application/json' } });
+  await env.RAW.put(key, JSON.stringify({ asOf, universeVersion, leftOut: dropped, ...report }, (_, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)), { httpMetadata: { contentType: 'application/json' } });
   // Kept first, so that what went wrong can be read; then an error, because no figure from these books may be used.
   if (report.bookProblems.length) throw new Error(`the replay's books do not balance on ${report.bookProblems.length} counts: see ${key}`);
   return { items: ready.length, dropped: dropped.length, costMicroUsd: 0, note: dropped.join('; ') || null, sessions: report.sessions, key };

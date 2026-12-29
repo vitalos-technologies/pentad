@@ -1,4 +1,4 @@
-// The universe as it was on a day (ENG-004, DBS-003). The one reader of universe_members.
+// The universe as a run saw it (ENG-004, DBS-003).
 import type { AssetClass } from '@pentad/core/indicators';
 
 export interface Member {
@@ -14,16 +14,17 @@ export interface Member {
 }
 
 /**
- * The members on a London date, and any of `alsoNamed` that were members before it. By symbol, each once: a rebuild opens
- * a new row for every name, so a name has its row for that day, or else the last one it had.
+ * The members of one version, and any of `alsoNamed` that were members before it, with the last row they had. By symbol,
+ * each once. A run keeps its version, so a second build on the same day changes nothing that the run reads again.
  */
-export async function membersOn(db: D1Database, londonDate: string, alsoNamed: readonly string[]): Promise<Member[]> {
+export async function membersOn(db: D1Database, version: string, alsoNamed: readonly string[]): Promise<Member[]> {
   const { results } = await db.prepare(
-    `SELECT symbol, name, assetClass, marketCapUsd, qtyStep, priceStep FROM (
-       SELECT symbol, name, asset_class AS assetClass, market_cap_usd AS marketCapUsd, qty_step AS qtyStep, price_step AS priceStep, (valid_to IS NULL OR valid_to > ?1) AS member,
-         ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY valid_from DESC, id DESC) AS newest
-       FROM universe_members WHERE valid_from <= ?1)
-     WHERE newest = 1 AND (member OR symbol IN (SELECT value FROM json_each(?2))) ORDER BY symbol`,
-  ).bind(londonDate, JSON.stringify(alsoNamed)).all<Member>();
+    `WITH opened AS (SELECT MIN(rowid) AS first FROM universe_members WHERE universe_version = ?1)
+     SELECT symbol, name, assetClass, marketCapUsd, qtyStep, priceStep FROM (
+       SELECT symbol, name, asset_class AS assetClass, market_cap_usd AS marketCapUsd, qty_step AS qtyStep, price_step AS priceStep,
+         ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY universe_version = ?1 DESC, IIF(universe_version = ?1, -m.rowid, m.rowid) DESC) AS pick
+       FROM universe_members m, opened WHERE universe_version = ?1 OR (m.rowid < opened.first AND symbol IN (SELECT value FROM json_each(?2))))
+     WHERE pick = 1 ORDER BY symbol`,
+  ).bind(version, JSON.stringify(alsoNamed)).all<Member>();
   return results;
 }

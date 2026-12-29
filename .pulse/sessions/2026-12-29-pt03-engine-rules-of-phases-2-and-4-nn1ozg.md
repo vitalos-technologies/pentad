@@ -10,6 +10,7 @@ title: pt03 Engine: rules of Phases 2 and 4
 status: active
 started: 2026-12-29T05:39Z
 updated: 2026-12-29T06:48Z
+updated: 2026-12-29T07:18Z
 prs: https://github.com/vitalos-technologies/pentad/pull/1 https://github.com/vitalos-technologies/pentad/pull/2
 ---
 
@@ -38,3 +39,4 @@ pt03 Engine: rules of Phases 2 and 4
 - 2026-12-29 06:27Z: All packages/core areas merged or in review; started the Worker's evening-run steps (services/worker/src/pipeline)
 - 2026-12-29 06:36Z: Replay's coin look-ahead fixed (#11); pipeline: Technicals step up (#17), candidates step written
 - 2026-12-29 06:48Z: Publish step and replay step written, waiting for #15, #17, #19 and #21 to merge
+- 2026-12-29 07:18Z: Publish step open as #31; review fixes ready; grading step written and tested on its branch

@@ -11,10 +11,12 @@
   "workers_dev": false,
   // No version or preview addresses in any environment (SEC-001).
   "preview_urls": false,
+  // YAML files are read as text, so scripts/banned_words.yaml is never copied into code.
+  "rules": [{ "type": "Text", "globs": ["**/*.yaml"], "fallthrough": true }],
   "observability": { "enabled": true },
   // The app's static files, built by apps/web. `run_worker_first` puts every one of them behind the Worker's Access check.
   "assets": { "directory": "../../apps/web/dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true },
-  "vars": { "APP_ENV": "local", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "BUILD": "local" },
+  "vars": { "APP_ENV": "local", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "AI_MODEL_RESEARCH": "claude-haiku-5-5", "AI_MODEL_MANAGER": "claude-sonnet-5-6", "BUILD": "local" },
   "d1_databases": [{ "binding": "DB", "database_name": "pentad-local", "database_id": "local", "migrations_dir": "../../packages/db/migrations" }],
   "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-local" }],
   // Cron Triggers and the DailyRun Workflow arrive with their code in Phase 1 (ARC-001 to ARC-003). Crons are UTC:
@@ -23,7 +25,7 @@
     "preview": {
       "name": "pentad-preview",
       "workers_dev": true,
-      "vars": { "APP_ENV": "preview", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "BUILD": "unknown" },
+      "vars": { "APP_ENV": "preview", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "AI_MODEL_RESEARCH": "claude-haiku-5-5", "AI_MODEL_MANAGER": "claude-sonnet-5-6", "BUILD": "unknown" },
       "d1_databases": [{ "binding": "DB", "database_name": "pentad-preview", "database_id": "looked-up-at-deploy", "migrations_dir": "../../packages/db/migrations" }],
       "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-preview" }]
     },
@@ -32,7 +34,7 @@
       "workers_dev": true,
       // Production starts on the sample data and the fake broker. DATA_SOURCE becomes "live" when Phase 1's data flows;
       // BROKER becomes "alpaca" in Phase 5, only after the Owner's go on the Phase 4 report. TRADING_MODE stays "paper" until Phase 10.
-      "vars": { "APP_ENV": "production", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "BUILD": "unknown" },
+      "vars": { "APP_ENV": "production", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "AI_MODEL_RESEARCH": "claude-haiku-5-5", "AI_MODEL_MANAGER": "claude-sonnet-5-6", "BUILD": "unknown" },
       "d1_databases": [{ "binding": "DB", "database_name": "pentad-prod", "database_id": "looked-up-at-deploy", "migrations_dir": "../../packages/db/migrations" }],
       "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-prod" }]
     }

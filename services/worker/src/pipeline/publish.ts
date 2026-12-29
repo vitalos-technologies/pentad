@@ -20,8 +20,11 @@ import { heldSymbols, orderedSymbols, type GateState } from './state.ts';
 const RULES = tradingRules(config);
 
 export interface PublishInput {
-  /** The validated answer, or null when the manager's call failed: then every held name holds and nothing is bought. */
-  decisions: readonly ManagerDecision[] | null;
+  /**
+   * The validated decisions, and those whose text failed its check. Null when the manager's call failed: then every held
+   * name holds and nothing is bought.
+   */
+  answer: { decisions: readonly ManagerDecision[]; refused: readonly { symbol: string; action: string; reason: string }[] } | null;
   state: GateState;
   broker: Pick<Broker, 'asset'>;
 }
@@ -38,11 +41,11 @@ export async function publishStep(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Ru
   const made = await db.prepare("SELECT (SELECT COUNT(*) FROM calls WHERE run_id = ?1) AS calls, COUNT(*) FILTER (WHERE initial_status = 'awaiting_approval') AS waiting, COUNT(*) FILTER (WHERE initial_status = 'blocked') AS blocked FROM proposals WHERE run_id = ?1")
     .bind(run.runId).first<{ calls: number; waiting: number; blocked: number }>();
   const refused = await db.prepare('SELECT COUNT(*) AS n FROM rejected_actions WHERE run_id = ?').bind(run.runId).first<number>('n');
-  const notes = [`${made!.waiting} waiting for approval`, `${made!.blocked} blocked`, ...(input.state.killSwitchOn === false ? [] : [input.state.killSwitchOn ? 'trading is stopped: no proposals' : 'the kill switch could not be read: no proposals']), ...(input.decisions ? [] : ['no answer from the manager'])];
+  const notes = [`${made!.waiting} waiting for approval`, `${made!.blocked} blocked`, ...(input.state.killSwitchOn === false ? [] : [input.state.killSwitchOn ? 'trading is stopped: no proposals' : 'the kill switch could not be read: no proposals']), ...(input.answer ? [] : ['no answer from the manager'])];
   return { items: made!.calls, dropped: refused ?? 0, costMicroUsd: 0, note: notes.join('; ') };
 }
 
-async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { decisions, state, broker }: PublishInput): Promise<void> {
+async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { answer, state, broker }: PublishInput): Promise<void> {
   const db = env.DB;
   const positions = new Map(state.positions.map(p => [p.symbol, p]));
   const held = heldSymbols(state.positions);
@@ -50,18 +53,28 @@ async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { decisi
   // Judged on what is held now, not on what the manager was shown: a stop may have sold a name since.
   const shown = (await db.prepare('SELECT symbol, eligible FROM candidates WHERE run_id = ? AND shortlisted = 1 ORDER BY symbol').bind(run.runId).all<{ symbol: string; eligible: number }>()).results;
   const list = [...shown.map(c => ({ symbol: c.symbol, held: held.has(c.symbol), eligible: c.eligible === 1 })), ...[...held].filter(s => !shown.some(c => c.symbol === s)).map(symbol => ({ symbol, held: true, eligible: false }))];
-  const { calls, rejected } = applyDecisions(decisions ?? [], list, { ...RULES.sizing, maxNewTradesPerDay: RULES.limits.maxNewTradesPerDay });
+  // A name with one decision that failed its check and one that did not was decided twice, and code does not choose.
+  const refused = answer?.refused ?? [];
+  const failed = new Set(refused.map(r => r.symbol));
+  const { calls, rejected } = applyDecisions(answer?.decisions.filter(d => !failed.has(d.symbol)) ?? [], list, { ...RULES.sizing, maxNewTradesPerDay: RULES.limits.maxNewTradesPerDay });
+  // The Owner must see that a sale was asked for, and why it is a Hold.
+  for (const { symbol } of refused.filter(r => r.action === 'sell')) {
+    const call = calls.find(c => c.symbol === symbol);
+    if (call) call.note = "asked to sell, but the manager's reason failed its check";
+  }
+  rejected.push(...refused, ...(answer?.decisions.filter(d => failed.has(d.symbol)) ?? []).map(d => ({ symbol: d.symbol, action: d.action, reason: 'more than one decision for this name' })));
 
   const last = new Map((await db.prepare('SELECT symbol, action FROM calls AS c WHERE account_id = ?1 AND rowid = (SELECT MAX(rowid) FROM calls WHERE account_id = ?1 AND symbol = c.symbol)').bind(run.accountId).all<{ symbol: string; action: Action }>())
     .results.map(c => [c.symbol, c.action]));
 
-  // An open order for a name Pentad cannot place may be for a name it is about to buy, written another way. No buys until it is gone.
-  const strange = (await membersOf(db, run, [...orderedSymbols(state.openOrders)])).outside;
+  // A holding or an open order under a name Pentad cannot place may be one it is about to buy, written another way: a
+  // second full position. No buys until it is gone.
+  const strange = (await membersOf(db, run, [...new Set([...held, ...orderedSymbols(state.openOrders)])])).outside;
 
   const proposals: Proposal[] = [];
   if (state.killSwitchOn === false) {
     for (const call of calls.filter(c => c.forward)) {
-      const made = call.action === 'buy' && strange.length ? { refused: `An order is open for a name Pentad does not know: ${strange.join(', ')}.` } : await propose(env, run, call, positions.get(call.symbol), state, await broker.asset(call.symbol));
+      const made = call.action === 'buy' && strange.length ? { refused: `Held or on order under a name Pentad does not know: ${strange.join(', ')}.` } : await propose(env, run, call, positions.get(call.symbol), state, await broker.asset(call.symbol));
       if ('refused' in made) rejected.push({ symbol: call.symbol, action: call.action, reason: made.refused });
       else proposals.push(made);
     }
@@ -120,7 +133,7 @@ async function propose(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, call: Ma
   };
 
   if (call.action === 'sell') {
-    if (!position || position.price <= 0n || qtyStep === null) return { refused: 'The position or its price could not be read.' };
+    if (!position?.price || position.price <= 0n || qtyStep === null) return { refused: 'The position or its price could not be read.' };
     const qty = sellQty(heldQty, assetClass, qtyStep);
     return finish(
       { ...common, side: 'sell', priceFresh: price !== null, limitPrice: null, qty, maxCostCents: null, sellValueCents: costCents(qty, position.price) },
