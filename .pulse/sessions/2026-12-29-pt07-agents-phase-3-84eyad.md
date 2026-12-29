@@ -43,3 +43,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 07:16Z: PR 34: the prompts treat news as claims (pt09)
 - 2026-12-29 07:18Z: PR 5: 45 plants and 4 ordinary stories; PR 6 will keep Finnhub data off every sheet
 - 2026-12-29 07:23Z: PR 34: pt04's three mismatches between prompts and validators
+- 2026-12-29 07:42Z: PR 4 (prompts) merged; PR 5 (red-team set) goes up; the live run waits for the Anthropic key

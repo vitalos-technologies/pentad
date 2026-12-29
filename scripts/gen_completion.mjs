@@ -60,6 +60,9 @@ export function render(reqs, kept = new Map()) {
   return out.join('\n');
 }
 
+/** Ticks without evidence: each needs the CI run or the commit in which its test passed. */
+export const badTicks = text => text.split('\n').filter(l => /^\s*[-*] \[x\]/i.test(l) && !/^- \[x\] [A-Z]{3}-\d{3} .* \| (run \d{8,}|[0-9a-f]{7,40})$/.test(l)).map(l => l.trim().slice(0, 40));
+
 export function keptTicks() {
   const kept = new Map();
   const file = path.join(root, 'COMPLETION.md');
