@@ -28,7 +28,7 @@ test('before the first close there is no line; before a trial there is no buy an
   expect([await lineStep(env, on('2027-01-04')), await latestLine(db, account)]).toEqual([{ items: 0, dropped: 0, costMicroUsd: 0, note: 'no close has been recorded yet' }, null]);
   await close('2027-01-04', 1000); await close('2027-01-05', 1000);
   await lineStep(env, on('2027-01-05'));
-  expect(await latestLine(db, account)).toEqual({ startedOn: '2027-01-04', marks: [], left_out: [], points: ['2027-01-04', '2027-01-05'].map(date => ({ date, value_cents: 100_000, raw_cents: 100_000, benchmark_cents: null })) });
+  expect(await latestLine(db, account)).toEqual({ startedOn: '2027-01-04', marks: [], left_out: [], dividends_added_cents: 0, points: ['2027-01-04', '2027-01-05'].map(date => ({ date, value_cents: 100_000, raw_cents: 100_000, benchmark_cents: null })) });
 });
 
 test('a split changes neither line, listed late or not, and each correction is a row of its own', async () => {
@@ -54,8 +54,11 @@ test('dividends in dollars count, another currency and a spin-off are marked, an
   await close('2027-01-04', 1000, s, 10, 100); await close('2027-01-05', 1000, s, 10, 98); await close('2027-01-06', 1020, s, 10, 98);
   await event(s, 'cash_dividend', '2027-01-05', '2', null); await event(s, 'cash_dividend', '2027-01-05', '3', 'EUR'); await event(s, 'spin_off', '2027-01-06', null, null);
   await insert('external_events', { id: `${account}:paid`, account_id: account, kind: 'dividend', symbol: s, amount_cents: 2_000, broker_time: '2027-01-06T12:00:00Z', created_at: 't' });
+  await lineStep(env, on('2027-01-05'));
+  expect((await latestLine(db, account))!.dividends_added_cents).toBe(2_000); // as on paper, where nobody pays it
   const { note } = await lineStep(env, on('2027-01-06'));
   expect((await values()).map(v => v[0])).toEqual([200_000, 200_000, 200_000]);
+  expect((await latestLine(db, account))!.dividends_added_cents).toBe(0); // the account has paid it
   expect([note, (await latestLine(db, account))!.marks]).toEqual([`not comparable: ${s}`, [{ date: '2027-01-05', symbol: s, kind: 'not_comparable' }, { date: '2027-01-06', symbol: s, kind: 'not_comparable' }]]);
 });
 
@@ -75,7 +78,7 @@ test('a paid dividend with a day and no time is found by its day', async () => {
 test('buy and hold: equal parts at the first close, the last price where one is missing, and a name that never had a first price is left out and named', async () => {
   const s = `${account}A`, c = `${account}/USD`;
   await trial('2027-01-04', s, c, `${account}X`);
-  await close('2027-01-04', 2000); await bar(s, '2027-01-04', '100');
+  await close('2027-01-04', 2000); await bar(s, '2027-01-04', '100'); await bar(`${account}X`, '2027-01-04', '0'); // no price either
   expect((await lineStep(env, on('2027-01-04'))).note).toBeNull(); // a coin's price comes with the evening after
   expect(await values()).toEqual([[200_000, 200_000]]);
   await bar(c, '2027-01-04', '10', '2027-01-05T00:10:00.000Z'); await bar(s, '2027-01-05', '110');

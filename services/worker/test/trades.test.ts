@@ -2,7 +2,7 @@
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { Agents, OrderStatus, Orders, ProposalDetail, Proposals, type Check } from '@pentad/shared/schemas';
-import { approve, confirm, skip } from '../src/broker/decide.ts';
+import { approve, skip } from '../src/broker/decide.ts';
 import { answerOutside, reconcile } from '../src/broker/reconcile.ts';
 import { timeline } from '../src/broker/timeline.ts';
 import { cancel, tick } from '../src/broker/watch.ts';
@@ -10,7 +10,7 @@ import type { App } from '../src/env.ts';
 import { agents } from '../src/routes/agents.ts';
 import { exportOrders, order, orders } from '../src/routes/orders.ts';
 import { proposal, proposals } from '../src/routes/proposals.ts';
-import { all, bench, db, pid, type Bench, type Proposed } from './broker/bench.ts';
+import { all, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
 import { makeEnv } from './helpers.ts';
 
@@ -233,6 +233,14 @@ test('a proposal that failed at approval keeps its reason, in words, until it pa
   const { id: other } = await propose(b, { symbol: 'WHOL', qty: '10', limit: '10', stop: '9.2', reference: '10' });
   await approve({ ...b.desk, splits: { of: () => Promise.resolve(null) } }, other); // none of the five checks asks about splits
   expect((await r.one(other)).proposal.reasons.length).toBeGreaterThan(0);
+});
+
+test('what to look at before a sale stands on its card while it waits, and not once it is approved', async () => {
+  const b = await start(), r = reads(b), { id } = await propose(b, { side: 'sell' });
+  await b.insert('risk_reviews', { id: pid(), proposal_id: id, stage: 'proposed', passed: 5, checks_json: JSON.stringify(CHECKS), limits_json: '{"maxPositionBps":"1000","stopLossBps":"800"}', portfolio_json: '{"reasons":["Look here."]}', created_at: b.clock.now });
+  expect((await r.list()).waiting.map(p => p.reasons)).toEqual([['Look here.']]);
+  await event(b, id, 'approved');
+  expect((await r.one(id)).proposal.reasons).toEqual([]);
 });
 
 test('a proposal about a coin is found by its id, as publish makes it, with a slash inside', async () => {

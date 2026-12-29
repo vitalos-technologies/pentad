@@ -23,7 +23,12 @@ const LIST: readonly (readonly [agent: Agent, note: (d: Data) => string, kind: '
 ];
 
 const CAUSES: Record<NonNullable<Data['switch']['cause']>, string> = {
-  owner: 'You stopped it', reconciliation: 'A position did not match Alpaca', broker: 'Alpaca rejected two orders in a row', overspend: 'An order cost more than its maximum', no_stop: 'A position had no working stop-loss',
+  owner: 'You stopped it', reconciliation: 'A position did not match Alpaca', broker: 'Alpaca rejected two orders in a row', overspend: 'An order cost more than its maximum', no_stop: 'A position had no working stop-loss', journal: "Pentad's records did not add up",
+};
+/** What is watched, in words that fit after "Not normal: " (OPS-002). */
+const PARTS: Record<Data['not_normal'][number], string> = {
+  run: 'the daily run', quality: 'prices were missing in the last run', orders: 'an order without an answer', round: 'the check of your orders', stops: 'a stop-loss', reconciliation: 'the comparison with Alpaca',
+  providers: 'a data provider', spend: "the day's AI budget was reached", journal: "Pentad's records", watchdog: 'Pentad is not watching itself',
 };
 const resume = (paper: boolean): { title: string; body: string; yes: string; no: string } => ({ title: 'Resume trading?', body: `Pentad can propose and send ${paper ? 'paper ' : ''}orders again.`, yes: 'Resume', no: 'Stay stopped' });
 
@@ -74,6 +79,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           <p className="sub">{`The ${plainPct(BigInt(data.limits.daily_loss_bps))} daily loss limit was reached. You can still sell. Buying starts again when ${ukDay(`${data.buys_stopped}T12:00:00Z`) === ukDay(data.as_of) ? "tomorrow's" : "tonight's"} evening run has finished.`}</p>
         </section>
       )}
+      {data.not_normal.length > 0 && <p className="plain c-amber" role="status">{`Not normal: ${data.not_normal.map(n => PARTS[n]).join(', ')}.`}</p>}
       <div className="card aglist">
         {LIST.map(([agent, note, kind, to]) => (
           <Link key={agent} className="ag-row" to={to(data)}><AgentIcon agent={agent} size={28} /><div className="row-main"><div className="ag-title">{AGENTS[agent].name}</div><div className="sub">{note(data)}</div></div><span className={`kind ${kind.toLowerCase()}`}>{kind}</span></Link>
@@ -108,7 +114,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const Agents = () => (
-  <Screen<Data> id="13-agents" path="/api/agents" without={<><StopAll /><PasskeyCard /></>} title={{ text: 'Agents', look: 'tab', sub: d => `Daily at ${d.run_time} UK · After US close` }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15]]} />}>
+  <Screen<Data> id="13-agents" path="/api/agents" without={<><StopAll /><PasskeyCard /></>} title={{ text: 'Agents', look: 'tab', sub: d => `Daily at ${d.run_time} UK · After US close`, subTo: '/runs/latest' }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

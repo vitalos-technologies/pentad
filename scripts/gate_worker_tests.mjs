@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Gate checks that are about code: the Worker tests that prove them are run (for X off and Discover the app's too, for the replay the core's), and every one named here must have
-// run and passed. A test that was renamed, removed or skipped fails the gate; it never passes by being absent.
-//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | discover | replay-no-lookahead
+// Gate checks that are about code: the Worker tests that prove them are run (for the two about X and for Discover the app's too, for the
+// rules those of packages/core), and every one named here must have run and passed. A test that was renamed, removed or skipped fails the
+// gate; it never passes by being absent.
+//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | source-wording |
+//     discover | risk | eligibility | money-paths | order-call-sites | kill-switch | replay-no-lookahead
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,6 +35,14 @@ export const CHECKS = {
       must: [...SCREENS.map(id => `${id} names X nowhere, in any of its states`), 'the three sentences that follow the source'],
     },
   },
+  'source-wording': {
+    files: ['test/agents/x-off.test.ts', 'test/screens.test.ts'],
+    must: ['X is switched off, with no money for it', 'no agent is told of X, and a verdict speaks of the news', 'Agents says which sources are in use from the settings, with the budget that goes with them'],
+    app: {
+      files: ['test/x-off.test.tsx'],
+      must: ['the three sentences that follow the source', 'with X on the three read as in the mockup'],
+    },
+  },
   discover: {
     files: ['test/discover.test.ts'],
     must: ['nothing stored is no data, never an empty screen', 'each period runs from the close it starts at', 'the largest moves come first, falls too, and a name with a day missing is not among them', 'every share of a sector weighs the same, whatever its price; coins and names without a sector are left out', 'the route gives the screen its shape with live data, and says so while there is none'],
@@ -54,9 +64,47 @@ export const CHECKS = {
     files: ['test/agents/model.test.ts', 'test/agents/research.test.ts'],
     must: ['the call that would cross the cap is not made; the one that just fits is', 'two steps at once cannot pass the cap together, and what is kept for the manager holds for both', 'no price, no cap or too long a prompt is an error, never a free call', 'when the budget is used up nothing is called: a recent verdict is carried forward, an old one is not'],
   },
+  risk: {
+    core: {
+      files: ['test/risk.test.ts', 'test/prechecks.test.ts'], atLeast: 'GATE_RISK_CASES_MIN',
+      must: ['risk gate: exactly 10%: passes', 'risk gate: one cent over 10%: position_limit', 'an unknown portfolio value fails both checks that need it', 'nothing at all is blocked five times, without throwing', 'a missing or impossible limit blocks', 'whatever passes is inside every limit, over many mixed inputs', 'nothing at all is refused, without throwing'],
+    },
+  },
+  eligibility: {
+    core: { files: ['test/candidates.test.ts'], must: ['every combination of the three signals (ENG-040, ENG-043)', 'each other condition on its own', 'chase guard: more than the limit over five sessions, exactly (ENG-042)'] },
+  },
+  'money-paths': {
+    // The tests prove that there is never a second order. A gate that allowed one would ask for something else than they show.
+    zero: 'GATE_DUPLICATE_ORDERS_MAX',
+    files: ['test/broker/decide.test.ts', 'test/broker/watch.test.ts', 'test/broker/routes.test.ts', 'test/broker/passkeys.test.ts', 'test/broker/stops.test.ts'],
+    must: [
+      'two taps at once, twice over: one order', 'a second confirm while the first is still talking to the broker gets the first one\'s order, and sends nothing',
+      'two taps at once and a later repeat, with one key or with new ones: one order, and each answer names it', 'BRK-012: the send is lost, late or answered with silence; no road leads to a second order',
+      'silence on the send and on the look-up: not known, and left alone for a minute before it may go again', 'the broker says no: closed, and never sent again',
+      'BRK-022: cancelled only when the broker says so; too late when it had filled', 'a cancel the broker did not get is asked again, and one for an order that turns up late still works', 'an order the Owner cancelled while nobody could say where it was is never sent again',
+      'one proof twice at the same moment is one order; one that a failed check used up is spent', 'the broker never got it: a repeat without a proof sends nothing, and a new proof sends it once',
+      'the keeper and a sale at the same moment: one of them gives way, and nothing is sold twice', 'TST-005: whatever the Owner taps, the broker does and the clock says, no proposal makes two orders or costs more than it said',
+    ],
+  },
+  'order-call-sites': {
+    files: ['test/broker/decide.test.ts', 'test/broker/passkeys.test.ts', 'test/views.test.ts'],
+    must: [
+      'SEC-005: an order leaves from one place, and only confirm leads there', 'the door opens only to an order that was cleared on its own terms', 'confirm needs the approval, and the figures that were on the screen',
+      'each check made wrong by itself: nothing is sent, and no order is written', 'RSK-003: past the code: a yes to an order takes a used proof for that very proposal, in the same write', 'RSK-002: past the code: an order on any other terms than its proposal\'s is refused',
+    ],
+  },
+  'kill-switch': {
+    files: ['test/broker/reconcile.test.ts', 'test/broker/decide.test.ts', 'test/broker/stops.test.ts', 'test/broker/passkeys.test.ts', 'test/api.test.ts'],
+    must: [
+      'RSK-020, RSK-021: the switch cancels every open order but the stops, expires what waits, and blocks', 'RSK-021: Stop with half of its cancels lost: the rest go in the next round, until nothing but the stops is open', 'RSK-021: the switch does not cancel a stop, not even for a moment',
+      'the Owner\'s stop is written before anything else, and stands when everything after it fails', 'with a setting wrong the kill switch still turns on; turning it off, and every buy, waits',
+      'the switch goes on while the checks run: nothing is sent', 'the switch goes on after the decision is written: the order is not sent', 'the switch cannot be read right before the send: that counts as on, and nothing leaves',
+      'RSK-022: two orders in a row turned down, and a buy that cost too much, each stop trading; after "off" they start from nothing', 'Resume: only with a proof for the stop that is in force',
+    ],
+  },
 };
 
-/** What is wrong with a test run, given Vitest's JSON report. */
+/** What is wrong with a test run, given Vitest's JSON report, or `fromTap`'s. */
 export function problemsIn(report, must) {
   const tests = (report.testResults ?? []).flatMap(f => f.assertionResults ?? []);
   const problems = tests.filter(t => t.status === 'failed').map(t => `failed: ${t.title}`);
@@ -65,16 +113,20 @@ export function problemsIn(report, must) {
   return [...new Set(problems)];
 }
 
-/** What Node's own runner says in its TAP output, in the shape of Vitest's report. Only whole tests count, not the steps inside one. */
-export function fromTap(tap, status) {
-  const tests = [...tap.matchAll(/^(not )?ok \d+ - (.*?)( # (?:SKIP|TODO).*)?$/gm)].map(([, not, title, left]) => ({ title: title.replace(/\\([#\\])/g, '$1'), status: not ? 'failed' : left ? 'skipped' : 'passed' }));
-  return { success: status === 0, testResults: [{ assertionResults: tests }] };
+/** The report of Node's own test runner (TAP), in the same shape. A test that was skipped or is still to do has not passed. */
+export function fromTap(text, success) {
+  const tests = [...text.matchAll(/^(not )?ok \d+ - (.*)$/gm)].map(([, not, rest]) => {
+    const [, title, instead] = /^(.*?)(?: # (SKIP|TODO).*)?$/.exec(rest);
+    return { title: title.replaceAll('\\#', '#').replaceAll('\\\\', '\\'), status: not ? 'failed' : instead ? 'skipped' : 'passed' };
+  });
+  return { success, testResults: [{ assertionResults: tests }] };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const name = process.argv[2], check = CHECKS[name];
   if (!check) { console.error(`usage: gate_worker_tests.mjs ${Object.keys(CHECKS).join(' | ')}`); process.exit(2); }
   const problems = [];
+  const LIMITS = { GATE_RISK_CASES_MIN: process.env.GATE_RISK_CASES_MIN, GATE_DUPLICATE_ORDERS_MAX: process.env.GATE_DUPLICATE_ORDERS_MAX };
   if (name === 'payload-guard') {
     const { MAX_PARSED_BYTES } = await import(pathToFileURL(path.join(root, 'services/worker/src/storage/payload.ts')).href);
     const limit = Number(process.env.GATE_PAYLOAD_MAX_MB);
@@ -89,13 +141,16 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     try { report = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { problems.push(`the tests in ${folder} gave no report`); }
     problems.push(...problemsIn(report, must));
   };
-  run('services/worker', check);
-  if (check.app) run('apps/web', check.app);
+  if (check.zero && LIMITS[check.zero] !== '0') problems.push(`${check.zero} is ${LIMITS[check.zero] ?? 'not set: run it through make gate'}, and these tests prove none at all`);
+  if (check.files) run('services/worker', check);
   if (check.core) {
-    const { stdout, status } = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...check.core.files], { cwd: path.join(root, 'packages/core'), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
-    problems.push(...problemsIn(fromTap(stdout ?? '', status), check.core.must));
+    const { files, must, atLeast } = check.core, { stdout, status } = spawnSync('node', ['--test', '--test-reporter=tap', ...files], { cwd: path.join(root, 'packages/core'), env: { ...process.env, NODE_TEST_CONTEXT: undefined }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024 });
+    const report = fromTap(stdout ?? '', status === 0), passed = report.testResults[0].assertionResults.filter(t => t.status === 'passed').length;
+    problems.push(...problemsIn(report, must));
+    if (atLeast && !(passed >= Number(LIMITS[atLeast]))) problems.push(`${passed} cases passed, and ${atLeast} is ${LIMITS[atLeast] ?? 'not set: run it through make gate'}`);
   }
+  if (check.app) run('apps/web', check.app);
   fs.rmSync(dir, { recursive: true });
   if (problems.length) { for (const p of problems) console.error(p); process.exit(1); }
-  console.log(`${name}: ${check.must.length + (check.app?.must.length ?? 0) + (check.core?.must.length ?? 0)} named tests ran and passed`);
+  console.log(`${name}: ${[check, check.app, check.core].reduce((n, c) => n + (c?.must?.length ?? 0), 0)} named tests ran and passed`);
 }

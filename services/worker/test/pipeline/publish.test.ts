@@ -11,6 +11,7 @@ import { publishStep as step, type PublishInput } from '../../src/pipeline/publi
 import type { Run } from '../../src/pipeline/run.ts';
 import { heldSymbols, isProtectiveStop, orderedSymbols } from '../../src/pipeline/state.ts';
 import { bought, rewrite } from '../helpers.ts';
+import { sayYes } from '../passkeys.ts';
 
 const env = { DB: bindings.DB, TRADING_MODE: 'paper' } as const;
 /** The account as a test says it is, in place of what the broker says. */
@@ -306,7 +307,9 @@ test('a new run ends what waited from the last one, and nothing else (ENG-072)',
   const names = ['WAITS', 'APPROVED', 'FAILED', 'SKIPPED', 'SENT', 'BLOCKED'];
   await env.DB.batch(names.map(s => env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES (?1 || ?2, ?1, ?3, 'c', ?2, 'buy', '1', 'limit', '1', ?4, 'paper', 't')").bind(old.runId, s, old.accountId, s === 'BLOCKED' ? 'blocked' : 'awaiting_approval')));
   const event = (s: string, status: string) => env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?1 || ?2, ?1, ?2, 't')").bind(old.runId + s, status);
-  await env.DB.batch([event('APPROVED', 'approved'), event('FAILED', 'failed_recheck'), event('SKIPPED', 'skipped'), event('SENT', 'approved'), event('SENT', 'confirmed')]);
+  await env.DB.batch([event('APPROVED', 'approved'), event('FAILED', 'failed_recheck'), event('SKIPPED', 'skipped'), event('SENT', 'approved')]);
+  await sayYes(env.DB, `${old.runId}SENT`, 't');
+  await event('SENT', 'confirmed').run();
   const other = fresh(); // someone else's account
   await env.DB.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, reference_price, initial_status, mode, created_at) VALUES ('other', 'x', ?, 'c', 'A', 'buy', '1', 'limit', '1', 'awaiting_approval', 'paper', 't')").bind(other.accountId).run();
 
@@ -445,4 +448,16 @@ test('a day the US market is closed proposes no share, neither to buy nor to sel
   await publishStep(env, run, input([say('NOVA', 'buy', 4), say('MERI', 'sell'), say('C/USD', 'buy', 4)], {}, asset({ 'C/USD': COIN })));
   expect((await proposals(run)).map(p => [p.symbol, p.side])).toEqual([['C/USD', 'buy']]);
   expect(await refusals(run)).toEqual({ MERI: 'No fresh price.', NOVA: 'No fresh price.' });
+});
+
+test('a sale after a move nobody has listed a split for says so beside it, for the Owner (DAT-013)', async () => {
+  const run = fresh(), days = ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28'], OPEN = position('OPEN', '10', '50', 50_000n);
+  await candidates(run, ['MERI', false], ['OPEN', false]);
+  for (const [k, day] of days.entries()) { await price('MERI', day, k < 2 ? '400' : '196.02'); await price('OPEN', day, '50'); }
+  await publishStep(env, run, input([say('MERI', 'sell'), say('OPEN', 'sell')], { positions: [MERI, OPEN] }));
+  const said = await all("SELECT p.symbol, r.portfolio_json ->> 'reasons' AS reasons, r.portfolio_json ->> 'cashCents' AS cash FROM risk_reviews r JOIN proposals p ON p.id = r.proposal_id WHERE p.run_id = ? ORDER BY p.symbol", run.runId);
+  expect(said).toEqual([
+    { symbol: 'MERI', cash: '8444220', reasons: JSON.stringify(['MERI fell 51% on Thursday, 24 Dec, and no listed split explains it. Check whether it was a split before you approve.']) },
+    { symbol: 'OPEN', cash: '8444220', reasons: null },
+  ]);
 });
