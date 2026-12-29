@@ -2,6 +2,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { Agents, Menu, Run, Today } from '@pentad/shared/schemas';
+import trading from '../../../config/trading.json';
 import type { Env } from '../src/env.ts';
 import { nextRunAt } from '../src/routes/rows.ts';
 import { addBars } from '../src/storage/bars.ts';
@@ -170,4 +171,9 @@ test('Discover on the first day says that there is no data, and makes no account
   const res = await get('/api/discover');
   expect([res.status, (await res.json<{ error: { code: string } }>()).error.code]).toEqual([503, 'no_data_yet']);
   expect(await DB.prepare('SELECT COUNT(*) AS n FROM accounts').first('n')).toBe(0);
+});
+
+test('Agents says which sources are in use from the settings, with the budget that goes with them', async () => {
+  const { X_ENABLED: on, X_DAILY_BUDGET_USD: x, AI_DAILY_BUDGET_USD: ai } = trading.budgets;
+  expect(await agents()).toMatchObject({ x_on: on, limits: { daily_budget_cents: (on ? x : ai) * 100 } });
 });

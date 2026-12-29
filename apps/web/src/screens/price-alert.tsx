@@ -22,20 +22,20 @@ const fixed = (units: bigint): string => { const [whole, part = ''] = formatDeci
 const typed = (text: string): bigint | null => { try { const v = parseDecimal(text.trim(), 'round'); return v > 0n ? v : null; } catch { return null; } };
 
 /** Recent prices with the target as a dashed line. */
-const Chart = ({ series, target, label }: { series: readonly string[]; target: number; label: string }) => {
+const Chart = ({ symbol, series, target, label }: { symbol: string; series: readonly string[]; target: number; label: string }) => {
   const id = useId();
   const W = 362, H = 87, end = W - 34, v = series.map(Number);
   const max = Math.max(...v, target), min = Math.min(...v, target), y = (p: number): number => 9 + ((max - p) / (max - min || 1)) * 53;
   const d = v.map((p, k) => `${k ? 'L' : 'M'}${((k / Math.max(1, v.length - 1)) * end).toFixed(1)} ${y(p).toFixed(1)}`).join(' ');
   return (
-    <div className="alert-chart">
+    <Link className="alert-chart" to={assetPath(symbol, '/chart')} aria-label="Advanced chart">
       <svg className="area" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
         <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--mint)" stopOpacity=".28" /><stop offset="1" stopColor="var(--mint)" stopOpacity="0" /></linearGradient></defs>
         <line x1="0" x2={W - 22} y1={y(target)} y2={y(target)} stroke="var(--amber)" strokeWidth="1.4" strokeDasharray="5 4" />
         {v.length > 1 && <><path d={`${d} L${end} ${H} L0 ${H} Z`} fill={`url(#${id})`} /><path d={d} fill="none" stroke="var(--mint)" strokeWidth="2" strokeLinejoin="round" /><circle cx={end} cy={y(v.at(-1)!)} r="3" fill="var(--bg)" stroke="var(--mint)" strokeWidth="2" /></>}
         <svg x={W - 18} y={y(target) - 8} width="16" height="16" overflow="visible" className="c-amber"><Icon name="bell" size={16} /></svg>
       </svg>
-    </div>
+    </Link>
   );
 };
 
@@ -92,7 +92,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         </div>
         {wrong ? <div className="target-diff c-coral" role="alert">{`${symbol} is already ${draft.direction} ${price(draft.target)}.`}</div>
           : <div className={`target-diff ${away > 0n ? 'c-mint' : 'c-coral down'}`}><Icon name="arrow-up-right" weight={2.2} /><b>{`${signedPct(away < 0n ? -bps : bps, 2)} from last price`}</b></div>}
-        <Chart series={data.series} target={Number(draft.target)} label={`${data.name}: last price ${price(data.price)}, target ${price(draft.target)}.`} />
+        <Chart symbol={symbol} series={data.series} target={Number(draft.target)} label={`${data.name}: last price ${price(data.price)}, target ${price(draft.target)}.`} />
       </div>
       <Heading>Delivery</Heading>
       <div className="card settings wide">

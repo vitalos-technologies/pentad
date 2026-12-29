@@ -20,7 +20,7 @@ const RULES = [
   [/^[^/]+\.md$/, { before: [], after: [] }],
   // What only the browser job runs: changed, it has to have run before the merge.
   [/^apps\/web\/test\/(app\.browser\.mjs|pictures\.mjs|screens\.ts)$/, { before: ['lint', 'web', 'browser'], after: [] }],
-  [/^(scripts\/(design_check|design_verdict|first_load|gate_a11y|gate_design|serve_app)\.mjs|gates\/(repo\.mjs|phase-6\.yaml)|Makefile)$/, { before: ['lint', 'worker', 'web', 'browser'], after: [] }],
+  [/^(scripts\/(design_check|design_verdict|first_load|gate_app_tests|gate_design|serve_app)\.mjs|gates\/(repo\.mjs|phase-6\.yaml)|Makefile)$/, { before: ['lint', 'worker', 'web', 'browser'], after: [] }],
   [/^apps\/web\//, { before: ['lint', 'web'], after: ['browser'] }],
   [/^(services\/worker|config)\//, { before: ['lint', 'worker'], after: ['browser'] }],
   [/^packages\/core\//, { before: ['lint', 'worker', 'web'], after: ['browser'] }],
