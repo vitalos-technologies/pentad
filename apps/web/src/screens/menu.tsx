@@ -24,7 +24,7 @@ const Body = ({ data }: { data: Data | null }) => {
       {data && (
         <Link className="card cta wallet" to="/portfolio">
           <span className="wallet-ic c-lime"><Icon name="wallet" size={38} weight={1.8} /></span><i className="vr" />
-          <div className="cta-text"><div className="cta-sub">{data.mode === 'paper' ? 'Paper portfolio' : 'Portfolio'}</div><div className="wallet-num">{amount(data.value_cents)}</div></div>
+          <div className="cta-text"><div className="cta-sub">{data.mode === 'paper' ? 'Paper portfolio' : 'Portfolio'}</div><div className="wallet-num">{data.value_cents === null ? 'Not known yet' : amount(data.value_cents)}</div></div>
           <ArrowButton />
         </Link>
       )}

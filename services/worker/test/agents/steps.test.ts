@@ -34,6 +34,6 @@ test('live data without a key: one step that says so, and no verdict', async () 
   const run = await names('sb', 3), steps = researchSteps(makeEnv({ DATA_SOURCE: 'live', ANTHROPIC_API_KEY: '' }));
   expect(steps.map(s => s.name)).toEqual(['sheets', 'research']);
   await steps[0]!.work(run, []);
-  expect(await steps[1]!.work(run, [])).toEqual({ items: 0, dropped: 3, costMicroUsd: 0, note: 'nobody was asked: there is no key for the model', whole: false });
+  expect(await steps[1]!.work(run, [])).toEqual({ items: 0, dropped: 3, costMicroUsd: 0, note: 'nobody was asked: there is no key for the model', lasting: 'Research is not done: there is no key for the model.', whole: false });
   expect(await env.DB.prepare("SELECT (SELECT COUNT(*) FROM verdicts WHERE run_id = 'sb') + (SELECT COUNT(*) FROM agent_calls WHERE run_id = 'sb') AS n").first('n')).toBe(0);
 });

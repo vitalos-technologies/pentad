@@ -100,12 +100,15 @@ export const Agents = z.strictObject({
   run_time: z.string().regex(/^\d\d:\d\d$/),
   /** Whether posts from X are read. It decides the wording of two rows (APP-014). */
   x_on: z.boolean(),
-  broker: z.strictObject({ connected: z.boolean(), reason: z.string().nullable() }),
+  /** `set_up`: Alpaca is in use here. Without it, asking again cannot help. */
+  broker: z.strictObject({ set_up: z.boolean(), connected: z.boolean(), reason: z.string().nullable() }),
   live_locked: z.boolean(),
   limits: z.strictObject({ max_position_bps: bps, daily_loss_bps: bps, daily_budget_cents: cents }),
   /** `installed` is null for real data: only the phone knows. */
   device: z.strictObject({ installed: z.boolean().nullable(), proposal_alerts: z.boolean() }),
   switch: switchState,
+  /** The London day whose loss stopped the buys, until the next evening run has finished (ADR-016). */
+  buys_stopped: z.iso.date().nullable(),
   /** Where Technicals and the Risk gate open: the first pinned name's chart, and the latest blocked proposal. */
   chart_symbol: z.string().nullable(), blocked_id: z.string().nullable(),
 });

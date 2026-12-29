@@ -25,6 +25,8 @@ export interface StepResult {
   dropped: number;
   costMicroUsd: number;
   note: string | null;
+  /** What the step goes without until somebody sets it up, in a sentence for the Owner, who is told once and not every evening. */
+  lasting?: string;
 }
 
 /** The last session a run may read for this kind of name. On a closed day a share's last bar still stands. */

@@ -31,12 +31,15 @@ test('the evening run goes to its end in the real runtime, degraded, with a row 
   await instance.waitForStatus('complete');
   const runId = `daily-${account()}-${TODAY}`;
   expect(await instance.getOutput()).toEqual({ runId, status: 'degraded' });
-  const { results } = await DB.prepare('SELECT step, ok, note FROM job_runs WHERE run_id = ?').bind(runId).all<{ step: string; ok: number; note: string | null }>();
+  const { results } = await DB.prepare('SELECT step, ok, note FROM job_runs WHERE run_id = ? ORDER BY rowid').bind(runId).all<{ step: string; ok: number; note: string | null }>();
   const jobs = new Map(results.map(r => [r.step, r]));
   expect(jobs.get('calendar')).toMatchObject({ ok: 0, note: 'gave up after its retries (Error)' });
   expect(jobs.get('calendar: dropped')).toMatchObject({ ok: 0, note: 'alpaca.calendar no_key' }); // kept although the step failed
   expect(jobs.get('events: dropped')?.note).toMatch(/no_key$/);
   expect(jobs.get('technicals')).toMatchObject({ ok: 1 });
+  expect(jobs.get('grading')).toMatchObject({ ok: 1 });
+  expect(results.at(-1)!.step).toBe('waiting for prices'); // written with the run's end
+  expect(results.at(-2)!.step).toBe('grading');
   expect(jobs.get('sheets')).toMatchObject({ ok: 1 });
   expect(jobs.get('research')).toMatchObject({ ok: 0, note: 'nobody was asked: there is no key for the model' });
   expect(await DB.prepare('SELECT prompt_version AS v FROM runs WHERE id = ?').bind(runId).first('v')).toBe('v1');
@@ -111,7 +114,7 @@ test('a replay in the real runtime: only today\'s id is taken, and what stops it
 
 test('every cron in the config leads to its own work, in each environment', async () => {
   const config = JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] }; workflows: { binding: string; name: string }[]; env: Record<string, { workflows: { binding: string; name: string }[]; triggers?: unknown }> };
-  expect(config.triggers.crons).toEqual(['15 20 * * *', '15 21 * * *', '30 6 * * 6']);
+  expect(config.triggers.crons).toEqual(['15 20 * * *', '15 21 * * *', '30 6 * * 6', '20 3 * * *']);
   const all = [config, ...Object.values(config.env)];
   expect(all.map(e => e.workflows.map(w => w.binding))).toEqual(all.map(() => ['DAILY_RUN', 'BUILD_UNIVERSE', 'REPLAY']));
   expect(new Set(all.flatMap(e => e.workflows.map(w => w.name))).size).toBe(9); // a name is the account's, not the Worker's

@@ -17,11 +17,12 @@ export const heldAt = async (desk: Desk): Promise<Held[]> =>
 export function decidingSteps(env: Env, desk: Desk | null, deps: () => ResearchDeps): ThinkingStep[] {
   if (!desk) return [];
   return [
-    { name: 'candidates', work: run => candidatesStep(env, run, desk.broker) },
-    { name: 'manager', work: run => managerStep(env, run, desk.broker, deps) },
+    { name: 'candidates', decides: true, work: run => candidatesStep(env, run, desk.broker) },
+    { name: 'manager', decides: true, work: run => managerStep(env, run, desk.broker, deps) },
     { name: 'loss_check', work: async run => { const whole = await lossCheck(desk, run.accountId); return { items: 1, dropped: 0, costMicroUsd: 0, note: whole ? null : "the day's loss could not be measured", whole }; } },
     {
       name: 'publish',
+      decides: true,
       work: async run => {
         // Read from where the manager's step stored it, so a restart finds the same. No usable answer and not asked are the
         // same here: every holding holds and nothing is bought.
