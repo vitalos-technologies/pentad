@@ -26,7 +26,8 @@ type Check = (typeof CHECKS)[number];
 const SIGNALS = tradingRules(trading).signals;
 
 /** Names in one research step, model calls in flight, and the most calls one step may make, repeats included (ARC-005). */
-const BATCH = 10, IN_FLIGHT = trading.run.RESEARCH_CONCURRENCY, MOST_CALLS = 39;
+export const BATCH = 10;
+const IN_FLIGHT = trading.run.RESEARCH_CONCURRENCY, MOST_CALLS = 39;
 /** A verdict older than this is not carried forward. */
 const CARRY_DAYS = 7;
 const SHEET_GROUP = 25;
@@ -111,9 +112,10 @@ async function waiting(db: D1Database, run: Run, held: readonly string[]): Promi
     .sort((a, b) => place(a.name) - place(b.name) || (b.name.marketCapUsd ?? 0) - (a.name.marketCapUsd ?? 0) || (a.name.symbol < b.name.symbol ? -1 : 1));
 }
 
-/** How many research steps a run needs. Each does the next names that are not done, so none depends on another's list. */
-export const researchSteps = async (db: D1Database, run: Run, held: readonly string[]): Promise<number> => Math.ceil((await waiting(db, run, held)).length / BATCH);
+/** How many names are still to do. */
+export const namesLeft = async (db: D1Database, run: Run, held: readonly string[]): Promise<number> => (await waiting(db, run, held)).length;
 
+/** Does the next names that are not done, so no step depends on another's list. */
 export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held: readonly string[], deps: ResearchDeps): Promise<StepResult> {
   const db = env.DB;
   const batch = (await waiting(db, run, held)).slice(0, BATCH);
@@ -157,19 +159,20 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
       const callId = await storeCalls([{ id: `${base}:again`, agent: check, model: from.model, prompt_version: from.prompt_version, sheet_hash: from.sheet_hash, tokens_in: 0, tokens_out: 0, cost_micro_usd: 0, latency_ms: 0, outcome: 'reused', reject_reason: why && `${CARRIED}: ${why}` }]);
       await storeVerdict(from, callId, from.reused_from ?? from.id);
     };
+    /** No question was put, and why. On record, so that the name is done for this run and does not take a later step's place. */
+    const notAsked = async (id: string, why: string): Promise<void> => {
+      await storeCalls([{ id: `${base}:${id}`, agent: check, model: setup.model, prompt_version: setup.promptVersion, sheet_hash: '', tokens_in: null, tokens_out: null, cost_micro_usd: null, latency_ms: null, outcome: 'error', reject_reason: why }]);
+      left.push(`${symbol} ${check}: ${why}`);
+    };
     // Counted from the run whose answer it was: a verdict cannot stay young by being carried.
     const recent = earlier && Date.parse(run.londonDate) - Date.parse(earlier.since) <= CARRY_DAYS * 86_400_000 ? earlier : null;
 
     if (!researched(run, name)) {
-      if (recent) await again(recent, 'market closed'); else left.push(`${symbol} ${check}: market closed, nothing recent to carry forward`);
+      if (recent) await again(recent, 'market closed'); else await notAsked('closed', 'market closed, nothing recent to carry forward');
       return;
     }
     const stored = await db.prepare('SELECT sheet_hash, item_count, r2_key FROM fact_sheets WHERE id = ?').bind(base).first<{ sheet_hash: string; item_count: number; r2_key: string }>();
-    if (!stored) {
-      await storeCalls([{ id: `${base}:not-made`, agent: check, model: setup.model, prompt_version: setup.promptVersion, sheet_hash: '', tokens_in: null, tokens_out: null, cost_micro_usd: null, latency_ms: null, outcome: 'error', reject_reason: 'no sheet could be built' }]);
-      left.push(`${symbol} ${check}: no sheet could be built`);
-      return;
-    }
+    if (!stored) { await notAsked('not-made', 'no sheet could be built'); return; }
     if (stored.item_count === 0) { await storeVerdict(NO_DATA, null); return; }
     if (earlier?.sheet_hash === stored.sheet_hash && earlier.model === setup.model && earlier.prompt_version === setup.promptVersion) { await again(earlier, null); return; }
 

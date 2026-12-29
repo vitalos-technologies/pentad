@@ -7,7 +7,7 @@ import seed from '../../../../config/universe.seed.json';
 import type { Model, ModelRequest } from '../../src/agents/model.ts';
 import { fakeModel, fakeReply, plainAnswer, readSheet } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
-import { researchStep, researchSteps, researchSummary, sheetsStep } from '../../src/agents/research.ts';
+import { BATCH, namesLeft, researchStep, researchSummary, sheetsStep } from '../../src/agents/research.ts';
 import { rowsAsOf } from '../../src/agents/rows.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
 import type { Run, StepResult } from '../../src/pipeline/run.ts';
@@ -40,7 +40,7 @@ const revenue = (symbol: string, value: string, fetched: string): D1PreparedStat
 const counting = (model: Model = fakeModel()): Model & { seen: ModelRequest[] } => { const seen: ModelRequest[] = []; return Object.assign((r: ModelRequest) => { seen.push(r); return model(r); }, { seen }); };
 const all = async (r: Run, model: Model, held: string[] = []): Promise<StepResult[]> => {
   const results: StepResult[] = [];
-  for (let k = await researchSteps(env.DB, r, held); k > 0; k--) results.push(await researchStep(env, r, held, { model, models, rules, clock }));
+  for (let k = Math.ceil(await namesLeft(env.DB, r, held) / BATCH); k > 0; k--) results.push(await researchStep(env, r, held, { model, models, rules, clock }));
   return results;
 };
 const verdicts = async (r: Run) => (await env.DB.prepare('SELECT symbol, check_name, signal, label, reused_from, text, short_reason FROM verdicts WHERE run_id = ? ORDER BY symbol, check_name').bind(r.runId).all<Record<string, string | null>>()).results;
@@ -70,7 +70,7 @@ describe('one name', () => {
     expect((await (await env.RAW.get(sheet!.r2_key))!.json<FactSheet>()).items).toMatchObject([{ id: 'F1', value: '$1.24 billion' }, { id: 'N1', headline: 'Story 1' }]);
 
     await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
-    expect(await researchSteps(env.DB, first, [])).toBe(0);
+    expect(await namesLeft(env.DB, first, [])).toBe(0);
     expect(await researchStep(env, first, [], { model, models, rules, clock })).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: null });
     expect(model.seen).toHaveLength(2);
   });
@@ -113,7 +113,7 @@ describe('one name', () => {
     expect(step!.note!.split('; ').sort()).toEqual([`${tag} fundamentals: the answer was refused`, `${tag} sentiment: the call failed`]);
     expect(await outcomes(first)).toEqual([`${tag} fundamentals rejected`, `${tag} fundamentals rejected`, `${tag} sentiment error`]);
     expect(await verdicts(first)).toEqual([]);
-    expect(await researchSteps(env.DB, first, [])).toBe(0);
+    expect(await namesLeft(env.DB, first, [])).toBe(0);
     expect((await researchSummary(env.DB, first, [])).refused).toEqual({ 'figure not on the sheet': 2 });
   });
 
@@ -170,7 +170,7 @@ test('a name whose rows cannot be read, or whose own name is unsafe, costs that 
   expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 2, dropped: 2, costMicroUsd: 0, note: 'no data: Fundamentals 0, Sentiment 0 of 3 names; UA: a stored row could not be read; UB/USD: the name could hold a link or markup; 1 of 3 names have no company figures: UC' });
   expect(await all(r, fakeModel())).toMatchObject([{ items: 2, dropped: 4 }]);
   expect((await verdicts(r)).map(v => v.symbol)).toEqual(['UC', 'UC']);
-  expect(await researchSteps(env.DB, r, [])).toBe(0);
+  expect(await namesLeft(env.DB, r, [])).toBe(0);
 });
 
 test('every verdict that was asked, reused or carried points at a call of its own run, name and agent', async () => {
@@ -232,6 +232,16 @@ test('held names first, then pins in their order, then by market value', async (
   await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, ['OD']);
   await all(r, model, ['OD']);
   expect([...new Set(model.seen.map(q => (readSheet(q.user) as FactSheet).symbol))]).toEqual(['OD', 'OE', 'OC', 'OB', 'OA']);
+});
+
+test('on a closed day the coins are reached, however many shares have nothing to carry forward', async () => {
+  const { account } = world(), shares = Array.from({ length: 12 }, (_, i) => `CD${String.fromCharCode(65 + i)}`);
+  await env.DB.batch([...shares.map(s => member(s, '2117-01-01', '2117-12-31', { cap: 9 })), member('CD/USD', '2117-01-01', '2117-12-31', { cls: 'crypto' }), ...story('CD/USD', '1', '2117-06-09T10:00:00.000Z')]);
+  const r = await run(account, '2117-06-10', { usSession: null });
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
+  await all(r, fakeModel());
+  expect((await verdicts(r)).map(v => `${v.symbol} ${v.check_name}`)).toEqual(['CD/USD fundamentals', 'CD/USD sentiment']);
+  expect(await namesLeft(env.DB, r, [])).toBe(0); // each share has its reason on record
 });
 
 test('one step makes at most 39 calls, however many fail', async () => {
