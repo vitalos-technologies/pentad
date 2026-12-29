@@ -50,3 +50,7 @@ export async function shareDaysAsOf(db: D1Database, asOf: string): Promise<{ fir
   const got = await db.prepare("SELECT MIN(session_date) AS first, MAX(session_date) AS last FROM bars_daily WHERE price_source <> 'alpaca_us' AND fetched_at <= ?").bind(instant(asOf)).first<{ first: string | null; last: string | null }>();
   return got?.first && got.last ? { first: got.first, last: got.last } : null;
 }
+
+/** A session's open as it was first stored, before any later split or dividend moved it. */
+export const firstOpen = (db: D1Database, symbol: string, date: string, asOf: string): Promise<string | null> =>
+  db.prepare('SELECT open FROM bars_daily WHERE symbol = ? AND session_date = ? AND fetched_at <= ? ORDER BY fetched_at LIMIT 1').bind(symbol, date, instant(asOf)).first<string>('open');
