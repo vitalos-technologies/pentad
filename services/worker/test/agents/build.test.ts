@@ -93,6 +93,12 @@ describe('company facts', () => {
     expect(derived([fact('cash', '10', { period_start: null }), fact('debt', '5', { period_start: null, period_end: '2026-06-30' })])).toEqual([]);
   });
 
+  test('two figures for one period are not chosen between, and an unreadable one is left off alone', () => {
+    const twice = [fact('revenue', '10'), fact('revenue', '8', yearBefore), fact('revenue', '9', { ...yearBefore, period_start: '2025-07-02' })];
+    expect(values(build({ facts: twice }))).toEqual({ Revenue: '$10' });
+    expect(values(build({ facts: [fact('revenue', '10'), fact('revenue', '11', { period_start: '2026-07-02' })] }))).toEqual({});
+    expect(values(build({ facts: [fact('revenue', '10'), fact('debt', 'lots', { period_start: null })] }))).toEqual({ Revenue: '$10' });
+  });
   test('a yearly filer reads as a year, and a figure more than two years old is left off', () => {
     const year = { period_start: '2025-01-01', period_end: '2025-12-31', form: '20-F', unit: 'EUR' };
     const s = build({ facts: [fact('revenue', '110', year), fact('revenue', '100', { ...year, period_start: '2024-01-01', period_end: '2024-12-31' }), fact('debt', '5', { period_start: null, period_end: '2024-12-27' })] });
@@ -123,6 +129,15 @@ test('events, analysts and filings', () => {
     ...['2026-11-04', '2026-08-05', '2026-05-06', '2026-02-04'].map((d, i) => [`E${i + 2}`, 'Earnings per share against the estimate', '$2.10 against an estimate of $2.02 (+4%)', d]),
     ['S1', 'New filing', '8-K: Results of operations', '2026-12-28'],
   ]);
+});
+
+test('the next earnings date: a moved date replaces the old one, another quarter does not', () => {
+  const row = (event_date: string, fetched_at: string) => ({ event_date, eps_estimate: null, eps_actual: null, fetched_at });
+  const next = (...earnings: ReturnType<typeof row>[]): string | undefined => values(build({ earnings }))['Next earnings date'];
+  const first = '2026-12-20T21:16:00Z';
+  expect(next(row('2027-01-20', first), row('2027-01-27', FETCHED))).toBe('2027-01-27');
+  expect(next(row('2027-01-27', first), row('2027-01-20', FETCHED))).toBe('2027-01-20');
+  expect(next(row('2027-01-27', first), row('2027-04-28', FETCHED))).toBe('2027-01-27');
 });
 
 test('counted headlines never become analysts told as fact', () => {
@@ -231,5 +246,5 @@ test.each([
   ['Firm cuts Novaline price target', ['target lowered']], ['Firm trims target on Novaline', ['target lowered']],
   ['Firm upgrades Novaline to Buy, raises price target', ['target raised', 'upgrade']], ['Novaline downgraded to Neutral at Firm', ['downgrade']],
   ['Firm initiates coverage on Novaline', ['new coverage']], ['Firm starts Novaline at Buy with new coverage', ['new coverage']],
-  ['Novaline raises guidance', []], ['Novaline upgrades its data centres', []], ['Novaline cuts 2,000 jobs', []], ['Novaline hits sales target', []], ['Regulator starts probe', []],
+  ['Novaline raises guidance', []], ['Novaline upgrades its data centres', []], ['Novaline cuts 2,000 jobs', []], ['Novaline hits sales target', []], ['Novaline cuts prices, target unclear', []], ['Target raised its dividend', []], ['Fund raises Target stake', []], ['Firm raises target to $90', ['target raised']], ['Regulator starts probe', []],
 ])('%s', (headline, want) => { expect(analystActions(headline)).toEqual(want); });
