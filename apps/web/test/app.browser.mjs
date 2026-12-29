@@ -1,6 +1,6 @@
 /* global Event, getComputedStyle, getSelection */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
-import test, { after, before } from 'node:test';
+import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -20,6 +20,8 @@ const CHROME = process.env.PW_CHROME_PATH ? { executablePath: process.env.PW_CHR
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 let app, browser;
 before(async () => { [app, browser] = await Promise.all([serveApp(), chromium.launch(CHROME)]); });
+// All tests share one Worker, and its limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests.
+beforeEach(async () => { await app.db.prepare('DELETE FROM idempotency_keys').run(); });
 after(async () => { await browser?.close(); await app?.close(); });
 
 const open = async (width = 390, { path, figure } = SCREENS[0]) => {
@@ -125,6 +127,40 @@ test('a coin has a slash in its name: its screens open afresh at every form of t
   await page.waitForURL(u => u.pathname.startsWith('/asset/'));
   await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
   assert.deepEqual([await page.getByText('There is no screen at this address.').count(), asked.includes('/api/assets/BTC%2FUSD')], [0, true]);
+  await context.close();
+});
+
+// The sample has no proposal with a slash in its id. So the reads and changes about this one are asked of the Worker as the
+// app writes them, to see that it takes the whole id, and are then answered with the sample's NOVA under that id.
+test('a proposal about a coin goes the whole way: opened, reloaded, approved, confirmed, and another skipped', async () => {
+  const id = 'daily-a-2026-12-28:BTC/USD:proposal', { context, page } = await open(), reached = [];
+  const coin = body => JSON.parse(JSON.stringify(body).replaceAll('prop_demo_nova', id).replaceAll('"NOVA"', '"BTC/USD"'));
+  await context.route(u => u.pathname.startsWith('/api/proposals'), async r => {
+    const { pathname } = new URL(r.request().url()), whole = `/api/proposals/${encodeURIComponent(id)}`;
+    if (pathname !== '/api/proposals') {
+      assert.ok(pathname === whole || pathname.startsWith(`${whole}/`), pathname);
+      const asked = await r.fetch();
+      reached.push([r.request().method(), pathname.slice(whole.length), asked.status(), (await asked.json()).error?.message]);
+    }
+    const answer = await r.fetch({ url: `${app.base}${pathname.replace(whole, '/api/proposals/prop_demo_nova')}`, headers: { ...r.request().headers(), 'idempotency-key': randomBytes(16).toString('hex') } });
+    await r.fulfill({ response: answer, json: coin(await answer.json()) });
+  });
+  const tap = name => page.getByRole('button', { name, exact: true }).click();
+  await page.goto(`${app.base}/proposals`);
+  await page.getByText('Buy BTC/USD').waitFor();
+  await tap('Approve paper trade');
+  await page.getByText('5 of 5 risk checks passed').waitFor();
+  await page.reload();
+  await page.getByText('5 of 5 risk checks passed').waitFor();
+  await tap('Confirm paper order');
+  await page.getByText('0 of 9.895').waitFor();
+  await page.goto(`${app.base}/proposals`);
+  const skipped = page.waitForResponse(q => q.url().endsWith('/skip'));
+  await tap('Skip');
+  await skipped; // after the five seconds for Undo
+  await page.getByText('Skipping BTC/USD.').waitFor({ state: 'detached' });
+  // These are the words of the proposal's own routes, which found no such id. An address that no route knows says only "There is nothing here."
+  for (const [method, what] of [['POST', '/approve'], ['GET', ''], ['POST', '/confirm'], ['POST', '/skip']]) assert.deepEqual(reached.find(([m, w]) => m === method && w === what), [method, what, 404, method === 'GET' ? 'There is no such proposal.' : 'There is nothing here. Nothing was changed.']);
   await context.close();
 });
 

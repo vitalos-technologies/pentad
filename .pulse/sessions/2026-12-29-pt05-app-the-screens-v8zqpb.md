@@ -9,7 +9,7 @@ branch: claude/pt05-app
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T14:33Z
+updated: 2026-12-29T14:49Z
 prs: https://github.com/vitalos-technologies/pentad/pull/18
 ---
 
@@ -39,3 +39,4 @@ pt05 App: the screens
 - 2026-12-29 13:47Z: Every control has 44 px to tap, axe passes on all 20 screens in every state, and the first load is measured; gate:a11y and gate:bundle are real
 - 2026-12-29 13:53Z: Tests for the headers, numbers, colours and paper/live wording on all 20 screens; green with today's main; the pull request opens when #89 is in
 - 2026-12-29 14:33Z: A coin's screens open after a reload, and a proposal about a coin can be opened and approved: its id has a slash
+- 2026-12-29 14:49Z: Pictures of five more screens published; a coin proposal goes the whole way in the browser test
