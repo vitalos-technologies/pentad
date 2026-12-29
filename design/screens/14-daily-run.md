@@ -77,7 +77,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 - **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.
 - **Empty:** Before the first run: "The first run is tonight at 21:15 UK." A degraded run lists what was missing under the timeline.
 - **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.
-- **Offline:** the last saved data with "Saved at 21:42"; actions that change anything are disabled and say why.
+- **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.
 
 ## With real data
 
