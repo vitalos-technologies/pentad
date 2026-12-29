@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import type { Agents, CancelResult, Check, ConfirmResult, OrderStatus, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
+import { SCREENS } from './screens.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 const failure = (message: string, status: number): Response => answer({ error: { code: 'x', message } }, status);
@@ -754,4 +755,18 @@ test('a proposal that failed at approval still says why when the Owner comes bac
   await screen.findByText(reasons[0]!);
   screen.getByText('Nothing was sent.');
   expect(screen.queryByRole('button', { name: /Confirm/ })).toBeNull();
+});
+
+test('CoinGecko is credited at the foot of every screen that says something of a coin, and on none about shares (DAT-043)', async () => {
+  const coin = (body: object): object => JSON.parse(JSON.stringify(body).replaceAll('"NOVA"', '"BTC/USD"').replaceAll('"ORBT"', '"ETH/USD"').replaceAll('"MERI"', '"SOL/USD"')) as object;
+  for (const id of ['04-position', '09-asset', '14-daily-run', '15-proposals', '16-risk-review', '17-review-order']) {
+    const { path, api, answer: body } = SCREENS.find(s => s.id === id)!;
+    for (const [shown, count] of [[body, 0], [coin(body), 1]] as const) {
+      document.body.innerHTML = '';
+      open(path, { [api]: shown });
+      await vi.waitFor(() => { expect(document.querySelector('[aria-busy]')).toBeNull(); });
+      const links = screen.queryAllByRole('link', { name: 'Powered by CoinGecko API' });
+      expect([id, links.map(a => a.getAttribute('href'))]).toEqual([id, Array(count).fill('https://www.coingecko.com')]);
+    }
+  }
 });

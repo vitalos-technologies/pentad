@@ -4,7 +4,7 @@ import { price, signedMoney, signedPct, ukWhen, weightPct } from '@pentad/core/f
 import { useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon } from '../components/icon.tsx';
-import { CallPill, Chevron, Heading, KeyValues, Logo, RANGES, RangeTabs, Tile, tone } from '../components/parts.tsx';
+import { CallPill, Chevron, CoinCredit, Heading, KeyValues, Logo, RANGES, RangeTabs, Tile, tone } from '../components/parts.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
@@ -54,6 +54,7 @@ const Ready = ({ data }: { data: Data }) => {
       ]} />
       {manager && <Link className="card cta slim" to="/runs/latest"><Tile icon="briefcase-business" size={38} /><div className="cta-text"><div className="cta-title sm">Manager view</div><div className="cta-sub">{manager.view}</div></div><Chevron /></Link>}
       <div className="btn-row"><Link className="btn primary" to={assetPath(symbol, '/alert')}><Icon name="bell" />Set alert</Link><Link className="btn outline" to={`/orders?q=${encodeURIComponent(symbol)}`}><Icon name="clock" />History</Link></div>
+      <CoinCredit names={[symbol]} />
     </>
   );
 };

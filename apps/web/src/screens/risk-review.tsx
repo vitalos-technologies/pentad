@@ -1,7 +1,7 @@
 import type { ProposalDetail as Data } from '@pentad/shared/schemas';
 import { plainPct, ukDay } from '@pentad/core/format';
 import { Icon } from '../components/icon.tsx';
-import { Checks, ChecksHeading, Chevron, Heading, Logo } from '../components/parts.tsx';
+import { Checks, ChecksHeading, Chevron, CoinCredit, Heading, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { what } from '../words.ts';
@@ -35,6 +35,7 @@ const Ready = ({ data: { as_of, position_limit_bps: limit, proposal: p } }: { da
       <p className="note lockline"><Icon name="lock" size={16} /><span>Agents cannot override the limit.</span></p>
       <p className="strongline">No order was sent.</p>
       <Link className="btn outline block left" to="/agents">View risk limits<Chevron /></Link>
+      <CoinCredit names={[p.symbol]} />
     </>
   );
 };

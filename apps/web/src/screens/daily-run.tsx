@@ -1,7 +1,7 @@
 import type { Run as Data } from '@pentad/shared/schemas';
 import { plainPct, ukClock, ukDay } from '@pentad/core/format';
 import { Icon, type IconName } from '../components/icon.tsx';
-import { AgentIcon, AGENTS, ArrowButton, Heading, Logo, type Agent } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, ArrowButton, CoinCredit, Heading, Logo, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { assetPath } from '../routes.ts';
@@ -64,6 +64,7 @@ const Ready = ({ data: { run, next_run_at, as_of } }: { data: Data }) => {
       <Heading>Result</Heading>
       <Result run={run} />
       {next}
+      <CoinCredit names={run.proposals.map(p => p.symbol)} />
     </>
   );
 };
