@@ -26,6 +26,9 @@ The Owner's decision (29 Dec 2026): news uses exactly the three sources numbered
 - **DAT-002** · P1 · Every successful (2xx) response body is stored unchanged in R2 (`raw/<provider>/<yyyy>/<mm>/<dd>/<key>.json.gz`) with a `raw_fetches` row (provider, endpoint, parameter hash, status, bytes, `fetched_at`); parsed rows point back to it. Any other answer gets its row only, because an error page can repeat the address it was asked at and FRED's address holds the key.
 - **DAT-003** · P1 · Parsed rows are append-only with `fetched_at`; a later correction from a provider is a new row, and readers take the newest row at or before their `as_of`. A filing is its accession number: SEC corrects with a new filing (10-K/A), so another text under the same number is counted in the run's row and not stored again.
 - **DAT-004** · P1 · The budgeter holds each provider's per-minute and per-day allowance (section 9), spaces calls, backs off on 429 and 5xx with jitter, and records every call it drops in `job_runs`.
+A provider named in `switched_off` in `config/providers.json` is not asked at all, by choice (ADR-019). DAT-021, DAT-040, DAT-041 and
+DAT-043 wait for as long as theirs is there. An evening without it is complete when nothing else is missing.
+
 - **DAT-005** · P1 · When a provider is down, the run continues with what it has: names without a fresh price are `stale` and cannot be bought; names without fresh news or facts carry forward; the Daily run screen lists what was missing.
 - **DAT-006** · P1 · Provider keys are Worker secrets; a key is never logged, never stored in D1 or R2, and never sent to the app.
 - **DAT-007** · P1 · Every parsed value is validated (type, range, unit, date) before storage; a row that fails is kept in R2 only and counted.
@@ -112,6 +115,7 @@ against the live service; if the live service disagrees, the live service wins a
 | Finnhub free: about 60 calls a minute; company news, earnings calendar, surprises, recommendation trends, profile | checked | P1 |
 | Finnhub company news covers North American companies only, a year back; there is also a limit of 30 calls a second on every plan | checked | P1 |
 | Finnhub's market value is in the company's filing currency (`currency` in its profile) | not proven: its page does not say. The build converts to dollars on this reading and ranks no company whose currency is missing or has no rate | P1, with the first key |
+| SEC's company record gives the business address (`addresses.business`, a US state's own two letters or SEC's code with the country in words) and the industry code (`sic`) | not proven: written from SEC's published format and tried on made-up answers only. A company whose address can't be read is left out, with the reason | P1 |
 | Finnhub price targets and upgrade lists are paid | checked: design uses headlines instead | P1 |
 | FRED: free key, release-date endpoints | checked | P7 |
 | CoinGecko demo plan: 100 calls a minute | checked | P1 |
