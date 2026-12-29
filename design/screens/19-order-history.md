@@ -54,7 +54,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 - 40 shares · Limit
 - $7,400.00
 - Buy ORBT
-- 100 units · Market
+- 100 units · Limit
 - $5,400.00
 - Export activity
 - CSV

@@ -65,14 +65,13 @@ Sizes are px at a 390 px frame. Colours are token names from `design/tokens.json
 
 ## Icons
 
-Lucide (ISC), 24 px grid, 2 px stroke, in the current text colour: bell, eye, arrows, chevrons, wallet, compass, star,
-newspaper, calendar, clock, shield-check, shield-x, lock, check, circle-check, circle-x, file-text, briefcase-business,
-search, bookmark, grip-vertical, info, zap, server, globe, circle-minus, circle-plus, octagon, smartphone, download,
+Lucide (ISC), 24 px grid, 2 px stroke, in the current text colour: bell, eye, arrows, chevrons, compass, star, calendar,
+clock, shield-check, shield-x, lock, check, circle-check, circle-x, file-text, search, bookmark, grip-vertical, info, zap, server, globe, circle-minus, circle-plus, octagon, smartphone, download,
 maximize, pencil, chart-candlestick, chart-no-axes-column, trending-up, square-check, settings-2 (turned over: the mockup has its
 top knob on the right).
 
 Drawn for the pack because nothing matched the mockup: `logo` (the mark), `home` and `agents` (bottom bar), `chat`
-(Sentiment), `alpaca`, and the sample marks `nova`, `kite`, `planet`, `dna`.
+(Sentiment), `wallet`, `newspaper`, `calendar-days`, `briefcase` (the manager) and `briefcase-business` (Manager view), `alpaca`, and the sample marks `nova`, `kite`, `planet`, `dna`.
 
 Agent colours, the same everywhere: Fundamentals `purple`, Sentiment `cyan`, Technicals `amber`, Portfolio manager
 `lime`, Risk gate `mint`.

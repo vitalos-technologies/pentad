@@ -13,8 +13,9 @@ import { costCents, orderTerms, planBuy, sellQty, singleStep, type PriceSteps } 
 import type { Broker, BrokerAsset, BrokerPosition } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
 import { barsAsOf } from '../storage/bars.ts';
-import type { Run, StepResult } from './run.ts';
-import { heldSymbols, isProtectiveStop, type GateState } from './state.ts';
+import { isWholeDay } from './bars.ts';
+import { membersOf, type Run, type StepResult } from './run.ts';
+import { heldSymbols, orderedSymbols, type GateState } from './state.ts';
 
 const RULES = tradingRules(config);
 
@@ -54,10 +55,13 @@ async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { decisi
   const last = new Map((await db.prepare('SELECT symbol, action FROM calls AS c WHERE account_id = ?1 AND rowid = (SELECT MAX(rowid) FROM calls WHERE account_id = ?1 AND symbol = c.symbol)').bind(run.accountId).all<{ symbol: string; action: Action }>())
     .results.map(c => [c.symbol, c.action]));
 
+  // An open order for a name Pentad cannot place may be for a name it is about to buy, written another way. No buys until it is gone.
+  const strange = (await membersOf(db, run, [...orderedSymbols(state.openOrders)])).outside;
+
   const proposals: Proposal[] = [];
   if (state.killSwitchOn === false) {
     for (const call of calls.filter(c => c.forward)) {
-      const made = await propose(env, run, call, positions.get(call.symbol), state, await broker.asset(call.symbol));
+      const made = call.action === 'buy' && strange.length ? { refused: `An order is open for a name Pentad does not know: ${strange.join(', ')}.` } : await propose(env, run, call, positions.get(call.symbol), state, await broker.asset(call.symbol));
       if ('refused' in made) rejected.push({ symbol: call.symbol, action: call.action, reason: made.refused });
       else proposals.push(made);
     }
@@ -100,7 +104,7 @@ async function propose(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, call: Ma
 
   const common = {
     stage: 'propose', assetClass, inUniverse: true, tradable: asset.tradable, fractionable: asset.fractionable, lastTradePrice: null, priceSteps, qtyStep, heldQty,
-    minOrderValueCents: RULES.sizing.minOrderValueCents[assetClass], availableCashCents: state.cashCents - state.reservedCents, hasOpenOrder: state.openOrders.some(o => o.symbol === symbol && !isProtectiveStop(o)),
+    minOrderValueCents: RULES.sizing.minOrderValueCents[assetClass], availableCashCents: state.cashCents - state.reservedCents, hasOpenOrder: orderedSymbols(state.openOrders).has(symbol),
     accountMode: state.mode, tradingMode: env.TRADING_MODE,
   } as const satisfies Partial<PrecheckInput>;
   const gate = {
@@ -145,7 +149,8 @@ async function latestPrice(db: D1Database, run: Run, symbol: string, assetClass:
   if (!day) return null;
   const [bar] = await barsAsOf(db, [symbol], day, day, run.asOf);
   try {
-    const price = bar ? parseDecimal(bar.close) : 0n;
+    // A share's bar from before the close is not today's close. A coin trades on, and its running day is what is wanted.
+    const price = bar && (assetClass === 'crypto' || isWholeDay(bar, assetClass)) ? parseDecimal(bar.close) : 0n;
     return price > 0n ? price : null;
   } catch {
     return null;

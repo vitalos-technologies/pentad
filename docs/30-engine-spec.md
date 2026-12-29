@@ -10,14 +10,14 @@ The Owner's decision (29 Dec 2026): cover all the major stocks and coins, and gl
 
 | Group | Default size | Rule |
 | --- | --- | --- |
-| US companies | 100 | US-incorporated common stocks on NYSE or Nasdaq, largest by market value |
-| Global companies | 30 | non-US companies whose shares or ADRs are listed on NYSE or Nasdaq, largest by market value |
+| US companies | 100 | common stocks of companies with headquarters in the US (the country in Finnhub's profile) on NYSE or Nasdaq, largest by market value |
+| Global companies | 30 | companies with headquarters elsewhere whose shares or ADRs are listed on NYSE or Nasdaq, largest by market value |
 | Coins | 20 | coins Alpaca trades against USD, largest by market value, stablecoins and wrapped coins excluded |
 
 - **ENG-001** · P1 · The universe is built by code from Alpaca's asset list (active, tradable; fractionable for stocks), ranked by market value from Finnhub (stocks) and CoinGecko (coins), using `config/universe.seed.json` only as the candidate pool to rank, never as the answer.
 - **ENG-002** · P1 · Funds, ETFs, preferred shares, warrants, units and second share classes of a company already included (the more liquid class is kept) are excluded.
 - **ENG-003** · P1 · Over-the-counter symbols are excluded unless `UNIVERSE_ALLOW_OTC` is true, and it may only be set true after a Phase 1 test proves daily prices arrive for them.
-- **ENG-004** · P1 · The universe is versioned: each member has `valid_from` and `valid_to`; a rebuild closes and opens rows and never edits one; any past run can be replayed with the universe as it was.
+- **ENG-004** · P1 · The universe is versioned: each member has `valid_from` and `valid_to`; a rebuild closes and opens rows and never edits one, apart from filling an empty `valid_to` once; a company whose country changes is recorded; any past run can be replayed with the universe as it was.
 - **ENG-005** · P1 · The universe is rebuilt on the first Saturday of each month and on demand; a name that leaves while it is held stays researched until the position is closed.
 - **ENG-006** · P1 · Group sizes come from `UNIVERSE_US`, `UNIVERSE_GLOBAL` and `UNIVERSE_CRYPTO`; a rebuild that would change more than 20% of members stops and opens a needs-you issue instead.
 - **ENG-007** · P1 · Each member carries its sector (from Finnhub's profile) so Discover can group names; coins use the sector "Crypto".
@@ -67,7 +67,14 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 - `agree` = how many of the three signals are `+` ("3 of 3 agree").
 - A name is **eligible to buy** when: at least two signals are `+`; none is `-`; it has a Technicals signal; its price
   is fresh; it is tradable; it is not already held; no order for it is open; none of its verdicts was carried forward from
-  an earlier day (a verdict reused because its fact sheet did not change counts in full).
+  an earlier day (a verdict reused because its fact sheet did not change counts in full). A Fundamentals or Sentiment
+  verdict counts as today's only when it is linked to a call of this run, for this name and this check, whose outcome is
+  `ok`, or `reused` with no reason beside it. Anything else is from an earlier day.
+- A price is the day's close only when it was stored after the day ended: 16:00 in New York for a share, the end of the
+  UTC day for a coin.
+- A holding that was never in the universe (bought in the broker's own app, BRK-032) is noted, not researched and never
+  bought, and counts by its value in the limits. An open order, other than a protective stop, for a name that was never in
+  the universe stops all buys until it is gone.
 - Candidate score (higher first; ties by symbol): `100 x (pluses - minuses) + 3 x fundamentals score + (bullish share
   - 50) / 5 + min(above_pct, 25) / 5`. It is stored as a whole number of thousandths of a point, which is exact.
 
