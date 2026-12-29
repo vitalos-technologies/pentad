@@ -99,6 +99,7 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 1. **At once:** GitHub, Actions, **rollback**, Run workflow, `production`. Or in one command:
    `gh workflow run rollback.yml -f target=production`. It puts the newest other commit back, then checks the sign-in and the
    health. Then open the app. It goes back once, and never to a commit that was taken away before.
+   - It takes only a version we deployed: one on record, as the hourly look knows them ("The live version is not ours").
    - It stops when `TRADING_MODE`, `BROKER` or `DATA_SOURCE` is not the same in that version, so it is never a way from paper to
      live. Do step 2 instead.
    - It stops when a secret has changed since that version. Going back would bring the old secret back, so do step 2 instead.

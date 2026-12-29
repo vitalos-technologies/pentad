@@ -113,6 +113,7 @@ test('whatever makes a new version live puts it on record: a deploy, provision a
   assert.deepEqual(flows.filter(([, text]) => /outputs\.live-/.test(code(text))).map(([f]) => f).sort(), [...MAKERS].sort());
   // Provision records only what was ours before it began.
   assert.ok(flow('provision.yml').indexOf('live.mjs before') < flow('provision.yml').indexOf('provision.mjs'));
+  assert.doesNotMatch(flow('provision.yml'), /continue-on-error/); // when that is not ours, no secret is set
   assert.match(flow('provision.yml'), /if: always\(\) && steps\.before\.outputs\.ours && steps\.provision\.outcome != 'skipped'\n/);
 });
 test('the hourly look: on main, off the hour, never in the way of a deploy, and the nightly run says when it has stopped', () => {

@@ -686,19 +686,30 @@ const deployed = (list, { refuse } = {}) => {
   };
   return { cf: client(ENV, fetcher), sent };
 };
+const yes = async () => true;
 test('going back puts the newest other commit in place, and a new secret of the same code is not another commit', async () => {
   for (const [list, id] of [
     [[B, A], 'v1'], [[C, B, A], 'v1'], [[B, { build: B, by: 'secret' }, null, A], 'v3'], [[C, { build: B, split: true }, A], 'v2'],
     // B was taken away once, by us or by hand: it is never put back, however much came after.
     [[C, { build: A, back: true }, B, A], 'v1'], [[C, A, { build: A, back: true }, { build: B, by: 'secret' }, B, A], 'v1'], [[C, { build: A, by: 'rollback' }, B, A], 'v1'], [[C, B, { build: A, back: true }, B, A], 'v2'],
   ]) {
-    const { cf, sent } = deployed(list), { build, instead } = await rollback(cf, 'production');
+    const { cf, sent } = deployed(list), { build, instead } = await rollback(cf, 'production', yes);
     assert.deepEqual([build, instead], [typeof list[id[1]] === 'object' ? list[id[1]].build : list[id[1]], list[0]]);
     assert.deepEqual(sent, [['pentad/deployments', { strategy: 'percentage', versions: [{ version_id: id, percentage: 100 }], annotations: { 'workers/message': 'Back to the version before' } }]]);
   }
   const { cf, sent } = deployed([B, A]);
-  await rollback(cf, 'preview');
+  await rollback(cf, 'preview', yes);
   assert.equal(sent[0][0], 'pentad-preview/deployments');
+});
+test('going back passes over a version that was not ours, whatever commit it names, and stops when none is left', async () => {
+  const { cf, sent } = deployed([C, B, A]), asked = [];
+  const { build, id } = await rollback(cf, 'production', async (target, v) => { asked.push([target, v.id, v.build]); return v.build === A; });
+  assert.deepEqual([build, id, sent[0][1].versions[0].version_id], [A, 'v2', 'v2']);
+  assert.deepEqual(asked, [['production', 'v1', B], ['production', 'v2', A]]);
+  const none = deployed([C, B, A]);
+  await assert.rejects(rollback(none.cf, 'production', async () => false), /no version before this one/);
+  await assert.rejects(rollback(none.cf, 'production', async () => { throw new Error('GitHub answered 503'); }), /503/);
+  assert.deepEqual(none.sent, []);
 });
 test('going back changes nothing when it is not sure, and never brings an old secret or another setting back', async () => {
   const live = { build: A, set: { TRADING_MODE: 'live' } };
@@ -710,13 +721,13 @@ test('going back changes nothing when it is not sure, and never brings an old se
     [[B, { build: A, set: { TRADING_MODE: undefined } }], /TRADING_MODE is not/], [[{ build: B, set: { BROKER: undefined } }, { build: A, set: { BROKER: undefined } }], /BROKER is not/],
   ]) {
     const { cf, sent } = deployed(list);
-    await assert.rejects(rollback(cf, 'production'), says);
+    await assert.rejects(rollback(cf, 'production', yes), says);
     assert.deepEqual(sent, []);
   }
   const { cf, sent } = deployed([B, A], { refuse: 10220 });
-  await assert.rejects(rollback(cf, 'production'), e => /a secret of pentad has changed/.test(e.message) && !e.message.includes('names a secret'));
+  await assert.rejects(rollback(cf, 'production', yes), e => /a secret of pentad has changed/.test(e.message) && !e.message.includes('names a secret'));
   assert.equal(sent.length, 1); // asked once, and never again with force
-  await assert.rejects(rollback(deployed([B, A], { refuse: 10000 }).cf, 'production'), /HTTP 400, code 10000/);
+  await assert.rejects(rollback(deployed([B, A], { refuse: 10000 }).cf, 'production', yes), /HTTP 400, code 10000/);
 });
 
 test("the journal's files are locked in both buckets, last of all, and every other lock stays as it was", async () => {

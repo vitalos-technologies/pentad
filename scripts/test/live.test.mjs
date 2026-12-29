@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { client, readConfig } from '../cloudflare/lib.mjs';
-import { busy, hashOf, look, lookTwice, ours, records, stale } from '../cloudflare/live.mjs';
+import { FIRST_RECORD, before, busy, hashOf, isOnMain, look, lookTwice, ours, records, stale, wasOurs } from '../cloudflare/live.mjs';
 
 const REPO = 'acme/pentad', EMAIL = 'someone@example.invalid', ID = { preview: 'version-of-preview', production: 'version-of-production' };
 const run = (over = {}) => ({ path: '.github/workflows/ci.yml', event: 'push', head_branch: 'main', repository: { full_name: REPO }, head_repository: { full_name: REPO }, ...over });
@@ -114,4 +114,32 @@ test("Wrangler's word is taken after its last try, and nothing of the file is pr
     for (const lines of [[], [{ type: 'deploy', version_id: null }]]) { const no = go(lines); assert.deepEqual([no.status, readFileSync(out, 'utf8')], [1, '']); assert.match(no.stdout, /did not say which version/); }
   } finally { rmSync(dir, { recursive: true }); }
   assert.match(execFileSync('cat', [new URL('../cloudflare/deploy.sh', import.meta.url).pathname], { encoding: 'utf8' }), /WRANGLER_OUTPUT_FILE_PATH="\$SAID" wrangler deploy/);
+});
+
+test('before new secrets are set, a version that is not ours stops everything; a first set-up goes on and records nothing', async () => {
+  const known = { preview: hashOf(ID.preview), production: hashOf(ID.production) };
+  assert.deepEqual((({ well, foreign }) => [well, foreign])(await before(cloudflare(), known)), [['preview', 'production'], false]);
+  const theirs = await before(cloudflare(versions(['theirs', 100])), known);
+  assert.deepEqual([theirs.well, theirs.foreign], [['preview'], true]);
+  for (const list of [versions([ID.production, 50], ['x', 50]), { deployments: { deployments: [] } }]) assert.equal((await before(cloudflare(list), known)).foreign, true);
+  assert.deepEqual((({ well, foreign }) => [well, foreign])(await before(cloudflare(), { preview: null, production: null })), [[], false]);
+  assert.deepEqual((({ well, foreign }) => [well, foreign])(await before(cloudflare({}, ['deployments']), known)), [[], false]); // a token without the right: provision tells it
+  const down = client({ CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) }, async () => new Response('{}', { status: 500 }));
+  await assert.rejects(before(down, known), /HTTP 500/);
+  const none = client({ CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) }, async () => new Response('{}', { status: 404 }));
+  assert.equal((await before(none, { preview: null, production: null })).foreign, false); // no Worker yet
+});
+
+test('a version was ours when it is on record; from before the first record its commit has to be on main, and never later', async () => {
+  const early = new Date(Date.parse(FIRST_RECORD) - 1000).toISOString(), late = FIRST_RECORD, build = 'b'.repeat(40);
+  const says = (list, main = true) => wasOurs({ gh: github(list), repository: REPO, onMain: async b => { assert.equal(b, build); return main; } });
+  const v = (id, at) => ({ id, build, at });
+  assert.equal(await says(both(), false)('production', v(ID.production, late)), true);
+  assert.equal(await says([...both(), record('production', 'older', { created_at: '2026-12-01T00:00:00Z' })], false)('production', v('older', late)), true); // not only the newest
+  assert.equal(await says(both())('production', v(ID.preview, late)), false); // the other environment's
+  assert.equal(await says([record('production', 'theirs', { run: run({ event: 'pull_request' }) })])('production', v('theirs', late)), false);
+  assert.deepEqual([await says([])('production', v('x', early)), await says([], false)('production', v('x', early)), await says([])('production', v('x', late)), await says([])('production', v('x', undefined))], [true, false, false, false]);
+  const compare = status => async p => { assert.equal(p, `${build}...main`); if (typeof status === 'number') throw new Error(`GitHub answered ${status}`); return { status }; };
+  assert.deepEqual([await isOnMain(compare('ahead'))(build), await isOnMain(compare('identical'))(build), await isOnMain(compare('diverged'))(build), await isOnMain(compare('behind'))(build), await isOnMain(compare(404))(build)], [true, true, false, false, false]);
+  await assert.rejects(isOnMain(compare(503))(build), /503/);
 });

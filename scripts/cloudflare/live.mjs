@@ -2,7 +2,7 @@
 // Is the version that is live the one we deployed? Cloudflare cannot be asked which one is ours, so what makes a new version
 // writes the SHA-256 of its id down on GitHub: as the name of an artifact of that very run (.github/workflows: ci, provision, rollback).
 //   node scripts/cloudflare/live.mjs look                         every hour: asks for both environments, waits while one of the three runs
-//   node scripts/cloudflare/live.mjs before                       before provision: which are ours now, for the step below
+//   node scripts/cloudflare/live.mjs before                       before provision: which are ours now, for the step below; stops when one is not
 //   node scripts/cloudflare/live.mjs record [preview] [production]  after provision: writes down what is live, only where it was ours before
 //   node scripts/cloudflare/live.mjs fresh                        in the nightly ci run: the last look is not older than six hours
 // This log is public and Cloudflare's answers hold an email address: only fixed sentences are printed, never an id, a hash or a name.
@@ -22,14 +22,14 @@ export function writeDown(target, id, file = process.env.GITHUB_OUTPUT) { if (fi
 
 /** The version that all traffic goes to, by its id. Null when there is none, or more than one at once. */
 export async function liveVersion(cf, worker) {
-  const { deployments } = await cf.request('GET', `workers/scripts/${worker}/deployments`); // the newest first
+  const { deployments } = await cf.request('GET', `workers/scripts/${worker}/deployments`).catch(e => { if (e.status === 404) return { deployments: [] }; throw e; }); // the newest first
   const versions = deployments[0]?.versions ?? [];
   return versions.length === 1 && versions[0].percentage === 100 && versions[0].version_id ? versions[0].version_id : null;
 }
 
 /** GitHub's Actions of this repository. A refusal is an error, never an empty list. */
-export const github = (env = process.env, fetcher = fetch) => async p => {
-  const res = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/actions/${p}`, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'pentad-ci' } });
+export const github = (env = process.env, fetcher = fetch, part = 'actions') => async p => {
+  const res = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/${part}/${p}`, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'pentad-ci' } });
   if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
   return res.json();
 };
@@ -37,19 +37,37 @@ export const github = (env = process.env, fetcher = fetch) => async p => {
 /** Whether what this run says can be trusted: anybody's pull request can run a workflow and leave an artifact of any name. */
 export const ours = (r, repository) => MAKERS.some(f => r.path === `.github/workflows/${f}`) && ['push', 'workflow_dispatch'].includes(r.event) && r.head_branch === 'main' && r.repository?.full_name === repository && r.head_repository?.full_name === repository;
 
-/** The newest hash that was written down for each environment, or null. GitHub keeps them for ninety days. */
-export async function records(gh, repository) {
-  const found = Object.fromEntries(TARGETS.map(t => [t, null]));
-  for (let page = 1; page <= 20; page++) {
-    const { artifacts } = await gh(`artifacts?per_page=100&page=${page}`); // the newest first
+/** What was written down and is still there, the newest first, whoever wrote it. GitHub keeps it for ninety days. */
+async function* written(gh) {
+  for (let page = 1; page <= 100; page++) {
+    const { artifacts } = await gh(`artifacts?per_page=100&page=${page}`);
     for (const a of [...artifacts].sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at))) {
       const [, target, hash] = /^live-(preview|production)-([0-9a-f]{64})$/.exec(a.name) ?? [];
-      if (target && !found[target] && !a.expired && ours(await gh(`runs/${a.workflow_run.id}`), repository)) found[target] = hash;
+      if (target && !a.expired) yield { target, hash, run: a.workflow_run.id };
     }
-    if (artifacts.length < 100 || TARGETS.every(t => found[t])) break;
+    if (artifacts.length < 100) return;
+  }
+}
+
+/** The newest hash of ours for each environment, or null. */
+export async function records(gh, repository) {
+  const found = Object.fromEntries(TARGETS.map(t => [t, null]));
+  for await (const { target, hash, run: id } of written(gh)) {
+    if (!found[target] && ours(await gh(`runs/${id}`), repository)) found[target] = hash;
+    if (TARGETS.every(t => found[t])) break;
   }
   return found;
 }
+
+/** From here on every version of ours is on record. What was live before has none, and that never becomes true of a later one. */
+export const FIRST_RECORD = '2026-12-30T00:00:00Z';
+/** Whether a version was ours when it was live: it is on record, or it is from before the first record and was built from a commit of main. */
+export const wasOurs = ({ gh, repository, onMain }) => async (target, { id, build, at }) => {
+  for await (const r of written(gh)) if (r.target === target && r.hash === hashOf(id) && ours(await gh(`runs/${r.run}`), repository)) return true;
+  return Date.parse(at) < Date.parse(FIRST_RECORD) && await onMain(build);
+};
+/** Whether main holds this commit. A commit GitHub does not know is not on it. */
+export const isOnMain = compare => async build => { try { return ['ahead', 'identical'].includes((await compare(`${build}...main`)).status); } catch (e) { if (/answered 404/.test(e.message)) return false; throw e; } };
 
 /** The settings that belong to no version, each with whether it is as wrangler.jsonc has it. */
 const SETTINGS = [
@@ -89,6 +107,19 @@ export async function lookTwice(ask, isBusy, pause = minutes => new Promise(done
   return seen;
 }
 
+/** Before new secrets are set: they would go to whatever code is live. Not ours stops it; without any record it goes on, as at the first set-up. */
+export async function before(cf, known) {
+  const well = [], said = [];
+  let foreign = false;
+  for (const t of TARGETS) {
+    const id = await liveVersion(cf, namesFor(t).worker).catch(e => { if ([401, 403].includes(e.status)) return undefined; throw e; });
+    if (id === undefined) said.push(`${t}: the token may not read which version is live; provision says what it needs`);
+    else if (!known[t]) said.push(`${t}: nothing is on record yet, so what is live after this is not put on record either. The next deploy is`);
+    else if (id && known[t] === hashOf(id)) { well.push(t); said.push(`${t}: the live version is ours`); } else { foreign = true; said.push(`${t}: the live version is not the one we deployed`); }
+  }
+  return { well, said, foreign };
+}
+
 const OLD_MS = 6 * 3_600_000;
 /** Why the hourly look cannot be relied on, or null: GitHub starts a timer late, or stops it for good after sixty quiet days. */
 export const stale = (runs, now) => (runs.some(r => now - Date.parse(r.updated_at) <= OLD_MS) ? null : 'the look at the live version has not finished in the last six hours: Actions, live version, Run workflow');
@@ -100,10 +131,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const line of said) console.log(line);
     if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `foreign=${foreign}\n`);
     if (bad) throw new Stop('What to do: docs/80-runbook.md, "The live version is not ours"');
-  } else if (what === 'before') {
-    const cf = client(), known = await records(gh, repository);
-    const well = [];
-    for (const t of TARGETS) { const id = await liveVersion(cf, namesFor(t).worker); if (id && known[t] === hashOf(id)) well.push(t); else console.log(`::warning::${t}: the live version is not one that is on record, so what this makes of it is not put on record either. The next deploy is.`); }
+  } else if (what === 'before' && !(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID)) console.log('Nothing to look at yet: provision says what is missing.');
+  else if (what === 'before') {
+    const { well, said, foreign } = await before(client(), await records(gh, repository));
+    for (const line of said) console.log(line);
+    if (foreign) throw new Stop('Nothing was changed. What to do: docs/80-runbook.md, "The live version is not ours"');
     fs.appendFileSync(process.env.GITHUB_OUTPUT, `ours=${well.join(' ')}\n`);
   } else if (what === 'record') {
     const cf = client();
