@@ -30,6 +30,9 @@ values and the currency rates from CoinGecko. Without them there is no universe,
   out and why, and the list is let in by hand (`docs/80-runbook.md`, "Let a list of names in").
 - A list that waits is kept under a name made from what it holds, and the word by hand carries that name. So what comes into force is
   exactly what was read: nothing is built anew, and after three days it has to be built and read again.
+- The Owner can give that word in the app too (`docs/47-api.md`, section 3). It needs the sign-in and no passkey while Pentad trades on
+  paper: an open session can let in only a list that Pentad built itself, and every buy still asks for the passkey. Before real money, or if
+  an order could ever go without a passkey, this is decided again.
 
 **What is missing meanwhile.** Earnings dates and results against estimates, analyst recommendations, news from the second
 source, market values, and the coins' supply and longer changes.
