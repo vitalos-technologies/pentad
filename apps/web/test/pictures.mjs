@@ -1,0 +1,65 @@
+// The Owner's standing rule: a picture of every screen in every state, and one beside its mockup. Sample data only.
+//   node test/pictures.mjs <folder> [screen number ...]
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { serveApp } from '../../../scripts/serve_app.mjs';
+import { SCREENS } from './screens.ts';
+
+const root = path.join(import.meta.dirname, '../../..');
+const { chromium } = createRequire(path.join(root, 'package.json'))('playwright');
+const [folder, ...only] = process.argv.slice(2);
+if (!folder) { console.error('usage: pictures.mjs <folder> [screen number ...]'); process.exit(2); }
+
+const json = (status, body) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const app = await serveApp();
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROME_PATH || undefined });
+
+async function shoot({ id, path: address, states }) {
+  const mockup = path.join(root, `design/mockups/${id}.png`);
+  const png = fs.readFileSync(mockup);
+  const height = Math.round((390 * png.readUInt32BE(20)) / png.readUInt32BE(16));
+  const out = path.join(folder, id);
+  fs.mkdirSync(out, { recursive: true });
+
+  const take = async (name, route, prepare) => {
+    const context = await browser.newContext({ viewport: { width: 390, height }, deviceScaleFactor: 2 });
+    const page = await context.newPage();
+    if (route) await page.route('**/api/**', route);
+    await page.goto(app.base + address);
+    if (name !== 'loading') await page.locator('[aria-busy]').waitFor({ state: 'detached' });
+    if (prepare) await prepare(page, context);
+    await page.evaluate(() => document.fonts.ready);
+    const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+    if (tall > height) await page.setViewportSize({ width: 390, height: tall });
+    await page.screenshot({ path: path.join(out, `${name}.png`) });
+    await context.close();
+  };
+
+  const ways = [
+    ['ready'],
+    ['loading', () => new Promise(() => {})],
+    ['error', r => r.fulfill(json(503, { error: { code: 'x', message: 'x' } }))],
+    ['signed-out', r => r.fulfill(json(401, {}))],
+    ['offline', undefined, async (page, context) => {
+      await page.evaluate(() => navigator.serviceWorker.ready);
+      await context.setOffline(true);
+      await page.reload();
+      await page.getByText(/^Offline\./).waitFor();
+    }],
+    ...Object.entries(states).map(([name, body]) => [name, r => r.fulfill(json(200, body))]),
+  ];
+  await Promise.all(ways.map(w => take(...w)));
+
+  const context = await browser.newContext({ viewport: { width: 820, height: height + 48 }, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  const src = file => `data:image/png;base64,${fs.readFileSync(file).toString('base64')}`;
+  await page.setContent(`<body style="margin:0;padding:12px;background:#2b2b2b;color:#fff;font:600 13px system-ui;display:flex;gap:16px">${[['The app', path.join(out, 'ready.png')], ['Your mockup', mockup]].map(([t, f]) => `<div><p style="margin:0 0 8px">${t}</p><img width="390" src="${src(f)}"></div>`).join('')}</body>`);
+  await page.waitForFunction(() => [...document.images].every(i => i.complete));
+  await page.screenshot({ path: path.join(out, 'beside-mockup.png'), fullPage: true });
+  await context.close();
+  console.log(`${id}: ${ways.length + 1} pictures`);
+}
+
+try { for (const s of SCREENS.filter(s => !only.length || only.includes(s.id.slice(0, 2)))) await shoot(s); }
+finally { await browser.close(); await app.close(); }
