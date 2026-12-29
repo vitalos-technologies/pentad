@@ -14,6 +14,9 @@
   // YAML files are read as text, so scripts/banned_words.yaml is never copied into code.
   "rules": [{ "type": "Text", "globs": ["**/*.yaml"], "fallthrough": true }],
   "observability": { "enabled": true },
+  // Requests one run may make. Calls to D1 and R2 count too, and Cloudflare's usual 10,000 would end a first evening before its end
+  // (docs/60-capacity-and-budgets.md, section 2). It costs nothing by itself; config/providers.json is what holds each provider's calls.
+  "limits": { "subrequests": 50000 },
   // The app's static files, built by apps/web. `run_worker_first` puts every one of them behind the Worker's Access check.
   "assets": { "directory": "../../apps/web/dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true },
   "vars": { "APP_ENV": "local", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "AI_MODEL_RESEARCH": "claude-haiku-5-5", "AI_MODEL_MANAGER": "claude-sonnet-5-6", "BUILD": "local" },
@@ -33,6 +36,7 @@
   "env": {
     "preview": {
       "name": "pentad-preview",
+      "limits": { "subrequests": 50000 },
       "workers_dev": true,
       "vars": { "APP_ENV": "preview", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "AI_MODEL_RESEARCH": "claude-haiku-5-5", "AI_MODEL_MANAGER": "claude-sonnet-5-6", "BUILD": "unknown" },
       "d1_databases": [{ "binding": "DB", "database_name": "pentad-preview", "database_id": "looked-up-at-deploy", "migrations_dir": "../../packages/db/migrations" }],
@@ -46,6 +50,7 @@
     },
     "production": {
       "name": "pentad",
+      "limits": { "subrequests": 50000 },
       // Production answers on pentad.vitalos.co.uk alone. The Owner added that in the dashboard; a deploy leaves it as it is.
       "workers_dev": false,
       // Production starts on the sample data and the fake broker. DATA_SOURCE becomes "live" when Phase 1's data flows;

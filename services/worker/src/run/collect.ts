@@ -224,8 +224,9 @@ export async function filings({ db, client, now }: Collect, ids: readonly (reado
 
 export async function facts({ db, client }: Collect, report: { symbol: string; cik: string; period: string }): Promise<Outcome> {
   const got = await new SecFacts(client).facts(report.symbol, report.cik, report.period);
-  const { added, lost } = await addFacts(db, got.rows);
-  return { value: null, items: added, dropped: got.bad + lost, note: notes(!got.complete && `the facts of ${report.symbol} are not whole`, got.complete && !got.rows.length && `${report.symbol} has no figure under a tag we know`) };
+  // All or none: `filings` takes a report with any figure for held, so half of them would stay half until the next report. The next evening asks again.
+  const { added, lost } = await addFacts(db, got.complete ? got.rows : []);
+  return { value: null, items: added, dropped: got.bad + lost, note: notes(!got.complete && `the facts of ${report.symbol} did not all come, so none is kept`, got.complete && !got.rows.length && `${report.symbol} has no figure under a tag we know`) };
 }
 
 // ---- events ----
