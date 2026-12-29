@@ -1,12 +1,13 @@
 // The nightly try of the lock on journal/ (../src/ops/lock.ts): it "holds" only on R2's own refusal of both, and nothing else.
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
+import { Health } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
 import { checkLock, stands, watchdog } from '../src/ops/watchdog.ts';
 import { onSchedule } from '../src/run/workflow.ts';
 import { LOCK_TEST, onD1, onR2, sealJournal, verifyJournal } from '../src/storage/manifest.ts';
 import { all } from './broker/bench.ts';
-import { makeEnv } from './helpers.ts';
+import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const db = bindings.DB, RAW = bindings.RAW;
 const locked = (): never => { throw Object.assign(new Error('put: The object is locked by the bucket policy. (10069)')); };
@@ -91,4 +92,19 @@ test('the journal overlooks this one name and no other', async () => {
     expect((await sealJournal({ query: onD1(db), files, put: async () => undefined, add: async () => undefined }, '2031-03-01', '2031-03-01T22:00:00.000Z')).state, name).toBe('broken');
     await RAW.delete(name);
   }
+});
+
+test('health shows what the last night gave, with the number of an answer nobody knows and never its words', async () => {
+  serveKeys();
+  const says = async (d: number, error: unknown): Promise<unknown> => {
+    const raw = new Proxy(bucket('open', 'open'), { get(target, name) { return name === 'delete' || name === 'put' ? async (...a: Parameters<R2Bucket['put']>) => { if (name === 'delete' || a[2] === undefined) throw error; return target.put(...a); } : Reflect.get(target, name) as unknown; } });
+    await checkLock(makeEnv({ RAW: raw }), at(d));
+    return Health.parse(await (await ask('/api/health')).json()).lock;
+  };
+  expect(Health.parse(await (await ask('/api/health')).json()).lock).toBeNull();
+  const both = (what: string): string => `overwriting: ${what}, deleting: ${what}`;
+  expect(await says(21, Object.assign(new Error('put: secret words'), { code: 10001 }))).toEqual({ at: at(21), state: 'unknown', why: both('no clear answer (10001)') });
+  expect(await says(22, new Error('put: secret words (10043)'))).toMatchObject({ why: both('no clear answer (10043)') });
+  expect(await says(23, new Error('secret words'))).toMatchObject({ why: both('no clear answer') });
+  expect(await says(24, new Error('put: locked (10069)'))).toEqual({ at: at(24), state: 'ok', why: both('locked') });
 });

@@ -29,6 +29,7 @@ import { writeExport } from './export.ts';
 import { recordDrops, recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
+import { logError, nameOf } from '../log.ts';
 
 type Day = { londonDate: string };
 const CONFIG: WorkflowStepConfig = { retries: { limit: TRIES - 1, delay: '20 seconds', backoff: 'exponential' }, timeout: '10 minutes' };
@@ -92,7 +93,8 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: 
     try {
       built = await buildUniverse({ db: this.env.DB, londonDate, now: at, sources, step: inStep, letThrough });
     } catch (error) {
-      await inStep('record', () => write(false, 0, 0, `could not be built (${error instanceof Error ? error.name : 'unknown'}); the one in force stays`));
+      logError('universe', error, { run: id });
+      await inStep('record', () => write(false, 0, 0, `could not be built (${nameOf(error)}); the one in force stays`));
       await inStep('tell', () => tell('could not be finished'));
       return { outcome: 'failed' };
     }
