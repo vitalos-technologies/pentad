@@ -1,60 +1,93 @@
-// Sizing and prices for a buy (docs/30-engine-spec.md section 7). Integer arithmetic only:
-// money in cents, prices in micro-dollars (1e-6), quantities in micro-units (1e-6 of a share or coin).
-// These are worked examples for the build: the tests reproduce every figure in the Owner's mockup.
+// Sizing, prices and order terms (docs/30-engine-spec.md section 7). Integer arithmetic only: money in cents, prices and
+// quantities in units of 1e-9 (src/decimal.ts), percentages in basis points.
+import { ONE } from './decimal.ts';
+import type { AssetClass } from './indicators.ts';
 
-const CENT_IN_MICROS = 10_000n;
-const UNIT = 1_000_000n;
+export const CENT = ONE / 100n;
+export type Side = 'buy' | 'sell';
 
 export interface PriceSteps {
-  /** Price step in micro-dollars at or above `thresholdMicros`. Default $0.10. */
-  highStepMicros: bigint;
-  /** Price step in micro-dollars below `thresholdMicros`. Default $0.01. */
-  lowStepMicros: bigint;
-  /** Default $100. */
-  thresholdMicros: bigint;
+  /** Price step at or above `threshold`. */
+  high: bigint;
+  /** Price step below `threshold`. */
+  low: bigint;
+  threshold: bigint;
 }
 
-export const DEFAULT_STEPS: PriceSteps = { highStepMicros: 100_000n, lowStepMicros: 10_000n, thresholdMicros: 100_000_000n };
+/** PRICE_STEP in config/trading.json, for shares: $0.10 at $100 or more, $0.01 below. */
+export const SHARE_PRICE_STEPS: PriceSteps = { high: ONE / 10n, low: CENT, threshold: 100n * ONE };
 
-/** Round a price to its step, half up. */
-export function roundPrice(priceMicros: bigint, steps: PriceSteps = DEFAULT_STEPS): bigint {
-  const step = priceMicros >= steps.thresholdMicros ? steps.highStepMicros : steps.lowStepMicros;
-  return ((priceMicros + step / 2n) / step) * step;
+/** A coin has one step at every price: the asset's own price increment. */
+export const singleStep = (step: bigint): PriceSteps => ({ high: step, low: step, threshold: 0n });
+
+const stepAt = (price: bigint, steps: PriceSteps): bigint => {
+  const step = price >= steps.threshold ? steps.high : steps.low;
+  if (step <= 0n) throw new RangeError('a price step must be above zero');
+  return step;
+};
+
+/**
+ * Round a price to its step, half up. A price under half a step becomes zero: the risk gate blocks that. An exact
+ * product is passed as `price` over `per`, so that it is rounded once and never cut first.
+ */
+export function roundPrice(price: bigint, steps: PriceSteps, per = 1n): bigint {
+  const step = stepAt(price / per, steps);
+  return ((2n * price + step * per) / (2n * step * per)) * step;
 }
+
+export const isOnPriceStep = (price: bigint, steps: PriceSteps): boolean => price > 0n && price % stepAt(price, steps) === 0n;
+
+/** Stop price a given distance below a reference price (the reference before a fill, the average fill price after). */
+export function stopPrice(reference: bigint, stopLossBps: bigint, steps: PriceSteps): bigint {
+  return roundPrice(reference * (10_000n - stopLossBps), steps, 10_000n);
+}
+
+/** What a quantity costs at a price, in cents, rounded up so that it is never understated. */
+export const costCents = (qty: bigint, price: bigint): bigint => (qty * price + ONE * CENT - 1n) / (ONE * CENT);
 
 export interface BuyInput {
   portfolioValueCents: bigint;
   /** Target weight in basis points of portfolio value (4% = 400). */
   weightBps: bigint;
-  lastPriceMicros: bigint;
-  /** Limit price above the last close, in basis points (default 35). */
+  /** The last close for shares; a fresh price for coins, whose last close can be most of a day old. */
+  referencePrice: bigint;
+  /** How far above the reference the order may cost, in basis points (LIMIT_BUFFER_BPS). */
   limitBufferBps: bigint;
-  /** Stop distance below the reference price, in basis points (8% = 800). */
+  /** Stop distance below the reference, in basis points (8% = 800). */
   stopLossBps: bigint;
-  /** Quantity step in micro-units (0.001 share = 1000). */
-  qtyStepMicros: bigint;
-  steps?: PriceSteps;
+  /** 0.001 for shares; the asset's own increment for coins. */
+  qtyStep: bigint;
+  /** `SHARE_PRICE_STEPS` for shares, `singleStep(increment)` for coins. */
+  priceSteps: PriceSteps;
 }
 
 export interface BuyPlan {
   notionalCents: bigint;
-  limitPriceMicros: bigint;
-  qtyMicros: bigint;
+  /** The limit of a limit order. For a market order, the price cap its maximum cost is worked out at. */
+  limitPrice: bigint;
+  /** Zero when the notional does not buy one step: the pre-checks reject that. */
+  qty: bigint;
   maxCostCents: bigint;
-  stopPriceMicros: bigint;
+  stopPrice: bigint;
 }
 
 export function planBuy(i: BuyInput): BuyPlan {
-  const steps = i.steps ?? DEFAULT_STEPS;
+  if (i.portfolioValueCents <= 0n || i.weightBps <= 0n || i.referencePrice <= 0n || i.qtyStep <= 0n) {
+    throw new RangeError('portfolio value, weight, reference price and quantity step must be above zero');
+  }
+  if (i.limitBufferBps < 0n || i.stopLossBps <= 0n || i.stopLossBps >= 10_000n) throw new RangeError('buffer or stop distance out of range');
   const notionalCents = (i.portfolioValueCents * i.weightBps) / 10_000n; // rounded down to the cent
-  const limitPriceMicros = roundPrice((i.lastPriceMicros * (10_000n + i.limitBufferBps)) / 10_000n, steps);
-  const rawQty = (notionalCents * CENT_IN_MICROS * UNIT) / limitPriceMicros;
-  const qtyMicros = (rawQty / i.qtyStepMicros) * i.qtyStepMicros; // rounded down to the step
-  const maxCostCents = ((qtyMicros * limitPriceMicros) / UNIT + CENT_IN_MICROS / 2n) / CENT_IN_MICROS;
-  return { notionalCents, limitPriceMicros, qtyMicros, maxCostCents, stopPriceMicros: stopPrice(i.lastPriceMicros, i.stopLossBps, steps) };
+  const limitPrice = roundPrice(i.referencePrice * (10_000n + i.limitBufferBps), i.priceSteps, 10_000n);
+  if (limitPrice === 0n) throw new RangeError('the price step is too large for this price');
+  const rawQty = (notionalCents * CENT * ONE) / limitPrice;
+  const qty = (rawQty / i.qtyStep) * i.qtyStep; // rounded down to the step
+  return { notionalCents, limitPrice, qty, maxCostCents: costCents(qty, limitPrice), stopPrice: stopPrice(i.referencePrice, i.stopLossBps, i.priceSteps) };
 }
 
-/** Stop price a given distance below a reference price (the last close before a fill, the average fill price after). */
-export function stopPrice(referenceMicros: bigint, stopLossBps: bigint, steps: PriceSteps = DEFAULT_STEPS): bigint {
-  return roundPrice((referenceMicros * (10_000n - stopLossBps)) / 10_000n, steps);
-}
+export interface OrderTerms { type: 'limit' | 'market'; timeInForce: 'day' | 'gtc' }
+
+/** ENG-061: share buys are limit orders for the day; sells and coin orders are market orders. */
+export const orderTerms = (side: Side, assetClass: AssetClass): OrderTerms => ({
+  type: side === 'buy' && assetClass === 'us_equity' ? 'limit' : 'market',
+  timeInForce: assetClass === 'us_equity' ? 'day' : 'gtc',
+});

@@ -1,5 +1,7 @@
 // The five risk checks the Owner sees (docs/33-risk-gate.md section 1). A pure function: no I/O, no clock.
-// Agents cannot override these checks.
+// Agents cannot override these checks. A missing or invalid input fails the check that needs it; it never passes and it
+// never throws, so a blocked proposal can always be stored with its reasons.
+import { costCents, stopPrice as expectedStop, type PriceSteps, type Side } from './sizing.ts';
 
 export interface RiskLimits {
   maxPositionBps: bigint; // 10% = 1000
@@ -8,26 +10,47 @@ export interface RiskLimits {
   dailyLossLimitBps: bigint; // 2% = 200
 }
 
+/** Anything the caller could not find out is null, never a guess. */
 export interface RiskInput {
-  side: 'buy' | 'sell';
+  side: Side;
+  proposalId: string;
   /** Value already held in this name, in cents. */
-  heldValueCents: bigint;
-  /** The order's maximum cost in cents (buys). */
-  maxCostCents: bigint;
-  portfolioValueCents: bigint;
-  /** Value at the previous US close, in cents. */
-  previousCloseValueCents: bigint;
-  /** Stop distance carried by the order in basis points, or null when none. */
-  stopBps: bigint | null;
-  brokerCanRestStop: boolean;
-  /** Approved buys so far in this London day, not counting this one. */
-  approvedBuysToday: number;
-  killSwitchOn: boolean;
+  heldValueCents: bigint | null;
+  /** A buy's quantity. The gate works the order's maximum cost out itself; it is never told one. Not read for a sell. */
+  qty: bigint | null;
+  /** The most a buy may pay: the limit price for shares, `BuyPlan.limitPrice` for a coin. Not read for a sell. */
+  priceCap: bigint | null;
+  /** Cash and positions at the latest prices, in cents. */
+  portfolioValueCents: bigint | null;
+  /** Value at the last US close before the current London day began, in cents. */
+  previousCloseValueCents: bigint | null;
+  /** Deposits less withdrawals since that close, in cents. They are neither a loss nor a gain. */
+  netFlowsCents: bigint | null;
+  /** The reference price stored on the proposal, also at approve and confirm: the stop was worked out from it. */
+  referencePrice: bigint | null;
+  /** The stop price the order carries. */
+  stopPrice: bigint | null;
+  priceSteps: PriceSteps | null;
+  brokerCanRestStop: boolean | null;
+  /** Ids of the buy proposals approved in this London day. This proposal counts once, whether or not it is listed. */
+  approvedBuyIdsToday: readonly string[] | null;
+  killSwitchOn: boolean | null;
 }
 
 export type CheckKey = 'position_limit' | 'stop_loss' | 'new_trades' | 'daily_loss' | 'kill_switch';
-export interface CheckResult { key: CheckKey; label: string; ok: boolean; value: string }
-export interface RiskReview { passed: number; of: 5; ok: boolean; checks: CheckResult[]; overByPts?: string }
+export interface CheckResult {
+  key: CheckKey;
+  label: string;
+  ok: boolean;
+  value: string;
+  /** On a failed check: the heading and sentence of the Risk review screen (RSK-004). */
+  title?: string;
+  text?: string;
+}
+export interface RiskReview { passed: number; of: 5; ok: boolean; checks: CheckResult[] }
+
+const UNKNOWN = 'Unknown';
+const UNKNOWN_TEXT = 'A figure this check needs is missing, so the order is blocked.';
 
 const pct = (bps: bigint, dp = 0): string => {
   const scale = 10n ** BigInt(2 - dp); // bps -> percent with dp decimals
@@ -36,36 +59,97 @@ const pct = (bps: bigint, dp = 0): string => {
   const s = v.toString().padStart(dp + 1, '0');
   return `${s.slice(0, -dp)}.${s.slice(-dp)}%`;
 };
+/** A limit as set, with no rounding: "10%", "2.5%". */
+const limitPct = (bps: bigint): string => (bps % 100n === 0n ? pct(bps) : bps % 10n === 0n ? pct(bps, 1) : pct(bps, 2));
 
-export function reviewRisk(i: RiskInput, l: RiskLimits): RiskReview {
-  const buy = i.side === 'buy';
-  // Limits are compared exactly (cross-multiplied), never on a rounded percentage.
-  const exposureCents = i.heldValueCents + (buy ? i.maxCostCents : 0n);
-  const weightRounded = (exposureCents * 10_000n + i.portfolioValueCents / 2n) / (i.portfolioValueCents || 1n);
-  const positionOk = !buy || (i.portfolioValueCents > 0n && exposureCents * 10_000n <= l.maxPositionBps * i.portfolioValueCents);
+const isBig = (v: unknown): v is bigint => typeof v === 'bigint';
+const isPositive = (v: unknown): v is bigint => isBig(v) && v > 0n;
+const isLimitBps = (v: unknown): v is bigint => isPositive(v) && v <= 10_000n;
 
-  const lossCents = i.previousCloseValueCents > i.portfolioValueCents ? i.previousCloseValueCents - i.portfolioValueCents : 0n;
-  const lossBps = i.previousCloseValueCents > 0n ? (lossCents * 10_000n) / i.previousCloseValueCents : 0n;
-  const lossOk = lossCents * 10_000n < l.dailyLossLimitBps * i.previousCloseValueCents;
-  const nth = i.approvedBuysToday + 1;
+type Outcome = Omit<CheckResult, 'key' | 'label'>;
+const failed = (value: string, title: string, text: string): Outcome => ({ ok: false, value, title, text });
 
-  const checks: CheckResult[] = [
-    { key: 'position_limit', label: 'Position limit', ok: positionOk, value: positionOk ? `${pct(weightRounded)} of ${pct(l.maxPositionBps)}` : 'Failed' },
-    buy
-      ? { key: 'stop_loss', label: 'Stop-loss attached', ok: i.stopBps === l.stopLossBps && i.brokerCanRestStop, value: i.stopBps === null ? 'Missing' : `\u2212${pct(i.stopBps)}` }
-      : { key: 'stop_loss', label: 'Stop-loss attached', ok: true, value: 'n/a' },
-    buy
-      ? { key: 'new_trades', label: 'New trades today', ok: nth <= l.maxNewTradesPerDay, value: `${nth} of ${l.maxNewTradesPerDay}` }
-      : { key: 'new_trades', label: 'New trades today', ok: true, value: 'n/a' },
-    { key: 'daily_loss', label: 'Daily loss', ok: !buy || lossOk, value: `${pct(lossBps, 1)} of ${pct(l.dailyLossLimitBps)}` },
-    { key: 'kill_switch', label: 'Kill switch', ok: !i.killSwitchOn, value: i.killSwitchOn ? 'On' : 'Off' },
-  ];
-  const passed = checks.filter(c => c.ok).length;
-  const review: RiskReview = { passed, of: 5, ok: passed === 5, checks };
-  if (!positionOk) review.overByPts = ((weightRounded - l.maxPositionBps + 50n) / 100n).toString();
-  return review;
+/** The sentence under a blocked position (built by code, RSK-004). `overByPts` is whole points, rounded half up. */
+export const blockText = (overByPts: bigint): string =>
+  `This purchase would exceed the limit by ${overByPts === 0n ? 'less than 1 percentage point' : `${overByPts} percentage point${overByPts === 1n ? '' : 's'}`}.`;
+
+function positionLimit(i: RiskInput, l: RiskLimits): Outcome {
+  const title = 'Position too large';
+  const sell = i.side === 'sell';
+  const { heldValueCents: held, portfolioValueCents: value, qty, priceCap } = i;
+  if (!isLimitBps(l.maxPositionBps) || !isPositive(value) || !isBig(held) || held < 0n) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  if (sell) {
+    // A sell closes the whole position (ENG-054), so the weight after it is nothing.
+    return held > 0n ? { ok: true, value: `0% of ${limitPct(l.maxPositionBps)}` } : failed('Failed', 'Nothing to sell', 'This name is not held.');
+  }
+  if (i.side !== 'buy' || !isPositive(qty) || !isPositive(priceCap)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  const cost = costCents(qty, priceCap);
+  // Compared exactly (cross-multiplied), never on a rounded percentage.
+  const exposure = (held + cost) * 10_000n;
+  const over = exposure - l.maxPositionBps * value;
+  if (over <= 0n) return { ok: true, value: `${(exposure + 50n * value) / (100n * value)}% of ${limitPct(l.maxPositionBps)}` };
+  return failed('Failed', title, blockText((over + 50n * value) / (100n * value)));
 }
 
-/** The sentence under a blocked position (built by code, RSK-004). */
-export const blockText = (overByPts: string): string =>
-  `This purchase would exceed the limit by ${overByPts} percentage point${overByPts === '1' ? '' : 's'}.`;
+function stopLoss(i: RiskInput, l: RiskLimits): Outcome {
+  if (i.side === 'sell') return { ok: true, value: 'n/a' };
+  const title = 'No stop-loss';
+  const { referencePrice: reference, stopPrice: stop, priceSteps: steps } = i;
+  if (!isBig(stop)) return failed('Missing', title, 'The order carries no stop price.');
+  if (!isLimitBps(l.stopLossBps) || !isPositive(reference) || !steps || !isPositive(steps.high) || !isPositive(steps.low) || !isBig(steps.threshold)) {
+    return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  }
+  // Worked out again here, so a stop that was changed or lost on the way is caught.
+  if (stop <= 0n || stop >= reference || stop !== expectedStop(reference, l.stopLossBps, steps)) {
+    return failed('Failed', title, `The order's stop price is not ${limitPct(l.stopLossBps)} below its reference price.`);
+  }
+  if (i.brokerCanRestStop !== true) return failed('Failed', title, 'The broker cannot hold a stop for this order.');
+  return { ok: true, value: `\u2212${limitPct(l.stopLossBps)}` };
+}
+
+function newTrades(i: RiskInput, l: RiskLimits): Outcome {
+  if (i.side === 'sell') return { ok: true, value: 'n/a' };
+  const title = 'Daily trade limit reached';
+  const max = l.maxNewTradesPerDay;
+  const ids = i.approvedBuyIdsToday;
+  if (!Number.isInteger(max) || max < 0 || !Array.isArray(ids) || !i.proposalId || !ids.every(id => typeof id === 'string' && id !== '')) {
+    return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  }
+  const nth = new Set([...ids, i.proposalId]).size;
+  const value = `${nth} of ${max}`;
+  return nth <= max ? { ok: true, value } : failed(value, title, `This would be new trade ${nth} today. The limit is ${max}.`);
+}
+
+function dailyLoss(i: RiskInput, l: RiskLimits): Outcome {
+  const title = 'Daily loss limit reached';
+  const { portfolioValueCents: value, previousCloseValueCents: previous, netFlowsCents: flows } = i;
+  if (!isLimitBps(l.dailyLossLimitBps) || !isPositive(value) || !isPositive(previous) || !isBig(flows)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  // Measured against the smaller of the money before and after deposits and withdrawals, so neither loosens the limit.
+  const base = flows < 0n ? previous + flows : previous;
+  if (base <= 0n) return failed(UNKNOWN, title, UNKNOWN_TEXT);
+  const change = previous + flows - value;
+  const loss = change > 0n ? change : 0n;
+  const lossPct = pct((loss * 10_000n) / base, 1);
+  const shown = `${lossPct} of ${limitPct(l.dailyLossLimitBps)}`;
+  return loss * 10_000n < l.dailyLossLimitBps * base
+    ? { ok: true, value: shown }
+    : failed(shown, title, `The portfolio is down ${lossPct} today. The limit is ${limitPct(l.dailyLossLimitBps)}.`);
+}
+
+function killSwitch(i: RiskInput): Outcome {
+  const title = 'Trading is stopped';
+  if (i.killSwitchOn === false) return { ok: true, value: 'Off' };
+  return i.killSwitchOn === true ? failed('On', title, 'The kill switch is on.') : failed(UNKNOWN, title, UNKNOWN_TEXT);
+}
+
+export function reviewRisk(i: RiskInput, l: RiskLimits): RiskReview {
+  const checks: CheckResult[] = [
+    { key: 'position_limit', label: 'Position limit', ...positionLimit(i, l) },
+    { key: 'stop_loss', label: 'Stop-loss attached', ...stopLoss(i, l) },
+    { key: 'new_trades', label: 'New trades today', ...newTrades(i, l) },
+    { key: 'daily_loss', label: 'Daily loss', ...dailyLoss(i, l) },
+    { key: 'kill_switch', label: 'Kill switch', ...killSwitch(i) },
+  ];
+  const passed = checks.filter(c => c.ok).length;
+  return { passed, of: 5, ok: passed === 5, checks };
+}

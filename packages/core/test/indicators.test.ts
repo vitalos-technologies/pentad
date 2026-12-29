@@ -34,6 +34,14 @@ test('a correction known at as_of replaces the row it corrects', () => {
   assert.deepEqual(closesAsOf([fix, ...HISTORY], '2026-12-28', AS_OF).closes, [10n, 7n, 12n]);
 });
 
+test('a zero close is refused until a correction arrives', () => {
+  const bad = row('2026-12-28', 0n, '2026-12-28T21:00:00Z');
+  const fix = row('2026-12-28', 12n, '2026-12-28T21:20:00Z');
+  assert.deepEqual(closesAsOf([bad, fix], '2026-12-28', AS_OF).closes, [12n]);
+  assert.deepEqual(closesAsOf([fix, bad], '2026-12-28', AS_OF).closes, [12n]);
+  assert.throws(() => closesAsOf([bad, fix], '2026-12-28', '2026-12-28T21:19:59Z'), /above zero/); // not yet known
+});
+
 test('fetched times compare as times, not as text', () => {
   const late = row('2026-12-28', 5n, '2026-12-28T21:19:59.900Z');
   const later = row('2026-12-28', 6n, '2026-12-28T21:19:59.950Z');

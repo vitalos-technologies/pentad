@@ -2,54 +2,66 @@
 // wrong or the mockup's sample data no longer describes the product; decide which before touching the test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planBuy, stopPrice } from '../src/sizing.ts';
-import { reviewRisk, blockText } from '../src/risk.ts';
+import { ONE, parseDecimal as usd } from '../src/decimal.ts';
+import { CENT, SHARE_PRICE_STEPS, planBuy, singleStep, stopPrice } from '../src/sizing.ts';
+import { reviewRisk, type RiskInput } from '../src/risk.ts';
 import { grade } from '../src/grading.ts';
 import { technicals } from '../src/technicals.ts';
 import { money, signedPct, weightPct, mixPercents, pointsAhead } from '../src/format.ts';
 
 const LIMITS = { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n };
 
+/** An order that costs exactly this many cents. */
+const costing = (cents: bigint) => ({ qty: cents * CENT, priceCap: ONE });
+/** What every risk case below shares: a clean day, with NOVA's prices from screen 17. */
+const CLEAN: RiskInput = {
+  side: 'buy', proposalId: 'p1', heldValueCents: 0n, ...costing(100n), portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n,
+  netFlowsCents: 0n, referencePrice: usd('412.60'), stopPrice: usd('379.60'), priceSteps: SHARE_PRICE_STEPS, brokerCanRestStop: true,
+  approvedBuyIdsToday: [], killSwitchOn: false,
+};
+
 test('sizing reproduces the NOVA proposal (screens 15, 17, 18)', () => {
-  const plan = planBuy({ portfolioValueCents: 10_242_000n, weightBps: 400n, lastPriceMicros: 412_600_000n, limitBufferBps: 35n, stopLossBps: 800n, qtyStepMicros: 1000n });
+  const plan = planBuy({ portfolioValueCents: 10_242_000n, weightBps: 400n, referencePrice: usd('412.60'), limitBufferBps: 35n, stopLossBps: 800n, qtyStep: ONE / 1000n, priceSteps: SHARE_PRICE_STEPS });
   assert.equal(plan.notionalCents, 409_680n); // $4,096.80, shown as "$4,097"
   assert.equal(money(plan.notionalCents, true), '$4,097');
-  assert.equal(plan.limitPriceMicros, 414_000_000n); // $414.00
-  assert.equal(plan.qtyMicros, 9_895_000n); // 9.895 shares
+  assert.equal(plan.limitPrice, usd('414.00'));
+  assert.equal(plan.qty, usd('9.895'));
   assert.equal(plan.maxCostCents, 409_653n); // $4,096.53
-  assert.equal(plan.stopPriceMicros, 379_600_000n); // $379.60
+  assert.equal(plan.stopPrice, usd('379.60'));
   assert.equal(money(8_444_220n - plan.maxCostCents), '$80,345.67'); // cash after the order
 });
 
-test('the stop after a fill reproduces the MERI position (screen 04)', () => {
-  assert.equal(stopPrice(185_000_000n, 800n), 170_200_000n); // $170.20
+test('the stops after a fill reproduce the three positions (screen 04)', () => {
+  assert.equal(stopPrice(usd('185.00'), 800n, SHARE_PRICE_STEPS), usd('170.20')); // MERI
+  assert.equal(stopPrice(usd('54.00'), 800n, singleStep(usd('0.01'))), usd('49.68')); // ORBT, a coin
+  assert.equal(stopPrice(usd('90.00'), 800n, SHARE_PRICE_STEPS), usd('82.80')); // HELX
 });
 
 test('risk gate reproduces the five checks on Proposals (screen 15)', () => {
-  const r = reviewRisk({ side: 'buy', heldValueCents: 0n, maxCostCents: 409_653n, portfolioValueCents: 10_242_000n, previousCloseValueCents: 10_262_525n, stopBps: 800n, brokerCanRestStop: true, approvedBuysToday: 0, killSwitchOn: false }, LIMITS);
+  const r = reviewRisk({ ...CLEAN, qty: usd('9.895'), priceCap: usd('414.00'), portfolioValueCents: 10_242_000n, previousCloseValueCents: 10_262_525n }, LIMITS);
   assert.equal(r.ok, true);
   assert.deepEqual(r.checks.map(c => c.value), ['4% of 10%', '\u22128%', '1 of 3', '0.2% of 2%', 'Off']);
 });
 
 test('risk gate blocks the ORBT proposal (screen 16)', () => {
-  const r = reviewRisk({ side: 'buy', heldValueCents: 573_000n, maxCostCents: 656_040n, portfolioValueCents: 10_242_000n, previousCloseValueCents: 10_283_133n, stopBps: 800n, brokerCanRestStop: true, approvedBuysToday: 0, killSwitchOn: false }, LIMITS);
+  const r = reviewRisk({ ...CLEAN, heldValueCents: 573_000n, ...costing(656_040n), portfolioValueCents: 10_242_000n, previousCloseValueCents: 10_283_133n, referencePrice: usd('57.30'), stopPrice: usd('52.72'), priceSteps: singleStep(usd('0.01')) }, LIMITS);
   assert.equal(r.ok, false);
   assert.equal(r.passed, 4);
-  assert.equal(r.checks[0]!.value, 'Failed');
-  assert.equal(r.checks[3]!.value, '0.4% of 2%');
-  assert.equal(blockText(r.overByPts!), 'This purchase would exceed the limit by 2 percentage points.');
+  assert.deepEqual(r.checks.map(c => c.value), ['Failed', '\u22128%', '1 of 3', '0.4% of 2%', 'Off']);
+  assert.equal(r.checks[0]!.title, 'Position too large');
+  assert.equal(r.checks[0]!.text, 'This purchase would exceed the limit by 2 percentage points.');
 });
 
 test('risk gate boundaries: exactly at each limit', () => {
-  const base = { side: 'buy' as const, heldValueCents: 0n, portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n, stopBps: 800n, brokerCanRestStop: true, approvedBuysToday: 0, killSwitchOn: false };
-  assert.equal(reviewRisk({ ...base, maxCostCents: 1_000_000n }, LIMITS).checks[0]!.ok, true); // 10.00% passes
-  assert.equal(reviewRisk({ ...base, maxCostCents: 1_000_100n }, LIMITS).checks[0]!.ok, false); // just over fails
-  assert.equal(reviewRisk({ ...base, maxCostCents: 100n, approvedBuysToday: 2 }, LIMITS).checks[2]!.ok, true); // 3 of 3
-  assert.equal(reviewRisk({ ...base, maxCostCents: 100n, approvedBuysToday: 3 }, LIMITS).checks[2]!.ok, false); // 4 of 3
-  assert.equal(reviewRisk({ ...base, maxCostCents: 100n, portfolioValueCents: 9_800_100n }, LIMITS).checks[3]!.ok, true); // 1.99% loss
-  assert.equal(reviewRisk({ ...base, maxCostCents: 100n, portfolioValueCents: 9_800_000n }, LIMITS).checks[3]!.ok, false); // 2.00% loss
-  assert.equal(reviewRisk({ ...base, maxCostCents: 100n, stopBps: null }, LIMITS).checks[1]!.ok, false); // no stop
-  assert.equal(reviewRisk({ ...base, maxCostCents: 100n, killSwitchOn: true }, LIMITS).ok, false);
+  const ok = (change: Partial<RiskInput>, check: number): boolean => reviewRisk({ ...CLEAN, ...change }, LIMITS).checks[check]!.ok;
+  assert.equal(ok(costing(1_000_000n), 0), true); // 10.00% passes
+  assert.equal(ok(costing(1_000_100n), 0), false); // just over fails
+  assert.equal(ok({ approvedBuyIdsToday: ['a', 'b'] }, 2), true); // 3 of 3
+  assert.equal(ok({ approvedBuyIdsToday: ['a', 'b', 'c'] }, 2), false); // 4 of 3
+  assert.equal(ok({ portfolioValueCents: 9_800_100n }, 3), true); // 1.99% loss
+  assert.equal(ok({ portfolioValueCents: 9_800_000n }, 3), false); // 2.00% loss
+  assert.equal(ok({ stopPrice: null }, 1), false); // no stop
+  assert.equal(reviewRisk({ ...CLEAN, killSwitchOn: true }, LIMITS).ok, false);
 });
 
 test('grading reproduces the three recent calls (screen 20)', () => {
