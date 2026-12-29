@@ -7,7 +7,7 @@ import { ArrowButton, Chips, Heading, Logo, Pick, Tile } from '../components/par
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useMarks } from '../marks.ts';
 import { Link } from '../router.tsx';
-import { namePath } from '../routes.ts';
+import { apiPath, namePath } from '../routes.ts';
 
 const FILTERS = { 'All events': null, Earnings: 'earnings', Economy: 'economy' } as const;
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -32,7 +32,7 @@ const Event = ({ e, on, turn, off }: { e: CalendarEvent; on: boolean; turn: () =
 const Ready = ({ data, offline, onWeek }: { data: Data; offline: boolean; onWeek: (day: string) => void }) => {
   const [chosen, choose] = useState<string | null>(null);
   const [filter, showFilter] = useState<keyof typeof FILTERS>('All events');
-  const marks = useMarks(data.as_of, id => `/api/reminders/${id}`);
+  const marks = useMarks(data.as_of, id => apiPath('reminders', id));
   const days = data.days.map(d => ({ ...d, events: d.events.filter(e => !FILTERS[filter] || e.kind === FILTERS[filter]) }));
   const day = days.some(d => d.date === chosen) ? chosen! : data.selected;
   const month = day.slice(0, 7), monday = data.days[0]!.date;
