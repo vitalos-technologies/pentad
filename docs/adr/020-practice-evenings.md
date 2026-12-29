@@ -9,7 +9,7 @@ journal is insert-only. So nothing it writes may later be taken for the real acc
 
 **Decision.** They run in `pentad-prod`, and leave nothing there that could be mistaken (`services/worker/src/run/dry-run.ts`):
 
-- **Only the steps candidates, manager and publish run.** There is no snapshot, no line, no loss day and no segment, so no
+- **Only the steps candidates, manager and publish run,** and a report. There is no snapshot, no line, no loss day and no segment, so no
   pretend sum is ever a close, a start or a baseline.
 - **Proposals carry the mode "dry".** An order can only be "paper" or "live" and must have its proposal's mode, and a passkey's
   proof likewise. The database holds both, so none can be confirmed or ordered, whatever the code does. The screens
@@ -30,4 +30,5 @@ of the go. And it would not settle the question: between the go and the start of
 anyway. So whatever decides about real money has to count from the trial's own start in any case (ADR-009).
 
 **Consequences.** The research and the calls of these evenings are on the screens as any other evening's; only proposals are
-not. The Phase 4 report has to show those, because the Owner decides on them.
+not. The Phase 4 report has to show those, because the Owner decides on them: after each
+evening `reports/practice/<date>.md` in R2 lists them all, and says that they were practice.

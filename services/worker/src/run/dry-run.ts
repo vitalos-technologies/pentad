@@ -15,6 +15,7 @@ import type { Broker, BrokerAccount, BrokerAsset } from '../broker/broker.ts';
 import { areBuysStopped, isSwitchOn, type GateState } from '../broker/state.ts';
 import { whyNoBuys, type Env } from '../env.ts';
 import { candidatesStep } from '../pipeline/candidates.ts';
+import { practiceReportStep } from '../pipeline/practice-report.ts';
 import { publishStep } from '../pipeline/publish.ts';
 import { tradingTerms } from '../storage/members.ts';
 import type { ThinkingStep } from './daily.ts';
@@ -56,6 +57,7 @@ export function dryRunSteps(env: Env, deps: () => ResearchDeps): ThinkingStep[] 
       name: 'publish', decides: true, work: async run => publishStep({ db: env.DB, broker, tradingMode: 'paper', now: () => new Date().toISOString() }, run,
         { answer: await storedAnswer(env, run) ?? null, whyNoBuys: () => whyNoBuys(env), storedAs: 'dry' }, () => stateOf(env.DB, run.accountId)),
     },
+    { name: 'report', work: run => practiceReportStep(env, run) },
   ];
   return steps.map(s => ({
     ...s, work: async (run, held, attempt) => (await hadBroker(env.DB, run.accountId, runIdOf(run.accountId, ''))

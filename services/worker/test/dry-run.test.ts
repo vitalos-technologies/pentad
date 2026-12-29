@@ -73,7 +73,7 @@ test('no pretend sum is written down as the account\'s: no snapshot, no line, no
   for (const t of ['equity_snapshots', 'value_lines', 'loss_days', 'trial_segments', 'orders', 'notifications']) expect([t, await all(`SELECT * FROM ${t} WHERE account_id = ?`, me)]).toEqual([t, []]);
   expect(await all('SELECT f.* FROM fills f LEFT JOIN orders o ON o.id = f.order_id WHERE o.id IS NULL OR o.account_id = ?', me)).toEqual([]);
   expect(await hadBroker(db, me, `daily-${me}-`)).toBe(false);
-  expect(dryRunSteps(env(), deps).map(s => s.name)).toEqual(['candidates', 'manager', 'publish']);
+  expect(dryRunSteps(env(), deps).map(s => s.name)).toEqual(['candidates', 'manager', 'publish', 'report']);
 });
 
 test('on the day a real broker is connected a dry proposal is approved by nobody, and the database makes no order of it', async () => {
@@ -112,7 +112,7 @@ test.each([
 ])('once a real account was ever connected there is no practice evening: %s', async (_, connected) => {
   await connected();
   const whole = { note: expect.stringContaining('a real account was connected'), whole: false };
-  expect(await evening()).toMatchObject({ candidates: whole, manager: whole, publish: whole });
+  expect(await evening()).toMatchObject({ candidates: whole, manager: whole, publish: whole, report: whole });
   for (const table of ['candidates', 'calls', 'proposals', 'publications']) expect([table, await all(`SELECT * FROM ${table} WHERE ${table === 'candidates' ? 'run_id' : 'account_id'} = ?`, table === 'candidates' ? run.runId : me)]).toEqual([table, []]);
 });
 
@@ -133,4 +133,22 @@ test('a practice Buy and then a real one: the real call is opened and graded, th
   await b.insert('bars_daily', { symbol: 'NOVA', session_date: '2026-12-31', open: '420', high: '430', low: '420', close: '430', volume: '1', price_source: 'sip', fetched_at: '2026-12-31T21:21:00.000Z' });
   await gradeStep(env(), { ...later, asOf: '2026-12-31T21:40:00.000Z' });
   expect((await all<{ id: string }>("SELECT subject_id AS id FROM grades WHERE subject_kind = 'call' AND subject_id IN (SELECT id FROM calls WHERE account_id = ?)", me)).map(g => g.id)).toEqual([`${real.runId}:NOVA`]);
+});
+
+test('the report for the Owner has every proposal with its checks and what the price did after, what was dropped, the cost and what was missing', async () => {
+  const report = async (day: string): Promise<string> => (await (await bindings.RAW.get(`reports/practice/${day}.md`))!.text());
+  expect(await evening()).toMatchObject({ report: { note: 'report: reports/practice/2026-12-29.md' } });
+  expect(await report(DAY)).toContain('What the price did after: no close since');
+  await b.insert('agent_calls', { id: `x-${me}`, run_id: run.runId, symbol: 'NOVA', agent: 'sentiment', model: 'm', prompt_version: 'v1', sheet_hash: 'h', outcome: 'rejected', reject_reason: 'figure not in the facts: 27', cost_micro_usd: 1500, created_at: NOW });
+  await b.insert('job_runs', { id: `n-${me}`, run_id: run.runId, step: 'news', started_at: NOW, ok: 0, note: 'a feed\nwas silent', created_at: NOW });
+  for (const [day, close] of [['2026-12-30', '399'], ['2026-12-31', '441']] as const) await b.insert('bars_daily', { symbol: 'NOVA', session_date: day, open: close, high: close, low: close, close, volume: '1', price_source: 'sip', fetched_at: `${day}T21:21:00.000Z` });
+  // A close that came after the evening's own moment is not in its report.
+  await b.insert('bars_daily', { symbol: 'NOVA', session_date: '2026-12-31', open: '9', high: '9', low: '9', close: '9', volume: '1', price_source: 'sip', fetched_at: '2026-12-31T21:50:00.000Z' });
+  run = await begin('2026-12-31', '2026-12-30');
+  vi.setSystemTime(new Date('2026-12-31T21:42:00Z'));
+  await evening();
+  const text = await report('2026-12-31');
+  for (const part of ['no account behind it', 'Proposals below: 1. Different names among them: 1.', '### 2026-12-29: Buy NOVA, would have waited for approval', '+5.00% by 2026-12-31; lowest close since -5.00%', 'Fundamentals Good, Sentiment Good, Technicals Good',
+    'sentiment: figure not in the facts: 1', 'news: a feed was silent', '| 2026-12-31 | was still running when this was written |', '$0.0015']) expect(text).toContain(part);
+  expect(text.match(/^- (Passed|Failed): /gm)).toHaveLength(5);
 });
