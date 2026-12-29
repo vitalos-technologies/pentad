@@ -40,6 +40,8 @@ export const Today = z.strictObject({
     signals: z.strictObject({ F: Signal, S: Signal, T: Signal }),
     price: decimal.nullable(),
     change_bps: bps.nullable(),
+    /** The day of that price, and when it was made; no time for a day's close. */
+    priced_on: z.iso.date().nullable(), priced_at: time.nullable(),
     /** Null until the manager has decided on it once. */
     call: Call.nullable(),
   })),

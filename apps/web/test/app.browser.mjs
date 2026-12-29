@@ -157,8 +157,8 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
 
     // A difference with Alpaca stops trading: two rounds found that a cent and a share are off. It is accepted with the passkey, and Resume is a touch of its own.
     const plant = (table, row) => real.db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).bind(...Object.values(row)).run();
-    const figures = [{ kind: 'cash', alpaca_cents: 9_999_999, pentad_cents: 10_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '0' }], differences = ['cash: off', 'NOVA: off'];
-    const compared = (id, at) => plant('job_runs', { id, step: 'reconcile', agent: 'acc', started_at: at, finished_at: at, ok: 0, created_at: at, note: JSON.stringify({ open: false, next_open: at, next_close: at, held_since: null, coins: false, differences, rounds: 2, account: { at, figures, whole: true, events: 0 } }) });
+    const FIGURES = [{ kind: 'cash', alpaca_cents: 9_999_999, pentad_cents: 10_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '0' }], differences = ['cash: off', 'NOVA: off'];
+    const compared = (id, at, orders = [], figures = FIGURES) => plant('job_runs', { id, step: 'reconcile', agent: 'acc', started_at: at, finished_at: at, ok: 0, created_at: at, note: JSON.stringify({ open: false, next_open: at, next_close: at, held_since: null, coins: false, differences, rounds: 2, account: { at, figures, orders, whole: true, events: figures.length ? 0 : 2 } }) });
     await compared('old', new Date(Date.now() - 180_000).toISOString());
     await plant('switch_events', { id: 'stop-apart', account_id: 'acc', state: 'on', cause: 'reconciliation', created_at: new Date().toISOString() });
     await page.reload();
@@ -174,6 +174,20 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await button('Resume').click();
     await button('Resume trading').waitFor({ state: 'detached' });
     assert.deepEqual([await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], ['off', []]);
+
+    // A stop-loss that Pentad has open and Alpaca does not list, with no figure beside it. Accepted, it ends in the records, and nothing else does.
+    await real.db.prepare('DELETE FROM idempotency_keys').run(); // the limit of ten changes a minute has its own test
+    const now = new Date().toISOString();
+    await plant('orders', { id: 'order-gone', account_id: 'acc', client_order_id: 'gone', broker: 'fake', mode: 'paper', symbol: 'NOVA', side: 'sell', purpose: 'stop', order_type: 'stop', time_in_force: 'gtc', qty: '1', stop_price: '90', created_at: now });
+    for (const status of ['created', 'accepted']) await plant('order_events', { id: `gone-${status}`, order_id: 'order-gone', status, created_at: now });
+    const seen = await real.db.prepare("SELECT MAX(rowid) AS n FROM order_events WHERE order_id = 'order-gone'").first('n');
+    await compared('orders', now, [{ id: 'order-gone', symbol: 'NOVA', open_at: 'pentad', seen }], []);
+    await plant('switch_events', { id: 'stop-order', account_id: 'acc', state: 'on', cause: 'reconciliation', created_at: now });
+    await page.reload();
+    await says('NOVA: Alpaca does not list an order that Pentad has open.');
+    await button("Take it off Pentad's records").click();
+    await says('Accepted. You can resume trading now.');
+    assert.deepEqual([(await real.db.prepare("SELECT status FROM order_events WHERE order_id = 'order-gone' ORDER BY rowid DESC LIMIT 1").first('status')), await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], ['cancelled', 'on', []]);
   } finally { await context.close(); await real.close(); }
 });
 

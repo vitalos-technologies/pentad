@@ -58,7 +58,7 @@ which only the Owner's Cloudflare account can open.
 
 ## 2. Backups and recovery
 
-- **OPS-010** · P8 · D1 is exported to R2 daily; the Phase 8 gate restores the latest export into a scratch database and verifies row counts and the journal chain.
+- **OPS-010** · P8 · D1 is exported to R2 daily; the Worker checks the newest export once a week; CI builds an export of every table up again at each change; and before the Phase 8 gate a person builds the real file up once, with its row counts and the journal chain (`docs/reports/restore-drill.md`, part A). The gate asks for the weekly check and for that line.
 - **OPS-011** · P8 · The recovery order is documented and drilled: turn the kill switch on, restore the database, reconcile with the broker (the broker is the truth for positions and cash), verify the journal, turn the switch off.
 - **OPS-012** · P8 · A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code still runs (add before use, remove after).
 
@@ -70,4 +70,4 @@ which only the Owner's Cloudflare account can open.
 
 ## 4. Drills (Phase 8 gate)
 
-- **OPS-030** · P8 · Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, run in preview, and their results are written to `docs/reports/drills.md`.
+- **OPS-030** · P8 · Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, and their results are written to `docs/reports/drills.md`. The three that need nobody run in CI, in Cloudflare's test runtime with a pretend broker: preview's sample data starts no run and stores no stop. The restore is done by hand, on preview.
