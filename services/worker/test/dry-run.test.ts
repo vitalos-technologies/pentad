@@ -12,6 +12,7 @@ import { turnOn } from '../src/broker/switch.ts';
 import type { App, Env } from '../src/env.ts';
 import type { Run } from '../src/pipeline/run.ts';
 import { proposals } from '../src/routes/proposals.ts';
+import { run as runScreen } from '../src/routes/run.ts';
 import { publishStep } from '../src/pipeline/publish.ts';
 import { gradeStep } from '../src/pipeline/grading.ts';
 import { dryRunSteps, isDryRun } from '../src/run/dry-run.ts';
@@ -99,6 +100,17 @@ test('the Proposals screen has none of them', async () => {
   await evening();
   const app = new Hono<App>().get('/p', proposals(() => null));
   expect(await (await app.request('/p', {}, env())).json()).toMatchObject({ waiting: [], blocked: [] });
+});
+
+test('the Daily run screen says that it was practice, and not that nothing was selected or checked', async () => {
+  const screen = async () => (await (await new Hono<App>().get('/api/runs/:id', runScreen).request(`/api/runs/${run.runId}`, {}, env())).json<{ run: { timeline: { agent: string; note: string }[]; proposals: unknown[]; no_trade: string | null } }>()).run;
+  await b.insert('run_events', { id: `${run.runId}:running`, run_id: run.runId, status: 'running', note: null, created_at: '2026-12-29T21:15:00Z' });
+  await evening();
+  for (const step of ['manager', 'publish']) await b.insert('job_runs', { id: `${run.runId}:${step}`, run_id: run.runId, step, started_at: NOW, finished_at: NOW, ok: 1, note: null, created_at: NOW });
+  await b.insert('run_events', { id: `${run.runId}:complete`, run_id: run.runId, status: 'complete', note: null, created_at: NOW });
+  const shown = await screen(), says = 'Practice evening: what it proposed is in the report';
+  expect(shown.timeline.filter(t => ['manager', 'risk'].includes(t.agent)).map(t => t.note)).toEqual([says, says]);
+  expect(shown).toMatchObject({ proposals: [], no_trade: `${says}.` });
 });
 
 test('the kill switch counts here too', async () => {

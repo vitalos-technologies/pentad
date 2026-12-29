@@ -6,7 +6,14 @@ const units = text => { const [whole, part = ''] = text.split('.'); return BigIn
  * The rules a stored proposal breaks, worked out again here from what the journal kept beside it, and not by the code that made it
  * (docs/33-risk-gate.md). Fixed sentences: the figures are the account's and this log is public.
  */
-export function breaches(p, { risk: { MAX_POSITION_PCT, STOP_LOSS_PCT, MAX_NEW_TRADES_PER_DAY, DAILY_LOSS_LIMIT_PCT } }) {
+export function breaches(p, config) {
+  // An error would carry the value it stumbled over, and end up in the log.
+  try { return broken(p, config); } catch { return [UNREADABLE]; }
+}
+/** Not one breach among others: nobody knows how many there are. */
+export const UNREADABLE = 'a proposal could not be read';
+
+function broken(p, { risk: { MAX_POSITION_PCT, STOP_LOSS_PCT, MAX_NEW_TRADES_PER_DAY, DAILY_LOSS_LIMIT_PCT } }) {
   if (p.checks === null) return ['a proposal has no risk review'];
   const checks = JSON.parse(p.checks), limits = JSON.parse(p.limits), was = JSON.parse(p.portfolio), found = [];
   const looser = [[limits.maxPositionBps, MAX_POSITION_PCT * 100], [limits.stopLossBps, STOP_LOSS_PCT * 100], [limits.maxNewTradesPerDay, MAX_NEW_TRADES_PER_DAY], [limits.dailyLossLimitBps, DAILY_LOSS_LIMIT_PCT * 100]].some(([used, allowed]) => !(Number(used) <= allowed));

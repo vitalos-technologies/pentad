@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { CHECKS, reader } from '../gate_data.mjs';
-import { breaches } from '../breaches.mjs';
+import { UNREADABLE, breaches } from '../breaches.mjs';
 import { CHECKS as CODE, fromTap, problemsIn } from '../gate_worker_tests.mjs';
 
 const root = path.join(import.meta.dirname, '..', '..');
@@ -114,6 +114,12 @@ test('a proposal within the rules breaks none, on both sides of each limit', () 
   ]) { const found = breaches({ ...NOVA, ...over }, config); assert.equal(found.length, 1, `${says}: ${found}`); assert.match(found[0], says); }
 });
 
+test('a stored proposal that cannot be read is said to be so, without the value that could not be', () => {
+  const config = JSON.parse(fs.readFileSync(path.join(root, 'config/trading.json'), 'utf8')), portfolio = JSON.parse(NOVA.portfolio);
+  for (const over of [{ qty: '12,5' }, { limit_price: 'abc' }, { portfolio: JSON.stringify({ ...portfolio, portfolioValueCents: 123456.78 }) }, { checks: '[{"ok":tr' }, { limits: null }, { portfolio: null }]) assert.deepEqual(breaches({ ...NOVA, ...over }, config), [UNREADABLE], JSON.stringify(over));
+  assert.doesNotMatch(UNREADABLE, /\d/);
+});
+
 /** Evenings in a row up to 28 December, the newest first in `notes`; null published nothing. */
 function evenings(notes, last = 'complete') {
   const db = world();
@@ -146,6 +152,12 @@ test('dry runs: one broken rule fails, in a fixed sentence without a figure or a
   assert.deepEqual(await dryRuns(db), ['a buy was proposed of a name that was not eligible']);
   db.exec("INSERT INTO candidates (id, run_id, symbol, agree, eligible, score, shortlisted, created_at) VALUES ('k', 'daily-a-2026-12-28', 'NOVA', 3, 1, 1, 1, 'x')");
   assert.deepEqual(await dryRuns(db), []);
+  // One that cannot be read counts, however many breaches were allowed.
+  const odd = evenings(['ok', 'ok']);
+  odd.prepare("INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, qty, order_type, limit_price, stop_price, reference_price, initial_status, mode, created_at) VALUES ('p', 'daily-a-2026-12-28', 'a', 'c', 'NOVA', 'buy', '9.895', 'limit', '414', '379.6', '412.6', 'awaiting_approval', 'dry', 'x')").run();
+  odd.prepare("INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at) VALUES ('r', 'p', 'proposed', 5, ?, ?, ?, 'x')").run(CHECKS_OK, NOVA.limits, JSON.stringify({ ...JSON.parse(NOVA.portfolio), portfolioValueCents: 123456.78 }));
+  odd.exec("INSERT INTO candidates (id, run_id, symbol, agree, eligible, score, shortlisted, created_at) VALUES ('k', 'daily-a-2026-12-28', 'NOVA', 3, 1, 1, 1, 'x')");
+  assert.deepEqual((await CHECKS['dry-runs'](async sql => odd.prepare(sql).all(), { ...LIMITS, GATE_CLEAN_DRY_RUNS: '3', GATE_RULE_BREACHES_MAX: '9' })).problems, [UNREADABLE]);
 });
 
 test('a named test that failed, was skipped or is not there fails the gate', () => {

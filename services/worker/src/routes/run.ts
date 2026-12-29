@@ -30,7 +30,10 @@ const WORK: readonly (readonly [agent: Agent, step: RegExp, done: string])[] = [
   ['fundamentals', /^research( result)?$/, 'Earnings and news reviewed'], ['sentiment', /^research( result)?$/, 'Bull and bear cases compared'], ['technicals', /^technicals$/, 'Price trends checked'],
 ];
 
-function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[]): Shown['timeline'] {
+/** An evening before a broker is connected (ADR-020). What it proposed is on no screen, and it did propose: that much is said. */
+const PRACTICE = 'Practice evening: what it proposed is in the report';
+
+function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[], practised: boolean): Shown['timeline'] {
   const over = head.finishedAt !== null;
   const row = (agent: Agent, step: RegExp, done: string): Shown['timeline'][number] => {
     const job = jobs.filter(j => step.test(j.step)).at(-1);
@@ -39,8 +42,8 @@ function timeline(head: RunHead, jobs: readonly Job[], made: readonly Made[]): S
   const passed = made.filter(p => p.initial === 'awaiting_approval').map(p => p.symbol), blocked = made.length - passed.length;
   return [
     ...WORK.map(w => row(...w)),
-    row('manager', /^manager$/, passed.length ? `Selected ${passed.join(', ')} for review` : jobs.some(j => j.step === 'publish' && !j.ok) ? 'Nothing put forward' : 'Selected nothing'),
-    row('risk', /^publish$/, blocked ? `${blocked} blocked` : made.length ? 'All five checks passed' : 'Nothing to check'),
+    row('manager', /^manager$/, practised ? PRACTICE : passed.length ? `Selected ${passed.join(', ')} for review` : jobs.some(j => j.step === 'publish' && !j.ok) ? 'Nothing put forward' : 'Selected nothing'),
+    row('risk', /^publish$/, practised ? PRACTICE : blocked ? `${blocked} blocked` : made.length ? 'All five checks passed' : 'Nothing to check'),
   ];
 }
 
@@ -59,14 +62,15 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
   if (!head && id !== 'latest') return missing();
   const answer = (shown: Run['run']): Response => c.json({ as_of: new Date(now).toISOString(), mode, sample: false, next_run_at: nextRunAt(now), run: shown } satisfies Run);
   if (!head) return answer(null);
-  const [steps, proposals, picks, good] = await db.batch([
+  const [steps, proposals, picks, good, practice] = await db.batch([
     db.prepare('SELECT step, ok, finished_at AS at, note FROM job_runs WHERE run_id = ? ORDER BY rowid').bind(head.id),
     db.prepare(`SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, s.status, s.since, p.initial_status AS initial, p.created_at AS madeAt FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id LEFT JOIN candidates k ON k.run_id = p.run_id AND k.symbol = p.symbol
       WHERE p.run_id = ? AND p.mode = ? ORDER BY p.initial_status = 'blocked', k.score DESC, p.weight_bps DESC, p.symbol`).bind(head.id, mode),
     db.prepare('SELECT COUNT(*) AS "all", COALESCE(SUM(eligible), 0) AS ok FROM candidates WHERE run_id = ?').bind(head.id),
     db.prepare("SELECT run_id AS id FROM run_events WHERE status = 'complete' AND substr(run_id, 1, length(?1)) = ?1 ORDER BY rowid DESC LIMIT 1").bind(`daily-${account!}-`),
+    db.prepare("SELECT 1 FROM proposals WHERE run_id = ? AND mode = 'dry' LIMIT 1").bind(head.id),
   ]);
-  const jobs = steps!.results as unknown as Job[], made = proposals!.results as unknown as Made[];
+  const jobs = steps!.results as unknown as Job[], made = proposals!.results as unknown as Made[], practised = practice!.results.length > 0;
   const bad = jobs.filter(j => !j.ok).map(j => (j.note?.includes('no key for the model') ? 'No name was researched: the AI has no key yet.' : j.step === 'publish' && j.note?.includes(UNREAD) ? 'Your account could not be read in full, so a trade may be missing.' : says(j.step)));
   if (head.note === 'there is no universe yet') bad.unshift('There is no list of names yet.');
   const unheard = id === 'latest' ? await unheardSince(db, new Date(now).toISOString()) : null;
@@ -74,8 +78,8 @@ export async function run(c: Context<{ Bindings: Env }, '/api/runs/:id'>): Promi
   return answer({
     id: head.id, status: head.status, started_at: head.startedAt, finished_at: head.finishedAt, done: head.done, total: head.total, coins_only: head.coinsOnly,
     missing: [...deaf, ...(head.status === 'complete' ? [] : new Set(bad))], last_good_id: head.status === 'failed' ? (good!.results[0] as { id: string } | undefined)?.id ?? null : null,
-    timeline: timeline(head, jobs, made),
+    timeline: timeline(head, jobs, made, practised),
     proposals: made.map(p => ({ id: p.id, ...named(p.symbol, p.name), side: p.side, weight_bps: p.weight, status: statusNow(p, new Date(now).toISOString()) })),
-    no_trade: made.length || head.finishedAt === null ? null : whyNoTrade(jobs, picks!.results[0] as { all: number; ok: number }),
+    no_trade: made.length || head.finishedAt === null ? null : practised ? `${PRACTICE}.` : whyNoTrade(jobs, picks!.results[0] as { all: number; ok: number }),
   });
 }

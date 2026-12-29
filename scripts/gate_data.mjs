@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { breaches } from './breaches.mjs';
+import { UNREADABLE, breaches } from './breaches.mjs';
 import { Stop, client, namesFor, run } from './cloudflare/lib.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -96,7 +96,7 @@ export const CHECKS = {
     const made = clean.length ? await query(`SELECT p.symbol, p.side, p.qty, p.limit_price, p.stop_price, p.reference_price, p.initial_status AS status, (SELECT c.eligible FROM candidates c WHERE c.run_id = p.run_id AND c.symbol = p.symbol) AS eligible, v.checks_json AS checks, v.limits_json AS limits, v.portfolio_json AS portfolio
       FROM proposals p LEFT JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.run_id IN (${clean.map(r => `'${r.id.replaceAll("'", "''")}'`).join(', ')})`) : [];
     const rules = json('config/trading.json'), found = made.flatMap(p => breaches(p, rules));
-    if (found.length > max) problems.push(...new Set(found));
+    if (found.length > max || found.includes(UNREADABLE)) problems.push(...new Set(found));
     if (clean.length < want) problems.push(`waiting: ${clean.length} of ${want} evenings in a row have published${end < 0 ? '' : `; the evening of ${runs[end].day} ${short(runs[end])}`}`);
     return { problems, said: `${clean.length} evenings in a row have published ${made.length} proposals, and none breaks a rule` };
   },
