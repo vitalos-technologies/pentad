@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
+import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { COPIED, provision } from '../cloudflare/provision.mjs';
 import { leak } from '../gate_access.mjs';
 import { healthProblems } from '../gate_health.mjs';
@@ -168,4 +169,20 @@ test('a deploy needs the line to say on and the newest commit on main', () => {
   for (const bad of [{ expected: false }, { expected: undefined }, { expected: 'on' }, { building: before }, { building: undefined }, { newest: () => '' }, { newest: () => undefined, building: undefined }]) {
     assert.throws(() => assertMayDeploy({ expected: true, building: now, newest: () => now, ...bad }), /not deployed/, JSON.stringify(bad));
   }
+});
+
+test('a deploy is prepared only past both locks, and Cloudflare is not asked before them', async () => {
+  const fake = fakeCloudflare();
+  await go(fake);
+  fake.rows['d1/database'].forEach(d => { d.uuid = `uuid-${d.name}`; });
+  fake.log.length = 0;
+  const now = 'a'.repeat(40);
+  const ok = { line: 'on', building: now, newest: () => now, connect: () => client(ENV, fake.fetcher) };
+  for (const bad of [{ line: 'off' }, { newest: () => 'b'.repeat(40) }]) await assert.rejects(prepare('preview', { ...ok, ...bad }), /not deployed/);
+  assert.deepEqual(fake.log, []);
+  const config = await prepare('preview', ok);
+  assert.deepEqual([config.env.preview.d1_databases[0].database_id, config.env.preview.vars.BUILD], ['uuid-pentad-preview', now]);
+  fake.rows['d1/database'] = [];
+  await assert.rejects(prepare('preview', ok), /there is no D1 database/);
+  assert.ok(!fake.log.some(l => l.startsWith('POST')));
 });

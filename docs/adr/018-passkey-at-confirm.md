@@ -1,0 +1,119 @@
+# ADR-018: A passkey at "Confirm order"
+
+Status: accepted. The Owner's yes, 29 Dec 2026, recorded by the Planner. It only tightens. The rules below are the
+Security seat's; pt08 builds the Worker's side and pt05 the app's.
+
+**Context.** Signing in proves that somebody can read the Owner's email. An order needs proof that the Owner is there now.
+A passkey gives it: the phone checks a fingerprint, a face or its own code, and signs a question from the Worker with a
+key that never leaves the phone's keeping. The Worker never sees a fingerprint or a face.
+
+**Decision.** No order from a proposal, to buy or to sell, leaves without a passkey proof made for that one order. The stops
+that Pentad places itself need none. Paper and live are the same. No setting turns this off.
+
+## 1. The proof
+
+1. The app asks for a challenge with the figures on the screen. The Worker gives one only when the proposal is approved,
+   the approval has not run out, and the figures are the stored ones. The challenge is 32 random bytes and is stored with
+   the account, the proposal, paper or live, the host name and a hash of side, symbol, quantity, limit, stop and maximum
+   cost. It lasts 5 minutes. The approval's own 10 minutes still count.
+2. The app calls the browser with `userVerification: 'required'` and the account's passkeys only.
+3. Confirm carries the figures and the proof. The Worker checks all of these, and one failure means "Nothing was sent":
+   - the challenge is ours, unused, not run out, and belongs to this account, proposal, host, mode and these figures;
+   - in the client data: the type is `webauthn.get`, the challenge is equal, the origin is exactly our own address, and
+     `crossOrigin` is not true;
+   - in the authenticator data: the hash of our host name is right, and the flags "user present" and "user verified" are
+     both set. Without the second one, touching the phone would be enough;
+   - the passkey belongs to this account and has not been removed, and its signature is right;
+   - the counter: when the stored or the new one is above zero, the new one is higher. Many passkeys always say zero.
+4. Then come the risk gate and the pre-checks, as before. The proof is used up in the same database write as the decision,
+   also when a check blocks the order. A unique key in the database holds "used once", not only the code.
+5. A repeated confirm that only asks what became of an order needs no new proof. Anything that can send needs one, so
+   sending again after "the broker did not get this order" takes a new challenge.
+6. If the Worker dies between using up the proof and sending, the order is in the journal as `created`. Nothing sends it by
+   itself. The next look asks the broker: either the order is there, or the Owner may send it again, with a new proof.
+
+What it does not prove: the phone's own question does not show the order's figures, and Android accepts the screen lock's
+PIN in place of a finger or a face. Expect the same of an iPhone and its passcode. Whoever knows that code and holds the
+phone counts as the Owner. So does whoever can change Pentad's code or database; reviews and the locks on `main` are for that.
+
+## 2. Making a passkey
+
+- **The first one** can be made only while the account has never had one, by a signed-in Owner. It is part of setting up,
+  before Alpaca is connected. The Owner then checks that the list shows his devices and no other.
+- **Another one** needs a fresh proof from a passkey he has, with a challenge made for adding. Signing in is never enough.
+- Set up two at the start, on the phone and on the computer. Then a lost phone needs no reset.
+- Making one also uses a 32-byte challenge, once, for 5 minutes, with "user verified" required. Attestation is `none`: it
+  would name the phone's maker and prove nothing we need.
+- Every passkey added or removed, and every reset, sends a notification and shows on every screen for 7 days.
+
+## 3. A lost or a new phone
+
+1. **A new phone of the same make.** Google and Apple copy passkeys to a new phone signed in to the same account, after
+   their own checks. Often nothing is needed. It also means that the Google or Apple account must be well protected.
+2. **Another device with a passkey.** Sign in there, remove the phone's passkey, add the new phone's.
+3. **None left: the reset.** It needs two different accounts and a day:
+   - the Owner starts the `passkey-reset` workflow on GitHub, by hand, on the default branch. It writes one row, "reset
+     asked", and shows nothing private. No agent may ever start it;
+   - 24 hours later, and for 24 hours, the signed-in Owner can make one passkey. Then the door is shut again;
+   - all that time every screen says that a reset is running, with a Cancel button that needs no passkey. A second start
+     does not move the time. Passkeys that exist keep working until they are removed.
+
+There is no recovery code, no emailed link and no question to answer: each is a door that a thief can use. While the Owner
+waits, stops stay in place, Stop works, and he can sell in Alpaca's own app.
+
+After a theft the runbook comes first: securing the email and ending the sessions shuts the thief out within the 24 hours.
+Then the Owner removes the phone's passkey and cancels any reset he did not start.
+
+The price of this: somebody who can only read the email cannot trade, but can remove the passkeys and cancel each reset,
+and so keep the Owner from ordering. That is the safe side. The way out is the runbook's order: secure the email, end the
+sessions, then start the reset. Meanwhile Alpaca's own app still sells.
+
+## 4. The address
+
+A passkey belongs to one exact host name. `workers.dev` is a shared domain, so that is the whole name of the Worker, never
+a part of it. Each passkey is stored with its host, and the Worker compares it with the address it was called on. Preview
+has its own host, database and passkeys. If the address changes, every passkey stops working and only the reset
+helps. So choose a custom domain (Q-008) before the first passkey, or plan the reset for the day of the move.
+
+## 5. What is stored, and with what code
+
+- Stored, insert-only: the passkey's id, its public key, host, a name such as "Phone" and the date; the challenges; each use
+  with its counter; and each adding, removal, reset and cancel. The public key is useless to a thief.
+- **WebCrypto alone, no library.** Only ES256 is offered and accepted. With one algorithm and no attestation the checks
+  are the list above, a fixed 77-byte key and one signature. The usual library brings ten direct dependencies, for formats
+  we refuse, into the Worker that holds the broker's keys. A trial with Chromium's virtual passkey passed: 50 of 50
+  signatures were right and a changed one was refused.
+- The code is one pure file in `packages/core` with its own tests. Anything not exactly in the expected form is refused.
+
+## 6. What works without a passkey
+
+| Always | Only with the proof |
+| --- | --- |
+| Stop all trading, skip, cancel an order that is not a protective stop, approve (it sends nothing) | confirm a buy |
+| remove a passkey, cancel a reset | confirm a sale |
+| all screens, alerts and pins; the stops that Pentad places itself | add another passkey |
+
+The rule behind it: what makes things safer never waits for a passkey. Cancelling a protective stop makes nothing safer, so
+the cancel route refuses it, with or without a passkey. Only Pentad's own steps replace or cancel one (RSK-033, or before
+a sale). "Resume trading" is a question for the Owner (Q-013).
+
+## 7. The sign-in
+
+The emailed code stays, once a day at most. Two things last 24 hours each: Cloudflare's own session and the token for
+Pentad. Cloudflare signs a new token without a code while its session lasts, so up to 48 hours can pass between two codes.
+Confirm refuses a token older than 24 hours, as an extra limit. A young token proves no recent sign-in, and nothing treats
+it as one: the passkey is the proof. SEC-010 now says this.
+
+## Tests that must exist before a broker is connected
+
+- each check in section 1 made wrong, one at a time: nothing is sent, and no order row exists;
+- one proof used twice, also at the same moment; a proof for another proposal, other figures, paper for live, the other host;
+- a proof with the "user verified" flag off;
+- the answer is lost: a repeat finds the order and needs no proof; sending again needs a new one;
+- a second passkey without a proof; a first one when there has ever been one; a reset at 23:59, at 24:00 and after 48 hours;
+- Stop, skip, cancel, removing and cancelling a reset, all with no passkey at all; cancelling a protective stop is refused;
+- the Worker dies after the proof is used up: nothing is sent by itself, and sending again needs a new proof;
+- in a browser with a virtual passkey: approve, confirm and add; and once by hand on the Owner's own phone.
+
+**Consequences.** Someone who only reads the Owner's email can look, but cannot trade. Each order costs the Owner one touch.
+Losing every device costs a day without orders through Pentad.

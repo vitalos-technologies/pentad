@@ -26,11 +26,24 @@ second wall against anything planted in a news story.
 ## 2. Calling the model
 
 - **AGT-001** · P3 · Model ids come from configuration (`AI_MODEL_RESEARCH`, default `claude-haiku-5-5`; `AI_MODEL_MANAGER`, default `claude-sonnet-5-6`); no id is hard-coded, and Phase 3 confirms both ids and their prices against Anthropic's documentation before first use.
-- **AGT-002** · P3 · Every call uses the Messages API with a JSON schema for the answer (structured outputs), no tools, no web access, and a `max_tokens` of 700 for research and 1,500 for the manager.
+- **AGT-002** · P3 · Every call uses the Messages API with a JSON schema for the answer (structured outputs), no tools, no web access, and a `max_tokens` of 700 for research and 8,000 for the manager.
 - **AGT-003** · P3 · The system prompt is fixed text from `services/worker/src/agents/prompts/`; the fact sheet goes in the user turn inside a data block; nothing from a provider is ever placed in the system prompt.
 - **AGT-004** · P3 · Each call records model id, prompt version, fact sheet hash, tokens in and out, cost at the configured prices, latency and outcome in `agent_calls`.
 - **AGT-005** · P3 · A call that errors or times out is retried twice with backoff; after that the name carries forward and the drop is recorded. A refusal or an empty answer counts as a failed call, not a verdict.
 - **AGT-006** · P3 · Before each call the budgeter checks spend so far today against `AI_DAILY_BUDGET_USD`; a call that would pass the cap is not made.
+
+How the client applies this (`services/worker/src/agents/`):
+
+- Thinking counts against `max_tokens`. It is off for research, which Haiku 5.5 allows. Sonnet 5.6 cannot turn it off, so
+  the manager runs at low effort with room for it: at most $0.08 of output a call.
+- Before a call the meter sets aside the most the call could cost, counting a token for every byte of the prompt. A call
+  that could pass the cap is not made, and research leaves enough under the cap for the manager.
+- The money is set aside in `ai_spend` by one statement that adds the row only if the day's sum stays under the cap, so two
+  steps at once, or a step that crashed, cannot pass it. A row that is never settled counts at its worst for that day.
+- An answer without usable token counts also counts at its worst.
+- A call that timed out or lost its connection may have been billed, so it is counted at its worst.
+- An error that a repeat cannot fix (a refused key, a bad request) is not repeated.
+- Prompts over 100,000 bytes are refused: `config/ai-prices.json` holds the price for prompts up to 100,000 tokens.
 
 ## 3. Fact sheet shape (what the model reads)
 
