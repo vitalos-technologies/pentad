@@ -2,7 +2,7 @@
 // the same fills. It keeps Alpaca's rules as docs/45-broker-spec.md has them, and it can be told to misbehave.
 import { ONE } from '@pentad/core/decimal';
 import type { AssetClass } from '@pentad/core/indicators';
-import { CENT, costCents } from '@pentad/core/sizing';
+import { CENT, costCents, isOnPriceStep, singleStep, type PriceSteps } from '@pentad/core/sizing';
 import {
   BrokerError, isOpen, orderForm,
   type Broker, type BrokerAccount, type BrokerActivity, type BrokerAsset, type BrokerClock, type BrokerOrder, type BrokerPosition, type OrderRequest,
@@ -29,6 +29,11 @@ export interface FakeMarket {
  * - `twice`: a list repeats every row.
  */
 export type Fault = 'refused' | 'rejected' | 'lost_request' | 'lost_answer' | 'late' | 'twice';
+
+/** A share's price is in whole cents from $1, and in hundredths of a cent below. */
+const SHARE_STEPS: PriceSteps = { high: CENT, low: CENT / 100n, threshold: ONE };
+/** The least a share order may be worth. */
+const MIN_SHARE_CENTS = 100n;
 
 type Held = BrokerOrder & { assetClass: AssetClass; expiresAt: string | null; triggered: boolean; /** Sum of quantity times price over its fills. */ paid: bigint };
 
@@ -64,7 +69,7 @@ export class FakeBroker implements Broker {
   account(): Promise<BrokerAccount> {
     return this.#answer('account', () => {
       const equityCents = this.#positions().reduce((sum, p) => sum + p.valueCents, this.#cash);
-      return { mode: this.#market.mode ?? 'paper', canTrade: true, cashCents: this.#cash, equityCents };
+      return { mode: this.#market.mode ?? 'paper', canTrade: true, noShorting: true, marginMultiplier: ONE, cashCents: this.#cash, equityCents };
     });
   }
 
@@ -164,10 +169,15 @@ export class FakeBroker implements Broker {
     }
     const asset = this.#market.assets.find(a => a.symbol === order.symbol);
     if (!asset?.tradable || asset.assetClass !== order.assetClass) throw new BrokerError('refused', 'asset is not tradable');
-    if (order.qty <= 0n || (asset.qtyStep !== null && order.purpose === 'entry' && order.qty % asset.qtyStep !== 0n)) throw new BrokerError('refused', 'invalid quantity');
+    if (order.qty <= 0n || order.qty < (asset.minQty ?? 0n) || (asset.qtyStep !== null && order.qty % asset.qtyStep !== 0n)) throw new BrokerError('refused', 'invalid quantity');
+    const steps = asset.priceStep === null ? SHARE_STEPS : singleStep(asset.priceStep);
+    for (const price of [form.limitPrice, form.stopPrice]) if (price !== null && !isOnPriceStep(price, steps)) throw new BrokerError('refused', 'invalid price');
+    if (asset.assetClass === 'us_equity' && form.limitPrice !== null && costCents(order.qty, form.limitPrice) < MIN_SHARE_CENTS) throw new BrokerError('refused', 'order value is too small');
     if (!asset.fractionable && order.qty % ONE !== 0n) throw new BrokerError('refused', 'asset is not fractionable');
 
     const open = this.#orders.filter(o => isOpen(o.status));
+    // So a buy that is filled in part and still open cannot have its stop yet.
+    if (open.some(o => o.symbol === order.symbol && o.side !== form.side)) throw new BrokerError('refused', 'an order on the other side is open for this name');
     if (form.side === 'buy') {
       const reserved = open.filter(o => o.side === 'buy').reduce((sum, o) => sum + costCents(o.qty - o.filledQty, o.limitPrice!), 0n);
       if (costCents(order.qty, form.limitPrice!) > this.#cash - reserved) throw new BrokerError('refused', 'insufficient buying power');

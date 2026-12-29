@@ -1,23 +1,25 @@
 // What Pentad asks of a broker, and nothing more (BRK-001). Alpaca is one implementation and the fake is another.
 // Prices and quantities are BigInt units of 1e-9, money is BigInt cents (@pentad/core/decimal), times are UTC text.
+// `symbol` is always Pentad's own form of a name, "BTC/USD" for a coin, whatever the broker writes: an adapter matches the
+// two in one place, and a name it cannot match is an error.
+// What Pentad sends has narrow types. What it reads may hold things it did not make, and those are 'other'.
 import type { AssetClass } from '@pentad/core/indicators';
 import { orderTerms, type Side } from '@pentad/core/sizing';
 
 /**
- * The only three orders there are (docs/45-broker-spec.md section 2). A short sale, a market buy, an option or an order
- * outside market hours cannot be written down here (BRK-014).
+ * The only orders there are (docs/45-broker-spec.md section 2). A short sale, a market buy, an option, an order outside
+ * market hours, a plain stop on a coin or a stop-limit on a share cannot be written down here (BRK-014).
  */
 export type OrderRequest = {
-  /** Fixed by the proposal and the kind of attempt, so the same order sent again is the same order (BRK-010). */
+  /** Fixed by the proposal and the purpose, so the same order sent again is the same order (BRK-010). */
   clientOrderId: string;
   symbol: string;
-  assetClass: AssetClass;
   qty: bigint;
 } & (
-  | { purpose: 'entry'; limitPrice: bigint }
-  | { purpose: 'exit' }
-  /** `limitPrice` is the stop-limit's limit for a coin, and null for shares, whose stop sells at market. */
-  | { purpose: 'stop'; stopPrice: bigint; limitPrice: bigint | null }
+  | { purpose: 'entry'; assetClass: AssetClass; limitPrice: bigint }
+  | { purpose: 'exit'; assetClass: AssetClass }
+  | { purpose: 'stop'; assetClass: 'us_equity'; stopPrice: bigint }
+  | { purpose: 'stop'; assetClass: 'crypto'; stopPrice: bigint; limitPrice: bigint }
 );
 
 export type OrderType = 'limit' | 'market' | 'stop' | 'stop_limit';
@@ -30,15 +32,24 @@ export function orderForm(o: OrderRequest): OrderForm {
   switch (o.purpose) {
     case 'entry': return { side, type: 'limit', timeInForce, limitPrice: o.limitPrice, stopPrice: null };
     case 'exit': return { side, type: 'market', timeInForce, limitPrice: null, stopPrice: null };
-    case 'stop': return { side, type: o.limitPrice === null ? 'stop' : 'stop_limit', timeInForce, limitPrice: o.limitPrice, stopPrice: o.stopPrice };
+    case 'stop': return o.assetClass === 'crypto'
+      ? { side, type: 'stop_limit', timeInForce, limitPrice: o.limitPrice, stopPrice: o.stopPrice }
+      : { side, type: 'stop', timeInForce, limitPrice: null, stopPrice: o.stopPrice };
   }
 }
 
-export type OrderStatus = 'accepted' | 'partially_filled' | 'filled' | 'cancelled' | 'expired' | 'rejected';
-export const isOpen = (status: OrderStatus): boolean => status === 'accepted' || status === 'partially_filled';
+/** `other` is a state Pentad does not know. It counts as open: the order may still fill. */
+export type OrderStatus = 'accepted' | 'partially_filled' | 'filled' | 'cancelled' | 'expired' | 'rejected' | 'other';
+const OVER: readonly OrderStatus[] = ['filled', 'cancelled', 'expired', 'rejected'];
+export const isOpen = (status: OrderStatus): boolean => !OVER.includes(status);
 
-export interface BrokerOrder extends OrderForm {
+export interface BrokerOrder {
   brokerOrderId: string;
+  side: Side;
+  type: OrderType | 'other';
+  timeInForce: OrderForm['timeInForce'] | 'other';
+  limitPrice: bigint | null;
+  stopPrice: bigint | null;
   /** Not one of Pentad's when the order was made in the broker's own app. */
   clientOrderId: string;
   symbol: string;
@@ -52,12 +63,28 @@ export interface BrokerOrder extends OrderForm {
   reason: string | null;
 }
 
-export interface BrokerAccount { mode: 'paper' | 'live'; canTrade: boolean; cashCents: bigint; equityCents: bigint }
-export interface BrokerPosition { symbol: string; assetClass: AssetClass; qty: bigint; price: bigint; valueCents: bigint }
+export interface BrokerAccount {
+  mode: 'paper' | 'live';
+  canTrade: boolean;
+  /** The account is set so that a sale of more than is held is refused. */
+  noShorting: boolean;
+  /** How many times its own money the account may buy for, in units of 1e-9. Exactly one means it cannot borrow. */
+  marginMultiplier: bigint;
+  cashCents: bigint;
+  equityCents: bigint;
+}
+export interface BrokerPosition {
+  symbol: string;
+  assetClass: AssetClass | 'other';
+  /** Below zero for a short position, which Pentad never makes: reconciliation cannot explain it. */
+  qty: bigint;
+  price: bigint;
+  valueCents: bigint;
+}
 export interface BrokerClock { at: string; isOpen: boolean; nextOpen: string; nextClose: string }
 export interface BrokerAsset {
   symbol: string;
-  assetClass: AssetClass;
+  assetClass: AssetClass | 'other';
   tradable: boolean;
   fractionable: boolean;
   /** A coin's own steps and smallest quantity. Null for shares: their steps are in config/trading.json. */
@@ -86,7 +113,10 @@ export interface Broker {
   clock(): Promise<BrokerClock>;
   /** Null when the broker does not know the name. */
   asset(symbol: string): Promise<BrokerAsset | null>;
-  /** A `clientOrderId` the broker already has returns that order and makes no second one. */
+  /**
+   * A `clientOrderId` the broker already has returns that order and makes no second one. Where the broker refuses a repeat
+   * instead, the adapter looks the order up and compares every field.
+   */
   placeOrder(order: OrderRequest): Promise<BrokerOrder>;
   /** Null only when the broker answered that it has no such order. No answer is an error, never null (BRK-012). */
   getOrder(clientOrderId: string): Promise<BrokerOrder | null>;

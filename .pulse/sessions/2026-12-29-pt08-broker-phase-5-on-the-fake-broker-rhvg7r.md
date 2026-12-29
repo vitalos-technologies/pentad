@@ -9,8 +9,8 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T06:22Z
-prs:
+updated: 2026-12-29T06:29Z
+prs: https://github.com/vitalos-technologies/pentad/pull/10
 ---
 
 ## Goal
@@ -26,3 +26,5 @@ pt08 Broker: Phase 5 on the fake broker
 ## Log
 - 2026-12-29 06:17Z: Started: pt08 Broker: Phase 5 on the fake broker
 - 2026-12-29 06:22Z: Specs read, plan sent to the Planner; broker interface and the misbehaving fake built, 22 tests
+- 2026-12-29 06:29Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/10
+- 2026-12-29 06:29Z: Review findings on pull request 10 fixed; approve, confirm and skip built locally

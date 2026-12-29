@@ -1,20 +1,26 @@
 // BRK-001, BRK-002, BRK-010, BRK-012, BRK-014: what every other broker test stands on.
 import { expect, test } from 'vitest';
-import { orderForm, type BrokerOrder, type OrderRequest } from '../../src/broker/broker.ts';
+import { isOpen, orderForm, type BrokerOrder, type OrderRequest } from '../../src/broker/broker.ts';
 import { at, d } from './market.ts';
 
 const OPEN = '2026-12-29T15:00:00Z', NIGHT = '2026-12-29T22:00:00Z', NEXT_DAY = '2026-12-30T15:00:00Z';
 const entry = (over: Partial<Extract<OrderRequest, { purpose: 'entry' }>> = {}): OrderRequest =>
   ({ clientOrderId: 'p1-entry', symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), purpose: 'entry', limitPrice: d('414'), ...over });
 const exit = (qty: string, clientOrderId = 'p2-exit'): OrderRequest => ({ clientOrderId, symbol: 'NOVA', assetClass: 'us_equity', qty: d(qty), purpose: 'exit' });
-const stop = (qty: string, clientOrderId = 'p1-stop'): OrderRequest => ({ clientOrderId, symbol: 'NOVA', assetClass: 'us_equity', qty: d(qty), purpose: 'stop', stopPrice: d('379.6'), limitPrice: null });
+const stop = (qty: string, clientOrderId = 'p1-stop'): OrderRequest => ({ clientOrderId, symbol: 'NOVA', assetClass: 'us_equity', qty: d(qty), purpose: 'stop', stopPrice: d('379.6') });
 const coin = { symbol: 'COIN/USD', assetClass: 'crypto' } as const;
 const refused = (message: string): object => ({ name: 'BrokerError', kind: 'refused', message: expect.stringContaining(message) });
 const NO_ANSWER = { name: 'BrokerError', kind: 'no_answer' };
 
 test('BRK-014: every order Pentad can write, on the broker\'s form', () => {
+  // @ts-expect-error -- a coin's stop has a limit
+  const plain: OrderRequest = { ...coin, clientOrderId: 's', qty: d('1'), purpose: 'stop', stopPrice: d('184') };
+  // @ts-expect-error -- a share's stop has none: the price could fall through it and leave the share unsold
+  const limited: OrderRequest = { ...stop('1'), limitPrice: d('375') };
+  expect([plain, limited]).toHaveLength(2);
   const coinStop: OrderRequest = { ...coin, clientOrderId: 's', qty: d('1'), purpose: 'stop', stopPrice: d('184'), limitPrice: d('182.16') };
-  expect([entry(), exit('1'), stop('1'), entry(coin), { ...exit('1'), ...coin }, coinStop].map(orderForm).map(f => [f.side, f.type, f.timeInForce])).toEqual([
+  const every: OrderRequest[] = [entry(), exit('1'), stop('1'), entry(coin), { ...coin, clientOrderId: 'e', qty: d('1'), purpose: 'exit' }, coinStop];
+  expect(every.map(orderForm).map(f => [f.side, f.type, f.timeInForce])).toEqual([
     ['buy', 'limit', 'day'], ['sell', 'market', 'day'], ['sell', 'stop', 'day'], ['buy', 'limit', 'gtc'], ['sell', 'market', 'gtc'], ['sell', 'stop_limit', 'gtc'],
   ]);
 });
@@ -24,7 +30,7 @@ test('a buy at or above the price fills in the session, to the cent', async () =
   expect(await broker.placeOrder(entry())).toMatchObject({ status: 'accepted', filledQty: 0n, avgFillPrice: null });
   expect(await broker.getOrder('p1-entry')).toMatchObject({ status: 'filled', filledQty: d('9.895'), avgFillPrice: d('412.6') });
   expect(await broker.positions()).toEqual([{ symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), price: d('412.6'), valueCents: 408_268n }]); // 4,082.677
-  expect(await broker.account()).toEqual({ mode: 'paper', canTrade: true, cashCents: 9_591_732n, equityCents: 10_000_000n });
+  expect(await broker.account()).toEqual({ mode: 'paper', canTrade: true, noShorting: true, marginMultiplier: d('1'), cashCents: 9_591_732n, equityCents: 10_000_000n });
   expect(await broker.activities(OPEN)).toEqual([{ id: 'fake-fill-1', kind: 'fill', at: OPEN, symbol: 'NOVA', brokerOrderId: 'fake-order-1', side: 'buy', qty: d('9.895'), price: d('412.6'), amountCents: -408_268n }]);
   expect(await broker.openOrders()).toEqual([]);
 });
@@ -87,10 +93,35 @@ test.each<[string, OrderRequest]>([
   ['part of a share that only trades whole', entry({ symbol: 'WHOL', qty: d('1.5') })],
   ['off the coin\'s step', entry({ ...coin, qty: d('0.00015') })],
   ['nothing', entry({ qty: 0n })],
+  ['less than nothing', entry({ qty: d('-1') })],
+  ['less than the coin\'s smallest order', entry({ ...coin, qty: d('0.00005') })],
+  ['less than a dollar of a share', entry({ qty: d('0.002') })],
+  ['a limit of zero', entry({ limitPrice: 0n })],
+  ['a limit below zero', entry({ limitPrice: d('-414') })],
+  ['a share\'s limit in parts of a cent', entry({ limitPrice: d('414.001') })],
+  ['a coin\'s limit off its step', entry({ ...coin, qty: d('1'), limitPrice: d('202.005') })],
 ])('refused: %s', async (_, order) => {
   const { broker } = at(OPEN);
   await expect(broker.placeOrder(order)).rejects.toMatchObject(refused(''));
   expect(await broker.getOrder(order.clientOrderId)).toBeNull();
+});
+
+test('a stop is refused off the price step, and while part of the buy is still open', async () => {
+  const { broker } = at(OPEN);
+  broker.fillAtMost('p1-entry', d('4'));
+  await broker.placeOrder(entry());
+  const [buy] = await broker.openOrders();
+  expect(buy?.status).toBe('partially_filled');
+  await expect(broker.placeOrder(stop('4'))).rejects.toMatchObject(refused('other side'));
+  await broker.cancelOrder(buy!.brokerOrderId);
+  expect(await broker.getOrder('p1-entry')).toMatchObject({ status: 'cancelled', filledQty: d('4') });
+  await expect(broker.placeOrder({ ...stop('4'), stopPrice: d('379.601') } as OrderRequest)).rejects.toMatchObject(refused('invalid price'));
+  await broker.placeOrder(stop('4'));
+  await expect(broker.placeOrder(entry({ clientOrderId: 'p3-entry' }))).rejects.toMatchObject(refused('other side'));
+});
+
+test('a state Pentad does not know counts as open', () => {
+  expect((['accepted', 'partially_filled', 'other', 'filled', 'cancelled', 'expired', 'rejected'] as const).filter(isOpen)).toEqual(['accepted', 'partially_filled', 'other']);
 });
 
 test('cash waiting in an open buy is not spent twice', async () => {
