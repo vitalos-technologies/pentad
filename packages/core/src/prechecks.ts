@@ -16,7 +16,7 @@ export interface PrecheckInput {
   fractionable: boolean | null;
   /** The name's price is not stale (ENG-023). */
   priceFresh: boolean | null;
-  /** A buy's limit price: every buy must have one (ADR-014). Null for a sell, which is a market order. */
+  /** A buy's limit price: every buy must have one (ADR-015). Null for a sell, which is a market order. */
   limitPrice: bigint | null;
   /** The last trade. Read only at 'send'. */
   lastTradePrice: bigint | null;

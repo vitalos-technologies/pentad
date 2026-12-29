@@ -32,4 +32,4 @@ pt03 Engine: rules of Phases 2 and 4
 - 2026-12-29 05:50Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/2
 - 2026-12-29 05:54Z: PR 2: the gate and pre-checks work an order's cost out themselves; stricter daily loss; coin price cap
 - 2026-12-29 05:55Z: PR 3 written: signals, candidates, shortlist, manager checks, Discover maths
-- 2026-12-29 05:58Z: PR 2 merged; coin buys become limit orders (ADR-014)
+- 2026-12-29 05:58Z: PR 2 merged; coin buys become limit orders (ADR-015)
