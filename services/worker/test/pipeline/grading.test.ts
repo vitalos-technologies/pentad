@@ -236,3 +236,13 @@ test('the price for the day of the fill is stored a day late, and the call is gr
   await gradeStep(env, on('2026-12-14'));
   expect((await grades()).map(g => [g.ref, g.move, g.final])).toEqual([['101', 198, 1]]);
 });
+
+test('the first price comes an evening late, with a split in it: the fill has the same split; a listed one that does not fit is not graded', async () => {
+  const late = '2026-12-09T21:16:00.000Z';
+  for (const s of ['LATE', 'ODD']) { await member(s); await filled(await call(s, 'buy'), s, 'buy', 'filled', '100'); }
+  // Two for one on the 9th: both names' prices are half from the first row on.
+  for (const s of ['LATE', 'ODD']) { await bar(s, '2026-12-08', '50', '51', late); for (const day of NEXT.slice(1)) await bar(s, day, '51', '52'); }
+  await env.DB.prepare("INSERT INTO listed_splits (id, symbol, kind, ex_date, new_rate, old_rate, fetched_at) VALUES ('late', 'LATE', 'forward_split', '2026-12-09', '2', '1', '2026-12-09T21:10:00.000Z')").run();
+  expect((await gradeStep(env, on('2026-12-14'))).note).toBe('prices missing or unreadable: ODD'); // nothing lists its split
+  expect((await grades()).map(g => [g.symbol, g.ref, g.mark, g.move, g.final])).toEqual([['LATE', '50', '52', 400, 1]]);
+});
