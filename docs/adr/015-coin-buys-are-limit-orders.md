@@ -1,4 +1,4 @@
-# ADR-014: Coin buys are limit orders
+# ADR-015: Coin buys are limit orders
 
 Status: accepted, 29 Dec 2026 (the Owner's answer to Q-012).
 

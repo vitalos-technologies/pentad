@@ -44,7 +44,7 @@ export const REPLAY_NOTES: readonly string[] = [
   "Today's universe is applied to the past. That favours companies that did well since, for Pentad and for buy and hold alike, so both results look better than they would have been.",
   'With no Fundamentals or Sentiment, a name in a rising trend is bought and a held name whose trend fails is sold. The live rules need two checks to agree.',
   'Every proposal counts as approved. Fills are worked out from daily bars: a buy fills at the open when that is within its limit, else only if the price trades below the limit; a stop fills at its price, or at the open when the day opens below it.',
-  'A loss during a day is seen only at its close, and the kill switch is taken as off throughout.',
+  'A loss during a day is seen only at its evening run, so buys that filled earlier that day stand. The kill switch is taken as off throughout.',
   'Coins are judged on the last completed UTC day. Their live orders use a fresh price, which daily bars cannot give.',
   'The count of refused coin buys compares each limit with the price 24 hours after the one it was set from. A real approval usually comes sooner, so the true count would be lower. The replay itself sends every order.',
   'Trades are charged the cost model in the evaluation protocol. Buy and hold is not charged.',

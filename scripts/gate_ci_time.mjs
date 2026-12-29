@@ -1,0 +1,48 @@
+#!/usr/bin/env node
+// OPS-042: the CI run is inside its time budget, measured by GitHub's own clock from the first job's start to the last
+// job's end (time spent waiting for a runner is not ours to fix).
+//   node scripts/gate_ci_time.mjs              the latest finished CI run of this commit, deploy included
+//   node scripts/gate_ci_time.mjs --this-run   inside CI: the jobs of this run that have finished
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+/** A re-run keeps the times of the jobs it did not run again, so each attempt is measured by itself; the longest counts. */
+export const longestAttempt = jobs => {
+  const done = jobs.filter(j => j.status === 'completed' && j.conclusion !== 'skipped');
+  return Math.max(...[...new Set(done.map(j => j.run_attempt))].map(n => wallSeconds(done.filter(j => j.run_attempt === n))), done.length ? 0 : wallSeconds([]));
+};
+
+/** Seconds from the first start to the last end of the finished jobs. Skipped jobs took no time. */
+export function wallSeconds(jobs) {
+  const ran = jobs.filter(j => j.status === 'completed' && j.conclusion !== 'skipped');
+  if (!ran.length) throw new Error('no finished job to measure');
+  return (Math.max(...ran.map(j => Date.parse(j.completed_at))) - Math.min(...ran.map(j => Date.parse(j.started_at)))) / 1000;
+}
+
+const main = async () => {
+  const limit = Number(process.env.GATE_CI_MAX_SECONDS || 300);
+  const repo = execFileSync('bash', [path.join(here, 'repo_name.sh')], { encoding: 'utf8' }).trim();
+  const api = async p => {
+    const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+    if (!token) return JSON.parse(execFileSync('gh', ['api', `repos/${repo}/${p}`], { encoding: 'utf8' }));
+    const res = await fetch(`https://api.github.com/repos/${repo}/${p}`, { headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'pentad-ci' } });
+    if (!res.ok) throw new Error(`GitHub answered ${res.status} for ${p}`);
+    return res.json();
+  };
+  let id = process.env.GITHUB_RUN_ID;
+  if (!process.argv.includes('--this-run')) {
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    const { workflow_runs: runs } = await api(`actions/workflows/ci.yml/runs?head_sha=${sha}&status=success&per_page=1`);
+    if (!runs.length) { console.error('no green CI run for this commit yet'); process.exit(1); }
+    id = runs[0].id;
+  }
+  const { jobs } = await api(`actions/runs/${id}/jobs?per_page=100`);
+  const took = longestAttempt(jobs);
+  for (const j of jobs) if (j.completed_at && j.conclusion !== 'skipped') console.log(`${String((Date.parse(j.completed_at) - Date.parse(j.started_at)) / 1000).padStart(5)} s  ${j.name}`);
+  console.log(`${took} s from first start to last end; the budget is ${limit} s`);
+  process.exit(took <= limit ? 0 : 1);
+};
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

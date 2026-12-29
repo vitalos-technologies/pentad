@@ -63,7 +63,7 @@ test('cost rounds up to the cent, never down', () => {
   for (const [qty, price, cents] of cases) assert.equal(costCents(d(qty), d(price)), cents, `${qty} at ${price}`);
 });
 
-test('a coin buy is sized from its own limit: the reference plus 1%, on its own step (ADR-014)', () => {
+test('a coin buy is sized from its own limit: the reference plus 1%, on its own step (ADR-015)', () => {
   // The mockup's ORBT at $57.30, with a $4,000 notional: 57.873 on a $0.01 step is $57.87, and 4,000 / 57.87 = 69.1204.
   const plan = planBuy({ ...BASE, referencePrice: d('57.30'), limitBufferBps: 100n, qtyStep: d('0.0001'), priceSteps: singleStep(d('0.01')) });
   assert.deepEqual([plan.limitPrice, plan.qty, plan.maxCostCents, plan.stopPrice], [d('57.87'), d('69.1204'), 400_000n, d('52.72')]);

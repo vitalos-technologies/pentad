@@ -6,7 +6,7 @@ same ones. The demo fixture (`packages/shared/fixtures/demo.json`) is the worked
 
 ## 1. Rules
 
-- **API-001** · P0 · Every request must carry a valid Cloudflare Access token for the Owner's email; anything else gets 401 before any work is done.
+- **API-001** · P0 · Every request must carry a valid Cloudflare Access token for the Owner's email; anything else gets 401 before any work is done. The one exception is the service token that may read `/api/health` (ADR-014).
 - **API-002** · P0 · Reads are GET and never change state; every change is a POST with an `Idempotency-Key` header, and repeating a key returns the first result.
 - **API-003** · P0 · Responses carry `as_of` and `mode` (paper or live); errors are `{ "error": { "code", "message" } }` with a message fit to show the Owner.
 - **API-004** · P0 · Every response is validated against its schema in tests; an API contract test fails if a schema changes without the app's types changing.

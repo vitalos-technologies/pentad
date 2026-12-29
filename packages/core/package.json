@@ -4,8 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Pure rules: indicators, sizing, risk gate, grading, formatting. No I/O, no clock, no dependencies.",
-  "exports": { "./*": "./src/*.ts" },
+  "exports": {
+    "./*": "./src/*.ts"
+  },
   "scripts": {
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p ."
   }
 }

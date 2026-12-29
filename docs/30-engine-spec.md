@@ -100,7 +100,7 @@ fresh price for coins, whose last close can be most of a day old):
 Price step: $0.10 at $100 or more, $0.01 below (A-007; chosen because it reproduces the mockup's figures and every
 value is a valid price). Quantity step: 0.001 shares. Coins use the asset's own price and quantity increments from
 Alpaca at every price: a $0.01 step would turn the stop on a very cheap coin into zero. Every buy is a limit order, so it
-can never cost more than the maximum the Owner was shown (ADR-014).
+can never cost more than the maximum the Owner was shown (ADR-015).
 
 - **ENG-060** · P4 · Sizing uses integer arithmetic (cents, basis points, units of 1e-9 for prices and quantities) and a test reproduces every figure in the table above from the mockup's inputs.
 - **ENG-061** · P4 · Buys are limit orders, Day for shares and good till cancelled for coins; sells are market orders (`docs/45-broker-spec.md`).

@@ -177,7 +177,18 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
     const portfolioValueCents = cash + valueCents(lines, marks);
 
     // 3. The evening run.
-    const common = { portfolioValueCents, previousCloseValueCents: previousClose, netFlowsCents: 0n, brokerCanRestStop: true, killSwitchOn: false } as const;
+    const common = { portfolioValueCents, previousCloseValueCents: previousClose, netFlowsCents: 0n, buysStopped: false, brokerCanRestStop: true, killSwitchOn: false } as const;
+    // Asked of the gate itself, so that this can never differ from what the gate does. A loss is seen only here, at the
+    // evening run, which is also what ends the stop of the day before: so `buysStopped` has nothing to add.
+    const probe = reviewRisk({ ...common, side: 'buy', proposalId: 'probe', heldValueCents: 0n, qty: ONE, limitPrice: ONE, referencePrice: null, stopPrice: null, priceSteps: null, approvedBuyIdsToday: [] }, limits);
+    const buysStopped = !probe.checks.find(c => c.key === 'daily_loss')!.ok;
+    if (buysStopped) {
+      for (const [symbol, order] of orders) {
+        if (order.side !== 'buy') continue;
+        orders.delete(symbol); // every open buy is cancelled (RSK-025)
+        run.notFilled.push({ date, symbol });
+      }
+    }
     const proposed: string[] = [];
     const propose = (m: ReplayMember, risk: Pick<RiskInput, 'side' | 'heldValueCents' | 'qty' | 'limitPrice' | 'referencePrice' | 'stopPrice' | 'priceSteps'>, pre: Pick<PrecheckInput, 'qty' | 'heldQty' | 'maxCostCents' | 'sellValueCents' | 'availableCashCents'>, order: Order): void => {
       const checked = precheck({
@@ -235,9 +246,7 @@ export function runReplay(history: ReplayHistory, vary: ReplayLimits = {}): Repl
     }
 
     if (day.isSession) {
-      // Asked of the gate itself, so that the count of stopped days can never differ from what the gate does.
-      const probe = reviewRisk({ ...common, side: 'buy', proposalId: 'probe', heldValueCents: 0n, qty: ONE, limitPrice: ONE, referencePrice: null, stopPrice: null, priceSteps: null, approvedBuyIdsToday: [] }, limits);
-      run.days.push({ date, cashCents: cash, valueCents: portfolioValueCents, positions: lines, buysStopped: !probe.checks.find(c => c.key === 'daily_loss')!.ok });
+      run.days.push({ date, cashCents: cash, valueCents: portfolioValueCents, positions: lines, buysStopped });
       previousClose = portfolioValueCents;
     }
   }

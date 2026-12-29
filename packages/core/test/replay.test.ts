@@ -310,7 +310,7 @@ test('the report', () => {
     assert.equal(row.buysStoppedDays, RUN.days.filter(x => x.buysStopped).length);
   }
   const days = r.dailyLossLimits.map(x => x.buysStoppedDays);
-  assert.ok(days[0]! > days[2]!, `a looser limit stops buys on fewer days: ${days}`);
+  assert.ok(days[0]! > days[2]!, `a looser limit stops buys on fewer days: ${days.join(', ')}`);
   assert.ok(r.stopLosses[0]!.stopsHit > r.stopLosses[2]!.stopsHit, 'a wider stop is hit less often');
 });
 
@@ -339,6 +339,37 @@ test('blocked checks are listed by how often, then by name', () => {
   const tight = { ...rules, sizing: { ...rules.sizing, defaultWeightBps: 10_000n } }; // the whole portfolio in each name
   const r = replayReport({ ...input(names, DATES.slice(0, 230), FIRST), rules: tight });
   assert.deepEqual(r.blocked, [{ check: 'cash', times: 3 }, { check: 'position_limit', times: 3 }]);
+});
+
+test('a check that fails more often is listed first, whichever came up first', () => {
+  const days = allDays('2025-01-01', 260);
+  const at = (symbol: string, from: string, price: string) => coin(symbol, creep(days).filter(b => b.date >= from).map(b => {
+    const p = (b.close * d(price)) / d('50');
+    return { date: b.date, open: p, high: p, low: p, close: p };
+  }));
+  // AA is too cheap for its step and comes first by symbol; the others are strong enough but cost all the cash and more.
+  const tight = { ...rules, sizing: { ...rules.sizing, defaultWeightBps: 10_000n } };
+  const { blocked } = replayReport({ ...input([at('AA', days[0]!, '0.004'), at('B', days[0]!, '50'), at('C', days[0]!, '50')], days, days[259]!), rules: tight });
+  assert.deepEqual(blocked, [{ check: 'cash', times: 2 }, { check: 'position_limit', times: 2 }, { check: 'price_step', times: 1 }]);
+  const more = replayReport({ ...input([at('AA', days[0]!, '0.004'), at('AB', days[0]!, '0.004'), at('B', days[0]!, '50')], days, days[259]!), rules: tight });
+  assert.deepEqual(more.blocked, [{ check: 'price_step', times: 2 }, { check: 'cash', times: 1 }, { check: 'position_limit', times: 1 }]);
+});
+
+test('a loss at the weekend cancels a share order that waits for Monday (RSK-025)', () => {
+  const [thursday, friday, monday] = ['2026-06-04', '2026-06-05', '2026-06-08'];
+  const days = allDays(plus(friday, -340), 344);
+  const sessions = days.filter(x => new Date(x).getUTCDay() % 6 !== 0);
+  const share1 = share('S', creep(sessions.filter(x => x <= friday)).filter(b => b.date !== thursday).concat(bar(monday, '50', '50', '50', '50')));
+  // The coin is bought on Friday with 40% of the money. From Saturday it trades at `saturday`, above its stop.
+  const run = (saturday: string) => runReplay(prepareReplay({
+    ...input([coin('C', [...creep(days.filter(x => x <= friday)), ...['2026-06-06', '2026-06-07', monday].map(date => bar(date, saturday, saturday, saturday, saturday))]), share1], sessions, thursday),
+    rules: { ...rules, limits: { ...rules.limits, maxPositionBps: 10_000n }, sizing: { ...rules.sizing, defaultWeightBps: 4000n } },
+  }));
+  const bought = (r: ReplayRun) => r.trades.filter(t => t.side === 'buy').map(t => `${t.date} ${t.symbol}`);
+  assert.deepEqual(bought(run('49')), [`${friday} C`, `${monday} S`]); // down 0.8%: the order stands
+  const loss = run('47'); // down 2.4%
+  assert.deepEqual(bought(loss), [`${friday} C`]);
+  assert.deepEqual(loss.notFilled, [{ date: '2026-06-07', symbol: 'S' }]); // Sunday's run is the first to see Saturday's close
 });
 
 test('what followed: cases, how many rose, and the average', () => {

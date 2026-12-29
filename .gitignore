@@ -15,3 +15,5 @@ test-results/
 # local scratch
 /tmp/
 /docs/reports/*.local.md
+/services/worker/wrangler.deploy.json
+/services/worker/seed.sql

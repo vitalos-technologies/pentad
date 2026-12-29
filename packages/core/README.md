@@ -8,6 +8,7 @@ milliseconds (`make test-core`), and the same code runs in the Worker and the ap
 | `src/rules.ts` | `config/trading.json` to exact limits and sizing rules; a missing value is an error | `docs/30-engine-spec.md` section 10 |
 | `src/sizing.ts` | notional, limit price, quantity, maximum cost, stop price, order terms | `docs/30-engine-spec.md` section 7 |
 | `src/risk.ts` | the five risk checks, each with its value and, when it fails, its title and sentence | `docs/33-risk-gate.md` section 1 |
+| `src/days.ts` | the London date, and which close the daily loss is measured from | `docs/33-risk-gate.md` section 1 |
 | `src/prechecks.ts` | the checks before a proposal exists | `docs/33-risk-gate.md` section 2 |
 | `src/grading.ts` | Right, Wrong or Open for a call or a check, when a call is opened, the hit rate | `docs/34-journal-and-scorecard.md` section 3 |
 | `src/scorecard.ts` | since start, drawdown, the buy-and-hold basket | `docs/34-journal-and-scorecard.md` section 2 |

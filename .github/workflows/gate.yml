@@ -1,0 +1,36 @@
+# Runs a phase's gate where the secrets are: `make gate PHASE=n`, started by hand from the default branch. Cloud sessions
+# cannot read the secrets, so the checks that need Cloudflare can only pass here.
+name: gate
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: Phase number
+        required: true
+        type: choice
+        options: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10']
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  gate:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup
+      - run: make gate PHASE="$PHASE"
+        env:
+          PHASE: ${{ inputs.phase }}
+          PW_CHROME_PATH: /usr/bin/google-chrome
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

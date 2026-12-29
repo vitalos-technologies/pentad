@@ -1,0 +1,33 @@
+import type { Context } from 'hono';
+import type { Health } from '@pentad/shared/schemas';
+import { SECRET_NAMES, configProblems, type Env } from '../env.ts';
+
+const PROVIDERS = ['alpaca', 'anthropic', 'coingecko', 'finnhub', 'fred', 'sec'];
+
+/** FND-005: the build, the migration level, each secret by name and each provider's last success. Never a value. */
+export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
+  const { env } = c;
+  const problems = await configProblems(env);
+  const secrets = Object.fromEntries(SECRET_NAMES.map(n => [n, Boolean(env[n])]));
+  for (const [name, set] of Object.entries(secrets)) if (!set) problems.push(`secret ${name} is missing`);
+
+  let migration: string | null = null;
+  const providers: Record<string, string | null> = Object.fromEntries(PROVIDERS.map(p => [p, null]));
+  try {
+    migration = await env.DB.prepare('SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1').first<string>('name');
+    const { results } = await env.DB.prepare(
+      "SELECT provider, MAX(fetched_at) AS at FROM raw_fetches WHERE status BETWEEN 200 AND 299 GROUP BY provider UNION ALL SELECT 'anthropic', MAX(created_at) FROM agent_calls WHERE outcome = 'ok'",
+    ).all<{ provider: string; at: string | null }>();
+    for (const { provider, at } of results) if (provider in providers) providers[provider] = at;
+  } catch {
+    problems.push('the database did not answer');
+  }
+
+  const body: Health = {
+    as_of: new Date().toISOString(), mode: env.TRADING_MODE, sample: env.DATA_SOURCE === 'demo',
+    ok: problems.length === 0 && migration !== null,
+    build: env.BUILD, app_env: env.APP_ENV, data_source: env.DATA_SOURCE, broker: env.BROKER,
+    migration, secrets, providers, problems,
+  };
+  return c.json(body, body.ok ? 200 : 503);
+}

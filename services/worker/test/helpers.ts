@@ -1,0 +1,53 @@
+import { env as bindings } from 'cloudflare:workers';
+import { createExecutionContext, waitOnExecutionContext } from 'cloudflare:test';
+import { SignJWT, exportJWK, generateKeyPair } from 'jose';
+import { vi } from 'vitest';
+import worker from '../src/index.ts';
+import { SECRET_NAMES, type Env } from '../src/env.ts';
+
+export const TEAM = 'team.cloudflareaccess.com';
+export const OWNER = 'owner@example.invalid';
+export const MAIN = 'aud-main', HEALTH = 'aud-health', CLIENT = 'ci.access';
+
+/** Every secret set to a value no answer may ever contain, then the ones the sign-in check reads. */
+export const makeEnv = (over: Partial<Env> = {}): Env => ({
+  ...(Object.fromEntries(SECRET_NAMES.map(n => [n, `sentinel-${n}`])) as Partial<Env>),
+  APP_ENV: 'preview', DATA_SOURCE: 'demo', BROKER: 'fake', TRADING_MODE: 'paper', BUILD: 'abc123',
+  DB: bindings.DB, RAW: bindings.RAW,
+  ASSETS: { fetch: async (r: Request) => new Response(`file ${new URL(r.url).pathname}`, { headers: { 'content-type': 'text/javascript' } }) } as unknown as Fetcher,
+  OWNER_EMAIL: OWNER, ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: MAIN, ACCESS_HEALTH_AUD: HEALTH, ACCESS_HEALTH_CLIENT_ID: CLIENT,
+  ...over,
+});
+
+const good = await generateKeyPair('RS256', { extractable: true });
+const other = await generateKeyPair('RS256', { extractable: true });
+const jwk = { ...(await exportJWK(good.publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
+
+/** Stands in for Access's public keys. Any other address fails the test's request. */
+export const serveKeys = (): void => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url === `https://${TEAM}/cdn-cgi/access/certs`) return Response.json({ keys: [jwk] });
+    throw new Error(`a test called ${url}`);
+  });
+};
+
+export interface TokenOptions { claims?: Record<string, unknown>; aud?: string; iss?: string; exp?: number | null; wrongKey?: boolean }
+export const token = async ({ claims = { type: 'app', email: OWNER }, aud = MAIN, iss = `https://${TEAM}`, exp = 3600, wrongKey }: TokenOptions = {}): Promise<string> => {
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = new SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(iss).setAudience(aud).setIssuedAt(now - 7200);
+  if (exp !== null) jwt.setExpirationTime(now + exp);
+  return jwt.sign((wrongKey ? other : good).privateKey);
+};
+
+/** One request to the Worker, signed in as the Owner unless told otherwise. */
+export const ask = async (path: string, init: RequestInit & { env?: Env; jwt?: string | null; origin?: string; app?: { fetch: typeof worker.fetch } } = {}): Promise<Response> => {
+  const { env = makeEnv(), jwt, origin = 'https://pentad-preview.example.workers.dev', app = worker, ...rest } = init;
+  const headers = new Headers(rest.headers);
+  const signed = jwt === undefined ? await token() : jwt;
+  if (signed) headers.set('cf-access-jwt-assertion', signed);
+  const ctx = createExecutionContext();
+  const res = await app.fetch(new Request(origin + path, { ...rest, headers }), env, ctx);
+  await waitOnExecutionContext(ctx);
+  return res;
+};

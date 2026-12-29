@@ -4,5 +4,15 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Schemas shared by the Worker and the app, config defaults, and the demo fixture (the mockup's sample data).",
-  "exports": { "./fixtures/demo.json": "./fixtures/demo.json" }
+  "exports": {
+    "./fixtures/demo.json": "./fixtures/demo.json",
+    "./schemas": "./schemas/index.ts",
+    "./demo": "./demo.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
 }

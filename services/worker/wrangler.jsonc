@@ -1,36 +1,40 @@
-// Pentad Worker configuration: a starting point for Phase 0.
-// Key names were written from memory on 29 Dec 2026. Phase 0 must check every key against Cloudflare's current
-// Wrangler documentation before the first deploy, and fill the ids it creates (and list them in PROGRESS.md).
+// Pentad Worker configuration. Keys checked against Cloudflare's Wrangler documentation on 29 Dec 2026.
+// Comments sit on lines of their own: the scripts read this file too (scripts/cloudflare/lib.mjs).
+// Database ids are never written here, because this repository is public. scripts/cloudflare/prepare_deploy.mjs looks
+// them up by name just before a deploy.
 {
-  "name": "pentad",
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The top level is for `wrangler dev` only. Its name and `workers_dev: false` mean a deploy without --env reaches nothing.
+  "name": "pentad-local",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  // No version or preview addresses in any environment (SEC-001).
+  "preview_urls": false,
   "observability": { "enabled": true },
-  // The app's static files, built by apps/web into this folder.
-  "assets": { "directory": "../../apps/web/dist", "binding": "ASSETS", "not_found_handling": "single-page-application" },
-  "vars": { "APP_ENV": "local", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper" },
-  // Crons are UTC. The run handler starts the daily run only when London's clock reads 21:15 (ARC-003).
-  "triggers": { "crons": ["15 20 * * *", "15 21 * * *", "* * * * *", "*/5 * * * *", "30 6 * * 6"] },
+  // The app's static files, built by apps/web. `run_worker_first` puts every one of them behind the Worker's Access check.
+  "assets": { "directory": "../../apps/web/dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true },
+  "vars": { "APP_ENV": "local", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "BUILD": "local" },
   "d1_databases": [{ "binding": "DB", "database_name": "pentad-local", "database_id": "local", "migrations_dir": "../../packages/db/migrations" }],
   "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-local" }],
-  "workflows": [{ "name": "pentad-daily-run", "binding": "DAILY_RUN", "class_name": "DailyRun" }],
+  // Cron Triggers and the DailyRun Workflow arrive with their code in Phase 1 (ARC-001 to ARC-003). Crons are UTC:
+  // ["15 20 * * *", "15 21 * * *", "* * * * *", "*/5 * * * *", "30 6 * * 6"]
   "env": {
     "preview": {
       "name": "pentad-preview",
-      "vars": { "APP_ENV": "preview", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper" },
-      "d1_databases": [{ "binding": "DB", "database_name": "pentad-preview", "database_id": "FILL_IN_PHASE_0", "migrations_dir": "../../packages/db/migrations" }],
-      "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-preview" }],
-      "workflows": [{ "name": "pentad-daily-run-preview", "binding": "DAILY_RUN", "class_name": "DailyRun" }]
+      "workers_dev": true,
+      "vars": { "APP_ENV": "preview", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "BUILD": "unknown" },
+      "d1_databases": [{ "binding": "DB", "database_name": "pentad-preview", "database_id": "looked-up-at-deploy", "migrations_dir": "../../packages/db/migrations" }],
+      "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-preview" }]
     },
     "production": {
       "name": "pentad",
+      "workers_dev": true,
       // Production starts on the sample data and the fake broker. DATA_SOURCE becomes "live" when Phase 1's data flows;
       // BROKER becomes "alpaca" in Phase 5, only after the Owner's go on the Phase 4 report. TRADING_MODE stays "paper" until Phase 10.
-      "vars": { "APP_ENV": "production", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper" },
-      "d1_databases": [{ "binding": "DB", "database_name": "pentad-prod", "database_id": "FILL_IN_PHASE_0", "migrations_dir": "../../packages/db/migrations" }],
-      "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-prod" }],
-      "workflows": [{ "name": "pentad-daily-run", "binding": "DAILY_RUN", "class_name": "DailyRun" }]
+      "vars": { "APP_ENV": "production", "DATA_SOURCE": "demo", "BROKER": "fake", "TRADING_MODE": "paper", "BUILD": "unknown" },
+      "d1_databases": [{ "binding": "DB", "database_name": "pentad-prod", "database_id": "looked-up-at-deploy", "migrations_dir": "../../packages/db/migrations" }],
+      "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-prod" }]
     }
   }
 }
