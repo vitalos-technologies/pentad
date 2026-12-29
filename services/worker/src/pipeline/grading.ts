@@ -13,6 +13,7 @@ import type { Env } from '../env.ts';
 import { utcDays } from '../run/history.ts';
 import { barsAsOf, firstOpen, type StoredBar } from '../storage/bars.ts';
 import { membersOfVersion } from '../storage/members.ts';
+import { splitsAsOf } from '../storage/splits.ts';
 import { isWholeDay } from './bars.ts';
 import { sessionOf, type Run, type StepResult } from './run.ts';
 
@@ -121,9 +122,17 @@ async function dueOn(db: D1Database, run: Run): Promise<Due[]> {
 async function fillToday(db: D1Database, run: Run, d: Due, now: StoredBar, assetClass: AssetClass): Promise<bigint> {
   const price = parseDecimal(d.fill!);
   if (assetClass === 'crypto') return price;
-  const was = parseDecimal((await firstOpen(db, d.symbol, now.sessionDate, run.asOf))!);
+  const first = (await firstOpen(db, d.symbol, now.sessionDate, run.asOf))!, was = parseDecimal(first.open);
   if (was <= 0n) throw new RangeError('the first price stored for the day of the fill is not above zero');
-  return (price * parseDecimal(now.open) + was / 2n) / was;
+  // Stored some days late, that price may already have a split in it that the fill has not.
+  const heard = first.fetchedAt.slice(0, 10);
+  const between = heard === now.sessionDate ? [] : (await splitsAsOf(db, [d.symbol], run.asOf)).filter(s => s.exDate > now.sessionDate && s.exDate <= heard);
+  const [more, less] = between.reduce<[bigint, bigint]>(([n, o], s) => [n * parseDecimal(s.newRate), o * parseDecimal(s.oldRate)], [1n, 1n]);
+  const divide = was * more;
+  const moved = (price * parseDecimal(now.open) * less + divide / 2n) / divide;
+  // Something bought or sold that day was so at a price of that day. If it does not fit, no split explains it, and none is guessed at.
+  if (heard !== now.sessionDate && (moved * 100n < parseDecimal(now.low) * 90n || moved * 100n > parseDecimal(now.high) * 110n)) throw new RangeError('the fill does not fit the prices of its day');
+  return moved;
 }
 
 /** The grade of what never had a price: wrong. */

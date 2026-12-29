@@ -28,6 +28,8 @@ export interface PublishInput {
   answer: { decisions: readonly ManagerDecision[]; refused: readonly { symbol: string; action: string; reason: string }[] } | null;
   /** Why no buy may be proposed with the settings as they are, or null. Asked anew at each try. */
   whyNoBuys: () => Promise<string | null>;
+  /** Asked when something about the account could not be read: true while the whole step will still be tried again later. */
+  mayTryLater?: () => Promise<boolean>;
 }
 
 /** How often it starts over when the journal moves while it works. After that the step fails, and is tried again later. */
@@ -48,7 +50,11 @@ export async function publishStep(desk: Desk, run: Run, input: PublishInput, rea
     const done = await published(desk.db, run);
     if (done) return done;
     const version = await journalVersion(desk.db); // read first: whatever is read after it is at least this new
-    await publish(desk, run, input, await read(), await input.whyNoBuys(), version);
+    const state = await read();
+    // The evening is published once. A broker away for a minute must not cost it its proposals.
+    const unread = Object.entries(state).filter(([what, value]) => value === null && what !== 'mode').map(([what]) => what);
+    if (unread.length && await input.mayTryLater?.()) throw new Error(`could not be read: ${unread.join(', ')}`);
+    await publish(desk, run, input, state, await input.whyNoBuys(), version);
   }
   const done = await published(desk.db, run);
   if (done) return done;
@@ -136,6 +142,9 @@ async function publish(desk: Desk, run: Run, { answer }: PublishInput, state: Ga
 async function propose(desk: Desk, run: Run, call: ManagerCall, position: BrokerPosition | undefined, state: GateState, asset: BrokerAsset | null): Promise<Proposal | { refused: string }> {
   const assetClass = asset?.assetClass;
   if (!asset || !assetClass || assetClass === 'other') return { refused: 'Not known to the broker.' };
+  // The true reason, where a check would only say that there is not enough cash or that an order is open.
+  if (state.openOrders === null) return { refused: 'The open orders could not be read.' };
+  if (call.action === 'buy' && state.cashCents === null) return { refused: 'The cash could not be read.' };
   const { symbol } = call;
   const coin = assetClass === 'crypto';
   // A step of zero is as good as none: that name is refused, and the others go on.
