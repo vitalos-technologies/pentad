@@ -431,6 +431,16 @@ test('FND-005: health shows a provider\'s last success and ignores its failures'
   expect(providers).toMatchObject({ alpaca: '2026-12-01T00:00:00Z', fred: null, anthropic: null });
 });
 
+test('OPS-030: health tells how the last ten evenings ended, the worse of two ends, and one that could not start', async () => {
+  const add = (run: string, status: string, at: string): Promise<unknown> => bindings.DB.prepare('INSERT INTO run_events (id, run_id, status, note, created_at) VALUES (?, ?, ?, NULL, ?)').bind(`${run}:${status}`, run, status, at).run();
+  const evenings = async (): Promise<unknown> => Health.parse(await (await ask('/api/health')).json()).evenings;
+  const day = (n: number): string => `2031-01-${String(n).padStart(2, '0')}`;
+  for (let n = 1; n <= 12; n++) { await add(`daily-owner-${day(n)}`, 'running', `${day(n)}T21:15:01.000Z`); if (n < 12) await add(`daily-owner-${day(n)}`, 'complete', `${day(n)}T21:40:00.000Z`); }
+  await add(`daily-none-${day(11)}`, 'failed', `${day(11)}T21:50:00.000Z`);
+  await add(`replay-${day(20)}`, 'failed', `${day(20)}T21:50:00.000Z`);
+  expect(await evenings()).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map(n => ({ date: day(n), began: `${day(n)}T21:15:01.000Z`, status: n === 12 ? 'running' : n === 11 ? 'failed' : 'complete' })));
+});
+
 test('health still answers when the database does not', async () => {
   const DB = { prepare: () => { throw new Error('down'); } } as unknown as D1Database;
   const body = Health.parse(await (await ask('/api/health', { env: makeEnv({ DB }) })).json());
