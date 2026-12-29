@@ -181,7 +181,7 @@ block the list.
 - [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-118 Skip records the Owner's skip with the time (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-119 Risk review shows a blocked proposal (`docs/10-product-spec.md`) | run 52571945063
-- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`) | run 52571945063
+- [ ] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`)
 - [x] APP-121 Confirm sends the order once (idempotent), shows Order status, and a failure says what failed and that nothing was... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-122 Order status shows filled quantity, limit, cash reserved, the timeline, and Cancel, which asks once more and report... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-123 Order history lists orders by day with search and the All, Pending, Filled and Cancelled filters, and exports the a... (`docs/10-product-spec.md`) | run 52571945063
