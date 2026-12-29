@@ -183,7 +183,7 @@ const three = { us: 3, global: 1, crypto: 2 };
 test('the setting in force ranks by dollars traded; no provider that is switched off is asked, and no market value is made up', async () => {
   expect(trading.universe.RANK_BY).toBe('dollars_traded');
   const got = await build(traded(), '2026-12-29', undefined, three, {});
-  expect(got).toMatchObject({ outcome: 'saved', members: 6, rankBy: 'dollars_traded', letThrough: false });
+  expect(got).toMatchObject({ outcome: 'saved', members: 6, rankBy: 'dollars_traded', letThrough: false, coinDays: { usual: 2, of: seed.coins.length } });
   expect((await DB.prepare('SELECT symbol, grp, rank, country, sector, market_cap_usd AS cap FROM universe_members ORDER BY rowid').all()).results).toEqual([
     { symbol: 'MSFT', grp: 'us', rank: 1, country: 'US', sector: 'Technology', cap: null }, { symbol: 'JPM', grp: 'us', rank: 2, country: 'US', sector: 'Finance', cap: null }, { symbol: 'AAPL', grp: 'us', rank: 3, country: 'US', sector: 'Technology', cap: null },
     { symbol: 'TSM', grp: 'global', rank: 1, country: 'Taiwan, Province of China', sector: 'Technology', cap: null },
@@ -229,6 +229,10 @@ test('when one of the first ten in force has no price the rebuild stops, however
   const more = { ...byTrade, unreadMaxPct: 50 };
   expect(await build(without('MSFT'), '2026-12-29', undefined, three, more)).toMatchObject({ outcome: 'refused', reason: 'no price for MSFT, among the first 10 of the list' });
   expect(await build({ ...all, 'alpaca.coin_bars': () => Response.json({ bars: { 'ETH/USD': [{ t: '2026-12-28T00:00:00Z', o: 1, h: 1, l: 1, c: 1, v: 9 }] }, next_page_token: null }) }, '2026-12-29', undefined, { ...three, crypto: 1 }, more)).toMatchObject({ outcome: 'refused', reason: 'no price for BTC/USD, among the first 10 of the list' });
+  // NVDA's case: an address that cannot be read is no reason to go either. One far down is left out and named.
+  const noAddress = (symbol: string): Over => traded({}, { ...RECORDS, [symbol]: ['', '', ...RECORDS[symbol]!.slice(2)] } as typeof RECORDS);
+  expect(await build(noAddress('MSFT'), '2026-12-29', undefined, three, more)).toMatchObject({ outcome: 'refused', reason: 'no company record for MSFT, among the first 10 of the list' });
+  expect(await build(noAddress('SAP'), '2026-12-29', undefined, three, more)).toMatchObject({ outcome: 'saved', unread: ['SAP'] });
   expect(await build(without('SAP'), '2026-12-29', undefined, three, more)).toMatchObject({ outcome: 'saved', unpriced: ['SAP'] }); // it is not in the list
 });
 test('a usual day is the middle one: a huge day puts nobody first, few days are not enough, and the day of the build is not asked for', async () => {
