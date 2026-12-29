@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LOOK, busy, github } from './cloudflare/live.mjs';
+import { busy, github, lastLooks } from './cloudflare/live.mjs';
 import { Stop, client, run } from './cloudflare/lib.mjs';
 import { dayBefore, lastDue } from './gate_unattended.mjs';
 import { healthOf, untilWell } from './gate_health.mjs';
@@ -66,7 +66,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const token = await client().request('GET', 'tokens/verify').catch(() => null);
     const now = Date.now(), owner = needs(body?.secrets ? body : null, now).length > 0 || endsSoon(token, now);
     return { owner, said: [...(token ? [] : ['not looked at, the token may not read it: when the deploy token ends']), owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner'] };
-  }, async () => (await gh(`workflows/${LOOK}/runs?branch=main&status=completed&per_page=20`)).workflow_runs);
+  }, () => lastLooks(gh));
   for (const line of said) console.log(line);
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\n`);
   // After everything else, so that it keeps nothing from being told. `ask` works by now, or there was no report.

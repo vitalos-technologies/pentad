@@ -15,14 +15,15 @@ on:
 permissions:
   contents: read
 concurrency:
-  # Its own group: in the deploys' group it could push a waiting deploy out.
-  group: live-version
+  # Its own group: in the deploys' group it could push a waiting deploy out. GitHub keeps one run waiting in a group, so a run after a ci run that
+  # doesn't count, and that looks at nothing, stands in a group of its own and takes no look's place.
+  group: ${{ (github.event_name != 'workflow_run' || contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) && github.event.workflow_run.conclusion == 'success') && 'live-version' || format('no-look-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
   look:
-    # A stranger's branch can be called main as well, so of ci's runs only a merge's counts.
-    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch && (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    # A stranger's branch can be called main as well, so of ci's runs only a merge's counts, and one that somebody who may write here started by hand.
+    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch && (github.event_name != 'workflow_run' || contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) && github.event.workflow_run.conclusion == 'success')
     environment: pentad
     runs-on: ubuntu-latest
     timeout-minutes: 55

@@ -145,10 +145,12 @@ test('whatever makes a new version live puts it on record: a deploy, provision a
 test('the hourly look: on main, off the hour, never in the way of a deploy, and the nightly run says when it has stopped', () => {
   const live = flow(LOOK);
   assert.match(live, /cron: '23 \* \* \* \*'/);
-  assert.match(live, /\nconcurrency:\n +group: live-version\n/);
-  // After a merge that went through as well, and after nothing else of ci's: a pull request from a branch called main is no merge.
+  // After a merge, or a deploy by hand, that went through as well, and after nothing else of ci's: a pull request from a branch called main is no merge.
   assert.match(live, /\n {2}workflow_run:\n {4}workflows: \[ci\]\n {4}types: \[completed\]\n {4}branches: \[main\]\n/);
-  assert.match(job(LOOK, 'look'), /if: github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch && \(github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.event == 'push' && github\.event\.workflow_run\.conclusion == 'success'\)\n/);
+  const counts = `(github.event_name != 'workflow_run' || contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) && github.event.workflow_run.conclusion == 'success')`;
+  assert.ok(job(LOOK, 'look').includes(`    if: github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch && ${counts}\n`));
+  // One that doesn't count takes no look's place in the queue.
+  assert.ok(live.includes(`\n  group: \${{ ${counts} && 'live-version' || format('no-look-{0}', github.run_id) }}\n  cancel-in-progress: false\n`));
   assert.doesNotMatch(code(live), /workflow_run\.head|\bref: /); // nothing of that run is fetched
   assert.deepEqual(flows.filter(([, text]) => /^ {2}workflow_run:/m.test(code(text))).map(([f]) => f), [LOOK]);
   // The key goes to these two steps and to no other; the second asks nothing of a version that is not ours.
