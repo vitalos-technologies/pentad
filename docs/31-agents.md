@@ -157,6 +157,9 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
   as the headline writes them ("H100", "8-K"), with no scale or "%" after the digits and no "X" or currency code before
   them. So "SEK900m", "x10" and "about900" are figures. A name, and a count of headlines, must be said to come from the news
   ("according to news reports"); "the company reported" is not enough.
+  A few names with a hyphen, a space or small letters ("GLP-1", "iPhone 17", "5G") are listed in `config/product-names.json`.
+  One of them is no figure when a cited item has it in the same letters and nothing beside it makes it an amount: no sign,
+  currency, scale or unit. "iPhone 17 percent higher" and "USD 5G" are refused, and so is "UP-90", which is not listed.
 - "Over", "nearly" or "less than" in front of a figure makes it a different figure.
 - A date may come from any item on the sheet, but from a news item only the day it was published. Every part given must
   match one date: "Q3 2025" does not match "Q3 2026".
