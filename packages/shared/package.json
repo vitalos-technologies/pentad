@@ -8,6 +8,7 @@
     "./fixtures/demo.json": "./fixtures/demo.json",
     "./schemas": "./schemas/index.ts",
     "./schemas/changes": "./schemas/changes.ts",
+    "./credits": "./credits.ts",
     "./demo": "./demo.ts"
   },
   "scripts": {

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Gate checks that are about code: the Worker tests that prove them are run (for X off and Discover the app's too, for the rules those of
-// packages/core), and every one named here must have run and passed. A test that was renamed, removed or skipped fails the gate; it never
-// passes by being absent.
-//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | discover |
-//     risk | eligibility | money-paths | order-call-sites | kill-switch
+// Gate checks that are about code: the Worker tests that prove them are run (for the two about X and for Discover the app's too, for the
+// rules those of packages/core), and every one named here must have run and passed. A test that was renamed, removed or skipped fails the
+// gate; it never passes by being absent.
+//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | source-wording |
+//     discover | risk | eligibility | money-paths | order-call-sites | kill-switch
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,6 +33,14 @@ export const CHECKS = {
     app: {
       files: ['test/x-off.test.tsx'],
       must: [...SCREENS.map(id => `${id} names X nowhere, in any of its states`), 'the three sentences that follow the source'],
+    },
+  },
+  'source-wording': {
+    files: ['test/agents/x-off.test.ts', 'test/screens.test.ts'],
+    must: ['X is switched off, with no money for it', 'no agent is told of X, and a verdict speaks of the news', 'Agents says which sources are in use from the settings, with the budget that goes with them'],
+    app: {
+      files: ['test/x-off.test.tsx'],
+      must: ['the three sentences that follow the source', 'with X on the three read as in the mockup'],
     },
   },
   discover: {

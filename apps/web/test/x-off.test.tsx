@@ -31,3 +31,12 @@ test('the three sentences that follow the source', async () => {
   expect(await show(proposals.path, xOff(proposals.answer))).toContain('62% bullish in the news');
   expect(await show(agents.path, agents.answer)).toMatch(X); // the search does find it
 });
+
+test('with X on the three read as in the mockup', async () => {
+  const of = (id: string) => SCREENS.find(s => s.id === id)!;
+  const agents = await show(of('13-agents').path, of('13-agents').answer);
+  expect(agents).toContain('X posts, bull and bear cases');
+  expect(agents).toMatch(/X data budget\$2\/day/);
+  expect(agents).not.toMatch(/AI budget|News, bull/);
+  expect(await show(of('15-proposals').path, of('15-proposals').answer)).toContain('62% bullish on X');
+});
