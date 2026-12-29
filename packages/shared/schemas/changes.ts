@@ -58,8 +58,8 @@ export const CancelResult = z.strictObject({
 });
 export type CancelResult = z.infer<typeof CancelResult>;
 
-/** The body of `POST /api/switch`. "on" stops trading; "off" names the stop that the screen showed, so a slow Resume cannot end a newer Stop. */
-export const SwitchChange = z.discriminatedUnion('state', [z.strictObject({ state: z.literal('on') }), z.strictObject({ state: z.literal('off'), ends: z.string().min(1) })]);
+/** The body of `POST /api/switch`. "on" stops trading, whatever else the body holds: nothing extra may keep a Stop from working. "off" is exact, and names the stop that the screen showed, so a slow Resume cannot end a newer Stop. */
+export const SwitchChange = z.discriminatedUnion('state', [z.object({ state: z.literal('on') }), z.strictObject({ state: z.literal('off'), ends: z.string().min(1) })]);
 
 /** The body of `POST /api/outside/:id/answer`. */
 export const OutsideAnswer = z.strictObject({ mine: z.boolean() });
