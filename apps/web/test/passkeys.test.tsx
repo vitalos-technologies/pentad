@@ -1,0 +1,279 @@
+// The passkey at Confirm order, making and removing one, and what every screen says about them (ADR-018, SEC-014, SEC-015).
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, expect, test, vi } from 'vitest';
+import * as demo from '@pentad/shared/demo';
+import { ConfirmSent, NewPasskey, SwitchChange, type Agents, type ConfirmResult, type OrderChallenge, type OrderStatus, type PasskeyChallenge, type Passkeys, type ProposalDetail, type Switched } from '@pentad/shared/schemas';
+import { App } from '../src/app.tsx';
+import { letGo } from '../src/passkey.ts';
+
+const real = <T extends { sample: boolean }>(x: T): T => ({ ...x, sample: false });
+const NOVA: ProposalDetail = real(demo.demoProposal('paper', 'prop_demo_nova')!);
+const DONE: ConfirmResult = real(demo.demoConfirm('paper', 'prop_demo_nova')!);
+const FIGURES = { qty: '9.895', limit_price: '414.00', stop_price: '379.60', max_cost_cents: 409_653 };
+const ID = 'cGhvbmUta2V5'; // "phone-key"
+const head = { as_of: '2026-12-29T09:00:00Z', mode: 'paper', sample: false } as const;
+const one = { id: ID, name: 'Phone', created_at: '2026-12-29T08:00:00Z' };
+const KEYS: Passkeys = { ...head, passkeys: [one], ever: true, notices: [] };
+let asked = 0;
+const challenge = (): OrderChallenge => ({ ...head, challenge: btoa(`order-${asked++}`).replaceAll('=', ''), rp_id: 'localhost', passkey_ids: [ID], expires_at: '2026-12-29T09:05:00Z' });
+
+const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
+const refuse = (code: string, message: string, status: number): Response => answer({ error: { code, message } }, status);
+interface Sent { path: string; method: string; body: unknown }
+let sent: Sent[] = [];
+const open = (path: string, changes: (s: Sent) => Response, keys: Passkeys = KEYS, nova = NOVA, agents: Agents = real(demo.demoAgents('paper')), status: OrderStatus = real(demo.demoOrder('paper', 'demo')!)): void => {
+  sent = [];
+  const reads: Record<string, object> = { '/api/passkeys': keys, '/api/proposals/prop_demo_nova': nova, '/api/agents': agents, '/api/orders/demo': status };
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (!init?.method) return answer(reads[url as string] ?? {}, reads[url as string] ? 200 : 404);
+    const s = { path: url as string, method: init.method, body: JSON.parse(init.body as string) as unknown };
+    sent.push(s);
+    return changes(s);
+  });
+  window.history.replaceState(null, '', path);
+  render(<App />);
+};
+const tap = async (name: string): Promise<void> => { const b = await screen.findByRole('button', { name }); await waitFor(() => expect(b).toHaveProperty('disabled', false)); fireEvent.click(b); };
+const buf = (s: string): ArrayBuffer => new TextEncoder().encode(s).buffer;
+const said = (b: BufferSource): string => new TextDecoder().decode(b);
+const no = (name: string): Promise<never> => Promise.reject(new DOMException('no', name));
+
+const get = vi.fn<(o: CredentialRequestOptions) => Promise<unknown>>();
+const create = vi.fn<(o: CredentialCreationOptions) => Promise<unknown>>();
+const touch = { rawId: buf('phone-key'), response: { clientDataJSON: buf('client'), authenticatorData: buf('auth'), signature: buf('signed') } };
+const PROOF = { passkey_id: ID, client_data: 'Y2xpZW50', authenticator_data: 'YXV0aA', signature: 'c2lnbmVk' };
+const made = { rawId: buf('new-key'), response: { clientDataJSON: buf('made'), getAuthenticatorData: () => buf('auth2') } };
+beforeEach(() => {
+  asked = 0;
+  for (const path of ['/api/proposals/prop_demo_nova', '/api/switch']) letGo(path);
+  get.mockReset().mockResolvedValue(touch);
+  create.mockReset().mockResolvedValue(made);
+  vi.stubGlobal('PublicKeyCredential', () => { /* only its presence is asked */ });
+  vi.stubGlobal('navigator', Object.create(navigator, { credentials: { value: { get, create } }, onLine: { value: true } }));
+});
+const review = '/proposals/prop_demo_nova/review';
+const order = (s: Sent): Response => (s.path.endsWith('/challenge') ? answer(challenge()) : answer(DONE));
+const paths = (): string[] => sent.map(s => s.path.split('/').at(-1)!);
+
+test('Confirm: a challenge for the figures on the screen, the passkey, then the order with its proof', async () => {
+  open(review, order);
+  await tap('Confirm paper order');
+  await screen.findByText('0 of 9.895');
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/proposals/prop_demo_nova/challenge', FIGURES], ['/api/proposals/prop_demo_nova/confirm', { ...FIGURES, proof: PROOF }]]);
+  ConfirmSent.parse(sent[1]!.body);
+  const { publicKey } = get.mock.calls[0]![0];
+  expect(publicKey).toMatchObject({ rpId: 'localhost', userVerification: 'required' });
+  expect(said(publicKey!.challenge)).toBe('order-0');
+  expect(publicKey!.allowCredentials!.map(c => said(c.id))).toEqual(['phone-key']);
+});
+
+test('no touch, no order: it says so, and the next tap asks the phone at once with the same challenge', async () => {
+  get.mockImplementationOnce(() => no('NotAllowedError'));
+  open(review, order);
+  await tap('Confirm paper order');
+  await screen.findByText(/^Nothing was sent\. The passkey check was cancelled, took too long, or found no passkey on this device\. Tap again to go on\.$/);
+  expect(paths()).toEqual(['challenge']);
+  const again = screen.getByRole('button', { name: 'Confirm paper order' });
+  again.click(); again.click(); // a double tap, before the screen is drawn again
+  await screen.findByText('0 of 9.895');
+  expect(paths()).toEqual(['challenge', 'confirm']);
+  expect(get.mock.calls.map(([o]) => said(o.publicKey!.challenge))).toEqual(['order-0', 'order-0']);
+});
+
+test('while the phone asks, the screen says what for and the button waits', async () => {
+  let finish!: (t: typeof touch) => void;
+  get.mockImplementationOnce(() => new Promise(r => { finish = r; }));
+  open(review, order);
+  await tap('Confirm paper order');
+  await screen.findByText('Use your passkey. Nothing is sent until you do.');
+  expect(screen.getByRole('button', { name: 'Confirm paper order' })).toHaveProperty('disabled', true);
+  expect(paths()).toEqual(['challenge']);
+  finish(touch);
+  await screen.findByText('0 of 9.895');
+});
+
+test('leaving the screen while the phone asks ends the question, and nothing is sent', async () => {
+  let ended = false;
+  get.mockImplementationOnce(({ signal }) => new Promise((_, stop) => { signal!.addEventListener('abort', () => { ended = true; stop(new DOMException('', 'AbortError')); }); }));
+  open(review, order);
+  await tap('Confirm paper order');
+  await screen.findByText(/^Use your passkey/);
+  fireEvent.click(screen.getByRole('link', { name: 'Agents' }));
+  await screen.findByText('Alpaca');
+  await waitFor(() => expect(ended).toBe(true));
+  expect(paths()).toEqual(['challenge']);
+});
+
+test('no answer to Confirm: the next tap sends the same proof again, without a new touch', async () => {
+  let lost = true;
+  open(review, s => { if (s.path.endsWith('/confirm') && lost) { lost = false; throw new TypeError('lost'); } return order(s); });
+  await tap('Confirm paper order');
+  await screen.findByText(/^No answer came back/);
+  const again = screen.getByRole('button', { name: 'Confirm paper order' });
+  again.click(); again.click(); // a double tap, before the screen is drawn again
+  await screen.findByText('0 of 9.895');
+  expect(paths()).toEqual(['challenge', 'confirm', 'confirm']);
+  expect(sent[2]!.body).toEqual(sent[1]!.body);
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['a wrong proof is not "signed out"', () => refuse('proof_wrong', 'The passkey did not match. Nothing was sent.', 401), 'The passkey did not match. Nothing was sent.'],
+  ['a proof that has run out', () => refuse('proof_needed', 'Confirm again with your passkey. Nothing was sent.', 409), 'Confirm again with your passkey. Nothing was sent.'],
+  ['the broker never got it', () => answer({ ...DONE, outcome: 'not_sent', message: 'Alpaca did not get this order.' } satisfies ConfirmResult), 'Alpaca did not get this order.'],
+])('%s: the next tap needs a new challenge and a new touch', async (_, first, words) => {
+  let n = 0;
+  open(review, s => (s.path.endsWith('/confirm') && n++ === 0 ? first() : order(s)));
+  await tap('Confirm paper order');
+  await screen.findByText(words);
+  await tap('Confirm paper order');
+  await screen.findByText('0 of 9.895');
+  expect(paths()).toEqual(['challenge', 'confirm', 'challenge', 'confirm']);
+  expect(get.mock.calls.map(([o]) => said(o.publicKey!.challenge))).toEqual(['order-0', 'order-1']);
+});
+
+test('with no passkey: says so, leads to where one is made, and asks the phone nothing', async () => {
+  open(review, () => refuse('no_passkey', 'Set up a passkey first. Nothing was sent.', 409));
+  await tap('Confirm paper order');
+  await screen.findByText('Set up a passkey first. Nothing was sent.');
+  expect(screen.getByRole('link', { name: 'Set up a passkey' }).getAttribute('href')).toBe('/agents');
+  expect(get).not.toHaveBeenCalled();
+});
+
+test('a browser without passkeys, and one at another address', async () => {
+  get.mockImplementationOnce(() => no('SecurityError'));
+  open(review, order);
+  await tap('Confirm paper order');
+  await screen.findByText(/^Nothing was sent\. Passkeys work only at/);
+  delete (window as { PublicKeyCredential?: unknown }).PublicKeyCredential;
+  await tap('Confirm paper order');
+  await screen.findByText(/^Nothing was sent\. This browser has no passkeys/);
+  expect(paths()).toEqual(['challenge']);
+});
+
+const stopped = { ...real(demo.demoAgents('paper')), switch: { on: true, event: 'stop_7', cause: 'owner', at: '2026-12-28T21:50:00Z' } } satisfies Agents;
+const flip = (s: Sent): Response => (s.path.endsWith('/challenge') ? answer(challenge()) : answer({ ...head, done: true, switch: { on: false, event: null, cause: null, at: null } } satisfies Switched));
+const resume = async (): Promise<void> => { await tap('Resume trading'); fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Resume' })); };
+
+test('Resume trading: a proof for ending the stop on the screen, and until then trading stays stopped', async () => {
+  get.mockImplementationOnce(() => no('NotAllowedError'));
+  open('/agents', flip, KEYS, NOVA, stopped);
+  await resume();
+  await screen.findByText(/^Trading is still stopped\. The passkey check was cancelled/);
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/switch/challenge', { ends: 'stop_7' }]]);
+  await resume();
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toMatchObject({ path: '/api/switch', body: { state: 'off', ends: 'stop_7', proof: PROOF } });
+  SwitchChange.parse(sent[1]!.body);
+});
+
+test('Resume with no answer: another tap takes a new challenge and a new touch', async () => {
+  let lost = true;
+  open('/agents', s => { if (s.path === '/api/switch' && lost) { lost = false; throw new TypeError('lost'); } return flip(s); }, KEYS, NOVA, stopped);
+  await resume();
+  await screen.findByText("We couldn't confirm it. Tap again.");
+  await resume();
+  await waitFor(() => expect(sent.map(s => s.path)).toEqual(['/api/switch/challenge', '/api/switch', '/api/switch/challenge', '/api/switch']));
+  expect(get.mock.calls.map(([o]) => said(o.publicKey!.challenge))).toEqual(['order-0', 'order-1']);
+});
+
+test('Stop never asks for a passkey', async () => {
+  open('/agents', () => answer({ ...head, done: true, switch: stopped.switch } satisfies Switched));
+  await tap('Stop all trading');
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Stop trading' }));
+  await screen.findByRole('heading', { name: 'Trading is stopped' });
+  expect(sent.map(s => [s.path, s.body])).toEqual([['/api/switch', { state: 'on' }]]);
+  expect(get).not.toHaveBeenCalled();
+});
+
+const adding = (prove: PasskeyChallenge['prove']): PasskeyChallenge => ({ ...head, challenge: 'bWFrZQ', rp_id: 'localhost', user_id: 'b3duZXI', existing_ids: prove ? [ID] : [], prove });
+const manage = async (): Promise<void> => { fireEvent.click(await screen.findByRole('button', { name: /^(\d set up|Set up|None left)$/ })); };
+
+test('the first passkey: made on this device, with the phone\'s own check, one kind of key, and nothing that names the maker', async () => {
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(adding(null)) : answer(KEYS)), { ...KEYS, passkeys: [], ever: false });
+  await manage();
+  await tap('Set up a passkey');
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect([sent[1]!.path, sent[1]!.body]).toEqual(['/api/passkeys', { name: 'Computer', id: 'bmV3LWtleQ', client_data: 'bWFkZQ', authenticator_data: 'YXV0aDI', proof: null }]);
+  NewPasskey.parse(sent[1]!.body);
+  expect(get).not.toHaveBeenCalled();
+  expect(create.mock.calls[0]![0].publicKey).toMatchObject({ rp: { id: 'localhost', name: 'Pentad' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }], attestation: 'none', authenticatorSelection: { userVerification: 'required', residentKey: 'required' } });
+});
+
+test('another passkey: first the old one, with its own challenge, then the new one; a step done is not asked for again', async () => {
+  create.mockImplementationOnce(() => no('NotAllowedError'));
+  open('/agents', s => (s.path.endsWith('/challenge') ? answer(adding({ challenge: 'cHJvdmU', passkey_ids: [ID] })) : answer(KEYS)));
+  await manage();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name of this device' }), { target: { value: '  Kitchen tablet ' } });
+  await tap('Add another passkey');
+  await screen.findByText(/^Nothing was added\. .* Tap again to go on\.$/);
+  await tap('Add another passkey');
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]!.body).toMatchObject({ name: 'Kitchen tablet', proof: PROOF });
+  expect(get).toHaveBeenCalledTimes(1);
+  expect([said(get.mock.calls[0]![0].publicKey!.challenge), said(create.mock.calls[0]![0].publicKey!.challenge)]).toEqual(['prove', 'make']);
+  expect(create.mock.calls[0]![0].publicKey!.excludeCredentials!.map(c => said(c.id))).toEqual(['phone-key']);
+});
+
+test('removing needs no passkey, asks once more, and says what the last one costs', async () => {
+  open('/agents', () => answer({ ...KEYS, passkeys: [] }));
+  await manage();
+  await tap('Remove Phone');
+  const box = screen.getByRole('alertdialog');
+  expect(within(box).getByText(/It is your last passkey: without one, no order is confirmed and trading is not resumed\.$/)).toBeTruthy();
+  expect(sent).toEqual([]);
+  fireEvent.click(within(box).getByRole('button', { name: 'Remove' }));
+  await waitFor(() => expect(sent.map(s => [s.method, s.path])).toEqual([['DELETE', `/api/passkeys/${ID}`]]));
+  expect(get).not.toHaveBeenCalled();
+});
+
+test('none left: signing in is no way to make one', async () => {
+  open('/agents', order, { ...KEYS, passkeys: [] });
+  await manage();
+  await screen.findByText(/^You have no passkey left\./);
+  expect(screen.queryByRole('button', { name: /passkey$/ })).toBeNull();
+});
+
+test('what happened to the passkeys in the last 7 days is on every screen, and cannot be put away', async () => {
+  const keys: Passkeys = { ...KEYS, notices: [{ id: 'n1', kind: 'added', text: 'A passkey was added: Phone.', at: '2026-12-20T09:00:00Z' }] };
+  for (const path of [review, '/agents', '/nowhere', '/menu']) {
+    open(path, () => answer(KEYS), keys);
+    const said = await screen.findByText(/^A passkey was added: Phone\. 20 Dec/);
+    expect(within(said.closest('section')!).queryByRole('button')).toBeNull();
+    document.body.innerHTML = '';
+  }
+});
+
+test('an order the broker never got: Review order offers it again when the Owner comes back, and Order status leads there', async () => {
+  const confirmed: ProposalDetail = { ...NOVA, unsent: true, proposal: { ...NOVA.proposal, status: 'confirmed' } };
+  open(review, order, KEYS, confirmed);
+  await screen.findByText('Alpaca did not get this order.');
+  await tap('Confirm paper order');
+  await screen.findByText('0 of 9.895');
+  expect(paths()).toEqual(['challenge', 'confirm']);
+  document.body.innerHTML = '';
+  open('/orders/demo', order, KEYS, confirmed);
+  await screen.findByText('0 of 9.895');
+  expect(screen.queryByRole('link', { name: 'Send it again' })).toBeNull();
+  document.body.innerHTML = '';
+  open('/orders/demo', order, KEYS, confirmed, undefined, { ...real(demo.demoOrder('paper', 'demo')!), unsent_proposal: 'prop_demo_nova' });
+  expect((await screen.findByRole('link', { name: 'Send it again' })).getAttribute('href')).toBe(review);
+});
+
+test('the sample: orders need no passkey, and none can be made or removed', async () => {
+  const sample = demo.demoPasskeys('paper');
+  open(review, order, sample, demo.demoProposal('paper', 'prop_demo_nova')!);
+  await tap('Confirm paper order');
+  await screen.findByText('0 of 9.895');
+  expect(sent.map(s => [s.path.split('/').at(-1), s.body])).toEqual([['confirm', { ...FIGURES, proof: null }]]);
+  document.body.innerHTML = '';
+  open('/agents', order, sample);
+  await manage();
+  await screen.findByText(/^These two are samples\./);
+  expect(screen.queryByRole('button', { name: /^Remove|passkey$/ })).toBeNull();
+});
+
+test('an answer about passkeys that does not fit takes nothing else down', async () => {
+  open(review, order, { ...head } as Passkeys);
+  await screen.findByText('$80,345.67');
+});
