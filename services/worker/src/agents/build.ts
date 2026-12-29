@@ -79,8 +79,8 @@ function sameStory(headline: string): string {
 const LITTLE = new Set([...HARMLESS, 'of', 'to', 'for', 'in', 'on', 'at', 'by', 'and', 'its', 'with', 'from', 'as']);
 /**
  * Nearly the same headline: four words or more in common, no more than three that only one of them has, and none of those a name, a
- * figure or a word that can turn the meaning. Nine truly different wordings of one rumour are nine stories here: no rule on
- * words can tell them from nine reports.
+ * figure or a word that can turn the meaning. No rule on
+ * words finds every copy.
  */
 function nearlySame(a: string, b: string): boolean {
   const of = (h: string): string[] => cleanText(h, 5000).split(' ').map(w => w.replace(/^["'\u201c]+|["'\u201d.,:;!]+$/g, '')).filter(w => w && !LITTLE.has(w.toLowerCase()));

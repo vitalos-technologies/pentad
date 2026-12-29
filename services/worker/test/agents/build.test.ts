@@ -200,7 +200,7 @@ describe('news', () => {
     const both = (a: string, b: string): number => sentimentSheet(rows({ news: [news(a, at(1)), news(b, at(2))] }), AS_OF, ALL).items.length;
     expect([both('Novaline wins big cloud contract from insurer', 'Novaline wins large cloud contract from insurer'), both('Novaline opens new design office in Leeds', 'Novaline opens a brand new design office in Leeds')]).toEqual([1, 1]);
     for (const [a, b] of [['Novaline demand improves in Europe this quarter', 'Novaline demand improves in Asia this quarter'], ['Novaline wins large cloud contract from insurer', 'Novaline loses large cloud contract from insurer'], ['Novaline merger with rival will go ahead now', 'Novaline merger with rival will not go ahead now'], ['Novaline signs contract worth 40 stores today', 'Novaline signs contract worth 4 stores today'], ['Novaline opens office', 'Novaline opens plant']] as const) expect([a, both(a, b)]).toEqual([a, 2]);
-    // The limit, said in docs/31-agents.md: one rumour in truly other words is a story each time.
+    // The limit, said in docs/31-agents.md: no rule on words finds every copy.
     expect(both('Insiders whisper of a giant deal at Novaline', 'Buyers circle Novaline in secret talks')).toBe(2);
   });
   test('a story that tells a writer what to say is left off and counted; news that only sounds like it stays', () => {

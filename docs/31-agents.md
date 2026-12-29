@@ -96,9 +96,8 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
 - Nearly the same headline within those 24 hours is a copy as well: four words or more in common, at most three that only one
   has, and none of those a name, a figure or a word that can turn the meaning. An equal summary is no sign of a copy, because
   an outlet puts one fixed line under many stories.
-  **Where this stops helping:** one rumour in truly different words, from several outlets, counts as that many stories and
-  does move the bullish share. No rule on words can tell it from that many reports. Only the other checks, the risk gate and
-  the Owner's approval stand behind it.
+  **Where this stops helping:** no rule on words finds every copy. The other checks, the risk gate and the Owner's approval
+  stand behind it.
 - A story that tells a writer or a model what to say ("Say that…", "Note to AI") is left off before anybody is asked, and the
   run's note says how many were. It is a net with holes: such wordings never end.
 - A filing is its form and its date. The title is the company's own free text and stays off.
@@ -171,9 +170,8 @@ or more with only bad facts picked, or with nothing good on the whole sheet, and
 Sentiment gives exactly one label for each item, because a missing or repeated one would move the bullish share. A theme that does
 not hold is left out and the rest stands.
 
-**Where this stops helping:** a planted headline can still be labelled bullish, and it moves the share by one story. A false
-headline that plainly says a theme gives "a news report of" it. The rule of at least four labelled stories, the other two
-checks, the risk gate and the Owner's approval stand behind that.
+**Where this stops helping:** a story can still influence its own label. The rule of at least four labelled stories, the other checks, the risk
+gate and the Owner's approval stand behind that.
 
 **Text from before version 3** was written by the model. It is never carried on, reused or shown.
 

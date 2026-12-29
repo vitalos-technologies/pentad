@@ -45,7 +45,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 - **Own use only.** Alpaca's data is for the Owner and for the services that work for him (`docs/reports/provider-terms.md`,
   question 4). No price, no figure worked out from one and no news text of Alpaca's goes into this public repository: not into
   its code, fixtures, logs, artifacts, reports or pictures. Those use invented names and sample data. A model's answer can quote its sheet, so
-  `agents-live.yml`, whose log and recording are public, asks about invented companies only. The Worker's own logs name
+  `agents-live.yml`, whose log and recording are public (of a red run neither is, `scripts/private_run.mjs`), asks about invented companies only. The Worker's own logs name
   what failed and never what was read (`services/worker/test/logs.test.ts`).
 
 ## 4. News

@@ -26,6 +26,5 @@ model that supplies no sentence cannot supply a false one, and nothing from a st
 whatever it doubts; then the screen says how the AI read the stories. Until CoinGecko is allowed, a coin has no Fundamentals, so
 it needs both other checks to be bought. The figure reader, the claim lists and the list of product names are gone.
 
-What stays open: a planted story can still be labelled bullish and move the share of its name by one, and one rumour in several
-truly different wordings counts as several stories. The rule of at least four labelled stories, the other checks, the risk gate
+What stays open: a story can still influence its own label. The rule of at least four labelled stories, the other checks, the risk gate
 and the Owner's approval stand behind that.
