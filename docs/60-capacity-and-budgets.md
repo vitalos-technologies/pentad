@@ -80,7 +80,7 @@ The other long jobs, against the same limit:
 run wakes up. We take the stricter reading, one count for the whole run, and 50,000 is enough for that. Both pages count calls to D1 and R2 (all read on 29 December 2026).
 
 **When SEC's day is used up** the budgeter makes no further call and writes the drop down as `allowance`. A build then fails whole: no half list, nothing waits, the list in force
-stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again.
+stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again. One file that fails in the same way on three evenings running is left out then, by name, and the company's other figures are kept.
 
 The memory of a step can't be measured here. What a step holds at once is at most a few MB of text (the largest file is SEC's list of
 companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/test/evening-size.test.ts` counts the requests at every change.
