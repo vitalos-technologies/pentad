@@ -164,7 +164,12 @@ export async function verifyJournal(query: Query, files: Files, now: string, new
     upto = m.upto; rows += m.rows.length;
     faults.push(...await faultsIn(query, m));
   }
-  for (const key of await unnamed(files, stored)) faults.push(whole(dayIn(key), UNNAMED));
+  for (const key of await unnamed(files, stored)) {
+    faults.push(whole(dayIn(key), UNNAMED));
+    // Its rows are looked at all the same: without a record they would count as waiting, and a change in them would not show.
+    const s = await described(files, key), m = s && await open(files.read, s);
+    if (m && typeof m !== 'string') faults.push(...await faultsIn(query, m));
+  }
   // Every evening ends with a manifest. A run that ended more than a day ago and is in none was never sealed.
   const [late] = await query<{ at: string | null }>("SELECT MIN(created_at) AS at FROM run_events WHERE rowid > ? AND status IN ('complete', 'degraded', 'failed') AND created_at < ?", upto?.run_events ?? 0, new Date(Date.parse(now) - DAY).toISOString());
   if (late?.at) faults.push(whole(late.at.slice(0, 10), UNSEALED));

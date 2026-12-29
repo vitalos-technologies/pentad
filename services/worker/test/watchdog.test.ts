@@ -5,7 +5,7 @@ import { Agents, Health } from '@pentad/shared/schemas';
 import { everyMinute } from '../src/broker/cron.ts';
 import { turnOn } from '../src/broker/switch.ts';
 import type { Env } from '../src/env.ts';
-import { stands, watchTheWatchdog, watchdog } from '../src/ops/watchdog.ts';
+import { notNormal, readSignals, stands, watchTheWatchdog, watchdog } from '../src/ops/watchdog.ts';
 import { runIdOf } from '../src/run/end.ts';
 import { all } from './broker/bench.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
@@ -112,7 +112,6 @@ test('one look that fails leaves the others standing, and says that it could not
 
 test('a watchdog that is late is told by the other cron, once for each time it stops', async () => {
   const at = (m: string): string => day(`01-05T${m}:00.000Z`);
-  expect(await watchTheWatchdog(db, at('10:00'))).toBe(false); // never ran: a new deploy
   await look(at('10:00'));
   expect(await watchTheWatchdog(db, at('10:15'))).toBe(false);
   expect(await watchTheWatchdog(db, at('10:16'))).toBe(true);
@@ -122,6 +121,27 @@ test('a watchdog that is late is told by the other cron, once for each time it s
   expect(await watchTheWatchdog(db, at('10:46'))).toBe(false);
   expect(await watchTheWatchdog(db, at('11:30'))).toBe(true);
   expect(await told()).toHaveLength(2);
+});
+
+test('a watchdog that never once finished is told as well, 15 minutes after it was due: from its table or from the account, whichever is newer', async () => {
+  const notNormalNow = async (now: string): Promise<string[]> => notNormal((await readSignals(db).all<Parameters<typeof notNormal>[0][number]>()).results, Date.parse(now));
+  const quarter = async (from: string): Promise<void> => {
+    const at = (minutes: number): string => new Date(Date.parse(from) + minutes * 60_000).toISOString();
+    expect([await watchTheWatchdog(db, at(15)), await notNormalNow(at(15))]).toEqual([false, []]);
+    expect([await watchTheWatchdog(db, at(16)), await notNormalNow(at(16))]).toEqual([true, ['watchdog']]);
+    expect(await watchTheWatchdog(db, at(30))).toBe(true);
+    expect(await told()).toEqual(['Pentad is not watching itself: The check of the daily run, the orders and the stops has not worked for 15 minutes. Stop-losses at Alpaca stay in place.']);
+  };
+  // An account far older than the table: a deploy that brings the watchdog to a database in use is no alarm.
+  const [came] = await all<{ at: string }>("SELECT applied_at AS at FROM d1_migrations WHERE name LIKE '%_signals.sql'");
+  await quarter(`${came!.at.replace(' ', 'T')}Z`);
+  // The first account made long after the deploy.
+  await db.batch(['notifications', 'accounts'].map(t => db.prepare(`DELETE FROM ${t}`)));
+  expect(await watchTheWatchdog(db, day('01-04T10:00:00.000Z'))).toBe(false);
+  await put('accounts', { id: A, owner_email: 'owner@example.invalid', created_at: day('01-05T10:00:00.000Z') });
+  await quarter(day('01-05T10:00:00.000Z'));
+  await look(day('01-05T10:31:00.000Z'));
+  expect([await watchTheWatchdog(db, day('01-05T10:32:00.000Z')), (await notNormalNow(day('01-05T10:32:00.000Z'))).includes('watchdog')]).toEqual([false, false]);
 });
 
 test('health and the Agents screen show how it stands, without a name that is held', async () => {
