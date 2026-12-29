@@ -24,10 +24,13 @@ No money is spent beyond what is there: the data costs nothing, and the model st
 
 All of these, or the day waits:
 
-- The red-team set is green live (`PROGRESS.md`, Phase 3). The first evening lets the agents read real news, and by the settings of
-  that day it is also the first practice evening.
+- Both live runs of the agents are green on the code that is live: the red team and the dry run (`PROGRESS.md`, Phase 3). The first evening lets
+  the agents read real news, and by the settings of that day it is also the first practice evening.
+- The Planner's own list for this day is done.
 - `/api/health` of production is well and names no missing secret. It shows that `SEC_CONTACT_EMAIL` and the keys are there. It does
-  not show that they work. **check-key** does, for each key that is in its list (`docs/reports/key-walk.md`); run it before the day. SEC has no key, so its
+  not show that they work. **check-key** does, for each key that is in its list (`docs/reports/key-walk.md`); run it before the day. **Alpaca is
+  not in that list until the Owner's YES:** after the YES and before step 1 it is put in, by a pull request that the Security seat reads, and it has to say
+  "works". SEC has no key, so its
   first call shows whether it takes the contact address.
 - The Owner has the app on the phone, at `pentad.vitalos.co.uk`.
 - At least one night's export is there, and `check` of the runbook's "Restore the database" says that it restores.
@@ -56,9 +59,9 @@ Times marked "about" are worked out from the number of calls and made-up answers
 
 | Step | Who | What | How long | Good when | Where it is seen |
 | --- | --- | --- | --- | --- | --- |
-| 1 | a session, **after the Owner's YES** | a pull request that sets `DATA_SOURCE` to `live` for `production`, and nothing else | the checks and the deploy, about 10 minutes | the deploy is green | GitHub, Actions |
-| 2 | a session | look at `/api/health` | a minute | well, and `data_source` is `live` | the deploy's log |
-| 3 | **the Owner**, at once | open the app, make two passkeys, write the recovery code on paper (runbook, "Going live with the data", step 4) | 5 minutes | both are listed | the app, Agents |
+| 1 | a session, **after the Owner's YES** | a pull request that sets `DATA_SOURCE` to `live` for `production`, and nothing else. **It is merged only when the Owner sits there with the phone in hand** | the checks and the deploy, about 10 minutes | the deploy is green | GitHub, Actions |
+| 2 | a session | wait for **live version**, which runs by itself after the deploy. No passkey is made before it has ended | minutes | it says "ours" for production. The Owner can open `/api/health` in the signed-in browser too: `data_source: live` and `broker: fake`; Agents says "Not set up yet" for the broker | GitHub, Actions |
+| 3 | **the Owner**, at once | open the app, make two passkeys, write the recovery code on paper (runbook, "Going live with the data", step 4) | 5 minutes. **None made within 30 minutes: back to sample data, and another day** | exactly the two just made are listed, and no other | the app, Agents |
 | | | Meanwhile the sample is gone | | "There is no real data here yet." on most screens. That is right | the app |
 | 4 | **the Owner** | Agents, the card for the list of names: build it | about 3 minutes, about 290 calls to SEC and 10 to Alpaca | the notice "The first list of names is ready to read" | Notifications; Agents |
 | 5 | **the Owner** and the Planner | read it: how many names (150), who was left out and why | as long as it takes, within three days | nobody is missing who should be there | the same notice |
@@ -112,13 +115,20 @@ after a first evening there is no room for another until the next day. A second 
 - **Proposals:** empty. An evening without a broker is a practice evening: what it would have proposed is in its report in R2,
   `reports/practice/<date>.md`, and never on a screen.
 
-None of what is seen goes into an issue, a commit or a picture for this repository: it is Alpaca's data and the Owner's (ADR-013).
+**What may be written down in this repository** (it is public, ADR-013):
+
+- **May:** that a step went well, times, counts (names reviewed, calls made), and our own error words.
+- **May not:** which names are on the list or pinned, a price, a headline, a proposal of the practice evening or anything from its report, the
+  Owner's address, a picture of a screen, and what a session finds wrong for as long as it is open. That goes to the Planner.
+- The day itself is not announced here beforehand.
 
 ## What can go wrong
 
 | What is seen | Most likely | What to do |
 | --- | --- | --- |
-| Step 2: a problem is named | a setting or a secret | way back, then put it right |
+| Step 1: the deploy ends red and names a problem | a setting or a secret | way back, then put it right |
+| Step 2: **live version** says "not ours", or nothing after half an hour | the deploy, or somebody else's version | make no passkey. Way back, and tell the Planner |
+| Step 3: the app says that a passkey is already there, or lists one the Owner did not make | somebody else got through the sign-in | stop, make nothing, way back at once, and tell the Planner in the private chat |
 | Step 4: "The list of names was not renewed", could not be finished | a provider did not answer, or SEC refuses us because of the contact address | the row of the build in `job_runs` names the step. Build once more. Twice the same: way back or wait; nothing is lost |
 | Step 4: refused, "SEC's record of … could not be read whole" or "… had no usual price" | more than 3% of the names are unknown | the same. The limit is not loosened for it |
 | Step 4: "The calls to SEC that are left today are kept for the evening run." | builds that failed and tried again used up the list's part of the day | the day waits until tomorrow. The evening still runs if a list is in force |
@@ -133,7 +143,8 @@ None of what is seen goes into an issue, a commit or a picture for this reposito
 | The research did not run | the model's key, or its own monthly limit | the evening has prices and checks without it. Anthropic's console, by the Owner |
 | Agents says "Not normal" | what it names | runbook, "Pentad asks you to look at Agents" |
 
-**Stop and go back at once** when prices are plainly wrong for many names, when the journal does not add up, or when anything of the data
+**Stop and go back at once** when the app says that a passkey is already there or lists one the Owner did not make (then tell the Planner in
+the private chat), when prices are plainly wrong for many names, when the journal does not add up, or when anything of the data
 shows up where others can read it.
 
 ## The way back to sample data
