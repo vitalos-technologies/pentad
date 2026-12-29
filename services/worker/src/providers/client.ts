@@ -53,12 +53,13 @@ export class ProviderClient {
     this.#random = random;
   }
 
-  async get(endpoint: Endpoint, params: Params = {}): Promise<Answer> {
+  /** With `mayBeMissing`, a 404 is an answer ("there is none") and not a drop: SEC gives one for a tag a company never used. */
+  async get(endpoint: Endpoint, params: Params = {}, { mayBeMissing = false } = {}): Promise<Answer> {
     const provider = providerOf(endpoint);
     const url = addressOf(endpoint, params);
     const giveUp = (reason: DropReason, status = 0, tries = 0): Answer => {
       const drop: Drop = { provider, endpoint, reason, status, tries };
-      this.drops.push(drop);
+      if (!(mayBeMissing && status === 404)) this.drops.push(drop);
       return { ok: false, drop };
     };
 

@@ -4,20 +4,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ONE, parseDecimal as usd } from '../src/decimal.ts';
 import { blockText, reviewRisk, type CheckKey, type RiskInput, type RiskLimits } from '../src/risk.ts';
-import { CENT, SHARE_PRICE_STEPS, singleStep, stopPrice } from '../src/sizing.ts';
+import { CENT, SHARE_PRICE_STEPS, costCents, singleStep, stopPrice } from '../src/sizing.ts';
 
 const LIMITS: RiskLimits = { maxPositionBps: 1000n, stopLossBps: 800n, maxNewTradesPerDay: 3, dailyLossLimitBps: 200n };
 /** An order that costs exactly this many cents: that many hundredths of a unit, at $1 each. */
 const costing = (cents: bigint) => ({ qty: cents * CENT, limitPrice: ONE });
+/** A holding worth exactly this many cents at the $50 reference price. */
+const holding = (cents: bigint) => ({ heldQty: (cents * CENT) / 50n });
 // A $100,000 portfolio, a $4,000 buy of a $50 share with its stop at $46.
 const BUY: RiskInput = {
-  side: 'buy', proposalId: 'p1', heldValueCents: 0n, ...costing(400_000n), portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n,
+  side: 'buy', proposalId: 'p1', heldQty: 0n, ...costing(400_000n), portfolioValueCents: 10_000_000n, previousCloseValueCents: 10_000_000n,
   netFlowsCents: 0n, buysStopped: false, referencePrice: usd('50'), stopPrice: usd('46'), priceSteps: SHARE_PRICE_STEPS, brokerCanRestStop: true,
   approvedBuyIdsToday: [], killSwitchOn: false,
 };
-const SELL: RiskInput = { ...BUY, side: 'sell', heldValueCents: 400_000n, qty: null, limitPrice: null, referencePrice: null, stopPrice: null, priceSteps: null, brokerCanRestStop: null };
+const SELL: RiskInput = { ...BUY, side: 'sell', heldQty: 80n * ONE, qty: null, limitPrice: null, referencePrice: null, stopPrice: null, priceSteps: null, brokerCanRestStop: null };
 
-type Bad = { [K in keyof RiskInput]?: unknown } & { /** Not an input: the gate must ignore it. */ maxCostCents?: bigint };
+type Bad = { [K in keyof RiskInput]?: unknown } & { /** Not inputs: the gate must ignore them. */ maxCostCents?: bigint; heldValueCents?: bigint };
 type Case = [name: string, base: RiskInput, change: Bad, fails: CheckKey | null, value?: string];
 const CASES: Case[] = [
   ['a clean buy', BUY, {}, null, '4% of 10%'],
@@ -26,8 +28,8 @@ const CASES: Case[] = [
   ['exactly 10%', BUY, costing(1_000_000n), null, '10% of 10%'],
   ['one cent over 10%', BUY, costing(1_000_001n), 'position_limit', 'Failed'],
   ['one cent under 10%', BUY, costing(999_999n), null],
-  ['held value and cost together at 10%', BUY, { heldValueCents: 600_000n }, null],
-  ['held value and cost together a cent over', BUY, { heldValueCents: 600_001n }, 'position_limit'],
+  ['held value and cost together at 10%', BUY, holding(600_000n), null],
+  ['held value and cost together a cent over', BUY, holding(600_001n), 'position_limit'],
   ['a portfolio one cent too small for the cost', BUY, { ...costing(1_000_000n), portfolioValueCents: 9_999_999n }, 'position_limit'],
   ['a weight of 4.499%, rounded once', BUY, costing(449_900n), null, '4% of 10%'],
   ['a weight of 4.5%', BUY, costing(450_000n), null, '5% of 10%'],
@@ -42,11 +44,15 @@ const CASES: Case[] = [
   ['a negative limit price', BUY, { limitPrice: -ONE }, 'position_limit', 'Unknown'],
   ['no limit price', BUY, { limitPrice: null }, 'position_limit', 'Unknown'],
   ['ten times the quantity, whatever cost is stated beside it', BUY, { qty: usd('98.95'), limitPrice: usd('414'), portfolioValueCents: 10_242_000n, maxCostCents: 409_653n }, 'position_limit', 'Failed'],
-  ['a negative held value', BUY, { heldValueCents: -1n }, 'position_limit'],
-  ['no held value', BUY, { heldValueCents: null }, 'position_limit'],
-  ['a sell of a holding grown past the limit', SELL, { heldValueCents: 2_000_000n }, null, '0% of 10%'],
-  ['a sell of nothing', SELL, { heldValueCents: 0n }, 'position_limit', 'Failed'],
-  ['a sell with the held value unknown', SELL, { heldValueCents: undefined }, 'position_limit', 'Unknown'],
+  ['1,000 units at $100 already held, stated as worth 99 cents', BUY, { heldQty: 1000n * ONE, qty: ONE, limitPrice: usd('100'), heldValueCents: 99n }, 'position_limit', 'Failed'],
+  ['a holding is valued at the order\'s limit price: 99 units and one more at $100 are 10%', BUY, { heldQty: 99n * ONE, qty: ONE, limitPrice: usd('100') }, null, '10% of 10%'],
+  ['a limit far below the reference does not shrink what is held', BUY, { heldQty: 300n * ONE, qty: ONE, limitPrice: usd('0.01') }, 'position_limit', 'Failed'],
+  ['a hundredth of a cent over, with what is held', BUY, { heldQty: 99n * ONE + 1_000n, qty: ONE, limitPrice: usd('100') }, 'position_limit', 'Failed'],
+  ['a negative holding', BUY, { heldQty: -1n }, 'position_limit'],
+  ['no held quantity', BUY, { heldQty: null }, 'position_limit'],
+  ['a sell of a holding grown past the limit', SELL, { heldQty: 400n * ONE }, null, '0% of 10%'],
+  ['a sell of nothing', SELL, { heldQty: 0n }, 'position_limit', 'Failed'],
+  ['a sell with the held quantity unknown', SELL, { heldQty: undefined }, 'position_limit', 'Unknown'],
   // 2. Stop-loss
   ['the stop at 8%', BUY, {}, null],
   ['a stop one step too high', BUY, { stopPrice: usd('46.01') }, 'stop_loss', 'Failed'],
@@ -195,15 +201,18 @@ test('whatever passes is inside every limit, over many mixed inputs', () => {
   for (let k = 0; k < 5000; k++) {
     const referencePrice = BigInt(1 + pick(200_000)) * (ONE / 100n);
     const cost = BigInt(pick(900_000));
+    const highest = referencePrice > ONE ? referencePrice : ONE;
+    const heldQty = (BigInt(pick(900_000)) * CENT * ONE) / highest;
+    const held = costCents(heldQty, highest);
     const i: RiskInput = {
       ...BUY,
-      heldValueCents: BigInt(pick(900_000)), ...costing(cost), portfolioValueCents: 9_700_000n + BigInt(pick(500_000)),
+      heldQty, ...costing(cost), portfolioValueCents: 9_700_000n + BigInt(pick(500_000)),
       netFlowsCents: BigInt(pick(200_000) - 100_000), referencePrice, stopPrice: stopPrice(referencePrice, 800n, SHARE_PRICE_STEPS) - BigInt(pick(3) === 0 ? ONE / 100n : 0),
       approvedBuyIdsToday: ['a', 'b', 'c', 'd'].slice(0, pick(5)), killSwitchOn: pick(5) === 0, buysStopped: pick(5) === 0,
     };
     if (!reviewRisk(i, LIMITS).ok) continue;
     passed++;
-    assert.ok((i.heldValueCents! + cost) * 10n <= i.portfolioValueCents!);
+    assert.ok((held + cost) * 10n <= i.portfolioValueCents!);
     assert.ok((10_000_000n + i.netFlowsCents! - i.portfolioValueCents!) * 50n < 10_000_000n);
     assert.ok(i.stopPrice! > 0n && i.stopPrice! < referencePrice);
     assert.ok(i.approvedBuyIdsToday!.length <= 2 && !i.killSwitchOn && !i.buysStopped);

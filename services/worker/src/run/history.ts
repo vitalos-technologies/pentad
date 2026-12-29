@@ -1,0 +1,57 @@
+// Which histories to fetch (again), and which days are missing (DAT-010, DAT-012, DAT-013). Pure.
+import type { Bar, PriceChange } from '../providers/types.ts';
+import type { StoredBar } from '../storage/bars.ts';
+
+export const SHARE_SESSIONS = 500;
+export const COIN_DAYS = 700;
+
+type Held = Pick<StoredBar, 'symbol' | 'sessionDate' | 'close' | 'source' | 'fetchedAt'>;
+const bySymbol = <T extends { symbol: string }>(rows: readonly T[]): Map<string, T[]> => {
+  const all = new Map<string, T[]>();
+  for (const row of rows) { const list = all.get(row.symbol); if (list) list.push(row); else all.set(row.symbol, [row]); }
+  return all;
+};
+
+/**
+ * Names whose whole history must be fetched, sorted. `held` is what is stored for the last weeks, oldest first; `fresh` is what
+ * the provider says now for the same days. A name is on the list when
+ * - nothing is stored for it, or
+ * - a split, dividend or the like has reached its ex-date, and the day before it was last fetched before then, or
+ * - a past close has changed. This catches a change the provider's list tells us about late, or never.
+ */
+export function historiesDue(symbols: readonly string[], held: readonly Held[], fresh: readonly Bar[], changes: readonly PriceChange[], session: string): string[] {
+  const stored = bySymbol(held);
+  const due = new Set(symbols.filter(s => !stored.has(s)));
+  for (const c of changes) {
+    if (c.exDate > session) continue;
+    const before = stored.get(c.symbol)?.filter(b => b.sessionDate < c.exDate).at(-1);
+    if (before && before.fetchedAt < `${c.exDate}T08:00:00.000Z`) due.add(c.symbol); // before New York's day began to trade
+  }
+  const closes = new Map(held.map(b => [`${b.symbol} ${b.sessionDate} ${b.source}`, b.close]));
+  for (const b of fresh) {
+    const was = closes.get(`${b.symbol} ${b.sessionDate} ${b.source}`);
+    if (was !== undefined && was !== b.close) due.add(b.symbol);
+  }
+  const ours = new Set(symbols);
+  return [...due].filter(s => ours.has(s)).sort();
+}
+
+/** Every UTC day from `from` to `to`: a coin's calendar. */
+export function utcDays(from: string, to: string): string[] {
+  const days: string[] = [];
+  for (let ms = Date.parse(from); ms <= Date.parse(to); ms += 86_400_000) days.push(new Date(ms).toISOString().slice(0, 10));
+  return days;
+}
+
+/** The days in `calendar` a name has no bar for, counted from its first bar: a young listing has no gap before it began. */
+export function gaps(symbols: readonly string[], held: readonly Pick<Held, 'symbol' | 'sessionDate'>[], calendar: readonly string[]): Map<string, string[]> {
+  const stored = bySymbol(held);
+  const all = new Map<string, string[]>();
+  for (const symbol of symbols) {
+    const days = new Set(stored.get(symbol)?.map(b => b.sessionDate));
+    const first = [...days].sort()[0];
+    const missing = first === undefined ? [...calendar] : calendar.filter(d => d > first && !days.has(d));
+    if (missing.length) all.set(symbol, missing);
+  }
+  return all;
+}

@@ -9,15 +9,15 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T06:27Z
-prs: https://github.com/vitalos-technologies/pentad/pull/12
+updated: 2026-12-29T06:48Z
+prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15
 ---
 
 ## Goal
 pt06 Data: Phase 1
 
 ## Next
-- Push the Alpaca adapters once 12 is merged, then the universe and the price history
+- Store the universe once migration 0004 is in, then the Workflow
 
 ## Needs Temitope
 
@@ -28,3 +28,9 @@ pt06 Data: Phase 1
 - 2026-12-29 06:22Z: Pull request 1 built: endpoints, budgeter, client, gzipped raw storage, fakes
 - 2026-12-29 06:27Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/12
 - 2026-12-29 06:27Z: Pull request 12 open; Alpaca prices, calendar and news built on fakes, coin bars checked against the live service
+- 2026-12-29 06:29Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/15
+- 2026-12-29 06:33Z: Pull request 15 open (Alpaca). Universe rules, reference data and history rules built locally; storing waits for migration 0004
+- 2026-12-29 06:35Z: Pull request 15 updated after two reviews and ready; 11 coins added to the candidate pool locally
+- 2026-12-29 06:37Z: SEC and Finnhub adapters and derived figures built locally on fakes; pull request 15 is green in CI
+- 2026-12-29 06:42Z: Agreed with pt08 for the evening run: settlePartFilledBuys(desk, run), lossCheck(desk, accountId) and expireProposals(db, accountId, now); deskFor(env) may be null, then the step is recorded as not done; positions are read once with desk.broker.positions(), by symbol, without zero or 'other' rows; an error means not known. dropped above 0 marks the run degraded and it carries on
+- 2026-12-29 06:48Z: Pull request 15 merged; next up: universe and history rules, SEC and Finnhub, their storage and readers
