@@ -3,35 +3,60 @@
 import { z } from 'zod';
 import { Check, cents, decimal, envelope, time } from './common.ts';
 
-const outside = z.array(z.string());
+/** Stricter than a price in an answer: the Worker's exact arithmetic refuses more. */
+const exact = z.string().regex(/^\d{1,12}(\.\d{1,9})?$/);
 
-/** The answer to `approve`. Nothing is ever sent to the broker here. */
-export const Approved = z.strictObject({
-  ...envelope, proposal_id: z.string(), approved: z.boolean(),
-  risk: z.array(Check).length(5),
-  /** Failed checks outside the five, in words the Owner can read. */
-  reasons: outside,
-  order: z.strictObject({ cash_before_cents: cents, cash_after_cents: cents.nullable(), market: z.enum(['open', 'closed', 'always']) }).nullable(),
+/** The figures on the Review order screen. The Worker sends nothing when one differs from the stored proposal. */
+export const ConfirmBody = z.strictObject({ qty: exact, limit_price: exact.nullable(), stop_price: exact.nullable(), max_cost_cents: cents.nullable() });
+export type ConfirmBody = z.infer<typeof ConfirmBody>;
+
+/** The five risk checks, and the reasons of the other checks that failed. */
+const Checks = {
+  risk: z.strictObject({ passed: z.int().min(0).max(5), of: z.literal(5), checks: z.array(Check).length(5) }),
+  reasons: z.array(z.string()),
+};
+
+export const ApproveResult = z.strictObject({
+  ...envelope, ...Checks,
+  proposal_id: z.string(),
+  approved: z.boolean(),
+  /** What Confirm would send. Null when a check failed. */
+  order: ConfirmBody.extend({
+    symbol: z.string(), side: z.enum(['buy', 'sell']), order_type: z.enum(['limit', 'market']), time_in_force: z.enum(['day', 'gtc']),
+    /** For a buy: cash not spoken for, before and after the order's maximum cost. */
+    cash_before_cents: cents.nullable(), cash_after_cents: cents.nullable(),
+    /** The US market's state, for shares. Null for a coin. */
+    market: z.strictObject({ open: z.boolean(), next_open: time }).nullable(),
+  }).nullable(),
 });
-export type Approved = z.infer<typeof Approved>;
+export type ApproveResult = z.infer<typeof ApproveResult>;
 
-/** The body of `confirm`: the order exactly as it was on the screen, null where a sale has none. A different proposal is refused (`screen_differs`). */
-export const ConfirmChange = z.strictObject({ qty: decimal, limit_price: decimal.nullable(), stop_price: decimal.nullable(), max_cost_cents: cents.nullable() });
-export type ConfirmChange = z.infer<typeof ConfirmChange>;
-
-/** The answer to `confirm`. `message` is shown as it is: only the Worker knows whether anything was sent. */
-export const Confirmed = z.strictObject({
-  ...envelope, proposal_id: z.string(),
+export const ConfirmResult = z.strictObject({
+  ...envelope,
+  proposal_id: z.string(),
+  /** `sent`: the broker has it. `waiting`: a sale held until the name trades. `blocked`: a check failed. `rejected`: the broker said no. `not_sent`: the broker has no such order. `checking`: it is not known yet. */
   outcome: z.enum(['sent', 'waiting', 'blocked', 'rejected', 'not_sent', 'checking']),
-  message: z.string(), order_id: z.string().nullable(), risk: z.array(Check).length(5), reasons: outside,
+  /** Fit to show the Owner. */
+  message: z.string(),
+  order_id: z.string().nullable(),
+  /** Null when this tap found an order that was already made. */
+  risk: Checks.risk.nullable(),
+  reasons: Checks.reasons,
 });
-export type Confirmed = z.infer<typeof Confirmed>;
+export type ConfirmResult = z.infer<typeof ConfirmResult>;
 
-export const Skipped = z.strictObject({ ...envelope, proposal_id: z.string(), skipped_at: time });
-export type Skipped = z.infer<typeof Skipped>;
+export const SkipResult = z.strictObject({ ...envelope, proposal_id: z.string(), skipped: z.literal(true) });
+export type SkipResult = z.infer<typeof SkipResult>;
 
-export const CancelAnswer = z.strictObject({ ...envelope, order_id: z.string(), outcome: z.enum(['cancelled', 'too_late', 'checking']), message: z.string(), filled_qty: decimal });
-export type CancelAnswer = z.infer<typeof CancelAnswer>;
+export const CancelResult = z.strictObject({
+  ...envelope,
+  order_id: z.string(),
+  /** `too_late`: it had ended before the cancel. `checking`: the broker has not said that it is cancelled yet. */
+  outcome: z.enum(['cancelled', 'too_late', 'checking']),
+  message: z.string(),
+  filled_qty: decimal,
+});
+export type CancelResult = z.infer<typeof CancelResult>;
 
 /** The body of `POST /api/switch`. "on" stops trading. */
 export const SwitchChange = z.strictObject({ state: z.enum(['on', 'off']) });

@@ -1,7 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 
-type Sent = { ok: true; data: unknown } | { ok: false; message: string; code: string | null; /** The Worker may still have done it: only the same key may ask again. */ unsure: boolean };
 interface Change { method?: 'POST' | 'DELETE'; body?: object }
+type Sent = { ok: true; data: unknown } | { ok: false; message: string; code: string | null; /** The Worker may still have done it: only the same key may ask again. */ unsure: boolean };
 
 /** One change, with the key that makes a repeat of it harmless (API-002). */
 async function post(path: string, key: string, { method = 'POST', body }: Change = {}): Promise<Sent> {
@@ -24,25 +24,27 @@ async function post(path: string, key: string, { method = 'POST', body }: Change
 /** A change whose answer nobody reads but for whether it worked. */
 export const send = async (path: string): Promise<boolean> => (await post(path, crypto.randomUUID())).ok;
 
-/** A button's change: one at a time, and after no answer the next tap repeats the same one. `done` names the shape it expects. */
+// Kept here and not in a screen: a screen can be drawn again, or left and opened again, while a change has no answer yet.
+const running = new Set<string>();
+const unsure = new Map<string, string>();
+
+/** A button's change: one at a time to an address, and after no answer the next tap repeats the same one. `done` names the shape it expects. */
 export function useChange(done: (data: never) => void): { change: (path: string, c?: Change) => Promise<void>; busy: boolean; problem: string | null; code: string | null; clear: () => void } {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<{ message: string; code: string | null } | null>(null);
-  const running = useRef(false);
-  const unsure = useRef<{ what: string; key: string } | null>(null);
+  const clear = useCallback(() => setFailed(null), []);
   const change = useCallback(async (path: string, c: Change = {}): Promise<void> => {
-    if (running.current) return;
-    running.current = true;
+    if (running.has(path)) { setFailed({ message: 'The first tap is still being sent. Wait for its answer.', code: 'running' }); return; }
+    running.add(path);
     setBusy(true);
     setFailed(null);
     const what = `${c.method ?? 'POST'} ${path} ${JSON.stringify(c.body ?? {})}`;
-    const key = unsure.current?.what === what ? unsure.current.key : crypto.randomUUID();
+    const key = unsure.get(what) ?? crypto.randomUUID();
     const sent = await post(path, key, c);
-    unsure.current = !sent.ok && sent.unsure ? { what, key } : null;
-    running.current = false;
+    if (!sent.ok && sent.unsure) unsure.set(what, key); else unsure.delete(what);
+    running.delete(path);
     setBusy(false);
     if (sent.ok) done(sent.data as never); else setFailed(sent);
   }, [done]);
-  const clear = useCallback(() => setFailed(null), []);
   return { change, clear, busy, problem: failed?.message ?? null, code: failed?.code ?? null };
 }

@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Agents, Approved, CancelAnswer, Confirmed, ErrorBody, Health, Menu, OrderStatus, Orders, Portfolio, Position, ProposalDetail, Proposals, PushState, Skipped, Switched, Today } from '@pentad/shared/schemas';
+import { Agents, ApproveResult, CancelResult, ConfirmResult, ErrorBody, Health, Menu, OrderStatus, Orders, Portfolio, Position, ProposalDetail, Proposals, PushState, SkipResult, Switched, Today } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, type Env } from '../src/env.ts';
 import { idempotent } from '../src/idempotency.ts';
 import worker, { app } from '../src/index.ts';
@@ -65,8 +65,8 @@ test('Position: a name that is not held is 404, and a range that does not exist 
 
 /** Every change the app can send, the shape of its answer, and one that is about nothing. */
 const CHANGES = [
-  ['POST', '/api/proposals/prop_demo_nova/approve', Approved], ['POST', '/api/proposals/prop_demo_nova/confirm', Confirmed], ['POST', '/api/proposals/prop_demo_nova/skip', Skipped],
-  ['POST', '/api/orders/demo/cancel', CancelAnswer], ['POST', '/api/switch', Switched], ['POST', '/api/push/subscribe', PushState], ['DELETE', '/api/push/subscribe', PushState],
+  ['POST', '/api/proposals/prop_demo_nova/approve', ApproveResult], ['POST', '/api/proposals/prop_demo_nova/confirm', ConfirmResult], ['POST', '/api/proposals/prop_demo_nova/skip', SkipResult],
+  ['POST', '/api/orders/demo/cancel', CancelResult], ['POST', '/api/switch', Switched], ['POST', '/api/push/subscribe', PushState], ['DELETE', '/api/push/subscribe', PushState],
 ] as const;
 /** What Review order shows for the two sample proposals. */
 const ORDERS_SHOWN = { nova: { qty: '9.895', limit_price: '414.00', stop_price: '379.60', max_cost_cents: 409_653 }, orbt: { qty: '212.379', limit_price: '57.87', stop_price: '52.72', max_cost_cents: 1_229_037 } };
@@ -89,7 +89,7 @@ test('on any other data every change is refused and says nothing was changed', a
 test('a change about nothing is 404, one that makes no sense is 400, and a blocked proposal gives no order', async () => {
   for (const path of ['/api/proposals/none/approve', '/api/proposals/none/confirm', '/api/proposals/none/skip', '/api/orders/none/cancel']) expect((await change1('POST', path)).status, path).toBe(404);
   for (const body of ['', '{}', '{"state":"yes"}', '{"on":true}', '{"state":"on","more":1}']) expect((await change1('POST', '/api/switch', 'demo', body)).status, body).toBe(400);
-  expect(Confirmed.parse(await (await change1('POST', '/api/proposals/prop_demo_orbt/confirm')).json()).order_id).toBeNull();
+  expect(ConfirmResult.parse(await (await change1('POST', '/api/proposals/prop_demo_orbt/confirm')).json()).order_id).toBeNull();
 });
 
 test('confirm refuses an order that is not the one proposed', async () => {

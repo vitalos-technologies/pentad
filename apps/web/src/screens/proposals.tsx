@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { Approved, Proposal, Proposals as Data } from '@pentad/shared/schemas';
+import type { ApproveResult, Proposal, Proposals as Data } from '@pentad/shared/schemas';
 import { money, plainPct, price, ukDay, ukWhen } from '@pentad/core/format';
 import { refresh, type Mode } from '../api.ts';
 import { useChange } from '../change.ts';
@@ -8,18 +8,19 @@ import { Icon } from '../components/icon.tsx';
 import { AgentIcon, CallPill, Checks, ChecksHeading, Chevron, Heading, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { go, Link } from '../router.tsx';
-import { skip } from '../skip.ts';
+import { skip, useSkipping } from '../skip.ts';
 import { account, nameLink, what } from '../words.ts';
 
 const WHY = [['fundamentals', '/news'], ['sentiment', null], ['technicals', 'chart']] as const;
 
 const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boolean }) => {
   const [reasons, setReasons] = useState<readonly string[]>([]);
-  const { change, busy, problem } = useChange(useCallback((a: Approved) => {
+  const { change, busy, problem } = useChange(useCallback((a: ApproveResult) => {
     if (a.approved) { go(`/proposals/${a.proposal_id}/review`); return; }
-    setReasons([...a.risk.filter(c => !c.ok).map(c => c.text ?? c.label), ...a.reasons]);
+    setReasons([...a.risk.checks.filter(c => !c.ok).map(c => c.text ?? c.label), ...a.reasons]);
     refresh();
   }, []));
+  const skipping = useSkipping(p.id);
   const skipIt = (): void => { skip(p.id, p.symbol); go('/'); };
   return (
     <article aria-label={what(p)}>
@@ -43,10 +44,10 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       <Checks checks={p.checks} />
       {p.checks.filter(c => !c.ok).map(c => <p key={c.key} className="plain c-coral"><b>{c.title ?? c.label}</b>{c.text && ` ${c.text}`}</p>)}
       <p className="note lockline"><Icon name="lock" size={16} /><span>Agents cannot override these checks.</span></p>
-      <div className="btn-row approve">
+      {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
         <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(`/api/proposals/${p.id}/approve`)}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
         <button type="button" className="btn outline" disabled={busy || offline} onClick={skipIt}>Skip</button>
-      </div>
+      </div>}
       <Reason offline={offline} problem={problem ?? (reasons.length ? `Not approved. ${reasons.join(' ')} Nothing was sent.` : null)} />
     </article>
   );

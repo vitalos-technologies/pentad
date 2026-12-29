@@ -96,8 +96,8 @@ show as expired; sells work as usual. The 2% is the limit in force. After midnig
 
 ## Hidden amounts
 
-The eye on Today hides the Owner's money on this device, on every screen: amounts read "••••"; percentages and market
-prices stay. The choice is remembered on the device only.
+The eye on Today hides the Owner's money on this device, on every screen: amounts read "••••"; what an
+order costs, percentages and market prices stay. The choice is remembered on the device only.
 
 ## Numbers and dates (APP-008)
 

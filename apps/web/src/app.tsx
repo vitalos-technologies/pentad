@@ -1,7 +1,7 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { usePath } from './router.tsx';
 import { routeFor } from './routes.ts';
-import { dismiss, onSkip, skipState, undo } from './skip.ts';
+import { dismiss, undo, useSkip } from './skip.ts';
 import { Agents } from './screens/agents.tsx';
 import { Later } from './screens/later.tsx';
 import { Menu } from './screens/menu.tsx';
@@ -30,7 +30,7 @@ const SCREENS: Record<string, (part: string) => ReactNode> = {
 
 /** A skip that can still be undone, over whichever screen is open. */
 function SkipNotice() {
-  const now = useSyncExternalStore(onSkip, skipState);
+  const now = useSkip();
   if (!now) return null;
   return (
     <div className="toast" role="status">

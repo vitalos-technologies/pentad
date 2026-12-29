@@ -30,8 +30,11 @@ const saved = <T,>(path: string): { at: string; data: T } | null => {
     if (last && age >= 0 && age <= KEEP_MS) return last;
     localStorage.removeItem(slot(path));
     return null;
-  } catch { return null; }
+  } catch { try { localStorage.removeItem(slot(path)); } catch { /* see save */ } return null; }
 };
+
+/** At start-up: figures from a screen nobody opens do not stay on the phone past their day either. */
+export const clearOld = (): void => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(SAVED)) saved(k.slice(SAVED.length)); } catch { /* nothing could have been saved */ } };
 
 /** The mode in the last answer from the Worker, for the header while a screen loads or fails. Null before the first one. */
 export const lastMode = (): Mode | null => {

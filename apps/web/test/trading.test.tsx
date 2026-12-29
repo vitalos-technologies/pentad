@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
-import type { Agents, CancelAnswer, Check, Confirmed, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
+import type { Agents, CancelResult, Check, ConfirmResult, Orders, ProposalDetail, Proposals } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
@@ -30,6 +30,8 @@ const tap = (name: string): void => { fireEvent.click(button(name)); };
 const href = (name: string | RegExp): string | null => screen.getAllByRole('link', { name })[0]!.getAttribute('href');
 const at = (): string => window.location.pathname;
 const failing = (checks: readonly Check[]): Check[] => checks.map(c => (c.key === 'daily_loss' ? { ...c, ok: false, title: 'Daily loss limit reached', text: 'The portfolio is down 2.1% today. The limit is 2%.' } : c));
+
+const broken = { passed: 4, of: 5 as const, checks: failing(demo.demoConfirm('paper', 'prop_demo_nova')!.risk!.checks) };
 
 test('Proposals: every tap goes where the mockup goes', async () => {
   open('/proposals');
@@ -78,8 +80,8 @@ test('Confirm refused by the Worker shows its words, and a new tap is a new chan
 });
 
 test('Confirm when a check now fails: which one, that nothing was sent, and no button to try again', async () => {
-  const refused: Confirmed = { ...demo.demoConfirm('paper', 'prop_demo_nova')!, order_id: null, outcome: 'blocked', message: 'Nothing was sent.', reasons: ['The price has moved more than 2%.'] };
-  open('/proposals/prop_demo_nova/review', {}, () => answer({ ...refused, risk: failing(refused.risk) }));
+  const refused: ConfirmResult = { ...demo.demoConfirm('paper', 'prop_demo_nova')!, order_id: null, outcome: 'blocked', message: 'Nothing was sent.', reasons: ['The price has moved more than 2%.'] };
+  open('/proposals/prop_demo_nova/review', {}, () => answer({ ...refused, risk: broken }));
   await screen.findByText('$80,345.67');
   tap('Confirm paper order');
   await screen.findByText('Nothing was sent.');
@@ -202,7 +204,7 @@ test('Risk review: what was proposed, the limit, why, and that no order was sent
 });
 
 test('Order status: Cancel asks once more, keeps the order when told to, and shows what the broker said', async () => {
-  let said: CancelAnswer = demo.demoCancel('paper', 'demo')!;
+  let said: CancelResult = demo.demoCancel('paper', 'demo')!;
   open('/orders/demo', {}, () => answer(said));
   await screen.findByText('Next US session · 14:30 UK');
   tap('Cancel paper order');
@@ -232,7 +234,7 @@ test('Order status after a fill: the stop that protects it', async () => {
 });
 
 test('Confirm that the broker has not answered never says nothing was sent', async () => {
-  open('/proposals/prop_demo_nova/review', {}, () => answer({ ...demo.demoConfirm('paper', 'prop_demo_nova')!, order_id: null, outcome: 'checking', message: 'Alpaca has not answered. Pentad is checking.' } satisfies Confirmed));
+  open('/proposals/prop_demo_nova/review', {}, () => answer({ ...demo.demoConfirm('paper', 'prop_demo_nova')!, order_id: null, outcome: 'checking', message: 'Alpaca has not answered. Pentad is checking.' } satisfies ConfirmResult));
   await screen.findByText('$80,345.67');
   tap('Confirm paper order');
   await screen.findByText('Alpaca has not answered. Pentad is checking.');
@@ -271,7 +273,7 @@ test('an approval that ran out offers one thing: to approve once more', async ()
 test('an approval that ran out and now fails a check says which, and offers no Confirm', async () => {
   const a = demo.demoApprove('paper', 'prop_demo_nova')!;
   const nova = demo.demoProposal('paper', 'prop_demo_nova')!;
-  open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...nova, proposal: { ...nova.proposal, status: 'awaiting_approval' } } satisfies ProposalDetail }, () => answer({ ...a, approved: false, order: null, risk: failing(a.risk) }));
+  open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...nova, proposal: { ...nova.proposal, status: 'awaiting_approval' } } satisfies ProposalDetail }, () => answer({ ...a, approved: false, order: null, risk: broken }));
   await screen.findByText('An approval lasts 10 minutes.');
   tap('Review it again');
   await screen.findByText('Not approved. Nothing was sent.');
@@ -281,7 +283,7 @@ test('an approval that ran out and now fails a check says which, and offers no C
 
 test('Approve that fails a check stays here and says why', async () => {
   const a = demo.demoApprove('paper', 'prop_demo_nova')!;
-  open('/proposals', {}, () => answer({ ...a, approved: false, order: null, risk: failing(a.risk), reasons: ['The price has moved more than 2%.'] }));
+  open('/proposals', {}, () => answer({ ...a, approved: false, order: null, risk: broken, reasons: ['The price has moved more than 2%.'] }));
   await screen.findByText('$414.00');
   tap('Approve paper trade');
   await screen.findByText('Not approved. The portfolio is down 2.1% today. The limit is 2%. The price has moved more than 2%. Nothing was sent.');
@@ -302,6 +304,76 @@ test('an unanswered Confirm keeps its key when the app is put away and brought b
   tap('Confirm paper order');
   await screen.findByText('0 of 9.895');
   expect(sent[1]!.key).toBe(sent[0]!.key);
+});
+
+test('Confirm still running when the app comes back, or the screen is left and opened again: it is not sent twice', async () => {
+  let finish: (r: Response) => void = () => {};
+  open('/proposals/prop_demo_nova/review', {}, () => new Promise<Response>(r => { finish = r; }));
+  await screen.findByText('$80,345.67');
+  tap('Confirm paper order');
+  const first = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) => (init?.method ? first(url, init) : answer({ ...(url === '/api/orders/demo' ? demo.demoOrder('paper', 'demo') : url === '/api/proposals' ? demo.demoProposals('paper') : demo.demoProposal('paper', 'prop_demo_nova')), as_of: '2026-12-28T21:55:00Z' })));
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  expect(button('Confirm paper order').disabled).toBe(true);
+  fireEvent.click(screen.getAllByRole('link', { name: 'Proposals' })[0]!);
+  await screen.findByRole('button', { name: 'Approve paper trade' });
+  act(() => { window.history.pushState(null, '', '/proposals/prop_demo_nova/review'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await screen.findByRole('button', { name: 'Confirm paper order' });
+  tap('Confirm paper order');
+  await screen.findByText('The first tap is still being sent. Wait for its answer.');
+  expect(sent).toHaveLength(1);
+  await act(async () => finish(answer(demo.demoConfirm('paper', 'prop_demo_nova'))));
+  await screen.findByText('0 of 9.895');
+  expect(sent).toHaveLength(1);
+});
+
+test('an unanswered Confirm keeps its key when the screen is left and opened again', async () => {
+  let n = 0;
+  open('/proposals/prop_demo_nova/review', {}, () => { if (n++ === 0) throw new TypeError('lost'); return answer(demo.demoConfirm('paper', 'prop_demo_nova')); });
+  await screen.findByText('$80,345.67');
+  tap('Confirm paper order');
+  await screen.findByText(/^No answer came back/);
+  fireEvent.click(screen.getAllByRole('link', { name: 'Proposals' })[0]!);
+  await screen.findByRole('button', { name: 'Approve paper trade' });
+  act(() => { window.history.pushState(null, '', '/proposals/prop_demo_nova/review'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm paper order' }));
+  await screen.findByText('0 of 9.895');
+  expect(sent[1]!.key).toBe(sent[0]!.key);
+});
+
+test('while a skip waits, the proposal can be neither approved nor confirmed; Undo brings both back', async () => {
+  open('/proposals');
+  await screen.findByText('$414.00');
+  tap('Skip');
+  fireEvent.click(screen.getByRole('link', { name: 'Proposals' }));
+  await screen.findByText('Skipping NOVA');
+  expect(screen.queryByRole('button', { name: 'Approve paper trade' })).toBeNull();
+  act(() => { window.history.pushState(null, '', '/proposals/prop_demo_nova/review'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await screen.findByText('$80,345.67');
+  expect(screen.queryByRole('button', { name: 'Confirm paper order' })).toBeNull();
+  tap('Undo');
+  expect(button('Confirm paper order').disabled).toBe(false);
+  expect(sent).toEqual([]);
+});
+
+test('Confirm blocked after an earlier try: the reason shows, with a way to that order', async () => {
+  open('/proposals/prop_demo_nova/review', {}, () => answer({ ...demo.demoConfirm('paper', 'prop_demo_nova')!, outcome: 'blocked', message: 'A check now fails, so it was not sent again.', risk: broken }));
+  await screen.findByText('$80,345.67');
+  tap('Confirm paper order');
+  await screen.findByText('A check now fails, so it was not sent again.');
+  expect(screen.getByText('Daily loss limit reached')).toBeTruthy();
+  expect(href('Open Order status')).toBe('/orders/demo');
+});
+
+test('the eye hides the Owner\'s cash on the order screens, never what an order costs', async () => {
+  localStorage.setItem('pentad:hide-amounts', '1');
+  open('/proposals/prop_demo_nova/review');
+  await screen.findByText('$4,096.53');
+  expect(document.body.textContent).not.toMatch(/84,442|80,345/);
+  document.body.innerHTML = '';
+  open('/orders/demo');
+  await screen.findByText('0 of 9.895');
+  expect(screen.getByText('Cash reserved').parentElement!.textContent).toBe('Cash reserved••••');
 });
 
 test('Stop all trading is there when the Agents answer fails, and Resume never is', async () => {

@@ -1,6 +1,7 @@
 // What every screen must do in every state (APP-005, APP-006, APP-007, APP-012, TST-006).
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
+import { clearOld } from '../src/api.ts';
 import { App } from '../src/app.tsx';
 import { ROUTES, routeFor } from '../src/routes.ts';
 import { SCREENS } from './screens.ts';
@@ -117,6 +118,15 @@ test('an app brought back from the background asks again', async () => {
   vi.mocked(fetch).mockImplementation(async () => answer({ ...body, portfolio: { value_cents: 5_000_000, since_start_bps: -5000, benchmark_bps: 0 } }));
   document.dispatchEvent(new Event('visibilitychange'));
   await screen.findByText('$50,000');
+});
+
+test('at start-up every saved answer past its day is deleted, whichever screen it was for', () => {
+  save('/api/old', {}, 25);
+  save('/api/new', {}, 23);
+  localStorage.setItem('pentad:saved:/api/broken', 'not json');
+  localStorage.setItem('pentad:hide-amounts', '1');
+  clearOld();
+  expect(Object.keys(localStorage).sort()).toEqual(['pentad:hide-amounts', 'pentad:saved:/api/new']);
 });
 
 test('saved today says "today"', async () => {

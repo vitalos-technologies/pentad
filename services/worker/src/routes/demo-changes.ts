@@ -2,7 +2,7 @@
 // other DATA_SOURCE each one refuses, until the Broker seat's own route takes its place (docs/47-api.md section 3).
 import { Hono, type Context } from 'hono';
 import { demoApprove, demoCancel, demoConfirm, demoProposal, demoPush, demoSkip, demoSwitch, type Mode } from '@pentad/shared/demo';
-import { ConfirmChange, SwitchChange } from '@pentad/shared/schemas';
+import { ConfirmBody, SwitchChange } from '@pentad/shared/schemas';
 import type { Env } from '../env.ts';
 import { fail } from '../respond.ts';
 
@@ -18,7 +18,7 @@ const about = (answer: (mode: Mode, id: string) => object | null) => (c: C): Res
 export const demoChanges = new Hono<{ Bindings: Env }>()
   .post('/proposals/:id/approve', about(demoApprove))
   .post('/proposals/:id/confirm', async c => {
-    const body = ConfirmChange.safeParse(await c.req.json().catch(() => null));
+    const body = ConfirmBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return fail(c, 400, 'bad_change', 'That change was not understood. Nothing was changed.');
     const p = demoProposal(c.env.TRADING_MODE, c.req.param('id'))?.proposal;
     const b = body.data;
