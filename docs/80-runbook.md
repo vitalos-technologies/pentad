@@ -41,8 +41,9 @@ never starts by itself, and it needs live data with 470 sessions of prices.
 
 ## Put the previous version back
 
-When a deploy went through and the app is wrong. This puts the code back and nothing else: the database keeps its data and
-its newer shape, which the code before it can still use (OPS-012). If orders are at risk, stop everything first.
+When a deploy went through and the app is wrong. This puts the code back and the plain settings that belong to that version,
+such as the names of the models. The database keeps its data and its newer shape, which the code before it can still
+use (OPS-012). If orders are at risk, stop everything first.
 That holds only while each migration leaves room for the code before it. From the first deploy on, `make schema-check` refuses
 one that takes something away, and a new rule on an old table needs a line that says why the code before keeps to it.
 
@@ -51,7 +52,9 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 
 1. **At once:** GitHub, Actions, **rollback**, Run workflow, `production`. Or in one command:
    `gh workflow run rollback.yml -f target=production`. It puts the newest other commit back, then checks the sign-in and the
-   health. Then open the app. It goes back once: a second run stops, because it would bring the fault back.
+   health. Then open the app. It goes back once, and never to a commit that was taken away before.
+   - It stops when `TRADING_MODE`, `BROKER` or `DATA_SOURCE` is not the same in that version, so it is never a way from paper to
+     live. Do step 2 instead.
    - It stops when a secret has changed since that version. Going back would bring the old secret back, so do step 2 instead.
      **Never use `wrangler rollback` in a script:** with nobody there to ask, it says yes to exactly that.
    - Without GitHub: Cloudflare dashboard, Workers & Pages, `pentad`, Deployments, the three dots beside the version before,

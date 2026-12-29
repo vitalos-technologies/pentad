@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { FIRST_DEPLOY, breaksTheCodeBefore, journalChanges } from './migration_rules.mjs';
+import { BEFORE_FIRST_DEPLOY, breaksTheCodeBefore, journalChanges, shapeOf } from './migration_rules.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
@@ -33,8 +33,7 @@ const fails = [];
     const sql = fs.readFileSync(path.join(dir, f), 'utf8');
     const guards = old.prepare("SELECT name, tbl_name FROM sqlite_master WHERE type = 'trigger'").all().filter(t => isJournal(t.tbl_name)).map(t => t.name);
     for (const what of journalChanges(sql, journal(), guards)) fails.push(`${f}: ${what}`);
-    const there = old.prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')").all().map(r => r.name);
-    if (Number.parseInt(f, 10) > FIRST_DEPLOY) for (const what of breaksTheCodeBefore(sql, there)) fails.push(`${f}: ${what}. The code before it still has to run (OPS-012)`);
+    const shape = shapeOf(old);
     old.exec('PRAGMA ignore_check_constraints = ON');
     const before = journal().map(t => {
       const cols = old.prepare(`PRAGMA table_info(${t})`).all();
@@ -44,6 +43,7 @@ const fails = [];
     });
     old.exec('PRAGMA ignore_check_constraints = OFF');
     try { old.exec(sql); } catch (e) { fails.push(`${f}: does not apply to a database that holds a journal (${e.message})`); }
+    if (!BEFORE_FIRST_DEPLOY.includes(f)) for (const what of breaksTheCodeBefore(shape, shapeOf(old), sql)) fails.push(`${f}: ${what}. The code before it still has to run (OPS-012)`);
     for (const { t, read, rows } of before) {
       let after = [];
       try { after = old.prepare(read).all().map(r => JSON.stringify(r)); } catch { /* the table or a column is gone: every row is missing */ }
