@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Asset, Bars, Watchlist } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
 import { addBars } from '../src/storage/bars.ts';
-import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { ask, makeEnv, rewrite, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB;
 let n = 0, me = '';
@@ -205,4 +205,19 @@ test('a name that only the chase guard held back says so, for the newest finishe
   expect((await asset('NOVA')).waiting).toBe('Rose too fast: waiting');
   await picked(await run(day(1)), 'NOVA', null);
   expect((await asset('NOVA')).waiting).toBeNull();
+});
+
+test('no sentence a model wrote before version 3 is on a screen (ADR-021)', async () => {
+  await account(); await member('NOVA');
+  const id = await run(day(1)); // its prompt is 'p'
+  await rewrite(DB, 'runs', `UPDATE runs SET prompt_version = 'v2' WHERE id = '${id}'`);
+  await verdict(id, 'NOVA', 'sentiment', '+', { text: 'CANARYTEXT', short_reason: 'CANARYSHORT' }); await call(id, 'NOVA', 'hold');
+  expect(JSON.stringify(await asset('NOVA'))).not.toContain('CANARY');
+  expect((await asset('NOVA')).research.sentiment).toMatchObject({ state: 'none' });
+  // Nor on the proposal's screens, which name the short reasons, or beside a holding, which shows the manager's.
+  await proposal(id, 'NOVA');
+  await add('risk_reviews', { id: `${id}:r`, proposal_id: `${id}:NOVA:p`, stage: 'proposed', passed: 5, checks_json: '[]', limits_json: '{"maxPositionBps":"1000","stopLossBps":"800"}', portfolio_json: '{}', created_at: 'x' });
+  await add('equity_snapshots', { id: `${me}s`, account_id: me, taken_at: 'x', session_date: null, reason: 'start', value_cents: 200, cash_cents: 100, invested_cents: 100, positions_json: '[{"symbol":"NOVA","qty":"1","price":"1","value_cents":100}]', created_at: 'x' });
+  await rewrite(DB, 'calls', `UPDATE calls SET reason = 'CANARYREASON' WHERE run_id = '${id}'`);
+  for (const path of ['/api/proposals', `/api/proposals/${encodeURIComponent(`${id}:NOVA:p`)}`, '/api/positions/NOVA', '/api/today']) { const res = await get(path); expect([path, res.status, (await res.text()).includes('CANARY')]).toEqual([path, 200, false]); }
 });

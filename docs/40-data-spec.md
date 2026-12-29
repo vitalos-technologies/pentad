@@ -9,7 +9,7 @@ gone. The Owner's question, answered first.
 | --- | --- | --- |
 | Daily prices, latest prices | Alpaca market data | Technicals, sizing, alerts, charts, scorecard |
 | Which names can be traded, market hours and holidays | Alpaca | universe, run calendar, orders |
-| News, with pictures | 1. Alpaca News (supplied by Benzinga) | Sentiment, Fundamentals, Market news screen |
+| News, with pictures | 1. Alpaca News (supplied by Benzinga) | Sentiment, Market news screen |
 | | 2. Finnhub company news (backup when Alpaca has none for a name) | same |
 | | 3. SEC filings (official announcements) | Fundamentals, Market news screen |
 | Company financial facts | SEC EDGAR structured data | Fundamentals |
@@ -58,7 +58,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 - **DAT-023** · P7 · Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache; an item without a picture uses the drawn placeholder; the source is credited on the item.
   The one host is `cdn.benzinga.com`, from Alpaca's documentation; a picture from elsewhere is not shown until its host is added to
   `providers/picture.ts`.
-- **DAT-024** · P3 · An analyst-action counter classifies headlines by a fixed pattern list (raises or lowers price target, upgrades, downgrades, initiates) and puts counts on the Fundamentals sheet labelled "from headlines"; the patterns have tests.
+- **DAT-024** · P3 · One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise or lower a price target, upgrade or downgrade among them, and counts them; Sentiment's sentence says how many news reports there are, and never that it is so. A headline that asks, denies, hopes or speaks of somebody else counts for nothing; the list has tests.
 - **DAT-025** · P7 · Of a story's text only the headline and a summary of at most 300 characters are stored, with its link, source and picture address; full article text is never asked for, stored or displayed. The screen shows the headline, the source and the link; the summary is for the fact sheets.
 
 ## 5. Company facts (SEC EDGAR)

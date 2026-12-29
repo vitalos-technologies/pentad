@@ -63,10 +63,10 @@ export function factItems(rows: readonly FactRow[], config: FactConfig, asOf: st
     all.find(r => r.fact_key === key && r.unit === as.unit && r.period_end === as.period_end && r.period_start === as.period_start);
 
   const items: Omit<FactItem, 'id'>[] = [];
-  const add = (label: string, value: string, a: FactRow, b?: FactRow): void => {
+  const add = (fact: string, label: string, value: string, a: FactRow, b?: FactRow): void => {
     const sources = [...new Set([filing(a), ...(b ? [filing(b)] : [])])];
     const periods = [...new Set([period(a), ...(b ? [period(b)] : [])])];
-    items.push({ kind: 'metric', label, value, period: periods.join(' against '), source: `SEC ${sources.join(' and ')}`, date: a.filed_at.slice(0, 10) });
+    items.push({ kind: 'metric', fact, label, value, period: periods.join(' against '), source: `SEC ${sources.join(' and ')}`, date: a.filed_at.slice(0, 10) });
   };
 
   for (const { key, label } of config.derived) {
@@ -75,16 +75,16 @@ export function factItems(rows: readonly FactRow[], config: FactConfig, asOf: st
       const before = now && agreed(all.filter(r => r.fact_key === 'revenue' && r.unit === now.unit && near(days(r.period_end, now.period_end), 365) && near(lengthOf(r), lengthOf(now))));
       if (!now || !before || units(before) <= 0n) continue;
       const quarter = near(lengthOf(now), 91);
-      add(quarter ? label : label.replace('latest quarter', 'latest period'), percent(units(now) - units(before), units(before), true), now, before);
+      add(key, quarter ? label : label.replace('latest quarter', 'latest period'), percent(units(now) - units(before), units(before), true), now, before);
     } else if (key === 'gross_margin' || key === 'operating_margin') {
       const profit = latest(key === 'gross_margin' ? 'gross_profit' : 'operating_income');
       const revenue = profit && same('revenue', profit);
-      if (revenue && units(revenue) > 0n) add(label, percent(units(profit), units(revenue), false), profit, revenue);
+      if (revenue && units(revenue) > 0n) add(key, label, percent(units(profit), units(revenue), false), profit, revenue);
     } else if (key === 'free_cash_flow' || key === 'net_cash') {
       const [plus, minus] = key === 'net_cash' ? ['cash', 'debt'] : ['operating_cash_flow', 'capex'];
       const a = latest(plus);
       const b = a && same(minus, a);
-      if (b) add(label, amount(units(a) - units(b), a.unit), a, b);
+      if (b) add(key, label, amount(units(a) - units(b), a.unit), a, b);
     } else {
       throw new Error(`no rule for the derived fact ${key}`);
     }
@@ -93,17 +93,17 @@ export function factItems(rows: readonly FactRow[], config: FactConfig, asOf: st
     const r = latest(key);
     if (!r) continue;
     const [currency, per] = r.unit.split('/');
-    add(label, r.unit === 'shares' ? quantity(units(r)) : per ? perShare(units(r), currency) : amount(units(r), currency), r);
+    add(key, label, r.unit === 'shares' ? quantity(units(r)) : per ? perShare(units(r), currency) : amount(units(r), currency), r);
   }
   return items;
 }
 
-/** "$2.10 against an estimate of $2.02 (+4%)". Null when either figure is missing or unreadable. */
-export function surprise(actual: string | null, estimate: string | null): string | null {
+/** "$2.10 against an estimate of $2.02 (+4%)", and which way. Null when either figure is missing or unreadable. */
+export function surprise(actual: string | null, estimate: string | null): { fact: 'eps_beat' | 'eps_miss' | 'eps_met'; value: string } | null {
   if (actual === null || estimate === null) return null;
   if (!readable(actual) || !readable(estimate)) return null;
   const a = parseDecimal(actual, 'round'), e = parseDecimal(estimate, 'round');
   const size = e < 0n ? -e : e;
   // Against a tiny estimate a percentage means nothing.
-  return `${perShare(a)} against an estimate of ${perShare(e)}${size * 20n >= ONE ? ` (${percent(a - e, size, true)})` : ''}`;
+  return { fact: a > e ? 'eps_beat' : a < e ? 'eps_miss' : 'eps_met', value: `${perShare(a)} against an estimate of ${perShare(e)}${size * 20n >= ONE ? ` (${percent(a - e, size, true)})` : ''}` };
 }
