@@ -26,6 +26,9 @@ values and the currency rates from CoinGecko. Without them there is no universe,
 - An evening without a provider that is switched off counts as complete when nothing else is missing. Its note says "switched
   off by choice", and the Owner is told once.
 
+- The first list never comes into force by itself: nothing would show that a large name is missing. The Owner is told who was left
+  out and why, and the list is let in by hand (`docs/80-runbook.md`, "Let the first list of names in").
+
 **What is missing meanwhile.** Earnings dates and results against estimates, analyst recommendations, news from the second
 source, market values, and the coins' supply and longer changes.
 

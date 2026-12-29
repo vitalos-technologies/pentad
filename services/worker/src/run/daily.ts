@@ -12,6 +12,7 @@ import { appendOnce } from '../storage/journal.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import type { Sealed } from '../storage/manifest.ts';
 import { notify } from '../storage/notify.ts';
+import { pinnedNames } from '../storage/names.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
 import { backupNews, calendar, coinDays, coinPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
@@ -35,14 +36,14 @@ export interface DailyDeps {
   options?: ClientOptions;
   /** What is held at the broker. Null, or no source at all, means not known, which is never the same as none. */
   positions?: () => Promise<Held[] | null>;
-  /** What comes after the collect steps, in order. `held` is empty when the positions are not known: the run is degraded then. */
+  /** What comes after the collect steps, in order. They get what is researched beside the list: what is held, and pinned names that left it. Without the holdings when the positions are not known: the run is degraded then. */
   thinking?: ThinkingStep[];
   /** After the run's end, however it ended: the day's manifest of the journal (JRN-003). */
   seal?: (londonDate: string, now: string) => Promise<Sealed>;
   promptVersion?: string;
 }
 
-export interface ThinkingStep { name: string; /** It chooses or publishes, so it is not done any more once the next evening's run is due. */ decides?: boolean; work: (run: Run, held: string[], /** Which try this is, from 1. */ attempt?: number) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }
+export interface ThinkingStep { name: string; /** It chooses or publishes, so it is not done any more once the next evening's run is due. */ decides?: boolean; work: (run: Run, /** And pinned names that left the list. */ held: string[], /** Which try this is, from 1. */ attempt?: number) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }
 
 export interface Held { symbol: string; assetClass: AssetClass }
 
@@ -169,13 +170,16 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       const version = await versionOn(db, londonDate);
       if (!version) { await end(db, accountId, runId, 'failed', 'there is no universe yet', 'There is no list of names yet.', at()); return null; }
       await appendOnce(db, 'runs', { id: runId, account_id: accountId, london_date: londonDate, us_session_date: market?.usSession ?? null, kind: 'daily', universe_version: version, rules_hash: await rulesHash(await settingsOf(env)), prompt_version: promptVersion, created_at: at() });
-      const members = await membersOfVersion(db, version, heldNames);
+      // Kept by this step: a pin that changes while the run is on counts from the next one.
+      const own = new Set((await membersOfVersion(db, version, [])).map(m => m.symbol)), pinned = (await pinnedNames(db, accountId)).filter(s => !own.has(s)), members = await membersOfVersion(db, version, [...heldNames, ...pinned]);
       // A holding that was never in the universe, bought outside Pentad perhaps, still counts by its value: it needs a price (BRK-032).
       const of = (assetClass: AssetClass): string[] => [...new Set([...members, ...(held ?? [])].filter(m => m.assetClass === assetClass).map(m => m.symbol))].sort();
-      return { version, shares: of('us_equity'), coins: of('crypto'), names: [...await companyNames(db, members.map(m => m.symbol), londonDate)] };
+      return { version, pinned: pinned.filter(s => members.some(m => m.symbol === s)), shares: of('us_equity'), coins: of('crypto'), names: [...await companyNames(db, members.map(m => m.symbol), londonDate)] };
     });
     if (!universe) return 'failed';
     const { shares, coins } = universe;
+    /** Researched whether or not they are in the list: what is held, and a pinned name that has left it (ENG-005, ENG-011). Only a member is ever bought. */
+    const also = [...new Set([...heldNames, ...universe.pinned])];
 
     let waitedMs = 0;
     const moves = new Map<string, Move>();
@@ -250,7 +254,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     for (const { name, decides = false, work } of thinking) {
       await stage(name, async (_, attempt) => {
         if (decides && nextRunIsDue(londonDate, trading.run.RUN_TIME_LONDON, now())) return { value: false, items: 0, dropped: 0, note: "not done: the next evening's run is due", costMicroUsd: 0 };
-        const { items, dropped, costMicroUsd, note, lasting: cause, whole = true } = await work(run, heldNames, attempt);
+        const { items, dropped, costMicroUsd, note, lasting: cause, whole = true } = await work(run, also, attempt);
         return { value: whole, items, dropped, note, costMicroUsd, lasting: cause };
       }, o => o.value);
       if (name === 'publish') await steps.do('tell of proposals', () => tellProposals(db, accountId, runId, at()));

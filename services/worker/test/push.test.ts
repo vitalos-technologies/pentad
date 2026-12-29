@@ -294,6 +294,16 @@ test('a new device is told to the others, never to itself, and each can be remov
   expect((await notices()).at(-1)).toEqual(['device', 'A device was removed', 'iPhone. It gets no more notifications. Not you? See the devices at the end of Notifications.']);
   expect(await list()).toEqual([]);
 });
+test('JRN-005: what the Owner does with a device is in the journal, without its address; a device that only sends its address again is not', async () => {
+  answersPushes(service().transport);
+  const from = (await DB.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM owner_actions').first<number>('n'))!;
+  await change('POST', browser(PHONE)); await change('POST', { ...browser(PHONE), alerts_only: true }); await change('DELETE'); await change('POST', browser(PHONE));
+  const [phone] = await devicesOf(DB, account);
+  await ask(`/api/push/devices/${phone!.id}`, { method: 'DELETE', env, headers: { origin: 'https://pentad-preview.example.workers.dev', 'idempotency-key': crypto.randomUUID() } });
+  const rows = (await DB.prepare('SELECT action, subject_kind, subject_id, shown_json FROM owner_actions WHERE rowid > ? ORDER BY rowid').bind(from).all<{ action: string; subject_id: string | null; shown_json: string }>()).results;
+  expect(rows.map(r => [r.action, r.subject_id])).toEqual([['device_added', phone!.id], ['alerts_off', null], ['alerts_on', phone!.id], ['device_removed', phone!.id]]);
+  expect(JSON.stringify(rows)).not.toMatch(/push\.apple|BCVx/);
+});
 test('one added and all removed within a minute: each removed one gets its message', async () => {
   const last = service(); answersPushes(last.transport);
   await device(PHONE); await device(`${PHONE}2`); await change('POST', browser(LAPTOP));
