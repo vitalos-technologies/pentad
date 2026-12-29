@@ -374,7 +374,7 @@ test('health still answers when the database does not', async () => {
 test('ARC-009: live trading is refused at start-up, with or without a made-up unlock', async () => {
   for (const LIVE_UNLOCK of [undefined, '', 'open sesame']) {
     const env = { ...makeEnv({ TRADING_MODE: 'live' }), LIVE_UNLOCK } as Env;
-    for (const path of ['/', '/api/today']) expect((await ask(path, { env })).status).toBe(503);
+    for (const path of READS.filter(p => p !== '/api/health')) expect((await ask(path, { env })).status, path).toBe(503);
     expect(Health.parse(await (await ask('/api/health', { env })).json()).problems).toContain('TRADING_MODE is live without the unlock');
   }
   const unlock = '41ef4bb0b23661e66301aac36066912dac037827b4ae63a7b1165a5aa93ed4eb'; // SHA-256 of "open sesame"
@@ -398,8 +398,19 @@ test('with a setting wrong the kill switch still turns on; turning it off, and e
   expect(await whyNoBuys(makeEnv())).toBeNull();
 });
 
+test('with a setting wrong the page still opens, for the Owner alone, and the API says which setting', async () => {
+  const env = makeEnv({ BROKER: 'alpacca' as 'alpaca' });
+  for (const path of ['/', '/portfolio', '/assets/app-1.js']) {
+    expect((await ask(path, { env })).status, path).toBe(200);
+    expect((await ask(path, { env, jwt: null })).status, path).toBe(401);
+  }
+  const { error } = ErrorBody.parse(await (await ask('/api/today', { env })).json());
+  expect([error.code, error.message]).toEqual(['not_configured', 'Pentad is not set up correctly: BROKER is not one of fake, alpaca.']);
+  expect((await ask('/api', { env })).status).toBe(503);
+});
+
 test('settings that are unsafe together stop the app', async () => {
-  for (const over of [{ BROKER: 'alpaca', DATA_SOURCE: 'demo', APP_ENV: 'production' }, { BROKER: 'alpaca', DATA_SOURCE: 'recorded', APP_ENV: 'production' }, { BROKER: 'alpaca', DATA_SOURCE: 'live', APP_ENV: 'preview' }] as const) expect((await ask('/', { env: makeEnv(over) })).status).toBe(503);
+  for (const over of [{ BROKER: 'alpaca', DATA_SOURCE: 'demo', APP_ENV: 'production' }, { BROKER: 'alpaca', DATA_SOURCE: 'recorded', APP_ENV: 'production' }, { BROKER: 'alpaca', DATA_SOURCE: 'live', APP_ENV: 'preview' }] as const) expect((await ask('/api/today', { env: makeEnv(over) })).status).toBe(503);
   expect(await configProblems(makeEnv({ BROKER: 'alpaca', DATA_SOURCE: 'live', APP_ENV: 'production' }))).toEqual([]);
 });
 

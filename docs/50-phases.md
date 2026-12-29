@@ -126,7 +126,8 @@ is re-run weekly as a report, not a blocker.
 
 **Builds.** The report; the live caps; the prepared, untriggered switch to live.
 
-**Gate.** All eight go-live conditions met in one segment; the report written; the live switch reviewed and still off.
+**Gate.** All eight go-live conditions met in one segment; the report written; the live switch reviewed and still off; the
+Owner's own "go" on the report's issue.
 
 **Stop.** Open `Needs you: live readiness report`. Live trading starts only by the Owner's own actions
 (`docs/55-evaluation-protocol.md` section 5).
