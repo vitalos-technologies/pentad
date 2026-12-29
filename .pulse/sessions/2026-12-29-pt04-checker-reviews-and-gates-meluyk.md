@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T22:19Z
+updated: 2026-12-29T22:36Z
 prs:
 ---
 
@@ -89,3 +89,4 @@ pt04 Checker: reviews and gates
 - 2026-12-29 21:38Z: #195 checked at 0770e72c: no fault in the list files, one missing test; waits for a join with main
 - 2026-12-29 21:44Z: #165 alerts and reminders read: four P2s, tests missing for ALR-005 and ALR-007; ALR-006 can be ticked
 - 2026-12-29 22:19Z: #184 checked at 2b5e207a: can be merged, all 16 ticks stay
+- 2026-12-29 22:36Z: #197 and #201 checked: both can be merged; #199 waits for its cures
