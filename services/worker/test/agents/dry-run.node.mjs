@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fakeModel, fakeReply } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
 import { dryRun, shortOf } from './dry-run.ts';
-import { counted, notReached, productionModels } from './live.ts';
+import { counted, declined, notReached, productionModels } from './live.ts';
 
 const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, rules = { banned: ['guaranteed'], allowedPhrases: [] };
 const size = { UNIVERSE_US: 20, UNIVERSE_GLOBAL: 5, UNIVERSE_CRYPTO: 5 }, gate = { coveragePct: 95, costUsd: 1, minutes: 20 };
@@ -46,8 +46,9 @@ test('the live runs use the models production uses, and tell a model that declin
   assert.deepEqual(productionModels(), models);
   assert.throws(() => productionModels('{"env":{"production":{"vars":{"AI_MODEL_RESEARCH":"x"}}}}'), /names no models/);
   const call = (outcome, reject_reason) => ({ outcome, reject_reason });
-  assert.deepEqual([call('error', 'HTTP 401'), call('error', 'timed out'), call('error', 'no connection'), call('error', null)].map(notReached), [true, true, true, true]);
-  assert.deepEqual([call('error', 'refusal'), call('error', 'max_tokens'), call('rejected', 'not plain text'), call('ok', null)].map(notReached), [false, false, false, false]);
+  const none = ['HTTP 401', 'timed out', 'no connection', 'max_tokens', 'empty answer', 'schema_enforcement_failed', null].map(r => call('error', r));
+  assert.deepEqual([none.every(notReached), none.some(declined)], [true, false]);
+  assert.deepEqual([call('error', 'refusal'), call('rejected', 'not plain text'), call('ok', null)].map(c => [notReached(c), declined(c)]), [[false, true], [false, false], [false, false]]);
   assert.equal(counted(['HTTP 429', 'timed out', 'HTTP 429']), 'HTTP 429: 2; timed out: 1');
 });
 
