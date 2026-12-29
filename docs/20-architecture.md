@@ -34,8 +34,8 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
   -> steps research[i]    Fundamentals and Sentiment per name, in batches of 10 names; reuse when the hash is unchanged
   -> step candidates      rank; build the manager's shortlist
   -> step manager         one call
-  -> step gate            risk gate on every proposed action
-  -> step publish         write calls, proposals, blocks; snapshot equity; close the run
+  -> step loss_check      measure the day's loss against the limit
+  -> step publish         risk gate on every proposed action; write calls, proposals, blocks
   -> step notify          push "Proposal ready" / "Research complete"
 ```
 

@@ -44,6 +44,8 @@ const all = async (r: Run, model: Model, held: string[] = []): Promise<StepResul
   for (let k = Math.ceil(await namesLeft(env.DB, r, held) / BATCH); k > 0; k--) results.push(await researchStep(env, r, held, { model, models, rules, clock }));
   return results;
 };
+/** The random marker round a sheet can hold any digits, so it is taken out before figures are looked for. */
+const withoutMarker = (user: string): string => user.replace(/[0-9a-f]{32}/g, '');
 const verdicts = async (r: Run) => (await env.DB.prepare('SELECT symbol, check_name, signal, label, reused_from, text, short_reason FROM verdicts WHERE run_id = ? ORDER BY symbol, check_name').bind(r.runId).all<Record<string, string | null>>()).results;
 const outcomes = async (r: Run) => (await env.DB.prepare("SELECT symbol || ' ' || agent || ' ' || outcome AS o FROM agent_calls WHERE run_id = ? ORDER BY id").bind(r.runId).all<{ o: string }>()).results.map(x => x.o);
 
@@ -65,6 +67,10 @@ describe('one name', () => {
     expect(step).toMatchObject({ items: 2, dropped: 0, note: null });
     expect(step!.costMicroUsd).toBeGreaterThan(0);
     expect(await outcomes(first)).toEqual([`${tag} fundamentals ok`, `${tag} sentiment ok`]);
+    // Every call is on record with its model, prompt, sheet, tokens, cost and time (AGT-004).
+    const calls = (await env.DB.prepare('SELECT c.model, c.prompt_version, c.sheet_hash = f.sheet_hash AS same, c.tokens_in > 0 AS "in", c.tokens_out > 0 AS "out", c.cost_micro_usd AS cost, c.latency_ms FROM agent_calls c JOIN fact_sheets f ON f.run_id = c.run_id AND f.agent = c.agent WHERE c.run_id = ?').bind(first.runId).all<{ cost: number }>()).results;
+    expect(calls).toEqual(Array(2).fill({ model: models.research, prompt_version: 'v1', same: 1, in: 1, out: 1, cost: expect.any(Number), latency_ms: 0 }));
+    expect(calls.reduce((sum, c) => sum + c.cost, 0)).toBe(step!.costMicroUsd);
     expect((await verdicts(first)).map(v => [v.check_name, v.reused_from])).toEqual([['fundamentals', null], ['sentiment', null]]);
     const sheet = await env.DB.prepare("SELECT r2_key, item_count FROM fact_sheets WHERE run_id = ? AND agent = 'fundamentals'").bind(first.runId).first<{ r2_key: string; item_count: number }>();
     expect(sheet!.item_count).toBe(2);
@@ -189,9 +195,6 @@ test('every verdict that was asked, reused or carried points at a call of its ow
   expect([await own(asked), await own(reused), await own(carried), await own(after)]).toEqual([['ok', 'ok'], ['reused', 'reused'], ...Array(2).fill(Array(2).fill('reused carried forward: market closed'))]);
 });
 
-/** A question without the random marks around its data (ask.ts): 32 hex digits hold "616" by chance now and then. */
-const unmarked = (question: string): string => question.replace(/\b[0-9a-f]{32}\b/g, '');
-
 test('no Finnhub data goes from the database to the model, whichever table it sits in', async () => {
   const { account } = world(), at = '2115-06-09T10:00:00.000Z', s = 'FH';
   const eps = (key: string, value: string, taxonomy: string): D1PreparedStatement => env.DB.prepare("INSERT INTO company_facts (id, symbol, fact_key, taxonomy, tag, unit, value, period_end, filed_at, fetched_at) VALUES (?1, 'FH', ?2, ?3, ?2, 'per share', ?4, '2115-03-31', '2115-04-20', ?5)").bind(`fh-${key}-${taxonomy}`, key, taxonomy, value, at);
@@ -211,7 +214,7 @@ test('no Finnhub data goes from the database to the model, whichever table it si
   await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
   await all(r, model);
   expect(model.seen).toHaveLength(2);
-  const sent = model.seen.map(q => unmarked(q.system + q.user)).join(' ');
+  const sent = model.seen.map(q => q.system + withoutMarker(q.user)).join(' ');
   for (const kept of ['$1.24 billion', 'Alpaca has this one', '"FH"']) expect(sent).toContain(kept);
   for (const mark of ['MARK', '616', '8.88', '7.77', '9.99', '6.66', '717', '2115-07-27', 'Finnhub', 'finnhub']) expect([mark, sent.includes(mark)]).toEqual([mark, false]);
 });
@@ -226,7 +229,7 @@ test('a live run sends the model only what comes from a confirmed source', async
   await all(r, model);
   // One question is left: the share's Fundamentals, from its filing. The rest is "No data".
   expect(model.seen.map(q => (readSheet(q.user) as FactSheet).items.map(i => i.source))).toEqual([['SEC 10-Q, filed 2116-04-20']]);
-  expect(unmarked(model.seen[0]!.user)).not.toMatch(/MARK|616|Industries/);
+  expect(withoutMarker(model.seen[0]!.user)).not.toMatch(/MARK|616|Industries/);
   expect((await verdicts(r)).filter(v => v.label === 'No data').map(v => `${v.symbol} ${v.check_name}`)).toEqual(['LV sentiment', 'LV/USD fundamentals', 'LV/USD sentiment']);
 });
 
@@ -288,6 +291,10 @@ test('the run says how many were researched, and is not whole when the model was
   await env.DB.prepare("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES ('ra-full', '2120-06-15', 'm', 1000000, '2120-06-15T00:00:00Z')").run();
   await env.DB.batch(names.flatMap(s => story(s, '3', '2120-06-14T22:00:00.000Z')));
   expect(await evening('2120-06-15', fakeModel())).toMatchObject({ items: 0, dropped: 0, whole: false, note: '0 of 6 researched; 6 carried forward; the AI budget was used up for 6' });
+  // One name has a row that cannot be read, so it gets no sheet: missing, although nothing went wrong with the model.
+  await env.DB.batch(names.flatMap(s => story(s, '5', '2120-06-16T22:00:00.000Z')));
+  await rewrite(env.DB, 'news_items', "UPDATE news_items SET published_at = '2120-06-16 22:00' WHERE id = 'RA5'");
+  expect(await evening('2120-06-17', fakeModel())).toMatchObject({ items: 4, dropped: 2, whole: false, note: '4 of 6 researched; no sheet for 2' });
 });
 
 test('one step makes at most 39 calls, however many fail', async () => {

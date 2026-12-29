@@ -81,7 +81,7 @@ test('BRK-012: "no such order" straight after a silence is not believed: a minut
   b.clock.now = '2026-12-29T21:47:00Z';
   await again(b);
   expect((await states(order)).at(-1)).toBe('not_sent');
-  expect(await notices(b)).toEqual([{ title: 'NOVA buy not sent', body: 'The broker did not get it. Open the order to send it again', link: `/orders/${order}` }]);
+  expect(await notices(b)).toEqual([{ title: 'NOVA buy was not sent', body: 'Alpaca did not get it. Open the order to send it again.', link: `/orders/${order}` }]);
 });
 
 test('an order the Owner cancelled while nobody could say where it was is never sent again', async () => {

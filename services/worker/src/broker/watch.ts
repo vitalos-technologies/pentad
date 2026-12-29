@@ -15,25 +15,30 @@ import { takeSnapshot } from './value.ts';
 
 const UNHEARD: readonly JournalOrderStatus[] = ['created', 'unknown', 'not_sent'];
 
-/** Every minute: proposals past their time expire, and every open order is looked at. No broker call when none is open. */
-export async function tick(desk: Desk, accountId: string): Promise<void> {
+/** One round over the orders, every minute: proposals past their time expire, and every open order and stop is looked at. False when one of them could not be. */
+export async function tick(desk: Desk, accountId: string): Promise<boolean> {
   const expired = await expireProposals(desk.db, accountId, desk.now(), { onlyOld: desk, note: 'not confirmed in time' });
   if (expired.length) await desk.db.batch(expired);
-  await watch(desk, accountId);
+  const allRead = await watch(desk, accountId);
   await sendWaiting(desk, accountId);
-  await keepStops(desk, accountId);
+  const { unread } = await keepStops(desk, accountId);
+  return allRead && unread === 0;
 }
 
-export async function watch(desk: Desk, accountId: string): Promise<void> {
+/** False when an order could not be read. */
+export async function watch(desk: Desk, accountId: string): Promise<boolean> {
+  let allRead = true;
   const open = await loadOrders(desk.db, `o.account_id = ? AND e.status NOT IN (${ENDED.map(() => '?').join(', ')})`, accountId, ...ENDED);
   for (const order of open) {
     try {
       await follow(desk, order);
     } catch (error) {
+      allRead = false;
       // One order that cannot be read must not keep the others from being looked at. The next round tries it again.
       console.error(JSON.stringify({ at: 'watch', order: order.id, error: error instanceof Error ? error.name : 'unknown' }));
     }
   }
+  return allRead;
 }
 
 /** Why an order may not stay open, or null when it may. A protective stop always may (RSK-021). */
@@ -81,7 +86,7 @@ export async function follow(desk: Desk, order: JournalOrder, because: string | 
     if (status !== 'not_sent') return;
     if (why) { await tellEnd(desk, order, null, why); await end(desk, order, { status: 'cancelled', filledQty: 0n, text: `${why}; it never reached the broker` }); }
     // The Owner confirmed it and believes it is on its way. Only his next tap sends it (ADR-018).
-    else if (order.status !== 'not_sent' && order.purpose !== 'stop') await notify(desk.db, order.accountId, { kind: 'order_ended', category: 'trades', title: `${order.symbol} ${order.side === 'buy' ? 'buy' : 'sale'} not sent`, body: 'The broker did not get it. Open the order to send it again', symbol: order.symbol, link: `/orders/${order.id}`, key: `unsent:${order.id}:${order.seen}` }, desk.now());
+    else if (order.status !== 'not_sent' && order.purpose !== 'stop') await notify(desk.db, order.accountId, { kind: 'order_ended', category: 'trades', title: `${order.symbol} ${order.side === 'buy' ? 'buy' : 'sale'} was not sent`, body: 'Alpaca did not get it. Open the order to send it again.', symbol: order.symbol, link: `/orders/${order.id}`, key: `unsent:${order.id}:${order.seen}` }, desk.now());
     return;
   }
   // The broker takes no stop while any of the buy is still open, so the rest of it goes first.
@@ -148,10 +153,14 @@ async function tellEnd(desk: Desk, o: JournalOrder, found: BrokerOrder | null, w
   const at = some && average >= ONE ? roundPrice(average, singleStep(CENT)) : average;
   const [title, body] = some
     ? [`${o.symbol} order ${qty < o.qty ? 'partly filled' : 'filled'}`, `${part} ${o.side === 'buy' ? 'bought' : 'sold'} at ${priceText(formatDecimal(at!))}`]
-    : why === WAITED ? [`${o.symbol} sale not sent`, 'It could not be sent before the market closed. Its stop-loss stays']
+    : why === WAITED ? [`${o.symbol} sale was not sent`, `It could not be sent before the market closed.${await hasStop(desk, o) ? ' The stop-loss stays.' : ''} To sell, wait for the next proposal or use Alpaca's app.`]
     : [`${o.symbol} order not filled`, found?.status === 'rejected' ? 'The broker turned it down' : why && why !== 'not filled in time' ? `Cancelled: ${why}` : o.side === 'buy' ? 'The limit was not reached' : 'It was not sold'];
   await notify(desk.db, o.accountId, { kind: some ? 'order_filled' : 'order_ended', category: 'trades', title, body, symbol: o.symbol, link: `/orders/${o.id}`, key: `order:${o.id}:ended` }, desk.now());
 }
+
+/** Whether the journal knows of a stop at rest for this name: "the stop-loss stays" is said only then. */
+const hasStop = async (desk: Desk, o: JournalOrder): Promise<boolean> =>
+  (await loadOrders(desk.db, "o.account_id = ? AND o.symbol = ? AND o.purpose = 'stop' AND e.status IN ('accepted', 'partially_filled')", o.accountId, o.symbol)).length > 0;
 
 export type Cancelled = { refused: 'not_found' | 'not_cancellable' } | { status: JournalOrderStatus; order: JournalOrder };
 
