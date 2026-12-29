@@ -40,6 +40,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/orders/:id` | 18 | order, timeline |
 | `GET /api/orders` | 19 | whether trading is stopped, the open questions about things done outside Pentad, and every order, newest first; the app groups them by day, searches and filters |
 | `GET /api/orders/export.csv` | 19 | activity as CSV |
+| `GET /api/push/key` | 13 | the public key a browser needs to ask for pushes; null while pushes are not set up |
 | `GET /api/scorecard?range=` | 20 | series, stats, accuracy, recent calls |
 
 ## 3. Changes
@@ -56,7 +57,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `POST /api/reminders/:id`, `DELETE /api/reminders/:id` | sets or clears the reminder for a calendar event, by the event's id | none |
 | `POST /api/news/:id/save`, `DELETE /api/news/:id/save` | saves or unsaves | none |
 | `POST /api/notifications/read` | marks read | none |
-| `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | stores or removes a push subscription | none |
+| `POST /api/push/subscribe`, `DELETE /api/push/subscribe` | takes the browser's own subscription (`endpoint`, `keys`) and turns "Proposal alerts" on; with `alerts_only: true` that switch stays as it is; DELETE turns them off for every device and keeps the devices, for safety notices. Only the push services of Apple, Google, Mozilla and Microsoft are taken, 10 devices at most | none |
 | `POST /api/outside/:id/answer` | `{ "mine": true }` explains something done outside Pentad; `{ "mine": false }` stops all trading | none |
 | `POST /api/passkeys/challenge` | returns what making a passkey needs, and the question for an old one to sign unless this is the first, or `with` is `code` while a reset is open | ADR-018 |
 | `POST /api/passkeys`, `DELETE /api/passkeys/:id` | stores a new passkey and returns a new recovery code, this once (`new_code`); removes one, without a proof | ADR-018 |

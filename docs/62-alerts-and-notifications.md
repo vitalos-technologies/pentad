@@ -35,3 +35,15 @@ place an order", and approving a trade is always a deliberate tap inside the app
 - **ALR-010** · P7 · The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears the unread count everywhere it shows.
 - **ALR-012** · P7 · When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, not to Today.
 - **ALR-011** · P7 · On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed" or how to install.
+
+## 3. How a push goes out
+
+Every minute the Worker looks for notices a device has not had. A device gets what came after it was added, was not read in the
+app meanwhile and is less than a day old. The message is `{ id, title, body, link }`, encrypted for that one device (RFC 8291),
+and goes to the push service of its browser only. The app shows it under its `id`, so a second one replaces the first.
+
+- What fails is tried again after 1 minute, 4, 9, 16, 25 and then every 30, for a day; a safety notice until it is through or seen.
+  Each kind of failure is one `job_runs` row an hour, with the push service's name and never the device's address.
+- With "Proposal alerts" off, these still go out: safety, passkeys, the journal, price alerts and reminders.
+- "Opens the app" (ALR-009) is any answer the app reads while the Owner is signed in.
+- Without the three `VAPID_` secrets nothing is sent and the app is given no key, so it does not ask for permission.

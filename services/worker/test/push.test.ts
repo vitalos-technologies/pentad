@@ -1,0 +1,184 @@
+// ALR-001 to 009: the phone. Which notice goes to which device, and how it is encrypted.
+// Companies and figures are invented. No push service is ever called.
+import { env as bindings } from 'cloudflare:workers';
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { ErrorBody, PushKey, PushState } from '@pentad/shared/schemas';
+import type { Env } from '../src/env.ts';
+import { base64url, encrypted, isPushService, send, vapid, type Device, type Keys } from '../src/providers/push.ts';
+import { noticesRound, sendPushes } from '../src/run/notices.ts';
+import { ensureAccount } from '../src/storage/account.ts';
+import { notify } from '../src/storage/notify.ts';
+import { ask, makeEnv, serveKeys } from './helpers.ts';
+
+const DB = bindings.DB;
+const bytes = (t: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(t.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
+/** The worked example of RFC 8291, section 5 and appendix A. These keys are printed in the standard. */
+const RFC = {
+  text: 'When I grow up, I want to be a watermelon', asPrivate: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw', asPublic: 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8',
+  uaPrivate: 'q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94', uaPublic: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', salt: 'DGv6ra1nlYgDCS1FRnbzlw', auth: 'BTBZMqHH6r4Tts7J_aSIgg',
+  body: 'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN',
+};
+const jwk = (pub: string, d?: string): JsonWebKey => ({ kty: 'EC', crv: 'P-256', x: base64url(bytes(pub).slice(1, 33)), y: base64url(bytes(pub).slice(33)), ...(d && { d }) });
+const ecdh = (key: JsonWebKey, use: string[]): Promise<CryptoKey> => crypto.subtle.importKey('jwk', key, { name: 'ECDH', namedCurve: 'P-256' }, true, use);
+
+/** What the phone does with a message, written from the standard's other side. */
+async function opened(body: Uint8Array<ArrayBuffer>): Promise<string> {
+  const salt = body.slice(0, 16), theirs = body.slice(21, 86), hkdf = async (secret: Uint8Array<ArrayBuffer>, s: Uint8Array<ArrayBuffer>, info: Uint8Array, n: number): Promise<Uint8Array<ArrayBuffer>> =>
+    new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: s, info: info as Uint8Array<ArrayBuffer> }, await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']), n * 8));
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', theirs, { name: 'ECDH', namedCurve: 'P-256' }, false, []) } as never, await ecdh(jwk(RFC.uaPublic, RFC.uaPrivate), ['deriveBits']), 256);
+  const say = (t: string): Uint8Array => new TextEncoder().encode(t);
+  const secret = await hkdf(new Uint8Array(shared), bytes(RFC.auth), Uint8Array.from([...say('WebPush: info\0'), ...bytes(RFC.uaPublic), ...theirs]), 32);
+  const key = await crypto.subtle.importKey('raw', await hkdf(secret, salt, say('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['decrypt']);
+  const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: await hkdf(secret, salt, say('Content-Encoding: nonce\0'), 12) }, key, body.slice(86)));
+  expect(plain.at(-1)).toBe(2);
+  return new TextDecoder().decode(plain.slice(0, -1));
+}
+
+let keys: Keys, verify: CryptoKey, env: Env, account = '';
+beforeAll(async () => {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
+  verify = pair.publicKey;
+  keys = { publicKey: base64url(await crypto.subtle.exportKey('raw', pair.publicKey) as ArrayBuffer), privateKey: (await crypto.subtle.exportKey('jwk', pair.privateKey) as JsonWebKey).d!, subject: 'https://pentad.example' };
+});
+beforeEach(async () => {
+  vi.useRealTimers(); serveKeys();
+  env = makeEnv({ DATA_SOURCE: 'recorded', VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey, VAPID_SUBJECT: keys.subject });
+  await DB.batch(['notifications', 'push_subscriptions', 'push_deliveries', 'idempotency_keys'].map(t => DB.prepare(`DELETE FROM ${t}`)));
+  account = await ensureAccount(env);
+});
+
+const PHONE = 'https://web.push.apple.com/phone', LAPTOP = 'https://fcm.googleapis.com/fcm/send/laptop';
+const device = (endpoint: string, over: { alerts?: 0 | 1; at?: string } = {}): Promise<unknown> => DB.prepare('INSERT INTO push_subscriptions (id, account_id, endpoint, p256dh, auth, proposal_alerts, created_at) VALUES (?1, ?2, ?1, ?3, ?4, ?5, ?6)').bind(endpoint, account, RFC.uaPublic, RFC.auth, over.alerts ?? 1, over.at ?? '2026-12-01T00:00:00.000Z').run();
+const tell = (kind: string, title: string, at: string, over: object = {}): Promise<void> => notify(DB, { accountId: account, kind, category: 'trades', title, body: 'A body.', link: '/agents', dedupeKey: `${kind}:${title}`, ...over }, at);
+/** A push service that answers as told, and what it was sent. */
+const service = (answer: (url: string) => number = () => 201): { sent: [string, string][]; headers: Headers[]; transport: typeof fetch } => {
+  const sent: [string, string][] = [], headers: Headers[] = [];
+  return { sent, headers, transport: (async (url: string, init: RequestInit) => {
+    const status = answer(url);
+    if (status === 0) throw new TypeError(`could not reach ${url}`);
+    headers.push(new Headers(init.headers));
+    if (status < 300) sent.push([url, (JSON.parse(await opened(init.body as Uint8Array<ArrayBuffer>)) as { title: string }).title]);
+    return new Response(null, { status });
+  }) as unknown as typeof fetch };
+};
+const at = (minutes: number, from = '2026-12-29T12:00:00.000Z'): string => new Date(Date.parse(from) + minutes * 60_000).toISOString();
+
+// ---- the message itself ----
+test('a message is encrypted exactly as in the example of the standard, and never twice alike', async () => {
+  const phone: Device = { endpoint: PHONE, p256dh: RFC.uaPublic, auth: RFC.auth };
+  const ours = { privateKey: await ecdh(jwk(RFC.asPublic, RFC.asPrivate), ['deriveBits']), publicKey: await ecdh(jwk(RFC.asPublic), []) };
+  expect(base64url(await encrypted(RFC.text, phone, ours, bytes(RFC.salt)))).toBe(RFC.body);
+  const [a, b] = [await encrypted('hello £', phone), await encrypted('hello £', phone)];
+  expect(base64url(a)).not.toBe(base64url(b));
+  expect(await opened(a)).toBe('hello £');
+});
+test('the sender is signed for the one push service, for 12 hours', async () => {
+  const now = Date.parse(at(0)), said = await vapid(LAPTOP, keys, now), [, head, claims, sign, k] = /^vapid t=([\w-]+)\.([\w-]+)\.([\w-]+), k=([\w-]+)$/.exec(said)!;
+  expect(k).toBe(keys.publicKey);
+  expect(JSON.parse(atob(head!))).toEqual({ typ: 'JWT', alg: 'ES256' });
+  expect(JSON.parse(new TextDecoder().decode(bytes(claims!)))).toEqual({ aud: 'https://fcm.googleapis.com', exp: now / 1000 + 43_200, sub: 'https://pentad.example' });
+  expect(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, verify, bytes(sign!), new TextEncoder().encode(`${head!}.${claims!}`))).toBe(true);
+});
+test('only the browsers’ own push services are called', async () => {
+  for (const ok of [PHONE, LAPTOP, 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://db5p.notify.windows.com/w/?token=x']) expect(isPushService(ok), ok).toBe(true);
+  for (const bad of ['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.example/x', 'https://evilpush.apple.com/x', 'https://fcm.googleapis.com:8443/x', ['https://a:b', 'fcm.googleapis.com/x'].join('@'), 'https://localhost/x', 'nonsense']) expect(isPushService(bad), bad).toBe(false);
+  const never = vi.fn();
+  expect(await send({ endpoint: 'https://inside.example/x', p256dh: RFC.uaPublic, auth: RFC.auth }, { text: 'x', topic: 't', ttl: 1 }, keys, 0, never)).toEqual({ failed: 'not a push service' });
+  expect(never).not.toHaveBeenCalled();
+});
+
+// ---- which notice goes where ----
+test('a notice goes once to every device there was when it came, with its title, its body, its place and nothing else', async () => {
+  await device(PHONE); await device(LAPTOP); await device('https://web.push.apple.com/new', { at: at(5) });
+  await tell('order_filled', 'KITE order filled', at(0), { link: '/orders/o1' });
+  const s = service(), bodies: string[] = [];
+  const spy = (async (url: string, init: RequestInit) => { bodies.push(await opened(init.body as Uint8Array<ArrayBuffer>)); return s.transport(url, init); }) as typeof fetch;
+  expect(await sendPushes(env, at(10), spy)).toEqual({ sent: 2, failed: 0 });
+  expect(await sendPushes(env, at(11), spy)).toEqual({ sent: 0, failed: 0 });
+  expect(s.sent.sort()).toEqual([[LAPTOP, 'KITE order filled'], [PHONE, 'KITE order filled']]);
+  expect(JSON.parse(bodies[0]!)).toEqual({ id: expect.stringMatching(/^[0-9A-Z]{26}$/), title: 'KITE order filled', body: 'A body.', link: '/orders/o1' });
+  expect(s.headers[0]!.get('topic')).toMatch(/^[0-9A-Z]{26}$/);
+  expect([s.headers[0]!.get('ttl'), s.headers[0]!.get('content-encoding')]).toEqual(['43200', 'aes128gcm']);
+});
+test('what is silent, was read in the app, or is a day old is not pushed', async () => {
+  await device(PHONE);
+  await tell('price_alert', 'silent', at(0), { silent: true }); await tell('order_filled', 'read', at(0)); await tell('order_filled', 'old', at(-24 * 60));
+  await DB.prepare("UPDATE notifications SET read_at = 'x' WHERE title = 'read'").run();
+  expect(await sendPushes(env, at(1), service().transport)).toEqual({ sent: 0, failed: 0 });
+});
+test('with "Proposal alerts" off only safety, passkeys, the journal, price alerts and reminders go out', async () => {
+  await device(PHONE, { alerts: 0 });
+  for (const kind of ['proposal_ready', 'order_filled', 'research_complete', 'run_problem', 'safety', 'journal_broken', 'passkey', 'price_alert', 'reminder']) await tell(kind, kind, at(0));
+  const s = service();
+  await sendPushes(env, at(1), s.transport);
+  expect(s.sent.map(x => x[1]).sort()).toEqual(['journal_broken', 'passkey', 'price_alert', 'reminder', 'safety']);
+});
+test('a safety notice comes again every half hour until the Owner opens the app', async () => {
+  await device(PHONE); await tell('safety', 'Trading stopped', at(0)); await tell('order_filled', 'filled', at(0));
+  const s = service(), minutes: number[] = [];
+  for (let m = 1; m <= 95; m++) if ((await sendPushes(env, at(m), s.transport)).sent) minutes.push(m);
+  expect(minutes).toEqual([1, 31, 61, 91]);
+  expect(s.sent.filter(x => x[1] === 'filled')).toHaveLength(1);
+  expect((await ask('/api/health', { env, jwt: null })).status).toBe(401); // nobody's request, so nobody saw it
+  expect(await DB.prepare("SELECT seen_at FROM notifications WHERE kind = 'safety'").first('seen_at')).toBeNull();
+  await ask('/api/notifications', { env });
+  expect((await sendPushes(env, at(125), s.transport)).sent).toBe(0);
+});
+test('a device that is gone is forgotten, and the others still get theirs', async () => {
+  await device(PHONE); await device(LAPTOP); await tell('order_filled', 'one', at(0)); await tell('order_filled', 'two', at(0));
+  const s = service(url => (url === PHONE ? 410 : 201));
+  expect(await sendPushes(env, at(1), s.transport)).toEqual({ sent: 2, failed: 0 });
+  expect((await DB.prepare('SELECT endpoint FROM push_subscriptions').all()).results).toEqual([{ endpoint: LAPTOP }]);
+});
+test('what fails is tried again, further and further apart, and only for the device it failed for; it is written down once an hour without the address', async () => {
+  await device(PHONE); await device(LAPTOP); await tell('order_filled', 'filled', at(0));
+  const tried: number[] = [], sent: string[] = [];
+  for (let m = 1; m <= 40; m++) {
+    const s = service(url => { if (url === PHONE) tried.push(m); return url !== PHONE ? 201 : m < 32 ? (m % 2 ? 503 : 0) : 201; });
+    await sendPushes(env, at(m), s.transport); sent.push(...s.sent.map(x => `${m} ${x[0]}`));
+  }
+  expect(tried).toEqual([1, 2, 6, 15, 31, 56].filter(m => m <= 40));
+  expect(sent).toEqual([`1 ${LAPTOP}`]);
+  const rows = (await DB.prepare("SELECT note, ok FROM job_runs WHERE run_id = 'notices-2026-12-29T12' AND step = 'push' ORDER BY note").all()).results;
+  expect(rows).toEqual([{ note: 'web.push.apple.com 503', ok: 0 }, { note: 'web.push.apple.com TypeError', ok: 0 }]);
+});
+test('without the three keys, and on the sample, nothing is sent', async () => {
+  await device(PHONE); await tell('safety', 'x', at(0));
+  const never = vi.fn();
+  for (const over of [{ VAPID_SUBJECT: '' }, { DATA_SOURCE: 'demo' as const }]) await noticesRound({ ...env, ...over }, Date.parse(at(1)), never);
+  expect(never).not.toHaveBeenCalled();
+});
+
+// ---- the switch on the screen ----
+const change = (method: string, body?: unknown, over: Partial<Env> = {}): Promise<Response> => ask('/api/push/subscribe', { method, env: { ...env, ...over }, headers: { origin: 'https://pentad-preview.example.workers.dev', 'idempotency-key': crypto.randomUUID(), 'content-type': 'application/json' }, ...(body !== undefined && { body: JSON.stringify(body) }) });
+const browser = (endpoint: string): object => ({ endpoint, keys: { p256dh: RFC.uaPublic, auth: RFC.auth } });
+test('a device is added once; off keeps it for safety, and on again is for every device', async () => {
+  expect(PushKey.parse(await (await ask('/api/push/key', { env })).json()).key).toBe(keys.publicKey);
+  for (const e of [PHONE, PHONE, LAPTOP]) expect(PushState.parse(await (await change('POST', browser(e))).json()).proposal_alerts).toBe(true);
+  const rows = async (): Promise<unknown[]> => (await DB.prepare('SELECT endpoint, proposal_alerts AS on_ FROM push_subscriptions ORDER BY endpoint').all()).results.map(r => Object.values(r));
+  expect(await rows()).toEqual([[LAPTOP, 1], [PHONE, 1]]);
+  expect(PushState.parse(await (await change('DELETE')).json()).proposal_alerts).toBe(false);
+  expect(await rows()).toEqual([[LAPTOP, 0], [PHONE, 0]]);
+  await change('POST', browser(PHONE));
+  expect(await rows()).toEqual([[LAPTOP, 1], [PHONE, 1]]);
+});
+test('a device added for a price alert leaves "Proposal alerts" as it is, off or on', async () => {
+  const add = async (endpoint: string, more = {}): Promise<boolean> => PushState.parse(await (await change('POST', { ...browser(endpoint), ...more })).json()).proposal_alerts;
+  const only = { alerts_only: true };
+  expect([await add(PHONE, only), await add(PHONE, only)]).toEqual([false, false]);
+  await tell('order_filled', 'filled', at(60 * 24 * 365)); await tell('price_alert', 'crossed', at(60 * 24 * 365));
+  const s = service();
+  await sendPushes(env, at(60 * 24 * 365 + 1), s.transport);
+  expect(s.sent).toEqual([[PHONE, 'crossed']]);
+  expect([await add(LAPTOP), await add(`${PHONE}2`, only), await add(PHONE, only)]).toEqual([true, true, true]);
+  expect(await DB.prepare('SELECT SUM(proposal_alerts) AS n FROM push_subscriptions').first('n')).toBe(3);
+});
+test('an address that is no push service, or keys that are none, are refused; so is an eleventh device, and everything while there is no key', async () => {
+  const code = async (r: Promise<Response>): Promise<[number, string]> => { const res = await r; return [res.status, ErrorBody.parse(await res.json()).error.code]; };
+  for (const bad of [undefined, {}, browser('https://inside.example/x'), { endpoint: PHONE, keys: { p256dh: RFC.uaPublic.slice(0, 40), auth: RFC.auth } }, { endpoint: PHONE, keys: { p256dh: RFC.uaPublic, auth: 'AAAA' } }, { endpoint: PHONE, keys: { p256dh: '***', auth: '***' } }]) expect(await code(change('POST', bad))).toEqual([400, 'bad_change']);
+  expect(await code(change('POST', browser(PHONE), { VAPID_PRIVATE_KEY: '' }))).toEqual([503, 'not_configured']);
+  for (let k = 0; k < 10; k++) await device(`${PHONE}${k}`);
+  expect(await code(change('POST', browser(PHONE)))).toEqual([422, 'too_many']);
+  expect((await change('POST', browser(`${PHONE}3`))).status).toBe(200);
+});
+

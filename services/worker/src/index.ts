@@ -21,8 +21,10 @@ import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
 import { calendar, news, notifications, scorecard } from './routes/reports.ts';
 import { run } from './routes/run.ts';
+import { push } from './routes/push.ts';
 import { today } from './routes/today.ts';
 import { onSchedule } from './run/workflow.ts';
+import { seen } from './storage/push.ts';
 
 /** SEC-007: this site only. No inline script or style, nothing from anywhere else, and nobody may frame it. */
 const HEADERS = {
@@ -62,6 +64,12 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 app.use('/api/*', idempotent);
+// The Owner has the app open, so a safety notice need not be repeated (ALR-009). It never holds up or spoils the answer.
+app.use('/api/*', async (c, next) => {
+  await next();
+  if (c.req.method === 'GET' && 'tokenIssuedAt' in c.var && c.env.DATA_SOURCE !== 'demo') c.executionCtx.waitUntil(seen(c.env.DB, new Date().toISOString()).catch(() => undefined));
+});
+app.route('/api', push);
 app.get('/api/today', today);
 app.route('/api/proposals', proposalChanges(deskFor));
 app.route('/api/orders', orderChanges(deskFor));
