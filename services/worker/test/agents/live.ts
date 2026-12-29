@@ -11,9 +11,13 @@ export function productionModels(text = fs.readFileSync(path.join(import.meta.di
   return { research: vars.AI_MODEL_RESEARCH, manager: vars.AI_MODEL_MANAGER };
 }
 
-/** The model answered and gave nothing to use: it declined, or ran out of room. Anything else means it was not reached. */
-const ITS_OWN = new Set(['refusal', 'max_tokens', 'empty answer', 'schema_enforcement_failed']);
-export const notReached = (c: Pick<CallRecord, 'outcome' | 'reject_reason'>): boolean => c.outcome === 'error' && !ITS_OWN.has(c.reject_reason ?? '');
+/** The model read the question and would not answer it. */
+export const declined = (c: Pick<CallRecord, 'outcome' | 'reject_reason'>): boolean => c.outcome === 'error' && c.reject_reason === 'refusal';
+/** No answer that says anything about the question: a failed call, one that was cut off, or an empty one. */
+export const notReached = (c: Pick<CallRecord, 'outcome' | 'reject_reason'>): boolean => c.outcome === 'error' && !declined(c);
+
+/** The kind of a reason, without what the model wrote; for an answer of the wrong shape also which field, and how. */
+export const kindOf = (reason: string): string => (/^does not match the schema: [\w.]+: \w+/.exec(reason)?.[0].replace(/\.\d+/g, '') ?? reason.split(':')[0]!);
 
 /** "HTTP 401: 300; timed out: 2". The reasons are our own words: none holds an address, a request or a key. */
 export const counted = (reasons: readonly string[]): string => {

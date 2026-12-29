@@ -76,7 +76,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
             <Logo symbol={it.symbol} mark={it.logo} size={33} />
             <Link className="row-main" to={namePath(it)}><div className="tk">{it.symbol}</div><div className="sub">{it.sub}</div></Link>
             {reorder ? <span className="moves"><button type="button" className="swap-btn" aria-label={`${it.symbol} up`} disabled={k === 0} onClick={() => move(k, k - 1)}><Icon name="chevron-down" size={16} weight={2.4} /></button><button type="button" className="swap-btn" aria-label={`${it.symbol} down`} disabled={k === items.length - 1} onClick={() => move(k, k + 1)}><Icon name="chevron-down" size={16} weight={2.4} /></button></span>
-              : <button type="button" className="swap-btn" aria-label={adding ? `Replace ${it.symbol} with ${adding.symbol}` : `Swap ${it.symbol}`} onClick={() => swap(k)}><Icon name="arrow-left-right" size={16} weight={2.2} />Swap</button>}
+              : <button type="button" className="swap-btn" aria-label={adding ? `Swap ${it.symbol} for ${adding.symbol}` : `Swap ${it.symbol}`} onClick={() => swap(k)}><Icon name="arrow-left-right" size={16} weight={2.2} />Swap</button>}
           </li>
         ))}
         {Array.from({ length: free }, (_, k) => <li key={k}><Link className="row swap free" to="/discover">Add a name</Link></li>)}
