@@ -26,6 +26,8 @@ would flatter them. They are judged only on days after the run.
 ## 3. Trial rules
 
 - **EVL-001** · P9 · The trial starts on a recorded date with the Alpaca paper account reset to a recorded starting cash; rules, prompts, models and limits in force are stored as the trial's baseline.
+  The baseline is `settingsOf(env)` (`services/worker/src/run/settings.ts`), all five parts: with one left out, the first
+  evening after the start begins a second segment.
 - **EVL-002** · P9 · During the trial every order needs the Owner's approval; a proposal he skips is still graded.
 - **EVL-003** · P9 · A change to a rule, prompt, model or limit during the trial is journalled and starts a new segment; results are reported per segment and never blended.
   The evening compares `config/trading.json`, the prompt version, both model ids and the rules' version with the newest
