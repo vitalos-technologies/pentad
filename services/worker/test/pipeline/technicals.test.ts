@@ -158,6 +158,8 @@ test('a name is read as it was in that version, once, whatever was built later',
   expect(await of('v2')).toEqual([z2]);
   expect(await of('v2', ['X', 'Y', 'GHOST'])).toEqual([x1, y1, z2]); // the last row each had before it
   expect(await of('v3', ['X', 'Y'])).toEqual([x3, y1]);
+  await env.DB.prepare("UPDATE universe_members SET name_source = 'finnhub' WHERE id = '6'").run();
+  expect((await membersOfVersion(env.DB, 'v3', ['Y'])).map(m => m.nameSource)).toEqual(['finnhub', null]);
 });
 
 test('more names than one query takes', async () => {
