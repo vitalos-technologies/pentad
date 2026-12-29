@@ -15,7 +15,7 @@ import { notify } from '../storage/notify.ts';
 import { pinnedNames } from '../storage/names.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
-import { backupNews, calendar, coinDays, coinPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
+import { backupNews, calendar, coinDays, coinPrices, comparedPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
@@ -86,7 +86,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   const { runId, accountId, startedAt: begun } = started;
 
   /** One stage. Its row, and the calls it gave up on, are written inside the same step as its work. */
-  const stage = async <T>(name: string, work: (c: Collect, attempt?: number) => Promise<Outcome<T> & { costMicroUsd?: number; lasting?: string | undefined }>, ok: (o: Outcome<T>) => boolean = () => true): Promise<T | null> => {
+  const stage = async <T>(name: string, work: (c: Collect, attempt?: number) => Promise<Outcome<T> & { costMicroUsd?: number; lasting?: string | undefined }>, ok: (o: Outcome<T>) => boolean = () => true, /** On record when it goes wrong, and the evening is whole without it. */ aside = false): Promise<T | null> => {
     try {
       return await steps.do(name, async attempt => {
         const startedAt = at();
@@ -103,12 +103,12 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
         return { value: got.value, fine, lasting: got.lasting ?? null, state: keyless || got.lasting !== undefined };
       }).then(({ value, fine, lasting: cause, state }) => {
         if (cause) lasting.push(cause);
-        if (!fine && !state) problems.push(name);
-        incomplete ||= !fine;
+        if (!fine && !state && !aside) problems.push(name);
+        incomplete ||= !fine && !aside;
         return value;
       });
     } catch (error) {
-      incomplete = true;
+      incomplete ||= !aside;
       // The kind of error only: a message can hold data (SEC-013).
       const kind = nameOf(error);
       logError('run', error, { run: runId, step: name });
@@ -117,7 +117,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
         const drops = (await db.prepare('SELECT note FROM job_runs WHERE run_id = ? AND step = ?').bind(runId, `${name}: dropped`).all<{ note: string }>()).results;
         return drops.length > 0 && drops.every(d => d.note.endsWith(' no_key'));
       });
-      if (!keyless) problems.push(name);
+      if (!keyless && !aside) problems.push(name);
       return null;
     }
   };
@@ -153,7 +153,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   async function body(): Promise<'complete' | 'degraded' | 'failed'> {
     // A run that died so badly that it could not say so: the next one says it, so that no evening ends in silence.
     await steps.do('earlier runs', async () => {
-      const { results } = await db.prepare(`SELECT DISTINCT run_id AS id FROM run_events e WHERE run_id >= ?1 AND run_id < ?2 AND NOT EXISTS (SELECT 1 FROM run_events x WHERE x.run_id = e.run_id AND x.status <> 'running')`).bind(runIdOf(accountId, ''), runId).all<{ id: string }>();
+      const { results } = await db.prepare(`SELECT run_id AS id FROM v_run_status WHERE run_id >= ?1 AND run_id < ?2 AND status = 'running'`).bind(runIdOf(accountId, ''), runId).all<{ id: string }>();
       for (const { id } of results) await end(db, accountId, id, 'failed', 'never came to its end', 'It never came to its end.', at());
       await tellIfNoRun(db, dayBefore(londonDate), at());
     });
@@ -227,6 +227,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       if (without.length) note(await stage('prices from one exchange', c => sharePrices(c, without, market, 'iex'), o => o.value.missing.length + o.value.moved.length === 0));
       // A person looks before the evening after, when the day is stored as it was.
       if (moves.size) await steps.do('tell of big moves', async () => { for (const m of moves.values()) await notify(db, { accountId, kind: 'big_move', category: 'research', title: `${m.symbol} has no price tonight`, body: `${moveSentence(m)} It has no price tonight.`, link: `/asset/${encodeURIComponent(m.symbol)}`, dedupeKey: `big_move:${m.symbol}:${m.day}` }, at()); });
+      if (market.usSession) await stage('comparison prices', c => comparedPrices(c, market), o => o.items === 1, true);
       // A gap is on record and does not make the run degraded: a halted share has one for good.
       await stage('gaps in shares', c => findGaps(c, shares, market.sessions));
       await stage('gaps in coins', c => findGaps(c, coins, utcDays(new Date(Date.parse(market.coinSession) - 249 * 86_400_000).toISOString().slice(0, 10), market.coinSession)));

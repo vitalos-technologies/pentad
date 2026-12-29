@@ -71,6 +71,18 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 
+## The first evening with a broker
+
+For the day `BROKER` becomes `alpaca` (Phase 5). **No buy is possible on the first evening, and that is meant to be so.** The
+risk gate measures the day's loss from what the account was worth at the last US close before today. Pentad has not seen one yet, and a
+figure that is missing blocks (`docs/33-risk-gate.md`).
+
+- The Owner sees "Daily run incomplete", and "Daily loss not known" for each buy that is blocked. Risk review says under it: "A
+  figure this check needs is missing, so the order is blocked." Nothing is broken and nothing needs doing.
+- Pentad writes the account's value down at the first US close after the connection. The first buy is possible in the run of the
+  evening after that close: the second evening on a trading day, and usually Tuesday's when the broker is connected at a weekend.
+- If a buy is still blocked with those words after that, something is wrong: read the last rows of `job_runs`.
+
 ## Replay the stored history
 
 A replay tests the rules on the prices we hold. It costs no model call and one call to Alpaca, for the market's calendar. It
@@ -323,6 +335,9 @@ Only the Owner can do this: it needs a Cloudflare token of its own. To practise,
 An export holds the Owner's email address, the phones' push addresses and the passkeys' public keys, and no secret. It stays in the
 private bucket for 35 days, and that of the first of a month for up to a year.
 
+On Sundays, and every night after a fault until it holds again, the night's job looks at the newest export by itself, and `/api/health` shows the result (`export_check`). That proves the file and
+not the way back: only a restore done by hand, as below, shows that Pentad can be brought back from it.
+
 1. Kill switch on: in the app, Agents, "Stop all trading". Not when you practise.
 2. Get ready, on your own computer:
    - You need Git, Node 22.19 or later and pnpm. In a terminal: `git clone` this repository, `cd pentad`, `pnpm install`.
@@ -341,9 +356,10 @@ private bucket for 35 days, and that of the first of a month for up to a year.
    - `node scripts/restore_export.mjs sql production /tmp/pentad.sql` tries it again and writes it as SQL, with
      "Stop all trading" as its last row: an export from before you stopped trading would otherwise bring trading back. The file holds
      everything the database holds: keep it out of the repository, and delete it when you are done (`rm /tmp/pentad.sql`).
-   - `cd services/worker`, then `npx wrangler d1 create pentad-restore`. It has to be new: if that name is taken, use another.
-   - `npx wrangler d1 execute pentad-restore --remote --file /tmp/pentad.sql`. It asks once; answer yes. It must end without an error.
-   - Compare one figure: `npx wrangler d1 execute pentad-restore --remote --command "SELECT COUNT(*) FROM runs"`, and the same with
+   - `cd services/worker`, then `npx wrangler d1 create pentad-restore-prod`; when you practise with preview, `pentad-restore-preview` here and
+     below, so that the two can't be mixed up. It has to be new: if that name is taken, use another.
+   - `npx wrangler d1 execute pentad-restore-prod --remote --file /tmp/pentad.sql`. It asks once; answer yes. It must end without an error.
+   - Compare one figure: `npx wrangler d1 execute pentad-restore-prod --remote --command "SELECT COUNT(*) FROM runs"`, and the same with
      the live database's name, `pentad-prod` or `pentad-preview`. The live one may have the runs since 03:20 more.
    - After practising, write in `PROGRESS.md` the day, the export's time and that the counts agreed, and no figure (this repository
      is public). Delete the practice database and the token in the dashboard yourself.
@@ -355,9 +371,11 @@ private bucket for 35 days, and that of the first of a month for up to a year.
    The same goes for D1's own Time Travel. Never lower it, and never delete the object;
    if it is gone, see "The passkey state is gone" below.
 5. Point production at the restored database only on the Owner's word (it replaces data).
-6. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
+6. In Pentad, at once: Notifications, "Devices": remove each one that is not yours or that was removed before. A device
+   that was removed after the export was made, a stolen phone perhaps, is back in it and gets the notices.
+7. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
    all the time, and so do the stops at Alpaca.
-7. Reconcile with Alpaca, then switch off, which needs the new passkey.
+8. Reconcile with Alpaca, then switch off, which needs the new passkey.
 
 ## The passkey state is gone
 

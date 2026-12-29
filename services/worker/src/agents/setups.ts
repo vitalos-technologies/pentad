@@ -1,10 +1,14 @@
 // The three agents: which model, which prompt, which limits (AGT-001, AGT-002). Model ids are handed in from the
 // environment; none is written here.
 import type { AgentSetup } from './ask.ts';
-import * as prompts from './prompts/v2.ts';
+import * as prompts from './prompts/v3.ts';
 import { FundamentalsAnswer, ManagerAnswer, SentimentAnswer } from './schemas.ts';
 
 export const PROMPT_VERSION = prompts.VERSION;
+/** The versions whose answers still held sentences of the model's own. Nothing they left behind is carried on or shown (ADR-021). */
+export const WROTE_THEMSELVES = ['v1', 'v2'] as const;
+/** For a query: false for a row of one of those versions, true when there is none, as for a check that code makes. */
+export const byCode = (version: string): string => `COALESCE(${version}, '') NOT IN (${WROTE_THEMSELVES.map(v => `'${v}'`).join(', ')})`;
 
 /** AI_MODEL_RESEARCH and AI_MODEL_MANAGER. */
 export interface Models { research: string; manager: string }

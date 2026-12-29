@@ -16,4 +16,3 @@ packages/core/decimal
 
 # Phase 5 and later
 docs/reports/broker-probe.md
-docs/reports/drills.md

@@ -181,6 +181,15 @@ test('Discover says when the names were chosen by how much is traded in them (AD
   screen.getByText('No major name matches. Pentad covers 150 large names, chosen by how much is traded in them.');
 });
 
+test('a price of now says its UK time, and one of an earlier day its day too', async () => {
+  const a = demo.demoAsset('paper', 'NOVA')!, real = { ...a, sample: false, as_of: '2026-12-29T18:45:00.000Z', price: '412.60', change_bps: 180, priced_on: '2026-12-29' };
+  for (const [priced_at, says] of [['2026-12-29T18:43:10.000Z', '+1.8% at 18:43 UK'], ['2026-12-28T20:59:00.000Z', '+1.8% on 28 Dec, 20:59 UK'], [null, '+1.8% today']] as const) {
+    open('/asset/NOVA', { '/api/assets/NOVA': { ...real, priced_at } satisfies Asset });
+    expect((await screen.findAllByText(says)).length).toBeGreaterThan(0);
+    cleanup();
+  }
+});
+
 test('Discover: movers, groups, search, filters and the period', async () => {
   open('/discover');
   await screen.findByText('$84.20');

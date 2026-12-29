@@ -1,3 +1,4 @@
+import { byCode } from '../agents/setups.ts';
 import type { Context } from 'hono';
 import { formatDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
@@ -28,7 +29,7 @@ export const position = (deskFor: (env: Env) => Desk | null) => async (c: Contex
   if (!h) return notHeld();
   const [costs, stops, days, [name, call], credit] = await Promise.all([
     costsOf(db, account!, mode, [h]), loadOrders(db, "o.account_id = ? AND o.mode = ? AND o.symbol = ? AND o.purpose = 'stop'", account!, mode, symbol), finalDays(db, symbol, now),
-    db.batch([nameRow(db, symbol), db.prepare('SELECT action AS call, reason AS view FROM calls WHERE account_id = ? AND symbol = ? ORDER BY created_at DESC, rowid DESC LIMIT 1').bind(account, symbol)]),
+    db.batch([nameRow(db, symbol), db.prepare(`SELECT action AS call, CASE WHEN ${byCode('(SELECT r.prompt_version FROM runs r WHERE r.id = calls.run_id)')} THEN reason ELSE 'No reason is kept from then.' END AS view FROM calls WHERE account_id = ? AND symbol = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`).bind(account, symbol)]),
     coinCredit(c.env, [symbol], now),
   ]);
   const cost = costs.get(symbol), change = changeBps(h.valueCents, cost?.cents), weight = h.valueCents === null || !all.valueCents ? null : (h.valueCents * 10_000n + all.valueCents / 2n) / all.valueCents;

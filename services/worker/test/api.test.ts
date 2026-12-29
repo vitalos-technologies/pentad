@@ -403,7 +403,7 @@ test('a page is never kept nor written into on its way, and the files of the app
 
 test('FND-005, ARC-007: health names what is missing, never a value', async () => {
   const well = Health.parse(await (await ask('/api/health')).json());
-  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0016_signals.sql', problems: [] });
+  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0017_run_status.sql', problems: [] });
   const res = await ask('/api/health', { env: { ...makeEnv(), FRED_API_KEY: undefined } as unknown as Env });
   const ill = Health.parse(await res.json());
   expect([res.status, ill.ok, ill.secrets.FRED_API_KEY, ill.problems]).toEqual([503, false, false, ['secret FRED_API_KEY is missing']]);
@@ -431,6 +431,15 @@ test('FND-005: health shows a provider\'s last success and ignores its failures'
   await add('2', 500, '2026-12-02T00:00:00Z');
   const { providers } = Health.parse(await (await ask('/api/health')).json());
   expect(providers).toMatchObject({ alpaca: '2026-12-01T00:00:00Z', fred: null, anthropic: null });
+});
+
+test('BRK-024: health gives the time of the last good round, for a check from outside', async () => {
+  const last = async (): Promise<unknown> => Health.parse(await (await ask('/api/health')).json()).last_round_at;
+  const round = (good: string | null, ended: string): Promise<unknown> => bindings.DB.prepare('INSERT INTO broker_rounds (account_id, started_at, ended_at, good_at) VALUES (?1, ?2, ?2, ?3) ON CONFLICT (account_id) DO UPDATE SET started_at = ?2, ended_at = ?2, good_at = ?3').bind('health', ended, good).run();
+  expect(await last()).toBeNull();
+  await round('2026-12-29T15:00:00.000Z', '2026-12-29T15:00:00.000Z');
+  await round('2026-12-29T15:00:00.000Z', '2026-12-29T15:05:00.000Z'); // a later one that failed
+  expect(await last()).toBe('2026-12-29T15:00:00.000Z');
 });
 
 test('OPS-030: health tells how the last ten evenings ended, the worse of two ends, and one that could not start', async () => {

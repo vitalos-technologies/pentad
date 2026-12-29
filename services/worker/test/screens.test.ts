@@ -19,7 +19,7 @@ beforeEach(async () => {
 afterAll(() => { vi.useRealTimers(); });
 const account = (id = me): Promise<unknown> => add('accounts', { id, owner_email: `${id}@example.invalid`, created_at: '2026-12-01T00:00:00Z' });
 const add = (table: string, row: Record<string, string | number | null>): Promise<unknown> => DB.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
-const get = async (path: string, over: Partial<Env> = {}): Promise<Response> => ask(path, { env: makeEnv({ DATA_SOURCE: 'live', ...over }) });
+const get = async (path: string, over: Partial<Env> = {}): Promise<Response> => ask(path, { env: makeEnv({ ALPACA_KEY_ID: '', DATA_SOURCE: 'live', ...over }) });
 const today = async (): Promise<Today> => Today.parse(await (await get('/api/today')).json());
 const menu = async (): Promise<Menu> => Menu.parse(await (await get('/api/menu')).json());
 const agents = async (over: Partial<Env> = {}): Promise<Agents> => Agents.parse(await (await get('/api/agents', over)).json());
