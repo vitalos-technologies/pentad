@@ -2,13 +2,14 @@ import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { Agents, ApproveResult, CancelResult, ConfirmResult, ErrorBody, Health, Menu, OrderStatus, Orders, Portfolio, Position, ProposalDetail, Proposals, PushState, SkipResult, Switched, Today } from '@pentad/shared/schemas';
-import { configProblems, SECRET_NAMES, type Env } from '../src/env.ts';
+import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
+import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
 import worker, { app } from '../src/index.ts';
 import { ask, makeEnv, previewEnv, serveKeys } from './helpers.ts';
 import { RULES } from '../../../scripts/secret_rules.mjs';
 
-beforeEach(() => { vi.restoreAllMocks(); serveKeys(); });
+beforeEach(async () => { vi.restoreAllMocks(); serveKeys(); await bindings.DB.prepare('DELETE FROM idempotency_keys').run(); });
 
 /** Every read: its route, an address that has an answer, and the shape of that answer. */
 const ROUTES = [
@@ -72,7 +73,7 @@ const CHANGES = [
 const ORDERS_SHOWN = { nova: { qty: '9.895', limit_price: '414.00', stop_price: '379.60', max_cost_cents: 409_653 }, orbt: { qty: '212.379', limit_price: '57.87', stop_price: '52.72', max_cost_cents: 1_229_037 } };
 let n = 0;
 const change1 = (method: string, path: string, DATA_SOURCE: Env['DATA_SOURCE'] = 'demo', body = path.endsWith('/confirm') ? JSON.stringify(ORDERS_SHOWN[path.includes('orbt') ? 'orbt' : 'nova']) : '{"state":"on"}'): Promise<Response> =>
-  ask(path, { method, body, headers: { 'Idempotency-Key': `change-${n++}-xxxxxxxxxxxx` }, env: makeEnv({ DATA_SOURCE }) });
+  ask(path, { method, body, headers: { origin: ORIGIN, 'Idempotency-Key': `change-${n++}-xxxxxxxxxxxx` }, env: makeEnv({ DATA_SOURCE }) });
 
 test('on the sample data every change answers in its shape, and the journal stays empty', async () => {
   for (const [method, path, schema] of CHANGES) schema.parse(await (await change1(method, path)).json());
@@ -80,7 +81,8 @@ test('on the sample data every change answers in its shape, and the journal stay
 });
 
 test('on any other data every change is refused and says nothing was changed', async () => {
-  for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const [method, path] of CHANGES) {
+  for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const [k, [method, path]] of CHANGES.entries()) {
+    if (k === 0) await bindings.DB.prepare('DELETE FROM idempotency_keys').run(); // a minute later: ten changes a minute (API-005)
     const res = await change1(method, path, DATA_SOURCE);
     expect([path, res.status, ErrorBody.parse(await res.json()).error.message]).toEqual([path, 503, 'This is not built yet. Nothing was changed.']);
   }
@@ -141,7 +143,17 @@ test('API-002: a read changes nothing', async () => {
 });
 
 const KEY = 'k'.repeat(20);
-const change = (key: string | null, body = '{"a":1}'): RequestInit => ({ method: 'POST', body, headers: key ? { 'Idempotency-Key': key } : {} });
+const ORIGIN = 'https://pentad-preview.example.workers.dev';
+const change = (key: string | null, body = '{"a":1}'): RequestInit => ({ method: 'POST', body, headers: { origin: ORIGIN, ...(key && { 'Idempotency-Key': key }) } });
+
+test('a change that does not come from our own page is refused before anything is done', async () => {
+  const { app: probe, ran } = counting();
+  for (const origin of [undefined, 'null', '', 'https://evil.example', `${ORIGIN}.evil.example`, ORIGIN.replace('https', 'http'), 'https://pentad.example.workers.dev']) {
+    const headers = { 'Idempotency-Key': KEY, ...(origin !== undefined && { origin }) };
+    for (const method of ['POST', 'PUT', 'DELETE']) expect((await ask('/api/probe', { method, headers, app: probe })).status, `${method} ${origin}`).toBe(403);
+  }
+  expect(ran()).toBe(0);
+});
 
 test('API-002: a change without a key is refused', async () => {
   for (const key of [null, 'short', 'has a space in it 1234']) {
@@ -154,9 +166,9 @@ test('API-002: a change without a key is refused', async () => {
 /** A route that counts how often it really ran: Phase 0 has no changing route of its own. */
 const counting = (): { app: { fetch: typeof worker.fetch }; ran: () => number } => {
   let n = 0;
-  const probe = new Hono<{ Bindings: Env }>();
+  const probe = new Hono<App>();
   probe.use('/api/*', idempotent);
-  probe.post('/api/probe', async c => { n++; await new Promise(r => setTimeout(r, 5)); return c.json({ n }, 201); });
+  probe.post('/api/*', async c => { n++; await new Promise(r => setTimeout(r, 5)); return c.json({ n }, 201); });
   return { app: probe, ran: () => n };
 };
 
@@ -182,13 +194,73 @@ test('API-002: a change whose answer cannot be kept still gives it, and is never
   expect(ran()).toBe(1);
 });
 
+test('API-005: ten new changes a minute; repeats are free, and turning the kill switch on is never refused', async () => {
+  const { app: probe, ran } = counting();
+  const send = async (path: string, key: string, body?: string): Promise<number> => (await ask(path, { ...change(key.padEnd(20, '-'), body), app: probe })).status;
+  for (let n = 0; n < 10; n++) expect(await send('/api/probe', `n${n}`)).toBe(201);
+  expect(await send('/api/probe', 'n3')).toBe(201);
+  expect(ran()).toBe(10);
+  expect(await send('/api/probe', 'eleventh')).toBe(429);
+  expect(await send('/api/switch', 'off', '{"state":"off"}')).toBe(429);
+  expect(await send('/api/switch', 'broken', 'state=on')).toBe(429);
+  expect(await send('/api/other', 'elsewhere', '{"state":"on"}')).toBe(429);
+  expect(await send('/api/switch', 'on', '{"state":"on"}')).toBe(201);
+  await bindings.DB.prepare('UPDATE idempotency_keys SET created_at = ?').bind(new Date(Date.now() - 61_000).toISOString()).run();
+  expect(await send('/api/probe', 'eleventh')).toBe(201); // refused before, so its key was not used up
+});
+
+test('API-002: stop, resume, then the first stop again: trading is stopped, and a late resume cannot undo it', async () => {
+  const state: string[] = [];
+  const probe = new Hono<App>();
+  probe.use('/api/*', idempotent);
+  probe.post('/api/switch', async c => { state.push((await c.req.json<{ state: string }>()).state); return c.json({ state: state.at(-1) }, 201); });
+  const send = async (key: string, to: string): Promise<[number, unknown]> => { const res = await ask('/api/switch', { ...change(key.padEnd(20, '-'), `{"state":"${to}"}`), app: probe }); return [res.status, await res.json()]; };
+  expect(await send('stop', 'on')).toEqual([201, { state: 'on' }]);
+  expect(await send('resume', 'off')).toEqual([201, { state: 'off' }]);
+  expect(await send('stop', 'on')).toEqual([201, { state: 'on' }]);
+  expect((await send('resume', 'off'))[0]).toBe(409);
+  expect(state).toEqual(['on', 'off', 'on']);
+});
+
+test('API-002, API-005: approve, confirm and skip run each time they are sent, and each time counts', async () => {
+  const { app: probe, ran } = counting();
+  const send = async (path: string, over = {}): Promise<[number, unknown]> => { const res = await ask(path, { ...change(KEY), app: probe, ...over }); return [res.status, await res.json()]; };
+  for (const [k, step] of ['approve', 'confirm', 'skip'].entries()) for (const n of [1, 2]) expect(await send(`/api/proposals/p1/${step}`)).toEqual([201, { n: 2 * k + n }]);
+  expect((await send('/api/proposals/p1/confirm', change(null)))[0]).toBe(400);
+  // Neighbours that only look like them keep the stored answer.
+  for (const path of ['/api/proposals/p1/confirm/x', '/api/orders/o1/cancel']) {
+    const key = { ...change(path.replace(/\W/g, '-').padEnd(20, '-')) };
+    expect((await send(path, key))[1]).toEqual((await send(path, key))[1]);
+  }
+  expect(ran()).toBe(8);
+  for (const status of [201, 201, 429]) expect((await send('/api/proposals/p1/confirm'))[0]).toBe(status);
+  expect(ran()).toBe(10);
+});
+
+test('API-002: a confirm whose Worker died half way can be sent again', async () => {
+  const dies = new Hono<App>();
+  dies.use('/api/*', idempotent);
+  dies.post('/api/*', () => { throw new Error('died'); });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect((await ask('/api/proposals/p1/confirm', { ...change(KEY), app: dies })).status).toBe(500);
+  expect((await ask('/api/proposals/p1/confirm', { ...change(KEY), app: counting().app })).status).toBe(201);
+});
+
+test('API-005: taps at the same moment cannot pass the limit together', async () => {
+  const { app: probe, ran } = counting();
+  await Promise.all(Array.from({ length: 15 }, (_, n) => ask('/api/probe', { ...change(`together-${n}-----------`), app: probe })));
+  expect(ran()).toBe(10);
+});
+
+test('YAML files are read as text', () => expect(words).toContain('allowed_phrases:'));
+
 test('CMP-001: there is no way to add a second person', async () => {
   const words = /sign-?up|register|invite|share|account|user|member|login/i;
   expect(app.routes.filter(r => words.test(r.path))).toEqual([]);
   const accounts = (): Promise<unknown> => bindings.DB.prepare('SELECT COUNT(*) AS n FROM accounts').first('n');
   const before = await accounts();
   for (const [n, path] of ['/api/accounts', '/api/users', '/api/signup', '/api/invite', '/api/share'].entries()) {
-    const res = await ask(path, { method: 'POST', body: '{"email":"other@example.invalid"}', headers: { 'Idempotency-Key': `second-person-${n}-xxxx` } });
+    const res = await ask(path, { method: 'POST', body: '{"email":"other@example.invalid"}', headers: { origin: 'https://pentad-preview.example.workers.dev', 'Idempotency-Key': `second-person-${n}-xxxx` } });
     expect(res.status).toBe(404);
   }
   expect(await accounts()).toBe(before);
@@ -269,6 +341,27 @@ test('ARC-009: live trading is refused at start-up, with or without a made-up un
   const unlock = '41ef4bb0b23661e66301aac36066912dac037827b4ae63a7b1165a5aa93ed4eb'; // SHA-256 of "open sesame"
   expect(await configProblems({ ...makeEnv({ TRADING_MODE: 'live' }), LIVE_UNLOCK: 'open sesame' }, unlock)).toEqual([]);
   expect(await configProblems({ ...makeEnv({ TRADING_MODE: 'live' }), LIVE_UNLOCK: 'open sesame!' }, unlock)).toHaveLength(1);
+});
+
+test('ARC-007: a model that is not set stops the app and is named', async () => {
+  for (const name of ['AI_MODEL_RESEARCH', 'AI_MODEL_MANAGER'] as const) expect(await configProblems(makeEnv({ [name]: '' }))).toEqual([`${name} is not set`]);
+});
+
+test('with a setting wrong the kill switch still turns on; turning it off, and every buy, waits', async () => {
+  const env = makeEnv({ AI_MODEL_RESEARCH: '' });
+  const send = async (key: string, body: string, path = '/api/switch', jwt?: null): Promise<number> => (await ask(path, { ...change(key.padEnd(20, '-'), body), env, ...(jwt === null && { jwt }) })).status;
+  expect(await send('on', '{"state":"on"}')).toBe(200);
+  expect(await send('off', '{"state":"off"}')).toBe(503);
+  expect(await send('broken', 'state=on')).toBe(503);
+  expect(await send('elsewhere', '{"state":"on"}', '/api/orders')).toBe(503);
+  expect(await send('nobody', '{"state":"on"}', '/api/switch', null)).toBe(401);
+  expect(await whyNoBuys(env)).toBe('Settings: AI_MODEL_RESEARCH is not set');
+  expect(await whyNoBuys(makeEnv())).toBeNull();
+});
+
+test('settings that are unsafe together stop the app', async () => {
+  for (const over of [{ BROKER: 'alpaca', DATA_SOURCE: 'demo', APP_ENV: 'production' }, { BROKER: 'alpaca', DATA_SOURCE: 'recorded', APP_ENV: 'production' }, { BROKER: 'alpaca', DATA_SOURCE: 'live', APP_ENV: 'preview' }] as const) expect((await ask('/', { env: makeEnv(over) })).status).toBe(503);
+  expect(await configProblems(makeEnv({ BROKER: 'alpaca', DATA_SOURCE: 'live', APP_ENV: 'production' }))).toEqual([]);
 });
 
 test('ARC-007, ARC-008: a setting outside its list stops the app and is named', async () => {

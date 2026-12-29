@@ -1,9 +1,14 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 import { defineConfig } from 'vitest/config';
 
+/** The same rule as in wrangler.jsonc, for tests. */
+const yamlAsText = { name: 'yaml-as-text', enforce: 'pre' as const, load: (id: string) => (id.endsWith('.yaml') ? `export default ${JSON.stringify(fs.readFileSync(id, 'utf8'))};` : null) };
+
 export default defineConfig(async () => ({
   plugins: [
+    yamlAsText,
     cloudflareTest({
       main: './src/index.ts',
       remoteBindings: false,
