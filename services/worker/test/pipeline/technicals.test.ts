@@ -1,6 +1,7 @@
 // ENG-020 to ENG-024 on the local database.
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
+import { parseDecimal as d } from '@pentad/core/decimal';
 import { closesOf } from '../../src/pipeline/bars.ts';
 import { membersOf, type Run } from '../../src/pipeline/run.ts';
 import { technicalsStep } from '../../src/pipeline/technicals.ts';
@@ -11,9 +12,9 @@ let runs = 0;
 /** The journal cannot be emptied, so each test writes under a run of its own. */
 const fresh = (change: Partial<Run> = {}): Run => ({ ...RUN, runId: `t${++runs}`, ...change });
 
-const member = (symbol: string, assetClass = 'us_equity', from = '2026-01-01', to: string | null = null): Promise<unknown> =>
-  env.DB.prepare('INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from, valid_to) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)')
-    .bind(`${symbol}${from}`, from, symbol, symbol, assetClass, assetClass === 'crypto' ? 'crypto' : 'us', '0.001', from, to).run();
+const member = (symbol: string, assetClass = 'us_equity', version = 'v1'): Promise<unknown> =>
+  env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES (?, ?, ?, ?, ?, ?, 1, '0.001', '2026-01-01')")
+    .bind(`${symbol}${version}`, version, symbol, symbol, assetClass, assetClass === 'crypto' ? 'crypto' : 'us').run();
 /** `count` daily bars ending on `last`, from one statement: close is `first` cents plus `step` cents a day. */
 const bars = (symbol: string, last: string, count: number, first: number, step: number, fetchedAt = '2026-12-28T21:16:00.000Z'): Promise<unknown> =>
   env.DB.prepare(
@@ -99,6 +100,17 @@ test('a coin\'s bar stored while its day was running is no close: without tonigh
   expect(await seen('2026-12-28T00:00:00.000Z')).toMatchObject({ lastSession: '2026-12-27', stale: false });
 });
 
+test('a share\'s bar stored before the New York close is no close, in winter and in summer', async () => {
+  for (const [symbol, day, before, close] of [['W', '2026-12-28', '2026-12-28T20:59:59.999Z', '2026-12-28T21:00:00.000Z'], ['S', '2026-07-01', '2026-07-01T19:59:59.999Z', '2026-07-01T20:00:00.000Z']] as const) {
+    const seen = async (): Promise<unknown> => (await closesOf(env.DB, [symbol], 'us_equity', day, RUN.asOf)).get(symbol);
+    await bar(symbol, new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10), '100', '2026-12-28T21:16:00.000Z');
+    await bar(symbol, day, '5000', before);
+    expect(await seen()).toMatchObject({ closes: [d('100')], stale: true });
+    await bar(symbol, day, '120', close);
+    expect(await seen()).toMatchObject({ closes: [d('100'), d('120')], stale: false });
+  }
+});
+
 test('a stale name is reported; on a day the US market is closed, a share is not', async () => {
   await Promise.all([member('OLD'), member('ETH/USD', 'crypto')]);
   await Promise.all([bars('OLD', '2026-12-24', 250, 10_000, 10), bars('ETH/USD', '2026-12-26', 250, 10_000, 10)]);
@@ -120,25 +132,32 @@ test('one unreadable price costs that name its verdict and no other', async () =
   expect([v.BAD!.signal, v.BAD!.label, v.ZERO!.signal, v.UP!.signal]).toEqual(['none', 'No verdict', 'none', '+']);
 });
 
-test('the universe as it was that day, and a held name that has left it', async () => {
-  await Promise.all([member('IN'), member('LEFT', 'us_equity', '2026-01-01', '2026-12-28'), member('LASTDAY', 'us_equity', '2026-01-01', '2026-12-29'), member('LATER', 'us_equity', '2026-12-29')]);
-  const names = async (held: string[]) => (await membersOf(env.DB, RUN, held)).map(m => m.symbol);
+test('the universe of the run\'s own version, and a held name that has left it', async () => {
+  for (const [symbol, version] of [['LEFT', 'v0'], ['IN', 'v0'], ['IN', 'v1'], ['LASTDAY', 'v1'], ['LATER', 'v2'], ['IN', 'v2']] as const) await member(symbol, 'us_equity', version);
+  const names = async (held: string[]) => (await membersOf(env.DB, RUN, held)).members.map(m => m.symbol);
   expect(await names([])).toEqual(['IN', 'LASTDAY']);
   expect(await names(['LEFT', 'IN'])).toEqual(['IN', 'LASTDAY', 'LEFT']);
-  await expect(names(['GHOST'])).rejects.toThrow('held but never in the universe: GHOST');
+  expect(await names(['LATER'])).toEqual(['IN', 'LASTDAY']); // a second build on the same day changes nothing for this run
+  await expect(membersOf(env.DB, { ...RUN, universeVersion: 'none' }, ['IN'])).rejects.toThrow('there is no universe none');
+  // Bought in the broker's own app: noted and not researched, and the run goes on (BRK-032).
+  expect(await names(['GHOST'])).toEqual(['IN', 'LASTDAY']);
+  await Promise.all([bars('IN', '2026-12-28', 250, 10_000, 10), bars('LASTDAY', '2026-12-28', 250, 10_000, 10)]);
+  const run = fresh();
+  expect(await technicalsStep(env, run, ['GHOST'])).toEqual({ items: 2, dropped: 0, costMicroUsd: 0, note: 'held but never in the universe, so not researched: GHOST' });
+  expect(Object.keys(await verdicts(run)).sort()).toEqual(['IN', 'LASTDAY']);
 });
 
-test('a member that left and came back has the row of its own day, once', async () => {
-  const add = (symbol: string, version: string, cap: number | null, step: string, from: string, to: string | null) =>
-    env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, market_cap_usd, rank, qty_step, price_step, valid_from, valid_to) VALUES (?1 || ?2, ?2, ?1, ?1 || ' ' || ?2, 'crypto', 'crypto', ?3, 1, ?4, '0.01', ?5, ?6)").bind(symbol, version, cap, step, from, to).run();
-  await add('X', 'v1', 100, '1', '2026-01-01', '2026-02-01'); await add('X', 'v3', 300, '0.1', '2026-03-01', null); await add('Y', 'v1', null, '5', '2026-01-01', '2026-02-01');
-  const on = async (date: string, named: string[] = []) => (await membersOn(env.DB, date, named)).map(m => [m.name, m.marketCapUsd, m.qtyStep, m.priceStep]);
-  const x1 = ['X v1', 100, '1', '0.01'], x3 = ['X v3', 300, '0.1', '0.01'], y1 = ['Y v1', null, '5', '0.01'];
-  expect(await on('2026-01-15')).toEqual([x1, y1]);
-  expect(await on('2026-02-01')).toEqual([]); // valid_to is the first day it is no longer a member
-  expect(await on('2026-02-15', ['X', 'Y'])).toEqual([x1, y1]); // the last row each had
-  expect(await on('2026-03-01', ['X', 'Y'])).toEqual([x3, y1]);
-  expect(await on('2025-12-31', ['X'])).toEqual([]); // not yet a member: nothing from the future
+test('a name is read as it was in that version, once, whatever was built later', async () => {
+  const add = (id: string, symbol: string, version: string, cap: number | null, step: string) =>
+    env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, market_cap_usd, rank, qty_step, price_step, valid_from) VALUES (?1, ?3, ?2, ?2 || ' ' || ?3, 'crypto', 'crypto', ?4, 1, ?5, '0.01', '2026-03-01')").bind(id, symbol, version, cap, step).run();
+  // Every version on one day, and v2 put back after v3: its first rows are what a run on it read.
+  await add('10', 'X', 'v0', 50, '9'); await add('9', 'X', 'v1', 100, '1'); await add('8', 'Y', 'v1', null, '5'); await add('7', 'Z', 'v2', 1, '1'); await add('6', 'X', 'v3', 300, '0.1'); await add('5', 'Z', 'v2', 2, '1');
+  const of = async (version: string, named: string[] = []) => (await membersOn(env.DB, version, named)).map(m => [m.name, m.marketCapUsd, m.qtyStep, m.priceStep]);
+  const x1 = ['X v1', 100, '1', '0.01'], x3 = ['X v3', 300, '0.1', '0.01'], y1 = ['Y v1', null, '5', '0.01'], z2 = ['Z v2', 1, '1', '0.01'];
+  expect(await of('v1')).toEqual([x1, y1]);
+  expect(await of('v2')).toEqual([z2]);
+  expect(await of('v2', ['X', 'Y', 'GHOST'])).toEqual([x1, y1, z2]); // the last row each had before it
+  expect(await of('v3', ['X', 'Y'])).toEqual([x3, y1]);
 });
 
 test('more names than one query takes', async () => {

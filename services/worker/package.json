@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@pentad/core": "workspace:*",
     "@pentad/shared": "workspace:*",
     "hono": "5.0.6",

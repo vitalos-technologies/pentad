@@ -8,7 +8,7 @@ const P = D.portfolio;
 const prop = D.proposals[0];
 const blocked = D.proposals[1];
 const R = D.research.NOVA;
-const AGENT_ICON = { fundamentals: ['file-text', 'purple'], sentiment: ['chat', 'cyan'], technicals: ['trending-up', 'amber'], manager: ['briefcase-business', 'lime'], risk: ['shield-check', 'mint'] };
+const AGENT_ICON = { fundamentals: ['file-text', 'purple'], sentiment: ['chat', 'cyan'], technicals: ['trending-up', 'amber'], manager: ['briefcase', 'lime'], risk: ['shield-check', 'mint'] };
 const agentIcon = (k, size = 26) => `<span class="ag-ic c-${AGENT_ICON[k][1]}">${icon(AGENT_ICON[k][0], size)}</span>`;
 const hrefFor = sym => (sym === 'MERI' ? '04-position.html' : '09-asset.html');
 

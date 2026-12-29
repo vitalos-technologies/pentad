@@ -7,7 +7,10 @@
 name: ci
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    # Only against main: against another branch the lanes would compare with the wrong thing. `edited` is there because a
+    # pull request can be moved to main later, and must then be checked afresh.
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   push:
     branches: [main]
   # By hand, from main only: every check, then a deploy of that same commit. For a key that had to be replaced.

@@ -42,7 +42,9 @@ Do these from another device, in this order. The first two matter most: the sign
 4. Sign in on another device and turn on "Stop all trading". Check Order history, and Alpaca's own activity page, for
    anything you did not do.
 5. If Alpaca, Cloudflare or GitHub was signed in on the phone, sign out its sessions and change its password too.
-6. Turn the switch off when everything is accounted for.
+6. Remove the phone's passkey, and cancel any passkey reset you did not start (ADR-018, once passkeys are built). Then add
+   the new phone's from a device that still has one. With none left, start the reset; it takes a day.
+7. Turn the switch off when everything is accounted for.
 
 ## The Alpaca key leaked or is suspected
 

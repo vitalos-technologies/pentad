@@ -38,6 +38,7 @@ uses until the Owner answers. Changing an answer is a config change unless the l
 | Q-010 | Will Alpaca open a live account for you as a UK resident? Paper needs only an email | checked at Phase 10 (BRK-051); nothing before then depends on it | Phase 10 |
 | Q-011 | After a 2% loss day, may the Owner still sell through Pentad? | answered 29 Dec 2026, "Yes to all": only buys stop, until the next day's evening run has completed (ADR-016) | done |
 | Q-012 | Coin buys: market order as in the mockup, or a limit order that can never cost more than shown? | answered 29 Dec 2026: a limit order (ADR-015) | done |
+| Q-013 | Should "Resume trading" need the passkey too? | yes, recommended: it is the one switch that makes trading possible again. Until answered it needs only the sign-in and the second question | Phase 5 |
 | Q-009 | Should skipped proposals be re-offered the next day if the checks still agree? | yes: a new proposal from the new run | Phase 4 |
 
 ## Later (not in version one; what would have to be true first)
