@@ -51,7 +51,7 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
 | --- | --- | --- |
 | Worker CPU time | 30 s default per invocation | pure maths is small; network waiting does not count; batches per step |
 | Worker memory | 128 MB | never parse a payload over 8 MB; SEC `companyfacts` (large) is not used, `companyconcept` is |
-| Outbound requests per invocation | planned at no more than 40 a step | batching; steps, not loops, do the fan-out |
+| Requests per run, calls to D1 and R2 included | 10,000 by default; set to 50,000 | a first evening makes 9,500 or more (`docs/60-capacity-and-budgets.md` section 2); steps, not loops, do the fan-out |
 | D1 size | 10 GB on the paid plan | daily bars and text only; raw payloads go to R2; `docs/60-capacity-and-budgets.md` has the growth sum |
 | D1 statement time and size | short statements, batches of 50 rows | no long transactions; batch API |
 | Workflows steps | far under the included monthly steps | about 60 steps a run |
