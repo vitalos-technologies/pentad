@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { accessProblems, assertMayDeploy, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { check } from '../cloudflare/check_deploy_token.mjs';
-import { COPIED, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
+import { COPIED, JOURNAL_LOCK, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
 import { objects, signed } from '../cloudflare/r2.mjs';
 import { leak, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
@@ -36,7 +36,7 @@ const fakeStore = (kept = {}, log = [], status) => cf => objects({ cf, account: 
 /** A small Cloudflare: enough of each list to create, find and correct rows, and a log of what was asked. */
 const fakeCloudflare = (setup = {}) => {
   const rows = { 'access/policies': [], 'access/apps': [], 'access/service_tokens': [], 'd1/database': [], 'access/identity_providers': [{ id: 'idp', name: '', type: 'onetimepin' }], ...setup.rows };
-  const buckets = setup.buckets ?? [];
+  const buckets = setup.buckets ?? [], locks = setup.locks ?? {};
   const log = [];
   let n = 0;
   const answer = (result, status = 200) => new Response(JSON.stringify({ success: status < 300, result, errors: status < 300 ? [] : [{ code: 1000, message: `quoted ${ENV.OWNER_EMAIL}` }] }), { status });
@@ -55,6 +55,11 @@ const fakeCloudflare = (setup = {}) => {
     if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
     if (p === 'r2/buckets') { if (method === 'POST') buckets.push(sent); return answer({ buckets }); }
+    if (/^r2\/buckets\/[^/]+\/lock$/.test(p)) {
+      const b = p.split('/')[2];
+      if (method === 'PUT' && !setup.deaf) locks[b] = sent.rules;
+      return answer(setup.lockAnswer ?? { rules: locks[b] ?? [] });
+    }
     const [area, id] = rows[p] ? [p] : [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1)];
     const listed = area === 'access/apps' && setup.idsOnly ? rows[area].map(a => ({ ...a, policies: a.policies.map(({ id: only }) => ({ id: only, precedence: 1 })) })) : rows[area];
     if (method === 'GET') return answer(!query || /page=1&/.test(query) ? listed : []);
@@ -63,7 +68,7 @@ const fakeCloudflare = (setup = {}) => {
     if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
     return answer(row);
   };
-  return { fetcher, rows, buckets, log, objects: setup.objects ?? {} };
+  return { fetcher, rows, buckets, locks, log, objects: setup.objects ?? {} };
 };
 
 /** Runs provisioning and returns what it printed and which secrets it set. */
@@ -696,4 +701,29 @@ test('going back changes nothing when it is not sure, and never brings an old se
   await assert.rejects(rollback(cf, 'production'), e => /a secret of pentad has changed/.test(e.message) && !e.message.includes('names a secret'));
   assert.equal(sent.length, 1); // asked once, and never again with force
   await assert.rejects(rollback(deployed([B, A], { refuse: 10000 }).cf, 'production'), /HTTP 400, code 10000/);
+});
+test("the journal's files are locked in both buckets, last of all, and every other lock stays as it was", async () => {
+  const other = { id: 'someone', enabled: true, prefix: 'x/', condition: { type: 'Age', maxAgeSeconds: 60 } };
+  const fake = fakeCloudflare({ locks: { 'pentad-prod': [other, { ...JOURNAL_LOCK, enabled: false }] } });
+  const { printed } = await go(fake);
+  assert.deepEqual(fake.locks, { 'pentad-preview': [JOURNAL_LOCK], 'pentad-prod': [other, JOURNAL_LOCK] });
+  assert.match(printed, /created {2}lock on pentad-preview journal\/\nput right lock on pentad-prod journal\//);
+  assert.ok(fake.log.findIndex(l => l.endsWith('/lock')) > fake.log.indexOf('secrets production'));
+  fake.log.length = 0;
+  assert.match((await go(fake)).printed, /exists {3}lock on pentad-preview journal\/\nexists {3}lock on pentad-prod/);
+  assert.ok(!fake.log.some(l => l.startsWith('PUT') && l.endsWith('/lock')));
+  // Anything weaker than ours is put right.
+  for (const weak of [{ condition: { type: 'Age', maxAgeSeconds: 99 } }, { prefix: 'journal/2026' }, { condition: undefined }]) {
+    const loose = fakeCloudflare({ locks: { 'pentad-prod': [{ ...JOURNAL_LOCK, ...weak }] } });
+    await go(loose);
+    assert.deepEqual(loose.locks['pentad-prod'], [JOURNAL_LOCK]);
+  }
+});
+test('a lock that could not be read or did not hold is told, and nothing else waits for it', async () => {
+  for (const setup of [{ fail: ['GET r2/buckets/pentad-prod/lock', 'GET r2/buckets/pentad-preview/lock'] }, { deaf: true }, { lockAnswer: { rules: 'none' } }]) {
+    const { waiting, printed, set } = await go(fakeCloudflare(setup));
+    assert.deepEqual(waiting, ['journal lock']);
+    assert.match(printed, /waiting {2}lock on pentad-prod journal\/ \(.+\)[\s\S]*::warning::the journal's files are not locked in pentad-preview and pentad-prod/);
+    assert.ok(set.production.OWNER_EMAIL && set.preview.OWNER_EMAIL);
+  }
 });

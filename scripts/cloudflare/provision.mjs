@@ -54,6 +54,27 @@ async function writePasskeyState({ cf, store, names, database }) {
   say(await store.createOnce(names.bucket, PASSKEYS, NO_PASSKEY_YET) ? `created  R2 object ${where}` : `exists   R2 object ${where}, left as it is`);
 }
 
+/** What is written under `journal/`, the manifests (JRN-003), can be neither overwritten nor deleted, by the Worker's own code either. */
+export const JOURNAL_LOCK = { id: 'pentad-journal', enabled: true, prefix: 'journal/', condition: { type: 'Indefinite' } };
+
+/**
+ * Puts the lock on a bucket, or puts it right if somebody loosened it. Cloudflare takes the whole list of rules at once, so
+ * every other rule is sent back as it was. Only the Owner lifts it: R2, the bucket, Settings.
+ */
+async function lockJournal(cf, bucket) {
+  const at = `r2/buckets/${bucket}/lock`, same = r => r?.enabled === true && r.prefix === JOURNAL_LOCK.prefix && r.condition?.type === 'Indefinite';
+  const read = async () => {
+    const answer = await cf.request('GET', at), rules = answer?.rules ?? (answer && !Object.keys(answer).length ? [] : null);
+    if (!Array.isArray(rules)) throw new Error('the list of locks could not be read');
+    return rules;
+  };
+  const rules = await read(), ours = rules.find(r => r.id === JOURNAL_LOCK.id);
+  if (same(ours)) return 'exists  ';
+  await cf.request('PUT', at, { rules: [...rules.filter(r => r.id !== JOURNAL_LOCK.id), JOURNAL_LOCK] });
+  if (!same((await read()).find(r => r.id === JOURNAL_LOCK.id))) throw new Error('the lock was sent and is not in the list');
+  return ours ? 'put right' : 'created ';
+}
+
 /** The pair that signs notifications (ALR-002), and the address the push services may ask about it: the app's own, so no email. */
 export const PUSH = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'];
 
@@ -260,9 +281,16 @@ export async function provision({ connect, env: given, putSecrets, openStore }) 
     putSecrets(target, secrets, env);
     say(`set      ${Object.keys(secrets).length} Worker secrets: ${Object.keys(secrets).join(', ')}`);
   }
+  // Last, so that nothing else waits for it.
+  const unlocked = [];
+  say('');
+  for (const { bucket } of TARGETS.map(t => namesFor(t))) {
+    try { say(`${await lockJournal(cf, bucket)} lock on ${bucket} ${JOURNAL_LOCK.prefix}`); } catch (e) { unlocked.push(bucket); say(`waiting  lock on ${bucket} ${JOURNAL_LOCK.prefix} (${e.message})`); }
+  }
+  if (unlocked.length) say(`\n::warning::the journal's files are not locked in ${unlocked.join(' and ')}. Everything else is made. Run this again; if it stays, tell the build.`);
   if (missing.length) say(`\n::warning::waiting for Actions secrets: ${missing.join(', ')}. Add them, then run this again.`);
   if (noPass) say(`\n::warning::waiting for the health check's pass: ${noPass}. Everything else is made, and every page, /api/health included, lets in the Owner alone. The Owner finishes Zero Trust's set-up in the dashboard, or gives the token "Access: Service Tokens", Edit; then run this again. Until then the health check does not pass and nothing is deployed.`);
-  return { missing, waiting: noPass ? ['health check'] : [] };
+  return { missing, waiting: [...(noPass ? ['health check'] : []), ...(unlocked.length ? ['journal lock'] : [])] };
 }
 
 /** Hands the values to Wrangler on its standard input, so they are never on a command line or on disk. */
