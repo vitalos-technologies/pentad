@@ -242,6 +242,10 @@ test('ARC-009: live trading is refused at start-up, with or without a made-up un
   expect(await configProblems({ ...makeEnv({ TRADING_MODE: 'live' }), LIVE_UNLOCK: 'open sesame!' }, unlock)).toHaveLength(1);
 });
 
+test('ARC-007: a model that is not set stops the app and is named', async () => {
+  for (const name of ['AI_MODEL_RESEARCH', 'AI_MODEL_MANAGER'] as const) expect(await configProblems(makeEnv({ [name]: '' }))).toEqual([`${name} is not set`]);
+});
+
 test('settings that are unsafe together stop the app', async () => {
   for (const over of [{ BROKER: 'alpaca', DATA_SOURCE: 'demo', APP_ENV: 'production' }, { BROKER: 'alpaca', DATA_SOURCE: 'recorded', APP_ENV: 'production' }, { BROKER: 'alpaca', DATA_SOURCE: 'live', APP_ENV: 'preview' }] as const) expect((await ask('/', { env: makeEnv(over) })).status).toBe(503);
   expect(await configProblems(makeEnv({ BROKER: 'alpaca', DATA_SOURCE: 'live', APP_ENV: 'production' }))).toEqual([]);

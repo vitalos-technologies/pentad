@@ -5,6 +5,9 @@ export interface Env {
   DATA_SOURCE: 'demo' | 'recorded' | 'live';
   BROKER: 'fake' | 'alpaca';
   TRADING_MODE: 'paper' | 'live';
+  /** The models that write: a small one for each name's research, a larger one for the manager (docs/31-agents.md). */
+  AI_MODEL_RESEARCH: string;
+  AI_MODEL_MANAGER: string;
   /** The commit this was built from. */
   BUILD: string;
   LIVE_UNLOCK?: string;
@@ -61,6 +64,7 @@ export async function configProblems(env: Env, unlock: string | null = LIVE_UNLO
     if (!(values as readonly string[]).includes(env[name as keyof typeof ALLOWED])) problems.push(`${name} is not one of ${values.join(', ')}`);
   }
   if (env.TRADING_MODE === 'live' && (unlock === null || !env.LIVE_UNLOCK || (await sha256(env.LIVE_UNLOCK)) !== unlock)) problems.push('TRADING_MODE is live without the unlock');
+  for (const name of ['AI_MODEL_RESEARCH', 'AI_MODEL_MANAGER'] as const) if (!env[name]) problems.push(`${name} is not set`);
   if (env.BROKER === 'alpaca' && env.DATA_SOURCE !== 'live') problems.push('BROKER is alpaca without live data');
   if (env.APP_ENV === 'preview' && env.BROKER !== 'fake') problems.push('BROKER must be fake in preview');
   if (env.APP_ENV === 'preview') for (const n of PRODUCTION_ONLY) if (env[n as keyof Env]) problems.push(`${n} does not belong in preview`);
