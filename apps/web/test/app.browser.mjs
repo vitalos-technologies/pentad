@@ -158,7 +158,7 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     // A difference with Alpaca stops trading: two rounds found that a cent and a share are off. It is accepted with the passkey, and Resume is a touch of its own.
     const plant = (table, row) => real.db.prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => '?')})`).bind(...Object.values(row)).run();
     const figures = [{ kind: 'cash', alpaca_cents: 9_999_999, pentad_cents: 10_000_000 }, { kind: 'holding', symbol: 'NOVA', alpaca_qty: '1', pentad_qty: '0' }], differences = ['cash: off', 'NOVA: off'];
-    const compared = (id, at) => plant('job_runs', { id, step: 'reconcile', agent: 'acc', started_at: at, finished_at: at, ok: 0, created_at: at, note: JSON.stringify({ open: false, next_open: at, next_close: at, held_since: null, coins: false, differences, rounds: 2, account: { at, figures, whole: true, events: 0 } }) });
+    const compared = (id, at) => plant('job_runs', { id, step: 'reconcile', agent: 'acc', started_at: at, finished_at: at, ok: 0, created_at: at, note: JSON.stringify({ open: false, next_open: at, next_close: at, held_since: null, coins: false, differences, rounds: 2, account: { at, figures, orders: [], whole: true, events: 0 } }) });
     await compared('old', new Date(Date.now() - 180_000).toISOString());
     await plant('switch_events', { id: 'stop-apart', account_id: 'acc', state: 'on', cause: 'reconciliation', created_at: new Date().toISOString() });
     await page.reload();
@@ -245,6 +245,33 @@ test('a long name of a company is there to its last letter where he confirms mon
     assert.deepEqual([path, await page.getByText(long).first().evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= innerWidth)], [path, true]);
   }
   await context.close();
+});
+
+/** What nobody could read: text that is cut, or that runs off the screen. */
+const unread = page => page.evaluate(() => [...document.querySelectorAll('.content *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && !e.closest('.unseen')).flatMap(e => {
+  const words = document.createRange();
+  words.selectNodeContents(e);
+  return (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || words.getBoundingClientRect().right > innerWidth + 1 ? [e.textContent.slice(0, 60)] : [];
+}));
+test('texts as long as providers and Pentad write them can be read to the end on Market news, Calendar and Notifications, at every size', async () => {
+  const name = 'Taiwan Semiconductor Manufacturing Company Limited', headline = 'Example Semiconductor raises its full-year revenue forecast for the third time as orders for advanced packaging outpace the capacity it can add';
+  const long = {
+    '07-market-news': a => ({ ...a, feature: { ...a.feature, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' }, latest: a.latest.map(n => ({ ...n, headline, source: 'GlobeNewswire via Benzinga Pro Newsdesk' })) }),
+    '08-calendar': a => ({ ...a, days: a.days.map(d => ({ ...d, events: d.events.map(e => ({ ...e, title: `${name} earnings`, note: 'US Bureau of Economic Analysis · Personal Income and Outlays' })) })) }),
+    '12-notifications': a => ({ ...a, items: a.items.map((n, k) => ({ ...n, title: k % 2 ? `${name} earnings` : 'Trading stopped', body: "The account does not match Pentad's records: cash, GOOGL, BRK.B and SHIB/USD. Open Agents to see what differs." })) }),
+  };
+  for (const width of [390, 360, 277, 180]) {
+    const { context, page } = await inHand({ width });
+    for (const s of SCREENS.filter(x => x.id in long)) {
+      await page.unrouteAll();
+      await page.route(u => u.pathname + u.search === s.api, r => r.fulfill({ json: long[s.id](s.answer) }));
+      await page.goto(app.base + s.path);
+      await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+      await page.evaluate(() => document.fonts.ready);
+      assert.deepEqual([width, s.id, await unread(page)], [width, s.id, []]);
+    }
+    await context.close();
+  }
 });
 
 test("the keyboard's own key: it closes over a search, and under a passkey's name it goes on", async () => {

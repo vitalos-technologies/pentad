@@ -44,6 +44,7 @@ const Ready = ({ data }: { data: Data }) => {
       <Heading right={agree.of > 0 && <span className="agree"><span className={agree.count === agree.of ? 'c-mint' : 'muted'}><Icon name="circle-check" /></span><b>{`${agree.count} of ${agree.of} agree`}</b></span>}>Research</Heading>
       <Research data={data} />
       {p && <Cta icon="file-text" to="/proposals" title={`${what({ side: p.side, symbol })}${p.weight_bps === null ? '' : ` · ${plainPct(BigInt(p.weight_bps))} of portfolio`}`} sub={data.mode === 'paper' ? 'Review paper proposal' : 'Review proposal'} />}
+      {!p && data.waiting && <p className="note lockline"><Icon name="clock" size={16} /><span>{data.waiting}</span></p>}
       <Credit of={data.credit} />
     </>
   );

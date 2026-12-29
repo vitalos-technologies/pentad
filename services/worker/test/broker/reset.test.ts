@@ -107,9 +107,19 @@ test('cancelled without a passkey, a code or an answer from R2: nothing opens, a
   expect((await enter(await phone(ORIGIN), paper))[0]).toBe(200);
 });
 
+test('a reset can be called off in its second day too, while its door is open', async () => {
+  const { paper } = await owner();
+  await reset(paper);
+  at(30);
+  const made = await (await phone(ORIGIN)).make(await begin('code'), 'Stranger');
+  expect(Passkeys.parse((await send('/reset', undefined, 'DELETE'))[1]).reset).toBeNull();
+  expect(code(await send('', { ...made, code: paper }))).toEqual([409, 'no_reset']);
+  expect(code(await send('/challenge', { with: 'code' }))).toEqual([409, 'no_reset']);
+});
+
 test('a hundred wrong codes shut nothing, are counted, and tell the Owner once a day', async () => {
   const { paper } = await owner();
-  for (let i = 0; i < 100; i++) expect((await reset(String(i).padStart(26, '0')))[0]).toBe(422);
+  for (let i = 0; i < 100; i++) { at(0, i * 60_000); expect((await reset(String(i).padStart(26, '0')))[0]).toBe(422); } // over an hour and a half
   expect(await all("SELECT COUNT(*) AS n FROM owner_actions WHERE action = 'wrong_code' AND account_id = (SELECT id FROM accounts)")).toEqual([{ n: 100 }]);
   at(24);
   await reset('x');

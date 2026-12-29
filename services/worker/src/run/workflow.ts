@@ -9,7 +9,7 @@ import { deskFor } from '../broker/desk.ts';
 import type { Desk } from '../broker/state.ts';
 import type { Env } from '../env.ts';
 import { gradeStep } from '../pipeline/grading.ts';
-import { writeWeekly } from '../pipeline/weekly.ts';
+import { weekEndBefore, writeWeekly } from '../pipeline/weekly.ts';
 import { technicalsStep } from '../pipeline/technicals.ts';
 import { AlpacaAssets, AlpacaPrices } from '../providers/alpaca.ts';
 import { ProviderClient } from '../providers/client.ts';
@@ -61,7 +61,10 @@ export class DailyRun extends WorkflowEntrypoint<Env, Day> {
   override async run(event: Readonly<WorkflowEvent<Day>>, step: WorkflowStep): Promise<unknown> {
     const steps: Steps = { do: doIn(step), sleep: (name, ms) => step.sleep(name, ms) };
     const desk = deskFor();
-    return dailyRun({ env: this.env, steps, londonDate: event.payload.londonDate, ...(desk && { positions: () => heldAt(desk) }), thinking: thinkingSteps(this.env, desk), promptVersion: PROMPT_VERSION, seal: (date, now) => sealIn(this.env, date, now) });
+    const { londonDate } = event.payload, done = await dailyRun({ env: this.env, steps, londonDate, ...(desk && { positions: () => heldAt(desk) }), thinking: thinkingSteps(this.env, desk), promptVersion: PROMPT_VERSION, seal: (date, now) => sealIn(this.env, date, now) });
+    // A weekly report that could not be written on Saturday is written now (SCR-020). It is no part of the run and changes nothing of how that ended.
+    if (done.status !== 'refused') await steps.do('missing weekly report', () => writeWeekly({ DB: this.env.DB, RAW: this.env.RAW }, weekEndBefore(londonDate), () => new Date().toISOString())).catch((error: unknown) => { logError('weekly', error); });
+    return done;
   }
 }
 

@@ -102,10 +102,10 @@ test('a deploy in the middle is waited for, and one more look comes after five m
   assert.deepEqual([await busy(gh([])), await busy(gh([{ path: '.github/workflows/gate.yml' }])), await busy(gh([{ path: '.github/workflows/rollback.yml' }]))], [false, false, true]);
 });
 
-test('a look that has stopped is noticed after six hours', () => {
+test('a look that has stopped, or is red each time, is noticed after six hours', () => {
   const now = Date.parse('2026-12-30T03:17:00Z'), at = (updated_at, conclusion = 'success') => ({ updated_at, conclusion });
-  for (const conclusion of ['success', 'failure']) assert.equal(stale([at('2026-12-29T21:17:00Z', conclusion)], now), null);
-  for (const runs of [[], [at('2026-12-29T21:16:59Z')], ...['cancelled', 'skipped', 'startup_failure', null].map(c => [at('2026-12-30T03:00:00Z', c)])]) assert.match(stale(runs, now), /has not finished in the last six hours/);
+  assert.equal(stale([at('2026-12-30T03:00:00Z', 'failure'), at('2026-12-29T21:17:00Z')], now), null);
+  for (const runs of [[], [at('2026-12-29T21:16:59Z')], ...['failure', 'cancelled', 'skipped', 'startup_failure', null].map(c => [at('2026-12-30T03:00:00Z', c)])]) assert.match(stale(runs, now), /has not ended well in the last six hours/);
 });
 
 test("Wrangler's word is taken after its last try, and nothing of the file is printed", () => {

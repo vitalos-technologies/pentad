@@ -76,6 +76,11 @@ The Scorecard counts one trial segment at a time and only final grades.
 | dividends that the account has not paid and Pentad added | "Pentad includes $20.00 of dividends that Alpaca has not paid. Alpaca's own figure leaves them out." |
 | a new segment | its reason, under the week |
 
+## A name that waits (Asset detail)
+
+When only its fast rise kept a name from being bought in the newest finished run (ENG-042), a line with a clock stands where its
+proposal would: "Rose too fast: waiting".
+
 ## A check without a verdict (Asset detail)
 
 The label is "No verdict", or "No data" when there was nothing to judge. An older verdict is never shown as the new one.
@@ -177,6 +182,9 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | the listed day has come and its price has split, but the account still has the old number, as on paper | "NOVA has split, but not in your account" | "Its stop-loss now fits the new price and the old number of shares. If Alpaca changes the number later, it follows." |
 | a whole session later its price has not split either | "NOVA has not split after all" | "Its price did not change on the day that was listed. Its old stop-loss is back." |
 | a whole session later its price does not tell | "NOVA: was there a split?" | "Its price does not tell, and your account has the old number of shares. The lower of the two stop-losses is placed." |
+| an order that was accepted as gone is open at Alpaca | "An order for NOVA came back" | "Alpaca has it open after all. Pentad cancels it there. If it stays open, cancel it in Alpaca's own app." |
+| the same, and it had filled | "An order for NOVA had filled" | "Alpaca had it after all, and it filled. It is in your records, and what you hold gets its stop-loss." For a stop-loss: "Its old stop-loss sold at Alpaca after all. The sale is in your records." |
+| the same for a stop-loss that is still open | "NOVA's old stop-loss is back" | "Alpaca has it open after all, so it protects you. Cancel it in Alpaca's own app, and Pentad places its own." |
 | Alpaca turned the stop-loss down twice | "NOVA has no stop-loss" | "Alpaca turned it down twice. Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
 | a holding without a working stop-loss, for another reason | "NOVA has no stop-loss" | the reason from the next table, then "Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
 | the stop-loss was changed at Alpaca: it does not cover the holding, or has another price | "Check NOVA's stop-loss" | "It was changed at Alpaca. Cancel it in Alpaca's app and Pentad places a new one." |
@@ -193,6 +201,7 @@ said only when one is resting.
 | Why there is no working stop-loss | Sentence |
 | --- | --- |
 | a split may be under way | "A split may be under way, so the right price is not known." |
+| the number held is not what the records say, and neither a trade nor a listed split explains it | "The number held changed and nothing explains it yet." |
 | Alpaca does not show the stop, or did not keep it | "Alpaca does not show it as open." |
 | Alpaca did not answer, or the stop did not reach it | "Alpaca has not answered." |
 | part of the buy is still open | "Part of the buy is still open." |

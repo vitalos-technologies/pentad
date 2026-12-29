@@ -39,6 +39,18 @@ export const serveKeys = (): void => {
   });
 };
 
+/** After serveKeys: Alpaca answers this, for a test of a screen on live data. As it stands it gives no price, and is not asked twice. */
+export const alpacaSays = (answer: (url: string) => Response = () => new Response('', { status: 403 })): string[] => {
+  const asked: string[] = [], mock = vi.mocked(globalThis.fetch), others = mock.getMockImplementation()!;
+  mock.mockImplementation(async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!url.startsWith('https://data.alpaca.markets/')) return others(input, init);
+    asked.push(url);
+    return answer(url);
+  });
+  return asked;
+};
+
 export interface TokenOptions { claims?: Record<string, unknown>; aud?: string; iss?: string; exp?: number | null; wrongKey?: boolean }
 export const token = async ({ claims = { type: 'app', email: OWNER }, aud = MAIN, iss = `https://${TEAM}`, exp = 3600, wrongKey }: TokenOptions = {}): Promise<string> => {
   const now = Math.floor(Date.now() / 1000);

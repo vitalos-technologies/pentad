@@ -93,7 +93,9 @@ test('on any other data every change is refused and says nothing was changed', a
   for (const DATA_SOURCE of ['live', 'recorded'] as const) for (const [k, [method, path]] of CHANGES.filter(c => c[1] !== '/api/switch' && !c[1].startsWith('/api/push/')).entries()) {
     if (k === 0) await bindings.DB.prepare('DELETE FROM idempotency_keys').run(); // a minute later: ten changes a minute (API-005)
     const res = await change1(method, path, DATA_SOURCE);
-    expect([path, res.status, ErrorBody.parse(await res.json()).error.message]).toEqual([path, 503, 'This is not built yet. Nothing was changed.']);
+    // Stories, reminders, notices and price alerts are built: they are refused because there is nothing real to change here.
+    const why = /^\/api\/(news|reminders|notifications|alerts)\b/.test(path) ? 'There is no real data yet.' : 'This is not built yet.';
+    expect([path, res.status, ErrorBody.parse(await res.json()).error.message]).toEqual([path, 503, `${why} Nothing was changed.`]);
   }
 });
 
@@ -401,7 +403,7 @@ test('a page is never kept nor written into on its way, and the files of the app
 
 test('FND-005, ARC-007: health names what is missing, never a value', async () => {
   const well = Health.parse(await (await ask('/api/health')).json());
-  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0016_signals.sql', problems: [] });
+  expect(well).toMatchObject({ ok: true, build: 'abc123', migration: '0017_run_status.sql', problems: [] });
   const res = await ask('/api/health', { env: { ...makeEnv(), FRED_API_KEY: undefined } as unknown as Env });
   const ill = Health.parse(await res.json());
   expect([res.status, ill.ok, ill.secrets.FRED_API_KEY, ill.problems]).toEqual([503, false, false, ['secret FRED_API_KEY is missing']]);

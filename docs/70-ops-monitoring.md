@@ -29,8 +29,8 @@ told and the journal counts as not normal. A Cloudflare spending alert is Cloudf
 we deployed, for preview and production, and whether the settings that belong to no version are as `services/worker/wrangler.jsonc`
 has them: who else may read the log, the addresses, the timers. Which one is ours is written down on GitHub by whatever makes a new one:
 a deploy, provision and a rollback. Its log says "ours" or "not ours" and nothing else; when it is not ours, one needs-you issue is opened, in
-words that give nothing away. A setting the deploy token may not read is said as "not looked at". The nightly ci run is red when the last
-look is older than six hours. What to do: `docs/80-runbook.md`, "The live version is not ours".
+words that give nothing away. A setting the deploy token may not read is said as "not looked at". The nightly ci run is red when no look
+ended well in the last six hours. What to do: `docs/80-runbook.md`, "The live version is not ours".
 
 **The needs-you issues** are opened by the same hourly run (`scripts/needs_you.mjs`), because it runs outside Cloudflare and so also
 notices the day when nothing runs there. It reads production's `/api/health` and opens one issue when
@@ -39,7 +39,8 @@ notices the day when nothing runs there. It reads production's `/api/health` and
 - two evenings in a row had no run that ended with a result;
 - the comparison with the broker is bad, or there was no export for 36 hours;
 - a provider or the AI budget is still bad a day after it turned bad, which is its third evening;
-- the deploy token ends within thirty days.
+- the deploy token ends within thirty days;
+- the look itself could not be made three times in a row, for example because that token is gone.
 
 The issue is public, so it always says the same: open Pentad and look at Agents. There is one at a time, and at most one a day. While a
 deploy is on its way it is not asked; the next hour does it. What to do: `docs/80-runbook.md`, "Pentad asks you to look at Agents".
@@ -69,4 +70,4 @@ which only the Owner's Cloudflare account can open.
 
 ## 4. Drills (Phase 8 gate)
 
-- **OPS-030** · P8 · Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, run in preview, and their results are written to `docs/reports/drills.md`.
+- **OPS-030** · P8 · Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, and their results are written to `docs/reports/drills.md`. The three that need nobody run in CI, in Cloudflare's test runtime with a pretend broker: preview's sample data starts no run and stores no stop. The restore is done by hand, on preview.

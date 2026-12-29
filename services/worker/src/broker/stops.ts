@@ -138,7 +138,7 @@ const STILL = 'its old stop is still being cancelled';
 const REFUSED = 'the broker turns its stop down', NOT_OPEN = 'the broker does not show it as open', NO_ANSWER = 'the broker has not answered', PART_OPEN = 'the rest of its buy is still open', TOO_SMALL = 'it is too small for the broker to take one';
 /** The Owner's words for them (design/states.md, "Notices about orders and stop-losses"). */
 const SENTENCES: Readonly<Record<string, string>> = {
-  'a split may be under way': 'A split may be under way, so the right price is not known.', [NOT_OPEN]: 'Alpaca does not show it as open.', [PLACED]: 'Alpaca does not show it as open.', [NO_ANSWER]: 'Alpaca has not answered.',
+  'a split may be under way': 'A split may be under way, so the right price is not known.', 'the number held has changed and nothing explains it': 'The number held changed and nothing explains it yet.', [NOT_OPEN]: 'Alpaca does not show it as open.', [PLACED]: 'Alpaca does not show it as open.', [NO_ANSWER]: 'Alpaca has not answered.',
   [PART_OPEN]: 'Part of the buy is still open.', [TOO_SMALL]: 'The holding is too small for Alpaca to take one.',
 };
 const MOST_REPLACED = 2;
@@ -199,8 +199,13 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   // What the newest stop, or the buy, still covers after what was sold since.
   const base = stops.at(-1) ?? null, covered = base ? base.qty - base.filledQty : bought.filledQty;
   const sold = sales.slice(base ? sales.indexOf(base) + 1 : 0).reduce((sum, o) => (o.purpose === 'exit' ? sum + o.filledQty : sum), 0n);
-  const left = covered - sold;
-  if (resting && left !== qty) {
+  let left = covered - sold;
+  /** The stop that rests is for just what is held. */
+  const fits = resting !== undefined && left === qty;
+  // An older order may have filled after the newest stop was made or turned down: one that was taken off the records and is there after all
+  // (returned.ts). Then all that was bought less all that was sold is the number held. After a split it is not, and nothing changes here.
+  if (left !== qty && bought.filledQty - sales.reduce((sum, o) => sum + o.filledQty, 0n) === qty) left = qty;
+  if (resting && !fits) {
     const now = await desk.broker.getOrder(resting.clientOrderId).catch(() => null);
     // It has sold more than the journal knows. Open, it is selling at this moment; closed, it protects nothing until its fills can be read.
     if (now && now.filledQty > resting.filledQty) return isBrokerOpen(now.status) ? null : 'what its stop has sold could not be read';
@@ -208,11 +213,11 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   let moved = false, wanted = base?.stopPrice ?? stopPrice(bought.avgFillPrice, desk.rules.limits.stopLossBps, steps); // never moved down (RSK-032)
   // A stop that rests in the right number is looked at again just before each opening: a split may have been listed since.
   const opensSoon = clock !== null && !clock.isOpen && utcMillis(clock.nextOpen) - utcMillis(desk.now()) <= BEFORE_OPEN_MS;
-  if (clock && (opensSoon || !(resting && left === qty))) {
+  if (clock && (opensSoon || !fits)) {
     const after = await afterSplit(desk, accountId, facts, { boughtAt: ENDED.includes(entry.status) ? entry.statusAt : desk.now(), rests: resting !== undefined, average: bought.avgFillPrice, since: base?.createdAt ?? entry.createdAt, left, wanted, held, steps, clock, price, orders: [entry, ...sales] });
-    if (after === null) {
-      if (resting) await follow(desk, resting, SPLIT);
-      return SPLIT;
+    if (typeof after !== 'bigint') {
+      if (resting) await follow(desk, resting, after);
+      return after;
     }
     moved = after !== wanted;
     wanted = after;
@@ -236,7 +241,7 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
     if (resting.type === 'market' && resting.status !== 'not_sent') return WORKING.includes(resting.status) ? working(resting) : NO_ANSWER;
     // Below its limit a coin's stop will not sell any more: out at 8% means out, so it makes way for a market sale.
     const fellThrough = price !== null && resting.limitPrice !== null && price < resting.limitPrice;
-    const right = resting.type === 'market' || (left === qty && resting.stopPrice === wanted && !fellThrough);
+    const right = resting.type === 'market' || (fits && resting.stopPrice === wanted && !fellThrough);
     if (right && resting.status === 'not_sent') return after(await sendOrder(desk, clearStop(resting)), NO_ANSWER);
     if (right) return WORKING.includes(resting.status) ? working(resting) : NO_ANSWER;
     await follow(desk, resting, fellThrough ? OURS.fell : OURS.changed);
@@ -294,17 +299,17 @@ async function protectAgain(desk: Desk, accountId: string, symbol: string, stopI
 }
 
 /** Why a share has no stop while its old price may belong to shares that have been split. */
-const SPLIT = 'a split may be under way';
+const SPLIT = 'a split may be under way', COUNT = 'the number held has changed and nothing explains it';
 
 interface Holding {
   boughtAt: string; /** Whether a stop is open for it. */ rests: boolean; average: bigint; since: string; left: bigint; wanted: bigint; held: BrokerPosition; steps: PriceSteps; clock: BrokerClock; price: bigint | null; orders: readonly JournalOrder[];
 }
 /**
- * RSK-033, for shares only: the stop's price for what is held now, or null while a split may be under way. A stop at the
+ * RSK-033, for shares only: the stop's price for what is held now, or why none can be told: a split may be under way, or the number does not add up. A stop at the
  * price from before a split would sell the whole holding. A changed number of shares has to be explained, by the provider's
  * list of splits or by the broker's own. For a fall in price alone, a list read after today's opening that shows no split is enough.
  */
-async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holding): Promise<bigint | null> {
+async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holding): Promise<bigint | typeof SPLIT | typeof COUNT> {
   const { wanted, left, held } = h, session = h.clock.nextClose.slice(0, 10);
   const bought = h.boughtAt.slice(0, 10), list = await facts.splits(held.symbol, bought);
   const all = list?.splits.filter(s => s.exDate > bought && s.exDate <= session) ?? [], small = all.filter(isSmall), due = all.filter(s => !isSmall(s));
@@ -315,7 +320,7 @@ async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holdin
   }
   if (due.length) {
     const factor = due.reduce((all, s) => (all * ratio(s.factor)) / ONE, ONE);
-    if (factor <= 0n) return null;
+    if (factor <= 0n) return SPLIT;
     const after = roundPrice(h.average * ONE * (10_000n - desk.rules.limits.stopLossBps), h.steps, factor * 10_000n);
     // Within 2% the stop has followed these splits already. Otherwise the shares must have: a rest may be paid out in cash.
     if (apart(after, wanted) * 50n > wanted) {
@@ -323,7 +328,7 @@ async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holdin
       const exDate = due.map(s => s.exDate).sort().at(-1)!;
       // Told beforehand, once for each split. The shares may take days to follow.
       if (!h.clock.isOpen && exDate === session) await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: `${held.symbol} splits on ${ukLongDay(`${exDate}T12:00:00Z`).split(',')[0]!}`, body: 'Its price and number of shares change. Pentad places a new stop-loss once Alpaca shows the new shares.', symbol: held.symbol, link: '/portfolio', key: `split:${held.symbol}:${exDate}` }, desk.now());
-      return held.qty === left ? notCarriedOut(desk, accountId, h, { exDate, session, after }) : null;
+      return held.qty === left ? await notCarriedOut(desk, accountId, h, { exDate, session, after }) ?? SPLIT : SPLIT;
     }
     if (held.qty === left) return wanted;
     // The stop went on with the old number, and the shares have come after all: as many as the list says, for a holding that never changed before.
@@ -341,10 +346,10 @@ async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holdin
     if (held.qty - left === outside) return wanted;
     // An empty list proves nothing here, nor does the broker's word that there was some split: only a listed ratio that fits the
     // number gives a price. What nobody explains is never sold (RSK-033).
-    return null;
+    return COUNT;
   }
   if (h.price === null || 10_000n * h.price >= (10_000n - BigInt(BIG_MOVE_BPS)) * await lastKnown(desk, h, session)) return wanted;
-  return h.clock.isOpen && list && utcMillis(list.readAt) >= utcMillis(fromNewYork(session, '09:30')) ? wanted : null;
+  return h.clock.isOpen && list && utcMillis(list.readAt) >= utcMillis(fromNewYork(session, '09:30')) ? wanted : SPLIT;
 }
 /**
  * A listed split whose day has come while the account still holds the old number, as on paper, where none is ever carried out. The
@@ -431,12 +436,12 @@ export function minutesWithout(events: readonly StopEvent[], now: number, opened
   const start = Math.max(held ? held.to : Math.min(from, ...events.slice(0, 1).map(e => utcMillis(e.at))), opened);
   const worked = works.reduce((sum, w) => sum + Math.max(0, w.to - Math.max(w.from, start)), 0);
   const after = held ? events.filter(e => utcMillis(e.at) > held.to) : events;
-  const ours: readonly (string | null)[] = [...Object.values(OURS), SPLIT, REPLACED, CRUMB, GREW];
+  const ours: readonly (string | null)[] = [...Object.values(OURS), SPLIT, COUNT, REPLACED, CRUMB, GREW];
   return { ms: Math.max(0, now - start - worked), last: held ? `${held.stop}:${held.from}` : null, dropped: new Set(after.filter(e => e.status === 'rejected' || e.note === LOST || (e.status === 'cancelled' && !ours.includes(e.note))).map(e => e.stop)).size, lost: after.filter(e => e.note === LOST && utcMillis(e.at) >= opened).map(e => e.at) };
 }
 
 /** What a round has found out. Anything else means that a call got no answer, which says nothing about the stop. */
-const SURE: readonly string[] = [SPLIT, UNREAD, CHANGED, REFUSED, NOT_OPEN, PLACED, PART_OPEN, TOO_SMALL];
+const SURE: readonly string[] = [SPLIT, COUNT, UNREAD, CHANGED, REFUSED, NOT_OPEN, PLACED, PART_OPEN, TOO_SMALL];
 /** Whether its buy filled in this very round: one call without an answer is then no news, because the next round tries again. While the fill is not in the journal, a failed round just before says no. */
 async function isNew(desk: Desk, accountId: string, entry: JournalOrder): Promise<boolean> {
   const filledAt = await desk.db.prepare('SELECT MAX(created_at) AS at FROM fills WHERE order_id = ?').bind(entry.id).first<string>('at'), now = utcMillis(desk.now());
@@ -466,10 +471,10 @@ async function withoutStop(desk: Desk, accountId: string, held: BrokerPosition, 
   const { symbol } = held, tell = (title: string, body: string, as: string): Promise<void> => notify(desk.db, accountId, { kind: 'safety', category: 'trades', title, body, symbol, link: '/agents', key: as }, now);
   if (why === UNREAD) await tellUnread(desk, accountId, first.lost, now);
   else if (why === CHANGED) await tell(`${symbol} has no full stop-loss`, `Its stop was changed at Alpaca and does not protect all of it as it should. Cancel it in Alpaca's app; Pentad then places a new one`, keys[2]);
-  else await tell(`${symbol} has no stop-loss`, `${why === REFUSED ? 'Alpaca turned it down twice.' : SENTENCES[why] ?? 'It could not be checked.'} Pentad keeps trying. After 10 minutes of trading without one, all trading stops.`, why === SPLIT ? keys[1] : key);
+  else await tell(`${symbol} has no stop-loss`, `${why === REFUSED ? 'Alpaca turned it down twice.' : SENTENCES[why] ?? 'It could not be checked.'} Pentad keeps trying. After 10 minutes of trading without one, all trading stops.`, why === SPLIT || why === COUNT ? keys[1] : key);
   const { ms } = minutesWithout(events, utcMillis(now), opened, utcMillis(toldAt ?? now));
   if (ms < NO_STOP_MS) return;
-  await turnOn(desk.db, accountId, 'no_stop', why === UNREAD ? 'The stops could not be checked for 10 minutes.' : `${symbol} had no working stop-loss for 10 minutes.${why === TOO_SMALL ? ' It is too small for Alpaca to take one.' : ''}${why === SPLIT || why === TOO_SMALL ? ` Sell it in Alpaca's own app, then press Resume.` : ''}`, now);
+  await turnOn(desk.db, accountId, 'no_stop', why === UNREAD ? 'The stops could not be checked for 10 minutes.' : `${symbol} had no working stop-loss for 10 minutes.${why === TOO_SMALL ? ' It is too small for Alpaca to take one.' : ''}${why === SPLIT || why === COUNT || why === TOO_SMALL ? ` Sell it in Alpaca's own app, then press Resume.` : ''}`, now);
 }
 
 /**
@@ -528,7 +533,7 @@ export async function sendWaiting(desk: Desk, accountId: string): Promise<void> 
       continue; // tried again every minute until it passes, the session ends or the Owner cancels it
     }
     const written = await writeDecision(desk.db, version, [
-      ['risk_reviews', { id: newId(now), proposal_id: p.id, stage: 'confirmed', passed: checked.risk.passed, checks_json: JSON.stringify(checked.risk.checks), limits_json: journalJson(desk.rules.limits), portfolio_json: journalJson(checked.inputs), created_at: now }],
+      ['risk_reviews', { id: newId(now), proposal_id: p.id, stage: 'confirmed', passed: checked.risk.passed, checks_json: JSON.stringify(checked.risk.checks), limits_json: journalJson(desk.rules.limits), portfolio_json: journalJson({ ...checked.inputs, prechecks_result: checked.prechecks.checks, reasons: checked.reasons }), created_at: now }],
       ['order_events', { id: newId(now), order_id: sale.id, status: 'created', created_at: now }],
     ]);
     if (written) await sendSale(desk, (await loadOrders(desk.db, 'o.id = ?', sale.id))[0]!, checked, 'waiting');

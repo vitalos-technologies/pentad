@@ -4,7 +4,7 @@ import type { AssetClass } from './indicators.ts';
 
 export type Period = 'day' | 'week' | 'month';
 
-/** Closes to look back. A coin's day is the last 24 hours (ENG-024), so its caller passes that price to `changeBps`. */
+/** Closes to look back. A coin's day is its last complete UTC day against the one before, as a share's is its last session (ENG-024). */
 export const PERIOD_CLOSES: Record<AssetClass, Record<Period, number>> = {
   us_equity: { day: 1, week: WEEK_CLOSES.us_equity, month: 21 },
   crypto: { day: 1, week: WEEK_CLOSES.crypto, month: 30 },

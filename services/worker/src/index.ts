@@ -14,7 +14,7 @@ import { demoChanges } from './routes/demo-changes.ts';
 import { differences } from './routes/differences.ts';
 import { health } from './routes/health.ts';
 import { asset, bars } from './routes/assets.ts';
-import { alerts, discover } from './routes/markets.ts';
+import { discover } from './routes/markets.ts';
 import { saveWatchlist, watchlist } from './routes/watchlist.ts';
 import { menu } from './routes/menu.ts';
 import { orderChanges } from './routes/order-changes.ts';
@@ -24,7 +24,7 @@ import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
-import { calendar, news, notifications } from './routes/reports.ts';
+import { notices } from './routes/notices.ts';
 import { run } from './routes/run.ts';
 import { push } from './routes/push.ts';
 import { safety } from './routes/safety.ts';
@@ -81,6 +81,7 @@ app.use('/api/*', async (c, next) => {
   await next();
   if (c.req.method === 'GET' && c.req.header('pentad-visible') === '1' && 'tokenIssuedAt' in c.var && c.env.DATA_SOURCE !== 'demo') c.executionCtx.waitUntil(seen(c.env.DB, new Date().toISOString()).catch(() => undefined));
 });
+app.route('/api', notices); // screens 07, 08, 11 and 12
 app.route('/api', push);
 app.get('/api/today', today);
 app.route('/api/proposals', proposalChanges(deskFor));
@@ -102,12 +103,8 @@ app.get('/api/watchlist', watchlist);
 app.put('/api/watchlist', saveWatchlist);
 app.get('/api/assets/:symbol', asset);
 app.get('/api/assets/:symbol/bars', bars);
-app.get('/api/alerts', alerts);
 app.get('/api/runs/:id', run);
 app.get('/api/scorecard', scorecard);
-app.get('/api/news', news);
-app.get('/api/calendar', calendar);
-app.get('/api/notifications', notifications);
 app.route('/api', demoChanges);
 app.all('/api/*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 

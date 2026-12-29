@@ -59,3 +59,14 @@ and goes to the push service of its browser only. The app shows it under its `id
 - A safety notice that no phone has taken after 30 minutes is said on the Daily run screen and in the `warnings` of `/api/health`,
   for a week or until a phone takes a later message. Opening the app does not end it: the phone still gets nothing.
 - Without the three `VAPID_` secrets nothing is sent and the app is given no key, so it does not ask for permission.
+
+## 4. Price alerts and reminders
+
+Every fifth minute, before the sending. Shares are looked at on weekdays from 09:30 to 16:00 in New York, coins always.
+
+- Each alert keeps the price it was last compared with, from the moment it is made. It fires when the newest price is on the other
+  side of its target. A price that is no newer than the last look counts for nothing, so a holiday fires nothing.
+- A crossing within the hour, or the day, of the last notice is not told, and is not told later either: the next one is.
+- With "Push notification" off, the notice is in the app only.
+- A reminder looks its event up again when its time comes. When the calendar no longer shows it on that day, the notice says that
+  the date has moved. One that is more than 12 hours late says nothing.
