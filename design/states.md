@@ -76,6 +76,11 @@ The Scorecard counts one trial segment at a time and only final grades.
 | dividends that the account has not paid and Pentad added | "Pentad includes $20.00 of dividends that Alpaca has not paid. Alpaca's own figure leaves them out." |
 | a new segment | its reason, under the week |
 
+## A name that waits (Asset detail)
+
+When only its fast rise kept a name from being bought in the newest finished run (ENG-042), a line with a clock stands where its
+proposal would: "Rose too fast: waiting".
+
 ## A check without a verdict (Asset detail)
 
 The label is "No verdict", or "No data" when there was nothing to judge. An older verdict is never shown as the new one.

@@ -84,7 +84,7 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
   { id: '07-market-news', path: '/news', api: '/api/news?tab=watchlist', answer: news, figure: 'Meridian adds two cloud regions', states: {
     empty: { ...news, feature: null, latest: [] } satisfies News,
-    'no-pictures': { ...news, feature: { ...news.feature!, image: null }, latest: news.latest.map(n => ({ ...n, image: null })) } satisfies News,
+    'no-pictures': { ...news, feature: { ...news.feature!, image: null }, latest: news.latest.map((n, k) => ({ ...n, image: null, ...(k === 1 && { kind: 'economy' as const }) })) } satisfies News,
   } },
   { id: '08-calendar', path: '/calendar', api: '/api/calendar', answer: calendar, figure: 'US inflation', states: {
     empty: { ...calendar, days: calendar.days.map(d => ({ ...d, events: [] })), reminders_set: 0 } satisfies Calendar,
@@ -92,6 +92,7 @@ export const SCREENS: readonly ScreenCase[] = [
   { id: '09-asset', path: '/asset/NOVA', api: '/api/assets/NOVA', answer: asset, figure: '$412.60', pill: false, states: {
     'no-verdict': demo.demoAsset('paper', 'LUMA')!,
     unchanged: { ...asset, proposal: null, research: { ...asset.research, fundamentals: { ...asset.research.fundamentals, unchanged_since: '2026-12-27T21:19:00Z' }, technicals: { ...asset.research.technicals, state: 'none', label: 'No verdict', text: 'Not enough history.' } }, agree: { count: 1, of: 2 } } satisfies Asset,
+    waiting: { ...asset, call: 'hold', agree: { count: 0, of: 3 }, proposal: null, waiting: 'Rose too fast: waiting' } satisfies Asset,
     'an-older-close': { ...asset, priced_on: '2026-12-24' } satisfies Asset,
     'first-day': { ...asset, ...NO_PRICE, call: null, pinned: false, proposal: null, series: { prices: [], average: [] }, research: { fundamentals: NOT_YET, sentiment: NOT_YET, technicals: NOT_YET }, agree: { count: 0, of: 0 } } satisfies Asset,
   } },

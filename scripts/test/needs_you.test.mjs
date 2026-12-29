@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { endsSoon, missedTwice, needs } from '../needs_you.mjs';
+import { answer, endsSoon, missedTwice, needs } from '../needs_you.mjs';
 
 const NOW = Date.parse('2027-01-11T09:00:00Z'), ago = hours => new Date(NOW - hours * 3_600_000).toISOString();
 const evening = (date, status = 'complete') => ({ date, began: `${date}T21:15:03.000Z`, ended: status === 'running' ? null : `${date}T21:50:00.000Z`, status });
@@ -39,4 +39,16 @@ test('reconciliation and the backups at once; a provider and the budget only whe
 test('the deploy token: thirty days before it ends', () => {
   const at = days => ({ expires_on: new Date(NOW + days * 86_400_000).toISOString() });
   assert.deepEqual([at(31), at(29), at(-1), {}, null].map(t => endsSoon(t, NOW)), [false, true, true, false, false]);
+});
+
+test('a look that cannot be made needs the Owner the third time in a row, and not the first or the second', async () => {
+  const refused = async () => { throw new Error('Cloudflare said something private'); }, runs = (...c) => async () => c.map(conclusion => ({ conclusion }));
+  const after = async (...c) => (await answer(refused, runs(...c))).owner;
+  assert.deepEqual([await after(), await after('failure'), await after('failure', 'success', 'failure'), await after('success', 'failure', 'failure')], [false, false, false, false]);
+  assert.deepEqual([await after('failure', 'failure'), await after('failure', 'cancelled', 'failure', 'success')], [true, true]);
+  // The run stays red, or it would not count the next time; and the reason is not said.
+  const { failed, said } = await answer(refused, runs('failure', 'failure'));
+  assert.equal(failed, true);
+  assert.doesNotMatch(said.join(), /private/);
+  assert.deepEqual(await answer(async () => ({ owner: true, said: ['x'] }), refused), { owner: true, said: ['x'], failed: false });
 });

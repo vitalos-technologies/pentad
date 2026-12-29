@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { News as Data, NewsItem, NewsTab } from '@pentad/shared/schemas';
 import { ukDay } from '@pentad/core/format';
 import { Reason } from '../components/action.tsx';
@@ -24,8 +24,16 @@ const AGAIN = { 'aria-hidden': true, tabIndex: -1 } as const;
 const Story = ({ n, className, children, again }: { n: NewsItem; className: string; children: ReactNode; again?: true }) =>
   n.url && secure(n.url) ? <a className={className} {...(again && AGAIN)} href={n.url} target="_blank" rel="noopener noreferrer">{children}</a> : <Link className={className} to={namePath(n)} {...(again && AGAIN)}>{children}</Link>;
 
-/** A picture that does not come leaves its space empty, and nothing moves. */
-const Picture = ({ src, height }: { src: string | null; height: number }) => <span className="picture" style={{ height }}>{src && <img src={src} alt="" height={height} onError={e => { e.currentTarget.hidden = true; }} />}</span>;
+/** Without a picture, or when it does not come, the space has the name's own mark; a story of the whole market has a sign for news. Nothing moves (DAT-023). */
+const Picture = ({ n, height }: { n: NewsItem; height: number }) => {
+  const [lost, lose] = useState<string | null>(null);
+  return (
+    <span className="picture" style={{ height }}>
+      {n.image && n.image !== lost ? <img src={n.image} alt="" height={height} onError={() => lose(n.image)} />
+        : n.kind === 'economy' ? <Icon name="newspaper" size={Math.round(height * 0.5)} weight={1.6} /> : <Logo symbol={n.symbol} mark={n.logo} size={Math.round(height * 0.56)} />}
+    </span>
+  );
+};
 
 interface Marks { is: (id: string, was: boolean) => boolean; turn: (id: string, on: boolean) => void; busy: boolean }
 const Save = ({ n, marks, offline }: { n: NewsItem; marks: Marks; offline: boolean }) => {
@@ -35,7 +43,7 @@ const Save = ({ n, marks, offline }: { n: NewsItem; marks: Marks; offline: boole
 
 const Feature = ({ n, asOf, marks, offline }: { n: NewsItem; asOf: string; marks: Marks; offline: boolean }) => (
   <article className="card feature">
-    <Story n={n} className="feature-pic" again><Picture src={n.image} height={122} /></Story>
+    <Story n={n} className="feature-pic" again><Picture n={n} height={122} /></Story>
     <div className="feature-body">
       <div className="feature-meta"><Logo symbol={n.symbol} mark={n.logo} size={23} /><b>{n.symbol}</b><span>{`· \u00a0${KINDS[n.kind]} \u00a0· \u00a0${age(n.published_at, asOf)}${n.source ? ` \u00a0· \u00a0${n.source}` : ''}`}</span><Save n={n} marks={marks} offline={offline} /></div>
       <Story n={n} className="feature-title">{n.headline.split('\n').map((l, k) => <Fragment key={l}>{k > 0 && <br />}{l}</Fragment>)}</Story>
@@ -53,7 +61,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Reason offline={false} problem={marks.problem} />
       <Heading>Latest</Heading>
       <div className="latest">
-        {data.latest.map(n => <Story key={n.id} n={n} className="news-row"><div><div className="news-meta"><b className={n.colour ? `c-${n.colour}` : nameTone(n.symbol)}>{n.symbol}</b>{` · ${age(n.published_at, data.as_of)}${n.source ? ` · ${n.source}` : ''}`}</div><div className="news-title">{n.headline}</div></div><Picture src={n.image} height={52} /></Story>)}
+        {data.latest.map(n => <Story key={n.id} n={n} className="news-row"><div><div className="news-meta"><b className={n.colour ? `c-${n.colour}` : nameTone(n.symbol)}>{n.symbol}</b>{` · ${age(n.published_at, data.as_of)}${n.source ? ` · ${n.source}` : ''}`}</div><div className="news-title">{n.headline}</div></div><Picture n={n} height={52} /></Story>)}
       </div>
     </>
   );
