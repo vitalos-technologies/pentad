@@ -1,4 +1,4 @@
-/* global Event, getComputedStyle, getSelection */
+/* global Event, getComputedStyle, getSelection, requestAnimationFrame */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import test, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,6 +18,8 @@ const { chromium } = createRequire(new URL('../../../package.json', import.meta.
 // The whole browser, as in CI: the small headless one that Playwright takes by itself refuses every notification.
 const CHROME = process.env.PW_CHROME_PATH ? { executablePath: process.env.PW_CHROME_PATH } : { channel: 'chromium' };
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+/** The tap areas in the Owner's walkthrough, in the pixels of the mockup: the source of design/navigation.md. */
+const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measurements/tap-links.json', import.meta.url), 'utf8'));
 let app, browser;
 before(async () => { [app, browser] = await Promise.all([serveApp(), chromium.launch(CHROME)]); });
 // All tests share one Worker, and its limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests.
@@ -457,5 +459,84 @@ for (const s of SCREENS) test(`accessible: ${s.id} has names, contrast, focus in
     await page.evaluate(axe);
     assert.deepEqual({ name, faults: await faults(page), dead: await page.evaluate(deadSpace) }, { name, faults: [], dead: [] });
   }
+  await context.close();
+});
+
+/** The 20 addresses, from the headings of the tap map: "## 05 Discover (`/discover`)". */
+const ADDRESSES = [...readFileSync(new URL('../../../design/navigation.md', import.meta.url), 'utf8').matchAll(/^## (\d\d) .*\(`(.+)`\)$/gm)]
+  .map(([, n, path]) => [Number(n), new RegExp(`^${path.replace(/:\w+/g, '[^/]+').replace('latest', '[^/]+')}$`)]);
+const screenAt = address => ADDRESSES.find(([, is]) => is.test(new URL(address, app.base).pathname))?.[0];
+/** Areas whose control has another job in the screen's own spec, which wins over the walkthrough. By screen and left edge. */
+const OTHERWISE = new Map([
+  ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
+]);
+for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner's walkthrough to where he said (gate: navigation)`, async () => {
+  const number = Number(s.id.slice(0, 2)), mine = AREAS.filter(a => a.page === number), wrong = [];
+  assert.deepEqual([ADDRESSES.length, mine.length >= 4], [20, true]);
+  const { context, page } = await open(390, s);
+  await page.setViewportSize({ width: 390, height: Math.ceil(mine[0].pageH) });
+  for (const a of mine.filter(x => !OTHERWISE.has(`${number} ${x.x}`))) {
+    // Its middle first. Where an area is wider than the control in it, as around a back link, that control.
+    const points = async () => page.evaluate(({ x, y_top: y, w, h }) => {
+      const seen = new Set(), found = [[x + w / 2, y + h / 2]];
+      for (let r = 0; r < 9; r++) for (let q = 0; q < 25; q++) {
+        const at = [x + (w * (q + 0.5)) / 25, y + (h * (r + 0.5)) / 9], e = document.elementFromPoint(...at)?.closest('a, button');
+        if (e && !seen.has(e)) { seen.add(e); found.push(at); }
+      }
+      return found;
+    }, a);
+    let there = false;
+    for (let k = 0; !there; k++) {
+      await page.goto(app.base + s.path);
+      await page.getByText(s.figure).first().waitFor();
+      const point = (await points())[k];
+      if (!point) break;
+      await page.mouse.click(...point);
+      for (let t = 0; t < 10 && !(there = screenAt(page.url()) === a.to); t++) await new Promise(r => { setTimeout(r, 40); });
+    }
+    if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${a.to}`);
+  }
+  assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+for (const s of SCREENS) test(`no dead control: every button of ${s.id} does something, and every link leads somewhere, in each of its states`, async () => {
+  const { context, page } = await open(390, s), dead = [], tried = new Set();
+  let body = null;
+  await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
+  // Everything the page asks for by itself has come and is drawn, so that what happens next is the button's doing.
+  const start = async () => {
+    await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/passkeys')), page.goto(app.base + s.path)]);
+    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+    await page.evaluate(() => new Promise(done => { setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 30); }));
+  };
+  for (const [state, answer] of [['ready', null], ...Object.entries(s.states)]) {
+    body = answer;
+    await start();
+    const { links, buttons } = await page.evaluate(() => ({
+      links: [...document.querySelectorAll('a')].map(e => [e.textContent.trim(), e.getAttribute('href'), e.hasAttribute('download')]),
+      buttons: [...document.querySelectorAll('button')].map((e, k) => ({ k, name: e.getAttribute('aria-label') ?? e.textContent.trim(), off: e.disabled, chosen: e.getAttribute('aria-pressed') === 'true' && e.closest('[role=group]') !== null })),
+    }));
+    for (const [name, href, file] of links) {
+      if (!href || !(file || href.startsWith('https://') || screenAt(href) !== undefined)) dead.push(`${state}: link "${name}" to ${href}`);
+    }
+    // One that is off says so by being off, and the choice that is already made has nothing to change.
+    for (const { k, name } of buttons.filter(b => !b.off && !b.chosen && !tried.has(b.name))) {
+      tried.add(name);
+      await start();
+      await page.evaluate(() => { window.changed = 0; new window.MutationObserver(l => { window.changed += l.length; }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true }); });
+      let asked = 0;
+      const count = () => { asked++; };
+      page.on('request', count);
+      const button = page.locator('button').nth(k);
+      await button.click();
+      if (name.startsWith('Move ')) for (const key of ['ArrowDown', 'ArrowUp']) await button.press(key); // a handle is dragged, or moved with the keys
+      let done = false;
+      for (let t = 0; t < 15 && !(done = asked > 0 || !page.url().endsWith(s.path) || (await page.evaluate(() => window.changed ?? 1)) > 0); t++) await new Promise(r => { setTimeout(r, 40); });
+      page.off('request', count);
+      if (!done) dead.push(`${state}: button "${name}"`);
+    }
+  }
+  assert.deepEqual(dead, []);
   await context.close();
 });

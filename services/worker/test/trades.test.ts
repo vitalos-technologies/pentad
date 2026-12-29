@@ -235,6 +235,14 @@ test('a proposal that failed at approval keeps its reason, in words, until it pa
   expect((await r.one(other)).proposal.reasons.length).toBeGreaterThan(0);
 });
 
+test('what to look at before a sale stands on its card while it waits, and not once it is approved', async () => {
+  const b = await start(), r = reads(b), { id } = await propose(b, { side: 'sell' });
+  await b.insert('risk_reviews', { id: pid(), proposal_id: id, stage: 'proposed', passed: 5, checks_json: JSON.stringify(CHECKS), limits_json: '{"maxPositionBps":"1000","stopLossBps":"800"}', portfolio_json: '{"reasons":["Look here."]}', created_at: b.clock.now });
+  expect((await r.list()).waiting.map(p => p.reasons)).toEqual([['Look here.']]);
+  await event(b, id, 'approved');
+  expect((await r.one(id)).proposal.reasons).toEqual([]);
+});
+
 test('a proposal about a coin is found by its id, as publish makes it, with a slash inside', async () => {
   const b = await start(), id = `run-${b.account}:COIN/USD:proposal`, r = reads(b);
   await b.propose(id, { symbol: 'COIN/USD', assetClass: 'crypto', qty: '2.5', limit: '184', stop: '168.82', reference: '183.5' });

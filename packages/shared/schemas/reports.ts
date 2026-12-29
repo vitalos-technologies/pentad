@@ -17,7 +17,7 @@ export const Run = z.strictObject({
     done: z.int().min(0), total: z.int().min(0),
     /** A US holiday: the run covered coins only. */
     coins_only: z.boolean(),
-    /** What a degraded or failed run did not do, in words the Owner can read. */
+    /** What a degraded or failed run did not do, in words the Owner can read. First, on the latest run, a safety message no phone has. */
     missing: z.array(z.string()),
     /** After a failed run: the last one that was complete. */
     last_good_id: z.string().nullable(),

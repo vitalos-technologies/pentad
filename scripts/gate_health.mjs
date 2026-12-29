@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Stop, UA, client, hide, hostFor, namesFor, root, run } from './cloudflare/lib.mjs';
+import { Stop, UA, addresses, client, hide, namesFor, root, run } from './cloudflare/lib.mjs';
 
 /** What is wrong with a health answer, by name. */
 export function healthProblems(body, { migration, build }) {
@@ -25,30 +25,54 @@ export function healthProblems(body, { migration, build }) {
 export async function healthOf(target) {
   const names = namesFor(target);
   const cf = client();
-  const host = await hostFor(cf, names.worker);
+  const host = (await addresses(cf, target)).used.at(-1);
   const token = (await cf.list('access/service_tokens')).find(t => t.name === names.healthToken);
   if (!token) throw new Stop(`waiting: there is no service token called ${names.healthToken}. Run the provision workflow first.`);
   // A token lasts a year from its last refresh, and a new secret does not extend that.
   await cf.request('POST', `access/service_tokens/${token.id}/refresh`, {});
-  const { client_id: id, client_secret: secret } = await cf.request('POST', `access/service_tokens/${token.id}/rotate`, {});
-  hide(id, secret);
-  return async () => {
+  return asking(async () => {
+    const { client_id: id, client_secret: secret } = await cf.request('POST', `access/service_tokens/${token.id}/rotate`, {});
+    hide(id, secret);
+    return { id, secret };
+  }, async ({ id, secret }) => {
     const res = await fetch(`https://${host}/api/health`, { redirect: 'manual', headers: { 'user-agent': UA, 'CF-Access-Client-Id': id, 'CF-Access-Client-Secret': secret } });
-    return { status: res.status, body: await res.json().catch(() => null) };
+    return { status: res.status, body: await res.json().catch(() => null), by: res.headers.get('pentad-worker') ? 'the Worker' : SIGN_IN };
+  });
+}
+
+const SIGN_IN = "Cloudflare's sign-in", OLD_MS = 90_000;
+/**
+ * A way to ask with a fresh secret. Another check at the same time makes one too, and then this one's is worth nothing. So when the
+ * sign-in still refuses it after a minute and a half, there is a new one.
+ */
+export function asking(renew, ask, now = Date.now) {
+  let key = null, at = 0;
+  return async () => {
+    if (!key) { key = await renew(); at = now(); }
+    const answer = await ask(key);
+    if (answer.by === SIGN_IN && now() - at >= OLD_MS) key = null;
+    return answer;
   };
+}
+
+/**
+ * Asks until the report has no problems, for three minutes: a new secret and a new deploy take a while to reach every Cloudflare
+ * location, once more than a minute. Gives the last report with what is wrong with it.
+ */
+export async function untilWell(ask, judge, pause = () => new Promise(done => setTimeout(done, 5000))) {
+  for (let tries = 1; ; tries++) {
+    const { status, body, by } = await ask().catch(() => ({ status: 'nothing', by: 'nobody' }));
+    const problems = body?.secrets ? judge(body) : [`it answered ${status} without a health report (from ${by})`];
+    if (!problems.length || tries === 36) return { body, problems };
+    await pause();
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const target = process.argv[2] ?? 'preview', ask = await healthOf(target);
   const migration = fs.readdirSync(path.join(root, 'packages/db/migrations')).filter(f => f.endsWith('.sql')).sort().at(-1);
   const build = process.env.BUILD_SHA;
-  let problems = [];
-  // A new secret and a new deploy both take a few seconds to reach every Cloudflare location.
-  for (let tries = 0; tries < 12; tries++) {
-    if (tries) await new Promise(r => setTimeout(r, 5000));
-    const { status, body } = await ask();
-    problems = body?.secrets ? healthProblems(body, { migration, build }) : [`it answered ${status} without a health report`];
-    if (!problems.length) { console.log(`${target} is healthy: ${Object.keys(body.secrets).length} secrets present, database at ${migration}`); return; }
-  }
+  const { body, problems } = await untilWell(ask, report => healthProblems(report, { migration, build }));
+  if (!problems.length) { console.log(`${target} is healthy: ${Object.keys(body.secrets).length} secrets present, database at ${migration}`); return; }
   throw new Stop(`${target} is not healthy: ${problems.join('; ')}`);
 });

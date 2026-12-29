@@ -116,7 +116,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const Agents = () => (
-  <Screen<Data> id="13-agents" path="/api/agents" without={<><StopAll /><PasskeyCard /></>} title={{ text: 'Agents', look: 'tab', sub: d => `Daily at ${d.run_time} UK · After US close` }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15]]} />}>
+  <Screen<Data> id="13-agents" path="/api/agents" without={<><StopAll /><PasskeyCard /></>} title={{ text: 'Agents', look: 'tab', sub: d => `Daily at ${d.run_time} UK · After US close`, subTo: '/runs/latest' }} loading={<Skeleton blocks={[[230, 11], [24, 9], [109, 6], [24, 9], [81, 6], [67, 11], [42, 15]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

@@ -10,6 +10,7 @@ import { deskFor } from './broker/desk.ts';
 import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
 import { demoChanges } from './routes/demo-changes.ts';
+import { differences } from './routes/differences.ts';
 import { health } from './routes/health.ts';
 import { asset, bars } from './routes/assets.ts';
 import { alerts, discover } from './routes/markets.ts';
@@ -24,9 +25,12 @@ import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
 import { calendar, news, notifications, scorecard } from './routes/reports.ts';
 import { run } from './routes/run.ts';
+import { push } from './routes/push.ts';
 import { safety } from './routes/safety.ts';
 import { today } from './routes/today.ts';
 import { onSchedule } from './run/workflow.ts';
+import { noticesRound } from './run/notices.ts';
+import { seen } from './storage/push.ts';
 
 /** SEC-007: this site only. No inline script or style, nothing from anywhere else, and nobody may frame it. */
 const HEADERS = {
@@ -66,10 +70,17 @@ app.use('/api/*', async (c, next) => {
   await next();
 });
 app.use('/api/*', idempotent);
+// The Owner has the app open, so a safety notice need not be repeated (ALR-009). It never holds up or spoils the answer.
+app.use('/api/*', async (c, next) => {
+  await next();
+  if (c.req.method === 'GET' && 'tokenIssuedAt' in c.var && c.env.DATA_SOURCE !== 'demo') c.executionCtx.waitUntil(seen(c.env.DB, new Date().toISOString()).catch(() => undefined));
+});
+app.route('/api', push);
 app.get('/api/today', today);
 app.route('/api/proposals', proposalChanges(deskFor));
 app.route('/api/orders', orderChanges(deskFor));
 app.route('/api', safety(deskFor));
+app.route('/api/differences', differences);
 app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio(deskFor));
 app.get('/api/positions/:symbol', position(deskFor));
@@ -118,8 +129,8 @@ export default {
   fetch: app.fetch,
   async scheduled(event, env) {
     const now = new Date(event.scheduledTime).toISOString();
-    // Side by side, so that a round that fails or hangs never keeps the other look from being made.
-    if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor()), watchTheWatchdog(env.DB, now));
+    // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
+    if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor()), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
     else if (event.cron === EVERY_FIVE) await watchdog(env, now);
     else await onSchedule(event.cron, event.scheduledTime, env);
   },

@@ -8,11 +8,13 @@ export type DataSource = 'sec' | 'alpaca' | 'coingecko' | 'finnhub';
 /** Read, and found to allow it, each with the reason. A live run uses these and no others. */
 export const CONFIRMED: Partial<Record<DataSource, string>> = {
   sec: 'Company filings on EDGAR are public.',
+  // docs/reports/provider-terms.md, question 4. It holds for one person's own use and for nothing beside it.
+  alpaca: "The Owner's decision of 29 Dec 2026 on Alpaca's written reply: prices and news, for the Owner's own use only.",
 };
 
 /**
- * For building and tests, where the fake answers and nothing leaves the Worker: also the sources whose terms are still
- * being read. Alpaca's news is Benzinga's. Finnhub is in neither list: its terms allow personal use only and forbid
+ * For building and tests, where the fake answers and nothing leaves the Worker: also CoinGecko, whose
+ * terms are still being asked about. Finnhub is in neither list: its terms allow personal use only and forbid
  * passing its data, or anything made from it, to a third party without written approval.
  */
 export const WHILE_BUILDING: ReadonlySet<DataSource> = new Set(['sec', 'alpaca', 'coingecko']);
