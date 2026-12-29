@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AcceptSent, ConfirmBody, ConfirmResult, ConfirmSent, Difference, Differences, NewCode, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
+import type { AcceptSent, Apart, ConfirmBody, ConfirmResult, ConfirmSent, Differences, NewCode, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
 import { useChange } from './change.ts';
 import { apiPath } from './routes.ts';
 
@@ -127,15 +127,15 @@ export function useResume(sample: boolean, send: (body: SwitchChange) => Promise
   return { resume, ...proving };
 }
 
-/** Accept Alpaca's figures: the proof for exactly the differences on the screen, then those. As with an order, a proof with no answer goes again as it is. */
-export function useAccept(done: (a: Differences) => void): Omit<Proving, 'get' | 'clear'> & { accept: (differences: Difference[]) => Promise<void> } {
+/** Accept Alpaca's figures: the proof for exactly the differences and the orders on the screen, then those. As with an order, a proof with no answer goes again as it is. */
+export function useAccept(done: (a: Differences) => void): Omit<Proving, 'get' | 'clear'> & { accept: (apart: Apart) => Promise<void> } {
   const { get, ...proving } = useProof('/api/differences', 'Nothing was accepted.');
   const { change: send, clear, ...sending } = useChange(done);
-  const accept = useCallback(async (differences: Difference[]): Promise<void> => {
+  const accept = useCallback(async (apart: Apart): Promise<void> => {
     clear();
-    const got = await get({ differences });
+    const got = await get(apart);
     if (!got) return;
-    const sent = await send('/api/differences/accept', { body: { differences, ...got } satisfies AcceptSent });
+    const sent = await send('/api/differences/accept', { body: { ...apart, ...got } satisfies AcceptSent });
     if (sent.ok || !sent.unsure) letGo('/api/differences');
   }, [get, send, clear]);
   return { accept, touching: proving.touching, busy: proving.busy || sending.busy, problem: proving.problem ?? sending.problem, code: proving.code ?? sending.code };

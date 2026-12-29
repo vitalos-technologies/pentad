@@ -10,24 +10,30 @@ import { ensureAccount } from '../src/storage/account.ts';
 import { alpacaSays, ask, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB, close = { price: '100', changeBps: 50, day: '2026-12-28' };
-const quote = (symbol: string, at: string, price = '102'): unknown[] => { const q = quoteOf(symbol, close, { price: parseDecimal(price), at }); return [q.price, q.change_bps, q.priced_on, q.priced_at]; };
+const quote = (symbol: string, at: string, price = '102'): unknown[] => { const q = quoteOf(symbol, close, { price: parseDecimal(price), at }, []); return [q.price, q.change_bps, q.priced_on, q.priced_at]; };
 const last = ['100', 50, '2026-12-28', null];
 
 test('a price of a later day is shown with its time and its move from the close before; without one the close stands', () => {
   expect(quote('AAA', '2026-12-29T15:00:00Z')).toEqual(['102', 200, '2026-12-29', '2026-12-29T15:00:00Z']);
-  expect(Object.values(quoteOf('AAA', close, undefined))).toEqual(last);
-  expect(Object.values(quoteOf('AAA', undefined, undefined))).toEqual([null, null, null, null]);
+  expect(Object.values(quoteOf('AAA', close, undefined, []))).toEqual(last);
+  expect(Object.values(quoteOf('AAA', undefined, undefined, []))).toEqual([null, null, null, null]);
 });
 test('once the close of its day is stored, a trade after hours is not shown; the day is New York\u2019s for a share and UTC\u2019s for a coin', () => {
   expect(quote('AAA', '2026-12-28T21:30:00Z')).toEqual(last);
   expect(quote('AAA', '2026-12-29T02:00:00Z')).toEqual(last); // still the evening of the 28th in New York
   expect(quote('BTC/USD', '2026-12-29T00:01:00Z')).toEqual(['102', 200, '2026-12-29', '2026-12-29T00:01:00Z']);
 });
-test('no move of a day is said when the close before is too old for one, or there is none', () => {
-  expect(quote('AAA', '2027-01-01T15:00:00Z')[1]).toBe(200); // four days: a long weekend
-  expect(quote('AAA', '2027-01-02T15:00:00Z')[1]).toBeNull();
+test('a move is of one day: a weekend may lie between, a session that is missing may not, and nothing is said when there is no close before', () => {
+  const from = (day: string, at: string): number | null => quoteOf('AAA', { ...close, day }, { price: parseDecimal('102'), at }, []).change_bps;
+  expect([from('2027-01-08', '2027-01-11T15:00:00Z'), from('2027-01-11', '2027-01-12T15:00:00Z')]).toEqual([200, 200]); // Friday to Monday, Monday to Tuesday
+  expect([from('2026-12-28', '2026-12-30T15:00:00Z'), from('2027-01-04', '2027-01-08T15:00:00Z'), from('2027-01-07', '2027-01-11T15:00:00Z')]).toEqual([null, null, null]);
+  expect(from('2026-12-24', '2026-12-28T15:00:00Z')).toBeNull(); // over Christmas: not told from a missed session, so nothing is said
   expect(quote('BTC/USD', '2026-12-30T15:00:00Z')[1]).toBeNull();
-  expect(quoteOf('AAA', undefined, { price: parseDecimal('102'), at: '2026-12-29T15:00:00Z' })).toEqual({ price: '102', change_bps: null, priced_on: '2026-12-29', priced_at: '2026-12-29T15:00:00Z' });
+  expect(quoteOf('AAA', undefined, { price: parseDecimal('102'), at: '2026-12-29T15:00:00Z' }, [])).toEqual({ price: '102', change_bps: null, priced_on: '2026-12-29', priced_at: '2026-12-29T15:00:00Z' });
+});
+test('from the morning of a split until the evening after it, no move is said; one still to come or long past changes nothing', () => {
+  const move = (exDate: string, symbol = 'AAA'): number | null => quoteOf('AAA', close, { price: parseDecimal('51'), at: '2026-12-29T15:00:00Z' }, [{ symbol, exDate }]).change_bps;
+  expect([move('2026-12-29'), move('2026-12-30'), move('2026-12-28'), move('2026-12-29', 'BBB')]).toEqual([null, -4900, -4900, -4900]);
 });
 
 const day = (back: number): string => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
@@ -73,4 +79,17 @@ test('with half of Alpaca\u2019s day or a third of its minute used, by any call,
   expect([await screen(), asked.length]).toEqual(['100', 0]);
   await DB.prepare("DELETE FROM raw_fetches WHERE id = 'u0'").run();
   expect([await screen(), asked.length]).toEqual(['110', 1]);
+});
+test('nobody is asked about a name Pentad does not cover', async () => {
+  const asked = alpaca(110);
+  for (const path of ['/api/assets/NOPE', '/api/assets/NOPE/bars']) expect((await ask(path, { env })).status).toBe(404);
+  expect(asked).toEqual([]);
+});
+test('Asset, the chart and Today know of a listed split', async () => {
+  alpaca(50); const account = await ensureAccount(env);
+  await DB.prepare("INSERT INTO watchlist_items (account_id, slot, symbol, updated_at) VALUES (?, 1, ?, 'x')").bind(account, symbol).run();
+  await DB.prepare("INSERT INTO listed_splits (id, symbol, kind, ex_date, new_rate, old_rate, fetched_at) VALUES (?1, ?1, 'forward_split', ?2, '2', '1', ?3)").bind(symbol, day(0), `${day(1)}T21:30:00.000Z`).run();
+  const want = { price: '50', change_bps: null, priced_on: day(0) };
+  for (const path of ['', '/bars']) expect(await get(`/api/assets/${encodeURIComponent(symbol)}${path}`)).toMatchObject(want);
+  expect(Today.parse(await get('/api/today')).watchlist).toMatchObject([{ symbol, ...want }]);
 });
