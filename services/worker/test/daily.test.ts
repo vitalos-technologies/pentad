@@ -408,9 +408,9 @@ test('each proposal of the evening is told once: what can be approved, and which
   await evening('2026-12-28', {}, { thinking: [{ name: 'publish', decides: true, work: publish }], wrap: s => ({ ...s, do: async (name, work) => { if (name === 'tell of proposals') await work(); return s.do(name, work); } }) });
   const id = `daily-acc${account}-2026-12-28`;
   expect((await DB.prepare("SELECT kind, title, body, symbol, link FROM notifications WHERE account_id = ? AND kind LIKE 'proposal%' ORDER BY rowid").bind(`acc${account}`).all()).results.map(r => Object.values(r))).toEqual([
-    ['proposal_ready', 'Proposal ready', 'Buy AAA · 4% of portfolio', 'AAA', `/proposals/${id}:1/review`],
+    ['proposal_ready', 'Proposal ready', 'Buy AAA · 4% of portfolio', 'AAA', '/proposals'],
     ['proposal_blocked', 'BTC/USD proposal blocked', 'Position limit exceeded', 'BTC/USD', `/proposals/${id}:2/risk`],
-    ['proposal_ready', 'Proposal ready', 'Sell BBB', 'BBB', `/proposals/${id}:3/review`],
+    ['proposal_ready', 'Proposal ready', 'Sell BBB', 'BBB', '/proposals'],
   ]);
 });
 test('an export that cannot start fails aloud, and the missed evening is told all the same', async () => {

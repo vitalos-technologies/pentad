@@ -8,23 +8,26 @@ export interface Due extends Device { noticeId: string; deviceId: string; kind: 
 
 /** These go out whatever "Proposal alerts" says: safety and passkeys always do, and a price alert or a reminder was asked for by itself. */
 const ALWAYS = "('safety', 'journal_broken', 'passkey', 'price_alert', 'reminder', 'device')";
+/** In one round, over all devices. Each device's own turn comes round by round, so one that keeps failing never fills it. */
 const AT_ONCE = 40;
 
 /**
  * What a device has not had yet: a notice of the last day that came after the device did and was not read in the app meanwhile. And
  * a safety notice again, half an hour after it last went out, until the Owner has the app open. What failed is tried again after 1
  * minute, 4, 9, 16, 25 and then every 30. A safety notice goes before all others, a new one before one that repeats, and is tried again
- * after 1 minute, 2, 3, 4 and then every 5, for as long as it takes.
+ * after 1 minute, 2, 3, 4 and then every 5, for as long as it takes. One that was never tried goes before those that failed. The device
+ * that took a message last comes first: one that is silent waits behind those that answer.
  */
 export async function duePushes(db: D1Database, now: string): Promise<Due[]> {
   const before = (minutes: number): string => new Date(Date.parse(now) - minutes * 60_000).toISOString();
-  return (await db.prepare(`SELECT n.id AS noticeId, s.id AS deviceId, n.kind, n.title, n.body, n.link, COALESCE(d.tries, 0) AS tries, s.endpoint, s.p256dh, s.auth
+  return (await db.prepare(`SELECT noticeId, deviceId, kind, title, body, link, tries, endpoint, p256dh, auth FROM (SELECT n.id AS noticeId, s.id AS deviceId, n.kind, n.title, n.body, n.link, COALESCE(d.tries, 0) AS tries, s.endpoint, s.p256dh, s.auth, COALESCE(s.last_ok_at, s.created_at) AS heard,
+      ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY n.kind = 'safety' DESC, d.ok_at IS NULL DESC, COALESCE(d.tries, 0) = 0 DESC, n.created_at, n.id) AS turn
     FROM notifications n JOIN push_subscriptions s ON s.account_id = n.account_id AND s.created_at <= n.created_at
     LEFT JOIN push_deliveries d ON d.notification_id = n.id AND d.subscription_id = s.id
     WHERE n.silent = 0 AND n.read_at IS NULL AND (s.proposal_alerts = 1 OR n.kind IN ${ALWAYS})
       AND (COALESCE(d.tries, 0) = 0 OR (julianday(?3) - julianday(d.tried_at)) * 1440 >= CASE n.kind WHEN 'safety' THEN MIN(d.tries, 5) ELSE MIN(d.tries * d.tries, 30) END - 0.1)
       AND ((d.ok_at IS NULL AND (n.created_at > ?1 OR (n.kind = 'safety' AND n.seen_at IS NULL))) OR (n.kind = 'safety' AND n.seen_at IS NULL AND d.ok_at <= ?2))
-    ORDER BY n.kind = 'safety' DESC, d.ok_at IS NULL DESC, n.created_at, n.id LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now).all<Due>()).results;
+    ) ORDER BY turn, heard DESC, deviceId LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now).all<Due>()).results;
 }
 
 export const pushed = async (db: D1Database, d: Due, now: string): Promise<void> => {
