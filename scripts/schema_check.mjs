@@ -10,7 +10,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrations'));
 // Every table is a journal table unless it is named here (docs/46-database.md section 2), so a new one without its
 // triggers fails.
-const KNOWN_JOURNAL = ['runs', 'run_events', 'job_runs', 'fact_sheets', 'agent_calls', 'verdicts', 'candidates', 'calls', 'rejected_actions', 'proposals', 'proposal_events', 'risk_reviews', 'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'trial_segments', 'grades', 'switch_events', 'journal_manifests'];
+const KNOWN_JOURNAL = ['runs', 'run_events', 'job_runs', 'fact_sheets', 'agent_calls', 'verdicts', 'candidates', 'calls', 'rejected_actions', 'proposals', 'proposal_events', 'risk_reviews', 'owner_actions', 'orders', 'order_events', 'fills', 'external_events', 'equity_snapshots', 'trial_segments', 'grades', 'switch_events', 'loss_days', 'journal_manifests'];
 const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats'];
 const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'idempotency_keys'];
 
@@ -42,7 +42,8 @@ for (const t of JOURNAL) {
   for (const c of names) refused(t, `UPDATE of ${c}`, `UPDATE ${t} SET ${c} = ${c}`);
   refused(t, 'DELETE', `DELETE FROM ${t}`);
   // A row that clashes on one key only, for the primary key and for each UNIQUE key by itself.
-  const unique = db.prepare(`PRAGMA index_list(${t})`).all().filter(x => x.unique).map(x => db.prepare(`PRAGMA index_info(${x.name})`).all().map(c => c.name));
+  const indexes = db.prepare(`PRAGMA index_list(${t})`).all().filter(x => x.unique);
+  const unique = indexes.filter(x => !x.partial).map(x => db.prepare(`PRAGMA index_info(${x.name})`).all().map(c => c.name));
   if (!unique.length) fails.push(`${t} has no key`);
   for (const key of unique) {
     const old = row(1), clash = row(3).map((v, k) => (key.includes(names[k]) ? old[k] : v));
@@ -50,6 +51,20 @@ for (const t of JOURNAL) {
   }
   refused(t, 'INSERT OR REPLACE on rowid', insert('INSERT OR REPLACE', ['rowid']), 1, ...row(4));
   for (const rowid of [-1, 0]) refused(t, `INSERT with rowid ${rowid}`, insert('INSERT', ['rowid']), rowid, ...row(5));
+  // A key that holds only for some rows: WHERE column IN ('a','b').
+  for (const { name } of indexes.filter(x => x.partial)) {
+    const { sql } = db.prepare('SELECT sql FROM sqlite_master WHERE name = ?').get(name);
+    const [, column, list] = /WHERE (\w+) IN \(([^)]+)\)$/.exec(sql) ?? [];
+    if (!column) { fails.push(`${t}: this script cannot read the rule of ${name}`); continue; }
+    const values = list.split(',').map(v => v.trim().slice(1, -1));
+    const key = db.prepare(`PRAGMA index_info(${name})`).all().map(c => c.name);
+    const make = (tag, value, from) => row(tag).map((v, k) => (names[k] === column ? value : from && key.includes(names[k]) ? from[k] : v));
+    db.exec('SAVEPOINT partial');
+    const old = make(6, values[0]);
+    db.prepare(insert('INSERT')).run(...old);
+    for (const value of values) for (const verb of ['INSERT OR REPLACE', 'REPLACE']) refused(t, `${verb} on ${key.join(' and ')} with ${column} ${value}`, insert(verb), ...make(7, value, old));
+    db.exec('ROLLBACK TO partial; RELEASE partial');
+  }
   if (JSON.stringify(db.prepare(`SELECT * FROM ${t}`).all()) !== before) fails.push(`${t}: its rows changed`);
   db.exec('PRAGMA ignore_check_constraints = OFF');
 }
