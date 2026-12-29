@@ -59,7 +59,7 @@ app.all('*', c => fail(c, 404, 'not_found', 'There is nothing here.'));
 app.onError((error, c) => {
   // The name only: a message can quote data or a key (SEC-013).
   console.error(JSON.stringify({ at: 'request', path: c.req.path, error: error.name }));
-  return fail(c, 500, 'failed', 'Something went wrong. Nothing was changed.');
+  return fail(c, 500, 'failed', c.req.method === 'GET' ? 'Something went wrong. Try again.' : 'Something went wrong. Check what happened before trying again.');
 });
 
 export default app;

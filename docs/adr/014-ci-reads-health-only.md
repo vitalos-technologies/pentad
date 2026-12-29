@@ -18,7 +18,7 @@ set. Letting a machine into the whole app would put a second key on the Owner's 
   with the health application's audience, and only from that one token. It refuses it everywhere else, even if Access
   were set up wrongly.
 - The service token's secret is not stored anywhere. `gate:health` asks Cloudflare for a fresh one each time, which
-  cancels the one before it, and uses it inside one process.
+  cancels the one before it, and uses it inside one process. The same step renews the token's year.
 - The health answer holds no value, only names, dates and a build id.
 - A deploy is refused unless Cloudflare itself reports exactly these applications and policies.
 

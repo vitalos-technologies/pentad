@@ -1,6 +1,6 @@
 // ARC-006: up to 8 MB is read and may be parsed; one byte more goes to R2 in parts and is never handed back.
 import { env } from 'cloudflare:workers';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { MAX_PARSED_BYTES, storePayload } from '../src/storage/payload.ts';
 
 /** `size` bytes, each telling its position, in chunks that never line up with a part. */
@@ -35,6 +35,10 @@ test.each([MAX_PARSED_BYTES + 1, 2 * MAX_PARSED_BYTES, 2 * MAX_PARSED_BYTES + 1]
 test('a stream that breaks half way leaves nothing behind', async () => {
   let sent = 0;
   const broken = new ReadableStream<Uint8Array>({ pull(c) { if ((sent += 1_000_000) > 12_000_000) c.error(new Error('cut off')); else c.enqueue(new Uint8Array(1_000_000)); } });
-  await expect(storePayload(env.RAW, 'broken', broken)).rejects.toThrow('cut off');
+  const start = env.RAW.createMultipartUpload.bind(env.RAW);
+  const abort = vi.fn();
+  const bucket = { put: vi.fn(), createMultipartUpload: async (key: string) => { const u = await start(key); return { uploadPart: u.uploadPart.bind(u), complete: u.complete.bind(u), abort: () => { abort(); return u.abort(); } }; } } as unknown as R2Bucket;
+  await expect(storePayload(bucket, 'broken', broken)).rejects.toThrow('cut off');
+  expect(abort).toHaveBeenCalledOnce(); // or its parts would stay, unseen and paid for
   expect(await env.RAW.head('broken')).toBeNull();
 });

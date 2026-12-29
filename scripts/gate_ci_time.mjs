@@ -9,6 +9,12 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+/** A re-run keeps the times of the jobs it did not run again, so each attempt is measured by itself; the longest counts. */
+export const longestAttempt = jobs => {
+  const done = jobs.filter(j => j.status === 'completed' && j.conclusion !== 'skipped');
+  return Math.max(...[...new Set(done.map(j => j.run_attempt))].map(n => wallSeconds(done.filter(j => j.run_attempt === n))), done.length ? 0 : wallSeconds([]));
+};
+
 /** Seconds from the first start to the last end of the finished jobs. Skipped jobs took no time. */
 export function wallSeconds(jobs) {
   const ran = jobs.filter(j => j.status === 'completed' && j.conclusion !== 'skipped');
@@ -34,7 +40,7 @@ const main = async () => {
     id = runs[0].id;
   }
   const { jobs } = await api(`actions/runs/${id}/jobs?per_page=100`);
-  const took = wallSeconds(jobs);
+  const took = longestAttempt(jobs);
   for (const j of jobs) if (j.completed_at && j.conclusion !== 'skipped') console.log(`${String((Date.parse(j.completed_at) - Date.parse(j.started_at)) / 1000).padStart(5)} s  ${j.name}`);
   console.log(`${took} s from first start to last end; the budget is ${limit} s`);
   process.exit(took <= limit ? 0 : 1);

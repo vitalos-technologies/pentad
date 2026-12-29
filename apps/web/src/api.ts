@@ -11,6 +11,8 @@ const slot = (path: string): string => `pentad:saved:${path}`;
 const save = (path: string, data: unknown): void => {
   try { localStorage.setItem(slot(path), JSON.stringify({ at: new Date().toISOString(), data })); } catch { /* storage is full or off: only offline use is lost */ }
 };
+/** Signed out: the figures leave the phone too. */
+const forget = (path: string): void => { try { localStorage.removeItem(slot(path)); } catch { /* nothing could have been saved */ } };
 const saved = <T,>(path: string): { at: string; data: T } | null => {
   try { return JSON.parse(localStorage.getItem(slot(path)) ?? 'null') as { at: string; data: T } | null; } catch { return null; }
 };
@@ -24,7 +26,10 @@ export async function read<T>(path: string): Promise<Loaded<T>> {
     const last = saved<T>(path);
     return last ? { state: 'ready', data: last.data, savedAt: last.at } : { state: 'error' };
   }
-  if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) return { state: 'signed-out' };
+  if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
+    forget(path);
+    return { state: 'signed-out' };
+  }
   if (!res.ok) return { state: 'error' };
   try {
     const data = (await res.json()) as T;

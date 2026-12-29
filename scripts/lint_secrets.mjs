@@ -28,7 +28,7 @@ for (const f of new Set(files)) {
 
 if (git('rev-parse', '--is-shallow-repository').trim() === 'true') hits.push('the history is not all here, so it cannot be scanned: fetch it in full');
 let commit = '', file = '';
-for (const line of git('log', '-p', '--all', '--no-color', '--no-ext-diff', '--format=commit %h').split('\n')) {
+for (const line of git('log', '-p', '--all', '--diff-merges=separate', '--no-color', '--no-ext-diff', '--format=commit %h').split('\n')) {
   if (line.startsWith('commit ')) commit = line.slice(7);
   else if (line.startsWith('+++ ')) file = line.slice(6);
   else if (line.startsWith('+') && !SKIP.test(file)) {

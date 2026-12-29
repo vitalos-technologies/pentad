@@ -31,6 +31,10 @@ A check that waits is not a pass. It fails until what it waits for is there.
 
 evidence: phase-0-provider-facts read on 29 Dec 2026 on Cloudflare's Workers, Workflows, D1 and pricing pages, GitHub's Actions billing page and Alpaca's paper trading page; results in `docs/40-data-spec.md` section 9
 
+Checklist lines of Phase 0 not ticked: FND-003, FND-004, SEC-001 and OPS-020 wait for a real deploy; FND-006 for the
+Owner's phone; FND-008 for the care kit; DBS-001 for the first CI run that has its "never edited" check; TST-007 is a
+standing rule, kept by review.
+
 ## Created in providers
 
 Every project, database, bucket, token, key, webhook and schedule the build creates is listed here with its provider,

@@ -45,3 +45,12 @@ test('a secret removed later is still found, and its value is not printed', () =
   assert.match(stderr, /commit \w+, a\.txt/);
   assert.ok(!stderr.includes(forty));
 });
+test('a secret that only ever lived in a merge is found', () => {
+  const { status } = scan({ 'a.txt': 'x' }, ({ write, git }) => {
+    git('checkout', '-qb', 'side'); write({ 'b.txt': 'b' }); git('add', '-A'); git('commit', '-qm', 'side');
+    git('checkout', '-q', '-'); write({ 'c.txt': 'c' }); git('add', '-A'); git('commit', '-qm', 'main');
+    git('merge', '-q', '--no-commit', 'side'); write({ 'a.txt': LINE }); git('add', '-A'); git('commit', '-qm', 'merge');
+    write({ 'a.txt': 'x' }); git('commit', '-qam', 'gone');
+  });
+  assert.equal(status, 1);
+});

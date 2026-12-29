@@ -84,6 +84,7 @@ test.each([401, 403])('signed out (%i): asks to sign in, and shows no saved amou
   render(<App />);
   await screen.findByRole('button', { name: 'Sign in' });
   expect(screen.queryByText('$102,420')).toBeNull();
+  expect(localStorage.getItem('pentad:saved:/api/today')).toBeNull();
 });
 
 test('signed out: the redirect to the sign-in page is recognised', async () => {

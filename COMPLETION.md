@@ -9,42 +9,42 @@ block the list.
 
 ## Phase 0: Foundations (36)
 
-- [ ] API-001 Every request must carry a valid Cloudflare Access token for the Owner's email (`docs/47-api.md`)
-- [ ] API-002 Reads are GET and never change state (`docs/47-api.md`)
-- [ ] API-003 Responses carry `as_of` and `mode` (paper or live) (`docs/47-api.md`)
-- [ ] API-004 Every response is validated against its schema in tests (`docs/47-api.md`)
-- [ ] APP-001 The app is a PWA (`docs/10-product-spec.md`)
-- [ ] APP-002 Design tokens come only from `design/tokens.json` (`docs/10-product-spec.md`)
-- [ ] APP-003 Fonts are self-hosted (Montserrat 700/800, Figtree 400 to 800) (`docs/10-product-spec.md`)
-- [ ] ARC-006 A payload larger than 8 MB is streamed to R2 and never parsed in the Worker (`docs/20-architecture.md`)
-- [ ] ARC-007 Every environment value is typed in one `Env` interface and validated at start-up (`docs/20-architecture.md`)
-- [ ] ARC-008 `DATA_SOURCE` is `demo` (the mockup's fixture), `recorded` (payloads saved in the repo for tests) or `live` (`docs/20-architecture.md`)
-- [ ] ARC-009 `BROKER` is `fake` or `alpaca`, and `TRADING_MODE` is `paper` or `live` (`docs/20-architecture.md`)
-- [ ] CMP-001 There is no sign-up, invite or share route (`docs/90-compliance.md`)
+- [x] API-001 Every request must carry a valid Cloudflare Access token for the Owner's email (`docs/47-api.md`) | run 52460742880
+- [x] API-002 Reads are GET and never change state (`docs/47-api.md`) | run 52460742880
+- [x] API-003 Responses carry `as_of` and `mode` (paper or live) (`docs/47-api.md`) | run 52460742880
+- [x] API-004 Every response is validated against its schema in tests (`docs/47-api.md`) | run 52460742880
+- [x] APP-001 The app is a PWA (`docs/10-product-spec.md`) | run 52460742880
+- [x] APP-002 Design tokens come only from `design/tokens.json` (`docs/10-product-spec.md`) | run 52460742880
+- [x] APP-003 Fonts are self-hosted (Montserrat 700/800, Figtree 400 to 800) (`docs/10-product-spec.md`) | run 52460742880
+- [x] ARC-006 A payload larger than 8 MB is streamed to R2 and never parsed in the Worker (`docs/20-architecture.md`) | run 52460742880
+- [x] ARC-007 Every environment value is typed in one `Env` interface and validated at start-up (`docs/20-architecture.md`) | run 52460742880
+- [x] ARC-008 `DATA_SOURCE` is `demo` (the mockup's fixture), `recorded` (payloads saved in the repo for tests) or `live` (`docs/20-architecture.md`) | run 52460742880
+- [x] ARC-009 `BROKER` is `fake` or `alpaca`, and `TRADING_MODE` is `paper` or `live` (`docs/20-architecture.md`) | run 52460742880
+- [x] CMP-001 There is no sign-up, invite or share route (`docs/90-compliance.md`) | run 52460742880
 - [ ] DBS-001 Migrations are numbered SQL files applied by `wrangler d1 migrations apply` (`docs/46-database.md`)
-- [ ] DBS-002 A schema test loads the migrations into SQLite and checks every journal table in the list above rejects UPDATE and... (`docs/46-database.md`)
-- [ ] DBS-008 Seed data for local work and previews comes from `packages/shared/fixtures/demo.json` through one seed script (`docs/46-database.md`)
-- [ ] FND-001 The repo builds with pnpm workspaces (`docs/20-architecture.md`)
-- [ ] FND-002 CI runs on GitHub-hosted runners on every pull request (`docs/20-architecture.md`)
+- [x] DBS-002 A schema test loads the migrations into SQLite and checks every journal table in the list above rejects UPDATE and... (`docs/46-database.md`) | run 52460742880
+- [x] DBS-008 Seed data for local work and previews comes from `packages/shared/fixtures/demo.json` through one seed script (`docs/46-database.md`) | run 52460742880
+- [x] FND-001 The repo builds with pnpm workspaces (`docs/20-architecture.md`) | run 52460742880
+- [x] FND-002 CI runs on GitHub-hosted runners on every pull request (`docs/20-architecture.md`) | run 52460742880
 - [ ] FND-003 The Worker deploys to preview from pull requests and to production from `main`, with D1 migrations applied before t... (`docs/20-architecture.md`)
 - [ ] FND-004 Cloudflare Access protects every route of both environments with a policy that allows only the Owner's email (`docs/20-architecture.md`)
-- [ ] FND-005 `/api/health` reports the build, the migration level, each secret's presence by name and each provider's last succe... (`docs/20-architecture.md`)
+- [x] FND-005 `/api/health` reports the build, the migration level, each secret's presence by name and each provider's last succe... (`docs/20-architecture.md`) | run 52460742880
 - [ ] FND-006 The app shell loads on a phone, installs to the home screen, and shows the Today screen from the demo fixture, matc... (`docs/20-architecture.md`)
-- [ ] FND-007 `scripts/pack_check.mjs` passes (`docs/20-architecture.md`)
+- [x] FND-007 `scripts/pack_check.mjs` passes (`docs/20-architecture.md`) | run 52460742880
 - [ ] FND-008 The Vitalos care kit and Pulse reporting are installed (`vitalos-care:set-up` (`docs/20-architecture.md`)
 - [ ] OPS-020 Every change reaches production through a pull request with green CI (`docs/70-ops-monitoring.md`)
-- [ ] OPS-042 CI fails if the whole test run takes longer than 5 minutes on a GitHub-hosted runner (`docs/60-capacity-and-budgets.md`)
+- [x] OPS-042 CI fails if the whole test run takes longer than 5 minutes on a GitHub-hosted runner (`docs/60-capacity-and-budgets.md`) | run 52460742880
 - [ ] SEC-001 Cloudflare Access protects every hostname and path of preview and production (`docs/85-security.md`)
-- [ ] SEC-002 Secrets exist only in the Worker's secret store, GitHub Actions secrets and gitignored local files (`docs/85-security.md`)
-- [ ] SEC-003 The app receives no provider key, no Access secret and no broker identifier beyond what a screen shows (`docs/85-security.md`)
-- [ ] SEC-007 The app sets a strict Content Security Policy (self only (`docs/85-security.md`)
-- [ ] SEC-009 Dependencies are pinned by a lockfile (`docs/85-security.md`)
-- [ ] SEC-013 Logs, reports, Pulse files and GitHub issues never contain secret values (`docs/85-security.md`)
-- [ ] TST-001 No test calls a real provider, the real model or the real broker (`docs/95-testing-strategy.md`)
-- [ ] TST-002 Tests do not depend on the clock, the time zone, the order of tests or the network (`docs/95-testing-strategy.md`)
-- [ ] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`)
+- [x] SEC-002 Secrets exist only in the Worker's secret store, GitHub Actions secrets and gitignored local files (`docs/85-security.md`) | run 52460742880
+- [x] SEC-003 The app receives no provider key, no Access secret and no broker identifier beyond what a screen shows (`docs/85-security.md`) | run 52460742880
+- [x] SEC-007 The app sets a strict Content Security Policy (self only (`docs/85-security.md`) | run 52460742880
+- [x] SEC-009 Dependencies are pinned by a lockfile (`docs/85-security.md`) | run 52460742880
+- [x] SEC-013 Logs, reports, Pulse files and GitHub issues never contain secret values (`docs/85-security.md`) | run 52460742880
+- [x] TST-001 No test calls a real provider, the real model or the real broker (`docs/95-testing-strategy.md`) | run 52460742880
+- [x] TST-002 Tests do not depend on the clock, the time zone, the order of tests or the network (`docs/95-testing-strategy.md`) | run 52460742880
+- [x] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`) | run 52460742880
 - [ ] TST-007 A bug fix comes with a test that fails without the fix (`docs/95-testing-strategy.md`)
-- [ ] TST-008 Coverage is reported for `packages/core` and must stay at or above 95% of lines (`docs/95-testing-strategy.md`)
+- [x] TST-008 Coverage is reported for `packages/core` and must stay at or above 95% of lines (`docs/95-testing-strategy.md`) | run 52460742880
 
 ## Phase 1: Data (38)
 

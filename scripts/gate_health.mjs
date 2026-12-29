@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gate (FND-005, ARC-007): the deployed Worker answers /api/health, runs the newest migration and has every secret.
+// Gate (FND-005, ARC-007): the deployed Worker answers /api/health, has the migrations this code needs and has every secret.
 //   node scripts/gate_health.mjs [preview|production]     default: preview
 // It signs in with the service token that Access accepts on this one path. The token's secret is made fresh for each
 // check, lives only in this process, and replaces the one before it (ADR-014).
@@ -13,7 +13,8 @@ export function healthProblems(body, { migration, build }) {
   const problems = [...(body.problems ?? [])];
   for (const [name, set] of Object.entries(body.secrets ?? {})) if (!set) problems.push(`secret ${name} is missing`);
   if (!Object.keys(body.secrets ?? {}).length) problems.push('no secrets were reported');
-  if (body.migration !== migration) problems.push(`the database is at ${body.migration ?? 'no migration'}, the code expects ${migration}`);
+  // Preview is shared, so another branch may have moved it on. Newer is fine: the code before a migration still runs (OPS-012).
+  if (!(Number.parseInt(body.migration, 10) >= Number.parseInt(migration, 10))) problems.push(`the database is at ${body.migration ?? 'no migration'}, the code expects ${migration}`);
   if (build && body.build !== build) problems.push('an older build answered');
   if (body.mode !== 'paper') problems.push('the mode is not paper');
   if (!body.ok && !problems.length) problems.push('it says it is not ok');
@@ -27,6 +28,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const host = await hostFor(cf, names.worker);
   const token = (await cf.list('access/service_tokens')).find(t => t.name === names.healthToken);
   if (!token) throw new Stop(`there is no service token called ${names.healthToken}. Run the provision workflow first.`);
+  // A token lasts a year from its last refresh, and a new secret does not extend that.
+  await cf.request('POST', `access/service_tokens/${token.id}/refresh`, {});
   const { client_id: id, client_secret: secret } = await cf.request('POST', `access/service_tokens/${token.id}/rotate`, {});
   hide(id, secret);
 

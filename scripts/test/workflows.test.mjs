@@ -12,8 +12,12 @@ const code = text => text.split('\n').filter(l => !l.trim().startsWith('#')).joi
 for (const [f, text] of flows) test(`${f}: pinned, read-only, on GitHub's runners, never pull_request_target`, () => {
   assert.doesNotMatch(code(text), /pull_request_target|self-hosted|secrets: inherit/);
   for (const [, ref] of code(text).matchAll(/uses:\s*(\S+)/g)) assert.match(ref, /^(\.\/|[\w.-]+\/[\w./-]+@[0-9a-f]{40}$)/, ref);
-  for (const [, level] of code(text).matchAll(/^\s+(?:contents|actions|id-token|packages|issues|pull-requests):\s*(\S+)/gm)) assert.equal(level, 'read');
-  assert.match(text, /^permissions:/m);
+  const blocks = [...code(text).matchAll(/^( *)permissions:(.*)\n((?:\1 +\S.*\n)*)/gm)];
+  assert.ok(blocks.some(([, indent]) => indent === ''), 'no permissions at the top');
+  for (const [, , inline, scopes] of blocks) {
+    assert.equal(inline.trim(), '');
+    for (const scope of scopes.trim().split('\n')) assert.match(scope.trim(), /^[\w-]+: read$/);
+  }
 });
 const flow = name => code(flows.find(([f]) => f === name)[1]);
 test('a deploy waits for every check and never runs for a fork', () => {

@@ -9,7 +9,11 @@ import { TARGETS, Stop, UA, client, hostFor, namesFor, run } from './cloudflare/
 /** Why this answer does not prove the request was stopped at Access, or null when it does. */
 export function leak(res) {
   if (res.headers.get('pentad-worker')) return 'it reached the Worker';
-  if (res.status === 401 || res.status === 403) return null;
+  if (res.status === 401 || res.status === 403) {
+    // Cloudflare refuses some clients for other reasons, so the refusal must say it is Access's.
+    const access = res.headers.get('cf-access-domain') || res.headers.get('cf-access-aud') || /^cloudflare-access\b/i.test(res.headers.get('www-authenticate') ?? '');
+    return access ? null : 'it was refused, but not by Access';
+  }
   if (res.status >= 300 && res.status < 400) {
     let host = '';
     try { host = new URL(res.headers.get('location')).hostname; } catch { /* no usable address */ }

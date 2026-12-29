@@ -84,6 +84,16 @@ test('API-002: repeating a key returns the first answer, and two at once run onc
   expect(ran()).toBe(2);
 });
 
+test('API-002: a change whose answer cannot be kept still gives it, and is never made twice', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { app: probe, ran } = counting();
+  const real = makeEnv();
+  const DB = { prepare: (sql: string) => { if (sql.startsWith('UPDATE')) throw new Error('down'); return real.DB.prepare(sql); } } as unknown as D1Database;
+  expect((await ask('/api/probe', { ...change('u'.repeat(20)), app: probe, env: makeEnv({ DB }) })).status).toBe(201);
+  expect((await ask('/api/probe', { ...change('u'.repeat(20)), app: probe })).status).toBe(409);
+  expect(ran()).toBe(1);
+});
+
 test('CMP-001: there is no way to add a second person', async () => {
   const words = /sign-?up|register|invite|share|account|user|member|login/i;
   expect(app.routes.filter(r => words.test(r.path))).toEqual([]);

@@ -83,6 +83,14 @@ const narrow = p => !(p.exclude ?? []).length && !(p.require ?? []).length;
 const ownerOnly = p => p.decision === 'allow' && one(p.include, 'email') && narrow(p);
 const tokenOnly = p => p.decision === 'non_identity' && one(p.include, 'service_token') && narrow(p);
 
+/** Anything on an application that lets a request past its policies: a public path, or an unchecked preflight. */
+const hasHole = app => Boolean(app.options_preflight_bypass) || (app.destinations ?? []).some(d => d.type !== 'public' || (d.overrides ?? []).length > 0);
+/** Whether an Access address, with its wildcards, covers this host or a preview address of it, on any path. */
+const covers = (uri, host) => {
+  const pattern = new RegExp(`^${uri.split('/')[0].split('*').map(t => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i');
+  return pattern.test(host) || pattern.test(`x-${host}`);
+};
+
 /** Why Access is not safe to deploy behind, or an empty list. Read from what Cloudflare says, not from what we sent. */
 export function accessProblems(apps, worker, host) {
   const want = accessApps(worker, host);
@@ -101,10 +109,12 @@ export function accessProblems(apps, worker, host) {
     const p = health.policies ?? [];
     if (p.length !== 2 || !p.some(ownerOnly) || !p.some(tokenOnly)) problems.push(`the health application for ${worker} must allow one email and one service token, nothing else`);
   }
-  // Another application on one of our addresses could be more specific than ours and let someone in.
+  for (const a of [main, health]) if (a && hasHole(a)) problems.push(`the Access application ${a.name} lets some requests past its policies`);
+  // Another application on one of our addresses, by name or by wildcard, could be more specific than ours and let someone
+  // in. (One made for a whole Worker or the whole account is always less specific than ours.)
   for (const a of apps) {
     if (a === main || a === health) continue;
-    if (uris(a).some(u => u?.split('/')[0].endsWith(host))) problems.push(`another Access application also covers ${worker}`);
+    if (uris(a).some(u => u && covers(u, host))) problems.push(`another Access application also covers ${worker}`);
   }
   return problems;
 }

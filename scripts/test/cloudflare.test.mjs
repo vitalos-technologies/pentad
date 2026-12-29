@@ -63,7 +63,8 @@ test('Access is in place before the first secret creates a Worker', async () => 
 });
 
 test('prints names only: no value, email, account id or address', async () => {
-  const { printed } = await go(fakeCloudflare());
+  const all = (await go(fakeCloudflare())).printed;
+  const printed = all.split('\n').filter(l => !l.startsWith('::add-mask::')).join('\n'); // Actions swallows these lines
   for (const secret of [...Object.values(ENV).filter(v => v !== 'true'), 'someone', 'team.cloudflareaccess.com', 'shown-once', 'aud-pentad', 'client-pentad']) assert.ok(!printed.includes(secret), `printed ${secret}`);
 });
 
@@ -96,10 +97,10 @@ const HOST = 'pentad.someone.workers.dev';
 const owner = { decision: 'allow', include: [{ email: { email: 'o' } }] };
 const token = { decision: 'non_identity', include: [{ service_token: { token_id: 't' } }] };
 const good = () => [
-  { name: 'pentad', destinations: [{ uri: HOST }, { uri: `*-${HOST}` }], policies: [owner] },
-  { name: 'pentad health', destinations: [{ uri: `${HOST}/api/health` }], policies: [token, owner] },
+  { name: 'pentad', destinations: [{ type: 'public', uri: HOST }, { type: 'public', uri: `*-${HOST}` }], policies: [owner] },
+  { name: 'pentad health', destinations: [{ type: 'public', uri: `${HOST}/api/health` }], policies: [token, owner] },
 ];
-test('Access as provisioned has no problems', () => assert.deepEqual(accessProblems(good(), 'pentad', HOST), []));
+test('Access as provisioned has no problems, beside other applications', () => assert.deepEqual(accessProblems([...good(), { name: 'x', destinations: [{ uri: 'pentad-preview.someone.workers.dev' }, { uri: 'pentadXsomeone.workers.dev' }] }], 'pentad', HOST), []));
 for (const [what, change] of [
   ['no application', a => a.splice(0, 1)],
   ['no health application', a => a.splice(1, 1)],
@@ -110,15 +111,17 @@ for (const [what, change] of [
   ['a bypass', a => { a[0].policies = [{ ...owner, decision: 'bypass' }]; }],
   ['the service token on the whole app', a => { a[0].policies = [token]; }],
   ['the health application widened', a => { a[1].destinations = [{ uri: `${HOST}/api` }]; }],
+  ['a public path', a => { a[0].destinations[0].overrides = [{ behavior: 'public', path_pattern: '/*' }]; }],
+  ['unchecked preflights', a => { a[1].options_preflight_bypass = true; }],
+  ['a wildcard application over ours', a => a.push({ name: 'x', destinations: [{ uri: 'pentad*.someone.workers.dev/api' }], policies: [] })],
   ['another application on a path of ours', a => a.push({ name: 'x', destinations: [{ uri: `${HOST}/open` }], policies: [] })],
 ]) test(`a deploy is refused with ${what}`, () => { const a = good(); change(a); assert.ok(accessProblems(a, 'pentad', HOST).length); });
 
 const res = (status, headers = {}) => ({ status, headers: new Headers(headers) });
 test('the access gate accepts only a refusal or the sign-in page, from Access itself', () => {
   assert.equal(leak(res(302, { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login' })), null);
-  assert.equal(leak(res(401)), null);
-  assert.equal(leak(res(403)), null);
-  for (const r of [res(200), res(404), res(500), res(302), res(302, { location: '/login' }), res(302, { location: 'https://cloudflareaccess.com.evil.example/' }), res(401, { 'pentad-worker': '1' })]) assert.ok(leak(r));
+  for (const h of [{ 'cf-access-domain': 'x' }, { 'cf-access-aud': 'x' }, { 'www-authenticate': 'Cloudflare-Access resource_metadata="x"' }]) assert.equal(leak(res(401, h)), null);
+  for (const r of [res(401), res(403), res(200), res(404), res(500), res(302), res(302, { location: '/login' }), res(302, { location: 'https://cloudflareaccess.com.evil.example/' }), res(401, { 'pentad-worker': '1' })]) assert.ok(leak(r));
 });
 
 test('the health gate names what is wrong and passes only when nothing is', () => {
@@ -126,7 +129,8 @@ test('the health gate names what is wrong and passes only when nothing is', () =
   const want = { migration: '0002.sql', build: 'abc' };
   assert.deepEqual(healthProblems(body, want), []);
   assert.deepEqual(healthProblems({ ...body, secrets: { A: true, B: false } }, want), ['secret B is missing']);
-  for (const bad of [{ migration: null }, { build: 'old' }, { mode: 'live' }, { secrets: {} }, { ok: false }]) assert.equal(healthProblems({ ...body, ...bad }, want).length, 1);
+  assert.deepEqual(healthProblems({ ...body, migration: '0003.sql' }, want), []);
+  for (const bad of [{ migration: null }, { migration: '0001.sql' }, { build: 'old' }, { mode: 'live' }, { secrets: {} }, { ok: false }]) assert.equal(healthProblems({ ...body, ...bad }, want).length, 1);
 });
 
 test('without the Cloudflare keys the gates wait, they do not pass', () => assert.throws(() => client({}), /waiting: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID/));
