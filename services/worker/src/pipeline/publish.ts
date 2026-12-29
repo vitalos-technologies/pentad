@@ -89,9 +89,9 @@ async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { answer
       WHERE account_id = ?2 AND status IN ('awaiting_approval', 'approved', 'failed_recheck') AND proposal_id NOT IN (SELECT id FROM proposals WHERE run_id = ?1) AND ${first}`).bind(run.runId, run.accountId, now),
     db.prepare(`INSERT INTO rejected_actions (id, run_id, symbol, action, reason, created_at) SELECT ?1 || ':' || key, ?1, value ->> 'symbol', value ->> 'action', value ->> 'reason', ?3 FROM json_each(?2)
       WHERE ${first} AND NOT EXISTS (SELECT 1 FROM rejected_actions WHERE run_id = ?1)`).bind(run.runId, json(rejected), now),
-    db.prepare(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, notional_cents, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, created_at)
+    db.prepare(`INSERT INTO proposals (id, run_id, account_id, call_id, symbol, side, weight_bps, notional_cents, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at)
       SELECT value ->> 'id', ?1, ?3, ?1 || ':' || (value ->> 'symbol'), value ->> 'symbol', value ->> 'side', value ->> 'weightBps', value ->> 'notionalCents', value ->> 'qty', value ->> 'orderType', value ->> 'limitPrice', value ->> 'stopPrice',
-        value ->> 'maxCostCents', value ->> 'referencePrice', value ->> 'status', ?4 FROM json_each(?2) WHERE ${first}`).bind(run.runId, json(proposals), run.accountId, now),
+        value ->> 'maxCostCents', value ->> 'referencePrice', value ->> 'status', ?5, ?4 FROM json_each(?2) WHERE ${first}`).bind(run.runId, json(proposals), run.accountId, now, env.TRADING_MODE),
     // The limits and the portfolio of the day, so that the decision can always be explained (RSK-040).
     db.prepare(`INSERT INTO risk_reviews (id, proposal_id, stage, passed, checks_json, limits_json, portfolio_json, created_at)
       SELECT (value ->> 'id') || ':proposed', value ->> 'id', 'proposed', value ->> 'passed', value -> 'checks', ?3, ?4, ?5 FROM json_each(?2) WHERE ${first}`).bind(run.runId, json(proposals), json(RULES.limits), json(state), now),
