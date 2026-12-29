@@ -1,0 +1,96 @@
+// Names, charts, the watchlist and price alerts: screens 05, 06, 09, 10 and 11.
+import { z } from 'zod';
+import { Call, ChartRange, bps, decimal, envelope, named, time } from './common.ts';
+
+const symbol = z.string().regex(/^[A-Z0-9][A-Z0-9./-]{0,14}$/);
+const quote = { price: decimal, change_bps: bps };
+
+/** One check's verdict in words, written by code from the stored verdict. */
+export const Verdict = z.strictObject({
+  state: z.enum(['positive', 'neutral', 'negative', 'none']),
+  /** "Positive · 7/10", "62% bullish", "Pass", or "No verdict". */
+  label: z.string(),
+  /** Its reason; for `none`, why there is no verdict. */
+  text: z.string(),
+  /** Sentiment only: the share that is bullish. */
+  bullish_bps: bps.nullable(),
+  /** A verdict carried over from an earlier run because nothing on the fact sheet changed. */
+  unchanged_since: time.nullable(),
+});
+export type Verdict = z.infer<typeof Verdict>;
+
+export const Asset = z.strictObject({
+  ...envelope, ...named, name: z.string(), ...quote,
+  pinned: z.boolean(),
+  /** The manager's latest call, or null before there is one. */
+  call: Call.nullable(),
+  /** The 200-day average is null on days before there were 200 closes. */
+  series: z.strictObject({ prices: z.array(decimal), average: z.array(decimal.nullable()) }),
+  research: z.strictObject({ fundamentals: Verdict, sentiment: Verdict, technicals: Verdict }),
+  /** How many of the checks with a verdict point the same way as the call. */
+  agree: z.strictObject({ count: z.int().min(0), of: z.int().min(0).max(3) }),
+  proposal: z.strictObject({ side: z.enum(['buy', 'sell']), weight_bps: bps.nullable() }).nullable(),
+});
+export type Asset = z.infer<typeof Asset>;
+
+export const Bar = z.strictObject({ at: time, open: decimal, high: decimal, low: decimal, close: decimal, volume: z.number().min(0) });
+export type Bar = z.infer<typeof Bar>;
+export const Bars = z.strictObject({
+  ...envelope, ...named, name: z.string(), ...quote,
+  range: ChartRange,
+  /** Oldest first. */
+  bars: z.array(Bar), average: z.array(decimal.nullable()),
+  /** The Technicals check. Null when there are not yet 200 closes. */
+  trend: z.strictObject({ pass: z.boolean(), above_bps: bps, rising_weeks: z.int().min(0) }).nullable(),
+});
+export type Bars = z.infer<typeof Bars>;
+
+export const Period = z.enum(['today', 'week', 'month']);
+export type Period = z.infer<typeof Period>;
+export const DiscoverName = z.strictObject({
+  ...named, name: z.string(), ...quote,
+  group: z.enum(['us', 'crypto']), sector: z.string().nullable(),
+  /** The price over the period, for the small line. */
+  trend: z.array(decimal), call: Call.nullable(), held: z.boolean(), pinned: z.boolean(),
+});
+export type DiscoverName = z.infer<typeof DiscoverName>;
+/** The whole universe at once: the app searches and filters it, with or without a connection. */
+export const Discover = z.strictObject({
+  ...envelope,
+  period: Period, slots: z.int().min(1),
+  sectors: z.array(z.strictObject({ name: z.string(), change_bps: bps, trend: z.array(decimal) })),
+  names: z.array(DiscoverName),
+  /** The largest moves of the period, largest first. */
+  movers: z.array(z.string()),
+});
+export type Discover = z.infer<typeof Discover>;
+
+const pin = z.strictObject({ ...named, held: z.boolean() });
+export const Watchlist = z.strictObject({
+  ...envelope, slots: z.int().min(1), run_time: z.string().regex(/^\d\d:\d\d$/), items: z.array(pin),
+  /** The name asked about with `?add=`, so it can take a slot before it is saved. */
+  adding: pin.nullable(),
+});
+export type Watchlist = z.infer<typeof Watchlist>;
+/** The body of `PUT /api/watchlist`: every pinned name, in order. */
+export const WatchlistChange = z.strictObject({ symbols: z.array(symbol).refine(s => new Set(s).size === s.length, 'a name can have one slot only') });
+
+const alert = { direction: z.enum(['above', 'below']), target: decimal, frequency: z.enum(['once', 'daily', 'always']), push: z.boolean() };
+export const Alert = z.strictObject({ id: z.string(), symbol: z.string(), ...alert });
+export type Alert = z.infer<typeof Alert>;
+export const Alerts = z.strictObject({
+  ...envelope, ...named, name: z.string(), price: decimal,
+  /** What one press of plus or minus adds. */
+  price_step: decimal,
+  /** Recent prices, for the chart. */
+  series: z.array(decimal),
+  /** What the form starts with. */
+  suggested: z.strictObject(alert),
+  alerts: z.array(Alert),
+});
+export type Alerts = z.infer<typeof Alerts>;
+/** The body of `POST /api/alerts`. */
+export const AlertChange = z.strictObject({ symbol, ...alert });
+/** The answer to creating an alert, and to removing one: the alert it was. */
+export const AlertSaved = z.strictObject({ ...envelope, alert: Alert });
+export type AlertSaved = z.infer<typeof AlertSaved>;

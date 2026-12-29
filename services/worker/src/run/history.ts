@@ -36,6 +36,43 @@ export function historiesDue(symbols: readonly string[], held: readonly Held[], 
   return [...due].filter(s => ours.has(s)).sort();
 }
 
+/** A split smaller than this is not told apart from an ordinary day's move. */
+const SPLIT_SEEN = 1.2;
+/**
+ * Names whose history still has a split's jump in it: the provider lists the split and has not yet adjusted the past. From
+ * the last close before the ex-date to the first one on or after it, the price fell (or rose) nearer to the split's ratio
+ * than to no change at all.
+ */
+export function notAdjusted(bars: readonly Pick<Held, 'symbol' | 'sessionDate' | 'close'>[], changes: readonly PriceChange[], session: string): string[] {
+  const all = bySymbol(bars), found = new Set<string>();
+  for (const { symbol, exDate, factor } of changes) {
+    if (factor === null || Math.max(factor, 1 / factor) < SPLIT_SEEN || exDate > session) continue;
+    const own = [...(all.get(symbol) ?? [])].sort((a, b) => (a.sessionDate < b.sessionDate ? -1 : 1));
+    const before = own.filter(b => b.sessionDate < exDate).at(-1), after = own.find(b => b.sessionDate >= exDate);
+    if (!before || !after) continue;
+    const step = Math.log(Number(before.close) / Number(after.close));
+    if (Math.abs(step - Math.log(factor)) < Math.abs(step)) found.add(symbol);
+  }
+  return [...found].sort();
+}
+
+/** A share's close that moved by more than this since the session before is not taken for a price on the evening it happens. */
+const BIG_MOVE = 1 / 3;
+/**
+ * Shares whose close today is more than a third away from the close before. It may be a split the provider has not listed or
+ * not adjusted for, and a holding that only looks halved could be sold for it. A real crash waits one evening too: the day
+ * after, the move lies in the past and is stored like any other.
+ */
+export function bigMoves(bars: readonly Pick<Held, 'symbol' | 'sessionDate' | 'close'>[], session: string): string[] {
+  const found: string[] = [];
+  for (const [symbol, own] of bySymbol(bars)) {
+    const today = own.find(b => b.sessionDate === session);
+    const before = own.filter(b => b.sessionDate < session).reduce<(typeof own)[number] | null>((last, b) => (last && last.sessionDate > b.sessionDate ? last : b), null);
+    if (today && before && Math.abs(Number(today.close) / Number(before.close) - 1) > BIG_MOVE) found.push(symbol);
+  }
+  return found.sort();
+}
+
 /** Every UTC day from `from` to `to`: a coin's calendar. */
 export function utcDays(from: string, to: string): string[] {
   const days: string[] = [];

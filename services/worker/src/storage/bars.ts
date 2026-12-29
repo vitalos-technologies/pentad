@@ -1,5 +1,6 @@
 // Daily bars: append-only, read as of a moment (DAT-003, DBS-003).
 import type { Bar, Stored } from '../providers/types.ts';
+import { fromNewYork } from '../providers/zones.ts';
 import { instant } from './asof.ts';
 import { countLost, noteSlow, writeRows, type Written } from './write.ts';
 
@@ -14,9 +15,16 @@ async function add(db: D1Database, sql: string, rows: readonly (Bar & Stored)[])
   return { added: await writeRows(db, sql, rows), lost: await countLost(db, LOST, rows) };
 }
 
-/** Adds the bars that are new or differ from the newest one stored, so asking for the same days again costs nothing. */
+/** From when a day's bar can be the last word on it: 16:00 in New York for a share, the end of the UTC day for a coin. */
+export const finalAt = (b: Pick<Bar, 'sessionDate'> & { source: string }): string =>
+  (b.source === 'alpaca_us' ? new Date(Date.parse(b.sessionDate) + 86_400_000).toISOString() : fromNewYork(b.sessionDate, '16:00'));
+
+/** Adds the bars that are new or differ from the newest one stored, so asking for the same days again costs nothing.
+ * A bar with the same figures is still added when the stored one came before its day was over and this one after: a reader
+ * takes only the second as a close. */
 export const addBars = (db: D1Database, rows: readonly (Bar & Stored)[]): Promise<Written> =>
-  add(db, `${FROM_JSON} WHERE NOT EXISTS (SELECT 1 FROM bars_daily b WHERE b.symbol = j.value ->> 'symbol' AND b.session_date = j.value ->> 'sessionDate' AND b.fetched_at = ${NEWEST}) AND ${SAME})`, rows);
+  add(db, `${FROM_JSON} WHERE NOT EXISTS (SELECT 1 FROM bars_daily b WHERE b.symbol = j.value ->> 'symbol' AND b.session_date = j.value ->> 'sessionDate' AND b.fetched_at = ${NEWEST}) AND ${SAME}
+    AND (b.fetched_at >= j.value ->> 'finalAt' OR j.value ->> 'fetchedAt' < j.value ->> 'finalAt'))`, rows.map(r => ({ ...r, finalAt: finalAt(r) })));
 
 /** Adds every bar, changed or not: a history fetched again after a split or a dividend (DAT-013). */
 export const addHistory = (db: D1Database, rows: readonly (Bar & Stored)[]): Promise<Written> => add(db, FROM_JSON, rows);

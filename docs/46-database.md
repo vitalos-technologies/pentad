@@ -8,6 +8,8 @@ ADR-003 explains why D1 and not Supabase.
 - Ids are ULIDs as text. Times are UTC ISO 8601 text. London dates are `YYYY-MM-DD` text.
 - Money is an integer number of cents. Prices and quantities are decimal text, and all arithmetic on them goes through
   `packages/core/decimal` (BigInt, scale 9). No floating-point sums of money anywhere.
+- A universe member says where its name came from (`name_source`: `alpaca`, `finnhub` or `symbol`). Null means not known, and
+  is treated like `finnhub`: not for the model.
 - Every table that belongs to an account has `account_id`. Version one has one account; nothing else about more users
   is built (ADR-007).
 - State is the latest event: a proposal's or order's status is read from its newest `*_events` row.
