@@ -42,6 +42,7 @@ This rule is fixed before the paper trial starts (ADR-009):
 - A stock dividend is corrected by the same rule as a split.
 - Cash dividends count everywhere: grades and buy and hold use prices adjusted for them, and a dividend on a holding that
   the paper account did not pay is added to Pentad's line as a correction, so both lines are measured alike.
+  Dividends count before tax, on both lines alike.
 - A merger or a spin-off is not corrected. The name is marked "not comparable" from that day, and the weekly report counts
   and names such cases.
 
@@ -68,7 +69,8 @@ How grades are stored:
 
 - A call gets a grade row each day until its horizon. A check gets one row, at the horizon: no screen shows how a check
   stands before that.
-- When a name has no price for a session, its grade waits for that price. A later day never stands in for it. After 30
+- When a name has no price for a session, its grade waits for that price. A later day never stands in for it. The
+  sessions are those of the market calendar and of the whole universe's prices, not only of the names due. After 30
   days without the price there is no grade, and the step names the name every evening until then.
 - An order that ended part filled counts as executed, at its average fill price. When a split or a dividend changes past
   prices, the fill price moves by as much as the open of its day.

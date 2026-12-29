@@ -136,6 +136,31 @@ test('a missing day is noted, and no later day stands in for it', async () => {
   expect(await short()).toEqual(['A 1 100 wrong', 'A 5 500 right final', 'B 5 0 wrong final']);
 });
 
+test('a hole shows when only one name is due, and when every due name has it', async () => {
+  await member('A'); await member('B'); await member('QUIET'); await closes('QUIET', 1, 1, 1, 1, 1); // a member with nothing due
+  await call('A', 'buy'); await closes('A', 101, 102, null, 104, 105);
+  expect(await gradeStep(env, on('2026-12-14'))).toMatchObject({ items: 1, note: 'prices missing or unreadable: A' });
+  await call('B', 'buy'); await check('B', 'technicals', '+'); await closes('B', 101, 102, null, 104, 105);
+  await bar('A', '2026-12-15', '100', '106'); await bar('B', '2026-12-15', '100', '106');
+  expect(await gradeStep(env, on('2026-12-15'))).toMatchObject({ dropped: 2 });
+  expect(await short()).toEqual(['A 2 200 right', 'B 2 200 right']); // the sixth day never becomes the fifth
+});
+
+test('an evening on which no price came at all is a hole too: the run\'s own calendar knows the session', async () => {
+  await member('A'); await call('A', 'buy'); await closes('A', 101, null, 103);
+  await evening('2026-12-09');
+  expect(await gradeStep(env, on('2026-12-10'))).toMatchObject({ note: 'prices missing or unreadable: A' });
+  expect(await short()).toEqual(['A 1 100 wrong']);
+  expect(await gradeStep(env, on('2026-12-11'))).toMatchObject({ dropped: 1 }); // nor did one come tonight
+});
+
+test('a coin\'s hole is any UTC day without a price', async () => {
+  await member('C/USD', 'crypto'); await call('C/USD', 'buy');
+  for (const day of ['08', '10', '11', '12', '13']) await bar('C/USD', `2026-12-${day}`, '100', '104', '2026-12-14T00:10:00.000Z');
+  expect(await gradeStep(env, on('2026-12-14'))).toMatchObject({ items: 1, note: 'prices missing or unreadable: C/USD' });
+  expect(await short()).toEqual(['C/USD 1 400 right']);
+});
+
 test('a price that cannot be read, or a name that was never in the universe, costs that name its grade and no other', async () => {
   await member('A'); await member('BAD');
   await call('A', 'buy'); await call('BAD', 'buy'); await call('GHOST', 'hold');
@@ -177,6 +202,6 @@ test('a listed split in the middle of a holding gives the grade there would have
 test('after thirty days a call whose prices never came is let go', async () => {
   await member('A'); await member('B'); await call('A', 'buy'); await call('B', 'buy');
   await closes('B', 100);
-  expect((await gradeStep(env, on('2027-01-06'))).note).toBe('prices missing or unreadable: A');
+  expect((await gradeStep(env, on('2027-01-06'))).note).toBe('prices missing or unreadable: A, B'); // B has no price tonight either
   expect(await gradeStep(env, on('2027-01-07'))).toMatchObject({ items: 0, note: null });
 });

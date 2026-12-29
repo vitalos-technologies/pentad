@@ -10,6 +10,7 @@ import type { AssetClass } from '@pentad/core/indicators';
 import { tradingRules } from '@pentad/core/rules';
 import type { Signal } from '@pentad/core/technicals';
 import type { Env } from '../env.ts';
+import { utcDays } from '../run/history.ts';
 import { barsAsOf, type StoredBar } from '../storage/bars.ts';
 import { membersOfVersion } from '../storage/members.ts';
 import { isWholeDay } from './bars.ts';
@@ -43,9 +44,10 @@ export async function gradeStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepRes
     const mine = due.filter(d => classOf.get(d.symbol) === assetClass && (d.kind === 'call' || assetClass === 'crypto' || d.usOpen));
     if (mine.length === 0) continue;
     const from = mine.reduce((a, d) => (d.madeOn < a ? d.madeOn : a), run.londonDate);
-    const bars = (await barsAsOf(db, [...new Set(mine.map(d => d.symbol))], from, sessionOf(run, assetClass), run.asOf)).filter(b => isWholeDay(b));
-    // The sessions there have been are the days that any name has a bar for, so that a hole in one name's prices shows.
-    const sessions = [...new Set(bars.map(b => b.sessionDate))].sort();
+    // The whole universe is read, and not only what is due: a hole that all the due names share must show as well.
+    const names = [...classOf].filter(([symbol, c]) => c === assetClass && (assetClass === 'us_equity' || mine.some(d => d.symbol === symbol))).map(([symbol]) => symbol);
+    const bars = (await barsAsOf(db, names, from, sessionOf(run, assetClass), run.asOf)).filter(b => isWholeDay(b));
+    const sessions = assetClass === 'crypto' ? utcDays(from, run.coinSession) : [...new Set([...bars.map(b => b.sessionDate), ...await sessionsOfRuns(db, run, from)])].sort();
     const barOf = new Map(bars.map(b => [`${b.symbol} ${b.sessionDate}`, b]));
     for (const d of mine) {
       const wanted = sessions.filter(s => s > d.madeOn).slice(0, RULES.horizonSessions);
@@ -68,6 +70,12 @@ export async function gradeStep(env: Pick<Env, 'DB'>, run: Run): Promise<StepRes
      FROM json_each(?1) WHERE NOT EXISTS (SELECT 1 FROM grades WHERE id = value ->> 'id')`,
   ).bind(JSON.stringify(grades), new Date().toISOString()).run();
   return { items: grades.length, dropped: missing.size, costMicroUsd: 0, note: missing.size ? `prices missing or unreadable: ${[...missing].sort().join(', ')}` : null };
+}
+
+/** The US sessions the runs since `from` were for, from the market calendar: they are known also when no price came at all. */
+async function sessionsOfRuns(db: D1Database, run: Run, from: string): Promise<string[]> {
+  const { results } = await db.prepare('SELECT DISTINCT us_session_date AS date FROM runs WHERE account_id = ?1 AND us_session_date >= ?2 AND london_date <= ?3').bind(run.accountId, from, run.londonDate).all<{ date: string }>();
+  return [...results.map(r => r.date), ...(run.usSession ? [run.usSession] : [])];
 }
 
 /** Everything decided before today that has no final grade yet. */
