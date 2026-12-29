@@ -9,15 +9,15 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T07:02Z
-prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15
+updated: 2026-12-29T07:19Z
+prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15 https://github.com/vitalos-technologies/pentad/pull/30
 ---
 
 ## Goal
 pt06 Data: Phase 1
 
 ## Next
-- After 24 merges: the universe build, then the Workflow with its crons, then the provider-down drills
+- The six gate checks of Phase 1, the provider-down drills among them, and the provider terms report
 
 ## Needs Temitope
 
@@ -36,3 +36,6 @@ pt06 Data: Phase 1
 - 2026-12-29 06:48Z: Pull request 15 merged; next up: universe and history rules, SEC and Finnhub, their storage and readers
 - 2026-12-29 07:00Z: Pull request 24 updated after the checks. The universe build and the evening run's collect steps are built and tested locally on fakes; the Workflow is not wired to its cron yet
 - 2026-12-29 07:02Z: Pull request 24 merged; the universe build goes up next
+- 2026-12-29 07:07Z: Pull request 29 merged; the evening run and its crons go up next
+- 2026-12-29 07:15Z: Provider terms read and written up; review fixes for the evening run and the gate checks wait for pull request 30
+- 2026-12-29 07:19Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/30

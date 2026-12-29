@@ -67,12 +67,12 @@ const bars = (source: Bar['source'], asked: Asked) => (json: Record<string, unkn
 };
 
 /** The kinds that change a past price or whose price it is, and where each keeps its symbol and its day. */
-const CHANGES: Record<string, { type: string; symbol: string; day: string }> = {
-  forward_splits: { type: 'forward_split', symbol: 'symbol', day: 'ex_date' },
-  reverse_splits: { type: 'reverse_split', symbol: 'symbol', day: 'ex_date' },
-  unit_splits: { type: 'unit_split', symbol: 'old_symbol', day: 'effective_date' },
+const CHANGES: Record<string, { type: string; symbol: string; day: string; factor?: readonly [string, string] | readonly [string] }> = {
+  forward_splits: { type: 'forward_split', symbol: 'symbol', day: 'ex_date', factor: ['new_rate', 'old_rate'] },
+  reverse_splits: { type: 'reverse_split', symbol: 'symbol', day: 'ex_date', factor: ['new_rate', 'old_rate'] },
+  unit_splits: { type: 'unit_split', symbol: 'old_symbol', day: 'effective_date', factor: ['new_rate', 'old_rate'] },
   cash_dividends: { type: 'cash_dividend', symbol: 'symbol', day: 'ex_date' },
-  stock_dividends: { type: 'stock_dividend', symbol: 'symbol', day: 'ex_date' },
+  stock_dividends: { type: 'stock_dividend', symbol: 'symbol', day: 'ex_date', factor: ['rate'] },
   spin_offs: { type: 'spin_off', symbol: 'source_symbol', day: 'ex_date' },
   name_changes: { type: 'name_change', symbol: 'new_symbol', day: 'process_date' },
 };
@@ -131,7 +131,7 @@ export class AlpacaPrices implements Prices {
         if (!kind || !Array.isArray(items)) { all.bad++; continue; }
         const { rows, bad } = rowsOf(items, item => {
           const a = object(item);
-          return { symbol: text(a[kind.symbol], 20), kind: kind.type, exDate: date(a[kind.day]) };
+          return { symbol: text(a[kind.symbol], 20), kind: kind.type, exDate: date(a[kind.day]), factor: kind.factor ? kind.factor.map(f => Number(decimal(a[f], 'above zero'))).reduce((top, bottom) => top / bottom) : null };
         });
         all.rows.push(...rows.filter(r => asked.has(r.symbol))); // the other side of a spin-off is not ours
         all.bad += bad;
