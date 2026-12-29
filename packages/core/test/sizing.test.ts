@@ -26,6 +26,21 @@ test('a price is on its step or it is not', () => {
   assert.throws(() => roundPrice(ONE, singleStep(0n)), /step/);
 });
 
+test('an exact product is rounded once, half up, even on the smallest step', () => {
+  const finest = singleStep(1n);
+  // 8% below 0.00001234 is 0.0000113528: half up is 11,353 units, and cutting it first would give 11,352.
+  assert.equal(stopPrice(d('0.00001234'), 800n, finest), 11_353n);
+  assert.equal(stopPrice(12_500n, 800n, finest), 11_500n); // exact
+  assert.equal(roundPrice(5n, finest, 10n), 1n); // a half
+  assert.equal(roundPrice(4n, finest, 10n), 0n);
+  assert.equal(roundPrice(14n, singleStep(3n), 10n), 0n); // 1.4 on a step of 3
+  assert.equal(roundPrice(15n, singleStep(3n), 10n), 3n); // 1.5
+  // 0.00001234 plus 35 basis points is 12,383.19 units.
+  assert.equal(planBuy({ ...BASE, referencePrice: d('0.00001234'), qtyStep: ONE, priceSteps: finest }).limitPrice, 12_383n);
+  assert.equal(planBuy({ ...BASE, referencePrice: d('0.00001230'), qtyStep: ONE, priceSteps: finest }).limitPrice, 12_343n); // 12,343.05
+  assert.equal(planBuy({ ...BASE, referencePrice: 100n, limitBufferBps: 50n, qtyStep: ONE, priceSteps: finest }).limitPrice, 101n); // 100.5
+});
+
 test('coins use the asset\'s own steps', () => {
   // With the shares' $0.01 the stop on a $0.12 coin would be $0.11, and on a very small coin zero.
   assert.equal(stopPrice(d('0.12'), 800n, singleStep(d('0.0001'))), d('0.1104'));
