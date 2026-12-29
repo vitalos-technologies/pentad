@@ -6,6 +6,9 @@ import { utcMillis } from '@pentad/core/indicators';
 import type { TradingRules } from '@pentad/core/rules';
 import { CENT, costCents } from '@pentad/core/sizing';
 import { isOpen, type Broker, type BrokerAccount, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
+import { isProtectiveStop } from '../pipeline/state.ts';
+import { membersOfVersion } from '../storage/members.ts';
+import { versionOn } from '../storage/universe.ts';
 import { ENDED, isLive, loadOrders, type JournalOrder } from './ledger.ts';
 
 export interface Quote { price: bigint; at: string }
@@ -13,7 +16,7 @@ export interface Quote { price: bigint; at: string }
 export interface Prices { latest(symbols: readonly string[]): Promise<ReadonlyMap<string, Quote>> }
 
 /** A share split by its ex-date. `factor` is the shares held after for each one before: 2 for a 2-for-1 split. */
-export interface Split { exDate: string; factor: number }
+export interface Split { exDate: string; factor: number; /** As the provider names it: `stock_dividend`, `forward_split` and so on. */ kind: string }
 /** The price provider's own list of splits, those that are announced included, and when it was read. Null when it could not be. */
 /** `since` is the day a holding was bought, so that none of its splits is missed. */
 export interface Splits { of(symbol: string, since?: string): Promise<{ readAt: string; splits: readonly Split[] } | null> }
@@ -57,6 +60,10 @@ export interface GateState {
   approvedBuyIdsToday: string[] | null;
   /** Names Pentad bought that trade now with no stop or sale working, and buys that filled in part and are still open. No new buy while there is one. */
   withoutStop: string[] | null;
+  /** Orders, trades and transfers made outside Pentad that the Owner has not answered for. No new buy while there is one. */
+  unanswered: number | null;
+  /** Held or on order under a name that was never in the universe: it may be one Pentad is about to buy, written another way. No new buy while there is one. */
+  strangers: string[] | null;
 }
 
 /** `except` is the proposal that is being checked: its own approval and order do not stand in its way. */
@@ -82,11 +89,13 @@ export async function readGateState(desk: Desk, accountId: string, except: strin
     for (const o of openOrders) if (o.side === 'buy') reservedCents += o.limitPrice === null ? account.cashCents : costCents(o.qty - o.filledQty, o.limitPrice);
     for (const o of journal.orders) if (o.side === 'buy' && !listed.has(o.clientOrderId)) reservedCents += o.maxCostCents ?? account.cashCents;
   }
+  const strangers = positions && openOrders && await orNull(neverMembers(db, now, [...positions.filter(p => p.qty !== 0n), ...openOrders.filter(o => !isProtectiveStop(o))].map(o => o.symbol)));
+  const unanswered = await orNull(countUnanswered(db, accountId));
   const withoutStop = positions && allOpen && await orNull(namesWithoutStop(desk, accountId, positions, allOpen, clock));
   return {
     mode: account && isSafe(account) ? account.mode : null, canTrade: account && account.canTrade, clock, cashCents: account && account.cashCents, reservedCents, positions, openOrders, busySymbols,
     portfolioValueCents: account && positions && quotes && portfolioValue(account, positions, quotes, clock, now), previousCloseValueCents: loss?.closeValueCents ?? null, netFlowsCents: loss?.netFlowsCents ?? null,
-    buysStopped, killSwitchOn, approvedBuyIdsToday, withoutStop,
+    buysStopped, killSwitchOn, approvedBuyIdsToday, withoutStop, unanswered, strangers,
   };
 }
 const isSafe = (a: BrokerAccount): boolean => a.noShorting && a.marginMultiplier === ONE;
@@ -155,6 +164,20 @@ async function namesWithoutStop(desk: Desk, accountId: string, positions: readon
   }
   return names;
 }
+
+async function neverMembers(db: D1Database, now: string, symbols: readonly string[]): Promise<string[]> {
+  if (!symbols.length) return [];
+  const version = await versionOn(db, londonDate(now));
+  if (version === null) throw new Error('there is no universe');
+  const known = new Set((await membersOfVersion(db, version, symbols)).map(m => m.symbol));
+  return [...new Set(symbols)].filter(s => !known.has(s)).sort();
+}
+
+/** Of an outside event `x`: the Owner is asked about it and has not answered. */
+export const UNANSWERED = `x.kind IN ('order', 'trade', 'transfer', 'other')
+    AND NOT EXISTS (SELECT 1 FROM owner_actions a WHERE a.subject_kind = 'external_event' AND a.subject_id = x.id)`;
+const countUnanswered = async (db: D1Database, accountId: string): Promise<number> => (await db.prepare(`
+  SELECT COUNT(*) AS n FROM external_events x WHERE x.account_id = ? AND ${UNANSWERED}`).bind(accountId).first<number>('n'))!;
 
 /** Off until it is first turned on. */
 export const isSwitchOn = async (db: D1Database, accountId: string): Promise<boolean> =>

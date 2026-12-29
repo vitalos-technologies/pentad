@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { callerOf } from './access.ts';
 import { configProblems, type App, type Env } from './env.ts';
 import { idempotent, stopsTrading } from './idempotency.ts';
+import { EVERY_FIVE, EVERY_MINUTE, everyFive, everyMinute } from './broker/cron.ts';
 import { deskFor } from './broker/desk.ts';
 import { fail } from './respond.ts';
 import { agents } from './routes/agents.ts';
@@ -18,6 +19,7 @@ import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
 import { calendar, news, notifications, run, scorecard } from './routes/reports.ts';
+import { safety } from './routes/safety.ts';
 import { today } from './routes/today.ts';
 import { onSchedule } from './run/workflow.ts';
 
@@ -62,6 +64,7 @@ app.use('/api/*', idempotent);
 app.get('/api/today', today);
 app.route('/api/proposals', proposalChanges(deskFor));
 app.route('/api/orders', orderChanges(deskFor));
+app.route('/api', safety(deskFor));
 app.get('/api/menu', menu);
 app.get('/api/portfolio', portfolio);
 app.get('/api/positions/:symbol', position);
@@ -108,6 +111,8 @@ export { BuildUniverse, DailyRun, Replay } from './run/workflow.ts';
 export default {
   fetch: app.fetch,
   async scheduled(event, env) {
-    await onSchedule(event.cron, event.scheduledTime, env);
+    if (event.cron === EVERY_MINUTE) await everyMinute(env, deskFor());
+    else if (event.cron === EVERY_FIVE) await everyFive(env);
+    else await onSchedule(event.cron, event.scheduledTime, env);
   },
 } satisfies ExportedHandler<Env>;

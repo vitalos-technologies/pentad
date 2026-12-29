@@ -28,3 +28,29 @@ export async function turnOn(db: D1Database, accountId: string, cause: SwitchCau
   }
   return written;
 }
+
+/**
+ * Only the Owner's own route calls this (RSK-023). `ends` is the stop his screen showed: when there has been a newer one
+ * since, nothing changes and this is false.
+ */
+export async function turnOff(db: D1Database, accountId: string, ends: string, now: string): Promise<boolean> {
+  await ownerAction(db, accountId, 'switch_off', now);
+  return writeIf(db, 'switch_events', { id: newId(now), account_id: accountId, state: 'off', cause: 'owner', detail: null, created_at: now },
+    "EXISTS (SELECT 1 FROM switch_events WHERE id = ? AND state = 'on' AND rowid = (SELECT MAX(rowid) FROM switch_events WHERE account_id = ?))", ends, accountId);
+}
+
+export async function switchState(db: D1Database, accountId: string): Promise<{ on: boolean; event: string | null; cause: SwitchCause | null; at: string | null }> {
+  const row = await db.prepare('SELECT id, state, cause, created_at AS at FROM switch_events WHERE account_id = ? ORDER BY rowid DESC LIMIT 1').bind(accountId).first<{ id: string; state: string; cause: SwitchCause; at: string }>();
+  return row?.state === 'on' ? { on: true, event: row.id, cause: row.cause, at: row.at } : { on: false, event: null, cause: null, at: null };
+}
+
+/** RSK-022: two orders in a row turned down by the broker, or a buy that cost more than its maximum. Only what happened since the switch was last turned off counts. */
+export async function tripwires(db: D1Database, accountId: string, now: string): Promise<void> {
+  const off = await db.prepare("SELECT MAX(created_at) AS at FROM switch_events WHERE account_id = ? AND state = 'off'").bind(accountId).first<string>('at') ?? '';
+  const { results: last } = await db.prepare(`SELECT s.status, s.since FROM orders o JOIN v_order_status s ON s.order_id = o.id
+    WHERE o.account_id = ? AND s.status IN ('accepted', 'partially_filled', 'filled', 'cancelled', 'expired', 'rejected') AND o.purpose <> 'external' ORDER BY o.rowid DESC LIMIT 2`).bind(accountId).all<{ status: string; since: string }>();
+  if (last.length === 2 && last.every(o => o.status === 'rejected' && o.since > off)) await turnOn(db, accountId, 'broker', 'The broker turned down two orders in a row.', now);
+  const dear = await db.prepare(`SELECT o.symbol FROM orders o JOIN fills f ON f.order_id = o.id WHERE o.account_id = ? AND o.purpose = 'entry' AND o.created_at > ?
+    GROUP BY o.id HAVING SUM(f.amount_cents) > o.max_cost_cents LIMIT 1`).bind(accountId, off).first<string>('symbol');
+  if (dear !== null) await turnOn(db, accountId, 'overspend', `${dear} cost more than the maximum you approved.`, now);
+}

@@ -60,9 +60,13 @@ export interface BrokerOrder {
   filledQty: bigint;
   avgFillPrice: bigint | null;
   submittedAt: string;
-  /** Why the broker turned it down, in its own words. Data, never shown as ours. */
+  /** Why the broker turned it down, in its own words, or `REPLACED`. Data, never shown as ours. */
   reason: string | null;
+  /** The broker's id of the order that this one took the place of, when an order was changed at the broker. */
+  replaces?: string | null;
 }
+/** The reason of an order that ended because it was changed at the broker: another order, under another id, took its place. */
+export const REPLACED = 'replaced by another order';
 
 export interface BrokerAccount {
   mode: 'paper' | 'live';

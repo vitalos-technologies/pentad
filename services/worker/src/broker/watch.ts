@@ -11,17 +11,19 @@ import { ENDED, expireProposals, isOld, journalJson, loadOrders, newId, writeIf,
 import { notify } from './notify.ts';
 import { SETTLE_MS, end, filledInJournal, lookUp, record } from './send.ts';
 import { keepStops, sendWaiting } from './stops.ts';
+import { tripwires } from './switch.ts';
 import { takeSnapshot } from './value.ts';
 
 const UNHEARD: readonly JournalOrderStatus[] = ['created', 'unknown', 'not_sent'];
 
-/** One round over the orders, every minute: proposals past their time expire, and every open order and stop is looked at. False when one of them could not be. */
+/** One round over the orders (round.ts says when): proposals past their time expire, and every open order and stop is looked at. False when one of them could not be. */
 export async function tick(desk: Desk, accountId: string): Promise<boolean> {
   const expired = await expireProposals(desk.db, accountId, desk.now(), { onlyOld: desk, note: 'not confirmed in time' });
   if (expired.length) await desk.db.batch(expired);
   const allRead = await watch(desk, accountId);
   await sendWaiting(desk, accountId);
   const { unread } = await keepStops(desk, accountId);
+  await tripwires(desk.db, accountId, desk.now());
   return allRead && unread === 0;
 }
 

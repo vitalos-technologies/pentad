@@ -1,0 +1,69 @@
+// When a round runs (docs/45-broker-spec.md section 3): every minute while there is something to watch, one at a time. And
+// who notices when it does not: `lookIn`, on a cron of its own.
+import { utcMillis } from '@pentad/core/indicators';
+import type { Broker } from './broker.ts';
+import { newId, writeIf } from './ledger.ts';
+import { notify } from './notify.ts';
+import { isRoundDue, lastRound, reconcileWhenDue } from './reconcile.ts';
+import type { Desk } from './state.ts';
+import { tick } from './watch.ts';
+
+/** A round asks the broker nothing more after this long, and only after `LEASE_MS` may the next one start beside it. */
+const WORK_MS = 2 * 60_000, LEASE_MS = 3 * 60_000;
+/** So long without a good round, while something needs watching, and the Owner is told. */
+const LATE_MS = 10 * 60_000;
+
+const iso = (ms: number): string => new Date(ms).toISOString();
+
+/** Every minute. Only the first read is made when there is nothing to do. */
+export async function minute(desk: Desk, accountId: string): Promise<'nothing to do' | 'another is at work' | 'good' | 'failed'> {
+  const last = await lastRound(desk.db, accountId);
+  if (!last.openSince && !last.note?.held && !isRoundDue(last, desk.now())) return 'nothing to do';
+  const startedAt = iso(utcMillis(desk.now()));
+  const claimed = await desk.db.prepare(`INSERT INTO broker_rounds (account_id, started_at) VALUES (?1, ?2)
+    ON CONFLICT (account_id) DO UPDATE SET started_at = ?2, ended_at = NULL WHERE ended_at IS NOT NULL OR started_at <= ?3`)
+    .bind(accountId, startedAt, iso(utcMillis(startedAt) - LEASE_MS)).run();
+  if (claimed.meta.changes === 0) return 'another is at work';
+
+  const timed: Desk = { ...desk, broker: until(desk.broker, () => utcMillis(desk.now()) - utcMillis(startedAt) < WORK_MS) };
+  const problems: string[] = [];
+  // Each on its own: an order that cannot be read must not keep the account from being compared.
+  for (const [name, work] of [['orders', () => tick(timed, accountId)], ['account', () => reconcileWhenDue(timed, accountId)]] as const) {
+    try {
+      if (!(await work())) problems.push(name);
+    } catch (error) {
+      problems.push(name);
+      console.error(JSON.stringify({ at: 'round', part: name, error: error instanceof Error ? error.name : 'unknown' }));
+    }
+  }
+  const good = problems.length === 0, now = iso(utcMillis(desk.now()));
+  if (!good) await writeIf(desk.db, 'job_runs', { id: newId(now), run_id: null, step: 'round', agent: accountId, started_at: startedAt, finished_at: now, ok: 0, items: null, dropped: problems.length, note: `not finished: ${problems.join(', ')}`, created_at: now }, '1 = 1');
+  await desk.db.prepare('UPDATE broker_rounds SET ended_at = ?1, good_at = CASE WHEN ?2 THEN ?1 ELSE good_at END WHERE account_id = ?3 AND started_at = ?4').bind(now, good ? 1 : 0, accountId, startedAt).run();
+  return good ? 'good' : 'failed';
+}
+
+/** The broker, for as long as the round may work. After that every call fails, so a slow round cannot act beside the next. */
+function until(broker: Broker, inTime: () => boolean): Broker {
+  return new Proxy(broker, {
+    get(target, name) {
+      const member: unknown = Reflect.get(target, name, target);
+      if (typeof member !== 'function') return member;
+      return (...given: unknown[]): unknown => (inTime() ? Reflect.apply(member, target, given) : Promise.reject(new Error('this round has run out of time')));
+    },
+  });
+}
+
+/**
+ * Every five minutes, apart from the round because a round that fails, hangs or never starts cannot say so itself. Reads the
+ * database only. True when the Owner had to be told; one stretch without a good round is told once.
+ */
+export async function lookIn(db: D1Database, accountId: string, now: string): Promise<boolean> {
+  const last = await lastRound(db, accountId), late = utcMillis(now) - LATE_MS;
+  // Something that began to need watching a moment ago has not been left alone for ten minutes yet.
+  const since = [last.openSince, last.note?.held ? last.at : null].filter(at => at !== null).map(utcMillis);
+  if (!since.some(at => at <= late)) return false;
+  const goodAt = await db.prepare('SELECT good_at FROM broker_rounds WHERE account_id = ?').bind(accountId).first<string>('good_at');
+  if (goodAt !== null && utcMillis(goodAt) > late) return false;
+  await notify(db, accountId, { kind: 'safety', category: 'trades', title: 'Pentad is not watching your orders', body: 'The check has not worked for 10 minutes. Stop-losses at Alpaca stay in place. Look at your orders in Alpaca\'s own app.', symbol: null, link: '/agents', key: `round-late:${goodAt ?? 'never'}` }, now);
+  return true;
+}
