@@ -2,6 +2,8 @@
 # from the default branch, because each costs money: at most $0.25 and $0.90, which the runs themselves stop at. Every
 # company, figure and story in them is invented. The log and the artifact are public (ADR-013).
 name: agents live
+# The gate finds a run by this name (scripts/gate_live_run.mjs).
+run-name: "agents live: ${{ inputs.run }}"
 on:
   workflow_dispatch:
     inputs:

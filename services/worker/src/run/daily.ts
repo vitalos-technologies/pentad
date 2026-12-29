@@ -21,7 +21,7 @@ import { mayRunFor, nextRunIsDue } from './schedule.ts';
 
 /** What the run needs of a Workflow: a step's result is kept, so a later failure never repeats it. */
 export interface Steps {
-  do<T>(name: string, work: () => Promise<T>): Promise<T>;
+  do<T>(name: string, work: (/** Which try this is, from 1. */ attempt?: number) => Promise<T>): Promise<T>;
   /** For a length of time above zero. */
   sleep(name: string, ms: number): Promise<void>;
 }
@@ -40,7 +40,7 @@ export interface DailyDeps {
   promptVersion?: string;
 }
 
-export interface ThinkingStep { name: string; /** It chooses or publishes, so it is not done any more once the next evening's run is due. */ decides?: boolean; work: (run: Run, held: string[]) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }
+export interface ThinkingStep { name: string; /** It chooses or publishes, so it is not done any more once the next evening's run is due. */ decides?: boolean; work: (run: Run, held: string[], /** Which try this is, from 1. */ attempt?: number) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }
 
 export interface Held { symbol: string; assetClass: AssetClass }
 
@@ -85,14 +85,14 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
   const { runId, accountId, startedAt: begun } = started;
 
   /** One stage. Its row, and the calls it gave up on, are written inside the same step as its work. */
-  const stage = async <T>(name: string, work: (c: Collect) => Promise<Outcome<T> & { costMicroUsd?: number; lasting?: string | undefined }>, ok: (o: Outcome<T>) => boolean = () => true): Promise<T | null> => {
+  const stage = async <T>(name: string, work: (c: Collect, attempt?: number) => Promise<Outcome<T> & { costMicroUsd?: number; lasting?: string | undefined }>, ok: (o: Outcome<T>) => boolean = () => true): Promise<T | null> => {
     try {
-      return await steps.do(name, async () => {
+      return await steps.do(name, async attempt => {
         const startedAt = at();
         const client = new ProviderClient(env, options);
         let got: Outcome<T> & { costMicroUsd?: number; lasting?: string | undefined };
         try {
-          got = await work({ db, client, now });
+          got = await work({ db, client, now }, attempt);
         } finally {
           await recordDrops(db, runId, name, client.drops, at()); // also when the step fails: that is when it matters most
         }
@@ -245,9 +245,9 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     // From here on nothing is fetched. Every later step reads what was there at this moment and nothing after it.
     const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
     for (const { name, decides = false, work } of thinking) {
-      await stage(name, async () => {
+      await stage(name, async (_, attempt) => {
         if (decides && nextRunIsDue(londonDate, trading.run.RUN_TIME_LONDON, now())) return { value: false, items: 0, dropped: 0, note: "not done: the next evening's run is due", costMicroUsd: 0 };
-        const { items, dropped, costMicroUsd, note, lasting: cause, whole = true } = await work(run, heldNames);
+        const { items, dropped, costMicroUsd, note, lasting: cause, whole = true } = await work(run, heldNames, attempt);
         return { value: whole, items, dropped, note, costMicroUsd, lasting: cause };
       }, o => o.value);
       if (name === 'publish') await steps.do('tell of proposals', () => tellProposals(db, accountId, runId, at()));

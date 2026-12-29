@@ -9,22 +9,24 @@ import { candidatesStep } from '../pipeline/candidates.ts';
 import { publishStep } from '../pipeline/publish.ts';
 import type { Run } from '../pipeline/run.ts';
 import type { Held, ThinkingStep } from './daily.ts';
+import { recordJob } from './record.ts';
 
 /** What is held, for the research. A kind of holding Pentad does not know has no research and counts by its value in the limits. */
 export const heldAt = async (desk: Desk): Promise<Held[]> =>
   (await desk.broker.positions()).flatMap(({ symbol, assetClass, qty }) => (qty === 0n || assetClass === 'other' ? [] : [{ symbol, assetClass }]));
 
-/** The Workflow tries a step four times, 20, 40 and 80 seconds apart (run/workflow.ts). */
-const TRIES = 4;
+/** How often the Workflow tries a step: 20, 40 and 80 seconds apart (run/workflow.ts). */
+export const TRIES = 4;
 /**
- * Writes down one more try of publish that could not read the account, and says whether another will come. It is kept in the
- * journal, because a try knows nothing of the one before, and so that the Owner can see what the evening waited for.
+ * Whether publish, which could not read the account, may leave it to a later try; it writes the wait down when it does. The
+ * tries are counted by the Workflow, so one that ended for another reason counts too and the last one always publishes.
  */
-async function waited(db: D1Database, run: Run): Promise<boolean> {
-  const row = 'publish_waits', at = new Date().toISOString();
-  const { meta } = await db.prepare(`INSERT INTO job_runs (id, run_id, step, started_at, finished_at, ok, items, dropped, cost_micro_usd, note, created_at)
-    SELECT ?1 || ':${row}:' || COUNT(*), ?1, '${row}', ?2, ?2, 0, 0, 0, 0, 'the account could not be read whole', ?2 FROM job_runs WHERE run_id = ?1 AND step = '${row}' HAVING COUNT(*) < ?3`).bind(run.runId, at, TRIES - 1).run();
-  return meta.changes === 1;
+async function waits(db: D1Database, run: Run, attempt: number): Promise<boolean> {
+  if (attempt >= TRIES) return false;
+  const at = new Date().toISOString();
+  // No fault yet: publish's own row says how it ended.
+  await recordJob(db, { id: `${run.runId}:publish_waits:${attempt}`, runId: run.runId, step: 'publish_waits', startedAt: at, finishedAt: at, ok: true, items: 0, dropped: 0, costMicroUsd: 0, note: 'the account could not be read whole' });
+  return true;
 }
 
 /** `deps` is asked for inside the step, because without a key on live data it is an error. */
@@ -37,10 +39,10 @@ export function decidingSteps(env: Env, desk: Desk | null, deps: () => ResearchD
     {
       name: 'publish',
       decides: true,
-      work: async run => {
+      work: async (run, _, attempt = TRIES) => {
         // Read from where the manager's step stored it, so a restart finds the same. No usable answer and not asked are the
         // same here: every holding holds and nothing is bought.
-        return publishStep(desk, run, { answer: await storedAnswer(env, run) ?? null, whyNoBuys: () => whyNoBuys(env), mayTryLater: () => waited(env.DB, run) });
+        return publishStep(desk, run, { answer: await storedAnswer(env, run) ?? null, whyNoBuys: () => whyNoBuys(env), mayTryLater: () => waits(env.DB, run, attempt) });
       },
     },
   ];

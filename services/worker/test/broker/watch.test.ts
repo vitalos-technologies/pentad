@@ -132,10 +132,11 @@ test('the list of fills lags behind the order: nothing is written until they agr
   b.clock.now = MORNING;
   b.broker.activities = async () => [];
   await again(b);
-  expect(await states(order)).toEqual(['created', 'accepted:0']);
+  // The third row only says that a round saw it filled and not listed.
+  expect(await states(order)).toEqual(['created', 'accepted:0', 'accepted']);
   b.broker.activities = activities;
   await tick(b.desk, b.account);
-  expect(await states(order)).toEqual(['created', 'accepted:0', 'filled:9.895']);
+  expect(await states(order)).toEqual(['created', 'accepted:0', 'accepted', 'filled:9.895']);
 });
 
 test('cut short at any step, the next round finishes the work', async () => {
