@@ -446,3 +446,15 @@ test('a day the US market is closed proposes no share, neither to buy nor to sel
   expect((await proposals(run)).map(p => [p.symbol, p.side])).toEqual([['C/USD', 'buy']]);
   expect(await refusals(run)).toEqual({ MERI: 'No fresh price.', NOVA: 'No fresh price.' });
 });
+
+test('a sale after a move nobody has listed a split for says so beside it, for the Owner (DAT-013)', async () => {
+  const run = fresh(), days = ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-28'], OPEN = position('OPEN', '10', '50', 50_000n);
+  await candidates(run, ['MERI', false], ['OPEN', false]);
+  for (const [k, day] of days.entries()) { await price('MERI', day, k < 2 ? '400' : '196.02'); await price('OPEN', day, '50'); }
+  await publishStep(env, run, input([say('MERI', 'sell'), say('OPEN', 'sell')], { positions: [MERI, OPEN] }));
+  const said = await all("SELECT p.symbol, r.portfolio_json ->> 'reasons' AS reasons, r.portfolio_json ->> 'cashCents' AS cash FROM risk_reviews r JOIN proposals p ON p.id = r.proposal_id WHERE p.run_id = ? ORDER BY p.symbol", run.runId);
+  expect(said).toEqual([
+    { symbol: 'MERI', cash: '8444220', reasons: JSON.stringify(['MERI fell 51% on Thursday, 24 Dec, and no listed split explains it. Check whether it was a split before you approve.']) },
+    { symbol: 'OPEN', cash: '8444220', reasons: null },
+  ]);
+});
