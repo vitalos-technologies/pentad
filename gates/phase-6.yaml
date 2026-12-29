@@ -5,11 +5,11 @@
   "thresholds": { "screens": 20, "design_tolerance_px": 6, "design_anchor_pass_min_pct": 95, "js_gzip_max_kb": 170 },
   "checks": [
     { "name": "all earlier checks still pass", "run": "make test" },
-    { "name": "every screen matches the mockup's text positions in demo mode", "run": "make design-check" },
+    { "name": "every screen matches the mockup's text positions in demo mode", "run": "make design-check", "reads": ["screens", "design_tolerance_px", "design_anchor_pass_min_pct"] },
     { "name": "every tap in the navigation map works", "run": "pnpm run gate:navigation" },
     { "name": "each screen's four states and its Sample data label", "run": "make test-web" },
     { "name": "accessibility checks on all screens", "run": "pnpm run gate:a11y" },
-    { "name": "first-load JavaScript inside the budget", "run": "pnpm run gate:bundle" },
+    { "name": "first-load JavaScript inside the budget", "run": "pnpm run gate:bundle", "reads": ["js_gzip_max_kb"] },
     { "name": "no dead control", "run": "pnpm run gate:dead-ui" },
     { "name": "copy lint, with app sources", "run": "make lint-copy" },
     { "name": "wording follows the data sources in use", "run": "pnpm run gate:source-wording" },

@@ -3,6 +3,9 @@ import { usePath } from './router.tsx';
 import { routeFor } from './routes.ts';
 import { dismiss, undo, useSkip } from './skip.ts';
 import { Agents } from './screens/agents.tsx';
+import { AdvancedChart } from './screens/advanced-chart.tsx';
+import { Asset } from './screens/asset.tsx';
+import { Discover } from './screens/discover.tsx';
 import { Later } from './screens/later.tsx';
 import { Menu } from './screens/menu.tsx';
 import { OrderHistory } from './screens/order-history.tsx';
@@ -12,7 +15,9 @@ import { Position } from './screens/position.tsx';
 import { Proposals } from './screens/proposals.tsx';
 import { ReviewOrder } from './screens/review-order.tsx';
 import { RiskReview } from './screens/risk-review.tsx';
+import { PriceAlert } from './screens/price-alert.tsx';
 import { Today } from './screens/today.tsx';
+import { Watchlist } from './screens/watchlist.tsx';
 
 /** Each screen built so far. `part` is the second part of the address: the name or the id the screen is about. */
 const SCREENS: Record<string, (part: string) => ReactNode> = {
@@ -20,6 +25,11 @@ const SCREENS: Record<string, (part: string) => ReactNode> = {
   '02-menu': () => <Menu />,
   '03-portfolio': () => <Portfolio />,
   '04-position': symbol => <Position key={symbol} symbol={symbol} />,
+  '05-discover': () => <Discover />,
+  '06-watchlist': () => <Watchlist />,
+  '09-asset': symbol => <Asset key={symbol} symbol={symbol} />,
+  '10-advanced-chart': symbol => <AdvancedChart key={symbol} symbol={symbol} />,
+  '11-price-alert': symbol => <PriceAlert key={symbol} symbol={symbol} />,
   '13-agents': () => <Agents />,
   '15-proposals': () => <Proposals />,
   '16-risk-review': id => <RiskReview key={id} id={id} />,

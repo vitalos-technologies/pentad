@@ -1,6 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { lastMode, useApi, type Mode } from '../api.ts';
 import { ROUTES } from '../routes.ts';
+import { StopAll } from './stop.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
 
 interface Answer { mode: Mode; sample: boolean; as_of: string }
@@ -12,6 +13,8 @@ interface Props<T> {
   back?: { label: string; to: string };
   /** Left out on Today, which has no title. */
   title?: { text: string; look?: string; sub?: (data: T) => string };
+  /** What stands at the right of the header, given the mode pill. */
+  right?: (data: T | null, pill: ReactNode) => ReactNode;
   loading: ReactNode;
   /** What still works when the answer did not come. */
   without?: ReactNode;
@@ -23,13 +26,13 @@ const attempt = <T,>(f: (data: T) => string, data: T): string | null => { try { 
 const reload = (): void => window.location.reload();
 
 /** One screen in every state it can be in (APP-007): loading, ready, offline, failed, not there and signed out. */
-export function Screen<T extends Answer>({ id, path, back, title, loading, without, missing = 'There is nothing at this address.', children }: Props<T>) {
+export function Screen<T extends Answer>({ id, path, back, title, right, loading, without, missing = 'There is nothing at this address.', children }: Props<T>) {
   const [loaded, retry] = useApi<T>(path);
   const data = loaded.state === 'ready' ? loaded.data : null;
   const mode = data?.mode ?? lastMode() ?? (loaded.state === 'loading' ? null : 'unknown');
   return (
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
-      {back ? <BackHeader {...back} mode={mode} /> : <TabHeader mode={mode} />}
+      {back ? <BackHeader {...back} mode={mode} right={right && (pill => right(data, pill))} /> : <TabHeader mode={mode} />}
       {title && <div className={`title ${title.look ?? ''}`}><div><h1>{title.text}</h1>{title.sub && <p className="title-sub">{(data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
       {loaded.state === 'loading' && loading}
       {loaded.state === 'ready' && (
@@ -38,7 +41,7 @@ export function Screen<T extends Answer>({ id, path, back, title, loading, witho
           <Guard of={loaded.data} retry={retry}><Draw draw={() => children(loaded.data, loaded.saved !== null)} /></Guard>
         </>
       )}
-      {loaded.state === 'error' && <><Failed retry={retry} />{without}</>}
+      {loaded.state === 'error' && <><Failed retry={retry} text={loaded.message ?? undefined} />{loaded.message && id !== '13-agents' && <StopAll />}{without}</>}
       {loaded.state === 'offline' && <><Failed retry={retry} text="Offline. Nothing saved in the last day." />{without}</>}
       {loaded.state === 'missing' && <p className="plain" role="alert">{missing}</p>}
       {loaded.state === 'signed-out' && <div className="notice" role="alert"><p>You are signed out.</p><button type="button" className="btn primary" onClick={reload}>Sign in</button></div>}
@@ -59,7 +62,7 @@ class Guard extends Component<{ of: object; retry: () => void; children: ReactNo
   }
 }
 
-export const Failed = ({ retry, text = 'Could not load. Try again.' }: { retry: () => void; text?: string }) => (
+export const Failed = ({ retry, text = 'Could not load. Try again.' }: { retry: () => void; text?: string | undefined }) => (
   <div className="notice" role="alert"><p>{text}</p><button type="button" className="btn outline" onClick={retry}>Try again</button></div>
 );
 

@@ -64,6 +64,8 @@ checks", "Daily trade limit reached", "Trading is stopped", "US market closed: c
 | approve, confirm, skip or cancel: no answer in 15 seconds | "No answer came back. Try again: the same tap is never done twice." |
 | stop or resume: no answer | "We couldn't confirm it. Tap again." The button works while an earlier tap is still running |
 | too many in a minute | "Too many changes in a minute. Nothing was changed. Wait a moment, then tap again." |
+| Resume, but there is a newer stop | "There is a newer stop, so trading is still stopped." |
+| the Worker is set up wrongly (`not_configured`), on any screen | the Worker's own message, "Try again" and "Stop all trading" |
 | sent from another address | "Pentad did not accept this from here. Nothing was changed. Open the app at its own address and try again." |
 
 "Trading is stopped" is shown only from an answer or a read that carries the state, never from the tap.
