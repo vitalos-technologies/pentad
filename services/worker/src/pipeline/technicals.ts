@@ -13,7 +13,8 @@ const shortReason = (t: Technicals): string | null => (t.signal === '+' ? t.text
 
 export async function technicalsStep(env: Pick<Env, 'DB'>, run: Run, held: readonly string[]): Promise<StepResult> {
   const members = await membersOf(env.DB, run, held);
-  const result: StepResult = { items: 0, dropped: 0, notes: [] };
+  let items = 0, dropped = 0;
+  const notes: string[] = [];
   const stale: string[] = [];
   for (const assetClass of ['us_equity', 'crypto'] as const) {
     const session = sessionOf(run, assetClass);
@@ -21,16 +22,16 @@ export async function technicalsStep(env: Pick<Env, 'DB'>, run: Run, held: reado
     for (const [symbol, found] of closes) {
       const bad = found instanceof Error;
       const t = bad ? NO_VERDICT : technicals(found.closes, WEEK_CLOSES[assetClass]);
-      if (bad) { result.dropped++; result.notes.push(`${symbol}: ${found.message}`); }
+      if (bad) { dropped++; notes.push(`${symbol}: ${found.message}`); }
       else if (found.stale && (assetClass === 'crypto' || run.usSession)) stale.push(symbol);
       await appendOnce(env.DB, 'verdicts', {
         id: `${run.runId}:${symbol}:technicals`, run_id: run.runId, symbol, check_name: 'technicals', signal: t.signal, label: t.label,
         above_200d_pct: t.aboveBps === undefined ? null : formatDecimal((t.aboveBps * ONE) / 100n), rising_weeks: t.risingWeeks ?? null,
         avg_200d: t.avg200 === undefined ? null : formatDecimal(t.avg200), text: t.text, short_reason: shortReason(t), created_at: new Date().toISOString(),
       });
-      result.items++;
+      items++;
     }
   }
-  if (stale.length) result.notes.push(`no bar for this session: ${stale.join(', ')}`);
-  return result;
+  if (stale.length) notes.push(`no bar for this session: ${stale.join(', ')}`);
+  return { items, dropped, costMicroUsd: 0, note: notes.join('; ') || null };
 }

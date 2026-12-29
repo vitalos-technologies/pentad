@@ -1,6 +1,6 @@
 // What every pipeline step is given, and what it gives back. A step reads from D1 as of the run, writes with appendOnce
 // under ids made from the run and the symbol, and hands no data on through the Workflow: running it twice changes nothing.
-import { lastCompletedUtcDay, type AssetClass } from '@pentad/core/indicators';
+import type { AssetClass } from '@pentad/core/indicators';
 
 export interface Run {
   runId: string;
@@ -11,21 +11,25 @@ export interface Run {
   asOf: string;
   /** Today's US session date, or null when the US market is closed today. */
   usSession: string | null;
+  /** The last UTC day complete at `asOf`: a coin's session. */
+  coinSession: string;
+  universeVersion: string;
 }
 
-/** Goes into the step's job_runs row. */
+/** What the Workflow writes into the step's job_runs row. */
 export interface StepResult {
   items: number;
-  /** Names left out, each with its reason in `notes`. */
+  /** Names left out, each with its reason in `note`. */
   dropped: number;
-  notes: string[];
+  costMicroUsd: number;
+  note: string | null;
 }
 
 export interface Member { symbol: string; assetClass: AssetClass }
 
 /** The last session a run may read for this kind of name. On a closed day a share's last bar still stands. */
 export const sessionOf = (run: Run, assetClass: AssetClass): string =>
-  assetClass === 'crypto' ? lastCompletedUtcDay(run.asOf) : run.usSession ?? run.londonDate;
+  assetClass === 'crypto' ? run.coinSession : run.usSession ?? run.londonDate;
 
 /**
  * The universe as it was on the run's London date, and `held` names that have since left it: those stay researched until

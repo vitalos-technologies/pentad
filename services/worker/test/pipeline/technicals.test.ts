@@ -5,7 +5,7 @@ import { closesOf } from '../../src/pipeline/bars.ts';
 import { membersOf, type Run } from '../../src/pipeline/run.ts';
 import { technicalsStep } from '../../src/pipeline/technicals.ts';
 
-const RUN: Run = { runId: 'run1', accountId: 'a', londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28' };
+const RUN: Run = { runId: 'run1', accountId: 'a', londonDate: '2026-12-28', asOf: '2026-12-28T21:20:00.000Z', usSession: '2026-12-28', coinSession: '2026-12-27', universeVersion: 'v1' };
 let runs = 0;
 /** The journal cannot be emptied, so each test writes under a run of its own. */
 const fresh = (change: Partial<Run> = {}): Run => ({ ...RUN, runId: `t${++runs}`, ...change });
@@ -33,7 +33,7 @@ test('each name gets one verdict with its three numbers', async () => {
   await Promise.all([member('UP'), member('DOWN'), member('NEW'), member('NONE')]);
   await Promise.all([bars('UP', '2026-12-28', 300, 10_000, 10), bars('DOWN', '2026-12-28', 300, 10_000, -10), bars('NEW', '2026-12-28', 199, 10_000, 10)]);
   const run = fresh();
-  expect(await technicalsStep(env, run, [])).toEqual({ items: 4, dropped: 0, notes: ['no bar for this session: NONE'] });
+  expect(await technicalsStep(env, run, [])).toEqual({ items: 4, dropped: 0, costMicroUsd: 0, note: 'no bar for this session: NONE' });
   const v = await verdicts(run);
   // The last close is $129.90. The last 200 average 110.00 to 129.90, so $119.95: 829 basis points above, for 20 weeks.
   expect(v.UP).toMatchObject({
@@ -80,7 +80,7 @@ test('a coin reads to the last completed UTC day, in weeks of seven', async () =
   await member('BTC/USD', 'crypto');
   await bars('BTC/USD', '2026-12-28', 260, 10_000, 10); // the bar for the 28th is still running
   const run = fresh();
-  expect((await technicalsStep(env, run, [])).notes).toEqual([]);
+  expect((await technicalsStep(env, run, [])).note).toBeNull();
   // 259 closes: eight whole weeks fit behind the 200.
   expect((await verdicts(run))['BTC/USD']).toMatchObject({ signal: '+', rising_weeks: 8, avg_200d: '115.85' });
 });
@@ -88,8 +88,8 @@ test('a coin reads to the last completed UTC day, in weeks of seven', async () =
 test('a stale name is reported; on a day the US market is closed, a share is not', async () => {
   await Promise.all([member('OLD'), member('ETH/USD', 'crypto')]);
   await Promise.all([bars('OLD', '2026-12-24', 250, 10_000, 10), bars('ETH/USD', '2026-12-26', 250, 10_000, 10)]);
-  expect((await technicalsStep(env, fresh(), [])).notes).toEqual(['no bar for this session: OLD, ETH/USD']);
-  expect((await technicalsStep(env, fresh({ usSession: null }), [])).notes).toEqual(['no bar for this session: ETH/USD']);
+  expect((await technicalsStep(env, fresh(), [])).note).toBe('no bar for this session: OLD, ETH/USD');
+  expect((await technicalsStep(env, fresh({ usSession: null }), [])).note).toBe('no bar for this session: ETH/USD');
 });
 
 test('one unreadable price costs that name its verdict and no other', async () => {
@@ -100,7 +100,8 @@ test('one unreadable price costs that name its verdict and no other', async () =
   await bar('UP', '2026-12-28', '125', '2026-12-28T21:16:00.000Z');
   const run = fresh();
   const result = await technicalsStep(env, run, []);
-  expect([result.items, result.dropped, result.notes.length]).toEqual([3, 2, 2]);
+  expect([result.items, result.dropped]).toEqual([3, 2]);
+  expect(result.note).toMatch(/^BAD: not a decimal.*; ZERO: close is not above zero/);
   const v = await verdicts(run);
   expect([v.BAD!.signal, v.BAD!.label, v.ZERO!.signal, v.UP!.signal]).toEqual(['none', 'No verdict', 'none', '+']);
 });
