@@ -61,7 +61,7 @@ Times marked "about" are worked out from the number of calls and made-up answers
 | | | Meanwhile the sample is gone | | "There is no real data here yet." on most screens. That is right | the app |
 | 4 | **the Owner** | Agents, the card for the list of names: build it | about 3 minutes, about 290 calls to SEC and 10 to Alpaca | the notice "The first list of names is ready to read" | Notifications; Agents |
 | 5 | **the Owner** and the Planner | read it: how many names (150), who was left out and why | as long as it takes, within three days | nobody is missing who should be there | the same notice |
-| 6 | **the Owner**, **after a YES to the list** | the same card: "Use this list" | seconds | the notice "A new list of names is in use", on every device | Notifications; in Watchlist the names can be found and pinned, without a price yet |
+| 6 | **the Owner**, **after a YES to the list**, **by 21:00 UK at the latest** | the same card: "Use this list" | seconds | the notice "A new list of names is in use", on every device | Notifications; in Watchlist the names can be found and pinned, without a price yet |
 | 7 | **the Owner** | pin the names to follow; Agents, "Proposal alerts" on, and say yes to the phone's question | 5 minutes | the phone is in the list of devices | Notifications, at the end |
 | 8 | nobody | 21:15 UK: the first evening begins by itself | about 20 to 75 minutes, see below | "Run in progress" | Daily run |
 | 9 | nobody | the evening ends | | "Research complete" on the phone, and a tap opens the run. "Daily run finished" with fewer than 150 is good too when the reasons are | the phone; Daily run |
@@ -74,6 +74,11 @@ The Worker's side is in place (`docs/47-api.md`, `/api/universe`). **The card it
 It has to show also when no list is waiting yet, because the very first one has to be asked for. Three builds a day are allowed, and none from
 15 minutes before the evening run until that has ended. Without the card both steps need a computer and a one-day Cloudflare token: the
 runbook, "Let a list of names in". Nobody has tried which rights that token needs.
+
+**The latest hour is 21:00 UK.** The evening begins at 21:15 with the list in force at that moment, and the app starts no build from 21:00 on.
+So read the first list by 20:30: a wrong one can then still be built again (about 3 minutes), read and let in. After the evening it is too
+late for that day, because the evening has used the calls. With no list in force at 21:15 the run ends at once and says "There is no list of names yet." Nothing
+is lost, and the next evening tries again. A list that seems wrong is better left waiting than let in.
 
 ### What the first evening fetches
 
@@ -118,7 +123,8 @@ None of what is seen goes into an issue, a commit or a picture for this reposito
 | Step 4: "The calls to SEC that are left today are kept for the evening run." | builds that failed and tried again used up the list's part of the day | the day waits until tomorrow. The evening still runs if a list is in force |
 | Step 5: a large company is missing | it is not in the pool, or its record could not be read | the reason stands beside it. Do not let the list in; the build looks into it |
 | Step 6: "This list has waited too long.", or "This is not the newest list any more." | older than three days, or a newer one is there | build again, or read the newer one |
-| Step 8: nothing at 21:25, "Daily run incomplete: It had not started by 21:25 UK." | the list is not in force, or the cron did not start it | look at the list first. The next evening tries again by itself |
+| Step 8: nothing at 21:25, "Daily run incomplete: It had not started by 21:25 UK." | the cron did not start it | the runbook. The next evening tries again by itself |
+| Step 8: "There is no list of names yet." | no list was let in by 21:15 | let it in; the next evening uses it |
 | "It had not finished by 22:15 UK." | a slow first evening | wait for its end; the runbook only when it still runs at midnight |
 | Step 9: "Daily run incomplete" | one part did not come | Daily run says which. One missing part is no reason to go back: the evening after fetches it |
 | A name "has no price tonight" | it moved by more than a quarter in a day | nothing: it is stored the evening after |
