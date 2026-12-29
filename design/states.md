@@ -19,6 +19,9 @@ known yet" until the first one; Menu says "Not known yet"; a pinned name without
 Asset detail and Advanced chart say "No price yet" and draw no line ("No prices yet." where the candles would be). They show the
 last close that is final; when it is not of today, the change says its day: "+1.8% on 28 Dec".
 
+When something that is watched is not as it should be, Agents says so in one amber line above the agents: "Not normal: the daily run,
+a stop-loss."
+
 When the sign-in has run out, a screen shows "You are signed out." with a "Sign in" button and no saved figures. An address
 that belongs to no screen shows "There is no screen at this address."
 
@@ -57,10 +60,11 @@ The Scorecard counts one trial segment at a time and only final grades.
 | --- | --- |
 | no trial yet | "The paper trial has not started." |
 | fewer than two closes in the line | "No line yet: it starts with the second US close."; "—" beside Pentad and Buy & hold |
-| calls that ended without a final grade | beside the hit rate: "3 without a final grade" (they count as wrong) |
+| calls that ended without a final grade | beside the hit rate: "3 without a final grade" (they count with their last grade, or as wrong) |
 | a day on which money came in or went out | an amber dot on the line, and under it that this is neither a gain nor a loss |
 | a day on which the records did not agree with Alpaca | an amber dot, and "Not explained" with the name and the day |
 | a name that Buy & hold cannot hold | "Buy & hold goes without" and the name |
+| dividends that the account has not paid and Pentad added | "Pentad includes $20.00 of dividends that Alpaca has not paid. Alpaca's own figure leaves them out." |
 | a new segment | its reason, under the week |
 
 ## A check without a verdict (Asset detail)

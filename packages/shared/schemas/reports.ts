@@ -17,7 +17,7 @@ export const Run = z.strictObject({
     done: z.int().min(0), total: z.int().min(0),
     /** A US holiday: the run covered coins only. */
     coins_only: z.boolean(),
-    /** What a degraded or failed run did not do, in words the Owner can read. */
+    /** What a degraded or failed run did not do, in words the Owner can read. First, on the latest run, a safety message no phone has. */
     missing: z.array(z.string()),
     /** After a failed run: the last one that was complete. */
     last_good_id: z.string().nullable(),
@@ -42,6 +42,8 @@ export const Scorecard = z.strictObject({
   marks: z.array(z.strictObject({ date, at: z.int().min(0), symbol: z.string(), kind: z.enum(['paid_in', 'paid_out', 'not_explained', 'not_comparable']) })),
   /** Names that buy and hold goes without, because they had no price on the first day. */
   left_out: z.array(z.string()),
+  /** Dividends in Pentad's line that the account has not paid, since the segment began. Alpaca's own figure is without them. */
+  dividends_added_cents: cents.min(0),
   max_drawdown_bps: bps.max(0).nullable(),
   /** Final grades only. `let_go`: those among them whose prices never came, graded as they last stood or as wrong. */
   calls: z.strictObject({ right: z.int().min(0), total: z.int().min(0), let_go: z.int().min(0) }),

@@ -130,13 +130,23 @@ test('sold before the account follows: it gets the new shares for what it has le
   // All between two closes: half sold, then the new shares for the other half, and those sold as well.
   const between = line([close(0, '10', '100'), close(3, '0', '0', 175_000n)], { splits: [split(1)], fills: [fill(2, 'sell', '5', '50'), fill(3, 'sell', '10', '50')] });
   assert.deepEqual([between.values, between.rows.filter(r => r[1] === 'not_explained')], [[200_000n, 200_000n], []]);
+  // One share at $90, 3 for 2, sold before the account follows with its half share, rounded down by the broker.
+  for (const [half, worth] of [['0.5', 109_000n], ['0.499999999', 108_999n]] as const) { // the broker's own value is a cent less
+    const rest = line([close(0, '1', '90'), close(1, '1', '60'), close(2, '0', '0', 106_000n), close(3, half, '60', 106_000n)], { splits: [split(1, '3', '2')], fills: [fill(2, 'sell', '1', '60')] });
+    assert.deepEqual([rest.values, rest.rows.at(-1)![1]], [[109_000n, 109_000n, 109_000n, worth], 'split_followed'], half);
+  }
   const all = line([close(0, '10', '100'), close(1, '10', '50'), close(2, '0', '0', 150_000n), close(3, '10', '50', 150_000n)], { splits: [split(1)], fills: [fill(2, 'sell', '10', '50')] });
   assert.deepEqual([all.values, all.rows.filter(r => r[1] === 'not_explained')], [FLAT, []]);
 });
 
 test('5,000 made-up accounts: a split carried out, left out or followed late, with trades before it and from the day it is followed on, are worth what they are worth', () => {
-  let seed = 7;
-  const pick = (n: number): number => { seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648; return Math.floor((seed / 2_147_483_648) * n); };
+  let seed = 7; // mulberry32: whole-number steps, so it does not fall into a short circle
+  const pick = (n: number): number => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4_294_967_296) * n);
+  };
   for (let k = 0; k < 5_000; k++) {
     const [up, down] = [[2, 1], [3, 1], [1, 2], [1, 5]][pick(4)]!, on = 1 + pick(3), follows = on + pick(4); // past the last day: never
     let real = 30 + 30 * pick(5), raw = real, price = 100, cash = 1_000_000;
@@ -193,4 +203,21 @@ test('a holding without a price at one close does not stop the line: the last pr
   const none = (c: LineClose): LineClose => ({ ...c, positions: c.positions.map(p => ({ ...p, price: null })) });
   assert.deepEqual(line([close(0, '10', '100'), close(1, '10', '50'), none(close(2, '10', '50'))], { splits: [split(1)] }).values, FLAT.slice(0, 3));
   assert.deepEqual(line([none(close(0, '10', '100')), none(close(1, '10', '50'))], { splits: [split(1)] }).rows.map(r => r[1]), ['split', 'not_explained']);
+});
+
+test('an account that shows an odd number after a listed split is marked, and the missing shares are not counted on top of it', () => {
+  // 2 for 1 on 10 shares. 19 and 22 are nearest to a split carried out; 9 is nearest to one left out, so 10 are missing beside it.
+  for (const [shows, worth] of [['19', 195_000n], ['22', 210_000n], ['9', 195_000n]] as const) {
+    const out = line([close(0, '10', '100'), close(1, shows, '50')], { splits: [split(1)] });
+    assert.deepEqual([out.values[1], out.rows.filter(r => r[1] === 'not_explained').length], [worth, 1], shows);
+  }
+});
+
+test('two explanations as near as each other mark the day, and a small change that no split explains is not taken for a rest', () => {
+  // 1 share, 2 for 1, half of it sold: 1.5 left if the split came first, 1 if it came after. 1.25 is as far from both.
+  const between = line([close(0, '1', '90'), close(2, '1.25', '45')], { splits: [split(1)], fills: [fill(2, 'sell', '0.5', '45')] });
+  assert.deepEqual(between.rows.filter(r => r[1] === 'not_explained').length, 1);
+  // All sold after a split that was left out, and some days later a fifth of a share is there.
+  const later = line([close(0, '10', '100'), close(1, '10', '50'), close(2, '0', '0'), close(3, '0.2', '50')], { splits: [split(1)], fills: [fill(2, 'sell', '10', '50')] });
+  assert.deepEqual(later.rows.filter(r => r[0] === DAYS[3]).map(r => r[1]), ['not_explained']);
 });

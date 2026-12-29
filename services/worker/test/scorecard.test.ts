@@ -21,10 +21,19 @@ const card = async (range = 'all'): Promise<Scorecard> => Scorecard.parse(await 
 const begin = (startedOn: string, reason = 'the paper trial'): Promise<boolean> => startSegment(DB, { accountId: me, startedOn, startingCashCents: 10_000_000n, members: ['A'], baseline: {}, reason });
 const point = (date: string, value: number, benchmark: number | null, raw = value): StoredLine['points'][number] => ({ date, value_cents: value, raw_cents: raw, benchmark_cents: benchmark });
 const store = (day: string, line: Partial<StoredLine> & Pick<StoredLine, 'points'>): Promise<unknown> => {
-  const whole: StoredLine = { startedOn: line.points[0]!.date, marks: [], left_out: [], ...line };
+  const whole: StoredLine = { startedOn: line.points[0]!.date, marks: [], left_out: [], dividends_added_cents: 0, ...line };
   return add('value_lines', { id: `daily-${me}-${day}`, account_id: me, london_date: day, started_on: whole.startedOn, line_json: JSON.stringify(whole), created_at: `${day}T21:45:00Z` });
 };
-const call = (day: string, symbol: string, action = 'buy', opened = 1, who = me): Promise<unknown> => add('calls', { id: `daily-${who}-${day}:${symbol}`, run_id: `daily-${who}-${day}`, account_id: who, symbol, action, reason: 'r', held: 0, opened, created_at: `${day}T21:40:00Z` });
+/** The evening's run, once, with its names in the universe: calls and checks are counted by it. */
+const evening = async (day: string, who: string, symbol: string): Promise<string> => {
+  const id = `daily-${who}-${day}`;
+  await DB.prepare("INSERT INTO runs (id, account_id, london_date, universe_version, rules_hash, prompt_version, created_at) SELECT ?1, ?2, ?3, 'sc', 'h', '1', 't' WHERE NOT EXISTS (SELECT 1 FROM runs WHERE id = ?1)").bind(id, who, day).run();
+  await DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) SELECT 'sc' || ?1, 'sc', ?1, ?1, 'us_equity', 'us', 1, '1', '2026-01-01' WHERE NOT EXISTS (SELECT 1 FROM universe_members WHERE id = 'sc' || ?1)").bind(symbol).run();
+  return id;
+};
+const call = async (day: string, symbol: string, action = 'buy', opened = 1, who = me): Promise<unknown> => { const run = await evening(day, who, symbol); return add('calls', { id: `${run}:${symbol}`, run_id: run, account_id: who, symbol, action, reason: 'r', held: 0, opened, created_at: `${day}T21:40:00Z` }); };
+/** What a check said, for the grade of it to be about. */
+const check = async (day: string, symbol: string, name: string, right: boolean, who = me): Promise<unknown> => { const run = await evening(day, who, symbol), id = `${run}:${symbol}:${name}`; await add('verdicts', { id, run_id: run, symbol, check_name: name, signal: '+', label: 'x', created_at: 't' }); return grade(id, right, 5); };
 const grade = (subject: string, right: boolean, elapsed: number, over: Record<string, string | number> = {}): Promise<unknown> => add('grades', {
   id: `${subject}:${elapsed}:${String(over.final ?? '')}`, subject_kind: subject.split(':').length > 2 ? 'check' : 'call', subject_id: subject, symbol: subject.split(':')[1]!, action: 'buy', reference_price: '10', mark_price: '11', move_bps: right ? 540 : -200, band_bps: 200, horizon_days: 5,
   days_elapsed: elapsed, grade: right ? 'right' : 'wrong', final: elapsed === 5 ? 1 : 0, created_at: `${elapsed}`, ...over,
@@ -41,11 +50,11 @@ test('before a trial: it says so, and nothing is known and nothing is zero; Toda
 
 test('SCR-002, SCR-003: both returns, the fall and the line, over all of it and over 30 days, by the last close and not by today', async () => {
   await account(); await begin('2026-12-28');
-  await store('2027-02-09', { left_out: ['LUMA'], marks: [{ date: '2027-01-04', symbol: 'USD', kind: 'paid_in' }, { date: '2027-02-02', symbol: 'KITE', kind: 'not_explained' }], points: [
+  await store('2027-02-09', { left_out: ['LUMA'], dividends_added_cents: 2_000, marks: [{ date: '2027-01-04', symbol: 'USD', kind: 'paid_in' }, { date: '2027-02-02', symbol: 'KITE', kind: 'not_explained' }], points: [
     point('2026-12-28', 10_000_000, 10_000_000), point('2027-01-04', 10_500_000, 10_100_000, 15_500_000), point('2027-01-09', 9_975_000, 10_050_000), point('2027-01-10', 10_000_000, 10_100_000), point('2027-02-02', 10_100_000, 10_000_000), point('2027-02-09', 10_242_000, 10_110_000),
   ] });
   const all = await card();
-  expect(all).toMatchObject({ trial: { week: 7, min_weeks: 8, max_weeks: 12, note: null }, pentad_bps: 242, benchmark_bps: 110, max_drawdown_bps: -500, left_out: ['LUMA'], marks: [{ date: '2027-01-04', at: 1, symbol: 'USD', kind: 'paid_in' }, { date: '2027-02-02', at: 4 }] });
+  expect(all).toMatchObject({ trial: { week: 7, min_weeks: 8, max_weeks: 12, note: null }, pentad_bps: 242, benchmark_bps: 110, max_drawdown_bps: -500, left_out: ['LUMA'], dividends_added_cents: 2_000, marks: [{ date: '2027-01-04', at: 1, symbol: 'USD', kind: 'paid_in' }, { date: '2027-02-02', at: 4 }] });
   expect(all.equity.pentad_cents).toEqual([10_000_000, 10_500_000, 9_975_000, 10_000_000, 10_100_000, 10_242_000]); // what was paid in is no gain
   const month = await card('30');
   expect(month.equity).toEqual({ pentad_cents: [10_000_000, 10_100_000, 10_242_000], benchmark_cents: [10_100_000, 10_000_000, 10_110_000] });
@@ -70,16 +79,15 @@ test('a new segment starts again: its reason is said, and the line and the grade
 
 test('SCR-013: final grades only, those let go counted and shown, each check by itself, and only this account', async () => {
   await account(); await begin('2026-12-28');
-  const run = `daily-${me}-2027-01-05`;
   for (const [k, symbol] of ['A', 'B', 'C', 'D', 'E'].entries()) await call(`2027-01-0${k + 5}`, symbol, ['buy', 'hold', 'sell'][k % 3]);
   await call('2027-01-05', 'SAME', 'hold', 0); // yesterday's Hold again opens nothing
   await grade(`daily-${me}-2027-01-05:A`, false, 4); await grade(`daily-${me}-2027-01-05:A`, true, 5); // the last one counts
   await grade(`daily-${me}-2027-01-06:B`, false, 5);
   await grade(`daily-${me}-2027-01-07:C`, true, 2); // not final yet
   await grade(`daily-${me}-2027-01-08:D`, false, 0, { final: 1, reference_price: '0', mark_price: '0', move_bps: 0 }); // never had a price
-  for (const [name, right] of [['A', true], ['B', true], ['C', false]] as const) await grade(`${run}:${name}:fundamentals`, right, 5);
-  await grade(`${run}:BTC/USD:technicals`, true, 5);
-  await call('2027-01-05', 'THEIRS', 'buy', 1, `${me}x`); await grade(`daily-${me}x-2027-01-05:THEIRS`, true, 5); await grade(`daily-${me}x-2027-01-05:A:sentiment`, true, 5);
+  for (const [name, right] of [['A', true], ['B', true], ['C', false]] as const) await check('2027-01-05', name, 'fundamentals', right);
+  await check('2027-01-05', 'BTC/USD', 'technicals', true);
+  await call('2027-01-05', 'THEIRS', 'buy', 1, `${me}x`); await grade(`daily-${me}x-2027-01-05:THEIRS`, true, 5); await check('2027-01-05', 'A', 'sentiment', true, `${me}x`);
   const got = await card();
   expect(got.calls).toEqual({ right: 1, total: 3, let_go: 1 });
   expect(got.accuracy).toEqual([{ check: 'fundamentals', pct: 67 }, { check: 'sentiment', pct: null }, { check: 'technicals', pct: 100 }]);

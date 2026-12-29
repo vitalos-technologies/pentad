@@ -12,7 +12,16 @@ if [ "$TARGET" = preview ]; then
   node packages/db/seed.mjs preview > services/worker/seed.sql
   wrangler d1 execute DB --remote --yes --file seed.sql
 fi
-# Without the flag Wrangler looks up every bound resource, which needs more rights, and makes any it does not find.
-wrangler deploy --no-experimental-provision
+# Three times at most: Cloudflare can refuse this token a Workflow it lets through a moment later. The same code twice does no harm.
+for TRY in 1 2 3; do
+  STATUS=0
+  # Without the flag Wrangler looks up every bound resource, which needs more rights, and makes any it does not find.
+  wrangler deploy --no-experimental-provision || STATUS=$?
+  [ "$STATUS" != 0 ] && [ "$TRY" != 3 ] || break
+  sleep "${PAUSE:-15}"
+done
+# Wrangler can fail after the code is up, over a timer or a Workflow. So whatever it said, the sign-in is looked at from outside.
+[ "$STATUS" = 0 ] || echo "Wrangler did not finish ($STATUS). New code may be up all the same, so the sign-in is looked at before this stops:"
 node scripts/gate_access.mjs "$TARGET"
+[ "$STATUS" = 0 ] || exit "$STATUS"
 node scripts/gate_health.mjs "$TARGET"
