@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T06:29Z
+updated: 2026-12-29T06:41Z
 prs:
 ---
 
@@ -40,3 +40,4 @@ pt04 Checker: reviews and gates
 - 2026-12-29 06:26Z: Reviewed PR 11 at ad4c7dc: not yet, one P1 on the pull request
 - 2026-12-29 06:27Z: Reviewed PR 8 at be1dade: no findings, may merge
 - 2026-12-29 06:29Z: Reviewed PR 13 at 3da4bc8: not yet, one P1 on the pull request
+- 2026-12-29 06:41Z: Checked #10, #11, #13, #15 and #16: none has a P1 left; comments are on each
