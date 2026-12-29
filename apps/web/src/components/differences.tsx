@@ -54,7 +54,7 @@ export function DifferenceCard() {
       {back && <p className="sub">{"Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then."}</p>}
       <p className="sub">{last}</p>
       {can_accept ? <Action look="outline" busy={busy} offline={offline} problem={code === 'figures_moved' ? (figures ? MOVED : CHANGED) : problem ?? (doubt ? 'Pentad could not confirm that. Look at it again.' : null)} onClick={() => { setDoubt(false); void accept({ differences, orders }); }}>{figures ? "Accept Alpaca's figures" : `Take ${one ? 'it' : 'them'} off Pentad's records`}</Action>
-        : <>{!back && <p className="sub">{`${figures ? 'These figures are' : 'This is'} not fresh, or not settled yet, so nothing can be accepted now. Try again in a minute.`}</p>}{again}</>}
+        : <>{!back && <p className="sub">{`${figures ? 'These figures are' : 'This is'} not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear.`}</p>}{again}</>}
       {touching && <p className="foot" role="status">Use your passkey. Nothing is accepted until you do.</p>}
     </section>
   );

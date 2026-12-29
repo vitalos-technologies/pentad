@@ -522,7 +522,7 @@ test('no touch and no passkey accept nothing; no answer sends the same proof aga
 test('an old or failed comparison offers nothing to accept, one that cannot be read says so, and another stop shows none of it', async () => {
   let now: Differences | null = { ...TWO, can_accept: false };
   differ(order, () => now);
-  await screen.findByText('These figures are not fresh, or not settled yet, so nothing can be accepted now. Try again in a minute.');
+  await screen.findByText('These figures are not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear.');
   expect(screen.queryByRole('button', { name: ACCEPT })).toBeNull();
   now = TWO;
   await tap('Look again');

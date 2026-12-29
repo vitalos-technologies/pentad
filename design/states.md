@@ -228,7 +228,7 @@ did not match Alpaca") and "Resume trading". When a difference with Alpaca stopp
 | the phone asks | "Use your passkey. Nothing is accepted until you do." |
 | accepted | "Accepted. You can resume trading now." Trading stays stopped until then. |
 | the figures moved meanwhile | "The figures have changed. Look at them again. Nothing was accepted.", with the new ones |
-| the last comparison did not finish, is older than two minutes, or was the first to find it | no such button; "These figures are not fresh, or not settled yet, so nothing can be accepted now. Try again in a minute." and "Look again" |
+| the last comparison did not finish, is older than two minutes, or was the first to find it | no such button; "These figures are not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear." and "Look again" |
 | an order that Pentad has open and Alpaca does not list | "NOVA: Alpaca does not list an order that Pentad has open." While it may still fill: "The order may still fill, or have filled. Pentad keeps asking.", and no button |
 | the same, once Alpaca has said twice that it has no such order | what accepting does, and what happens if it turns up after all: "Pentad tells you, and cancels it unless it is a stop-loss." The button is "Take it off Pentad's records"; beside figures it goes with "Accept Alpaca's figures" |
 | an order that has ended in Pentad's records and is open at Alpaca | "NOVA: Alpaca has an order open that has ended in Pentad's records.", "Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then.", and no button |
