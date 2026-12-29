@@ -15,7 +15,7 @@ import type { Env } from '../env.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import { isWholeDay } from './bars.ts';
 import { membersOf, type Run, type StepResult } from './run.ts';
-import { heldSymbols, orderedSymbols, type GateState } from './state.ts';
+import { heldSymbols, orderedSymbols, positionSymbols, type GateState } from './state.ts';
 
 const RULES = tradingRules(config);
 
@@ -48,7 +48,7 @@ export async function publishStep(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Ru
 async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { answer, state, broker }: PublishInput): Promise<void> {
   const db = env.DB;
   const positions = new Map(state.positions.map(p => [p.symbol, p]));
-  const held = heldSymbols(state.positions);
+  const held = heldSymbols(state.positions, RULES.sizing.minOrderValueCents);
 
   // Judged on what is held now, not on what the manager was shown: a stop may have sold a name since.
   const shown = (await db.prepare('SELECT symbol, eligible FROM candidates WHERE run_id = ? AND shortlisted = 1 ORDER BY symbol').bind(run.runId).all<{ symbol: string; eligible: number }>()).results;
@@ -69,7 +69,7 @@ async function publish(env: Pick<Env, 'DB' | 'TRADING_MODE'>, run: Run, { answer
 
   // A holding or an open order under a name Pentad cannot place may be one it is about to buy, written another way: a
   // second full position. No buys until it is gone.
-  const strange = (await membersOf(db, run, [...new Set([...held, ...orderedSymbols(state.openOrders)])])).outside;
+  const strange = (await membersOf(db, run, [...new Set([...positionSymbols(state.positions), ...orderedSymbols(state.openOrders)])])).outside;
 
   const proposals: Proposal[] = [];
   if (state.killSwitchOn === false) {

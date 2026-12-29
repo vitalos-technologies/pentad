@@ -2,7 +2,7 @@
 // returned, passed or not, so the outcome can be stored. A missing or invalid input fails its check and never throws.
 import { ONE } from './decimal.ts';
 import type { AssetClass } from './indicators.ts';
-import { costCents, isOnPriceStep, sellQty, type PriceSteps, type Side } from './sizing.ts';
+import { costCents, isLeftover, isOnPriceStep, sellQty, type PriceSteps, type Side } from './sizing.ts';
 
 /** Anything the caller could not find out is null, never a guess. */
 export interface PrecheckInput {
@@ -80,7 +80,8 @@ export function precheck(i: PrecheckInput, limitSanityBps: bigint): PrecheckRevi
     add('holding', whole !== null && i.qty === whole, 'A sell must be for the whole position held.');
     add('quantity_step', isPositive(i.qty), 'The quantity is not above zero.');
   } else {
-    add('holding', i.heldQty === 0n, 'This name is already held.');
+    const leftover = isPositive(i.heldQty) && isLeftover(i.heldQty, i.assetClass, isPositive(limit) ? limit : null, isPositive(i.minOrderValueCents) ? i.minOrderValueCents : null);
+    add('holding', i.heldQty === 0n || leftover, 'This name is already held.');
     add('quantity_step', isPositive(i.qty) && isPositive(i.qtyStep) && i.qty % i.qtyStep === 0n, 'The quantity is zero or not on its step.');
   }
   const value = sell ? i.sellValueCents : cost;

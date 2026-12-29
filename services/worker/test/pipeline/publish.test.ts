@@ -174,18 +174,29 @@ test('a sale is the whole position: a share exactly, a coin down to its step', a
   ]);
 });
 
-test('what is held is judged now: a stop has sold one name, and a leftover still blocks a buy', async () => {
+test('what is held is judged now: a stop has sold one name, and a coin may be bought again beside its leftover', async () => {
   const run = fresh();
   await candidates(run, ['SOLD', false], ['DUST/USD', true]);
   await price('DUST/USD', '2026-12-28', '50');
   const positions = [position('DUST/USD', '0.00005', '50', 0n, 'crypto'), MERI];
   await publishStep(env, run, input([say('SOLD', 'sell'), say('DUST/USD', 'buy')], { positions }, asset({ 'DUST/USD': COIN })));
-  expect(await proposals(run)).toEqual([]);
-  expect(await refusals(run)).toEqual({ 'DUST/USD': 'already held' });
+  expect((await proposals(run)).map(p => [p.symbol, p.side, p.initial_status])).toEqual([['DUST/USD', 'buy', 'awaiting_approval']]);
+  expect(await refusals(run)).toEqual({});
   // MERI is held but was not on the list: it holds, and says why.
   expect(await all('SELECT symbol, action, held, note FROM calls WHERE run_id = ? ORDER BY symbol', run.runId)).toEqual([
-    { symbol: 'DUST/USD', action: 'buy', held: 1, note: 'already held' }, { symbol: 'MERI', action: 'hold', held: 1, note: 'no decision: held by default' }, { symbol: 'SOLD', action: 'sell', held: 0, note: null },
+    { symbol: 'DUST/USD', action: 'buy', held: 0, note: 'no size given: default used' }, { symbol: 'MERI', action: 'hold', held: 1, note: 'no decision: held by default' }, { symbol: 'SOLD', action: 'sell', held: 0, note: null },
   ]);
+});
+
+test('a coin holding worth the smallest order blocks a buy, and a leftover under an unknown name still stops the buys', async () => {
+  await price('DUST/USD', '2026-12-28', '50'); await price('A', '2026-12-28', '50');
+  for (const [p, why] of [[position('DUST/USD', '0.2', '50', 0n, 'crypto'), { 'DUST/USD': 'already held' }], [position('DUSTUSD', '0.00005', '50', 0n, 'crypto'), { 'DUST/USD': 'Held or on order under a name Pentad does not know: DUSTUSD.' }]] as const) {
+    const run = fresh();
+    await candidates(run, ['DUST/USD', true]);
+    await publishStep(env, run, input([say('DUST/USD', 'buy')], { positions: [p] }, asset({ 'DUST/USD': COIN })));
+    expect(await proposals(run)).toEqual([]);
+    expect(await refusals(run)).toEqual(why);
+  }
 });
 
 test('no answer from the manager: every held name holds, nothing is bought', async () => {

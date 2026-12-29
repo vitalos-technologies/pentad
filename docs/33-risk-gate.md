@@ -66,8 +66,10 @@ and shows in the Daily run's notes.
 - cash not already reserved by other open or approved buys covers the maximum cost; no open order exists for the name
   other than its protective stop; a buy is not for a name already held; a sell is for the whole position;
 - a coin is sold down to its own quantity step, because a fee taken in the coin can leave a quantity the broker will not
-  take. What stays behind is a leftover: it counts by its value in the portfolio and in the position limit, and it is a
-  holding like any other, so the name is "already held". The Phase 4 report states this rule;
+  take. What stays behind is a leftover: it counts by its value in the portfolio and in the position limit,
+  and the coin may be bought again beside it. It is a leftover only while it is worth less than the smallest order for a
+  coin at the buy's limit price, worked out by the check from the quantity held, and never at $10 or more. Any other
+  position, and any share however small, is a holding, so the name is "already held". The Phase 4 report states this rule;
 - a buy's quantity and price are on their steps; the order is at least Alpaca's minimum order value;
 - the account in use matches `TRADING_MODE`.
 

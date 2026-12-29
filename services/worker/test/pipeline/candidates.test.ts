@@ -1,6 +1,7 @@
 // ENG-040 to ENG-043 on the local database.
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { parseDecimal as d } from '@pentad/core/decimal';
 import type { Broker, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
 import { candidatesStep } from '../../src/pipeline/candidates.ts';
 import type { Run } from '../../src/pipeline/run.ts';
@@ -134,11 +135,13 @@ test('pinned names are always shown; the top twelve and no more', async () => {
   expect(b.asset.mock.calls.map(c => c[0] as string).sort()).toEqual(names.slice(0, 14)); // each once, and only those in line
 });
 
-test('any position is a holding, however small', async () => {
+test('any position is a holding, however small, but for a coin\'s leftover', async () => {
   const run = fresh();
-  await name('DUST'); await verdicts(run, 'DUST', '+ + +');
-  await candidatesStep(env, run, { ...broker(), positions: async () => [{ symbol: 'DUST', assetClass: 'us_equity', qty: 1n, price: 1n, valueCents: 0n }] });
-  expect((await rows(run)).DUST).toMatchObject({ eligible: 0, ineligible_reason: 'Already held' });
+  const held = [['DUST', '0.001', '10', 'us_equity'], ['LEFT/USD', '0.0999', '100', 'crypto'], ['TEN/USD', '0.1', '100', 'crypto'], ['SHORT/USD', '-0.001', '100', 'crypto']] as const;
+  for (const [s, , , assetClass] of held) { await name(s, { assetClass }); await verdicts(run, s, '+ + +'); }
+  const positions = held.map(([symbol, qty, price, assetClass]) => ({ symbol, assetClass, qty: d(qty), price: d(price), valueCents: 999_999n })); // a stated value is never read
+  await candidatesStep(env, run, { ...broker(), positions: async () => positions });
+  expect(Object.fromEntries(Object.entries(await rows(run)).map(([s, r]) => [s, r.ineligible_reason]))).toEqual({ DUST: 'Already held', 'LEFT/USD': null, 'TEN/USD': 'Already held', 'SHORT/USD': 'Already held' });
 });
 
 test('a name the broker does not know is not bought', async () => {

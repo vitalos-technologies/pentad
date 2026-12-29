@@ -28,6 +28,7 @@ const CASES: Case[] = [
   ['exactly 10%', BUY, costing(1_000_000n), null, '10% of 10%'],
   ['one cent over 10%', BUY, costing(1_000_001n), 'position_limit', 'Failed'],
   ['one cent under 10%', BUY, costing(999_999n), null],
+  ['a leftover of a cent beside a buy of exactly 10%', BUY, { ...costing(1_000_000n), heldQty: 1n }, 'position_limit'],
   ['held value and cost together at 10%', BUY, holding(600_000n), null],
   ['held value and cost together a cent over', BUY, holding(600_001n), 'position_limit'],
   ['a portfolio one cent too small for the cost', BUY, { ...costing(1_000_000n), portfolioValueCents: 9_999_999n }, 'position_limit'],
