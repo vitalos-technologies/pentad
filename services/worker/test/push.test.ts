@@ -6,10 +6,10 @@ import { ErrorBody, Health, PushDevices, PushKey, PushState, Run } from '@pentad
 import type { Env } from '../src/env.ts';
 import worker from '../src/index.ts';
 import { base64url, encrypted, isPushService, send, vapid, type Device, type Keys } from '../src/providers/push.ts';
-import { noticesRound, sendPushes, usMarketHours } from '../src/run/notices.ts';
+import { noticesRound, sendLast, sendPushes, usMarketHours } from '../src/run/notices.ts';
 import { ensureAccount } from '../src/storage/account.ts';
 import { notify } from '../src/storage/notify.ts';
-import { nameOfDevice, unheardSince } from '../src/storage/push.ts';
+import { devicesOf, nameOfDevice, unheardSince } from '../src/storage/push.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB;
@@ -43,7 +43,7 @@ beforeAll(async () => {
   keys = { publicKey: base64url(await crypto.subtle.exportKey('raw', pair.publicKey) as ArrayBuffer), privateKey: (await crypto.subtle.exportKey('jwk', pair.privateKey) as JsonWebKey).d!, subject: 'https://pentad.example' };
 });
 beforeEach(async () => {
-  vi.useRealTimers(); serveKeys();
+  vi.restoreAllMocks(); vi.useRealTimers(); serveKeys();
   env = makeEnv({ DATA_SOURCE: 'recorded', VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey, VAPID_SUBJECT: keys.subject });
   await DB.batch(['notifications', 'push_subscriptions', 'push_deliveries', 'price_alerts', 'reminders', 'earnings_events', 'universe_members', 'raw_fetches', 'idempotency_keys'].map(t => DB.prepare(`DELETE FROM ${t}`)));
   account = await ensureAccount(env);
@@ -62,6 +62,11 @@ const service = (answer: (url: string) => number = () => 201): { sent: [string, 
     if (status < 300) sent.push([url, (JSON.parse(await opened(init.body as Uint8Array<ArrayBuffer>)) as { title: string }).title]);
     return new Response(null, { status });
   }) as unknown as typeof fetch };
+};
+/** What the routes send goes to `transport`; the sign-in's keys are served as before. */
+const answersPushes = (transport: typeof fetch): void => {
+  const mock = vi.mocked(globalThis.fetch), served = mock.getMockImplementation()!;
+  mock.mockImplementation(async (input, init) => (isPushService(input instanceof Request ? input.url : String(input)) ? transport(input, init) : served(input, init)));
 };
 const at = (minutes: number, from = '2026-12-29T12:00:00.000Z'): string => new Date(Date.parse(from) + minutes * 60_000).toISOString();
 
@@ -278,14 +283,38 @@ test('a new device is told to the others, never to itself, and each can be remov
   expect([phone!.name, laptop!.name, laptop!.reached_at]).toEqual(['iPhone', 'Windows computer', null]);
   expect(phone!.mark).toBe(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(PHONE))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 16));
   expect(JSON.stringify([phone, laptop])).not.toMatch(/push\.apple|googleapis|BCVx/); // no address, no key
+  const last = service(); answersPushes(last.transport);
   const remove = (id: string): Promise<Response> => ask(`/api/push/devices/${id}`, { method: 'DELETE', env, headers: { origin: 'https://pentad-preview.example.workers.dev', 'idempotency-key': crypto.randomUUID() } });
   expect(PushDevices.parse(await (await remove(laptop!.id)).json()).devices.map(d => d.name)).toEqual(['iPhone']);
   const t = service(); await sendPushes(env, soon(), t.transport);
   expect(t.sent).toEqual([[PHONE, 'A device was removed']]);
   expect((await remove(laptop!.id)).status).toBe(404);
   await remove(phone!.id);
+  expect(last.sent).toEqual([[LAPTOP, 'This device was removed'], [PHONE, 'This device was removed']]); // each is told itself, the only one too
   expect((await notices()).at(-1)).toEqual(['device', 'A device was removed', 'iPhone. It gets no more notifications. Not you? See the devices at the end of Notifications.']);
   expect(await list()).toEqual([]);
+});
+test('one added and all removed within a minute: each removed one gets its message', async () => {
+  const last = service(); answersPushes(last.transport);
+  await device(PHONE); await device(`${PHONE}2`); await change('POST', browser(LAPTOP));
+  for (const { id } of (await devicesOf(DB, account))) expect((await ask(`/api/push/devices/${encodeURIComponent(id)}`, { method: 'DELETE', env, headers: { origin: 'https://pentad-preview.example.workers.dev', 'idempotency-key': crypto.randomUUID() } })).status).toBe(200);
+  expect(last.sent.map(s => s[0]).sort()).toEqual([LAPTOP, PHONE, `${PHONE}2`].sort());
+});
+test('the last message is tried three times, and not again once it is taken or the device is gone', async () => {
+  const phone: Device = { endpoint: PHONE, p256dh: RFC.uaPublic, auth: RFC.auth }, tries = async (...answers: number[]): Promise<[boolean, number]> => {
+    let k = 0; const s = service(() => answers[k++]!);
+    return [await sendLast(env, phone, 'd1', { transport: s.transport, pauses: [1, 1] }), k];
+  };
+  expect([await tries(201), await tries(503, 0, 201), await tries(503, 503, 503), await tries(410)]).toEqual([[true, 1], [true, 3], [false, 3], [false, 1]]);
+});
+test('a passkey and a safety notice go once to each device, read in the app or not; a proposal that was read does not', async () => {
+  await device(PHONE); await device(LAPTOP);
+  for (const kind of ['passkey', 'safety', 'proposal_ready']) await tell(kind, kind, at(0));
+  await DB.prepare('UPDATE notifications SET read_at = ?1, seen_at = ?1').bind(at(0.5)).run();
+  const s = service(); await sendPushes(env, at(1), s.transport);
+  expect(s.sent.map(x => x.join(' ')).sort()).toEqual([LAPTOP, PHONE].flatMap(d => [`${d} passkey`, `${d} safety`]).sort());
+  const later = service(); for (const m of [2, 32, 90]) await sendPushes(env, at(m), later.transport);
+  expect(later.sent).toEqual([]);
 });
 test.each([['Mozilla/5.0 (iPad; CPU OS 18)', 'iPad'], ['Mozilla/5.0 (Linux; Android 16; Pixel)', 'Android phone'], ['Mozilla/5.0 (Macintosh; Intel)', 'Mac'], ['Mozilla/5.0 (X11; Linux x86_64)', 'Computer'], ['<b>call this number</b>', 'Unknown device'], [null, 'Unknown device']])('a browser that says %s is shown as %s, never in its own words', (agent, name) => { expect(nameOfDevice(agent)).toBe(name); });
 test('an address that is no push service, or keys that are none, are refused; so is an eleventh device, and everything while there is no key', async () => {

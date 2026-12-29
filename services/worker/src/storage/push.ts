@@ -10,9 +10,12 @@ export interface Due extends Device { noticeId: string; deviceId: string; kind: 
 const ALWAYS = "('safety', 'journal_broken', 'passkey', 'price_alert', 'reminder', 'device')";
 /** In one round, over all devices. Each device's own turn comes round by round, so one that keeps failing never fills it. */
 const AT_ONCE = 40;
+/** Each device gets these once, whether or not they were read in the app before the round came: they say that something about the account changed. */
+const FIRST_ANYWAY = "('safety', 'journal_broken', 'passkey', 'device')";
 
 /**
- * What a device has not had yet: a notice of the last day that came after the device did and was not read in the app meanwhile. And
+ * What a device has not had yet: a notice of the last day that came after the device did and was not read in the app meanwhile, which
+ * for some kinds makes no difference (FIRST_ANYWAY). And
  * a safety notice again, half an hour after it last went out, until the Owner has the app open. What failed is tried again after 1
  * minute, 4, 9, 16, 25 and then every 30. A safety notice goes before all others, a new one before one that repeats, and is tried again
  * after 1 minute, 2, 3, 4 and then every 5, for as long as it takes. One that was never tried goes before those that failed. The device
@@ -24,7 +27,7 @@ export async function duePushes(db: D1Database, now: string): Promise<Due[]> {
       ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY n.kind = 'safety' DESC, d.ok_at IS NULL DESC, COALESCE(d.tries, 0) = 0 DESC, n.created_at, n.id) AS turn
     FROM notifications n JOIN push_subscriptions s ON s.account_id = n.account_id AND s.created_at <= n.created_at
     LEFT JOIN push_deliveries d ON d.notification_id = n.id AND d.subscription_id = s.id
-    WHERE n.silent = 0 AND n.read_at IS NULL AND (s.proposal_alerts = 1 OR n.kind IN ${ALWAYS})
+    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR n.kind IN ${ALWAYS})
       AND (COALESCE(d.tries, 0) = 0 OR (julianday(?3) - julianday(d.tried_at)) * 1440 >= CASE n.kind WHEN 'safety' THEN MIN(d.tries, 5) ELSE MIN(d.tries * d.tries, 30) END - 0.1)
       AND ((d.ok_at IS NULL AND (n.created_at > ?1 OR (n.kind = 'safety' AND n.seen_at IS NULL))) OR (n.kind = 'safety' AND n.seen_at IS NULL AND d.ok_at <= ?2))
     ) ORDER BY turn, heard DESC, deviceId LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now).all<Due>()).results;
@@ -80,12 +83,12 @@ export async function devicesOf(db: D1Database, accountId: string): Promise<Push
   return Promise.all(results.map(async r => ({ id: r.id, name: nameOfDevice(r.agent), added_at: r.addedAt, reached_at: r.reachedAt, mark: (await sha256(r.endpoint)).slice(0, 16) })));
 }
 
-/** False when there is no such device. The others are told. */
-export async function removeDevice(db: D1Database, accountId: string, id: string, now: string): Promise<boolean> {
-  const gone = await db.prepare('DELETE FROM push_subscriptions WHERE id = ? AND account_id = ? RETURNING user_agent AS agent').bind(id, accountId).first<{ agent: string | null }>();
-  if (!gone) return false;
+/** The device as it was, so that it can be told itself, or null when there is no such device. The others are told by a notice. */
+export async function removeDevice(db: D1Database, accountId: string, id: string, now: string): Promise<Device | null> {
+  const gone = await db.prepare('DELETE FROM push_subscriptions WHERE id = ? AND account_id = ? RETURNING user_agent AS agent, endpoint, p256dh, auth').bind(id, accountId).first<Device & { agent: string | null }>();
+  if (!gone) return null;
   await tellOthers(db, accountId, id, 'removed', nameOfDevice(gone.agent), now);
-  return true;
+  return { endpoint: gone.endpoint, p256dh: gone.p256dh, auth: gone.auth };
 }
 
 /** Turns "Proposal alerts" off. The devices are kept: safety and passkey notices still reach them (ALR-009, ADR-018). */
