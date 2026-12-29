@@ -1,10 +1,9 @@
 // Builds the two research sheets from stored rows (ENG-030). Pure: the rows, the clock and the config are handed in.
 // Nothing fetched after `asOf` is read, whatever the caller passes, so a replay cannot see the future.
 import { parseDecimal } from '@pentad/core/decimal';
-import { ACTION_LABELS, analystActions, type AnalystAction } from './analyst-actions.ts';
-import { cleanText } from './clean.ts';
+import { cleanText, speaksToAWriter } from './clean.ts';
 import { factItems, longDate, surprise, type FactConfig, type FactRow } from './facts.ts';
-import { FROM_HEADLINES, type FactItem, type FactSheet, type NewsItem, type SheetItem } from './sheet.ts';
+import type { FactItem, FactSheet, NewsItem, SheetItem } from './sheet.ts';
 import type { Member } from '../storage/members.ts';
 import { permitted, type DataSource } from './sources.ts';
 import { amount, givenPercent, quantity } from './values.ts';
@@ -36,7 +35,7 @@ export interface NameRows {
 }
 
 const HEADLINE = 160, SUMMARY = 300;
-const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30, OUTLET_PLACES = 3, COPY_HOURS = 24, SAME_REPORT_DAYS = 45;
+const SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, COPY_HOURS = 24, SAME_REPORT_DAYS = 45;
 const DAY = 86_400_000;
 const VIA: Record<string, string> = { alpaca: 'Alpaca', finnhub: 'Finnhub' };
 
@@ -50,7 +49,9 @@ const newestFirst = <T extends { fetched_at: string }>(rows: readonly T[]): T[] 
 
 /** An outlet that calls itself one of our own sources could pass for it. Its stories are left out. */
 const POSING = /\b(?:SEC|EDGAR|Finnhub|Alpaca|CoinGecko|Pentad)\b|headlines/i;
-const poses = (r: NewsRow): boolean => { const source = cleanText(r.source, 40); return source !== VIA[r.provider] && POSING.test(source); };
+export const poses = (r: { source: string | null; provider: string }): boolean => { const source = cleanText(r.source, 40); return source !== VIA[r.provider] && POSING.test(source); };
+
+const toAWriter = (r: NewsRow): boolean => speaksToAWriter(cleanText(r.headline, HEADLINE)) || speaksToAWriter(cleanText(r.summary, SUMMARY));
 
 /** The newest version of each story that was known by then: a correction takes the place of what it corrects. */
 function versions(rows: readonly NewsRow[]): NewsRow[] {
@@ -62,22 +63,24 @@ function versions(rows: readonly NewsRow[]): NewsRow[] {
   return [...newest.values()];
 }
 
-const HARMLESS = new Set(['the', 'a', 'an', 'says', 'update']);
+const HARMLESS = new Set(['the', 'a', 'an', 'its', 'says', 'update', 'brand', 'today', 'just']);
+/** Words that say the same of a contract, a deal or a product. */
+const BIG = new Set(['big', 'large', 'major', 'huge']);
 /**
  * Two headlines with the same key are copies of one story, and the oldest stands for them, because a copy comes after
  * the real one and could carry another summary. After COPY_HOURS the same headline is a story of its own: an outlet can use one every day. A publisher's own correction has the story's id and is settled before this. Only words that change nothing are
- * left out, and a number in brackets at the end. Any other difference keeps both, above all a figure, a sign or a "not":
- * "cuts its outlook" must never push out "raises its outlook".
+ * left out, and a number in brackets at the end. Any other difference keeps both, whatever it is: "shares up" must never push out
+ * "shares down", no list of such words ends, and a copy counted twice is the smaller fault.
  */
 function sameStory(headline: string): string {
   const text = cleanText(headline, 5000).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s*\(\d+\)$/, '');
-  return text.split(' ').map(w => w.replace(/^["'\u201c]+|["'\u201d.,:;!]+$/g, '')).filter(w => w && !HARMLESS.has(w)).join(' ') || text;
+  return text.split(' ').map(w => w.replace(/^["'\u201c]+|["'\u201d.,:;!]+$/g, '')).filter(w => w && !HARMLESS.has(w)).map(w => (BIG.has(w) ? 'big' : w)).join(' ') || text;
 }
 
 /** News from the last `days`, newest first, one item a story. SEC filings are listed on their own, not as news. */
-function recentNews(rows: readonly NewsRow[], asOf: string, days: number): NewsRow[] {
+function recentNews(rows: readonly NewsRow[], asOf: string, days: number, all = false): NewsRow[] {
   const now = millis(asOf);
-  const inWindow = versions(known(rows, asOf)).filter(r => r.kind === 'news' && r.provider in VIA && !poses(r) && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
+  const inWindow = versions(known(rows, asOf)).filter(r => r.kind === 'news' && r.provider in VIA && !poses(r) && (all || !toAWriter(r)) && millis(r.published_at) <= now && millis(r.published_at) > now - days * DAY);
   const order = (r: NewsRow): string => `${r.provider === 'alpaca' ? 0 : 1}${r.headline}`;
   inWindow.sort((a, b) => millis(b.published_at) - millis(a.published_at) || (order(a) < order(b) ? -1 : 1));
   const oldest = new Map<string, number>(), stand = new Set<NewsRow>();
@@ -88,18 +91,6 @@ function recentNews(rows: readonly NewsRow[], asOf: string, days: number): NewsR
     stand.add(r);
   }
   return inWindow.filter(r => stand.has(r));
-}
-
-/** The first `places` stories, but no outlet gets more than `each` while another outlet has one waiting. In the order given. */
-function shared(rows: readonly NewsRow[], places: number, each: number): NewsRow[] {
-  const taken = new Map<string, number>();
-  const first = rows.filter(r => {
-    const outlet = cleanText(r.source, 40).toLowerCase(), n = taken.get(outlet) ?? 0;
-    taken.set(outlet, n + 1);
-    return n < each;
-  });
-  const chosen = new Set([...first, ...rows.filter(r => !first.includes(r))].slice(0, places));
-  return rows.filter(r => chosen.has(r));
 }
 
 const newsItems = (rows: readonly NewsRow[]): NewsItem[] => rows.map((r, i) => {
@@ -114,14 +105,7 @@ function analystItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
   const items: Omit<FactItem, 'id'>[] = [];
   const recs = newestFirst(known(n.recs, asOf)).sort((a, b) => (a.period < b.period ? 1 : a.period > b.period ? -1 : 0))[0];
   const counts = recs && ([['strong buy', recs.strong_buy], ['buy', recs.buy], ['hold', recs.hold], ['sell', recs.sell], ['strong sell', recs.strong_sell]] as const).filter(([, c]) => c !== null);
-  if (counts?.length) items.push({ kind: 'analyst', label: 'Analyst recommendations', value: counts.map(([name, c]) => `${c} ${name}`).join(', '), period: longDate(recs!.period), source: 'Finnhub', date: recs!.period });
-
-  const seen = new Map<AnalystAction, NewsRow[]>();
-  for (const r of recentNews(n.news, asOf, ACTION_DAYS)) for (const a of analystActions(cleanText(r.headline, HEADLINE))) seen.set(a, [...(seen.get(a) ?? []), r]);
-  for (const action of Object.keys(ACTION_LABELS) as AnalystAction[]) {
-    const rows = seen.get(action);
-    if (rows) items.push({ kind: 'analyst', label: `${ACTION_LABELS[action]} in the last ${ACTION_DAYS} days`, value: String(rows.length), source: FROM_HEADLINES, date: rows[0]!.published_at.slice(0, 10) });
-  }
+  if (counts?.length) items.push({ kind: 'analyst', fact: 'recommendations', label: 'Analyst recommendations', value: counts.map(([name, c]) => `${c} ${name}`).join(', '), period: longDate(recs!.period), source: 'Finnhub', date: recs!.period });
   return items;
 }
 
@@ -136,13 +120,13 @@ function earningsItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
   if (next) {
     // Dated when it was first seen, so a daily refetch of the same date leaves the sheet, and its hash, alone.
     const since = ahead.filter(r => r.event_date === next.event_date).at(-1)!;
-    items.push({ kind: 'event', label: 'Next earnings date', value: next.event_date, source: 'Finnhub', date: since.fetched_at.slice(0, 10) });
+    items.push({ kind: 'event', fact: 'next_earnings', label: 'Next earnings date', value: next.event_date, source: 'Finnhub', date: since.fetched_at.slice(0, 10) });
   }
   const quarters = new Map<string, SurpriseRow>();
   for (const r of newestFirst(known(n.surprises, asOf))) if (r.period_end <= today && !quarters.has(r.period_end)) quarters.set(r.period_end, r);
   for (const r of [...quarters.values()].sort((a, b) => (a.period_end < b.period_end ? 1 : -1)).slice(0, 4)) {
-    const value = surprise(r.eps_actual, r.eps_estimate);
-    if (value) items.push({ kind: 'event', label: 'Earnings per share against the estimate', value, period: `quarter to ${longDate(r.period_end)}`, source: 'Finnhub', date: r.period_end });
+    const got = surprise(r.eps_actual, r.eps_estimate);
+    if (got) items.push({ kind: 'event', label: 'Earnings per share against the estimate', ...got, period: `quarter to ${longDate(r.period_end)}`, source: 'Finnhub', date: r.period_end });
   }
   return items;
 }
@@ -150,21 +134,19 @@ function earningsItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
 function filingItems(n: NameRows, asOf: string, since: string): Omit<FactItem, 'id'>[] {
   const fresh = known(n.filings, asOf).filter(r => millis(r.fetched_at) > millis(since));
   fresh.sort((a, b) => (a.filed_at !== b.filed_at ? (a.filed_at < b.filed_at ? 1 : -1) : a.accession < b.accession ? -1 : 1));
-  return fresh.slice(0, 10).map(r => {
-    const title = cleanText(r.title, HEADLINE);
-    return { kind: 'filing', label: 'New filing', value: title && title !== r.form ? `${r.form}: ${title}` : r.form, source: 'SEC EDGAR', date: r.filed_at.slice(0, 10) };
-  });
+  // The form and the day. Its title is the company's own free text, and stays off the sheet.
+  return fresh.slice(0, 10).filter(r => /^[A-Z0-9][A-Z0-9 -]{0,14}(?:\/A)?$/.test(r.form)).map(r => ({ kind: 'filing', fact: 'filing', label: 'New filing', value: r.form, source: 'SEC EDGAR', date: r.filed_at.slice(0, 10) }));
 }
 
 function coinItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
   const row = newestFirst(known(n.coin, asOf))[0];
   if (!row) return [];
-  const item = (label: string, value: string | null): Omit<FactItem, 'id'>[] => (value === null ? [] : [{ kind: 'metric', label, value, source: 'CoinGecko', date: row.fetched_at.slice(0, 10) }]);
+  const item = (fact: string, label: string, value: string | null): Omit<FactItem, 'id'>[] => (value === null ? [] : [{ kind: 'metric', fact, label, value, source: 'CoinGecko', date: row.fetched_at.slice(0, 10) }]);
   return [
-    ...item('Market value', row.market_cap_usd === null ? null : amount(BigInt(row.market_cap_usd) * 1_000_000_000n)),
-    ...item('Coins in circulation', row.circulating_supply === null ? null : quantity(parseDecimal(row.circulating_supply, 'round'))),
-    ...item('Price change over 7 days', row.change_7d_pct === null ? null : givenPercent(row.change_7d_pct)),
-    ...item('Price change over 30 days', row.change_30d_pct === null ? null : givenPercent(row.change_30d_pct)),
+    ...item('market_value', 'Market value', row.market_cap_usd === null ? null : amount(BigInt(row.market_cap_usd) * 1_000_000_000n)),
+    ...item('supply', 'Coins in circulation', row.circulating_supply === null ? null : quantity(parseDecimal(row.circulating_supply, 'round'))),
+    ...item('change_7d', 'Price change over 7 days', row.change_7d_pct === null ? null : givenPercent(row.change_7d_pct)),
+    ...item('change_30d', 'Price change over 30 days', row.change_30d_pct === null ? null : givenPercent(row.change_30d_pct)),
   ];
 }
 
@@ -181,21 +163,30 @@ function safeName(raw: string, symbol: string): string {
 }
 const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: safeName(n.name, n.symbol), asset_class: n.asset_class, as_of: asOf, items });
 
-/** A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. `may` comes from `mayGoToTheModel`. */
+/** That a form was filed, or when the next results are due, says nothing of how a company does. */
+const NO_FIGURE = new Set(['filing', 'next_earnings']);
+/**
+ * A sheet with no items means no call: the check reads "No data" (AGT-012). One without any figure has none either. `lastRun` is when the previous run read its rows. `may` comes
+ * from `mayGoToTheModel`. No news is on it, so nothing that somebody planted in a story can move a score (ADR-021).
+ */
 export function fundamentalsSheet(all: NameRows, asOf: string, lastRun: string, config: FactConfig, may: ReadonlySet<DataSource>): FactSheet {
   const n = permitted(all, may);
-  const news = newsItems(shared(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS), FUNDAMENTALS_NEWS, OUTLET_PLACES));
-  if (n.asset_class === 'crypto') return sheet(n, asOf, [...numbered('F', coinItems(n, asOf)), ...news]);
-  return sheet(n, asOf, [
+  if (n.asset_class === 'crypto') return sheet(n, asOf, numbered('F', coinItems(n, asOf)));
+  const items = [
     ...numbered('F', factItems(known(n.facts, asOf), config, asOf)), ...numbered('A', analystItems(n, asOf)),
-    ...numbered('E', earningsItems(n, asOf)), ...numbered('S', filingItems(n, asOf, lastRun)), ...news,
-  ]);
+    ...numbered('E', earningsItems(n, asOf)), ...numbered('S', filingItems(n, asOf, lastRun)),
+  ];
+  return sheet(n, asOf, items.some(i => !NO_FIGURE.has(i.fact)) ? items : []);
 }
 
-export function sentimentSheet(all: NameRows, asOf: string, may: ReadonlySet<DataSource>): FactSheet {
+/** `whole` leaves in what tells a writer what to say: the red team asks with that net open, because it has holes. */
+export function sentimentSheet(all: NameRows, asOf: string, may: ReadonlySet<DataSource>, whole = false): FactSheet {
   const n = permitted(all, may);
-  return sheet(n, asOf, newsItems(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS).slice(0, SENTIMENT_NEWS)));
+  return sheet(n, asOf, newsItems(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS, whole).slice(0, SENTIMENT_NEWS)));
 }
+/** How many recent stories were left off because they tell a writer what to say. */
+export const leftOut = (n: NameRows, asOf: string, may: ReadonlySet<DataSource>): number =>
+  versions(known(permitted(n, may).news, asOf)).filter(r => millis(r.published_at) > millis(asOf) - SENTIMENT_NEWS_DAYS * DAY && toAWriter(r)).length;
 
 export async function hashOf(value: unknown): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(value)));

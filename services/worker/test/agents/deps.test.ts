@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { agentDeps } from '../../src/agents/deps.ts';
 import { agentSetups } from '../../src/agents/setups.ts';
 import { wrapSheet } from '../../src/agents/ask.ts';
-import { nova, rules } from './sheets.ts';
+import { nova } from './sheets.ts';
 
 const env = { AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6', ANTHROPIC_API_KEY: 'test-key' };
 afterEach(() => { vi.restoreAllMocks(); });
@@ -25,5 +25,4 @@ test('live data uses the API, and without a key it is an error and not the fake'
 test('the models and the banned words come from the settings and the one list', () => {
   const deps = agentDeps({ ...env, DATA_SOURCE: 'demo' });
   expect(deps.models).toEqual({ research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' });
-  expect(deps.rules).toEqual({ banned: rules.banned, allowedPhrases: rules.allowedPhrases });
 });

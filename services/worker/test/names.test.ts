@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Asset, Bars, Watchlist } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
 import { addBars } from '../src/storage/bars.ts';
-import { ask, makeEnv, serveKeys } from './helpers.ts';
+import { ask, makeEnv, rewrite, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB;
 let n = 0, me = '';
@@ -36,7 +36,7 @@ const verdict = (id: string, symbol: string, check: string, signal: string, over
 const asked = (id: string, symbol: string, check: string, outcome: string, reason: string | null, n = '1'): Promise<unknown> => add('agent_calls', { id: `${id}:${symbol}:${check}:${n}`, run_id: id, symbol, agent: check, model: 'm', prompt_version: 'p', sheet_hash: 'h', outcome, reject_reason: reason, created_at: 'x' });
 const call = (id: string, symbol: string, action: string, who = me): Promise<unknown> => add('calls', { id: `${id}:${symbol}`, run_id: id, account_id: who, symbol, action, reason: 'r', held: 0, opened: 1, created_at: `${id.slice(-10)}T21:39:00Z` });
 const proposal = (id: string, symbol: string, over: Row = {}): Promise<unknown> => add('proposals', { id: `${id}:${symbol}:p`, run_id: id, account_id: me, call_id: 'c', symbol, side: 'buy', weight_bps: 400, qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: `${id.slice(-10)}T21:40:00Z`, ...over });
-const live = (over: Partial<Env> = {}): Env => makeEnv({ DATA_SOURCE: 'live', ...over });
+const live = (over: Partial<Env> = {}): Env => makeEnv({ DATA_SOURCE: 'live', /* The newest price has its own tests (quotes.test.ts): the clock stands still here, and a call would wait on it for ever. */ ALPACA_KEY_ID: '', ...over });
 const get = (path: string): Promise<Response> => ask(path, { env: live() });
 const asset = async (symbol: string): Promise<Asset> => Asset.parse(await (await get(`/api/assets/${encodeURIComponent(symbol)}`)).json());
 const bars = async (symbol: string, range: string): Promise<Bars> => Bars.parse(await (await get(`/api/assets/${encodeURIComponent(symbol)}/bars?range=${range}`)).json());
@@ -205,4 +205,19 @@ test('a name that only the chase guard held back says so, for the newest finishe
   expect((await asset('NOVA')).waiting).toBe('Rose too fast: waiting');
   await picked(await run(day(1)), 'NOVA', null);
   expect((await asset('NOVA')).waiting).toBeNull();
+});
+
+test('no sentence a model wrote before version 3 is on a screen (ADR-021)', async () => {
+  await account(); await member('NOVA');
+  const id = await run(day(1)); // its prompt is 'p'
+  await rewrite(DB, 'runs', `UPDATE runs SET prompt_version = 'v2' WHERE id = '${id}'`);
+  await verdict(id, 'NOVA', 'sentiment', '+', { text: 'CANARYTEXT', short_reason: 'CANARYSHORT' }); await call(id, 'NOVA', 'hold');
+  expect(JSON.stringify(await asset('NOVA'))).not.toContain('CANARY');
+  expect((await asset('NOVA')).research.sentiment).toMatchObject({ state: 'none' });
+  // Nor on the proposal's screens, which name the short reasons, or beside a holding, which shows the manager's.
+  await proposal(id, 'NOVA');
+  await add('risk_reviews', { id: `${id}:r`, proposal_id: `${id}:NOVA:p`, stage: 'proposed', passed: 5, checks_json: '[]', limits_json: '{"maxPositionBps":"1000","stopLossBps":"800"}', portfolio_json: '{}', created_at: 'x' });
+  await add('equity_snapshots', { id: `${me}s`, account_id: me, taken_at: 'x', session_date: null, reason: 'start', value_cents: 200, cash_cents: 100, invested_cents: 100, positions_json: '[{"symbol":"NOVA","qty":"1","price":"1","value_cents":100}]', created_at: 'x' });
+  await rewrite(DB, 'calls', `UPDATE calls SET reason = 'CANARYREASON' WHERE run_id = '${id}'`);
+  for (const path of ['/api/proposals', `/api/proposals/${encodeURIComponent(`${id}:NOVA:p`)}`, '/api/positions/NOVA', '/api/today']) { const res = await get(path); expect([path, res.status, (await res.text()).includes('CANARY')]).toEqual([path, 200, false]); }
 });

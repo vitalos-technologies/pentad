@@ -58,6 +58,13 @@ test('the kind comes from the headline; a filing is a filing; the source is cred
   expect(JSON.stringify(all)).not.toMatch(/Its summary|pictures\.example|A Writer/);
 });
 
+test('a story of an outlet that calls itself one of our sources, or us, is not shown, on no tab', async () => {
+  await name('AAA', 'Alpha Inc.'); await pin('AAA');
+  await addNews(DB, [story('1', { source: 'Pentad' }), story('2', { source: 'SEC' }), story('3', { source: 'Alpaca Headlines' }), story('4')]);
+  const seen = async (tab: 'watchlist' | 'markets' | 'saved'): Promise<string[]> => { const got = await readNews({ DB, RAW }, account, tab, NOW); return [got.feature, ...got.latest].flatMap(s => (s ? [s.headline] : [])); };
+  await DB.prepare("INSERT INTO saved_news (account_id, news_id, saved_at) SELECT ?, id, 'x' FROM news_items").bind(account).run();
+  for (const tab of ['watchlist', 'markets', 'saved'] as const) expect(await seen(tab), tab).toEqual(['Story 4']);
+});
 test('the feature says which check cited it, and only when its newest verdict did', async () => {
   await name('AAA', 'Alpha Inc.'); await hold();
   await addNews(DB, [story('1', { headline: 'Alpha &amp; Beta sign' }), story('2', { headline: 'Another' })]);

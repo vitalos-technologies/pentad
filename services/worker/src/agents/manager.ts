@@ -12,18 +12,19 @@ import type { Run, StepResult } from '../pipeline/run.ts';
 import { appendOnce, appendTogether } from '../storage/journal.ts';
 import { ask } from './ask.ts';
 import { hashOf } from './build.ts';
+import { longDate } from './facts.ts';
 import { d1Ledger } from './ledger.ts';
 import { Meter } from './meter.ts';
 import { CARRIED, type ResearchDeps } from './research.ts';
 import { ManagerAnswer } from './schemas.ts';
-import { agentSetups } from './setups.ts';
+import { agentSetups, PROMPT_VERSION } from './setups.ts';
 import { mayGoToTheModel } from './sources.ts';
-import type { FactItem } from './sheet.ts';
-import { checkText, parseAnswer, type RejectReason, type TextRules, type Validated } from './validate.ts';
+import { against, reasonWords, type CheckName, type Checks, type Signal } from './reasons.ts';
+import { fail, parseAnswer, type Validated } from './validate.ts';
 
 const RULES = tradingRules(trading);
 
-export interface ManagerCheck { id: string; check: string; result: string; /** Set when it is an earlier day's verdict carried forward. */ from?: string }
+export interface ManagerCheck { id: string; check: string; signal: Signal; result: string; /** The check's own short reason. */ short: string | null; /** Set when it is an earlier day's verdict carried forward. */ from?: string }
 export interface ManagerName { symbol: string; held: boolean; eligible: boolean; why_not_eligible?: string; weight?: string; agree: string; checks: ManagerCheck[] }
 export interface ManagerSheet {
   as_of: string;
@@ -32,7 +33,7 @@ export interface ManagerSheet {
   names: ManagerName[];
 }
 
-export interface VerdictRow { symbol: string; check_name: 'fundamentals' | 'sentiment' | 'technicals'; label: string; text: string | null; carried_from: string | null }
+export interface VerdictRow { symbol: string; check_name: CheckName; signal: Signal; label: string; text: string | null; short_reason: string | null; carried_from: string | null }
 export interface CandidateRow { symbol: string; agree: number; eligible: number; ineligible_reason: string | null; score: number }
 export interface Holdings { valueCents: bigint; cashCents: bigint; positions: readonly { symbol: string; /** Null when the broker gave no price: then no weight is shown. */ valueCents: bigint | null }[] }
 
@@ -46,7 +47,7 @@ export function managerSheet(asOf: string, candidates: readonly CandidateRow[], 
     const position = holdings.positions.find(p => p.symbol === c.symbol);
     const checks = CHECKS.map(([check, letter, name]): ManagerCheck => {
       const v = verdicts.find(x => x.symbol === c.symbol && x.check_name === check);
-      return { id: `${c.symbol}.${letter}`, check: name, result: v ? [v.label, v.text].filter(Boolean).join('. ') : 'No verdict', ...(v?.carried_from ? { from: v.carried_from } : {}) };
+      return { id: `${c.symbol}.${letter}`, check: name, signal: v?.signal ?? 'none', short: v?.short_reason ?? null, result: v ? [v.label, v.text].filter(Boolean).join('. ') : 'No verdict', ...(v?.carried_from ? { from: v.carried_from } : {}) };
     });
     return {
       symbol: c.symbol, held: held(c), eligible: c.eligible === 1, ...(c.ineligible_reason && !held(c) ? { why_not_eligible: c.ineligible_reason } : {}),
@@ -65,33 +66,30 @@ export function managerSheet(asOf: string, candidates: readonly CandidateRow[], 
 export interface ManagerDecisions {
   /** In the manager's order, for `applyDecisions`. */
   decisions: ManagerDecision[];
-  /** Decisions dropped for what they said, for `rejected_actions`. A held name among them becomes Hold (ENG-051). */
+  /** Decisions dropped because their reason does not hold, for `rejected_actions`. A held name among them becomes Hold (ENG-051). */
   refused: { symbol: string; action: string; reason: string }[];
 }
 
+const LETTERS = { F: 'fundamentals', S: 'sentiment', T: 'technicals' } as const;
+const checksOf = (n: ManagerName): Checks => Object.fromEntries(n.checks.map(c => [LETTERS[c.id.split('.').at(-1) as keyof typeof LETTERS], { signal: c.signal, short: c.short, ...(c.from ? { from: longDate(c.from) } : {}) }])) as unknown as Checks;
+
 /**
- * A decision whose reason breaks a text rule is dropped alone and never repaired. The whole answer is refused when it does
- * not match the schema, or when more than half of its decisions are dropped: that is not a slip.
+ * Each decision is held against its own name's checks. One that does not fit is dropped alone and never repaired; the sentence of one
+ * that does is written by code. The whole answer is refused when it does not match the schema, or when more than half of its
+ * decisions are dropped: that is not a slip. A name the manager was not shown is on record as "unknown", never in its own words.
  */
-export function validateManager(raw: string, sheet: ManagerSheet, rules: TextRules): Validated<ManagerDecisions> {
+export function validateManager(raw: string, sheet: ManagerSheet): Validated<ManagerDecisions> {
   const got = parseAnswer(raw, ManagerAnswer);
   if (!got.ok) return got;
   const out: ManagerDecisions = { decisions: [], refused: [] };
-  let first: { reason: RejectReason; detail: string } | null = null;
   for (const d of got.answer.decisions) {
     const name = sheet.names.find(n => n.symbol === d.symbol);
-    if (!name) { out.refused.push({ symbol: d.symbol.slice(0, 20), action: d.action, reason: 'not on the shortlist' }); first ??= { reason: 'another ticker', detail: d.symbol }; continue; }
-    const item = (id: string, label: string, value: string): FactItem => ({ id, kind: 'check', label, value, source: 'Pentad', date: sheet.as_of });
-    const checks = name.checks.map(c => ({ ...item(c.id, c.check, c.result), ...(c.from ? { date: c.from } : {}) }));
-    const agree = item(`${name.symbol}.A`, 'Agreement', name.agree);
-    const stranger = d.cited.find(id => !checks.some(c => c.id === id));
-    const failure = stranger !== undefined || !d.cited.length
-      ? { reason: 'cites an item that is not on the sheet' as const, detail: stranger ?? 'nothing cited' }
-      : checkText(d.reason, { symbol: name.symbol, name: name.symbol, asset_class: 'us_equity', as_of: sheet.as_of, items: [...checks, agree] }, [...checks.filter(c => d.cited.includes(c.id)), agree], rules, { manager: true });
-    if (failure) { out.refused.push({ symbol: d.symbol, action: d.action, reason: failure.detail ? `${failure.reason}: ${failure.detail}` : failure.reason }); first ??= failure; continue; }
-    out.decisions.push({ ...d, weight_pct: d.weight_pct ?? null });
+    if (!name) { out.refused.push({ symbol: 'unknown', action: d.action, reason: 'not on the shortlist' }); continue; }
+    const checks = checksOf(name), why = against(d.action, d.reason, d.checks, checks);
+    if (why !== null) { out.refused.push({ symbol: name.symbol, action: d.action, reason: why }); continue; }
+    out.decisions.push({ symbol: name.symbol, action: d.action, weight_pct: d.weight_pct ?? null, reason: reasonWords(d.reason, d.checks, checks), cited: d.checks.map(c => `${name.symbol}.${CHECKS.find(([check]) => check === c)![1]}`) });
   }
-  if (first && out.refused.length * 2 > got.answer.decisions.length) return { ok: false, reason: first.reason, detail: `${out.refused.length} of ${got.answer.decisions.length} decisions; ${first.detail}` };
+  if (out.refused.length * 2 > got.answer.decisions.length) return fail('the decisions do not hold', `${out.refused.length} of ${got.answer.decisions.length}: ${out.refused[0]!.reason}`);
   return { ok: true, answer: out };
 }
 
@@ -104,8 +102,9 @@ const answerKey = (run: Run, callId: string): string => `${folderOf(run)}/answer
 
 /** What came of asking the manager in this run: its answer, null when there was no usable one, undefined when it was not asked. */
 export async function storedAnswer(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Promise<ManagerDecisions | null | undefined> {
-  const { results } = await env.DB.prepare("SELECT id, outcome, sheet_hash FROM agent_calls WHERE run_id = ? AND agent = 'manager'").bind(run.runId).all<{ id: string; outcome: string; sheet_hash: string }>();
-  const good = results.find(c => c.outcome === 'ok');
+  const { results } = await env.DB.prepare("SELECT id, outcome, sheet_hash, prompt_version AS prompt FROM agent_calls WHERE run_id = ? AND agent = 'manager'").bind(run.runId).all<{ id: string; outcome: string; sheet_hash: string; prompt: string }>();
+  // One of another version, from before a deploy in the middle of the run, has another shape and counts as none.
+  const good = results.find(c => c.outcome === 'ok' && c.prompt === PROMPT_VERSION);
   if (!good) return results.length ? null : undefined;
   const kept = await (await env.RAW.get(answerKey(run, good.id)))?.json<{ sheet_hash: string; answer: ManagerDecisions }>();
   if (kept?.sheet_hash !== good.sheet_hash) throw new Error("the manager's stored answer is missing or belongs to another sheet");
@@ -117,7 +116,7 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, 
   const result = (answer: ManagerDecisions | null, costMicroUsd: number, note: string | null): ManagerResult => ({
     answer, items: answer?.decisions.length ?? 0, dropped: answer?.refused.length ?? 0, costMicroUsd, note, whole: answer !== null,
   });
-  const wording = (answer: ManagerDecisions): string | null => (answer.refused.length ? `dropped for its wording: ${answer.refused.map(r => `${r.symbol} ${r.action}`).join(', ')}` : null);
+  const wording = (answer: ManagerDecisions): string | null => (answer.refused.length ? `dropped, its reason does not hold: ${answer.refused.map(r => `${r.symbol} ${r.action}`).join(', ')}` : null);
   // Technicals, eligibility, the portfolio's value and every weight are worked out from Alpaca's prices. Without them there is
   // nothing to decide on, so should Alpaca ever leave the confirmed list, the manager is not asked at all: what is worked out from
   // its prices counts as its own.
@@ -129,7 +128,7 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, 
   const [candidates, verdicts, account, positions] = await Promise.all([
     db.prepare('SELECT symbol, agree, eligible, ineligible_reason, score FROM candidates WHERE run_id = ? AND shortlisted = 1').bind(run.runId).all<CandidateRow>(),
     db.prepare(
-      `SELECT v.symbol, v.check_name, v.label, v.text, CASE WHEN c.reject_reason LIKE '${CARRIED}%' THEN (SELECT o.london_date FROM verdicts w JOIN runs o ON o.id = w.run_id WHERE w.id = v.reused_from) END AS carried_from
+      `SELECT v.symbol, v.check_name, v.signal, v.label, v.text, v.short_reason, CASE WHEN c.reject_reason LIKE '${CARRIED}%' THEN (SELECT o.london_date FROM verdicts w JOIN runs o ON o.id = w.run_id WHERE w.id = v.reused_from) END AS carried_from
        FROM verdicts v JOIN candidates k ON k.run_id = v.run_id AND k.symbol = v.symbol AND k.shortlisted = 1 LEFT JOIN agent_calls c ON c.id = v.agent_call_id WHERE v.run_id = ?`,
     ).bind(run.runId).all<VerdictRow>(),
     broker.account(), broker.positions(),
@@ -147,11 +146,9 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, 
   await appendOnce(db, 'fact_sheets', { id: `${base}:${hash.slice(0, 12)}`, run_id: run.runId, symbol: '*', agent: 'manager', as_of: run.asOf, sheet_hash: hash, item_count: sheet.names.length, r2_key: key, created_at: new Date().toISOString() });
 
   const deps = getDeps();
-  const members = await db.prepare('SELECT DISTINCT symbol FROM candidates WHERE run_id = ?').bind(run.runId).all<{ symbol: string }>();
-  const rules: TextRules = { ...deps.rules, tickers: new Set(members.results.map(m => m.symbol)) };
   const meter = new Meter(trading.budgets.AI_DAILY_BUDGET_USD, d1Ledger(db, run.londonDate), prices);
   const clock = deps.clock ?? { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) };
-  const asked = await ask(agentSetups(deps.models).manager, base, sheet, hash, raw => validateManager(raw, sheet, rules), { model: deps.model, meter, clock });
+  const asked = await ask(agentSetups(deps.models).manager, base, sheet, hash, raw => validateManager(raw, sheet), { model: deps.model, meter, clock });
   // The answer first, then its calls: until they are on record it counts for nothing, and a cut in between asks again.
   const last = asked.calls.at(-1);
   if (asked.answer && last) await env.RAW.put(answerKey(run, last.id), JSON.stringify({ sheet_hash: hash, answer: asked.answer }), { httpMetadata: { contentType: 'application/json' } });

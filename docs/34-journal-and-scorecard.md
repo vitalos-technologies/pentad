@@ -24,6 +24,8 @@ updated cell.
 - **Buy and hold**: on the first day of the paper trial, the same starting cash is put, on paper, into every member of
   that day's universe in equal parts, and never touched again. Its value at each close is the benchmark line.
 - A second comparison, the same cash in the SPY fund alone, is kept in the report but not shown on the Scorecard screen.
+  The evening run stores SPY's daily prices beside the shares'. It is in no universe: it is not researched, proposed or counted, and an
+  evening without its price is still whole.
 
 - **SCR-001** · P4 · An equity snapshot is taken after every US close and after every fill; the benchmark basket is fixed on the trial's first day and stored.
 - **SCR-002** · P6 · "Since start" is (value now / starting value - 1), without what was paid in or out (below); "Ahead of buy and hold" is Pentad's percentage minus the benchmark's, in points, to two decimals.

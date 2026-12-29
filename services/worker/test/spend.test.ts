@@ -1,11 +1,12 @@
 // OPS-041: what a week took, as /api/health gives it. The weekly report's line is tested in pipeline/weekly.test.ts.
 import { env as bindings } from 'cloudflare:workers';
-import { beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Health } from '@pentad/shared/schemas';
 import { london } from '../src/run/schedule.ts';
-import { ask, serveKeys } from './helpers.ts';
+import { ask, makeEnv, serveKeys } from './helpers.ts';
 
 beforeEach(() => { serveKeys(); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 test('OPS-041: health gives what the last seven London days took, and nothing from before', async () => {
   const spend = async (): Promise<Health['spend']> => Health.parse(await (await ask('/api/health')).json()).spend;
@@ -24,4 +25,14 @@ test('OPS-041: health gives what the last seven London days took, and nothing fr
   const now = (await spend())!;
   expect([now.ai_micro_usd - before.ai_micro_usd, now.model_calls - before.model_calls, now.provider_calls - before.provider_calls, now.workflow_steps - before.workflow_steps]).toEqual([230, 3, 2, 41]);
   expect(now.database_bytes).toBeGreaterThan(0);
+});
+
+test('a week that cannot be added up is null, and nothing else in health changes with it', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const db = new Proxy(bindings.DB, { get: (target, name) => (name === 'prepare' ? (sql: string) => { if (sql.includes('ai_spend')) throw new Error('too slow'); return target.prepare(sql); } : (Reflect.get(target, name) as (...a: unknown[]) => unknown).bind(target)) });
+  const read = async (env = makeEnv()): Promise<{ status: number; body: Health }> => { const res = await ask('/api/health', { env }); return { status: res.status, body: Health.parse(await res.json()) }; };
+  const usual = await read(), without = await read(makeEnv({ DB: db }));
+  expect(usual.body.spend).not.toBeNull();
+  expect(without).toEqual({ status: usual.status, body: { ...usual.body, as_of: without.body.as_of, spend: null } });
+  expect(log.mock.calls.join()).toContain('health spend');
 });

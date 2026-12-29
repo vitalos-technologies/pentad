@@ -42,7 +42,7 @@ block the list.
 - [x] SEC-013 Logs, reports, Pulse files and GitHub issues never contain secret values (`docs/85-security.md`) | run 52460742880
 - [x] TST-001 No test calls a real provider, the real model or the real broker (`docs/95-testing-strategy.md`) | run 52460742880
 - [x] TST-002 Tests do not depend on the clock, the time zone, the order of tests or the network (`docs/95-testing-strategy.md`) | run 52460742880
-- [ ] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`)
+- [x] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`) | run 52604518809
 - [ ] TST-007 A bug fix comes with a test that fails without the fix (`docs/95-testing-strategy.md`)
 - [x] TST-008 Coverage is reported for `packages/core` and must stay at or above 95% of lines (`docs/95-testing-strategy.md`) | run 52461431843
 
@@ -97,7 +97,7 @@ block the list.
 - [x] ENG-021 The sentence shown to the Owner is built by code from the numbers ("12% above the 200-day average, which has risen... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-022 A name with no signal is never eligible for a Buy and shows "Not enough history" (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-023 A price bar is used only when its session date is the run's session (`docs/30-engine-spec.md`) | run 52571945063
-- [ ] ENG-024 Coins use completed UTC days for the 200-day average and its trend (`docs/30-engine-spec.md`)
+- [x] ENG-024 Coins use completed UTC days for the 200-day average and its trend (`docs/30-engine-spec.md`) | run 52604518809
 - [x] ENG-080 `replay` runs the code-only rules (Technicals, sizing, risk gate, stops, a fill model) day by day over stored histo... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-081 A test plants a future-dated row and proves the replay does not read it (`docs/30-engine-spec.md`) | run 52571945063
 
@@ -110,13 +110,13 @@ block the list.
 - [x] AGT-005 A call that errors or times out is retried twice with backoff (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-006 Before each call the budgeter checks spend so far today against `AI_DAILY_BUDGET_USD` (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-010 Every item has a unique id, a source and a date (`docs/31-agents.md`) | run 52527305429
-- [x] AGT-011 Values are formatted by code exactly as the Owner would read them ("+31%", "$1.24 billion"), so the validator can m... (`docs/31-agents.md`) | run 52527305429
+- [x] AGT-011 Values are formatted by code exactly as the Owner would read them ("+31%", "$1.24 billion"), and the sentences use... (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-012 A sheet with no items produces no call (`docs/31-agents.md`) | run 52527305429
-- [x] AGT-020 The answer must parse against its schema, and every id in `cited` or `labels` must exist on the sheet (`docs/31-agents.md`) | run 52527305429
-- [x] AGT-021 Every figure in any text field (a number with or without %, $, a decimal or a multiplier word) must appear in the v... (`docs/31-agents.md`) | run 52527305429
-- [x] AGT-022 No ticker other than the sheet's own may appear (`docs/31-agents.md`) | run 52527305429
+- [ ] AGT-020 The answer must parse against its schema, and every id in it must exist on the sheet, once (`docs/31-agents.md`)
+- [ ] AGT-021 No answer holds a sentence (`docs/31-agents.md`)
+- [ ] AGT-022 No word of a story, of a provider or of the model is in a sentence that is shown, in the manager's sheet, or in the... (`docs/31-agents.md`)
 - [x] AGT-023 A rejected answer is stored with the reason and is never repaired, trimmed or re-asked with hints (`docs/31-agents.md`) | run 52527305429
-- [x] AGT-025 The validator has a table-driven test with at least 40 cases, including invented figures, a swapped ticker, a cited... (`docs/31-agents.md`) | run 52527305429
+- [ ] AGT-025 The validator has a table-driven test with at least 40 cases, including an id that does not exist, a score against... (`docs/31-agents.md`)
 - [x] AGT-030 Prompts live in versioned files (`docs/31-agents.md`) | run 52576812173
 - [x] AGT-040 The sheet is wrapped in tags with a random marker chosen per call (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-041 Agents have no tools, cannot fetch, cannot write to the database and cannot reach the broker (`docs/31-agents.md`) | run 52545232637
@@ -125,11 +125,11 @@ block the list.
 - [x] AGT-050 A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run cost... (`docs/31-agents.md`) | run 52538482377
 - [ ] AGT-051 The Message Batches API may be used for research calls behind `AI_BATCH_MODE` (default off) once Phase 3 measures t... (`docs/31-agents.md`)
 - [ ] ARC-005 Research steps work through names in batches sized so one step stays under 40 outbound requests and 20 seconds of C... (`docs/20-architecture.md`)
-- [ ] DAT-024 An analyst-action counter classifies headlines by a fixed pattern list (raises or lowers price target, upgrades, do... (`docs/40-data-spec.md`)
+- [ ] DAT-024 One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise... (`docs/40-data-spec.md`)
 - [x] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`) | run 52545232637
 - [ ] DAT-051 If enabled, code picks up to 20 posts per priority name (pinned names and open positions) (`docs/40-data-spec.md`)
 - [x] ENG-030 For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_o... (`docs/30-engine-spec.md`) | run 52527305429
-- [x] ENG-031 Fundamentals returns a score from 0 to 10 (`docs/30-engine-spec.md`) | run 52527305429
+- [ ] ENG-031 Fundamentals judges company figures and filings, or a coin's figures, and never news (ADR-021) (`docs/30-engine-spec.md`)
 - [x] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-033 When a name's fact sheet hash equals the last run's, the last verdict is reused, stored as `reused`, and no model c... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-034 Research order is open positions, then pinned names, then the rest by market value (`docs/30-engine-spec.md`) | run 52527305429
@@ -140,7 +140,7 @@ block the list.
 ## Phase 4: Manager, risk gate and journal (33)
 
 - [x] AGT-024 The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is... (`docs/31-agents.md`) | run 52527305429
-- [x] AGT-044 The manager's sheet is built only from validated verdict fields and code-built numbers (`docs/31-agents.md`) | run 52527305429
+- [ ] AGT-044 The manager's sheet is built only from signals, sentences written by code and code-built numbers (`docs/31-agents.md`)
 - [x] DBS-005 Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events (`docs/46-database.md`) | run 52595194073
 - [x] DBS-006 A journal table gains columns only by a new migration that adds nullable columns (`docs/46-database.md`) | run 52595194073
 - [x] ENG-040 Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and co... (`docs/30-engine-spec.md`) | run 52571945063
@@ -181,7 +181,7 @@ block the list.
 - [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-118 Skip records the Owner's skip with the time (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-119 Risk review shows a blocked proposal (`docs/10-product-spec.md`) | run 52571945063
-- [x] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`) | run 52571945063
+- [ ] APP-120 Review order shows maximum cost, quantity times price, cash before and after, order type, limit, stop-loss, time in... (`docs/10-product-spec.md`)
 - [x] APP-121 Confirm sends the order once (idempotent), shows Order status, and a failure says what failed and that nothing was... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-122 Order status shows filled quantity, limit, cash reserved, the timeline, and Cancel, which asks once more and report... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-123 Order history lists orders by day with search and the All, Pending, Filled and Cancelled filters, and exports the a... (`docs/10-product-spec.md`) | run 52571945063
@@ -199,7 +199,7 @@ block the list.
 - [x] BRK-021 A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`),... (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-022 Cancel asks the broker, then confirms the final state by reading the order (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-023 The Order status timeline is built from journal events (`docs/45-broker-spec.md`) | run 52571945063
-- [ ] BRK-024 The round runs every minute while an order is open (a sale that waits for the opening counts), something is held or... (`docs/45-broker-spec.md`)
+- [x] BRK-024 The round runs every minute while an order is open (a sale that waits for the opening counts), something is held or... (`docs/45-broker-spec.md`) | run 52604518809
 - [x] BRK-030 After every change to an order and every 15 minutes in market hours, positions, cash and open orders at the broker... (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-031 A difference that the journal cannot explain within two polls raises an alert and turns on the kill switch (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-032 Something done in Alpaca's own app (a manual trade, a deposit) is recorded as an external event, shown in Order his... (`docs/45-broker-spec.md`) | run 52571945063
@@ -211,10 +211,10 @@ block the list.
 - [ ] JRN-005 Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what... (`docs/34-journal-and-scorecard.md`)
 - [x] RSK-003 The gate runs again when the Owner approves and again when he confirms, on fresh prices and positions (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-020 Turning the switch on (`docs/33-risk-gate.md`) | run 52571945063
-- [ ] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`)
+- [x] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`) | run 52604518809
 - [x] RSK-022 The switch turns itself on when (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-023 Only the Owner can turn the switch off, from the Agents screen and with a passkey proof made for the stop it ends (... (`docs/33-risk-gate.md`) | run 52571945063
-- [ ] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`)
+- [x] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`) | run 52604518809
 - [x] RSK-030 Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute... (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-031 Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-032 A stop is never moved down (`docs/33-risk-gate.md`) | run 52571945063
@@ -302,7 +302,7 @@ block the list.
 - [ ] OPS-011 The recovery order is documented and drilled (`docs/70-ops-monitoring.md`)
 - [ ] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`)
 - [ ] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`)
-- [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, ru... (`docs/70-ops-monitoring.md`)
+- [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
 - [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report... (`docs/60-capacity-and-budgets.md`)
 - [ ] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`)
 - [ ] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`)

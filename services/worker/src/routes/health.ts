@@ -1,10 +1,12 @@
 import type { Context } from 'hono';
 import type { Health } from '@pentad/shared/schemas';
 import { configProblems, secretNamesFor, type Env } from '../env.ts';
+import { logError } from '../log.ts';
 import { stands, type Stands } from '../ops/watchdog.ts';
 import { spendBetween, type WeekSpend } from '../pipeline/spend.ts';
 import { SWITCHED_OFF } from '../providers/client.ts';
 import { lastEvenings, type Evening } from '../run/end.ts';
+import { lastExportCheck } from '../run/record.ts';
 import { london } from '../run/schedule.ts';
 import { unheardSince } from '../storage/push.ts';
 
@@ -21,16 +23,16 @@ export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
   for (const [name, set] of Object.entries(secrets)) if (!set && !NOT_NEEDED.has(name)) problems.push(`secret ${name} is missing`);
 
   const now = new Date().toISOString(), warnings: string[] = [];
+  let migration: string | null = null, lastRound: string | null = null, watched: Stands = { signals: {}, watchedAt: null, journal: null, lock: null }, exported: Health['export_check'] = null;
   let evenings: Evening[] = [], spend: WeekSpend | null = null;
-  let migration: string | null = null, lastRound: string | null = null, watched: Stands = { signals: {}, watchedAt: null, journal: null, lock: null };
   const providers: Record<string, string | null> = Object.fromEntries(PROVIDERS.map(p => [p, null]));
   try {
     migration = await env.DB.prepare('SELECT MAX(name) AS name FROM d1_migrations').first<string>('name');
     lastRound = await env.DB.prepare('SELECT MAX(good_at) AS at FROM broker_rounds').first<string>('at');
     watched = await stands(env.DB);
+    const looked = await lastExportCheck(env.DB);
+    exported = looked && { at: looked.at, ok: looked.ok };
     evenings = await lastEvenings(env.DB, 10);
-    const today = london(Date.parse(now)).date;
-    spend = await spendBetween(env.DB, new Date(Date.parse(today) - 6 * 86_400_000).toISOString().slice(0, 10), today);
     const unheard = await unheardSince(env.DB, now);
     if (unheard) warnings.push(`a safety notice of ${unheard} has reached no phone`);
     const { results } = await env.DB.prepare(
@@ -40,12 +42,19 @@ export async function health(c: Context<{ Bindings: Env }>): Promise<Response> {
   } catch {
     problems.push('the database did not answer');
   }
+  // Last and by itself: a figure for the Owner's interest hides no warning and turns no deploy red when it cannot be read.
+  try {
+    const today = london(Date.parse(now)).date;
+    spend = await spendBetween(env.DB, new Date(Date.parse(today) - 6 * 86_400_000).toISOString().slice(0, 10), today);
+  } catch (error) {
+    logError('health spend', error);
+  }
 
   const body: Health = {
     as_of: now, mode: env.TRADING_MODE, sample: env.DATA_SOURCE === 'demo',
     ok: problems.length === 0 && migration !== null,
     build: env.BUILD, app_env: env.APP_ENV, data_source: env.DATA_SOURCE, broker: env.BROKER,
-    migration, secrets, providers, last_round_at: lastRound, signals: watched.signals, watched_at: watched.watchedAt, journal: watched.journal, lock: watched.lock, evenings, spend, warnings, problems,
+    migration, secrets, providers, last_round_at: lastRound, signals: watched.signals, watched_at: watched.watchedAt, journal: watched.journal, lock: watched.lock, export_check: exported, evenings, spend, warnings, problems,
   };
   return c.json(body, body.ok ? 200 : 503);
 }

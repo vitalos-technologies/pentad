@@ -33,7 +33,7 @@ export function demoAsset(mode: Mode, symbol: string): Asset | null {
   const p = demo.proposals.find(x => x.symbol === symbol && x.status === 'awaiting_approval');
   const { agree } = demo.research.NOVA;
   return {
-    ...envelope(mode), credit: null, ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10),
+    ...envelope(mode), credit: null, ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null,
     pinned: pinned.has(symbol), call: pin ? callOf(pin.call) : null,
     series: { prices: charts.asset_NOVA.map(v => scaled(symbol, v)), average: charts.asset_NOVA_average.map(v => scaled(symbol, v)) },
     research: { fundamentals: verdict(symbol, 'fundamentals', 'F'), sentiment: verdict(symbol, 'sentiment', 'S'), technicals: verdict(symbol, 'technicals', 'T') },
@@ -60,7 +60,7 @@ export function demoBars(mode: Mode, symbol: string, range: ChartRange): Bars | 
   const from = charts.candles_NOVA.length - CANDLES[range];
   const { above_200d_pct: above, rising_weeks: weeks, pass } = demo.research.NOVA.technicals;
   return {
-    ...envelope(mode), ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10), range,
+    ...envelope(mode), ...named(symbol), name: assetOf(symbol).name, ...quote(symbol), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null, range,
     bars: charts.candles_NOVA.map((c, k) => ({ at: dayOf(k), open: scaled(symbol, c.o), high: scaled(symbol, c.h), low: scaled(symbol, c.l), close: scaled(symbol, c.c), volume: c.v })).slice(from),
     average: charts.candles_NOVA_average.map(v => scaled(symbol, v)).slice(from),
     trend: symbol === 'NOVA' ? { result: pass ? 'pass' : 'fail', above_bps: bps(above), rising_weeks: weeks } : null,

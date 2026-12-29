@@ -169,8 +169,35 @@ test('the next evening adds one day and fetches no history again', async () => {
   const before = await DB.prepare('SELECT COUNT(*) AS n FROM bars_daily').first<number>('n');
   const got = await evening('2026-12-29');
   expect(got.names.filter(n => n.startsWith('history'))).toEqual([]);
-  // Two shares' new day, the coin's running one, and its day that has ended since: the same figures, but now they are a close.
-  expect(await DB.prepare('SELECT COUNT(*) AS n FROM bars_daily').first<number>('n') as number - before!).toBe(4);
+  // Two shares' new day, the coin's running one, and its day that has ended since: the same figures, but now they are a close. And the fund's.
+  expect(await DB.prepare('SELECT COUNT(*) AS n FROM bars_daily').first<number>('n') as number - before!).toBe(5);
+});
+
+test('SPY has its prices for the weekly comparison and is no name of Pentad\u2019s: not researched, not counted, and its fault is no fault of the evening', async () => {
+  const good = await evening('2026-12-28', {}, { thinking: [review] });
+  expect([good.status, good.jobs['comparison prices']]).toEqual(['complete', { ok: 1, dropped: 0, note: null }]);
+  expect(await closes('SPY', '2026-10-01', '2026-12-28')).toEqual(await closes('AAA', '2026-10-01', '2026-12-28'));
+  expect((await told())[0]).toEqual(expect.arrayContaining(['Research complete', 'All 3 assets reviewed']));
+  expect(good.asked.filter(a => !['/v2/stocks/bars', '/v1/corporate-actions'].includes(a.url.pathname) && a.url.href.includes('SPY'))).toEqual([]); // no news, no filing, no profile
+  const without = await evening('2026-12-29', { has: s => s !== 'SPY' }, { thinking: [review] });
+  expect([without.status, without.jobs['comparison prices']]).toEqual(['complete', { ok: 0, dropped: 1, note: 'no bar for 2026-12-29: SPY' }]);
+  expect(await closes('AAA', '2026-12-29', '2026-12-29')).toHaveLength(1);
+  // When it is back, the day it missed comes with the next.
+  await evening('2026-12-30', {}, { thinking: [review] });
+  expect(await closes('SPY', '2026-12-29', '2026-12-30')).toHaveLength(2);
+});
+test('SPY\u2019s own dividend brings its whole history again; on a closed day it is not asked for', async () => {
+  await evening('2026-12-28');
+  await evening('2026-12-29', { price: s => (s === 'SPY' ? 99 : 100) });
+  expect(new Set((await closes('SPY', '2026-10-01', '2026-12-29')).map(c => c.split(' ')[1]))).toEqual(new Set(['99']));
+  expect((await evening('2026-12-30', { closed: ['2026-12-30'] })).names).not.toContain('comparison prices');
+});
+
+test('SPY\u2019s own listed change brings its history again too, when no price of the last days shows it', async () => {
+  await evening('2026-12-28');
+  const listed: Over = { 'alpaca.corporate_actions': () => Response.json({ corporate_actions: { cash_dividends: [{ symbol: 'SPY', ex_date: '2026-12-29', process_date: '2027-01-14' }] }, next_page_token: null }) };
+  await evening('2026-12-29', { over: listed, price: (s, d) => (s === 'SPY' && d < '2026-12-01' ? 99 : 100) });
+  expect(await closes('SPY', '2026-11-30', '2026-11-30')).toEqual(['2026-11-30 99']);
 });
 
 test('a split: the past closes differ, so the whole history is fetched and old and new prices never stand side by side', async () => {
@@ -713,7 +740,8 @@ test('the prices end 16 minutes ago; when the plan refuses the full feed, the ot
   await evening('2026-12-28');
   const got = await evening('2026-12-29', { over: { 'alpaca.stock_bars': url => (url.searchParams.get('feed') === 'sip' ? new Response('', { status: 403 }) : bars(url)) } });
   const asked = got.asked.filter(a => a.url.pathname === '/v2/stocks/bars');
-  expect(new Set(asked.filter(a => a.url.searchParams.get('feed') === 'sip').map(a => a.at - Date.parse(a.url.searchParams.get('end')!)))).toEqual(new Set([16 * 60_000]));
+  // The fund's call waits its turn behind another, which moves it by a moment.
+  expect(new Set(asked.filter(a => a.url.searchParams.get('feed') === 'sip' && a.url.searchParams.get('symbols') !== 'SPY').map(a => a.at - Date.parse(a.url.searchParams.get('end')!)))).toEqual(new Set([16 * 60_000]));
   const other = asked.find(a => a.url.searchParams.get('feed') === 'iex')!;
   expect(other.at - asked[0]!.at).toBeGreaterThanOrEqual(20 * 60_000);
   expect((await barsAsOf(DB, ['AAA'], '2026-12-29', '2026-12-29', '2027-01-01T00:00:00Z')).map(b => b.source)).toEqual(['iex']);

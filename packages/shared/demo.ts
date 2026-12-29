@@ -25,7 +25,7 @@ export function demoToday(mode: Mode): Today {
       return {
         ...named(symbol), held: held.has(symbol),
         signals: { F: signals.F as Mark, S: signals.S as Mark, T: signals.T as Mark },
-        price: asset.price.toFixed(2), change_bps: bps(asset.change_pct), call: callOf(call),
+        price: asset.price.toFixed(2), change_bps: bps(asset.change_pct), priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null, call: callOf(call),
       };
     }),
   };

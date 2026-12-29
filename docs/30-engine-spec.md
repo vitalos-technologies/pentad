@@ -59,7 +59,7 @@ Inputs: daily bars, adjusted for splits and dividends. Stocks use US trading day
 The agents' contracts, prompts, validators and safety rules are in `docs/31-agents.md`. The engine's part:
 
 - **ENG-030** · P3 · For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_of`, gives every item an id, and stores the sheet and its hash.
-- **ENG-031** · P3 · Fundamentals returns a score from 0 to 10; code maps 7 to 10 to `+` ("Positive"), 4 to 6 to `=` ("Neutral"), 0 to 3 to `-` ("Negative") and shows "Positive · 7/10".
+- **ENG-031** · P3 · Fundamentals judges company figures and filings, or a coin's figures, and never news (ADR-021); it returns a score from 0 to 10; code maps 7 to 10 to `+` ("Positive"), 4 to 6 to `=` ("Neutral"), 0 to 3 to `-` ("Negative") and shows "Positive · 7/10".
 - **ENG-032** · P3 · Sentiment labels each news item bullish, bearish or neutral; code computes bullish share = bullish / (bullish + bearish); 60% or more is `+`, 40% or less is `-`, between is `=`; with fewer than 4 labelled items the signal is `=` and reads "Not enough news".
 - **ENG-033** · P3 · When a name's fact sheet hash equals the last run's, the last verdict is reused, stored as `reused`, and no model call is made (carry-forward).
 - **ENG-034** · P3 · Research order is open positions, then pinned names, then the rest by market value; if the AI budget runs out, the names not reached carry forward and the run reports "N of M researched".
