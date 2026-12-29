@@ -449,7 +449,7 @@ column says so, by a needs-you issue that names no figure and no finding.
 | --- | --- | --- |
 | The universe rebuild of the first Saturday | read the notice and the difference it names | more than 20% changed ("Let a list of names in") |
 | Models | the ids in `.env.example` are still offered, the prices in `config/ai-prices.json` still hold | a price rose so far that the day's limit is not enough |
-| Key age | the deploy token is looked at with the live version (`docs/70-ops-monitoring.md`: not every hour yet). The other keys: GitHub, Settings, Environments, `pentad` shows when each was last changed | a key is a year old ("Give Pentad a new key") |
+| Key age | the deploy token is looked at with the live version (`docs/70-ops-monitoring.md`). The other keys: GitHub, Settings, Environments, `pentad` shows when each was last changed | a key is a year old ("Give Pentad a new key") |
 | Dependencies | `pnpm outdated -r`, one small pull request; a hole is told to the Planner and never written here | never |
 | Central-bank dates | against the page named in `config/economic-events.json`: next year's in December, and whether one of this year's has moved; the report says when they are missing | never |
 | Spending | the weekly reports' lines against `docs/60-capacity-and-budgets.md` | a trigger there has fired |
