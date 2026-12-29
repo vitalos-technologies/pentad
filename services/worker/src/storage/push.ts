@@ -54,5 +54,18 @@ export async function subscribe(db: D1Database, accountId: string, id: string, d
 /** Turns "Proposal alerts" off. The devices are kept: safety and passkey notices still reach them (ALR-009, ADR-018). */
 export const mute = async (db: D1Database, accountId: string): Promise<void> => { await db.prepare('UPDATE push_subscriptions SET proposal_alerts = 0 WHERE account_id = ?').bind(accountId).run(); };
 
+/**
+ * Since when a safety notice has reached no phone, or null. It counts from half an hour after it was written, for a week, also when no
+ * phone is there or pushes are not set up. It ends when a phone takes any later message, and not when the Owner opens the app: the phone is
+ * still deaf. A notice the Owner had open within that half hour needed no phone.
+ */
+export const unheardSince = (db: D1Database, now: string): Promise<string | null> => {
+  const before = (minutes: number): string => new Date(Date.parse(now) - minutes * 60_000).toISOString();
+  return db.prepare(`SELECT MIN(n.created_at) AS at FROM notifications n WHERE n.kind = 'safety' AND n.created_at <= ?1 AND n.created_at > ?2
+    AND (n.seen_at IS NULL OR julianday(n.seen_at) - julianday(n.created_at) > 30.0 / 1440)
+    AND NOT EXISTS (SELECT 1 FROM push_deliveries d WHERE d.notification_id = n.id AND d.ok_at IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.account_id = n.account_id AND s.last_ok_at > n.created_at)`).bind(before(30), before(7 * 24 * 60)).first<string>('at');
+};
+
 /** The Owner has the app open. */
 export const seen = async (db: D1Database, now: string): Promise<void> => { await db.prepare("UPDATE notifications SET seen_at = ? WHERE kind = 'safety' AND seen_at IS NULL").bind(now).run(); };

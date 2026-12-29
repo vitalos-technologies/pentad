@@ -47,6 +47,8 @@ and goes to the push service of its browser only. The app shows it under its `id
   Each kind of failure is one `job_runs` row an hour, with the push service's name and never the device's address.
 - With "Proposal alerts" off, these still go out: safety, passkeys, the journal, price alerts and reminders.
 - "Opens the app" (ALR-009) is any answer the app reads while the Owner is signed in.
+- A safety notice that no phone has taken after 30 minutes is said on the Daily run screen and in the `warnings` of `/api/health`,
+  for a week or until a phone takes a later message. Opening the app does not end it: the phone still gets nothing.
 - Without the three `VAPID_` secrets nothing is sent and the app is given no key, so it does not ask for permission.
 
 ## 4. Price alerts and reminders
