@@ -42,7 +42,7 @@ block the list.
 - [x] SEC-013 Logs, reports, Pulse files and GitHub issues never contain secret values (`docs/85-security.md`) | run 52460742880
 - [x] TST-001 No test calls a real provider, the real model or the real broker (`docs/95-testing-strategy.md`) | run 52460742880
 - [x] TST-002 Tests do not depend on the clock, the time zone, the order of tests or the network (`docs/95-testing-strategy.md`) | run 52460742880
-- [ ] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`)
+- [x] TST-003 Every rule in `packages/core` has table-driven tests whose cases include each boundary on both sides (`docs/95-testing-strategy.md`) | run 52604518809
 - [ ] TST-007 A bug fix comes with a test that fails without the fix (`docs/95-testing-strategy.md`)
 - [x] TST-008 Coverage is reported for `packages/core` and must stay at or above 95% of lines (`docs/95-testing-strategy.md`) | run 52461431843
 
@@ -97,7 +97,7 @@ block the list.
 - [x] ENG-021 The sentence shown to the Owner is built by code from the numbers ("12% above the 200-day average, which has risen... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-022 A name with no signal is never eligible for a Buy and shows "Not enough history" (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-023 A price bar is used only when its session date is the run's session (`docs/30-engine-spec.md`) | run 52571945063
-- [ ] ENG-024 Coins use completed UTC days for the 200-day average and its trend (`docs/30-engine-spec.md`)
+- [x] ENG-024 Coins use completed UTC days for the 200-day average and its trend (`docs/30-engine-spec.md`) | run 52604518809
 - [x] ENG-080 `replay` runs the code-only rules (Technicals, sizing, risk gate, stops, a fill model) day by day over stored histo... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-081 A test plants a future-dated row and proves the replay does not read it (`docs/30-engine-spec.md`) | run 52571945063
 
@@ -199,7 +199,7 @@ block the list.
 - [x] BRK-021 A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`),... (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-022 Cancel asks the broker, then confirms the final state by reading the order (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-023 The Order status timeline is built from journal events (`docs/45-broker-spec.md`) | run 52571945063
-- [ ] BRK-024 The round runs every minute while an order is open (a sale that waits for the opening counts), something is held or... (`docs/45-broker-spec.md`)
+- [x] BRK-024 The round runs every minute while an order is open (a sale that waits for the opening counts), something is held or... (`docs/45-broker-spec.md`) | run 52604518809
 - [x] BRK-030 After every change to an order and every 15 minutes in market hours, positions, cash and open orders at the broker... (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-031 A difference that the journal cannot explain within two polls raises an alert and turns on the kill switch (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-032 Something done in Alpaca's own app (a manual trade, a deposit) is recorded as an external event, shown in Order his... (`docs/45-broker-spec.md`) | run 52571945063
@@ -211,10 +211,10 @@ block the list.
 - [ ] JRN-005 Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what... (`docs/34-journal-and-scorecard.md`)
 - [x] RSK-003 The gate runs again when the Owner approves and again when he confirms, on fresh prices and positions (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-020 Turning the switch on (`docs/33-risk-gate.md`) | run 52571945063
-- [ ] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`)
+- [x] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`) | run 52604518809
 - [x] RSK-022 The switch turns itself on when (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-023 Only the Owner can turn the switch off, from the Agents screen and with a passkey proof made for the stop it ends (... (`docs/33-risk-gate.md`) | run 52571945063
-- [ ] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`)
+- [x] RSK-025 When the daily loss limit is reached, buys stop and the switch stays as it is (`docs/33-risk-gate.md`) | run 52604518809
 - [x] RSK-030 Every filled buy gets a protective sell stop for the filled quantity at the after-fill stop price within one minute... (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-031 Where the broker cannot rest a stop past the day (fractional shares), a keeper re-places the stop before every session (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-032 A stop is never moved down (`docs/33-risk-gate.md`) | run 52571945063
