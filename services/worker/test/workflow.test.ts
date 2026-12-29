@@ -181,7 +181,7 @@ test('every cron in the config leads to its own work, in each environment', asyn
   const env = makeEnv({ DATA_SOURCE: 'live', DAILY_RUN: daily.workflow, BUILD_UNIVERSE: universe.workflow, EXPORT_DATABASE: copies.workflow });
   await onSchedule('15 20 * * *', Date.parse('2027-01-02T20:15:00Z'), env);
   await onSchedule('15 21 * * *', Date.parse('2027-01-02T21:15:00Z'), env);
-  await onSchedule('30 6 * * 6', Date.parse('2027-01-02T06:30:00Z'), env);
+  await onSchedule('30 6 * * 6', Date.parse('2027-01-02T06:30:00Z'), env); // the weekly report has nothing to report on yet
   await onSchedule('20 3 * * *', Date.parse('2027-01-02T03:20:00Z'), env);
   expect([daily.ids, universe.ids, copies.ids]).toEqual([['daily-2027-01-02'], ['universe-2027-01-02'], ['export-2027-01-02']]);
 });
@@ -190,4 +190,13 @@ test('on sample data a cron starts nothing', async () => {
   const daily = fakeWorkflow();
   await worker.scheduled({ cron: '15 21 * * *', scheduledTime: Date.parse('2026-12-29T21:15:00Z'), noRetry: () => undefined }, makeEnv({ DAILY_RUN: daily.workflow }));
   expect(daily.ids).toEqual([]);
+});
+
+test('Saturday writes the report of the week that ended last night, also when the list of names cannot be started', async () => {
+  const id = `${account()}sat`;
+  await DB.prepare("INSERT INTO trial_segments (id, account_id, started_on, starting_cash_cents, baseline_json, benchmark_basket_json, reason, created_at) VALUES (?1, ?2, '2027-01-04', 1, '{}', '{\"members\":[]}', 'x', 'x')").bind(id, account()).run();
+  const broken = { create: async () => { throw new Error('down'); }, get: async () => { throw new Error('down'); } } as unknown as NonNullable<Env['BUILD_UNIVERSE']>;
+  await expect(onSchedule('30 6 * * 6', Date.parse('2027-01-16T06:30:00Z'), { ...makeEnv({ DATA_SOURCE: 'live', BUILD_UNIVERSE: broken }), DB, RAW: bindings.RAW })).rejects.toThrow('down');
+  expect(await bindings.RAW.head('reports/weekly/2027-01-15.json')).not.toBeNull();
+  expect(await DB.prepare("SELECT ok FROM job_runs WHERE step = 'weekly report' AND id = ?").bind(`weekly:${account()}:2027-01-15`).first('ok')).toBe(1);
 });

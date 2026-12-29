@@ -73,7 +73,7 @@ test('the evening ends with the account at the close and the line, once for each
   expect((await evening(w)).results).toMatchObject({ line: { items: 2, note: null } }); // with the close of the day before
   await evening(w);
   expect(await all("SELECT session_date AS day, value_cents AS value FROM equity_snapshots WHERE account_id = ? AND reason = 'close' ORDER BY session_date", w.b.account)).toEqual([{ day: '2026-12-28', value: 10_000_000 }, { day: DAY, value: 10_000_000 }]);
-  expect((await latestLine(db, w.b.account))!.points.at(-1)).toEqual({ date: DAY, value_cents: 10_000_000, raw_cents: 10_000_000, benchmark_cents: null });
+  expect((await latestLine(db, w.b.account))!.points.at(-1)).toEqual({ date: DAY, value_cents: 10_000_000, raw_cents: 10_000_000, benchmark_cents: null, cost_cents: 0 });
 });
 
 test('a close that a round has taken already stands, and the run takes no second one', async () => {

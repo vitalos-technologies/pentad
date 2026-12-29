@@ -217,6 +217,9 @@ test('two explanations as near as each other mark the day, and a small change th
   // 1 share, 2 for 1, half of it sold: 1.5 left if the split came first, 1 if it came after. 1.25 is as far from both.
   const between = line([close(0, '1', '90'), close(2, '1.25', '45')], { splits: [split(1)], fills: [fill(2, 'sell', '0.5', '45')] });
   assert.deepEqual(between.rows.filter(r => r[1] === 'not_explained').length, 1);
+  // 3 for 2 is left out, then 2 for 1. 2 shares if only the second is carried out, 3 if both are: 2.5 is as far from each, and no cash moved.
+  const both = line([close(0, '1', '90'), close(1, '1', '60'), close(2, '2.5', '30')], { splits: [split(1, '3', '2'), split(2)] });
+  assert.deepEqual(both.rows.filter(r => r[1] === 'not_explained').length, 1);
   // All sold after a split that was left out, and some days later a fifth of a share is there.
   const later = line([close(0, '10', '100'), close(1, '10', '50'), close(2, '0', '0'), close(3, '0.2', '50')], { splits: [split(1)], fills: [fill(2, 'sell', '10', '50')] });
   assert.deepEqual(later.rows.filter(r => r[0] === DAYS[3]).map(r => r[1]), ['not_explained']);

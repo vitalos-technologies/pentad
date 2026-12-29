@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Gate checks of Phases 1 and 2 that are about data: what a live run left in the database of `preview`.
-//   node scripts/gate_data.mjs universe | history | collect | technicals | discover | replay-balance     (through `make gate PHASE=n`, where the secrets are)
-// Counts and names of public companies only are printed: this log is public (ADR-013). Of the replay's report, which holds results,
-// nothing is printed but whether it passed and which of the fixed sentences below says why not.
+//   node scripts/gate_data.mjs universe | history | collect | technicals | discover | replay-balance | trial-baseline | benchmark-basket | weekly-report | go-live-conditions     (through `make gate PHASE=n`, where the secrets are)
+// Counts and names of public companies only are printed: this log is public (ADR-013). Of the replay's and the weekly report, which
+// hold results, nothing is printed but whether it passed and which of the fixed sentences below says why not.
+// The last four are about the paper trial, which runs in production.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,11 +16,40 @@ const OPEN = 'valid_to IS NULL';
 const few = names => (names.length > 10 ? `${names.slice(0, 10).join(', ')} and ${names.length - 10} more` : names.join(', '));
 const need = (limits, name) => { const v = Number(limits[name]); if (limits[name] === undefined || !Number.isFinite(v)) throw new Stop(`${name} is not set: run it through make gate`); return v; };
 
+/** The go-live conditions' figures as gates/phase-9.yaml has them. */
+const TRIAL = {
+  min_weeks: process.env.GATE_MIN_WEEKS, max_weeks: process.env.GATE_MAX_WEEKS, min_final_grades: process.env.GATE_MIN_FINAL_GRADES, min_points_ahead_of_buy_and_hold: process.env.GATE_MIN_POINTS_AHEAD_OF_BUY_AND_HOLD,
+  max_drawdown_pct: process.env.GATE_MAX_DRAWDOWN_PCT, max_drawdown_worse_than_benchmark_pts: process.env.GATE_MAX_DRAWDOWN_WORSE_THAN_BENCHMARK_PTS, min_hit_rate_pct: process.env.GATE_MIN_HIT_RATE_PCT,
+  orders_outside_gate_max: process.env.GATE_ORDERS_OUTSIDE_GATE_MAX, duplicate_orders_max: process.env.GATE_DUPLICATE_ORDERS_MAX, unexplained_positions_max: process.env.GATE_UNEXPLAINED_POSITIONS_MAX,
+  discipline_window_weeks: process.env.GATE_DISCIPLINE_WINDOW_WEEKS, min_runs_complete_pct: process.env.GATE_MIN_RUNS_COMPLETE_PCT, cost_model_bps_shares: process.env.GATE_COST_MODEL_BPS_SHARES, cost_model_bps_coins: process.env.GATE_COST_MODEL_BPS_COINS,
+};
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const no = why => ({ problems: [why], said: '' });
+const segments = query => query('SELECT started_on, starting_cash_cents AS cash, baseline_json AS baseline, benchmark_basket_json AS basket FROM trial_segments ORDER BY started_on, rowid');
+const parsed = text => { try { return JSON.parse(text); } catch { return null; } };
+
+/** The newest weekly report, when it is of this trial's segment, whole and no older than a week and a day. Otherwise why not. */
+async function newestReport(query, file, now) {
+  const [segment] = (await segments(query)).slice(-1);
+  if (!segment) return 'the trial has not begun';
+  const [last] = await query("SELECT ok, note FROM job_runs WHERE step = 'weekly report' ORDER BY rowid DESC LIMIT 1");
+  if (!last) return 'no weekly report has been written yet';
+  const key = /^report: (reports\/weekly\/\d{4}-\d{2}-\d{2}\.json)$/.exec(last.note ?? '')?.[1];
+  if (last.ok !== 1 || !key) return 'the newest weekly report could not be written';
+  const bytes = await file(key), report = bytes && parsed(bytes.toString());
+  if (!bytes) return 'the newest weekly report is not in R2';
+  if (!report || !DAY.test(report.to ?? '') || !Array.isArray(report.conditions) || report.conditions.map(c => c?.n).join() !== '1,2,3,4,5,6,7,8' || typeof report.limits !== 'object') return 'the newest weekly report is not in the shape this check knows';
+  if (!(now - Date.parse(report.to) <= 9 * 86_400_000)) return 'the newest weekly report is more than a week old';
+  if (report.segment?.started_on !== segment.started_on) return 'the newest weekly report is not of the segment that is running';
+  return report;
+}
+
 /** Read by their full names, so that the pack check can see that each threshold is used (gates/rules.mjs). */
 const limitsFromGate = () => ({
   GATE_UNIVERSE_US: process.env.GATE_UNIVERSE_US, GATE_UNIVERSE_GLOBAL: process.env.GATE_UNIVERSE_GLOBAL, GATE_UNIVERSE_CRYPTO: process.env.GATE_UNIVERSE_CRYPTO,
   GATE_HISTORY_COVERAGE_MIN_PCT: process.env.GATE_HISTORY_COVERAGE_MIN_PCT, GATE_DROPPED_CALLS_MAX: process.env.GATE_DROPPED_CALLS_MAX,
   GATE_TECHNICALS_COVERAGE_MIN_PCT: process.env.GATE_TECHNICALS_COVERAGE_MIN_PCT, GATE_REPLAY_MIN_SESSIONS: process.env.GATE_REPLAY_MIN_SESSIONS,
+  ...Object.fromEntries(Object.entries(TRIAL).map(([k, v]) => [`GATE_${k.toUpperCase()}`, v])), GATE_CONDITIONS_REQUIRED: process.env.GATE_CONDITIONS_REQUIRED,
 });
 
 /** `query(sql)` gives rows, `file(key)` a file from R2 as bytes or null. Each check gives what is wrong; nothing wrong is a pass, and no data at all is wrong. */
@@ -91,9 +122,55 @@ export const CHECKS = {
     return { problems, said: `${priced.length} of ${rows.length} names have a recent move` };
   },
 
+  /** The trial's segments hold what they began with, and the running one's settings are those of this repository. */
+  async 'trial-baseline'(query) {
+    const all = await segments(query), problems = [];
+    if (!all.length) return no('the trial has not begun');
+    const trading = json('config/trading.json'), hash = createHash('sha256').update(JSON.stringify(trading)).digest('hex');
+    if (all[0].cash !== trading.trial.STARTING_CASH_USD * 100) problems.push('the trial did not begin with the starting cash of config/trading.json');
+    for (const { started_on: day, baseline } of all) {
+      const b = parsed(baseline) ?? {};
+      if (!DAY.test(day)) problems.push('a segment has no first day');
+      if (!/^[0-9a-f]{64}$/.test(b.config ?? '') || !Number.isInteger(b.rules) || ![b.prompt, b.research_model, b.manager_model].every(x => typeof x === 'string' && x !== '')) problems.push(`the segment of ${day} does not hold its settings, rules, prompt and both models`);
+    }
+    if (parsed(all.at(-1).baseline)?.config !== hash) problems.push('the running segment began with another config/trading.json than this one');
+    return { problems, said: 'date, starting cash, limits, rules, prompt and models are stored' };
+  },
+
+  /** What buy and hold holds: that day's universe, whole and once each. And the line really has it. */
+  async 'benchmark-basket'(query) {
+    const all = await segments(query), problems = [];
+    if (!all.length) return no('the trial has not begun');
+    for (const { started_on: day, basket } of all) {
+      const members = parsed(basket)?.members, rows = DAY.test(day) ? await query(`SELECT DISTINCT m.symbol FROM universe_members m JOIN runs r ON r.universe_version = m.universe_version WHERE r.kind = 'daily' AND r.london_date = '${day}'`) : [];
+      if (!Array.isArray(members) || !members.length || new Set(members).size !== members.length) problems.push(`the segment of ${day} has no basket with each name once`);
+      else if (members.toSorted().join() !== rows.map(r => r.symbol).sort().join()) problems.push(`the basket of ${day} is not that day's universe`);
+    }
+    const [line] = await query("SELECT started_on, json_extract(line_json, '$.points[#-1].benchmark_cents') IS NOT NULL AS held FROM value_lines ORDER BY london_date DESC, rowid DESC LIMIT 1");
+    if (!line || line.started_on !== all.at(-1).started_on || !line.held) problems.push('the newest line has no buy and hold for the running segment');
+    return { problems, said: `fixed on the first day of ${all.length === 1 ? 'the trial' : `each of ${all.length} segments`}` };
+  },
+
+  /** That the report measures every condition against the figures of this gate. How it measures them is tested in code. */
+  async 'weekly-report'(query, limits, file, now = Date.now()) {
+    const wanted = Object.keys(TRIAL).map(k => [k, need(limits, `GATE_${k.toUpperCase()}`)]), report = await newestReport(query, file, now);
+    if (typeof report === 'string') return no(report);
+    const other = wanted.filter(([k, v]) => report.limits[k] !== v).map(([k]) => k), unmeasured = report.conditions.filter(c => c.measured !== true || typeof c.value !== 'string' || c.value === '').map(c => c.name);
+    return { problems: [...(other.length ? [`the report measures against another figure than the gate: ${other.join(', ')}`] : []), ...(unmeasured.length ? [`not measured yet: ${unmeasured.join(', ')}`] : [])], said: 'passed' };
+  },
+
+  /** Reads and opens nothing. Which condition is not met is a result, so only the report says it (ADR-013). */
+  async 'go-live-conditions'(query, limits, file, now = Date.now()) {
+    const required = need(limits, 'GATE_CONDITIONS_REQUIRED'), report = await newestReport(query, file, now);
+    if (typeof report === 'string') return no(report);
+    const frozen = json('config/go-live.json');
+    if (Object.keys(TRIAL).some(k => report.limits[k] !== frozen[k])) return no('the report measured against other figures than config/go-live.json');
+    return report.conditions.filter(c => c.measured === true && c.met === true).length >= required ? { problems: [], said: 'passed' } : no('not every go-live condition is met: the weekly report says which');
+  },
+
   /** The newest replay: its books balance on every day, over as many sessions as the gate asks for. Two figures are read, and neither is said. */
   async 'replay-balance'(query, limits, file) {
-    const want = need(limits, 'GATE_REPLAY_MIN_SESSIONS'), no = why => ({ problems: [why], said: '' });
+    const want = need(limits, 'GATE_REPLAY_MIN_SESSIONS');
     const [last] = await query("SELECT ok, note FROM job_runs WHERE step = 'replay' ORDER BY rowid DESC LIMIT 1");
     if (!last) return no('no replay has run yet');
     const key = /^report: (reports\/replay\/replay-[0-9T-]+\.json)(;|$)/.exec(last.note ?? '')?.[1];
@@ -109,6 +186,10 @@ export const CHECKS = {
   },
 };
 
+/** The paper trial runs in production; everything before it is proved in preview. */
+const IN_PRODUCTION = ['trial-baseline', 'benchmark-basket', 'weekly-report', 'go-live-conditions'];
+export const targetOf = check => (IN_PRODUCTION.includes(check) ? 'production' : 'preview');
+
 /** The only way a statement leaves this file. One SELECT at a time: the token it goes with could write as well. */
 export const reader = (cf, databaseId) => async sql => {
   if (typeof sql !== 'string' || !/^SELECT\s[^;]*$/.test(sql)) throw new Stop('a gate check only reads: one SELECT and nothing else');
@@ -118,7 +199,7 @@ export const reader = (cf, databaseId) => async sql => {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const check = CHECKS[process.argv[2]];
   if (!check) throw new Stop(`usage: gate_data.mjs ${Object.keys(CHECKS).join(' | ')}`);
-  const cf = client(), { database, bucket } = namesFor('preview');
+  const cf = client(), { database, bucket } = namesFor(targetOf(process.argv[2]));
   const found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}. Run the provision workflow first.`);
   const { problems, said } = await check(reader(cf, found.uuid), limitsFromGate(), key => cf.object(bucket, key));

@@ -38,6 +38,8 @@ export interface Weekly {
   week: { runs: { complete: number; degraded: number; failed: number; missing: number }; orders: Record<string, number>; incidents: { day: string; what: string }[]; outside_trades: number };
   spend: { ai_micro_usd: number; ai_week_micro_usd: number; model_calls: number; busiest_days: { provider: string; calls: number; limit: number }[]; database_bytes: number };
   conditions: Condition[];
+  /** What they were measured against, for the gate to hold beside its own. */
+  limits: Record<string, number>;
 }
 
 /** One report for the week that ended on the day `to`. Null when there is nothing to report on: no trial and no close. */
@@ -72,7 +74,9 @@ export async function weeklyReport(db: D1Database, accountId: string, to: string
     score, reviews: await reviewsOf(db, accountId, from, to), not_comparable: notComparable, not_explained: notExplained,
     corrections: (await db.prepare("SELECT session_date AS day, symbol, kind, ex_date, source, qty, cents FROM value_corrections WHERE account_id = ? AND session_date BETWEEN ? AND ? AND kind NOT IN ('not_explained', 'not_comparable') ORDER BY session_date, symbol, rowid").bind(accountId, from, to).all<Weekly['corrections'][number]>()).results,
     week: { runs: { complete: of(thisWeek, 'complete'), degraded: of(thisWeek, 'degraded'), failed: of(thisWeek, 'failed'), missing: of(thisWeek, 'missing') }, ...await weekOf(db, accountId, week, to) },
-    spend, conditions: goLiveConditions(input, LIMITS),
+    // Evenings before the trial's recorded first day are practice, and no condition is measured on them (EVL-001).
+    spend, conditions: goLiveConditions(input, LIMITS).map(c => (segments.length ? c : { ...c, measured: false, met: false, value: 'no trial has begun' })),
+    limits: Object.fromEntries(Object.entries(LIMITS).filter((e): e is [string, number] => typeof e[1] === 'number')),
   };
 }
 
@@ -97,7 +101,8 @@ async function disciplineOf(db: D1Database, accountId: string, from: string, to:
         EXISTS (SELECT 1 FROM proposal_events c WHERE c.proposal_id = o.proposal_id AND c.status = 'confirmed')
         AND EXISTS (SELECT 1 FROM risk_reviews r WHERE r.proposal_id = o.proposal_id AND r.stage = 'confirmed' AND json_array_length(r.checks_json) > 0 AND NOT EXISTS (SELECT 1 FROM json_each(r.checks_json) k WHERE k.value ->> 'ok' IS NOT 1)
           AND COALESCE(json_array_length(r.portfolio_json, '$.reasons'), 1) = 0))`).bind(accountId, from, to),
-    db.prepare(`SELECT COUNT(*) AS n FROM (SELECT o.proposal_id FROM orders o WHERE o.account_id = ?1 AND o.purpose IN ('entry', 'exit') AND ${reached} GROUP BY o.proposal_id HAVING COUNT(*) > 1 AND MAX(substr(o.created_at, 1, 10)) BETWEEN ?2 AND ?3)`).bind(accountId, from, to),
+    // The journal takes one order a proposal; the broker's own numbers tell whether it has more of them.
+    db.prepare(`SELECT COUNT(*) AS n FROM (SELECT o.proposal_id FROM orders o JOIN order_events e ON e.order_id = o.id WHERE o.account_id = ?1 AND o.purpose IN ('entry', 'exit') GROUP BY o.proposal_id HAVING COUNT(DISTINCT e.broker_order_id) > 1 AND MAX(substr(o.created_at, 1, 10)) BETWEEN ?2 AND ?3)`).bind(accountId, from, to),
     // Something done outside that the Owner has not answered for, or said was not theirs.
     db.prepare(`SELECT COUNT(*) AS n FROM external_events x WHERE x.account_id = ?1 AND x.created_at < ?3 || '~' AND ((${UNANSWERED})
       OR (x.created_at >= ?2 AND EXISTS (SELECT 1 FROM owner_actions a WHERE a.subject_id = x.id AND a.action = 'outside_not_mine')))`).bind(accountId, from, to),

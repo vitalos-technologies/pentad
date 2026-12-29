@@ -6,10 +6,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { CHECKS, reader } from '../gate_data.mjs';
+import { CHECKS as ALL, reader, targetOf } from '../gate_data.mjs';
 import { CHECKS as CODE, fromTap, problemsIn } from '../gate_worker_tests.mjs';
 
 const root = path.join(import.meta.dirname, '..', '..');
+/** Those of the paper trial have a file of their own (gate_trial.test.mjs). */
+const CHECKS = Object.fromEntries(Object.entries(ALL).filter(([name]) => targetOf(name) === 'preview'));
 const LIMITS = { GATE_UNIVERSE_US: '2', GATE_UNIVERSE_GLOBAL: '1', GATE_UNIVERSE_CRYPTO: '1', GATE_HISTORY_COVERAGE_MIN_PCT: '75', GATE_DROPPED_CALLS_MAX: '0', GATE_TECHNICALS_COVERAGE_MIN_PCT: '75', GATE_REPLAY_MIN_SESSIONS: '3' };
 const KEY = 'reports/replay/replay-2026-12-28T213000.json';
 const REPORT = { sessions: 3, line: [{}, {}, {}], bookProblems: [], result: { valueCents: '123456789' } };
