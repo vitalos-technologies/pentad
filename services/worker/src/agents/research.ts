@@ -51,6 +51,7 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
   const weekAgo = new Date(Date.parse(run.asOf) - 7 * 86_400_000).toISOString();
   let items = 0;
   const bad: string[] = [], thin: string[] = [];
+  const empty: Record<Check, number> = { fundamentals: 0, sentiment: 0 };
   for (let k = 0; k < names.length; k += SHEET_GROUP) {
     for (const rows of await rowsAsOf(env.DB, names.slice(k, k + SHEET_GROUP), run.asOf)) {
       const since = last.get(rows.symbol) ?? weekAgo;
@@ -64,6 +65,7 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
       }
       if (!sheets.fundamentals.items.some(i => i.kind === 'metric')) thin.push(rows.symbol);
       for (const check of CHECKS) {
+        if (!sheets[check].items.length) empty[check]++;
         const key = sheetKey(run, rows.symbol, check);
         await env.RAW.put(key, JSON.stringify(sheets[check]), { httpMetadata: { contentType: 'application/json' } });
         await appendOnce(env.DB, 'fact_sheets', {
@@ -74,8 +76,9 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
       }
     }
   }
-  const notes = [...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
-  return { items, dropped: bad.length, costMicroUsd: 0, note: notes.join('; ') || null };
+  // Said on every run, so that a check that sees nothing cannot go unnoticed.
+  const notes = [`no data: Fundamentals ${empty.fundamentals}, Sentiment ${empty.sentiment} of ${names.length} names`, ...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
+  return { items, dropped: bad.length, costMicroUsd: 0, note: notes.join('; ') };
 }
 
 export interface ResearchDeps { model: Model; models: Models; rules: Omit<TextRules, 'tickers'>; clock?: Clock }

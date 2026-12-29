@@ -166,7 +166,7 @@ test('a name whose rows cannot be read, or whose own name is unsafe, costs that 
   await env.DB.batch([member('UA', '2113-01-01', '2113-12-31'), member('UB/USD', '2113-01-01', '2113-12-31', { cls: 'crypto' }), member('UC', '2113-01-01', '2113-12-31'), ...story('UA', '1', '2113-06-09T10:00:00.000Z'), env.DB.prepare("UPDATE news_items SET published_at = '2113-06-09 10:00' WHERE id = 'UA1'"),
     env.DB.prepare("UPDATE universe_members SET name = 'Pump at t.me/ub' WHERE symbol = 'UB/USD'"), ...story('UC', '1', '2113-06-09T10:00:00.000Z')]);
   const r = await run(account, '2113-06-10');
-  expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 2, dropped: 2, costMicroUsd: 0, note: 'UA: a stored row could not be read; UB/USD: the name could hold a link or markup; 1 of 3 names have no company figures: UC' });
+  expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 2, dropped: 2, costMicroUsd: 0, note: 'no data: Fundamentals 0, Sentiment 0 of 3 names; UA: a stored row could not be read; UB/USD: the name could hold a link or markup; 1 of 3 names have no company figures: UC' });
   expect(await all(r, fakeModel())).toMatchObject([{ items: 2, dropped: 4 }]);
   expect((await verdicts(r)).map(v => v.symbol)).toEqual(['UC', 'UC']);
   expect(await researchSteps(env.DB, r, [])).toBe(0);
@@ -213,7 +213,7 @@ test('a live run sends the model only what comes from a confirmed source', async
     ...story('LV', '1', '2116-06-09T10:00:00.000Z', 'MARKSTORY'), ...story('LV/USD', '1', '2116-06-09T10:00:00.000Z', 'MARKCOIN'),
     env.DB.prepare("INSERT INTO coin_stats (id, symbol, market_cap_usd, circulating_supply, change_7d_pct, change_30d_pct, fetched_at) VALUES ('lv', 'LV/USD', 616161, '1', '1', '1', '2116-06-09T10:00:00.000Z')")]);
   const r = await run(account, '2116-06-10'), model = counting();
-  await sheetsStep({ ...env, DATA_SOURCE: 'live' }, r, []);
+  expect((await sheetsStep({ ...env, DATA_SOURCE: 'live' }, r, [])).note).toBe('no data: Fundamentals 1, Sentiment 2 of 2 names; 1 of 2 names have no company figures: LV/USD');
   await all(r, model);
   // One question is left: the share's Fundamentals, from its filing. The rest is "No data".
   expect(model.seen.map(q => (readSheet(q.user) as FactSheet).items.map(i => i.source))).toEqual([['SEC 10-Q, filed 2116-04-20']]);
