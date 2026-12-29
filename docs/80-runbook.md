@@ -55,7 +55,7 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
 
 1. Finnhub's written answer first (`docs/reports/provider-terms.md` section 1): may its data be used this way, and may it
    be sent to the Claude API? Until it is there, this step waits, and Finnhub's data stays out of what the model reads.
-   The same page has a question to Alpaca (4) and one to CoinGecko (5): their answers come before this step too.
+   The same page has a question to CoinGecko (5): its answer comes before this step too. Question 4, to Alpaca, is decided.
 2. `GET /api/health` shows every provider key and `SEC_CONTACT_EMAIL` as present.
 3. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
 4. As soon as that deploy is green, before anything else: the Owner opens the app, makes the two passkeys and writes the recovery

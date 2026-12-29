@@ -16,6 +16,8 @@ Real defects only, each with the input or state that breaks it:
   instead of dropped.
 - **The journal:** an UPDATE or DELETE on a journal table; a status stored as a changed cell instead of an event; a
   grade or rule changed after the fact.
+- **The trial:** a changed rule in `packages/core`, the validators or the grading that could change a call, an order or a grade,
+  without a higher `RULES.version` and its reason in `services/worker/src/run/settings.ts`.
 - **Time:** data read without `as_of`; a replay that can see the future; a time compared in the wrong zone (the
   product's day is London's; US sessions come from Alpaca's calendar).
 - **Security:** a secret in code, a log, a report, an issue or a response; a route that works without Access; user or
