@@ -21,12 +21,13 @@
   "r2_buckets": [{ "binding": "RAW", "bucket_name": "pentad-local" }],
   // The evening run and the monthly universe build. Crons are UTC. 20:15 and 21:15 are both here because London changes its
   // clocks: the handler starts the run on the one that reads 21:15 there. Nothing starts unless DATA_SOURCE is live.
+  // At 03:20 a look back: a day without any run is told to the Owner.
   "workflows": [
     { "binding": "DAILY_RUN", "name": "pentad-local-daily-run", "class_name": "DailyRun" },
     { "binding": "BUILD_UNIVERSE", "name": "pentad-local-build-universe", "class_name": "BuildUniverse" },
     { "binding": "REPLAY", "name": "pentad-local-replay", "class_name": "Replay" }
   ],
-  "triggers": { "crons": ["15 20 * * *", "15 21 * * *", "30 6 * * 6"] },
+  "triggers": { "crons": ["15 20 * * *", "15 21 * * *", "30 6 * * 6", "20 3 * * *"] },
   "env": {
     "preview": {
       "name": "pentad-preview",

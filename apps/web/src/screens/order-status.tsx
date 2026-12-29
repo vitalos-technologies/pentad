@@ -40,9 +40,9 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
     <>
       <Link className="card ordercard status" to={nameLink(o)}>
         <div className="prop-top"><Logo symbol={o.symbol} mark={o.logo} size={36} /><div className="row-main"><div className="prop-title sm">{what(o)}</div><div className="sub">{`${TYPES[o.order_type]} order · ${account(mode)}`}</div></div><span className={`state ${look}`}>{o.status === 'queued' && <Icon name="clock" size={22} />}<span className={`call ${look}`}>{label}</span></span></div>
-        <div className="prop-grid nob"><div><span className="lbl">{`Filled ${o.unit}`}</span><b>{`${data.filled_qty} of ${o.qty}`}</b></div><div><span className="lbl">Limit price</span><b>{data.limit_price === null ? 'Market' : price(data.limit_price)}</b></div></div>
+        <div className="prop-grid nob"><div><span className="lbl">{`Filled ${o.unit}`}</span><b>{`${data.filled_qty} of ${o.qty}`}</b></div><div><span className="lbl">{data.stop_price === null ? 'Limit price' : 'Stop price'}</span><b>{data.stop_price !== null ? price(data.stop_price) : data.limit_price === null ? 'Market' : price(data.limit_price)}</b></div></div>
         <div className="progress" aria-hidden="true"><i style={{ width: `${(Number(data.filled_qty) / Number(o.qty)) * 100}%` }} /></div>
-        <div className="reserved"><span>Cash reserved</span><b>{amount(data.cash_reserved_cents)}</b></div>
+        <div className="reserved"><span>Cash reserved</span><b>{data.cash_reserved_cents === null ? '—' : amount(data.cash_reserved_cents)}</b></div>
       </Link>
       <Heading right={<span className="muted">UK time</span>}>Order timeline</Heading>
       <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} reason={data.reason} />)}</ol>

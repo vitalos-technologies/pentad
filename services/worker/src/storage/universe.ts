@@ -47,3 +47,7 @@ export async function companyNames(db: D1Database, symbols: readonly string[], l
   const { results } = await db.prepare('SELECT symbol, name FROM universe_members WHERE valid_from <= ?2 AND symbol IN (SELECT value FROM json_each(?1)) ORDER BY valid_from').bind(JSON.stringify(symbols), londonDate).all<{ symbol: string; name: string }>();
   return new Map(results.map(r => [r.symbol, r.name]));
 }
+
+/** Whether there was a universe by that day. */
+export const hadUniverse = async (db: D1Database, londonDate: string): Promise<boolean> =>
+  (await db.prepare('SELECT EXISTS (SELECT 1 FROM universe_members WHERE valid_from <= ?) AS had').bind(londonDate).first<number>('had')) === 1;

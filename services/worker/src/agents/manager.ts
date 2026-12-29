@@ -122,7 +122,7 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, 
   // nothing to decide on, so while Alpaca is not confirmed for the model the manager is not asked at all. Read strictly on
   // purpose: NYSE's agreement counts "all information that derives from any such information" as market data. Whether it
   // applies to Alpaca's free plan, and to a processor that works only for the Owner, is what the Owner is asking Alpaca.
-  if (!mayGoToTheModel(env.DATA_SOURCE).has('alpaca')) return result(null, 0, "the manager was not asked: its sheet rests on Alpaca's prices, and those are not confirmed for the model");
+  if (!mayGoToTheModel(env.DATA_SOURCE).has('alpaca')) return { ...result(null, 0, "the manager was not asked: its sheet rests on Alpaca's prices, and those are not confirmed for the model"), lasting: "The manager is not asked: Alpaca's data is not confirmed for the model." };
   // What came of the first go stands, a good answer and none alike: a second go neither asks nor pays again.
   const before = await storedAnswer(env, run);
   if (before !== undefined) return result(before, 0, before ? wording(before) : 'the manager was asked and gave no usable answer');

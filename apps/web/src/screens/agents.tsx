@@ -41,6 +41,9 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const push = useChange(useCallback((r: PushState) => { setStored({ since: data.as_of, on: r.proposal_alerts }); refresh(); }, [data.as_of]));
   const close = useCallback(() => ask(false), []);
   const paper = data.mode === 'paper';
+  // With nothing to watch Alpaca is not asked every minute. Then "Connected" alone would say more than is known.
+  const { connected, answered_at: last } = data.broker;
+  const answered = last !== null && (!connected || Date.parse(data.as_of) - Date.parse(last) > 10 * 60_000) ? `Last answered ${ukWhen(last, data.as_of).replace('Today', 'today')} UK` : null;
   const installed = data.device.installed ?? window.matchMedia('(display-mode: standalone)').matches;
   return (
     <>
@@ -66,6 +69,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Heading>Broker</Heading>
       <div className="card broker">
         <Link className="broker-top" to="/portfolio"><span className="logo alpaca"><Icon name="alpaca" size={24} /></span><div className="row-main"><div className="ag-title">Alpaca</div><div className="sub">{data.broker.connected ? 'US stocks & crypto' : data.broker.reason}</div></div>{data.broker.connected ? <span className="c-mint conn"><Icon name="circle-check" /><b>Connected</b></span> : <span className="c-coral conn"><Icon name="circle-x" /><b>Not connected</b></span>}</Link>
+        {answered && <p className="cta-sub">{answered}</p>}
         {data.broker.set_up && !data.broker.connected && <button type="button" className="btn outline block" onClick={refresh}>Try again</button>}
         <div className="seg2 flat"><span className={paper ? 'on' : ''}>Paper</span><span className={paper ? '' : 'on'}>{data.live_locked && <Icon name="lock" size={16} />}{data.live_locked ? 'Live locked' : 'Live'}</span></div>
         {data.live_locked && <p className="cta-sub">Live trading needs your approval after the paper trial.</p>}
