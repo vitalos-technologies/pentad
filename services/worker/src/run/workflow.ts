@@ -5,6 +5,7 @@ import trading from '../../../../config/trading.json';
 import { PROMPT_VERSION } from '../agents/setups.ts';
 import { researchSteps } from '../agents/steps.ts';
 import type { Env } from '../env.ts';
+import { gradeStep } from '../pipeline/grading.ts';
 import { technicalsStep } from '../pipeline/technicals.ts';
 import { AlpacaAssets, AlpacaPrices } from '../providers/alpaca.ts';
 import { ProviderClient } from '../providers/client.ts';
@@ -26,12 +27,14 @@ const doIn = (step: WorkflowStep) => <T>(name: string, work: () => Promise<T>): 
 
 /**
  * The steps that think, in the agreed order. Each seat's step takes its place here when it is merged:
- *   technicals (in) · sheets (in) · research, 10 names a step (in) · candidates (merged; needs pt08's desk for the broker) · manager · loss_check · publish · grading
+ *   technicals (in) · sheets (in) · research, 10 names a step (in) · candidates (merged; needs pt08's desk for the broker) · manager · loss_check · publish · grading (in)
+ * Candidates, manager and publish are marked `decides`: they are left out once the next evening's run is due.
  * Before `positions` comes part_filled_buys, and before `publish` the answer of whyNoBuys: with a reason, no buy is proposed.
  */
 const thinkingSteps = (env: Env): NonNullable<Parameters<typeof dailyRun>[0]['thinking']> => [
   { name: 'technicals', work: (run, held) => technicalsStep(env, run, held) },
   ...researchSteps(env),
+  { name: 'grading', work: run => gradeStep(env, run) },
 ];
 
 export class DailyRun extends WorkflowEntrypoint<Env, Day> {

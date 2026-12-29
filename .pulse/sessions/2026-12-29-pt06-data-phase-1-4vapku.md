@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T08:17Z
+updated: 2026-12-29T12:40Z
 prs: https://github.com/vitalos-technologies/pentad/pull/12 https://github.com/vitalos-technologies/pentad/pull/15 https://github.com/vitalos-technologies/pentad/pull/30
 ---
 
@@ -24,6 +24,7 @@ pt06 Data: Phase 1
 - The replay started by hand
 - Migration 0011: listed dividends, spin-offs and mergers
 - Count one whole evening's calls per provider over 150 names
+- Connect candidates, manager and publish when the broker's desk is in main
 
 ## Needs Temitope
 
@@ -54,3 +55,4 @@ pt06 Data: Phase 1
 - 2026-12-29 08:00Z: Discover from stored prices merged (#54); next pull request: the listed splits (migration 0009)
 - 2026-12-29 08:09Z: Migration 0009, the listed splits, merged (#58); next pull request: the replay started by hand
 - 2026-12-29 08:17Z: The replay started by hand merged (#62); next pull request: migration 0011, listed dividends and mergers, and a guard on all provider data
+- 2026-12-29 12:40Z: Counted a whole evening's calls over 150 names; the run now tells the Owner how it ended and a late run decides nothing
