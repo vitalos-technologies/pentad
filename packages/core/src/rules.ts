@@ -1,8 +1,10 @@
 // config/trading.json, handed in as parsed JSON, to the exact integers the rules use. A missing or out-of-range value is
 // an error: no limit ever falls back to a default.
+import type { CandidateRules } from './candidates.ts';
 import { ONE, parseDecimal } from './decimal.ts';
 import type { AssetClass } from './indicators.ts';
 import type { RiskLimits } from './risk.ts';
+import type { SignalRules } from './signals.ts';
 import type { PriceSteps } from './sizing.ts';
 
 /** A percentage from the config to basis points: 8 is 800n, 0.5 is 50n. */
@@ -29,23 +31,44 @@ export interface SizingRules {
   shareQtyStep: bigint;
 }
 
-export interface TradingRules { limits: RiskLimits; limitSanityBps: bigint; sizing: SizingRules }
+/** CHASE_GUARD_PCT and CHASE_GUARD_SESSIONS. */
+export interface ChaseGuardRules { limitBps: Record<AssetClass, bigint>; sessions: number }
 
-export function tradingRules(config: any): TradingRules {
-  const risk = config?.risk ?? {};
-  const sizing = config?.sizing ?? {};
-  const maxNew = risk.MAX_NEW_TRADES_PER_DAY;
-  if (!Number.isInteger(maxNew) || maxNew < 0) throw new RangeError('MAX_NEW_TRADES_PER_DAY must be a whole number');
-  const bufferBps = (key: 'LIMIT_BUFFER_BPS' | 'COIN_LIMIT_BUFFER_BPS'): bigint => {
-    const value = sizing[key];
-    if (!Number.isInteger(value) || value < 0) throw new RangeError(`${key} must be a whole number`);
-    return BigInt(value);
-  };
+/** GRADE_BAND_PCT and GRADE_HORIZON_DAYS. */
+export interface GradingRules { bandBps: Record<AssetClass, bigint>; horizonSessions: number }
+
+export interface TradingRules {
+  limits: RiskLimits;
+  limitSanityBps: bigint;
+  sizing: SizingRules;
+  signals: SignalRules;
+  candidates: CandidateRules;
+  chaseGuard: ChaseGuardRules;
+  grading: GradingRules;
+}
+
+const whole = (value: unknown, name: string, min = 0): number => {
+  if (!Number.isInteger(value) || (value as number) < min) throw new RangeError(`${name} must be a whole number from ${min}`);
+  return value as number;
+};
+
+/** Parsed JSON: any part may be missing or of the wrong kind, and every value is checked before it is used. */
+type Unchecked = Partial<Record<string, unknown>>;
+const part = (of: unknown, key: string): Unchecked => ((of as Unchecked | null | undefined)?.[key] ?? {});
+
+export function tradingRules(config: unknown): TradingRules {
+  const risk = part(config, 'risk');
+  const sizing = part(config, 'sizing');
+  const signals = part(config, 'signals');
+  const grading = part(config, 'grading');
+  const priceStep = part(sizing, 'PRICE_STEP');
+  const chaseGuard = part(signals, 'CHASE_GUARD_PCT');
+  const gradeBand = part(grading, 'GRADE_BAND_PCT');
   return {
     limits: {
       maxPositionBps: percentToBps(risk.MAX_POSITION_PCT),
       stopLossBps: percentToBps(risk.STOP_LOSS_PCT),
-      maxNewTradesPerDay: maxNew,
+      maxNewTradesPerDay: whole(risk.MAX_NEW_TRADES_PER_DAY, 'MAX_NEW_TRADES_PER_DAY'),
       dailyLossLimitBps: percentToBps(risk.DAILY_LOSS_LIMIT_PCT),
     },
     limitSanityBps: percentToBps(risk.LIMIT_SANITY_PCT),
@@ -53,13 +76,36 @@ export function tradingRules(config: any): TradingRules {
       defaultWeightBps: percentToBps(sizing.DEFAULT_POSITION_PCT),
       minWeightBps: percentToBps(sizing.MIN_POSITION_PCT),
       maxWeightBps: percentToBps(sizing.MAX_PROPOSED_POSITION_PCT),
-      limitBufferBps: { us_equity: bufferBps('LIMIT_BUFFER_BPS'), crypto: bufferBps('COIN_LIMIT_BUFFER_BPS') },
+      limitBufferBps: {
+        us_equity: BigInt(whole(sizing.LIMIT_BUFFER_BPS, 'LIMIT_BUFFER_BPS')),
+        crypto: BigInt(whole(sizing.COIN_LIMIT_BUFFER_BPS, 'COIN_LIMIT_BUFFER_BPS')),
+      },
       sharePriceSteps: {
-        high: units(sizing.PRICE_STEP?.at_or_above, 'PRICE_STEP.at_or_above'),
-        low: units(sizing.PRICE_STEP?.below, 'PRICE_STEP.below'),
-        threshold: units(sizing.PRICE_STEP?.threshold_usd, 'PRICE_STEP.threshold_usd'),
+        high: units(priceStep.at_or_above, 'PRICE_STEP.at_or_above'),
+        low: units(priceStep.below, 'PRICE_STEP.below'),
+        threshold: units(priceStep.threshold_usd, 'PRICE_STEP.threshold_usd'),
       },
       shareQtyStep: units(sizing.QTY_STEP_SHARES, 'QTY_STEP_SHARES'),
+    },
+    signals: {
+      scorePlusMin: whole(signals.FUNDAMENTALS_PLUS_MIN, 'FUNDAMENTALS_PLUS_MIN'),
+      scoreMinusMax: whole(signals.FUNDAMENTALS_MINUS_MAX, 'FUNDAMENTALS_MINUS_MAX'),
+      bullishPlusMinPct: whole(signals.SENTIMENT_PLUS_MIN_PCT, 'SENTIMENT_PLUS_MIN_PCT'),
+      bullishMinusMaxPct: whole(signals.SENTIMENT_MINUS_MAX_PCT, 'SENTIMENT_MINUS_MAX_PCT'),
+      minLabelled: whole(signals.SENTIMENT_MIN_LABELLED, 'SENTIMENT_MIN_LABELLED', 1),
+    },
+    candidates: {
+      minPluses: whole(signals.BUY_MIN_PLUSES, 'BUY_MIN_PLUSES', 1),
+      maxMinuses: whole(signals.BUY_MAX_MINUSES, 'BUY_MAX_MINUSES'),
+      shortlistSize: whole(part(config, 'run').MANAGER_SHORTLIST, 'MANAGER_SHORTLIST', 1),
+    },
+    chaseGuard: {
+      limitBps: { us_equity: percentToBps(chaseGuard.us_equity), crypto: percentToBps(chaseGuard.crypto) },
+      sessions: whole(signals.CHASE_GUARD_SESSIONS, 'CHASE_GUARD_SESSIONS', 1),
+    },
+    grading: {
+      bandBps: { us_equity: percentToBps(gradeBand.us_equity), crypto: percentToBps(gradeBand.crypto) },
+      horizonSessions: whole(grading.GRADE_HORIZON_DAYS, 'GRADE_HORIZON_DAYS', 1),
     },
   };
 }

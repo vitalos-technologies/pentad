@@ -17,7 +17,7 @@ ADR-003 explains why D1 and not Supabase.
 | Kind | Tables | Rule |
 | --- | --- | --- |
 | Provider data | `universe_members`, `raw_fetches`, `bars_daily`, `news_items`, `news_symbols`, `sec_filings`, `company_facts`, `earnings_events`, `analyst_recs`, `economic_events`, `coin_stats` | append-only by convention; readers take the newest row with `fetched_at <= as_of` |
-| Owner state | `watchlist_items`, `saved_news`, `price_alerts`, `reminders`, `notifications`, `push_subscriptions` | ordinary rows, may change |
+| Owner state | `watchlist_items`, `saved_news`, `price_alerts`, `reminders`, `notifications`, `push_subscriptions`, `idempotency_keys` | ordinary rows, may change |
 | Journal | `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `journal_manifests` | append-only by trigger; UPDATE and DELETE abort |
 
 ## 3. Requirements

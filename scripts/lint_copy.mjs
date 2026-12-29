@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Copy lint: fails when a banned word appears in anything the Owner reads (CLAUDE.md section 5, CMP-002).
 // Sources today: the demo fixture, the design reference, the screen specs' copy and the notification wording.
-// The build adds apps/web/src and the agent prompts to SOURCES when they exist.
+// The agent prompts join when they exist.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,13 +21,13 @@ const banned = list('banned');
 const allowed = list('allowed_phrases');
 if (!banned.length) { console.error('no banned words loaded'); process.exit(1); }
 
-const SOURCES = ['packages/shared/fixtures/demo.json', 'design/reference/src/screens.mjs', 'design/states.md', 'design/screens', 'docs/62-alerts-and-notifications.md', 'apps/web/src', 'services/worker/src/agents/prompts'];
+const SOURCES = ['packages/shared/fixtures/demo.json', 'design/reference/src/screens.mjs', 'design/states.md', 'design/screens', 'docs/62-alerts-and-notifications.md', 'apps/web/src', 'apps/web/index.html', 'services/worker/src', 'services/worker/src/agents/prompts'];
 const files = [];
 const add = p => {
   const full = path.join(root, p);
   if (!fs.existsSync(full)) return;
   if (fs.statSync(full).isDirectory()) for (const e of fs.readdirSync(full)) add(path.join(p, e));
-  else if (/\.(json|mjs|md|ts|tsx|txt)$/.test(p)) files.push(p);
+  else if (/\.(json|mjs|md|ts|tsx|txt|html)$/.test(p)) files.push(p);
 };
 SOURCES.forEach(add);
 

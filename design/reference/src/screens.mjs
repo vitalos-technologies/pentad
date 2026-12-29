@@ -20,7 +20,7 @@ ${hdrTab()}
   <div class="hero">${money(P.value, 0)}</div>
 </a>
 <div class="legend"><span class="lg c-lime"><i class="ln"></i><b>${pct(P.since_start_pct, 2)} since start</b></span><span class="lg"><i class="ln dash"></i>Buy &amp; hold&nbsp; ${pct(P.benchmark_pct, 2)}</span></div>
-<a class="chart" href="20-scorecard.html">${area({ w: 362, h: 90, seed: 7, n: 130, vol: 5.2, drift: 0.55 })}</a>
+<a class="chart" href="20-scorecard.html">${area({ w: 362, h: 90, data: { values: D.equity.pentad, compare: D.equity.benchmark } })}</a>
 <a class="runrow" href="14-daily-run.html"><span class="c-mint">${icon('circle-check', 20)}</span><b>${D.run.researched.done} of ${D.run.researched.total} researched</b><span class="muted">${D.run.finished_label}</span></a>
 <a class="card cta" href="15-proposals.html">${tile('file-text')}<div class="cta-text"><div class="cta-title">1 proposal to review</div><div class="cta-sub">Buy NOVA · 4% of portfolio</div></div>${arrowBtn()}</a>
 <div class="h2row"><a href="06-watchlist.html"><h2>Watchlist</h2></a><a href="06-watchlist.html" class="h2icon" aria-label="Edit watchlist">${icon('settings-2', 24)}</a></div>

@@ -1,0 +1,22 @@
+/* The frame stretches from 360 to 430 px and is centred above that. The bottom bar stays in reach while the page scrolls. */
+.frame { position: relative; max-width: 430px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: env(safe-area-inset-top) 0 calc(64px + 16px + env(safe-area-inset-bottom)); background: var(--bg); overflow-x: clip; }
+.content { padding: 0 14px; }
+
+.hdr { display: flex; align-items: center; margin: 0 -14px; }
+.hdr.tab { height: 52px; padding: 2px 13px 0 20px; gap: 12px; }
+.hdr.sub { height: 46px; padding: 0 11px 0 13px; justify-content: space-between; font-size: inherit; color: inherit; overflow: visible; }
+.brand { display: flex; align-items: center; gap: 7px; margin-right: auto; color: var(--lime); }
+.wordmark { color: var(--text); font-size: 27px; font-weight: 800; letter-spacing: -0.4px; line-height: 1; }
+.paper { display: inline-flex; align-items: center; gap: 8px; height: 29px; padding: 0 12px; border: 1px solid var(--pill-paper-border); border-radius: var(--r-pill); background: var(--pill-paper-bg); font-size: 14.5px; font-weight: 600; white-space: nowrap; }
+.paper i { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); }
+.back { display: inline-flex; align-items: center; gap: 4px; font-size: 15.5px; font-weight: 700; min-height: 44px; }
+.title h1 { font-family: var(--font-display); font-size: 31px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.12; }
+
+.nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: calc(64px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-border); }
+.nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 6px; color: var(--nav-inactive); font-size: 13px; font-weight: 500; }
+.nav a.on { color: var(--lime-text); font-weight: 700; }
+
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--text-2); font-size: 13.5px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 16px; border-radius: var(--r-tile); font-family: var(--font-display); font-size: 15.5px; font-weight: 700; white-space: nowrap; }
+.btn.primary { background: var(--lime); color: var(--on-lime); }
+.btn.outline { border: 1px solid var(--text-3); color: var(--text); }

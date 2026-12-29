@@ -184,7 +184,7 @@ test('the reasons are built from the numbers (RSK-004)', () => {
   assert.deepEqual(why({ approvedBuyIdsToday: ['a', 'b', 'c'] }), ['Daily trade limit reached', 'This would be new trade 4 today. The limit is 3.']);
   assert.deepEqual(why({ portfolioValueCents: 9_690_000n }), ['Daily loss limit reached', 'The portfolio is down 3.1% today. The limit is 2%.']);
   assert.deepEqual(why({ portfolioValueCents: 9_690_000n }, { ...LIMITS, dailyLossLimitBps: 250n }), ['Daily loss limit reached', 'The portfolio is down 3.1% today. The limit is 2.5%.']);
-  assert.deepEqual(why({ buysStopped: true }), ['Daily loss limit reached', "The 2% daily loss limit was reached. Buys are stopped until the next day's evening run."]);
+  assert.deepEqual(why({ buysStopped: true }), ['Daily loss limit reached', "The 2% daily loss limit was reached. Buys are stopped until the next day's evening run has finished."]);
   assert.deepEqual(why({ killSwitchOn: true }), ['Trading is stopped', 'The kill switch is on.']);
 });
 

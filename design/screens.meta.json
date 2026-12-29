@@ -189,7 +189,7 @@
         ["Confirm paper order", "sends once; opens Order status"]
       ],
       "empty": "If the re-check fails: the button is replaced by the failed check and \"Nothing was sent.\"",
-      "live_data": "Market state reads Market open or Market closed from Alpaca's clock. Coins show \"Market order\" and no queue note." },
+      "live_data": "Market state reads Market open or Market closed from Alpaca's clock. A coin buy shows \"Limit order\" (ADR-015), a coin sale \"Market order\", and neither has a queue note." },
     { "id": "18-order-status", "name": "Order status", "route": "/orders/:id", "req": "APP-122", "api": "GET /api/orders/:id, POST /api/orders/:id/cancel", "tab": "Proposals",
       "purpose": "Where an order is, and the way out.",
       "blocks": [

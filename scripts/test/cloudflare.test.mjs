@@ -1,0 +1,150 @@
+// The Cloudflare scripts, against a fake API: no test calls the real one (TST-001).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { accessProblems, client, namesFor, readConfig } from '../cloudflare/lib.mjs';
+import { COPIED, provision } from '../cloudflare/provision.mjs';
+import { leak } from '../gate_access.mjs';
+import { healthProblems } from '../gate_health.mjs';
+
+const ACCOUNT = 'a'.repeat(32);
+const ENV = { CLOUDFLARE_API_TOKEN: 'fake-token', CLOUDFLARE_ACCOUNT_ID: ACCOUNT, HEALTH_TOKEN_APPROVED: 'true', ...Object.fromEntries(COPIED.map(n => [n, `value-of-${n}`])), OWNER_EMAIL: 'owner@example.invalid' };
+
+/** A small Cloudflare: enough of each list to create, find and correct rows, and a log of what was asked. */
+const fakeCloudflare = (setup = {}) => {
+  const rows = { 'access/policies': [], 'access/apps': [], 'access/service_tokens': [], 'd1/database': [], 'access/identity_providers': [{ id: 'idp', name: '', type: 'onetimepin' }], ...setup.rows };
+  const buckets = [];
+  const log = [];
+  let n = 0;
+  const answer = (result, status = 200) => new Response(JSON.stringify({ success: status < 300, result, errors: status < 300 ? [] : [{ code: 1000, message: `quoted ${ENV.OWNER_EMAIL}` }] }), { status });
+  const fetcher = async (url, { method, body }) => {
+    const [, p, query] = /accounts\/[^/]+\/([^?]+)\??(.*)$/.exec(url);
+    const sent = body && JSON.parse(body);
+    log.push(`${method} ${p}`);
+    if (setup.fail === p) return answer(null, 403);
+    if (p === 'access/organizations') return setup.noOrg ? answer(null, 404) : answer({ auth_domain: 'team.cloudflareaccess.com' });
+    if (p === 'workers/subdomain') return answer({ subdomain: 'someone' });
+    if (p === 'r2/buckets') { if (method === 'POST') buckets.push(sent); return answer({ buckets }); }
+    const [area, id] = rows[p] ? [p] : [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1)];
+    if (method === 'GET') return answer(/page=1&/.test(query) ? rows[area] : []);
+    const policies = sent.policies?.map(x => ({ ...rows['access/policies'].find(r => r.id === x.id) }));
+    const row = { ...sent, ...(policies && { policies }), id: id ?? `id-${++n}`, ...(area === 'access/apps' && { aud: `aud-${sent.name}` }), ...(area === 'access/service_tokens' && { client_id: `client-${sent.name}`, client_secret: 'shown-once' }) };
+    if (id) rows[area] = rows[area].map(r => (r.id === id ? row : r)); else rows[area].push(row);
+    return answer(row);
+  };
+  return { fetcher, rows, buckets, log };
+};
+
+/** Runs provisioning and returns what it printed and which secrets it set. */
+const go = async (fake, env = ENV) => {
+  const set = {}, printed = [], real = console.log;
+  console.log = t => printed.push(t);
+  try { return { ...(await provision({ cf: client(env, fake.fetcher), env, putSecrets: (t, s) => { fake.log.push(`secrets ${t}`); set[t] = s; } })), set, printed: printed.join('\n') }; } finally { console.log = real; }
+};
+
+test('creates everything once, and nothing the second time', async () => {
+  const fake = fakeCloudflare();
+  const first = await go(fake);
+  assert.deepEqual(first.missing, []);
+  assert.deepEqual(fake.buckets.map(b => b.name), ['pentad-preview', 'pentad-prod']);
+  assert.deepEqual(fake.rows['d1/database'].map(d => d.name), ['pentad-preview', 'pentad-prod']);
+  assert.deepEqual(fake.rows['access/apps'].map(a => a.name), ['pentad-preview', 'pentad-preview health', 'pentad', 'pentad health']);
+  assert.equal(first.set.production.ACCESS_AUD, 'aud-pentad');
+  assert.equal(first.set.production.ACCESS_HEALTH_CLIENT_ID, 'client-pentad-health');
+  fake.log.length = 0;
+  await go(fake);
+  assert.deepEqual(fake.log.filter(l => l.startsWith('POST') || l.startsWith('DELETE')), []);
+});
+
+test('Access is in place before the first secret creates a Worker', async () => {
+  const fake = fakeCloudflare();
+  await go(fake);
+  assert.ok(fake.log.lastIndexOf('POST access/apps', fake.log.indexOf('secrets preview')) >= 0);
+  assert.ok(fake.log.indexOf('POST access/apps') < fake.log.indexOf('secrets preview'));
+});
+
+test('prints names only: no value, email, account id or address', async () => {
+  const all = (await go(fakeCloudflare())).printed;
+  const printed = all.split('\n').filter(l => !l.startsWith('::add-mask::')).join('\n'); // Actions swallows these lines
+  for (const secret of [...Object.values(ENV).filter(v => v !== 'true'), 'someone', 'team.cloudflareaccess.com', 'shown-once', 'aud-pentad', 'client-pentad']) assert.ok(!printed.includes(secret), `printed ${secret}`);
+});
+
+test('a refusal from Cloudflare is reported by number, without its message', async () => {
+  await assert.rejects(go(fakeCloudflare({ fail: 'd1/database' })), e => /HTTP 403, code 1000/.test(e.message) && !e.message.includes(ENV.OWNER_EMAIL) && !e.message.includes(ACCOUNT));
+});
+
+test('stops before creating anything when Zero Trust, the code sign-in or the Owner is missing', async () => {
+  for (const [fake, env] of [[fakeCloudflare({ noOrg: true }), ENV], [fakeCloudflare({ rows: { 'access/identity_providers': [] } }), ENV], [fakeCloudflare(), { ...ENV, OWNER_EMAIL: '' }], [fakeCloudflare(), { ...ENV, HEALTH_TOKEN_APPROVED: 'false' }]]) {
+    await assert.rejects(go(fake, env), /Nothing was created/);
+    assert.ok(fake.log.every(l => l.startsWith('GET')));
+  }
+});
+
+test('missing provider keys are named, and the rest is still set', async () => {
+  const { missing, set } = await go(fakeCloudflare(), { ...ENV, FRED_API_KEY: '' });
+  assert.deepEqual(missing, ['FRED_API_KEY']);
+  assert.ok(!('FRED_API_KEY' in set.preview) && 'ALPACA_KEY_ID' in set.preview);
+});
+
+test('a policy someone widened by hand is put back', async () => {
+  const fake = fakeCloudflare();
+  await go(fake);
+  fake.rows['access/policies'].find(p => p.name === 'pentad owner').include = [{ everyone: {} }];
+  await go(fake);
+  assert.deepEqual(fake.rows['access/policies'].find(p => p.name === 'pentad owner').include, [{ email: { email: ENV.OWNER_EMAIL } }]);
+});
+
+const HOST = 'pentad.someone.workers.dev';
+const owner = { decision: 'allow', include: [{ email: { email: 'o' } }] };
+const token = { decision: 'non_identity', include: [{ service_token: { token_id: 't' } }] };
+const good = () => [
+  { name: 'pentad', destinations: [{ type: 'public', uri: HOST }, { type: 'public', uri: `*-${HOST}` }], policies: [owner] },
+  { name: 'pentad health', destinations: [{ type: 'public', uri: `${HOST}/api/health` }], policies: [token, owner] },
+];
+test('Access as provisioned has no problems, beside other applications', () => assert.deepEqual(accessProblems([...good(), { name: 'x', destinations: [{ uri: 'pentad-preview.someone.workers.dev' }, { uri: 'pentadXsomeone.workers.dev' }] }], 'pentad', HOST), []));
+for (const [what, change] of [
+  ['no application', a => a.splice(0, 1)],
+  ['no health application', a => a.splice(1, 1)],
+  ['preview addresses left out', a => a[0].destinations.pop()],
+  ['a second policy', a => a[0].policies.push(owner)],
+  ['two emails', a => { a[0].policies = [{ decision: 'allow', include: [...owner.include, ...owner.include] }]; }],
+  ['everyone', a => { a[0].policies = [{ decision: 'allow', include: [{ everyone: {} }] }]; }],
+  ['a bypass', a => { a[0].policies = [{ ...owner, decision: 'bypass' }]; }],
+  ['the service token on the whole app', a => { a[0].policies = [token]; }],
+  ['the health application widened', a => { a[1].destinations = [{ uri: `${HOST}/api` }]; }],
+  ['a public path', a => { a[0].destinations[0].overrides = [{ behavior: 'public', path_pattern: '/*' }]; }],
+  ['unchecked preflights', a => { a[1].options_preflight_bypass = true; }],
+  ['a wildcard application over ours', a => a.push({ name: 'x', destinations: [{ uri: 'pentad*.someone.workers.dev/api' }], policies: [] })],
+  ['another application on a path of ours', a => a.push({ name: 'x', destinations: [{ uri: `${HOST}/open` }], policies: [] })],
+]) test(`a deploy is refused with ${what}`, () => { const a = good(); change(a); assert.ok(accessProblems(a, 'pentad', HOST).length); });
+
+const res = (status, headers = {}) => ({ status, headers: new Headers(headers) });
+test('the access gate accepts only a refusal or the sign-in page, from Access itself', () => {
+  assert.equal(leak(res(302, { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login' })), null);
+  for (const h of [{ 'cf-access-domain': 'x' }, { 'cf-access-aud': 'x' }, { 'www-authenticate': 'Cloudflare-Access resource_metadata="x"' }]) assert.equal(leak(res(401, h)), null);
+  for (const r of [res(401), res(403), res(200), res(404), res(500), res(302), res(302, { location: '/login' }), res(302, { location: 'https://cloudflareaccess.com.evil.example/' }), res(401, { 'pentad-worker': '1' })]) assert.ok(leak(r));
+});
+
+test('the health gate names what is wrong and passes only when nothing is', () => {
+  const body = { ok: true, mode: 'paper', build: 'abc', migration: '0002.sql', secrets: { A: true, B: true }, problems: [] };
+  const want = { migration: '0002.sql', build: 'abc' };
+  assert.deepEqual(healthProblems(body, want), []);
+  assert.deepEqual(healthProblems({ ...body, secrets: { A: true, B: false } }, want), ['secret B is missing']);
+  assert.deepEqual(healthProblems({ ...body, migration: '0003.sql' }, want), []);
+  for (const bad of [{ migration: null }, { migration: '0001.sql' }, { build: 'old' }, { mode: 'live' }, { secrets: {} }, { ok: false }]) assert.equal(healthProblems({ ...body, ...bad }, want).length, 1);
+});
+
+test('without the Cloudflare keys the gates wait, they do not pass', () => assert.throws(() => client({}), /waiting: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID/));
+
+test('the Worker config: private addresses only, paper only, and a bare deploy cannot reach production', () => {
+  const c = readConfig();
+  assert.equal(c.assets.run_worker_first, true);
+  assert.equal(c.preview_urls, false);
+  assert.equal(c.workers_dev, false);
+  assert.ok(!['pentad', 'pentad-preview'].includes(c.name));
+  for (const t of ['preview', 'production']) {
+    assert.equal(c.env[t].vars.TRADING_MODE, 'paper');
+    assert.equal(c.env[t].vars.APP_ENV, t);
+    assert.notEqual(c.env[t].preview_urls, true);
+  }
+  assert.deepEqual(namesFor('production', c), { worker: 'pentad', database: 'pentad-prod', bucket: 'pentad-prod', healthToken: 'pentad-health' });
+});

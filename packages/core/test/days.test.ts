@@ -41,7 +41,7 @@ test('the daily loss is measured from the last close before the London day began
   assert.equal(previousCloseValue([], '2026-12-28T21:15:00Z'), null);
 });
 
-test('the 21:15 UK run on a day that lost 2%: buys are blocked, sells are not (ADR-015)', () => {
+test('the 21:15 UK run on a day that lost 2%: buys are blocked, sells are not (ADR-016)', () => {
   const now = '2026-12-28T21:15:00Z';
   const buy: RiskInput = {
     side: 'buy', proposalId: 'p1', heldValueCents: 0n, qty: ONE, limitPrice: usd('50'), portfolioValueCents: 9_800_000n,

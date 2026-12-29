@@ -27,7 +27,7 @@ Definitions:
 - The reference price is the one stored on the proposal, also when the gate runs again at approve and confirm. The gate
   works the stop out again from it and blocks when the order's stop differs.
 - New trades: the order being checked counts once, also at confirm, when it is already an approved buy.
-- A sell skips checks 2, 3 and 4 (shown as "n/a"): a loss day stops buying, never getting out (ADR-015). Check 1 uses the weight after the sale, which is zero (ENG-054), so
+- A sell skips checks 2, 3 and 4 (shown as "n/a"): a loss day stops buying, never getting out (ADR-016). Check 1 uses the weight after the sale, which is zero (ENG-054), so
   a holding that has grown past the limit can be sold.
 - A missing or invalid input fails the check that needs it, shown as "Unknown". That includes the kill switch's state.
 
@@ -56,7 +56,7 @@ and shows in the Daily run's notes.
 - **RSK-020** · P5 · Turning the switch on: cancels every open Pentad order that is not a protective stop, marks every waiting proposal expired, blocks any new proposal, approval or order, sells included, and writes who, when and why to the journal.
 - **RSK-021** · P5 · Protective exits keep working while the switch is on: stop-loss orders already resting at the broker stay in place and the software stop (RSK-031) still acts; the switch itself sells nothing.
 - **RSK-022** · P5 · The switch turns itself on when: reconciliation finds a position or order the journal cannot explain; the broker rejects two orders in a row; or an order is filled for more than its maximum cost.
-- **RSK-025** · P5 · When the daily loss limit is reached, buys stop and the switch stays as it is: open buy orders are cancelled, waiting buy proposals expire, and no buy passes the gate until the next day's evening run, also when the value recovers in between; sells, resting stops and the software stop carry on; the journal records the start and the end.
+- **RSK-025** · P5 · When the daily loss limit is reached, buys stop and the switch stays as it is: every open buy order is cancelled, coin buys included, waiting buy proposals expire, and no buy passes the gate until the next London day's evening run has completed its own check, also when the value recovers in between; a late or failed run never lifts the stop, nor does the clock; the breach is one journal row per London day, looked for every 15 minutes in US market hours and every hour outside them while a coin is held; sells, resting stops and the software stop carry on.
 - **RSK-023** · P5 · Only the Owner can turn the switch off, from the Agents screen, and the journal records it.
 - **RSK-024** · P8 · A kill-switch drill is part of the Phase 8 gate: on, verify the cancels and blocks, off, verify normal service.
 

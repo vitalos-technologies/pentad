@@ -1,6 +1,6 @@
 # @pentad/web
 
-The app. Empty on purpose: Phase 0 creates it. What it must be:
+The app: its shell and the Today screen so far. `make dev` runs it with the sample data. What it must be:
 
 - Vite + React + TypeScript, built to static files that the Worker serves.
 - Styles: port `design/reference/styles.css` and `design/tokens.css` as they are, then split by component. No utility

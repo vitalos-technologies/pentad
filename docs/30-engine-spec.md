@@ -68,7 +68,7 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 - A name is **eligible to buy** when: at least two signals are `+`; none is `-`; it has a Technicals signal; its price
   is fresh; it is tradable; it is not already held; no order for it is open.
 - Candidate score (higher first; ties by symbol): `100 x (pluses - minuses) + 3 x fundamentals score + (bullish share
-  - 50) / 5 + min(above_pct, 25) / 5`.
+  - 50) / 5 + min(above_pct, 25) / 5`. It is stored as a whole number of thousandths of a point, which is exact.
 
 - **ENG-040** · P4 · Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and covered by table-driven tests.
 - **ENG-041** · P4 · The manager's shortlist is every open position, every pinned name and the top `MANAGER_SHORTLIST` (default 12) eligible candidates; the manager never sees the other names.
@@ -100,7 +100,7 @@ fresh price for coins, whose last close can be most of a day old):
 Price step: $0.10 at $100 or more, $0.01 below (A-007; chosen because it reproduces the mockup's figures and every
 value is a valid price). Quantity step: 0.001 shares. Coins use the asset's own price and quantity increments from
 Alpaca at every price: a $0.01 step would turn the stop on a very cheap coin into zero. Every buy is a limit order, so it
-can never cost more than the maximum the Owner was shown (ADR-014).
+can never cost more than the maximum the Owner was shown (ADR-015).
 
 - **ENG-060** · P4 · Sizing uses integer arithmetic (cents, basis points, units of 1e-9 for prices and quantities) and a test reproduces every figure in the table above from the mockup's inputs.
 - **ENG-061** · P4 · Buys are limit orders, Day for shares and good till cancelled for coins; sells are market orders (`docs/45-broker-spec.md`).

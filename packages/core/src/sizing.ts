@@ -86,7 +86,7 @@ export function planBuy(i: BuyInput): BuyPlan {
 
 export interface OrderTerms { type: 'limit' | 'market'; timeInForce: 'day' | 'gtc' }
 
-/** ENG-061, ADR-014: buys are limit orders and sells are market orders; for the day for shares, until cancelled for coins. */
+/** ENG-061, ADR-015: buys are limit orders and sells are market orders; for the day for shares, until cancelled for coins. */
 export const orderTerms = (side: Side, assetClass: AssetClass): OrderTerms => ({
   type: side === 'buy' ? 'limit' : 'market',
   timeInForce: assetClass === 'us_equity' ? 'day' : 'gtc',

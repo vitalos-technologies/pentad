@@ -27,7 +27,8 @@ export interface RiskInput {
   /** Deposits less withdrawals since that close, in cents. They are neither a loss nor a gain. */
   netFlowsCents: bigint | null;
   /**
-   * True from when the daily loss limit was reached until the next day's evening run, also when the value has recovered.
+   * True from when the daily loss limit was reached until the next day's evening run has completed its check, also when
+   * the value has recovered.
    * It stops buys beside the live calculation: either one is enough. Not read for a sell.
    */
   buysStopped: boolean | null;
@@ -120,19 +121,19 @@ function newTrades(i: RiskInput, l: RiskLimits): Outcome {
   if (!Number.isInteger(max) || max < 0 || !Array.isArray(ids) || !i.proposalId || !ids.every(id => typeof id === 'string' && id !== '')) {
     return failed(UNKNOWN, title, UNKNOWN_TEXT);
   }
-  const nth = new Set([...ids, i.proposalId]).size;
+  const nth = new Set([...(ids as readonly string[]), i.proposalId]).size;
   const value = `${nth} of ${max}`;
   return nth <= max ? { ok: true, value } : failed(value, title, `This would be new trade ${nth} today. The limit is ${max}.`);
 }
 
 function dailyLoss(i: RiskInput, l: RiskLimits): Outcome {
-  // A loss day stops buying, never getting out (ADR-015).
+  // A loss day stops buying, never getting out (ADR-016).
   if (i.side === 'sell') return { ok: true, value: 'n/a' };
   const title = 'Daily loss limit reached';
   const { portfolioValueCents: value, previousCloseValueCents: previous, netFlowsCents: flows } = i;
   if (!isLimitBps(l.dailyLossLimitBps) || !isPositive(value) || !isPositive(previous) || !isBig(flows)) return failed(UNKNOWN, title, UNKNOWN_TEXT);
   if (i.buysStopped === true) {
-    return failed('Stopped', title, `The ${limitPct(l.dailyLossLimitBps)} daily loss limit was reached. Buys are stopped until the next day's evening run.`);
+    return failed('Stopped', title, `The ${limitPct(l.dailyLossLimitBps)} daily loss limit was reached. Buys are stopped until the next day's evening run has finished.`);
   }
   if (i.buysStopped !== false) return failed(UNKNOWN, title, UNKNOWN_TEXT);
   // Measured against the smaller of the money before and after deposits and withdrawals, so neither loosens the limit.
