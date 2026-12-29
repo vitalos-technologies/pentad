@@ -66,6 +66,60 @@ test('opens with no connection and says so', async () => {
   await context.close();
 });
 
+test('the first passkey, its recovery code, a second device, and Resume with the passkey, all against the real Worker and database', async () => {
+  const real = await serveApp({ source: 'recorded', build: false }), base = real.base.replace('127.0.0.1', 'localhost'); // a passkey belongs to a name, never to a number
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, hasTouch: true, isMobile: true });
+  try {
+    await real.db.prepare("INSERT INTO accounts (id, owner_email, created_at) VALUES ('acc', 'owner@example.invalid', '2026-12-01T00:00:00Z')").run();
+    const page = await context.newPage(), cdp = await context.newCDPSession(page), broken = [];
+    page.on('pageerror', e => broken.push(String(e)));
+    page.on('response', r => r.status() >= 500 && broken.push(`${r.status()} ${r.url()}`));
+    await cdp.send('WebAuthn.enable');
+    const phone = async () => (await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })).authenticatorId;
+    const first = await phone(), button = name => page.getByRole('button', { name, exact: true }), says = text => page.getByText(text).first().waitFor();
+    /** Types the code on the screen back, in small letters and with spaces, as one reads it from paper. */
+    const typeBack = async () => {
+      const code = await page.locator('.recovery').textContent();
+      await page.getByLabel('Type the code back').fill(code.toLowerCase().replaceAll('-', ' '));
+      await button('I have it on paper').click();
+      await says('Your new recovery code works.');
+      return code;
+    };
+    await page.goto(`${base}/agents`);
+    await button('Set up').click();
+    await button('Set up a passkey').click();
+    await says('Your recovery code');
+    assert.equal(await page.getByText('You have no recovery code.').count(), 0); // it is on the screen, to be typed back
+    await page.getByLabel('Type the code back').fill('AAAA-BBBB');
+    await button('I have it on paper').click();
+    await says('That is not your new recovery code. Nothing was changed.');
+    const old = await typeBack();
+    await says(/^A passkey was added: (Phone|Computer)\. Today, \d\d:\d\d UK\.$/);
+
+    await button('Add another passkey').click();
+    await says('Nothing was added. This device already has a passkey for Pentad.');
+    // From here on the new one is made on another device: the first has given its proof by then.
+    await page.exposeFunction('otherDevice', async () => { await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: first }); await phone(); });
+    await page.evaluate(() => { const make = navigator.credentials.create.bind(navigator.credentials); navigator.credentials.create = async o => { await window.otherDevice(); return make(o); }; });
+    await page.getByLabel('Name of this device').fill('Computer in the study with a long name');
+    await button('Add another passkey').click();
+    await says('The code you had before works until then.');
+    assert.notEqual(await typeBack(), old);
+    await says('2 set up');
+    // The day stands on one line beside a name too long for one.
+    const days = await page.locator('.key-row .sub').evaluateAll(all => all.map(e => [e.clientWidth > 60, e.getClientRects()[0].height < 25]));
+    assert.deepEqual(days, [[true, true], [true, true]]);
+
+    await button('Stop all trading').click();
+    await button('Stop trading').click();
+    await button('Resume trading').click();
+    await button('Resume').click();
+    await button('Resume trading').waitFor({ state: 'detached' });
+    const { results } = await real.db.prepare("SELECT c.purpose, k.name FROM passkey_uses u JOIN passkey_challenges c ON c.id = u.challenge_id JOIN passkeys k ON k.id = u.passkey_id ORDER BY u.rowid DESC LIMIT 1").all();
+    assert.deepEqual([results, await real.db.prepare('SELECT state FROM v_switch_state').first('state'), broken], [[{ purpose: 'resume', name: 'Computer in the study with a long name' }], 'off', []]);
+  } finally { await context.close(); await real.close(); }
+});
+
 test('a push shows its title and text and nothing else, a repeat takes its place, and a tap opens the screen it is about', async () => {
   const { context, page, seen } = await open();
   await context.grantPermissions(['notifications']);
