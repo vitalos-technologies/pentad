@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { CHECKS, reader } from '../gate_data.mjs';
-import { CHECKS as CODE, problemsIn } from '../gate_worker_tests.mjs';
+import { CHECKS as CODE, fromTap, problemsIn } from '../gate_worker_tests.mjs';
 
 const root = path.join(import.meta.dirname, '..', '..');
 const LIMITS = { GATE_UNIVERSE_US: '2', GATE_UNIVERSE_GLOBAL: '1', GATE_UNIVERSE_CRYPTO: '1', GATE_HISTORY_COVERAGE_MIN_PCT: '75', GATE_DROPPED_CALLS_MAX: '0' };
@@ -86,5 +87,17 @@ test('a named test that failed, was skipped or is not there fails the gate', () 
   assert.deepEqual(problemsIn(report({ title: 'a', status: 'skipped' }), ['a']), ['did not run and pass: a']);
   assert.deepEqual(problemsIn(report({ title: 'a', status: 'passed' }, { title: 'b', status: 'failed' }), ['a']), ['failed: b']);
   assert.deepEqual(problemsIn({}, ['a']), ['did not run and pass: a']);
-  for (const { must } of Object.values(CODE)) assert.ok(must.length > 2);
+  for (const { must, core } of Object.values(CODE)) assert.ok((must ?? core.must).length > 2);
+  // Node's own runner says the same in TAP.
+  const tap = ['TAP version 13', '# Subtest: a', 'ok 1 - a', '    ok 1 - inside', 'ok 2 - b # SKIP not today', 'ok 3 - c \\# 10%', 'ok 4 - d # TODO', ''].join('\n');
+  assert.deepEqual(problemsIn(fromTap(tap, true), ['a', 'b', 'c # 10%', 'd', 'inside']), ['did not run and pass: b', 'did not run and pass: d', 'did not run and pass: inside']);
+  assert.deepEqual(problemsIn(fromTap('not ok 1 - a\nok 2 - b\n', false), ['b']), ['failed: a']);
+  assert.deepEqual(problemsIn(fromTap('', false), []), ['the test run did not finish well']);
+});
+
+test('a gate check that proves "never" passes for a limit of zero only, and one that counts needs its number', () => {
+  const run = (name, env) => spawnSync('node', ['scripts/gate_worker_tests.mjs', name], { cwd: root, encoding: 'utf8', env: { ...process.env, GATE_RISK_CASES_MIN: undefined, ...env } });
+  for (const [env, says] of [[{}, /GATE_RISK_CASES_MIN is not set/], [{ GATE_RISK_CASES_MIN: '100000' }, /cases passed, and GATE_RISK_CASES_MIN is 100000/]]) { const r = run('risk', env); assert.equal(r.status, 1); assert.match(r.stderr, says); }
+  assert.equal(run('risk', { GATE_RISK_CASES_MIN: '60' }).status, 0);
+  assert.equal(CODE['money-paths'].zero, 'GATE_DUPLICATE_ORDERS_MAX');
 });

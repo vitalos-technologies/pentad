@@ -2,14 +2,15 @@
 import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { ErrorBody, OutsideAnswered, Switched } from '@pentad/shared/schemas';
-import { approve, confirm } from '../../src/broker/decide.ts';
+import { approve } from '../../src/broker/decide.ts';
 import { answerOutside, openQuestions, reconcile, reconcileWhenDue } from '../../src/broker/reconcile.ts';
 import { switchState, turnOff, turnOn } from '../../src/broker/switch.ts';
 import { tick } from '../../src/broker/watch.ts';
 import type { App } from '../../src/env.ts';
 import { safety } from '../../src/routes/safety.ts';
-import { all, bench, pid, quoted, type Bench, type Proposed } from './bench.ts';
+import { all, bench, pid, quoted, type Bench, type Proposed, confirm } from './bench.ts';
 import { sinceLastClose } from '../../src/broker/state.ts';
+import { willing } from '../passkeys.ts';
 import { d, market } from './market.ts';
 
 const flat = { prices: { NOVA: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }], WHOL: [{ at: '2026-12-29T14:30:00Z', price: d('10') }], 'COIN/USD': [{ at: '2026-12-29T21:40:00Z', price: d('183.5') }] } };
@@ -18,11 +19,14 @@ const round = async (b: Bench): Promise<string[] | null> => { await tick(b.desk,
 const minutes = async (b: Bench, n: number): Promise<void> => { for (let i = 0; i < n; i++) { at(b, new Date(Date.parse(b.clock.now) + 60_000).toISOString()); await tick(b.desk, b.account); await reconcileWhenDue(b.desk, b.account); } };
 const buy = async (b: Bench, over: Proposed = {}): Promise<Awaited<ReturnType<typeof confirm>>> => { const id = pid(), shown = await b.propose(id, over); await approve(b.desk, id); const done = await confirm(b.desk, id, shown); if ('refused' in done) throw new Error(done.refused); return done; };
 const state = async (b: Bench): Promise<unknown> => (await all('SELECT state, cause FROM v_switch_state WHERE account_id = ?', b.account))[0];
+/** "Off" with the Owner's passkey, for ending the stop `ends`. */
+const off = async (b: Bench, ends: string): Promise<boolean> => {
+  const proof = await willing(b.desk.db)(b.account, { purpose: 'resume', subject: ends }, b.clock.now);
+  if ('refused' in proof) throw new Error(proof.refused);
+  return turnOff(b.desk.db, b.account, ends, proof.use(b.clock.now), b.clock.now);
+};
 const resume = async (b: Bench): Promise<void> => {
-  const stop = (await switchState(b.desk.db, b.account)).event!, challenge = pid();
-  await b.insert('passkey_challenges', { id: challenge, account_id: b.account, purpose: 'resume', subject_id: stop, mode: 'paper', host: 'h', generation: 1, expires_at: b.clock.now, created_at: b.clock.now });
-  await b.insert('passkey_uses', { id: pid(), challenge_id: challenge, passkey_id: 'k', sign_count: 0, created_at: b.clock.now });
-  expect(await turnOff(b.desk.db, b.account, stop, b.clock.now)).toBe(true);
+  expect(await off(b, (await switchState(b.desk.db, b.account)).event!)).toBe(true);
 };
 const titles = async (b: Bench): Promise<string[]> => (await all<{ title: string }>('SELECT title FROM notifications WHERE account_id = ? ORDER BY rowid', b.account)).map(r => r.title);
 const events = (b: Bench): Promise<unknown[]> => all('SELECT kind, symbol, amount_cents AS cents FROM external_events WHERE account_id = ? ORDER BY rowid', b.account);
@@ -387,7 +391,7 @@ test('a "No" stops trading first and by a stop of its own: it holds when the ans
   const older = (await switchState(db, b.account)).event!;
   await answerOutside(db, b.account, asked!.id, false, b.clock.now);
   expect((await switchState(db, b.account)).event).not.toBe(older);
-  expect(await turnOff(db, b.account, older, b.clock.now)).toBe(false);
+  expect(await off(b, older)).toBe(false);
   expect(await state(b)).toEqual({ state: 'on', cause: 'reconciliation' });
 });
 

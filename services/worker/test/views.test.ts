@@ -2,6 +2,7 @@
 import { env } from 'cloudflare:workers';
 import { expect, test } from 'vitest';
 import { appendOnce } from '../src/storage/journal.ts';
+import { sayYes, willing } from './passkeys.ts';
 
 const T = (minute: number): string => `2026-12-29T10:0${minute}:00Z`;
 
@@ -19,6 +20,7 @@ test('a proposal: its first status, then the event written last; an end stands, 
   await event('proposal_events', 'pe2', 'p1', 'failed_recheck', 1); // written later, with an earlier time
   expect(await status()).toBe('failed_recheck');
   await event('proposal_events', 'pe2b', 'p1', 'approved', 3);
+  await sayYes(env.DB, 'p1', T(4));
   await event('proposal_events', 'pe3', 'p1', 'confirmed', 4);
   await event('proposal_events', 'pe4', 'p1', 'approved', 5);
   await event('proposal_events', 'other', 'p2', 'skipped', 6);
@@ -34,7 +36,7 @@ test('a proposal ends once: confirmed, skipped and expired shut each other out',
   expect(await event('proposal_events', 'e1', 'p9', 'skipped', 3)).toBe(false);
 });
 
-const approved = async (id: string, over: Parameters<typeof propose>[1] = {}): Promise<void> => { await propose(id, over); await event('proposal_events', `ok-${id}`, id, 'approved', 1); await event('proposal_events', `yes-${id}`, id, 'confirmed', 1); };
+const approved = async (id: string, over: Parameters<typeof propose>[1] = {}): Promise<void> => { await propose(id, over); await event('proposal_events', `ok-${id}`, id, 'approved', 1); await sayYes(env.DB, id, T(1)); await event('proposal_events', `yes-${id}`, id, 'confirmed', 1); };
 const order = (id: string, purpose: string, proposal_id: string | null, over: { account_id?: string; symbol?: string; side?: string; qty?: string } = {}): Promise<boolean> =>
   appendOnce(env.DB, 'orders', { id, account_id: 'a', proposal_id, client_order_id: `c-${id}`, broker: 'fake', mode: 'paper', symbol: 'NOVA', side: purpose === 'entry' ? 'buy' : 'sell', purpose, order_type: 'limit', time_in_force: 'day', qty: '1', created_at: T(0), ...over });
 
@@ -94,6 +96,7 @@ test('RSK-002: after a failed check a proposal needs a new approval before it ca
     await event('proposal_events', `2-${last}`, `again-${last}`, last, 2);
     await expect(event('proposal_events', `3-${last}`, `again-${last}`, 'confirmed', 3)).rejects.toThrow(NO_YES);
     await event('proposal_events', `4-${last}`, `again-${last}`, 'approved', 4);
+    await sayYes(env.DB, `again-${last}`, T(5));
     expect(await event('proposal_events', `5-${last}`, `again-${last}`, 'confirmed', 5)).toBe(true);
   }
 });
@@ -122,7 +125,7 @@ test('RSK-002: a proposal that is blocked, closed or missing cannot be confirmed
 test('a yes and its order go in together, in one batch; without the yes the whole batch is refused', async () => {
   const yes = (id: string): D1PreparedStatement => env.DB.prepare("INSERT INTO proposal_events (id, proposal_id, status, created_at) VALUES (?, ?, 'confirmed', ?)").bind(`yes-${id}`, id, T(1));
   const buy = (id: string): D1PreparedStatement => env.DB.prepare("INSERT INTO orders (id, account_id, proposal_id, client_order_id, broker, mode, symbol, side, purpose, order_type, time_in_force, qty, created_at) VALUES (?1, 'a', ?1, ?1, 'fake', 'paper', 'NOVA', 'buy', 'entry', 'limit', 'day', '1', ?2)").bind(id, T(1));
-  for (const id of ['both', 'backwards']) { await propose(id); await event('proposal_events', `ok-${id}`, id, 'approved', 1); }
+  for (const id of ['both', 'backwards']) { await propose(id); await event('proposal_events', `ok-${id}`, id, 'approved', 1); await sayYes(env.DB, id, T(1)); }
   await env.DB.batch([yes('both'), buy('both')]);
   expect(await env.DB.prepare("SELECT status FROM v_proposal_status WHERE proposal_id = 'both'").first('status')).toBe('confirmed');
   await expect(env.DB.batch([buy('backwards'), yes('backwards')])).rejects.toThrow(REFUSED);
@@ -144,7 +147,7 @@ test('an order has no status until the broker is heard from; then the event writ
 
 test('RSK-002: past the code: an order on any other terms than its proposal\'s is refused', async () => {
   const terms = { qty: '9.895', limit_price: '414', stop_price: '379.6', max_cost_cents: 409_653, mode: 'paper' };
-  const others = [{ limit_price: '415' }, { limit_price: '414.0' }, { limit_price: null }, { stop_price: '1' }, { stop_price: null }, { max_cost_cents: 409_654 }, { max_cost_cents: null }, { mode: 'live' }];
+  const others = [{ limit_price: '415' }, { limit_price: '414.0' }, { limit_price: null }, { stop_price: '1' }, { stop_price: null }, { max_cost_cents: 409_654 }, { max_cost_cents: null }, { mode: 'live' }, { order_type: 'market' }];
   const sent = (id: string, over: object): Promise<boolean> => order(id, 'entry', 'terms', { ...terms, ...over });
   await approved('terms', terms);
   for (const over of others) await expect(sent(`t-${JSON.stringify(over)}`, over), JSON.stringify(over)).rejects.toThrow('order refused: not on the terms of its proposal');
@@ -160,9 +163,12 @@ test('RSK-002: past the code: a proposal nobody approved, or whose approval is n
 });
 
 /** The rows a passkey's proof leaves behind. */
-const proof = async (id: string, over: Partial<{ purpose: string; account_id: string; subject_id: string; terms_hash: string | null }>): Promise<void> => {
-  await appendOnce(env.DB, 'passkey_challenges', { id, account_id: 'x', purpose: 'resume', subject_id: null, terms_hash: null, mode: 'paper', host: 'h', generation: 1, expires_at: T(9), created_at: T(1), ...over });
-  await appendOnce(env.DB, 'passkey_uses', { id: `use-${id}`, challenge_id: id, passkey_id: 'k', sign_count: 0, created_at: T(1) });
+const proof = async (account: string, about: Parameters<ReturnType<typeof willing>>[1], at = T(1)): Promise<string> => {
+  const given = await willing(env.DB)(account, about, at);
+  if ('refused' in given) throw new Error(given.refused);
+  const use = given.use(at);
+  await appendOnce(env.DB, 'passkey_uses', use);
+  return use.challenge_id;
 };
 const turn = (id: string, account_id: string, state: string, minute: number): Promise<boolean> => appendOnce(env.DB, 'switch_events', { id, account_id, state, cause: 'owner', created_at: T(minute) });
 
@@ -171,21 +177,93 @@ test('RSK-023: past the code: trading resumes only with a used proof for the sto
   await expect(turn('r0', 'r', 'off', 1)).rejects.toThrow(NO);
   await turn('r1', 'r', 'on', 1);
   await expect(turn('r2', 'r', 'off', 2)).rejects.toThrow(NO);
-  await proof('order-proof', { purpose: 'confirm', account_id: 'r', subject_id: 'r1', terms_hash: 'h' });
-  await proof('other-account', { account_id: 'q', subject_id: 'r1' });
+  await proof('r', { purpose: 'confirm', subject: 'r1', termsHash: 'h' });
+  await proof('q', { purpose: 'resume', subject: 'r1' });
   await appendOnce(env.DB, 'passkey_challenges', { id: 'not-used', account_id: 'r', purpose: 'resume', subject_id: 'r1', terms_hash: null, mode: 'paper', host: 'h', generation: 1, expires_at: T(9), created_at: T(1) });
   await expect(turn('r2', 'r', 'off', 2)).rejects.toThrow(NO);
-  await proof('old-stop', { account_id: 'r', subject_id: 'r1' });
+  await proof('r', { purpose: 'resume', subject: 'r1' });
   await turn('r3', 'r', 'on', 3); // a newer stop
   await expect(turn('r4', 'r', 'off', 4)).rejects.toThrow(NO);
-  await proof('this-stop', { account_id: 'r', subject_id: 'r3' });
+  await proof('r', { purpose: 'resume', subject: 'r3' });
   expect(await turn('r5', 'r', 'off', 5)).toBe(true);
   await expect(turn('r6', 'r', 'off', 6)).rejects.toThrow(NO); // once: the newest event is no stop any more
 });
 
+test('SEC-015: past the code: a use of a passkey is only ever a true one', async () => {
+  const key = (id: string, over: object = {}): Promise<boolean> => appendOnce(env.DB, 'passkeys', { id, account_id: `u-${id}`, host: 'h', public_key: 'k', name: 'n', generation: 1, created_at: T(1), ...over });
+  const asked = (id: string, over: object = {}): Promise<boolean> => appendOnce(env.DB, 'passkey_challenges', { id, account_id: 'u-k1', purpose: 'add', mode: 'paper', host: 'h', generation: 1, expires_at: T(5), created_at: T(1), ...over });
+  const use = (challenge_id: string, passkey_id = 'k1', minute = 5): Promise<boolean> => appendOnce(env.DB, 'passkey_uses', { id: `u-${challenge_id}`, challenge_id, passkey_id, sign_count: 0, created_at: T(minute) });
+  await key('k1');
+  await key('gone', { account_id: 'u-gone' });
+  await asked('for-gone', { account_id: 'u-gone' });
+  await appendOnce(env.DB, 'passkey_removals', { id: 'x', passkey_id: 'gone', created_at: T(2) });
+  await asked('ok');
+  await asked('other-account', { account_id: 'u-else' });
+  await asked('other-host', { host: 'g' });
+  await asked('older', { generation: 2 });
+  await asked('later');
+  const NO = 'proof refused';
+  for (const [challenge, passkey, minute] of [['never-asked', 'k1', 2], ['ok', 'nobody', 2], ['ok', 'gone', 2], ['for-gone', 'gone', 2], ['other-account', 'k1', 2], ['other-host', 'k1', 2], ['older', 'k1', 2], ['later', 'k1', 6]] as const) {
+    await expect(use(challenge, passkey, minute), `${challenge} ${passkey}`).rejects.toThrow(NO);
+  }
+  expect(await use('ok')).toBe(true); // to the last moment
+  // The questions that came later than the table of 0007 are held the same way.
+  await appendOnce(env.DB, 'passkey_questions', { id: 'accept', account_id: 'u-k1', purpose: 'accept', terms_hash: 'h', mode: 'paper', host: 'h', generation: 1, expires_at: T(5), created_at: T(1) });
+  await expect(use('accept', 'k1', 6)).rejects.toThrow(NO);
+  expect(await use('accept')).toBe(true);
+});
+
+test('SEC-014: past the code: a second passkey only with a proof for adding one, in the same write', async () => {
+  const about = { add: await proof('two', { purpose: 'add' }, T(2)), resume: await proof('two', { purpose: 'resume', subject: 's' }, T(2)), other: await proof('three', { purpose: 'add' }, T(2)) };
+  const second = (via: string | null, over: object = {}): Promise<boolean> => appendOnce(env.DB, 'passkeys', { id: `second-${via}`, account_id: 'two', host: 'h', public_key: 'k', name: 'n', via, generation: 1, created_at: T(2), ...over });
+  await expect(second(null)).rejects.toThrow('has had one');
+  for (const via of ['made-up', about.resume, about.other]) await expect(second(via), via).rejects.toThrow('no proof for adding one');
+  for (const over of [{ host: 'g' }, { generation: 2 }, { created_at: T(3) }]) await expect(second(about.add, over), JSON.stringify(over)).rejects.toThrow('no proof for adding one');
+  expect(await second(about.add)).toBe(true);
+  await expect(second(about.add, { id: 'third' })).rejects.toThrow('journal is immutable: passkeys');
+});
+
+test('SEC-015: past the code: a reset takes the code in force, and lets one passkey in between 24 and 48 hours later', async () => {
+  const add = (table: string, row: Parameters<typeof appendOnce>[2]): Promise<boolean> => appendOnce(env.DB, table, row);
+  const START = Date.parse('2026-12-29T10:00:00Z'), at = (seconds: number): string => new Date(START + seconds * 1_000).toISOString(), DAY = 86_400, NO = 'no proof for adding one', NOT_IN_FORCE = 'not the recovery code in force';
+  const code = async (id: string, account_id: string, typed = true, generation = 1): Promise<void> => { await add('passkey_codes', { id, account_id, code_hash: `h-${id}`, generation, created_at: at(0) }); if (typed) await add('passkey_codes_typed', { id: `t-${id}`, code_id: id, created_at: at(0) }); };
+  const reset = (id: string, code_id: string, account_id = 'rs', generation = 1): Promise<boolean> => add('passkey_resets', { id, account_id, code_id, generation, created_at: at(0) });
+  const key = (via: string, seconds: number, over: object = {}): Promise<boolean> => add('passkeys', { id: `by-${via}-${seconds}`, account_id: 'rs', host: 'h', public_key: 'k', name: 'n', via, generation: 1, created_at: at(seconds), ...over });
+  await add('passkeys', { id: 'lost', account_id: 'rs', host: 'h', public_key: 'k', name: 'n', generation: 1, created_at: at(0) });
+  await code('first', 'rs');
+  await code('second', 'rs');
+  await code('never-typed', 'rs', false);
+  await code('theirs', 'someone');
+  for (const id of ['first', 'never-typed', 'theirs', 'made-up']) await expect(reset(`x-${id}`, id), id).rejects.toThrow(NOT_IN_FORCE);
+  await expect(reset('x-old', 'second', 'rs', 2)).rejects.toThrow(NOT_IN_FORCE);
+  await reset('cancelled', 'second');
+  await add('passkey_reset_cancels', { id: 'c', reset_id: 'cancelled', created_at: at(60) });
+  await reset('open', 'second'); // the same code, after a cancelled one
+  await expect(key('cancelled', DAY)).rejects.toThrow(NO);
+  for (const seconds of [0, DAY - 1, 2 * DAY + 1]) await expect(key('open', seconds), String(seconds)).rejects.toThrow(NO);
+  for (const over of [{ account_id: 'someone' }, { generation: 2 }]) await expect(key('open', DAY, over), JSON.stringify(over)).rejects.toThrow(NO);
+  await reset('late', 'second');
+  expect([await key('late', 2 * DAY), await reset('x', 'second').catch((e: unknown) => String(e))]).toEqual([true, expect.stringContaining(NOT_IN_FORCE)]); // used up now
+  await expect(key('open', DAY)).rejects.toThrow(NO); // asked for before that, with the same code
+});
+
+test('RSK-003: past the code: a yes to an order takes a used proof for that very proposal, in the same write', async () => {
+  const NO = 'no passkey proof for this proposal';
+  for (const id of ['y1', 'y2']) { await propose(id); await event('proposal_events', `ok-${id}`, id, 'approved', 1); }
+  const yes = (id: string, minute = 2): Promise<boolean> => event('proposal_events', `yes-${id}`, id, 'confirmed', minute);
+  await expect(yes('y1')).rejects.toThrow(NO);
+  await sayYes(env.DB, 'y2', T(2));
+  await proof('a', { purpose: 'resume', subject: 'y1' }, T(2));
+  await proof('somebody', { purpose: 'confirm', subject: 'y1', termsHash: 'h' }, T(2));
+  await sayYes(env.DB, 'y1', T(1)); // used up by an earlier decision, which a check may have blocked
+  await expect(yes('y1')).rejects.toThrow(NO);
+  await sayYes(env.DB, 'y1', T(2));
+  expect(await yes('y1')).toBe(true);
+});
+
 test('the switch is read for each account by itself, and an account that never used it has no row', async () => {
   await turn('v1', 'x', 'on', 1);
-  await proof('v', { subject_id: 'v1' });
+  await proof('x', { purpose: 'resume', subject: 'v1' });
   await turn('v2', 'x', 'off', 2);
   await turn('v3', 'y', 'on', 1);
   const { results } = await env.DB.prepare("SELECT account_id, state FROM v_switch_state WHERE account_id IN ('x', 'y', 'z') ORDER BY account_id").all();

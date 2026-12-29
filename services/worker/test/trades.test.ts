@@ -2,14 +2,14 @@
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { Agents, OrderStatus, Orders, ProposalDetail, Proposals, type Check } from '@pentad/shared/schemas';
-import { approve, confirm, skip } from '../src/broker/decide.ts';
+import { approve, skip } from '../src/broker/decide.ts';
 import { timeline } from '../src/broker/timeline.ts';
 import { cancel, tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
 import { agents } from '../src/routes/agents.ts';
 import { exportOrders, order, orders } from '../src/routes/orders.ts';
 import { proposal, proposals } from '../src/routes/proposals.ts';
-import { all, bench, db, pid, type Bench, type Proposed } from './broker/bench.ts';
+import { all, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
 import { makeEnv } from './helpers.ts';
 

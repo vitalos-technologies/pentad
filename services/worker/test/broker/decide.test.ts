@@ -1,12 +1,12 @@
 // RSK-002, RSK-003, BRK-010 to BRK-012, API-010, JRN-005: approve, confirm and skip.
 import { expect, test, vi } from 'vitest';
-import { approve, confirm, skip, type Confirmed, type Decided } from '../../src/broker/decide.ts';
+import { approve, skip, type Confirmed, type Decided } from '../../src/broker/decide.ts';
 import { check } from '../../src/broker/check.ts';
 import { portfolioValue } from '../../src/broker/state.ts';
 import { loadOrders, loadProposal, writeOrderEvent } from '../../src/broker/ledger.ts';
 import { clearOrder, sendOrder } from '../../src/broker/send.ts';
 import { tick } from '../../src/broker/watch.ts';
-import { EVENING, all, bench, db, pid, quoted, type Bench } from './bench.ts';
+import { EVENING, all, bench, db, pid, quoted, type Bench, confirm } from './bench.ts';
 import { d } from './market.ts';
 
 const orders = (b: Bench): Promise<unknown[]> => all('SELECT client_order_id FROM orders WHERE account_id = ?', b.account);
