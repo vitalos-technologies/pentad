@@ -131,10 +131,18 @@ commit until it is explained.
    deploys and writes down, then start `live version` once more.
 2. "is not the one we deployed" or "not as in the repository": first ask whether somebody changed something in Cloudflare's dashboard, a
    setting or a secret counts too, or whether a deploy ended red after its upload.
-3. If nobody did, take it as somebody else's: turn trading off, then the Cloudflare token as in "A Cloudflare token leaked or is
-   suspected". Before anything is deployed over it, the Owner writes down who made the version and when: Workers & Pages, the Worker,
-   Deployments.
-4. The next deploy puts our version back, and the settings with it. The look must be green after it. Then the issue is closed.
+3. If nobody did, take it as somebody else's, in this order:
+   1. Do not open Pentad, do not sign in and do not use the passkey: the page may not be ours. For the same reason its own "Stop all trading" counts
+      for nothing now.
+   2. From the day a broker is connected: in Alpaca's own app, cancel the open orders and make new API keys, which ends the old ones.
+   3. Write down who made the version and when: Workers & Pages, the Worker, Deployments. Then do steps 1 to 3 of "A Cloudflare token leaked or is
+      suspected".
+   4. **The right code comes before any new key.** Steps 4 to 7 there, in that order.
+   5. New keys for everything the Worker held ("Another key leaked or is suspected"), now that our code is up.
+   6. End the sessions: Zero Trust, Access controls, the application `pentad`, revoke existing tokens. In Pentad, look at the passkeys and devices for any you
+      did not make. A session of the build compares the database's tables and guards with the migrations.
+   7. Check the data as in step 8 there.
+4. The look must be green after it. Then the issue is closed.
 
 ## Check that the journal adds up
 
@@ -227,12 +235,15 @@ secret the Worker holds. `CLOUDFLARE_PROVISION_TOKEN` can also change who may si
    applications and policies, and for new tokens. Delete any token you did not make.
 3. If the log shows anything you cannot explain, treat every secret the Worker holds as leaked: first Alpaca (the section
    above), then the others (the section below).
-4. Put the sign-in rules and secrets back by running **provision**, as in "Give Pentad a new key", steps 2 to 4. If it
-   stops because of an Access application you did not make, remove that application in the dashboard and run it again.
+4. Put the sign-in rules back by running **provision**, as in "Give Pentad a new key", steps 2 to 4. If it stops because of an Access
+   application you did not make, remove that application in the dashboard and run it again. When the code that is live is not ours, it sets no
+   secret and ends red with "Now run ci by hand": that is right, go on.
 5. Make a new deploy token (`KICKOFF.md`, step 9) and save it as `CLOUDFLARE_API_TOKEN` in the `pentad` environment.
 6. Put the right code back: GitHub, Actions, **ci**, Run workflow, branch `main`, `production`. It runs every check first,
-   and it refuses while `.github/deploy-expected` says `off` or the sign-in is not as it should be.
-7. Check the data: `pnpm ops verify-journal`, and compare journal and broker ("An order looks wrong", step 2). If the
+   and it refuses while `.github/deploy-expected` says `off` or the sign-in is not as it should be. Its health check at the end can still be
+   red here, when a secret is not right yet.
+7. If provision set no secret in step 4, run it again now, and then **ci** once more. Both must end green.
+8. Check the data: `pnpm ops verify-journal`, and compare journal and broker ("An order looks wrong", step 2). If the
    journal does not verify, restore the database.
 
 ## Another key leaked or is suspected

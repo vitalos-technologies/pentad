@@ -901,3 +901,28 @@ test('the health gate tells what only the real thing shows, in words of its own'
   for (const state of ['bad', 'unknown', 'other']) for (const why of ['overwriting: went through, deleting: locked', 'the file made for the test is gone', 'the file made for the test was changed', 'https://x.example/?key=1', undefined]) assert.equal(alsoSeen({ lock: lock(state, why) }, now)[1], look);
   assert.equal(alsoSeen({ lock: lock('unknown', 'overwriting: no clear answer (10001), deleting: no clear answer (10001)') }, now)[1], `${look} (10001)`);
 });
+
+test('where the live version is not ours, provision puts the sign-in right, sets no secret, and says what comes next', async () => {
+  const made = fakeCloudflare();
+  await go(made);
+  made.rows['access/apps'].find(a => a.name === 'pentad').policies = [{ decision: 'bypass', include: [{ everyone: {} }] }]; // changed by the same somebody
+  const flows = readConfig().env.production.workflows.map(w => ({ type: 'workflow', workflow_name: w.name }));
+  const fake = fakeCloudflare({ rows: made.rows, buckets: made.buckets, objects: made.objects, taken: ['pentad', 'pentad-preview'], up: { pentad: flows } }), set = {};
+  const env = { ...ENV, FOREIGN: 'production', ON_RECORD: 'preview production' }, real = console.log;
+  console.log = () => {};
+  try { await assert.rejects(provision({ openStore: fakeStore(fake.objects, fake.log), connect: e => client(e, fake.fetcher), env, putSecrets: (t, s) => { set[t] = s; } }), /no secret was set for production.*Now run ci by hand/); } finally { console.log = real; }
+  assert.deepEqual(Object.keys(set), ['preview']);
+  assert.deepEqual(fake.made, {}); // and its Workflows are not touched
+  assert.deepEqual(accessProblems(fake.rows['access/apps'].map(a => ({ ...a, policies: a.policies.map(p => fake.rows['access/policies'].find(x => x.id === p.id) ?? p) })), 'pentad', HOST), []);
+  assert.ok(fake.locks['pentad-prod']);
+});
+test('a Worker of ours whose sign-in application somebody took away gets it back; one that was never on record is still a stranger', async () => {
+  const made = fakeCloudflare();
+  await go(made);
+  const without = () => ({ rows: { ...made.rows, 'access/apps': [] }, buckets: made.buckets, objects: made.objects, taken: ['pentad', 'pentad-preview'] });
+  await assert.rejects(go(fakeCloudflare(without())), /already exists, and no Access application of ours/);
+  await assert.rejects(go(fakeCloudflare(without()), { ...ENV, ON_RECORD: 'preview' }), /Worker pentad already exists/);
+  const fake = fakeCloudflare(without());
+  await go(fake, { ...ENV, ON_RECORD: 'preview production' });
+  assert.equal(fake.rows['access/apps'].length, 4);
+});

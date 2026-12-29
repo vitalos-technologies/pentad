@@ -138,7 +138,8 @@ test('whatever makes a new version live puts it on record: a deploy, provision a
   assert.deepEqual(flows.filter(([, text]) => /outputs\.live-/.test(code(text))).map(([f]) => f).sort(), [...MAKERS].sort());
   // Provision records only what was ours before it began.
   assert.ok(flow('provision.yml').indexOf('live.mjs before') < flow('provision.yml').indexOf('provision.mjs'));
-  assert.doesNotMatch(flow('provision.yml'), /continue-on-error/); // when that is not ours, no secret is set
+  assert.doesNotMatch(flow('provision.yml'), /continue-on-error/); // a look that failed stops it
+  for (const [name, out] of [['FOREIGN', 'foreign'], ['ON_RECORD', 'on_record']]) assert.match(flow('provision.yml'), new RegExp(`\\n +${name}: \\$\\{\\{ steps\\.before\\.outputs\\.${out} \\}\\}\\n`));
   assert.match(flow('provision.yml'), /if: always\(\) && steps\.before\.outputs\.ours && steps\.provision\.outcome != 'skipped'\n/);
 });
 test('the hourly look: on main, off the hour, never in the way of a deploy, and the nightly run says when it has stopped', () => {
@@ -147,7 +148,9 @@ test('the hourly look: on main, off the hour, never in the way of a deploy, and 
   assert.match(live, /\nconcurrency:\n +group: live-version\n/);
   assert.match(job(LOOK, 'look'), /if: github\.event_name == 'schedule' \|\| github\.ref_name == github\.event\.repository\.default_branch\n/);
   assert.equal(job(LOOK, 'look').split(/\n {6}- /).filter(s => /secrets\./.test(s)).length, 1);
-  assert.match(job('ci.yml', 'lanes'), /if: github\.event_name == 'schedule'\n +run: node scripts\/cloudflare\/live\.mjs fresh\n/);
+  // Last in the quick checks: red there, it stops none of the night's other tests.
+  assert.match(job('ci.yml', 'quick'), /if: github\.event_name == 'schedule'\n +run: node scripts\/cloudflare\/live\.mjs fresh\n +env:\n +GITHUB_TOKEN: .*\n*$/);
+  assert.doesNotMatch(job('ci.yml', 'lanes'), /live\.mjs/);
 });
 test('provisioning is only ever started by hand', () => assert.match(flow('provision.yml'), /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions/m));
 test('a pull request is checked against main only, and again when it is moved there', () => {
