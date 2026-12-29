@@ -17,7 +17,7 @@ import { objects, signed } from '../cloudflare/r2.mjs';
 import { httpLeak, leak, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
-import { healthProblems, untilWell } from '../gate_health.mjs';
+import { asking, healthProblems, untilWell } from '../gate_health.mjs';
 
 process.env.PAUSE = '0'; // between two tries
 const ACCOUNT = 'a'.repeat(32);
@@ -790,6 +790,11 @@ test('a deploy that stops after the upload still looks at the sign-in from outsi
     assert.match(half.stdout, /Wrangler did not finish \(3\)\. New code may be up all the same/);
     assert.deepEqual([run('migrations').status, run('migrations').last], [3, all.slice(0, 2)]); // nothing was uploaded
     assert.deepEqual([run('gate_access').status, run('gate_access').last], [3, all.slice(0, 4)]);
+    // Overtaken: nothing after the first look, no red, and the workflow is told.
+    const out = path.join(dir, 'out'); writeFileSync(out, '');
+    writeFileSync(path.join(dir, 'bin/node'), '#!/bin/sh\necho "$*" >> "$CALLS"\nexit 75\n', { mode: 0o755 });
+    const late = spawnSync('bash', [path.join(at, 'deploy.sh'), 'preview'], { encoding: 'utf8', env: { PATH: `${dir}/bin:${process.env.PATH}`, CALLS: path.join(dir, 'calls2'), GITHUB_OUTPUT: out } });
+    assert.deepEqual([late.status, readFileSync(out, 'utf8'), readFileSync(path.join(dir, 'calls2'), 'utf8').trim().split('\n').length], [0, 'overtaken=true\n', 1]);
   } finally { rmSync(dir, { recursive: true }); }
 });
 
@@ -819,6 +824,25 @@ test('the health gate waits three minutes for a new secret to be known, and says
   assert.deepEqual(await wait([no]), [["it answered 401 without a health report (from Cloudflare's sign-in)"], 36, 35]);
   assert.deepEqual(await wait([{ ...no, by: 'the Worker' }]), [['it answered 401 without a health report (from the Worker)'], 36, 35]);
   assert.deepEqual(await wait([well], () => ['an older build answered']), [['an older build answered'], 36, 35]);
+});
+
+test('two health checks at the same time both come to their end, each with at most one more secret', async () => {
+  let time = 0, valid = 0, made = 0;
+  const check = () => {
+    const own = [], ask = asking(async () => { own.push(++made); valid = made; return { secret: made }; }, async ({ secret }) => (secret === valid ? { status: 200, body: { secrets: {} }, by: 'the Worker' } : { status: 401, body: null, by: "Cloudflare's sign-in" }), () => time);
+    return { own, ask };
+  };
+  const one = check(), two = check();
+  await one.ask(); // it is known a little later, and by then the other has made its own
+  assert.equal((await two.ask()).status, 200);
+  const seen = [];
+  for (; time <= 100_000; time += 5000) seen.push((await one.ask()).status);
+  assert.deepEqual([seen.indexOf(200), seen.at(-1), one.own.length, two.own.length], [19, 200, 2, 1]);
+  // A refusal by the Worker is not cured by a new secret.
+  let n = 0;
+  const bad = asking(async () => { n++; return {}; }, async () => ({ status: 401, body: null, by: 'the Worker' }), () => (time += 60_000));
+  for (let k = 0; k < 5; k++) await bad();
+  assert.equal(n, 1);
 });
 
 test('an own address counts once its name is known, and Access has to cover it by then', async () => {

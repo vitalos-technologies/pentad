@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { deployExpected } from '../lanes.mjs';
-import { Stop, accessProblems, addresses, assertMayDeploy, client, hide, namesFor, readApps, readConfig, root, run } from './lib.mjs';
+import { Overtaken, Stop, accessProblems, addresses, assertMayDeploy, client, hide, namesFor, readApps, readConfig, root, run } from './lib.mjs';
 
 /** Returns the config to deploy, or throws a Stop. The two locks come first, before Cloudflare is asked for anything. */
 export async function prepare(target, { line, building, newest, connect, lookup, config = readConfig() }) {
@@ -37,6 +37,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     // The newest commit on main now, and not when this run began: an older run must not put older code back.
     newest: () => execFileSync('git', ['ls-remote', 'origin', 'refs/heads/main'], { cwd: root, encoding: 'utf8' }).split('\t')[0],
     connect: client,
+  }).catch(e => {
+    // After a merge that is no fault. deploy.sh knows this number and stops without red. Asked for by hand, it stays one.
+    if (!(e instanceof Overtaken) || process.env.GITHUB_EVENT_NAME !== 'push') throw e;
+    console.log(`::notice title=Overtaken::${e.message}`);
+    process.exit(75);
   });
   fs.writeFileSync(path.join(root, 'services/worker/wrangler.deploy.json'), JSON.stringify(config, null, 2));
   console.log(`Access covers it; config written for ${target}`);

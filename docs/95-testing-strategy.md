@@ -26,7 +26,7 @@ quick."). "After" is on the default branch, before any deploy.
 | anything | quick set: pack, core tests, schema, copy, secrets | quick set |
 | docs, design references, `.pulse/` | nothing more | nothing more |
 | the mockup's measurements, and the design reference's source, pages and styles | design match, browser tests | the same |
-| what only the browser job runs: `apps/web/test/app.browser.mjs`, `pictures.mjs` and `screens.ts`, the scripts of the design check, the accessibility gate and the first load, `gates/repo.mjs`, `gates/phase-6.yaml`, the Makefile | lint, types, unit tests and the browser job | the same |
+| what only the browser job runs: `apps/web/test/app.browser.mjs`, `pictures.mjs` and `screens.ts`, the scripts of the design check, the app's gates and the first load, `gates/repo.mjs`, `gates/phase-6.yaml`, the Makefile | lint, types, unit tests and the browser job | the same |
 | `apps/web`, and the tokens, icons and fonts it is built from | lint, types, app unit tests | the same, design match, browser tests |
 | `services/worker`, `config` | lint, types, Worker tests | the same, design match, browser tests |
 | `packages/core` | lint, types, Worker and app unit tests | the same, design match, browser tests |
@@ -36,8 +36,10 @@ quick."). "After" is on the default branch, before any deploy.
 In the merge queue, once main has one, each pull request is tried on top of main and of those before it: everything runs,
 and nothing deploys.
 
-A run on the default branch looks at everything since its last green run, so a small green change cannot cover for a red
-one before it. A draft runs nothing and is not green: its run is red and reports no `gate-result`, so it can neither pass
+A run on the default branch looks at everything since the last commit that was proved: tested, and deployed where it had to be.
+So a small green change cannot cover for a red one before it. When several merges come at once, only the newest commit's run
+tests everything and deploys. One that finds main moved on runs the quick set, says "Overtaken", ends without red and does not count
+as proved. So red on main is always a fault. A draft runs nothing and is not green: its run is red and reports no `gate-result`, so it can neither pass
 for a tested one nor stand in its way. Aims: quick set under 1 minute, an ordinary change under 2.
 
 ## 2. Rules
