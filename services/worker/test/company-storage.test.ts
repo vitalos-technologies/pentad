@@ -23,6 +23,13 @@ test('an earnings date that moves, and moves back, is right at every moment; the
   expect(await at(4, '2027-01-22')).toEqual([]); // past
 });
 
+test('a name that vanishes from the calendar loses its date within days; one that stays unchanged keeps it', async () => {
+  for (const d of [1, 2, 7, 8, 14]) await addEarnings(DB, [earnings(d, '2027-01-21'), ...(d === 1 ? [earnings(d, '2027-01-20', { symbol: 'BBB' })] : [])]);
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM earnings_events WHERE symbol = 'AAA'").first('n')).toBe(3); // the 1st, the 7th and the 14th
+  const at = async (day: number): Promise<string[]> => (await nextEarningsAsOf(DB, ['AAA', 'BBB'], '2026-12-29', T(day))).map(e => e.symbol);
+  expect([await at(9), await at(11), await at(20)]).toEqual([['BBB', 'AAA'], ['AAA'], ['AAA']]);
+});
+
 test('of two dates the nearer one is the next, also after only the farther one changes; a date taken away is gone', async () => {
   const near = '2027-01-10', far = '2027-01-28';
   const at = async (day: number, today = '2026-12-29'): Promise<string[]> => (await nextEarningsAsOf(DB, ['AAA', 'BBB'], today, T(day))).map(e => `${e.symbol} ${e.date} ${e.epsEstimate!}`);
