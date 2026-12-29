@@ -1,12 +1,14 @@
 // ALR-001, 003, 007, 008, 010: what holds for every notice, whichever part of Pentad writes it. Companies and figures are invented.
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
+import { parseDecimal } from '@pentad/core/decimal';
 import { Agents, Menu, Notifications } from '@pentad/shared/schemas';
 import * as broker from '../src/broker/notify.ts';
-import { noticesRound, sendPushes } from '../src/run/notices.ts';
+import { sendPushes } from '../src/run/notices.ts';
 import { ensureAccount } from '../src/storage/account.ts';
+import { checkAlerts, waiting } from '../src/storage/alerts.ts';
 import { notify } from '../src/storage/notify.ts';
-import { setReminder } from '../src/storage/read-calendar.ts';
+import { setReminder, tellReminders } from '../src/storage/read-calendar.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 import phase7 from '../../../gates/phase-7.yaml';
 
@@ -34,7 +36,7 @@ test('one event told again and again, as often as the gate asks, is one notice: 
   expect(REPLAYS).toBeGreaterThanOrEqual(1000);
   await DB.prepare("INSERT INTO earnings_events (id, symbol, event_date, hour, raw_id, fetched_at) VALUES ('e', 'AAA', '2026-12-29', 'amc', 'r', '2026-12-28T21:20:00.000Z')").run();
   await DB.prepare("INSERT INTO price_alerts (id, account_id, symbol, direction, target, frequency, push, created_at) VALUES ('p', ?, 'NOVA/USD', 'above', '100', 'always', 1, '2026-12-29T10:00:00.000Z')").bind(account).run();
-  const options = { transport: async () => Response.json({ snapshots: { 'NOVA/USD': { latestTrade: { t: '2026-12-29T11:59:59.000Z', p: 105, s: 1 } } } }), clock: { now: () => Date.parse(NOW), sleep: async () => undefined } };
+  const prices = new Map([['NOVA/USD', { price: parseDecimal('105'), at: '2026-12-29T11:59:59.000Z' }]]);
   for (let k = 0; k < REPLAYS; k++) {
     // As if what was noted beside the notice had been lost each time: only the notice's own key is left to stop a second one.
     await DB.batch([
@@ -42,7 +44,8 @@ test('one event told again and again, as often as the gate asks, is one notice: 
       DB.prepare("INSERT INTO reminders (id, account_id, event_kind, event_id, fire_at, created_at) VALUES ('r', ?, 'earnings', 'earnings:AAA:2026-12-29', '2026-12-29T08:00:00.000Z', 'x') ON CONFLICT DO UPDATE SET status = 'set'").bind(account),
     ]);
     await Promise.all([
-      noticesRound(env, Date.parse(NOW), { options }),
+      waiting(DB, true).then(all => checkAlerts(DB, all, prices, at => at.slice(0, 10), NOW)),
+      tellReminders(DB, '2026-12-29', NOW),
       notify(DB, { accountId: account, kind: 'proposal_ready', category: 'trades', title: 'Proposal ready', body: 'Buy AAA', link: '/proposals', dedupeKey: 'proposal:1' }, NOW),
       broker.notify(DB, account, { kind: 'order_filled', category: 'trades', title: 'AAA order filled', body: '1 share bought at $25.10', symbol: 'AAA', link: '/orders/1', key: 'order:1:ended' }, NOW),
     ]);
@@ -76,7 +79,7 @@ test('"Mark all read" clears the count in Notifications and in the menu', async 
   for (const k of ['a', 'b']) await notify(DB, { accountId: account, kind: 'order_filled', category: 'trades', title: k, body: 'b', link: '/orders', dedupeKey: k }, NOW);
   const counts = async (): Promise<number[]> => [Notifications.parse(await (await ask('/api/notifications', { env })).json()).unread, Menu.parse(await (await ask('/api/menu', { env })).json()).unread];
   expect(await counts()).toEqual([2, 2]);
-  expect((await ask('/api/notifications/read', { env, init: { method: 'POST', headers: { 'idempotency-key': crypto.randomUUID() } } })).status).toBe(200);
+  expect((await ask('/api/notifications/read', { env, method: 'POST', headers: { origin: 'https://pentad-preview.example.workers.dev', 'idempotency-key': crypto.randomUUID() } })).status).toBe(200);
   expect(await counts()).toEqual([0, 0]);
 });
 
