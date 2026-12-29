@@ -20,6 +20,8 @@ export const Proposal = z.strictObject({
   why: z.strictObject({ fundamentals: z.string().nullable(), sentiment: z.string().nullable(), technicals: z.string().nullable() }),
   /** The latest pass of the risk gate. */
   checks: z.array(Check).length(5),
+  /** Why it failed when it was last approved, beside those five: cash, a fresh price, a holding without a stop. Empty in every other state. */
+  reasons: z.array(z.string()),
 });
 export type Proposal = z.infer<typeof Proposal>;
 
@@ -51,9 +53,11 @@ export const Order = z.strictObject({
   id: z.string(), ...named, side,
   /** `stop`: a stop-loss that has sold. */
   order_type: z.enum([...orderType.options, 'stop']), ...quantity,
-  /** `checking`: written down, but not yet known at the broker. */
-  status: z.enum(['checking', 'queued', 'partly_filled', 'filled', 'cancelled', 'expired', 'rejected']),
-  /** What it cost or brought in, or the most it can cost while it is open. Null when nothing was bought or sold. */
+  /** What of `qty` was bought or sold. An order can end with only a part filled. */
+  filled_qty: decimal,
+  /** `checking`: written down, but not yet known at the broker. `cancelling`: the Owner cancelled it, and the broker has not said that it is. */
+  status: z.enum(['checking', 'queued', 'cancelling', 'partly_filled', 'filled', 'cancelled', 'expired', 'rejected']),
+  /** What it cost or brought in so far. With nothing filled: the most it can cost while it is open, and null once it has ended. */
   amount_cents: cents.nullable(),
   created_at: time,
   /** The name is held now, so a filled buy opens its position. */
@@ -74,7 +78,7 @@ export type Orders = z.infer<typeof Orders>;
 export const OrderStatus = z.strictObject({
   ...envelope,
   order: Order,
-  filled_qty: decimal, limit_price: decimal.nullable(),
+  limit_price: decimal.nullable(),
   /** Of a stop-loss that has sold. */
   stop_price: decimal.nullable(),
   /** Null: not known. */

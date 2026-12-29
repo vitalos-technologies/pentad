@@ -44,12 +44,14 @@ const Waiting = ({ p, mode, offline }: { p: Proposal; mode: Mode; offline: boole
       <ChecksHeading checks={p.checks} icon />
       <Checks checks={p.checks} />
       {p.checks.filter(c => !c.ok).map(c => <p key={c.key} className="plain c-coral"><b>{c.title ?? c.label}</b>{c.text && ` ${c.text}`}</p>)}
+      {p.reasons.map(r => <p key={r} className="plain c-coral">{r}</p>)}
+      {p.status === 'failed_recheck' && <p className="strongline">Not approved. Nothing was sent.</p>}
       <p className="note lockline"><Icon name="lock" size={16} /><span>Agents cannot override these checks.</span></p>
       {skipping ? <p className="strongline">{`Skipping ${p.symbol}`}</p> : <div className="btn-row approve">
         <button type="button" className="btn primary" disabled={busy || offline} onClick={() => void change(`/api/proposals/${p.id}/approve`)}>{mode === 'paper' ? 'Approve paper trade' : 'Approve trade'}</button>
         <button type="button" className="btn outline" disabled={busy || offline} onClick={skipIt}>Skip</button>
       </div>}
-      <Reason offline={offline} problem={problem ?? (reasons.length ? `Not approved. ${reasons.join(' ')} Nothing was sent.` : null)} />
+      <Reason offline={offline} problem={problem ?? (reasons.length && p.status !== 'failed_recheck' ? `Not approved. ${reasons.join(' ')} Nothing was sent.` : null)} />
     </article>
   );
 };

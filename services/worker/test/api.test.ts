@@ -193,7 +193,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
   expect(res.headers.get('content-disposition')).toContain('attachment');
   const lines = (await res.text()).trimEnd().split('\r\n');
   expect(lines).toHaveLength(6);
-  expect(lines[1]).toBe('2026-12-28T21:46:00Z,demo,NOVA,buy,limit,9.895,shares,queued,4096.53');
+  expect(lines[1]).toBe('2026-12-28T21:46:00Z,demo,NOVA,buy,limit,9.895,0,shares,queued,');
   for (const cell of lines.flatMap(l => l.split(','))) expect(cell).not.toMatch(/^[=+\-@]/);
 });
 
