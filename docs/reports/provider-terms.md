@@ -41,9 +41,9 @@ still shows what an agent read. This would be an exception to "raw data is appen
 | Alpaca (prices, news, calendar) | Services and content "solely for your own personal and non-commercial purposes". No part may be copied, republished or distributed for publication or for a commercial enterprise without written consent. Its data is for non-professional customers: a person, for personal, non-business use. See question 4 | One person's own account and app, behind a sign-in. Prices and news are stored for his own use and never published | Yes: showing its prices or news to anyone else |
 | Alpaca's news sources | Each item belongs to its source; Alpaca's terms treat it as third-party content | Headline, at most 300 characters and a link, with the item's own source named (DAT-025, CMP-005) | Yes |
 | Finnhub (free plan) | Section 1. Also at most 30 calls a second on every plan | Earnings dates and results, recommendation counts, profiles, backup news | Yes: personal use only, no redistribution |
-| CoinGecko (demo plan) | See question 5. Credit is required: "Powered by Coingecko" shown prominently, in a visible place beside the data and with a link; its brand guide gives the forms of words, "Powered by Coingecko API" among them | "Data from CoinGecko" wherever its figures show (DAT-043). The link and one of its own forms of words are still to be added to the screens | Probably; see section 3 |
+| CoinGecko (demo plan) | See question 5. Credit is required: "Powered by Coingecko" shown prominently, in a visible place beside the data and with a link; its brand guide gives the forms of words, "Powered by Coingecko API" among them | "Powered by CoinGecko API", with its link, wherever its figures show (DAT-043) | Probably; see section 3 |
 | SEC EDGAR | see section 3 | Under 7 requests a second, with a contact address in each | see section 3 |
-| FRED | see section 3 | Not used before Phase 7 | see section 3 |
+| FRED | Its API terms ask for a notice, shown prominently: "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis." Series owned by others need their owner's permission for anything but personal use. Not for an application that replaces FRED's own site. AI and storing are not mentioned | Only the days of four releases, for the Calendar, with that notice at its foot. No figure of a series, and no agent gets the days | Perhaps not: days alone are no series, but it was not asked |
 
 ### If Finnhub says no: can SEC's data build the list of shares?
 
@@ -80,7 +80,7 @@ without such terms.
   reader that quotes them, so check the words before relying on one.
 - **SEC EDGAR:** its pages refuse the build session. `docs/40-data-spec.md` holds what was read at planning: no key, at most
   10 requests a second, a contact address in every request. Waiting: `SEC_CONTACT_EMAIL`.
-- **FRED's terms of use:** the page could not be reached. To be read before its first use in Phase 7.
+- **FRED:** its API terms of use were read on 29 December 2026 (<https://fred.stlouisfed.org/docs/api/terms_of_use.html>). The bank's general legal terms they link to were not.
 - **Benzinga's own terms:** Alpaca supplies its news; no agreement with Benzinga was found on Alpaca's pages.
 
 ## 4. Sources

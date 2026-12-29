@@ -14,6 +14,7 @@ import type { Env } from '../env.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import { theAccount } from '../storage/account.ts';
 import { busiestDays } from '../storage/raw.ts';
+import { COMPARED } from '../run/collect.ts';
 import { recordJob } from '../run/record.ts';
 import { isWholeDay } from './bars.ts';
 import type { StoredLine } from './line.ts';
@@ -29,7 +30,7 @@ export interface Weekly {
   segment: { started_on: string; reason: string | null; earlier: { started_on: string; reason: string }[] };
   result: {
     since_start_bps: number | null; after_costs_bps: number | null; buy_and_hold_bps: number | null; max_drawdown_bps: number | null; buy_and_hold_drawdown_bps: number | null; cost_cents: number;
-    /** The same cash in SPY alone. Its prices are not collected yet. */ spy_bps: null; dividends_added_cents: number; left_out: string[];
+    /** The same cash in SPY alone. Null when a price of it is missing at either end. */ spy_bps: number | null; dividends_added_cents: number; left_out: string[];
   };
   score: Score;
   reviews: { days: number; calls: number; right: number; without_price: number }[];
@@ -72,7 +73,7 @@ export async function weeklyReport(db: D1Database, accountId: string, to: string
       since_start_bps: has ? Number(sinceStartBps(BigInt(last!.value_cents), BigInt(first.value_cents))) : null,
       after_costs_bps: has && net ? Number(sinceStartBps(net.over * 1_000_000n / net.under, 1_000_000n)) : null,
       buy_and_hold_bps: whole ? Number(sinceStartBps(marks.at(-1)!, marks[0]!)) : null, max_drawdown_bps: values.length ? Number(maxDrawdownBps(values)) : null, buy_and_hold_drawdown_bps: whole ? Number(maxDrawdownBps(marks)) : null,
-      cost_cents: points.reduce((sum, p) => sum + p.cost_cents, 0), spy_bps: null, dividends_added_cents: line?.dividends_added_cents ?? 0, left_out: line?.left_out ?? [],
+      cost_cents: points.reduce((sum, p) => sum + p.cost_cents, 0), spy_bps: first && last ? await comparedBps(db, first.date, last.date, to) : null, dividends_added_cents: line?.dividends_added_cents ?? 0, left_out: line?.left_out ?? [],
     },
     score, reviews: await reviewsOf(db, accountId, from, to), not_comparable: notComparable, not_explained: notExplained,
     corrections: (await db.prepare("SELECT session_date AS day, symbol, kind, ex_date, source, qty, cents FROM value_corrections WHERE account_id = ? AND session_date BETWEEN ? AND ? AND kind NOT IN ('not_explained', 'not_comparable') ORDER BY session_date, symbol, rowid").bind(accountId, from, to).all<Weekly['corrections'][number]>()).results,
@@ -165,6 +166,15 @@ async function weekOf(db: D1Database, accountId: string, week: string, to: strin
   };
 }
 
+/** The fund from the line's first close to its last, both as adjusted now for splits and dividends, as the basket is. A price of another day never stands in: the two would not be of the same days. */
+async function comparedBps(db: D1Database, first: string, last: string, to: string): Promise<number | null> {
+  const bars = (await barsAsOf(db, [COMPARED], first, last, endOf(to))).filter(b => isWholeDay(b));
+  const [start, end] = [first, last].map(day => parseDecimal(bars.find(b => b.sessionDate === day)?.close ?? '0')) as [bigint, bigint];
+  return start > 0n && end > 0n ? Number(sinceStartBps(end, start)) : null;
+}
+
+/** What a report may know: everything fetched by the end of the day it is written on. */
+const endOf = (to: string): string => `${daysAfter(to, 1)}T23:59:59.999Z`;
 const NAMES_A_QUERY = 50;
 /**
  * The calls once more at 7, 14 and 30 days (EVL-005), beside their final grade and judging nothing: from the next open after the call to the
@@ -175,7 +185,7 @@ async function reviewsOf(db: D1Database, accountId: string, from: string, to: st
     .bind(accountId, from, to).all<{ symbol: string; action: Action; day: string }>();
   const bars = new Map<string, { sessionDate: string; open: string; close: string }[]>(), names = [...new Set(calls.map(c => c.symbol))];
   for (let k = 0; k < names.length; k += NAMES_A_QUERY) {
-    for (const b of (await barsAsOf(db, names.slice(k, k + NAMES_A_QUERY), from, to, `${daysAfter(to, 1)}T23:59:59.999Z`)).filter(b => isWholeDay(b))) bars.set(b.symbol, [...bars.get(b.symbol) ?? [], b]);
+    for (const b of (await barsAsOf(db, names.slice(k, k + NAMES_A_QUERY), from, to, endOf(to))).filter(b => isWholeDay(b))) bars.set(b.symbol, [...bars.get(b.symbol) ?? [], b]);
   }
   return config.grading.REVIEW_DAYS.map(days => {
     const review = { days, calls: 0, right: 0, without_price: 0 };
@@ -202,7 +212,7 @@ export function inWords(w: Weekly): string {
     `# Pentad, week to ${w.to}`, '', `Segment since ${w.segment.started_on}${w.segment.reason ? `: ${w.segment.reason}` : ': no trial has begun'}.${w.segment.earlier.length ? ` Earlier segments, reported by themselves: ${w.segment.earlier.map(e => `${e.started_on} (${e.reason})`).join('; ')}.` : ''}`, '',
     '## Go-live conditions', '', '| # | Condition | Needs | Now | Met |', '| --- | --- | --- | --- | --- |', ...w.conditions.map(c => `| ${c.n} | ${c.name} | ${c.needs} | ${c.value} | ${c.met ? 'yes' : 'no'} |`), '', ...w.counted_orders.flatMap((o, k) => [...(k ? [] : ['Orders that condition 6 counted. One that was changed in Alpaca\'s own app has more than one number there.', '']), `- ${o.day} ${o.side} ${o.symbol}: ${o.why} (${o.broker_orders} at the broker)`]), '',
     '## Result since the start', '', `- Pentad ${perCent(r.since_start_bps)}, after the cost model ${perCent(r.after_costs_bps)} (${cents(r.cost_cents)} charged)`, `- Buy and hold ${perCent(r.buy_and_hold_bps)}${r.left_out.length ? `, without ${r.left_out.join(', ')}: no first price` : ''}`,
-    '- The same cash in SPY: not collected yet', `- Largest fall ${perCent(r.max_drawdown_bps)}, buy and hold ${perCent(r.buy_and_hold_drawdown_bps)}`, `- Dividends that the account did not pay and Pentad added: ${cents(r.dividends_added_cents)}`, '',
+    `- The same cash in ${COMPARED} ${perCent(r.spy_bps)}`, `- Largest fall ${perCent(r.max_drawdown_bps)}, buy and hold ${perCent(r.buy_and_hold_drawdown_bps)}`, `- Dividends that the account did not pay and Pentad added: ${cents(r.dividends_added_cents)}`, '',
     '## Calls and checks', '', `- Calls: ${share(s.calls)}; ${s.calls.open} still open${s.calls.notGraded ? `; ${s.calls.notGraded} not graded, never in the universe: ${s.calls.names.join(', ')}` : ''}`,
     ...(Object.keys(OUTCOMES) as (keyof Score['outcomes'])[]).filter(o => s.outcomes[o].calls > 0).map(o => `  - ${OUTCOMES[o]}: ${s.outcomes[o].calls}, ${share(s.outcomes[o])}`),
     ...w.reviews.map(v => `- After ${v.days} days: ${v.calls === 0 ? 'none yet' : `${v.right} of ${v.calls} right`}${v.without_price ? `, ${v.without_price} without a price` : ''}`), `- Fundamentals: ${share(s.checks.fundamentals)}`, `- Sentiment: ${share(s.checks.sentiment)}`, `- Technicals: ${share(s.checks.technicals)}`, '',

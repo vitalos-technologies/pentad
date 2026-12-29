@@ -250,7 +250,8 @@ const EVE = '2026-12-31T21:50:00Z', madeAt = '2026-12-31T21:16:00Z';
 const beforeTheBreak = async (over: Partial<FakeMarket> = {}): Promise<Bench> => {
   const b = await bench(EVE, { ...BREAK, ...over });
   b.desk.prices = { latest: async names => new Map(names.map(s => [s, { price: s === 'NOVA' ? d('412.6') : d('183.5'), at: s === 'NOVA' ? '2026-12-31T20:59:00Z' : b.clock.now }])) };
-  await b.insert('equity_snapshots', { id: `eve-${b.account}`, account_id: b.account, taken_at: '2026-12-31T21:00:00Z', session_date: '2026-12-31', reason: 'close', value_cents: 10_000_000, cash_cents: 10_000_000, invested_cents: 0, positions_json: '[]', created_at: '2026-12-31T21:00:30Z' });
+  // As a round writes it: this evening's close came before the order, so it is not the close of the order's session.
+  await b.insert('equity_snapshots', { id: `close-${b.account}-2026-12-31T21:00:00Z`, account_id: b.account, taken_at: '2026-12-31T21:00:00Z', session_date: '2026-12-31', reason: 'close', value_cents: 10_000_000, cash_cents: 10_000_000, invested_cents: 0, positions_json: '[]', created_at: '2026-12-31T21:00:30Z' });
   return b;
 };
 const RUNS = ['2027-01-01T21:15:00Z', '2027-01-02T21:15:00Z', '2027-01-03T21:15:00Z'];
@@ -266,6 +267,23 @@ test('BRK-013: a share buy confirmed before a holiday and a weekend waits for th
   }
   await rounds(b, '2027-01-04T14:30:00Z');
   expect([(await states(order)).at(-1), await notices(b), (await b.broker.openOrders()).map(o => o.type)]).toMatchObject(['filled:9.895', [{ title: 'NOVA order filled' }], ['stop']]);
+});
+
+test('BRK-013: while it waits over the break, a stop on trading and the daily loss limit each cancel it, and confirming it again sends nothing', async () => {
+  for (const [stopIt, why] of [[turnOn, 'trading was stopped'], [(b: Bench): Promise<void> => b.lossDay('2027-01-02'), 'the daily loss limit was reached']] as const) {
+    const b = await beforeTheBreak(), id = pid(), shown = await b.propose(id, { madeAt });
+    await approve(b.desk, id);
+    const first = await confirm(b.desk, id, shown) as { orderId: string }, sent = vi.spyOn(b.broker, 'placeOrder');
+    await rounds(b, RUNS[0]!);
+    expect(await confirm(b.desk, id, shown), why).toMatchObject({ orderId: first.orderId });
+    expect([sent.mock.calls.length, (await b.broker.openOrders()).length], why).toEqual([0, 1]);
+    b.clock.now = '2027-01-02T12:00:00Z';
+    await stopIt(b);
+    await rounds(b, '2027-01-02T12:01:00Z');
+    expect([(await states(first.orderId)).at(-1), await b.broker.openOrders(), (await notices(b)).at(-1)], why).toMatchObject(['cancelled:0', [], { title: 'NOVA order not filled', body: `Cancelled: ${why}` }]);
+    expect(await confirm(b.desk, id, shown), why).toMatchObject({ orderId: first.orderId });
+    expect(sent, why).not.toHaveBeenCalled();
+  }
 });
 
 test('BRK-013: not reached, it ends at the close of its session, an early one here, and the Owner reads why', async () => {
@@ -303,6 +321,19 @@ test('BRK-013: a share order that Alpaca still has open an hour after the close 
       ? ['accepted:0', [{ title: 'NOVA order is still open', body: "Its day is over, but Alpaca has not closed it. Cancel it in Alpaca's own app.", link: `/orders/${order}` }]]
       : ['cancelled:0', [{ title: 'NOVA order not filled', body: 'The limit was not reached' }]]);
   }
+});
+
+test('RSK-021: a stop-loss that Alpaca still shows as open an hour after the close is left alone', async () => {
+  const b = await bench(EVENING, { prices: { NOVA: [{ at: '2026-12-29T20:59:00Z', price: d('412.6') }] } });
+  await ordered(b);
+  await rounds(b, '2026-12-29T21:50:00Z', MORNING);
+  const stop = (await b.broker.openOrders())[0]!, get = b.broker.getOrder.bind(b.broker), cancels = vi.spyOn(b.broker, 'cancelOrder');
+  expect(stop.type).toBe('stop');
+  b.broker.getOrder = async id => (id === stop.clientOrderId ? stop : get(id));
+  b.broker.openOrders = () => Promise.resolve([stop]);
+  await rounds(b, '2026-12-30T21:00:00Z', '2026-12-30T22:00:00Z', '2026-12-30T22:30:00Z');
+  expect(await all("SELECT 1 FROM equity_snapshots WHERE account_id = ? AND id LIKE 'close-%-2026-12-30T21:00:00Z'", b.account)).toHaveLength(1); // the close was seen
+  expect([cancels.mock.calls, (await notices(b)).length]).toEqual([[], 1]); // the buy's own
 });
 
 test('RSK-033: a loss on the day a share split and the paper account did not follow: the limit holds as ever, and the notice says why', async () => {
