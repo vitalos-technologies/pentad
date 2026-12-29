@@ -4,7 +4,7 @@ import { PushDevice, type PushDevices, type PushKey, type PushState } from '@pen
 import type { Env } from '../env.ts';
 import { isDeviceKey, isPushService } from '../providers/push.ts';
 import { fail } from '../respond.ts';
-import { keysOf } from '../run/notices.ts';
+import { keysOf, sendLast } from '../run/notices.ts';
 import { ensureAccount } from '../storage/account.ts';
 import { ulid } from '../storage/ids.ts';
 import { devicesOf, mute, removeDevice, subscribe } from '../storage/push.ts';
@@ -18,7 +18,9 @@ export const push = new Hono<{ Bindings: Env }>()
   .delete('/push/devices/:id', async c => {
     if (c.env.DATA_SOURCE === 'demo') return fail(c, 404, 'not_found', 'There is no such device. Nothing was changed.');
     const accountId = await ensureAccount(c.env);
-    if (!await removeDevice(c.env.DB, accountId, c.req.param('id'), new Date().toISOString())) return fail(c, 404, 'not_found', 'There is no such device. Nothing was changed.');
+    const id = c.req.param('id'), gone = await removeDevice(c.env.DB, accountId, id, new Date().toISOString());
+    if (!gone) return fail(c, 404, 'not_found', 'There is no such device. Nothing was changed.');
+    c.executionCtx.waitUntil(sendLast(c.env, gone, id));
     return c.json({ ...envelope(c), devices: await devicesOf(c.env.DB, accountId) } satisfies PushDevices);
   })
   .post('/push/subscribe', async (c, next) => {

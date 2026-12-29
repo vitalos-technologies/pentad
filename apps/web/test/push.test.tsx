@@ -172,8 +172,14 @@ test('the devices stand at the end of Notifications; this one is called so, and 
   expect(screen.getByRole('heading', { name: 'Devices' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^Remove Windows computer, added 20 Dec$/ }));
   expect(sent).toEqual([]);
+  screen.getByText(/It is told, and so are your other devices\./);
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
   await vi.waitFor(() => expect(sent.map(s => [s.method, s.path])).toEqual([['DELETE', '/api/push/devices/d2']]));
+});
+test('before the only device goes, the screen says what that means', async () => {
+  open('/notifications', { ...notes, '/api/push/devices': devices(['d1', 'iPhone', 'a'.repeat(16)]) });
+  fireEvent.click(await screen.findByRole('button', { name: /^Remove iPhone/ }));
+  screen.getByText(/It is told\. No device will get safety notices then\./);
 });
 test('no device, no list: the screen is the mockup', async () => {
   open('/notifications', { ...notes, '/api/push/devices': devices() });
