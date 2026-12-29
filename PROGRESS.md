@@ -1,8 +1,8 @@
 # PROGRESS: the ledger
 
 Current phase: **0 (code complete; waiting for the Owner's two Cloudflare tokens and the first deploy)**. Phases 1 to 6 are
-being built beside it on fakes and sample data. Which requirement is proven is in `COMPLETION.md`: 53 of 286 on 29 Dec 2026,
-13:30 UTC. Updated by the Planner at the end of every work block.
+being built beside it on fakes and sample data. Which requirement is proven is in `COMPLETION.md`: 82 of 286 on 29 Dec 2026,
+15:00 UTC. Updated by the Planner at the end of every work block.
 
 ## Gate results
 
