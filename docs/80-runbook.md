@@ -23,8 +23,8 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
 3. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
 4. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
    out and why. Without a universe the evening run stops and says so.
-5. On the phone, open preview, turn "Proposal alerts" on, and wait for the evening's "Research complete": it is the first real
-   notification there can be, because on sample data none is asked for and none is sent.
+5. On the phone, open preview, turn "Proposal alerts" on, and see that the evening's first
+   notification arrives and opens the right screen. It cannot be tried before: on sample data none is asked for and none is sent.
 6. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
 7. Then the same change for `production`.
 
