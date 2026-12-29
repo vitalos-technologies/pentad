@@ -76,8 +76,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-Each row opens what it is about (docs/62-alerts-and-notifications.md). When a device gets notifications, a block "Devices" stands above
-"Alert settings": one row each, with its Remove, which asks once more. The mockup has no such block, and with no device there is none.
+Each row opens what it is about (docs/62-alerts-and-notifications.md). When a device gets notifications, a block "Devices" stands above "Alert settings": one row each, with its Remove, which asks once more. The mockup has no such block, and with no device there is none.
 
 ## Acceptance
 
