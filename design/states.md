@@ -165,6 +165,9 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | Case | Title | Body |
 | --- | --- | --- |
 | a share that is held splits at the next session | "NOVA splits on Tuesday" | "Its price and number of shares change. Pentad places a new stop-loss once Alpaca shows the new shares." |
+| the listed day has come and its price has split, but the account still has the old number, as on paper | "NOVA has split, but not in your account" | "Its stop-loss now fits the new price and the old number of shares. If Alpaca changes the number later, it follows." |
+| a whole session later its price has not split either | "NOVA has not split after all" | "Its price did not change on the day that was listed. Its old stop-loss is back." |
+| a whole session later its price does not tell | "NOVA: was there a split?" | "Its price does not tell, and your account has the old number of shares. The lower of the two stop-losses is placed." |
 | Alpaca turned the stop-loss down twice | "NOVA has no stop-loss" | "Alpaca turned it down twice. Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
 | a holding without a working stop-loss, for another reason | "NOVA has no stop-loss" | the reason from the next table, then "Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
 | the stop-loss was changed at Alpaca: it does not cover the holding, or has another price | "Check NOVA's stop-loss" | "It was changed at Alpaca. Cancel it in Alpaca's app and Pentad places a new one." |
@@ -204,8 +207,20 @@ said only when one is resting.
 
 When the Agents screen's answer does not come, "Stop all trading" stays, and "Resume trading" is never offered there.
 
-Agents: a card above the list, "Trading is stopped", with the cause ("You stopped it at 21:50", "A position
-did not match Alpaca") and "Resume trading". Proposals: "Trading is stopped. Proposals resume
+Agents: a card above the list, "Trading is stopped", with the cause ("You stopped it at 21:50", "The account
+did not match Alpaca") and "Resume trading". When a difference with Alpaca stopped it, a second card stands under it:
+
+| State | What it says |
+| --- | --- |
+| something differs | "The account does not match Pentad's records", a line for each ("Cash: Alpaca has $0.01 less.", "NOVA: Alpaca has 1 share more."), what accepting does, when they were last compared, and "Accept Alpaca's figures" |
+| the phone asks | "Use your passkey. Nothing is accepted until you do." |
+| accepted | "Accepted. You can resume trading now." Trading stays stopped until then. |
+| the figures moved meanwhile | "The figures have changed. Look at them again. Nothing was accepted.", with the new ones |
+| the last comparison did not finish, is older than two minutes, or was the first to find it | no such button; "These figures are not fresh, or not settled yet, so nothing can be accepted now. Try again in a minute." and "Look again" |
+| nothing differs any more | "Nothing is left that does not match." and when they were last compared |
+| it cannot be read | "This could not be read. Trading stays stopped until you resume it." and "Look again" |
+
+Proposals: "Trading is stopped. Proposals resume
 when you turn it back on." Review order and Confirm are unavailable.
 
 ## Buys stopped after a loss day (ADR-016)

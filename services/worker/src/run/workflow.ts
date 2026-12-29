@@ -28,6 +28,8 @@ import { tellIfNoRun, tellMissed } from './end.ts';
 import { checkExport } from './check-export.ts';
 import { writeExport } from './export.ts';
 import { EXPORT_CHECK, lastExportCheck, recordDrops, recordJob } from './record.ts';
+import { dryRunSteps } from './dry-run.ts';
+import { recordDrops, recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
 import { logError, nameOf } from '../log.ts';
@@ -40,13 +42,13 @@ const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) =
 
 /**
  * The steps that think, in the agreed order:
- *   technicals · sheets · research, 10 names a step · candidates · manager · loss_check · publish (these four once deskFor gives a desk) · grading
+ *   technicals · sheets · research, 10 names a step · candidates · manager · loss_check · publish (these four once deskFor gives a desk; before that production makes dry runs, run/dry-run.ts) · grading
  * Before `positions` comes part_filled_buys.
  */
 const thinkingSteps = (env: Env, desk: Desk | null): ThinkingStep[] => [
   { name: 'technicals', work: (run, held) => technicalsStep(env, run, held) },
   ...researchSteps(env),
-  ...decidingSteps(env, desk, () => agentDeps(env)),
+  ...(desk ? decidingSteps(env, desk, () => agentDeps(env)) : dryRunSteps(env, () => agentDeps(env))),
   { name: 'grading', work: run => gradeStep(env, run) },
 ];
 

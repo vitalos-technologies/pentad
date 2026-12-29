@@ -26,3 +26,6 @@ export const Check = z.strictObject({
   label: z.string(), ok: z.boolean(), value: z.string(), title: z.string().optional(), text: z.string().optional(),
 });
 export type Check = z.infer<typeof Check>;
+
+/** A provider's credit in its own words, with its link, when its figures are among what is shown, or may be in what an agent wrote of it (DAT-043). */
+export const credit = z.strictObject({ text: z.string(), url: z.url({ protocol: /^https$/ }) }).nullable();

@@ -2,7 +2,7 @@
 // changing a field here breaks the app's typecheck until the app changes too (API-004).
 // Money is integer cents, percentages are basis points, prices are decimal text, times are UTC ISO 8601.
 import { z } from 'zod';
-import { Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time } from './common.ts';
+import { Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time, credit } from './common.ts';
 import { WATCHED } from './watched.ts';
 
 export { Call, ChartRange, Check, Signal } from './common.ts';
@@ -65,7 +65,7 @@ export const Portfolio = z.strictObject({
 export type Portfolio = z.infer<typeof Portfolio>;
 
 export const Position = z.strictObject({
-  ...envelope,
+  ...envelope, credit,
   ...named,
   name: z.string(), unit: z.enum(['shares', 'units']), qty: decimal,
   valued_at: time,
