@@ -56,6 +56,9 @@ test('only the client in providers/ calls out: nothing else in the Worker knows 
   expect(outside.filter(([, text]) => /(?<![\w.])fetch\(|globalThis\.fetch/.test(code(text))).map(([name]) => name)).toEqual(['../src/broker/alpaca.ts']);
   expect(outside.filter(([, text]) => new RegExp(`\\.get\\(\\s*['"\`](${[...new Set((Object.keys(ENDPOINTS) as Endpoint[]).map(providerOf))].join('|')})\\.`).test(code(text))).map(([name]) => name)).toEqual([]);
   expect(outside.length).toBeGreaterThan(50);
+  // The word itself, however it is used: in all of the Worker, only these files have a way out.
+  const named = Object.entries(files).filter(([, text]) => /(?<![\w.])fetch\b(?!:)/.test(code(text).replace(/'(?:[^'\\\n]|\\.)*'|`[^`]*`|typeof fetch/g, ''))).map(([name]) => name.replace('../src/', ''));
+  expect(named.sort()).toEqual(['broker/alpaca.ts', 'providers/client.ts', 'providers/picture.ts', 'providers/push.ts']);
 });
 
 test('nothing but reading leaves for a data provider: Alpaca\'s key for prices could place paper orders too', async () => {
