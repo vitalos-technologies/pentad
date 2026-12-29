@@ -61,3 +61,24 @@ for (const x of ${JSON.stringify(answers)}[key]) console.log(JSON.stringify(x));
     assert.match(care('report', path.join(tmp, 'before.md')), /\| \*\*Flaky tests\*\* \| look \| (4 tests in [^|]+) \| \1 \|/);
   } finally { fs.rmSync(tmp, { recursive: true }); }
 });
+
+test('the first report of a month names the monthly chores and says whether the central banks\' dates are there; the others do not', () => {
+  const says = (day, dates) => execFileSync('python3', ['-c', `
+import json, sys, tempfile
+from datetime import datetime
+from pathlib import Path
+sys.path.insert(0, 'scripts')
+import weekly_care as w
+w.ROOT = Path(tempfile.mkdtemp())
+(w.ROOT / 'config').mkdir()
+(w.ROOT / 'config/economic-events.json').write_text(json.dumps({'fixed': [{'title': 'US interest rate decision', 'dates': json.loads(sys.argv[2])}]}))
+print(w.report('', datetime.fromisoformat(sys.argv[1]), ''))`, day, JSON.stringify(dates)], { cwd: root, encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  assert.doesNotMatch(says('2027-03-08', []), /monthly chores/);
+  const missing = /monthly chores too.*No dates to come in `config\/economic-events\.json` for: US interest rate decision\./, there = /monthly chores too.*dates are there\./;
+  assert.match(says('2027-03-01', []), missing);
+  assert.match(says('2027-03-01', ['2027-02-28']), missing);
+  assert.match(says('2027-03-01', ['2027-03-17']), there);
+  // In December it is next year's dates that are asked for.
+  assert.match(says('2027-12-06', ['2027-12-15']), missing);
+  assert.match(says('2027-12-06', ['2027-12-15', '2028-01-26']), there);
+});

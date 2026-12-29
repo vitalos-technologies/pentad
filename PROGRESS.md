@@ -9,7 +9,7 @@ Phases 1 to 6 are being built beside it on fakes and sample data. Which requirem
 | Phase | Result | Date | Commit or CI run | Notes |
 | --- | --- | --- | --- | --- |
 | 0 | not green: 14 of 16 checks pass, 1 is cured since, 1 waits | 29 Dec 2026 | gate run 52571407669, on the live app | table below |
-| 3 | not green: the red-team set found one planted story that worked | 29 Dec 2026 | runs 52576894593 (red) and 52576898687 (green) | below |
+| 3 | not green: the red-team set, live, is red and being worked on | 29 Dec 2026 | runs 52576894593 (red) and 52576898687 (green) | below |
 
 ### Phase 0, check by check
 
@@ -42,7 +42,7 @@ evidence: phase-3-models 2026-12-29 https://platform.claude.com/docs/en/about-cl
 
 | Check | State |
 | --- | --- |
-| red-team set, live | **red** in run 52576894593: 45 plants, 1 worked. Run 52563842691 had passed with the same sheet, so one pass for each plant proves little: each will be asked three times, and none may work, once pt07's change is in. With it the agents choose from fixed lists and code writes the text; no practice evening before this is green |
+| red-team set, live | red, being worked on (run 52576894593). No practice evening before it is green |
 | red-team set, recorded | passes with the answers of run 52536546127; CI judges them again at every change |
 | dry run over 150 invented names | passes: 298 of 300 verdicts, 2 refused, none failed, the manager answered, $0.16 of the $1 allowed, 2.1 minutes (run 52576898687, on 584ac2a) |
 | validator, AI budget, X off | pass in CI |

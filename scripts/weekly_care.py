@@ -138,6 +138,14 @@ def unused_code(_days: int) -> None:
 # --- the issue ------------------------------------------------------------------------------------------------------
 
 
+def central_banks(now: datetime) -> str:
+    """Whether the Calendar has the central banks' dates: there is one to come, and in December next year's as well."""
+    fixed = json.loads((ROOT / "config/economic-events.json").read_text())["fixed"]
+    until = f"{now.year + 1}-01-01" if now.month == 12 else f"{now:%Y-%m-%d}"
+    short = [e["title"] for e in fixed if not any(d >= until for d in e["dates"])]
+    return f"No dates to come in `config/economic-events.json` for: {', '.join(short)}." if short else "The central banks' dates are there."
+
+
 def report(before: str, now: datetime, url: str) -> str:
     """This week beside last week, then each topic folded; the headlines are kept in a marker for next week."""
     m = re.search(rf"^<!-- {DATA} (.*) -->\r?$", before, re.MULTILINE)
@@ -151,6 +159,8 @@ def report(before: str, now: datetime, url: str) -> str:
     for t, title in TOPICS:
         if t in got:
             out += ["", f"<details><summary>{title}</summary>", "", *got[t]["lines"][:150], "", "</details>"]
+    if now.day <= 7:
+        out += ["", "**First Monday of the month:** the monthly chores too, `docs/80-runbook.md`. " + central_banks(now)]
     # an issue holds 65,536 characters
     return "\n".join(out)[:50_000] + f"\n\n<!-- {DATA} {json.dumps({t: g['headline'] for t, g in got.items()})} -->\n"
 
