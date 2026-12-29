@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import type { Passkeys } from '@pentad/shared/schemas';
 import { useApi } from './api.ts';
 import { PasskeysRead } from './components/passkeys.tsx';
 import { usePath } from './router.tsx';
 import { routeFor } from './routes.ts';
 import { dismiss, undo, useSkip } from './skip.ts';
+import { showCode } from './recovery.ts';
 import { Agents } from './screens/agents.tsx';
 import { AdvancedChart } from './screens/advanced-chart.tsx';
 import { Asset } from './screens/asset.tsx';
@@ -71,6 +72,8 @@ function SkipNotice() {
 export function App() {
   const path = usePath();
   const route = routeFor(path);
+  // A new recovery code goes when its screen is left.
+  useEffect(() => { if (path !== '/agents') showCode(null); }, [path]);
   // Asked again at every screen: a passkey that somebody else added must not wait for the app to be opened anew.
   const [passkeys] = useApi<Passkeys>('/api/passkeys', path);
   // An answer kept by an older version may not fit, and nothing here may take the whole app down.
