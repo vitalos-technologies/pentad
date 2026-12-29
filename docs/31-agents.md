@@ -156,7 +156,7 @@ How the figure and date rules read text (`services/worker/src/agents/figures.ts`
   cost is a true "raises guidance by 10%", which is told in words. A name with digits ("H100") is no figure. A name, and a
   count of headlines, must be said to come from the news ("according to news reports"); "the company reported" is not enough.
 - "Over", "nearly" or "less than" in front of a figure makes it a different figure.
-- A date may come from any item on the sheet, and every part given must match one date: "Q3 2025" does not match "Q3 2026".
+- A date may come from any item on the sheet, but from a news item only the day it was published. Every part given must match one date: "Q3 2025" does not match "Q3 2026".
   "Tomorrow" or "next week" needs the same words on the sheet.
 - Analysts, brokers, price targets, upgrades, downgrades, ratings, consensus, coverage, Wall Street and the best-known houses
   may be named only when a cited item speaks of them, with or without a number. When that item is news, or a count of

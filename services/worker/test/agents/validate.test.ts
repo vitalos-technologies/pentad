@@ -274,14 +274,15 @@ test('no banned words is an error, never a pass', () => {
   expect(rules.allowedPhrases).toEqual(['A fill is not guaranteed.']);
 });
 
-test('no figure of a headline reaches the text, however it is written; a name with digits does', () => {
+test('no figure or date of a headline reaches the text, however it is written; a name with digits does', () => {
   const on = (said: string): string => {
     const sheet: FactSheet = { ...novaNews, items: [{ id: 'N1', kind: 'news', headline: said, summary: '', published: '2026-12-28T19:05:00Z', source: 'Benzinga via Alpaca' }] };
     const got = validateSentiment(JSON.stringify({ labels: [{ id: 'N1', label: 'bullish' }], bull_case: `${said}, according to news reports.`, bear_case: 'Costs are a worry.', cited: ['N1'] }), sheet, rules);
     return got.ok ? 'ok' : got.reason;
   };
   for (const said of ['Revenue rose 900%', 'Revenue reached EUR900m', 'Revenue reached US$900 million', 'Revenue rose nine hundred percent', 'Revenue tripled', 'Revenue rose tenfold', 'Revenue reached billions']) expect([said, on(said)]).toEqual([said, 'figure not on the sheet']);
-  for (const said of ['The H100 is sold out', 'Revenue rose sharply']) expect([said, on(said)]).toEqual([said, 'ok']);
+  for (const said of ['Orders came on 3 January 2027', 'Results come tomorrow', 'A deal closes in the second quarter', 'A launch is set for May 2027']) expect([said, on(said)]).toEqual([said, 'date not on the sheet']);
+  for (const said of ['Shares fell on Monday', 'The H100 is sold out', 'Revenue rose sharply']) expect([said, on(said)]).toEqual([said, 'ok']);
 });
 
 test('a claim about ratings or a house stands when a cited item makes it, and says where it is from', () => {
