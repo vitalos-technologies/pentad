@@ -4,6 +4,8 @@ import { ONE, formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import type { Discover, DiscoverName, Period } from '@pentad/shared/schemas';
 import { barsAsOf, finalAt, type StoredBar } from './bars.ts';
 
+/** Whenever coins are listed: which ones, and in what order, comes from CoinGecko's market values (DAT-043). */
+const COINGECKO = { text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com' };
 const MOVERS = 5;
 /** How far back a period starts. Today starts at the close before. */
 const BACK: Record<Period, number> = { today: 1, week: 7, month: 30 };
@@ -24,7 +26,7 @@ function grouped<T>(items: readonly T[], keyOf: (item: T) => string): Map<string
  * Null while there is no universe or no price. A name with no close at all is left out: there is no figure to show for it.
  * One without the period's first or last day shows what it has and is never among the movers.
  */
-export async function discoverAsOf(db: D1Database, accountId: string, period: Period, now: string): Promise<Pick<Discover, 'as_of' | 'sectors' | 'names' | 'movers'> | null> {
+export async function discoverAsOf(db: D1Database, accountId: string, period: Period, now: string): Promise<Pick<Discover, 'as_of' | 'sectors' | 'names' | 'movers' | 'credit'> | null> {
   const { results: rows } = await db.prepare(
     `SELECT u.symbol, u.name, u.grp, u.sector,
        (SELECT c.action FROM calls c WHERE c.account_id = ?1 AND c.symbol = u.symbol ORDER BY c.created_at DESC LIMIT 1) AS call,
@@ -58,6 +60,7 @@ export async function discoverAsOf(db: D1Database, accountId: string, period: Pe
   });
   return {
     as_of: bars.reduce((last, b) => (b.fetchedAt > last ? b.fetchedAt : last), ''),
+    credit: names.some(n => n.group === 'crypto') ? COINGECKO : null,
     sectors: sectorsOf(names, lines, spans.shares), names,
     movers: names.filter(n => lines.get(n.symbol)!.whole && n.change_bps !== 0).sort((a, b) => Math.abs(b.change_bps) - Math.abs(a.change_bps) || (a.symbol < b.symbol ? -1 : 1)).slice(0, MOVERS).map(n => n.symbol),
   };
