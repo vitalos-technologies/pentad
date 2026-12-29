@@ -3,12 +3,13 @@
 // rules those of packages/core), and every one named here must have run and passed. A test that was renamed, removed or skipped fails the
 // gate; it never passes by being absent.
 //   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | source-wording |
-//     discover | risk | eligibility | money-paths | order-call-sites | kill-switch | replay-no-lookahead
+//     discover | risk | eligibility | money-paths | order-call-sites | kill-switch | replay-no-lookahead | missed-run
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readGate } from '../gates/repo.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** The twenty screens, from the design and not from the test: one that is left out of the test fails the gate. */
@@ -55,6 +56,11 @@ export const CHECKS = {
       files: ['test/replay.test.ts'],
       must: ['the replay reads no future data (ENG-081)', 'of a coin\'s bar for the day, only the open is known that evening: its high, low and close change nothing (ENG-081)', 'the evening run knows a share\'s close for the day, and a coin\'s only to the day before', 'a coin\'s close for the day still running decides nothing that evening', 'nothing after the last evening run is counted'],
     },
+  },
+  'missed-run': {
+    minutes: 'GATE_MISSED_RUN_ALERT_MINUTES',
+    files: ['test/push.test.ts'],
+    must: ['winter', 'summer'].flatMap(season => ['never starts', 'is refused'].map(what => `drill: the evening's run ${what}, in ${season}, and the phone rings in time`)),
   },
   'manager-sheet': {
     files: ['test/agents/manager.test.ts'],
@@ -126,7 +132,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const name = process.argv[2], check = CHECKS[name];
   if (!check) { console.error(`usage: gate_worker_tests.mjs ${Object.keys(CHECKS).join(' | ')}`); process.exit(2); }
   const problems = [];
-  const LIMITS = { GATE_RISK_CASES_MIN: process.env.GATE_RISK_CASES_MIN, GATE_DUPLICATE_ORDERS_MAX: process.env.GATE_DUPLICATE_ORDERS_MAX };
+  const LIMITS = { GATE_RISK_CASES_MIN: process.env.GATE_RISK_CASES_MIN, GATE_DUPLICATE_ORDERS_MAX: process.env.GATE_DUPLICATE_ORDERS_MAX, GATE_MISSED_RUN_ALERT_MINUTES: process.env.GATE_MISSED_RUN_ALERT_MINUTES };
   if (name === 'payload-guard') {
     const { MAX_PARSED_BYTES } = await import(pathToFileURL(path.join(root, 'services/worker/src/storage/payload.ts')).href);
     const limit = Number(process.env.GATE_PAYLOAD_MAX_MB);
@@ -142,6 +148,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     problems.push(...problemsIn(report, must));
   };
   if (check.zero && LIMITS[check.zero] !== '0') problems.push(`${check.zero} is ${LIMITS[check.zero] ?? 'not set: run it through make gate'}, and these tests prove none at all`);
+  if (check.minutes) {
+    // The drill runs inside Cloudflare's runtime, where no setting of ours arrives, so it reads the gate's file itself.
+    const { missed_run_alert_minutes: read } = readGate(path.join(root, 'gates/phase-8.yaml')).thresholds;
+    if (LIMITS[check.minutes] !== String(read)) problems.push(`${check.minutes} is ${LIMITS[check.minutes] ?? 'not set: run it through make gate'}, and the drill allows ${read} minutes`);
+  }
   if (check.files) run('services/worker', check);
   if (check.core) {
     const { files, must, atLeast } = check.core, { stdout, status } = spawnSync('node', ['--test', '--test-reporter=tap', ...files], { cwd: path.join(root, 'packages/core'), env: { ...process.env, NODE_TEST_CONTEXT: undefined }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024 });

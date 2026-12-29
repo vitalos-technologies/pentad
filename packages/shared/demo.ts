@@ -18,7 +18,7 @@ export function demoToday(mode: Mode): Today {
     ...envelope(mode),
     portfolio: { value_cents: cents(demo.portfolio.value), since_start_bps: bps(demo.portfolio.since_start_pct), benchmark_bps: bps(demo.portfolio.benchmark_pct) },
     equity: { pentad_cents: demo.equity.pentad.map(cents), benchmark_cents: demo.equity.benchmark.map(cents) },
-    run: { status: demo.run.status as 'complete', done: demo.run.researched.done, total: demo.run.researched.total, finished_at: demo.meta.as_of },
+    run: { status: demo.run.status as 'complete', done: demo.run.researched.done, total: demo.run.researched.total, finished_at: demo.meta.as_of, practice: false },
     proposals: { waiting: waiting.length, first: first ? { side: first.side as 'buy', symbol: first.symbol, weight_bps: bps(first.weight_pct) } : null },
     watchlist: demo.watchlist.items.map(({ symbol, signals, call }) => {
       const asset = assetOf(symbol);
@@ -60,7 +60,7 @@ export function demoPosition(mode: Mode, symbol: string, range: ChartRange): Pos
   const line = charts.position_MERI, from = Number(line[0]), to = Number(line.at(-1));
   const prices = line.map(p => (h.avg_cost + ((Number(p) - from) / (to - from)) * (h.last - h.avg_cost)).toFixed(2));
   return {
-    ...envelope(mode), ...named(symbol), valued_at: envelope(mode).as_of,
+    ...envelope(mode), credit: null, ...named(symbol), valued_at: envelope(mode).as_of,
     name, unit: unit as 'shares', qty: String(h.qty),
     value_cents: cents(h.value), return_cents: cents(h.return_abs), return_bps: bps(h.return_pct),
     avg_cost: h.avg_cost.toFixed(2), last_price: h.last.toFixed(2), weight_bps: bps(h.weight_pct), stop_loss: h.stop_loss.toFixed(2),

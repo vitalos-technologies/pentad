@@ -131,8 +131,9 @@ const keep = (db: D1Database, name: string, { state, about = null }: Stand, now:
 
 /** Every five minutes. Each look is on its own: one that cannot be made never keeps the others from being made. On sample data only the round is looked at. */
 export async function watchdog(env: Env, now: string): Promise<void> {
-  const { DB: db } = env, accountId = await theAccount(db);
-  if (accountId === null) return;
+  const { DB: db } = env, accountId = await theAccount(db), mark = keep(db, MARK, { state: 'ok' }, now);
+  // Production has no account before live data. There is nothing to look at then, but that this runs has to show (scripts/gate_health.mjs).
+  if (accountId === null) { await mark.run(); return; }
   const { results } = await db.prepare('SELECT name, state, about FROM signals').all<{ name: string; state: State; about: string | null }>();
   const look: Look = { db, accountId, now, before: new Map(results.map(r => [r.name, r])) };
   const found = await Promise.all((env.DATA_SOURCE === 'live' ? WATCHED : ['round'] as const).map(async (name): Promise<[Watched, Stand]> => {
@@ -144,7 +145,7 @@ export async function watchdog(env: Env, now: string): Promise<void> {
     }
   }));
   // Its own mark comes last and only after all the others: `watchTheWatchdog` reads it.
-  await db.batch([...found.map(([name, s]) => keep(db, name, s, now)), keep(db, MARK, { state: 'ok' }, now)]);
+  await db.batch([...found.map(([name, s]) => keep(db, name, s, now)), mark]);
 }
 
 /** The mark, or where there is none yet, the moment from which one was due: when the table came, or the account if that is newer. */

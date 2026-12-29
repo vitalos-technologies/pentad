@@ -69,6 +69,14 @@ triggers, views and daily manifest; grading; equity snapshots; the Phase 4 repor
 manifest chain verified; grading reproduces the mockup's three rows; ten consecutive dry runs publish without a rule
 breach; the report is written.
 
+**The dry runs.** No broker is connected before the go, so these practice evenings run in production on real data with a pretend
+account: $100,000 in cash and nothing held (`services/worker/src/run/dry-run.ts`, ADR-020). One counts when it published on the
+manager's answer with every proposal within the rules; ten in a row are needed (`gate:dry-runs`), and the first can be one of
+them. Their proposals carry the mode "dry": the screens leave them out, and none can be confirmed or ordered. Each evening
+writes their part of the Phase 4 report anew, `reports/practice/<date>.md` in R2 (ADR-013: never here): every proposal so far with
+its checks and what the price did after, what was dropped, the cost and what was missing. The dry
+run of Phase 3 stops at the manager's answer and is none of them.
+
 **Stop.** Open `Needs you: Phase 4 report, go or no-go`. Carry on with Phases 5 and 6 against the fake broker while
 waiting; nothing reaches Alpaca paper for orders until the Owner says go.
 

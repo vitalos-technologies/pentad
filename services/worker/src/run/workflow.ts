@@ -26,6 +26,7 @@ import { together } from '../together.ts';
 import { onD1, onR2, sealJournal } from '../storage/manifest.ts';
 import { tellIfNoRun, tellMissed } from './end.ts';
 import { writeExport } from './export.ts';
+import { dryRunSteps } from './dry-run.ts';
 import { recordDrops, recordJob } from './record.ts';
 import { replayRun, type Replayed } from './replay.ts';
 import { london, mayRunFor, runDate } from './schedule.ts';
@@ -39,13 +40,13 @@ const doIn = (step: WorkflowStep) => <T>(name: string, work: (attempt: number) =
 
 /**
  * The steps that think, in the agreed order:
- *   technicals · sheets · research, 10 names a step · candidates · manager · loss_check · publish (these four once deskFor gives a desk) · grading
+ *   technicals · sheets · research, 10 names a step · candidates · manager · loss_check · publish (these four once deskFor gives a desk; before that production makes dry runs, run/dry-run.ts) · grading
  * Before `positions` comes part_filled_buys.
  */
 const thinkingSteps = (env: Env, desk: Desk | null): ThinkingStep[] => [
   { name: 'technicals', work: (run, held) => technicalsStep(env, run, held) },
   ...researchSteps(env),
-  ...decidingSteps(env, desk, () => agentDeps(env)),
+  ...(desk ? decidingSteps(env, desk, () => agentDeps(env)) : dryRunSteps(env, () => agentDeps(env))),
   { name: 'grading', work: run => gradeStep(env, run) },
 ];
 
@@ -101,10 +102,11 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letThrough?: 
     const names = (all: { symbol: string }[]): string => all.map(n => n.symbol).join(', ');
     const unread = built.unread.length > 0 && `${built.unread.length} without a whole record at SEC: ${few(built.unread)}`;
     const unpriced = built.unpriced.length > 0 && `${built.unpriced.length} without a price on most of the last 30 days: ${few(built.unpriced)}`;
+    const coinDays = built.coinDays && `${built.coinDays.usual} of ${built.coinDays.of} coins had a usual day`;
     const unlisted = built.dropped.filter(d => d.reason === NOT_LISTED), notListed = unlisted.length > 0 && `${unlisted.length} not in Alpaca's list: ${few(unlisted.map(d => d.symbol))}`;
     await inStep('record', () => (built.outcome === 'refused'
-      ? write(false, 0, built.dropped.length, [`refused: ${built.reason}; the one in force stays`, unread, unpriced, notListed].filter(Boolean).join('; '))
-      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.letThrough && 'more than a rebuild may on its own: let through by hand', built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, unpriced, notListed, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
+      ? write(false, 0, built.dropped.length, [`refused: ${built.reason}; the one in force stays`, unread, unpriced, coinDays, notListed].filter(Boolean).join('; '))
+      : write(true, built.members, built.dropped.length, [`${Math.round(built.changedPct)}% changed`, built.letThrough && 'more than a rebuild may on its own: let through by hand', built.rankBy === 'dollars_traded' && 'ranked by dollars traded', unread, unpriced, coinDays, notListed, built.moved.length && `changed country: ${names(built.moved)}`, built.renamed.length && `shown by another name: ${names(built.renamed)}`].filter(Boolean).join('; '))));
     if (built.outcome === 'refused') { const { reason } = built; await inStep('tell', () => tell(`was stopped: ${reason}`)); }
     return { outcome: built.outcome };
   }

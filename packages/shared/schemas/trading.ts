@@ -1,6 +1,6 @@
 // Proposals, orders and the switch: screens 13 and 15 to 19.
 import { z } from 'zod';
-import { Check, bps, cents, decimal, envelope, named, time } from './common.ts';
+import { Check, bps, cents, decimal, envelope, named, time, credit } from './common.ts';
 import { WATCHED } from './watched.ts';
 
 const side = z.enum(['buy', 'sell']);
@@ -27,7 +27,7 @@ export const Proposal = z.strictObject({
 export type Proposal = z.infer<typeof Proposal>;
 
 export const Proposals = z.strictObject({
-  ...envelope,
+  ...envelope, credit,
   switch_on: z.boolean(),
   /** Strongest first: `awaiting_approval`, `approved` but not confirmed, and `failed_recheck`, which may be approved again. */
   waiting: z.array(Proposal),
@@ -38,7 +38,7 @@ export type Proposals = z.infer<typeof Proposals>;
 
 /** Screens 16 and 17. */
 export const ProposalDetail = z.strictObject({
-  ...envelope,
+  ...envelope, credit,
   proposal: Proposal,
   position_limit_bps: bps,
   /** `always` for a coin. Null: the broker did not say. */
@@ -146,3 +146,6 @@ export type PushKey = z.infer<typeof PushKey>;
 /** What `POST /api/push/subscribe` takes: the phone's own address at its push service. `alerts_only` leaves "Proposal alerts" as it is. */
 export const PushDevice = z.strictObject({ endpoint: z.url({ protocol: /^https$/ }).max(2048), keys: z.strictObject({ p256dh: z.string().regex(/^[A-Za-z0-9_-]{87}=?$/), auth: z.string().regex(/^[A-Za-z0-9_-]{22}(==)?$/) }), alerts_only: z.literal(true).optional() });
 export type PushDevice = z.infer<typeof PushDevice>;
+/** `GET /api/push/devices`, and the answer to removing one. `mark` is the start of the SHA-256 of the device's address, so that a phone can find itself; the address itself never goes out. */
+export const PushDevices = z.strictObject({ ...envelope, devices: z.array(z.strictObject({ id: z.string(), name: z.string(), added_at: time, reached_at: time.nullable(), mark: z.string().regex(/^[0-9a-f]{16}$/) })) });
+export type PushDevices = z.infer<typeof PushDevices>;

@@ -1,0 +1,192 @@
+// The evenings before a broker is connected (docs/50-phases.md, Phase 4): they publish on a pretend account, and nothing of it can
+// become an order or be taken for the account's value, on the day the real one is connected or later.
+import { env as bindings } from 'cloudflare:workers';
+import { Hono } from 'hono';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import trading from '../../../config/trading.json';
+import { breaches, type StoredProposal } from '../../../scripts/breaches.mjs';
+import { fakeModel } from '../src/agents/fake-model.ts';
+import { approve } from '../src/broker/decide.ts';
+import { readGateStateAgain, type Split, type Splits } from '../src/broker/state.ts';
+import { turnOn } from '../src/broker/switch.ts';
+import type { App, Env } from '../src/env.ts';
+import type { Run } from '../src/pipeline/run.ts';
+import { proposals } from '../src/routes/proposals.ts';
+import { run as runScreen } from '../src/routes/run.ts';
+import { today } from '../src/routes/today.ts';
+import { publishStep } from '../src/pipeline/publish.ts';
+import { gradeStep } from '../src/pipeline/grading.ts';
+import { dryRunSteps, isDryRun } from '../src/run/dry-run.ts';
+import { hadBroker, tellProposals } from '../src/run/end.ts';
+import { rules } from './agents/sheets.ts';
+import { all, bench, confirm, db, type Bench } from './broker/bench.ts';
+import { d } from './broker/market.ts';
+import { makeEnv } from './helpers.ts';
+import { sayYes } from './passkeys.ts';
+
+const NOW = '2026-12-29T21:42:00Z', DAY = '2026-12-29';
+const PRODUCTION = { APP_ENV: 'production', BROKER: 'fake', DATA_SOURCE: 'live', TRADING_MODE: 'paper' } as const;
+const env = (over: Partial<Env> = {}): Env => ({ ...makeEnv({ ...PRODUCTION, ...over }), DB: db, RAW: bindings.RAW });
+const deps = () => ({ model: fakeModel(), models: { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, rules, clock: { now: () => 0, sleep: async () => {} } });
+
+/** An account as it is before any broker: the bench's own has a close, which only a broker leaves behind. */
+let b: Bench, run: Run, me: string;
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
+  await db.batch(['bars_daily', 'accounts'].map(t => db.prepare(`DELETE FROM ${t}`)));
+  b = await bench(NOW);
+  me = `practice-${b.account}`;
+  await b.insert('accounts', { id: me, owner_email: 'owner@example.invalid', created_at: '2026-12-01T00:00:00Z' });
+  run = await begin(DAY, '2026-12-28');
+  for (let k = 0; k < 7; k++) await b.insert('bars_daily', { symbol: 'NOVA', session_date: `2026-12-${29 - k}`, open: '420', high: '420', low: '420', close: '420', volume: '1', price_source: 'sip', fetched_at: '2026-12-29T21:21:00.000Z' });
+  for (const [check, over] of [['fundamentals', { score: 8, text: 'Revenue is growing.' }], ['sentiment', { bullish_pct: 70, text: 'Bulls see demand.' }], ['technicals', { above_200d_pct: '12', text: '12% above the 200-day average.' }]] as const) {
+    const id = `${run.runId}:NOVA:${check}`;
+    if (check !== 'technicals') await b.insert('agent_calls', { id, run_id: run.runId, symbol: 'NOVA', agent: check, model: 'm', prompt_version: 'v1', sheet_hash: 'h', outcome: 'ok', created_at: NOW });
+    await b.insert('verdicts', { id, run_id: run.runId, symbol: 'NOVA', check_name: check, signal: '+', label: 'Good', agent_call_id: check === 'technicals' ? null : id, created_at: NOW, ...over });
+  }
+});
+afterEach(() => { vi.useRealTimers(); });
+async function begin(day: string, coinDay: string): Promise<Run> {
+  const r: Run = { runId: `daily-${me}-${day}`, accountId: me, londonDate: day, asOf: `${day}T21:40:00.000Z`, usSession: day, coinSession: coinDay, universeVersion: 'v1' };
+  await b.insert('runs', { id: r.runId, account_id: me, london_date: day, us_session_date: day, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: `${day}T21:15:00Z` });
+  return r;
+}
+const snapshot = () => b.insert('equity_snapshots', { id: `start-${me}`, account_id: me, taken_at: '2026-12-29T12:00:00Z', session_date: null, reason: 'start', value_cents: 5_000_000, cash_cents: 5_000_000, invested_cents: 0, positions_json: '[]', created_at: '2026-12-29T12:00:00Z' });
+const listed = (splits: Split[] | null): Splits => ({ of: () => Promise.resolve(splits && { readAt: new Date().toISOString(), splits }) });
+const evening = async (splits = listed([])): Promise<Record<string, unknown>> => { const out: Record<string, unknown> = {}; for (const { name, work } of dryRunSteps(env(), deps, splits)) out[name] = await work(run, [], 1); return out; };
+const made = () => all<StoredProposal & { id: string; mode: string }>(`SELECT p.id, p.mode, p.symbol, p.side, p.qty, p.limit_price, p.stop_price, p.reference_price, p.initial_status AS status, (SELECT c.eligible FROM candidates c WHERE c.run_id = p.run_id AND c.symbol = p.symbol) AS eligible,
+  v.checks_json AS checks, v.limits_json AS limits, v.portfolio_json AS portfolio FROM proposals p LEFT JOIN risk_reviews v ON v.proposal_id = p.id WHERE p.account_id = ?`, me);
+
+test('only production, on real data, before a broker is there and on paper', () => {
+  expect(isDryRun(env())).toBe(true);
+  for (const over of [{ APP_ENV: 'preview' }, { APP_ENV: 'local' }, { BROKER: 'alpaca' }, { DATA_SOURCE: 'demo' }, { DATA_SOURCE: 'recorded' }, { TRADING_MODE: 'live' }] as const) expect([over, isDryRun(env(over)), dryRunSteps(env(over), deps)]).toEqual([over, false, []]);
+});
+
+test('the evening publishes a proposal that breaks no rule, and says what it is', async () => {
+  expect(await evening()).toMatchObject({ manager: { whole: true }, publish: { whole: true, note: '1 waiting for approval; 0 blocked' } });
+  const rows = await made();
+  expect(rows.map(p => [p.symbol, p.mode, p.status, breaches(p, trading)])).toEqual([['NOVA', 'dry', 'awaiting_approval', []]]);
+  await evening();
+  expect(await made()).toHaveLength(1);
+});
+
+test('no pretend sum is written down as the account\'s: no snapshot, no line, no loss day, and no step that would', async () => {
+  await evening();
+  expect(await made()).toHaveLength(1);
+  await tellProposals(db, me, run.runId, NOW); // as the run does after publish
+  for (const t of ['equity_snapshots', 'value_lines', 'loss_days', 'trial_segments', 'orders', 'notifications']) expect([t, await all(`SELECT * FROM ${t} WHERE account_id = ?`, me)]).toEqual([t, []]);
+  expect(await all('SELECT f.* FROM fills f LEFT JOIN orders o ON o.id = f.order_id WHERE o.id IS NULL OR o.account_id = ?', me)).toEqual([]);
+  expect(await hadBroker(db, me, `daily-${me}-`)).toBe(false);
+  expect(dryRunSteps(env(), deps).map(s => s.name)).toEqual(['candidates', 'manager', 'publish', 'report']);
+});
+
+test('on the day a real broker is connected a dry proposal is approved by nobody, and the database makes no order of it', async () => {
+  await evening();
+  const [p] = await made(), shown = { qty: d(p!.qty), limitPrice: d(p!.limit_price!), stopPrice: d(p!.stop_price!), maxCostCents: null };
+  // The bench's desk is a connected broker with everything in order; its own proposal goes through (chain.test.ts).
+  expect(JSON.stringify(await approve(b.desk, p!.id), (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v))).toContain('"ok":false');
+  expect(await confirm(b.desk, p!.id, shown)).toHaveProperty('refused');
+  await b.insert('proposal_events', { id: `${p!.id}:a`, proposal_id: p!.id, status: 'approved', note: null, created_at: NOW });
+  // Not even with the Owner's passkey: a proof is for paper or live, and has to be of the proposal's own mode.
+  await sayYes(db, p!.id, NOW);
+  await expect(b.insert('proposal_events', { id: `${p!.id}:c`, proposal_id: p!.id, status: 'confirmed', note: null, created_at: NOW })).rejects.toThrow('no passkey proof');
+  for (const mode of ['paper', 'live', 'dry']) await expect(b.insert('orders', {
+    id: `o-${mode}`, account_id: me, proposal_id: p!.id, parent_order_id: null, client_order_id: `o-${mode}-${p!.id}`, broker: 'alpaca', mode, symbol: 'NOVA', side: 'buy', purpose: 'entry', order_type: 'limit', time_in_force: 'day',
+    qty: p!.qty, limit_price: p!.limit_price, stop_price: p!.stop_price, max_cost_cents: (await all<{ c: number }>('SELECT max_cost_cents AS c FROM proposals WHERE id = ?', p!.id))[0]!.c, created_at: NOW,
+  }), mode).rejects.toThrow();
+  expect(await all('SELECT 1 FROM orders WHERE account_id = ?', me)).toEqual([]);
+});
+
+test('the Proposals screen has none of them', async () => {
+  await evening();
+  const app = new Hono<App>().get('/p', proposals(() => null));
+  expect(await (await app.request('/p', {}, env())).json()).toMatchObject({ waiting: [], blocked: [] });
+});
+
+test('the Daily run screen says that it was practice, and not that nothing was selected or checked', async () => {
+  const screen = async () => (await (await new Hono<App>().get('/api/runs/:id', runScreen).request(`/api/runs/${run.runId}`, {}, env())).json<{ run: { timeline: { agent: string; note: string }[]; proposals: unknown[]; no_trade: string | null } }>()).run;
+  await b.insert('run_events', { id: `${run.runId}:running`, run_id: run.runId, status: 'running', note: null, created_at: '2026-12-29T21:15:00Z' });
+  await evening();
+  for (const step of ['manager', 'publish']) await b.insert('job_runs', { id: `${run.runId}:${step}`, run_id: run.runId, step, started_at: NOW, finished_at: NOW, ok: 1, note: null, created_at: NOW });
+  await b.insert('run_events', { id: `${run.runId}:complete`, run_id: run.runId, status: 'complete', note: null, created_at: NOW });
+  const shown = await screen(), says = 'Practice evening: what it proposed is in the report';
+  expect(shown.timeline.filter(t => ['manager', 'risk'].includes(t.agent)).map(t => t.note)).toEqual([says, says]);
+  expect(shown).toMatchObject({ proposals: [], no_trade: `${says}.` });
+});
+
+test('Today says that it was practice, by its proposals, and by its report when it proposed nothing', async () => {
+  const practice = async (): Promise<unknown> => (await (await new Hono<App>().get('/t', today).request('/t', {}, env())).json<{ run: { practice: boolean } }>()).run.practice;
+  await b.insert('run_events', { id: `${run.runId}:complete`, run_id: run.runId, status: 'complete', note: null, created_at: NOW });
+  expect(await practice()).toBe(false);
+  await turnOn(db, me, 'owner', 'by hand', NOW);
+  const { report } = await evening() as { report: { note: string } };
+  expect(await made()).toEqual([]);
+  await b.insert('job_runs', { id: `${run.runId}:report`, run_id: run.runId, step: 'report', started_at: NOW, finished_at: NOW, ok: 1, note: report.note, created_at: NOW });
+  expect(await practice()).toBe(true);
+  run = await begin('2026-12-30', '2026-12-29');
+  await b.insert('run_events', { id: `${run.runId}:complete`, run_id: run.runId, status: 'complete', note: null, created_at: '2026-12-30T21:45:00Z' });
+  expect(await practice()).toBe(false);
+  await b.insert('proposals', { id: `${run.runId}:NOVA:p`, run_id: run.runId, account_id: me, call_id: 'c', symbol: 'NOVA', side: 'buy', weight_bps: 400, notional_cents: 1, qty: '1', order_type: 'limit', limit_price: '1', stop_price: '1', max_cost_cents: 100, reference_price: '1', initial_status: 'awaiting_approval', mode: 'dry', created_at: '2026-12-30T21:44:00Z' });
+  expect(await practice()).toBe(true);
+});
+
+test('the kill switch counts here too', async () => {
+  await turnOn(db, me, 'owner', 'by hand', NOW);
+  expect(await evening()).toMatchObject({ publish: { note: expect.stringContaining('trading is stopped') } });
+  expect(await made()).toEqual([]);
+});
+
+test.each([
+  ['its first round took the start', snapshot],
+  ['an order was made', () => b.insert('orders', { id: `o-${me}`, account_id: me, proposal_id: null, parent_order_id: null, client_order_id: `o-${me}`, broker: 'alpaca', mode: 'paper', symbol: 'NOVA', side: 'sell', purpose: 'stop', order_type: 'stop', time_in_force: 'day', qty: '1', limit_price: null, stop_price: '1', max_cost_cents: null, created_at: NOW })],
+  ['an evening read what is held', () => b.insert('job_runs', { id: `p-${me}`, run_id: `daily-${me}-2026-12-28`, step: 'positions', started_at: NOW, ok: 1, note: null, created_at: NOW })],
+])('once a real account was ever connected there is no practice evening: %s', async (_, connected) => {
+  await connected();
+  const whole = { note: expect.stringContaining('a real account was connected'), whole: false };
+  expect(await evening()).toMatchObject({ candidates: whole, manager: whole, publish: whole, report: whole });
+  for (const table of ['candidates', 'calls', 'proposals', 'publications']) expect([table, await all(`SELECT * FROM ${table} WHERE ${table === 'candidates' ? 'run_id' : 'account_id'} = ?`, table === 'candidates' ? run.runId : me)]).toEqual([table, []]);
+});
+
+test('a practice Buy and then a real one: the real call is opened and graded, the practice one never', async () => {
+  await evening();
+  expect(await all('SELECT action, opened FROM calls WHERE account_id = ?', me)).toEqual([{ action: 'buy', opened: 0 }]);
+  await snapshot(); // the day of the go
+  vi.setSystemTime(new Date('2026-12-30T21:42:00Z'));
+  const real = await begin('2026-12-30', '2026-12-29');
+  await b.insert('bars_daily', { symbol: 'NOVA', session_date: '2026-12-30', open: '420', high: '420', low: '420', close: '420', volume: '1', price_source: 'sip', fetched_at: '2026-12-30T21:21:00.000Z' });
+  await b.insert('candidates', { id: `${real.runId}:NOVA`, run_id: real.runId, symbol: 'NOVA', agree: 3, eligible: 1, score: 1, shortlisted: 1, created_at: '2026-12-30T21:42:00Z' });
+  b.clock.now = '2026-12-30T21:42:00Z';
+  await publishStep(b.desk, real, { answer: { decisions: [{ symbol: 'NOVA', action: 'buy', weight_pct: 4, reason: 'Good.', cited: ['NOVA.T'] }], refused: [] }, whyNoBuys: () => Promise.resolve(null) }, () => readGateStateAgain(b.desk, me));
+  expect(await all('SELECT run_id AS run, action, opened FROM calls WHERE account_id = ? ORDER BY rowid', me)).toEqual([{ run: run.runId, action: 'buy', opened: 0 }, { run: real.runId, action: 'buy', opened: 1 }]);
+  // The practice proposal ended with the first real evening, like any older one.
+  expect(await all("SELECT status FROM v_proposal_status WHERE proposal_id = ?", (await made())[0]!.id)).toEqual([{ status: 'expired' }]);
+  const later = await begin('2026-12-31', '2026-12-30');
+  await b.insert('bars_daily', { symbol: 'NOVA', session_date: '2026-12-31', open: '420', high: '430', low: '420', close: '430', volume: '1', price_source: 'sip', fetched_at: '2026-12-31T21:21:00.000Z' });
+  await gradeStep(env(), { ...later, asOf: '2026-12-31T21:40:00.000Z' });
+  expect((await all<{ id: string }>("SELECT subject_id AS id FROM grades WHERE subject_kind = 'call' AND subject_id IN (SELECT id FROM calls WHERE account_id = ?)", me)).map(g => g.id)).toEqual([`${real.runId}:NOVA`]);
+});
+
+test('the report for the Owner has every proposal with its checks and what the price did after, what was dropped, the cost and what was missing', async () => {
+  const report = async (day: string): Promise<string> => (await (await bindings.RAW.get(`reports/practice/${day}.md`))!.text());
+  expect(await evening()).toMatchObject({ report: { note: 'report: reports/practice/2026-12-29.md' } });
+  expect(await report(DAY)).toContain('What the price did after: no close since');
+  await b.insert('agent_calls', { id: `x-${me}`, run_id: run.runId, symbol: 'NOVA', agent: 'sentiment', model: 'm', prompt_version: 'v1', sheet_hash: 'h', outcome: 'rejected', reject_reason: 'figure not in the facts: 27', cost_micro_usd: 1500, created_at: NOW });
+  await b.insert('job_runs', { id: `n-${me}`, run_id: run.runId, step: 'news', started_at: NOW, ok: 0, note: 'a feed\nwas silent', created_at: NOW });
+  for (const [day, close] of [['2026-12-30', '399'], ['2026-12-31', '441']] as const) await b.insert('bars_daily', { symbol: 'NOVA', session_date: day, open: close, high: close, low: close, close, volume: '1', price_source: 'sip', fetched_at: `${day}T21:21:00.000Z` });
+  // A close that came after the evening's own moment is not in its report.
+  await b.insert('bars_daily', { symbol: 'NOVA', session_date: '2026-12-31', open: '9', high: '9', low: '9', close: '9', volume: '1', price_source: 'sip', fetched_at: '2026-12-31T21:50:00.000Z' });
+  run = await begin('2026-12-31', '2026-12-30');
+  vi.setSystemTime(new Date('2026-12-31T21:42:00Z'));
+  await evening();
+  const text = await report('2026-12-31'), [cost] = await all<{ micro: number }>('SELECT SUM(cost_micro_usd) AS micro FROM agent_calls WHERE run_id IN (SELECT id FROM runs WHERE account_id = ?)', me);
+  expect(cost!.micro).toBeGreaterThan(1500);
+  for (const part of ['no account behind it', 'Proposals below: 1. Different names among them: 1.', '### 2026-12-29: Buy NOVA, would have waited for approval', '+5.00% by 2026-12-31; lowest close since -5.00%', 'Fundamentals Good, Sentiment Good, Technicals Good',
+    'sentiment: figure not in the facts: 1', 'news: a feed was silent', '| 2026-12-31 | was still running when this was written |', `All evenings together cost $${(cost!.micro / 1_000_000).toFixed(4)}.`]) expect(text).toContain(part);
+  expect(text.match(/^- (Passed|Failed): /gm)).toHaveLength(5);
+});
+
+test.each([['a split is near', [{ exDate: '2026-12-30', factor: 2, kind: 'forward_split' }]], ['the list of splits could not be read', null]] as const)('no buy when %s, as on a real evening', async (_, splits) => {
+  expect(await evening(listed(splits && [...splits]))).toMatchObject({ publish: { note: '0 waiting for approval; 0 blocked' } });
+  expect(await made()).toEqual([]);
+  expect(await all("SELECT symbol, action FROM rejected_actions WHERE run_id = ? AND lower(reason) LIKE '%split%'", run.runId)).toEqual([{ symbol: 'NOVA', action: 'buy' }]);
+});

@@ -24,7 +24,7 @@ function proposal(id: string): Proposal | null {
 
 /** Screen 15. ORBT was blocked a week before, so it is not in the latest run's list. */
 export const demoProposals = (mode: Mode): Proposals => ({
-  ...envelope(mode), switch_on: false, waiting: demo.proposals.filter(p => p.status === 'awaiting_approval').map(p => proposal(p.id)!), blocked: [],
+  ...envelope(mode), credit: null, switch_on: false, waiting: demo.proposals.filter(p => p.status === 'awaiting_approval').map(p => proposal(p.id)!), blocked: [],
 });
 
 /** Screens 16 and 17. The mockup's Review order comes after Approve, so NOVA is approved here. */
@@ -34,7 +34,7 @@ export function demoProposal(mode: Mode, id: string): ProposalDetail | null {
   const waiting = p.status === 'awaiting_approval';
   const before = cents(demo.portfolio.cash);
   return {
-    ...envelope(mode), proposal: { ...p, status: waiting ? 'approved' : p.status },
+    ...envelope(mode), credit: null, proposal: { ...p, status: waiting ? 'approved' : p.status },
     position_limit_bps: 1000, market: p.unit === 'units' ? 'always' : 'closed', cash_before_cents: before, cash_after_cents: before - p.max_cost_cents!, unsent: false,
   };
 }
