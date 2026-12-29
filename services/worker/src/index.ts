@@ -135,7 +135,7 @@ export default {
     try {
       const now = new Date(event.scheduledTime).toISOString();
       // Side by side, so that a round that fails or hangs never keeps the other look, or a word to the phone, from being made.
-      if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor()), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
+      if (event.cron === EVERY_MINUTE) await together(everyMinute(env, deskFor(env)), watchTheWatchdog(env.DB, now), noticesRound(env, event.scheduledTime));
       else if (event.cron === EVERY_FIVE) await watchdog(env, now);
       else await onSchedule(event.cron, event.scheduledTime, env);
     } catch (error) {

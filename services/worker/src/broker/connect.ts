@@ -2,7 +2,7 @@
 import type { Health } from '@pentad/shared/schemas';
 import { ONE } from '@pentad/core/decimal';
 import type { Env } from '../env.ts';
-import { AlpacaReads, KEYS_REFUSED, NOT_PAPER, type BrokerReads } from './alpaca.ts';
+import { AlpacaReads, KEYS_REFUSED, NOT_PAPER, type AlpacaOptions, type BrokerReads } from './alpaca.ts';
 import { BrokerError } from './broker.ts';
 
 /**
@@ -11,10 +11,15 @@ import { BrokerError } from './broker.ts';
  */
 const CONNECTED: boolean = false;
 
+/** What a request to the broker needs, or `null` where none is connected. The only place that hands it out, for reading and for orders (desk.ts). */
+export function optionsFor(env: Env): AlpacaOptions | null {
+  if (!CONNECTED || env.BROKER !== 'alpaca' || env.DATA_SOURCE !== 'live' || env.TRADING_MODE !== 'paper' || !env.ALPACA_KEY_ID || !env.ALPACA_SECRET_KEY) return null;
+  return { setting: env.BROKER, mode: env.TRADING_MODE, keyId: env.ALPACA_KEY_ID, secretKey: env.ALPACA_SECRET_KEY };
+}
 /** `null` where no broker is connected. Then nothing is asked of Alpaca but prices. */
 export function readerFor(env: Env): BrokerReads | null {
-  if (!CONNECTED || env.BROKER !== 'alpaca' || env.DATA_SOURCE !== 'live' || env.TRADING_MODE !== 'paper' || !env.ALPACA_KEY_ID || !env.ALPACA_SECRET_KEY) return null;
-  return new AlpacaReads({ setting: env.BROKER, mode: env.TRADING_MODE, keyId: env.ALPACA_KEY_ID, secretKey: env.ALPACA_SECRET_KEY, timeoutMs: PATIENCE_MS });
+  const options = optionsFor(env);
+  return options && new AlpacaReads({ ...options, timeoutMs: PATIENCE_MS });
 }
 /** A screen waits for this answer. */
 const PATIENCE_MS = 4_000;

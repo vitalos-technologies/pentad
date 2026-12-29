@@ -468,7 +468,11 @@ test('SEC-005: an order leaves from one place, and only confirm leads there', ()
   const files = import.meta.glob<string>('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
   const calls = (pattern: RegExp): string[] => Object.entries(files).flatMap(([file, code]) => Array.from(code.matchAll(pattern), () => file.replace('../../src/', '')));
   expect(Object.keys(files).length).toBeGreaterThan(10);
-  expect(calls(/\bplaceOrder\s*\(/g).sort()).toEqual(['broker/broker.ts', 'broker/fake.ts', 'broker/send.ts']); // the interface, the fake itself, the one caller
+  expect(calls(/\bplaceOrder\s*\(/g).sort()).toEqual(['broker/alpaca-orders.ts', 'broker/broker.ts', 'broker/fake.ts', 'broker/send.ts']); // Alpaca's and the fake one themselves, the interface, the one caller
+  // Alpaca is written to from its own file only, and only the desk makes that one, behind the lock (connect.ts).
+  expect(calls(/\bexchange\([\w.#]+, '(?:POST|DELETE)'/g)).toEqual(['broker/alpaca-orders.ts', 'broker/alpaca-orders.ts']);
+  expect(calls(/new AlpacaBroker\(/g)).toEqual(['broker/desk.ts']);
+  expect(calls(/\boptionsFor\(env\)/g).sort()).toEqual(['broker/connect.ts', 'broker/desk.ts']);
   // A buy: only `confirm`. A sale: `confirm`, or the same confirmed sale once the name trades. A stop: the keeper, for a new stop and for one to be sent again.
   expect(calls(/\bsendOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts', 'broker/stops.ts', 'broker/stops.ts', 'broker/stops.ts']);
   expect(calls(/\bclearOrder\s*\(/g).sort()).toEqual(['broker/decide.ts', 'broker/send.ts', 'broker/stops.ts']);
