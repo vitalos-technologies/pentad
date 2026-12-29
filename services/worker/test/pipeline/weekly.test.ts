@@ -112,6 +112,9 @@ test('discipline: an order without a passed check, and one that the broker has t
   expect(await discipline()).toBe('4 outside the gate, 0 duplicate, 0 unexplained');
   await order('2027-01-06', { checks: [] });
   await order('2027-01-06', { numbers: 2 });
+  const w = (await report())!;
+  expect([w.counted_orders.length, w.counted_orders.at(-1)]).toEqual([6, { why: 'more than one at the broker', day: '2027-01-06', symbol: 'A', side: 'sell', broker_orders: 2 }]);
+  expect(inWords(w)).toContain('- 2027-01-06 sell A: more than one at the broker (2 at the broker)');
   await order('2026-12-18', { yes: false }); await order('2026-12-18', { numbers: 2 }); // the 29th day back
   expect(await discipline()).toBe('5 outside the gate, 1 duplicate, 0 unexplained');
   await order('2026-12-19', { yes: false }); // the 28th

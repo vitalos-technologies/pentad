@@ -70,7 +70,8 @@ afresh would grade the same view twice.
 5. **Hit rate.** The calls of point 2, those let go for want of prices included.
 6. **Discipline.** Over the last 28 days. *Outside the gate*: a buy or sale of Pentad's own that reached the broker without the
    Owner's confirmation and a check that passed whole at that moment; a stop needs none. *Duplicate*: more than one buy or sale at
-   the broker for one proposal; stops, and what replaces them, are not counted. *Unexplained position*: a holding that
+   the broker for one proposal, by the broker's own order numbers; stops, and what replaces them, are not counted. An order that
+   the Owner changes in Alpaca's own app gets a new number there and can count; the report lists the orders it counted. *Unexplained position*: a holding that
    differed from the journal in two finished comparisons running, which is what stops trading (RSK-022); each question about
    something done outside Pentad for as long as the Owner has not answered it; and each one answered with "No".
 7. **Reliability.** Every London day since the segment began is a scheduled run, and a day without one is a day without a result.

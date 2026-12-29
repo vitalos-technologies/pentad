@@ -38,6 +38,8 @@ export interface Weekly {
   week: { runs: { complete: number; degraded: number; failed: number; missing: number }; orders: Record<string, number>; incidents: { day: string; what: string }[]; outside_trades: number };
   spend: { ai_micro_usd: number; ai_week_micro_usd: number; model_calls: number; busiest_days: { provider: string; calls: number; limit: number }[]; database_bytes: number };
   conditions: Condition[];
+  /** The orders that condition 6 counted, so that the Owner can tell what they were. */
+  counted_orders: { why: 'outside the gate' | 'more than one at the broker'; day: string; symbol: string; side: string; broker_orders: number }[];
   /** What they were measured against, for the gate to hold beside its own. */
   limits: Record<string, number>;
 }
@@ -54,9 +56,10 @@ export async function weeklyReport(db: D1Database, accountId: string, to: string
   const weekFrom = daysAfter(to, -6), week = weekFrom > from ? weekFrom : from;
 
   const score = await scoreOf(db, accountId, from, null), runs = await runsOf(db, accountId, from, to), { spend, limits } = await spendOf(db, week, from, to);
+  const { counted, ...discipline } = await disciplineOf(db, accountId, daysAfter(to, 1 - 7 * LIMITS.discipline_window_weeks), to);
   const input: GoLiveInput = {
     points: points.map(p => ({ date: p.date, valueCents: BigInt(p.value_cents), rawCents: BigInt(p.raw_cents), benchmarkCents: p.benchmark_cents === null ? null : BigInt(p.benchmark_cents), costCents: BigInt(p.cost_cents) })),
-    calls: score.calls, discipline: await disciplineOf(db, accountId, daysAfter(to, 1 - 7 * LIMITS.discipline_window_weeks), to), days: runs.map(r => r.result), spend: limits,
+    calls: score.calls, discipline, days: runs.map(r => r.result), spend: limits,
   };
   const values = input.points.map(p => p.valueCents), marks = input.points.flatMap(p => (p.benchmarkCents === null ? [] : [p.benchmarkCents])), whole = marks.length === values.length && values.length > 0;
   const net = afterCosts(input.points), has = first !== undefined && first.value_cents > 0;
@@ -76,6 +79,7 @@ export async function weeklyReport(db: D1Database, accountId: string, to: string
     week: { runs: { complete: of(thisWeek, 'complete'), degraded: of(thisWeek, 'degraded'), failed: of(thisWeek, 'failed'), missing: of(thisWeek, 'missing') }, ...await weekOf(db, accountId, week, to) },
     // Evenings before the trial's recorded first day are practice, and no condition is measured on them (EVL-001).
     spend, conditions: goLiveConditions(input, LIMITS).map(c => (segments.length ? c : { ...c, measured: false, met: false, value: 'no trial has begun' })),
+    counted_orders: counted,
     limits: Object.fromEntries(Object.entries(LIMITS).filter((e): e is [string, number] => typeof e[1] === 'number')),
   };
 }
@@ -94,22 +98,22 @@ async function runsOf(db: D1Database, accountId: string, from: string, to: strin
 }
 
 /** Condition 6. Stops need no approval, and one that takes the place of another is no duplicate. */
-async function disciplineOf(db: D1Database, accountId: string, from: string, to: string): Promise<GoLiveInput['discipline']> {
+async function disciplineOf(db: D1Database, accountId: string, from: string, to: string): Promise<GoLiveInput['discipline'] & { counted: Weekly['counted_orders'] }> {
+  const numbers = '(SELECT COUNT(DISTINCT e.broker_order_id) FROM order_events e WHERE e.order_id = o.id) AS broker_orders', what = `substr(o.created_at, 1, 10) AS day, o.symbol, o.side, ${numbers}`;
   const reached = 'EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.broker_order_id IS NOT NULL)';
   const [outside, twice, asked, rounds] = await db.batch([
-    db.prepare(`SELECT COUNT(*) AS n FROM orders o WHERE o.account_id = ?1 AND o.purpose IN ('entry', 'exit') AND substr(o.created_at, 1, 10) BETWEEN ?2 AND ?3 AND ${reached} AND NOT (
+    db.prepare(`SELECT 'outside the gate' AS why, ${what} FROM orders o WHERE o.account_id = ?1 AND o.purpose IN ('entry', 'exit') AND substr(o.created_at, 1, 10) BETWEEN ?2 AND ?3 AND ${reached} AND NOT (
         EXISTS (SELECT 1 FROM proposal_events c WHERE c.proposal_id = o.proposal_id AND c.status = 'confirmed')
         AND EXISTS (SELECT 1 FROM risk_reviews r WHERE r.proposal_id = o.proposal_id AND r.stage = 'confirmed' AND json_array_length(r.checks_json) > 0 AND NOT EXISTS (SELECT 1 FROM json_each(r.checks_json) k WHERE k.value ->> 'ok' IS NOT 1)
           AND COALESCE(json_array_length(r.portfolio_json, '$.reasons'), 1) = 0))`).bind(accountId, from, to),
     // The journal takes one order a proposal; the broker's own numbers tell whether it has more of them.
-    db.prepare(`SELECT COUNT(*) AS n FROM (SELECT o.proposal_id FROM orders o JOIN order_events e ON e.order_id = o.id WHERE o.account_id = ?1 AND o.purpose IN ('entry', 'exit') GROUP BY o.proposal_id HAVING COUNT(DISTINCT e.broker_order_id) > 1 AND MAX(substr(o.created_at, 1, 10)) BETWEEN ?2 AND ?3)`).bind(accountId, from, to),
+    db.prepare(`SELECT * FROM (SELECT 'more than one at the broker' AS why, ${what} FROM orders o WHERE o.account_id = ?1 AND o.purpose IN ('entry', 'exit') AND substr(o.created_at, 1, 10) BETWEEN ?2 AND ?3) WHERE broker_orders > 1`).bind(accountId, from, to),
     // Something done outside that the Owner has not answered for, or said was not theirs.
     db.prepare(`SELECT COUNT(*) AS n FROM external_events x WHERE x.account_id = ?1 AND x.created_at < ?3 || '~' AND ((${UNANSWERED})
       OR (x.created_at >= ?2 AND EXISTS (SELECT 1 FROM owner_actions a WHERE a.subject_id = x.id AND a.action = 'outside_not_mine')))`).bind(accountId, from, to),
     db.prepare("SELECT note FROM job_runs WHERE step = 'reconcile' AND agent = ?1 AND dropped > 0 AND created_at >= ?2 AND created_at < ?3 || '~' ORDER BY rowid").bind(accountId, from, to),
   ]);
-  const count = (r: D1Result | undefined): number => (r!.results[0] as { n: number }).n;
-  return { outsideGate: count(outside), duplicates: count(twice), unexplained: count(asked) + stood((rounds!.results as { note: string | null }[]).flatMap(r => (r.note === null ? [] : [JSON.parse(r.note) as Round]))) };
+  return { counted: [...outside!.results, ...twice!.results] as Weekly['counted_orders'], outsideGate: outside!.results.length, duplicates: twice!.results.length, unexplained: (asked!.results[0] as { n: number }).n + stood((rounds!.results as { note: string | null }[]).flatMap(r => (r.note === null ? [] : [JSON.parse(r.note) as Round]))) };
 }
 
 interface Round { differences: string[]; rounds: number }
@@ -196,7 +200,7 @@ export function inWords(w: Weekly): string {
   const { result: r, score: s } = w;
   return [
     `# Pentad, week to ${w.to}`, '', `Segment since ${w.segment.started_on}${w.segment.reason ? `: ${w.segment.reason}` : ': no trial has begun'}.${w.segment.earlier.length ? ` Earlier segments, reported by themselves: ${w.segment.earlier.map(e => `${e.started_on} (${e.reason})`).join('; ')}.` : ''}`, '',
-    '## Go-live conditions', '', '| # | Condition | Needs | Now | Met |', '| --- | --- | --- | --- | --- |', ...w.conditions.map(c => `| ${c.n} | ${c.name} | ${c.needs} | ${c.value} | ${c.met ? 'yes' : 'no'} |`), '',
+    '## Go-live conditions', '', '| # | Condition | Needs | Now | Met |', '| --- | --- | --- | --- | --- |', ...w.conditions.map(c => `| ${c.n} | ${c.name} | ${c.needs} | ${c.value} | ${c.met ? 'yes' : 'no'} |`), '', ...w.counted_orders.flatMap((o, k) => [...(k ? [] : ['Orders that condition 6 counted. One that was changed in Alpaca\'s own app has more than one number there.', '']), `- ${o.day} ${o.side} ${o.symbol}: ${o.why} (${o.broker_orders} at the broker)`]), '',
     '## Result since the start', '', `- Pentad ${perCent(r.since_start_bps)}, after the cost model ${perCent(r.after_costs_bps)} (${cents(r.cost_cents)} charged)`, `- Buy and hold ${perCent(r.buy_and_hold_bps)}${r.left_out.length ? `, without ${r.left_out.join(', ')}: no first price` : ''}`,
     '- The same cash in SPY: not collected yet', `- Largest fall ${perCent(r.max_drawdown_bps)}, buy and hold ${perCent(r.buy_and_hold_drawdown_bps)}`, `- Dividends that the account did not pay and Pentad added: ${cents(r.dividends_added_cents)}`, '',
     '## Calls and checks', '', `- Calls: ${share(s.calls)}; ${s.calls.open} still open${s.calls.notGraded ? `; ${s.calls.notGraded} not graded, never in the universe: ${s.calls.names.join(', ')}` : ''}`,
