@@ -87,6 +87,7 @@ test('a trade and an order made elsewhere: asked about once, buying waits, and t
     // A "Yes" after a "No" changes nothing.
     if (!mine) expect([await answerOutside(b.desk.db, b.account, asked[0]!.id, true, b.clock.now), await state(b)]).toEqual([{ mine: false }, { state: 'on', cause: 'reconciliation' }]);
     expect(await answerOutside(b.desk.db, 'someone-else', asked[0]!.id, true, b.clock.now)).toBeNull();
+    expect((await all<{ action: string }>('SELECT action FROM owner_actions WHERE subject_id IN (?, ?) ORDER BY rowid', asked[0]!.id, asked[1]!.id)).map(r => r.action)).toEqual(mine ? ['outside_mine', 'outside_mine'] : ['outside_not_mine', 'outside_not_mine', 'outside_mine']);
     expect(await openQuestions(b.desk.db, b.account)).toEqual([]);
     if (mine) expect(await approve(b.desk, id)).toMatchObject({ checked: { ok: true } });
     expect(await state(b)).toEqual(mine ? undefined : { state: 'on', cause: 'reconciliation' });
