@@ -1,33 +1,53 @@
-// The Technicals check (docs/30-engine-spec.md section 3). Code, not AI. Closes are micro-dollars, oldest first.
+// The Technicals check (docs/30-engine-spec.md section 3). Code, not AI. Closes are in units of 1e-9, oldest first.
+import { averageSeries, rollingSums, type AssetClass } from './indicators.ts';
 
 export type Signal = '+' | '=' | '-' | 'none';
-export interface Technicals { signal: Signal; label: string; avg200Micros?: bigint; aboveBps?: bigint; risingWeeks?: number; text: string }
+export interface Technicals {
+  signal: Signal;
+  label: string;
+  /** The average of the last 200 closes, in units of 1e-9. Absent when there is no signal. */
+  avg200?: bigint;
+  /** Last close against the average in basis points, cut (not rounded) to a whole one. */
+  aboveBps?: bigint;
+  risingWeeks?: number;
+  text: string;
+}
 
-const WINDOW = 200;
-const avgAt = (closes: bigint[], end: number): bigint => {
-  let sum = 0n;
-  for (let k = end - WINDOW; k < end; k++) sum += closes[k]!;
-  return sum / BigInt(WINDOW);
-};
+export interface TechnicalsRules {
+  /** TECHNICALS_WINDOW in config/trading.json. */
+  window: number;
+  /** TECHNICALS_RISING_WEEKS in config/trading.json. */
+  risingWeeks: number;
+}
+export const DEFAULT_TECHNICALS_RULES: TechnicalsRules = { window: 200, risingWeeks: 4 };
 
-/** `week` is 5 sessions for shares and 7 days for coins. */
-export function technicals(closes: bigint[], week: number): Technicals {
-  if (closes.length < WINDOW) return { signal: 'none', label: 'Not enough history', text: 'Not enough history for a 200-day average.' };
-  const n = closes.length;
-  const last = closes[n - 1]!;
-  const avg = avgAt(closes, n);
-  const aboveBps = ((last - avg) * 10_000n) / avg;
+/** Closes in a week: 5 sessions for shares, 7 days for coins. */
+export const WEEK_CLOSES: Record<AssetClass, number> = { us_equity: 5, crypto: 7 };
+
+/** `week` is the closes in a week, from `WEEK_CLOSES`. */
+export function technicals(closes: readonly bigint[], week: number, rules: TechnicalsRules = DEFAULT_TECHNICALS_RULES): Technicals {
+  if (!Number.isInteger(week) || week < 1) throw new RangeError('week must be a whole number above zero');
+  if (closes.some(c => c <= 0n)) throw new RangeError('every close must be above zero');
+  const { window } = rules;
+  const sums = rollingSums(closes, window);
+  const sum = sums.at(-1) ?? null;
+  if (sum === null) return { signal: 'none', label: 'Not enough history', text: `Not enough history for a ${window}-day average.` };
+
+  /** The window's sum this many weeks ago, or null before there was a full window. */
+  const weeksAgo = (weeks: number): bigint | null => sums[closes.length - 1 - weeks * week] ?? null;
   let risingWeeks = 0;
-  for (let end = n; end - week >= WINDOW; end -= week) {
-    if (avgAt(closes, end) > avgAt(closes, end - week)) risingWeeks++;
-    else break;
-  }
-  const canLookBack4 = n - 4 * week >= WINDOW;
-  const lowerThan4WeeksAgo = canLookBack4 && avg < avgAt(closes, n - 4 * week);
-  const signal: Signal = last > avg && risingWeeks >= 4 ? '+' : last < avg && lowerThan4WeeksAgo ? '-' : '=';
+  for (let now = sum, before = weeksAgo(1); before !== null && now > before; now = before, before = weeksAgo(risingWeeks + 1)) risingWeeks++;
+
+  // Exact: the last close is compared with the average by comparing (close x window) with the sum.
+  const gap = closes.at(-1)! * BigInt(window) - sum;
+  const past = weeksAgo(rules.risingWeeks);
+  const signal: Signal = gap > 0n && risingWeeks >= rules.risingWeeks ? '+' : gap < 0n && past !== null && sum < past ? '-' : '=';
   const label = signal === '+' ? 'Pass' : signal === '-' ? 'Fail' : 'Mixed';
+
+  const aboveBps = (gap * 10_000n) / sum;
   const absPct = ((aboveBps < 0n ? -aboveBps : aboveBps) + 50n) / 100n;
-  const side = aboveBps >= 0n ? 'above' : 'below';
+  const side = gap >= 0n ? 'above' : 'below';
   const trend = risingWeeks > 0 ? `has risen for ${risingWeeks} week${risingWeeks === 1 ? '' : 's'}` : 'is not rising';
-  return { signal, label, avg200Micros: avg, aboveBps, risingWeeks, text: `${absPct}% ${side} the 200-day average, which ${trend}.` };
+  const avg200 = averageSeries(closes.slice(-window), window).at(-1)!;
+  return { signal, label, avg200, aboveBps, risingWeeks, text: `${absPct}% ${side} the ${window}-day average, which ${trend}.` };
 }
