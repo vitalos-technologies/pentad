@@ -152,6 +152,13 @@ test('pinned names are always shown; the top twelve and no more', async () => {
   expect(b.asset.mock.calls.map(c => c[0] as string).sort()).toEqual(names.slice(0, 14)); // each once, and only those in line
 });
 
+test('ENG-011: what is held stays before the manager when its pin is taken off', async () => {
+  const run = fresh();
+  await name('MINE'); await verdicts(run, 'MINE', '= = ='); await name('FREE'); await verdicts(run, 'FREE', '= = =');
+  await candidatesStep(env, run, broker({ held: ['MINE'] }));
+  expect(Object.entries(await rows(run)).map(([s, r]) => [s, r.shortlisted]).sort()).toEqual([['FREE', 0], ['MINE', 1]]);
+});
+
 test('any position is a holding, however small, but for a coin\'s leftover', async () => {
   const run = fresh();
   const held = [['DUST', '0.001', '10', 'us_equity'], ['LEFT/USD', '0.0999', '100', 'crypto'], ['TEN/USD', '0.1', '100', 'crypto'], ['SHORT/USD', '-0.001', '100', 'crypto']] as const;
