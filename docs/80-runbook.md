@@ -83,6 +83,16 @@ never starts by itself, and it needs live data with 470 sessions of prices.
 3. Again on the same day: `npx wrangler workflows instances restart pentad-preview-replay replay-2027-01-04`. The first report stays. The gate of Phase 2
    reads the newest replay's row, and never the report.
 
+## Let a rebuild through
+
+A rebuild that would replace more than 20% of the names is stopped (ENG-006), and the list in force stays. One such rebuild can be
+let through: the first after `RANK_BY` has changed (ADR-019). It is the Owner's or the planner's word.
+
+1. Read the row of step `universe` in `job_runs`. It has to say "because they are ranked in another way now".
+2. `cd services/worker`, then, with today's date in London in both places (`pentad-preview-build-universe` in preview):
+   `npx wrangler workflows trigger pentad-build-universe '{"londonDate":"2027-01-04","letThrough":true}' --id universe-by-hand-2027-01-04`
+3. A row of its own (`universe-<date>-by-hand`) says "let through by hand", and how much changed.
+
 ## Put the previous version back
 
 When a deploy went through and the app is wrong. This puts the code back and the plain settings that belong to that version,

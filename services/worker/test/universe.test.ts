@@ -15,7 +15,7 @@ const reference = (over: Partial<Record<Endpoint, FakeAnswer>> = {}): { from: Pr
   const asked: URL[] = [];
   const fake = fakeProviders(over);
   let now = Date.parse('2026-12-29T21:15:00Z');
-  return { asked, from: new ProviderReference(new ProviderClient(makeEnv(), { transport: r => { asked.push(new URL(r.url)); return fake(r); }, clock: { now: () => now, sleep: async ms => { now += ms; } } })) };
+  return { asked, from: new ProviderReference(new ProviderClient(makeEnv(), { off: new Set(), transport: r => { asked.push(new URL(r.url)); return fake(r); }, clock: { now: () => now, sleep: async ms => { now += ms; } } })) };
 };
 
 test('a profile gives the market value in whole units of its own currency', async () => {
@@ -113,7 +113,7 @@ test('of two share classes the more traded one stays, in whichever order they co
 });
 
 test('coins: the largest with a current price, no stablecoin and no wrapped coin', () => {
-  const coin = (symbol: string, marketCapUsd: number | null, over: Partial<CoinCandidate> = {}): CoinCandidate => ({ symbol, name: symbol, tradable: true, marketCapUsd, priced: true, qtyStep: '0.0001', priceStep: '0.01', ...over });
+  const coin = (symbol: string, marketCapUsd: number | null, over: Partial<CoinCandidate> = {}): CoinCandidate => ({ symbol, name: symbol, tradable: true, marketCapUsd, dollarVolume: 1, priced: true, qtyStep: '0.0001', priceStep: '0.01', ...over });
   const got = selectCoins([coin('B/USD', 5), coin('A/USD', 9), coin('C/USD', 1), coin('USDC/USD', 99), coin('W/USD', 99, { name: 'Wrapped Bitcoin' }), coin('A/BTC', 99), coin('OLD/USD', 99, { priced: false }), coin('X/USD', null), coin('H/USD', 9, { tradable: false })], 2, seed.exclude_always);
   expect(got.members.map(m => [m.symbol, m.rank, m.sector])).toEqual([['A/USD', 1, 'Crypto'], ['B/USD', 2, 'Crypto']]);
   expect(Object.keys(reasons(got)).sort()).toEqual(['A/BTC', 'C/USD', 'H/USD', 'OLD/USD', 'USDC/USD', 'W/USD', 'X/USD']);

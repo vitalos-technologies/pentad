@@ -3,6 +3,7 @@
 import { ONE, formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import type { Discover, DiscoverName, Period } from '@pentad/shared/schemas';
 import { COINGECKO } from '@pentad/shared/credits';
+import { rankedBy } from './universe.ts';
 import { barsAsOf, finalAt, type StoredBar } from './bars.ts';
 
 const MOVERS = 5;
@@ -12,7 +13,7 @@ const DAY = 86_400_000;
 const daysBefore = (day: string, n: number): string => new Date(Date.parse(day) - n * DAY).toISOString().slice(0, 10);
 const bpsBetween = (from: bigint, to: bigint): number => Math.round((Number(to - from) / Number(from)) * 10_000);
 
-interface Row { symbol: string; name: string; grp: 'us' | 'global' | 'crypto'; sector: string | null; call: 'buy' | 'hold' | 'sell' | null; pinned: number; held: number }
+interface Row { symbol: string; name: string; grp: 'us' | 'global' | 'crypto'; sector: string | null; version: string; call: 'buy' | 'hold' | 'sell' | null; pinned: number; held: number }
 interface Line { days: string[]; closes: bigint[]; /** The last day is the market's last and the first is where the period starts. */ whole: boolean }
 
 function grouped<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
@@ -25,9 +26,9 @@ function grouped<T>(items: readonly T[], keyOf: (item: T) => string): Map<string
  * Null while there is no universe or no price. A name with no close at all is left out: there is no figure to show for it.
  * One without the period's first or last day shows what it has and is never among the movers.
  */
-export async function discoverAsOf(db: D1Database, accountId: string, period: Period, now: string): Promise<Pick<Discover, 'as_of' | 'sectors' | 'names' | 'movers' | 'credit'> | null> {
+export async function discoverAsOf(db: D1Database, accountId: string, period: Period, now: string): Promise<Pick<Discover, 'as_of' | 'sectors' | 'names' | 'movers' | 'credit' | 'ranked_by'> | null> {
   const { results: rows } = await db.prepare(
-    `SELECT u.symbol, u.name, u.grp, u.sector,
+    `SELECT u.symbol, u.name, u.grp, u.sector, u.universe_version AS version,
        (SELECT c.action FROM calls c WHERE c.account_id = ?1 AND c.symbol = u.symbol ORDER BY c.created_at DESC LIMIT 1) AS call,
        EXISTS (SELECT 1 FROM watchlist_items w WHERE w.account_id = ?1 AND w.symbol = u.symbol) AS pinned,
        EXISTS (SELECT 1 FROM json_each((SELECT s.positions_json FROM equity_snapshots s WHERE s.account_id = ?1 ORDER BY s.taken_at DESC LIMIT 1)) p WHERE p.value ->> 'symbol' = u.symbol) AS held
@@ -57,10 +58,12 @@ export async function discoverAsOf(db: D1Database, accountId: string, period: Pe
       group: coin ? 'crypto' : 'us', sector: r.sector, trend: used.map(b => b.close), call: r.call, held: r.held === 1, pinned: r.pinned === 1,
     }];
   });
+  const ranked = rankedBy(rows[0]!.version);
   return {
     as_of: bars.reduce((last, b) => (b.fetchedAt > last ? b.fetchedAt : last), ''),
-    // Whenever coins are listed: which ones, and in what order, comes from CoinGecko's market values (DAT-043).
-    credit: names.some(n => n.group === 'crypto') ? COINGECKO : null,
+    ranked_by: ranked,
+    // Whenever coins are listed that CoinGecko's market values chose and put in order (DAT-043, ADR-019).
+    credit: ranked === 'market_value' && names.some(n => n.group === 'crypto') ? COINGECKO : null,
     sectors: sectorsOf(names, lines, spans.shares), names,
     movers: names.filter(n => lines.get(n.symbol)!.whole && n.change_bps !== 0).sort((a, b) => Math.abs(b.change_bps) - Math.abs(a.change_bps) || (a.symbol < b.symbol ? -1 : 1)).slice(0, MOVERS).map(n => n.symbol),
   };

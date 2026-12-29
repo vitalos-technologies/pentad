@@ -160,6 +160,12 @@ test('Price alert: the alerts already set are listed, and Remove removes that on
   await vi.waitFor(() => expect(sent.map(s => [s.method, s.path])).toEqual([['DELETE', '/api/alerts/a1']]));
 });
 
+test('Discover says when the names were chosen by how much is traded in them (ADR-019)', async () => {
+  open('/discover', { '/api/discover': { ...demo.demoDiscover('paper', 'today'), ranked_by: 'dollars_traded' } satisfies Discover });
+  fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'zzz' } });
+  screen.getByText('No major name matches. Pentad covers 150 large names, chosen by how much is traded in them.');
+});
+
 test('Discover: movers, groups, search, filters and the period', async () => {
   open('/discover');
   await screen.findByText('$84.20');
