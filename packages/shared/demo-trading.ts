@@ -86,7 +86,7 @@ export function demoOrder(mode: Mode, id: string): OrderStatus | null {
   return {
     ...envelope(mode), order, filled_qty: filled ? order.qty : '0',
     limit_price: queued ? demo.order_status.limit_price.toFixed(2) : order.order_type === 'limit' && holding ? holding.avg_cost.toFixed(2) : null,
-    cash_reserved_cents: queued ? cents(demo.order_status.cash_reserved) : 0, stop_resting: filled && holding ? holding.stop_loss.toFixed(2) : null, can_cancel: queued, unsent_proposal: null, reason: null,
+    stop_price: null, cash_reserved_cents: queued ? cents(demo.order_status.cash_reserved) : 0, stop_resting: filled && holding ? holding.stop_loss.toFixed(2) : null, can_cancel: queued, unsent_proposal: null, reason: null,
     timeline: queued ? [...start, step('waiting_open', null, 'waiting', at(29, '14:30')), step('awaiting_fill', null, 'todo')] : [...start, step(filled ? 'filled' : 'cancelled', order.created_at)],
   };
 }
@@ -100,7 +100,7 @@ export function demoCancel(mode: Mode, id: string): CancelResult | null {
 /** Screen 13. The mockup was drawn with X switched on, at $2 a day. */
 export const demoAgents = (mode: Mode): Agents => ({
   ...envelope(mode), run_time: demo.meta.run_time_uk, x_on: true,
-  broker: { set_up: true, connected: demo.broker.connected, reason: null }, live_locked: demo.broker.live_locked,
+  broker: { set_up: true, connected: demo.broker.connected, reason: null, answered_at: null }, live_locked: demo.broker.live_locked,
   limits: { max_position_bps: 1000, daily_loss_bps: 200, daily_budget_cents: 200 },
   device: { installed: demo.device.installed, proposal_alerts: demo.device.proposal_alerts }, switch: { on: false, event: null, cause: null, at: null }, buys_stopped: null,
   chart_symbol: demo.watchlist.items[0]?.symbol ?? null, blocked_id: demo.proposals.find(p => p.status === 'blocked')?.id ?? null,

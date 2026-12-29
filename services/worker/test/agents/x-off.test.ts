@@ -2,7 +2,7 @@
 // half of the same sentence is the app's to test.
 import { expect, test } from 'vitest';
 import trading from '../../../../config/trading.json';
-import * as prompts from '../../src/agents/prompts/v1.ts';
+import * as prompts from '../../src/agents/prompts/v2.ts';
 import { ENDPOINTS } from '../../src/providers/endpoints.ts';
 import { SECRET_NAMES } from '../../src/env.ts';
 

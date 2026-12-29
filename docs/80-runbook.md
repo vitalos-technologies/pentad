@@ -199,6 +199,17 @@ confirmed until it is back; Stop, and the stops at Alpaca, work all the time.
 **provision** makes the object only beside a database that is still empty. So for a new environment: **provision** first,
 then the first deploy, which applies the migrations.
 
+## The notification keys are incomplete
+
+**provision** stops because a Worker has one or two of `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`, and not
+all three. They belong together, so it does not guess. Nothing is sent until it is right; trading is not touched.
+
+1. The Owner deletes the ones that are left: Cloudflare dashboard, Workers & Pages, the Worker, Settings, Variables and Secrets.
+2. Run **provision** again. It makes a new pair.
+3. On each phone, turn "Proposal alerts" off and on again: what a phone agreed to with the old pair no longer works.
+
+To replace a pair that may have leaked, delete all three and do steps 2 and 3.
+
 ## Change a limit or a rule
 
 1. It is an Owner decision. Write the ADR, change `config/trading.json`, label the pull request `trial-change`.

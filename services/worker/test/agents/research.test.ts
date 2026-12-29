@@ -9,6 +9,7 @@ import { fakeModel, fakeReply, plainAnswer, readSheet } from '../../src/agents/f
 import { ModelFailure } from '../../src/agents/model.ts';
 import { BATCH, namesLeft, researchReport, researchStep, researchSummary, sheetsStep } from '../../src/agents/research.ts';
 import { rowsAsOf } from '../../src/agents/rows.ts';
+import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
 import type { Run, StepResult } from '../../src/pipeline/run.ts';
 import { membersOfVersion } from '../../src/storage/members.ts';
@@ -69,7 +70,7 @@ describe('one name', () => {
     expect(await outcomes(first)).toEqual([`${tag} fundamentals ok`, `${tag} sentiment ok`]);
     // Every call is on record with its model, prompt, sheet, tokens, cost and time (AGT-004).
     const calls = (await env.DB.prepare('SELECT c.model, c.prompt_version, c.sheet_hash = f.sheet_hash AS same, c.tokens_in > 0 AS "in", c.tokens_out > 0 AS "out", c.cost_micro_usd AS cost, c.latency_ms FROM agent_calls c JOIN fact_sheets f ON f.run_id = c.run_id AND f.agent = c.agent WHERE c.run_id = ?').bind(first.runId).all<{ cost: number }>()).results;
-    expect(calls).toEqual(Array(2).fill({ model: models.research, prompt_version: 'v1', same: 1, in: 1, out: 1, cost: expect.any(Number), latency_ms: 0 }));
+    expect(calls).toEqual(Array(2).fill({ model: models.research, prompt_version: PROMPT_VERSION, same: 1, in: 1, out: 1, cost: expect.any(Number), latency_ms: 0 }));
     expect(calls.reduce((sum, c) => sum + c.cost, 0)).toBe(step!.costMicroUsd);
     expect((await verdicts(first)).map(v => [v.check_name, v.reused_from])).toEqual([['fundamentals', null], ['sentiment', null]]);
     const sheet = await env.DB.prepare("SELECT r2_key, item_count FROM fact_sheets WHERE run_id = ? AND agent = 'fundamentals'").bind(first.runId).first<{ r2_key: string; item_count: number }>();
