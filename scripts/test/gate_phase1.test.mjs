@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { CHECKS } from '../gate_data.mjs';
+import { CHECKS, reader } from '../gate_data.mjs';
 import { CHECKS as CODE, problemsIn } from '../gate_worker_tests.mjs';
 
 const root = path.join(import.meta.dirname, '..', '..');
@@ -31,6 +31,20 @@ test('a good evening passes all three', async () => { for (const name of Object.
 
 test('an empty database passes none', async () => {
   for (const name of Object.keys(CHECKS)) assert.notDeepEqual(await check(name, 'DROP TABLE universe_members; CREATE TABLE universe_members (symbol, name, grp, exchange, sector, price_step, valid_to); DELETE FROM raw_fetches; DROP TRIGGER runs_no_delete; DELETE FROM runs;'), [], name);
+});
+
+test('the three checks send single SELECTs to the preview database and nothing else', async () => {
+  for (const name of Object.keys(CHECKS)) {
+    const db = world(), sent = [];
+    const cf = { request: async (method, to, { sql }) => { sent.push([method, to]); assert.match(sql, /^SELECT [^;]*$/, name); return [{ results: db.prepare(sql).all() }]; } };
+    assert.deepEqual((await CHECKS[name](reader(cf, 'id'), LIMITS)).problems, [], name);
+    assert.ok(sent.length && sent.every(([method, to]) => method === 'POST' && to === 'd1/database/id/query'), name);
+  }
+  const nothing = { request: async () => assert.fail('it was sent') };
+  for (const sql of ['DELETE FROM runs', 'SELECT 1; DELETE FROM runs', 'WITH a AS (SELECT 1) DELETE FROM runs', 'PRAGMA table_info(runs)', ' select 1', 'SELECT 1;', 'UPDATE runs SET id = 1', '']) await assert.rejects(reader(nothing, 'id')(sql), /only reads/, sql);
+  // Nothing in the file reaches Cloudflare but the guard above and the search for the database.
+  const code = fs.readFileSync(path.join(root, 'scripts/gate_data.mjs'), 'utf8');
+  assert.deepEqual([code.match(/cf\.request\(/g)?.length, code.match(/cf\.list\(/g)?.length, code.match(/fetch\(/g)], [1, 1, null]);
 });
 
 test('no threshold, no pass', async () => { for (const name of Object.keys(CHECKS)) await assert.rejects(check(name, '', {}), /not set/); });

@@ -68,14 +68,19 @@ export const CHECKS = {
   },
 };
 
+/** The only way a statement leaves this file. One SELECT at a time: the token it goes with could write as well. */
+export const reader = (cf, databaseId) => async sql => {
+  if (!/^SELECT\s[^;]*$/.test(sql)) throw new Stop('a gate check only reads: one SELECT and nothing else');
+  return (await cf.request('POST', `d1/database/${databaseId}/query`, { sql }))[0].results;
+};
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const check = CHECKS[process.argv[2]];
   if (!check) throw new Stop(`usage: gate_data.mjs ${Object.keys(CHECKS).join(' | ')}`);
   const cf = client(), { database } = namesFor('preview');
   const found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}. Run the provision workflow first.`);
-  const query = async sql => (await cf.request('POST', `d1/database/${found.uuid}/query`, { sql }))[0].results;
-  const { problems, said } = await check(query, limitsFromGate());
+  const { problems, said } = await check(reader(cf, found.uuid), limitsFromGate());
   if (problems.length) throw new Stop(problems.join('\n'));
   console.log(`${process.argv[2]}: ${said}`);
 });
