@@ -159,15 +159,17 @@ export const isCrumb = (qty: bigint, theirs: bigint | null, ours: bigint | null,
   theirs !== null && ours !== null && [theirs, ours, paid].every(p => isLeftover(qty, 'crypto', p, least))
   && (theirs > ours ? theirs - ours : ours - theirs) * 10_000n <= BigInt(BIG_MOVE_BPS) * (theirs < ours ? theirs : ours);
 
+/** How old our own quote may be when it says that a holding is a crumb. */
+const CRUMB_QUOTE_MS = 60 * 60_000;
 /**
  * Whether a holding without a stop must get one: every one but a coin's crumb (RSK-030). Ask only when no stop of its own is
- * open: an old stop left beside a crumb could sell what is bought next. A minute without a fresh quote of ours does not make
- * a crumb a holding: what was paid and the broker's price still have to say so.
+ * open: an old stop left beside a crumb could sell what is bought next. It always takes two prices of today, the broker's and
+ * ours, whatever was paid. A coin can be quiet for a while, so ours may be up to an hour old; without one it is a holding.
  */
 export function needsStop(p: BrokerPosition, by: { quote: Quote | null; now: string; asset: Pick<BrokerAsset, 'minQty'> | null; paid: bigint | null }): boolean {
   if (p.assetClass !== 'crypto') return p.qty > 0n;
   const age = by.quote ? utcMillis(by.now) - utcMillis(by.quote.at) : -1;
-  const ours = by.quote && age >= 0 && age <= FRESH_MS ? by.quote.price : p.price;
+  const ours = by.quote && age >= 0 && age <= CRUMB_QUOTE_MS ? by.quote.price : null;
   return p.qty > 0n && !isCrumb(p.qty, p.price, ours, by.paid, leastOfCoin(by.asset, ours));
 }
 

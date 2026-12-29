@@ -512,18 +512,24 @@ test('an old stop beside a crumb still counts, until it is gone', async () => {
   expect((await readGateState(b.desk, b.account)).withoutStop).toEqual(['COIN/USD']);
 });
 
-test('RSK-030: 25 minutes without a price of ours, or a minute in which nothing can be read, do not stop trading over a crumb', async () => {
+test('RSK-030: a few minutes without a price of ours, or in which nothing can be read, do not stop trading over a crumb; ten do', async () => {
   const b = await rest('0.0539'), { prices, broker } = b.desk;
   await wait(b, 20);
   b.desk.prices = { latest: async () => { throw new Error('x'); } };
-  await wait(b, 25);
+  await wait(b, 1);
   b.desk.prices = prices;
+  await wait(b, 1);
   const asset = broker.asset.bind(broker);
   broker.asset = async () => { throw new Error('x'); }; // its smallest order is not known, so for this minute it is a holding
   await wait(b, 1);
   broker.asset = asset;
-  await wait(b, 5);
+  await wait(b, 11);
   expect([await isStopped(b), await b.broker.openOrders()]).toEqual([undefined, []]);
+  b.desk.prices = { latest: async () => { throw new Error('x'); } };
+  await wait(b, 8);
+  expect(await isStopped(b)).toBeUndefined();
+  await wait(b, 4);
+  expect(await isStopped(b)).toMatchObject({ state: 'on' });
 });
 
 test('RSK-030: minutes as a crumb are not minutes without a stop: a crumb that grows starts its own ten minutes', async () => {
@@ -566,7 +572,8 @@ test('a crumb takes three figures: the broker\'s price, ours, and what was paid'
     ['both a thousand times too low: what was paid tells', { ...p, qty: d('5'), price: d('0.1835') }, quote('0.1835'), true],
     ['bought for $10.80 and fallen under $10', { ...p, qty: d('0.054'), price: d('180') }, { ...quote('180'), paid: d('200') }, true],
     ['paid is not known', p, { ...by, paid: null }, true], ['more than a quarter apart', p, quote('100'), true],
-    ['no quote of ours', p, { ...by, quote: null }, false], ['an old one', p, quote('500', '2026-12-29T22:49:59Z'), false], ['one that still counts', p, quote('500', '2026-12-29T22:50:00Z'), true], ['one from the future', p, quote('500', '2026-12-29T23:05:01Z'), false],
+    ['no quote of ours, whatever the broker and what was paid say', p, { ...by, quote: null }, true], ['one of 59 minutes', p, quote('183.5', '2026-12-29T22:06:00Z'), false], ['one of an hour', p, quote('183.5', '2026-12-29T22:05:00Z'), false], ['one of 61 minutes', p, quote('183.5', '2026-12-29T22:04:00Z'), true], ['one from the future', p, quote('183.5', '2026-12-29T23:05:01Z'), true],
+    ['no quote, and the broker a thousand times too low', { ...p, qty: d('5'), price: d('0.1835') }, { ...by, quote: null }, true],
     ['no quote, and the broker says more', { ...p, price: d('200.01') }, { ...by, quote: null }, true], ['no quote, no price at the broker', { ...p, price: null }, { ...by, quote: null }, true], ['no price at the broker', { ...p, price: null }, by, true],
     ['its smallest order is not known', p, { ...by, asset: null }, true], ['its smallest order is worth more than $10', p, { ...by, asset: { minQty: d('0.1') } }, true],
     ['a share', { ...p, assetClass: 'us_equity' }, by, true], ['nothing held', { ...p, qty: 0n }, by, false],
