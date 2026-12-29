@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-29T06:41Z
+updated: 2026-12-29T06:54Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -35,3 +35,4 @@ pt07 Agents: Phase 3
 - 2026-12-29 06:41Z: PR 5: red-team set of 37 plants, judge, live and recorded runners (waiting for a key)
 - 2026-12-29 06:46Z: PR 13 merged. PR 2 (sheets) carries pt04's leftover P2s: minus amounts, moves and guesses
 - 2026-12-29 06:51Z: PR 23: pt09's points: corrected stories, counted headlines, posing outlets, one cleaner with pt06
+- 2026-12-29 06:54Z: PR 5: copies count once, outlet places, 42 plants incl. nine reworded; the limit is written down

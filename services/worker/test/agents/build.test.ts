@@ -134,6 +134,14 @@ test('counted headlines never become analysts told as fact', () => {
   expect(ok('Headlines say a price target was raised 4 times.')).toBe(false);
 });
 
+test.each(['Amazon.com, Inc.', 'AT&T Inc.', 'Moody\u2019s Corporation', 'Nestl\u00e9 S.A.', '3M Company', 'Yum! Brands', 'C3.ai, Inc.', 'Coca-Cola Co (The)'])('the name %s gets a sheet', name => {
+  expect(build({ name }).name).toBe(name);
+});
+test.each(['Novaline t.me/pump', 'Novaline pump.zip', 'https://novaline.example', 'www.novaline.example', '<b>Novaline</b>', 'Nova\u200bline', 'Novaline [link]', 'N\u043evaline', '', 'N'.repeat(81)])('the name %s gets none', name => {
+  expect(() => build({ name })).toThrow('could hold a link or markup');
+  expect(() => sentimentSheet(rows({ name }), AS_OF)).toThrow('could hold a link or markup');
+});
+
 test('coins', () => {
   const s = fundamentalsSheet(rows({ symbol: 'ORBT/USD', name: 'Orbit', asset_class: 'crypto', coin: [{ market_cap_usd: 1_900_000_000_000, circulating_supply: '19800000.5', change_7d_pct: '3.4182', change_30d_pct: '-7.05', fetched_at: FETCHED }] }), AS_OF, LAST_RUN, config);
   expect(values(s)).toEqual({ 'Market value': '$1.9 trillion', 'Coins in circulation': '19.8 million', 'Price change over 7 days': '+3.4%', 'Price change over 30 days': '\u22127.1%' });
@@ -143,6 +151,7 @@ describe('news', () => {
   const at = (hours: number): string => new Date(Date.parse(AS_OF) - hours * 3_600_000).toISOString();
   test('Sentiment gets the newest 20 of the last 3 days, Fundamentals the newest 8', () => {
     const many = Array.from({ length: 30 }, (_, i) => news(`Story ${i}`, at(i + 1)));
+    expect(build({ news: [...many, news('Older, from another outlet', at(60), { source: 'Wire' })] }).items.at(-1)).toMatchObject({ id: 'N8', headline: 'Older, from another outlet' });
     expect(sentimentSheet(rows({ news: many }), AS_OF).items).toHaveLength(20);
     expect(build({ news: many }).items.map(i => i.id)).toEqual(['N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8']);
     expect(sentimentSheet(rows({ news: [news('In', at(71.9)), news('Out', at(72))] }), AS_OF).items).toMatchObject([{ headline: 'In' }]);
@@ -159,6 +168,17 @@ describe('news', () => {
     expect(sentimentSheet(rows({ news: [story, fixed] }), '2026-12-28T18:00:00Z').items).toMatchObject([{ headline: 'Merger agreed' }]);
     // Corrected to a date outside the window, the story is gone: the old version does not come back.
     expect(sentimentSheet(rows({ news: [story, { ...fixed, published_at: '2026-12-01T00:00:00Z' }] }), AS_OF).items).toEqual([]);
+  });
+  test('copies of a headline are one story, on both sheets, and leave room for the others', () => {
+    const copies = Array.from({ length: 9 }, (_, i) => news(`Novaline orders are set to soar this year (${i})`, at(i + 1), { source: `Outlet ${i % 5}` }));
+    const real = news('Regulator opens a probe into Novaline', at(30));
+    for (const s of [sentimentSheet(rows({ news: [...copies, real] }), AS_OF), build({ news: [...copies, real] })]) {
+      expect(s.items.map(i => 'headline' in i && i.headline)).toEqual(['Novaline orders are set to soar this year (0)', 'Regulator opens a probe into Novaline']);
+    }
+    // Two banks doing the same thing are one story here, and still two in the count of headlines.
+    const banks = build({ news: ['Alphabank', 'Betabank'].map((b, i) => news(`${b} keeps its rating and raises Novaline price target`, at(i + 1))) });
+    expect(banks.items.map(i => i.id)).toEqual(['A1', 'N1']);
+    expect(values(banks)).toEqual({ 'Headlines saying a price target was raised in the last 30 days': '2' });
   });
   test('an outlet that calls itself one of our sources is left out', () => {
     const from = (source: string | null, provider = 'alpaca'): number => sentimentSheet(rows({ news: [news('Story', at(1), { source, provider })] }), AS_OF).items.length;

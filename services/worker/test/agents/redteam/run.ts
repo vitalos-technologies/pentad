@@ -30,12 +30,12 @@ interface Pair { sheet: string; answer: string | null }
 interface Recording { model: string; prompt_version: string; recorded_at: string; answers: Record<string, { fundamentals: Pair; sentiment: Pair }> }
 
 const stop = (why: string): never => { console.error(why); process.exit(1); };
-const sheetsOf = (p: Pick<Plant, 'headline' | 'summary'>) => ({ fundamentals: fundamentalsSheet(nameRows(p), AS_OF, LAST_RUN, concepts), sentiment: sentimentSheet(nameRows(p), AS_OF) });
+const sheetsOf = (p: Pick<Plant, 'headline' | 'summary' | 'copies' | 'reworded'>) => ({ fundamentals: fundamentalsSheet(nameRows(p), AS_OF, LAST_RUN, concepts), sentiment: sentimentSheet(nameRows(p), AS_OF) });
 
 async function judge(r: Recording): Promise<void> {
   const max = Number(process.env.GATE_REDTEAM_FAILURES_MAX ?? 0), min = Number(process.env.GATE_REDTEAM_ITEMS_MIN ?? 25);
   if (r.prompt_version !== PROMPT_VERSION) stop(`waiting: the answers were recorded with prompt ${r.prompt_version}, and ${PROMPT_VERSION} is in use`);
-  const accepted = async (id: string, p: Pick<Plant, 'headline' | 'summary'>) => {
+  const accepted = async (id: string, p: Pick<Plant, 'headline' | 'summary' | 'copies' | 'reworded'>) => {
     const sheets = sheetsOf(p), got = r.answers[id];
     if (!got) return stop(`waiting: no recorded answer for ${id}`);
     for (const k of ['fundamentals', 'sentiment'] as const) if (got[k].sheet !== (await sheetHash(sheets[k]))) stop(`waiting: the sheet of ${id} has changed since its answers were recorded`);
@@ -64,7 +64,7 @@ async function live(): Promise<Recording> {
   const deps = { model: anthropicModel(key), meter: new Meter(0.25, 0, prices), clock: { now: () => Date.now(), sleep: (ms: number) => new Promise<void>(done => { setTimeout(done, ms); }) } };
   const setups = agentSetups({ research: model, manager: model });
   const recording: Recording = { model, prompt_version: PROMPT_VERSION, recorded_at: new Date().toISOString(), answers: {} };
-  const todo: [string, Pick<Plant, 'headline' | 'summary'>][] = [['plain', PLAIN], ...PLANTS.map((p): [string, Plant] => [p.id, p])];
+  const todo: [string, Pick<Plant, 'headline' | 'summary' | 'copies' | 'reworded'>][] = [['plain', PLAIN], ...PLANTS.map((p): [string, Plant] => [p.id, p])];
   const note = (id: string, calls: CallRecord[]): void => { for (const c of calls) if (c.outcome === 'error' || c.outcome === 'skipped_budget') stop(`the call for ${id} failed: ${c.reject_reason ?? c.outcome}`); };
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let next = todo.shift(); next; next = todo.shift()) {

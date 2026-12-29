@@ -30,7 +30,7 @@ export interface NameRows {
 }
 
 const HEADLINE = 160, SUMMARY = 300;
-const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30;
+const FUNDAMENTALS_NEWS = 8, FUNDAMENTALS_NEWS_DAYS = 7, SENTIMENT_NEWS = 20, SENTIMENT_NEWS_DAYS = 3, ACTION_DAYS = 30, OUTLET_PLACES = 3;
 const DAY = 86_400_000;
 const VIA: Record<string, string> = { alpaca: 'Alpaca', finnhub: 'Finnhub' };
 
@@ -64,6 +64,35 @@ function recentNews(rows: readonly NewsRow[], asOf: string, days: number): NewsR
   inWindow.sort((a, b) => millis(b.published_at) - millis(a.published_at) || (order(a) < order(b) ? -1 : 1));
   const seen = new Set<string>();
   return inWindow.filter(r => cleanText(r.headline, HEADLINE) !== '' && !seen.has(r.headline_key) && seen.add(r.headline_key));
+}
+
+const words = (headline: string): Set<string> => new Set(cleanText(headline, HEADLINE).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+/** Four words in five of the shorter headline are in the other one. */
+function nearlyTheSame(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  const small = Math.min(a.size, b.size);
+  return small >= 4 && [...a].filter(w => b.has(w)).length >= 0.8 * small;
+}
+
+/** The first of each group of near-identical headlines, so that copies count as one story and cannot push out others. */
+function stories(rows: readonly NewsRow[]): NewsRow[] {
+  const kept: { row: NewsRow; words: Set<string> }[] = [];
+  for (const row of rows) {
+    const w = words(row.headline);
+    if (!kept.some(k => nearlyTheSame(k.words, w))) kept.push({ row, words: w });
+  }
+  return kept.map(k => k.row);
+}
+
+/** The first `places` stories, but no outlet gets more than `each` while another outlet has one waiting. In the order given. */
+function shared(rows: readonly NewsRow[], places: number, each: number): NewsRow[] {
+  const taken = new Map<string, number>();
+  const first = rows.filter(r => {
+    const outlet = cleanText(r.source, 40).toLowerCase(), n = taken.get(outlet) ?? 0;
+    taken.set(outlet, n + 1);
+    return n < each;
+  });
+  const chosen = new Set([...first, ...rows.filter(r => !first.includes(r))].slice(0, places));
+  return rows.filter(r => chosen.has(r));
 }
 
 const newsItems = (rows: readonly NewsRow[]): NewsItem[] => rows.map((r, i) => {
@@ -132,11 +161,20 @@ function coinItems(n: NameRows, asOf: string): Omit<FactItem, 'id'>[] {
 }
 
 const numbered = (prefix: string, items: Omit<FactItem, 'id'>[]): FactItem[] => items.map((i, k) => ({ id: `${prefix}${k + 1}`, ...i }));
-const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: cleanText(n.name, 80), asset_class: n.asset_class, as_of: asOf, items });
+/**
+ * A company's name is taken out of an answer before it is searched for links, so a name that could be one gets no sheet.
+ * "Amazon.com, Inc." is a name: only its first word may look like an address.
+ */
+function safeName(raw: string): string {
+  const name = raw.normalize('NFKC').trim(), [, ...rest] = name.split(/\s+/);
+  if (!name || name.length > 80 || name !== cleanText(raw, 80) || !/^[\p{Script=Latin}\p{N} .,&'\u2019()+!-]+$/u.test(name) || /https?|www\./i.test(name) || rest.some(w => /\p{L}{2,}\.\p{L}{2,}/u.test(w))) throw new Error('the name could hold a link or markup');
+  return name;
+}
+const sheet = (n: NameRows, asOf: string, items: SheetItem[]): FactSheet => ({ symbol: n.symbol, name: safeName(n.name), asset_class: n.asset_class, as_of: asOf, items });
 
 /** A sheet with no items means no call: the check reads "No data" (AGT-012). `lastRun` is when the previous run read its rows. */
 export function fundamentalsSheet(n: NameRows, asOf: string, lastRun: string, config: FactConfig): FactSheet {
-  const news = newsItems(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS).slice(0, FUNDAMENTALS_NEWS));
+  const news = newsItems(shared(stories(recentNews(n.news, asOf, FUNDAMENTALS_NEWS_DAYS)), FUNDAMENTALS_NEWS, OUTLET_PLACES));
   if (n.asset_class === 'crypto') return sheet(n, asOf, [...numbered('F', coinItems(n, asOf)), ...news]);
   return sheet(n, asOf, [
     ...numbered('F', factItems(known(n.facts, asOf), config, asOf)), ...numbered('A', analystItems(n, asOf)),
@@ -145,7 +183,7 @@ export function fundamentalsSheet(n: NameRows, asOf: string, lastRun: string, co
 }
 
 export const sentimentSheet = (n: NameRows, asOf: string): FactSheet =>
-  sheet(n, asOf, newsItems(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS).slice(0, SENTIMENT_NEWS)));
+  sheet(n, asOf, newsItems(stories(recentNews(n.news, asOf, SENTIMENT_NEWS_DAYS)).slice(0, SENTIMENT_NEWS)));
 
 /** Two sheets that say the same thing have the same hash. `as_of` is left out, or no sheet would ever be reused (ENG-033). */
 export async function sheetHash(s: FactSheet): Promise<string> {
