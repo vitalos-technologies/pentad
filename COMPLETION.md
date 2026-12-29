@@ -269,7 +269,7 @@ block the list.
 - [ ] ALR-001 Every notification is first a row in `notifications` with a `dedupe_key` (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-002 Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-003 A push shows the title and body above and nothing else (`docs/62-alerts-and-notifications.md`)
-- [ ] ALR-004 A push never carries an action that trades (`docs/62-alerts-and-notifications.md`)
+- [x] ALR-004 A push never carries an action that trades (`docs/62-alerts-and-notifications.md`) | run 52545829291
 - [ ] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-007 Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date (`docs/62-alerts-and-notifications.md`)
@@ -277,7 +277,7 @@ block the list.
 - [ ] ALR-009 Safety notifications (kill switch on, reconciliation difference, position without a stop) are sent even when "Propo... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-010 The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears th... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
-- [ ] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`)
+- [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291
 - [ ] APP-108 Market news shows a feature story and the latest items for Watchlist, Markets or Saved, each with its ticker, age a... (`docs/10-product-spec.md`)
 - [ ] APP-109 Calendar shows a week strip and the earnings and economic events of each day in UK time, with a bell that sets or c... (`docs/10-product-spec.md`)
 - [ ] APP-112 Price alert lets the Owner choose rises above or falls below, a target, a frequency and push delivery (`docs/10-product-spec.md`)
