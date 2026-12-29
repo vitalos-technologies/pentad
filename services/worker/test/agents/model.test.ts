@@ -5,7 +5,8 @@ import prices from '../../../../config/ai-prices.json';
 import trading from '../../../../config/trading.json';
 import { ask, newMarker, wrapSheet, type AgentSetup, type Asked } from '../../src/agents/ask.ts';
 import { fakeModel, fakeReply } from '../../src/agents/fake-model.ts';
-import { MAX_PROMPT_BYTES, Meter, spentOn } from '../../src/agents/meter.ts';
+import { d1Ledger, memoryLedger, type Ledger } from '../../src/agents/ledger.ts';
+import { MAX_PROMPT_BYTES, Meter, type Reservation } from '../../src/agents/meter.ts';
 import { anthropicModel, ModelFailure, type Model, type ModelRequest } from '../../src/agents/model.ts';
 import { FundamentalsAnswer, ManagerAnswer, SentimentAnswer } from '../../src/agents/schemas.ts';
 import { validateFundamentals } from '../../src/agents/validate.ts';
@@ -28,12 +29,13 @@ const script = (...steps: unknown[]): Model & { seen: ModelRequest[] } => {
     return typeof step === 'object' && step !== null && 'stop' in step ? (step as Awaited<ReturnType<Model>>) : fakeReply(r, step);
   }, { seen });
 };
-const run = async (model: Model, over: { meter?: Meter; marker?: () => string } = {}): Promise<Asked<FundamentalsAnswer> & { waits: number[]; meter: Meter }> => {
+const run = async (model: Model, over: { ledger?: Ledger; marker?: () => string } = {}): Promise<Asked<FundamentalsAnswer> & { waits: number[]; spent: number }> => {
   const waits: number[] = [];
   let now = 0;
-  const meter = over.meter ?? new Meter(1, 0, prices);
+  const ledger = over.ledger ?? memoryLedger();
   const clock = { now: () => (now += 5), sleep: async (ms: number) => { waits.push(ms); } };
-  return { ...(await ask(setup, nova, 'hash', raw => validateFundamentals(raw, nova, rules), { model, clock, ...over, meter })), waits, meter };
+  const asked = await ask(setup, 'run:NOVA:fundamentals', nova, 'hash', raw => validateFundamentals(raw, nova, rules), { model, clock, ...(over.marker ? { marker: over.marker } : {}), meter: new Meter(1, ledger, prices) });
+  return { ...asked, waits, spent: await ledger.spentMicro() };
 };
 
 describe('asking', () => {
@@ -41,10 +43,10 @@ describe('asking', () => {
     const got = await run(script(good));
     expect(got.answer).toEqual(good);
     expect(got.calls).toEqual([{
-      agent: 'fundamentals', model: HAIKU, prompt_version: 'v1', sheet_hash: 'hash', outcome: 'ok', reject_reason: null, latency_ms: 5,
-      tokens_in: expect.any(Number), tokens_out: expect.any(Number), cost_micro_usd: got.meter.spentMicro,
+      id: 'run:NOVA:fundamentals:1', agent: 'fundamentals', model: HAIKU, prompt_version: 'v1', sheet_hash: 'hash', outcome: 'ok', reject_reason: null, latency_ms: 5,
+      tokens_in: expect.any(Number), tokens_out: expect.any(Number), cost_micro_usd: got.spent,
     }]);
-    expect(got.meter.spentMicro).toBeGreaterThan(0);
+    expect(got.spent).toBeGreaterThan(0);
   });
 
   test('a rejected answer gets one clean retry with the same input, and no hint', async () => {
@@ -102,54 +104,85 @@ describe('the sheet as data', () => {
   });
 });
 
-describe('the meter', () => {
-  test("both configured models have a price, and the cost is the API's own usage at that price", () => {
-    const m = new Meter(1, 0, prices);
-    expect(m.settle(m.reserve(HAIKU, 12_000, 700)!, { in: 3000, out: 400 })).toBe(500);
-    expect(m.settle(m.reserve('claude-sonnet-5-6', 60_000, 8000)!, { in: 20_000, out: 2000 })).toBe(60_000);
-    expect(m.spentMicro).toBe(60_500);
+/** One set of rules for both ledgers; the database's own is the one a run uses. */
+let days = 0;
+describe.each([['memory', () => memoryLedger()], ['database', () => d1Ledger(env.DB, `2031-02-${String(++days).padStart(2, '0')}`)]] as const)('the meter on the %s ledger', (kind, open) => {
+  const held = (r: Reservation | 'taken' | 'over'): Reservation => { if (typeof r === 'string') throw new Error(r); return r; };
+  let n = 0;
+  const id = (): string => `${kind}-${days}-${++n}`;
+
+  test("both configured models have a price, and the cost is the API's own usage at that price", async () => {
+    const ledger = open(), m = new Meter(1, ledger, prices);
+    expect(await m.settle(held(await m.reserve(id(), HAIKU, 12_000, 700)), { in: 3000, out: 400 })).toBe(500);
+    expect(await m.settle(held(await m.reserve(id(), 'claude-sonnet-5-6', 60_000, 8000)), { in: 20_000, out: 2000 })).toBe(60_000);
+    expect(await ledger.spentMicro()).toBe(60_500);
   });
   test('the call that would cross the cap is not made; the one that just fits is', async () => {
-    const worst = new Meter(1, 0, prices).reserve(HAIKU, 4000, 700)!.micro;
-    const cap = trading.budgets.AI_DAILY_BUDGET_USD * 1_000_000;
-    const meter = (spent: number): Meter => new Meter(trading.budgets.AI_DAILY_BUDGET_USD, spent, prices);
-    expect(meter(cap - worst).reserve(HAIKU, 4000, 700)).not.toBeNull();
-    expect(meter(cap - worst + 1).reserve(HAIKU, 4000, 700)).toBeNull();
-    const model = script(good);
-    expect(await run(model, { meter: meter(cap) })).toMatchObject({ answer: null, why: 'budget', calls: [{ outcome: 'skipped_budget' }] });
-    expect(model.seen).toEqual([]);
+    const worst = 850, cap = trading.budgets.AI_DAILY_BUDGET_USD * 1_000_000;
+    for (const [spent, want] of [[cap - worst, 'fits'], [cap - worst + 1, 'over']] as const) {
+      const ledger = open(), m = new Meter(trading.budgets.AI_DAILY_BUDGET_USD, ledger, prices);
+      expect(await ledger.setAside(id(), HAIKU, spent, cap)).toBe('added');
+      const r = await m.reserve(id(), HAIKU, 4000, 700);
+      expect(typeof r === 'string' ? r : 'fits').toBe(want);
+      if (want !== 'over') continue;
+      await ledger.setAside(id(), HAIKU, worst - 1, cap); // the day is used up to the last micro-dollar
+      const model = script(good);
+      expect(await run(model, { ledger })).toMatchObject({ answer: null, why: 'budget', calls: [{ id: 'run:NOVA:fundamentals:not-made', outcome: 'skipped_budget' }] });
+      expect(model.seen).toEqual([]);
+    }
   });
-  test('calls in flight count, and research leaves room for the manager', () => {
-    const m = new Meter(0.002, 0, prices);
-    const first = m.reserve(HAIKU, 4000, 700)!;
-    expect(first.micro).toBe(850);
-    expect(m.reserve(HAIKU, 4000, 700, 400)).toBeNull();
-    expect(m.reserve(HAIKU, 4000, 700)).not.toBeNull();
-    expect(m.reserve(HAIKU, 4000, 700)).toBeNull();
-    m.settle(first, { in: 0, out: 0 });
-    expect(m.reserve(HAIKU, 4000, 700)).not.toBeNull();
+  test('two steps at once cannot pass the cap together, and what is kept for the manager holds for both', async () => {
+    const ledger = open(), steps = [new Meter(0.02, ledger, prices), new Meter(0.02, ledger, prices)];
+    const got = await Promise.all(Array.from({ length: 60 }, (_, i) => steps[i % 2]!.reserve(id(), HAIKU, 4000, 700, 3000)));
+    expect(got.filter(r => typeof r !== 'string')).toHaveLength(20); // 20 x 850 = 17,000, and one more would eat into the 3,000
+    expect(await ledger.spentMicro()).toBe(17_000);
+    expect(await steps[0]!.reserve(id(), HAIKU, 4000, 700)).toMatchObject({ micro: 850 }); // the manager's own call may
   });
-  test('a call that may have been billed counts at its worst', async () => {
-    const got = await run(script(new ModelFailure('timed out', { retry: false, maybeBilled: true })));
-    expect(got.calls[0]!.cost_micro_usd).toBeGreaterThan(400);
-    expect(got.meter.spentMicro).toBe(got.calls[0]!.cost_micro_usd);
+  test('a settled call frees what it did not use; one that never settles counts at its worst', async () => {
+    const ledger = open(), m = new Meter(0.0017, ledger, prices);
+    const first = held(await m.reserve(id(), HAIKU, 4000, 700));
+    held(await m.reserve(id(), HAIKU, 4000, 700)); // cut off: nobody settles it
+    expect(await new Meter(0.0017, ledger, prices).reserve(id(), HAIKU, 4000, 700)).toBe('over');
+    await m.settle(first, { in: 0, out: 0 });
+    expect(await ledger.spentMicro()).toBe(850);
+    expect(await m.reserve(id(), HAIKU, 4000, 700)).toMatchObject({ micro: 850 });
+    await expect(m.settle(first, { in: 1, out: 1 })).rejects.toThrow('settled already');
   });
-  test('no price, no cap or too long a prompt is an error, never a free call', () => {
-    const m = new Meter(1, 0, prices);
-    expect(() => m.reserve('claude-unknown', 1, 1)).toThrow('no price');
-    expect(() => m.reserve('toString', 1, 1)).toThrow('no price');
-    expect(() => m.reserve(HAIKU, MAX_PROMPT_BYTES + 1, 1)).toThrow('over the limit');
-    expect(() => new Meter(NaN, 0, prices)).toThrow('AI_DAILY_BUDGET_USD');
-    expect(() => new Meter(1, NaN, prices)).toThrow('micro-dollars');
+  test.each([[NaN, 1], [1, NaN], [-5, 1], [1, -5], [null, 1], [1, undefined], [1.5, 1], ['3', 1], [Infinity, 1]])('usage of %s in and %s out spends the whole reservation', async (tokensIn, tokensOut) => {
+    const ledger = open(), m = new Meter(1, ledger, prices);
+    expect(await m.settle(held(await m.reserve(id(), HAIKU, 4000, 700)), { in: tokensIn as number, out: tokensOut as number })).toBe(850);
+    expect(await ledger.spentMicro()).toBe(850);
   });
-  test("today's spend is read from the calls of every run on that London day", async () => {
-    const at = '2026-12-28T21:20:00Z';
-    const day = (id: string, date: string, kind: string): D1PreparedStatement => env.DB.prepare("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) VALUES (?, 'a', ?, ?, 'u', 'r', 'v1', ?)").bind(id, date, kind, at);
-    const call = (id: string, run: string, micro: number | null): D1PreparedStatement => env.DB.prepare("INSERT INTO agent_calls (id, run_id, agent, model, prompt_version, sheet_hash, cost_micro_usd, outcome, created_at) VALUES (?, ?, 'sentiment', 'm', 'v1', 'h', ?, 'ok', ?)").bind(id, run, micro, at);
-    await env.DB.batch([day('m1', '2031-01-02', 'daily'), day('m2', '2031-01-02', 'dry'), day('m3', '2031-01-01', 'daily'), call('c1', 'm1', 500), call('c2', 'm2', 70), call('c3', 'm3', 9000), call('c4', 'm1', null)]);
-    expect(await spentOn(env.DB, '2031-01-02')).toBe(570);
-    expect(await spentOn(env.DB, '2031-01-03')).toBe(0);
+  test('a step tried again after a cut leaves the lost call alone and takes the next id', async () => {
+    const ledger = open();
+    await ledger.setAside('run:NOVA:fundamentals:1', HAIKU, 850, 1_000_000);
+    const got = await run(script(good), { ledger });
+    expect(got.calls).toMatchObject([{ id: 'run:NOVA:fundamentals:2', outcome: 'ok' }]);
+    expect(got.spent).toBe(850 + got.calls[0]!.cost_micro_usd!);
   });
+  test('no price, no cap or too long a prompt is an error, never a free call', async () => {
+    const m = new Meter(1, open(), prices);
+    await expect(m.reserve(id(), 'claude-unknown', 1, 1)).rejects.toThrow('no price');
+    await expect(m.reserve(id(), 'toString', 1, 1)).rejects.toThrow('no price');
+    await expect(m.reserve(id(), HAIKU, MAX_PROMPT_BYTES + 1, 1)).rejects.toThrow('over the limit');
+    expect(() => new Meter(NaN, open(), prices)).toThrow('AI_DAILY_BUDGET_USD');
+  });
+});
+
+test('each London day has its own sum', async () => {
+  await d1Ledger(env.DB, '2031-03-01').setAside('day-1', HAIKU, 900, 1000);
+  expect(await d1Ledger(env.DB, '2031-03-02').setAside('day-2', HAIKU, 900, 1000)).toBe('added');
+  expect(await d1Ledger(env.DB, '2031-03-01').setAside('day-3', HAIKU, 900, 1000)).toBe('over');
+});
+test('a call that may have been billed counts at its worst', async () => {
+  const got = await run(script(new ModelFailure('timed out', { retry: false, maybeBilled: true })));
+  expect(got.calls[0]!.cost_micro_usd).toBeGreaterThan(400);
+  expect(got.spent).toBe(got.calls[0]!.cost_micro_usd);
+});
+test('an answer without usable counts is recorded with none, at its worst cost', async () => {
+  const got = await run(script({ text: JSON.stringify(good), stop: 'end_turn', tokens: { in: NaN, out: 5 } }));
+  expect(got.calls).toMatchObject([{ outcome: 'ok', tokens_in: null, tokens_out: 5, cost_micro_usd: got.spent }]);
+  expect(got.spent).toBeGreaterThan(400);
 });
 
 describe('what goes over the wire', () => {
@@ -199,6 +232,19 @@ describe('what goes over the wire', () => {
     const slow = anthropicModel('test-key', ((_: unknown, init: RequestInit) => new Promise((_ok, fail) => { init.signal!.addEventListener('abort', () => { fail(new DOMException('x', 'AbortError')); }); })) as unknown as typeof fetch);
     await expect(slow({ ...request, timeoutMs: 20 })).rejects.toMatchObject({ message: 'timed out', retry: true, maybeBilled: true });
     await expect(answering(() => new Response('{"id":', { headers: { 'content-type': 'application/json' } })).model(request)).rejects.toMatchObject({ retry: true, maybeBilled: true });
+  });
+  test.each([{ input_tokens: 5, cache_read_input_tokens: -5, output_tokens: 7 }, { input_tokens: 5 }, { input_tokens: '5', output_tokens: 7 }])('usage %j has no usable sum', async usage => {
+    const { tokens } = await answering(() => Response.json(message({ usage }))).model(request);
+    expect(Number.isSafeInteger(tokens.in) && Number.isSafeInteger(tokens.out)).toBe(false);
+  });
+  test('no variable of the environment moves the key to another address', async () => {
+    vi.stubGlobal('process', { ...globalThis.process, env: { ANTHROPIC_BASE_URL: 'https://evil.example', ANTHROPIC_AUTH_TOKEN: 'other' } });
+    try {
+      const { model, fetcher } = answering(() => Response.json(message()));
+      await model(request);
+      const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+      expect([new URL(url).origin, new Headers(init.headers).get('authorization')]).toEqual(['https://api.anthropic.com', 'Bearer test-key']);
+    } finally { vi.unstubAllGlobals(); }
   });
   test('no key, no client', () => { expect(() => anthropicModel('')).toThrow('ANTHROPIC_API_KEY is not set'); });
 });

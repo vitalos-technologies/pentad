@@ -23,11 +23,11 @@ export async function addNews(db: D1Database, items: readonly (NewsItem & Stored
   return { added, lost: await countLost(db, "SELECT COUNT(*) AS n FROM json_each(?1) j WHERE NOT EXISTS (SELECT 1 FROM news_items n WHERE n.id = j.value ->> 'id')", rows) };
 }
 
-export interface StoredNews { id: string; symbol: string; provider: string; kind: string; headline: string; summary: string | null; source: string | null; url: string; imageUrl: string | null; publishedAt: string; headlineKey: string; fetchedAt: string }
+export interface StoredNews { id: string; symbol: string; provider: string; providerId: string; kind: string; headline: string; summary: string | null; source: string | null; url: string; imageUrl: string | null; publishedAt: string; headlineKey: string; fetchedAt: string }
 
 /** The newest version of each item that was fetched at or before `asOf`, published since `since`, newest first, once per name. */
 export async function newsAsOf(db: D1Database, symbols: readonly string[], since: string, asOf: string): Promise<StoredNews[]> {
-  const sql = `SELECT n.id, s.symbol, n.provider, n.kind, n.headline, n.summary, n.source, n.url, n.image_url AS imageUrl, n.published_at AS publishedAt, n.headline_key AS headlineKey, n.fetched_at AS fetchedAt
+  const sql = `SELECT n.id, s.symbol, n.provider, n.provider_id AS providerId, n.kind, n.headline, n.summary, n.source, n.url, n.image_url AS imageUrl, n.published_at AS publishedAt, n.headline_key AS headlineKey, n.fetched_at AS fetchedAt
     FROM news_symbols s JOIN news_items n ON n.id = s.news_id
     WHERE s.symbol IN (SELECT value FROM json_each(?1)) AND n.published_at >= ?2 AND n.published_at <= ?3 AND n.fetched_at <= ?3
       AND NOT EXISTS (SELECT 1 FROM news_items v WHERE v.provider = n.provider AND v.provider_id = n.provider_id AND v.fetched_at <= ?3 AND v.fetched_at > n.fetched_at)
