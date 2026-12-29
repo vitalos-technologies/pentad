@@ -7,7 +7,6 @@ import { ApproveResult, ConfirmResult } from '@pentad/shared/schemas/changes';
 import type { App } from '../../src/env.ts';
 import { idempotent } from '../../src/idempotency.ts';
 import { publishStep } from '../../src/pipeline/publish.ts';
-import type { GateState } from '../../src/pipeline/state.ts';
 import { proposalChanges } from '../../src/routes/proposal-changes.ts';
 import { readGateState } from '../../src/broker/state.ts';
 import { tick } from '../../src/broker/watch.ts';
@@ -36,10 +35,10 @@ async function evening(decisions: ManagerDecision[]): Promise<{ b: Bench; propos
     await b.insert('bars_daily', { symbol, session_date: day, open: close, high: close, low: close, close, volume: '1', price_source: 'sip', fetched_at: '2026-12-29T21:21:00.000Z' });
     await b.insert('candidates', { id: `${run}:${symbol}`, run_id: run, symbol, agree: 3, eligible: 1, score: 1, shortlisted: 1, created_at: now });
   }
-  // The publish step takes the account as known; here everything is, and the test would fail on the first null.
+  // Everything about the account is known here, and the test would fail on the first null.
   const state = await readGateState(b.desk, b.account);
   for (const [what, value] of Object.entries(state)) expect(value, what).not.toBeNull();
-  await publishStep({ DB: db, TRADING_MODE: 'paper' }, { runId: run, accountId: b.account, londonDate: day, asOf: '2026-12-29T21:40:00.000Z', usSession: day, coinSession: '2026-12-28', universeVersion: 'v1' }, { answer: { decisions, refused: [] }, state: state as unknown as GateState, broker: b.broker });
+  await publishStep(b.desk, { runId: run, accountId: b.account, londonDate: day, asOf: '2026-12-29T21:40:00.000Z', usSession: day, coinSession: '2026-12-28', universeVersion: 'v1' }, { answer: { decisions, refused: [] }, whyNoBuys: () => Promise.resolve(null) });
   const rows = await all<Row>('SELECT * FROM proposals WHERE run_id = ?', run), refused = await all<{ symbol: string }>('SELECT symbol FROM rejected_actions WHERE run_id = ?', run);
   const app = new Hono<App>().use('*', async (c, next) => { c.set('tokenIssuedAt', new Date()); await next(); }).use('*', idempotent).route('/api/proposals', proposalChanges(() => b.desk));
   return {
