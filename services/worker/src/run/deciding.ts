@@ -21,9 +21,15 @@ function withoutBuys(answer: ManagerDecisions, why: string): ManagerDecisions {
   return { decisions: answer.decisions.filter(d => !isBuy(d)), refused: [...answer.refused, ...answer.decisions.filter(isBuy).map(({ symbol, action }) => ({ symbol, action, reason: why }))] };
 }
 
-/** An error when part of it could not be read: publish then tries again, and without it proposes nothing. */
+const READS = 3;
+/**
+ * The account for publish. What could not be read is null and blocks, and the evening is published once, so a read that
+ * failed for a moment is done again before it may cost the evening its proposals. Without the figures every size rests on
+ * it is an error, and nothing is proposed.
+ */
 async function readState(desk: Desk, accountId: string): Promise<GateState> {
-  const s = await readAccount(desk, accountId);
+  let s = await readAccount(desk, accountId);
+  for (let k = 1; k < READS && Object.values(s).includes(null); k++) s = await readAccount(desk, accountId);
   const { mode, cashCents, reservedCents, positions, openOrders, portfolioValueCents } = s;
   if (mode === null || cashCents === null || reservedCents === null || positions === null || openOrders === null || portfolioValueCents === null) throw new Error('the account could not be read whole');
   return { ...s, mode, cashCents, reservedCents, positions, openOrders, portfolioValueCents };
