@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-29T12:50Z
+updated: 2026-12-29T12:58Z
 prs:
 ---
 
@@ -53,3 +53,4 @@ pt04 Checker: reviews and gates
 - 2026-12-29 08:13Z: PR 38: the P1 is fixed, may merge. PR 57: may merge, two P2s; the evening run tested with a restart in every step
 - 2026-12-29 08:18Z: PR 63 checked; list of what must hold where candidates, manager and publish join the evening run sent to the Planner
 - 2026-12-29 12:50Z: Checked #66 and #69 (both may merge) and #44 (not yet: three P2s that stop trading when they need not). Read #41, #50, #58, #59, #61 and #64 after the merge: a P2 each in #58, #61 and #64
+- 2026-12-29 12:58Z: Checked #71 at 5eb075f: not yet. One P1, a share sold whole at its split price when another share's list of splits cannot be read, and three P2s
