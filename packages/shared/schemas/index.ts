@@ -100,6 +100,8 @@ export const Health = z.strictObject({
   /** The last look itself, and the last one at the whole journal: counts only. */
   watched_at: time.nullable(),
   journal: z.strictObject({ at: time, manifests: z.int(), rows: z.int(), faults: z.int() }).nullable(),
+  /** Last night's try at the lock on the journal's files in R2, and what came of it in words of our own. */
+  lock: z.strictObject({ at: time, state: z.enum(['ok', 'bad', 'unknown']), why: z.string() }).nullable(),
   /** The last weekly look at the newest export: whether it is whole and its journal rows fit their manifests (OPS-010). */
   export_check: z.strictObject({ at: time, ok: z.boolean() }).nullable(),
   /** What the Owner should know and no deploy waits for: a safety notice that has reached no phone (ALR-009). */
