@@ -324,7 +324,7 @@ for (const fail of ['access/service_tokens', 'POST access/service_tokens']) test
   for (const a of fake.rows['access/apps']) assert.deepEqual(a.policies.map(p => [p.decision, p.include]), [['allow', [{ email: { email: ENV.OWNER_EMAIL } }]]], a.name);
   assert.ok(set.production.ACCESS_HEALTH_AUD && !('ACCESS_HEALTH_CLIENT_ID' in set.production));
   // A deploy is refused as it stands, and once the token is allowed a second run puts everything right.
-  const now = 'a'.repeat(40), deploy = f => prepare('production', { line: 'on', building: now, newest: () => now, connect: () => client(ENV, f.fetcher) });
+  const now = 'a'.repeat(40), deploy = f => prepare('production', { line: 'on', building: now, newest: () => now, connect: () => client(ENV, f.fetcher), lookup: known });
   await assert.rejects(deploy(fake), /one service token/);
   const later = fakeCloudflare({ rows: fake.rows });
   assert.deepEqual((await go(later)).waiting, []);
