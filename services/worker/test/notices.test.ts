@@ -211,6 +211,7 @@ test('a name that has left the list keeps its alerts: they are shown and can be 
   expect((await send('/api/alerts', 'POST', { symbol: 'AAA', direction: 'above', target: '600', frequency: 'once', push: false })).status).toBe(422);
   expect((await send('/api/alerts/theirs', 'DELETE')).status).toBe(404); // another account's
   expect((await send('/api/alerts/left', 'DELETE')).status).toBe(200);
+  expect([(await send('/api/alerts/new', 'DELETE')).status, await read('NEW')]).toEqual([200, [true, null, []]]); // in the list, without a price: the screen says that, and not that it is not covered
   expect((await ask('/api/alerts?symbol=AAA', { env })).status).toBe(404); // nothing left to show
   expect(await DB.prepare("SELECT status FROM price_alerts WHERE id = 'theirs'").first('status')).toBe('active');
 });

@@ -41,7 +41,7 @@ async function known(db: D1Database, symbol: string, latest: Latest, now: string
 export async function readAlerts(db: D1Database, accountId: string, symbol: string, latest: Latest, now: string): Promise<Omit<Alerts, 'as_of' | 'mode' | 'sample'> | null> {
   const n = (await shownNames(db)).get(symbol), k = n?.current ? await known(db, symbol, latest, now) : null;
   const { results } = await db.prepare(`SELECT ${COLUMNS} FROM price_alerts WHERE account_id = ? AND symbol = ? AND status = 'active' ORDER BY created_at, id`).bind(accountId, symbol).all<Row>();
-  if (!n || (!k && !results.length)) return null;
+  if (!n || (!n.current && !results.length)) return null;
   const step = k && pressOf(k.price, k.finest), up = k && (k.price * 102n) / 100n;
   return {
     ...named(new Map(), symbol), sub: n.sub, name: n.name, covered: n.current, alerts: results.map(alertOf),
