@@ -44,6 +44,9 @@ test('what is not there is not measured, and never met', () => {
   assert.ok(none.every(c => c.measured || (!c.met && c.value === 'not measured yet')));
   assert.deepEqual(met({ points: [point(0, 100_000n, null), point(56, 200_000n, null)] }), [1, 2, 5, 6, 7, 8]); // no basket yet
   assert.deepEqual(met({ points: [point(0, 0n), point(56, 100_000n)] }).includes(3), false);
+  // A start from nothing, on either side: no return can be told from it, and nothing is divided by it.
+  assert.deepEqual(met({ points: [point(0, 100_000n, 0n), point(56, 200_000n, 0n)] }).includes(3), false);
+  for (const [line, account] of [[0n, 5n], [5n, 0n]] as const) assert.equal(afterCosts([point(0, line, 1n, 0n, account), point(1, 5n)]), null);
 });
 
 test('costs come off each day\'s return, as a part of what the account was worth, whatever was paid in', () => {
