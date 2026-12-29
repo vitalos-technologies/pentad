@@ -4,7 +4,7 @@ For the Owner and for the sessions that help. **Nothing here has been done, and 
 about data only: the broker stays `fake`, the mode stays `paper`, and no order can leave (`docs/adr/020-practice-evenings.md`). The
 commands and the reasons are in `docs/80-runbook.md`; this page has the order, the times and what good looks like.
 
-**It happens in production, on `pentad.vitalos.co.uk`.** Preview cannot do it: it may not hold Alpaca's or Anthropic's keys (ADR-013),
+**It happens in production, on `pentad.vitalos.co.uk`.** Preview cannot do it: it may not hold Alpaca's or Anthropic's keys (`services/worker/src/env.ts`),
 so there it would collect nothing from either. That means there is no rehearsal on preview first. What stands in for one is the test
 suite on made-up answers and the way back at the end of this page.
 
@@ -12,7 +12,7 @@ suite on made-up answers and the way back at the end of this page.
 
 | | What | When |
 | --- | --- | --- |
-| **YES** | "Turn live data on" | before step 1 |
+| **YES** | "Turn live data on" | before step 0 |
 | **HANDS** | two passkeys and the recovery code on paper | step 3, at once |
 | **HANDS** | read the list of names, and say yes to it | step 5 |
 | **HANDS** | two taps in the app, on Agents: "Build it again" and "Use this list" | steps 4 and 6 |
@@ -28,9 +28,8 @@ All of these, or the day waits:
   the agents read real news, and by the settings of that day it is also the first practice evening.
 - The Planner's own list for this day is done.
 - `/api/health` of production is well and names no missing secret. It shows that `SEC_CONTACT_EMAIL` and the keys are there. It does
-  not show that they work. **check-key** does, for each key that is in its list (`docs/reports/key-walk.md`); run it before the day. **Alpaca is
-  not in that list until the Owner's YES:** after the YES and before step 1 it is put in, by a pull request that the Security seat reads, and it has to say
-  "works". SEC has no key, so its
+  not show that they work. **check-key** does, for each key that is in its list (`docs/reports/key-walk.md`); run it before the day. Alpaca is
+  not in that list until the Owner's YES: that is step 0. SEC has no key, so its
   first call shows whether it takes the contact address.
 - The Owner has the app on the phone, at `pentad.vitalos.co.uk`.
 - At least one night's export is there, and `check` of the runbook's "Restore the database" says that it restores.
@@ -59,8 +58,9 @@ Times marked "about" are worked out from the number of calls and made-up answers
 
 | Step | Who | What | How long | Good when | Where it is seen |
 | --- | --- | --- | --- | --- | --- |
-| 1 | a session, **after the Owner's YES** | a pull request that sets `DATA_SOURCE` to `live` for `production`, and nothing else. **It is merged only when the Owner sits there with the phone in hand** | the checks and the deploy, about 10 minutes | the deploy is green | GitHub, Actions |
-| 2 | a session | wait for **live version**, which runs by itself after the deploy. No passkey is made before it has ended | minutes | it says "ours" for production. The Owner can open `/api/health` in the signed-in browser too: `data_source: live` and `broker: fake`; Agents says "Not set up yet" for the broker | GitHub, Actions |
+| 0 | a session, **after the Owner's YES** | put Alpaca into **check-key**, in a pull request of its own that the Security seat reads; then run **check-key** for Alpaca (`docs/reports/key-walk.md`) | on a day before, or an hour | "works". Otherwise the first list would be the first try of these keys | GitHub, Actions |
+| 1 | a session | a pull request that sets `DATA_SOURCE` to `live` for `production`, and nothing else. **It is merged only when the Owner sits there with the phone in hand** | the checks and the deploy, about 10 minutes | the deploy is green | GitHub, Actions |
+| 2 | a session | wait for **live version**, which runs by itself after the deploy. No passkey is made before it has ended | minutes | it says "ours" for production, and in the app "Sample data" is gone. The Owner can open `/api/health` in the signed-in browser too: `data_source: live` and `broker: fake`; Agents says "Not set up yet" for the broker | GitHub, Actions; the app |
 | 3 | **the Owner**, at once | open the app, make two passkeys, write the recovery code on paper (runbook, "Going live with the data", step 4) | 5 minutes. **None made within 30 minutes: back to sample data, and another day** | exactly the two just made are listed, and no other | the app, Agents |
 | | | Meanwhile the sample is gone | | "There is no real data here yet." on most screens. That is right | the app |
 | 4 | **the Owner** | Agents, the card for the list of names: build it | about 3 minutes, about 290 calls to SEC and 10 to Alpaca | the notice "The first list of names is ready to read" | Notifications; Agents |
@@ -126,6 +126,7 @@ after a first evening there is no room for another until the next day. A second 
 
 | What is seen | Most likely | What to do |
 | --- | --- | --- |
+| Step 0: **check-key** says "refused" or "no answer" | "refused" is the key; "no answer" says nothing about it | a new key (`docs/reports/key-walk.md`), or try later. Step 1 waits for "works" |
 | Step 1: the deploy ends red and names a problem | a setting or a secret | way back, then put it right |
 | Step 2: **live version** says "not ours", or nothing after half an hour | the deploy, or somebody else's version | make no passkey. Way back, and tell the Planner |
 | Step 3: the app says that a passkey is already there, or lists one the Owner did not make | somebody else got through the sign-in | stop, make nothing, way back at once, and tell the Planner in the private chat |
@@ -157,6 +158,9 @@ shows up where others can read it.
 4. **What was stored stays:** prices, news, the list, the runs and the journal. Nothing is deleted, and turning live data on again goes on
    from there. The passkeys stay too.
 5. The row of ten practice evenings starts again (`docs/50-phases.md`).
+
+**A fault in the code that day** takes the same 10 minutes: every older version is on `demo`, so **rollback** refuses them all until a second version with
+live data is there. It is put right by a pull request.
 
 Go back between evenings if it can wait: not between 21:15 and the end of the run.
 
