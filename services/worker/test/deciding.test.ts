@@ -32,15 +32,14 @@ async function world(): Promise<{ b: Bench; run: Run }> {
 interface Evening { results: Record<string, unknown>; tries: Record<string, number>; broken: string[]; asked: number }
 /** As Cloudflare does: a finished step is remembered, one that throws is tried again, three times more at most. */
 async function evening({ b, run }: { b: Bench; run: Run }, { model = fakeModel(), wrap = x => x, over = {} }: { model?: Model; wrap?: (db: D1Database) => D1Database; over?: Partial<Env> } = {}): Promise<Evening> {
-  const out: Evening = { results: {}, tries: {}, broken: [], asked: 0 }, before = new Map<string, unknown>();
+  const out: Evening = { results: {}, tries: {}, broken: [], asked: 0 };
   const DB = wrap(db), env = { ...makeEnv({ DATA_SOURCE: 'recorded', ...over }), DB, RAW: bindings.RAW };
   const deps = () => ({ model: ((r => { out.asked++; return model(r); }) as Model), models: { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' }, rules, clock: { now: () => 0, sleep: async () => {} } });
   for (const { name, work } of decidingSteps(env, { ...b.desk, db: DB }, deps)) {
     for (let k = 1; k <= 4; k++) {
       out.tries[name] = k;
       try {
-        const { value, ...row } = structuredClone(await work(run, [], before));
-        out.results[name] = row; before.set(name, value);
+        out.results[name] = structuredClone(await work(run, []));
         break;
       } catch (error) { if (k === 4) out.broken.push(`${name}: ${(error as Error).message}`); }
     }

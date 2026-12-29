@@ -36,16 +36,7 @@ export interface DailyDeps {
   promptVersion?: string;
 }
 
-export interface ThinkingStep {
-  name: string;
-  /** `before` holds what earlier steps handed on, by name. A step that failed is not in it. */
-  work: (run: Run, held: string[], before: ReadonlyMap<string, unknown>) => Promise<StepResult & {
-    /** False when the run is degraded because of this step. */
-    whole?: boolean;
-    /** For the steps after it. Plain data: the Workflow keeps it, so a restart hands on the same. */
-    value?: unknown;
-  }>;
-}
+export interface ThinkingStep { name: string; work: (run: Run, held: string[]) => Promise<StepResult & { /** False when the run is degraded because of this step. */ whole?: boolean }> }
 
 export interface Held { symbol: string; assetClass: AssetClass }
 
@@ -207,11 +198,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
 
     // From here on nothing is fetched. Every later step reads what was there at this moment and nothing after it.
     const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
-    const before = new Map<string, unknown>();
-    for (const { name, work } of thinking) {
-      const got = await stage(name, async () => { const { whole = true, value, ...row } = await work(run, heldNames, before); return { ...row, value: { whole, value } }; }, o => o.value.whole);
-      if (got) before.set(name, got.value);
-    }
+    for (const { name, work } of thinking) await stage(name, async () => { const { whole = true, ...row } = await work(run, heldNames); return { ...row, value: whole }; }, o => o.value);
 
     const status = problems.length ? 'degraded' : 'complete';
     await steps.do('finish', async () => {

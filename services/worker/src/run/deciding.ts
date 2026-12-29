@@ -1,7 +1,7 @@
 // The evening's last steps: who may be bought, what the manager says, the day's loss, and what becomes a call or a proposal
 // (docs/20-architecture.md section 2). They need the broker, so they join the run when there is one.
 import type { ManagerDecision } from '@pentad/core/manager';
-import { managerStep, type ManagerDecisions } from '../agents/manager.ts';
+import { managerStep, storedAnswer, type ManagerDecisions } from '../agents/manager.ts';
 import type { ResearchDeps } from '../agents/research.ts';
 import { readGateState as readAccount, type Desk } from '../broker/state.ts';
 import { lossCheck } from '../broker/value.ts';
@@ -40,14 +40,14 @@ export function decidingSteps(env: Env, desk: Desk | null, deps: () => ResearchD
   if (!desk) return [];
   return [
     { name: 'candidates', work: run => candidatesStep(env, run, desk.broker) },
-    // The answer is the step's own result, which the Workflow keeps: a restart of publish reads the same one.
-    { name: 'manager', work: async run => { const { answer, ...said } = await managerStep(env, run, desk.broker, deps); return { ...said, value: answer }; } },
+    { name: 'manager', work: run => managerStep(env, run, desk.broker, deps) },
     { name: 'loss_check', work: async run => { const whole = await lossCheck(desk, run.accountId); return { items: 1, dropped: 0, costMicroUsd: 0, note: whole ? null : "the day's loss could not be measured", whole }; } },
     {
       name: 'publish',
-      work: async (run, _held, before) => {
-        // Nothing from the manager, or a step that failed, is the same: every holding holds and nothing is bought.
-        const answer = (before.get('manager') ?? null) as ManagerDecisions | null, why = await whyNoBuys(env);
+      work: async run => {
+        // Read from where the manager's step stored it, so a restart finds the same. No usable answer and not asked are the
+        // same here: every holding holds and nothing is bought.
+        const answer = await storedAnswer(env, run) ?? null, why = await whyNoBuys(env);
         return publishStep(env, run, { answer: answer && why ? withoutBuys(answer, why) : answer, state: await readState(desk, run.accountId), broker: desk.broker });
       },
     },

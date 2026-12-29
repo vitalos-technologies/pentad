@@ -98,13 +98,25 @@ export function validateManager(raw: string, sheet: ManagerSheet, rules: TextRul
 /** `answer` is null when there was no usable one: every held name then holds, nothing is bought, and the run is not whole. */
 export interface ManagerResult extends StepResult { answer: ManagerDecisions | null; whole: boolean }
 
+const folderOf = (run: Run): string => `sheets/${run.londonDate}/${run.runId}/manager`;
+/** An answer is kept under its call's id, and counts once that call is on record as good. */
+const answerKey = (run: Run, callId: string): string => `${folderOf(run)}/answer-${callId.split(':').at(-1)!}.json`;
+
+/** What came of asking the manager in this run: its answer, null when there was no usable one, undefined when it was not asked. */
+export async function storedAnswer(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Promise<ManagerDecisions | null | undefined> {
+  const { results } = await env.DB.prepare("SELECT id, outcome, sheet_hash FROM agent_calls WHERE run_id = ? AND agent = 'manager'").bind(run.runId).all<{ id: string; outcome: string; sheet_hash: string }>();
+  const good = results.find(c => c.outcome === 'ok');
+  if (!good) return results.length ? null : undefined;
+  const kept = await (await env.RAW.get(answerKey(run, good.id)))?.json<{ sheet_hash: string; answer: ManagerDecisions }>();
+  if (kept?.sheet_hash !== good.sheet_hash) throw new Error("the manager's stored answer is missing or belongs to another sheet");
+  return kept.answer;
+}
+
 export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, run: Run, broker: Pick<Broker, 'account' | 'positions'>, getDeps: () => ResearchDeps): Promise<ManagerResult> {
-  const db = env.DB, base = `${run.runId}:manager`, folder = `sheets/${run.londonDate}/${run.runId}/manager`;
+  const db = env.DB, base = `${run.runId}:manager`, folder = folderOf(run);
   const result = (answer: ManagerDecisions | null, costMicroUsd: number, note: string | null): ManagerResult => ({
     answer, items: answer?.decisions.length ?? 0, dropped: answer?.refused.length ?? 0, costMicroUsd, note, whole: answer !== null,
   });
-  /** An answer is kept under its call's id, and counts once that call is on record as good. */
-  const answerKey = (callId: string): string => `${folder}/answer-${callId.slice(base.length + 1)}.json`;
   const wording = (answer: ManagerDecisions): string | null => (answer.refused.length ? `dropped for its wording: ${answer.refused.map(r => `${r.symbol} ${r.action}`).join(', ')}` : null);
   // Technicals, eligibility, the portfolio's value and every weight are worked out from Alpaca's prices. Without them there is
   // nothing to decide on, so while Alpaca is not confirmed for the model the manager is not asked at all. Read strictly on
@@ -112,14 +124,8 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, 
   // applies to Alpaca's free plan, and to a processor that works only for the Owner, is what the Owner is asking Alpaca.
   if (!mayGoToTheModel(env.DATA_SOURCE).has('alpaca')) return result(null, 0, "the manager was not asked: its sheet rests on Alpaca's prices, and those are not confirmed for the model");
   // What came of the first go stands, a good answer and none alike: a second go neither asks nor pays again.
-  const before = (await db.prepare("SELECT id, outcome, sheet_hash FROM agent_calls WHERE run_id = ? AND agent = 'manager'").bind(run.runId).all<{ id: string; outcome: string; sheet_hash: string }>()).results;
-  const good = before.find(c => c.outcome === 'ok');
-  if (good) {
-    const kept = await (await env.RAW.get(answerKey(good.id)))?.json<{ sheet_hash: string; answer: ManagerDecisions }>();
-    if (kept?.sheet_hash !== good.sheet_hash) throw new Error("the manager's stored answer is missing or belongs to another sheet");
-    return result(kept.answer, 0, wording(kept.answer));
-  }
-  if (before.length) return result(null, 0, 'the manager was asked and gave no usable answer');
+  const before = await storedAnswer(env, run);
+  if (before !== undefined) return result(before, 0, before ? wording(before) : 'the manager was asked and gave no usable answer');
 
   const [candidates, verdicts, account, positions] = await Promise.all([
     db.prepare('SELECT symbol, agree, eligible, ineligible_reason, score FROM candidates WHERE run_id = ? AND shortlisted = 1').bind(run.runId).all<CandidateRow>(),
@@ -149,7 +155,7 @@ export async function managerStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, 
   const asked = await ask(agentSetups(deps.models).manager, base, sheet, hash, raw => validateManager(raw, sheet, rules), { model: deps.model, meter, clock });
   // The answer first, then its calls: until they are on record it counts for nothing, and a cut in between asks again.
   const last = asked.calls.at(-1);
-  if (asked.answer && last) await env.RAW.put(answerKey(last.id), JSON.stringify({ sheet_hash: hash, answer: asked.answer }), { httpMetadata: { contentType: 'application/json' } });
+  if (asked.answer && last) await env.RAW.put(answerKey(run, last.id), JSON.stringify({ sheet_hash: hash, answer: asked.answer }), { httpMetadata: { contentType: 'application/json' } });
   // All or none: a refused answer alone on record would read as "asked, and nothing usable came".
   await appendTogether(db, asked.calls.map(c => ['agent_calls', { run_id: run.runId, symbol: null, ...c, created_at: new Date().toISOString() }]));
   const cost = asked.calls.reduce((sum, c) => sum + (c.cost_micro_usd ?? 0), 0);

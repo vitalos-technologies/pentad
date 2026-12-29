@@ -355,17 +355,6 @@ test('a step that says it is not whole degrades the run, and its own note stays'
   expect([got.status, got.jobs.research]).toEqual(['degraded', { ok: 0, dropped: 3, note: 'nobody was asked' }]);
 });
 
-test('a step hands its result to the later ones, and a step that failed hands on nothing', async () => {
-  const seen: unknown[] = [];
-  const row = { items: 1, dropped: 0, costMicroUsd: 0, note: null };
-  const got = await evening('2026-12-28', {}, { thinking: [
-    { name: 'candidates', work: async () => { throw new Error('down'); } }, { name: 'manager', work: async () => ({ ...row, value: { decisions: ['a'] } }) },
-    { name: 'publish', work: async (_run, _held, before) => { seen.push(before.has('candidates'), before.get('manager')); return row; } },
-  ] });
-  expect(seen).toEqual([false, { decisions: ['a'] }]);
-  expect([got.jobs.manager, got.jobs.publish]).toEqual([{ ok: 1, dropped: 0, note: null }, { ok: 1, dropped: 0, note: null }]);
-});
-
 test('every step can run twice: the rows are the same', async () => {
   const twice = (s: Steps): Steps => ({ ...s, do: (name, work) => s.do(name, async () => { await work(); return work(); }) });
   const once = await evening('2026-12-28');
