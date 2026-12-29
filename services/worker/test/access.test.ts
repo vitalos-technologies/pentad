@@ -93,6 +93,13 @@ test('keys that cannot be read are said in the log, by name alone; a bad token i
   expect(JSON.stringify(lines)).not.toContain('secret words');
 });
 
+test('fails closed: the Owner is refused over http, for every path', async () => {
+  for (const path of ['/', '/api/today', '/api/health']) {
+    expect((await ask(path, { origin: 'http://pentad-preview.example.workers.dev' })).status).toBe(401);
+    expect((await ask(path)).status).not.toBe(401);
+  }
+});
+
 test('no sign-in is needed only for wrangler dev on this machine', async () => {
   const local = makeEnv({ APP_ENV: 'local' });
   expect((await ask('/', { env: local, jwt: null, origin: 'http://localhost:8787' })).status).toBe(200);

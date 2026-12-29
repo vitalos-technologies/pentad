@@ -25,6 +25,30 @@ What only the real thing can show, looked at after the first deploy to preview a
 
 A notification cannot be tried yet: see "Going live with the data", step 6.
 
+## Production's own address
+
+`pentad.vitalos.co.uk`, in place of the address Cloudflare gives. In this order, so that the new one is never open and the old one
+does not stay. Until step 6, do not put the app on the phone's home screen, and do not turn live data on: the installed app, its
+notifications and every passkey belong to one address.
+
+1. **provision** has run with this address in `scripts/cloudflare/lib.mjs`: both Access applications cover it before it exists.
+   Then the one-day token is deleted in Cloudflare.
+2. The Owner looks at the zone `vitalos.co.uk` in Cloudflare once, because whoever can change it can now change what this address
+   shows: only people who should be there can edit it (Manage account, Members), and so for every API token with DNS, Zone or Workers
+   rights on it; two-step sign-in is on at Cloudflare and at the registrar, and the registrar's transfer lock too; and no Workers route, redirect, header or cache rule
+   or script reaches `pentad.vitalos.co.uk`, also not by a `*`. Whether Always Use HTTPS is on (SSL/TLS, Edge Certificates) is good
+   to know. It counts for every site on the zone, so it is not changed for this: Pentad refuses http itself.
+3. The Owner adds it: Cloudflare, Workers & Pages, `pentad`, Settings, Domains & Routes, Add, Custom Domain, with
+   preview addresses off for it. Cloudflare makes the DNS record and the certificate. If it says that a record of that name is there already, stop and tell the build.
+4. `node scripts/gate_access.mjs production` asks both addresses without a sign-in, and `gate_health.mjs` reads the new one.
+5. A pull request sets `workers_dev` to `false` for `production` in `services/worker/wrangler.jsonc`. Its deploy closes the old address.
+   Access goes on covering it, so it would not be open if somebody switched it on again.
+6. The Owner opens the new address on the phone, signs in, then Share, Add to Home Screen; and signs in once on a computer too. If a
+   sign-in goes round in circles, look at the closed address first: Access can pass a sign-in through every address it covers.
+
+A deploy never adds or removes such an address, because the file names no route; and going back to the version before changes no
+address. While the name is known and Access does not cover it, a deploy is refused.
+
 ## Going live with the data
 
 A step of its own, on the Owner's word, after a first deploy has worked. Until then every environment is on `demo`: the
@@ -32,7 +56,7 @@ crons are registered and start nothing. This is about data only; `BROKER` and `T
 
 1. Finnhub's written answer first (`docs/reports/provider-terms.md` section 1): may its data be used this way, and may it
    be sent to the Claude API? Until it is there, this step waits, and Finnhub's data stays out of what the model reads.
-   The same page has a question to Alpaca (4) and one to CoinGecko (5): their answers come before this step too.
+   The same page has a question to CoinGecko (5): its answer comes before this step too. Question 4, to Alpaca, is decided.
 2. `GET /api/health` shows every provider key and `SEC_CONTACT_EMAIL` as present.
 3. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
 4. As soon as that deploy is green, before anything else: the Owner opens the app, makes the two passkeys and writes the recovery
@@ -281,12 +305,16 @@ file there can then be neither overwritten nor deleted, and the lock has no end.
 Worker's code can write to its bucket. Whether it also holds
 against the Worker itself is tried every night at 03:20 UTC, on a file made for that, `journal/lock-test.txt`: changing it and
 deleting it must both be refused. If one goes through, or if it was not clear for three nights, you are told; trading goes on.
-**Not proven until the first night after the first deploy.** Its result is in `job_runs`, step `journal lock`. Every run looks at the lock and puts it right if it is gone or weaker.
+**Not proven until the first night after the first deploy.** Its result is in `job_runs`, step `journal lock`. Every run of
+**provision** looks at the lock and puts it right if it is gone or weaker.
 
-Only the Owner lifts it: Cloudflare dashboard, R2, the bucket, Settings, the three dots beside the rule, Delete. There are two
-reasons to: an older copy of the database was put back, and the files made since have to be moved out of `journal/`; or the whole
-bucket goes, which cannot be emptied before. Afterwards run **provision** again, which puts the lock back. Nothing else in the
-bucket is locked.
+If the note says "the file made for the test was changed" night after night, the lock was open once and is good again: it now
+protects the wrong text. The Owner lifts it, deletes that one file, `journal/lock-test.txt`, and **provision** puts the lock back.
+
+Only the Owner lifts it: Cloudflare dashboard, R2, the bucket, Settings, the three dots beside the rule, Delete. There are three
+reasons to: the one above; an older copy of the database was put back, and the files made since have to be moved out of
+`journal/`; or the whole bucket goes, which cannot be emptied before. Afterwards run **provision** again, which puts the lock back.
+Nothing else in the bucket is locked.
 
 ## Change a limit or a rule
 

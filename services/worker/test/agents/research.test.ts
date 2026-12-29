@@ -226,12 +226,18 @@ test('a live run sends the model only what comes from a confirmed source', async
     ...story('LV', '1', '2116-06-09T10:00:00.000Z', 'MARKSTORY'), ...story('LV/USD', '1', '2116-06-09T10:00:00.000Z', 'MARKCOIN'),
     env.DB.prepare("INSERT INTO coin_stats (id, symbol, market_cap_usd, circulating_supply, change_7d_pct, change_30d_pct, fetched_at) VALUES ('lv', 'LV/USD', 616161, '1', '1', '1', '2116-06-09T10:00:00.000Z')")]);
   const r = await run(account, '2116-06-10'), model = counting();
-  expect((await sheetsStep({ ...env, DATA_SOURCE: 'live' }, r, [])).note).toBe('no data: Fundamentals 1, Sentiment 2 of 2 names; 1 of 2 names have no company figures: LV/USD');
+  await env.DB.batch([ // the same day, from a source that is not confirmed
+    env.DB.prepare("INSERT INTO news_items (id, provider, provider_id, headline, summary, source, url, published_at, headline_key, fetched_at) VALUES ('LVf', 'finnhub', 'f', 'MARKFINN', 'x', 'Wire', 'https://news.example', ?1, 'MARKFINN', ?1)").bind('2116-06-09T11:00:00.000Z'),
+    env.DB.prepare("INSERT INTO news_symbols (news_id, symbol) VALUES ('LVf', 'LV')"),
+  ]);
+  expect((await sheetsStep({ ...env, DATA_SOURCE: 'live' }, r, [])).note).toBe('no data: Fundamentals 0, Sentiment 0 of 2 names; 1 of 2 names have no company figures: LV/USD');
   await all(r, model);
-  // One question is left: the share's Fundamentals, from its filing. The rest is "No data".
-  expect(model.seen.map(q => (readSheet(q.user) as FactSheet).items.map(i => i.source))).toEqual([['SEC 10-Q, filed 2116-04-20']]);
-  expect(withoutMarker(model.seen[0]!.user)).not.toMatch(/MARK|616|Industries/);
-  expect((await verdicts(r)).filter(v => v.label === 'No data').map(v => `${v.symbol} ${v.check_name}`)).toEqual(['LV sentiment', 'LV/USD fundamentals', 'LV/USD sentiment']);
+  // The filing and Alpaca's news go; CoinGecko's figures and Finnhub's news stay home.
+  expect(model.seen.map(q => (readSheet(q.user) as FactSheet).items.map(i => i.source)).sort()).toEqual([['Benzinga via Alpaca'], ['Benzinga via Alpaca'], ['Benzinga via Alpaca'], ['SEC 10-Q, filed 2116-04-20', 'Benzinga via Alpaca']]);
+  const sent = model.seen.map(q => withoutMarker(q.user)).join();
+  expect(sent).toMatch(/MARKSTORY[^]*MARKCOIN|MARKCOIN[^]*MARKSTORY/);
+  expect(sent).not.toMatch(/MARKFINN|Wire|616/);
+  expect((await verdicts(r)).filter(v => v.label === 'No data')).toEqual([]);
 });
 
 test('held names first, then pins in their order, then by market value', async () => {

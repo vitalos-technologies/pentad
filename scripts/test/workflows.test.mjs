@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { JOBS } from '../lanes.mjs';
+import { JOBS, PROVED } from '../lanes.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.github/workflows');
 const flows = fs.readdirSync(dir).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
@@ -43,8 +43,22 @@ test('a deploy waits for the result, runs on main only, and preview goes first',
   assert.doesNotMatch(build, /secrets\.|environment:/);
   assert.doesNotMatch(deploy, /run build/);
   assert.match(build, /if: \$\{\{ !cancelled\(\) && needs\.gate-result\.result == 'success' && github\.ref == 'refs\/heads\/main' && needs\.lanes\.outputs\.deploy == 'true' \}\}/);
-  assert.match(deploy, /if: inputs\.deploy == 'production' \|\| \(!inputs\.deploy && needs\.lanes\.outputs\.production == 'true'\)\n\s+run: scripts\/cloudflare\/deploy\.sh production/);
+  assert.match(deploy, /if: steps\.preview\.outputs\.overtaken != 'true' && \(inputs\.deploy == 'production' \|\| \(!inputs\.deploy && needs\.lanes\.outputs\.production == 'true'\)\)\n\s+run: scripts\/cloudflare\/deploy\.sh production/);
   assert.ok(deploy.indexOf('deploy.sh preview') < deploy.indexOf('deploy.sh production'));
+});
+test('a commit counts as proved only after its checks and its own deploy, and never when main overtook the run', () => {
+  const proved = job('ci.yml', 'proved'), deploy = job('ci.yml', 'deploy');
+  assert.ok(proved.includes(`\n    name: '${PROVED}'\n`));
+  assert.match(proved, /needs: \[lanes, gate-result, deploy\]\n/);
+  const rule = /\n {4}if: \$\{\{ (.+) \}\}\n/.exec(proved)[1].replace(/needs\.gate-result\./g, "needs['gate-result'].");
+  const says = (o = {}) => new Function('needs', 'github', 'cancelled', `return ${rule}`)( // the rule itself, as GitHub reads it
+    { lanes: { outputs: { deploy: 'true', overtaken: 'false', ...o.lanes } }, 'gate-result': { result: o.result ?? 'success' }, deploy: { result: 'success', outputs: {}, ...o.deploy } }, { event_name: o.event ?? 'push' }, () => Boolean(o.cancelled));
+  assert.equal(says(), true);
+  assert.equal(says({ lanes: { deploy: 'false' }, deploy: { result: 'skipped' } }), true); // documents alone
+  for (const no of [{ result: 'failure' }, { event: 'workflow_dispatch' }, { cancelled: true }, { lanes: { overtaken: 'true', deploy: 'false' } }, { lanes: { overtaken: '' } }, { lanes: { deploy: '' }, deploy: { result: 'skipped' } }, { deploy: { result: 'failure' } }, { deploy: { result: 'skipped' } }, { deploy: { outputs: { overtaken: 'true' } } }]) assert.equal(says(no), false, JSON.stringify(no));
+  assert.match(deploy, /overtaken: \$\{\{ steps\.preview\.outputs\.overtaken \|\| steps\.production\.outputs\.overtaken \}\}/);
+  for (const id of ['preview', 'production']) assert.match(deploy, new RegExp(`\\n {8}id: ${id}\\n`));
+  assert.match(job('ci.yml', 'lanes'), /overtaken: \$\{\{ steps\.choose\.outputs\.overtaken \}\}/);
 });
 test('the result waits for every job and always runs', () => {
   assert.match(job('ci.yml', 'gate-result'), new RegExp(`needs: \\[lanes, ${JOBS.join(', ')}\\]\\n\\s+if: always\\(\\)\\n`));

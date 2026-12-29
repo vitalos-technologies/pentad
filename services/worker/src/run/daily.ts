@@ -16,9 +16,10 @@ import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
 import { backupNews, calendar, coinDays, coinPrices, events, facts, filings, findGaps, history, news, priceChanges, pricesReadyAt, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
-import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed } from './end.ts';
+import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
 import { logError, nameOf } from '../log.ts';
+import { rulesHash, settingsOf } from './settings.ts';
 
 /** What the run needs of a Workflow: a step's result is kept, so a later failure never repeats it. */
 export interface Steps {
@@ -52,8 +53,6 @@ const dayBefore = (day: string): string => new Date(Date.parse(day) - 86_400_000
 const EVENING = ['alpaca', 'finnhub', 'sec', 'coingecko'] as const, NAMES = { alpaca: 'Alpaca', finnhub: 'Finnhub', coingecko: 'CoinGecko' };
 const PRICE_TRIES = 5, PRICE_WAIT_MS = 5 * 60_000;
 const HISTORY_NAMES = 10, NEWS_NAMES = 30, FILING_NAMES = 30, SWEEP_NAMES = 15;
-
-const hashOfRules = async (): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(trading)))), b => b.toString(16).padStart(2, '0')).join('');
 
 export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
   const db = env.DB;
@@ -169,7 +168,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     const universe = await steps.do('open', async () => {
       const version = await versionOn(db, londonDate);
       if (!version) { await end(db, accountId, runId, 'failed', 'there is no universe yet', 'There is no list of names yet.', at()); return null; }
-      await appendOnce(db, 'runs', { id: runId, account_id: accountId, london_date: londonDate, us_session_date: market?.usSession ?? null, kind: 'daily', universe_version: version, rules_hash: await hashOfRules(), prompt_version: promptVersion, created_at: at() });
+      await appendOnce(db, 'runs', { id: runId, account_id: accountId, london_date: londonDate, us_session_date: market?.usSession ?? null, kind: 'daily', universe_version: version, rules_hash: await rulesHash(await settingsOf(env)), prompt_version: promptVersion, created_at: at() });
       const members = await membersOfVersion(db, version, heldNames);
       // A holding that was never in the universe, bought outside Pentad perhaps, still counts by its value: it needs a price (BRK-032).
       const of = (assetClass: AssetClass): string[] => [...new Set([...members, ...(held ?? [])].filter(m => m.assetClass === assetClass).map(m => m.symbol))].sort();
@@ -247,11 +246,14 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
 
     // From here on nothing is fetched. Every later step reads what was there at this moment and nothing after it.
     const run = await steps.do('collected', (): Promise<Run> => Promise.resolve({ runId, accountId, londonDate, asOf: at(), usSession: market?.usSession ?? null, coinSession: market?.coinSession ?? new Date(now() - 86_400_000).toISOString().slice(0, 10), universeVersion: universe.version }));
-    for (const { name, decides = false, work } of thinking) await stage(name, async (_, attempt) => {
-      if (decides && nextRunIsDue(londonDate, trading.run.RUN_TIME_LONDON, now())) return { value: false, items: 0, dropped: 0, note: "not done: the next evening's run is due", costMicroUsd: 0 };
-      const { items, dropped, costMicroUsd, note, lasting: cause, whole = true } = await work(run, heldNames, attempt);
-      return { value: whole, items, dropped, note, costMicroUsd, lasting: cause };
-    }, o => o.value);
+    for (const { name, decides = false, work } of thinking) {
+      await stage(name, async (_, attempt) => {
+        if (decides && nextRunIsDue(londonDate, trading.run.RUN_TIME_LONDON, now())) return { value: false, items: 0, dropped: 0, note: "not done: the next evening's run is due", costMicroUsd: 0 };
+        const { items, dropped, costMicroUsd, note, lasting: cause, whole = true } = await work(run, heldNames, attempt);
+        return { value: whole, items, dropped, note, costMicroUsd, lasting: cause };
+      }, o => o.value);
+      if (name === 'publish') await steps.do('tell of proposals', () => tellProposals(db, accountId, runId, at()));
+    }
 
     const status = incomplete ? 'degraded' : 'complete';
     await steps.do('finish', async () => {

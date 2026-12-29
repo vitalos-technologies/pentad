@@ -26,6 +26,8 @@ export type Caller = { kind: 'owner'; tokenIssuedAt: Date } | { kind: 'health' }
 export async function callerOf(request: Request, env: Env): Promise<Caller | null> {
   const url = new URL(request.url);
   if (isLocal(url, env)) return { kind: 'owner', tokenIssuedAt: new Date() };
+  // Cloudflare sends http on to https before this, if it is set so. Here it does not depend on that.
+  if (url.protocol !== 'https:') return null;
 
   const { ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud, ACCESS_HEALTH_AUD: healthAud, ACCESS_HEALTH_CLIENT_ID: healthClient, OWNER_EMAIL: owner } = env;
   const token = request.headers.get('cf-access-jwt-assertion');
