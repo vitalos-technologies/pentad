@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AcceptSent, ConfirmBody, ConfirmResult, ConfirmSent, Difference, NewCode, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
+import type { AcceptSent, ConfirmBody, ConfirmResult, ConfirmSent, Difference, Differences, NewCode, NewPasskey, OrderChallenge, PasskeyChallenge, Proof, SwitchChange } from '@pentad/shared/schemas';
 import { useChange } from './change.ts';
 import { apiPath } from './routes.ts';
 
@@ -128,7 +128,7 @@ export function useResume(sample: boolean, send: (body: SwitchChange) => Promise
 }
 
 /** Accept Alpaca's figures: the proof for exactly the differences on the screen, then those. As with an order, a proof with no answer goes again as it is. */
-export function useAccept(done: () => void): Omit<Proving, 'get' | 'clear'> & { accept: (differences: Difference[]) => Promise<void> } {
+export function useAccept(done: (a: Differences) => void): Omit<Proving, 'get' | 'clear'> & { accept: (differences: Difference[]) => Promise<void> } {
   const { get, ...proving } = useProof('/api/differences', 'Nothing was accepted.');
   const { change: send, clear, ...sending } = useChange(done);
   const accept = useCallback(async (differences: Difference[]): Promise<void> => {

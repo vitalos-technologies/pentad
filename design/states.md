@@ -200,7 +200,7 @@ did not match Alpaca") and "Resume trading". When a difference with Alpaca stopp
 | the phone asks | "Use your passkey. Nothing is accepted until you do." |
 | accepted | "Accepted. You can resume trading now." Trading stays stopped until then. |
 | the figures moved meanwhile | "The figures have changed. Look at them again. Nothing was accepted.", with the new ones |
-| the last comparison did not finish, or is older than two minutes | no such button; "The last comparison did not finish or is too old, so nothing can be accepted now." and "Look again" |
+| the last comparison did not finish, is older than two minutes, or was the first to find it | no such button; "These figures are not fresh, or not settled yet, so nothing can be accepted now. Try again in a minute." and "Look again" |
 | nothing differs any more | "Nothing is left that does not match." and when they were last compared |
 | it cannot be read | "This could not be read. Trading stays stopped until you resume it." and "Look again" |
 

@@ -522,7 +522,7 @@ test('no touch and no passkey accept nothing; no answer sends the same proof aga
 test('an old or failed comparison offers nothing to accept, one that cannot be read says so, and another stop shows none of it', async () => {
   let now: Differences | null = { ...TWO, can_accept: false };
   differ(order, () => now);
-  await screen.findByText('The last comparison did not finish or is too old, so nothing can be accepted now.');
+  await screen.findByText('These figures are not fresh, or not settled yet, so nothing can be accepted now. Try again in a minute.');
   expect(screen.queryByRole('button', { name: ACCEPT })).toBeNull();
   now = TWO;
   await tap('Look again');
@@ -539,4 +539,17 @@ test('an old or failed comparison offers nothing to accept, one that cannot be r
     await screen.findByText('Risk limits');
     expect(screen.queryByText(/does not match/)).toBeNull();
   }
+});
+
+test('accepted figures do not come back with a read before the next comparison, and a new difference does', async () => {
+  let now = TWO;
+  differ(s => (s.path.endsWith('/challenge') ? answer(challenge()) : answer(NONE)), () => now);
+  await tap(ACCEPT);
+  await screen.findByText('Accepted. You can resume trading now.');
+  fireEvent(document, new Event('visibilitychange')); // the app is opened again
+  await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([url, init]) => url === '/api/differences' && !init?.method).length).toBeGreaterThan(2));
+  expect(screen.queryByText(/^NOVA: Alpaca/)).toBeNull();
+  now = { ...TWO, compared_at: '2026-12-29T09:00:30Z', differences: [LESS] };
+  fireEvent(document, new Event('visibilitychange'));
+  await screen.findByText('Cash: Alpaca has $0.01 less.');
 });

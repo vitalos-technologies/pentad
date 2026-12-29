@@ -21,15 +21,16 @@ const MOVED = 'The figures have changed. Look at them again. Nothing was accepte
 /** Under "Trading is stopped", when a difference that nothing explains stopped it (BRK-031, ADR-018). Accepting it never resumes trading. */
 export function DifferenceCard() {
   const [read, retry] = useApi<Data>('/api/differences');
-  const [accepted, setAccepted] = useState(false);
-  const { accept, busy, touching, problem, code } = useAccept(useCallback(() => { setAccepted(true); refresh(); }, []));
+  /** The comparison whose figures were accepted. Until the next one, a minute later, a read may still bring it. */
+  const [accepted, setAccepted] = useState<string | null>(null);
+  const { accept, busy, touching, problem, code } = useAccept(useCallback((a: Data) => { setAccepted(a.compared_at); refresh(); }, []));
   useEffect(() => { if (code && LOOK_AGAIN.has(code)) refresh(); }, [code]);
   if (read.state === 'loading' || read.state === 'signed-out') return null;
   const again = <button type="button" className="btn outline block" onClick={retry}>Look again</button>;
   if (read.state !== 'ready') return <section className="card stopped" role="status"><h2>What does not match</h2><p className="sub">This could not be read. Trading stays stopped until you resume it.</p>{again}</section>;
   const { differences, can_accept, compared_at, as_of } = read.data, offline = read.saved !== null;
   const last = compared_at === null ? 'Pentad has not compared itself with Alpaca yet.' : `Last compared ${ukWhen(compared_at, as_of).replace('Today', 'today')} UK.`;
-  if (!differences.length) return <section className="card stopped" role="status"><p className="sub">{accepted ? 'Accepted. You can resume trading now.' : `Nothing is left that does not match. ${last}`}</p></section>;
+  if (!differences.length || (accepted !== null && accepted === compared_at)) return <section className="card stopped" role="status"><p className="sub">{accepted !== null ? 'Accepted. You can resume trading now.' : `Nothing is left that does not match. ${last}`}</p></section>;
   return (
     <section className="card stopped" aria-label="What does not match">
       <h2>{"The account does not match Pentad's records"}</h2>
@@ -38,7 +39,7 @@ export function DifferenceCard() {
       {differences.some(d => d.kind === 'holding') && <p className="sub">Shares whose number changed get no new stop until you or Pentad set one.</p>}
       <p className="sub">{last}</p>
       {can_accept || offline ? <Action look="outline" busy={busy} offline={offline} problem={code === 'figures_moved' ? MOVED : problem} onClick={() => void accept(differences)}>{"Accept Alpaca's figures"}</Action>
-        : <><p className="sub">The last comparison did not finish or is too old, so nothing can be accepted now.</p>{again}</>}
+        : <><p className="sub">These figures are not fresh, or not settled yet, so nothing can be accepted now. Try again in a minute.</p>{again}</>}
       {touching && <p className="foot" role="status">Use your passkey. Nothing is accepted until you do.</p>}
     </section>
   );
