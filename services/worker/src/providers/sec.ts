@@ -1,0 +1,101 @@
+// SEC EDGAR: which company a ticker is, what it filed, and the facts in its reports (DAT-022, DAT-030 to 032, DAT-034).
+import concepts from '../../../../config/sec-concepts.json';
+import { BadRow, clip, date, decimal, isObject, object, plain, rowsOf, text, time } from './check.ts';
+import type { ProviderClient } from './client.ts';
+import type { Batch, Fact, Facts, Filing } from './types.ts';
+
+/** The forms that become news and that can bring new facts. An amendment ("10-K/A") is not one of them. */
+export const FORMS = ['8-K', '10-Q', '10-K', '6-K', '20-F', '40-F'];
+export const REPORTS = [...concepts.forms.quarterly, ...concepts.forms.annual];
+/** Reports carry years of history; the sheet compares with a year earlier, so three years are kept. */
+const KEEP_DAYS = 3 * 366;
+const DAY = 86_400_000;
+
+/** SEC writes a share class with a dash where Alpaca writes a dot: BRK-B and BRK.B. */
+const secTicker = (symbol: string): string => symbol.replace('.', '-').toUpperCase();
+
+export class SecFacts implements Facts {
+  readonly #client: ProviderClient;
+  constructor(client: ProviderClient) { this.#client = client; }
+
+  /** Each name's company id, ten digits. Null when the file could not be had. */
+  async companies(symbols: readonly string[]): Promise<Map<string, string> | null> {
+    const got = await this.#client.get('sec.tickers');
+    if (!got.ok || !isObject(got.json)) return null;
+    const ours = new Map(symbols.map(s => [secTicker(s), s]));
+    const found = new Map<string, string>();
+    for (const row of Object.values(got.json)) {
+      if (!isObject(row) || typeof row.ticker !== 'string' || typeof row.cik_str !== 'number' || !Number.isSafeInteger(row.cik_str) || row.cik_str <= 0) continue;
+      const symbol = ours.get(row.ticker.toUpperCase());
+      if (symbol && !found.has(symbol)) found.set(symbol, String(row.cik_str).padStart(10, '0'));
+    }
+    return found;
+  }
+
+  async filings(symbol: string, cik: string): Promise<Batch<Filing>> {
+    const got = await this.#client.get('sec.submissions', { cik });
+    if (!got.ok) return { rows: [], bad: 0, complete: false };
+    const recent = isObject(got.json) && isObject(got.json.filings) ? got.json.filings.recent : null;
+    if (!isObject(recent) || !Array.isArray(recent.form)) return { rows: [], bad: 1, complete: false };
+    const at = (name: string, k: number): unknown => { const column = recent[name]; return Array.isArray(column) ? column[k] : undefined; };
+    const wanted = recent.form.flatMap((form: unknown, k) => (typeof form === 'string' && FORMS.includes(form) ? [{ form, k }] : []));
+    const { rows, bad } = rowsOf(wanted, item => {
+      const { form, k } = item as { form: string; k: number };
+      const accession = text(at('accessionNumber', k), 20), file = text(at('primaryDocument', k), 200);
+      if (!/^\d{10}-\d{2}-\d{6}$/.test(accession) || !/^[\w.-]+(\/[\w.-]+)*$/.test(file) || file.includes('..')) throw new BadRow('not a filing number or a file');
+      const about = at('primaryDocDescription', k), period = at('reportDate', k);
+      return {
+        symbol, cik, accession, form, filedAt: time(at('acceptanceDateTime', k)), period: period === '' || period === undefined ? null : date(period),
+        title: (typeof about === 'string' ? clip(plain(about), 200) : '') || null,
+        url: `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replaceAll('-', '')}/${file}`,
+      };
+    });
+    return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: true };
+  }
+
+  async facts(symbol: string, cik: string, period: string): Promise<Batch<Fact>> {
+    const all: Batch<Fact> = { rows: [], bad: 0, complete: true };
+    for (const concept of concepts.facts) {
+      for (const taxonomy of ['us-gaap', 'ifrs-full'] as const) {
+        let found = false;
+        for (const tag of concept[taxonomy]) {
+          const got = await this.#client.get('sec.concept', { cik, taxonomy, tag }, { mayBeMissing: true });
+          if (!got.ok) { if (got.drop.status !== 404) all.complete = false; continue; }
+          const { rows, bad } = readConcept(got.json, { symbol, key: concept.key, taxonomy, tag }, concept.unit, period);
+          all.bad += bad;
+          // The first tag with a figure for this period wins. One the company stopped using has only old ones.
+          if (!rows.some(r => r.periodEnd === period)) continue;
+          for (const row of rows) all.rows.push({ ...row, rawId: got.rawId, fetchedAt: got.fetchedAt });
+          found = true;
+          break;
+        }
+        if (found) break;
+      }
+    }
+    return all;
+  }
+}
+
+/** The unit as SEC names it, in the company's own currency: a foreign filer may report in euros. Dollars when there are both. */
+function unitOf(units: Record<string, unknown>, wanted: string): string | null {
+  if (wanted in units) return wanted;
+  if (!wanted.startsWith('USD')) return null;
+  const rest = wanted.slice(3);
+  return Object.keys(units).filter(u => /^[A-Z]{3}$/.test(u.slice(0, 3)) && u.slice(3) === rest).sort()[0] ?? null;
+}
+
+function readConcept(json: unknown, about: Pick<Fact, 'symbol' | 'key' | 'taxonomy' | 'tag'>, wanted: string, period: string): { rows: Fact[]; bad: number } {
+  if (!isObject(json) || !isObject(json.units)) return { rows: [], bad: 1 };
+  const unit = unitOf(json.units, wanted);
+  const items = unit === null ? undefined : json.units[unit];
+  if (unit === null || !Array.isArray(items)) return { rows: [], bad: 0 };
+  const { rows, bad } = rowsOf(items, item => {
+    const f = object(item);
+    const periodStart = f.start === undefined ? null : date(f.start), periodEnd = date(f.end);
+    if (periodStart !== null && periodStart > periodEnd) throw new BadRow('ends before it starts');
+    const words = (v: unknown): string | null => (typeof v === 'string' && v ? text(v, 25) : null);
+    return { ...about, unit, value: decimal(f.val), periodStart, periodEnd, fiscalPeriod: words(f.fp), form: words(f.form), filedAt: date(f.filed), accession: words(f.accn) };
+  });
+  const from = Date.parse(period) - KEEP_DAYS * DAY;
+  return { rows: rows.filter(r => Date.parse(r.periodEnd) >= from && r.periodEnd <= period), bad };
+}
