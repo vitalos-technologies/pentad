@@ -69,6 +69,12 @@ triggers, views and daily manifest; grading; equity snapshots; the Phase 4 repor
 manifest chain verified; grading reproduces the mockup's three rows; ten consecutive dry runs publish without a rule
 breach; the report is written.
 
+**The dry runs.** No broker is connected before the go, so these evenings run in production on real data with a pretend account:
+$100,000 in cash and nothing held (`services/worker/src/run/dry-run.ts`). They count when they published on the manager's answer
+with every proposal within the rules, ten in a row (`gate:dry-runs`). Their proposals carry the mode "dry": the screens leave
+them out, and the database lets no order have it. Nothing about the pretend account's value is stored. The day `BROKER` is no
+longer `fake`, there are no more of them. The dry run of Phase 3 stops at the manager's answer and is none of them.
+
 **Stop.** Open `Needs you: Phase 4 report, go or no-go`. Carry on with Phases 5 and 6 against the fake broker while
 waiting; nothing reaches Alpaca paper for orders until the Owner says go.
 

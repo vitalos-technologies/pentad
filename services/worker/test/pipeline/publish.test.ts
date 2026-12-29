@@ -1,6 +1,6 @@
 // ENG-050 to ENG-054, ENG-060, ENG-061, ENG-071 to ENG-073, RSK-002, RSK-010, RSK-040 on the local database.
 import { env as bindings } from 'cloudflare:workers';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, test } from 'vitest';
 import type { ManagerDecision } from '@pentad/core/manager';
 import { parseDecimal as d } from '@pentad/core/decimal';
 import type { BrokerAsset, BrokerOrder, BrokerPosition } from '../../src/broker/broker.ts';
@@ -63,6 +63,7 @@ afterEach(async () => {
   held += results.length;
 });
 let held = 0;
+afterAll(() => { expect(held).toBeGreaterThan(10); }); // or the reading above proved nothing
 
 test('the mockup\'s evening: buy NOVA at 4%, hold MERI (screens 14, 15, 17)', async () => {
   const run = fresh();
@@ -458,5 +459,3 @@ test('a day the US market is closed proposes no share, neither to buy nor to sel
   expect((await proposals(run)).map(p => [p.symbol, p.side])).toEqual([['C/USD', 'buy']]);
   expect(await refusals(run)).toEqual({ MERI: 'No fresh price.', NOVA: 'No fresh price.' });
 });
-
-test('the gate\'s own reading was put to proposals of every kind', () => { expect(held).toBeGreaterThan(10); });

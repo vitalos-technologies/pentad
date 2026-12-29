@@ -1,0 +1,57 @@
+// The evenings before a broker is connected (docs/50-phases.md, Phase 4): ten of them have to publish, on real data, before the Owner
+// says go. They work with a pretend account: a fixed sum in cash and nothing held.
+//
+// Nothing pretend can outlive the day on which the real one is connected. The proposals carry the mode "dry": an order must have
+// its proposal's mode and can only be "paper" or "live", which the database holds (migrations 0001 and 0007), so none can ever
+// become an order. No snapshot, line or loss day is written, so no pretend sum is taken for the account's value later. And the
+// screens show proposals of the mode in use, so these are on none of them.
+import trading from '../../../../config/trading.json';
+import { ONE, parseDecimal } from '@pentad/core/decimal';
+import { managerStep, storedAnswer } from '../agents/manager.ts';
+import type { ResearchDeps } from '../agents/research.ts';
+import type { Broker, BrokerAccount, BrokerAsset } from '../broker/broker.ts';
+import { areBuysStopped, isSwitchOn, type GateState } from '../broker/state.ts';
+import { whyNoBuys, type Env } from '../env.ts';
+import { candidatesStep } from '../pipeline/candidates.ts';
+import { publishStep } from '../pipeline/publish.ts';
+import { tradingTerms } from '../storage/names.ts';
+import type { ThinkingStep } from './daily.ts';
+
+type Settings = Pick<Env, 'APP_ENV' | 'BROKER' | 'DATA_SOURCE' | 'TRADING_MODE'>;
+/** Real data can only be read in production, because only its Worker holds the keys (env.ts). Never beside a real broker. */
+export const isDryRun = (env: Settings): boolean => env.APP_ENV === 'production' && env.BROKER === 'fake' && env.DATA_SOURCE === 'live' && env.TRADING_MODE === 'paper';
+
+const CASH = BigInt(trading.trial.STARTING_CASH_USD) * 100n;
+const ACCOUNT: BrokerAccount = { mode: 'paper', canTrade: true, noShorting: true, marginMultiplier: ONE, cashCents: CASH, equityCents: CASH };
+
+/** What a broker says of a name, as the list of names has it: its rows come from Alpaca's own. Null for one that is not on it. */
+async function assetOf(db: D1Database, symbol: string): Promise<BrokerAsset | null> {
+  const row = await tradingTerms(db, symbol);
+  if (!row) return null;
+  const coin = row.assetClass === 'crypto';
+  return { symbol, assetClass: row.assetClass, tradable: true, fractionable: row.fractionable === 1, qtyStep: coin ? parseDecimal(row.qtyStep) : null, priceStep: coin && row.priceStep !== null ? parseDecimal(row.priceStep) : null, minQty: null };
+}
+
+/** Only what the evening reads. There is no way to place an order in it, and none to add one by mistake: the type has none. */
+const readsOf = (db: D1Database): Pick<Broker, 'account' | 'positions' | 'openOrders' | 'asset'> =>
+  ({ account: () => Promise.resolve(ACCOUNT), positions: () => Promise.resolve([]), openOrders: () => Promise.resolve([]), asset: symbol => assetOf(db, symbol) });
+
+/** The account is worth what it was at the last close, because nothing is held. The switch and a loss day are the real ones. */
+const stateOf = async (db: D1Database, accountId: string): Promise<GateState> => ({
+  mode: 'paper', canTrade: true, clock: null, cashCents: CASH, reservedCents: 0n, positions: [], openOrders: [], busySymbols: new Set(), stopSymbols: new Set(), portfolioValueCents: CASH, previousCloseValueCents: CASH, netFlowsCents: 0n,
+  approvedBuyIdsToday: [], withoutStop: [], unanswered: 0, strangers: [], killSwitchOn: await isSwitchOn(db, accountId), buysStopped: await areBuysStopped(db, accountId),
+});
+
+/** The deciding steps without the ones that would write down what the account is worth. */
+export function dryRunSteps(env: Env, deps: () => ResearchDeps): ThinkingStep[] {
+  if (!isDryRun(env)) return [];
+  const broker = readsOf(env.DB);
+  return [
+    { name: 'candidates', decides: true, work: run => candidatesStep(env, run, broker) },
+    { name: 'manager', decides: true, work: run => managerStep(env, run, broker, deps) },
+    {
+      name: 'publish', decides: true, work: async run => publishStep({ db: env.DB, broker, tradingMode: 'paper', now: () => new Date().toISOString() }, run,
+        { answer: await storedAnswer(env, run) ?? null, whyNoBuys: () => whyNoBuys(env), storedAs: 'dry' }, () => stateOf(env.DB, run.accountId)),
+    },
+  ];
+}

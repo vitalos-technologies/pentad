@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Gate checks of Phases 1, 2 and 4 that are about data: what a live run left in the database of `preview`.
+// Gate checks of Phases 1, 2 and 4 that are about data: what a live run left in the database of `preview`,
+// and for the dry runs in that of `production`, the only one whose Worker may read real data with the agents (env.ts).
 //   node scripts/gate_data.mjs universe | history | collect | technicals | discover | dry-runs     (through `make gate PHASE=n`, where the secrets are)
 // Counts and names of public companies only are printed: this log is public (ADR-013).
 import fs from 'node:fs';
@@ -90,7 +91,7 @@ export const CHECKS = {
     const want = need(limits, 'GATE_CLEAN_DRY_RUNS'), max = need(limits, 'GATE_RULE_BREACHES_MAX');
     const runs = (await query(`SELECT r.id, r.london_date AS day, (SELECT status FROM run_events e WHERE e.run_id = r.id ORDER BY e.rowid DESC LIMIT 1) AS status, (SELECT p.note FROM publications p WHERE p.id = r.id) AS note
       FROM runs r WHERE r.kind = 'daily' AND r.id LIKE 'daily-%' ORDER BY r.london_date DESC LIMIT ${want + 1}`)).filter((r, k) => k > 0 || !['running', 'scheduled', null].includes(r.status)).slice(0, want);
-    const short = r => (!['complete', 'degraded'].includes(r.status) ? 'did not finish' : r.note === null ? 'published nothing: without a broker no evening can' : r.note.includes('no answer from the manager') ? 'had no answer from the manager' : r.note.includes('could not be read') ? 'could not read the account whole' : null);
+    const short = r => (!['complete', 'degraded'].includes(r.status) ? 'did not finish' : r.note === null ? 'published nothing' : r.note.includes('no answer from the manager') ? 'had no answer from the manager' : r.note.includes('could not be read') ? 'could not read the account whole' : null);
     const end = runs.findIndex(r => short(r) !== null), clean = end < 0 ? runs : runs.slice(0, end), problems = [];
     const made = clean.length ? await query(`SELECT p.symbol, p.side, p.qty, p.limit_price, p.stop_price, p.reference_price, p.initial_status AS status, (SELECT c.eligible FROM candidates c WHERE c.run_id = p.run_id AND c.symbol = p.symbol) AS eligible, v.checks_json AS checks, v.limits_json AS limits, v.portfolio_json AS portfolio
       FROM proposals p LEFT JOIN risk_reviews v ON v.proposal_id = p.id AND v.stage = 'proposed' WHERE p.run_id IN (${clean.map(r => `'${r.id.replaceAll("'", "''")}'`).join(', ')})`) : [];
@@ -119,7 +120,7 @@ export const reader = (cf, databaseId) => async sql => {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const check = CHECKS[process.argv[2]];
   if (!check) throw new Stop(`usage: gate_data.mjs ${Object.keys(CHECKS).join(' | ')}`);
-  const cf = client(), { database } = namesFor('preview');
+  const cf = client(), where = process.argv[2] === 'dry-runs' ? 'production' : 'preview', { database } = namesFor(where);
   const found = (await cf.list('d1/database')).find(d => d.name === database);
   if (!found) throw new Stop(`there is no database called ${database}. Run the provision workflow first.`);
   const { problems, said } = await check(reader(cf, found.uuid), limitsFromGate());

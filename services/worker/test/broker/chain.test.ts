@@ -38,7 +38,7 @@ async function evening(decisions: ManagerDecision[]): Promise<{ b: Bench; propos
   // Everything about the account is known here, and the test would fail on the first null.
   const state = await readGateState(b.desk, b.account);
   for (const [what, value] of Object.entries(state)) expect(value, what).not.toBeNull();
-  await publishStep(b.desk, { runId: run, accountId: b.account, londonDate: day, asOf: '2026-12-29T21:40:00.000Z', usSession: day, coinSession: '2026-12-28', universeVersion: 'v1' }, { answer: { decisions, refused: [] }, whyNoBuys: () => Promise.resolve(null) });
+  await publishStep(b.desk, { runId: run, accountId: b.account, londonDate: day, asOf: '2026-12-29T21:40:00.000Z', usSession: day, coinSession: '2026-12-28', universeVersion: 'v1' }, { answer: { decisions, refused: [] }, whyNoBuys: () => Promise.resolve(null) }, () => readGateState(b.desk, b.account));
   const rows = await all<Row>('SELECT * FROM proposals WHERE run_id = ?', run), refused = await all<{ symbol: string }>('SELECT symbol FROM rejected_actions WHERE run_id = ?', run);
   const app = new Hono<App>().use('*', async (c, next) => { c.set('tokenIssuedAt', new Date()); await next(); }).use('*', idempotent).route('/api/proposals', proposalChanges(() => b.desk));
   return {

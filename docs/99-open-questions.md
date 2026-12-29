@@ -40,6 +40,7 @@ uses until the Owner answers. Changing an answer is a config change unless the l
 | Q-012 | Coin buys: market order as in the mockup, or a limit order that can never cost more than shown? | answered 29 Dec 2026: a limit order (ADR-015) | done |
 | Q-013 | Should "Resume trading" need the passkey too? | answered 29 Dec 2026: yes, with a proof made for the stop it ends (ADR-018) | done |
 | Q-009 | Should skipped proposals be re-offered the next day if the checks still agree? | yes: a new proposal from the new run | Phase 4 |
+| Q-015 | Phase 4 needs ten evenings that publish without breaking a rule. May ten runs of the whole chain on invented data count instead, to reach the go earlier? | no: only evenings on real data count (`docs/50-phases.md`, Phase 4) | Phase 4 |
 
 ## Later (not in version one; what would have to be true first)
 
