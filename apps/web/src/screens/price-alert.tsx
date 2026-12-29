@@ -8,6 +8,7 @@ import { Action, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { Heading, Logo, Pick } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { usePhone } from '../push.ts';
 import { go, Link } from '../router.tsx';
 import { assetPath } from '../routes.ts';
 
@@ -53,6 +54,21 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [text, setText] = useState<string | null>(null);
   const { change, busy, problem } = useChange(useCallback(() => go('/notifications'), []));
   const { symbol } = data;
+  const phone = usePhone(data.sample), device = useChange(useCallback(() => { /* the alert itself follows */ }, []));
+  const [asked, setAsked] = useState<{ busy: boolean; problem: string | null }>({ busy: false, problem: null });
+  /** An alert that should reach the phone first makes sure it can (ALR-002). */
+  const create = async (): Promise<void> => {
+    if (draft.push && !data.sample) {
+      setAsked({ busy: true, problem: null });
+      const got = await phone.join();
+      const stored = got !== null && typeof got !== 'string' ? await device.change('/api/push/subscribe', { body: { ...got, alerts_only: true } }) : null;
+      if (got !== null && typeof got !== 'string') phone.settle(got, stored?.ok === true);
+      const why = typeof got === 'string' ? got : stored && !stored.ok ? stored.message : null;
+      setAsked({ busy: false, problem: why && `${why} The alert was not created. Without "Push notification" it only shows in the app.` });
+      if (why) return;
+    }
+    await change('/api/alerts', { body: { symbol, ...draft } });
+  };
   const last = parseDecimal(data.price), step = parseDecimal(data.price_step), target = parseDecimal(draft.target);
   const aim = (units: bigint, more: Partial<Draft> = {}): void => set({ ...draft, ...more, target: fixed(onStep(units, step)) });
   /** Turned round, the target stays as far from the price, on the other side. */
@@ -84,7 +100,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <div className="set-row"><Icon name="bell" size={22} /><b id="push">Push notification</b><button type="button" className="toggle" role="switch" aria-checked={draft.push} aria-labelledby="push" onClick={() => set({ ...draft, push: !draft.push })}><i /></button></div>
       </div>
       <p className="note small"><Icon name="info" size={18} /><span>This alert only sends a notification. It won’t place an order.</span></p>
-      <Action look="primary" busy={busy || wrong} offline={offline} problem={problem} onClick={() => void change('/api/alerts', { body: { symbol, ...draft } })}><Icon name="bell-plus" size={22} />Create alert</Action>
+      <Action look="primary" busy={busy || asked.busy || wrong || (draft.push && !phone.ready)} offline={offline} problem={asked.problem ?? problem} onClick={() => void create()}><Icon name="bell-plus" size={22} />Create alert</Action>
     </>
   );
 };

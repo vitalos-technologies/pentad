@@ -105,7 +105,9 @@ describe.each(SCREENS)('$id', ({ id, path, api, answer: body, figure, states, pi
   test.each(Object.entries(states))('state "%s" draws without an error', async (_, body) => {
     vi.mocked(fetch).mockImplementation(async () => answer(body));
     open(path);
-    await screen.findByText('Sample data');
+    // The label is there on the sample and only there (TST-006).
+    if ((body as { sample: boolean }).sample) await screen.findByText('Sample data');
+    else { await screen.findByText(figure); expect(screen.queryByText('Sample data')).toBeNull(); }
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
