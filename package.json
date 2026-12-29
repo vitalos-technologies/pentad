@@ -34,7 +34,7 @@
     "gate:redteam-recorded": "node services/worker/test/agents/redteam/run.ts recorded",
     "gate:redteam-live": "node services/worker/test/agents/redteam/run.ts live",
     "gate:dry-run": "node scripts/not_built.mjs gate:dry-run 3",
-    "gate:ai-budget": "node scripts/gate_tests.mjs test/agents/model.test.ts 'cap'",
+    "gate:ai-budget": "node scripts/gate_worker_tests.mjs ai-budget",
     "gate:x-off": "node scripts/not_built.mjs gate:x-off 3",
     "gate:risk": "node scripts/not_built.mjs gate:risk 4",
     "gate:eligibility": "node scripts/not_built.mjs gate:eligibility 4",
