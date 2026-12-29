@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Gate checks that are about code: the Worker tests that prove them are run (for the two about X the app's too), and every one named here must have
+// Gate checks that are about code: the Worker tests that prove them are run (for the two about X and for Discover the app's too), and every one named here must have
 // run and passed. A test that was renamed, removed or skipped fails the gate; it never passes by being absent.
-//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | source-wording
+//   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | source-wording | discover
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -40,6 +40,11 @@ export const CHECKS = {
       files: ['test/x-off.test.tsx'],
       must: ['the three sentences that follow the source', 'with X on the three read as in the mockup'],
     },
+  },
+  discover: {
+    files: ['test/discover.test.ts'],
+    must: ['nothing stored is no data, never an empty screen', 'each period runs from the close it starts at', 'the largest moves come first, falls too, and a name with a day missing is not among them', 'every share of a sector weighs the same, whatever its price; coins and names without a sector are left out', 'the route gives the screen its shape with live data, and says so while there is none'],
+    app: { files: ['test/markets.test.tsx'], must: ['Discover: movers, groups, search, filters and the period'] },
   },
   'manager-sheet': {
     files: ['test/agents/manager.test.ts'],

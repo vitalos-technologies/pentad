@@ -2,7 +2,7 @@
 // prompts, meter, retries and validators, and then the manager once. The companies, their figures and their news are
 // invented, because on real data only SEC's facts may go to the model today. So cost and time are measured and the verdicts
 // are not: nobody can say whether an opinion about an invented company is right.
-//   node test/agents/dry-run.ts live        the gate (gates/phase-3.yaml); without a key it fails and says "waiting"
+//   node test/agents/dry-run.ts live        run by agents-live.yml, for the gate; without a key it fails and says "waiting"
 //   node test/agents/dry-run.ts rehearsal   the same on the fake model: it proves the command, never the gate
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,7 @@ import { fundamentalsSheet, hashOf, sentimentSheet, sheetHash, type NameRows } f
 import type { FactConfig } from '../../src/agents/facts.ts';
 import { fakeModel } from '../../src/agents/fake-model.ts';
 import { memoryLedger } from '../../src/agents/ledger.ts';
-import { counted, kindOf, productionModels } from './live.ts';
+import { LIMITS, counted, kindOf, productionModels } from './live.ts';
 import { managerSheet, validateManager, type VerdictRow } from '../../src/agents/manager.ts';
 import { Meter, type Prices } from '../../src/agents/meter.ts';
 import { anthropicModel, type Model } from '../../src/agents/model.ts';
@@ -128,6 +128,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   console.log(`${r.names} names, ${r.questions} questions: ${r.verdicts} verdicts, ${r.refused} refused by the validators, ${r.failed} calls failed, ${r.overBudget} not reached by the budget; the manager: ${r.manager}`);
   if (r.reasons.length) console.log(`calls that gave nothing to use: ${counted(r.reasons)}`);
   console.log(`$${r.costUsd.toFixed(4)} in ${r.minutes.toFixed(1)} minutes, prompt ${PROMPT_VERSION}. Fetching the data is not in the time.`);
-  const wrong = shortOf(r, { coveragePct: Number(process.env.GATE_DRYRUN_COVERAGE_MIN_PCT || 95), costUsd: Number(process.env.GATE_DRYRUN_COST_MAX_USD || 1), minutes: Number(process.env.GATE_RUN_MAX_MINUTES || 20) });
+  const wrong = shortOf(r, { coveragePct: Number(process.env.GATE_DRYRUN_COVERAGE_MIN_PCT || LIMITS.dryrun_coverage_min_pct), costUsd: Number(process.env.GATE_DRYRUN_COST_MAX_USD || LIMITS.dryrun_cost_max_usd), minutes: Number(process.env.GATE_RUN_MAX_MINUTES || LIMITS.run_max_minutes) });
   if (wrong.length) stop(wrong.join('\n'));
 }

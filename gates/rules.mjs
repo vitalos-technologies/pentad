@@ -1,5 +1,13 @@
 // What a gate accepts, apart from running commands: evidence lines, and thresholds that a check really reads.
 
+/** The keys a gate may find, and the only checks that are given each. No check asks a model: that is agents-live.yml's part. */
+const KEYS = [
+  [/^CLOUDFLARE_/, ['health', 'access', 'universe', 'history', 'collect', 'technicals', 'discover', 'journal-verify']],
+  [/^ANTHROPIC_/, []],
+];
+/** The environment of one check's command: everything but the keys it has no use for. */
+export const envFor = (run, all) => Object.fromEntries(Object.entries(all).filter(([name]) => KEYS.every(([key, checks]) => !key.test(name) || checks.some(c => run === `pnpm run gate:${c}`))));
+
 const DAY = String.raw`\d{4}-\d{2}-\d{2}`;
 const COMMIT = '[0-9a-f]{7,40}';
 const NOT_YET = /\b(waiting|waits?|todo|to do|tbc|tbd|not|never|pending|later|soon|fail(?:s|ed|ing|ure)?|broken|missing|skipped|unfinished)\b/i;
