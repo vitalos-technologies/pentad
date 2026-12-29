@@ -8,6 +8,7 @@ import { london } from '../run/schedule.ts';
 import { WAITING, isLive, isOld, type ProposalStatus } from '../broker/ledger.ts';
 import { barsAsOf, finalAt } from '../storage/bars.ts';
 import { countOf } from '../storage/members.ts';
+import type { Close } from './quotes.ts';
 
 const DAY = 86_400_000;
 const { RUN_TIME_LONDON } = trading.run;
@@ -67,17 +68,16 @@ export function nextRunAt(now: number): string {
   }
 }
 
-export interface Quote { price: string; changeBps: number | null }
 /** The last close that is final and the move from the one before it. A name without a close is left out. */
-export async function lastCloses(db: D1Database, symbols: readonly string[], now: string): Promise<Map<string, Quote>> {
-  const quotes = new Map<string, Quote>();
+export async function lastCloses(db: D1Database, symbols: readonly string[], now: string): Promise<Map<string, Close>> {
+  const quotes = new Map<string, Close>();
   if (!symbols.length) return quotes;
   // Two weeks reach over any run of holidays.
   const bars = (await barsAsOf(db, symbols, new Date(Date.parse(now) - 14 * DAY).toISOString().slice(0, 10), now.slice(0, 10), now)).filter(b => b.fetchedAt >= finalAt(b));
   for (const symbol of symbols) {
     const [before, last] = [undefined, ...bars.filter(b => b.symbol === symbol)].slice(-2);
     const move = last && before ? changeBps(parseDecimal(last.close), parseDecimal(before.close)) : null;
-    if (last) quotes.set(symbol, { price: last.close, changeBps: move === null ? null : Number(move) });
+    if (last) quotes.set(symbol, { price: last.close, changeBps: move === null ? null : Number(move), day: last.sessionDate });
   }
   return quotes;
 }

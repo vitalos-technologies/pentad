@@ -36,7 +36,7 @@ const verdict = (id: string, symbol: string, check: string, signal: string, over
 const asked = (id: string, symbol: string, check: string, outcome: string, reason: string | null, n = '1'): Promise<unknown> => add('agent_calls', { id: `${id}:${symbol}:${check}:${n}`, run_id: id, symbol, agent: check, model: 'm', prompt_version: 'p', sheet_hash: 'h', outcome, reject_reason: reason, created_at: 'x' });
 const call = (id: string, symbol: string, action: string, who = me): Promise<unknown> => add('calls', { id: `${id}:${symbol}`, run_id: id, account_id: who, symbol, action, reason: 'r', held: 0, opened: 1, created_at: `${id.slice(-10)}T21:39:00Z` });
 const proposal = (id: string, symbol: string, over: Row = {}): Promise<unknown> => add('proposals', { id: `${id}:${symbol}:p`, run_id: id, account_id: me, call_id: 'c', symbol, side: 'buy', weight_bps: 400, qty: '1', order_type: 'limit', reference_price: '1', initial_status: 'awaiting_approval', mode: 'paper', created_at: `${id.slice(-10)}T21:40:00Z`, ...over });
-const live = (over: Partial<Env> = {}): Env => makeEnv({ DATA_SOURCE: 'live', ...over });
+const live = (over: Partial<Env> = {}): Env => makeEnv({ DATA_SOURCE: 'live', /* The newest price has its own tests (quotes.test.ts): the clock stands still here, and a call would wait on it for ever. */ ALPACA_KEY_ID: '', ...over });
 const get = (path: string): Promise<Response> => ask(path, { env: live() });
 const asset = async (symbol: string): Promise<Asset> => Asset.parse(await (await get(`/api/assets/${encodeURIComponent(symbol)}`)).json());
 const bars = async (symbol: string, range: string): Promise<Bars> => Bars.parse(await (await get(`/api/assets/${encodeURIComponent(symbol)}/bars?range=${range}`)).json());
