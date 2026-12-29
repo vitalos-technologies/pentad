@@ -159,11 +159,26 @@ in chat, and no value goes into an issue (issues are public, ADR-013).
 2. `pnpm ops restore --from <r2 key> --to <scratch db>`; verify row counts and `pnpm ops verify-journal`.
 3. **Before production uses it:** the Owner raises the passkey generation by one, by hand: Cloudflare dashboard, R2,
    `pentad-prod`, `passkeys/state.json`, download, change only the number, upload under the same name (ADR-018, section 2,
-   once passkeys are built). The same goes for D1's own Time Travel. Never lower it, and never delete the object.
+   once passkeys are built). The same goes for D1's own Time Travel. Never lower it, and never delete the object;
+   if it is gone, see "The passkey state is gone" below.
 4. Point production at the restored database only on the Owner's word (it replaces data).
 5. No passkey and no recovery code counts now. Do "No passkey left, and no recovery code" above; it takes a day. Stop works
    all the time, and so do the stops at Alpaca.
 6. Reconcile with Alpaca, then switch off, which needs the new passkey.
+
+## The passkey state is gone
+
+`passkeys/state.json` is missing from `pentad-prod` or `pentad-preview`, or **provision** stops and says so. Nothing can be
+confirmed until it is back; Stop, and the stops at Alpaca, work all the time.
+
+1. Find out who or what removed it: Cloudflare's audit log. If you cannot explain it, treat it as "A Cloudflare token
+   leaked or is suspected" first.
+2. The Owner puts it back by hand: Cloudflare dashboard, R2, the bucket, folder `passkeys`, upload `state.json` with
+   `"passkey_has_existed": "yes"` and a `generation` one higher than the highest in the database's passkey tables. No
+   passkey and no code counts then: do "No passkey left, and no recovery code" above. Never put "no" or a lower number.
+
+**provision** makes the object only beside a database that is still empty. So for a new environment: **provision** first,
+then the first deploy, which applies the migrations.
 
 ## Change a limit or a rule
 

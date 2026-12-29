@@ -26,11 +26,15 @@ quick."). "After" is on the default branch, before any deploy.
 | anything | quick set: pack, core tests, schema, copy, secrets | quick set |
 | docs, design references, `.pulse/` | nothing more | nothing more |
 | the mockup's measurements, and the design reference's source, pages and styles | design match, browser tests | the same |
+| what only the browser job runs: `apps/web/test/app.browser.mjs`, `pictures.mjs` and `screens.ts`, the design check's scripts, the Makefile | lint, types, unit tests and the browser job | the same |
 | `apps/web`, and the tokens, icons and fonts it is built from | lint, types, app unit tests | the same, design match, browser tests |
 | `services/worker`, `config` | lint, types, Worker tests | the same, design match, browser tests |
 | `packages/core` | lint, types, Worker and app unit tests | the same, design match, browser tests |
 | `packages/db` | everything | everything |
 | all other paths | lint, types, Worker and app unit tests | the same, design match, browser tests |
+
+In the merge queue, once main has one, each pull request is tried on top of main and of those before it: everything runs,
+and nothing deploys.
 
 A run on the default branch looks at everything since its last green run, so a small green change cannot cover for a red
 one before it. A draft runs nothing and is not green: its run is red and reports no `gate-result`, so it can neither pass

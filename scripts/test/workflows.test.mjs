@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { JOBS } from '../lanes.mjs';
 
@@ -49,11 +50,39 @@ test('the result waits for every job and always runs', () => {
   assert.match(job('ci.yml', 'gate-result'), new RegExp(`needs: \\[lanes, ${JOBS.join(', ')}\\]\\n\\s+if: always\\(\\)\\n`));
   for (const j of JOBS.slice(1)) assert.match(job('ci.yml', j), new RegExp(`if: contains\\(fromJSON\\(needs\\.lanes\\.outputs\\.jobs \\|\\| '\\[\\]'\\), '${j}'\\)`));
 });
+test('the Worker tests run in every part they are cut into, and one part failing does not stop another', () => {
+  const whole = text => { const [, list] = /\n {8}half: \[([\d, ]+)\]\n/.exec(text) ?? [], n = Number(/make test-worker HALF=\$\{\{ matrix\.half \}\}\/(\d+)\n?/.exec(text)?.[1]); return n > 1 && list === Array.from({ length: n }, (_, k) => k + 1).join(', '); };
+  const worker = job('ci.yml', 'worker');
+  assert.ok(whole(worker)); assert.match(worker, /fail-fast: false/); assert.doesNotMatch(worker, /exclude:|continue-on-error/);
+  for (const less of ['[1]', '[2]', '[1, 1]', '[1, 2, 3]']) assert.equal(whole(worker.replace('[1, 2]', less)), false, less);
+  assert.equal(whole(worker.replace('}}/2', '}}/3')), false);
+});
+test('every plain Node test of the Worker is run, by make and by the package alike', () => {
+  const root = path.join(dir, '../..'), worker = path.join(root, 'services/worker');
+  const { scripts } = JSON.parse(fs.readFileSync(path.join(worker, 'package.json'), 'utf8'));
+  const pattern = /^node --test '([^']+)'$/.exec(scripts['test:node'])[1];
+  const there = fs.readdirSync(path.join(worker, 'test'), { recursive: true }).filter(f => f.endsWith('.node.mjs')).map(f => path.join('test', f)).sort();
+  assert.ok(there.length >= 2);
+  assert.deepEqual(fs.globSync(pattern, { cwd: worker }).sort(), there);
+  assert.match(scripts.test, /&& pnpm run test:node$/);
+  const told = half => execFileSync('make', ['-n', '-C', root, 'test-worker', ...(half ? [`HALF=${half}`] : [])], { encoding: 'utf8' }).includes('pnpm --filter @pentad/worker run test:node');
+  assert.deepEqual([told(''), told('1/2'), told('2/2')], [true, true, false]);
+});
 test('every job that reads a key is in the environment only the default branch may use', () => {
   for (const [f, text] of flows) for (const [, name] of code(text).slice(code(text).indexOf('\njobs:')).matchAll(/\n {2}([\w-]+):\n/g)) {
     const body = job(f, name);
     if (/secrets\./.test(body)) assert.match(body, /\n {4}environment: pentad\n/, `${f} ${name}`);
   }
+});
+test('the model key: only where it is copied to the Worker and in the one step that asks the models, by hand and on main', () => {
+  assert.deepEqual(flows.filter(([, text]) => code(text).includes('ANTHROPIC')).map(([f]) => f), ['agents-live.yml', 'provision.yml']);
+  const live = flow('agents-live.yml'), keyed = live.split(/\n {6}- /).slice(1).filter(s => /secrets\./.test(s));
+  assert.match(live, /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions:\n {2}contents: read\nconcurrency:\n {2}group: agents-live\n {2}cancel-in-progress: false\n/m);
+  assert.match(live, /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch\n/);
+  assert.equal(keyed.length, 1);
+  assert.match(keyed[0], /^run: \|\n {10}case "\$RUN" in\n/);
+  assert.doesNotMatch(keyed[0], /\b(?:make|pnpm|npm|npx|corepack)\b/); // nothing is installed beside the key
+  assert.doesNotMatch(live.slice(0, live.indexOf('steps:')), /secrets\./); // and the job as a whole does not have it
 });
 test('Access is checked before the migrations, and they run before the code', () => {
   const text = fs.readFileSync(path.join(dir, '../../scripts/cloudflare/deploy.sh'), 'utf8').replace(/^#.*$/gm, '');
@@ -64,6 +93,14 @@ test('provisioning is only ever started by hand', () => assert.match(flow('provi
 test('a pull request is checked against main only, and again when it is moved there', () => {
   const on = flow('ci.yml').slice(0, flow('ci.yml').indexOf('\n  push:'));
   assert.match(on, /pull_request:\n\s+branches: \[main\]\n\s+types: \[[^\]]*\bedited\b[^\]]*\]/);
+});
+
+test('the merge queue is checked, migrations included, under the same name', () => {
+  assert.match(flow('ci.yml'), /\n {2}merge_group:\n {4}types: \[checks_requested\]\n/);
+  const step = job('ci.yml', 'quick').split(/\n {6}- /).find(s => s.includes('DBS-001'));
+  assert.match(step, /if: github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\n/);
+  assert.match(step, /run: git diff --exit-code --diff-filter=MDRT "\$BASE" HEAD -- packages\/db\/migrations\n/);
+  assert.match(step, /BASE: \$\{\{ github\.event_name == 'pull_request' && 'HEAD\^1' \|\| github\.event\.merge_group\.base_sha \}\}/);
 });
 
 test("a draft's run cannot cancel a real one, nor report under the name a merge waits for", () => {

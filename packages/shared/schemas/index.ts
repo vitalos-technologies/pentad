@@ -2,7 +2,7 @@
 // changing a field here breaks the app's typecheck until the app changes too (API-004).
 // Money is integer cents, percentages are basis points, prices are decimal text, times are UTC ISO 8601.
 import { z } from 'zod';
-import { Call, ChartRange, Signal, bps, cents, decimal, envelope, named, runStatus, time } from './common.ts';
+import { Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time } from './common.ts';
 
 export { Call, ChartRange, Check, Signal } from './common.ts';
 export * from './changes.ts';
@@ -11,12 +11,13 @@ export * from './passkeys.ts';
 export * from './reports.ts';
 export * from './trading.ts';
 
-export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string(), message: z.string() }) });
+export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string(), message: z.string() }), mode: mode.optional() });
 export type ErrorBody = z.infer<typeof ErrorBody>;
 
 export const Today = z.strictObject({
   ...envelope,
-  portfolio: z.strictObject({ value_cents: cents, since_start_bps: bps, benchmark_bps: bps }),
+  /** Null: not known, for example before the broker is connected. */
+  portfolio: z.strictObject({ value_cents: cents.nullable(), since_start_bps: bps.nullable(), benchmark_bps: bps.nullable() }),
   /** Daily closing values, oldest first, and buy and hold on the same days. */
   equity: z.strictObject({ pentad_cents: z.array(cents), benchmark_cents: z.array(cents) }),
   run: z
@@ -30,16 +31,17 @@ export const Today = z.strictObject({
     ...named,
     held: z.boolean(),
     signals: z.strictObject({ F: Signal, S: Signal, T: Signal }),
-    price: decimal,
-    change_bps: bps,
-    call: Call,
+    price: decimal.nullable(),
+    change_bps: bps.nullable(),
+    /** Null until the manager has decided on it once. */
+    call: Call.nullable(),
   })),
 });
 export type Today = z.infer<typeof Today>;
 
 export const Menu = z.strictObject({
   ...envelope,
-  value_cents: cents,
+  value_cents: cents.nullable(),
   unread: z.int().min(0),
   run_status: runStatus.nullable(),
   live_locked: z.boolean(),
