@@ -72,7 +72,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 - **Loading:** the blocks above as skeletons in their final sizes; no layout shift when data arrives.
 - **Empty:** "Nothing yet. Proposals, fills and alerts appear here."
 - **Error:** the block that failed shows "Could not load. Try again." with a retry; the rest of the screen stays.
-- **Offline:** the last saved data with "Saved at 21:42"; actions that change anything are disabled and say why.
+- **Offline:** the last saved data with "Saved 28 Dec, 21:42"; actions that change anything are disabled and say why.
 
 ## With real data
 

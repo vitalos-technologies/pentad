@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { journalChanges } from '../migration_rules.mjs';
 
 const scripts = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const check = extra => {
@@ -26,3 +27,26 @@ for (const [what, sql, says] of [
   ['a new UNIQUE key the guard does not know', 'CREATE UNIQUE INDEX u ON fills(filled_at);', /fills: INSERT OR REPLACE on filled_at was allowed/],
   ['an update trigger that watches one column', "DROP TRIGGER runs_no_update; CREATE TRIGGER runs_no_update BEFORE UPDATE OF id ON runs BEGIN SELECT RAISE(ABORT, 'journal is immutable: runs'); END;", /runs: UPDATE of kind was allowed/],
 ]) test(`caught: ${what}`, () => { const { status, stderr } = check(sql); assert.equal(status, 1); assert.match(stderr, says); });
+
+for (const [what, sql, says] of [
+  ['a guard taken away', 'DROP TRIGGER runs_no_update;', /takes away the guard runs_no_update/],
+  ['journal rows deleted', 'DELETE FROM calls;', /has DELETE on the journal table calls/],
+  ['journal rows changed', 'UPDATE "runs" SET kind = \'x\';', /has UPDATE on the journal table runs/],
+  ['journal rows replaced', 'INSERT OR REPLACE INTO runs SELECT * FROM runs;', /has REPLACE on the journal table runs/],
+  ['a journal table copied, dropped and renamed back', 'CREATE TABLE fills_new AS SELECT * FROM fills WHERE 0; DROP TABLE fills; ALTER TABLE fills_new RENAME TO fills;', /changed or lost journal rows in fills/],
+  ['a journal column dropped', 'ALTER TABLE fills DROP COLUMN filled_at;', /fills/],
+  ['the schema edited by hand', 'PRAGMA writable_schema = ON;', /writes to the schema itself/],
+]) test(`caught, with rows in the journal: ${what}`, () => { const { status, stderr } = check(sql); assert.equal(status, 1); assert.match(stderr, says); });
+test('a migration may add a column, a guard and rows, and may change what is not the journal', () => {
+  const { status, stderr } = check(`-- DROP TRIGGER runs_no_update; UPDATE runs
+    ALTER TABLE runs ADD COLUMN note TEXT; UPDATE watchlist_items SET slot = 2; DELETE FROM reminders;
+    CREATE TRIGGER fills_extra BEFORE UPDATE ON fills BEGIN SELECT RAISE(ABORT, 'journal is immutable: UPDATE fills'); END;`);
+  assert.equal(stderr.replace(/^.*(ExperimentalWarning|trace-warnings).*\n/gm, ''), '');
+  assert.equal(status, 0);
+});
+// Without the guards at their work, so each rule is seen by itself.
+test('the rules read a migration as SQLite would', () => {
+  const found = sql => journalChanges(sql, ['runs'], ['runs_no_update']);
+  for (const sql of ['update main.runs set a = 1', 'UPDATE OR IGNORE [runs] SET a = 1', 'DELETE /* all */ FROM\n`runs`', 'REPLACE INTO runs VALUES (1)', 'DROP TRIGGER IF EXISTS runs_no_update', 'ALTER TABLE runs RENAME TO old', 'INSERT INTO runs VALUES (1) ON CONFLICT (id) DO UPDATE SET a = 1']) assert.equal(found(sql).length, 1, sql);
+  for (const sql of ['UPDATE runs_other SET a = 1', "INSERT INTO runs VALUES ('UPDATE runs')", 'DROP TRIGGER other', 'INSERT INTO runs VALUES (1) ON CONFLICT DO NOTHING']) assert.deepEqual(found(sql), [], sql);
+});

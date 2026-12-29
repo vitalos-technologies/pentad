@@ -8,11 +8,19 @@ export const RULES = [
   ['private key block', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ['AWS access key id', /\bAKIA[0-9A-Z]{16}\b/],
   ['GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,})/],
-  ['Alpaca key id', /\b(PK|AK|CK)[A-Z0-9]{18}\b/],
+  ['Alpaca key id', /\b(PK|AK|CK)[A-Z0-9]{18}(?:[A-Z0-9]{6})?\b/],
+  ['CoinGecko key', /\bCG-[A-Za-z0-9]{24}\b/],
+  ['signed token', /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/],
+  ['password in a web address', /\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"`]*:[^\s/@'"`<>{}$]{3,}@/i],
+  ['Cloudflare account id', /\bCLOUDFLARE_ACCOUNT_ID\b["']?\s*[=:,]\s*["'`]?[0-9a-f]{32}\b/i],
+  ['live unlock value', new RegExp(`\\bLIVE_UNLOCK\\b["']?\\s*[=:,]\\s*["'\`]?${MIXED(8)}`)],
+  // The name of our own sign-in page; the names the tests and docs use belong to nobody.
+  ['Cloudflare Access team name', /(?<![\w.-])(?!(?:team|other|other-team|example|your-team)\.)[a-z0-9][a-z0-9-]*\.cloudflareaccess\.com\b/i],
   ['Cloudflare token or service token secret', /\bcf[a-z]{1,4}_[A-Za-z0-9]{40,}/],
   ['bearer token', /\bBearer\s+[A-Za-z0-9._-]{30,}/],
   ['secret in an assignment', new RegExp(`["']?\\b${NAME}["']?\\s*(?::\\s*string\\s*)?[=:]\\s*["'\`]?${MIXED(20)}`, 'i')],
   ['secret in quotes', new RegExp(`["']?\\b${NAME}["']?\\s*(?::\\s*string\\s*)?[=:]\\s*["'\`]${MIXED(12)}["'\`]`, 'i')],
+  ['secret passed by name', new RegExp(`["'\`]${NAME}["'\`]\\s*,\\s*["'\`]${MIXED(12)}["'\`]`, 'i')],
 ];
 
 /** Addresses that belong to nobody: reserved example names, no-reply senders, git remotes and the licence files' authors. */
