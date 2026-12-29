@@ -939,22 +939,6 @@ test('a share\'s price from before the opening sells nothing', async () => {
   expect((await b.broker.positions()).map(p => p.qty)).toEqual([d('9.895')]);
 });
 
-test('RSK-022: a stop that is turned down again and again is one order: it has its ten minutes, and another refused order beside it stops trading at once', async () => {
-  for (const other of [false, true]) {
-    const b = await bench('2026-12-29T21:46:00Z', flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
-    await order(b);
-    b.clock.now = MORNING;
-    b.broker.placeOrder = () => Promise.reject(new BrokerError('refused', 'no'));
-    await wait(b, 5);
-    expect(await isStopped(b)).toBeUndefined();
-    if (!other) { await wait(b, 6); expect(await isStopped(b)).toEqual({ state: 'on', cause: 'no_stop' }); continue; }
-    await b.insert('orders', { id: pid(), account_id: b.account, client_order_id: pid(), broker: 'fake', mode: 'paper', symbol: 'WHOL', side: 'sell', purpose: 'stop', order_type: 'stop', time_in_force: 'day', qty: '1', created_at: b.clock.now });
-    await b.desk.db.prepare("INSERT INTO order_events (id, order_id, status, created_at) SELECT 'e-' || id, id, 'rejected', created_at FROM orders WHERE account_id = ? AND symbol = 'WHOL'").bind(b.account).run();
-    await tick(b.desk, b.account);
-    expect(await isStopped(b)).toEqual({ state: 'on', cause: 'broker' });
-  }
-});
-
 test('a stop changed twice in the app before the next round, beside one of the Owner\'s changed twice too: ours is put right, his stays, and nothing is turned down', async () => {
   for (const lost of [false, true]) {
     const b = await holding(), change = async (name: (id: string) => boolean, stopPrice: bigint, qty?: bigint): Promise<void> => { b.broker.changeInApp((await b.broker.openOrders()).find(o => name(o.clientOrderId))!.clientOrderId, { stopPrice, ...(qty === undefined ? {} : { qty }) }); };
@@ -976,4 +960,50 @@ test('a stop changed twice in the app before the next round, beside one of the O
   await wait(b, 3);
   expect((await b.broker.openOrders()).map(o => o.stopPrice)).toEqual([d('379.6')]);
   expect([await isStopped(b), (await titles(b)).filter(t => t.includes('stop-loss'))]).toEqual([undefined, []]);
+});
+
+test('RSK-022, RSK-030: a crumb\'s stop is turned down once and not sent again without a price of ours; any other two refusals in a row stop trading at once', async () => {
+  const noPrice = { latest: () => Promise.reject(new Error('x')) }, refusals = async (b: Bench): Promise<unknown> => (await all("SELECT COUNT(DISTINCT o.id) AS n FROM orders o JOIN order_events e ON e.order_id = o.id WHERE o.account_id = ? AND e.status = 'rejected'", b.account))[0]!.n;
+  // Two minutes without our price: one refusal, no harm. Eleven: the ten minutes have run, and it is still one refusal.
+  for (const [minutes, stopped] of [[2, undefined], [11, { state: 'on', cause: 'no_stop' }]] as const) {
+    const b = await rest('0.0539'), { prices } = b.desk;
+    await wait(b, 15);
+    b.desk.prices = noPrice;
+    await wait(b, minutes);
+    expect([await refusals(b), await isStopped(b), (await titles(b)).includes('COIN/USD has no stop-loss')], String(minutes)).toEqual([1, stopped, true]);
+    b.desk.prices = prices;
+    if (!stopped) { await wait(b, 11); expect([await refusals(b), await isStopped(b)]).toEqual([1, undefined]); }
+  }
+  // A crumb's refusal, and then another order's.
+  const c = await rest('0.0539');
+  await wait(c, 5);
+  c.desk.prices = noPrice;
+  await wait(c, 1);
+  expect(await isStopped(c)).toBeUndefined();
+  await c.insert('orders', { id: pid(), account_id: c.account, client_order_id: pid(), broker: 'fake', mode: 'paper', symbol: 'WHOL', side: 'sell', purpose: 'stop', order_type: 'stop', time_in_force: 'day', qty: '1', created_at: c.clock.now });
+  await c.desk.db.prepare("INSERT INTO order_events (id, order_id, status, created_at) SELECT 'e-' || id, id, 'rejected', created_at FROM orders WHERE account_id = ? AND symbol = 'WHOL'").bind(c.account).run();
+  await wait(c, 1);
+  expect(await isStopped(c)).toEqual({ state: 'on', cause: 'broker' });
+
+  // A real holding, refused twice.
+  const real = await bench(NIGHT, flat([]));
+  await order(real, COIN);
+  real.broker.placeOrder = () => Promise.reject(new BrokerError('refused', 'no'));
+  await tick(real.desk, real.account);
+  expect(await isStopped(real)).toBeUndefined();
+  await wait(real, 2);
+  expect(await isStopped(real)).toEqual({ state: 'on', cause: 'broker' });
+
+  // A real holding for which the broker gives a price a thousand times too low: tried again as soon as our price is back.
+  const low = await bench(NIGHT, flat([])), positions = low.broker.positions.bind(low.broker), take = low.broker.placeOrder.bind(low.broker), ours = low.desk.prices;
+  await order(low, COIN);
+  low.broker.positions = async () => (await positions()).map(p => ({ ...p, price: d('0.1835') }));
+  low.broker.placeOrder = () => Promise.reject(new BrokerError('refused', 'no'));
+  low.desk.prices = noPrice;
+  await wait(low, 4);
+  expect([await refusals(low), await isStopped(low), await low.broker.openOrders()]).toEqual([1, undefined, []]);
+  low.broker.placeOrder = take;
+  low.desk.prices = ours;
+  await wait(low, 1);
+  expect(await resting(low)).toEqual([['COIN/USD', 'sell', 'stop_limit', d('2')]]);
 });

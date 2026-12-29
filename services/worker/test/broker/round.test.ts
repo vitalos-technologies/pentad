@@ -220,7 +220,7 @@ test('cash alone, and a comparison that fails for an hour: the Owner is told the
   expect(await told(b)).toBe(1);
 }, 30_000);
 
-test('a coin\'s crumb is no holding: the round sleeps beside it, and wakes for it while our own price is missing', async () => {
+test('a coin\'s crumb is no holding: the round looks at it once an hour, and every minute while our own price is missing', async () => {
   const b = await started({ prices: { 'COIN/USD': [{ at: '2026-12-29T21:40:00Z', price: d('183.5') }] } }), id = pid();
   b.desk.prices = quoted(d('183.5'), () => b.clock.now);
   const shown = await b.propose(id, { symbol: 'COIN/USD', qty: '0.1', limit: '185.34', stop: '168.82', reference: '183.5' });
@@ -234,8 +234,22 @@ test('a coin\'s crumb is no holding: the round sleeps beside it, and wakes for i
   expect(await b.broker.openOrders()).toEqual([]);
   later(b, 1);
   expect(await run(b)).toBe('nothing to do');
-  later(b, 300);
+  later(b, 58);
   expect([await run(b), await look(b)]).toEqual(['nothing to do', false]);
+  later(b, 1);
+  expect(await run(b)).toBe('good');
+  later(b, 1);
+  expect(await run(b)).toBe('nothing to do');
+  // On a weekend as well: it is worth more than the smallest order by the next look, and gets its stop a minute after.
+  const positions = b.broker.positions.bind(b.broker);
+  b.broker.positions = async () => (await positions()).map(p => ({ ...p, price: d('1100') }));
+  b.desk.prices = quoted(d('1100'), () => b.clock.now);
+  later(b, 60);
+  for (let i = 0; i < 2; i++) { await run(b); later(b, 1); }
+  expect(await run(b)).not.toBe('nothing to do');
+  b.broker.positions = positions;
+  b.desk.prices = quoted(d('183.5'), () => b.clock.now);
+  for (let i = 0; i < 3; i++) { later(b, 1); await reconcile(b.desk, b.account); }
 
   b.desk.prices = { latest: () => Promise.reject(new Error('down')) };
   await reconcile(b.desk, b.account);

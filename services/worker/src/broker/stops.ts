@@ -12,7 +12,7 @@ import { addDays } from '../run/collect.ts';
 import { BIG_MOVE_BPS } from '../run/history.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import { splitsAsOf } from '../storage/splits.ts';
-import { FRESH_MS, covers, needsStop, once, type Desk, type Quote, type Split, type Splits } from './state.ts';
+import { FRESH_MS, covers, looksLikeCrumb, needsStop, once, type Desk, type Quote, type Split, type Splits } from './state.ts';
 import { ENDED, LOST, SEEN, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
@@ -176,8 +176,9 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   const coin = held.assetClass === 'crypto';
   const asset = coin ? await desk.broker.asset(held.symbol).catch(() => null) : null;
   const last = facts.quotes?.get(held.symbol) ?? null;
+  const worth = { quote: last, now: desk.now(), asset, paid: bought.avgFillPrice };
   if (coin && !sales.some(o => o.purpose === 'stop' && !ENDED.includes(o.status))) {
-    const crumb = !needsStop(held, { quote: last, now: desk.now(), asset, paid: bought.avgFillPrice });
+    const crumb = !needsStop(held, worth);
     if (await markCrumb(desk, entry.id, sales, crumb) && !crumb) return protect(desk, accountId, held, facts, round); // the journal moved
     if (crumb) return null;
   }
@@ -265,6 +266,8 @@ async function protect(desk: Desk, accountId: string, held: BrokerPosition, fact
   const newest = [...stops].reverse(), other = newest.findIndex(o => o.status !== 'rejected' || o.qty !== qty || o.stopPrice !== wanted || o.type !== type);
   const refused = other < 0 ? newest.length : other;
   if (refused > 0 && utcMillis(desk.now()) - utcMillis(base!.statusAt) < Math.min(2 ** (refused - 1), 5) * 60_000 - ROUND_SLACK_MS) return refused > 1 ? REFUSED : NOT_OPEN;
+  // One refusal says that it is too small. Sent again it would be a second refused order, and stop trading over a crumb (RSK-022).
+  if (refused > 0 && looksLikeCrumb(held, worth)) return NOT_OPEN;
   const now = desk.now(), id = newId(now);
   const written = await writeDecision(desk.db, version, [
     ['orders', {
