@@ -7,7 +7,7 @@ import seed from '../../../../config/universe.seed.json';
 import type { Model, ModelRequest } from '../../src/agents/model.ts';
 import { fakeModel, fakeReply, plainAnswer, readSheet } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
-import { BATCH, namesLeft, researchStep, researchSummary, sheetsStep } from '../../src/agents/research.ts';
+import { BATCH, namesLeft, researchReport, researchStep, researchSummary, sheetsStep } from '../../src/agents/research.ts';
 import { rowsAsOf } from '../../src/agents/rows.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
 import type { Run, StepResult } from '../../src/pipeline/run.ts';
@@ -247,6 +247,44 @@ test('on a closed day the coins are reached, however many shares have nothing to
   await all(r, fakeModel());
   expect((await verdicts(r)).map(v => `${v.symbol} ${v.check_name}`)).toEqual(['CD/USD fundamentals', 'CD/USD sentiment']);
   expect(await namesLeft(env.DB, r, [])).toBe(0); // each share has its reason on record
+});
+
+test.each([['agent_calls', "NEW.outcome = 'ok'"], ['verdicts', '1']])('a paid answer is not lost when the database fails at %s: the name is asked again', async (table, when) => {
+  const { account, tag } = world(), year = table === 'verdicts' ? 2118 : 2119;
+  await env.DB.batch([member(tag, `${year}-01-01`, `${year}-12-31`), ...story(tag, '1', `${year}-06-09T10:00:00.000Z`)]);
+  const r = await run(account, `${year}-06-10`);
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
+  // The first answer of each check is refused and the second is good.
+  const refusedFirst = (): Model => { const seen = new Set<string>(); return q => (seen.has(q.system) ? fakeModel()(q) : (seen.add(q.system), Promise.resolve(fakeReply(q, 'not JSON')))); };
+  await env.DB.prepare(`CREATE TRIGGER down BEFORE INSERT ON ${table} WHEN NEW.run_id = '${r.runId}' AND ${when} BEGIN SELECT RAISE(ABORT, 'the database is down'); END`).run();
+  try { await expect(all(r, refusedFirst())).rejects.toThrow(); } finally { await env.DB.prepare('DROP TRIGGER down').run(); }
+  expect(await outcomes(r)).toEqual([]); // both calls and the verdict, or nothing
+  await all(r, refusedFirst());
+  expect((await verdicts(r)).map(v => v.check_name)).toEqual(['fundamentals', 'sentiment']);
+});
+
+test('the run says how many were researched, and is not whole when the model was down or the budget ran out', async () => {
+  const { account } = world(), names = ['RA', 'RB', 'RC'];
+  await env.DB.batch(names.flatMap(s => [member(s, '2120-01-01', '2120-12-31'), ...story(s, '1', '2120-06-09T10:00:00.000Z')]));
+  const evening = async (day: string, model: Model | null, over: Partial<Run> = {}) => {
+    const r = await run(account, day, over);
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
+    if (model) await all(r, model);
+    return researchReport(env.DB, r, []);
+  };
+  expect(await evening('2120-06-10', () => Promise.reject(new ModelFailure('overloaded')))).toMatchObject({ items: 0, dropped: 6, whole: false, note: '0 of 6 researched; the call failed for 6' });
+  expect(await evening('2120-06-11', fakeModel())).toMatchObject({ items: 6, dropped: 0, whole: true, note: '6 of 6 researched' });
+  expect(await evening('2120-06-12', null)).toMatchObject({ items: 0, dropped: 6, whole: false, note: '0 of 6 researched; 3 names were not reached' });
+  // A closed day is as it should be, and an answer refused here and there is the validators at work. Most of them is not.
+  expect(await evening('2120-06-13', fakeModel(), { usSession: null })).toMatchObject({ items: 0, dropped: 0, whole: true, note: '0 of 6 researched; 6 carried forward' });
+  const refusing = (symbols: string[]): Model => q => (symbols.includes((readSheet(q.user) as FactSheet).symbol) ? Promise.resolve(fakeReply(q, 'not JSON')) : fakeModel()(q));
+  await env.DB.batch(names.flatMap(s => story(s, '2', '2120-06-13T10:00:00.000Z')));
+  expect(await evening('2120-06-14', refusing(['RA']))).toMatchObject({ items: 4, dropped: 2, whole: true, note: '4 of 6 researched; the answer was refused for 2' });
+  await env.DB.batch(names.flatMap(s => story(s, '4', '2120-06-14T21:30:00.000Z')));
+  expect(await evening('2120-06-16', refusing(['RA', 'RB']))).toMatchObject({ items: 2, dropped: 4, whole: false, note: '2 of 6 researched; the answer was refused for 4' });
+  await env.DB.prepare("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES ('ra-full', '2120-06-15', 'm', 1000000, '2120-06-15T00:00:00Z')").run();
+  await env.DB.batch(names.flatMap(s => story(s, '3', '2120-06-14T22:00:00.000Z')));
+  expect(await evening('2120-06-15', fakeModel())).toMatchObject({ items: 0, dropped: 0, whole: false, note: '0 of 6 researched; 6 carried forward; the AI budget was used up for 6' });
 });
 
 test('one step makes at most 39 calls, however many fail', async () => {

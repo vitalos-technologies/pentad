@@ -7,7 +7,7 @@ import { fundamentalsSignal, sentimentSignal } from '@pentad/core/signals';
 import { tradingRules } from '@pentad/core/rules';
 import type { Env } from '../env.ts';
 import type { Run, StepResult } from '../pipeline/run.ts';
-import { appendOnce } from '../storage/journal.ts';
+import { appendOnce, appendTogether } from '../storage/journal.ts';
 import { ask, type Asked, type CallRecord, type Clock } from './ask.ts';
 import { fundamentalsSheet, sentimentSheet, sheetHash } from './build.ts';
 import { d1Ledger } from './ledger.ts';
@@ -138,30 +138,23 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
        WHERE r.account_id = ?1 AND v.symbol = ?2 AND v.check_name = ?3 AND v.run_id <> ?4 AND r.london_date <= ?5 ORDER BY r.london_date DESC, v.rowid DESC LIMIT 1`,
     ).bind(run.accountId, symbol, check, run.runId, run.londonDate).first<Earlier>();
 
-    const storeCalls = async (records: readonly (Omit<CallRecord, 'outcome'> & { outcome: string })[]): Promise<string | null> => {
-      let id: string | null = null;
-      for (const c of records) {
-        id = c.id;
-        await appendOnce(db, 'agent_calls', { run_id: run.runId, symbol, ...c, created_at: now() });
-        cost += c.cost_micro_usd ?? 0;
-      }
-      return id;
-    };
-    const storeVerdict = async (v: Verdict, callId: string | null, reusedFrom: string | null = null): Promise<void> => {
-      await appendOnce(db, 'verdicts', {
+    type Call = Omit<CallRecord, 'outcome'> & { outcome: string };
+    /** A name's calls and the verdict they led to, all or none: a refused answer alone on record would read as "asked, and nothing usable came". */
+    const store = async (calls: readonly Call[], v: Verdict | null, reusedFrom: string | null = null): Promise<void> => {
+      const rows = calls.map(c => ['agent_calls', { run_id: run.runId, symbol, ...c, created_at: now() }] as const);
+      await appendTogether(db, v === null ? rows : [...rows, ['verdicts', {
         id: base, run_id: run.runId, symbol, check_name: check, signal: v.signal, label: v.label, score: v.score, bullish_pct: v.bullish_pct,
-        text: v.text, short_reason: v.short_reason, cited: v.cited, reused_from: reusedFrom, agent_call_id: callId, created_at: now(),
-      });
-      items++;
+        text: v.text, short_reason: v.short_reason, cited: v.cited, reused_from: reusedFrom, agent_call_id: calls.at(-1)?.id ?? null, created_at: now(),
+      }]]);
+      cost += calls.reduce((sum, c) => sum + (c.cost_micro_usd ?? 0), 0);
+      if (v) items++;
     };
     /** The last verdict again, under this run. It points at the run whose answer it was. `why` is null when the sheet has not changed. */
-    const again = async (from: Earlier, why: 'AI budget' | 'market closed' | null): Promise<void> => {
-      const callId = await storeCalls([{ id: `${base}:again`, agent: check, model: from.model, prompt_version: from.prompt_version, sheet_hash: from.sheet_hash, tokens_in: 0, tokens_out: 0, cost_micro_usd: 0, latency_ms: 0, outcome: 'reused', reject_reason: why && `${CARRIED}: ${why}` }]);
-      await storeVerdict(from, callId, from.reused_from ?? from.id);
-    };
+    const again = (from: Earlier, why: 'AI budget' | 'market closed' | null, calls: readonly Call[] = []): Promise<void> =>
+      store([...calls, { id: `${base}:again`, agent: check, model: from.model, prompt_version: from.prompt_version, sheet_hash: from.sheet_hash, tokens_in: 0, tokens_out: 0, cost_micro_usd: 0, latency_ms: 0, outcome: 'reused', reject_reason: why && `${CARRIED}: ${why}` }], from, from.reused_from ?? from.id);
     /** No question was put, and why. On record, so that the name is done for this run and does not take a later step's place. */
     const notAsked = async (id: string, why: string): Promise<void> => {
-      await storeCalls([{ id: `${base}:${id}`, agent: check, model: setup.model, prompt_version: setup.promptVersion, sheet_hash: '', tokens_in: null, tokens_out: null, cost_micro_usd: null, latency_ms: null, outcome: 'error', reject_reason: why }]);
+      await store([{ id: `${base}:${id}`, agent: check, model: setup.model, prompt_version: setup.promptVersion, sheet_hash: '', tokens_in: null, tokens_out: null, cost_micro_usd: null, latency_ms: null, outcome: 'error', reject_reason: why }], null);
       left.push(`${symbol} ${check}: ${why}`);
     };
     // Counted from the run whose answer it was: a verdict cannot stay young by being carried.
@@ -173,7 +166,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     }
     const stored = await db.prepare('SELECT sheet_hash, item_count, r2_key FROM fact_sheets WHERE id = ?').bind(base).first<{ sheet_hash: string; item_count: number; r2_key: string }>();
     if (!stored) { await notAsked('not-made', 'no sheet could be built'); return; }
-    if (stored.item_count === 0) { await storeVerdict(NO_DATA, null); return; }
+    if (stored.item_count === 0) { await store([], NO_DATA); return; }
     if (earlier?.sheet_hash === stored.sheet_hash && earlier.model === setup.model && earlier.prompt_version === setup.promptVersion) { await again(earlier, null); return; }
 
     const body = await env.RAW.get(stored.r2_key);
@@ -183,12 +176,13 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     const got: { asked: Asked<unknown>; verdict: Verdict | null } = check === 'fundamentals'
       ? await ask(setups.fundamentals, base, sheet, stored.sheet_hash, raw => validateFundamentals(raw, sheet, rules), askDeps).then(a => ({ asked: a, verdict: a.answer && fromFundamentals(a.answer) }))
       : await ask(setups.sentiment, base, sheet, stored.sheet_hash, raw => validateSentiment(raw, sheet, rules), askDeps).then(a => ({ asked: a, verdict: a.answer && fromSentiment(a.answer) }));
-    const callId = await storeCalls(got.asked.calls);
-    if (got.verdict) { await storeVerdict(got.verdict, callId); return; }
+    const { calls } = got.asked;
+    if (got.verdict) { await store(calls, got.verdict); return; }
     const why = 'why' in got.asked ? got.asked.why : 'error';
     // Not reached for want of budget: the last verdict stands in. A call that failed or was refused leaves no verdict.
-    if (why === 'budget' && recent) await again(recent, 'AI budget');
-    else left.push(`${symbol} ${check}: ${{ budget: 'the AI budget is used up', rejected: 'the answer was refused', error: 'the call failed' }[why]}`);
+    if (why === 'budget' && recent) { await again(recent, 'AI budget', calls); return; }
+    await store(calls, null);
+    left.push(`${symbol} ${check}: ${{ budget: 'the AI budget is used up', rejected: 'the answer was refused', error: 'the call failed' }[why]}`);
   };
 
   const jobs = batch.flatMap(({ name, checks }) => checks.map(c => [name, c] as const));
@@ -228,4 +222,24 @@ export async function researchSummary(db: D1Database, run: Run, held: readonly s
     researched: n - carried, total: names.length * CHECKS.length, reused, carried, noData, agents: agents.results,
     costMicroUsd: agents.results.reduce((sum, a) => sum + a.costMicroUsd, 0), refused: Object.fromEntries(refused.results.map(r => [r.reason, r.n])),
   };
+}
+
+/**
+ * What the run says about its research, read from the journal, so that a step that was cut off and tried again changes
+ * nothing. The run is not whole when a call failed, the budget ran out, a name had no sheet or was not reached, or more than
+ * half of the answers were refused. A closed market and a refused answer here and there are as they should be.
+ */
+export async function researchReport(db: D1Database, run: Run, held: readonly string[]): Promise<StepResult & { whole: boolean }> {
+  const [{ researched, total, carried }, ended, left] = await Promise.all([
+    researchSummary(db, run, held),
+    db.prepare(
+      `SELECT COALESCE(SUM(outcome = 'error' AND sheet_hash <> ''), 0) AS failed, COALESCE(SUM(reject_reason = 'no sheet could be built'), 0) AS noSheet, COALESCE(SUM(outcome = 'rejected'), 0) AS refused, COALESCE(SUM(budget), 0) AS budget
+       FROM (SELECT outcome, sheet_hash, reject_reason, MAX(outcome = 'skipped_budget') OVER (PARTITION BY symbol, agent) AS budget, ROW_NUMBER() OVER (PARTITION BY symbol, agent ORDER BY rowid DESC) AS last
+         FROM agent_calls WHERE run_id = ? AND agent IN ('fundamentals', 'sentiment')) WHERE last = 1`,
+    ).bind(run.runId).first<{ failed: number; noSheet: number; refused: number; budget: number }>(),
+    namesLeft(db, run, held),
+  ]);
+  const { failed, noSheet, refused, budget } = ended!;
+  const notes = [`${researched} of ${total} researched`, carried && `${carried} carried forward`, failed && `the call failed for ${failed}`, budget && `the AI budget was used up for ${budget}`, refused && `the answer was refused for ${refused}`, noSheet && `no sheet for ${noSheet}`, left && `${left} names were not reached`];
+  return { items: researched, dropped: total - researched - carried, costMicroUsd: 0, note: notes.filter(Boolean).join('; '), whole: failed + budget + noSheet + left === 0 && 2 * refused <= total };
 }
