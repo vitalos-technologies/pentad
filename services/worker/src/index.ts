@@ -2,7 +2,7 @@
 import { Hono } from 'hono';
 import { callerOf } from './access.ts';
 import { configProblems, type App } from './env.ts';
-import { idempotent } from './idempotency.ts';
+import { idempotent, stopsTrading } from './idempotency.ts';
 import { fail } from './respond.ts';
 import { health } from './routes/health.ts';
 import { menu } from './routes/menu.ts';
@@ -43,7 +43,7 @@ app.use('*', async (c, next) => {
 app.get('/api/health', health);
 app.use('*', async (c, next) => {
   const problems = await configProblems(c.env);
-  if (problems.length) return fail(c, 503, 'not_configured', `Pentad is not set up correctly: ${problems.join('; ')}.`);
+  if (problems.length && !stopsTrading(`${c.req.method} ${c.req.path}`, await c.req.raw.clone().text())) return fail(c, 503, 'not_configured', `Pentad is not set up correctly: ${problems.join('; ')}.`);
   await next();
 });
 app.use('/api/*', idempotent);

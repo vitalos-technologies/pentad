@@ -16,7 +16,10 @@ const same = (a: unknown, b: string): boolean => typeof a === 'string' && a.trim
 /** `wrangler dev` on this machine has no Access in front of it. A deployed Worker is never asked for by these names. */
 const isLocal = (url: URL, env: Env): boolean => env.APP_ENV === 'local' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 
-/** Who asked. `signedInAt` is when Access signed the Owner's token, for routes that need a recent sign-in (SEC-010). */
+/**
+ * Who asked. `signedInAt` is when Access signed the Owner's token for this app (SEC-010). That is not when he typed his
+ * code: while his Cloudflare session lasts, Access signs a new token without asking him again (KICKOFF.md, step 6).
+ */
 export type Caller = { kind: 'owner'; signedInAt: Date } | { kind: 'health' };
 
 export async function callerOf(request: Request, env: Env): Promise<Caller | null> {

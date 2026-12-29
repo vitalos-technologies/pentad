@@ -32,7 +32,7 @@ export interface Env {
   COINGECKO_API_KEY?: string;
 }
 
-/** What a route's context holds. `signedInAt` is unset only for CI's health check. */
+/** What a route's context holds. `signedInAt` is unset only for CI's health check, and is not when he typed his code (access.ts). */
 export interface App { Bindings: Env; Variables: { signedInAt: Date } }
 
 export const SECRET_NAMES = [
@@ -57,7 +57,7 @@ const ALLOWED = {
 const sha256 = async (text: string): Promise<string> =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join('');
 
-/** What makes these settings unusable, by name and never by value. Anything here stops every route but the health check. */
+/** What makes these settings unusable, by name and never by value. Anything here stops every route but the health check and turning the kill switch on. */
 export async function configProblems(env: Env, unlock: string | null = LIVE_UNLOCK_SHA256): Promise<string[]> {
   const problems: string[] = [];
   for (const [name, values] of Object.entries(ALLOWED)) {
@@ -69,4 +69,13 @@ export async function configProblems(env: Env, unlock: string | null = LIVE_UNLO
   if (env.APP_ENV === 'preview' && env.BROKER !== 'fake') problems.push('BROKER must be fake in preview');
   if (env.APP_ENV === 'preview') for (const n of PRODUCTION_ONLY) if (env[n as keyof Env]) problems.push(`${n} does not belong in preview`);
   return problems;
+}
+
+/**
+ * Why no buy may be proposed or placed with these settings, or null. A scheduled job makes no request, so it asks here
+ * before anything that can lead to a buy, and records the answer in `job_runs`. Protective stops do not ask.
+ */
+export async function whyNoBuys(env: Env): Promise<string | null> {
+  const problems = await configProblems(env);
+  return problems.length ? `Settings: ${problems.join('; ')}` : null;
 }

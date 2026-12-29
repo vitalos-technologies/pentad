@@ -2,7 +2,7 @@ import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ErrorBody, Health, Menu, Portfolio, Position, Today } from '@pentad/shared/schemas';
-import { configProblems, SECRET_NAMES, type App, type Env } from '../src/env.ts';
+import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
 import worker, { app } from '../src/index.ts';
@@ -244,6 +244,19 @@ test('ARC-009: live trading is refused at start-up, with or without a made-up un
 
 test('ARC-007: a model that is not set stops the app and is named', async () => {
   for (const name of ['AI_MODEL_RESEARCH', 'AI_MODEL_MANAGER'] as const) expect(await configProblems(makeEnv({ [name]: '' }))).toEqual([`${name} is not set`]);
+});
+
+test('with a setting wrong the kill switch still turns on; turning it off, and every buy, waits', async () => {
+  const env = makeEnv({ AI_MODEL_RESEARCH: '' });
+  const send = async (key: string, body: string, path = '/api/switch', jwt?: null): Promise<number> => (await ask(path, { ...change(key.padEnd(20, '-'), body), env, ...(jwt === null && { jwt }) })).status;
+  // Phase 5 writes the route itself, so "let through" is 404 here: past the settings check, with nothing behind it yet.
+  expect(await send('on', '{"state":"on"}')).toBe(404);
+  expect(await send('off', '{"state":"off"}')).toBe(503);
+  expect(await send('broken', 'state=on')).toBe(503);
+  expect(await send('elsewhere', '{"state":"on"}', '/api/orders')).toBe(503);
+  expect(await send('nobody', '{"state":"on"}', '/api/switch', null)).toBe(401);
+  expect(await whyNoBuys(env)).toBe('Settings: AI_MODEL_RESEARCH is not set');
+  expect(await whyNoBuys(makeEnv())).toBeNull();
 });
 
 test('settings that are unsafe together stop the app', async () => {

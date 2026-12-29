@@ -7,8 +7,11 @@ import { fail } from './respond.ts';
 const KEY = /^[A-Za-z0-9_-]{16,128}$/;
 const PER_MINUTE = 10;
 
-/** Turning the kill switch on is never refused for being one change too many: POST /api/switch with { "state": "on" }. */
-const stopsTrading = (route: string, body: string): boolean => {
+/**
+ * Turning the kill switch on: POST /api/switch with { "state": "on" }. It is never refused for being one change too many,
+ * nor because a setting is wrong (index.ts): it needs only the sign-in and the database.
+ */
+export const stopsTrading = (route: string, body: string): boolean => {
   if (route !== 'POST /api/switch') return false;
   try { return (JSON.parse(body) as { state?: unknown } | null)?.state === 'on'; } catch { return false; }
 };
