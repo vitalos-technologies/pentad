@@ -9,6 +9,7 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 | --- | --- | --- |
 | Loading | skeleton blocks in the final layout; no spinner over the whole screen | none |
 | Empty | one line where the content would be | per screen, in `design/screens/NN-name.md` |
+| Empty, with the next run | from 21:15 UK on, "tonight" becomes "tomorrow" | "The first run is tomorrow at 21:15 UK." |
 | Error | only the block that failed; the rest stays usable | "Could not load. Try again." |
 | Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day) and, on a disabled action, "Needs a connection." A saved answer older than 24 hours is deleted: "Offline. Nothing saved in the last day." |
 
@@ -85,7 +86,7 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | not yet known at the broker | Order status, history | "Checking" |
 | partly filled | Order status, history | "4 of 9.895 shares" |
 | ended with a part filled | Order status, history | "Rest cancelled", "Rest expired" or "Rest rejected", with "4 of 9.895 shares"; the history lists it under Filled as well |
-| cancelled by the Owner, Alpaca has not said so | Order status, history | "Cancelling", and "You cancelled this order. Pentad keeps asking Alpaca until it says so. Until then it can still fill." |
+| cancelled by the Owner, Alpaca has not said so | Order status, history | "Cancelling", and "You cancelled this order. Alpaca has not confirmed it yet, and until then the order can still fill." |
 | filled | Order status, history | "Filled" |
 | cancelled | Order status, history | "Cancelled" |
 | not filled by the close | Order status | "Not filled: the limit was not reached today" |
@@ -152,6 +153,7 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | a confirmed sale fails a check at the opening | "NOVA sale is waiting" | the failed check, then "Pentad tries again until the market closes. The stop-loss stays." |
 | it could not leave by that session's close | "NOVA sale was not sent" | "It could not be sent before the market closed. The stop-loss stays. To sell, wait for the next proposal or use Alpaca's app." |
 | the stop-loss could not be moved out of the way | "NOVA sale was not sent" | "Its stop-loss could not be moved out of the way. Open the order to send it again." |
+| an order filled at Alpaca, and its fills have not been listed for 10 minutes | "NOVA filled, but not listed" | "The order has filled at Alpaca, but its fills cannot be read. Pentad keeps trying. Look at it in Alpaca's own app." |
 | Alpaca never got a confirmed order | "NOVA sale was not sent", "NOVA buy was not sent" | "Alpaca did not get it. Open the order to send it again." |
 
 The day in the first title is the weekday, not "tomorrow": the notice may be read after midnight. "The stop-loss stays" is

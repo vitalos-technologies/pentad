@@ -190,7 +190,7 @@ test('Proposals: nothing waiting, one blocked, and trading stopped', async () =>
   const all = demo.demoProposals('paper');
   const orbt = demo.demoProposal('paper', 'prop_demo_orbt')!.proposal;
   open('/proposals', { '/api/proposals': { ...all, waiting: [], blocked: [orbt] } satisfies Proposals });
-  await screen.findByText('Nothing to review. The next run is tonight at 21:15 UK.');
+  await screen.findByText('Nothing to review. The next run is tomorrow at 21:15 UK.');
   expect(href(/Buy ORBT/)).toBe('/proposals/prop_demo_orbt/risk');
   document.body.innerHTML = '';
   open('/proposals', { '/api/proposals': { ...all, switch_on: true } satisfies Proposals });
@@ -740,7 +740,7 @@ test('Order status: a part filled and the rest over is never "not filled", and o
   screen.getByText('4 of 9.895'); screen.getByText('Rest expired');
   document.body.innerHTML = '';
   open('/orders/demo', { '/api/orders/demo': { ...o, can_cancel: false, order: { ...o.order, status: 'cancelling' } } satisfies OrderStatus });
-  await screen.findByText(/^You cancelled this order\. .* Until then it can still fill\.$/);
+  await screen.findByText(/^You cancelled this order\. .* until then the order can still fill\.$/);
   expect(screen.queryByRole('button', { name: /Cancel/ })).toBeNull();
 });
 
@@ -754,4 +754,16 @@ test('a proposal that failed at approval still says why when the Owner comes bac
   await screen.findByText(reasons[0]!);
   screen.getByText('Nothing was sent.');
   expect(screen.queryByRole('button', { name: /Confirm/ })).toBeNull();
+});
+
+test('a proposal about a coin, whose id has a slash, can be approved, reviewed and skipped', async () => {
+  const id = 'daily-a-2026-12-28:BTC/USD:proposal', all = demo.demoProposals('paper'), nova = demo.demoProposal('paper', 'prop_demo_nova')!, api = `/api/proposals/${encodeURIComponent(id)}`;
+  const p = { ...all.waiting[0]!, id, symbol: 'BTC/USD' };
+  const asked: string[] = [];
+  open('/proposals', { '/api/proposals': { ...all, waiting: [p] } satisfies Proposals, [api]: { ...nova, proposal: { ...nova.proposal, id, symbol: 'BTC/USD' } } satisfies ProposalDetail }, s => { asked.push(s.path); return answer({ ...demo.demoApprove('paper', 'prop_demo_nova')!, proposal_id: id }); });
+  await screen.findByText('Buy BTC/USD');
+  tap('Approve paper trade');
+  await screen.findByRole('button', { name: 'Confirm paper order' });
+  expect(asked).toEqual([`${api}/approve`]);
+  expect(at()).toBe('/proposals/daily-a-2026-12-28%3ABTC~USD%3Aproposal/review');
 });

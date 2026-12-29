@@ -33,7 +33,7 @@ const MERI = position('MERI', '40', '196.02', 784_080n);
 // The mockup's evening: $102,420.00, of which $84,442.20 is cash, 0.2% down on the day.
 const STATE: GateState = {
   mode: 'paper', cashCents: 8_444_220n, reservedCents: 0n, positions: [MERI], openOrders: [], portfolioValueCents: 10_242_000n, previousCloseValueCents: 10_262_525n,
-  netFlowsCents: 0n, buysStopped: false, killSwitchOn: false, approvedBuyIdsToday: [], canTrade: true, clock: null, busySymbols: new Set(), stopSymbols: new Set(), withoutStop: [],
+  netFlowsCents: 0n, buysStopped: false, killSwitchOn: false, approvedBuyIdsToday: [], canTrade: true, clock: null, busySymbols: new Set(), stopSymbols: new Set(), withoutStop: [], unanswered: 0, strangers: [],
 };
 const COIN: Partial<BrokerAsset> = { assetClass: 'crypto', qtyStep: d('0.0001'), priceStep: d('0.01') };
 const asset = (over: Record<string, Partial<BrokerAsset> | null> = {}): Given['broker'] => ({

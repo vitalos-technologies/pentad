@@ -173,7 +173,7 @@ block the list.
 - [ ] SCR-012 Grades are journal rows (`docs/34-journal-and-scorecard.md`)
 - [ ] TST-004 The numbers in the mockup are tests (`docs/95-testing-strategy.md`)
 
-## Phase 5: Alpaca paper pipeline (48)
+## Phase 5: Alpaca paper pipeline (49)
 
 - [ ] API-005 Changing routes are rate limited (10 a minute) and logged to `owner_actions` (`docs/47-api.md`)
 - [ ] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`)
@@ -199,8 +199,9 @@ block the list.
 - [ ] BRK-021 A fill writes `fills` rows with quantity, price and time from the broker, triggers the protective stop (`RSK-030`),... (`docs/45-broker-spec.md`)
 - [ ] BRK-022 Cancel asks the broker, then confirms the final state by reading the order (`docs/45-broker-spec.md`)
 - [ ] BRK-023 The Order status timeline is built from journal events (`docs/45-broker-spec.md`)
-- [ ] BRK-030 After every action and every 15 minutes in market hours, positions, cash and open orders at the broker are compared... (`docs/45-broker-spec.md`)
-- [ ] BRK-031 A difference that the journal cannot explain within two polls raises an alert, turns on the kill switch and opens a... (`docs/45-broker-spec.md`)
+- [ ] BRK-024 The round runs every minute while an order is open (a sale that waits for the opening counts), something is held or... (`docs/45-broker-spec.md`)
+- [ ] BRK-030 After every change to an order and every 15 minutes in market hours, positions, cash and open orders at the broker... (`docs/45-broker-spec.md`)
+- [ ] BRK-031 A difference that the journal cannot explain within two polls raises an alert and turns on the kill switch (`docs/45-broker-spec.md`)
 - [ ] BRK-032 Something done in Alpaca's own app (a manual trade, a deposit) is recorded as an external event, shown in Order his... (`docs/45-broker-spec.md`)
 - [ ] BRK-033 Dividends, splits and fees from the activity log are journalled and included in equity (`docs/45-broker-spec.md`)
 - [ ] BRK-040 In paper mode the account label is "Alpaca paper" everywhere an account is named (`docs/45-broker-spec.md`)
@@ -326,4 +327,4 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 286 requirements.
+Total: 287 requirements.

@@ -42,6 +42,9 @@ The "Paper mode" pill opens Agents. The bell opens Notifications. Full tap map: 
 | 19 | Order history | `/orders` | Portfolio, Menu, Order status | Today |
 | 20 | Scorecard | `/scorecard` | tab, Today chart | Scorecard |
 
+A coin's name has a slash, and so has the id of a proposal about one. In an address `~` stands for it: `/asset/BTC~USD`. An
+encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it out again at a reload.
+
 ## 3. Shared requirements
 
 - **APP-001** · P0 · The app is a PWA: installable, with a manifest, icons from `design/brand/`, and a service worker that caches the shell so it opens offline and says so.
