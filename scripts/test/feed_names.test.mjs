@@ -8,12 +8,12 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { WINDOWS, addressOf, askOnce, look, lookAtSites, siteOf } from '../feed_names.mjs';
+import { WINDOWS, addressOf, askOnce, look, lookAtSites, readAnswer, sectionOf, siteOf } from '../feed_names.mjs';
 
 const KEYS = { ALPACA_KEY_ID: ' PKSENTINEL\n', ALPACA_SECRET_KEY: 'sentinel-secret' };
-const story = (site, k) => ({ id: k, headline: 'sentinel headline', summary: 'sentinel summary', author: 'sentinel author', url: `https://www.${site}/sentinel-person/2026?by=sentinel#sentinel`, symbols: ['SENT'], source: 'sentinel feed' });
+const story = (site, k) => ({ id: k, headline: 'sentinel headline', summary: 'sentinel summary', author: 'sentinel author', url: `https://www.${site}/sentinel-person/2026?by=sentinel#sentinel`, symbols: ['SENT'], source: 'a feed' });
 const PAGE = JSON.stringify({ news: [...['one.example', 'two.example', 'One.example'].map(story), { ...story('x', 9), url: '' }], next_page_token: 'sentinel-next' });
-const COUNTED = { stories: 4, sites: [['one.example', 2], ['two.example', 1], ['(no address that can be read)', 1]] };
+const COUNTED = { stories: 4, sites: [['one.example', 'a feed', 2], ['two.example', 'a feed', 1], ['(no address that can be read)', 'a feed', 1]], sections: [] };
 const five = word => `shape fine; ${Array(5).fill(word).join(', ')}`;
 
 /** Runs `work` beside a server that counts what it is asked. */
@@ -55,6 +55,23 @@ test('of an address only the name of the site is kept', () => {
     ['//news.example/x', none], ['news.example/x', none], ['https://', none], ['https://a b/', none], ['', none], [null, none], [undefined, none], [7, none],
   ];
   for (const [url, site] of cases) assert.equal(siteOf(url), site, String(url));
+});
+
+test('of a newsroom, and of nobody else, the first part of the path is kept', () => {
+  const cases = [
+    ['https://www.reuters.com/Markets/a-person/2026', 'markets'], ['https://benzinga.com/press-releases/26/x', 'press-releases'], ['https://www.ft.com/', '(not readable)'], ['https://apnews.com/a%20b/x', '(not readable)'], ['https://apnews.com/story-of-q4', '(number)'],
+    [`https://wsj.com/${'a'.repeat(41)}`, '(long)'], [`https://wsj.com/${'a'.repeat(40)}/x`, 'a'.repeat(40)], ['https://dowjones.com/news?a-person', 'news'], ['https://www.bloomberg.com/news/articles/a-person', 'news'],
+    ['https://news.reuters.com/markets', null], ['https://reuters.com.example/markets', null], ['http://reuters.com/markets', null], ['https://other.example/markets', null], ['', null], [undefined, null],
+  ];
+  for (const [url, want] of cases) assert.equal(sectionOf(url), want, String(url));
+});
+
+test('the feed stands beside each site as it came, and the sections of the newsrooms beside them', () => {
+  const of = (source, url) => ({ source, url }), news = [of(' One ', 'https://www.reuters.com/markets/x'), of(' One ', 'https://reuters.com/markets/y'), of('Two', 'https://reuters.com/world/y'), of('', 'https://benzinga.com/news/x'), of(7, 'https://other.example/news/x'), null];
+  assert.deepEqual(readAnswer({ status: 200, text: JSON.stringify({ news }) }).kept, {
+    stories: 6, sites: [['reuters.com', ' One ', 2], ['reuters.com', 'Two', 1], ['benzinga.com', '(no name)', 1], ['other.example', '(no name)', 1], ['(no address that can be read)', '(no name)', 1]],
+    sections: [['reuters.com', 'markets', 2], ['reuters.com', 'world', 1], ['benzinga.com', 'news', 1]],
+  });
 });
 
 test('whatever the status, a period is asked for once; a refusal ends the look, and only 200 is an answer', async () => {
