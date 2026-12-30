@@ -4,9 +4,15 @@
 //   OURS="preview=<code> production=<code>" node scripts/cloudflare/copy_keys.mjs
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shapeOf } from '../feed_names.mjs';
 import { Stop, TARGETS, hide, redact, run } from './lib.mjs';
 import { PRODUCTION_ONLY, putSecrets } from './provision.mjs';
+
+/** What can be seen of two keys without asking anybody: a practice key's id begins with PK, a live one's with AK, and the secret is longer. */
+export function shapeOf(id, secret) {
+  if (/^[PA]K[A-Z0-9]+$/.test(secret) || id.length > secret.length) return 'swapped?';
+  if (id.startsWith('AK')) return 'a live key?';
+  return id.startsWith('PK') ? 'shape fine' : 'shape not known';
+}
 
 export const KEYS = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY'];
 const say = text => console.log(redact(text));
