@@ -12,7 +12,7 @@ function rng(seed) {
   };
 }
 
-export function series(n, seed, drift = 0.6, vol = 3.2) {
+function series(n, seed, drift = 0.6, vol = 3.2) {
   const r = rng(seed);
   const v = [0];
   for (let i = 1; i < n; i++) v.push(v[i - 1] + drift + (r() - 0.5) * vol);
