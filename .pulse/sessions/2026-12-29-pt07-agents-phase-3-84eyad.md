@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T04:24Z
+updated: 2026-12-30T05:51Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -69,3 +69,4 @@ pt07 Agents: Phase 3
 - 2026-12-30 03:14Z: Fundamentals reads the stored 8-K events through the new reader; full suite green, waits for #242 and #245
 - 2026-12-30 03:29Z: Server side of Research centre, Agent report and Decision journal is written and tested, locally; the pages follow
 - 2026-12-30 04:24Z: Server side of AI usage and costs written and tested, locally
+- 2026-12-30 05:51Z: #254 merged; the server side of four new screens goes up as a pull request
