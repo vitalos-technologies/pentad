@@ -70,6 +70,11 @@ test('Allocation: a holding without a price is named, and the limit is worked ou
   expect(a.not_valued).toEqual(['WHOL']);
   expect(a.classes.map(x => [x.label, x.value_cents])).toEqual([['Shares', 9_500_000], ['Coins', 500_000]]);
   expect(a.sectors.map(x => x.label)).toEqual(['No sector known', 'Coins']);
+  // Names, kinds and sectors are the same cents each time: with the cash they make the whole.
+  for (const parts of [a.names, a.classes, a.sectors]) {
+    expect(parts.reduce((sum, x) => sum + (x.value_cents ?? 0), a.cash!.value_cents)).toBe(a.total_cents);
+    expect(Math.abs(parts.reduce((sum, x) => sum + (x.weight_bps ?? 0), a.cash!.weight_bps) - 10_000)).toBeLessThanOrEqual(parts.length + 1); // each is rounded by itself
+  }
 });
 
 test('nothing known is null and empty, never zero', async () => {

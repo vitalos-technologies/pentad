@@ -222,6 +222,19 @@ const agentReportFull: of.AgentReport = {
 // Safety
 // App
 
+/** The sample with other values for some names, and everything the screen adds up from them worked out again: a picture's parts make its whole. */
+const valued = (values: Record<string, number | null>, cash = allocation.cash!.value_cents): of.Allocation => {
+  const held = allocation.names.map(n => ({ ...n, value_cents: n.symbol in values ? values[n.symbol]! : n.value_cents })), known = held.filter(n => n.value_cents !== null);
+  const sum = (all: typeof held): number => all.reduce((s, n) => s + n.value_cents!, 0), total = sum(known) + cash, weight = (cents: number): number => Math.round((cents / total) * 10_000);
+  const slices = (label: (n: (typeof held)[number]) => string): of.Allocation['classes'] => [...new Set(known.map(label))]
+    .map(name => ({ label: name, value_cents: sum(known.filter(n => label(n) === name)) })).map(x => ({ ...x, weight_bps: weight(x.value_cents) })).sort((a, b) => b.value_cents - a.value_cents);
+  return {
+    ...allocation, total_cents: total, not_valued: held.filter(n => n.value_cents === null).map(n => n.symbol), cash: { value_cents: cash, weight_bps: weight(cash) },
+    names: held.map(n => ({ ...n, weight_bps: n.value_cents === null ? null : weight(n.value_cents), over_limit: n.value_cents === null ? null : n.value_cents * 10_000 > total * allocation.max_position_bps })),
+    classes: slices(n => (n.class === 'coin' ? 'Coins' : 'Shares')), sectors: slices(n => (n.class === 'coin' ? 'Coins' : n.sector ?? 'No sector known')),
+  };
+};
+
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
   // 21
@@ -232,8 +245,8 @@ export const LATER: readonly ScreenCase[] = [
   { id: '25-allocation', path: '/allocation', api: '/api/allocation', answer: allocation, figure: '82.45%', states: {
     empty: { ...allocation, total_cents: allocation.cash!.value_cents, cash: { ...allocation.cash!, weight_bps: 10_000 }, names: [], classes: [], sectors: [] } satisfies of.Allocation,
     'first-day': { ...allocation, valued_at: null, total_cents: null, cash: null, names: [], classes: [], sectors: [] } satisfies of.Allocation,
-    'no-price': { ...allocation, not_valued: ['HELX'], names: allocation.names.map(n => (n.symbol === 'HELX' ? { ...n, value_cents: null, weight_bps: null, over_limit: null } : n)) } satisfies of.Allocation,
-    'over-limit': { ...allocation, names: allocation.names.map((n, k) => (k ? n : { ...n, weight_bps: 1_140, over_limit: true })) } satisfies of.Allocation,
+    'no-price': valued({ HELX: null }),
+    'over-limit': valued({ MERI: 1_167_600 }, 8_060_700),
   } },
   // 26
   { id: '26-profit-loss', path: '/profit-loss', api: '/api/profit-loss?range=all', answer: profitLoss, figure: 'Gains made by selling', states: {
