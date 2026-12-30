@@ -2,7 +2,7 @@
 import { expect, test, vi } from 'vitest';
 import { approve, skip, type Confirmed, type Decided } from '../../src/broker/decide.ts';
 import { check } from '../../src/broker/check.ts';
-import { portfolioValue } from '../../src/broker/state.ts';
+import { portfolioValue, type Desk } from '../../src/broker/state.ts';
 import { loadOrders, loadProposal, writeOrderEvent } from '../../src/broker/ledger.ts';
 import { reconcile } from '../../src/broker/reconcile.ts';
 import { clearOrder, sendOrder } from '../../src/broker/send.ts';
@@ -527,6 +527,32 @@ test('RSK-033: no share is bought with a split listed in the next nine days, or 
   expect(await say(null)).toEqual(['Whether a split is coming could not be read.']);
   expect((await say(null, { side: 'sell' })).join()).not.toContain('split');
   expect((await say(null, { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' })).join()).not.toContain('split');
+});
+
+test('ADR-024: no share is bought after a grave word to the SEC, told since the evening too; a reading that failed counts as old as the last one is', async () => {
+  const say = async (of: (b: Bench) => ReturnType<Desk['filings']['of']>, over: Parameters<Bench['propose']>[1] = {}): Promise<string[]> => {
+    const b = await bench(), id = pid();
+    b.desk.filings = { of: () => of(b) };
+    await b.propose(id, over);
+    const answer = await approve(b.desk, id);
+    return 'refused' in answer ? [answer.refused] : answer.checked.reasons;
+  };
+  const list = (b: Bench, item: string, readAt = b.clock.now): ReturnType<Desk['filings']['of']> => Promise.resolve({ files: '8-K', readAt, filings: [{ filedAt: '2026-12-29T21:44:00.000Z', items: [item] }] });
+  const waits = "Whether the company told the SEC of something grave isn't known, so buying waits.";
+  expect(await say(b => list(b, '9.01'))).toEqual([]);
+  expect(await say(b => list(b, '1.03'))).toEqual(['No buy before 29 Dec 2027: on 29 Dec the company told the SEC of its bankruptcy or receivership.']);
+  expect(await say(b => list(b, '9.01', '2026-12-26T21:46:00.000Z'))).toEqual([]); // three days old to the second
+  for (const of of [(b: Bench) => list(b, '9.01', '2026-12-26T21:45:59.000Z'), () => Promise.resolve(null), () => Promise.reject(new Error('down'))]) expect(await say(of)).toEqual([waits]);
+  expect((await say(b => list(b, '1.03'), { side: 'sell' })).join()).not.toMatch(/SEC/);
+  expect((await say(() => Promise.resolve(null), { symbol: 'COIN/USD', qty: '2', limit: '185.34', stop: '168.82', reference: '183.5' })).join()).not.toMatch(/SEC/);
+});
+
+test('confirm asks again: what the company told the SEC after the approval stops the order', async () => {
+  const b = await bench(), id = pid(), shown = await b.propose(id);
+  expect(await approve(b.desk, id)).toMatchObject({ checked: { ok: true } });
+  b.desk.filings = { of: () => Promise.resolve({ files: '8-K', readAt: b.clock.now, filings: [{ filedAt: b.clock.now, items: ['3.01'] }] }) };
+  expect(JSON.stringify(await confirm(b.desk, id, shown), (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v))).toMatch(/possible delisting/);
+  expect(await all('SELECT id FROM orders WHERE proposal_id = ?', id)).toEqual([]);
 });
 
 test('a proposal made for the other kind of account is never approved', async () => {

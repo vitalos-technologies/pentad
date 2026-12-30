@@ -7,7 +7,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { fundamentalsSignal } from '@pentad/core/signals';
 import { tradingRules } from '@pentad/core/rules';
 import { ask, type Asked } from '../../src/agents/ask.ts';
 import { fundamentalsSheet, hashOf, sentimentSheet, sheetHash, type NameRows } from '../../src/agents/build.ts';
@@ -21,7 +20,8 @@ import { anthropicModel, type Model } from '../../src/agents/model.ts';
 import { agentSetups, PROMPT_VERSION, type Models } from '../../src/agents/setups.ts';
 import { WHILE_BUILDING } from '../../src/agents/sources.ts';
 import { validateFundamentals, validateSentiment } from '../../src/agents/validate.ts';
-import { moodOf } from '../../src/agents/write.ts';
+import { forModel } from '../../src/agents/sheet.ts';
+import { companyOf, moodOf } from '../../src/agents/write.ts';
 
 const root = path.join(import.meta.dirname, '../../../..');
 const read = (p: string): string => fs.readFileSync(path.join(root, p), 'utf8');
@@ -44,6 +44,7 @@ export function invented(k: number, coin: boolean): NameRows {
     symbol, name, name_source: 'symbol', asset_class: coin ? 'crypto' : 'us_equity', earnings: [], surprises: [], recs: [],
     facts: coin ? [] : [fact('revenue', base * growth, 2026), fact('revenue', base, 2025), fact('gross_profit', base * 0.42, 2026), fact('operating_income', base * 0.11, 2026), fact('net_income', base * 0.08, 2026), fact('net_income', base * 0.09, 2025)],
     filings: coin || k % 5 ? [] : [{ form: '8-K', filed_at: '2026-12-28', title: null, accession: `a${k}`, fetched_at: FETCHED }],
+    events: coin ? null : { files: '8-K', readAt: FETCHED, filings: [] },
     coin: coin ? [{ market_cap_usd: base, circulating_supply: String(base / 100), change_7d_pct: String((k % 17) - 8), change_30d_pct: String((k % 41) - 20), fetched_at: FETCHED }] : [],
     news: Array.from({ length: 12 + (k % 9) }, (_, i) => ({ provider: 'alpaca', provider_id: `${k}-${i}`, kind: 'news', headline: `${name} ${HEADS[(k * 5 + i) % HEADS.length]!} ${PLACES[(k + i) % PLACES.length]!}`, summary: BODIES[(k + i) % BODIES.length]!, source: ['Benzinga', 'Wire One', 'Market Desk', 'Daily Ledger'][i % 4]!, published_at: `2026-12-${28 - (i % 3)}T${String(20 - i).padStart(2, '0')}:00:00.000Z`, fetched_at: FETCHED })),
   };
@@ -79,9 +80,9 @@ export async function dryRun(model: Model, models: Models, { size = config.unive
       const [rows, check] = next, sheet = check === 'fundamentals' ? fundamentalsSheet(rows, AS_OF, LAST_RUN, concepts, WHILE_BUILDING) : sentimentSheet(rows, AS_OF, WHILE_BUILDING);
       const id = `dry:${rows.symbol}:${check}`, hash = await sheetHash(sheet), add = (s: Pick<VerdictRow, 'label' | 'signal'>, text: string, short_reason: string | null): void => { checks.push({ symbol: rows.symbol, check_name: check, label: s.label, signal: s.signal, text, short_reason, carried_from: null }); };
       if (check === 'fundamentals') {
-        const asked = await ask(setups.fundamentals, id, sheet, hash, raw => validateFundamentals(raw, sheet, SIGNALS), deps), a = count(asked);
+        const asked = await ask(setups.fundamentals, id, forModel(sheet), hash, raw => validateFundamentals(raw, sheet, SIGNALS), deps), a = count(asked);
         tally(asked);
-        if (a) add(fundamentalsSignal(a.score, SIGNALS), a.summary, a.short_reason);
+        if (a) { const s = companyOf(a, sheet, SIGNALS); add(s, s.text, s.short_reason); }
       } else {
         const asked = await ask(setups.sentiment, id, sheet, hash, raw => validateSentiment(raw, sheet), deps), a = count(asked);
         tally(asked);

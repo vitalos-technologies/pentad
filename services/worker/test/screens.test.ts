@@ -116,13 +116,13 @@ test('Daily run in progress, and one that was not whole: in words for the Owner,
   const id = runId();
   await began(id, 'running', '2026-12-28T21:15:00Z'); await opened(id, null);
   expect((await run()).run!.timeline.map(t => t.note)).toEqual(['Waiting', 'Waiting', 'Waiting', 'Waiting', 'Waiting']);
-  for (const [step, note] of [['positions', 'not known'], ['prices 5', 'x'], ['prices 5: dropped', 'alpaca.bars http (500)'], ['news', null], ['research', 'nobody was asked: there is no key for the model'], ['made up', null]] as const) await job(id, step, 0, note);
+  for (const [step, note] of [['positions', 'not known'], ['prices 5', 'x'], ['prices 5: dropped', 'alpaca.bars http (500)'], ['news', null], ['sheets', 'no data: x; ALMOST ALL NEWS IS LEFT OUT: 9 of 9 stories are from a source that is not on the list (feed.example 9)'], ['research', 'nobody was asked: there is no key for the model'], ['made up', null]] as const) await job(id, step, 0, note);
   await job(id, 'technicals');
   await began(id, 'degraded', '2026-12-28T21:42:00Z', 'not whole: positions');
   const got = (await run()).run!;
-  expect(got).toMatchObject({ status: 'degraded', coins_only: true, no_trade: null, missing: ['What you hold at Alpaca could not be read.', 'Some prices could not be collected.', 'News could not be collected for some names.', 'No name was researched: the AI has no key yet.', 'A step of the run did not finish.'] });
+  expect(got).toMatchObject({ status: 'degraded', coins_only: true, no_trade: null, missing: ['What you hold at Alpaca could not be read.', 'Some prices could not be collected.', 'News could not be collected for some names.', 'Almost no news counted this evening: the stories came from sources that are not on your list.', 'No name was researched: the AI has no key yet.', 'A step of the run did not finish.'] });
   expect(got.timeline.map(t => t.note)).toEqual(['Not finished', 'Not finished', 'Price trends checked', 'Not done', 'Not done']);
-  expect(JSON.stringify(got)).not.toMatch(/alpaca\.|http|500/);
+  expect(JSON.stringify(got)).not.toMatch(/alpaca\.|http|500|feed\.example/);
 });
 
 test('publish on the Daily run: a wait that worked is no fault, an account that stayed away is said, and so is a step that failed', async () => {

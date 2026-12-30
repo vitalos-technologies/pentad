@@ -3,6 +3,7 @@
 import { splitSoon } from './splits.ts';
 import { ONE } from '@pentad/core/decimal';
 import { utcMillis } from '@pentad/core/indicators';
+import { eventStop } from '@pentad/core/events';
 import { precheck, type PrecheckInput, type PrecheckReview } from '@pentad/core/prechecks';
 import { reviewRisk, type RiskInput, type RiskReview } from '@pentad/core/risk';
 import { CENT, singleStep } from '@pentad/core/sizing';
@@ -55,8 +56,10 @@ export async function check(desk: Desk, p: Proposal): Promise<Checked> {
   const open = p.side === 'sell' || state.unanswered === 0 ? [] : ['Something was done in the account outside Pentad. Say whether it was you; buying waits.'];
   const strange = p.side === 'sell' ? [] : state.strangers === null ? ['Whether everything held is a name Pentad knows could not be read.'] : state.strangers.map(symbol => `${symbol} is held or on order and Pentad does not know it, so buying waits.`);
   const split = p.side === 'sell' || p.assetClass !== 'us_equity' ? null : await splitSoon(desk.splits, p.symbol, p.sessionDate ?? p.createdAt.slice(0, 10), desk.now());
+  // The company may have told the SEC something since the evening. A list that cannot be read now counts as old as it is.
+  const event = p.side === 'sell' || p.assetClass !== 'us_equity' ? null : eventStop(await orNull(desk.filings.of(p.symbol)), rules.events, desk.now());
   const mode = p.mode === desk.tradingMode ? [] : [p.mode === null ? 'This proposal is from an older version. Skip it; the next run makes a new one.' : 'This proposal was not made for the account in use.'];
-  const reasons = [...precheckReview.reasons, ...mode, ...bare, ...open, ...strange, ...(split === null ? [] : [split])];
+  const reasons = [...precheckReview.reasons, ...mode, ...bare, ...open, ...strange, ...(split === null ? [] : [split]), ...(event === null ? [] : [event])];
   return { risk: riskReview, prechecks: precheckReview, reasons, ok: riskReview.ok && reasons.length === 0, availableCashCents, clock, inputs: { risk, prechecks } };
 }
 

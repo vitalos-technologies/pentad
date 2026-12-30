@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // OPS-042: the CI run is inside its time budget, measured by GitHub's own clock from the first job's start to the last
 // job's end (time spent waiting for a runner is not ours to fix).
-//   node scripts/gate_ci_time.mjs              the latest finished CI run of this commit, deploy included
+//   node scripts/gate_ci_time.mjs              the latest finished CI run of this commit, deploy included; never the night's, which
+//                                              holds nobody up and plays the whole dress rehearsal
 //   node scripts/gate_ci_time.mjs --this-run   inside CI: the jobs of this run that have finished
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -50,9 +51,9 @@ const main = async () => {
   let id = process.env.GITHUB_RUN_ID, merged = false;
   if (!process.argv.includes('--this-run')) {
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-    const { workflow_runs: runs } = await api(`actions/workflows/ci.yml/runs?head_sha=${sha}&status=success&per_page=1`);
-    if (!runs.length) { console.error('no green CI run for this commit yet'); process.exit(1); }
-    id = runs[0].id; merged = runs[0].event === 'push';
+    const { workflow_runs: runs } = await api(`actions/workflows/ci.yml/runs?head_sha=${sha}&status=success&per_page=100`), run = runs.find(r => r.event !== 'schedule');
+    if (!run) { console.error('no green CI run for this commit yet'); process.exit(1); }
+    id = run.id; merged = run.event === 'push';
   }
   // The list of a run holds its newest attempt alone.
   const { run_attempt: last } = await api(`actions/runs/${id}`);
