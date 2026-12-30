@@ -78,7 +78,8 @@ writes the Phase 4 report anew, `reports/phase-4/<date>.md` in R2 (ADR-013: neve
 said, what each agent cost, what the proposals that passed would have come to against buy and hold, and the newest replay in words,
 with the daily loss limit at 2%, 3% and 4% side by side. It also counts, from the stored labels, how many "+" of Sentiment a stricter
 count of stories told together would have taken away, and which names could then not have been bought (ADR-022). In it, and by itself as `reports/practice/<date>.md`, is every proposal so far with
-its checks and what the price did after, what was dropped, the cost and what was missing. A place is left for what the build wants
+its checks and what the price did after, what was dropped, the cost and what was missing. Beside it, `reports/practice/<date>-for-review.md` is a version
+without prices, to be passed on: no price, limit, stop, quantity or amount of money but the AI's cost. A place is left for what the build wants
 the Owner to know before a yes, which is written by hand. For the replay's part, run one first (`docs/80-runbook.md`). The dry
 run of Phase 3 stops at the manager's answer and is none of them.
 

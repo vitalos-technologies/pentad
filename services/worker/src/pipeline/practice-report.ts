@@ -37,10 +37,12 @@ export function newsLine(sheets: Omit<Sheets, 'run'> | undefined): string[] {
   return [`- News: ${n.left} of ${stories(n.of)} did not count, because the source is not on the list (${n.sources.map(s => `${s.name} ${s.count}`).join(', ')}${named}).${n.short ? ` Because of it ${n.short} ${n.short === 1 ? 'name' : 'names'} had too few left.` : ''}`];
 }
 
+/** A request that failed is on record as the provider's part, the reason and the answer's number, and nothing else. */
+const fault = (j: Pick<Missing, 'step' | 'note'>, quoted: (note: string) => string): string => (j.note === null ? 'no reason kept' : j.step.endsWith(': dropped') && /^[a-z_.]+ [a-z_ ]+(?: \([1-5]\d\d\))?$/.test(j.note) ? j.note : quoted(j.note));
 /** What an evening did not get, and as a fact beside it what only a later try got. */
-export function missed(rows: readonly Omit<Missing, 'run'>[]): string[] {
+export function missed(rows: readonly Omit<Missing, 'run'>[], quoted: (note: string) => string = note => note.replace(/\s+/g, ' ')): string[] {
   const { rows: cured, says } = madeGood(rows);
-  return [...some(rows.filter(j => !j.ok && !cured.has(j)), j => `${j.step}: ${(j.note ?? 'no reason kept').replace(/\s+/g, ' ')}`, 'Nothing.'), ...(says === null ? [] : ['', `- ${says}`])];
+  return [...some(rows.filter(j => !j.ok && !cured.has(j)), j => `${j.step}: ${fault(j, quoted)}`, 'Nothing.'), ...(says === null ? [] : ['', `- ${says}`])];
 }
 
 /** The run says for how many; which they are is said here. */
@@ -67,7 +69,8 @@ async function pricesAfter(db: D1Database, run: Run, evenings: ReadonlyMap<strin
   return out;
 }
 
-export async function practiceReport(db: D1Database, run: Run): Promise<string> {
+interface Rows { evenings: Evening[]; made: Made[]; dropped: Counted[]; refused: Refused[]; missing: Missing[]; sheets: Sheets[]; unread: { run: string; symbol: string }[]; after: Map<string, string> }
+async function rowsOf(db: D1Database, run: Run): Promise<Rows> {
   const mine = "run_id IN (SELECT id FROM runs WHERE account_id = ?1 AND kind = 'daily')";
   const [e, p, d, r, m, s, u] = await db.batch([
     db.prepare(`SELECT r.id, r.london_date AS day, r.us_session_date AS session, (SELECT s.status FROM v_run_status s WHERE s.run_id = r.id) AS status, (SELECT b.note FROM publications b WHERE b.id = r.id) AS note,
@@ -82,11 +85,20 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
     db.prepare(`SELECT DISTINCT run_id AS run, symbol FROM agent_calls WHERE reject_reason = 'no sheet could be built' AND ${mine} ORDER BY symbol`).bind(run.accountId),
   ]);
   const evenings = e!.results as unknown as Evening[], made = p!.results as unknown as Made[], dropped = d!.results as unknown as Counted[], refused = r!.results as unknown as Refused[], missing = m!.results as unknown as Missing[], sheets = s!.results as unknown as Sheets[], unread = u!.results as unknown as { run: string; symbol: string }[];
-  const byId = new Map(evenings.map(x => [x.id, x])), after = await pricesAfter(db, run, byId, made), names = new Set(made.map(x => x.symbol)).size;
-  const on = (id: string): string => byId.get(id)!.day, of = <T extends { run: string }>(all: readonly T[], id: string): T[] => all.filter(x => x.run === id), notUsed = (id: string): boolean => of(sheets, id).some(x => newsWasNoCheck(x.note));
+  return { evenings, made, dropped, refused, missing, sheets, unread, after: await pricesAfter(db, run, new Map(evenings.map(x => [x.id, x])), made) };
+}
+
+const of = <T extends { run: string }>(all: readonly T[], id: string): T[] => all.filter(x => x.run === id);
+const titleOf = (day: string, x: Pick<Made, 'side' | 'symbol' | 'status'>): string => `### ${day}: ${x.side === 'buy' ? 'Buy' : 'Sell'} ${x.symbol}, ${x.status === 'blocked' ? 'blocked' : 'would have waited for approval'}`;
+const PRACTICE = 'Practice, with no account behind it: each evening worked on real data with a pretend account of $100,000 and nothing held. No order was or can be made from any of this.';
+
+export async function practiceReport(db: D1Database, run: Run): Promise<string> {
+  const { evenings, made, dropped, refused, missing, sheets, unread, after } = await rowsOf(db, run);
+  const byId = new Map(evenings.map(x => [x.id, x])), names = new Set(made.map(x => x.symbol)).size;
+  const on = (id: string): string => byId.get(id)!.day, notUsed = (id: string): boolean => of(sheets, id).some(x => newsWasNoCheck(x.note));
   return [
     `# The practice evenings, up to ${run.londonDate}`, '',
-    'Practice, with no account behind it: each evening worked on real data with a pretend account of $100,000 and nothing held. No order was or can be made from any of this.', '',
+    PRACTICE, '',
     `The pretend account is empty again every evening, so the same name can be proposed evening after evening. Proposals below: ${made.length}. Different names among them: ${names}.`, '',
     ...withoutNews(evenings.filter(x => notUsed(x.id)).length, evenings.length),
     '## The evenings', '', cells('Evening', 'Ended', 'Published', 'Proposals', 'Paid AI calls', 'AI cost'), cells('---', '---', '---', '---', '---', '---'),
@@ -94,7 +106,7 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
     `All evenings together cost $${(evenings.reduce((sum, x) => sum + x.cost, 0) / 1_000_000).toFixed(4)}.`, '',
     '## The proposals', '', ...(made.length ? [] : ['None.', '']),
     ...made.flatMap(x => [
-      `### ${on(x.run)}: ${x.side === 'buy' ? 'Buy' : 'Sell'} ${x.symbol}, ${x.status === 'blocked' ? 'blocked' : 'would have waited for approval'}`, '',
+      titleOf(on(x.run), x), '',
       `- ${x.qty} at ${x.limit === null ? 'the market price' : `$${x.limit} or less`}${x.weight === null ? '' : `, ${x.weight / 100}% of the account`}${x.stop === null ? '' : `, stop $${x.stop}`}; last close $${x.price}`,
       `- What the price did after: ${after.get(x.id)!}`,
       `- Research: Fundamentals ${x.f ?? 'none'}, Sentiment ${notUsed(x.run) ? 'not used' : x.s ?? 'none'}, Technicals ${x.t ?? 'none'}`, `- The manager: ${x.reason.replace(/\s+/g, ' ')}`,
@@ -103,5 +115,60 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
     '## What was dropped', '', 'An answer of the AI that does not hold against its own facts is dropped and never mended.', '',
     ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(dropped, x.id), c => `${c.what}: ${c.n}`, 'No answer was dropped.'), ...of(refused, x.id).map(a => `- ${a.action} ${a.symbol} became no proposal: ${a.reason.replace(/\s+/g, ' ')}`), '']),
     '## What was missing', '', ...evenings.flatMap(x => [`**${x.day}**`, '', ...missed(of(missing, x.id)), ...noSheet(of(unread, x.id)), '', ...newsLine(of(sheets, x.id).at(-1)), '']),
+  ].join('\n');
+}
+
+// ---- a version without prices, to be passed on ----
+
+/** The numbers a text may hold and still be quoted there. Any other, and every amount of money, could be a price. */
+const HARMLESS = new RegExp([
+  String.raw`\b20\d\d-\d\d-\d\d\b`, String.raw`\bQ[1-4] 20\d\d\b`, String.raw`\b[1-3]?\d (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(?: 20\d\d)?\b`, // days
+  String.raw`(?<![\d.,])\d{1,3}(?:\.\d+)?%`, String.raw`(?<![\d.,])(?:10|\d(?:\.\d)?)/10\b`, String.raw`\b\d+-(?:day|week)\b`, String.raw`\b(?:10-[KQ]|8-K|6-K|[24]0-F)\b`, String.raw`\bitem \d\.\d\d\b`,
+  String.raw`(?<![\d.,])\d+ (?:waiting for approval|blocked|more|bad rows|bad items|rows not stored|filings or lists|splits listed twice|carried forward|names were not reached|stories)\b`,
+  String.raw`(?<![\d.,])\d+ of \d+ (?:researched|names)\b`, String.raw`\b(?:the call failed|the AI budget was used up|the answer was refused|no sheet) for \d+(?![\d.,])`,
+].join('|'), 'g');
+const isHarmless = (text: string): boolean => !/[\p{N}$\u20ac\u00a3]/u.test(text.replace(HARMLESS, ''));
+const LEFT_OUT = 'left out here, because a figure in it could be a price';
+export const withoutPrices = (text: string): string => (isHarmless(text) ? text.replace(/\s+/g, ' ') : LEFT_OUT);
+/** The manager's sentence is a fixed one and then the checks' short reasons, one after the other: only those with such a figure go. */
+export function reasonWithoutPrices(reason: string): string {
+  if (isHarmless(reason)) return withoutPrices(reason);
+  const at = reason.lastIndexOf(': '), says = reason.slice(0, at);
+  if (at < 0 || !isHarmless(says)) return LEFT_OUT;
+  return `${says}: ${[...reason.slice(at + 2).replace(/\.$/, '').split(', ').filter(isHarmless), 'and a figure that is left out here'].join(', ')}.`;
+}
+/** What the version to be passed on is written from: the type has no price and no quantity, which beside the weight would give the price. */
+type Shown = Pick<Made, 'id' | 'run' | 'symbol' | 'side' | 'weight' | 'status' | 'reason' | 'f' | 's' | 't'> & { checks: { ok: boolean; label: string }[]; reasons: string[] };
+const shownOf = (x: Made): Shown => ({
+  id: x.id, run: x.run, symbol: x.symbol, side: x.side, weight: x.weight, status: x.status, reason: x.reason, f: x.f, s: x.s, t: x.t,
+  checks: (JSON.parse(x.checks) as CheckResult[]).map(({ ok, label }) => ({ ok, label })), reasons: x.reasons === null ? [] : JSON.parse(x.reasons) as string[],
+});
+
+/** The same evenings from the same rows, without any price: in per cent only, and no amount of money but what the AI cost. */
+export async function reportToPassOn(db: D1Database, run: Run): Promise<string> {
+  const { evenings, made: whole, dropped, refused, missing, sheets, unread, after } = await rowsOf(db, run), made = whole.map(shownOf);
+  const days = new Map(evenings.map(x => [x.id, x.day])), notUsed = (id: string): boolean => of(sheets, id).some(x => newsWasNoCheck(x.note)), label = (l: string | null): string => (l === null ? 'none' : withoutPrices(l));
+  // The counts without the names of the sources.
+  const news = (id: string): string[] => {
+    const own = of(sheets, id).at(-1), n = newsWasNoCheck(own?.note) || own?.ok === 0 ? null : newsCounted(own?.note ?? null);
+    return n?.left ? [`- News: ${n.left} of ${stories(n.of)} did not count, because the source is not on the list.`] : newsLine(own);
+  };
+  return [
+    `# The practice evenings, up to ${run.londonDate}: a version without prices, to be passed on`, '', PRACTICE, '',
+    `Left out here: every price, limit, stop, quantity and amount of money, except what the AI cost. Proposals below: ${made.length}. Different names among them: ${new Set(made.map(x => x.symbol)).size}.`, '',
+    ...withoutNews(evenings.filter(x => notUsed(x.id)).length, evenings.length),
+    '## The evenings', '', cells('Evening', 'Ended', 'Published', 'Proposals', 'Paid AI calls', 'AI cost'), cells('---', '---', '---', '---', '---', '---'),
+    ...evenings.map(x => cells(x.day, x.id === run.runId ? 'was still running when this was written' : x.status ?? 'not known', x.note === null ? 'nothing' : withoutPrices(x.note), of(made, x.id).length, x.calls, `$${(x.cost / 1_000_000).toFixed(4)}`)), '',
+    `All evenings together cost $${(evenings.reduce((sum, x) => sum + x.cost, 0) / 1_000_000).toFixed(4)}.`, '',
+    '## The proposals', '', ...(made.length ? [] : ['None.', '']),
+    ...made.flatMap(x => [
+      titleOf(days.get(x.run)!, x), '',
+      ...(x.weight === null ? [] : [`- Weight: ${x.weight / 100}% of the account`]), `- What the price did after: ${after.get(x.id)!}`,
+      `- Research: Fundamentals ${label(x.f)}, Sentiment ${notUsed(x.run) ? 'not used' : label(x.s)}, Technicals ${label(x.t)}`, `- The manager: ${reasonWithoutPrices(x.reason)}`,
+      ...x.checks.map(c => `- ${c.ok ? 'Passed' : 'Failed'}: ${withoutPrices(c.label)}`), ...x.reasons.map(w => `- Failed before that: ${withoutPrices(w)}`), '',
+    ]),
+    '## What was dropped', '', 'An answer of the AI that does not hold against its own facts is dropped and never mended.', '',
+    ...evenings.flatMap(x => [`**${x.day}**`, '', ...some(of(dropped, x.id), c => `${withoutPrices(c.what)}: ${c.n}`, 'No answer was dropped.'), ...of(refused, x.id).map(a => `- ${a.action} ${a.symbol} became no proposal: ${withoutPrices(a.reason)}`), '']),
+    '## What was missing', '', ...evenings.flatMap(x => [`**${x.day}**`, '', ...missed(of(missing, x.id), withoutPrices), ...noSheet(of(unread, x.id)), '', ...news(x.id), '']),
   ].join('\n');
 }
