@@ -4,6 +4,8 @@ Your list has 30 screens more than the mockup's 20. These are the ones that are 
 
 They have no mockup, so they are made of the same cards, rows and colours as your 20. All of it is sample data: invented names and figures. Tap a picture to see it large. If something should look different, say which number and what.
 
+The pictures still have their first amount of text. By your word every one of them gets shorter before it goes live: [Less text](LESS-TEXT.md) shows how.
+
 ## 21. Activity
 
 What happened, newest first and by day: orders, research, alerts and the system itself. Today also gets a short block, "Since your last visit".
@@ -27,6 +29,14 @@ Pins up to five screens to the top of the menu, on this phone only.
 [![Manage shortcuts](https://github.com/vitalos-technologies/pentad/blob/claude/screens/23-shortcuts/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/23-shortcuts/overview.png?raw=true)
 
 From left to right: three pinned; a sixth asks which one goes; how they stand in the menu.
+
+## 24. Cash ledger
+
+What there is in cash, and every trade, fee and payment that changed it.
+
+[![Cash ledger](https://github.com/vitalos-technologies/pentad/blob/claude/screens/24-cash-ledger/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/24-cash-ledger/overview.png?raw=true)
+
+From left to right: as usual; with every kind of change. Known fault: beside a very large amount the balance is cut off; it will be cured.
 
 ## 25. Allocation
 
@@ -76,6 +86,14 @@ One name on one evening: what each agent had in front of it, what it found, and 
 
 From left to right: the sample; with everything that can be stored.
 
+## 34. Decision journal
+
+Every decision with its reason, what you answered, and whether it was right.
+
+[![Decision journal](https://github.com/vitalos-technologies/pentad/blob/claude/screens/34-decision-journal/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/34-decision-journal/overview.png?raw=true)
+
+From left to right: the sample; every way a decision can go.
+
 ## 35. Research schedule
 
 The next runs, the days New York is closed, and what was missed.
@@ -83,6 +101,38 @@ The next runs, the days New York is closed, and what was missed.
 [![Research schedule](https://github.com/vitalos-technologies/pentad/blob/claude/screens/35-research-schedule/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/35-research-schedule/overview.png?raw=true)
 
 From left to right: nothing missed; with missed and late evenings.
+
+## 37. Risk dashboard
+
+What is used of each limit, and what stops buying at the moment.
+
+[![Risk dashboard](https://github.com/vitalos-technologies/pentad/blob/claude/screens/37-risk-dashboard/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/37-risk-dashboard/overview.png?raw=true)
+
+From left to right: buying is open; everything that can stop it at once. Known fault: MERI is 7.65% here and 7.66% elsewhere; it will be cured.
+
+## 38. Position protection
+
+For each holding: its stop-loss at Alpaca, and whether Pentad watches it as well.
+
+[![Position protection](https://github.com/vitalos-technologies/pentad/blob/claude/screens/38-position-protection/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/38-position-protection/overview.png?raw=true)
+
+From left to right: every holding protected; with every state there is.
+
+## 39. Reconciliation
+
+Whether the account at Alpaca matches the records, and what waits for your answer.
+
+[![Reconciliation](https://github.com/vitalos-technologies/pentad/blob/claude/screens/39-reconciliation/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/39-reconciliation/overview.png?raw=true)
+
+From left to right: everything matches; with differences, and trading stopped.
+
+## 40. Incident
+
+One safety event: what set it off, what Pentad did, and when it was over.
+
+[![Incident](https://github.com/vitalos-technologies/pentad/blob/claude/screens/40-incident/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/40-incident/overview.png?raw=true)
+
+From left to right: a stop-loss that was missing; all trading stopped.
 
 ## 41. Alert centre
 
@@ -108,6 +158,14 @@ How often each check was right, and what the trades earned, as two things.
 
 From left to right: as usual; with enough cases in a sector to rank it.
 
+## 44. Broker and account
+
+How Alpaca answers and what the account allows. Its number is never shown.
+
+[![Broker and account](https://github.com/vitalos-technologies/pentad/blob/claude/screens/44-broker-and-account/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/44-broker-and-account/overview.png?raw=true)
+
+From left to right: as usual; an account that may borrow, so buying waits.
+
 ## 45. Security
 
 Your passkeys and your recovery code, and a way to sign out that leaves nothing on the phone.
@@ -115,3 +173,21 @@ Your passkeys and your recovery code, and a way to sign out that leaves nothing 
 [![Security](https://github.com/vitalos-technologies/pentad/blob/claude/screens/45-security/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/45-security/overview.png?raw=true)
 
 From left to right: as usual; the question before signing out; what stands there afterwards.
+
+## 48. AI usage and costs
+
+What the AI has cost by day and by agent, beside the daily limit.
+
+[![AI usage and costs](https://github.com/vitalos-technologies/pentad/blob/claude/screens/48-ai-usage/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/48-ai-usage/overview.png?raw=true)
+
+From left to right: with days counted; before anything is counted.
+
+## Finished, not yet on GitHub
+
+- 28. Saved watchlists
+- 30. Trade ledger
+- 31. Closed positions
+- 46. Display and privacy
+- 47. System health
+- 49. Audit trail
+- 50. Help and glossary
