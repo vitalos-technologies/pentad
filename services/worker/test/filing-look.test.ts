@@ -30,11 +30,34 @@ test('an 8-K that came after the evening is seen, and SEC is asked once a minute
   await l.of('AAA'); expect(asked).toHaveLength(1);
   pass(60_000); await l.of('AAA'); expect(asked).toHaveLength(2);
 });
-test('when SEC does not answer, or an 8-K in its answer cannot be read, what the evening read stands with its own time, and the failure is on record', async () => {
+test('when SEC does not answer, what the evening read stands with its own time, and the failure is on record', async () => {
   await evening();
   expect(brief(await look(() => new Response('', { status: 403 })).look.of('AAA'))).toEqual(['8-K', EVENING, [['8.01']]]);
   expect(await DB.prepare("SELECT note FROM job_runs WHERE run_id = 'filings-2026-12-29T22' AND note LIKE '%refused%'").first('note')).toBe('sec.submissions refused (403)');
-  expect(brief(await look(() => answer({ ...NEW, acceptanceDateTime: 'x' }, OLD)).look.of('AAA'))).toEqual(['8-K', EVENING, [['8.01']]]);
+});
+test.each<[string, object]>([['no number', { items: '' }], ['an odd number', { items: '4.02;9.01' }], ['no time', { acceptanceDateTime: 'x' }]])('SEC answers with a new 8-K that has %s: nothing is known, also when asked again within the minute or when SEC then fails', async (_, odd) => {
+  await evening();
+  let down = false;
+  const { look: l, asked, pass } = look(() => (down ? new Response('', { status: 403 }) : answer({ ...NEW, ...odd }, OLD)));
+  expect([await l.of('AAA'), await l.of('AAA'), asked.length]).toEqual([null, null, 1]);
+  down = true; pass(60_000);
+  expect([await l.of('AAA'), asked.length]).toEqual([null, 2]);
+  down = false; pass(60_000);
+  expect(await l.of('AAA')).toBe(null);
+});
+test('two questions at once are one to SEC, and both wait for its answer', async () => {
+  await evening();
+  const { look: l, asked } = look(() => answer(NEW, OLD)), [one, two] = await Promise.all([l.of('AAA'), l.of('AAA')]);
+  expect([brief(one), two, asked.length]).toEqual([['8-K', START, [['4.02', '9.01'], ['8.01']]], one, 1]);
+});
+test('a look that breaks is no answer, and it is asked again at once', async () => {
+  await evening();
+  let broken = true;
+  const client = (): ProviderClient => { if (broken) throw new Error('down'); return new ProviderClient(makeEnv(), { transport: fakeProviders({ 'sec.submissions': () => answer(NEW, OLD) }), clock: { now: () => Date.parse(START), sleep: async () => undefined } }); };
+  const l = new FilingLook(makeEnv(), client, () => Date.parse(START));
+  await expect(l.of('AAA')).rejects.toThrow('down');
+  broken = false;
+  expect(brief(await l.of('AAA'))).toEqual(['8-K', START, [['4.02', '9.01'], ['8.01']]]);
 });
 test('a look takes none of the calls that are kept for the evening run', async () => {
   await evening();
@@ -57,7 +80,7 @@ test('an 8-K whose numbers SEC gives later is known from then on, and until then
   await evening();
   let late = filed(1, '', '2026-12-29T21:50:00.000Z');
   const { look: l, pass } = look(() => answer(late, OLD));
-  expect(brief(await l.of('AAA'))).toEqual(['8-K', EVENING, [['8.01']]]);
+  expect(await l.of('AAA')).toBe(null);
   late = NEW; pass(60_000);
   expect(brief(await l.of('AAA'))).toEqual(['8-K', '2026-12-29T22:01:00.000Z', [['4.02', '9.01'], ['8.01']]]);
 });
