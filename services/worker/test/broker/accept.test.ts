@@ -467,7 +467,7 @@ test('a sale that was taken off comes back with a part sold, after Alpaca has tu
   expect(await seen()).toMatchObject({ differences: [], orders: [], settled: true });
 });
 
-test('a buy that was filled in part, taken off, and comes back filled whole, after the stop for the part was turned down: all of it gets its stop', async () => {
+test.each([false, true])('a buy that was filled in part, taken off, and comes back filled whole, after the stop for the part was turned down: all of it gets its stop, also when it split overnight (%s)', async split => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const b = await bench(START), own = await ownPhone(db, makeEnv().RAW, b.account, ORIGIN), id = pid(), ours = `pentad-${id}-entry`;
   await b.insert('accounts', { id: b.account, owner_email: 'owner@example.invalid', created_at: '2026-01-01T00:00:00Z' });
@@ -489,9 +489,16 @@ test('a buy that was filled in part, taken off, and comes back filled whole, aft
   await round(b); await round(b); await round(b);
   expect(await seen()).toMatchObject({ differences: [{ kind: 'cash' }, { kind: 'holding', symbol: 'NOVA' }], can_accept: false });
   expect((await all<{ body: string }>("SELECT body FROM notifications WHERE account_id = ? AND title = 'NOVA has no stop-loss'", b.account)).some(n => n.body.includes('split'))).toBe(false);
+  if (split) {
+    b.clock.now = '2026-12-31T14:31:00.000Z'; vi.setSystemTime(new Date(b.clock.now)); b.desk.prices = quoted(d('206.3'), () => b.clock.now);
+    b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ kind: 'forward_split', exDate: '2026-12-31', factor: 2 }] }) };
+    b.broker.outside({ kind: 'split', symbol: 'NOVA', side: null, qty: d('9.895'), price: null, amountCents: 0n });
+    for (let i = 0; i < 3; i++) await cron(b);
+    expect((await b.broker.openOrders()).filter(o => o.type === 'stop')).toEqual([]);
+  }
   back();
   for (let i = 0; i < 7; i++) await cron(b);
-  expect((await b.broker.openOrders()).map(o => [o.type, o.qty])).toEqual([['stop', d('9.895')]]);
+  expect((await b.broker.openOrders()).map(o => [o.type, o.qty, o.stopPrice])).toEqual([['stop', d(split ? '19.79' : '9.895'), d(split ? '190' : '380')]]);
   expect(await seen()).toMatchObject({ differences: [], orders: [], settled: true });
 });
 
