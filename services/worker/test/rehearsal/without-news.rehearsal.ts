@@ -1,6 +1,6 @@
 // The practice evenings as they start (ADR-023, "Working without news"): stories arrive and none is from a source on the list, coins have no
-// company figures, and nobody has connected a broker. A Sunday with the US market closed, a Monday with it open, and a Tuesday on which
-// something really is wrong. Through the Worker's own doors, like ten-evenings.rehearsal.ts, on the same invented market.
+// company figures, and nobody has connected a broker. A Sunday with the US market closed, a Monday with it open, and two evenings on which
+// something really is wrong: no news on the Tuesday, no prices on the Wednesday. Through the Worker's own doors, like ten-evenings.rehearsal.ts, on the same invented market.
 import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import trading from '../../../../config/trading.json';
@@ -26,15 +26,15 @@ const { ask, makeEnv, serveKeys } = await import('../helpers.ts');
 const DB = bindings.DB, CRONS = (JSON.parse(wranglerText.replace(/^\s*\/\/.*$/gm, '')) as { triggers: { crons: string[] } }).triggers.crons;
 const env = makeEnv({ DATA_SOURCE: 'live', DB, AI_MODEL_RESEARCH: 'claude-haiku-5-5', AI_MODEL_MANAGER: 'claude-sonnet-5-6' });
 const sim = new Sim('2026-12-20T12:00:00Z'), asked: string[] = [];
-/** On the Tuesday Alpaca's news does not answer, and only that. */
-const broken = (): boolean => sim.now >= '2026-12-22T12:00';
+/** On the Tuesday Alpaca's news does not answer, on the Wednesday its daily prices do not, and only that. */
+const broken = (path: string): boolean => (path.endsWith('/news') && sim.now.startsWith('2026-12-22')) || (path.endsWith('/bars') && sim.now >= '2026-12-23T12:00');
 
 /** NOVA alone has told the SEC its figures. PART's price rises as well, and nothing else is known of it. */
 const answers = (): ((r: Request) => Promise<Response>) => {
   const usual = providers(() => sim.ms, () => false);
   return async r => {
     const url = new URL(r.url);
-    if (url.pathname.endsWith('/news') && broken()) return new Response('', { status: 503 });
+    if (broken(url.pathname)) return new Response('', { status: 503 });
     const res = await usual(r);
     if (url.pathname.endsWith('/news')) return Response.json(JSON.parse((await res.text()).replaceAll('"benzinga"', '"Example Wire"')));
     if (url.pathname.includes('/submissions/CIK0000000001')) {
@@ -57,22 +57,22 @@ seams.answer = ((sheet, r) => {
 const read = async <T>(path: string, shape: { parse: (x: unknown) => T }): Promise<T> => shape.parse(await (await ask(path, { env, app: worker })).json());
 const all = async <T>(sql: string, ...values: unknown[]): Promise<T[]> => (await DB.prepare(sql).bind(...values).all<T>()).results;
 
-interface Evening { status: string; note: string; asked: string[]; agree: Record<string, number>; mayBuy: string[]; proposed: string[]; told: string[]; run: NonNullable<Run['run']>; today: Today; nova: AgentReport; practice: string; phase4: string; gate: string }
+interface Evening { status: string; note: string; asked: string[]; agree: Record<string, number>; mayBuy: string[]; whyNot: Record<string, string | null>; proposed: string[]; told: string[]; run: NonNullable<Run['run']>; today: Today; nova: AgentReport; practice: string; phase4: string; gate: string }
 const evenings: Record<string, Evening> = {};
 let agents: Agents, news: News;
 /** How the evening ended, and what the Owner can read of it. */
 async function look(day: string): Promise<Evening> {
   const id = (await all<{ id: string }>('SELECT id FROM runs WHERE london_date = ?', day))[0]!.id, file = async (name: string): Promise<string> => await (await env.RAW.get(`reports/${name}/${day}.md`))!.text();
-  const names = await all<{ symbol: string; agree: number; eligible: number }>('SELECT symbol, agree, eligible FROM candidates WHERE run_id = ?', id), [end] = await all<{ status: string; note: string }>('SELECT status, note FROM v_run_status WHERE run_id = ?', id);
+  const names = await all<{ symbol: string; agree: number; eligible: number; why: string | null }>('SELECT symbol, agree, eligible, ineligible_reason AS why FROM candidates WHERE run_id = ?', id), [end] = await all<{ status: string; note: string }>('SELECT status, note FROM v_run_status WHERE run_id = ?', id);
   const { problems, said } = await CHECKS['dry-runs'](sql => all(sql), { GATE_CLEAN_DRY_RUNS: Object.keys(evenings).length + 1, GATE_RULE_BREACHES_MAX: 0 }, sim.ms);
   return {
-    ...end!, asked: [...asked], agree: Object.fromEntries(names.map(n => [n.symbol, n.agree])), mayBuy: names.filter(n => n.eligible).map(n => n.symbol),
+    ...end!, asked: [...asked], agree: Object.fromEntries(names.map(n => [n.symbol, n.agree])), mayBuy: names.filter(n => n.eligible).map(n => n.symbol), whyNot: Object.fromEntries(names.map(n => [n.symbol, n.why])),
     proposed: (await all<{ p: string }>("SELECT symbol || ' ' || side || ' ' || mode || ' ' || initial_status AS p FROM proposals WHERE run_id = ?", id)).map(x => x.p),
     told: (await all<{ t: string }>("SELECT title || ': ' || body AS t FROM notifications WHERE link = ? ORDER BY rowid", `/runs/${id}`)).map(x => x.t),
     run: (await read('/api/runs/latest', Run)).run!, today: await read('/api/today', Today), nova: await read('/api/research/NOVA', AgentReport), practice: await file('practice'), phase4: await file('phase-4'), gate: problems.join('; ') || said,
   };
 }
-const [SUNDAY, MONDAY, TUESDAY] = ['2026-12-20', '2026-12-21', '2026-12-22'] as const;
+const DAYS = ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23'] as const, [SUNDAY, MONDAY, TUESDAY, WEDNESDAY] = DAYS;
 
 beforeAll(async () => {
   serveKeys();
@@ -85,7 +85,7 @@ beforeAll(async () => {
     return { symbol, name: `${symbol.replace('/', ' ')} Example`, group: coin ? 'crypto' : 'us', sector: coin ? 'Coins' : 'Technology', country: 'US', exchange: coin ? 'CRYPTO' : 'NASDAQ', marketCapUsd: 1_000_000_000 - k, rank: coin ? 1 : k + 1, qtyStep: coin ? '0.0001' : '0.001', priceStep: coin ? '0.01' : null, nameSource: 'finnhub' };
   }), sim.now);
   sim.onMinute = async ms => { for (const cron of CRONS) if (isDue(cron, ms)) await worker.scheduled({ cron, scheduledTime: ms, noRetry: () => undefined }, env); };
-  for (const day of [SUNDAY, MONDAY, TUESDAY]) {
+  for (const day of DAYS) {
     asked.length = 0;
     // A story whose time nobody can read, about a name that nothing else is wrong with. No provider's answer is stored like that; a fault of ours could be.
     if (day === MONDAY) await DB.batch([
@@ -130,19 +130,25 @@ test('a feed that is broken on such an evening is still a fault, and is told', (
   expect(e.told.join()).toMatch(/^Daily run incomplete: .*Not whole: news\./);
   expect(missingOn(e, TUESDAY)).toContain('news: the news was not whole');
 });
+test('prices that do not come: two good checks are not enough, because the price is not of today', () => {
+  const e = evenings[WEDNESDAY]!;
+  expect([e.status, e.agree.NOVA, e.whyNot.NOVA, e.whyNot[COIN], e.mayBuy, e.proposed]).toEqual(['degraded', 2, 'No fresh price', 'No fresh price', [], []]);
+  expect(e.run.missing).toContain('Some prices could not be collected.');
+  expect(e.told.join()).toMatch(/^Daily run incomplete: .*Not whole: prices,/);
+});
 test('that news is not used is said calmly, on the Daily run, on Agents and in the report, and in no notice', () => {
-  expect([SUNDAY, MONDAY, TUESDAY].map(d => sentiment(evenings[d]!))).toEqual(Array(3).fill(NOT_USED));
+  expect(DAYS.map(d => sentiment(evenings[d]!))).toEqual(Array(4).fill(NOT_USED));
   expect(agents.news_on).toBe(!trading.news.WITHOUT_NEWS);
-  const e = evenings[TUESDAY]!, once = 'The Owner decided to work without news for now: it was no check on any of these 3 evenings.';
+  const e = evenings[WEDNESDAY]!, once = 'The Owner decided to work without news for now: it was no check on any of these 4 evenings.';
   for (const text of [e.practice, e.phase4]) {
     expect(text.split(once)).toHaveLength(2);
     expect(text).not.toMatch(/ALMOST ALL|Example Wire|no data: Fundamentals/);
   }
-  for (const d of [SUNDAY, MONDAY, TUESDAY]) expect(missingOn(e, d).split(NOT_USED)).toHaveLength(2);
+  for (const d of DAYS) expect(missingOn(e, d).split(NOT_USED)).toHaveLength(2);
   expect(e.phase4).toContain('No name had good news that counted on these evenings, so there is nothing to compare.');
-  expect(e.phase4).toContain('- Evenings before this one: 2. Complete 2, incomplete 0, failed 0.');
+  expect(e.phase4).toContain('- Evenings before this one: 3. Complete 2, incomplete 1, failed 0.');
   expect(Object.values(evenings).flatMap(x => x.told).join()).not.toContain('source');
 });
-test('the gate of Phase 4 counts all three as evenings, the closed one and the one with a fault among them', () => {
-  expect(evenings[TUESDAY]!.gate).toBe('3 evenings in a row have published; 2 of them proposed something, 2 proposals in all, and none breaks a rule');
+test('the gate of Phase 4 counts all four as evenings, the closed one and those with a fault among them', () => {
+  expect(evenings[WEDNESDAY]!.gate).toBe('4 evenings in a row have published; 2 of them proposed something, 2 proposals in all, and none breaks a rule');
 });
