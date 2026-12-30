@@ -199,7 +199,7 @@ async function shoot({ id, path: address, api, kept = {}, states }) {
       await page.getByText(/^Offline\./).waitFor();
     }],
     ...Object.entries(TAPS[id] ?? {}).map(([name, tap]) => [name, undefined, tap]),
-    ...Object.entries(states).map(([name, body]) => [name, r => (r.request().url().endsWith('/api/passkeys') ? r.continue() : r.fulfill(json(200, body)))]),
+    ...Object.entries(states).map(([name, body]) => [name, r => (/\/api\/(passkeys|now)$/.test(r.request().url()) ? r.continue() : r.fulfill(json(200, body)))]),
   ];
   // What only the phone keeps does not load, fail or end with the sign-in.
   const taken = ways.filter(([name]) => api !== null || !['loading', 'error', 'not-configured', 'signed-out', 'offline'].includes(name));
