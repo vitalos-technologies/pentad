@@ -115,7 +115,7 @@ test.each<[ReasonKey, 'buy' | 'hold' | 'sell', Checks, CheckName[], boolean]>([
 ])('%s for a %s has to be true of the name: case %#', (key, action, c, chosen, holds) => { expect(against(action, key, chosen, c) === null).toBe(holds); });
 test('every reason has a case above that holds and one that does not, and names each check once', () => {
   expect(REASON_KEYS).toHaveLength(11);
-  expect([against('hold', 'too_little', [], checks('+', '=', '=')), against('hold', 'too_little', [F, F], checks('+', '=', '='))]).toEqual(Array(2).fill('it names no check, or one twice'));
+  expect([against('hold', 'too_little', [], checks('+', '=', '=')), against('hold', 'too_little', [F, F], checks('+', '=', '='))]).toEqual(['it names no check', 'it names a check twice']);
 });
 test('a carried check is said to be carried, and no sentence is longer than 140', () => {
   expect(reasonWords('no_verdict', [F], checks('+', 'none', '=', '26 December 2026'))).toBe('Hold: not every check has a verdict of today. In detail: revenue up 31% (Fundamentals is from 26 December 2026).');
