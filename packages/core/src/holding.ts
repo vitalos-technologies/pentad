@@ -6,7 +6,7 @@ import { CENT, type Side } from './sizing.ts';
 export interface Fill { side: Side; qty: bigint; /** What moved, without a sign. */ cents: bigint; at: string }
 export interface Cost { cents: bigint; /** For one share or unit, in units of 1e-9. */ average: bigint; /** The buy that opened the holding. */ since: string }
 
-/** A coin's fee may be taken in the coin, so a little less is held than was bought. */
+/** A coin's fee may be taken in the coin, so a little less is held than was bought. It is a part of what was bought, and not of what a sale left over. */
 export const COIN_FEE_BPS = 100n;
 
 const round = (value: bigint, step: bigint): bigint => ((value + step / 2n) / step) * step;
@@ -16,11 +16,11 @@ const round = (value: bigint, step: bigint): bigint => ((value + step / 2n) / st
  * `fills` are oldest first. A sale takes its share of the cost with it, and one that sells everything ends the holding.
  */
 export function costOf(fills: readonly Fill[], held: bigint, assetClass: AssetClass): Cost | null {
-  let qty = 0n, cents = 0n, since = '';
+  let qty = 0n, cents = 0n, bought = 0n, since = '';
   for (const f of fills) {
     if (f.side === 'buy') {
-      if (qty === 0n) since = f.at;
-      qty += f.qty; cents += f.cents;
+      if (qty === 0n) { since = f.at; bought = 0n; }
+      qty += f.qty; cents += f.cents; bought += f.qty;
     } else {
       if (f.qty > qty) return null;
       cents = (cents * (qty - f.qty) + qty / 2n) / qty;
@@ -28,7 +28,7 @@ export function costOf(fills: readonly Fill[], held: bigint, assetClass: AssetCl
     }
   }
   const missing = qty - held;
-  if (held <= 0n || missing < 0n || (assetClass === 'crypto' ? missing * 10_000n > qty * COIN_FEE_BPS : missing !== 0n)) return null;
+  if (held <= 0n || missing < 0n || (assetClass === 'crypto' ? missing * 10_000n > bought * COIN_FEE_BPS : missing !== 0n)) return null;
   const average = (2n * cents * CENT * ONE + held) / (2n * held);
   return { cents, average: average >= ONE ? round(average, CENT) : average, since };
 }

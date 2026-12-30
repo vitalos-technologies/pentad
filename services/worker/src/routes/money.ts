@@ -55,9 +55,9 @@ const accountAt = (c: StoredClose): AccountAt => ({
   at: new Date(c.at).toISOString(), cashCents: BigInt(c.cash), holdings: (JSON.parse(c.positions) as { symbol: string; qty: string; value_cents: number }[]).map(p => ({ symbol: p.symbol, qty: parseDecimal(p.qty), valueCents: BigInt(p.value_cents) })),
 });
 /** With the order it was part of. A trade made in the broker's own app stands for itself. */
-interface Ordered extends Trade { order: string }
+export interface Ordered extends Trade { order: string }
 /** Every trade in the account up to a moment, Pentad's and those made in the broker's own app, and all else that moved it. */
-async function movedUntil(db: D1Database, account: string, mode: string, until: string): Promise<{ trades: Ordered[]; moves: Move[] }> {
+export async function movedUntil(db: D1Database, account: string, mode: string, until: string): Promise<{ trades: Ordered[]; moves: Move[] }> {
   const [f, e] = await db.batch([
     db.prepare('SELECT o.id AS "order", o.symbol, o.side, f.qty, f.amount_cents AS cents, f.filled_at AS at FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ? AND o.mode = ? AND f.filled_at <= ? ORDER BY f.filled_at, f.rowid').bind(account, mode, until),
     // The broker gives a dividend or a payment a day and no time; the day is in the row's details, and quantities there are whole numbers of 1e-9.

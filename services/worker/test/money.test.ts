@@ -284,6 +284,14 @@ test('APP-251: a name whose records add up is not called "not explained", and on
   expect((await compareMoney(env, b.account, now, wrong(all => ({ ...all, not_explained: { ...all.not_explained, names: [] } }))))!.differs).toEqual(expect.arrayContaining(['26', '43']));
 });
 
+test('APP-251: a trade of the broker\'s own app that came without an amount is not explained on the screens, and that is no difference', async () => {
+  const b = await full('2027-01-15');
+  await outside(b, 'trade', '2027-01-06', null, { symbol: 'NOVA', change: '1000000000' });
+  await close(b, '2027-01-06', CASH - 30 + 50_000 + 1_000 - 42_000, position0('NOVA', '6.895', 289_590));
+  expect((await profit()).not_explained.names).toEqual(['NOVA']);
+  expect(await compared(b)).toMatchObject({ ok: 1, note: { differs: [] } });
+});
+
 test('APP-251: sold after the last close: what is open now is no longer what was open then, and that is no difference', async () => {
   const b = await full('2027-01-14'), id = pid();
   await b.insert('orders', { id, account_id: b.account, client_order_id: id, broker: 'fake', mode: 'paper', symbol: 'NOVA', side: 'buy', purpose: 'external', order_type: 'market', time_in_force: 'day', qty: '1', created_at: '2027-01-05T23:00:00Z' });

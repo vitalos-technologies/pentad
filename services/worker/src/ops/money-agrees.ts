@@ -38,9 +38,9 @@ const MOVED = `SELECT
 const BOOKED = `SELECT COALESCE(SUM(CASE kind WHEN 'dividend' THEN amount_cents END), 0) AS income, COALESCE(SUM(CASE kind WHEN 'fee' THEN amount_cents END), 0) AS fees, COALESCE(SUM(CASE kind WHEN 'transfer' THEN amount_cents END), 0) AS paid,
     COALESCE(SUM(kind = 'transfer' AND symbol IS NOT NULL AND COALESCE(detail_json ->> 'change', '0') <> '0'), 0) AS came
   FROM external_events WHERE account_id = ?1 AND julianday(COALESCE(broker_time, detail_json ->> 'day', created_at)) > julianday(?2) AND julianday(COALESCE(broker_time, detail_json ->> 'day', created_at)) <= julianday(?3)`;
-/** How many of each name came and went by record between two moments: a quantity as text for a fill, and in whole 1e-9 for a booking. */
+/** How many of each name came and went by record between two moments: a quantity as text for a fill, and in whole 1e-9 for a booking. A trade without an amount moves nothing on the screens. */
 const COUNTED = `SELECT o.symbol, o.side, f.qty, NULL AS change, 0 AS came FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ?1 AND julianday(f.filled_at) > julianday(?2) AND julianday(f.filled_at) <= julianday(?3)
-  UNION ALL SELECT symbol, NULL, NULL, detail_json ->> 'change', kind = 'transfer' FROM external_events WHERE account_id = ?1 AND symbol IS NOT NULL AND detail_json ->> 'change' IS NOT NULL AND kind IN ('trade', 'split', 'transfer')
+  UNION ALL SELECT symbol, NULL, NULL, detail_json ->> 'change', kind = 'transfer' FROM external_events WHERE account_id = ?1 AND symbol IS NOT NULL AND detail_json ->> 'change' IS NOT NULL AND (kind IN ('split', 'transfer') OR (kind = 'trade' AND amount_cents IS NOT NULL))
     AND julianday(COALESCE(broker_time, detail_json ->> 'day', created_at)) > julianday(?2) AND julianday(COALESCE(broker_time, detail_json ->> 'day', created_at)) <= julianday(?3)`;
 /** Changes with whatever the screens are drawn from. */
 const STANDS = `SELECT COALESCE((SELECT id FROM equity_snapshots WHERE account_id = ?1 ORDER BY taken_at DESC LIMIT 1), '') || ' ' || (SELECT COUNT(*) FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ?1) || ' ' || (SELECT COUNT(*) FROM external_events WHERE account_id = ?1) AS at`;

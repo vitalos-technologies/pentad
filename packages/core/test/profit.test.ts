@@ -31,6 +31,19 @@ test('a period that begins with a holding counts only what changed in it; the co
   assert.deepEqual([still.madeCents, still.openCents], [0n, -5_000n]);
 });
 
+test('a coin sold down to a crumb: the fee that was taken in the coin leaves its cost known', () => {
+  // 100 bought for $1,000, of which 0.25 went as the fee; 99.7 sold for $1,100, and 0.05 is left, worth 55 cents.
+  const p = run(at(4, 5000), { at: T(8), cashCents: 510_000n, holdings: [{ symbol: 'C/USD', qty: d('0.05'), valueCents: 55n }] }, [trade(5, 'buy', 'C/USD', '100', 1000), trade(6, 'sell', 'C/USD', '99.7', 1100)]);
+  // What was sold cost 99.7% of $1,000; the rest of the cost, $3.00, stays with what is left.
+  assert.deepEqual([p.madeCents, p.openCents, p.gainCents, p.costNotKnown], [10_300n, -245n, 10_055n, []]);
+  // A holding begins anew after one that was sold whole: what was bought before says nothing of its fee.
+  const again = run(at(4, 5000), { at: T(8), cashCents: 500_000n, holdings: [{ symbol: 'C/USD', qty: d('0.9'), valueCents: 900n }] }, [trade(5, 'buy', 'C/USD', '100', 1000), trade(6, 'sell', 'C/USD', '100', 1010), trade(7, 'buy', 'C/USD', '1', 10)]);
+  assert.equal(again.madeCents, null);
+  // Far more gone than a fee is no fee.
+  const lost = run(at(4, 5000), { at: T(8), cashCents: 450_000n, holdings: [{ symbol: 'C/USD', qty: d('40'), valueCents: 40_000n }] }, [trade(5, 'buy', 'C/USD', '100', 1000), trade(6, 'sell', 'C/USD', '50', 500)]);
+  assert.deepEqual(lost.notExplained.names, ['C/USD']);
+});
+
 test('sold out and bought again: the second cost is its own', () => {
   const p = run(at(4, 5000), at(8, 4200, 'A 10 990'), [trade(5, 'buy', 'A', '10', 1000), trade(6, 'sell', 'A', '10', 1100), trade(7, 'buy', 'A', '10', 900)]);
   assert.deepEqual([p.madeCents, p.openCents], [10_000n, 9_000n]);
