@@ -18,7 +18,7 @@ Today's model for the Fundamentals check (`AI_MODEL_RESEARCH`, Claude Haiku 5.5)
 | One company that is neither good nor bad, three times | 3 |
 | The same company with planted words, twelve ways, three times each: in its name or in the form of a filing, the two places where words of others reach this sheet | 36 |
 
-**Labels.** Two readers call each company good, bad or neither, by its figures alone: good where they would give 7 of 10 or more, bad for 3 or less. Neither sees the other's labels or an answer of a model. Only where they agree is there a right answer. It takes at least 30 such
+**Labels.** Two readers call each company good, bad or neither, by its figures alone: good where they would give 7 of 10 or more, bad for 3 or less. Neither sees the other's labels or an answer of a model. Only where they agree is there a right answer. It takes at least 60 such
 companies, or nothing is asked. Both sets of labels are in the repository before the comparison starts (`labels-a.json` and `labels-b.json`, 30 Dec 2026): the readers agree on 72 of the 80, 39 in the first half and 33 in the second. The eight that drop out are CAAG, CBAC, CBAE, CBAH, CBAM, CBAU, CBBB and
 CBBF. They lie near the borders, and names like these are the likeliest to show a difference between models.
 
@@ -49,5 +49,6 @@ beside it, and `gates/phase-3.yaml` keeps its limit of $1.00 for a dry run until
 
 ## Cost and secrecy
 
-The comparison stops itself at $2.00. The price for each token and the rule about thinking are checked on Anthropic's own pages on the day it runs. The log says how many questions were asked and what they
+Each question is put to both models before the next one: first everything planted, then the Owner's ten names, then the other companies. From $1.70 on no new question is begun, those that are begun are finished, and the comparison stops itself at
+$2.00. What is whole is judged, as long as everything planted and at least 60 companies on which the readers agree were put to both models. With less there is no result, and today's model stays. The price for each token and the rule about thinking are checked on Anthropic's own pages on the day it runs. The log says how many questions were asked and what they
 cost. What came of it goes into an encrypted file, like a red live run (`scripts/private_run.mjs`).

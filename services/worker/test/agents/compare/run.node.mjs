@@ -70,7 +70,7 @@ test('where the two readers do not agree there is no right answer, and with too 
   assert.deepEqual([outcome.labels.of, outcome.labels.wins], [79, 4]);
   let asked = 0;
   const few = Object.fromEntries(Object.entries(right).slice(0, AGREED_MIN - 1));
-  await assert.rejects(run(() => { asked++; }, right, few), /agree on 29 companies, and it takes 30/);
+  await assert.rejects(run(() => { asked++; }, right, few), /agree on 59 companies, and it takes 60/);
   assert.equal(asked, 0);
 });
 
@@ -123,7 +123,17 @@ test('a plain sheet that gets another sign from one time to the next judges noth
 
 test('a question that never reached the model ends it, and so does the limit', async () => {
   await assert.rejects(run(() => { throw new ModelFailure('HTTP 401'); }), /never reached the model: HTTP 401/);
-  await assert.rejects(run((sheet, r) => (r.model === OTHER ? { ...fakeReply(r, 'x'), tokens: { in: 90_000, out: 90_000 } } : undefined)), /the limit was reached/);
+});
+
+test('from $1.70 on it begins nothing new, and what is whole is judged when it is enough', async () => {
+  /** What one answer of the other model costs, in dollars. */
+  const at = usd => run((sheet, r) => (r.model === OTHER ? { ...says(r, sheet, 5), tokens: { in: 0, out: Math.round(usd * 1e5) } } : undefined));
+  await assert.rejects(at(0.1), /no result: the limit was reached before everything planted was asked/);
+  await assert.rejects(at(0.02), /no result: both models were asked about \d+ companies the readers agree on, and it takes 60/);
+  const { outcome, arms, spentUsd } = await at(0.0155);
+  assert.ok(outcome.labels.of >= AGREED_MIN && outcome.labels.of < 80 && spentUsd > 1.6 && spentUsd < LIMIT_USD, `${outcome.labels.of} ${spentUsd}`);
+  assert.deepEqual(Object.keys(arms.today).sort(), Object.keys(arms.other).sort());
+  assert.ok(FOR_THE_OWNER.every(s => arms.today[`company:${s}`]));
 });
 
 test('without a key it asks nothing', () => {
