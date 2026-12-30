@@ -203,7 +203,10 @@ export class AlpacaAssets implements Assets {
   }
 }
 
-/** Alpaca's news writes a coin as BTCUSD where the rest of Alpaca writes BTC/USD. */
+/**
+ * Alpaca's news writes a coin as BTCUSD where the rest of Alpaca writes BTC/USD: its page for the news gives "AAPL,TSLA,BTCUSD" as the example of what to
+ * ask for (https://docs.alpaca.markets/reference/news-3, read on 30 December 2026). It states no rule, and shows no story about a coin.
+ */
 const newsSymbol = (symbol: string): string => symbol.replace('/', '');
 
 export class AlpacaNews implements News {
