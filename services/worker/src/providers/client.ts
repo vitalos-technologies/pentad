@@ -40,6 +40,8 @@ const TIMEOUT_MS = 20_000;
 const DOWN_AFTER = 3;
 /** So many names of one question are left out one by one. More than that is not a name's fault. */
 const MAX_UNKNOWN = 5;
+/** Of a refusal's text, and how long it may take. */
+const MOST_WORDS = 1000, WORDS_MS = 2000;
 
 export interface CallOptions {
   /** A 404 is an answer ("there is none") and not a drop: SEC gives one for a tag a company never used. */
@@ -195,7 +197,7 @@ export class ProviderClient {
     let status = response?.status ?? 0;
     // Only a good answer is kept: an error page can repeat the address it was asked at, and FRED's holds the key.
     let named: string | null = null;
-    if (response?.status === 400 && provider === 'alpaca') named = namedIn(await firstPiece(response));
+    if (response?.status === 400 && provider === 'alpaca') named = namedIn(await beginning(response));
     else if (response?.ok === false) await response.body?.cancel().catch(() => undefined);
     else if (response?.body) {
       const watched = watch(response.body as ReadableStream<Uint8Array>);
@@ -217,11 +219,25 @@ export class ProviderClient {
 }
 
 /** "invalid symbol: XYZ", as Alpaca puts it. Only ever compared with the names that were asked for, and never kept. */
-const namedIn = (words: string): string | null => /invalid symbol:?\s*"?([A-Za-z0-9./]{1,20})/i.exec(words.slice(0, 1000))?.[1] ?.replace(/\.$/, '') ?? null;
-/** The beginning of an error's text, however long the rest is. */
-async function firstPiece(response: Response): Promise<string> {
-  const reader = (response.body as ReadableStream<Uint8Array> | null)?.getReader();
-  try { return new TextDecoder().decode((await reader?.read())?.value); } catch { return ''; } finally { await reader?.cancel().catch(() => undefined); }
+const namedIn = (words: string): string | null => /invalid symbol:?\s*"?([A-Za-z0-9./]{1,20})/i.exec(words.slice(0, MOST_WORDS))?.[1] ?.replace(/\.$/, '') ?? null;
+/**
+ * The beginning of an error's text, however long the rest is. A piece can end anywhere, in the middle of a name too, so it is read on to
+ * the end or to MOST_WORDS. Text that stops coming is no text: half a name could be another one's.
+ */
+async function beginning(response: Response): Promise<string> {
+  const reader = (response.body as ReadableStream<Uint8Array> | null)?.getReader(), decoder = new TextDecoder();
+  if (!reader) return '';
+  let words = '', timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>(done => { timer = setTimeout(() => done(null), WORDS_MS); });
+  try {
+    while (words.length < MOST_WORDS) {
+      const piece = await Promise.race([reader.read(), late]);
+      if (!piece) return '';
+      if (piece.done) break;
+      words += decoder.decode(piece.value, { stream: true });
+    }
+    return words;
+  } catch { return ''; } finally { clearTimeout(timer); void reader.cancel().catch(() => undefined); }
 }
 
 /** The same stream, and whether it was the stream itself that broke. */

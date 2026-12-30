@@ -68,7 +68,7 @@ const Ready = ({ data, offline, onWeek }: { data: Data; offline: boolean; onWeek
 export const Calendar = () => {
   const [week, show] = useKept<string | null>('week', null, isDay);
   return (
-    <Screen<Data> id="08-calendar" path={`/api/calendar${week ? `?week=${week}` : ''}`} back={{ label: 'Market news', to: '/news' }} title={{ text: 'Calendar' }} loading={<Skeleton blocks={[[34, 8], [44, 9], [32, 12], [22, 13], [137, 7], [22, 13], [92, 7], [57, 16]]} />}
+    <Screen<Data> id="08-calendar" about={d => ({ ...d, as_of: null })} path={`/api/calendar${week ? `?week=${week}` : ''}`} back={{ label: 'Market news', to: '/news' }} title={{ text: 'Calendar' }} loading={<Skeleton blocks={[[34, 8], [44, 9], [32, 12], [22, 13], [137, 7], [22, 13], [92, 7], [57, 16]]} />}
       without={week && <button type="button" className="btn outline block" onClick={() => show(null)}>This week</button>}>
       {(data, offline) => <Ready data={data} offline={offline} onWeek={show} />}
     </Screen>
