@@ -12,7 +12,7 @@ import type { Close } from './quotes.ts';
 
 const DAY = 86_400_000;
 const { RUN_TIME_LONDON } = trading.run;
-type RunStatus = NonNullable<Run['run']>['status'];
+export type RunStatus = NonNullable<Run['run']>['status'];
 
 /** Null before anything has made it. A read never makes it: that would change something (API-002). */
 export const accountOf = (db: D1Database): Promise<string | null> => db.prepare('SELECT id FROM accounts ORDER BY created_at, id LIMIT 1').first<string>('id');

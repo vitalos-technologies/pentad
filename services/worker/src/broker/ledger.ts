@@ -16,7 +16,7 @@ export type ProposalStatus = 'awaiting_approval' | 'blocked' | 'approved' | 'ski
 /** Still up to the Owner. A failed re-check may pass later: a price moves back, a broker answers again. */
 export const WAITING: readonly ProposalStatus[] = ['awaiting_approval', 'approved', 'failed_recheck'];
 /** How long an approval lasts. After it the proposal has to be reviewed again, and it holds no cash and no trade. */
-const APPROVAL_MS = 10 * 60_000;
+export const APPROVAL_MS = 10 * 60_000;
 export const isLive = (approvedAt: string, now: string): boolean => utcMillis(now) - utcMillis(approvedAt) <= APPROVAL_MS;
 
 /** The evening whose run a time belongs to: from one evening run's due time to the next. */
