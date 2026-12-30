@@ -70,7 +70,7 @@ Every fifth minute, before the sending. Shares are looked at on weekdays from 09
   side of its target. A price that is no newer than the last look counts for nothing, so a holiday fires nothing.
 - A crossing within the hour, or the day, of the last notice is not told, and is not told later either: the next one is.
 - With "Push notification" off, the notice is in the app only.
-- A split since the last look ends the alert, whichever side its target is on: a share is worth another price now. The notice says so once.
+- A split since the last look ends the alert, whichever side its target is on: a share is worth another price now. The notice says so once. So the evening run asks for the splits of every share with an alert, one that has left the list included.
 - A name that has left the list keeps its alerts. They still tell, and its Price alert screen shows them to be removed; a new one is refused.
 - An alert that is removed while its price is being asked for tells nothing.
 - A reminder looks its event up again when its time comes. When a newer answer names another day, the notice says that

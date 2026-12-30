@@ -52,6 +52,8 @@ export interface ClientOptions {
    * runs every minute. A silent provider is given up on after half of it, so that there is time for a second try.
    */
   patienceMs?: number;
+  /** Fewer calls than a provider's whole day: none once it has had this many today, whoever made them. For work that must leave room for the evening run. */
+  within?: Partial<Record<Provider, number>>;
   /** Providers that are not asked at all. The setting's, unless a test says otherwise. */
   off?: ReadonlySet<Provider>;
 }
@@ -69,16 +71,18 @@ export class ProviderClient {
   readonly #until: number;
   readonly #timeoutMs: number;
   readonly #off: ReadonlySet<Provider>;
+  readonly within: Partial<Record<Provider, number>>;
   readonly #budgets = new Map<Provider, Promise<Budget>>();
   readonly #failed = new Map<Provider, number>();
 
-  constructor(env: Env, { transport, clock = realClock, random = Math.random, patienceMs = Infinity, off = SWITCHED_OFF }: ClientOptions = {}) {
+  constructor(env: Env, { transport, clock = realClock, random = Math.random, patienceMs = Infinity, off = SWITCHED_OFF, within = {} }: ClientOptions = {}) {
     this.#env = env;
     // Only a live Pentad reaches a real provider. Anywhere else an answer has to be handed in, or this is a mistake.
     if (!transport && env.DATA_SOURCE !== 'live') throw new Error('no real provider is called unless DATA_SOURCE is live');
     this.#transport = transport ?? read;
     this.#clock = clock;
     this.#off = off;
+    this.within = within;
     this.#random = random;
     this.#until = clock.now() + patienceMs;
     this.#timeoutMs = Math.min(TIMEOUT_MS, patienceMs / 2);
@@ -144,7 +148,7 @@ export class ProviderClient {
   #budgetOf(provider: Provider): Promise<Budget> {
     let budget = this.#budgets.get(provider);
     if (!budget) {
-      budget = usageOf(this.#env.DB, provider, this.#clock.now()).then(used => new Budget(allowances[provider], used, this.#clock));
+      budget = usageOf(this.#env.DB, provider, this.#clock.now()).then(used => new Budget({ ...allowances[provider], per_day: Math.min(allowances[provider].per_day, this.within[provider] ?? Infinity) }, used, this.#clock));
       this.#budgets.set(provider, budget);
     }
     return budget;
