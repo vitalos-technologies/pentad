@@ -172,11 +172,11 @@ describe('when it cannot', () => {
 });
 
 describe('nobody is looking', () => {
-  test('two hours on an open page say so in every request, whatever happens meanwhile, and one tap says that somebody is there', async () => {
+  test('a whole night on an open page is nobody looking in any request, whatever happens meanwhile, and one tap says that somebody is there', async () => {
     await open('/portfolio');
     expect(asked.filter(a => a.path === '/api/portfolio').map(a => a.seen)).toEqual(['1']);
     asked = [];
-    for (let k = 0; k < 24; k++) {
+    for (let k = 0; k < 120; k++) {
       now = k % 5 === 3 ? 500 : { mark: `m${k}` }; answers['/api/portfolio'] = k % 7 === 2 ? 500 : sample('/api/portfolio');
       if (k === 10) net(false); if (k === 11) net(true);
       await pass(5 * MINUTE);
