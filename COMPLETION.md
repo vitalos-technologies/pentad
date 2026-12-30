@@ -313,7 +313,7 @@ block the list.
 
 - [ ] EVL-001 The trial starts on a recorded date with the Alpaca paper account reset to a recorded starting cash (`docs/55-evaluation-protocol.md`)
 - [ ] EVL-002 During the trial every order needs the Owner's approval (`docs/55-evaluation-protocol.md`)
-- [ ] EVL-003 A change to a rule, prompt, model, limit or data source during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`)
+- [x] EVL-003 A change to a rule, prompt, model, limit or data source during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`) | run 52653632083
 - [x] EVL-004 The comparison with buy and hold charges Pentad's trades a cost of 5 basis points a side for shares and 25 for coin... (`docs/55-evaluation-protocol.md`) | run 52591434505
 - [x] EVL-005 Grades are reviewed at 7, 14 and 30 days after each call in the weekly report, beside the 5-day final grade (`docs/55-evaluation-protocol.md`) | run 52635213199
 - [x] EVL-010 `gates/phase-9.yaml` holds these thresholds and the weekly report prints each condition's state against them (`docs/55-evaluation-protocol.md`) | run 52591434505
