@@ -1,6 +1,7 @@
 // Screens 32 and 33: Research centre and Agent report (APP-232, APP-233).
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
+import type { AgentReport, ResearchCentre } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 import { partOf, reportPath, researchPath, routeFor } from '../src/routes.ts';
 import { LATER, SCREENS } from './screens.ts';
@@ -76,6 +77,19 @@ test('Research centre: a practice evening without news says both, and that nothi
   expect(screen.getByText('No check changed.')).toBeTruthy();
 });
 
+test('Research centre: one name without any verdict does not take the sentence about Sentiment away', async () => {
+  const none = { sign: 'none', label: 'No verdict' } as const, was = centre('practice-without-news') as ResearchCentre;
+  open('/research', { ...was, names: [{ ...was.names[0]!, checks: { fundamentals: none, sentiment: none, technicals: none } }, ...was.names.slice(1)] });
+  await screen.findByText('Sentiment is not used: no news source is on your list.');
+});
+
+test('Research centre: a name with one verdict of three still opens its report', async () => {
+  const none = { sign: 'none', label: 'No verdict' } as const, was = centre() as ResearchCentre, [n] = was.names;
+  open('/research', { ...was, names: (['fundamentals', 'sentiment', 'technicals'] as const).map((k, at) => ({ ...n!, symbol: `ONE${at}`, checks: { fundamentals: none, sentiment: none, technicals: none, [k]: n!.checks[k] } })) });
+  await screen.findByText('Run complete');
+  expect([0, 1, 2].map(k => rowOf(`ONE${k}`).getAttribute('href'))).toEqual([0, 1, 2].map(k => `/research/demo/ONE${k}`));
+});
+
 test('Research centre: before the first evening', async () => {
   open('/research', centre('empty'));
   await screen.findByText(/^No evening has finished yet\. The next run is /);
@@ -106,6 +120,24 @@ test('Agent report: which checks disagree, and what each verdict rests on apart 
   expect(sentiment!.textContent).toContain('27 Dec, 09:30 UK · read as bearish');
   expect(technicals!.textContent).toContain('$425.36');
   expect(manager!.textContent).toContain('Two of three checks must be positive for a buy.');
+  expect(manager!.textContent).toContain('Results are due within five days.');
+});
+
+test('Agent report: a figure has the colour of its sign, and a sentence with figures in it has none', async () => {
+  const was = report('all-that-it-had') as AgentReport, facts = ['+31%', '-4.2%', '\u2212$1.2 billion', '22.4%', '-$0.10 against an estimate of -$0.20 (+100%)', '$0.10 against an estimate of $0.20 (-50%)', '2027-01-28'];
+  open('/research/demo/NOVA', { ...was, fundamentals: { ...was.fundamentals, had: { stories: [], missing: [], facts: facts.map((value, k) => ({ ...was.fundamentals.had!.facts[0]!, id: `f${k}`, value })) } } });
+  await screen.findByText('They disagree');
+  expect([...document.querySelector('.had')!.querySelectorAll('b')].map(b => [b.textContent, b.className])).toEqual([
+    ['+31%', 'pos'], ['\u22124.2%', 'neg'], ['\u2212$1.2 billion', 'neg'], ['22.4%', ''], ['\u2212$0.10 against an estimate of \u2212$0.20 (+100%)', ''], ['$0.10 against an estimate of $0.20 (\u221250%)', ''], ['28 Jan 2027', ''],
+  ]);
+  expect(document.querySelectorAll('.reads > section')[2]!.querySelector('b.neg')!.textContent).toBe('\u22123.0%');
+});
+
+test.each([[['fundamentals'], ['technicals'], true], [['fundamentals'], [], false], [[], ['technicals'], false], [[], [], false]] as const)('Agent report: positive %j and negative %j disagree: %s', async (plus, minus, disagree) => {
+  const was = report() as AgentReport;
+  open('/research/demo/NOVA', { ...was, signs: { plus: [...plus], equal: ['sentiment'], minus: [...minus], none: [] } });
+  await screen.findByText('The three checks');
+  expect(screen.queryByText('They disagree') !== null).toBe(disagree);
 });
 
 test('Agent report: a headline is a stranger\'s words, never markup and never a link', async () => {
