@@ -1,6 +1,6 @@
 # Phases and gates
 
-Eleven phases. Each ends with `make gate PHASE=n`, which runs `gates/phase-n.yaml`. A gate's thresholds are never
+Twelve phases, 0 to 11. Each ends with `make gate PHASE=n`, which runs `gates/phase-n.yaml`. A gate's thresholds are never
 lowered by the build agent. The checklist for each phase is in `COMPLETION.md`, generated from the requirement lines in
 the specs (the `P<n>` in each line is its phase). Two phases end at an Owner stop.
 
@@ -155,7 +155,20 @@ Owner's own "go" on the report's issue.
 **Stop.** Open `Needs you: Phase 10 live readiness report`. Live trading starts only by the Owner's own actions
 (`docs/55-evaluation-protocol.md` section 5).
 
+## Phase 11: Thirty more screens
+
+**Goal.** The Owner can follow every figure back to the record it comes from (ADR-026).
+
+**Builds.** Each screen loaded when it is opened; one list for everything that is rows by day; screens 21 to 50 and what the first 20 gain
+(`docs/10-product-spec.md` section 4b). Those that the practice evenings need come first: Research centre, Agent report and Decision
+journal, then Risk dashboard, Position protection and Reconciliation, so that they are there when the paper account is connected. That is
+the order of the work and no condition: nothing in Phases 4 to 10 waits for a screen of this phase.
+
+**Gate.** All 30 new screens, counted by themselves, while Phase 6 keeps its 20: each screen's own test, its four states among them; every link leads somewhere; accessibility checks; the first load inside its
+budget; copy lint; the figures of money agree with the journal on real paper records; the Owner has looked at the pictures or the screens.
+
 ## Order and parallel work
 
 Phases 0 to 4 are in order. From the Phase 4 stop, Phases 5 and 6 may run side by side (against the fake broker until
 the go), then 7 and 8 side by side. Phase 9 needs 5 to 8 green. Phase 10 needs the trial.
+Phase 11 runs beside 7 to 10, and none of them waits for it.
