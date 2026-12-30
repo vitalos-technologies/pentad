@@ -122,7 +122,7 @@ test('Daily run in progress, and one that was not whole: in words for the Owner,
   await began(id, 'degraded', '2026-12-28T21:42:00Z', 'not whole: positions');
   const got = (await run()).run!;
   expect(got).toMatchObject({ status: 'degraded', coins_only: true, no_trade: null, missing: ['What you hold at Alpaca could not be read.', 'Some prices could not be collected.', 'News could not be collected for some names.', 'Almost no news counted this evening: the stories came from sources that are not on your list.', 'No name was researched: the AI has no key yet.', 'A step of the run did not finish.'] });
-  expect(got.timeline.map(t => t.note)).toEqual(['Not finished', 'Not finished', 'Price trends checked', 'Not done', 'Not done']);
+  expect(got.timeline.map(t => t.note)).toEqual(['Not finished', 'Not finished', 'Price trends checked, not all on new prices', 'Not done', 'Not done']);
   expect(JSON.stringify(got)).not.toMatch(/alpaca\.|http|500|feed\.example/);
 });
 
@@ -139,6 +139,21 @@ test('an evening that worked without news says so once, in Sentiment\'s row, and
   expect(JSON.stringify(got).match(/news/gi)).toHaveLength(1);
   await job(id, 'news', 0, 'x'); await began(id, 'degraded', '2026-12-28T21:43:00Z');
   expect((await run()).run!.missing).toEqual(['News could not be collected for some names.']);
+});
+
+test('Daily run claims no more than the evening did: a closed market, and prices that never came', async () => {
+  await account();
+  const lines = async (back: number, session: string | null, prices: readonly [step: string, ok: number][]): Promise<string[]> => {
+    const id = runId(day(back)), date = id.slice(-10);
+    await began(id, 'running', `${date}T21:15:00Z`); await opened(id, session);
+    for (const [step, ok] of prices) await job(id, step, ok);
+    for (const s of ['technicals', 'research result', 'manager', 'publish']) await job(id, s);
+    await began(id, 'complete', `${date}T21:42:00Z`);
+    return (await run(id)).run!.timeline.slice(0, 3).map(t => t.note);
+  };
+  expect(await lines(1, '2026-12-28', [['prices 1', 1], ['coin prices', 1]])).toEqual(['Earnings and news reviewed', 'Bull and bear cases compared', 'Price trends checked']);
+  expect(await lines(2, null, [['prices 1', 1]])).toEqual(['No companies: the US market was closed', 'Bull and bear cases compared', 'Price trends checked']);
+  for (const [k, step] of ['prices 1', 'coin prices', 'prices 5: dropped'].entries()) expect((await lines(3 + k, '2026-12-28', [[step, 0]]))[2], step).toBe('Price trends checked, not all on new prices');
 });
 
 test('publish on the Daily run: a wait that worked is no fault, an account that stayed away is said, and so is a step that failed', async () => {

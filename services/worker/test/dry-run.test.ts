@@ -16,7 +16,7 @@ import { run as runScreen } from '../src/routes/run.ts';
 import { today } from '../src/routes/today.ts';
 import { publishStep } from '../src/pipeline/publish.ts';
 import { NEWS_NOT_USED, wordsOf, type NewsCounted } from '../src/agents/outlets.ts';
-import { newsLine, practiceReport } from '../src/pipeline/practice-report.ts';
+import { newsLine, practiceReport, withoutNews } from '../src/pipeline/practice-report.ts';
 import { phase4Report } from '../src/pipeline/phase4-report.ts';
 import { gradeStep } from '../src/pipeline/grading.ts';
 import { dryRunSteps, isDryRun } from '../src/run/dry-run.ts';
@@ -190,6 +190,11 @@ test('the report for the Owner has every proposal with its checks and what the p
   await b.insert('job_runs', { id: `sn-${me}`, run_id: `daily-${me}-${DAY}`, step: 'sheets', started_at: NOW, ok: 1, note: `no data: x; ${NEWS_NOT_USED}; there were no stories`, created_at: NOW });
   const without = await practiceReport(bindings.DB, run);
   expect(text).toContain('Sentiment Good'); expect(without).toContain('Sentiment not used'); expect(without).toContain(`- ${NEWS_NOT_USED}`);
+});
+
+test('the decision to work without news is one sentence for the whole report, and none when every evening used it', () => {
+  expect(withoutNews(0, 4)).toEqual([]);
+  expect([withoutNews(1, 1)[0], withoutNews(3, 3)[0], withoutNews(1, 3)[0]].map(t => /it was no check on (.*?)\./.exec(t!)![1])).toEqual(['this evening', 'any of these 3 evenings', '1 of these 3 evenings']);
 });
 
 test('the news that did not count, in the report\'s words, from the note as the step writes it (ADR-023)', () => {
