@@ -16,7 +16,7 @@ const stands = (s: AccountCheck['stands'] | null): Check => async () => (s === n
 const live = makeEnv({ DATA_SOURCE: 'live' });
 const answer = async (check: Check = stands('ok'), env = live): Promise<System> => System.parse(await (await new Hono<App>().get('/s', systemWith(check)).request('/s', {}, env)).json());
 const part = async (name: System['parts'][number]['part'], check?: Check): Promise<[string, string | null]> => { const p = (await answer(check)).parts.find(x => x.part === name)!; return [p.state, p.last_good_at]; };
-/** The journal keeps every test's rows, so each test has an account of its own. The oldest one is the Owner's. */
+/** The journal keeps every test's rows, so each test has an account of its own. */
 const account = (): Promise<unknown> => { me = `acc${++made}`; return add('accounts', { id: me, owner_email: `${me}@example.invalid`, created_at: ago(9_999 + made) }); };
 const evening = async (date: string, steps: Record<string, readonly [ok: number, at: string]>): Promise<void> => {
   const id = `daily-${me}-${date}`;
@@ -27,7 +27,7 @@ let n = 0;
 const compared = (rounds: number, at: string, ok = 1, over = {}): Promise<unknown> => add('job_runs', { id: `r${n++}`, step: 'reconcile', agent: me, started_at: at, finished_at: at, ok, created_at: at, note: ok ? JSON.stringify({ open: false, next_open: '2026-12-31T14:30:00Z', next_close: '2026-12-31T21:00:00Z', held_since: null, coins: false, differences: [], rounds, account: null, ...over }) : null });
 const phone = (last: string | null): Promise<unknown> => add('push_subscriptions', { id: `${me}:d`, account_id: me, endpoint: `https://push.example.invalid/${me}`, p256dh: 'p', auth: 'a', created_at: ago(5_000), last_ok_at: last });
 
-beforeEach(() => { vi.restoreAllMocks(); serveKeys(); vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(NOW) }); return () => { vi.useRealTimers(); }; });
+beforeEach(async () => { await db.batch([db.prepare('DELETE FROM accounts'), db.prepare('DELETE FROM push_deliveries')]); vi.restoreAllMocks(); serveKeys(); vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(NOW) }); return () => { vi.useRealTimers(); }; });
 
 test('before there is an account nothing is in use, and a database that doesn\'t answer makes nothing look well', async () => {
   expect((await answer(stands(null))).parts.map(p => [p.part, p.state, p.last_good_at])).toEqual(['prices', 'research', 'broker', 'comparison', 'notifications'].map(p => [p, 'off', null]));
