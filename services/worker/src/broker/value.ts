@@ -8,7 +8,7 @@ import { expireProposals, newId, writeIf, type Row } from './ledger.ts';
 import { notify } from './notify.ts';
 
 /** An error when any of it is not known. */
-export async function readValue(broker: Broker): Promise<{ account: BrokerAccount; positions: BrokerPosition[]; valueCents: bigint }> {
+async function readValue(broker: Broker): Promise<{ account: BrokerAccount; positions: BrokerPosition[]; valueCents: bigint }> {
   const [account, all] = await Promise.all([broker.account(), broker.positions()]);
   const positions = once(all, p => p.symbol);
   let valueCents = account.cashCents;

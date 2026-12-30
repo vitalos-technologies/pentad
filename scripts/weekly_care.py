@@ -129,8 +129,12 @@ def tests(days: int) -> None:
 
 def unused_code(_days: int) -> None:
     """What knip says; knip.jsonc holds the exceptions, each with its reason."""
-    said = run("node", "scripts/care/node_modules/knip/bin/knip.js", "--no-progress", "--no-config-hints", "--include", "files,dependencies,exports,types", ok=(0, 1))
+    p = subprocess.run(["node", "scripts/care/node_modules/knip/bin/knip.js", "--no-progress", "--no-config-hints", "--include", "files,dependencies,exports,types"],
+                       cwd=ROOT, check=False, capture_output=True, text=True, errors="replace")
+    said, code = p.stdout, p.returncode
     counts = re.findall(r"^Unused (.+) \((\d+)\)$", said, re.MULTILINE)
+    if code and not counts:  # Node ends with 1 as well when knip is not there: that is no "nothing unused"
+        raise SystemExit("knip did not run. First: npm ci --ignore-scripts --prefix scripts/care")
     write("unused-code", ", ".join(f"{n} {what}" for what, n in counts) or "nothing unused", bool(counts),
           ["```", *(x.rstrip().replace("`", "'")[:200] for x in said.splitlines()[:120] if x.strip()), "```"] if counts else ["Nothing."])
 

@@ -14,7 +14,7 @@ export const Signal = z.enum(['+', '=', '-', 'none']);
 export const Call = z.enum(['buy', 'hold', 'sell']);
 export const runStatus = z.enum(['scheduled', 'running', 'complete', 'degraded', 'failed']);
 /** The mockup's drawn marks, for the invented sample names only. Real names get their first letter (APP-013). */
-export const logo = z.strictObject({ bg: z.string(), fg: z.string(), glyph: z.string() }).nullable();
+const logo = z.strictObject({ bg: z.string(), fg: z.string(), glyph: z.string() }).nullable();
 /** A name as a row shows it. `sub` is its second line: the company, or "Orbit · Crypto" for a coin. */
 export const named = { symbol: z.string(), sub: z.string(), logo };
 export const ChartRange = z.enum(['1D', '1W', '1M', '3M', '1Y', 'All']);
