@@ -197,20 +197,68 @@ test('the file of Agents fails while the question is open: the question stays', 
   expect(button('Stop all trading')).toBeTruthy();
 });
 
-test('the stop is answered with "signed out": the screen is let go, and says so with its button', async () => {
-  let ended = false;
-  vi.mocked(fetch).mockImplementation(async (_, init) => {
-    if (init?.method) { ended = true; return new Response('{}', { status: 401 }); }
-    return new Response('{}', { status: ended ? 401 : 500 });
-  });
+/**
+ * After "Stop trading" the screen says one of three things until the Owner has done something about it: it is on its way, it is stopped, or it was
+ * not stopped and why. Each answer of the stop, with an old answer of Agents before it, after it and never, and one more old one that the app asked for by itself.
+ */
+const STOPS = {
+  ok: [() => stopped(), 'Trading is stopped'],
+  refused: [() => new Response(JSON.stringify({ error: { code: 'too_many_changes', message: 'x' } }), { status: 429 }), 'Too many changes in a minute. Nothing was changed. Wait a moment, then tap again.'],
+  'signed out': [() => new Response('{}', { status: 401 }), 'You are signed out. Nothing was sent. Open Pentad again to sign in.'],
+  'no answer': [() => new Response('', { status: 502 }), "We couldn't confirm it. Tap again."],
+  never: [null, 'Sending. You can tap again.'],
+} as const;
+const ORDERS = (['before', 'after', 'never'] as const).flatMap(old => (['its answer', 'its file'] as const).flatMap(hangs => (Object.keys(STOPS) as (keyof typeof STOPS)[]).map(stop => [stop, old, hangs] as const)));
+test.each(ORDERS)('the stop is answered: %s; an old answer of Agents: %s; what hung at the tap: %s', async (stop, old, hangs) => {
+  const [answer, words] = STOPS[stop], line = await hanging(hangs === 'its file'), { again } = await import('../src/api.ts');
+  const agents = async (): Promise<void> => { line.file(); await wait(); line.reads.forEach(r => { r(OLD, false); }); await wait(); };
+  if (hangs === 'its answer') line.file = () => undefined;
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  if (old === 'before') await agents();
+  if (answer) line.stops[0]!(answer());
+  await screen.findByText(words);
+  if (old === 'after') await agents();
+  if (old !== 'never') { void again('self'); await agents(); }
+  expect([screen.queryAllByText(words).length > 0, loaded()]).toEqual([true, false]);
+  if (stop === 'signed out') expect(button('Sign in')).toBeTruthy();
+  // What lets go: the next tap.
+  if (stop === 'ok' || stop === 'never') return;
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Keep trading'));
+  await agents();
+  await screen.findByText('Fundamentals');
+});
+
+test('"Try again" lets go of a stop that was not done, and never of one on its way', async () => {
+  const stops: ((r: Response) => void)[] = [];
+  let status = 500;
+  vi.mocked(fetch).mockImplementation(async (_, init) => (init?.method ? new Promise(done => { stops.push(done); }) : new Response('{}', { status })));
   await (await import('../src/screens.tsx')).loadRest();
   await open('/agents');
   await screen.findByText('Could not load. Try again.');
   fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  fireEvent.click(button('Try again'));
+  await wait();
+  expect(screen.getByText('Sending. You can tap again.')).toBeTruthy();
+  stops[0]!(new Response('{}', { status: 401 }));
   await screen.findByText('You are signed out. Nothing was sent. Open Pentad again to sign in.');
+  status = 401;
   fireEvent.click(button('Try again'));
   await screen.findByText('You are signed out.');
   expect(button('Sign in')).toBeTruthy();
+});
+
+test('the sign-in ends right after the stop was done: both are said', async () => {
+  const stops: ((r: Response) => void)[] = [];
+  let status = 500;
+  vi.mocked(fetch).mockImplementation(async (_, init) => (init?.method ? new Promise(done => { stops.push(done); }) : new Response('{}', { status })));
+  await (await import('../src/screens.tsx')).loadRest();
+  await open('/agents');
+  await screen.findByText('Could not load. Try again.');
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  status = 401;
+  stops[0]!(stopped());
+  await screen.findByText('You are signed out.');
+  expect(screen.getByText('Trading is stopped')).toBeTruthy();
 });
 
 test('a second question that is taken back does not take the first stop off the screen while it is on its way', async () => {

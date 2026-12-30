@@ -12,11 +12,11 @@ const nothing = (): void => { /* it says so itself, and what stands on the scree
 export const Sending = ({ busy }: { busy: boolean }) => busy && <p className="foot" role="status">Sending. You can tap again.</p>;
 
 /**
- * The stop that is asked for on a screen without its own answer. `asked`: from the tap on, until it is answered or taken back. `since`: it was
- * done, by the answer of that time. It is kept here because the screen's file and its answer can both come while it is on its way, and neither
- * may take it off the screen.
+ * The stop that is asked for on a screen without its own answer. `asked`: from the tap on, until it is answered or taken back. `told`: it
+ * was not done, and the screen says why. `since`: it was done, by the answer of that time. It is kept here because the screen's file and its
+ * answers come whenever they come, and none of them may wipe off what is said about the stop: only the Owner's next tap does, or figures from after it.
  */
-type Hold = 'asked' | { since: string } | null;
+type Hold = 'asked' | 'told' | { since: string } | null;
 let hold: Hold = null;
 let opened = 0;
 const listeners = new Set<() => void>();
@@ -25,9 +25,11 @@ export const useHold = (): Hold => useSyncExternalStore(l => { listeners.add(l);
 /** Agents is opened: the ten seconds count from here, over its file and its answer together. */
 export const agentsOpened = (): void => { opened = Date.now(); };
 export const screenLeft = (): void => setHold(null);
-/** Whether what stands on the screen has to stay: until the stop has its answer, and then until the screen's own figures are from after it. `asOf`: of when they are, or null without any. */
-export function useStopping(asOf: string | null, signedOut: boolean): boolean {
-  const now = useHold(), over = now !== null && now !== 'asked' && (signedOut || (asOf !== null && asOf >= now.since));
+/** The Owner has read why it was not done and tries the screen again. */
+export const letGo = (): void => { if (hold === 'told') setHold(null); };
+/** Whether what stands on the screen has to stay: until the stop is done or the Owner has done something about it, and then until the screen's own figures are from after it. `asOf`: of when they are, or null without any. */
+export function useStopping(asOf: string | null): boolean {
+  const now = useHold(), over = typeof now === 'object' && now !== null && asOf !== null && asOf >= now.since;
   useEffect(() => { if (over) setHold(null); }, [over]);
   return now !== null && !over;
 }
@@ -38,12 +40,12 @@ export const StopAll = () => {
   const [stopped, setStopped] = useState(false);
   const { change, busy, problem, code } = useSwitch(useCallback((r: Switched) => { setStopped(r.switch.on); setHold(r.switch.on ? { since: r.as_of } : null); refresh(); }, []), nothing);
   const close = useCallback(() => ask(false), []);
-  // Nothing was sent, so there is nothing to see through: the screen may say that the sign-in has ended, with its button.
-  useEffect(() => { if (code === 'signed_out') setHold(null); }, [code]);
+  useEffect(() => { if (problem) setHold('told'); }, [problem]);
   if (stopped) return <p className="strongline" role="status">Trading is stopped</p>;
   return (
     <>
       <Action look="danger" busy={false} offline={false} problem={problem} onClick={() => { ask(true); setHold('asked'); }}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={busy} />
+      {code === 'signed_out' && <button type="button" className="btn primary block" onClick={() => window.location.reload()}>Sign in</button>}
       {asking && <Confirm ask={STOP} onNo={() => { close(); if (!busy) setHold(null); }} onYes={() => { close(); void change('/api/switch', { body: { state: 'on' } }); }} />}
     </>
   );
@@ -56,6 +58,6 @@ export const StopIfSlow = () => {
   const [left] = useState(() => Math.max(0, opened + SLOW_MS - Date.now()));
   const [slow, setSlow] = useState(left === 0);
   useEffect(() => { const timer = setTimeout(() => setSlow(true), left); return () => clearTimeout(timer); }, [left]);
-  if (now !== null && now !== 'asked') return <p className="strongline" role="status">Trading is stopped</p>;
+  if (typeof now === 'object' && now !== null) return <p className="strongline" role="status">Trading is stopped</p>;
   return slow && <><p className="plain" role="status">This takes longer than usual.</p><StopAll /></>;
 };
