@@ -47,9 +47,14 @@ export function reached(entry, cwd = root) {
 }
 
 const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+/** The file a run starts from. A name that is none of the two is an error: with no file to begin at, nothing would seem to have changed. */
+function entryOf(which) {
+  if (!Object.hasOwn(ENTRIES, which ?? '')) throw new Error(`there is no live run called "${which}", only ${Object.keys(ENTRIES).join(' and ')}`);
+  return ENTRIES[which];
+}
 /** What differs between the commit of a run and the files here, committed or not. */
 export function changedSince(sha, which, cwd = root) {
-  const diff = git(cwd, 'diff', '--name-only', sha, '--', ...NAMED, ...reached(ENTRIES[which], cwd));
+  const diff = git(cwd, 'diff', '--name-only', sha, '--', ...NAMED, ...reached(entryOf(which), cwd));
   if (diff.status !== 0) throw new Error(`cannot compare with ${sha}`);
   const parts = PARTS.filter(([file, , part]) => {
     const then = git(cwd, 'show', `${sha}:${file}`), before = part(then.stdout);
@@ -60,6 +65,7 @@ export function changedSince(sha, which, cwd = root) {
 
 /** What is wrong, or null. The newest run counts whatever became of it, so none is hidden behind an older green one. */
 export function problemWith(runs, which, { isAncestor, changed }) {
+  entryOf(which);
   const [last] = runs.filter(r => r.display_title === `agents live: ${which}` && r.event === 'workflow_dispatch' && r.head_branch === 'main').sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const again = `Start agents-live.yml with "${which}" on main.`;
   if (!last) return `waiting: there is no live run yet. ${again}`;

@@ -88,3 +88,14 @@ test('no file of ours that Node loads for a run is missing from its list', () =>
     assert.deepEqual(loaded.filter(f => !reached(ENTRIES[which]).includes(f)), [], which);
   }
 });
+
+test('a name that is no live run is refused everywhere, and never reads as "nothing changed"', () => {
+  for (const which of ['redteam', 'Red-Team', 'toString', '', undefined, null]) {
+    assert.throws(() => changedSince('HEAD', which), /there is no live run called/, String(which));
+    assert.throws(() => problemWith([], which, { isAncestor: () => true, changed: () => [] }), /there is no live run called/, String(which));
+  }
+  // The gate's own commands and the workflow's choices are exactly the two that are known.
+  const read = file => fs.readFileSync(path.join(import.meta.dirname, '../..', file), 'utf8'), known = Object.keys(ENTRIES).sort();
+  assert.deepEqual([...read('package.json').matchAll(/gate_live_run\.mjs ([^"]*)"/g)].map(m => m[1]).sort(), known);
+  assert.deepEqual(/options: \[([^\]]*)\]/.exec(read('.github/workflows/agents-live.yml'))[1].split(',').map(x => x.trim()).sort(), known);
+});
