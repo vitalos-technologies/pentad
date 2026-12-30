@@ -12,4 +12,5 @@ sample data, checked against the mockup's text positions. The app is checked the
 
 **Consequences.** Where the mockup's sample numbers imply a rule (sizing, rounding, the mix), the rule is written to
 reproduce them. Where the mockup is inconsistent between pages (header and bar heights differ by a few pixels), one
-value is used and noted in `design/README.md`. Real data changes values, never layout.
+value is used and noted in `design/README.md`. Real data changes values, never layout. ADR-025 (30 Dec 2026) changes the header of the four
+tab screens and adds one block to Today; everything else here stands.

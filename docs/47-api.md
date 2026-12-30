@@ -22,6 +22,8 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how the broker's account stands in one word (BRK-003), how each watched thing stands (`docs/70-ops-monitoring.md`), the last look at the whole journal in counts, last night's try at the lock on its files, how the last ten evenings' runs ended, and what the last seven days took (OPS-041). The scripts that read it print into a public log, so they print named fields and never this last one |
 | `GET /api/today` | 01 | portfolio value and returns, equity series, last run summary, waiting proposals summary, pinned names with signals, price, change, call |
 | `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
+| `GET /api/now` | the timer | how many are unread, the run's state with names done and expected, how many proposals wait, how many orders are open, whether trading is stopped, and `mark`: a word that changes when any of the records behind the screens changed. From the database only: it asks no provider, and reads few rows (APP-018) |
+| `GET /api/activity?filter=&before=` | 21 | what happened, newest first, a page at a time: when, which kind, one line of text and where it leads (APP-125) |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
 | `GET /api/positions/:symbol?range=` | 04 | position, series, details, manager view |
 | `GET /api/discover?period=` | 05 | sectors, movers and every name with its pin state; the app searches and filters them |
