@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { NIGHT, goes, keepsTheHour, next, nightIsDue, starter } from '../hourly.mjs';
+import { NIGHT } from '../cloudflare/live.mjs';
+import { goes, keepsTheHour, next, nightIsDue, starter } from '../hourly.mjs';
 
 const HOUR = 3_600_000;
 process.env.GITHUB_REPOSITORY = 'acme/pentad';

@@ -92,7 +92,10 @@ test('the hook: a push with something like a key in any new commit reaches nobod
     execFileSync('git', ['init', '-q', '--bare', there]); fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true }); execFileSync('git', ['init', '-q', '-b', 'main', dir]);
     fs.cpSync(path.join(repo, '.githooks'), path.join(dir, '.githooks'), { recursive: true });
     for (const f of ['lint_secrets.mjs', 'secret_rules.mjs']) fs.copyFileSync(path.join(repo, 'scripts', f), path.join(dir, 'scripts', f));
-    git('config', 'core.hooksPath', '.githooks'); git('remote', 'add', 'origin', there);
+    // Whoever ran the first `make setup` of this kind has the setting: it has to go.
+    git('config', 'core.hooksPath', '.githooks'); git('remote', 'add', 'origin', there); fs.copyFileSync(path.join(repo, 'Makefile'), path.join(dir, 'Makefile'));
+    execFileSync('make', ['-C', dir, 'hook'], { env: { ...process.env, MAKEFLAGS: '' }, stdio: 'pipe' });
+    assert.equal(git('config', 'core.hooksPath').status, 1);
     write('a.txt', 'x'); commit('one');
     const well = git('push', '-q', 'origin', 'main');
     assert.deepEqual([well.status, isThere('main')], [0, true], well.stderr);
@@ -107,6 +110,17 @@ test('the hook: a push with something like a key in any new commit reaches nobod
     // What lies on another branch here, and isn't pushed, stops nothing.
     git('checkout', '-q', 'main'); write('b.txt', 'y'); commit('five');
     assert.equal(git('push', '-q', 'origin', 'main').status, 0);
+    // A stranger's branch brings hooks of its own. Checking it out to read it runs none of them, and ours stays in place.
+    git('checkout', '-qb', 'stranger'); const ran = path.join(top, 'ran');
+    for (const h of ['post-checkout', 'pre-push']) fs.writeFileSync(path.join(dir, '.githooks', h), `#!/bin/sh\necho ran > '${ran}'\n`, { mode: 0o755 });
+    commit('six'); git('checkout', '-q', 'main'); git('checkout', '-q', 'stranger');
+    write('a.txt', LINE); commit('seven');
+    assert.notEqual(git('push', '-q', 'origin', 'stranger').status, 0);
+    assert.deepEqual([fs.existsSync(ran), isThere('stranger')], [false, false]);
+    // A branch from before the scan could do this says so, and doesn't speak of a key.
+    git('checkout', '-q', 'main'); git('checkout', '-qb', 'older'); write('scripts/lint_secrets.mjs', 'process.exit(0);\n'); commit('eight');
+    const old = git('push', '-q', 'origin', 'older');
+    assert.deepEqual([old.status === 0, isThere('older')], [false, false]); assert.match(old.stderr, /Bring in main first/);
   } finally { fs.rmSync(top, { recursive: true }); }
 });
-test('make setup puts the hook in place', () => assert.match(fs.readFileSync(new URL('../../Makefile', import.meta.url), 'utf8'), /\nsetup:.*\n\tpnpm install --frozen-lockfile\n\tgit config core\.hooksPath \.githooks\b/));
+test('make setup puts the hook in place', () => assert.match(fs.readFileSync(new URL('../../Makefile', import.meta.url), 'utf8'), /\nsetup:.*\n\tpnpm install --frozen-lockfile\n\t@\$\(MAKE\) --no-print-directory hook\n/));

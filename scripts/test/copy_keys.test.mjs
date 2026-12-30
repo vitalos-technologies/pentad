@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { KEYS, copyKeys } from '../cloudflare/copy_keys.mjs';
-import { COPIED } from '../cloudflare/provision.mjs';
+import { COPIED, shapeOf } from '../cloudflare/provision.mjs';
 
 const A = 'a'.repeat(64), OURS = `preview=${A} production=${A}`, ALL = Object.fromEntries(KEYS.map(n => [n, `value-of-${n}`]));
 /** What went where, with which token, and what was printed. */
@@ -47,6 +47,9 @@ test('a pair that looks swapped, or not like one for the paper account, copies n
     assert.deepEqual([put, stopped, printed], [[], said, '']);
   }
   assert.equal(go({ OURS, ...ALL, ALPACA_KEY_ID: id, ALPACA_SECRET_KEY: secret }).put.length, 2);
+});
+test('what can be seen of two keys: swapped, a live one, one for the paper account, or not known', () => {
+  for (const [id, secret, is] of [['PKA', 'secret-long', 'shape fine'], ['secret-long', 'PKA', 'swapped?'], ['secret', 'PKLONGERTHANTHAT', 'swapped?'], ['a-longer-id', 'short', 'swapped?'], ['AKA', 'secret-long', 'a live key?'], ['CKA', 'secret-long', 'shape not known']]) assert.equal(shapeOf(id, secret), is, id);
 });
 test('a refusal on preview leaves production as it was', () => {
   const { put, stopped } = go({ OURS, ...ALL }, 'preview');

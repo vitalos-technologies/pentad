@@ -1,6 +1,11 @@
 #!/bin/sh
 # What is pushed is public at once and stays so, and a commit with something like a key in it turns every branch's CI red. So each commit of
-# a push is scanned first. `make setup` puts this in place. Git gives a line for each branch: its name here, its commit, and the same there.
+# a push is scanned first. `make setup` copies this file into place, and it stays there whatever branch is checked out: git is never pointed at
+# this folder, because it would then run any hook that a branch brings, also a stranger's.
+scan="$(git rev-parse --show-toplevel)/scripts/lint_secrets.mjs"
 while read -r _ commit _ _; do
-  case "$commit" in *[!0]*) node "$(git rev-parse --show-toplevel)/scripts/lint_secrets.mjs" --new "$commit" || { echo "Nothing was pushed. Take it out of the commit itself, not in a later one." >&2; exit 1; } ;; esac
+  case "$commit" in *[!0]*)
+    grep -q -e --new "$scan" 2>/dev/null || { echo "Nothing was pushed: this branch is older than the scan before a push. Bring in main first." >&2; exit 1; }
+    node "$scan" --new "$commit" || { echo "Nothing was pushed. Take it out of the commit itself, not in a later one." >&2; exit 1; } ;;
+  esac
 done

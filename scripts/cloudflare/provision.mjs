@@ -8,7 +8,6 @@ import { Buffer } from 'node:buffer';
 import { generateKeyPairSync } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shapeOf } from '../feed_names.mjs';
 import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, inTheWay, namesFor, readApps, readConfig, redact, root, run } from './lib.mjs';
 import { objects } from './r2.mjs';
 
@@ -17,6 +16,13 @@ export const COPIED = ['OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ANTHROPIC_API_KEY', 
 
 /** Keys that can place an order or spend money go to production alone; preview runs on the fake broker. */
 export const PRODUCTION_ONLY = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY'];
+
+/** What can be seen of two keys without asking anybody: a practice key's id begins with PK, a live one's with AK, and the secret is longer. */
+export function shapeOf(id, secret) {
+  if (/^[PA]K[A-Z0-9]+$/.test(secret) || id.length > secret.length) return 'swapped?';
+  if (id.startsWith('AK')) return 'a live key?';
+  return id.startsWith('PK') ? 'shape fine' : 'shape not known';
+}
 
 /** Why the two Alpaca keys may not go to a Worker, or null. For copy-keys and provision both, so that neither is a way round the other. */
 export function pairProblem({ ALPACA_KEY_ID: id, ALPACA_SECRET_KEY: secret }) {

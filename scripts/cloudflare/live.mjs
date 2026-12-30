@@ -59,7 +59,10 @@ export const github = (env = process.env, fetcher = fetch, part = 'actions') => 
 
 /** Whether what this run says can be trusted: anybody's pull request can run a workflow and leave an artifact of any name. */
 const isHere = (r, repository, files, events) => files.some(f => r.path === `.github/workflows/${f}`) && events.includes(r.event) && r.head_branch === 'main' && r.repository?.full_name === repository && r.head_repository?.full_name === repository;
-export const ours = (r, repository) => isHere(r, repository, MAKERS, ['push', 'workflow_dispatch']);
+/** The night's run of ci, when `hourly` started it. It deploys nothing and writes nothing down, so nobody waits for it, the alarm least of all. */
+export const NIGHT = 'ci, the night';
+const isNight = r => r.event === 'workflow_dispatch' && r.display_title === NIGHT;
+export const ours = (r, repository) => isHere(r, repository, MAKERS, ['push', 'workflow_dispatch']) && !isNight(r);
 /** What starts a workflow that runs from main alone. A pull request is none of these, also one from a fork whose branch is called main. */
 const STARTS = ['schedule', 'workflow_run', 'workflow_dispatch'];
 /** The runs of such a workflow that are ours, the newest first. Asked for by what started them: a page full of strangers' runs would push the real ones out. */

@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LOOK, github, runsOf } from './cloudflare/live.mjs';
+import { LOOK, NIGHT, github, runsOf } from './cloudflare/live.mjs';
 import { Stop, run } from './cloudflare/lib.mjs';
 
 export const SELF = 'hourly.yml';
@@ -43,9 +43,10 @@ export async function next({ gh, start, id, began, now }) {
   return { said, bad };
 }
 
-/** The night's run of ci: every check, the whole rehearsal and whether the look still comes. GitHub's timer should start it at 03:17 UTC. */
-export const NIGHT = 'ci, the night';
-/** Whether it is due: in the small hours when none began for twenty hours, and at any hour after twenty-six. One that began counts, however it ended. */
+/**
+ * Whether the night's run of ci is due: every check, the whole rehearsal and whether the look still comes. GitHub's timer should start it at 03:17 UTC.
+ * It is due in the small hours when none began for twenty hours, and at any hour after twenty-six. One that began counts, however it ended.
+ */
 export async function nightIsDue(gh, now) {
   const nights = (await runsOf(gh, process.env.GITHUB_REPOSITORY, 'ci.yml', 'per_page=50')).filter(r => r.event === 'schedule' || r.display_title === NIGHT);
   const ago = now - Math.max(0, ...nights.map(r => Date.parse(r.created_at))), hour = new Date(now).getUTCHours();
