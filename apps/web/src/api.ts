@@ -17,13 +17,17 @@ export type Loaded<T> =
   | { state: 'signed-out' };
 
 const SAVED = 'pentad:saved:';
+/** Every read has a number, in the order in which they were asked. */
+let count = 0;
 const MODE = 'pentad:mode';
 const slot = (path: string): string => SAVED + path;
 const save = (path: string, data: unknown): void => {
   try { localStorage.setItem(slot(path), JSON.stringify({ at: new Date().toISOString(), data })); } catch { /* storage is full or off: only offline use is lost */ }
 };
-/** Signed out: every screen's figures leave the phone too. */
-const forget = (): void => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(SAVED)) localStorage.removeItem(k); } catch { /* nothing could have been saved */ } };
+/** The number of the last read that was asked before the sign-in ended. */
+let forgotten = 0;
+/** Signed out: every screen's figures leave the phone too, and those of a read that is still on its way are not kept when it comes. */
+const forget = (): void => { forgotten = count; try { for (const k of Object.keys(localStorage)) if (k.startsWith(SAVED)) localStorage.removeItem(k); } catch { /* nothing could have been saved */ } };
 /** A saved answer is shown for a day. After that it says too little about now: it is deleted, and the screen has no figures. */
 const KEEP_MS = 24 * 3_600_000;
 const saved = <T,>(path: string): { at: string; data: T } | null => {
@@ -46,7 +50,6 @@ export const lastMode = (): Mode | null => {
 
 /** The number of the read whose answer is kept for each address. One that was asked earlier and comes later is older, and does not take its place. */
 const keptFrom = new Map<string, number>();
-let count = 0;
 
 export async function read<T extends { mode: Mode }>(path: string): Promise<Loaded<T>> {
   const mine = ++count;
@@ -72,7 +75,7 @@ export async function read<T extends { mode: Mode }>(path: string): Promise<Load
   }
   try {
     const data = (await res.json()) as T;
-    if ((keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
+    if (mine > forgotten && (keptFrom.get(path) ?? 0) < mine) { keptFrom.set(path, mine); save(path, data); }
     try { localStorage.setItem(MODE, data.mode); } catch { /* the header waits for each answer instead */ }
     return { state: 'ready', data, saved: null };
   } catch {
