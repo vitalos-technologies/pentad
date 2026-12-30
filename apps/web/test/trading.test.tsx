@@ -100,9 +100,16 @@ test('signed out in the middle: says nothing was sent', async () => {
   await screen.findByText(/^You are signed out\. Nothing was sent\./);
 });
 
+test.each([['newer_run', 'Expired: a newer run replaced it'], ['stopped', 'Expired: trading was stopped'], ['daily_loss', 'Expired: the daily loss limit was reached'], ['too_old', 'Expired: the next evening run was due'], [null, 'Expired']] as const)('Review order: expired because %s reads "%s", and cannot be confirmed', async (expired_because, words) => {
+  const nova = demo.demoProposal('paper', 'prop_demo_nova')!;
+  open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...nova, proposal: { ...nova.proposal, status: 'expired', expired_because } } satisfies ProposalDetail });
+  await screen.findByText(words);
+  expect(screen.queryByRole('button', { name: 'Confirm paper order' })).toBeNull();
+});
+
 test('Review order: only an approved proposal whose checks all pass can be confirmed', async () => {
   const nova = demo.demoProposal('paper', 'prop_demo_nova')!;
-  for (const [status, words] of [['awaiting_approval', 'An approval lasts 10 minutes.'], ['expired', 'Expired: a newer run replaced it'], ['skipped', 'Skipped by you'], ['confirmed', 'This order was already sent. It is in Order history.'], ['closed', 'This proposal is closed.'], ['blocked', 'Blocked by the risk gate. Nothing was sent.']] as const) {
+  for (const [status, words] of [['awaiting_approval', 'An approval lasts 10 minutes.'], ['skipped', 'Skipped by you'], ['confirmed', 'This order was already sent. It is in Order history.'], ['closed', 'This proposal is closed.'], ['blocked', 'Blocked by the risk gate. Nothing was sent.']] as const) {
     open('/proposals/prop_demo_nova/review', { '/api/proposals/prop_demo_nova': { ...nova, proposal: { ...nova.proposal, status } } satisfies ProposalDetail });
     await screen.findByText(words);
     expect(screen.queryByRole('button', { name: 'Confirm paper order' }), status).toBeNull();

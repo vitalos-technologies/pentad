@@ -109,7 +109,7 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | awaiting approval | Proposals | "Awaiting approval" |
 | blocked | Proposals list, Notifications | "Blocked" and the failed check |
 | skipped | Order history is not affected; Scorecard | "Skipped by you" |
-| expired | Proposals | "Expired: a newer run replaced it" |
+| expired | Review order, Daily run | "Expired: a newer run replaced it", "Expired: trading was stopped", "Expired: the daily loss limit was reached" or "Expired: the next evening run was due"; just "Expired" when the reason is not known |
 | failed re-check | Proposals, Review order | every check that failed and every other reason, also when he comes back later, then "Nothing was sent."; it still waits on Proposals and can be approved again |
 | approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
 | cash or market hours not known | Review order | "—" and "Market hours not known", never zero |
