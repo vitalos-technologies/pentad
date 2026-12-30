@@ -146,6 +146,28 @@ export function eachScreen(screens) {
     await context.close();
   });
 
+for (const s of screens) test(`${s.id}: the bar at the top stays while the rest scrolls, under the phone's own bar, with nothing over it (APP-022)`, async () => {
+    const { context, page } = await open(390, s), cdp = await context.newCDPSession(page);
+    await page.evaluate(() => { const room = document.createElement('div'); room.style.height = '1500px'; document.querySelector('.content').append(room); }); // a short screen scrolls too
+    for (const [width, top] of [[390, 47], [320, 0], [180, 0]]) {
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top } });
+      await page.setViewportSize({ width, height: 845 });
+      const bar = async to => {
+        await page.evaluate(async y => { window.scrollTo(0, y); await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); }, to);
+        return page.evaluate(() => {
+          const e = document.querySelector('.hdr'), r = e.getBoundingClientRect(), covered = [];
+          for (let x = 4; x < r.width; x += 12) for (let y = r.top + 2; y < r.bottom - 1; y += 9) if (!document.elementFromPoint(r.left + x, y)?.closest('.hdr')) covered.push([x, y]);
+          return { at: Math.round(r.top), line: getComputedStyle(e).boxShadow !== 'none', covered, solid: !/rgba|transparent/.test(getComputedStyle(e).backgroundColor), strip: getComputedStyle(document.querySelector('.frame'), '::before').height };
+        });
+      };
+      const before = await bar(0);
+      assert.deepEqual({ width, ...await bar(700) }, { width, at: top, line: true, covered: [], solid: true, strip: `${top}px` });
+      assert.deepEqual({ width, ...await bar(0) }, { width, ...before });
+      assert.equal(before.line, false);
+    }
+    await context.close();
+  });
+
 // What only the phone keeps is there at once.
 for (const s of screens.filter(x => x.api !== null)) test(`${s.id}: while it loads, the blocks take the room of what comes (APP-007)`, async () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();

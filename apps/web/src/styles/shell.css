@@ -2,7 +2,11 @@
 .frame { position: relative; max-width: 430px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: env(safe-area-inset-top) 0 calc(64px + 16px + env(safe-area-inset-bottom)); background: var(--bg); overflow-x: clip; }
 .content { padding: 0 14px; }
 
-.hdr { display: flex; align-items: center; margin: 0 -14px; }
+/* It stays at the top while the rest scrolls (APP-022). The strip above it is the phone's own bar: solid too, or the page would show through beside the clock. */
+.hdr { position: sticky; top: env(safe-area-inset-top); z-index: 2; display: flex; align-items: center; margin: 0 -14px; background: var(--bg); } .hdr.over { box-shadow: 0 1px 0 var(--border); } .began { display: block; }
+.frame::before { content: ''; position: fixed; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: env(safe-area-inset-top); background: var(--bg); }
+/* What is jumped to, or reached with the Tab key, stops short of both bars. */
+html { scroll-padding: calc(60px + env(safe-area-inset-top)) 0 calc(72px + env(safe-area-inset-bottom)); }
 /* The menu button, the wordmark after it and the mark on the bell are the Owner's own addition to the mockup (ADR-025). */
 .hdr.tab { height: 52px; padding: 2px 13px 0 6px; gap: 12px; }
 .menubtn { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--text); } .hdr .menubtn { margin-right: -10px; }
