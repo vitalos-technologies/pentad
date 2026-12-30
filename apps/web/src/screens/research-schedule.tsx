@@ -44,7 +44,7 @@ const Ready = ({ data }: { data: Data }) => (
 
 /** Screen 35 (APP-235). Read only: a run is not started from here. */
 export const ResearchSchedule = () => (
-  <Screen<Data> id="35-research-schedule" path="/api/schedule" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Research schedule', look: 'compact' }} loading={<Skeleton blocks={[[18, 12], [22, 20], [391, 9, 'wide'], [22, 20], [44, 0], [22, 20], [18, 12], [22, 20], [169, 9, 'wide'], [34, 12], [44, 12]]} />}>
+  <Screen<Data> id="35-research-schedule" path="/api/schedule" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Research schedule', look: 'compact' }} loading={<Skeleton blocks={[[22, 20], [391, 9, 'wide'], [22, 20], [44, 0], [22, 20], [18, 12], [22, 20], [169, 9, 'wide'], [44, 12]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

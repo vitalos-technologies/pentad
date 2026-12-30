@@ -47,7 +47,7 @@ export function DifferenceCard() {
       : <section className="card stopped"><Short role="status" line="Being compared with Alpaca" more={<p>{`${last} Pentad compares again within a minute.`}</p>} />{again}</section>;
   }
   const figures = differences.length > 0, gone = orders.filter(o => o.open_at === 'pentad'), back = orders.length > gone.length, one = gone.length === 1;
-  const it = one ? 'it' : 'them';
+  const it = one ? 'it' : 'them', held = differences.flatMap(d => (d.kind === 'holding' ? [ticker(d.symbol)] : []));
   const more = (
     <>
       {figures && <p>{"If you know why, Pentad can take Alpaca's figures from now on. What you accept is written down with these figures. Trading stays stopped until you resume it."}</p>}
@@ -64,7 +64,7 @@ export function DifferenceCard() {
       <Short as="h2" line="The account does not match" more={more} />
       {changed && <Changed load={changed} />}
       <ul className="differ">{differences.map(d => <li key={d.kind === 'cash' ? '' : d.symbol}>{line(d)}</li>)}{orders.map(o => <li key={o.id}>{orderLine(o)}</li>)}</ul>
-      <p className="sub">{can_accept ? 'Trading stays stopped until you resume it.' : 'Nothing can be accepted yet.'}</p>
+      <p className="sub">{!can_accept ? 'Nothing can be accepted yet.' : held.length > 0 ? `${held.join(', ')} ${held.length === 1 ? 'gets' : 'get'} no new stop-loss by ${held.length === 1 ? 'itself' : 'themselves'}.` : 'Trading stays stopped until you resume it.'}</p>
       {can_accept ? <Action look="outline" busy={busy} offline={offline} problem={code === 'figures_moved' ? (figures ? MOVED : CHANGED) : problem ?? (doubt ? 'Pentad could not confirm that. Look at it again.' : null)} onClick={() => { setDoubt(false); void accept({ differences, orders }); }}>{figures ? "Accept Alpaca's figures" : `Take ${it} off Pentad's records`}</Action>
         : again}
       {touching && <p className="foot" role="status">Use your passkey. Nothing is accepted until you do.</p>}

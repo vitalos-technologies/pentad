@@ -20,10 +20,10 @@ When the next runs are, what they cover, and what was missed.
 | Block | Shows and does | Taken from |
 | --- | --- | --- |
 | Header | back to Menu, "Research schedule", "Paper mode", "Sample data" on sample data | 14 Daily run |
-| Next runs | seven days: the day, shares and coins or coins only and why, the UK time | 08 Calendar |
+| Next runs | seven days: the day, the UK time, and only when it isn't both shares and coins: coins only, and why | 08 Calendar |
 | Last complete run | its day and time; a tap opens it | 14 Daily run |
 | Missed or late | days of the last 14 whose run was not whole, and how; a tap opens the run if there was one |  |
-| New York is closed | the next weekdays, their names, and up to when the exchange has published them |  |
+| New York is closed | the next weekdays, their names, (i) up to when the exchange has published them |  |
 | Daily run | leads to 14 |  |
 
 ## Rules
@@ -34,9 +34,9 @@ When the next runs are, what they cover, and what was missed.
 ## States
 
 - **Loading, error, offline, signed out:** as on every screen (`design/states.md`).
-- **No list of names yet:** "There is no list of names yet, so no run was due.", never "None."
-- **No whole run yet:** "No run has been complete yet."
-- **A run that is still going:** "Late: the run has not finished yet" until the next evening is due, then "The run did not finish".
+- **No list of names yet:** "No list of names yet, so no run was due.", never "None."
+- **No whole run yet:** "None yet."
+- **A run that is still going:** "Late, not finished yet" until the next evening is due, then "The run did not finish".
 - **A day the exchange has not published:** "Not known yet whether New York is open".
 
 ## Acceptance

@@ -6,7 +6,7 @@ import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Action, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
-import { OldPrice } from '../components/last-price.tsx';
+import { OnePrice } from '../components/last-price.tsx';
 import { Heading, LinkRow, Logo, Pick } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { More, Short } from '../components/short.tsx';
@@ -51,7 +51,7 @@ const Existing = ({ alert, offline }: { alert: Alert; offline: boolean }) => {
   );
 };
 
-const Ident = ({ data, form }: { data: Data; form?: NonNullable<Data['form']> }) => <div className="ident alert-ident"><Logo symbol={data.symbol} mark={data.logo} size={36} /><div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{data.symbol}</div></div>{form && <div className="row-num"><b className="alert-price">{price(form.price)}</b><OldPrice row={form} asOf={data.as_of} /></div>}</div>;
+const Ident = ({ data, form }: { data: Data; form?: NonNullable<Data['form']> }) => <div className="ident alert-ident"><Logo symbol={data.symbol} mark={data.logo} size={36} /><div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{data.symbol}</div></div>{form && <div className="row-num"><b className="alert-price">{price(form.price)}</b><OnePrice row={form} asOf={data.as_of} /></div>}</div>;
 const AlertsSet = ({ data, offline }: { data: Data; offline: boolean }) => data.alerts.length > 0 && <div className="card settings wide" aria-label="Alerts set">{data.alerts.map(a => <Existing key={a.id} alert={a} offline={offline} />)}</div>;
 
 const AllAlerts = () => <LinkRow to="/alerts" icon="bell" label="All price alerts" />;

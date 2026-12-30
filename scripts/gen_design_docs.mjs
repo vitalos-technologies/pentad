@@ -90,7 +90,7 @@ for (const s of meta) {
     '## Purpose', '', s.purpose, '',
     '## Blocks, top to bottom', '', '| Block | Shows and does |', '| --- | --- |',
     ...s.blocks.map(([a, b]) => `| ${a} | ${b} |`), '',
-    '## Copy, word for word (sample data from the mockup)', '',
+    '## Copy, word for word (sample data from the mockup)', '', 'The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.', '',
     'In reading order. Fixed wording must match exactly; figures, names and dates are sample data from',
     '`packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.', '',
     ...copyOf(s.id).map(t => `- ${t}`), '',

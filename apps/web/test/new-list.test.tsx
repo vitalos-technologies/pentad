@@ -50,7 +50,7 @@ const open = async (waiting: Waiting | null | WaitingList, reply: () => Response
 const drawn = async (after = 0): Promise<void> => { await vi.waitFor(() => expect(reads).toBeGreaterThan(after)); await act(async () => { await new Promise(done => { setTimeout(done); }); }); };
 const nothingShown = async (after = 0): Promise<void> => { await drawn(after); expect(document.querySelector('.newlist')).toBeNull(); };
 const card = async (): Promise<HTMLElement> => screen.findByRole('region', { name: 'A list of names is ready' });
-/** The card with its "i" open: who comes and goes, and "Build it again". */
+/** The card with its "i" open: who comes and goes. */
 const opened = async (): Promise<HTMLElement> => { const c = await card(); openMore(); return c; };
 const button = (name: string): HTMLButtonElement => screen.getByRole('button', { name });
 
@@ -60,6 +60,7 @@ test('how many, who comes in, who goes out, and the held ones above all stand th
   // Without a tap: how many there are, and that one of them is held.
   within(c).getByRole('heading', { name: 'A list of 149 names is ready' });
   within(c).getByText('You hold MERI, which goes out.');
+  button('Build it again'); // a button is never behind an "i"
   expect(c.textContent).not.toMatch(/LUMA|KITE|QRS/);
   openMore();
   for (const t of ['100 from the US, 29 from other countries, 20 coins. Built on 2 Jan.', '2 names come in, 3 names go out.', 'Out: MERI, KITE, ZED', 'In: LUMA, VOLT', 'Until you use it, the old list stays in force.',

@@ -33,7 +33,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 export const Allocation = () => (
-  <Screen<Data> id="25-allocation" path="/api/allocation" back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Allocation' }} loading={<Skeleton blocks={[[44, 13], [18, 12], [25, 20], [220, 9, 'wide'], [35, 12], [25, 20], [62, 9], [25, 20], [90, 9]]} />}>
+  <Screen<Data> id="25-allocation" path="/api/allocation" back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Allocation' }} loading={<Skeleton blocks={[[44, 13], [18, 12], [25, 20], [220, 9, 'wide'], [25, 20], [62, 9], [25, 20], [90, 9]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

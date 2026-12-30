@@ -30,6 +30,8 @@ export function PasskeyNews() {
   if (read.state !== 'ready') return <section className="keynews" aria-label="Passkeys"><p>Passkeys could not be checked.</p></section>;
   const { reset, notices, ever, code } = read.data;
   const at = phase(reset), none = read.data.standing === 'ok' && read.data.passkeys.length > 0 && ever && !code && !shown; // the new one stands on the screen, to be typed back
+  // In sight stands the one that a stranger's hand would leave: a passkey that was added. A code that was made after it does not push it away.
+  const first = notices.find(n => n.kind === 'added') ?? notices[0], rest = notices.filter(n => n !== first);
   if (at === 'none' && !none && !notices.length) return null;
   return (
     <section className="keynews" aria-label="Passkeys">
@@ -41,7 +43,7 @@ export function PasskeyNews() {
         </>
       )}
       {none && <Short look="loud" line="You have no recovery code." more={<p>Without one, losing every device locks you out. Make one in Agents, under Passkeys.</p>} />}
-      {notices.length > 0 && <Short line={`${told(notices[0]!)}${notices.length > 1 ? ` And ${notices.length - 1} more.` : ''}`} more={notices.length > 1 && notices.slice(1).map(n => <p key={n.id}>{told(n)}</p>)} />}
+      {first && <Short line={`${told(first)}${rest.length ? ` And ${rest.length} more.` : ''}`} more={rest.length > 0 && rest.map(n => <p key={n.id}>{told(n)}</p>)} />}
     </section>
   );
 }

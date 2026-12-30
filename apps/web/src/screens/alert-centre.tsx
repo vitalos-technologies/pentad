@@ -49,7 +49,7 @@ const Ready = ({ data: { alerts, most, as_of } }: { data: Data }) => {
 
 /** Screen 41 (APP-241). An alert is set and removed on the screen of its name. */
 export const AlertCentre = () => (
-  <Screen<Data> id="41-alert-centre" path="/api/alerts/all" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Alert centre' }} loading={<Skeleton blocks={[[22, 20], [186, 9, 'wide'], [22, 20], [93, 9, 'wide'], [44, 12]]} />}>
+  <Screen<Data> id="41-alert-centre" path="/api/alerts/all" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Alert centre' }} loading={<Skeleton blocks={[[22, 20], [161, 9, 'wide'], [22, 20], [76, 9, 'wide'], [44, 12]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

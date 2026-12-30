@@ -71,7 +71,6 @@ export function NewListCard() {
     return used || (force && asked && over && asked.version !== force.version) ? <section className="card newlist"><Short role="status" line="The new list is in force" more={force && <p>{`${force.comes_in} in, ${force.goes_out} out.`}</p>} /></section> : null;
   }
   const held = heldLine(w), { us, global, crypto } = w.counts;
-  const buildAgain = left > 0 ? <><button type="button" className="btn outline block" disabled={busy || offline} onClick={() => void build.change('/api/universe/build')}>Build it again</button><Reason offline={offline && !w.can_use} problem={build.problem} /></> : <p className="foot">{NONE_LEFT}</p>;
   const names = (
     <>
       <p>{`${us} from the US, ${global} from other countries, ${plural(crypto, 'coin')}. Built on ${ukDay(`${w.built_on}T12:00:00Z`, now.as_of)}.`}</p>
@@ -82,7 +81,6 @@ export function NewListCard() {
       {w.left_out.length > 0 && <p><b>Left out</b></p>}
       {w.left_out.map(l => <p key={l.reason}>{`${l.reason.charAt(0).toUpperCase()}${l.reason.slice(1)}: ${l.symbols.join(', ')}`}</p>)}
       <p>{w.first ? 'Until you use it, Pentad has no names to research.' : 'Until you use it, the old list stays in force.'}</p>
-      {w.can_use && !building && buildAgain}
     </>
   );
   return (
@@ -91,7 +89,16 @@ export function NewListCard() {
       {changed && <Changed load={changed} />}
       {heldShort(w) && <p className="sub c-amber">{heldShort(w)}</p>}
       {building ? <Short role="status" line="A new list is being built" more={<p>{BUILDING}</p>} /> : failed ? <p className="sub c-amber">{failed}</p> : !w.can_use && <Short line="It is too old to use" more={<p>It has waited more than three days.</p>} />}
-      {building ? again : w.can_use ? <Action look="primary" busy={busy} offline={offline} problem={use.problem ?? (doubt ? 'Pentad could not confirm that. Look at it again.' : null)} onClick={() => { setDoubt(false); ask(w); }}>Use this list</Action> : buildAgain}
+      {building ? again : (
+        <>
+          <div className="btn-row">
+            {w.can_use && <button type="button" className="btn primary" disabled={busy || offline} onClick={() => { setDoubt(false); ask(w); }}>Use this list</button>}
+            {left > 0 && <button type="button" className="btn outline" disabled={busy || offline} onClick={() => void build.change('/api/universe/build')}>Build it again</button>}
+          </div>
+          <Reason offline={offline} problem={use.problem ?? build.problem ?? (doubt ? 'Pentad could not confirm that. Look at it again.' : null)} />
+          {left === 0 && <p className="foot">{NONE_LEFT}</p>}
+        </>
+      )}
       {asking && (
         <Confirm
           ask={{ title: 'Use this list?', body: [`${plural(total(asking), 'name')}.`, changes(asking), heldLine(asking)].filter(Boolean).join(' '), yes: 'Use this list', no: 'Not now' }}

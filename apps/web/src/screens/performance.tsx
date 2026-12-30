@@ -41,7 +41,7 @@ const Ready = ({ data }: { data: Data }) => {
 };
 
 /** Below the ranges. Also while the figures of a range just chosen are on their way: those of another never stand under it. */
-const BLOCKS = [[53, 12], [25, 20], [35, 12], [90, 39], [62, 39], [25, 20], [35, 12], [118, 39], [118, 39]] as const;
+const BLOCKS = [[18, 12], [25, 20], [90, 39], [62, 39], [25, 20], [118, 39], [118, 39]] as const;
 export const Performance = () => {
   const [range, ranges] = useRange();
   return (

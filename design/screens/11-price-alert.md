@@ -28,6 +28,8 @@ Ask to be told when a price crosses a level.
 
 ## Copy, word for word (sample data from the mockup)
 
+The app shows less of it (ADR-029): `TAKEN_OUT` in `scripts/design_check.mjs` names what stands behind an "i" there.
+
 In reading order. Fixed wording must match exactly; figures, names and dates are sample data from
 `packages/shared/fixtures/demo.json` and change with real data. "Sample data" shows only in demo mode.
 
@@ -65,7 +67,7 @@ In reading order. Fixed wording must match exactly; figures, names and dates are
 
 ## With real data
 
-Existing alerts for the name are listed above the form with a remove control. For a name that has left the list, or has no price now, they stand alone, with a line that says why no new one can be set.
+Existing alerts for the name are listed above the form with a remove control. For a name that has left the list, or has no price now, they stand alone, with a line that says why no new one can be set. That an alert never places an order stands behind the "i" of "Delivery".
 
 ## Acceptance
 

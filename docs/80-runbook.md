@@ -222,7 +222,7 @@ The workflow `hourly` waits an hour, starts `live version` and then itself again
 
 The issue "Needs you: open Pentad and look at Agents" is public, so it does not say what it is about.
 
-1. Open Pentad on your phone, Agents. The line "Not normal" names it. The sections of this page say what to do: "The daily run did not
+1. Open Pentad on your phone, Agents. The line "Not normal" names the worst; its "i" has all of them. The sections of this page say what to do: "The daily run did not
    happen", "An order looks wrong" for the comparison with Alpaca, "A provider is down or changed".
 2. "The daily copy of the database": Cloudflare, Workers & Pages, Workflows, `pentad-export-database`. Open the newest run: the step that
    failed says why. Start it again by hand with the parameter `{"londonDate": "<today>"}`. The copies before it stay.

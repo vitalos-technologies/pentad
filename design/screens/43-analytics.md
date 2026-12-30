@@ -26,16 +26,16 @@ How often calls and checks were right, and what the trades earned: two things th
 
 ## Rules
 
-- With fewer than 10 cases there is only the count, no percentage, and no rank.
+- With fewer than 10 cases there is only the count, no percentage, and no rank. That, what "right" means and what the gains leave out stand behind an "i" each.
 - An order that was filled in parts is one sale.
 - Names whose gain can't be explained are left out, and named.
 
 ## States
 
 - **Loading, error, offline, signed out:** as on every screen (`design/states.md`).
-- **No two closes yet:** "It starts with the second US close that Pentad has stored."
+- **No two closes yet:** "Starts with the second US close."
 - **Another range:** the loading blocks stand under the choice until its own figures are here; those of the range before never stand under it.
-- **Left out:** "Left out: LUMA. The number held fits no record."
+- **Left out:** "Left out: LUMA" (i) "The number held fits no record."
 
 ## Acceptance
 

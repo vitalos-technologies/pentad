@@ -273,6 +273,15 @@ test('none left: signing in is no way to make one', async () => {
   expect(screen.queryByRole('button', { name: /passkey$/ })).toBeNull();
 });
 
+test('of several notices the passkey that was added is the one in sight, though a newer code came after it, and the rest is one tap away', async () => {
+  const at = (h: number): string => `2026-12-20T0${h}:00:00Z`;
+  open('/menu', () => answer(KEYS), { ...KEYS, notices: [{ id: 'n3', kind: 'code', text: 'A new recovery code is in force.', at: at(9) }, { id: 'n2', kind: 'added', text: 'A passkey was added: Tablet.', at: at(8) }, { id: 'n1', kind: 'added', text: 'A passkey was added: Phone.', at: at(7) }] });
+  await screen.findByText('A passkey was added: Tablet. 20 Dec, 08:00 UK. And 2 more.');
+  expect(screen.queryByText(/recovery code is in force|Phone/)).toBeNull();
+  openMore();
+  for (const t of ['A new recovery code is in force. 20 Dec, 09:00 UK.', 'A passkey was added: Phone. 20 Dec, 07:00 UK.']) screen.getByText(t);
+});
+
 test('what happened to the passkeys in the last 7 days is on every screen, and cannot be put away', async () => {
   const keys: Passkeys = { ...KEYS, notices: [{ id: 'n1', kind: 'added', text: 'A passkey was added: Phone.', at: '2026-12-20T09:00:00Z' }] };
   for (const path of [review, '/agents', '/nowhere', '/menu']) {
@@ -468,7 +477,7 @@ test('a difference stopped trading: each is said exactly, the passkey accepts ju
   get.mockImplementationOnce(() => new Promise(yes => { touched = yes; }));
   differ(s => { if (s.path.endsWith('/challenge')) return answer(challenge()); now = NONE; return answer(NONE); }, () => now);
   await screen.findByText('Cash: Alpaca has $0.01 less.');
-  for (const words of ['NOVA: Alpaca has 1 share more.', 'Trading stays stopped until you resume it.']) expect(screen.getByText(words)).toBeTruthy();
+  for (const words of ['NOVA: Alpaca has 1 share more.', 'NOVA gets no new stop-loss by itself.']) expect(screen.getByText(words)).toBeTruthy();
   openMore();
   for (const words of [/^If you know why, Pentad can take Alpaca's figures from now on\. What you accept is written down/, 'Shares whose number changed get no new stop until you or Pentad set one.', 'Last compared today, 08:59 UK.']) expect(screen.getByText(words)).toBeTruthy();
   await tap(ACCEPT);
@@ -489,8 +498,9 @@ test('a difference: parts of a share and coins to the last digit, below zero too
   document.body.innerHTML = '';
   differ(order, () => ({ ...TWO, differences: [LESS] }));
   await screen.findByText('Cash: Alpaca has $0.01 less.');
+  screen.getByText('Trading stays stopped until you resume it.');
   openMore();
-  expect(screen.queryByText(/get no new stop/)).toBeNull();
+  expect(screen.queryByText(/gets? no new stop/)).toBeNull();
 });
 
 test('figures that moved, before the touch or after it: nothing was accepted, and the new ones are there to look at', async () => {

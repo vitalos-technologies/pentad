@@ -9,7 +9,7 @@ branch: claude/pt05-less-text
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T20:50Z
+updated: 2026-12-30T21:54Z
 prs: https://github.com/vitalos-technologies/pentad/pull/18 https://github.com/vitalos-technologies/pentad/pull/287
 ---
 
@@ -55,3 +55,4 @@ pt05 App: the screens
 - 2026-12-30 15:02Z: No figure is ever on two lines, and the large value never runs off a small phone: one shared rule and one browser test for every screen, on top of #283
 - 2026-12-30 15:17Z: Opened or updated https://github.com/vitalos-technologies/pentad/pull/287
 - 2026-12-30 20:50Z: Resumed: Less text: every screen back to its mockup's words, explanations behind one Why
+- 2026-12-30 21:54Z: Less text (ADR-029): 29 screens, a word limit for each, 19 mockup lines behind an i; all suites green, draft next

@@ -782,6 +782,17 @@ test('Agents: one line says what is not normal, the worst first, the rest behind
   expect(line()).toEqual([]);
 });
 
+test('Agents: a stop-loss, a difference with Alpaca and an order without an answer always come before anything else that is not normal', async () => {
+  const a = demo.demoAgents('paper'), all = ['spend', 'backups', 'providers', 'watchdog', 'live_version', 'run', 'quality', 'round', 'journal', 'money'] as const;
+  for (const [worst, words] of [['stops', 'a stop-loss'], ['reconciliation', 'the comparison with Alpaca'], ['orders', 'an order without an answer']] as const) {
+    open('/agents', { '/api/agents': { ...a, not_normal: [...all, worst] } satisfies Agents });
+    await screen.findByText(`Not normal: ${words}, and 10 more`);
+    openMore();
+    expect(document.querySelectorAll('.short.c-amber li')).toHaveLength(11); // every one of them is in the list
+    document.body.innerHTML = '';
+  }
+});
+
 test('Agents: buys stopped after a loss day says why and until when, with no button', async () => {
   const a = demo.demoAgents('paper');
   for (const [day, until] of [['2026-12-28', "tomorrow's"], ['2026-12-27', "tonight's"]] as const) {

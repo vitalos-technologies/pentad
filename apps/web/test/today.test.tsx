@@ -3,7 +3,6 @@ import { expect, test, vi } from 'vitest';
 import type { Today } from '@pentad/shared/schemas';
 import { demoProposals, demoToday } from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
-import { openMore } from './open-more.ts';
 import { ROUTES, assetPath, partOf, positionPath, proposalPath, routeFor } from '../src/routes.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

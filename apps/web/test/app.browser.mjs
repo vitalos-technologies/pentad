@@ -122,7 +122,7 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await button('I have it on paper').click();
     await says('That is not your new recovery code. Nothing was changed.');
     const old = await typeBack();
-    await says(/^A passkey was added: (Phone|Computer)\. Today, \d\d:\d\d UK\.$/);
+    await says(/^A passkey was added: (Phone|Computer)\. Today, \d\d:\d\d UK\.( And \d+ more\.)?$/);
 
     await button('Add another passkey').click();
     await says('Nothing was added. This device already has a passkey for Pentad.');
@@ -183,7 +183,7 @@ test('the first passkey, its recovery code, a second device, Resume and acceptin
     await plant('switch_events', { id: 'stop-apart', account_id: 'acc', state: 'on', cause: 'reconciliation', created_at: new Date().toISOString() });
     await page.reload();
     await says('NOVA: Alpaca has 1 share more.');
-    await says(/^These figures are not fresh/);
+    await says('Nothing can be accepted yet.');
     await compared('new', new Date().toISOString());
     await button('Look again').click();
     await says('Cash: Alpaca has $0.01 less.');
@@ -568,20 +568,20 @@ test('a new list of names, against the real Worker, database and files: the firs
     await button('Build it again').waitFor();
     await keep(['AAA', 'BBB', 'CCC'], null);
     await page.reload();
-    await says('Until you use it, Pentad has no names to research.');
+    await says(/^A list of 3 names? is ready$/);
     await use();
-    await says('The new list is in force. 3 in, 0 out.');
+    await says('The new list is in force');
     const first = await inForce();
     assert.deepEqual(first.map(m => m.symbol), ['AAA', 'BBB', 'CCC']);
 
     await real.db.prepare("INSERT INTO equity_snapshots (id, account_id, taken_at, reason, value_cents, cash_cents, invested_cents, positions_json, created_at) VALUES ('s', 'acc', ?1, 'close', 1, 1, 0, ?2, ?1)").bind(now, JSON.stringify([{ symbol: 'CCC', qty: '1', price: '1', value_cents: 1 }])).run();
     await keep(['AAA', 'DDD'], first[0].version, [{ symbol: 'EEE', reason: 'no address at SEC' }]);
     await page.reload();
+    await says('You hold CCC, which goes out.');
+    await page.getByRole('button', { name: /^About: A list of/ }).click();
     await says('1 name comes in, 2 names go out.');
-    await says('You hold CCC, which goes out. It stays in your portfolio with its stop-loss and can still be sold. Pentad buys no more of it.');
     await says('Out: CCC, BBB');
-    await button('Who was left out, and why').click();
-    await says('No address at SEC:');
+    await says('No address at SEC: EEE');
     // A newer one is kept while this one is on the screen: nothing comes in, and the newer one is there to read.
     await keep(['AAA', 'FFF'], first[0].version);
     await use();
@@ -589,7 +589,7 @@ test('a new list of names, against the real Worker, database and files: the firs
     await says('In: FFF');
     assert.deepEqual(await inForce(), first);
     await use();
-    await says('The new list is in force. 1 in, 2 out.');
+    await says('The new list is in force');
     assert.deepEqual((await inForce()).map(m => m.symbol), ['AAA', 'FFF']);
     assert.deepEqual([broken, await real.db.prepare('SELECT COUNT(*) AS n FROM raw_fetches').first('n')], [[], 0]);
   } finally { await context.close(); await real.close(); }
