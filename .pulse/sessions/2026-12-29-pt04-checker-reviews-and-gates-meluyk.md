@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T02:38Z
+updated: 2026-12-30T02:40Z
 prs:
 ---
 
@@ -105,3 +105,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 02:21Z: Checked #237 (news from a list of sources): a line, three P2s for before the first practice evening.
 - 2026-12-30 02:31Z: Checked #236 again: a line on the new head.
 - 2026-12-30 02:38Z: Read #238 (requirements for the next release of the app): not yet, three points in the words.
+- 2026-12-30 02:40Z: Checked #238 again: a line on the new head.
