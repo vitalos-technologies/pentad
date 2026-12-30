@@ -9,6 +9,8 @@ export const NO_BAR = 'no bar for';
 export const PRICE_CHECK = 'price check';
 /** How its note begins, before the names. The Owner reads it. */
 export const NO_PRICE = 'no price of the day';
+/** Or, when there is one that only stands in until the consolidated feed has its own: a small part of the day's trades. */
+export const ONE_EXCHANGE = 'a price from one exchange only';
 
 interface Row { step: string; ok: number; note: string | null }
 const tryOf = (step: string): number | null => { const k = /^prices (\d+)(?:: dropped)?$/.exec(step)?.[1]; return k === undefined ? null : Number(k); };

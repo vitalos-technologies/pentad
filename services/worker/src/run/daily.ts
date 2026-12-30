@@ -54,7 +54,7 @@ const NO_BROKER = 'the broker is not connected';
 const dayBefore = (day: string): string => new Date(Date.parse(day) - 86_400_000).toISOString().slice(0, 10);
 /** The providers every evening asks. */
 const EVENING = ['alpaca', 'finnhub', 'sec', 'coingecko'] as const, NAMES = { alpaca: 'Alpaca', finnhub: 'Finnhub', coingecko: 'CoinGecko' };
-const PRICE_TRIES = 5, PRICE_WAIT_MS = 5 * 60_000;
+const PRICE_TRIES = 5, /** For names that had no price the session before either: a halted share would hold up every evening. */ QUIET_TRIES = 2, PRICE_WAIT_MS = 5 * 60_000;
 const HISTORY_NAMES = 10, NEWS_NAMES = 30, FILING_NAMES = 30, SWEEP_NAMES = 15;
 
 export async function dailyRun({ env, steps, londonDate, options = {}, positions, thinking = [], seal, promptVersion = 'none' }: DailyDeps): Promise<{ runId: string; status: 'complete' | 'degraded' | 'failed' | 'refused' }> {
@@ -211,12 +211,14 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
         missing = shares;
         const before = troubles.length;
         // Only the last try's row says a name is missing: until then it may still come.
+        const isLast = (k: number, p: Priced): boolean => k >= PRICE_TRIES || (k >= QUIET_TRIES && p.missing.length === p.quiet.length);
         let last = 0;
-        for (let k = 1; k <= PRICE_TRIES && missing.length; k++) {
+        for (let k = 1, over = false; !over && missing.length; k++) {
           last = k;
-          const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => o.value.moved.length === 0 && (k < PRICE_TRIES || o.value.missing.length === 0));
+          const got = await stage(`prices ${k}`, c => sharePrices(c, shares, market, 'sip', hold), o => o.value.moved.length === 0 && (!isLast(k, o.value) || o.value.missing.length === 0));
           if (got) missing = note(got);
-          if (k < PRICE_TRIES && missing.length) await wait(`wait for prices ${k}`, PRICE_WAIT_MS);
+          over = got ? isLast(k, got) : k >= PRICE_TRIES;
+          if (!over && missing.length) await wait(`wait for prices ${k}`, PRICE_WAIT_MS);
         }
         // Every try asks for all of them again: when the last one was whole, an earlier one that failed is made good (`madeGood` in ./tries.ts).
         const tried = troubles.slice(before);
@@ -240,10 +242,11 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       gone.push(...ended.map(goneTitle));
       // A person looks before the evening after, when the day is stored as it was.
       if (moves.size) await steps.do('tell of big moves', async () => { for (const m of moves.values()) await notify(db, { accountId, kind: 'big_move', category: 'research', title: `${m.symbol} has no price tonight`, body: `${moveSentence(m)} It has no price tonight.`, link: `/asset/${encodeURIComponent(m.symbol)}`, dedupeKey: `big_move:${m.symbol}:${m.day}` }, at()); });
-      const there = await stage(PRICE_CHECK, c => pricesThere(c, shares, market.usSession, coins, market.coinSession), o => o.value.missing.length === 0, true);
+      const there = await stage(PRICE_CHECK, c => pricesThere(c, shares, market.usSession, coins, market.coinSession), o => o.value.missing.length + o.value.one.length === 0, true);
       // It has the last word. Only with every price there is a failed try no fault; and one that is missing is told once, by the step that asked for it or here.
-      if (there?.missing.length === 0) troubles = troubles.filter(t => !madeUp.has(t));
-      else if (troubles.length === begin) troubles.push({ step: `${PRICE_CHECK} (${few(there?.missing ?? ['some names'])})`, told: true, moved: false });
+      const open = there ? [...there.missing, ...there.one] : ['some names'];
+      if (!open.length) troubles = troubles.filter(t => !madeUp.has(t));
+      else if (troubles.length === begin) troubles.push({ step: `${PRICE_CHECK} (${few(open)})`, told: true, moved: false });
       if (market.usSession) await stage('comparison prices', c => comparedPrices(c, market), o => o.items === 1, true);
       // A gap is on record and does not make the run degraded: a halted share has one for good.
       await stage('gaps in shares', c => findGaps(c, shares, market.sessions));
