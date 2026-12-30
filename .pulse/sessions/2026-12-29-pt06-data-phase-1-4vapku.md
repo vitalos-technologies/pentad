@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T02:50Z
+updated: 2026-12-30T06:10Z
 updated: 2026-12-30T01:49Z
 updated: 2026-12-30T03:07Z
 updated: 2026-12-30T03:24Z
@@ -101,3 +101,4 @@ pt06 Data: Phase 1
 - 2026-12-30 03:07Z: The SEC's event numbers of an 8-K: read, stored, looked at again before a buy
 - 2026-12-30 03:24Z: The look at the feeds tells 401 from 403 and looks at the keys' shape first
 - 2026-12-30 05:02Z: The look at the feeds counts the sites the stories lead to; not started
+- 2026-12-30 06:10Z: The look by hand at Alpaca's news is taken out after its one start
