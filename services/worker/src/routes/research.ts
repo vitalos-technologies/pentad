@@ -159,10 +159,11 @@ interface DecisionRow {
   grade: 'right' | 'wrong' | null; final: number | null; move: number | null; reference: string | null; gradeId: string | null;
 }
 
-/** Screen 34: every decision, newest first, `?before=` the last one of the page before. */
+/** Screen 34: every decision, or with `?only=trades` each to buy or sell; newest first, `?before=` the last one of the page before. */
 export async function decisions(c: C): Promise<Response> {
-  const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, before = c.req.query('before') ?? null;
-  if (DATA_SOURCE === 'demo') return c.json(demoDecisions(mode));
+  const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, before = c.req.query('before') ?? null, only = c.req.query('only') ?? 'all';
+  if (only !== 'all' && only !== 'trades') return fail(c, 400, 'bad_filter', 'There is no such filter.');
+  if (DATA_SOURCE === 'demo') return c.json(demoDecisions(mode, only === 'trades'));
   const now = new Date().toISOString(), account = await accountOf(db);
   const start = before === null ? Number.MAX_SAFE_INTEGER : await db.prepare('SELECT rowid AS n FROM calls WHERE id = ? AND account_id = ?').bind(before, account ?? '').first<number>('n');
   if (start === null) return fail(c, 404, 'not_found', 'There is no such decision.');
@@ -172,7 +173,7 @@ export async function decisions(c: C): Promise<Response> {
       (SELECT x.checks_json FROM risk_reviews x WHERE x.proposal_id = p.id ORDER BY x.rowid DESC LIMIT 1) AS checks,
       (SELECT json_object('what', x.status, 'at', x.created_at) FROM proposal_events x WHERE x.proposal_id = p.id AND x.status IN ('approved', 'confirmed', 'skipped') ORDER BY x.rowid DESC LIMIT 1) AS answer,
       g.id AS gradeId, g.grade, g.final, g.move_bps AS move, g.reference_price AS reference
-    FROM (SELECT rowid AS n, * FROM calls WHERE account_id = ?1 AND rowid < ?2 ORDER BY rowid DESC LIMIT ${PAGE + 1}) k
+    FROM (SELECT rowid AS n, * FROM calls WHERE account_id = ?1 AND rowid < ?2 ${only === 'trades' ? "AND action <> 'hold' " : ''}ORDER BY rowid DESC LIMIT ${PAGE + 1}) k
       LEFT JOIN proposals p ON p.call_id = k.id AND p.mode = ?3 LEFT JOIN v_proposal_status s ON s.proposal_id = p.id
       LEFT JOIN grades g ON g.rowid = (SELECT x.rowid FROM grades x WHERE x.subject_kind = 'call' AND x.subject_id = k.id ORDER BY x.final DESC, x.days_elapsed DESC, x.rowid DESC LIMIT 1)
     ORDER BY k.n DESC`).bind(account, start, mode).all<DecisionRow>()).results;
@@ -182,8 +183,8 @@ export async function decisions(c: C): Promise<Response> {
     db.prepare(CANCELS).bind(account).all<{ id: string }>().then(r => r.results),
   ]) : [[], []];
   return c.json({
-    as_of: now, mode, sample: false, credit: await coinCredit(c.env, page.map(r => r.symbol), now), before: rows.length > PAGE ? page.at(-1)!.id : null,
-    decisions: page.map((r): Decision => {
+    as_of: now, mode, sample: false, credit: await coinCredit(c.env, page.map(r => r.symbol), now), next: rows.length > PAGE ? page.at(-1)!.id : null,
+    items: page.map((r): Decision => {
       const p = r.proposal === null || r.practice === 1 ? null : r, order = p === null || p.initial === 'blocked' ? undefined : orders.find(o => o.proposalId === p.proposal);
       return {
         id: r.id, ...named(r.symbol, r.name), run_id: r.run, at: r.at, practice: r.practice === 1, call: r.action, weight_bps: r.weight, reason: r.reason, note: r.note,

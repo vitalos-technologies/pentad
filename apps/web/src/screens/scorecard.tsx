@@ -1,9 +1,10 @@
 import type { Scorecard as Data, ScoreRange } from '@pentad/shared/schemas';
 import { money, pointsAhead, signedPct, ukDay } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
-import { AgentIcon, AGENTS, Heading, Logo, tone } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link, useKept, oneOf } from '../router.tsx';
+import { priceMove } from '../words.ts';
 
 const RANGES: readonly (readonly [ScoreRange, string])[] = [['30', '30 days'], ['90', '90 days'], ['all', 'All']];
 const CALLS = { buy: 'Buy', hold: 'Hold', sell: 'Sell' } as const;
@@ -14,7 +15,6 @@ const ENOUGH = 10;
 const Ranges = ({ value, onChange }: { value: ScoreRange; onChange: (r: ScoreRange) => void }) => (
   <div className="seg3" role="group" aria-label="Range">{RANGES.map(([r, name]) => <button key={r} type="button" aria-pressed={r === value} onClick={() => onChange(r)}>{name}</button>)}</div>
 );
-const move = (bps: number): string => (bps === 0 ? 'no change' : `${bps < 0 ? 'fell' : 'rose'} ${signedPct(BigInt(Math.abs(bps)), 1).slice(1)}`);
 
 /** What needs a word about the line: each day and name once. */
 const Notes = ({ data }: { data: Data }) => {
@@ -62,10 +62,11 @@ const Ready = ({ data }: { data: Data }) => {
         {data.recent.map(c => (
           <Link key={c.id} className="call-row" to={c.grade === 'open' ? '/proposals' : '/orders'}>
             <span className="muted">{ukDay(c.at, data.as_of)}</span><Logo symbol={c.symbol} mark={c.logo} size={27} /><span className="call-title">{`${CALLS[c.action]} ${c.symbol}`}</span>
-            <span className={`grade ${c.grade}`}>{c.grade === 'open' || c.move_bps === null ? GRADES[c.grade] : <><b>{GRADES[c.grade]}</b>{` \u00a0·\u00a0 ${move(c.move_bps)}`}</>}</span>
+            <span className={`grade ${c.grade}`}>{c.grade === 'open' || c.move_bps === null ? GRADES[c.grade] : <><b>{GRADES[c.grade]}</b>{` \u00a0·\u00a0 ${priceMove(c.move_bps)}`}</>}</span>
           </Link>
         ))}
       </div>
+      <LinkRow to="/decisions" icon="file-text" label="Every decision" />
     </>
   );
 };
@@ -73,7 +74,7 @@ const Ready = ({ data }: { data: Data }) => {
 const sub = (d: Data): string => (d.trial ? `${d.mode === 'paper' ? 'Paper run' : 'Live run'} · Week ${d.trial.week}` : 'Not started');
 
 /** Below the ranges. Also while the figures of a range just chosen are on their way: those of another never stand under it. */
-const BLOCKS = [[18, 11], [90, 8], [128, 12], [24, 21], [102, 7], [24, 13], [117, 7]] as const;
+const BLOCKS = [[18, 11], [90, 8], [128, 12], [24, 21], [102, 7], [24, 13], [117, 7], [44, 12]] as const;
 export const Scorecard = () => {
   const [range, show] = useKept<ScoreRange>('range', 'all', oneOf(RANGES.map(([r]) => r)));
   const ranges = <Ranges value={range} onChange={show} />;

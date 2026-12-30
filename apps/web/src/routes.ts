@@ -25,6 +25,7 @@ export const ROUTES: readonly Route[] = [
   { id: '20-scorecard', name: 'Scorecard', path: '/scorecard', tab: 'scorecard' },
   { id: '32-research-centre', name: 'Research centre', path: '/research', tab: 'agents' },
   { id: '33-agent-report', name: 'Agent report', path: '/research/:run/:symbol', tab: 'agents' },
+  { id: '34-decision-journal', name: 'Decision journal', path: '/decisions', tab: 'agents' },
   { id: '48-ai-usage', name: 'AI usage and costs', path: '/costs', tab: 'agents' },
 ];
 

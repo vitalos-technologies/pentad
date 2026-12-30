@@ -2,7 +2,7 @@
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
-import type { AgentReport, Agents, AiUsage, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, ResearchCentre, ResearchName, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
+import type { AgentReport, Agents, AiUsage, Decision, DecisionJournal, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, ResearchCentre, ResearchName, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -196,6 +196,23 @@ const full: AgentReport = {
   manager: { call: 'hold', weight_bps: null, reason: 'Two of three checks must be positive for a buy.', note: 'Results are due within five days.' },
 };
 
+const journal: DecisionJournal = demo.demoDecisions('paper');
+const [bought] = journal.items, REASON = 'Fundamentals and Technicals are both positive.';
+const decision = (id: string, over: Partial<Decision>, proposal: Partial<NonNullable<Decision['proposal']>> | null = {}): Decision => ({ ...bought!, id, run_id: 'demo', reason: REASON, ...over, proposal: proposal && { ...bought!.proposal!, ...proposal } });
+const LIMIT = { key: 'position_limit', label: 'Position limit', ok: false, value: '12% of 10%' } as const, sent = { id: 'demo', status: 'filled', qty: '9.895', filled_qty: '9.895', avg_fill_price: '413.20' } as const;
+/** Every way a decision can go. */
+const ways: DecisionJournal = { ...journal, next: 'call_demo_9', items: [
+  decision('w1', { order: sent, grade: { of: 'trade', grade: 'right', final: false, move_bps: 320, let_go: false }, note: 'Results are due within five days.' }, { status: 'confirmed', answer: { what: 'confirmed', at: '2026-12-28T21:58:00Z' } }),
+  decision('w2', { grade: { of: 'call', grade: 'wrong', final: true, move_bps: -410, let_go: false } }, { status: 'blocked', failed: [LIMIT] }),
+  decision('w3', {}, { status: 'skipped', answer: { what: 'skipped', at: '2026-12-28T22:10:00Z' } }),
+  decision('w4', {}, { status: 'expired', expired_because: 'newer_run' }),
+  decision('w5', {}, { status: 'failed_recheck', failed: [LIMIT], answer: { what: 'approved', at: '2026-12-28T21:50:00Z' } }),
+  decision('w6', { at: '2026-12-27T21:39:00Z', order: { ...sent, id: 'part', status: 'cancelled', filled_qty: '4', avg_fill_price: '413.00' } }, { status: 'closed', answer: { what: 'confirmed', at: '2026-12-27T21:58:00Z' } }),
+  decision('w7', { at: '2026-12-27T21:39:00Z', order: { ...sent, id: 'none', status: 'rejected', filled_qty: '0', avg_fill_price: null } }, { status: 'closed', answer: { what: 'confirmed', at: '2026-12-27T21:58:00Z' } }),
+  decision('w8', { at: '2026-12-27T21:39:00Z', symbol: 'BTC/USD', sub: 'Bitcoin', logo: null, call: 'hold', weight_bps: null, grade: { of: 'call', grade: 'wrong', final: true, move_bps: null, let_go: true } }, null),
+  decision('w9', { at: '2026-12-26T21:39:00Z', practice: true }, null),
+] };
+
 const usage: AiUsage = demo.demoAiUsage('paper', { limit_micro: 6_000_000, tell_micro: 1_000_000 });
 type DayCount = NonNullable<AiUsage['days'][number]['count']>;
 const counted = (micro: number, over: Partial<DayCount> = {}): DayCount => ({ micro, calls: 151, at_most: 0, agents: { fundamentals: 23_100, sentiment: micro - 48_000, manager: 24_900, other: 0 }, runs: [{ id: 'demo', micro, calls: 151 }], ...over });
@@ -215,6 +232,9 @@ export const LATER: readonly ScreenCase[] = [
     'all-that-it-had': full,
     'practice-without-news': { ...full, run: PRACTICE, sentiment: { verdict: { state: 'none', label: 'Not used', text: NO_NEWS, bullish_bps: null, unchanged_since: null }, from: null, had: null }, signs: { plus: ['fundamentals'], equal: [], minus: ['technicals'], none: ['sentiment'] } } satisfies AgentReport,
     'no-verdict': { ...report, technicals: { verdict: NOT_YET, above_bps: null, rising_weeks: null, average: null }, manager: null, signs: { plus: ['fundamentals', 'sentiment'], equal: [], minus: [], none: ['technicals'] } } satisfies AgentReport,
+  } },
+  { id: '34-decision-journal', path: '/decisions', api: '/api/decisions', answer: journal, figure: 'Buy NOVA · 4% of portfolio', states: {
+    empty: { ...journal, items: [] } satisfies DecisionJournal, 'every-way': ways,
   } },
   { id: '48-ai-usage', path: '/costs', api: '/api/ai-usage', answer: usage, figure: 'Nothing has been counted this month.', states: {
     counted: spent, 'not-today': { ...spent, days: spent.days.map((d, k) => (k === 0 ? { ...d, count: null } : d)) } satisfies AiUsage,

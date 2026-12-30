@@ -48,7 +48,7 @@ const journal = async (query = ''): Promise<DecisionJournal> => DecisionJournal.
 
 test('before the first evening all three say that there is nothing yet, and nothing is made', async () => {
   expect(await centre()).toMatchObject({ sample: false, run: null, due: 0, done: 0, pinned: 0, names: [] });
-  expect(await journal()).toMatchObject({ decisions: [], before: null });
+  expect(await journal()).toMatchObject({ items: [], next: null });
   expect((await get('/api/research/NOVA')).status).toBe(404);
   await member('NOVA'); await run('2026-12-29', null); // still going
   expect((await centre()).run).toBeNull();
@@ -115,7 +115,7 @@ test('an evening from when a model wrote its own sentences is not shown, and its
   await three(id, 'NOVA', '+++'); await call(id, 'NOVA', 'buy');
   expect((await centre()).run).toBeNull();
   expect((await get(`/api/research/NOVA?run=${id}`)).status).toBe(404);
-  expect((await journal()).decisions).toMatchObject([{ call: 'buy', reason: null }]);
+  expect((await journal()).items).toMatchObject([{ call: 'buy', reason: null }]);
 });
 
 test('APP-234: each decision through the limits, the answer, the order and the grade; a blocked idea has no order and no grade of a trade', async () => {
@@ -128,8 +128,8 @@ test('APP-234: each decision through the limits, the answer, the order and the g
   await call(old, 'MERI', 'buy'); await proposal(old, 'MERI', { initial_status: 'blocked' }); await review(old, 'MERI', true); await grade(old, 'MERI', { grade: 'wrong', move_bps: -500 });
   await call(old, 'HELX', 'buy'); await proposal(old, 'HELX'); await review(old, 'HELX'); await event(old, 'HELX', 'skipped', '2026-12-22T22:05:00Z'); await grade(old, 'HELX', { id: `call:${old}:HELX:let-go`, grade: 'wrong', reference_price: '0', move_bps: 0 });
   await call(id, 'KITE', 'hold', { held: 1 });
-  const got = await journal(), of = (s: string) => got.decisions.find(d => d.symbol === s)!;
-  expect(got.decisions.map(d => d.symbol)).toEqual(['KITE', 'HELX', 'MERI', 'NOVA']);
+  const got = await journal(), of = (s: string) => got.items.find(d => d.symbol === s)!;
+  expect(got.items.map(d => d.symbol)).toEqual(['KITE', 'HELX', 'MERI', 'NOVA']);
   expect(of('KITE')).toMatchObject({ call: 'hold', reason: 'Because of KITE.', proposal: null, order: null, grade: null });
   expect(of('NOVA')).toMatchObject({ weight_bps: 400, proposal: { status: 'confirmed', failed: [], answer: { what: 'confirmed', at: '2026-12-22T22:01:00Z' } }, order: { status: 'filled', filled_qty: '10', avg_fill_price: '100.5' }, grade: { of: 'trade', grade: 'right', final: true, move_bps: 300, let_go: false } });
   expect(of('MERI')).toMatchObject({ proposal: { status: 'blocked', failed: [{ key: 'position_limit' }], answer: null }, order: null, grade: { of: 'call', grade: 'wrong' } });
@@ -140,8 +140,17 @@ test('a practice evening is marked, and what it proposed is not among the decisi
   await member('NOVA');
   const id = await run('2026-12-29');
   await three(id, 'NOVA', '+++'); await call(id, 'NOVA', 'buy', { opened: 0 }); await proposal(id, 'NOVA', { mode: 'dry' }); await review(id, 'NOVA');
-  expect((await journal()).decisions).toMatchObject([{ practice: true, call: 'buy', proposal: null, order: null, grade: null }]);
+  expect((await journal()).items).toMatchObject([{ practice: true, call: 'buy', proposal: null, order: null, grade: null }]);
   expect((await centre()).run).toMatchObject({ practice: true });
+});
+
+test('only those to buy or sell can be asked for, and a filter that does not exist is refused', async () => {
+  const id = await run('2026-12-29');
+  for (const [s, action] of [['NOVA', 'buy'], ['MERI', 'hold'], ['KITE', 'sell'], ['HELX', 'hold']] as const) { await member(s); await call(id, s, action); }
+  expect((await journal()).items.map(d => d.symbol)).toEqual(['HELX', 'KITE', 'MERI', 'NOVA']);
+  expect((await journal('?only=trades')).items.map(d => d.symbol)).toEqual(['KITE', 'NOVA']);
+  expect((await journal(`?only=trades&before=${encodeURIComponent((await journal('?only=trades')).items[0]!.id)}`)).items.map(d => d.symbol)).toEqual(['NOVA']);
+  expect((await get('/api/decisions?only=else')).status).toBe(400);
 });
 
 test('the decisions come a page at a time, each once, and another account\'s are not among them', async () => {
@@ -149,8 +158,8 @@ test('the decisions come a page at a time, each once, and another account\'s are
   const days = Array.from({ length: 45 }, (_, k) => new Date(Date.parse('2026-11-01T00:00:00Z') + k * 86_400_000).toISOString().slice(0, 10));
   for (const d of days) await call(await run(d), 'NOVA', 'hold');
   await add('calls', { id: `other-${me}`, run_id: 'other', account_id: `other-${me}`, symbol: 'NOVA', action: 'buy', reason: 'r', held: 0, opened: 1, created_at: '2026-12-29T21:39:00Z' });
-  const first = await journal(), second = await journal(`?before=${first.before!}`);
-  expect([first.decisions.length, second.decisions.length, second.before]).toEqual([40, 5, null]);
-  expect([...first.decisions, ...second.decisions].map(d => d.at.slice(0, 10))).toEqual([...days].reverse());
+  const first = await journal(), second = await journal(`?before=${first.next!}`);
+  expect([first.items.length, second.items.length, second.next]).toEqual([40, 5, null]);
+  expect([...first.items, ...second.items].map(d => d.at.slice(0, 10))).toEqual([...days].reverse());
   expect((await get(`/api/decisions?before=other-${me}`)).status).toBe(404);
 });

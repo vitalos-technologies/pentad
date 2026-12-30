@@ -1,6 +1,6 @@
 // Wording that several trading screens share (design/states.md), so one change changes them all.
 import type { Order, Proposal, Verdict } from '@pentad/shared/schemas';
-import { price, ukClock } from '@pentad/core/format';
+import { price, signedPct, ukClock } from '@pentad/core/format';
 import type { Mode } from './api.ts';
 import { assetPath, positionPath } from './routes.ts';
 
@@ -21,7 +21,7 @@ const ORDER_STATES: Record<Order['status'], readonly [label: string, look: strin
 };
 /** An order that ended with a part filled did not simply end: what was filled is held, or sold. */
 export const isPart = (o: Pick<Order, 'status' | 'filled_qty'>): boolean => o.filled_qty !== '0' && ['cancelled', 'expired', 'rejected'].includes(o.status);
-export const orderState = (o: Order): readonly [label: string, look: string] => { const [label, look] = ORDER_STATES[o.status]; return isPart(o) ? [`Rest ${label.toLowerCase()}`, look] : [label, look]; };
+export const orderState = (o: Pick<Order, 'status' | 'filled_qty'>): readonly [label: string, look: string] => { const [label, look] = ORDER_STATES[o.status]; return isPart(o) ? [`Rest ${label.toLowerCase()}`, look] : [label, look]; };
 /** "9.895 shares", or "4 of 9.895 shares" while or after only a part was filled. */
 export const orderQty = (o: Order): string => `${o.filled_qty !== '0' && o.filled_qty !== o.qty ? `${o.filled_qty} of ` : ''}${o.qty} ${o.unit}`;
 /** When the evening run is next due, on a screen that is not told the time itself: after 21:15 it is no longer "tonight". */
@@ -35,3 +35,5 @@ export const aiCost = (micro: number): string => {
   const parts = String(Math.round(micro / 100)).padStart(5, '0');
   return micro < 50 ? 'Under $0.0001' : price(`${parts.slice(0, -4)}.${parts.slice(-4)}`);
 };
+/** How far a price went, with a minus never beside "fell". */
+export const priceMove = (bps: number): string => (bps === 0 ? 'no change' : `${bps < 0 ? 'fell' : 'rose'} ${signedPct(BigInt(Math.abs(bps)), 1).slice(1)}`);

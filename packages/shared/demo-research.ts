@@ -36,9 +36,9 @@ export function demoAgentReport(mode: Mode, symbol: string): AgentReport | null 
 }
 
 /** Screen 34: the scorecard's recent calls, with the two proposals of the sample. */
-export const demoDecisions = (mode: Mode): DecisionJournal => ({
-  ...envelope(mode), credit: null, before: null,
-  decisions: demo.scorecard.recent.map((c, k): Decision => {
+export const demoDecisions = (mode: Mode, trades = false): DecisionJournal => ({
+  ...envelope(mode), credit: null, next: null,
+  items: demo.scorecard.recent.map((c, k): Decision => {
     const call = callOf(c.title.split(' ')[0]!), p = demo.proposals.find(x => x.symbol === c.symbol && x.side === call), [, way, size] = /^(fell|rose) ([\d.]+)%$/.exec(c.move ?? '') ?? [];
     return {
       id: `call_demo_${k}`, ...named(c.symbol), run_id: 'demo', at: `2026-12-${String(Number.parseInt(c.date, 10)).padStart(2, '0')}T21:00:00Z`, practice: false, call, weight_bps: p ? bps(p.weight_pct) : null, reason: null, note: null,
@@ -46,7 +46,7 @@ export const demoDecisions = (mode: Mode): DecisionJournal => ({
       order: null,
       grade: c.grade === 'open' ? null : { of: 'call', grade: c.grade as 'right', final: true, move_bps: way ? bps(Number(size)) * (way === 'fell' ? -1 : 1) : null, let_go: false },
     };
-  }),
+  }).filter(d => !trades || d.call !== 'hold'),
 });
 
 /** Screen 48. The mockup has no costs, so the sample shows days without a count. */

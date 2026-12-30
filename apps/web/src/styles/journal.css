@@ -1,0 +1,6 @@
+/* Screen 34: no mockup, made of the list of 19 and 21. */
+.dayrow:not(:last-child) > .decision { border-bottom: 1px solid var(--divider); }
+.decision > .row { border-bottom: 0; }
+.became { padding: 0 4px 10px 51px; color: var(--text-2); font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; } .became p + p { margin-top: 3px; } .became .grade { font-size: inherit; }
+.became-order { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; color: var(--text); }
+@media (max-width: 240px) { .became { padding-left: 4px; } }

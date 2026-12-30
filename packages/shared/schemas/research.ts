@@ -84,8 +84,8 @@ export type Decision = z.infer<typeof Decision>;
 export const DecisionJournal = z.strictObject({
   ...envelope, credit,
   /** Newest first. A Hold is among them: it is a decision not to trade. */
-  decisions: z.array(Decision),
+  items: z.array(Decision),
   /** For the next page, or null at the end. */
-  before: z.string().nullable(),
+  next: z.string().nullable(),
 });
 export type DecisionJournal = z.infer<typeof DecisionJournal>;
