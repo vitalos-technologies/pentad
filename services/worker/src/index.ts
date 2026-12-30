@@ -19,6 +19,7 @@ import { discover } from './routes/markets.ts';
 import { saveWatchlist, watchlist } from './routes/watchlist.ts';
 import { menu } from './routes/menu.ts';
 import { names } from './routes/names.ts';
+import { settings } from './routes/notice-settings.ts';
 import { orderChanges } from './routes/order-changes.ts';
 import { exportOrders, order, orders } from './routes/orders.ts';
 import { passkeys } from './routes/passkeys.ts';
@@ -95,6 +96,7 @@ app.use('/api/*', async (c, next) => {
 });
 app.route('/api', notices); // screens 07, 08, 11 and 12
 app.route('/api', push);
+app.route('/api', settings);
 app.get('/api/now', now);
 app.get('/api/activity', activity);
 app.get('/api/today', today);

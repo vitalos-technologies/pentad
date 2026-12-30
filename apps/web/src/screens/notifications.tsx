@@ -45,6 +45,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Reason offline={offline && data.unread > 0} problem={problem} />
       <Devices offline={offline} />
       <LinkRow to="/agents" icon="settings-2" label="Alert settings" look="tallrow" />
+      <LinkRow to="/notification-settings" icon="bell" label="Notification preferences" />
     </>
   );
 };

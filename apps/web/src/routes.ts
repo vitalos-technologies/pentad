@@ -49,6 +49,7 @@ export const ROUTES: readonly Route[] = [
   // 40
   // 41
   // 42
+  { id: '42-notification-preferences', name: 'Notification preferences', path: '/notification-settings', tab: 'today' },
   // 43
   // 44
   // 45

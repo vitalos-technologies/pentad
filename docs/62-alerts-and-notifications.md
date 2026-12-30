@@ -58,6 +58,10 @@ and goes to the push service of its browser only. The app shows it under its `id
   most three devices are sent to at once, those that took a message last first, and one that gives no answer gets a single try a round:
   the calls to the broker run beside it, and Cloudflare lets only six wait together.
 - With "Proposal alerts" off, these still go out: safety, passkeys, the journal, a new list of names in use after a tap, a look at the live version that stays away, price alerts and reminders.
+- **Notification preferences (APP-242).** The Owner may mute some kinds, or have them wait in quiet hours (UK time). Which kinds is a closed list in
+  `services/worker/src/storage/notice-groups.ts`: proposals ready or blocked, the evening run complete, the weekly report, a big move, a first list, a list not
+  renewed, a name that ended, price alerts and reminders. **Every other kind, a new one too, is about safety: it goes out at any hour and can't be muted.** A muted
+  notice stands in the app only. One that waited goes out when the quiet hours end, if it wasn't read and is less than a day old.
 - "Opens the app" (ALR-009) is an answer to something the Owner did while signed in, on a page that can be seen: entering a screen, a tap,
   coming back to the app (APP-019). Everything the app reads by itself counts for nothing: a page left open on a desk is nobody looking.
 - A new device is told to all others, as a safety notice, and so is a removed one. The removed one gets a last message itself, "This device was removed". At most 10 are kept. The devices stand at the end of

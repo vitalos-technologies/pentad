@@ -10,6 +10,7 @@ export * from './differences.ts';
 export * from './changes.ts';
 export * from './markets.ts';
 export * from './names.ts';
+export * from './notice-settings.ts';
 export * from './now.ts';
 export * from './passkeys.ts';
 export * from './reports.ts';

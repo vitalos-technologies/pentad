@@ -57,6 +57,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 40
   // 41
   // 42
+  '42-notification-preferences': async () => { const { NoticeSettings } = await import('./screens/notice-settings.tsx'); return () => <NoticeSettings />; },
   // 43
   // 44
   // 45

@@ -12,7 +12,7 @@ const WRITES: Record<string, string> = {
   'POST /api/switch': 'switch_on, switch_off', 'POST /api/outside/:id/answer': 'outside_mine, outside_not_mine', 'POST /api/differences/accept': 'accept_account',
   'PUT /api/watchlist': 'pin', 'POST /api/universe/let-in': 'universe_let_in', 'POST /api/universe/build': 'universe_build',
   'POST /api/alerts': 'alert_added', 'DELETE /api/alerts/:id': 'alert_removed', 'POST /api/reminders/:id': 'reminder_set', 'DELETE /api/reminders/:id': 'reminder_removed',
-  'POST /api/news/:id/save': 'news_saved', 'DELETE /api/news/:id/save': 'news_unsaved', 'POST /api/notifications/read': 'all_read',
+  'POST /api/news/:id/save': 'news_saved', 'DELETE /api/news/:id/save': 'news_unsaved', 'POST /api/notifications/read': 'all_read', 'PUT /api/notification-settings': 'notices_set',
   'POST /api/push/subscribe': 'device_added, alerts_on', 'DELETE /api/push/subscribe': 'alerts_off', 'DELETE /api/push/devices/:id': 'device_removed',
   'POST /api/passkeys': 'table passkeys', 'DELETE /api/passkeys/:id': 'table passkey_removals', 'POST /api/passkeys/code': 'table passkey_codes', 'POST /api/passkeys/code/confirm': 'table passkey_codes_typed',
   'POST /api/passkeys/reset': 'table passkey_resets', 'DELETE /api/passkeys/reset': 'table passkey_reset_cancels',

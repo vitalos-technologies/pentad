@@ -1,7 +1,9 @@
 // The devices that get a push, and which notice still has to reach which of them (ALR-001, ALR-008, ALR-009).
+import { ukClock } from '@pentad/core/format';
 import type { PushDevices } from '@pentad/shared/schemas';
 import type { Device } from '../providers/push.ts';
 import { sha256 } from './manifest.ts';
+import { MAY_WAIT } from './notice-groups.ts';
 import { notice } from './notify.ts';
 import { ownerDid, ownerDidIfChanged } from './owner.ts';
 
@@ -13,6 +15,15 @@ const ALWAYS = "('safety', 'journal_broken', 'passkey', 'price_alert', 'reminder
 const AT_ONCE = 40;
 /** Each device gets these once, whether or not they were read in the app before the round came: they say that something about the account changed. */
 const FIRST_ANYWAY = "('safety', 'journal_broken', 'passkey', 'device', 'list_let_in')";
+
+/**
+ * Whether the Owner's settings let a notice out now (screen 42). A kind that is not on the closed list goes out whatever they say. One that is
+ * waits while its group is muted, which is for good, or while the quiet hours last: after them it goes out like any other that was not read.
+ * Expects the list as JSON at ?4 and the UK's clock at ?5.
+ */
+const LET_OUT = `(NOT EXISTS (SELECT 1 FROM json_each(?4) k WHERE k.key = n.kind) OR NOT EXISTS (SELECT 1 FROM notification_settings q WHERE q.account_id = n.account_id AND (
+      EXISTS (SELECT 1 FROM json_each(q.muted) m JOIN json_each(?4) k ON k.value = m.value WHERE k.key = n.kind)
+      OR CASE WHEN q.quiet_from < q.quiet_to THEN ?5 >= q.quiet_from AND ?5 < q.quiet_to ELSE ?5 >= q.quiet_from OR ?5 < q.quiet_to END)))`;
 
 /**
  * What a device has not had yet: a notice of the last day that came after the device did and was not read in the app meanwhile, which
@@ -28,10 +39,10 @@ export async function duePushes(db: D1Database, now: string): Promise<Due[]> {
       ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY n.kind = 'safety' DESC, d.ok_at IS NULL DESC, COALESCE(d.tries, 0) = 0 DESC, n.created_at, n.id) AS turn
     FROM notifications n JOIN push_subscriptions s ON s.account_id = n.account_id AND s.created_at <= n.created_at
     LEFT JOIN push_deliveries d ON d.notification_id = n.id AND d.subscription_id = s.id
-    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR n.kind IN ${ALWAYS})
+    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR n.kind IN ${ALWAYS}) AND ${LET_OUT}
       AND (COALESCE(d.tries, 0) = 0 OR (julianday(?3) - julianday(d.tried_at)) * 1440 >= CASE n.kind WHEN 'safety' THEN MIN(d.tries, 5) ELSE MIN(d.tries * d.tries, 30) END - 0.1)
       AND ((d.ok_at IS NULL AND (n.created_at > ?1 OR (n.kind = 'safety' AND n.seen_at IS NULL))) OR (n.kind = 'safety' AND n.seen_at IS NULL AND d.ok_at <= ?2))
-    ) ORDER BY turn, heard DESC, deviceId LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now).all<Due>()).results;
+    ) ORDER BY turn, heard DESC, deviceId LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now, JSON.stringify(MAY_WAIT), ukClock(now)).all<Due>()).results;
 }
 
 export const pushed = async (db: D1Database, d: Due, now: string): Promise<void> => {

@@ -1,0 +1,114 @@
+// APP-242: what the Owner may mute, and the quiet hours. Whatever is not on the closed list is safety and goes out at any hour.
+import { env as bindings } from 'cloudflare:workers';
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { ErrorBody, NoticeSettings, type NoticeChange } from '@pentad/shared/schemas';
+import type { Env } from '../src/env.ts';
+import worker from '../src/index.ts';
+import { base64url, type Keys } from '../src/providers/push.ts';
+import { sendPushes } from '../src/run/notices.ts';
+import { ensureAccount } from '../src/storage/account.ts';
+import { MAY_WAIT } from '../src/storage/notice-groups.ts';
+import { saveNoticeSettings } from '../src/storage/notice-settings.ts';
+import { notify } from '../src/storage/notify.ts';
+import { duePushes } from '../src/storage/push.ts';
+import { ask, makeEnv, serveKeys } from './helpers.ts';
+
+const DB = bindings.DB, ALL = ['proposals', 'evening', 'names', 'alerts', 'reminders'] as const;
+/** All that is about safety, the account or something that did not work. `brand_new` is one that nobody has sorted. */
+const NEVER = ['safety', 'device', 'passkey', 'journal_broken', 'export_broken', 'look_late', 'list_let_in', 'order_filled', 'order_ended', 'stop_sold', 'run_problem', 'run_goes_without', 'universe_refused', 'brand_new'];
+let env: Env, keys: Keys, account = '';
+beforeAll(async () => {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
+  keys = { publicKey: base64url(await crypto.subtle.exportKey('raw', pair.publicKey) as ArrayBuffer), privateKey: (await crypto.subtle.exportKey('jwk', pair.privateKey) as JsonWebKey).d!, subject: 'https://pentad.example' };
+});
+beforeEach(async () => {
+  vi.restoreAllMocks(); serveKeys();
+  env = makeEnv({ DATA_SOURCE: 'live', VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey, VAPID_SUBJECT: keys.subject });
+  await DB.batch(['notifications', 'push_subscriptions', 'push_deliveries', 'notification_settings', 'idempotency_keys'].map(t => DB.prepare(`DELETE FROM ${t}`)));
+  account = await ensureAccount(env);
+  await phone();
+});
+const phone = (alerts = 1): Promise<unknown> => DB.prepare("INSERT INTO push_subscriptions (id, account_id, endpoint, p256dh, auth, proposal_alerts, created_at) VALUES ('p', ?1, 'https://web.push.apple.com/p', 'k', 'a', ?2, '2026-01-01T00:00:00Z') ON CONFLICT (id) DO UPDATE SET proposal_alerts = ?2").bind(account, alerts).run();
+const tell = (kind: string, at: string, title = kind): Promise<void> => notify(DB, { accountId: account, kind, category: 'trades', title, body: 'b', link: '/agents', dedupeKey: `${kind}:${title}` }, at);
+const due = async (now: string): Promise<string[]> => (await duePushes(DB, now)).map(d => d.title).sort();
+const set = (over: Partial<NoticeChange>): Promise<void> => saveNoticeSettings(DB, account, { muted: [], quiet: null, ...over }, '2026-12-28T00:00:00Z');
+const NOON = '2026-12-28T12:00:00.000Z', LATER = '2026-12-28T12:01:00.000Z';
+
+test('APP-242: with everything muted and all day quiet, every kind that is not on the list still goes out, a new one too', async () => {
+  await set({ muted: [...ALL], quiet: { from: '00:00', to: '23:59' } });
+  for (const kind of [...NEVER, ...Object.keys(MAY_WAIT)]) await tell(kind, NOON);
+  expect(await due(LATER)).toEqual([...NEVER].sort());
+});
+
+test('APP-242: the closed list is this one, and each kind on it is one that the Worker writes', () => {
+  expect(MAY_WAIT).toEqual({
+    proposal_ready: 'proposals', proposal_blocked: 'proposals', research_complete: 'evening', weekly_report: 'evening', big_move: 'evening',
+    universe_first: 'names', list_renewed: 'names', name_gone: 'names', price_alert: 'alerts', reminder: 'reminders',
+  });
+  expect(Object.keys(MAY_WAIT).filter(k => NEVER.includes(k))).toEqual([]);
+  const code = Object.entries(import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true })).filter(([f]) => !f.endsWith('notice-groups.ts')).map(([, t]) => t).join('\n');
+  expect(Object.keys(MAY_WAIT).filter(k => !code.includes(`'${k}'`))).toEqual([]);
+});
+
+test('APP-242: one group muted stays in the app and off the phone, for good; the others come', async () => {
+  await set({ muted: ['proposals'] });
+  for (const kind of ['proposal_ready', 'proposal_blocked', 'research_complete', 'price_alert', 'reminder', 'name_gone']) await tell(kind, NOON);
+  expect(await due(LATER)).toEqual(['name_gone', 'price_alert', 'reminder', 'research_complete']);
+  expect(await DB.prepare("SELECT COUNT(*) AS n FROM notifications WHERE kind LIKE 'proposal%' AND read_at IS NULL").first('n')).toBe(2);
+});
+
+test('APP-242: in the quiet hours the list waits, over midnight and on the UK\'s clock in summer too; then it comes, unless it was read', async () => {
+  await set({ quiet: { from: '22:00', to: '07:00' } });
+  await tell('proposal_ready', '2026-12-28T21:30:00.000Z', 'before');
+  expect(await due('2026-12-28T21:59:00.000Z')).toEqual(['before']);
+  await tell('proposal_ready', '2026-12-28T22:10:00.000Z', 'night'); await tell('reminder', '2026-12-28T22:10:00.000Z', 'read'); await tell('safety', '2026-12-28T22:10:00.000Z', 'stop');
+  for (const now of ['2026-12-28T22:11:00.000Z', '2026-12-29T00:00:00.000Z', '2026-12-29T06:59:00.000Z']) expect(await due(now), now).toEqual(['stop']);
+  await DB.prepare("UPDATE notifications SET read_at = 'x' WHERE title = 'read'").run();
+  expect(await due('2026-12-29T07:00:00.000Z')).toEqual(['before', 'night', 'stop']);
+  // In June 21:30 UTC is 22:30 in the UK.
+  await tell('proposal_ready', '2026-06-28T21:30:00.000Z', 'june');
+  expect(await due('2026-06-28T21:31:00.000Z')).not.toContain('june');
+  expect(await due('2026-06-29T06:00:00.000Z')).toContain('june');
+});
+
+test('APP-242: quiet hours within one day; none set holds nothing back', async () => {
+  await set({ quiet: { from: '09:00', to: '13:00' } });
+  await tell('proposal_ready', '2026-12-28T08:00:00.000Z');
+  expect([await due('2026-12-28T08:59:00.000Z'), await due(NOON), await due('2026-12-28T13:00:00.000Z')]).toEqual([['proposal_ready'], [], ['proposal_ready']]);
+  await set({});
+  expect(await due(NOON)).toEqual(['proposal_ready']);
+});
+
+test('APP-242: "Proposal alerts" off still holds, whatever is on here, and safety passes both', async () => {
+  await phone(0); await set({});
+  for (const kind of ['proposal_ready', 'price_alert', 'safety', 'passkey', 'device', 'order_filled', 'order_ended', 'run_problem']) await tell(kind, NOON);
+  expect(await due(LATER)).toEqual(['device', 'passkey', 'price_alert', 'safety']); // the last three as the screen says it
+});
+
+test('APP-242: the round itself sends by it', async () => {
+  await DB.prepare("UPDATE push_subscriptions SET p256dh = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth = 'BTBZMqHH6r4Tts7J_aSIgg'").run();
+  await set({ muted: ['proposals'] });
+  await tell('proposal_ready', NOON); await tell('safety', NOON);
+  const transport = vi.fn(async () => new Response(null, { status: 201 }));
+  expect(await sendPushes(env, LATER, transport)).toEqual({ sent: 1, failed: 0 });
+});
+
+const put = (body: unknown, over: Partial<Env> = {}): Promise<Response> => ask('/api/notification-settings', { app: worker, method: 'PUT', body: JSON.stringify(body), headers: { origin: 'https://pentad.example', 'idempotency-key': crypto.randomUUID() }, origin: 'https://pentad.example', env: { ...env, ...over } });
+const get = async (): Promise<NoticeSettings> => NoticeSettings.parse(await (await ask('/api/notification-settings', { env })).json());
+
+test('APP-242: the screen reads and changes it; the journal has what was set; what is not on the list is refused whole', async () => {
+  expect(await get()).toMatchObject({ sample: false, muted: [], quiet: null, proposal_alerts: true, devices: 1 });
+  expect(NoticeSettings.parse(await (await put({ muted: ['reminders', 'proposals', 'proposals'], quiet: { from: '23:00', to: '06:30' } })).json())).toMatchObject({ muted: ['proposals', 'reminders'], quiet: { from: '23:00', to: '06:30' } });
+  expect(JSON.parse((await DB.prepare("SELECT shown_json AS s FROM owner_actions WHERE action = 'notices_set' ORDER BY rowid DESC LIMIT 1").first<string>('s'))!)).toEqual({ muted: ['proposals', 'reminders'], quiet: { from: '23:00', to: '06:30' } });
+  for (const bad of [{ muted: ['safety'], quiet: null }, { muted: ['order_filled'], quiet: null }, { muted: [], quiet: { from: '22:00', to: '22:00' } }, { muted: [], quiet: { from: '24:00', to: '07:00' } }, { muted: [], quiet: null, safety: false }, { muted: [] }, null]) {
+    const res = await put(bad);
+    expect([res.status, ErrorBody.parse(await res.json()).error.code], JSON.stringify(bad)).toEqual([400, 'bad_change']);
+  }
+  expect((await get()).muted).toEqual(['proposals', 'reminders']);
+});
+
+test('APP-242: a word in the row that the code does not know mutes nothing', async () => {
+  await DB.prepare("INSERT INTO notification_settings (account_id, muted, updated_at) VALUES (?, '[\"safety\",\"everything\",7]', 'x')").bind(account).run();
+  await tell('safety', NOON); await tell('proposal_ready', NOON);
+  expect([await due(LATER), (await get()).muted]).toEqual([['proposal_ready', 'safety'], []]);
+});

@@ -47,7 +47,7 @@ test('it comes back the same: every row with its number, every table, index, vie
 });
 
 /** Where a CHECK ties columns to each other, a value by hand. */
-const BY_HAND = { listed_events: { amount: null }, sec_filings: { form: '8-K', items: '4.02,9.01' } };
+const BY_HAND = { listed_events: { amount: null }, sec_filings: { form: '8-K', items: '4.02,9.01' }, notification_settings: { muted: '["proposals"]', quiet_from: '22:00', quiet_to: '07:00' } };
 /** Puts a row into every table that has none, whatever its guards say: what a CHECK allows, else a text with all that is awkward, or a number. */
 function fill(db) {
   const guards = db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'").all();

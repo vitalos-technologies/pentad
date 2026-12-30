@@ -180,6 +180,7 @@ export const SCREENS: readonly Asking[] = [
 // Portfolio
 // Markets
 // Activity
+const noticeSettings: of.NoticeSettings = demo.demoNoticeSettings('paper');
 const activity: of.Activity = demo.demoActivity('paper');
 // Research
 // Safety
@@ -220,6 +221,11 @@ export const LATER: readonly ScreenCase[] = [
   // 40
   // 41
   // 42
+  { id: '42-notification-preferences', path: '/notification-settings', api: '/api/notification-settings', answer: noticeSettings, figure: 'What may wait', states: {
+    'some-off': { ...noticeSettings, muted: ['proposals', 'reminders'], quiet: null } satisfies of.NoticeSettings,
+    'proposal-alerts-off': { ...noticeSettings, proposal_alerts: false } satisfies of.NoticeSettings,
+    'no-device': { ...noticeSettings, proposal_alerts: false, devices: 0, quiet: null } satisfies of.NoticeSettings,
+  } },
   // 43
   // 44
   // 45
