@@ -7,7 +7,7 @@ import { price } from '@pentad/core/format';
 import { roundPrice, singleStep } from '@pentad/core/sizing';
 import { demoActivity } from '@pentad/shared/demo';
 import { ActivityCursor, ActivityFilter, place, type Activity } from '@pentad/shared/schemas';
-import { ENDED, EXPIRED } from '../broker/ledger.ts';
+import { ENDED, EXPIRED, TAKEN_OFF } from '../broker/ledger.ts';
 import type { App } from '../env.ts';
 import { fail } from '../respond.ts';
 import { named, shownNames } from '../storage/names.ts';
@@ -30,14 +30,21 @@ function moved(fills: string, qty: bigint): number | null {
 const pagePart = (id: string): string => encodeURIComponent(id).replace(/%2F/g, '~').replace(/%3A/g, ':'); // as the app writes an id into an address (apps/web/src/routes.ts)
 
 interface OrderRow { id: string; at: string; orderId: string; symbol: string; side: 'buy' | 'sell'; purpose: string; status: string; qty: string; filled: string | null; average: string | null; fills: string }
-/** When the broker took an order, and each way in which one ended. A stop-loss is told only when it sold: a new one rests for every session. */
+const ENDS = ENDED.map(s => `'${s}'`).join(', '), filledIn = (e: string): string => `CAST(COALESCE(${e}.filled_qty, '0') AS REAL)`;
+/**
+ * When the broker took an order, and how it ended: one line, from the end that knows of the most fills, because a fill can be heard of after
+ * the end (returned.ts). A stop-loss is told only when it sold: a new one rests for every session. An order that the Owner took off the records
+ * with nothing filled is part of ACCEPTED.
+ */
 const ORDERS: Source = {
   kinds: ['orders'],
-  sql: `SELECT e.status || ':' || o.id AS id, e.created_at AS at, o.id AS orderId, o.symbol, o.side, o.purpose, e.status, o.qty, e.filled_qty AS filled, e.avg_fill_price AS average,
+  sql: `SELECT 'order:' || e.rowid AS id, e.created_at AS at, o.id AS orderId, o.symbol, o.side, o.purpose, e.status, o.qty, e.filled_qty AS filled, e.avg_fill_price AS average,
       (SELECT json_group_array(json_array(f.qty, f.amount_cents)) FROM fills f WHERE f.order_id = o.id) AS fills
     FROM order_events e JOIN orders o ON o.id = e.order_id
-    WHERE o.account_id = ?1 AND o.mode = ?2 AND ((e.status = 'accepted' AND o.purpose <> 'stop') OR (e.status IN (${ENDED.map(s => `'${s}'`).join(', ')}) AND (o.purpose <> 'stop' OR CAST(COALESCE(e.filled_qty, '0') AS REAL) > 0)))
-      AND NOT EXISTS (SELECT 1 FROM order_events x WHERE x.order_id = e.order_id AND x.status = e.status AND x.rowid < e.rowid)`,
+    WHERE o.account_id = ?1 AND o.mode = ?2 AND (
+      (e.status = 'accepted' AND o.purpose <> 'stop' AND NOT EXISTS (SELECT 1 FROM order_events x WHERE x.order_id = e.order_id AND x.status = 'accepted' AND x.rowid < e.rowid))
+      OR (e.status IN (${ENDS}) AND (${filledIn('e')} > 0 OR (o.purpose <> 'stop' AND e.note IS NOT '${TAKEN_OFF}'))
+        AND NOT EXISTS (SELECT 1 FROM order_events x WHERE x.order_id = e.order_id AND x.status IN (${ENDS}) AND (${filledIn('x')} > ${filledIn('e')} OR (${filledIn('x')} = ${filledIn('e')} AND x.rowid < e.rowid)))))`,
   line: (r: OrderRow): Line => {
     const filled = r.filled === null ? 0n : parseDecimal(r.filled), all = parseDecimal(r.qty), sold = r.side === 'sell', what = `${sold ? 'sell' : 'buy'} ${r.symbol}`;
     const average = r.average === null ? null : parseDecimal(r.average), at = average === null ? '' : ` at ${price(formatDecimal(average >= 1_000_000_000n ? roundPrice(average, CENT_STEP) : average))}`;
@@ -80,20 +87,27 @@ const SWITCH: Source = {
 };
 
 interface OutsideRow { id: string; at: string; kind: string; symbol: string | null; cents: number | null; side: string | null; change: string | null }
-/** What moved in the account without an order of Pentad's: a trade or a transfer made elsewhere, a dividend, a fee, a split, and a difference that the Owner accepted. */
+/** What moved in the account without an order of Pentad's: a trade or a transfer made elsewhere, a dividend, a fee, a split. */
 const OUTSIDE: Source = {
   kinds: ['orders'],
-  sql: "SELECT 'outside:' || rowid AS id, COALESCE(broker_time, created_at) AS at, kind, symbol, amount_cents AS cents, detail_json ->> 'side' AS side, detail_json ->> 'change' AS change FROM external_events WHERE account_id = ?1 AND ?2 = ?2",
+  sql: "SELECT 'outside:' || rowid AS id, COALESCE(broker_time, created_at) AS at, kind, symbol, amount_cents AS cents, detail_json ->> 'side' AS side, detail_json ->> 'change' AS change FROM external_events WHERE account_id = ?1 AND ?2 = ?2 AND kind <> 'accepted'",
   line: (r: OutsideRow): Line => {
     const of = r.symbol === null ? '' : ` of ${r.symbol}`, back = r.cents !== null && r.cents < 0, change = r.change === null ? null : BigInt(r.change);
     const traded = r.symbol !== null && change !== null && r.side !== null ? `${formatDecimal(change < 0n ? -change : change)} ${r.symbol} ${r.side === 'sell' ? 'sold' : 'bought'} outside Pentad.` : 'A trade was made outside Pentad.';
     const text = {
       trade: traded, order: `An order${r.symbol === null ? '' : ` in ${r.symbol}`} was made outside Pentad.`, transfer: r.cents === null ? 'A transfer was made outside Pentad.' : back ? 'Money went out of the account.' : 'Money came into the account.',
       dividend: back ? `A dividend${of} was taken back.` : `A dividend${of} came in.`, fee: back || r.cents === null ? 'A fee was charged.' : 'A fee was paid back.', split: `The shares${of} were split.`,
-      accepted: `You accepted what Alpaca shows${of && ` ${of.trim()}`}.`, other: 'Something in the account changed outside Pentad.',
+      other: 'Something in the account changed outside Pentad.',
     }[r.kind] ?? ANOTHER;
     return { id: r.id, kind: 'orders', at: r.at, text, amount_cents: r.cents === null || r.cents === 0 ? null : Math.abs(r.cents), symbol: r.symbol, link: '/orders' };
   },
+};
+
+/** The Owner took Alpaca's figures over: one line for the whole act, however many differences and orders it settled. */
+const ACCEPTED: Source = {
+  kinds: ['system'],
+  sql: "SELECT 'accepted:' || id AS id, created_at AS at FROM owner_actions WHERE account_id = ?1 AND ?2 = ?2 AND action = 'accept_account'",
+  line: (r: { id: string; at: string }): Line => ({ ...r, kind: 'system', text: "You accepted Alpaca's figures.", amount_cents: null, symbol: null, link: '/agents' }),
 };
 
 /** What only a notification says. The rest of them are told above, by the record itself. */
@@ -102,14 +116,14 @@ const NOTICES: Source = {
   sql: `SELECT id, at, symbol, link, told, its, kind FROM (SELECT *, CASE WHEN category <> 'trades' THEN category WHEN start IN (${ABOUT_ORDERS.map(k => `'${k}'`).join(', ')}) THEN 'orders' ELSE 'system' END AS kind
       FROM (SELECT *, substr(its, 1, instr(its || ':', ':') - 1) AS start FROM (SELECT 'notice:' || id AS id, created_at AS at, account_id, category, kind AS told, symbol, link,
         CASE WHEN substr(dedupe_key, 1, length(?1) + 1) = ?1 || ':' THEN substr(dedupe_key, length(?1) + 2) ELSE dedupe_key END AS its FROM notifications WHERE account_id = ?1 AND ?2 = ?2)))
-    WHERE (?3 = 'all' OR kind = ?3) AND told NOT IN ('proposal_ready', 'proposal_blocked', 'research_complete') AND start NOT IN ('order', 'outside', 'resumed')
+    WHERE (?3 = 'all' OR kind = ?3) AND told NOT IN ('proposal_ready', 'proposal_blocked', 'research_complete') AND start NOT IN ('order', 'outside', 'resumed', 'back-filled')
       AND NOT (told = 'run_problem' AND its NOT LIKE '%:missed' AND its NOT LIKE '%:late') AND NOT (start = 'switch' AND EXISTS (SELECT 1 FROM switch_events e WHERE e.account_id = ?1 AND e.created_at = at))`,
   line: (r: { id: string; at: string; symbol: string | null; link: string; told: string; its: string; kind: Kind }): Line => {
     const text = sentenceOf(r.told, r.its, r.symbol);
     return { id: r.id, kind: r.kind, at: r.at, text, amount_cents: null, symbol: r.symbol, link: text !== ANOTHER && place.safeParse(r.link).success ? r.link : '/notifications' };
   },
 };
-const SOURCES = [ORDERS, PROPOSALS, RUNS, SWITCH, OUTSIDE, NOTICES];
+const SOURCES = [ORDERS, PROPOSALS, RUNS, SWITCH, OUTSIDE, ACCEPTED, NOTICES];
 
 const newestFirst = (a: Line, b: Line): number => (a.at === b.at ? (a.id < b.id ? 1 : -1) : a.at < b.at ? 1 : -1);
 

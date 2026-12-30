@@ -10,7 +10,6 @@ const BY_KEY: Record<string, (name: string, its: string) => string> = {
   unlisted: n => `The order for ${n} filled, but its fills could not be read.`,
   'order-silent': n => `Alpaca did not answer about the order for ${n}.`,
   back: n => `An order for ${n} that Alpaca had not listed came back.`,
-  'back-filled': n => `An order for ${n} that Alpaca had not listed had filled.`,
   'no-stop': (n, its) => (its.endsWith(':changed') ? `The stop-loss of ${n} was changed at Alpaca.` : `${n} had no stop-loss.`),
   'stops-unread': () => 'The stop-losses could not be checked.',
   'no-price': () => 'Pentad had no fresh price for something you hold.',
@@ -60,4 +59,4 @@ export function sentenceOf(kind: string, its: string, symbol: string | null): st
   return text[0]!.toUpperCase() + text.slice(1);
 }
 /** Those about an order, by the start of their key. */
-export const ABOUT_ORDERS = ['unsent', 'stuck', 'waiting', 'overdue', 'unlisted', 'order-silent', 'back', 'back-filled'];
+export const ABOUT_ORDERS = ['unsent', 'stuck', 'waiting', 'overdue', 'unlisted', 'order-silent', 'back'];
