@@ -439,6 +439,15 @@ reasons to: the one above; an older copy of the database was put back, and the f
 `journal/`; or the whole bucket goes, which cannot be emptied before. Afterwards run **provision** again, which puts the lock back.
 Nothing else in the bucket is locked.
 
+## The day the paper trial starts
+
+1. A pull request of its own puts the London day into `config/trial.json`, as `"started": "2027-02-01"`. It goes in alone.
+2. **Every pull request that is open then gets a fresh run on the new main before it is merged:** merge main into its branch and push. Its
+   earlier green says nothing about the trial, because the check had not begun to look (`scripts/trial_change.mjs`).
+3. From then on a change to what the trial measures is red without the label `trial-change`. That is each rule, limit, prompt and model, the evaluation
+   protocol, the go-live conditions and the code that judges them, and which data sources are asked. The label only says that the Owner was asked. Before
+   the merge the Planner compares what the check prints at the last commit with what the Owner said yes to.
+
 ## Change a limit or a rule
 
 1. It is an Owner decision. Write the ADR, change `config/trading.json`, label the pull request `trial-change`.
