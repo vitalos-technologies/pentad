@@ -6,7 +6,7 @@ import { CENT, type Side } from './sizing.ts';
 export interface Fill { side: Side; qty: bigint; /** What moved, without a sign. */ cents: bigint; at: string }
 export interface Cost { cents: bigint; /** For one share or unit, in units of 1e-9. */ average: bigint; /** The buy that opened the holding. */ since: string }
 
-/** A coin's fee may be taken in the coin, so a little less is held than was bought. It is a part of what was bought, and not of what a sale left over. */
+/** A coin's fee may be taken in the coin, so a little less is held than was bought. It is a part of what was bought. */
 export const COIN_FEE_BPS = 100n;
 
 const round = (value: bigint, step: bigint): bigint => ((value + step / 2n) / step) * step;
@@ -24,21 +24,31 @@ export function costOf(fills: readonly Fill[], held: bigint, assetClass: AssetCl
 }
 
 function walk(fills: readonly Fill[], held: bigint, assetClass: AssetClass, over: typeof isOver): Cost | null {
-  let qty = 0n, cents = 0n, bought = 0n, since = '';
-  for (const f of fills) {
+  // The holding there is now: from the first buy after the one before it had ended.
+  let begin = 0, bought = 0n, sold = 0n;
+  for (const [k, f] of fills.entries()) {
     if (f.side === 'buy') {
-      if (over(qty, bought, assetClass)) { since = f.at; qty = cents = bought = 0n; }
-      qty += f.qty; cents += f.cents; bought += f.qty;
+      if (over(bought - sold, bought, assetClass)) { begin = k; bought = sold = 0n; }
+      bought += f.qty;
     } else {
-      if (f.qty > qty) return null;
-      cents = (cents * (qty - f.qty) + qty / 2n) / qty;
-      qty -= f.qty;
+      sold += f.qty;
+      if (sold > bought) return null;
     }
   }
-  const missing = qty - held;
+  const missing = bought - sold - held;
   if (held <= 0n || missing < 0n || !(missing === 0n || isOver(missing, bought, assetClass))) return null;
-  const average = (2n * cents * CENT * ONE + held) / (2n * held);
-  return { cents, average: average >= ONE ? round(average, CENT) : average, since };
+  // What the fee took belongs to all that was bought and not to what is left: each buy brought its part of what came to be held or sold.
+  // Quantities are times `bought` here, so that nothing is rounded, and the cost is in 1e-9 of a cent.
+  let qty = 0n, cost = 0n;
+  for (const f of fills.slice(begin)) {
+    if (f.side === 'buy') { qty += f.qty * (held + sold); cost += f.cents * ONE; continue; }
+    const left = qty - f.qty * bought;
+    // Fees that were not all alike can make a sale a little larger than what had come by then: it sold all of it.
+    cost = left <= 0n ? 0n : (cost * left + qty / 2n) / qty;
+    qty = left <= 0n ? 0n : left;
+  }
+  const average = (2n * cost * CENT + held) / (2n * held);
+  return { cents: (cost + ONE / 2n) / ONE, average: average >= ONE ? round(average, CENT) : average, since: fills[begin]!.at };
 }
 
 /** What part of the whole this is, in basis points to the nearest: one rule for every screen that shows a weight. */
