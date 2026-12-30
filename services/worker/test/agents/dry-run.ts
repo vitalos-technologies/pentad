@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { fundamentalsSignal, sentimentSignal } from '@pentad/core/signals';
+import { fundamentalsSignal } from '@pentad/core/signals';
 import { tradingRules } from '@pentad/core/rules';
 import { ask, type Asked } from '../../src/agents/ask.ts';
 import { fundamentalsSheet, hashOf, sentimentSheet, sheetHash, type NameRows } from '../../src/agents/build.ts';
@@ -21,6 +21,7 @@ import { anthropicModel, type Model } from '../../src/agents/model.ts';
 import { agentSetups, PROMPT_VERSION, type Models } from '../../src/agents/setups.ts';
 import { WHILE_BUILDING } from '../../src/agents/sources.ts';
 import { validateFundamentals, validateSentiment } from '../../src/agents/validate.ts';
+import { moodOf } from '../../src/agents/write.ts';
 
 const root = path.join(import.meta.dirname, '../../../..');
 const read = (p: string): string => fs.readFileSync(path.join(root, p), 'utf8');
@@ -49,8 +50,8 @@ export function invented(k: number, coin: boolean): NameRows {
 }
 
 // ---- the evening ----
-/** Where the run stops itself: under the evening's own budget, so that a red-team run on the same day fits beside it. */
-export const LIMIT_USD = Math.min(0.9, config.budgets.AI_DAILY_BUDGET_USD);
+/** Where the run stops itself: about three times what it costs, and under the evening's own budget, so that a red-team run on the same day fits beside it. */
+export const LIMIT_USD = Math.min(0.45, config.budgets.AI_DAILY_BUDGET_USD);
 interface Line { calls: number; tokensIn: number; tokensOut: number; costUsd: number }
 export interface Report { names: number; questions: number; verdicts: number; refused: number; failed: number; overBudget: number; manager: 'answered' | 'refused' | 'error' | 'budget'; agents: Record<string, Line>; costUsd: number; minutes: number; /** Why calls gave nothing, one entry a call: our own words only. */ reasons: string[] }
 
@@ -84,7 +85,7 @@ export async function dryRun(model: Model, models: Models, { size = config.unive
       } else {
         const asked = await ask(setups.sentiment, id, sheet, hash, raw => validateSentiment(raw, sheet), deps), a = count(asked);
         tally(asked);
-        if (a) { const s = sentimentSignal(a.labels.map(l => l.label), SIGNALS); add(s, a.text, s.bullishPct === null ? null : `${s.label} in the news`); }
+        if (a) { const s = moodOf(a, sheet, SIGNALS); add(s, s.text, s.short_reason); }
       }
     }
   }));

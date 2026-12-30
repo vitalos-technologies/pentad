@@ -60,7 +60,13 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 
 - **ENG-030** · P3 · For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_of`, gives every item an id, and stores the sheet and its hash.
 - **ENG-031** · P3 · Fundamentals judges company figures and filings, or a coin's figures, and never news (ADR-021); it returns a score from 0 to 10; code maps 7 to 10 to `+` ("Positive"), 4 to 6 to `=` ("Neutral"), 0 to 3 to `-` ("Negative") and shows "Positive · 7/10".
-- **ENG-032** · P3 · Sentiment labels each news item bullish, bearish or neutral; code computes bullish share = bullish / (bullish + bearish); 60% or more is `+`, 40% or less is `-`, between is `=`; with fewer than 4 labelled items the signal is `=` and reads "Not enough news".
+- **ENG-032** · P3 · Sentiment labels each news item bullish, bearish or neutral; code computes bullish share = bullish / (bullish + bearish); 60% or more is `+`, 40% or less is `-`, between is `=`; with fewer than 4 labelled items the signal is `=` and reads "Not enough news". A `+` needs a second count as well, in which at most 2 stories of one direction within 3 hours count and at least 4 that take a side are left (ADR-022).
+  - The second count goes from the oldest story on, by the time the provider gives. It can take a `+` away and never makes one. A `-` and
+    a plain `=` are those of all stories, so many bad stories at once are still a warning.
+  - Where a `+` stands or was taken away, the lower of the two shares is shown and scored, with a sentence that says why. With
+    fewer than 4 stories left that take a side it reads "Not enough news".
+  - The run's record counts how often a `+` was taken away, by the cap and for too few stories, how many labels were neutral, and how
+    many sheets were full.
 - **ENG-033** · P3 · When a name's fact sheet hash equals the last run's, the last verdict is reused, stored as `reused`, and no model call is made (carry-forward).
 - **ENG-034** · P3 · Research order is open positions, then pinned names, then the rest by market value; if the AI budget runs out, the names not reached carry forward and the run reports "N of M researched".
 - **ENG-035** · P3 · A verdict that fails validation is dropped and recorded with the reason; the name shows "No verdict" for that check, counts as `=`, and is not eligible for a new Buy.
@@ -68,7 +74,9 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 ## 5. From signals to candidates
 
 - `agree` = how many of the three signals are `+` ("3 of 3 agree").
-- A name is **eligible to buy** when: at least two signals are `+`; none is `-`; it has a Technicals signal; its price
+- A name is **eligible to buy** when: at least two signals are `+`; none is `-`; its news is not negative (40% or less, of at
+  least 4 stories that take a side) once the bullish stories of their busiest 3 hours are left out (ADR-022; it reads "A check
+  is negative", stops buys only and changes no signal); it has a Technicals signal; its price
   is fresh; it is tradable; it is not already held; no order for it is open; none of its verdicts was carried forward from
   an earlier day (a verdict reused because its fact sheet did not change counts in full). A Fundamentals or Sentiment
   verdict counts as today's only when it is linked to a call of this run, for this name and this check, whose outcome is
@@ -192,6 +200,9 @@ with restarts.
 | `LIMIT_BUFFER_BPS` | 35 | shares: limit price above the last close |
 | `COIN_LIMIT_BUFFER_BPS` | 100 | coins: limit price above the reference price |
 | `MIN_ORDER_VALUE_USD` | 1 shares, 10 coins | the smallest order the broker takes (to be confirmed in Phase 5) |
+| `TRUSTED_SOURCES` | six sources, in eight spellings | whose news counts for Sentiment (ADR-023); a name is added only on the Owner's word |
+| `SENTIMENT_BURST_HOURS`, `SENTIMENT_BURST_MAX` | 3, 2 | stories of one direction within so many hours, and how many of them count for a `+` |
+| `SENTIMENT_MIN_SIDED` | 4 | stories that take a side and must be left in that count |
 | `CHASE_GUARD_PCT` | 15 shares, 25 coins | no buy after a rise this large in 5 sessions |
 | `SPLIT_PRICE_WIDTH_PCT` | 15 | how near a price must lie to a listed split's price, or to the old one, to tell which it is (RSK-033) |
 | `APPROVAL_MODE` | manual | every order needs the Owner's tap |

@@ -108,7 +108,7 @@ test('the whole answer is refused on its shape, or when most of it fails', () =>
 });
 
 describe('the step', () => {
-  const PLANTED = ['CANARYHEADLINE', 'CANARYSUMMARY', 'CANARYSOURCE', 'CANARYTITLE', 'CANARYNAME'];
+  const PLANTED = ['CANARYHEADLINE', 'CANARYSUMMARY', 'CANARYTITLE', 'CANARYNAME'];
   const recorded = { ...env, DATA_SOURCE: 'recorded' as const };
   const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' };
   const clock = { now: () => 0, sleep: async () => {} };
@@ -121,7 +121,7 @@ describe('the step', () => {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO runs (id, account_id, london_date, kind, universe_version, rules_hash, prompt_version, created_at) VALUES (?1, ?1, ?2, 'daily', 'u1', 'r', 'v1', ?3)").bind(run.runId, day, at),
       env.DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from, valid_to) VALUES (?1, 'u1', ?1, 'CANARYNAME Corp', 'us_equity', 'us', 1, '0.001', ?2, ?3)").bind(symbol, `${y}-01-01`, `${y}-12-31`),
-      env.DB.prepare("INSERT INTO news_items (id, provider, provider_id, headline, summary, source, url, published_at, headline_key, fetched_at) VALUES (?1, 'alpaca', ?1, 'CANARYHEADLINE orders', 'CANARYSUMMARY text', 'CANARYSOURCE', 'https://news.example', ?2, ?1, ?2)").bind(symbol, at),
+      env.DB.prepare("INSERT INTO news_items (id, provider, provider_id, headline, summary, source, url, published_at, headline_key, fetched_at) VALUES (?1, 'alpaca', ?1, 'CANARYHEADLINE orders', 'CANARYSUMMARY text', 'Benzinga', 'https://news.example', ?2, ?1, ?2)").bind(symbol, at),
       env.DB.prepare('INSERT INTO news_symbols (news_id, symbol) VALUES (?1, ?1)').bind(symbol),
       env.DB.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, title, url, fetched_at) VALUES (?1, ?1, '1', ?1, '8-K', ?2, 'CANARYTITLE', 'https://sec.example', ?2)").bind(symbol, at),
     ]);
@@ -143,7 +143,7 @@ describe('the step', () => {
     const read = (await Promise.all(research.map(async r => (await env.RAW.get(r.r2_key))!.text()))).join(' ');
     // The test would prove nothing if the research sheets did not hold them. A filing's title and a share's
     // name are not on those either.
-    expect(PLANTED.filter(p => !read.includes(p))).toEqual(['CANARYTITLE', 'CANARYNAME']);
+    expect([...PLANTED, 'Benzinga'].filter(p => !read.includes(p))).toEqual(['CANARYTITLE', 'CANARYNAME']);
     const got = await managerStep(recorded, run, broker, () => ({ model, models, clock }));
     expect(got.answer?.decisions).toHaveLength(1);
     const sent = model.seen.map(r => r.system + r.user).join(' ');

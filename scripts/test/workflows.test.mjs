@@ -157,12 +157,20 @@ test('the hourly look: on main, off the hour, never in the way of a deploy, and 
   const keyed = job(LOOK, 'look').split(/\n {6}- /).filter(s => /secrets\./.test(s));
   assert.deepEqual(keyed.map(s => /\n +run: (.*)\n/.exec(s)[1]), ['node scripts/cloudflare/live.mjs look', 'node scripts/needs_you.mjs']);
   assert.match(keyed[1], /if: \$\{\{ always\(\) && steps\.look\.outputs\.foreign != 'true' \}\}/);
+  // Production is told only of a look that ended well.
+  assert.match(keyed[1], /LOOK_WELL: \$\{\{ steps\.look\.outcome == 'success' \}\}/);
   // What the public issue says is fixed here: nothing of what was found can get into it.
   assert.doesNotMatch(job(LOOK, 'issue').replace(/\n +(?:- )?if: .*/g, ''), /needs\.look|outputs\./);
   // Last in the quick checks: red there, it stops none of the night's other tests.
   assert.match(job('ci.yml', 'quick'), /if: github\.event_name == 'schedule'\n +run: node scripts\/cloudflare\/live\.mjs fresh\n +env:\n +GITHUB_TOKEN: .*\n*$/);
   assert.doesNotMatch(job('ci.yml', 'lanes'), /live\.mjs/);
 });
+test('whatever changes the running Workers goes one after another, and none that waits is pushed out', () => {
+  const inGroup = flows.filter(([, text]) => /^ *group: deploy$/m.test(text)).map(([f]) => f).sort();
+  assert.deepEqual(inGroup, ['check-deploy-token.yml', 'ci.yml', 'provision.yml', 'rollback.yml']);
+  for (const f of inGroup) assert.match(flows.find(([g]) => g === f)[1], /^( *)group: deploy\n\1cancel-in-progress: false\n\1queue: max(?: #.*)?$/m, f);
+});
+
 test('provisioning is only ever started by hand', () => assert.match(flow('provision.yml'), /^on:\n {2}workflow_dispatch:\n(?: {4}.*\n)+permissions/m));
 test('a pull request is checked against main only, and again when it is moved there', () => {
   const on = flow('ci.yml').slice(0, flow('ci.yml').indexOf('\n  push:'));

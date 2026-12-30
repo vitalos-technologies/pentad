@@ -108,3 +108,6 @@ export function thresholdProblems(spec, scripts, code) {
   }
   return problems;
 }
+
+/** The project's public status speaks of the work and never of money (OPS-005): whose it is can't be told from the words, so no amount at all. */
+export const amountsIn = text => text.match(/[$£€]\s?\d[\d.,]*|\b\d[\d.,]*\s?(?:USD|GBP|EUR|dollars|pounds)\b/gi) ?? [];

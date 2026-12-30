@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answer, endsSoon, missedTwice, needs } from '../needs_you.mjs';
+import { answer, endsSoon, missedTwice, needs, tellWell } from '../needs_you.mjs';
 
 const NOW = Date.parse('2027-01-11T09:00:00Z'), ago = hours => new Date(NOW - hours * 3_600_000).toISOString();
 const evening = (date, status = 'complete') => ({ date, began: `${date}T21:15:03.000Z`, ended: status === 'running' ? null : `${date}T21:50:00.000Z`, status });
@@ -51,4 +51,11 @@ test('a look that cannot be made needs the Owner the third time in a row, and no
   assert.equal(failed, true);
   assert.doesNotMatch(said.join(), /private/);
   assert.deepEqual(await answer(async () => ({ owner: true, said: ['x'] }), refused), { owner: true, said: ['x'], failed: false });
+});
+
+test('production is told that the look was made, with POST, and anything but its short yes is red', async () => {
+  const asked = [], says = status => async method => { asked.push(method); if (status === null) throw new Error('secret words'); return { status }; };
+  await tellWell(says(204));
+  for (const status of [200, 401, 403, 500, null]) await assert.rejects(tellWell(says(status)), e => /did not take the word/.test(e.message) && !/secret words/.test(e.message));
+  assert.deepEqual(new Set(asked), new Set(['POST']));
 });

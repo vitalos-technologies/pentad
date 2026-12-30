@@ -85,6 +85,9 @@ proposal would: "Rose too fast: waiting".
 
 The label is "No verdict", or "No data" when there was nothing to judge. An older verdict is never shown as the new one.
 
+When many stories of the news came close together (ADR-022), the label and the bar show the lower share, and the text ends:
+"Stories within 3 hours are often one event, so at most 2 on each side count."
+
 | Why | Wording |
 | --- | --- |
 | no finished run has looked at the name | "No run has looked at it yet." |
@@ -194,6 +197,7 @@ happened, then what Pentad does or what the Owner can do. NOVA stands for any na
 | the same for a stop-loss that is still open | "NOVA's old stop-loss is back" | "Alpaca has it open after all, so it protects you. Cancel it in Alpaca's own app, and Pentad places its own." |
 | Alpaca turned the stop-loss down twice | "NOVA has no stop-loss" | "Alpaca turned it down twice. Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
 | a holding without a working stop-loss, for another reason | "NOVA has no stop-loss" | the reason from the next table, then "Pentad keeps trying. After 10 minutes of trading without one, all trading stops." |
+| a holding without a fresh price for 10 minutes while it trades | "Pentad has no fresh price for NOVA", or "Pentad has no fresh price for 3 holdings" | the names when there are several, then "Its stop-loss at Alpaca stands." or "No stop-loss is working at Alpaca for NOVA. Look in Alpaca's own app." |
 | the stop-loss was changed at Alpaca: it does not cover the holding, or has another price | "Check NOVA's stop-loss" | "It was changed at Alpaca. Cancel it in Alpaca's app and Pentad places a new one." |
 | Alpaca's list of orders cannot be read, from the second minute in a row; once for the account, not for each name | "Stop-losses could not be checked" | "Alpaca is not answering. Your stop-losses may still be in place. After 10 minutes of trading like this, all trading stops." |
 | a confirmed sale fails a check at the opening | "NOVA sale is waiting" | the failed check, then "Pentad tries again until the market closes. The stop-loss stays." |

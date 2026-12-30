@@ -106,11 +106,19 @@ after a first evening there is no room for another until the next day. A second 
 ### Looking round afterwards (step 10)
 
 - **Daily run:** ended, with how many of 150 were reviewed and what was missing. Nothing about Finnhub or CoinGecko counts as missing.
+- **Shares without a price** (Daily run names them): none, or a few with a reason of their own. **More than 20, or all of them: back to sample data.** Then Alpaca
+  most likely refused the whole question about prices, and in another way than we expect. The same for news: none at all from Alpaca on a weekday evening is wrong.
 - **Today:** the pinned names with a price and its day. The portfolio has no value yet, because no broker is connected.
 - **A share and its chart:** about two years of closes. Compare one close with the exchange's or another site's by eye.
 - **A coin**, for example Bitcoin: the same. It shows that the slash in its name gets through.
 - **Market news:** headlines with their source, a link that opens the story, and pictures. No picture at all means that they come from
   another host than the documentation says; the names' marks stand there instead. Tell the build.
+- **The time of one filing** (Market news, source SEC EDGAR): open it, and compare with "Accepted" on SEC's own page of that filing, which is New York's time: five hours
+  earlier than the UK's in winter. It should be the same moment. Some hours off is SEC's known fault, or our reading of it: tell the build, and don't go back for it,
+  because no price, check or order goes by that time.
+- **The event numbers:** `SELECT files, COUNT(*) FROM list_reads GROUP BY files` in Cloudflare's own console for the database. Most names say 8-K, the foreign ones 6-K. **Mostly
+  empty** means that the SEC's numbers are not where we look: then no share can be bought, nothing else is wrong, and the build puts it right. The evening says it too:
+  "Not whole: the SEC's event numbers, so the shares without them are not bought".
 - **Calendar:** the Fed's decisions, the days from FRED, and FRED's notice at the foot.
 - **Proposals:** empty. An evening without a broker is a practice evening: what it would have proposed is in its report in R2,
   `reports/practice/<date>.md`, and never on a screen.
@@ -139,12 +147,13 @@ after a first evening there is no room for another until the next day. A second 
 | Step 8: "There is no list of names yet." | no list was let in by 21:15 | let it in; the next evening uses it |
 | "It had not finished by 22:15 UK." | a slow first evening | wait for its end; the runbook only when it still runs at midnight |
 | Step 9: "Daily run incomplete" | one part did not come | Daily run says which. One missing part is no reason to go back: the evening after fetches it |
+| "… is called … now" or "… was taken over" | the share has another symbol, or is gone | nothing that evening. The new symbol goes into the pool (`config/universe.seed.json`), and a new list is built on a later day |
 | A name "has no price tonight" | it moved by more than a quarter in a day | nothing: it is stored the evening after |
 | Step 9: no push, but the notice is in the app | the phone's permission, or its push service | runbook, "The notification keys are incomplete"; Agents and Notifications say what this phone gets |
 | The research did not run | the model's key, or its own monthly limit | the evening has prices and checks without it. Anthropic's console, by the Owner |
 | Agents says "Not normal" | what it names | runbook, "Pentad asks you to look at Agents" |
 
-**Stop and go back at once** when the app says that a passkey is already there or lists one the Owner did not make (then tell the Planner in
+**Stop and go back at once** when more than 20 shares have no price, when the app says that a passkey is already there or lists one the Owner did not make (then tell the Planner in
 the private chat), when prices are plainly wrong for many names, when the journal does not add up, or when anything of the data
 shows up where others can read it.
 
@@ -168,5 +177,7 @@ Go back between evenings if it can wait: not between 21:15 and the end of the ru
 
 - Whether SEC answers the Worker with our contact address. The build session was refused by SEC's site, so its answers were
   never seen; the readers follow SEC's documentation.
+- Whether SEC's filing times are right. If they are some hours late, a filing counts from when Pentad saw it. Step 10 looks.
+- Whether Alpaca refuses a whole question about bars or news for one name it does not know, as it does for latest prices. If it does, that name is left out. Step 10 looks.
 - How long the real providers take, and so whether the first evening ends in 20 or in 75 minutes.
 - Whether the pictures come from the host that Alpaca's documentation shows.

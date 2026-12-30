@@ -736,9 +736,9 @@ test('Proposal alerts: the switch shows what was stored, not what was tapped', a
 
 test('Agents: one line says what is not normal, and there is none when all is well (OPS-002)', async () => {
   const a = demo.demoAgents('paper'), line = (): string[] => screen.queryAllByRole('status').map(e => e.textContent).filter(x => x.startsWith('Not normal'));
-  open('/agents', { '/api/agents': { ...a, not_normal: ['orders', 'backups', 'watchdog'] } satisfies Agents });
+  open('/agents', { '/api/agents': { ...a, not_normal: ['orders', 'backups', 'live_version', 'watchdog'] } satisfies Agents });
   await screen.findByText('X data budget');
-  expect(line()).toEqual(['Not normal: an order without an answer, the daily copy of the database, Pentad is not watching itself.']);
+  expect(line()).toEqual(['Not normal: an order without an answer, the daily copy of the database, the check of the app from outside, Pentad is not watching itself.']);
   document.body.innerHTML = '';
   open('/agents', { '/api/agents': { ...a, not_normal: [] } satisfies Agents });
   await screen.findByText('X data budget');

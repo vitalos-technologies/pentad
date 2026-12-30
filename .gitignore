@@ -20,4 +20,5 @@ test-results/
 services/worker/.wrangler-*.jsonc
 # What a red live run leaves (scripts/private_run.mjs), and its private key
 live-run.cms
+feed-names.cms
 live-run.key

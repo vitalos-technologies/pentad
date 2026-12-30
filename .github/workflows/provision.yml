@@ -13,8 +13,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: provision
+  # The same group as a deploy: a new secret makes a new version, and a deploy on its way must not meet one it does not know.
+  group: deploy
   cancel-in-progress: false
+  queue: max # all wait their turn: otherwise a newer one pushes out the one that waits
 
 jobs:
   provision:

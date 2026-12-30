@@ -95,3 +95,10 @@ test('coin figures: the newest by then, whole dollars', async () => {
   await addCoinFigures(DB, [c(2, 5)]);
   expect(await coinFiguresAsOf(DB, ['BTC/USD'], T(1))).toEqual([{ symbol: 'BTC/USD', marketCapUsd: 985_264_282_144, supply: '20000000', change7d: '-1.25', change30d: null, fetchedAt: T(1) }]);
 });
+
+test('DAT-035: the numbers of an 8-K are numbers or not known; an empty text, words, or numbers on another form are refused', async () => {
+  const add = async (k: number, form: string, items: string | null): Promise<boolean> => (await DB.prepare(`INSERT INTO sec_filings (id, accession, symbol, cik, form, filed_at, url, items, fetched_at)
+    VALUES (?1, ?1, 'AAA', '1', ?2, '2026-12-29T12:00:00.000Z', 'https://www.sec.gov/x', ?3, '2026-12-29T21:00:00.000Z')`).bind(`numbers-${k}`, form, items).run().catch(() => null)) !== null;
+  const cases: [string, string | null, boolean][] = [['8-K', '4.02,9.01', true], ['8-K/A', '4.02', true], ['8-K', null, true], ['10-Q', null, true], ['8-K', '', false], ['8-K', 'none', false], ['8-K', ' 4.02', false], ['8-K', '4.02 and more', false], ['10-Q', '', false], ['10-Q', '4.02', false]];
+  for (const [k, [form, items, goesIn]] of cases.entries()) expect(await add(k, form, items), `${form} ${items}`).toBe(goesIn);
+});

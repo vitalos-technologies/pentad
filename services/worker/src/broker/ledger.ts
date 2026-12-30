@@ -203,9 +203,9 @@ export const writeIf = async (db: D1Database, table: string, row: Row, condition
  * publishes the new ones (ENG-072). Read before that batch is made, so the new proposals are not among them. One that is
  * confirmed or skipped meanwhile is left alone.
  */
-export async function expireProposals(db: D1Database, accountId: string, now: string, which: { side?: Side; onlyOld?: { runTimeLondon: string }; note?: string } = {}): Promise<D1PreparedStatement[]> {
+export async function expireProposals(db: D1Database, accountId: string, now: string, which: { side?: Side; onlyOld?: { runTimeLondon: string }; /** Only those made by then. */ madeBy?: string; note?: string } = {}): Promise<D1PreparedStatement[]> {
   const waiting = `p.initial_status <> 'blocked' AND (SELECT status FROM v_proposal_status s WHERE s.proposal_id = p.id) IN (${WAITING.map(s => `'${s}'`).join(', ')})`;
   const { results } = await db.prepare(`SELECT p.id, p.side, p.created_at AS at FROM proposals p WHERE p.account_id = ? AND ${waiting}`).bind(accountId).all<{ id: string; side: Side; at: string }>();
-  return results.filter(r => (which.side === undefined || r.side === which.side) && (!which.onlyOld || isOld(r.at, now, which.onlyOld.runTimeLondon))).map(r =>
+  return results.filter(r => (which.side === undefined || r.side === which.side) && (!which.onlyOld || isOld(r.at, now, which.onlyOld.runTimeLondon)) && (which.madeBy === undefined || utcMillis(r.at) <= utcMillis(which.madeBy))).map(r =>
     insertIf(db, 'proposal_events', { id: newId(now), proposal_id: r.id, status: 'expired', note: which.note ?? 'a newer run took its place', created_at: now }, `EXISTS (SELECT 1 FROM proposals p WHERE p.id = ? AND ${waiting})`, r.id));
 }

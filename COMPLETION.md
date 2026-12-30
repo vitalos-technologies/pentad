@@ -90,7 +90,7 @@ block the list.
 ## Phase 2: Technicals, Discover and replay (11)
 
 - [x] ENG-010 The watchlist is an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members (`docs/30-engine-spec.md`) | run 52571945063
-- [ ] ENG-011 A swap or reorder is saved at once and applies from the next run (`docs/30-engine-spec.md`)
+- [x] ENG-011 A swap or reorder is saved at once and applies from the next run (`docs/30-engine-spec.md`) | run 52648557374
 - [x] ENG-012 On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001) (`docs/30-engine-spec.md`) | run 52615099895
 - [x] ENG-013 Discover's data is computed by code after each run (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-020 Technicals is computed for every universe member in every run by `packages/core/indicators`, with the three numbers... (`docs/30-engine-spec.md`) | run 52571945063
@@ -124,23 +124,24 @@ block the list.
 - [x] AGT-043 Agent text is rendered as plain text in the app (`docs/31-agents.md`) | run 52545232637
 - [x] AGT-050 A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run cost... (`docs/31-agents.md`) | run 52538482377
 - [ ] AGT-051 The Message Batches API may be used for research calls behind `AI_BATCH_MODE` (default off) once Phase 3 measures t... (`docs/31-agents.md`)
-- [ ] ARC-005 Research steps work through names in batches sized so one step stays under 40 outbound requests and 20 seconds of C... (`docs/20-architecture.md`)
+- [ ] ARC-005 Research steps work through names ten at a time (`docs/20-architecture.md`)
 - [x] DAT-024 One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise... (`docs/40-data-spec.md`) | run 52606569586
 - [x] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`) | run 52545232637
 - [ ] DAT-051 Off by decision (ADR-008) (`docs/40-data-spec.md`)
 - [x] ENG-030 For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_o... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-031 Fundamentals judges company figures and filings, or a coin's figures, and never news (ADR-021) (`docs/30-engine-spec.md`) | run 52606569586
-- [x] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`) | run 52527305429
+- [ ] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`)
 - [x] ENG-033 When a name's fact sheet hash equals the last run's, the last verdict is reused, stored as `reused`, and no model c... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-034 Research order is open positions, then pinned names, then the rest by market value (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-035 A verdict that fails validation is dropped and recorded with the reason (`docs/30-engine-spec.md`) | run 52545232637
 - [ ] OPS-040 The AI budgeter reads prices from `config/ai-prices.json`, meters every call from the API's own usage figures, and... (`docs/60-capacity-and-budgets.md`)
 - [ ] SEC-006 News, filings and posts are untrusted (`docs/85-security.md`)
 
-## Phase 4: Manager, risk gate and journal (33)
+## Phase 4: Manager, risk gate and journal (34)
 
 - [x] AGT-024 The manager's answer is checked against the engine's rules (`docs/30-engine-spec.md` section 6) before anything is... (`docs/31-agents.md`) | run 52527305429
 - [x] AGT-044 The manager's sheet is built only from signals, sentences written by code and code-built numbers (`docs/31-agents.md`) | run 52606569586
+- [ ] DAT-035 An 8-K is stored with its item numbers as the SEC gives them, and never with its text (`docs/40-data-spec.md`)
 - [x] DBS-005 Views `v_proposal_status`, `v_order_status`, `v_run_status` and `v_switch_state` give the current state from events (`docs/46-database.md`) | run 52595194073
 - [x] DBS-006 A journal table gains columns only by a new migration that adds nullable columns (`docs/46-database.md`) | run 52595194073
 - [x] ENG-040 Eligibility and the candidate score are computed by code in `packages/core/candidates`, stored with the run, and co... (`docs/30-engine-spec.md`) | run 52571945063
@@ -175,7 +176,7 @@ block the list.
 
 ## Phase 5: Alpaca paper pipeline (50)
 
-- [ ] API-005 Changing routes are rate limited (10 a minute) and logged to `owner_actions` (`docs/47-api.md`)
+- [x] API-005 Changing routes are rate limited (10 a minute) and written in the journal (`docs/47-api.md`) | run 52645764565
 - [x] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`) | run 52571945063
 - [x] APP-115 "Stop all trading" asks for confirmation, then sets the kill switch (`docs/33-risk-gate.md`) and the screen shows t... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
@@ -204,11 +205,11 @@ block the list.
 - [x] BRK-031 A difference that the journal cannot explain within two polls raises an alert and turns on the kill switch (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-032 Something done in Alpaca's own app (a manual trade, a deposit) is recorded as an external event, shown in Order his... (`docs/45-broker-spec.md`) | run 52571945063
 - [x] BRK-033 Dividends, splits and fees from the activity log are journalled and included in equity (`docs/45-broker-spec.md`) | run 52571945063
-- [ ] BRK-034 A difference that nothing ever explains would stop trading again after each Resume, so the Owner can take Alpaca's... (`docs/45-broker-spec.md`)
+- [x] BRK-034 A difference that nothing ever explains would stop trading again after each Resume, so the Owner can take Alpaca's... (`docs/45-broker-spec.md`) | run 52645764565
 - [x] BRK-040 In paper mode the account label is "Alpaca paper" everywhere an account is named (`docs/45-broker-spec.md`) | run 52571945063
 - [ ] BRK-050 A Phase 5 probe script exercises each case in the table in section 2 against the paper account, records what Alpaca... (`docs/45-broker-spec.md`)
-- [ ] DAT-014 Latest prices for the app, alerts and the software stop come from the multi-symbol snapshot endpoint, one call per... (`docs/40-data-spec.md`)
-- [ ] JRN-005 Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what... (`docs/34-journal-and-scorecard.md`)
+- [x] DAT-014 Latest prices for the app, alerts and the software stop come from the multi-symbol snapshot endpoint, one call per... (`docs/40-data-spec.md`) | run 52645764565
+- [x] JRN-005 Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what... (`docs/34-journal-and-scorecard.md`) | run 52645764565
 - [x] RSK-003 The gate runs again when the Owner approves and again when he confirms, on fresh prices and positions (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-020 Turning the switch on (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`) | run 52604518809
@@ -257,12 +258,12 @@ block the list.
 - [x] CMP-002 No screen, notification or agent text promises a result (`docs/90-compliance.md`) | run 52603579828
 - [x] CMP-003 While trading is paper, every screen shows the Paper mode pill and every order surface says "Alpaca paper" and "No... (`docs/90-compliance.md`) | run 52619008044
 - [x] CMP-004 Sample data is always labelled "Sample data" and can never be mixed with real data on one screen (`docs/90-compliance.md`) | run 52619008044
-- [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
+- [x] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`) | run 52625366161
 - [x] SCR-002 "Since start" is (value now / starting value - 1), without what was paid in or out (below) (`docs/34-journal-and-scorecard.md`) | run 52591434505
 - [x] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`) | run 52591434505
-- [ ] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`)
+- [x] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`) | run 52635213199
 - [x] SCR-013 The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final... (`docs/34-journal-and-scorecard.md`) | run 52591434505
-- [ ] SCR-014 Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can s... (`docs/34-journal-and-scorecard.md`)
+- [x] SCR-014 Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can s... (`docs/34-journal-and-scorecard.md`) | run 52635213199
 - [x] TST-006 Each screen has a test per state (loading, empty, error, offline) and a test that its "Sample data" label shows onl... (`docs/95-testing-strategy.md`) | run 52603579828
 
 ## Phase 7: Alerts and phone approvals (21)
@@ -293,7 +294,7 @@ block the list.
 
 - [ ] DAT-060 D1 is exported to R2 every day (`docs/40-data-spec.md`)
 - [x] DBS-007 A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row (`docs/46-database.md`) | run 52645764565
-- [ ] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`)
+- [x] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`) | run 52625366161
 - [x] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-004 Errors are reported with their run id and step to Workers' own logs and analytics (`docs/70-ops-monitoring.md`) | run 52618288819
@@ -303,7 +304,7 @@ block the list.
 - [x] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
-- [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report... (`docs/60-capacity-and-budgets.md`)
+- [x] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report... (`docs/60-capacity-and-budgets.md`) | run 52635213199
 - [x] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`) | run 52618288819
 - [x] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`) | run 52616686667
 - [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
@@ -313,9 +314,9 @@ block the list.
 
 - [ ] EVL-001 The trial starts on a recorded date with the Alpaca paper account reset to a recorded starting cash (`docs/55-evaluation-protocol.md`)
 - [ ] EVL-002 During the trial every order needs the Owner's approval (`docs/55-evaluation-protocol.md`)
-- [x] EVL-003 A change to a rule, prompt, model or limit during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`) | run 52591434505
+- [ ] EVL-003 A change to a rule, prompt, model, limit or data source during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`)
 - [x] EVL-004 The comparison with buy and hold charges Pentad's trades a cost of 5 basis points a side for shares and 25 for coin... (`docs/55-evaluation-protocol.md`) | run 52591434505
-- [ ] EVL-005 Grades are reviewed at 7, 14 and 30 days after each call in the weekly report, beside the 5-day final grade (`docs/55-evaluation-protocol.md`)
+- [x] EVL-005 Grades are reviewed at 7, 14 and 30 days after each call in the weekly report, beside the 5-day final grade (`docs/55-evaluation-protocol.md`) | run 52635213199
 - [x] EVL-010 `gates/phase-9.yaml` holds these thresholds and the weekly report prints each condition's state against them (`docs/55-evaluation-protocol.md`) | run 52591434505
 - [ ] OPS-021 From the start of the paper trial, a change to rules, prompts, models or limits is labelled `trial-change`, needs t... (`docs/70-ops-monitoring.md`)
 
@@ -328,4 +329,4 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 288 requirements.
+Total: 289 requirements.

@@ -7,12 +7,12 @@ import { ProviderClient, hashOf } from '../providers/client.ts';
 import { FinnhubEvents, FinnhubNews } from '../providers/finnhub.ts';
 import { FredReleases } from '../providers/fred.ts';
 import { ProviderReference } from '../providers/reference.ts';
-import { REPORTS, SecFacts } from '../providers/sec.ts';
+import { EVENT_DAYS, REPORTS, SecFacts } from '../providers/sec.ts';
 import { SPLIT_KINDS } from '../providers/splits.ts';
 import { fromNewYork } from '../providers/zones.ts';
-import type { Bar, NewsItem, PriceChange, Stored } from '../providers/types.ts';
+import type { Bar, FilingList, NewsItem, PriceChange, Stored } from '../providers/types.ts';
 import { addBars, addHistory, barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
-import { addCoinFigures, addEarnings, addFacts, addFilings, addRecommendations, addReleases, companyIds, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, releasesHeard, surpriseFacts } from '../storage/company.ts';
+import { addCoinFigures, addEarnings, addFacts, addFilingRead, addFilings, addRecommendations, addReleases, companyIds, eventFilingsAsOf, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, releasesHeard, surpriseFacts } from '../storage/company.ts';
 import { sameAnswerFor } from '../storage/raw.ts';
 import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
 import { addEvents } from '../storage/events.ts';
@@ -101,17 +101,24 @@ export async function coinDays({ db, client, now }: Collect, symbols: readonly s
   return { value: { missing, due, moved: [] }, items: symbols.length - missing.length, dropped: missing.length + got.bad + lost, note: notes(missing.length > 0 && `no bar for ${session}: ${few(missing)}`, got.bad > 0 && `${got.bad} bad rows`) };
 }
 
+/** After these a share trades under another name, or not at all. */
+const GONE = ['renamed', 'cash_merger', 'stock_merger', 'stock_and_cash_merger'];
+/** Why a share has no price any more, in words for the Owner. */
+export const goneTitle = ({ symbol, to }: Pick<PriceChange, 'symbol' | 'to'>): string => (to === undefined ? `${symbol} was taken over` : `${symbol} is called ${to} now`);
+
 /** Names with a split, dividend or the like whose ex-date has come (DAT-013). Alpaca lists them by a later date, and late. */
-export async function priceChanges({ db, client, now }: Collect, symbols: readonly string[], market: Market): Promise<Outcome<{ due: string[]; changes: PriceChange[] }>> {
+export async function priceChanges({ db, client, now }: Collect, symbols: readonly string[], market: Market): Promise<Outcome<{ due: string[]; changes: PriceChange[]; gone: PriceChange[] }>> {
   const session = market.sessions.at(-1)!;
   const got = await new AlpacaPrices(client).changes(symbols, addDays(session, -30), addDays(session, 120));
   const at = new Date(now()).toISOString();
   const held = await barsAsOf(db, symbols, addDays(session, -45), session, at);
-  const { unclear } = await addSplits(db, symbols, got, session, at);
-  const { unclear: events } = await addEvents(db, symbols, got, session, at);
-  const due = historiesDue(symbols, held, [], got.rows, session).filter(s => got.rows.some(c => c.symbol === s));
+  // A name Alpaca refused says nothing of its splits: what is stored of them stays.
+  const answered = symbols.filter(s => !got.unknown.includes(s)), { unclear } = await addSplits(db, answered, got, session, at);
+  const { unclear: events } = await addEvents(db, answered, got, session, at);
+  const gone = got.rows.filter(c => c.exDate <= session && GONE.includes(c.kind)).map(({ symbol, kind, exDate, factor, to }) => ({ symbol, kind, exDate, factor, ...(to !== undefined && { to }) }));
+  const due = historiesDue(symbols, held, [], got.rows.filter(c => c.kind !== 'renamed'), session).filter(s => got.rows.some(c => c.symbol === s));
   const changes = got.rows.filter(c => c.exDate <= session).map(({ symbol, kind, exDate, factor }) => ({ symbol, kind, exDate, factor }));
-  return { value: { due, changes }, items: got.rows.length, dropped: got.bad + unclear + events, note: notes(unclear > 0 && `${unclear} splits listed twice with different rates`, events > 0 && `dividends or mergers not clear: ${events}`, due.length > 0 && `history to fetch again: ${few(due)}`, !got.complete && 'the list of changes was not whole') };
+  return { value: { due, changes, gone }, items: got.rows.length, dropped: got.bad + unclear + events, note: notes(unclear > 0 && `${unclear} splits listed twice with different rates`, events > 0 && `dividends or mergers not clear: ${events}`, due.length > 0 && `history to fetch again: ${few(due)}`, !got.complete && 'the list of changes was not whole') };
 }
 
 /**
@@ -121,8 +128,8 @@ export async function priceChanges({ db, client, now }: Collect, symbols: readon
 export async function alertSplits({ db, client, now }: Collect, symbols: readonly string[], market: Market): Promise<Outcome> {
   const session = market.sessions.at(-1)!;
   const got = await new AlpacaPrices(client).changes(symbols, addDays(session, -30), addDays(session, 120), SPLIT_KINDS);
-  const { unclear } = await addSplits(db, symbols, got, session, new Date(now()).toISOString());
-  return { value: null, items: got.rows.length, dropped: got.bad + unclear, note: notes(!got.complete && `splits not read whole for ${few(symbols)}`) };
+  const { unclear } = await addSplits(db, symbols.filter(s => !got.unknown.includes(s)), got, session, new Date(now()).toISOString());
+  return { value: null, items: got.rows.length, dropped: got.bad + unclear, note: notes(!got.complete && `splits not read whole for ${few(symbols)}`, got.complete && got.unknown.length > 0 && `not known at Alpaca: ${few(got.unknown)}`) };
 }
 
 /**
@@ -215,6 +222,16 @@ export async function secIds({ db, client }: Collect, symbols: readonly string[]
   return { value: [...all], items: all.size, dropped: none.length, note: notes(none.length > 0 && `not in SEC's list: ${few(none)}`) };
 }
 
+/**
+ * Keeps what is new in one company's list, and that it was read: after its filings, and not when an 8-K was lost, for then nobody can say what
+ * that told of. An 8-K without its numbers is not stored: a filing goes in once, so it would stay "not known" when SEC gives them later.
+ */
+export async function keepFilings(db: D1Database, symbol: string, got: FilingList, oldest: string): Promise<{ rows: FilingList['rows']; added: number }> {
+  const rows = got.rows.filter(f => f.filedAt >= oldest), { added } = await addFilings(db, rows.filter(f => f.form !== '8-K' || f.items));
+  if (got.read && !got.eventsLost) await addFilingRead(db, symbol, got.files, got.read, rows.filter(f => f.form === '8-K' && f.items));
+  return { rows, added };
+}
+
 /** New filings of a few names, the news they make, and which names have a report whose facts we do not hold (DAT-022, DAT-031). */
 export async function filings({ db, client, now }: Collect, ids: readonly (readonly [string, string])[], names: ReadonlyMap<string, string>): Promise<Outcome<{ symbol: string; cik: string; period: string }[]>> {
   const sec = new SecFacts(client);
@@ -225,14 +242,27 @@ export async function filings({ db, client, now }: Collect, ids: readonly (reado
     const got = await sec.filings(symbol, cik);
     dropped += got.bad;
     if (!got.complete) { dropped++; continue; }
-    const oldest = new Date(now() - 400 * DAY).toISOString();
-    const rows = got.rows.filter(f => f.filedAt >= oldest);
-    added += (await addFilings(db, rows)).added;
+    const oldest = new Date(now() - EVENT_DAYS * DAY).toISOString(), { rows, added: fresh } = await keepFilings(db, symbol, got, oldest);
+    added += fresh;
     await addNews(db, rows.filter(f => f.filedAt >= recent).map(f => filingNews(f, names.get(symbol) ?? symbol)));
     const last = (await filingsAsOf(db, [symbol], oldest, after)).find(f => REPORTS.includes(f.form) && f.period !== null);
     if (last?.period && !(await factsAsOf(db, [symbol], after)).some(f => f.taxonomy !== 'finnhub' && f.periodEnd >= last.period!)) reports.push({ symbol, cik, period: last.period });
   }
   return { value: reports, items: added, dropped, note: notes(dropped > 0 && `${dropped} filings or lists could not be read`) };
+}
+
+/**
+ * A reading older than this counts for no buy (ADR-024), so it does not count here either. One or two odd names are no news; more
+ * than this, in percent, is a fault of ours or of SEC's and no single company's. */
+const READ_DAYS = 3, UNKNOWN_FEW = 2, UNKNOWN_MAX_PCT = 10;
+/**
+ * For how many shares it is known whether they told the SEC of something grave. Without it nobody buys them, and an evening that finds nothing to
+ * buy for that reason must not look like a careful one.
+ */
+export async function eventNumbers({ db, now }: Collect, shares: readonly string[]): Promise<Outcome<boolean>> {
+  const at = now(), since = new Date(at - READ_DAYS * DAY).toISOString(), known = await eventFilingsAsOf(db, shares, new Date(at - EVENT_DAYS * DAY).toISOString(), new Date(at).toISOString());
+  const none = shares.filter(s => { const k = known.get(s); return !k?.files || k.readAt < since || (k.files === '8-K' && k.filings.some(f => !f.items)); });
+  return { value: none.length <= Math.max(UNKNOWN_FEW, (shares.length * UNKNOWN_MAX_PCT) / 100), items: shares.length - none.length, dropped: none.length, note: notes(none.length > 0 && `not known whether they told the SEC of something grave, so not bought: ${few(none)}`) };
 }
 
 /** A file that fails in the same way for so many evenings is taken for one that never reads well. */

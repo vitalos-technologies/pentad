@@ -26,6 +26,8 @@ export interface PriceChange {
   amount?: string | null;
   /** ISO 4217. Null when the provider gave none: US dollars, or not known. */
   currency?: string | null;
+  /** For kind `renamed`: what `symbol` is called from that day on. */
+  to?: string;
 }
 /** `missing` are the names asked for that no usable bar came for. */
 export type Bars = Batch<Bar> & { missing: string[] };
@@ -46,13 +48,20 @@ export interface NewsItem {
 }
 export interface News { since(symbols: readonly string[], start: string, end: string): Promise<Batch<NewsItem>> }
 
-export interface Filing { symbol: string; cik: string; accession: string; form: string; filedAt: string; period: string | null; title: string | null; url: string }
+export interface Filing { symbol: string; cik: string; accession: string; form: string; filedAt: string; period: string | null; title: string | null; url: string; /** An 8-K's item numbers, '4.02,9.01'. Null for another form, and when they could not be read: every 8-K has at least one. */ items?: string | null }
+/** The form in which a company tells of an event: a foreign one that files 6-K gives no item numbers. */
+export type EventForm = '8-K' | '6-K';
 export interface Fact {
   symbol: string; key: string; taxonomy: string; tag: string; unit: string; value: string; periodStart: string | null; periodEnd: string;
   fiscalPeriod: string | null; form: string | null; filedAt: string; accession: string | null;
 }
+export interface FilingList extends Batch<Filing> {
+  /** Null when the list does not say. */ files: EventForm | null;
+  /** 8-Ks of the last 400 days that could not be read, so the list says less than it should. */ eventsLost: number;
+  /** Which answer it was. Null when there was none. */ read: Stored | null;
+}
 export interface Facts {
-  filings(symbol: string, cik: string): Promise<Batch<Filing>>;
+  filings(symbol: string, cik: string): Promise<FilingList>;
   /** The facts of the report for `period`. `complete` is false when a call failed; a fact the company does not report is just not there. */
   facts(symbol: string, cik: string, period: string): Promise<Batch<Fact>>;
 }

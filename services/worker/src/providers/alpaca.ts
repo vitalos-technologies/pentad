@@ -13,12 +13,15 @@ const NEWS_SYMBOLS = 50;
 interface Page<T> { rows: T[]; bad: number; whole: boolean }
 const NOTHING = { rows: [], bad: 1, whole: false };
 
-/** Every page of an answer. `complete` is false when a page could not be had: what came before it still counts. */
-async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Params, read: (json: Record<string, unknown>) => Page<T>, options: CallOptions = {}): Promise<Batch<T>> {
-  const all: Batch<T> = { rows: [], bad: 0, complete: true };
+/** Every page of an answer. `unknown` are the names the provider refused: the answer is about the others. `complete` is false when a page could not be had: what came before it still counts. */
+async function pages<T>(client: ProviderClient, endpoint: Endpoint, params: Params, read: (json: Record<string, unknown>) => Page<T>, options: CallOptions = {}): Promise<Batch<T> & { unknown: string[] }> {
+  const all: Batch<T> & { unknown: string[] } = { rows: [], bad: 0, complete: true, unknown: [] }, { symbols = '', ...rest } = params;
+  let names = symbols.split(',');
   let token: string | null = null;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const got = await client.get(endpoint, token ? { ...params, page_token: token } : params, options);
+    const { got, names: left } = await client.getNames(endpoint, names, token ? { ...rest, page_token: token } : rest, options);
+    all.unknown.push(...names.filter(s => !left.includes(s)));
+    names = left;
     if (!got.ok) return { ...all, complete: false };
     if (!isObject(got.json)) return { ...all, bad: all.bad + 1, complete: false };
     const { rows, bad, whole } = read(got.json);
@@ -81,6 +84,9 @@ const CHANGES: Record<string, { type: string; symbol: string; day: string; facto
   stock_and_cash_mergers: { type: 'stock_and_cash_merger', symbol: 'acquiree_symbol', day: 'effective_date' },
   name_changes: { type: 'name_change', symbol: 'new_symbol', day: 'process_date' },
 };
+/** The same event for whoever still knows the share by its old name. One that keeps its symbol (only its CUSIP is new) is no news to anybody. */
+const RENAMED = { type: 'renamed', symbol: 'old_symbol', day: 'process_date' };
+const ticker = (v: unknown): string => { const t = text(v, 20); if (!/^[A-Z][A-Z.]*$/.test(t)) throw new BadRow('not a ticker'); return t; };
 
 const NO_CASH = { amount: null, currency: null };
 /** A dividend's money for each share. One that cannot be read has no amount, and still counts as a change to the past prices. */
@@ -132,8 +138,8 @@ export class AlpacaPrices implements Prices {
    * Alpaca's `start` and `end` go by process_date, which for a dividend is its payment day, weeks after the ex-date that
    * moves the price. Ask for a wide window and act on `exDate`.
    */
-  async changes(symbols: readonly string[], start: string, end: string, kinds: readonly string[] = Object.values(CHANGES).map(c => c.type), options: CallOptions = {}): Promise<Batch<PriceChange>> {
-    if (!symbols.length) return { rows: [], bad: 0, complete: true };
+  async changes(symbols: readonly string[], start: string, end: string, kinds: readonly string[] = Object.values(CHANGES).map(c => c.type), options: CallOptions = {}): Promise<Batch<PriceChange> & { unknown: string[] }> {
+    if (!symbols.length) return { rows: [], bad: 0, complete: true, unknown: [] };
     const asked = new Set(symbols);
     return pages(this.#client, 'alpaca.corporate_actions', { symbols: symbols.join(','), types: kinds.join(','), start, end, limit: '1000' }, json => {
       const all: Page<PriceChange> = { rows: [], bad: 0, whole: true };
@@ -156,6 +162,7 @@ export class AlpacaPrices implements Prices {
           };
         });
         all.rows.push(...rows.filter(r => asked.has(r.symbol))); // the other side of a spin-off is not ours
+        if (kind.type === 'name_change') all.rows.push(...rowsOf(items, (item): PriceChange => { const a = object(item); return { symbol: text(a[RENAMED.symbol], 20), kind: RENAMED.type, exDate: date(a[RENAMED.day]), factor: null, to: ticker(a.new_symbol) }; }).rows.filter(r => asked.has(r.symbol) && r.to !== r.symbol));
         all.bad += bad;
       }
       return all;

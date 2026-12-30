@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { envFor, evidenceIn, evidenceProblem, plainRun, thresholdProblems } from '../../gates/rules.mjs';
+import { amountsIn, envFor, evidenceIn, evidenceProblem, plainRun, thresholdProblems } from '../../gates/rules.mjs';
 import { designProblems } from '../design_verdict.mjs';
 import { badTicks } from '../gen_completion.mjs';
 
@@ -158,4 +158,9 @@ test('every check that reads Cloudflare gets its key, by the name it has in pack
   const readers = Object.keys(scripts).filter(name => /\bscripts\/gate_(?:data|health|access|journal)\.mjs\b/.test(scripts[name]));
   assert.ok(readers.length > 10);
   for (const name of readers) assert.equal(envFor(`pnpm run ${name}`, { CLOUDFLARE_API_TOKEN: 'x' }).CLOUDFLARE_API_TOKEN, 'x', name);
+});
+
+test('OPS-005: the public status has no amount of money in it, whatever it is written in', () => {
+  for (const bad of ['worth $9,512.40', 'up £ 12', '€3', 'a value of 9512 USD', '40 dollars']) assert.equal(amountsIn(bad).length, 1, bad);
+  assert.deepEqual(amountsIn('progress: 66, 150 names, 10 evenings, 29 Dec 2026, #209, 4% of the lines'), []);
 });

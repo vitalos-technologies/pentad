@@ -33,13 +33,15 @@ const JOURNAL_LATE_MS = 26 * HOUR;
 const EXPORT_LATE_MS = 36 * HOUR;
 /** The newest export is looked at once a week, so this long without a look is two Sundays that were missed. */
 const EXPORT_CHECK_LATE_MS = 15 * 24 * HOUR;
+/** The look at the live version comes every hour, from outside: this long without a good one is not normal, and this long is told. */
+const LIVE_LATE_MS = 3 * HOUR, LIVE_TOLD_MS = 12 * HOUR;
 /** So many nights without a clear answer are told as well. */
 const UNCLEAR_NIGHTS = 3;
 /** So long without its seal, an evening was not just interrupted. */
 const OPEN_DAYS = 3;
 
-/** Rows of `signals` that are no signal: the watchdog's own mark, the last look at the whole journal, and the last try of its lock. */
-const MARK = 'watchdog', CHECK = 'journal_check', LOCK = 'journal_lock';
+/** Rows of `signals` that are no signal: the watchdog's own mark, the last look at the whole journal, the last try of its lock, and the last look at the live version that ended well. */
+const MARK = 'watchdog', CHECK = 'journal_check', LOCK = 'journal_lock', LIVE = 'live_look';
 
 /** A clock time in London so many minutes after the run's start. */
 export const after = (minutes: number): string => {
@@ -135,11 +137,24 @@ async function backups({ db, now }: Look): Promise<Stand> {
   return { state: since(last) <= EXPORT_LATE_MS && check?.ok !== false && since(looked) <= EXPORT_CHECK_LATE_MS ? 'ok' : 'bad' };
 }
 
-const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orders, round, stops, reconciliation, providers, spend, journal, backups };
+/** What was told by POST /api/health. A look that found something, or could not find out, says nothing and so counts as none. Before the first one there is nothing to miss. */
+async function live_version({ db, accountId, now }: Look): Promise<Stand> {
+  const at = await db.prepare(`SELECT checked_at AS at FROM signals WHERE name = '${LIVE}'`).first<string>('at');
+  if (at === null) return { state: 'off' };
+  const ago = utcMillis(now) - utcMillis(at);
+  if (ago > LIVE_TOLD_MS) await notify(db, { accountId, kind: 'look_late', category: 'trades', title: 'Pentad was not checked from outside', body: 'For more than 12 hours nobody has checked that the running app is the one we deployed. Pentad goes on as before.', link: '/agents', dedupeKey: `look-late:${london(utcMillis(now)).date}` }, now);
+  return { state: ago > LIVE_LATE_MS ? 'bad' : 'ok' };
+}
+
+const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orders, round, stops, reconciliation, providers, spend, journal, backups, live_version };
 
 const keep = (db: D1Database, name: string, { state, about = null }: Stand, now: string): D1PreparedStatement =>
   db.prepare(`INSERT INTO signals (name, state, since, about, checked_at) VALUES (?1, ?2, ?3, ?4, ?3)
     ON CONFLICT (name) DO UPDATE SET since = CASE WHEN state = ?2 THEN since ELSE ?3 END, state = ?2, about = ?4, checked_at = ?3`).bind(name, state, now, about);
+
+/** One row, written over, by our own clock and at most once a minute. */
+export const lookedWell = (db: D1Database, now: string): D1PreparedStatement =>
+  db.prepare(`INSERT INTO signals (name, state, since, checked_at) VALUES ('${LIVE}', 'ok', ?1, ?1) ON CONFLICT (name) DO UPDATE SET checked_at = ?1 WHERE checked_at <= ?2`).bind(now, new Date(utcMillis(now) - MINUTE).toISOString());
 
 /** Every five minutes. Each look is on its own: one that cannot be made never keeps the others from being made. On sample data only the round is looked at. */
 export async function watchdog(env: Env, now: string): Promise<void> {

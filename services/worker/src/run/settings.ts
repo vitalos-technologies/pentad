@@ -9,6 +9,7 @@ import { RULES, rulesHash, type Settings } from './trial-settings.ts';
 const WORDS: Record<keyof Settings, (then: string, now: string) => string> = {
   config: () => 'config/trading.json changed', rules: (then, now) => `rules ${then} to ${now} (${RULES.why})`, prompt: (then, now) => `prompt ${then} to ${now}`,
   research_model: (then, now) => `research model ${then} to ${now}`, manager_model: (then, now) => `manager model ${then} to ${now}`,
+  sources: (then, now) => `data from ${now} (before: ${then})`,
 };
 
 /**

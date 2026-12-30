@@ -51,6 +51,38 @@ test('when the call fails there is no price, not the old one, and the next round
   expect(asked.filter(u => u.pathname.includes('stocks'))).toHaveLength(3);
 });
 
+test('one name Alpaca does not know any more costs the others nothing: it is left out, the others are asked for again, and it is on record', async () => {
+  for (const words of ['{"message":"invalid symbol: GONE"}', '{"code":400,"message":"code=400, message=invalid symbol: GONE"}', 'Invalid symbol: GONE.', `invalid symbol: GONE ${'x'.repeat(200_000)}`]) {
+    const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => (url.searchParams.get('symbols')!.split(',').includes('GONE') ? new Response(words, { status: 400 }) : Response.json({ AAA: { latestTrade: { t: '2026-12-29T15:00:00Z', p: 5 } } })) });
+    expect(await shown(prices, ['AAA', 'GONE', 'BBB'])).toEqual([['AAA', 5_000_000_000n, '2026-12-29T15:00:00.000Z']]);
+    expect(asked.map(u => u.searchParams.get('symbols'))).toEqual(['AAA,BBB,GONE', 'AAA,BBB']);
+  }
+  // In pieces that end anywhere, the name's own middle too.
+  const pieces = (...parts: string[]): Response => new Response(new ReadableStream<Uint8Array>({ start(c) { for (const p of parts) c.enqueue(new TextEncoder().encode(p)); c.close(); } }), { status: 400 });
+  for (const parts of [['inva', 'lid symbol: GONE'], ['invalid symbol: G', 'ONE"}']]) {
+    const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => (url.searchParams.get('symbols')!.split(',').includes('GONE') ? pieces(...parts) : Response.json({ G: { latestTrade: { t: '2026-12-29T15:00:00Z', p: 5 } } })) });
+    expect((await prices.latest(['G', 'GONE'])).has('G')).toBe(true);
+    expect(asked.map(u => u.searchParams.get('symbols'))).toEqual(['G,GONE', 'G']);
+  }
+  // Text that stops half-way is no text: nobody is left out for it, and it is not waited for.
+  const endless = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode('invalid symbol: BRK.B')); } });
+  const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => (url.searchParams.get('symbols')!.includes('BRK.B') ? new Response(endless, { status: 400 }) : Response.json({})) });
+  await prices.latest(['AAA', 'BRK.B']);
+  expect(asked).toHaveLength(1);
+});
+test('the refused name is compared whole, not by its beginning', async () => {
+  const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => (url.searchParams.get('symbols')!.split(',').includes('AAPL') ? new Response('invalid symbol: AAPL', { status: 400 }) : Response.json({})) });
+  await prices.latest(['A', 'AAPL', 'AAPLX']);
+  expect(asked.map(u => u.searchParams.get('symbols'))).toEqual(['A,AAPL,AAPLX', 'A,AAPLX']);
+});
+test('a refusal that names nobody we asked for, or name after name, is not asked again and again', async () => {
+  for (const [words, calls] of [['invalid symbol: OTHER', 1], ['the request is wrong', 1], [null, 6]] as const) {
+    const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => new Response(words ?? `invalid symbol: ${url.searchParams.get('symbols')!.split(',')[0]!}`, { status: 400 }) });
+    expect((await prices.latest(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])).size).toBe(0);
+    expect(asked).toHaveLength(calls);
+  }
+});
+
 const T = '2026-12-29T15:00:00Z';
 test.each<[string, unknown, bigint | null]>([
   ['a trade alone', { latestTrade: { t: T, p: 2 } }, 2_000_000_000n], ['a minute alone', { minuteBar: { t: T, c: 0.000003095 } }, 3095n], ['a trade of zero and a good minute', { latestTrade: { t: T, p: 0 }, minuteBar: { t: '2026-12-29T14:00:00Z', c: 3 } }, 3_000_000_000n],

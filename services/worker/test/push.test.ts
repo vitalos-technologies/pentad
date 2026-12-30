@@ -47,7 +47,7 @@ beforeAll(async () => {
   keys = { publicKey: base64url(await crypto.subtle.exportKey('raw', pair.publicKey) as ArrayBuffer), privateKey: (await crypto.subtle.exportKey('jwk', pair.privateKey) as JsonWebKey).d!, subject: 'https://pentad.example' };
 });
 beforeEach(async () => {
-  vi.restoreAllMocks(); vi.useRealTimers(); serveKeys();
+  vi.restoreAllMocks(); vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(at(0)) }); serveKeys(); // the rows have fixed dates, so the clock has one too
   env = makeEnv({ DATA_SOURCE: 'recorded', VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey, VAPID_SUBJECT: keys.subject });
   await DB.batch(['notifications', 'push_subscriptions', 'push_deliveries', 'price_alerts', 'reminders', 'earnings_events', 'economic_events', 'universe_members', 'raw_fetches', 'idempotency_keys'].map(t => DB.prepare(`DELETE FROM ${t}`)));
   account = await ensureAccount(env);
@@ -287,6 +287,7 @@ test('a new device is told to the others, never to itself, and each can be remov
   expect(await notices()).toEqual([['device', 'A device was added', 'iPhone. It gets your notifications now. Not you? See the devices at the end of Notifications.']]);
   const soon = (): string => new Date(Date.now() + 1000).toISOString(), s = service();
   await sendPushes(env, soon(), s.transport); expect(s.sent).toEqual([]);
+  vi.setSystemTime(Date.now() + 1000);
   await agent(LAPTOP, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)');
   await sendPushes(env, soon(), s.transport);
   expect(s.sent).toEqual([[PHONE, 'A device was added']]);

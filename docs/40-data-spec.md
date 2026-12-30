@@ -9,7 +9,7 @@ gone. The Owner's question, answered first.
 | --- | --- | --- |
 | Daily prices, latest prices | Alpaca market data | Technicals, sizing, alerts, charts, scorecard |
 | Which names can be traded, market hours and holidays | Alpaca | universe, run calendar, orders |
-| News, with pictures | 1. Alpaca News (supplied by Benzinga) | Sentiment, Market news screen |
+| News, with pictures | 1. Alpaca News (each item names its feed; which count: ADR-023) | Sentiment, Market news screen |
 | | 2. Finnhub company news (backup when Alpaca has none for a name) | same |
 | | 3. SEC filings (official announcements) | Fundamentals, Market news screen |
 | Company financial facts | SEC EDGAR structured data | Fundamentals |
@@ -47,7 +47,8 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 - **Own use only.** Alpaca's data is for the Owner and for the services that work for him (`docs/reports/provider-terms.md`,
   question 4). No price, no figure worked out from one and no news text of Alpaca's goes into this public repository: not into
   its code, fixtures, logs, artifacts, reports or pictures. Those use invented names and sample data. A model's answer can quote its sheet, so
-  `agents-live.yml`, whose log and recording are public (of a red run neither is, `scripts/private_run.mjs`), asks about invented companies only. The Worker's own logs name
+  `agents-live.yml`, whose log and recording are public (of a red run neither is, `scripts/private_run.mjs`), asks about invented companies only. `feed-names.yml` counts
+  once from which feeds the newest stories come; the names and counts leave it encrypted, and its log is one fixed word. The Worker's own logs name
   what failed and never what was read (`services/worker/test/logs.test.ts`).
 
 ## 4. News
@@ -68,6 +69,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
 - **DAT-032** · P1 · A concept map (`config/sec-concepts.json`) lists, for each fact on the sheet, the US GAAP tags to try in order and the IFRS tags for foreign filers; a fact with no matching tag is left off the sheet, never estimated.
 - **DAT-033** · P1 · Derived figures (year-over-year change, margins) are computed by code from two stored facts with matching periods and units, and the sheet names both.
 - **DAT-034** · P1 · Foreign filers report yearly (and sometimes half-yearly); the sheet states the period and filing date of every fact so an old figure is visibly old.
+- **DAT-035** · P4 · An 8-K is stored with its item numbers as the SEC gives them, and never with its text; code gives them fixed words (`config/filing-items.json`). Each whole reading of a company's list is on record, so "nothing was found" and "it was not read" are told apart, and with it whether the company tells of events on Form 8-K or on 6-K, which has no numbers. One company's list can be read again before a buy, inside the list's part of the SEC's day (ADR-024).
 
 ## 6. Events and reference data
 
@@ -104,8 +106,13 @@ against the live service; if the live service disagrees, the live service wins a
 | --- | --- | --- |
 | Alpaca paper trading is free and uses the same API as live with different keys and host | checked | P0 |
 | Alpaca's free data plan: real-time from one exchange, 200 historical calls a minute, history from 2016, not the latest 15 minutes of the consolidated feed | checked | P1 |
-| Alpaca News has history and a stream, at most 50 items a page, and items carry images in up to three sizes. Not only Benzinga: Alpaca's own example comes from another source, so each item is credited to its own `source` | checked | P1 |
+| Alpaca News has history and a stream, at most 50 items a page, and items carry images in up to three sizes. Its pages say that `source` names the feed an item came from; their one example is "fiscal.ai", and they give no list (read again on 30 Dec 2026). Each item is credited to its own `source` | checked | P1 |
 | Alpaca lists corporate actions by `process_date`, which for a dividend is about its payment day, and they can arrive late; the day a price moves is `ex_date` | checked | P1 |
+| Alpaca refuses a whole question about latest prices for one symbol it does not know, and names it ("invalid symbol: …") | said by Alpaca's staff in its forum; for bars, news and corporate actions its pages say nothing. Pentad leaves that name out and asks once more, for all four | P1, with the first key |
+| A renamed share: `name_changes` has both symbols; the old one's past prices come under the new one from the day after | checked on 30 December 2026. The Owner is told what the share is called now, when it has no price any more | P1 |
+| Alpaca's `rate` of a stock dividend is the shares held after (1.05 for 5%); a story's `url` can be empty | checked on 30 December 2026. A story without a link is left out and counted | P1 |
+| SEC's filing times (`acceptanceDateTime`) are UTC | not certain: others have found a part of them late by New York's distance from UTC, once or twice, and say that it changed in October 2026. A time up to 10 hours ahead counts from when the filing was seen | P1, on the first evening |
+| An 8-K's item numbers are in `filings.recent.items`, as "4.02,9.01" | known from outside this project, not seen by the build. A company whose 8-Ks all come without a number counts as not known | P1, on the first evening |
 | Alpaca's daily coin bars start at 00:00 UTC, need no key, and carry up to 16 decimals | checked against the live service | P1 |
 | Coins in the candidate pool with no daily bars at Alpaca: XLM, HBAR, SUI, TRX; MKR's stop in September 2025. 29 of the 34 have current bars; ADA and seven others only since February 2026 | checked against the live service | P1 |
 | Alpaca fractional orders: market, limit, stop and stop-limit with time in force Day; no fractional short sales | checked | P5 |
