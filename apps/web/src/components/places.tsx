@@ -70,6 +70,7 @@ export const LATER: Record<string, readonly Place[]> = {
     { id: 'shortcuts', label: 'Manage shortcuts', to: '/shortcuts', icon: 'bookmark', words: 'pin pinned favourites order top menu' },
     { id: 'notification-settings', label: 'Notification preferences', to: '/notification-settings', icon: 'bell', words: 'quiet hours mute devices push settings' },
     { id: 'display', label: 'Display and privacy', to: '/preferences', icon: 'eye', words: 'hide amounts motion larger rows install settings' },
+    { id: 'start', label: 'Get started', to: '/start', icon: 'square-check', words: 'set up setup welcome onboarding first steps install tour' },
     { id: 'help', label: 'Help and glossary', to: '/help', icon: 'info', words: 'explain signals meaning words how to' },
   ],
 };

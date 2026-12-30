@@ -172,6 +172,7 @@ async function shoot({ id, path: address, api, kept = {}, states }) {
     if (route) await page.route('**/api/**', route);
     await page.goto(app.base + address);
     if (name !== 'loading') await page.locator('[aria-busy]').waitFor({ state: 'detached' });
+    await page.locator('#splash').waitFor({ state: 'detached' });
     if (prepare) await prepare(page, context);
     await page.evaluate(() => document.fonts.ready);
     const tall = await page.evaluate(() => document.documentElement.scrollHeight);

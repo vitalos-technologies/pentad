@@ -38,7 +38,7 @@ const WORST: readonly Data['not_normal'][number][] = ['stops', 'reconciliation',
 const resume = (paper: boolean): { title: string; body: string; yes: string; no: string } => ({ title: 'Resume trading?', body: `Pentad can propose and send ${paper ? 'paper ' : ''}orders again.`, yes: 'Resume', no: 'Stay stopped' });
 
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
-  useEffect(() => showPart(), []); // "/agents#stop", from the menu
+  useEffect(() => showPart(), []); // "/agents#stop" from the menu, and what "Get started" leads to
   // What a change answered holds until a newer answer from the Worker comes.
   const [turned, setTurned] = useState<{ since: string; to: Data['switch'] } | null>(null);
   const [late, setLate] = useState(false);
@@ -116,6 +116,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <i id="stop" />
       {now.on ? <button type="button" className="btn danger block" disabled><Icon name="octagon" size={22} />Trading is stopped</button>
         : <><Action look="danger" busy={false} offline={offline} problem={trading.problem} onClick={() => ask('stop')}><Icon name="octagon" size={22} />Stop all trading</Action><Sending busy={trading.busy} /></>}
+      <i id="passkeys" />
       <PasskeyCard />
       {asking && <Confirm ask={asking === 'resume' ? resume(paper) : STOP} onNo={close} onYes={() => { close(); if (asking === 'resume') { if (!now.event) { refresh(); return; } clear(); setLate(false); void resuming.resume(now.event); } else void turn('/api/switch', { body: { state: 'on' } satisfies SwitchChange }); }} />}
     </>

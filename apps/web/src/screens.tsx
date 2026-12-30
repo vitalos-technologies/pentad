@@ -71,6 +71,11 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 48
   // 49
   // 50
+  '50-help': async () => { const { Help } = await import('./screens/help.tsx'); return () => <Help />; },
+  '51-help-topic': async () => { const { HelpTopic } = await import('./screens/help.tsx'); return id => <HelpTopic key={id} id={id} />; },
+  '52-help-article': async () => { const { HelpArticle } = await import('./screens/help.tsx'); return (topic, id) => <HelpArticle key={id} topic={topic} id={id} />; },
+  // 53
+  '53-start': async () => { const { Start } = await import('./screens/start.tsx'); return () => <Start />; },
 };
 
 /** Those that are here. One of them is drawn at once, with nothing in between. */

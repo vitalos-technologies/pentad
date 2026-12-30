@@ -32,6 +32,8 @@ export const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core
 export let app, browser;
 /** What the phone has kept already, for a screen that shows nothing else. */
 const keep = async (context, { kept = {} }) => { for (const [k, v] of Object.entries(kept)) await context.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [k, v]); };
+/** The picture while Pentad opens has gone (APP-257): until then a finger touches it and not the screen. */
+export const opened = page => page.locator('#splash').waitFor({ state: 'detached' });
 export const open = async (width = 390, screen = { path: '/', figure: '$102,420' }) => {
   const { path, figure } = screen, context = await browser.newContext({ viewport: { width, height: 845 } });
   await keep(context, screen);
@@ -43,6 +45,7 @@ export const open = async (width = 390, screen = { path: '/', figure: '$102,420'
   await page.goto(app.base + path);
   await page.getByText(figure).first().waitFor();
   await page.evaluate(async () => { await document.fonts.ready; }); // until then text is measured in a wider stand-in font
+  await opened(page);
   return { context, page, seen };
 };
 

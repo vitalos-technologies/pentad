@@ -335,7 +335,7 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (55)
+## Phase 11: Thirty more screens (57)
 
 - [ ] APP-021 A screen shows names, figures, states and buttons (`docs/10-product-spec.md`)
 - [ ] APP-201 On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has... (`docs/10-product-spec.md`)
@@ -390,7 +390,9 @@ block the list.
 - [ ] APP-251 On real paper records the figures of money on screens 24, 25, 26, 27, 30, 31, 38, 39 and 43 agree to the cent with... (`docs/10-product-spec.md`)
 - [ ] APP-252 A screen is loaded when it is opened (`docs/10-product-spec.md`)
 - [ ] APP-253 Rows by day with a filter, a search, a next page and a link are one part of the app, used by every screen that is s... (`docs/10-product-spec.md`)
-- [ ] APP-254 No screen from 21 to 50 acts (`docs/10-product-spec.md`)
+- [ ] APP-254 No screen from 21 to 53 acts (`docs/10-product-spec.md`)
 - [ ] APP-255 In Activity, Incident and Audit trail each kind of record has a fixed sentence and a closed list of fields it may show (`docs/10-product-spec.md`)
+- [ ] APP-256 Get started lists the set-up as it really stands (`docs/10-product-spec.md`)
+- [ ] APP-257 While Pentad opens, its mark shows for 0.7 seconds from the start of the page and the app loads beneath it (`docs/10-product-spec.md`)
 
-Total: 350 requirements.
+Total: 352 requirements.

@@ -1,4 +1,4 @@
-/* global Event, history, innerHeight, location, getComputedStyle, getSelection */
+/* global Event, history, performance, innerHeight, location, getComputedStyle, getSelection */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -10,7 +10,7 @@ import { firstLoad } from '../../../scripts/first_load.mjs';
 import { serveApp } from '../../../scripts/serve_app.mjs';
 import { demoAgents, demoAlerts, demoAsset, demoBars, demoConfirm, demoPosition, demoProposal } from '@pentad/shared/demo';
 import { ConfirmSent, NewPasskey } from '@pentad/shared/schemas';
-import { app, axe, browser, eachScreen, MOVES, open, screenAt, shared, test, watchRoom, ADDRESSES } from './browser-kit.mjs';
+import { app, axe, browser, eachScreen, MOVES, open, opened, screenAt, shared, test, watchRoom, ADDRESSES } from './browser-kit.mjs';
 import { SCREENS } from './screens.ts';
 
 test('loads under the strict policy with no error and no request to anyone else, in its own fonts', async () => {
@@ -387,6 +387,7 @@ test('what was searched and chosen is there when he comes back, and a screen ope
 test('the eye that hides the amounts has its whole 44 by 44 px under the thumb', async () => {
   const { context, page } = await inHand();
   await page.goto(app.base);
+  await opened(page);
   const eye = page.getByRole('button', { name: 'Hide amounts' });
   assert.deepEqual(await eye.evaluate(e => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return [[0, -21], [0, 21], [-21, 0], [21, 0]].map(([a, b]) => e.contains(document.elementFromPoint(x + a, y + b))); }), [true, true, true, true]);
   await context.close();
@@ -725,6 +726,7 @@ for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner'
     for (let k = 0; !there; k++) {
       await page.goto(app.base + s.path);
       await page.getByText(s.figure).first().waitFor();
+      await opened(page);
       const point = (await points())[k];
       if (!point) break;
       await page.mouse.click(...point);
@@ -741,6 +743,7 @@ test('the menu over a screen: opened by its button, closed by the phone\u2019s b
   const menu = page.getByRole('dialog', { name: 'Menu' }), button = page.getByRole('button', { name: 'Menu', exact: true });
   await page.goto(app.base);
   await page.getByText('$102,420').waitFor();
+  await opened(page);
   await page.evaluate(() => window.scrollTo(0, 4)); // as far as the button stays whole
   const steps = await page.evaluate(() => history.length);
   for (const close of [() => page.goBack(), () => page.keyboard.press('Escape'), () => page.mouse.click(375, 250), () => page.getByRole('button', { name: 'Close menu' }).click()]) {
@@ -863,3 +866,24 @@ test('the header and the menu fit from 180 to 430 px: 44 px for the menu button,
 });
 
 eachScreen(SCREENS);
+
+test('while Pentad opens its mark stands over a page that loads beneath it, refused by no policy; a reload and a screen of its own do not have it (APP-257)', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, serviceWorkers: 'block' }), page = await context.newPage(), errors = [], splash = page.locator('#splash');
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  await page.goto(app.base, { waitUntil: 'commit' });
+  await splash.waitFor({ state: 'attached' });
+  await page.waitForFunction(() => getComputedStyle(document.getElementById('splash')).position === 'fixed');
+  assert.deepEqual(await splash.evaluate(e => { const { width, height } = e.getBoundingClientRect(); return [width, height, getComputedStyle(e).backgroundColor === getComputedStyle(document.body).backgroundColor]; }), [390, 845, true]);
+  await page.getByText('$102,420').waitFor({ state: 'attached' });
+  await splash.waitFor({ state: 'detached' });
+  // How long it was there, counted by the page itself. A slow machine may load for longer, and then it goes with the first drawing.
+  assert.ok(await page.evaluate(() => performance.now()) >= 700);
+  await page.reload();
+  await page.getByText('$102,420').waitFor();
+  assert.equal(await splash.count(), 0);
+  await page.goto(`${app.base}/proposals`);
+  await page.getByRole('heading', { name: 'Proposals' }).waitFor();
+  assert.equal(await splash.count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

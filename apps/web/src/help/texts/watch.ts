@@ -1,0 +1,116 @@
+import type { Topic } from '../articles.ts';
+import { F, ON } from '../facts.ts';
+
+export default {
+  id: 'watch', title: 'Follow the market', sum: 'Names, news, dates, alerts and messages', icon: 'compass',
+  articles: [
+    {
+      id: 'find-a-name', title: 'Find a name', sum: 'Discover has every name on the list.', about: ['05', '29'], open: ['Discover', '/discover'], words: 'discover search ticker company sector filter movers gainers losers',
+      text: `
+[Discover](/discover) lists all ${F.names} names. Search by name or ticker, choose US stocks or crypto, or tap a sector. Under **Sort and filter** you can look only at Buys, or only at what you hold.
+
+The bookmark puts a name on your [watchlist](watchlist).
+
+{/movers}## What moved most
+{/movers}[Market movers](/movers) ranks the names by how much they rose or fell between two closes: **One day**, **One week** or **One month**. Shares and coins stand apart. What has happened since the last close is not in it.
+
+A name that isn’t there is not on the list. Pentad doesn’t research it and can’t buy it. See [The list of names](the-list-of-names).
+`,
+    },
+    {
+      id: 'read-the-news', title: 'Read the news', sum: `Stories of the last ${F.newsDays} days about your names.`, about: ['07'], open: ['Market news', '/news'], words: 'news stories headlines saved source used by',
+      text: `
+[Market news](/news) shows stories about your watchlist or about the markets, each with its source and its age. A tap opens it at the publisher. The bookmark keeps it under **Saved**.
+${ON.news ? '\nWhere it says that an agent used a story, that story was among the facts behind a verdict. A tap leads to that evening.\n' : '\nThe news is there for you to read. The agents don’t use it at the moment, so no verdict rests on it. See [Sentiment](sentiment).\n'}
+`,
+    },
+    {
+      id: 'dates-and-reminders', title: 'Dates and reminders', sum: 'What is coming this week, and a message before it.', about: ['08'], open: ['Calendar', '/calendar'], words: 'calendar earnings economy events reminder bell date',
+      text: `
+[Calendar](/calendar) shows the events of each day in UK time: figures about the economy${ON.earnings ? ', and when companies report' : '. Dates of company reports are missing for now, because Pentad has no source for them yet'}.
+
+Tap the bell beside an event to be reminded. The message comes half an hour before, or at 08:00 UK when only the day is known. If the event moves, the message says so.
+
+{/earnings}[Earnings calendar](/earnings) has the company reports alone, past and coming.
+`,
+    },
+    {
+      id: 'price-alerts', title: 'Price alerts', sum: 'A message when a price gets somewhere. It never trades.', about: ['11', '41'], open: ['Discover', '/discover'], words: 'price alert target above below once daily always bell notify',
+      text: `
+1. Open a name and its **Advanced chart**, then tap **Set price alert**.
+2. Choose **Rises above** or **Falls below**, and the price.
+3. Choose how often: **Once**, **Daily** (once a day at most) or **Always** (once an hour at most).
+4. Tap **Create alert**.
+
+Pentad looks every ${F.alertMinutes} minutes: at shares while New York is open, at coins day and night. It tells you when the price crosses your line, not when it is already beyond it.
+
+! An alert only sends a message. It never places an order.
+
+## All of them
+You can have ${F.alertsMost} at a time.
+{/alerts}[Alert centre](/alerts) lists them with how each stands. **Past its price** means that it went off and waits until the price has been back.
+
+If a share splits, its alert ends, because one share is then worth something else. You are told.
+`,
+    },
+    {
+      id: 'messages', title: 'Messages', sum: 'What Pentad tells you, and which messages can’t be turned off.', about: ['12'], open: ['Notifications', '/notifications'], words: 'notifications messages unread bell safety devices push',
+      text: `
+[Notifications](/notifications) keeps them all, those of today first. Tap one to open what it is about. **Mark all read** clears the dot on the bell.
+
+## Three kinds
+| Trades | proposals, orders that filled or ended, and everything about safety
+| Research | the evening run, and changes to the list of names
+| Alerts | your price alerts and reminders
+
+## Safety comes always
+Trading that stopped, a holding without a stop-loss, an account that doesn’t match, a new passkey: these come whatever you have turned off. A safety message repeats every ${F.safetyRepeatMinutes} minutes until you open Pentad.
+
+## Your devices
+At the end of the screen stand the phones and computers that get messages, ${F.devicesMost} at most. If you don’t know one, tap **Remove** and press [Stop all trading](stop-all-trading).
+`,
+    },
+    {
+      id: 'choose-your-messages', title: 'Choose your messages', sum: 'Quiet hours, and what may wait.', about: ['42'], at: '/notification-settings', open: ['Notification preferences', '/notification-settings'], words: 'quiet hours mute settings preferences night silence',
+      text: `
+On [Notification preferences](/notification-settings) you turn single kinds off. They then stand in the app only.
+
+**Quiet hours** hold messages back at night. They come when the quiet hours end, unless you have read them by then.
+
+Under **Always sent** stand those that no setting holds back. If trading stops at three in the morning, you will hear of it.
+`,
+    },
+    {
+      id: 'what-happened', title: 'What happened', sum: 'Everything in one line of time.', about: ['21'], at: '/activity', open: ['Activity', '/activity'], words: 'activity log history events timeline new since',
+      text: `
+[Activity](/activity) lists what happened, newest first: orders, research, alerts, and events of the system such as a stop. Choose one kind at the top. A tap opens the thing itself.
+
+Looking here marks nothing as read. Notifications has the messages you were sent; Activity has what took place.
+`,
+    },
+    {
+      id: 'search-everything', title: 'Search everything', sum: 'Names, orders, decisions and screens from one field.', about: ['22', '23'], at: '/search', open: ['Search', '/search'], words: 'search find shortcuts pin menu',
+      text: `
+[Search](/search) finds names, orders, the newest decisions and screens. What you type stays on this phone.
+
+{/shortcuts}On [Manage shortcuts](/shortcuts) you choose the screens you use most. They then stand at the top of the menu.
+`,
+    },
+    {
+      id: 'saved-lists', title: 'Saved lists', sum: 'Lists of your own, for looking only.', about: ['28'], at: '/lists', open: ['Saved watchlists', '/lists'], words: 'saved watchlists own lists groups',
+      text: `
+On [Saved watchlists](/lists) you put names together as you like and give the list a name.
+
+A list changes nothing: not what is researched, not what may be bought, not what you hold, and not the ${F.slots} names on Today. Those stand on your [watchlist](watchlist).
+`,
+    },
+    {
+      id: 'company-reports', title: 'Company reports', sum: 'When companies report, and what they reported before.', about: ['36'], at: '/earnings', open: ['Earnings calendar', '/earnings'], words: 'earnings reports results estimates date',
+      text: `
+[Earnings calendar](/earnings) shows coming and past reports. When the hour isn’t confirmed only the day stands there. A missing estimate is shown as missing, never as nought.
+
+Prices often jump on such a day. A [stop-loss](the-stop-loss) can then sell well below its price.
+`,
+    },
+  ],
+} satisfies Topic;

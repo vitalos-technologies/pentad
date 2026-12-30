@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from 'vitest';
 import taps from '../../../design/navigation.md?raw';
 import spec from '../../../docs/10-product-spec.md?raw';
 import { App } from '../src/app.tsx';
+import { TOPICS } from '../src/help/articles.ts';
 import { ROUTES, routeFor } from '../src/routes.ts';
 import { ALL, OWN, SCREENS, type ScreenCase } from './screens.ts';
 
@@ -38,8 +39,8 @@ describe('the header is the tap map\'s (APP-005)', () => {
     if (parent === null) { expect(links.map(idAt)).toEqual(['01-today', '13-agents', '12-notifications']); expect(head.firstElementChild).toBe(screen.getByRole('button', { name: 'Menu' })); return; }
     const route = ROUTES.find(r => r.id.startsWith(parent))!, link = head.querySelector<HTMLElement>('.back')!;
     expect(idAt(link)).toBe(route.id);
-    // The screens of one name go back to that name, as the mockup has it: "NOVA".
-    expect(link.textContent.trim()).toBe(parent === '09' ? decodeURIComponent(path.split('/')[2]!) : route.name);
+    // The screens of one name go back to that name, as the mockup has it: "NOVA". An article goes back to its topic.
+    expect(link.textContent.trim()).toBe(parent === '09' ? decodeURIComponent(path.split('/')[2]!) : parent === '51' ? TOPICS.find(t => t.id === path.split('/')[2])!.title : route.name);
   });
 });
 

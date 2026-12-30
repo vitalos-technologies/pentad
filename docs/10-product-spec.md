@@ -71,6 +71,9 @@ Four tabs in the bottom bar: **Today**, **Proposals**, **Scorecard**, **Agents**
 | 48 | AI usage and costs | `/costs` | menu drawer, Agents | Agents |
 | 49 | Audit trail | `/audit` | menu drawer | Agents |
 | 50 | Help and glossary | `/help` | menu drawer | Today |
+| 51 | Help topic | `/help/:topic` | Help and glossary | Today |
+| 52 | Help article | `/help/:topic/:article` | Help topic, Get started | Today |
+| 53 | Get started | `/start` | menu drawer | Today |
 
 A coin's name has a slash, and so has the id of a proposal about one. In an address `~` stands for it: `/asset/BTC~USD`. An
 encoded slash (`/asset/BTC%2FUSD`) opens as well, but the file server writes it out again at a reload.
@@ -133,7 +136,7 @@ Each screen's full spec is `design/screens/NN-name.md`. Activity (21) has no moc
 
 They show and do not act; what is unknown, too old or without a price is said to be so. `APP-2NN` is what screen NN needs: 201 to 220 is
 what the 20 screens gain, 222 to 250 the new ones (21 is APP-125 and APP-126). No mockups exist for them; each page in `design/screens/` is
-written with its screen.
+written with its screen. Screens 51 to 53, the welcome and the picture while the app opens were ordered by the Owner on 30 December 2026.
 
 **What the 20 screens gain**
 
@@ -188,14 +191,16 @@ written with its screen.
 - **APP-247** · P11 · System health shows prices, research, broker, comparison and notifications each by itself, with its last success. Its data comes from an address of its own, `/api/system`, and nothing is ever built below `/api/health`. It holds states from a closed list and times: no text of an error, no address and no name of a key.
 - **APP-248** · P11 · AI usage and costs shows what Pentad has counted by day, agent and run beside the limit, and says that Anthropic's bill may differ. A day without a count is not a day without cost.
 - **APP-249** · P11 · Audit trail lists what the Owner did and what the system changed, read only, with filters, by the rule of APP-255. It never holds a proof of a passkey, a recovery code or a key.
-- **APP-250** · P11 · Help and glossary explains the signals, paper and live, the states of an order, why a price can be old and how to install, and can be searched and read offline.
+- **APP-250** · P11 · Help and glossary explains the signals, paper and live, the states of an order, why a price can be old and how to install, and can be searched and read offline. It leads from the first sign-in to the hard parts, in stages, and explains every screen of the app; its figures come from the settings, and a test compares its names and closed lists with the code. What is typed in its search is sent nowhere and kept nowhere.
+- **APP-256** · P11 · Get started lists the set-up as it really stands: Home Screen, two passkeys, recovery code, messages, the list of names, watchlist. Each step leads to where it is done, and one that could not be read is never ticked. A welcome of three cards comes once by itself, only over Today on real data, never while trading is stopped or a passkey reset runs, and can be left at any card.
+- **APP-257** · P11 · While Pentad opens, its mark shows for 0.7 seconds from the start of the page and the app loads beneath it. It is part of the page itself, needs no style or script in it, and is not shown on a reload or to whoever comes for another screen than Today.
 
 **For all of them**
 
 - **APP-251** · P11 · On real paper records the figures of money on screens 24, 25, 26, 27, 30, 31, 38, 39 and 43 agree to the cent with the journal and with each other for the same day.
 - **APP-252** · P11 · A screen is loaded when it is opened. The app keeps all of them for use without a connection; one that can't be loaded says so and offers to try again, or leads to the sign-in when that is what has ended.
 - **APP-253** · P11 · Rows by day with a filter, a search, a next page and a link are one part of the app, used by every screen that is such a list. New rows never move what is being read.
-- **APP-254** · P11 · No screen from 21 to 50 acts. Their data comes from GET requests alone, and opening an address changes nothing. What they may change is a closed list: saved watchlists, price alerts, and notification preferences with their devices; shortcuts, display and recent searches stay on the device. Resuming, approving, confirming, accepting a difference and using a new list of names each stay in the one place they have, with the passkey where it is asked for now; a link or a notification leads there and carries no action. A test reads the routes and fails on any other.
+- **APP-254** · P11 · No screen from 21 to 53 acts. Their data comes from GET requests alone, and opening an address changes nothing. What they may change is a closed list: saved watchlists, price alerts, and notification preferences with their devices; shortcuts, display and recent searches stay on the device. Resuming, approving, confirming, accepting a difference and using a new list of names each stay in the one place they have, with the passkey where it is asked for now; a link or a notification leads there and carries no action. A test reads the routes and fails on any other.
 - **APP-255** · P11 · In Activity, Incident and Audit trail each kind of record has a fixed sentence and a closed list of fields it may show. A stored note, a reason, the content of a request or the broker's own words are never passed on as they are; a kind that isn't known shows as "another event" with its time.
 
 ## 5. Calls and signals shown to the Owner
