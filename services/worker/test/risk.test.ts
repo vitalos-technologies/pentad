@@ -6,7 +6,7 @@ import { approve } from '../src/broker/decide.ts';
 import { turnOn } from '../src/broker/switch.ts';
 import { tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
-import { risk } from '../src/routes/risk.ts';
+import { largestOf, risk } from '../src/routes/risk.ts';
 import { MORNING, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
 import { makeEnv } from './helpers.ts';
@@ -84,6 +84,12 @@ test('APP-237: a holding whose value the broker does not give: another could be 
   b.broker.account = async () => ({ ...account, equityCents: account.equityCents + 408_268n });
   expect((await read(b)).position.largest).toBeNull();
   expect((await read(b)).daily_loss.used).not.toBeNull();
+});
+
+test('APP-237: a weight is rounded to the nearest, as Position shows it, and an account worth nothing has none', async () => {
+  const [nova] = await (await holding()).broker.positions(), positions = [{ ...nova!, valueCents: 784_080n }];
+  expect(largestOf({ positions, portfolioValueCents: 10_242_000n })).toEqual({ symbol: 'NOVA', weightBps: 766 }); // 765.55
+  for (const portfolioValueCents of [0n, null]) expect(largestOf({ positions, portfolioValueCents })).toBeNull();
 });
 
 test('APP-237: without a broker our own records still speak, the rest is unknown, and buying is not called open', async () => {
