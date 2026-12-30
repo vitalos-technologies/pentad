@@ -29,7 +29,7 @@ that earlier accounts can no longer be relied on. Pentad read the filings and no
   its own time. These looks share the list's part of the SEC's calls a day, so they never take the evening's.
 
 **Consequences.** The rule only ever keeps a buy from being made. The replay of past years does not have it. Where the numbers stand in the SEC's answer is known from outside this project and was not seen
-by the build, because the SEC's site refuses its session. So a company with an 8-K that comes without a number counts as not read. When that is so for more than a tenth of
+by the build, because its session may not ask the SEC's site. So a company with an 8-K that comes without a number counts as not read. When that is so for more than a tenth of
 the shares, and more than two, the evening is not whole and says why: an evening that buys nothing for want of these numbers must not look like a careful one.
 
 **The list of trading halts is not used,** decided by the Owner on 30 Dec 2026 and looked at again before real money. Nasdaq gives one away, and using it accepts a contract with
