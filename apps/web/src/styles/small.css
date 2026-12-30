@@ -55,7 +55,7 @@
   .grid2 { grid-template-columns: minmax(0, 1fr); } .mtile { min-height: 0; flex-direction: row; align-items: center; gap: 10px; }
   .frame :is(.row, .mover-main, .ag-row, .ev-row, .nt-row, .prop-top, .tl-row, .acc-row) { flex-wrap: wrap; row-gap: 2px; column-gap: 9px; }
   .frame :is(.row-main) { flex: 1 1 76px; } .frame :is(.row-num, .kind, .state, .conn, .tl-time, .nt-right, .set-val, .mright) { margin-left: auto; }
-  .row-num { display: flex; align-items: baseline; gap: 8px; } .row.wl .sigs { padding-left: 0; }
+  .row-num { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 8px; } .frame :is(.row, .alert-ident) .at { flex-basis: 100%; margin-bottom: 0; } .since { flex-wrap: wrap; gap: 0 12px; } .since .at { margin-left: 0; } .row.wl .sigs { padding-left: 0; }
   .rs { gap: 9px; padding-left: 0; } .rs > div { min-width: 0; } .research { padding: 4px 10px; }
   .prop-grid { grid-template-columns: minmax(0, 1fr); } .prop-grid > div { border-bottom: 1px solid var(--divider); }
   .ranges { flex-wrap: wrap; } .versus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }

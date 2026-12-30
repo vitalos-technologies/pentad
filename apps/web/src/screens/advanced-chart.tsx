@@ -5,7 +5,7 @@ import { useApi } from '../api.ts';
 import { Candles, weekly, type Shown } from '../components/candles.tsx';
 import { Icon } from '../components/icon.tsx';
 import { AgentIcon, Logo, Pick, RANGES, RangeTabs } from '../components/parts.tsx';
-import { LastPrice } from '../components/last-price.tsx';
+import { LastPrice, PriceTime } from '../components/last-price.tsx';
 import { ModePill } from '../components/shell.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { Link, entry } from '../router.tsx';
@@ -70,7 +70,7 @@ const Ready = ({ data }: { data: Data }) => {
       </div>
       <LastPrice quote={data} look="xs" tight />
       <div className={`card chartcard wide ${full ? 'full' : ''}`}>
-        {full && <div className="full-top"><b>{data.price === null ? symbol : `${symbol} ${price(data.price)}`}</b><ModePill mode={data.mode} /><button type="button" className="btn outline" onClick={close}>Close</button></div>}
+        {full && <div className="full-top"><div><b>{data.price === null ? symbol : `${symbol} ${price(data.price)}`}</b>{data.price !== null && <PriceTime {...data} />}</div><ModePill mode={data.mode} /><button type="button" className="btn outline" onClick={close}>Close</button></div>}
         <div className="toolbar">
           <Pick label="Each candle" options={EACH} value={each} onChange={setEach} /><i />
           <button type="button" className="hit" aria-label={shown.type === 'candles' ? 'Show a line' : 'Show candles'} onClick={() => setShown({ ...shown, type: shown.type === 'candles' ? 'line' : 'candles' })}><Icon name={shown.type === 'candles' ? 'chart-candlestick' : 'trending-up'} /></button><i />

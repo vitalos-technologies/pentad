@@ -24,6 +24,10 @@ known yet" until the first one; Menu says "Not known yet"; a pinned name without
 Asset detail and Advanced chart say "No price yet" and draw no line ("No prices yet." where the candles would be). They show the
 last close that is final; when it is not of today, the change says its day: "+1.8% on 28 Dec".
 
+Every price says from when it is (APP-017). In a list, under the price: "18:43 UK" for one of today, "28 Dec, 20:59" for one of an
+earlier day, "28 Dec close" for a day's close. Alpaca gives no time for the prices of what is held, so Portfolio and Position say when they
+were read: "Read at 21:42 UK", or "The last figures stored: 28 Dec, 21:42 UK." when Alpaca does not answer.
+
 When something that is watched is not as it should be, Agents says so in one amber line above the agents: "Not normal: the daily run,
 a stop-loss."
 
