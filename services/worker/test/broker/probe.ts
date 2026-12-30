@@ -103,7 +103,7 @@ export async function probe(broker: Broker, { price, wait, id, share, coin, made
   } catch (error) {
     rows.push({ what: 'everything after that', expected: 'tried', found: error instanceof Lost ? 'not tried: the answer before it is not known' : `not tried: ${words(error)}`, same: false });
   } finally {
-    rows.push(await cleanUp(broker, id, sent));
+    rows.push(await cleanUp(broker, id, sent, new Map([[share, 0n], [coin, before]])));
   }
   return rows;
 }
@@ -152,33 +152,42 @@ class Own {
     if (net <= 0n) return 0n;
     return held <= net ? held : symbol.includes('/') ? net - (net * FEE_BPS) / 10_000n : net;
   }
-  /** Worth under a dollar at what was paid for it. */
-  isCrumb(symbol: string): boolean {
+  /** Nothing, or of a coin less than a dollar's worth at what was paid for it, too much or too little. */
+  isCrumb(symbol: string, qty = this.net(symbol)): boolean {
+    if (qty === 0n) return true;
     const paid = this.#known(symbol).find(o => o.side === 'buy' && o.avgFillPrice !== null)?.avgFillPrice ?? null;
-    return symbol.includes('/') && paid !== null && roundedCents(this.net(symbol), paid) < DOLLARS;
+    return symbol.includes('/') && paid !== null && roundedCents(qty < 0n ? -qty : qty, paid) < DOLLARS;
   }
 }
 
-/** Its own orders are cancelled and what they bought is sold. Nothing else is touched. */
-async function cleanUp(broker: Broker, id: string, sent: Own): Promise<Found> {
+/**
+ * Its own orders are cancelled and what they bought is sold. Nothing else is touched. At the end the account is held against what it held
+ * `before`: by its own orders alone nobody would see that Alpaca carried out what it should have refused.
+ */
+async function cleanUp(broker: Broker, id: string, sent: Own, before: ReadonlyMap<string, bigint>): Promise<Found> {
   const symbols = (): Map<string, Kind> => new Map([...sent.orders.values()].map(o => [o.symbol, o.assetClass]));
-  let isRead = false;
+  /** All that carry its ids: should Alpaca make two orders of one id, `sent` knows only one of them. */
+  const open = async (): Promise<BrokerOrder[]> => (await broker.openOrders()).filter(o => o.clientOrderId.startsWith(`probe-${id}-`));
+  let isRead = false, isOther = false;
   for (let round = 0; round < 3; round++) {
     try {
       await sent.look();
       for (const { order } of [...sent.orders.values()]) if (order && isOpen(order.status)) { await broker.cancelOrder(order.brokerOrderId).catch(() => undefined); await sent.over(order); }
+      for (const o of await open()) await broker.cancelOrder(o.brokerOrderId).catch(() => undefined);
       await sent.look();
       for (const [symbol, assetClass] of symbols()) {
         const step = assetClass === 'crypto' ? (await broker.asset(symbol))?.qtyStep : 1n, qty = step ? sellQty(await sent.left(symbol), assetClass, step) : 0n;
         if (qty > 0n && !sent.isCrumb(symbol)) await sent.over(await sent.place({ symbol, assetClass, purpose: 'exit', qty, clientOrderId: `probe-${id}-clean-${symbol.replace('/', '')}-${round}` }));
       }
       await sent.look();
+      const held = new Map((await broker.positions()).map(p => [p.symbol, p.qty]));
+      isOther = (await open()).length > 0 || [...before].some(([symbol, qty]) => !sent.isCrumb(symbol, (held.get(symbol) ?? 0n) - qty));
       isRead = true;
     } catch { isRead = false; /* tried again, and what is left is said below */ }
   }
   const all = [...sent.orders.values()], held = [...symbols().keys()].filter(s => sent.net(s) > 0n), expected = 'no order of its own is open, nothing of its own is held';
   const wrong = [
-    !isRead && 'IT COULD NOT BE READ', all.some(o => o.order === null) && 'AN ORDER WAS SENT AND NEVER TURNED UP', all.some(o => o.order && isOpen(o.order.status)) && 'AN ORDER IS STILL OPEN', held.some(s => !sent.isCrumb(s)) && 'SOMETHING IS STILL HELD',
+    !isRead && 'IT COULD NOT BE READ', all.some(o => o.order === null) && 'AN ORDER WAS SENT AND NEVER TURNED UP', all.some(o => o.order && isOpen(o.order.status)) && 'AN ORDER IS STILL OPEN', held.some(s => !sent.isCrumb(s)) && 'SOMETHING IS STILL HELD', isOther && 'THE ACCOUNT IS NOT AS IT WAS BEFORE',
   ].filter(Boolean);
   const found = wrong.length ? `${wrong.join(', ')}: look in the account` : held.length ? `${expected} but a coin's crumb` : expected;
   return { what: 'the account after the probe', expected, found, same: wrong.length === 0 };

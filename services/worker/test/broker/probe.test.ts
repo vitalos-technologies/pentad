@@ -1,6 +1,6 @@
 // The probe itself, on the fake broker (BRK-050): it may only start on an empty paper account, says no figure, and leaves nothing behind.
 import { expect, test, vi } from 'vitest';
-import { BrokerError, type OrderRequest } from '../../src/broker/broker.ts';
+import { BrokerError, type BrokerOrder, type OrderRequest } from '../../src/broker/broker.ts';
 import type { FakeBroker } from '../../src/broker/fake.ts';
 import { at, d } from './market.ts';
 import { NotStarted, isConnected, mayNot, probe, report, type Found, type Tools } from './probe.ts';
@@ -63,7 +63,7 @@ test('one that never turns up is said, and so is an account that cannot be read 
   expect(last.found).toMatch(/^IT COULD NOT BE READ/);
 });
 
-test('what somebody else buys under the same names while it runs is never sold, and an order of theirs is never cancelled', async () => {
+test('what somebody else buys under the same names while it runs is never sold, and an order of theirs is never cancelled; the last line says that the account is another', async () => {
   for (const nth of [1, 2, 4, 5, 7]) {
     const { broker, run } = start(), place = broker.placeOrder.bind(broker);
     let n = 0;
@@ -80,8 +80,28 @@ test('what somebody else buys under the same names while it runs is never sold, 
     expect(held.get('NOVA'), String(nth)).toBe(d('5'));
     expect(held.get('COIN/USD')! >= d('3') && held.get('COIN/USD')! < d('3.001'), String(nth)).toBe(true); // theirs, and at most the crumb that is kept back for a fee
     expect((await broker.openOrders()).map(o => o.clientOrderId), String(nth)).toEqual(['theirs']);
-    expect(rows.at(-1), String(nth)).toMatchObject({ same: true });
+    expect(rows.at(-1), String(nth)).toMatchObject({ same: false, found: 'THE ACCOUNT IS NOT AS IT WAS BEFORE: look in the account' });
   }
+});
+
+test('when Alpaca carries out what it should refuse, the last line says so: a sale of what is not held, and a second order of one id', async () => {
+  const unlisted = (b: FakeBroker, qty: bigint): void => { b.outside({ kind: 'other', symbol: 'NOVA', side: null, qty, price: null, amountCents: null }, false); };
+  const isOther = { same: false, found: 'THE ACCOUNT IS NOT AS IT WAS BEFORE: look in the account' };
+
+  const short = start(), place = short.broker.placeOrder.bind(short.broker), get = short.broker.getOrder.bind(short.broker), sold = new Map<string, BrokerOrder>();
+  short.broker.getOrder = async id => sold.get(id) ?? get(id);
+  short.broker.placeOrder = o => place(o).catch((error: unknown) => {
+    if (o.purpose !== 'exit' || o.symbol !== 'NOVA') throw error;
+    unlisted(short.broker, -o.qty); // filled, whether or not there was anything to sell
+    const filled: BrokerOrder = { brokerOrderId: `s-${o.clientOrderId}`, clientOrderId: o.clientOrderId, symbol: o.symbol, side: 'sell', type: 'market', timeInForce: 'day', limitPrice: null, stopPrice: null, qty: o.qty, status: 'filled', filledQty: o.qty, avgFillPrice: d('412.6'), submittedAt: OPEN, reason: null };
+    sold.set(o.clientOrderId, filled);
+    return filled;
+  });
+  expect((await short.run()).at(-1)).toMatchObject(isOther);
+
+  const twice = start(), first = twice.broker.placeOrder.bind(twice.broker), seen = new Set<string>();
+  twice.broker.placeOrder = async o => { if (seen.has(o.clientOrderId)) unlisted(twice.broker, o.qty); seen.add(o.clientOrderId); return first(o); };
+  expect((await twice.run()).at(-1)).toMatchObject(isOther);
 });
 
 test('at the first answer it does not know it tries nothing more, says so, and cleans up', async () => {
