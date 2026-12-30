@@ -17,13 +17,13 @@ const fails = [];
 const notes = [];
 const fail = m => fails.push(m);
 
-// 1. Requirement ids: unique, well-formed, phases 0 to 10.
+// 1. Requirement ids: unique, well-formed, phases 0 to 11.
 const reqs = collect();
 const seen = new Map();
 for (const r of reqs) {
   if (seen.has(r.id)) fail(`duplicate requirement id ${r.id}: ${seen.get(r.id)} and ${r.file}:${r.line}`);
   seen.set(r.id, `${r.file}:${r.line}`);
-  if (r.phase < 0 || r.phase > 10) fail(`${r.id} has phase ${r.phase}`);
+  if (r.phase < 0 || r.phase > 11) fail(`${r.id} has phase ${r.phase}`);
 }
 notes.push(`${reqs.length} requirements, ${new Set(reqs.map(r => r.id.slice(0, 3))).size} areas`);
 
@@ -34,7 +34,7 @@ else for (const t of badTicks(read('COMPLETION.md'))) fail(`COMPLETION.md: "${t}
 
 // 3. Every phase has requirements and a gate file that parses and has checks.
 const code = allCode(), scripts = packageScripts(), keys = [];
-for (let p = 0; p <= 10; p++) {
+for (let p = 0; p <= 11; p++) {
   if (!reqs.some(r => r.phase === p)) fail(`phase ${p} has no requirements`);
   const g = `gates/phase-${p}.yaml`;
   if (!exists(g)) { fail(`${g} is missing`); continue; }
