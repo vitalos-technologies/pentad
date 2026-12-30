@@ -1,7 +1,7 @@
 // Screens 13 and 15 to 19 from the mockup's sample data, and what their buttons answer while it is served. Nothing here
 // is kept and nothing is sent: the next read is the mockup again.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Passkeys, Proposal, ProposalDetail, Proposals, PushState, SkipResult, Switched } from './schemas/index.ts';
+import type { Agents, ApproveResult, CancelResult, Check, ConfirmResult, Order, OrderStatus, Orders, Passkeys, Proposal, ProposalDetail, Proposals, PushState, Risk, SkipResult, Switched } from './schemas/index.ts';
 import { assetOf, bps, cents, envelope, named, type Mode } from './demo-common.ts';
 
 const at = (day: number, clock: string): string => `2026-12-${day}T${clock}:00Z`;
@@ -95,6 +95,16 @@ export function demoCancel(mode: Mode, id: string): CancelResult | null {
   if (!o) return null;
   const { order, can_cancel: open } = o;
   return { ...envelope(mode), order_id: order.id, outcome: open ? 'cancelled' : 'too_late', filled_qty: order.filled_qty, message: open ? 'Cancelled in the sample. The order above is drawn as it was.' : 'Too late: this order has already ended.' };
+}
+
+/** Screen 37, from the sample's holdings, its queued order and its limits. */
+export function demoRisk(mode: Mode): Risk {
+  const { holdings, cash, value } = demo.portfolio, top = holdings.reduce((a, b) => (b.value > a.value ? b : a));
+  return {
+    ...envelope(mode), read_at: demo.meta.as_of, buying: { state: 'open', reasons: [] }, switch_on: false,
+    position: { limit_bps: 1000, largest: { name: named(top.symbol), weight_bps: Math.floor((top.value * 10_000) / value) } },
+    daily_loss: { limit_bps: 200, used: '0.0%', stopped: false }, new_trades: { limit: 3, used: 1 }, stop_loss_bps: 800, cash: { cents: cents(cash), reserved_cents: cents(demo.order_status.cash_reserved) },
+  };
 }
 
 /** Screen 13. The mockup was drawn with X switched on, at $2 a day. */

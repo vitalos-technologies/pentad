@@ -1,0 +1,48 @@
+// Risk dashboard (APP-237): each reason has its sentence and its way, and what is not known is never a figure.
+import { cleanup, render, screen } from '@testing-library/react';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { NoBuys, type Risk } from '@pentad/shared/schemas';
+import { demoRisk } from '@pentad/shared/demo';
+import { App } from '../src/app.tsx';
+
+const show = async (over: Partial<Risk> = {}): Promise<string> => {
+  cleanup();
+  vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ ...demoRisk('paper'), ...over })));
+  window.history.replaceState(null, '', '/risk');
+  render(<App />);
+  await vi.waitFor(() => { expect(document.querySelector('[aria-busy]')).toBeNull(); });
+  return document.querySelector('main')!.textContent;
+};
+beforeEach(() => { localStorage.clear(); });
+
+test('APP-237: each thing that stops a buy has a sentence of its own and leads somewhere, but for what could not be read', async () => {
+  const said = new Set<string>();
+  for (const why of NoBuys.options) {
+    const text = await show({ buying: { state: 'stopped', reasons: [{ why, names: ['MERI'] }] } });
+    expect([why, text.includes('No buy passes now'), text.includes('Buying is open')]).toEqual([why, true, false]);
+    const row = document.querySelector('.ag-row')!;
+    said.add(row.textContent);
+    expect([why, row.getAttribute('href') !== null]).toEqual([why, why !== 'unread']);
+  }
+  expect(said.size).toBe(NoBuys.options.length);
+});
+
+test('APP-237: what is not known reads "Not known", never a zero', async () => {
+  const text = await show({ read_at: null, position: { limit_bps: 1000, largest: null }, daily_loss: { limit_bps: 200, used: null, stopped: null }, new_trades: { limit: 3, used: null }, cash: null, buying: { state: 'stopped', reasons: [{ why: 'unread', names: [] }] } });
+  expect(text.match(/Not known/g)).toHaveLength(5);
+  expect(text).not.toMatch(/\$|0 of|0%/);
+});
+
+test('APP-237: it stops nothing itself: one link leads to the button, and there is no button here', async () => {
+  await show();
+  expect(screen.getByRole('link', { name: /Stop all trading/ }).getAttribute('href')).toBe('/agents#stop');
+  expect(document.querySelectorAll('main button')).toHaveLength(0);
+});
+
+test('APP-015: with the eye shut the money is hidden and the percentages stay', async () => {
+  expect(await show()).toContain('$84,442.20');
+  localStorage.setItem('pentad:hide-amounts', '1');
+  const text = await show();
+  expect(text).not.toContain('$');
+  expect(text).toContain('MERI 7.65% of 10%');
+});
