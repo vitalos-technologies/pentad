@@ -48,10 +48,13 @@ export const LinkRow = ({ to, icon, label, look = '' }: { to: string; icon: Icon
 );
 /** Mint for a gain, coral for a loss, neutral for neither (APP-009). */
 export const tone = (n: number): string => (n > 0 ? 'pos' : n < 0 ? 'neg' : '');
-
+/** A share of the account, always with two places, so that a column of them stands in line. Cash can be a little below zero. */
+export const share = (bps: number): string => { const n = Math.abs(bps); return `${bps < 0 ? '−' : ''}${Math.floor(n / 100)}.${String(n % 100).padStart(2, '0')}%`; };
+/** Words with figures in them: a browser may begin a new line after a sign, and then a loss reads as a gain. The style of the sign holds it to its amount. */
+export const Whole = ({ children }: { children: string }) => <>{children.split(/([+\u2212])(?=[$\d])/).map((part, k) => (k % 2 ? <span key={k} className="sign">{part}</span> : part))}</>;
 /** `[label, value, tone]` rows. */
 export const KeyValues = ({ rows }: { rows: readonly (readonly [label: string, value: string, tone?: string])[] }) => (
-  <dl className="card kv">{rows.map(([label, value, look]) => <div key={label} className="kv-row"><dt>{label}</dt><dd className={look}>{value}</dd></div>)}</dl>
+  <dl className="card kv">{rows.map(([label, value, look]) => <div key={label} className="kv-row"><dt>{label}</dt>{/\s/.test(value) ? <dd className={look}><Whole>{value}</Whole></dd> : <dd className={look} data-fig="">{value}</dd>}</div>)}</dl>
 );
 
 export const RANGES = ['1D', '1W', '1M', '3M', '1Y', 'All'] as const;

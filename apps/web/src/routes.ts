@@ -29,10 +29,14 @@ export const ROUTES: readonly Route[] = [
   // 23
   // 24
   // 25
+  { id: '25-allocation', name: 'Allocation', path: '/allocation', tab: 'today' },
   // 26
+  { id: '26-profit-loss', name: 'Profit and loss', path: '/profit-loss', tab: 'today' },
   // 27
+  { id: '27-portfolio-history', name: 'Portfolio history', path: '/portfolio-history', tab: 'today' },
   // 28
   // 29
+  { id: '29-market-movers', name: 'Market movers', path: '/movers', tab: 'today' },
   // 30
   // 31
   // 32
@@ -42,14 +46,17 @@ export const ROUTES: readonly Route[] = [
   // 34
   { id: '34-decision-journal', name: 'Decision journal', path: '/decisions', tab: 'agents' },
   // 35
+  { id: '35-research-schedule', name: 'Research schedule', path: '/schedule', tab: 'agents' },
   // 36
   // 37
   // 38
   // 39
   // 40
   // 41
+  { id: '41-alert-centre', name: 'Alert centre', path: '/alerts', tab: 'today' },
   // 42
   // 43
+  { id: '43-analytics', name: 'Performance breakdown', path: '/analytics', tab: 'scorecard' },
   // 44
   // 45
   // 46

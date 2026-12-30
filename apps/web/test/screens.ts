@@ -125,7 +125,7 @@ export const SCREENS: readonly Asking[] = [
     stopped: { ...agents, switch: { on: true, event: 'stop_1', cause: 'owner', at: '2026-12-28T21:50:00Z' } } satisfies Agents,
     // On real data only: alerts are on, and this phone is not among those that get them.
     'not-on-this-phone': { ...agents, sample: false } satisfies Agents,
-    'not-normal': { ...agents, not_normal: ['run', 'quality', 'orders', 'round', 'stops', 'reconciliation', 'providers', 'spend', 'journal', 'backups', 'live_version', 'watchdog'] } satisfies Agents,
+    'not-normal': { ...agents, not_normal: ['run', 'quality', 'orders', 'round', 'stops', 'reconciliation', 'providers', 'spend', 'journal', 'backups', 'live_version', 'money', 'watchdog'] } satisfies Agents,
     'buys-stopped': { ...agents, buys_stopped: '2026-12-28' } satisfies Agents,
     'not-connected': { ...agents, broker: { set_up: true, connected: false, reason: 'Alpaca did not answer', answered_at: '2026-12-28T21:31:00Z' } } satisfies Agents,
     'x-off': { ...agents, x_on: false, limits: { ...agents.limits, daily_budget_cents: 600 }, device: { installed: false, proposal_alerts: false } } satisfies Agents,
@@ -178,7 +178,18 @@ export const SCREENS: readonly Asking[] = [
 
 // What the later screens' answers below are made from, by group. A name begins with its screen's: `movers`, `moversMany`.
 // Portfolio
+const allocation: of.Allocation = demo.demoAllocation('paper');
+const profitLoss: of.ProfitLoss = demo.demoProfitLoss('paper', 'all');
+const history: of.PortfolioHistory = demo.demoPortfolioHistory('paper', null);
+const performance: of.Performance = demo.demoPerformance('paper', 'all');
 // Markets
+const movers: of.Movers = demo.demoMovers('paper', 'today');
+const moversFirst = movers.shares!.names[0]!;
+/** A long evening of made-up names, half of them up. */
+const moversMany = Array.from({ length: 26 }, (_, k) => ({ ...moversFirst, symbol: `N${String.fromCharCode(65 + k)}`, name: 'A name', held: false, pinned: false, logo: null, price: '20.00', change_bps: 1300 - k * 100 }));
+const schedule: of.Schedule = demo.demoSchedule('paper');
+const alertCentre: of.AlertCentre = demo.demoAlertCentre('paper');
+const alertCentreFirst = alertCentre.alerts[0]!;
 // Activity
 // Research
 const researchCentre: of.ResearchCentre = demo.demoResearchCentre('paper');
@@ -242,10 +253,35 @@ export const LATER: readonly ScreenCase[] = [
   // 23
   // 24
   // 25
+  { id: '25-allocation', path: '/allocation', api: '/api/allocation', answer: allocation, figure: '82.45%', states: {
+    empty: { ...allocation, total_cents: allocation.cash!.value_cents, cash: { ...allocation.cash!, weight_bps: 10_000 }, names: [], classes: [], sectors: [] } satisfies of.Allocation,
+    'first-day': { ...allocation, valued_at: null, total_cents: null, cash: null, names: [], classes: [], sectors: [] } satisfies of.Allocation,
+    'no-price': { ...allocation, not_valued: ['HELX'], names: allocation.names.map(n => (n.symbol === 'HELX' ? { ...n, value_cents: null, weight_bps: null, over_limit: null } : n)) } satisfies of.Allocation,
+    'over-limit': { ...allocation, names: allocation.names.map((n, k) => (k ? n : { ...n, weight_bps: 1_140, over_limit: true })) } satisfies of.Allocation,
+  } },
   // 26
+  { id: '26-profit-loss', path: '/profit-loss', api: '/api/profit-loss?range=all', answer: profitLoss, figure: 'Gains made by selling', states: {
+    'first-day': { ...profitLoss, period: null, parts: null, names: [] } satisfies of.ProfitLoss,
+    mixed: {
+      ...profitLoss, period: { ...profitLoss.period!, to_cents: 9_991_336 }, cost_not_known: ['MERI'], not_explained: { names: ['HELX'], cash_cents: 11 },
+      parts: { change_cents: -8_664, made_cents: null, open_cents: null, gain_cents: -58_375, income_cents: 700, fees_cents: -100, paid_cents: 50_000, not_explained_cents: -889 }, names: profitLoss.names.map(n => (n.symbol === 'HELX' ? { ...n, made_cents: null, open_cents: null, gain_cents: null } : n.symbol === 'MERI' ? { ...n, made_cents: null, open_cents: null } : n)),
+    } satisfies of.ProfitLoss,
+  } },
   // 27
+  { id: '27-portfolio-history', path: '/portfolio-history', api: '/api/portfolio-history', answer: history, figure: 'US closes', states: {
+    'first-day': { ...history, days: [], day: null } satisfies of.PortfolioHistory,
+    gap: { ...history, days: history.days.map((d, k) => (k === 1 ? { ...d, value_cents: null, change_cents: null } : d)), day: null } satisfies of.PortfolioHistory,
+    events: { ...history, day: { ...history.day!, events: [
+      { at: '2026-12-24T15:00:00.000Z', day_only: false, kind: 'buy', symbol: 'HELX', qty: '50', cents: -450_000, ours: true }, { at: '2026-12-28T00:00:00.000Z', day_only: true, kind: 'dividend', symbol: 'MERI', qty: null, cents: 700, ours: true }, { at: '2026-12-28T00:00:00.000Z', day_only: true, kind: 'money', symbol: null, qty: null, cents: 50_000, ours: false },
+    ] } } satisfies of.PortfolioHistory,
+  } },
   // 28
   // 29
+  { id: '29-market-movers', path: '/movers', api: '/api/movers?period=today', answer: movers, figure: 'Rose most', states: {
+    'no-two-closes': { ...movers, shares: null } satisfies of.Movers,
+    many: { ...movers, shares: { ...movers.shares!, names: moversMany, left_out: 3 } } satisfies of.Movers,
+    'only-up': { ...movers, shares: { ...movers.shares!, names: [moversFirst, { ...moversFirst, symbol: 'STIL', logo: null, change_bps: 0 }] } } satisfies of.Movers,
+  } },
   // 30
   // 31
   // 32
@@ -267,14 +303,27 @@ export const LATER: readonly ScreenCase[] = [
     empty: { ...decisionJournal, items: [] } satisfies of.DecisionJournal, 'every-way': decisionJournalWays,
   } },
   // 35
+  { id: '35-research-schedule', path: '/schedule', api: '/api/schedule', answer: schedule, figure: 'Martin Luther King Jr. Day', states: {
+    'first-day': { ...schedule, last_good: null, has_list: false } satisfies of.Schedule,
+    missed: { ...schedule, missed: [{ day: '2026-12-28', what: 'late', run_id: 'demo' }, { day: '2026-12-27', what: 'no_run', run_id: null }, { day: '2026-12-26', what: 'failed', run_id: 'demo' }, { day: '2026-12-23', what: 'not_whole', run_id: 'demo' }, { day: '2026-12-22', what: 'not_finished', run_id: 'demo' }] } satisfies of.Schedule,
+    'days-not-known': { ...schedule, runs: schedule.runs.map(r => (r.closed === 'Weekend' ? r : { ...r, covers: 'not_known', closed: null })), closed_days: [], closed_known_until: '2026-12-28' } satisfies of.Schedule,
+  } },
   // 36
   // 37
   // 38
   // 39
   // 40
   // 41
+  { id: '41-alert-centre', path: '/alerts', api: '/api/alerts/all', answer: alertCentre, figure: 'KITE falls below $24.00', states: {
+    empty: { ...alertCentre, alerts: [] } satisfies of.AlertCentre,
+    'every-state': { ...alertCentre, alerts: [{ ...alertCentreFirst, id: 'a', state: 'not_seen', last_price: null, last_price_at: null, push: false, frequency: 'always' }, { ...alertCentreFirst, id: 'b', symbol: 'OLDN', logo: null, name: null, covered: false }, { ...alertCentreFirst, id: 'c', symbol: 'MERI', logo: alertCentre.alerts[2]!.logo, state: 'split' }, { ...alertCentreFirst, id: 'd', symbol: 'GONE', logo: null, name: null, covered: false, state: 'went_off', frequency: 'once', last_fired_at: '2025-12-21T16:40:00Z', last_price_at: '2025-12-21T16:40:00Z' }] } satisfies of.AlertCentre,
+  } },
   // 42
   // 43
+  { id: '43-analytics', path: '/analytics', api: '/api/performance?range=all', answer: performance, figure: 'What the trades earned', states: {
+    'first-day': { ...performance, period: null, right: { checks: [], names: [], sectors: [] }, earned: { names: [], sectors: [], left_out: [] } } satisfies of.Performance,
+    ranked: { ...performance, right: { ...performance.right, sectors: [{ label: 'Cloud', right: 12, final: 17, ranked: true }, { label: 'Energy', right: 2, final: 2, ranked: false }] }, earned: { ...performance.earned, left_out: ['LUMA'] } } satisfies of.Performance,
+  } },
   // 44
   // 45
   // 46

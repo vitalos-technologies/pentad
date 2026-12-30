@@ -9,6 +9,7 @@ import { lastRound } from '../broker/reconcile.ts';
 import { switchState, turnOn } from '../broker/switch.ts';
 import type { Env } from '../env.ts';
 import { tryLock } from './lock.ts';
+import { MONEY_STEP } from './money-agrees.ts';
 import { runIdOf, tellMissed } from '../run/end.ts';
 import { london } from '../run/schedule.ts';
 import { UNNAMED, UNSEALED, onD1, onR2, verifyJournal } from '../storage/manifest.ts';
@@ -148,7 +149,18 @@ async function live_version({ db, accountId, now }: Look): Promise<Stand> {
   return { state: ago > LIVE_LATE_MS ? 'bad' : 'ok' };
 }
 
-const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orders, round, stops, reconciliation, providers, spend, journal, backups, live_version };
+/** What the nightly comparison of the screens' money left behind (./money-agrees.ts, ADR-028). It tells, and stops nothing. A row older than a day and a bit is of no use:
+ *  there may be nothing to compare since then, and that the night did not come at all the journal's own look says. */
+async function money({ db, accountId, now }: Look): Promise<Stand> {
+  const last = await db.prepare(`SELECT id, ok, note, started_at AS at FROM job_runs WHERE step = '${MONEY_STEP}' ORDER BY started_at DESC LIMIT 1`).first<{ id: string; ok: number; note: string | null; at: string }>();
+  if (!last || !(utcMillis(now) - Date.parse(last.at) <= JOURNAL_LATE_MS)) return { state: 'off' };
+  if (last.ok === 1) return { state: 'ok' };
+  if (last.note === null) return { state: 'unknown' }; // the comparison itself failed: no screen is known to be wrong
+  await notify(db, { accountId, kind: 'money_differs', category: 'trades', title: 'Two amounts in Pentad do not agree', body: 'The nightly check found a screen that differs from another one or from the records. Trading goes on as before.', link: '/agents', dedupeKey: last.id }, now);
+  return { state: 'bad' };
+}
+
+const LOOKS: Record<Watched, (l: Look) => Promise<Stand>> = { run, quality, orders, round, stops, reconciliation, providers, spend, journal, backups, live_version, money };
 
 const keep = (db: D1Database, name: string, { state, about = null }: Stand, now: string): D1PreparedStatement =>
   db.prepare(`INSERT INTO signals (name, state, since, about, checked_at) VALUES (?1, ?2, ?3, ?4, ?3)

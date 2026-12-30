@@ -6,7 +6,7 @@ import { Call, bps, cents, envelope, named, runStatus, time, credit, expired_bec
 export const Day = z.iso.date();
 const date = Day;
 /** A place inside the app. Never another site. The one encoded character is the slash inside a coin's name: `/asset/BTC%2FUSD`. */
-const place = z.string().regex(/^\/(?!\/)(?:[\w./?=&-]|(?<=[A-Z0-9])%2F(?=[A-Z0-9]))*$/);
+export const place = z.string().regex(/^\/(?!\/)(?:[\w./?=&:~-]|(?<=[A-Z0-9])%2F(?=[A-Z0-9]))*$/);
 
 export const Run = z.strictObject({
   ...envelope, credit,
@@ -28,6 +28,22 @@ export const Run = z.strictObject({
   }).nullable(),
 });
 export type Run = z.infer<typeof Run>;
+
+/** Screen 35. */
+export const Schedule = z.strictObject({
+  ...envelope,
+  /** London's clock: "21:15". */ run_time: z.string().regex(/^\d{2}:\d{2}$/),
+  /** The next ones, soonest first: one for each day. `coins`: New York is closed, and `closed` says why. `not_known`: the exchange has not said yet. */
+  runs: z.array(z.strictObject({ day: date, at: time, covers: z.enum(['all', 'coins', 'not_known']), closed: z.string().nullable() })),
+  /** Weekdays on which New York is closed, soonest first, as published up to `closed_known_until`. */
+  closed_days: z.array(z.strictObject({ day: date, name: z.string() })), closed_known_until: date,
+  /** The last run that was complete. */
+  last_good: z.strictObject({ id: z.string(), at: time }).nullable(),
+  /** Days of the last `looked_back_days` whose run was not whole, newest first. Without a list of names (`has_list`) there is nothing to miss. */
+  missed: z.array(z.strictObject({ day: date, /** `late`: not finished yet, and the next one is not due. */ what: z.enum(['no_run', 'failed', 'not_whole', 'late', 'not_finished']), run_id: z.string().nullable() })),
+  looked_back_days: z.int().min(1), has_list: z.boolean(),
+});
+export type Schedule = z.infer<typeof Schedule>;
 
 export const ScoreRange = z.enum(['30', '90', 'all']);
 export type ScoreRange = z.infer<typeof ScoreRange>;

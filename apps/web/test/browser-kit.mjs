@@ -79,6 +79,22 @@ const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e 
   }
   return !dots && (w.left < -1 || w.right > right) ? [e.textContent] : [];
 })];
+/** Figures (sign, currency, digits, percent) and tickers whose characters are on more than one line, read across the elements a line of text is made of. */
+export const onTwoLines = () => {
+  const lines = new Map(), found = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    let e = n.parentElement;
+    if (e.closest('script, style, select, .unseen, [aria-hidden=true]') || !e.getClientRects().length) continue;
+    while (/^(inline|contents)$/.test(getComputedStyle(e).display)) e = e.parentElement;
+    lines.set(e, [...(lines.get(e) ?? []), ...[...n.data].map((char, k) => ({ char, n, k }))]);
+  }
+  for (const chars of lines.values()) for (const m of chars.map(c => c.char).join('').matchAll(/[+\u2212]?[$£€]?\d+(?:[.,:]\d+)*(?:%|[A-Za-z]+)?|\b[A-Z][A-Z0-9]+(?:[./][A-Z]+)?\b/g)) {
+    const boxes = chars.slice(m.index, m.index + m[0].length).map(({ n, k }) => { const r = document.createRange(); r.setStart(n, k); r.setEnd(n, k + 1); return r.getBoundingClientRect(); }).filter(b => b.width);
+    // Lines set close overlap a little, so a line is told by where its boxes begin.
+    if (boxes.some(b => b.top > boxes[0].top + boxes[0].height / 2)) found.push(m[0]);
+  }
+  return found;
+};
 /** Controls with dead space inside the 44 by 44 px around their middle (APP-004). Where another control begins, that one answers. */
 const deadSpace = () => [...document.querySelectorAll('a, button, input, select')].flatMap(e => {
   if (e.closest('[aria-hidden=true]')) return [];
@@ -157,6 +173,27 @@ for (const s of screens) test(`${s.id}: with only its text at 130%, no word is o
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('nav a span')).fontSize), '16.9px'); // it did grow
       assert.deepEqual({ name, lost: await page.evaluate(lost) }, { name, lost: [] });
     }
+    await context.close();
+  });
+
+for (const s of screens) test(`${s.id}: no figure and no ticker is on two lines or off the page, at 320 px, with its text at 200% and with only its text at 130%, in each of its states`, async () => {
+    const context = await browser.newContext({ viewport: { width: 320, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage(), split = [];
+    await keep(context, s);
+    let body;
+    await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
+    for (const [name, answer] of [['ready', null], ...Object.entries(s.states)]) {
+      body = answer;
+      await page.setViewportSize({ width: 320, height: 845 });
+      await page.goto(app.base + s.path);
+      await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
+      await page.evaluate(async () => { await document.fonts.ready; });
+      for (const [size, width, text] of [['320 px', 320, '100%'], ['130% on 360 px, all of the page', 277, '100%'], ['200% on 360 px', 180, '100%'], ['200% on 412 px', 206, '100%'], ['130% of the text on 320 px', 320, '130%'], ['130% of the text on 360 px', 360, '130%'], ['130% of the text on 390 px', 390, '130%']]) {
+        await page.setViewportSize({ width, height: 845 });
+        await page.evaluate(async t => { document.documentElement.style.setProperty('-webkit-text-size-adjust', t); await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); }, text);
+        split.push(...[...await page.evaluate(onTwoLines), ...await page.evaluate(lost)].map(f => `${name}, ${size}: ${f}`));
+      }
+    }
+    assert.deepEqual(split, []);
     await context.close();
   });
 

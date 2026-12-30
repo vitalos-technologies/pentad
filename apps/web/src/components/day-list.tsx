@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import type { Names } from '@pentad/shared/schemas';
 import { ukDay } from '@pentad/core/format';
 import { read, refresh, type Mode } from '../api.ts';
+import { fits, nearest } from '../fits.ts';
 import { Link } from '../router.tsx';
 import { routeFor } from '../routes.ts';
 import { Action, onEnter } from './action.tsx';
@@ -8,16 +10,35 @@ import { Icon } from './icon.tsx';
 import { Chevron } from './parts.tsx';
 import { Changed } from './screen.tsx';
 
-const PAUSE_MS = 300;
-/** The search of such a list. The Worker does it, over every page and not only the ones that are here: it asks after a pause in the typing, or at Enter. */
-export function ListSearch({ label, value, onChange }: { label: string; value: string; onChange: (q: string) => void }) {
-  const [typed, type] = useState(value), q = typed.trim();
-  useEffect(() => {
-    if (q === value) return;
-    const timer = setTimeout(() => onChange(q), PAUSE_MS);
-    return () => clearTimeout(timer);
-  }, [q, value, onChange]);
-  return <div className="field slim"><Icon name="search" size={22} /><input type="search" value={typed} onChange={e => type(e.target.value)} onKeyDown={onEnter(() => onChange(q))} enterKeyHint="search" placeholder={label} aria-label={label} autoComplete="off" maxLength={40} /></div>;
+/** So many names stand there to pick from. More letters find the others. */
+const PICKS = 6;
+/**
+ * The search of such a list, by name. What is typed stays on the phone: it finds names there, and only the ticker that is picked goes to the
+ * Worker, which then looks through every page. An address with typed words in it would stand in Cloudflare's log.
+ */
+export function ListSearch({ label, value, onChange }: { label: string; value: string; onChange: (symbol: string) => void }) {
+  const [typed, type] = useState(value), [names, setNames] = useState<Names['names'] | null>(null), [failed, fail] = useState(false);
+  const asking = useRef(false), q = typed.trim();
+  // Only when the field is touched: most visits search for nothing.
+  const need = async (): Promise<void> => {
+    if (names || asking.current) return;
+    asking.current = true;
+    const got = await read<Names>('/api/names', 'act');
+    asking.current = false;
+    if (got.state === 'signed-out') { refresh(); return; } // the screen then says so
+    if (got.state === 'ready') setNames(got.data.names);
+    fail(got.state !== 'ready');
+  };
+  const found = q === '' || q === value || !names ? [] : names.filter(n => fits(q, `${n.symbol} ${n.sub}`)).sort(nearest(q));
+  const pick = (symbol: string): void => { type(symbol); onChange(symbol); };
+  return (
+    <>
+      <div className="field slim"><Icon name="search" size={22} /><input type="search" value={typed} onFocus={() => void need()} onChange={e => { type(e.target.value); void need(); if (e.target.value.trim() === '' && value !== '') onChange(''); }} onKeyDown={onEnter(() => { if (found[0]) pick(found[0].symbol); })} enterKeyHint="search" placeholder={label} aria-label={label} autoComplete="off" maxLength={40} /></div>
+      {found.length > 0 && <div className="chips" role="group" aria-label="Names">{found.slice(0, PICKS).map(n => <button key={n.symbol} type="button" className="chip" aria-label={`${n.symbol}, ${n.sub}`} onClick={() => pick(n.symbol)}>{n.symbol}</button>)}</div>}
+      {names && q !== '' && q !== value && found.length === 0 && <p className="plain" role="status">No name begins with that.</p>}
+      {failed && q !== '' && q !== value && <p className="plain" role="status">The names could not be loaded. Type again to try.</p>}
+    </>
+  );
 }
 
 /** One row: a logo or a tile, one line of text, what stands under it, a figure at the right, and where it leads. An address that is none of the app's screens is no link. */

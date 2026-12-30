@@ -37,10 +37,14 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 23
   // 24
   // 25
+  '25-allocation': async () => { const { Allocation } = await import('./screens/allocation.tsx'); return () => <Allocation />; },
   // 26
+  '26-profit-loss': async () => { const { ProfitLoss } = await import('./screens/profit-loss.tsx'); return () => <ProfitLoss />; },
   // 27
+  '27-portfolio-history': async () => { const { PortfolioHistory } = await import('./screens/portfolio-history.tsx'); return () => <PortfolioHistory />; },
   // 28
   // 29
+  '29-market-movers': async () => { const { MarketMovers } = await import('./screens/market-movers.tsx'); return () => <MarketMovers />; },
   // 30
   // 31
   // 32
@@ -50,14 +54,17 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 34
   '34-decision-journal': async () => { const { DecisionJournal } = await import('./screens/decision-journal.tsx'); return () => <DecisionJournal />; },
   // 35
+  '35-research-schedule': async () => { const { ResearchSchedule } = await import('./screens/research-schedule.tsx'); return () => <ResearchSchedule />; },
   // 36
   // 37
   // 38
   // 39
   // 40
   // 41
+  '41-alert-centre': async () => { const { AlertCentre } = await import('./screens/alert-centre.tsx'); return () => <AlertCentre />; },
   // 42
   // 43
+  '43-analytics': async () => { const { Performance } = await import('./screens/performance.tsx'); return () => <Performance />; },
   // 44
   // 45
   // 46

@@ -1,6 +1,6 @@
 import type { AgentReport as Data, ResearchCheck } from '@pentad/shared/schemas';
 import { plainPct, price, signedPct, ukDay, ukWhen } from '@pentad/core/format';
-import { AgentIcon, AGENTS, CallPill, Credit, Heading, KeyValues, LinkRow, Logo } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, CallPill, Credit, Heading, KeyValues, LinkRow, Logo, Whole } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { apiPath, assetPath, researchPath, runPath } from '../routes.ts';
 import { VERDICT_TONES } from '../words.ts';
@@ -32,7 +32,7 @@ const Items = ({ had, used, asOf }: { had: Had; used: boolean; asOf: string }) =
     <>
       <h3 className="had-title">{used ? 'The verdict rests on' : 'Also in front of it'}</h3>
       <ul className="had">
-        {facts.map(f => <li key={f.id}><span className="had-main">{f.label}<small>{[f.period, f.source, f.date && ukDay(f.date, asOf)].filter(Boolean).join(' · ')}</small></span><b className={moved(f.value)}>{written(f.value, asOf)}</b></li>)}
+        {facts.map(f => <li key={f.id}><span className="had-main">{f.label}<small>{[f.period, f.source, f.date && ukDay(f.date, asOf)].filter(Boolean).join(' · ')}</small></span><b className={moved(f.value)}><Whole>{written(f.value, asOf)}</Whole></b></li>)}
         {stories.map(s => <li key={s.id}><span className="had-main">{s.headline}<small>{`${s.source} · ${ukWhen(s.published_at, asOf)} UK${s.read_as ? ` · read as ${s.read_as}` : ''}`}</small></span></li>)}
       </ul>
     </>
