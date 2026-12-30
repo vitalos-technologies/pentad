@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T07:12Z
+updated: 2026-12-30T07:31Z
 prs:
 ---
 
@@ -149,3 +149,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 07:06Z: #269 at b22171bc read: can be merged
 - 2026-12-30 07:06Z: #270 at 2f094690 read: can be merged, two small points
 - 2026-12-30 07:12Z: #258 at 7188a745 read: can be merged
+- 2026-12-30 07:31Z: #271 at 83211225: not yet, one unreadable story stops the evening's research; the rules hold
