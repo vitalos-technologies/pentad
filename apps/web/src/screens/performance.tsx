@@ -46,7 +46,7 @@ const BLOCKS = [[53, 12], [25, 20], [35, 12], [90, 39], [62, 39], [25, 20], [35,
 export const Performance = () => {
   const [range, ranges] = useRange();
   return (
-    <Screen<Data> id="43-analytics" path={`/api/performance?range=${range}`} back={{ label: 'Scorecard', to: '/scorecard' }} title={{ text: 'Performance breakdown' }} loading={<Skeleton blocks={[[39, 15], ...BLOCKS]} />} without={ranges}>
+    <Screen<Data> id="43-analytics" path={`/api/performance?range=${range}`} back={{ label: 'Scorecard', to: '/scorecard' }} title={{ text: 'Performance breakdown', look: 'compact' }} loading={<Skeleton blocks={[[39, 15], ...BLOCKS]} />} without={ranges}>
       {data => <>{ranges}{data.range === range ? <Ready data={data} /> : <Skeleton blocks={BLOCKS} />}</>}
     </Screen>
   );

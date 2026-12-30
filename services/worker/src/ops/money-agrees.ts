@@ -3,6 +3,7 @@
 // always agree. What is left behind is a row with the numbers of screens and yes or no, and never a figure: the gate of Phase 11 reads that
 // row, and its log is public (ADR-013).
 import { Hono } from 'hono';
+import { parseDecimal } from '@pentad/core/decimal';
 import type { Allocation, Menu, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss, Scorecard, Today } from '@pentad/shared/schemas';
 import type { App, Env } from '../env.ts';
 import { logError, logFault } from '../log.ts';
@@ -37,6 +38,10 @@ const MOVED = `SELECT
 const BOOKED = `SELECT COALESCE(SUM(CASE kind WHEN 'dividend' THEN amount_cents END), 0) AS income, COALESCE(SUM(CASE kind WHEN 'fee' THEN amount_cents END), 0) AS fees, COALESCE(SUM(CASE kind WHEN 'transfer' THEN amount_cents END), 0) AS paid,
     COALESCE(SUM(kind = 'transfer' AND symbol IS NOT NULL AND COALESCE(detail_json ->> 'change', '0') <> '0'), 0) AS came
   FROM external_events WHERE account_id = ?1 AND julianday(COALESCE(broker_time, detail_json ->> 'day', created_at)) > julianday(?2) AND julianday(COALESCE(broker_time, detail_json ->> 'day', created_at)) <= julianday(?3)`;
+/** How many of each name came and went by record between two moments: a quantity as text for a fill, and in whole 1e-9 for a booking. */
+const COUNTED = `SELECT o.symbol, o.side, f.qty, NULL AS change, 0 AS came FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ?1 AND julianday(f.filled_at) > julianday(?2) AND julianday(f.filled_at) <= julianday(?3)
+  UNION ALL SELECT symbol, NULL, NULL, detail_json ->> 'change', kind = 'transfer' FROM external_events WHERE account_id = ?1 AND symbol IS NOT NULL AND detail_json ->> 'change' IS NOT NULL AND kind IN ('trade', 'split', 'transfer')
+    AND julianday(COALESCE(broker_time, detail_json ->> 'day', created_at)) > julianday(?2) AND julianday(COALESCE(broker_time, detail_json ->> 'day', created_at)) <= julianday(?3)`;
 /** Changes with whatever the screens are drawn from. */
 const STANDS = `SELECT COALESCE((SELECT id FROM equity_snapshots WHERE account_id = ?1 ORDER BY taken_at DESC LIMIT 1), '') || ' ' || (SELECT COUNT(*) FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ?1) || ' ' || (SELECT COUNT(*) FROM external_events WHERE account_id = ?1) AS at`;
 const TRIES = 3;
@@ -61,7 +66,7 @@ async function lookOnce(env: Env, account: string, now: string, screen: Pick<typ
   if (!first || !last || first === last) return null;
   const compared = new Set<string>(), differs = new Set<string>();
   const same = (screens: string[], ok: boolean): void => { for (const s of screens) { compared.add(s); if (!ok) differs.add(s); } };
-  const held = JSON.parse(last.positions) as { symbol: string; value_cents: number }[], sum = (all: readonly (number | null)[]): number => all.reduce<number>((n, x) => n + (x ?? 0), 0);
+  const held = JSON.parse(last.positions) as { symbol: string; qty: string; value_cents: number }[], sum = (all: readonly (number | null)[]): number => all.reduce<number>((n, x) => n + (x ?? 0), 0);
 
   // From close to close. The journal's own sums are of the raw rows.
   const pl = await ask<ProfitLoss>('/profit-loss?range=all'), history = await ask<PortfolioHistory>('/portfolio-history'), earned = (await ask<Performance>('/performance?range=all')).earned, p = pl.parts;
@@ -76,6 +81,18 @@ async function lookOnce(env: Env, account: string, now: string, screen: Pick<typ
   const begunEmpty = first.positions === '[]';
   same(['26'], pl.names.every(n => n.made_cents === null || n.open_cents === null || n.made_cents + n.open_cents === n.gain_cents));
   if (begunEmpty) same(['26'], pl.names.every(n => n.open_cents === null || n.open_cents === 0 || held.some(h => h.symbol === n.symbol)));
+  // From nothing held, a name is not explained when the records don't add up to what is held, and only then. A coin's fee can be taken in the coin; what came in by itself may have no price.
+  if (begunEmpty) {
+    const net = new Map<string, bigint>(), aside = new Set<string>();
+    for (const x of (await db.prepare(COUNTED).bind(...between).all<{ symbol: string; side: string | null; qty: string | null; change: string | null; came: number }>()).results) {
+      net.set(x.symbol, (net.get(x.symbol) ?? 0n) + (x.qty === null ? BigInt(x.change!) : (x.side === 'sell' ? -1n : 1n) * parseDecimal(x.qty)));
+      if (x.came) aside.add(x.symbol);
+    }
+    for (const n of pl.names) if (!aside.has(n.symbol)) {
+      const fits = (net.get(n.symbol) ?? 0n) === parseDecimal(held.find(h => h.symbol === n.symbol)?.qty ?? '0');
+      if (fits || !n.symbol.includes('/')) same(['26', '43'], pl.not_explained.names.includes(n.symbol) !== fits);
+    }
+  }
   // From nothing held, what a name gained is what it is worth and what it brought in, less what it took.
   if (begunEmpty) for (const n of pl.names) if (n.gain_cents !== null && !pl.cost_not_known.includes(n.symbol)) same(['26'], n.gain_cents === (held.find(h => h.symbol === n.symbol)?.value_cents ?? 0) + await moved(n.symbol));
   same(['26', '43'], p !== null && sum(earned.names.map(n => n.gain_cents)) === p.gain_cents && sum(earned.sectors.map(s => s.gain_cents)) === p.gain_cents);

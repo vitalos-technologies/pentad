@@ -228,7 +228,7 @@ test('APP-251: nothing to compare is no row; a stored value that does not add up
   await c.insert('orders', { id, account_id: c.account, client_order_id: id, broker: 'fake', mode: 'live', symbol: 'NOVA', side: 'buy', purpose: 'external', order_type: 'market', time_in_force: 'day', qty: '1', created_at: '2027-01-05T15:00:00Z' });
   await c.insert('fills', { id, order_id: id, broker_fill_id: id, qty: '1', price: '1', amount_cents: 100, filled_at: '2027-01-05T15:00:00Z', created_at: '2027-01-05T15:01:00Z' });
   await close(c, '2027-01-05', CASH, HELD);
-  expect(await compared(c)).toMatchObject({ ok: 0, note: { differs: ['26'] } });
+  expect(await compared(c)).toMatchObject({ ok: 0, note: { differs: ['26', '43'] } });
 });
 
 test('APP-251: a look that could not be made is no agreement', async () => {
@@ -271,6 +271,24 @@ test('APP-251: money under the wrong word is found, though all of it still adds 
   const moved = gone.made_cents!;
   expect(await note(all => ({ ...parts(x => ({ made_cents: x.made_cents! - moved, open_cents: x.open_cents! + moved }))(all), names: all.names.map(n => (n.symbol === 'GONE' ? { ...n, made_cents: 0, open_cents: moved } : n)) }))).toEqual(['26']);
   expect(await compared(b)).toMatchObject({ ok: 1, note: { differs: [], whole: true } });
+});
+
+test('APP-251: a name whose records add up is not called "not explained", and one whose records do not is', async () => {
+  const b = await full('2027-01-13'), env = makeEnv({ DATA_SOURCE: 'live' }), now = new Date().toISOString();
+  const strange = (symbol: string) => (all: ProfitLoss): ProfitLoss => ({ ...all, not_explained: { ...all.not_explained, names: [symbol] }, names: all.names.map(n => (n.symbol === symbol ? { ...n, made_cents: null, open_cents: null, gain_cents: null } : n)) });
+  for (const symbol of ['GONE', 'NOVA']) expect((await compareMoney(env, b.account, now, wrong(strange(symbol))))!.differs, symbol).toEqual(expect.arrayContaining(['26', '43']));
+  // One more held than any record says: the screens say so, and that is right.
+  await close(b, '2027-01-06', CASH - 30 + 50_000 + 1_000, position0('NOVA', '6.895', 289_590));
+  expect((await profit()).not_explained.names).toEqual(['NOVA']);
+  expect(await compared(b)).toMatchObject({ ok: 1, note: { differs: [] } });
+  expect((await compareMoney(env, b.account, now, wrong(all => ({ ...all, not_explained: { ...all.not_explained, names: [] } }))))!.differs).toEqual(expect.arrayContaining(['26', '43']));
+});
+
+test('APP-251: sold after the last close: what is open now is no longer what was open then, and that is no difference', async () => {
+  const b = await full('2027-01-14'), id = pid();
+  await b.insert('orders', { id, account_id: b.account, client_order_id: id, broker: 'fake', mode: 'paper', symbol: 'NOVA', side: 'buy', purpose: 'external', order_type: 'market', time_in_force: 'day', qty: '1', created_at: '2027-01-05T23:00:00Z' });
+  await b.insert('fills', { id, order_id: id, broker_fill_id: id, qty: '1', price: '900', amount_cents: 90_000, filled_at: '2027-01-05T23:00:00Z', created_at: '2027-01-05T23:01:00Z' });
+  expect(await compared(b)).toMatchObject({ ok: 1, note: { differs: [], whole: false } });
 });
 
 test('APP-251: a split that leaves the cost of a name unknown keeps no night from being whole', async () => {
