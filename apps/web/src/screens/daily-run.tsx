@@ -3,6 +3,7 @@ import { plainPct, ukClock, ukDay, ukDaysAhead } from '@pentad/core/format';
 import { Icon } from '../components/icon.tsx';
 import { AgentIcon, AGENTS, ArrowButton, Credit, Heading, LinkRow, Logo, RUN_STATES, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More, Short } from '../components/short.tsx';
 import { Link } from '../router.tsx';
 import { apiPath, assetPath, proposalPath, researchPath, runPath } from '../routes.ts';
 import { expired, nextEvening, what } from '../words.ts';
@@ -18,7 +19,7 @@ const nextRun = (at: string, asOf: string): string => {
 
 const Result = ({ run }: { run: Run }) => {
   const [first, ...more] = run.proposals;
-  if (!first) return <p className="plain">{run.status === 'running' || run.status === 'scheduled' ? 'Not decided yet.' : `No trade today${run.no_trade ? `. ${run.no_trade}` : ''}`}</p>;
+  if (!first) return run.status === 'running' || run.status === 'scheduled' ? <Short line="Not decided yet" /> : <Short line="No trade today" more={run.no_trade && <p>{run.no_trade}</p>} />;
   return (
     <Link className="card cta slim" to={first.status === 'blocked' ? proposalPath(first.id, 'risk') : '/proposals'}>
       <Logo symbol={first.symbol} mark={first.logo} size={38} />
@@ -43,17 +44,17 @@ const Ready = ({ data: { run, next_run_at, as_of, credit } }: { data: Data }) =>
         <div className="run-top"><span className={tone}><Icon name={icon} size={36} weight={1.8} /></span><div><h2 className="run-title">{title}</h2><div className="sub">{`${ukDay(run.started_at, as_of)} · ${ukClock(run.started_at)}${run.finished_at ? `–${ukClock(run.finished_at)}` : ''} UK`}</div></div></div>
         <div className="stats3"><div><b>{`${run.done}/${run.total}`}</b><span>Assets</span></div><i className="vr" /><div><b>{minutes === null ? '—' : `${minutes} min`}</b><span>Duration</span></div><i className="vr" /><div><b>{run.proposals.length}</b><span>{run.proposals.length === 1 ? 'Proposal' : 'Proposals'}</span></div></div>
       </div>
-      {run.coins_only && <p className="plain">US market closed: this run covered coins only.</p>}
+      {run.coins_only && <p className="plain">US market closed: coins only</p>}
       {run.status === 'failed' && run.last_good_id && <p className="plain"><Link className="c-lime" to={runPath(run.last_good_id)}>Open the last good run</Link></p>}
-      <Heading>Run timeline</Heading>
+      <Heading beside={run.timeline.length > 0 && <More about="the steps"><ul>{run.timeline.map(t => <li key={t.agent}><b>{AGENTS[t.agent].name}</b>{` ${t.note}`}</li>)}</ul></More>}>Run timeline</Heading>
       <ol className="timeline icons">
         {run.timeline.map(t => {
-          const row = <><AgentIcon agent={t.agent} size={24} /><div className="row-main"><div className="tl-title">{AGENTS[t.agent].name}</div><div className="sub">{t.note}</div></div><span className="tl-time">{t.at ? ukClock(t.at) : ''}</span></>;
+          const row = <><AgentIcon agent={t.agent} size={24} /><div className="row-main"><div className="tl-title">{AGENTS[t.agent].name}</div>{!t.well && <div className="sub">{t.note}</div>}</div><span className="tl-time">{t.at ? ukClock(t.at) : ''}</span></>;
           const to = places[t.agent];
           return <li key={t.agent}>{to ? <Link className="tl-row" to={to}>{row}</Link> : <div className="tl-row">{row}</div>}</li>;
         })}
       </ol>
-      {run.missing.length > 0 && <ul className="missing">{run.missing.map(m => <li key={m} className="plain c-amber">{m}</li>)}</ul>}
+      {run.missing.length > 0 && <Short look="c-amber" line={run.missing.length === 1 ? 'Something was missing' : `${run.missing.length} things were missing`} more={<ul>{run.missing.map(m => <li key={m}>{m}</li>)}</ul>} />}
       <Heading>Result</Heading>
       <Result run={run} />
       {next}

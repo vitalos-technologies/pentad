@@ -2,6 +2,7 @@ import type { AgentReport as Data, ResearchCheck } from '@pentad/shared/schemas'
 import { plainPct, price, signedPct, ukDay, ukWhen } from '@pentad/core/format';
 import { AgentIcon, AGENTS, CallPill, Credit, Heading, KeyValues, LinkRow, Logo, Whole } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { apiPath, assetPath, researchPath, runPath } from '../routes.ts';
 import { VERDICT_TONES } from '../words.ts';
 
@@ -45,7 +46,7 @@ const Reading = ({ check, of: { verdict, from, had }, asOf }: { check: ResearchC
     {from !== null && <p className="had-note">{`From ${ukDay(from, asOf)}, with what it had on that day.`}</p>}
     {had && <><Items had={had} used asOf={asOf} /><Items had={had} used={false} asOf={asOf} /></>}
     {had && had.missing.length > 0 && <p className="had-note">{`Not there: ${had.missing.join(', ')}.`}</p>}
-    {!had && verdict.state !== 'none' && <p className="had-note">What it had in front of it is not stored.</p>}
+    
   </section>
 );
 
@@ -54,10 +55,14 @@ const Ready = ({ data: { symbol, run, signs, technicals: t, manager: m, as_of, .
   const measured = ([
     ['Against the 200-day average', t.above_bps === null ? null : signedPct(BigInt(t.above_bps), 1)], ['200-day average', t.average === null ? null : price(t.average)], ['Weeks it has risen', t.rising_weeks === null ? null : String(t.rising_weeks)],
   ] as const).flatMap(([label, value]) => (value === null ? [] : [[label, value] as const]));
+  const lost = [
+    ...(['fundamentals', 'sentiment'] as const).flatMap(c => (!data[c].had && data[c].verdict.state !== 'none' ? [`What ${AGENTS[c].name} had in front of it.`] : [])),
+    ...(m && !m.reason ? ["The portfolio manager's reason."] : []),
+  ];
   return (
     <>
       <div className="ident big"><Logo symbol={symbol} mark={data.logo} size={40} /><div className="ident-main"><div className="ident-name xl">{data.name}</div><div className="sub xl">{`${symbol} · ${ukDay(run.date, as_of)}`}</div></div>{m && <CallPill call={m.call} />}</div>
-      {run.practice && <p className="plain">Practice evening: real prices, a pretend account. Nothing to approve.</p>}
+      {run.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
       <Heading right={signs.plus.length > 0 && signs.minus.length > 0 && <b className="c-amber">They disagree</b>}>The three checks</Heading>
       <KeyValues rows={points.map(([label, checks, look]) => [label, list(checks), look])} />
       <div className="reads">
@@ -70,11 +75,12 @@ const Ready = ({ data: { symbol, run, signs, technicals: t, manager: m, as_of, .
         <section className="card research wide">
           <div className="rs"><AgentIcon agent="manager" size={28} /><div>
             <h2 className="rs-top"><b>{AGENTS.manager.name}</b>{m && m.weight_bps !== null && <b>{`${plainPct(BigInt(m.weight_bps))} of portfolio`}</b>}</h2>
-            <p>{m === null ? 'It made no call on this name.' : m.reason ?? 'Its reason is not stored.'}</p>
+            {(m === null || m.reason) && <p>{m === null ? 'It made no call on this name.' : m.reason}</p>}
             {m?.note && <p>{m.note}</p>}
           </div></div>
         </section>
       </div>
+      {lost.length > 0 && <Short line="Not everything is stored" more={<ul>{lost.map(l => <li key={l}>{l}</li>)}</ul>} />}
       <LinkRow to={assetPath(symbol)} icon="trending-up" label={`${symbol} today`} />
       <LinkRow to={runPath(run.id)} icon="agents" label="Daily run" />
       <Credit of={data.credit} />

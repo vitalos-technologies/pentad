@@ -6,14 +6,14 @@
 .prop-grid > div { padding: 6px 0 5px; } .prop-grid .lbl { line-height: 1.1; } .prop-grid > div:nth-child(-n + 2) { border-bottom: 1px solid var(--divider); }
 .prop-grid b { font-size: 15.5px; } .prop-grid.nob > div { border: 0; padding-top: 9px; } .prop-grid.nob b { font-size: 17px; font-weight: 800; }
 .frame[data-screen='proposals'] .h2row { margin: 12px 0 3px; }
-.frame[data-screen='proposals'] a.h2row { margin: 16px 0 9px; } .frame[data-screen='proposals'] a.h2row b { font-size: 15px; font-weight: 600; }
-.frame[data-screen='proposals'] .btn-row { margin-top: 20px; } .frame[data-screen='proposals'] article + article { margin-top: 28px; }
+.frame[data-screen='proposals'] .h2row.checked { margin: 16px 0 9px; } .frame[data-screen='proposals'] .h2row.checked b { font-size: 15px; font-weight: 600; }
+.frame[data-screen='proposals'] .btn-row { margin-top: 46px; } .frame[data-screen='proposals'] article + article { margin-top: 28px; }
 .why-row { display: flex; align-items: center; gap: 26px; min-height: 34.5px; padding-left: 9px; border-bottom: 1px solid var(--divider); font-size: 14.5px; }
 .why-row:last-child { border-bottom: 0; }
 
 .frame[data-screen='risk-review'] .card { margin-left: -2px; margin-right: -2px; }
 .blockedcard { margin-top: 4px; min-height: 58px; } .call.blocked { height: 23px; }
-.frame[data-screen='risk-review'] .h2row { margin: 11px 0 0; } .frame[data-screen='risk-review'] h2 { font-size: 20px; } .frame[data-screen='risk-review'] a.h2row { margin-top: 14px; }
+.frame[data-screen='risk-review'] .h2row { margin: 11px 0 0; } .frame[data-screen='risk-review'] h2 { font-size: 20px; } .frame[data-screen='risk-review'] .h2row.checked { margin-top: 44px; } .frame[data-screen='risk-review'] .checks + .strongline { margin-top: 34px; }
 .versus { display: grid; grid-template-columns: 1.1fr 1fr; margin-top: 2px; } .versus b { display: block; font-size: 33px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.1; } .versus span { font-size: 13px; color: var(--text-2); }
 .limitbar { position: relative; height: 6px; margin-top: 18px; border-radius: var(--r-pill); background: var(--text-3); overflow: visible; }
 .limitbar .over { position: absolute; right: 0; top: 0; bottom: 0; background: var(--coral); border-radius: var(--r-pill); }

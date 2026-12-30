@@ -21,7 +21,7 @@ export const Run = z.strictObject({
     missing: z.array(z.string()),
     /** After a failed run: the last one that was complete. */
     last_good_id: z.string().nullable(),
-    timeline: z.array(z.strictObject({ agent: z.enum(['fundamentals', 'sentiment', 'technicals', 'manager', 'risk']), note: z.string(), at: time.nullable() })),
+    timeline: z.array(z.strictObject({ agent: z.enum(['fundamentals', 'sentiment', 'technicals', 'manager', 'risk']), note: z.string(), at: time.nullable(), /** It did all of its work: then the screen needs no words for it (ADR-029). */ well: z.boolean() })),
     proposals: z.array(z.strictObject({ id: z.string(), ...named, side: z.enum(['buy', 'sell']), weight_bps: bps.nullable(), status: z.enum(['awaiting_approval', 'approved', 'blocked', 'skipped', 'expired', 'confirmed', 'failed_recheck', 'closed']), expired_because })),
     /** Why nothing was proposed. */
     no_trade: z.string().nullable(),

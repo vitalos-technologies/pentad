@@ -7,10 +7,10 @@
 .kind { flex: none; display: inline-grid; place-items: center; min-width: 41px; height: 21px; padding: 0 8px; border: 1.3px solid var(--text-3); border-radius: var(--r-tag); font-size: 12px; font-weight: 700; color: var(--text-2); }
 .kind.ai { border-color: var(--purple); color: var(--purple); }
 .frame[data-screen='agents'] .h2row { margin: 9px 0 6px; } .frame[data-screen='agents'] h2 { font-size: 20px; }
-.broker { padding: 8px 9px 6px; } .broker-top { display: flex; align-items: center; gap: 12px; padding: 0 4px 6px 5px; }
+.broker { margin-bottom: 25px; padding: 8px 9px 9px; } .broker-top { display: flex; align-items: center; gap: 12px; padding: 0 4px 6px 5px; }
 .logo.alpaca { width: 36px; height: 36px; background: var(--amber); color: var(--on-lime); }
 .conn { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
-.broker .cta-sub { margin-top: 5px; font-size: 12.5px; } .broker .btn.block { margin: 2px 0 8px; }
+.broker .btn.block { margin: 2px 0 8px; }
 .frame[data-screen='agents'] .kv-row { min-height: 25px; } .frame[data-screen='agents'] .kv-row dd { font-weight: 600; } .frame[data-screen='agents'] .settings { padding-left: 15px; } .frame[data-screen='agents'] .set-row { min-height: 32.5px; }
 .frame[data-screen='agents'] .btn.block.danger { margin-top: 15px; height: 42px; }
 .stopped { margin-top: 11px; padding: 12px 16px 14px; border-color: var(--coral); } .stopped .sub { margin-top: 3px; white-space: normal; }

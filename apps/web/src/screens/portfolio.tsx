@@ -5,6 +5,7 @@ import { Icon } from '../components/icon.tsx';
 import { ReadAt } from '../components/last-price.tsx';
 import { Heading, LinkRow, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
 import { positionPath } from '../routes.ts';
@@ -17,7 +18,7 @@ const Mix = ({ mix, count }: { mix: Data['mix']; count: number }) => {
   return (
     <section className="card mix wide">
       <h2>Investment mix</h2>
-      {parts.length === 0 ? <p className="plain">{count === 0 ? 'All cash' : 'Not known while a holding has no price.'}</p> : (
+      {parts.length === 0 ? <p className="plain">{count === 0 ? 'All cash' : 'A holding has no price.'}</p> : (
         <div className="mix-body">
           <Donut parts={parts} big={count} small={count === 1 ? 'asset' : 'assets'} />
           <div className="mix-legend">{parts.map(p => { const row = <><i style={{ background: p.colour }} /><b>{p.label}</b><b>{`${p.pct}%`}</b></>; return p.symbol === null ? <div key={p.label} className="mix-row">{row}</div> : <Link key={p.label} className="mix-row" to={positionPath(p.symbol)}>{row}</Link>; })}</div>
@@ -39,12 +40,12 @@ const More = () => (
 
 const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), { valued_at: at, value_cents: value, since_start_bps: since, invested_cents: invested, cash_cents: cash } = data;
-  if (at === null) return <><div className="hero mid">—</div><p className="plain">Your value shows here once Alpaca is connected and has answered.</p><More /></>;
+  if (at === null) return <><div className="hero mid">—</div><Short line="No value yet" more={<p>Your value shows here once Alpaca is connected and has answered.</p>} /><More /></>;
   return (
     <>
       <div className="hero mid">{value === null ? '—' : amount(value)}</div>
       <div className="since">{since === null ? <span className="muted">Return not known yet</span> : <span className={tone(since)}>{`${signedPct(BigInt(since), 2)} since start`}</span>}<ReadAt at={at} asOf={data.as_of} /></div>
-      {at !== data.as_of && <p className="plain">{`The last figures stored: ${ukWhen(at, data.as_of)} UK.`}</p>}
+      {at !== data.as_of && <p className="plain">{`Figures of ${ukWhen(at, data.as_of)} UK`}</p>}
       <div className="split">
         <div className="split-item"><span className="c-lime"><Icon name="trending-up" size={28} /></span><div><span className="lbl">Invested</span><b>{invested === null ? '—' : amount(invested)}</b></div></div>
         <i className="vr" />
@@ -52,7 +53,7 @@ const Ready = ({ data }: { data: Data }) => {
       </div>
       <Mix mix={data.mix} count={data.holdings.length} />
       <Heading right={<span className="muted">Value / Return</span>}>Holdings</Heading>
-      {data.holdings.length === 0 ? <p className="plain">Nothing held yet. Approved proposals appear here once they fill.</p> : (
+      {data.holdings.length === 0 ? <p className="plain">Nothing held yet.</p> : (
         <div className="card list wide">
           {data.holdings.map(h => (
             <Link key={h.symbol} className="row hold" to={positionPath(h.symbol)}>

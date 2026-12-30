@@ -7,6 +7,7 @@ import { Action, Confirm } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { Chevron, Heading, LinkRow, Logo } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More, Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
 import { account, nameLink, orderState, TYPES, what } from '../words.ts';
@@ -16,7 +17,7 @@ type Step = Data['timeline'][number];
 const MARKS: Record<Step['state'], readonly [IconName, string]> = { done: ['circle-check', 'c-mint'], waiting: ['clock', 'c-amber'], todo: ['circle', 'muted'] };
 const STEPS: Record<Step['step'], string> = {
   checks_passed: 'Risk checks passed', approved: 'Approved by you', waiting_open: 'Waiting for market open', awaiting_fill: 'Awaiting fill',
-  partly_filled: 'Partly filled', checking: 'Checking with Alpaca', filled: 'Filled', cancelled: 'Cancelled', expired: 'Not filled: the limit was not reached by the close', rejected: 'Rejected by Alpaca',
+  partly_filled: 'Partly filled', checking: 'Checking with Alpaca', filled: 'Filled', cancelled: 'Cancelled', expired: 'Not filled by the close', rejected: 'Rejected by Alpaca',
 };
 const ENDED = new Set<Step['step']>(['cancelled', 'expired', 'rejected']);
 
@@ -48,10 +49,9 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <div className="progress" aria-hidden="true"><i style={{ width: `${(Number(o.filled_qty) / Number(o.qty)) * 100}%` }} /></div>
         <div className="reserved"><span>Cash reserved</span><b>{data.cash_reserved_cents === null ? '—' : amount(data.cash_reserved_cents)}</b></div>
       </Link>
-      <Heading right={<span className="muted">UK time</span>}>Order timeline</Heading>
+      <Heading beside={data.can_cancel && data.limit_price !== null && <More about="the fill"><p>{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}.`}</p></More>} right={<span className="muted">UK time</span>}>Order timeline</Heading>
       <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} asOf={data.as_of} reason={data.reason} part={o.filled_qty !== '0'} coin={o.unit === 'units'} />)}</ol>
-      {data.can_cancel && data.limit_price !== null && <p className="plain">{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}.`}</p>}
-      {o.status === 'cancelling' && <p className="plain" role="status">You cancelled this order. Alpaca has not confirmed it yet, and until then the order can still fill.</p>}
+      {o.status === 'cancelling' && <Short role="status" line="Cancelling. It can still fill." more={<p>You cancelled this order. Alpaca has not confirmed it yet, and until then it can still fill.</p>} />}
       {data.stop_resting && <p className="note passline"><Icon name="shield-check" size={22} /><b>{`Stop-loss resting at ${price(data.stop_resting)}`}</b></p>}
       {said && <p className={`plain ${said.outcome === 'cancelled' ? '' : 'c-amber'}`} role="alert">{said.message}</p>}
       {data.unsent_proposal && <><p className="strongline">Alpaca did not get this order.</p><Link className="btn outline block left" to={proposalPath(data.unsent_proposal, 'review')}>Send it again<Chevron /></Link></>}

@@ -7,6 +7,7 @@ import { useAdd, useNewCode } from '../passkey.ts';
 import { showCode, useCode } from '../recovery.ts';
 import { Action, Confirm, Reason, onEnter } from './action.tsx';
 import { Icon } from './icon.tsx';
+import { Short } from './short.tsx';
 import { apiPath } from '../routes.ts';
 
 /** Read once for every screen (app.tsx). */
@@ -14,6 +15,7 @@ export const PasskeysRead = createContext<Loaded<Data>>({ state: 'loading' });
 
 const CANCEL = { title: 'Cancel the passkey reset?', body: 'Your passkeys and your recovery code stay as they are. Starting a reset again takes another 24 hours.', yes: 'Cancel reset', no: 'Go back', danger: true };
 const when = (iso: string): string => `${ukWhen(iso, new Date().toISOString()).replace('Today', 'today')} UK`;
+const told = (n: Data['notices'][number]): string => `${n.text} ${ukWhen(n.at, new Date().toISOString())} UK.`;
 /** Where a reset stands by this device's clock. Only the Worker's clock decides what it accepts. */
 const phase = (r: Data['reset']): 'none' | 'waiting' | 'open' => (!r || Date.now() >= Date.parse(r.closes_at) ? 'none' : Date.now() < Date.parse(r.opens_at) ? 'waiting' : 'open');
 
@@ -33,13 +35,13 @@ export function PasskeyNews() {
     <section className="keynews" aria-label="Passkeys">
       {reset && at !== 'none' && (
         <>
-          <p><b>A passkey reset is running.</b>{at === 'waiting' ? ` From ${when(reset.opens_at)} a new passkey can be made with the recovery code.` : ` Until ${when(reset.closes_at)} a new passkey can be made in Agents with the recovery code.`} Your passkeys work as before. If you did not start it, cancel it.</p>
+          <Short look="loud" line="A passkey reset is running. Not you? Cancel it." more={<p>{at === 'waiting' ? `From ${when(reset.opens_at)} a new passkey can be made with the recovery code.` : `Until ${when(reset.closes_at)} a new passkey can be made in Agents with the recovery code.`} Your passkeys work as before.</p>} />
           <Action look="danger" busy={busy} offline={read.saved !== null} problem={problem} onClick={() => ask(true)}>Cancel reset</Action>
           {asking && <Confirm ask={CANCEL} onNo={close} onYes={() => { close(); void change('/api/passkeys/reset', { method: 'DELETE' }); }} />}
         </>
       )}
-      {none && <p><b>You have no recovery code.</b> Without one, losing every device locks you out. Make one in Agents, under Passkeys.</p>}
-      {notices.map(n => <p key={n.id}>{`${n.text} ${ukWhen(n.at, new Date().toISOString())} UK.`}</p>)}
+      {none && <Short look="loud" line="You have no recovery code." more={<p>Without one, losing every device locks you out. Make one in Agents, under Passkeys.</p>} />}
+      {notices.length > 0 && <Short line={`${told(notices[0]!)}${notices.length > 1 ? ` And ${notices.length - 1} more.` : ''}`} more={notices.length > 1 && notices.slice(1).map(n => <p key={n.id}>{told(n)}</p>)} />}
     </section>
   );
 }
@@ -79,7 +81,7 @@ const NewCodePanel = ({ offline, onKept }: { offline: boolean; onKept: () => voi
     <section className="newcode" aria-label="Your recovery code">
       <p><b>Your recovery code</b></p>
       <p className="recovery" ref={covered}>{now.code}</p>
-      <p className="sub">Write it on paper, away from your devices. It is shown only now. With it and your sign-in you can make a new passkey when every device is lost, after 24 hours.</p>
+      <Short line="Write it on paper. It is shown only now." more={<p>Keep it away from your devices. With it and your sign-in you can make a new passkey when every device is lost, after 24 hours.</p>} />
       <CodeField label="Type the code back" value={typed} onChange={type} enter={!busy && !offline && typed.trim() !== '' && confirm} />
       <Action look="primary" busy={busy || !typed.trim()} offline={offline} problem={problem ?? (doubt ? 'Pentad could not confirm the new code. Keep any old paper and tap again.' : null)} onClick={confirm}>I have it on paper</Action>
       {now.had && <p className="sub">The code you had before works until then.</p>}
@@ -87,7 +89,7 @@ const NewCodePanel = ({ offline, onKept }: { offline: boolean; onKept: () => voi
   );
 };
 
-const RESTORED = 'Pentad came back from a backup, so no passkey and no recovery code from before counts any more. Stop works, and so do your stop-losses at Alpaca. The way back is in the runbook, under "No passkey left, and no recovery code", and takes a day. When you have the new recovery code from it, start the reset here.';
+const RESTORED = 'Pentad came back from a backup, so no recovery code from before counts either. Your stop-losses at Alpaca work. The way back is in the runbook, under "No passkey left, and no recovery code", and takes a day. When you have the new recovery code from it, start the reset here.';
 
 type Key = Data['passkeys'][number];
 const remove = (k: Key, last: boolean): { title: string; body: string; yes: string; no: string; danger: boolean } => ({
@@ -115,27 +117,27 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
   const can = has || !data.ever || at === 'open';
   const addOff = busy || !name.trim() || (data.ever && !has && !typed.trim()), addNow = (): void => { void add(name.trim(), (at === 'open' && typed.trim()) || null); };
   const startOff = starting.busy || !typed.trim(), start = (): void => { void starting.change('/api/passkeys/reset', { body: { code: typed.trim() } }); };
-  if (data.standing === 'unknown') return <div className="keys"><p className="sub">Pentad cannot check your passkeys now, so none counts: no order can be confirmed and trading cannot be resumed. Stop works, and so do your stop-losses at Alpaca. Try again later.</p></div>;
+  if (data.standing === 'unknown') return <div className="keys"><Short line="Pentad cannot check your passkeys now. Stop works." more={<p>None counts until it can: no order can be confirmed and trading cannot be resumed. Your stop-losses at Alpaca work. Try again later.</p>} /></div>;
   return (
     <div className="keys">
-      <p className="sub">Confirming an order and resuming trading need your finger, your face or this device's own code. Set up two devices, in case one is lost.</p>
+      <Short line="Set up two devices, in case one is lost." more={<p>Confirming an order and resuming trading need your finger, your face or this device&rsquo;s own code.</p>} />
       {data.passkeys.map(k => (
         <div key={k.id} className="key-row"><b>{k.name}</b><span className="sub">{`Added ${ukDay(k.created_at, new Date().toISOString())}`}</span>
           {!data.sample && <button type="button" className="c-coral" aria-label={`Remove ${k.name}`} disabled={offline || removing.busy} onClick={() => setGoing(k)}>Remove</button>}</div>
       ))}
       <Reason offline={false} problem={removing.problem} />
-      {data.sample ? <p className="sub">These two are samples. You set up your own when Pentad runs on real data.</p> : can ? (
+      {data.sample ? <Short line="These two are samples." more={<p>You set up your own when Pentad runs on real data.</p>} /> : can ? (
         <>
           <label className="field slim"><input value={name} maxLength={40} aria-label="Name of this device" enterKeyHint="go" onKeyDown={onEnter(!addOff && !offline && addNow)} onChange={e => setName(e.target.value)} /><Icon name="pencil" size={18} /></label>
           {at === 'open' && <CodeField label={has ? 'Recovery code, if you have no other passkey' : 'Recovery code'} value={typed} onChange={type} enter={!addOff && !offline && addNow} />}
           <Action look="outline" busy={addOff} offline={offline} problem={problem} onClick={addNow}>{has ? 'Add another passkey' : 'Set up a passkey'}</Action>
           {touching && <p className="foot" role="status">{touching === 'old' ? 'First, a passkey you already have.' : 'Now make the new one.'}</p>}
         </>
-      ) : <p className="sub">{data.standing === 'restored' ? RESTORED : 'You have no passkey left. Signing in alone cannot make a new one.'}</p>}
+      ) : <Short line={data.standing === 'restored' ? 'No passkey from before counts any more. Stop works.' : 'You have no passkey left.'} more={<p>{data.standing === 'restored' ? RESTORED : 'Signing in alone cannot make a new one.'}</p>} />}
       {note && <p className="sub" role="status">{note}</p>}
       {!data.sample && has && (
         <>
-          <p className="sub">{data.code ? 'You have a recovery code. If the paper is lost, make a new one.' : 'You have no recovery code yet.'}</p>
+          <Short line={data.code ? 'You have a recovery code.' : 'You have no recovery code yet.'} more={data.code && <p>If the paper is lost, make a new one.</p>} />
           <Action look="outline" busy={renew.busy} offline={offline} problem={renew.problem} onClick={() => void renew.ask()}>New recovery code</Action>
           {renew.touching && <p className="foot" role="status">Use your passkey.</p>}
         </>
@@ -145,7 +147,7 @@ const Manage = ({ data, offline }: { data: Data; offline: boolean }) => {
           <button type="button" className="hit words muted" aria-expanded={lost} onClick={() => showLost(!lost)}>Lost every device?</button>
           {lost && (
             <>
-              <p className="sub">Type your recovery code to start a reset. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app.</p>
+              <Short line="A reset takes 24 hours." more={<p>Type your recovery code to start it. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca&rsquo;s own app.</p>} />
               <CodeField label="Recovery code" value={typed} onChange={type} enter={!startOff && !offline && start} />
               <Action look="outline" busy={startOff} offline={offline} problem={starting.problem} onClick={start}>Start the reset</Action>
             </>

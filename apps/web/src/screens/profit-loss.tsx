@@ -3,6 +3,7 @@ import { signedMoney, ukDay } from '@pentad/core/format';
 import { Heading, KeyValues, Logo, tone, Whole } from '../components/parts.tsx';
 import { useRange } from '../components/range.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More, Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
 import { assetPath } from '../routes.ts';
@@ -10,23 +11,22 @@ import { assetPath } from '../routes.ts';
 const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), signed = (cents: number): string => amount(cents, signedMoney), day = (d: string): string => ukDay(`${d}T12:00:00Z`, data.as_of);
   const { period, parts, cost_not_known: unknown, not_explained: strange } = data;
-  if (!period || !parts) return <p className="plain">It starts with the second US close that Pentad has stored.</p>;
+  if (!period || !parts) return <p className="plain">Starts with the second US close.</p>;
   const line = (label: string, cents: number): readonly [string, string, string] => [label, signed(cents), tone(cents)];
   const apart = (cents: number): string => (cents === 0 ? amount(0) : `${amount(Math.abs(cents))} ${cents > 0 ? 'more' : 'less'}`);
   const known = parts.made_cents !== null && parts.open_cents !== null;
   return (
     <>
       <div className={`hero mid ${tone(parts.change_cents)}`}>{signed(parts.change_cents)}</div>
-      <p className="plain">{`From ${amount(period.from_cents)} at the US close of ${day(period.from)} to ${amount(period.to_cents)} at that of ${day(period.to)}.`}</p>
-      <Heading>Where it came from</Heading>
+      <Short line={`${day(period.from)} to ${day(period.to)}`} more={<p>{`From ${amount(period.from_cents)} at the US close of ${day(period.from)} to ${amount(period.to_cents)} at that of ${day(period.to)}.`}</p>} />
+      <Heading beside={parts.paid_cents !== 0 && <More about="money paid in"><p>Money paid in is no gain, and money taken out is no loss.</p></More>}>Where it came from</Heading>
       <KeyValues rows={[
         ...(known ? [line('Gains made by selling', parts.made_cents!), line('Change in what is held', parts.open_cents!)] : [line('Gains, made and open together', parts.gain_cents)]),
         line('Dividends', parts.income_cents), line('Fees', parts.fees_cents), // Neither is a gain or a loss, so neither has a sign or a colour of one.
         [parts.paid_cents < 0 ? 'Money taken out' : 'Money paid in', amount(Math.abs(parts.paid_cents))], ['Not explained', apart(parts.not_explained_cents)], line('Change in value', parts.change_cents),
       ]} />
-      {!known && <p className="plain">{`What ${unknown.join(', ')} cost is not known, so the gains made and those still open can't be told apart.`}</p>}
-      {parts.paid_cents !== 0 && <p className="plain">Money paid in is no gain, and money taken out is no loss.</p>}
-      {(strange.names.length > 0 || strange.cash_cents !== 0) && <p className="plain c-amber">{`Not explained: ${[...strange.names.map(n => `the number held of ${n}`), ...(strange.cash_cents ? [`${apart(strange.cash_cents)} in cash`] : [])].join(', ')}. No record says where that came from, and it is in no gain.`}</p>}
+      {!known && <Short line={`Cost not known: ${unknown.join(', ')}`} more={<p>So the gains made and those still open can&rsquo;t be told apart.</p>} />}
+      {(strange.names.length > 0 || strange.cash_cents !== 0) && <Short look="c-amber" line={`Not explained: ${[...strange.names.map(n => `the number held of ${n}`), ...(strange.cash_cents ? [`${apart(strange.cash_cents)} in cash`] : [])].join(', ')}`} more={<p>No record says where that came from, and it is in no gain.</p>} />}
       <Heading right={<span className="muted">Gain or loss</span>}>By name</Heading>
       {data.names.length === 0 ? <p className="plain">Nothing was held in this time.</p> : (
         <div className="card list wide">

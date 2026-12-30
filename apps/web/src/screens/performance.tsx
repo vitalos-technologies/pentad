@@ -3,6 +3,7 @@ import { signedMoney, ukDay } from '@pentad/core/format';
 import { AGENTS, Heading, tone } from '../components/parts.tsx';
 import { useRange } from '../components/range.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More, Short } from '../components/short.tsx';
 import { useAmount } from '../hidden.ts';
 
 interface Hits { right: number; final: number; ranked: boolean }
@@ -21,22 +22,20 @@ const Table = ({ title, rows, none }: { title: string; none: string; rows: { lab
 
 const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), { period, right, earned, enough } = data, day = (d: string): string => ukDay(`${d}T12:00:00Z`, data.as_of);
-  if (!period) return <p className="plain">It starts with the second US close that Pentad has stored.</p>;
+  if (!period) return <p className="plain">Starts with the second US close.</p>;
   const hit = (label: string, h: Hits) => ({ label, figure: h.ranked ? `${Math.round((h.right * 100) / h.final)}%` : '', look: '', cases: h.final === 0 ? 'None final yet' : `${h.right} of ${h.final} right` });
   const got = (label: string, e: Earned) => ({ label, figure: amount(e.gain_cents, signedMoney), look: tone(e.gain_cents), cases: plural(e.sales, 'sale') });
   return (
     <>
-      <p className="plain">{`From ${day(period.from)} to ${day(period.to)}. With fewer than ${enough} cases there is only the count, and those rows are in the order of their names: a few cases say little.`}</p>
-      <Heading>How often it was right</Heading>
-      <p className="plain">A call or a check is right or wrong by what the price did after it. That says nothing of money.</p>
+      <Short line={`${day(period.from)} to ${day(period.to)}`} more={<p>{`With fewer than ${enough} cases there is only the count, and those rows are in the order of their names: a few cases say little.`}</p>} />
+      <Heading beside={<More about="right and wrong"><p>A call or a check is right or wrong by what the price did after it. That says nothing of money.</p></More>}>How often it was right</Heading>
       <Table title="By check" none="No check is final yet." rows={right.checks.map(c => hit(AGENTS[c.check].name, c))} />
       <Table title="Calls by name" none="No call is final yet." rows={right.names.map(n => hit(n.symbol, n))} />
       {right.sectors.length > 0 && <Table title="Calls by sector" none="" rows={right.sectors.map(s => hit(s.label, s))} />}
-      <Heading>What the trades earned</Heading>
-      <p className="plain">Gains made by selling and those still open, without dividends and fees.</p>
+      <Heading beside={<More about="what the trades earned"><p>Gains made by selling and those still open, without dividends and fees.</p></More>}>What the trades earned</Heading>
       <Table title="By name" none="Nothing was held in this time." rows={earned.names.map(n => got(n.symbol, n))} />
       {earned.sectors.length > 0 && <Table title="By sector" none="" rows={earned.sectors.map(s => got(s.label, s))} />}
-      {earned.left_out.length > 0 && <p className="plain c-amber">{`Left out: ${earned.left_out.join(', ')}. The number held fits no record.`}</p>}
+      {earned.left_out.length > 0 && <Short look="c-amber" line={`Left out: ${earned.left_out.join(', ')}`} more={<p>The number held fits no record.</p>} />}
     </>
   );
 };

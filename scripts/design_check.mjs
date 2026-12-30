@@ -35,6 +35,27 @@ const ON_PURPOSE = { '19-order-history': { '100 units · Market': '100 units · 
 /** Where the word "Pentad" begins since the menu button stands in front of it: the Owner's decision (ADR-025). The mockup has it at 59, without the button. */
 const MOVED = { Pentad: 89 };
 
+/**
+ * Texts of the mockup that the Owner had taken out: "even some of the mockups have too many" (ADR-029). Each stands behind an "i" of its
+ * screen now. One of them that is on the screen after all is a miss. Everything else is held to the mockup as before.
+ */
+const TAKEN_OUT = {
+  '06-watchlist': ['Agents review these assets each day at 21:15 UK.'],
+  '11-price-alert': ['This alert only sends a notification. It won’t place an order.'],
+  '13-agents': ['Earnings, analyst changes and news', 'X posts, bull and bear cases', 'Price vs rising 200-day average', 'Buy, hold or sell with position size', 'Caps, stops and kill switch', 'US stocks & crypto', 'Live trading needs your approval after the paper trial.'],
+  '14-daily-run': ['Earnings and news reviewed', 'Bull and bear cases compared', 'Price trends checked', 'Selected NOVA for review', 'All five checks passed'],
+  '15-proposals': ['Agents cannot override these checks.'],
+  '16-risk-review': ['This purchase would exceed the limit by 2 percentage points.', 'Agents cannot override the limit.'],
+  '18-order-status': ['The order can only fill at $414.00 or lower.'],
+  '20-scorecard': ['8–12 week paper trial'],
+};
+/** And the titles that had such a line under them: each stands in the middle of its row now, so many px lower. */
+const LOWER = {
+  '06-watchlist': { 'Daily research': 8, '5 of 5': 8 },
+  '13-agents': { Fundamentals: 9, Sentiment: 9, Technicals: 9, 'Portfolio manager': 9, 'Risk gate': 9, Alpaca: 8 },
+  '14-daily-run': { Fundamentals: 8, Sentiment: 8, Technicals: 8, 'Portfolio manager': 8, 'Risk gate': 8 },
+};
+
 const COLLECT = () => {
   const frame = document.querySelector('[data-screen]') || document.body;
   const f = frame.getBoundingClientRect();
@@ -107,8 +128,11 @@ for (const [k, [id, spec]] of screens.entries()) {
   if (dom === null) { rows.push({ id, ok: 0, total: spec.anchors.length, unfinished: LIMIT_MS / 1000 }); lines.push(`FAIL  ${id}  did not finish loading`); continue; }
   let ok = 0;
   const misses = [], gone = [];
-  for (const drawn of spec.anchors) {
-    const a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x };
+  const out = (base && TAKEN_OUT[id]) || [];
+  for (const text of out) { if (!spec.anchors.some(a => a.text === text)) throw new Error(`${id}: "${text}" is taken out, and the mockup has no such text`); if (dom.some(d => d.t === text)) misses.push(`"${text}" was taken out and is there`); }
+  const wanted = spec.anchors.filter(a => !out.includes(a.text)), back = misses.length;
+  for (const drawn of wanted) {
+    const a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x, y: drawn.y + ((base && LOWER[id]?.[drawn.text]) || 0) };
     const cands = dom.filter(d => d.t === a.text);
     if (!cands.length) { misses.push(`missing "${a.text}"`); if (!dom.some(d => d.t === ON_PURPOSE[id]?.[a.text] && Math.abs(d.y - a.y) <= TOL)) gone.push(a.text); continue; }
     const far = c => Math.hypot(a.x === null ? 0 : c.x - a.x, c.y - a.y);
@@ -118,9 +142,10 @@ for (const [k, [id, spec]] of screens.entries()) {
     if (Math.abs(dy) <= TOL && Math.abs(dx) <= TOL * 2.5) ok++;
     else misses.push(`"${a.text}" is off by ${dx.toFixed(0)}, ${dy.toFixed(0)} px`);
   }
-  total += spec.anchors.length; passed += ok;
-  rows.push({ id, ok, total: spec.anchors.length, gone });
-  lines.push(`${ok === spec.anchors.length ? 'PASS' : 'near'}  ${id}  ${ok}/${spec.anchors.length}${misses.length ? '   ' + misses.slice(0, 4).join('; ') : ''}`);
+  const of = wanted.length + back;
+  total += of; passed += ok;
+  rows.push({ id, ok, total: of, gone });
+  lines.push(`${ok === of ? 'PASS' : 'near'}  ${id}  ${ok}/${of}${misses.length ? '   ' + misses.slice(0, 4).join('; ') : ''}`);
 }
 await browser.close();
 for (const l of lines) console.log(l);

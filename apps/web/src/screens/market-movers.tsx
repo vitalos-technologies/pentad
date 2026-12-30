@@ -2,6 +2,7 @@ import type { Movers as Data } from '@pentad/shared/schemas';
 import { price, signedPct, ukDay } from '@pentad/core/format';
 import { Chips, Credit, Heading, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { Short } from '../components/short.tsx';
 import { isSet, Link, oneOf, useKept } from '../router.tsx';
 import { namePath } from '../routes.ts';
 
@@ -32,12 +33,12 @@ const Side = ({ title, names, all }: { title: string; names: Part['names']; all:
 
 const Ranking = ({ part, asOf }: { part: Data['shares']; asOf: string }) => {
   const [all, showAll] = useKept('all', false, isSet);
-  if (!part) return <p className="plain">There are no two closes to compare yet.</p>;
+  if (!part) return <p className="plain">No two closes to compare yet.</p>;
   const day = (d: string): string => ukDay(`${d}T12:00:00Z`, asOf);
   const up = part.names.filter(n => n.change_bps > 0), down = part.names.filter(n => n.change_bps < 0).reverse(), still = part.names.length - up.length - down.length;
   return (
     <>
-      <p className="plain">{`The close of ${day(part.to)} against the close of ${day(part.from)}. What has happened since is not in it.`}</p>
+      <Short line={`${day(part.to)} against ${day(part.from)}`} more={<p>The US closes of these days. What has happened since is not in it.</p>} />
       <Side title="Rose most" names={up} all={all} />
       <Side title="Fell most" names={down} all={all} />
       {still > 0 && <p className="plain">{`${still} did not move.`}</p>}

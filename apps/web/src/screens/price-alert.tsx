@@ -6,9 +6,10 @@ import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Action, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
-import { PriceTime } from '../components/last-price.tsx';
+import { OldPrice } from '../components/last-price.tsx';
 import { Heading, LinkRow, Logo, Pick } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { More, Short } from '../components/short.tsx';
 import { usePhone } from '../push.ts';
 import { go, Link } from '../router.tsx';
 import { apiPath, assetPath } from '../routes.ts';
@@ -50,7 +51,7 @@ const Existing = ({ alert, offline }: { alert: Alert; offline: boolean }) => {
   );
 };
 
-const Ident = ({ data, form }: { data: Data; form?: NonNullable<Data['form']> }) => <div className="ident alert-ident"><Logo symbol={data.symbol} mark={data.logo} size={36} /><div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{data.symbol}</div></div>{form && <div className="row-num"><b className="alert-price">{price(form.price)}</b><PriceTime {...form} as_of={data.as_of} /></div>}</div>;
+const Ident = ({ data, form }: { data: Data; form?: NonNullable<Data['form']> }) => <div className="ident alert-ident"><Logo symbol={data.symbol} mark={data.logo} size={36} /><div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{data.symbol}</div></div>{form && <div className="row-num"><b className="alert-price">{price(form.price)}</b><OldPrice row={form} asOf={data.as_of} /></div>}</div>;
 const AlertsSet = ({ data, offline }: { data: Data; offline: boolean }) => data.alerts.length > 0 && <div className="card settings wide" aria-label="Alerts set">{data.alerts.map(a => <Existing key={a.id} alert={a} offline={offline} />)}</div>;
 
 const AllAlerts = () => <LinkRow to="/alerts" icon="bell" label="All price alerts" />;
@@ -60,7 +61,7 @@ const Closed = ({ data, offline }: { data: Data; offline: boolean }) => (
   <>
     <Ident data={data} />
     <AlertsSet data={data} offline={offline} />
-    <p className="note small"><Icon name="info" size={18} /><span>{data.covered ? 'There is no price for this name now, so a new alert cannot be set.' : 'This name has left the list Pentad covers. Its alerts still tell you until you remove them; a new one cannot be set.'}</span></p>
+    {data.covered ? <Short line="No price now, so no new alert." /> : <Short line="No new alert: this name has left the list." more={<p>Pentad no longer covers it. Its alerts still tell you until you remove them.</p>} />}
     <AllAlerts />
   </>
 );
@@ -86,7 +87,7 @@ const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['fo
       const stored = got !== null && typeof got !== 'string' ? await device.change('/api/push/subscribe', { body: { ...got, alerts_only: true } }) : null;
       if (got !== null && typeof got !== 'string') phone.settle(got, stored?.ok === true);
       const why = typeof got === 'string' ? got : stored && !stored.ok ? stored.message : null;
-      setAsked({ busy: false, problem: why && `${why} The alert was not created. Without "Push notification" it only shows in the app.` });
+      setAsked({ busy: false, problem: why && `${why} The alert was not created.` });
       if (why) return;
     }
     await change('/api/alerts', { body: { symbol, ...draft } });
@@ -116,12 +117,11 @@ const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['fo
           : <div className={`target-diff ${away > 0n ? 'c-mint' : 'c-coral down'}`}><Icon name="arrow-up-right" weight={2.2} /><b>{`${signedPct(away < 0n ? -bps : bps, 2)} from last price`}</b></div>}
         <Chart symbol={symbol} series={form.series} target={Number(draft.target)} label={`${data.name}: last price ${price(form.price)}, target ${price(draft.target)}.`} />
       </div>
-      <Heading>Delivery</Heading>
+      <Heading beside={<More about="this alert"><p>It only sends a notification. It won&rsquo;t place an order.</p></More>}>Delivery</Heading>
       <div className="card settings wide">
         <div className="set-row"><Icon name="calendar" size={22} /><b>Frequency</b><Pick label="Frequency" options={FREQUENCY} value={draft.frequency} onChange={frequency => set({ ...draft, frequency })} look="set-val" /></div>
         <div className="set-row"><Icon name="bell" size={22} /><b id="push">Push notification</b><button type="button" className="toggle" role="switch" aria-checked={draft.push} aria-labelledby="push" onClick={() => set({ ...draft, push: !draft.push })}><i /></button></div>
       </div>
-      <p className="note small"><Icon name="info" size={18} /><span>This alert only sends a notification. It won’t place an order.</span></p>
       <Action look="primary" busy={busy || asked.busy || wrong || (draft.push && !phone.ready)} offline={offline} problem={asked.problem ?? problem} onClick={() => void create()}><Icon name="bell-plus" size={22} />Create alert</Action>
       <AllAlerts />
     </>
