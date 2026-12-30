@@ -2,7 +2,7 @@
 // names borrow the shape of its lines, and say that the sample has no research for them.
 import charts from './fixtures/charts.json' with { type: 'json' };
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { Alert, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Period, Verdict, Watchlist } from './schemas/index.ts';
+import type { Alert, AlertSaved, Alerts, Asset, Bars, ChartRange, Discover, DiscoverName, Period, SavedLists, Verdict, Watchlist } from './schemas/index.ts';
 import { assetOf, bps, callOf, envelope, named, type Mode } from './demo-common.ts';
 
 const SYMBOLS = Object.keys(demo.assets);
@@ -95,6 +95,11 @@ const pin = (symbol: string): Watchlist['items'][number] => ({ ...named(symbol),
 export const demoWatchlist = (mode: Mode, add?: string): Watchlist => ({
   ...envelope(mode), slots: demo.watchlist.slots, run_time: demo.meta.run_time_uk, items: pins.map(p => pin(p.symbol)),
   adding: add && known(add) && !pinned.has(add) ? pin(add) : null,
+});
+/** Screen 28. The mockup has no saved lists, so the sample's two are made of its own names. */
+export const demoSavedLists = (mode: Mode): SavedLists => ({
+  ...envelope(mode), most: 20, slots: demo.watchlist.slots, pinned: pins.map(p => p.symbol),
+  lists: [{ id: 'demo-1', version: 1, name: 'Energy and space', names: ['KITE', 'ORBT', 'HELX'].map(pin) }, { id: 'demo-2', version: 2, name: 'To read about', names: ['NOVA', 'LUMA'].map(pin) }],
 });
 /** What saving would give, or null when a name is not in the universe or there are more names than slots. */
 export const demoSaveWatchlist = (mode: Mode, symbols: readonly string[]): Watchlist | null =>

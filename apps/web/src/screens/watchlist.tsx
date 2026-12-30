@@ -3,16 +3,13 @@ import type { Watchlist as Data } from '@pentad/shared/schemas';
 import { useChange } from '../change.ts';
 import { Action } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
-import { Chevron, Heading, Logo, Tile } from '../components/parts.tsx';
+import { Chevron, Heading, LinkRow, Logo, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { keepPins, unsavedPins, type Edits } from '../pins.ts';
 import { go, Link } from '../router.tsx';
 import { namePath } from '../routes.ts';
 
 type Pin = Data['items'][number];
-/** What the Owner changed and has not saved: his list, and the names that were saved when he changed it. */
-interface Edits { items: Pin[]; base: readonly string[] }
-/** Kept here so that it survives a visit to Discover to choose a name. */
-let unsaved: Edits | null = null;
 const names = (items: readonly Pin[]): string[] => items.map(i => i.symbol);
 
 /** The changes on top of the newest saved list: a name taken off or added elsewhere since, on Discover or another device, is off or on here too. */
@@ -29,7 +26,7 @@ const COUNTS = ['none', 'one', 'two', 'three', 'four', 'five'];
 
 /** What the address asks for: `?swap=NOVA&add=LUMA` puts LUMA in NOVA's place, `?add=LUMA` takes a free slot if there is one. */
 function start(data: Data): { items: Pin[]; adding: Pin | null } {
-  const items = shown(unsaved, data);
+  const items = shown(unsavedPins(), data);
   const { adding } = data;
   if (!adding || items.some(i => i.symbol === adding.symbol)) return { items, adding: null };
   const swap = new URLSearchParams(window.location.search).get('swap');
@@ -40,13 +37,13 @@ function start(data: Data): { items: Pin[]; adding: Pin | null } {
 const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
   const [first] = useState(() => start(data));
   const [edits, setEdits] = useState(() => edited(first.items, data));
-  useEffect(() => { unsaved = edits; }, [edits]);
+  useEffect(() => { keepPins(edits); }, [edits]);
   const items = shown(edits, data);
   const [adding, setAdding] = useState(first.adding);
   const [reorder, setReorder] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const dragged = useRef<string | null>(null);
-  const { change, busy, problem } = useChange(useCallback(() => { unsaved = null; go('/'); }, []));
+  const { change, busy, problem } = useChange(useCallback(() => { keepPins(null); go('/'); }, []));
   const set = (next: Pin[]): void => setEdits(edited(next, data));
   const move = (from: number, to: number): void => {
     if (to < 0 || to >= items.length || from === to) return;
@@ -85,6 +82,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <p className="note"><Icon name="info" /><span>Swaps apply at the next run. Your open positions stay in your portfolio.</span></p>
       {changed && <p className="foot" role="status">Not saved yet.</p>}
       <Action look="primary" busy={busy} offline={offline} problem={problem} onClick={() => void change('/api/watchlist', { method: 'PUT', body: { symbols: names(items) } })}>Save watchlist</Action>
+      <LinkRow to="/lists" icon="bookmark" label="Saved watchlists" />
     </>
   );
 };

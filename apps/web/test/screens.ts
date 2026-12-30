@@ -184,6 +184,7 @@ export const SCREENS: readonly Asking[] = [
 // What the later screens' answers below are made from, by group. A name begins with its screen's: `movers`, `moversMany`.
 // Portfolio
 // Markets
+const lists: of.SavedLists = demo.demoSavedLists('paper');
 // Activity
 const trades: of.Trades = demo.demoTrades('paper'), trade = trades.items[0]!, fee = { kind: 'fee', at: '2026-12-23T00:00:00.000Z', day_only: true, side: null, price: null, order_id: null } as const;
 const closed: of.ClosedPositions = demo.demoClosedPositions('paper'), closedOne = closed.items[0]!;
@@ -223,6 +224,10 @@ export const LATER: readonly ScreenCase[] = [
     ] } } satisfies PortfolioHistory,
   } },
   // 28
+  { id: '28-lists', path: '/lists', api: '/api/lists', answer: lists, figure: 'Energy and space', states: {
+    empty: { ...lists, lists: [] } satisfies of.SavedLists,
+    full: { ...lists, most: 2, lists: [{ ...lists.lists[0]!, name: 'A name of forty characters, W and nothing' }, { ...lists.lists[1]!, names: [] }] } satisfies of.SavedLists,
+  } },
   // 29
   // 30
   { id: '30-trades', path: '/trades', api: '/api/trades?filter=all', answer: trades, figure: '$2,510.00', states: {

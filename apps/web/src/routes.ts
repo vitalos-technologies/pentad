@@ -35,6 +35,7 @@ export const ROUTES: readonly Route[] = [
   // 27
   { id: '27-portfolio-history', name: 'Portfolio history', path: '/portfolio-history', tab: 'today' },
   // 28
+  { id: '28-lists', name: 'Saved watchlists', path: '/lists', tab: 'today' },
   // 29
   // 30
   { id: '30-trades', name: 'Trade ledger', path: '/trades', tab: 'today' },
