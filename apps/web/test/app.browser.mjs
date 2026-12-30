@@ -868,6 +868,8 @@ const screenAt = address => ADDRESSES.find(([, is]) => is.test(new URL(address, 
 const OTHERWISE = new Map([
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
 ]);
+/** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
+const leadsTo = a => (a.to === 2 && a.y_top < 6 ? 1 : a.to);
 for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner's walkthrough to where he said (gate: navigation)`, async () => {
   const number = Number(s.id.slice(0, 2)), mine = AREAS.filter(a => a.page === number), wrong = [];
   assert.deepEqual([ADDRESSES.length, mine.length >= 4], [20, true]);
@@ -890,11 +892,102 @@ for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner'
       const point = (await points())[k];
       if (!point) break;
       await page.mouse.click(...point);
-      for (let t = 0; t < 10 && !(there = screenAt(page.url()) === a.to); t++) await new Promise(r => { setTimeout(r, 40); });
+      for (let t = 0; t < 10 && !(there = screenAt(page.url()) === leadsTo(a)); t++) await new Promise(r => { setTimeout(r, 40); });
     }
-    if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${a.to}`);
+    if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${leadsTo(a)}`);
   }
   assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('the menu over a screen: opened by its button, closed by the phone\u2019s back, Escape, a tap outside and its own button, and the screen stands as it was', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage();
+  const menu = page.getByRole('dialog', { name: 'Menu' }), button = page.getByRole('button', { name: 'Menu', exact: true });
+  await page.goto(app.base);
+  await page.getByText('$102,420').waitFor();
+  await page.evaluate(() => window.scrollTo(0, 4)); // as far as the button stays whole
+  const steps = await page.evaluate(() => history.length);
+  for (const close of [() => page.goBack(), () => page.keyboard.press('Escape'), () => page.mouse.click(375, 250), () => page.getByRole('button', { name: 'Close menu' }).click()]) {
+    await button.click();
+    await menu.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Close menu'); // and not the search: no keyboard comes up by itself
+    await close();
+    await menu.waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.getAttribute('aria-label'), window.scrollY, location.pathname]), ['Menu', 4, '/']);
+  }
+  assert.ok(await page.evaluate(() => history.length) <= steps + 1);
+  await context.close();
+});
+
+test('the menu leads to every place on Menu, and back leads to where it was opened, not into it', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
+  const linksOf = root => page.locator(root).evaluateAll(all => [...new Set(all.map(a => a.getAttribute('href')))].sort());
+  await page.goto(`${app.base}/menu`);
+  await page.getByText('Complete').waitFor();
+  const onPage = await linksOf('main .content a, main a');
+  await page.goto(`${app.base}/scorecard`);
+  await page.getByText('24 of 42 calls correct').waitFor();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('dialog').getByText('Complete').waitFor();
+  const inMenu = await linksOf('dialog a');
+  assert.deepEqual(onPage.filter(to => to !== '/' && !inMenu.includes(to)), []);
+  assert.deepEqual(inMenu.filter(to => !onPage.includes(to)), ['/agents#stop', '/menu']);
+  await page.goBack(); // closes it
+  for (const to of inMenu) {
+    await page.goto(`${app.base}/scorecard`);
+    await page.getByText('24 of 42 calls correct').waitFor();
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('dialog').getByText('Complete').waitFor();
+    await page.locator(`dialog a[href="${to}"]`).click();
+    await page.waitForURL(app.base + to);
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    await page.goBack();
+    await page.getByText('24 of 42 calls correct').waitFor();
+    assert.deepEqual([new URL(page.url()).pathname, await page.getByRole('dialog').count()], ['/scorecard', 0]);
+  }
+  await context.close();
+});
+
+test('the way to \u201cStop all trading\u201d shows that button, from Agents too, and changes nothing', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage(), sent = [];
+  page.on('request', r => { if (r.method() !== 'GET') sent.push(r.url()); });
+  const stop = page.getByRole('button', { name: 'Stop all trading' });
+  const seen = () => stop.evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 64; });
+  for (const from of ['/proposals', '/agents']) {
+    await page.goto(app.base + from);
+    await page.locator('[aria-busy]').waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('link', { name: /^Go to/ }).click();
+    await stop.waitFor();
+    for (let t = 0; t < 40 && !(await seen()); t++) await new Promise(done => { setTimeout(done, 50); });
+    assert.deepEqual([from, await seen(), await page.getByRole('dialog').count(), await page.getByRole('alertdialog').count()], [from, true, 0, 0]);
+  }
+  assert.deepEqual(sent, []);
+  await context.close();
+});
+
+test('the header and the menu fit from 180 to 430 px: 44 px for the menu button, the word Pentad and the mode always there, nothing over another', async () => {
+  const { context, page, seen } = await open(390, SCREENS[0]);
+  for (const width of [180, 277, 320, 359, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 845 });
+    const found = await page.evaluate(() => {
+      const box = s => { const { left, right, top, bottom } = document.querySelector(s).getBoundingClientRect(); return { left, right, top, bottom }; };
+      const all = ['.menubtn', '.wordmark', '.paper', '.bell'].map(box), b = all[0];
+      const over = all.flatMap((x, k) => all.slice(k + 1).filter(y => x.left < y.right - 0.5 && y.left < x.right - 0.5 && x.top < y.bottom - 0.5 && y.top < x.bottom - 0.5 && k > 0));
+      return { button: [b.right - b.left, b.bottom - b.top], over: over.length, off: all.filter(x => x.left < 0 || x.right > innerWidth || x.right - x.left < 9).length };
+    });
+    assert.deepEqual({ width, ...found }, { width, button: [44, 44], over: 0, off: 0 });
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('dialog').getByText('Complete').waitFor();
+    assert.deepEqual({ width, wide: await page.evaluate(() => { const d = document.querySelector('.drawer'); return [d.scrollWidth - d.clientWidth, [...d.querySelectorAll('.mrow b')].filter(e => e.scrollWidth > e.clientWidth).length]; }) }, { width, wide: [0, 0] });
+    if (width === 390) {
+      await page.evaluate(axe);
+      assert.deepEqual(await page.evaluate(async () => (await window.axe.run('dialog')).violations.map(v => v.id)), []);
+    }
+    await page.goBack();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+  }
+  assert.deepEqual(seen, { errors: [], outside: [] });
   await context.close();
 });
 

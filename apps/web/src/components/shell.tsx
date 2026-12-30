@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import type { Mode } from '../api.ts';
-import { Link, back } from '../router.tsx';
+import { useTimer } from '../now.ts';
+import { Link, back, go } from '../router.tsx';
 import type { Tab } from '../routes.ts';
+import { MenuButton } from './drawer.tsx';
 import { Icon, type IconName } from './icon.tsx';
 import { PasskeyNews } from './passkeys.tsx';
 
@@ -12,11 +14,19 @@ export const ModePill = ({ mode }: { mode: ShownMode }) => (
   <Link className={`paper ${mode ?? 'waiting'}`} to="/agents" {...(!mode && { 'aria-label': 'Agents' })}><i />{mode && MODES[mode]}</Link>
 );
 
+/** On Today itself it goes to the top. */
+const home = (to: string): void => { if (window.location.pathname === to) window.scrollTo(0, 0); else go(to); };
+const Bell = () => {
+  const unread = useTimer().now?.unread ?? 0;
+  return <Link className="bell" to="/notifications" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}><Icon name="bell" size={24} />{unread > 0 && <i />}</Link>;
+};
+
 export const TabHeader = ({ mode }: { mode: ShownMode }) => (
   <header className="hdr tab">
-    <Link className="brand" to="/menu" aria-label="Pentad: open menu"><Icon name="logo" size={30} /><span className="wordmark">Pentad</span></Link>
+    <MenuButton />
+    <Link className="brand" to="/" by={home} aria-label="Pentad: Today"><Icon name="logo" size={30} /><span className="wordmark">Pentad</span></Link>
     <ModePill mode={mode} />
-    <Link className="bell" to="/notifications" aria-label="Notifications"><Icon name="bell" size={24} /></Link>
+    <Bell />
   </header>
 );
 

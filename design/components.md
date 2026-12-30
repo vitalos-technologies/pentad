@@ -9,7 +9,8 @@ Sizes are px at a 390 px frame. Colours are token names from `design/tokens.json
 | Component | Reference | Look | Used on |
 | --- | --- | --- | --- |
 | Frame | `.frame`, `.content` | background `bg`; 14 px side padding | all |
-| Tab header | `hdrTab()` `.hdr.tab` | lime mark 30 px, wordmark Figtree 800 27 px, Paper mode pill, bell 24 px; 52 px tall | 01, 13, 15, 20 |
+| Tab header | `hdrTab()` `.hdr.tab` | menu button 44 px with a 24 px icon (ADR-025), lime mark 30 px, wordmark Figtree 800 27 px, Paper mode pill, bell 24 px with a 9 px lime dot while something is unread; 52 px tall. Below 360 px the mark goes and the word stays | 01, 13, 15, 20 |
+| Menu drawer | app only: `.drawer` | from the left over the screen, 320 px or the width less 44 px, `bg` with a 1 px `border`; search field, groups under 13 px `text-2` headings, rows 44 px with a 22 px icon | 01, 13, 15, 20 |
 | Back header | `hdrBack()` `.hdr.sub` | chevron and parent name Figtree 700 15.5 px, Paper mode pill right; 46 px tall | all others |
 | Paper mode pill | `paperPill()` `.paper` | 29 px tall, full radius, `pill-paper-bg` with `pill-paper-border`, lime 8 px dot | header |
 | Title | `title()` `.title` | Montserrat 800; 31 px on back screens (35 px `.big`, 27 px `.compact`), 27 px on tab screens with a sub-line; "Sample data" right, 13 px `text-2` | all |
