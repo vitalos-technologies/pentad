@@ -230,6 +230,7 @@ test('before new secrets are set: which are ours, with their code, and which are
   assert.deepEqual(await says(cloudflare(), none), [[], []]);
   assert.deepEqual(await says(cloudflare({}, ['deployments'])), [[], []]); // a token without the right: provision tells it
   const answers = status => client({ CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) }, async () => new Response('{}', { status }));
+  await assert.rejects(says(cloudflare({ etag: '' })), /does not say which code is live, so nothing is changed/);
   // Somebody deleted the Worker: a first set-up, although there is a record.
   for (const k of [known, none]) assert.deepEqual(await says(answers(404), k), [[], []]);
   await assert.rejects(before(answers(500), known), /HTTP 500/);

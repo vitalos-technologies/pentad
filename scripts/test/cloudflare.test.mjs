@@ -13,7 +13,7 @@ import { OWN, accessProblems, addresses, assertMayDeploy, client, namesFor, read
 import { prepare } from '../cloudflare/prepare_deploy.mjs';
 import { check } from '../cloudflare/check_deploy_token.mjs';
 import { COPIED, JOURNAL_LOCK, NO_PASSKEY_YET, PUSH, provision, pushPair } from '../cloudflare/provision.mjs';
-import { objects, signed } from '../cloudflare/r2.mjs';
+import { objects, readOnly, signed } from '../cloudflare/r2.mjs';
 import { httpLeak, leak, tags, untilAccessAnswers } from '../gate_access.mjs';
 import { rollback } from '../cloudflare/rollback.mjs';
 import { mayShow } from '../cloudflare/wrangler.mjs';
@@ -686,6 +686,24 @@ test('looking only says whether the object is there and writes nothing; an uncle
   assert.deepEqual(printed.filter(l => l.startsWith('R2 object')).map(l => l.split(': ')[1]), ['not there', 'there', 'could not tell', 'could not tell']);
   assert.ok(fake.log.every(l => l.startsWith('GET')), 'something was written');
   for (const status of [403, 409, 500]) await assert.rejects(provision({ openStore: fakeStore({}, [], status), connect: e => client(e, fakeCloudflare().fetcher), env: ENV, putSecrets: () => {} }), new RegExp(`did not say whether it wrote .* \\(HTTP ${status}\\)`));
+});
+test('R2 is read with a pair for one bucket: the list to its end, a file, and a refusal in plain words', async () => {
+  // The example with a query in AWS's documentation of signature 4 ("GET Bucket (List Objects)").
+  assert.match(signed({ method: 'GET', host: 'examplebucket.s3.amazonaws.com', path: '/', query: 'max-keys=2&prefix=J', id: 'AKIA' + 'IOSFODNN7EXAMPLE', secret: 'wJalrXUtnFEMI/K7MDENG' + '/bPxRfiCYEXAMPLEKEY', now: new Date('2013-05-24T00:00:00Z'), region: 'us-east-1' }).authorization, /Signature=34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7$/);
+  const asked = [], page = (keys, next) => `<?xml version="1.0"?><ListBucketResult><IsTruncated>${Boolean(next)}</IsTruncated>${keys.map(k => `<Contents><Key>${k}</Key></Contents>`).join('')}${next ? `<NextContinuationToken>${next}</NextContinuationToken>` : ''}</ListBucketResult>`;
+  const answers = [page(['exports%2Fdaily%2Fa.gz'], 'x/y=&amp;z'), page(['exports%2Fdaily%2Fb.gz'])];
+  const reader = answer => readOnly({ account: ACCOUNT, id: 'an-id', secret: 'a-secret', fetcher: async (url, o) => { asked.push([url, o]); return answer(url); } });
+  const files = reader(url => new Response(url.includes('list-type=2') ? answers.shift() : url.endsWith('/exports/daily/a.gz') ? 'bytes' : null, { status: url.endsWith('/gone') ? 404 : 200 }));
+  assert.deepEqual(await files.objects('bucket', 'exports/'), ['exports/daily/a.gz', 'exports/daily/b.gz']);
+  assert.deepEqual(asked.map(([url]) => new URL(url).search), ['?encoding-type=url&list-type=2&prefix=exports%2F', '?continuation-token=x%2Fy%3D%26z&encoding-type=url&list-type=2&prefix=exports%2F']);
+  assert.equal((await files.object('bucket', 'exports/daily/a.gz')).toString(), 'bytes');
+  assert.equal(await files.object('bucket', 'gone'), null);
+  assert.ok(asked.every(([, o]) => (o.method ?? 'GET') === 'GET' && o.body === undefined));
+  const refused = reader(() => new Response(`<Code>AccessDenied</Code>${ACCOUNT}`, { status: 403 }));
+  for (const ask of [() => refused.object('b', 'k'), () => refused.objects('b', '')]) await assert.rejects(ask(), e => /R2 refuses this key pair/.test(e.message) && !e.message.includes(ACCOUNT));
+  await assert.rejects(reader(() => new Response(page(['a'], 'same'))).objects('b', ''), /only a part/); // the same page again and again
+  await assert.rejects(reader(() => new Response('<html>')).objects('b', ''), /no list/);
+  await assert.rejects(reader(() => { throw new Error(`no route to ${ACCOUNT}`); }).object('b', 'k'), e => e.message === 'R2 could not be reached: no answer');
 });
 test('a request to R2 is signed as AWS documents it, and an error never holds the address', async () => {
   // The example "GET Object" in Amazon's documentation of signature version 4, put together here so the scan stays quiet.

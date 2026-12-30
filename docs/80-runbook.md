@@ -185,7 +185,7 @@ commit until it is explained.
       did not make. A session of the build compares the database's tables and guards with the migrations.
    7. Check the data as in step 8 there.
    **One of ours that never got on record** shows itself so: Cloudflare's Deployments give its time and its commit (`BUILD`), and GitHub, Actions, has a run of
-   `ci`, `provision` or `rollback` on `main` of that minute, for that commit, whose deploy job was stopped or is red at "Keep which version is live". The activity log has
+   `ci`, `provision`, `copy-keys` or `rollback` on `main` of that minute, for that commit, whose deploy job was stopped or is red at "Keep which version is live". The activity log has
    nothing else in that minute. Then steps 1 to 3 are done: go to step 5.
 4. The look also reads every version since the last look that ended well. "Not all on record" is somebody else's until it is explained, also when the one that
    is live now is ours. "Could not be told" is a gap: start `live version` again.
@@ -377,7 +377,8 @@ are public, ADR-013).
 3. GitHub, Actions, **copy-keys**, Run workflow, branch `main`. It copies all six that GitHub holds, to preview first, and needs no other token.
 4. When it is green and the new key works (`docs/reports/key-walk.md` says where that shows), delete the old one at the provider.
 
-If it ends red at preview, production has what it had. "code: 10000" means that the deploy token may not write secrets: then go the long way below.
+"The Alpaca keys don't look like a pair for the paper account": the two were saved in each other's place, or they are of the live account. Make sure of both in Alpaca's
+**paper** dashboard and save them again; nothing was copied. If it ends red at preview, production has what it had. "code: 10000" means that the deploy token may not write secrets: then go the long way below.
 
 **Anything else, or the long way:** the email addresses, and whatever **provision** makes by itself.
 
@@ -410,6 +411,10 @@ not the way back: only a restore done by hand, as below, shows that Pentad can b
    - In the same terminal, so that it is stored nowhere: `read -s CLOUDFLARE_API_TOKEN`, Enter, paste the token, Enter. Then
      `read CLOUDFLARE_ACCOUNT_ID`, Enter, paste the account's id (on the right of the account's home page), Enter. Then
      `export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID`.
+   - **To try the check alone** (`check`, the first line of step 3) no such token is needed, only a key pair that reads one bucket: dash.cloudflare.com, R2 object
+     storage, Account Details, API Tokens, **Manage**, **Create Account API token**, permission **Object Read only**, only the bucket `pentad-prod`, and an end tomorrow if it offers one.
+     It shows an Access Key ID and a Secret Access Key, once. In the terminal: `read -s R2_ACCESS_KEY_ID`, Enter, paste, Enter; the same with `R2_SECRET_ACCESS_KEY`; then
+     `read CLOUDFLARE_ACCOUNT_ID`, and `export R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY CLOUDFLARE_ACCOUNT_ID`. It changes nothing anywhere. Delete the pair in the same place afterwards.
 3. Build the newest export up beside the live database:
    - `node scripts/restore_export.mjs check production` builds it on your own computer first. When all is well it says "the export
      of <time> restores: <n> tables, <n> rows. All trading is stopped in it. After it, the journal adds up". Go on only then. Anything else is a fault: stop, and

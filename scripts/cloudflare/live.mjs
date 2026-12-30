@@ -175,7 +175,12 @@ export async function before(cf, known) {
     if (id === NONE) said.push(`${t}: there is no Worker yet`);
     else if (id === undefined) said.push(`${t}: the token may not read which version is live; provision says what it needs`);
     else if (!known[t]) said.push(`${t}: nothing is on record yet, so what is live after this is not put on record either. The next deploy is`);
-    else if (id && known[t] === hashOf(id)) { well.push(`${t}=${await codeOf(cf, namesFor(t).worker, id)}`); said.push(`${t}: the live version is ours`); } else { foreign.push(t); said.push(`${t}: the live version is not the one we deployed`); }
+    else if (id && known[t] === hashOf(id)) {
+      // Without its code the version that comes after could not be put on record, and the look would stay red for it.
+      const code = await codeOf(cf, namesFor(t).worker, id);
+      if (!code) throw new Stop(`${t}: Cloudflare does not say which code is live, so nothing is changed. Run this again`);
+      well.push(`${t}=${code}`); said.push(`${t}: the live version is ours`);
+    } else { foreign.push(t); said.push(`${t}: the live version is not the one we deployed`); }
   }
   return { well, said, foreign };
 }
