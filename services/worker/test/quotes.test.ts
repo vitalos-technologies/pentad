@@ -106,7 +106,7 @@ function day24(date: string, runAt: string, greedy: boolean): { others: number; 
   let used = 0, others = 0, missed = 0, stale = 0;
   for (let m = 0; m < 1440; m++) {
     const now = Date.parse(`${date}T00:00:00Z`) + m * 60_000, trades = newYorkTrades(now), hhmm = new Date(now).toISOString().slice(11, 16);
-    const need = 1 + (trades ? 1 : 0) + (m % 72 === 0 ? 1 : 0) + (m % 5 === 0 ? 1 + (trades ? 1 : 0) : 0) + (hhmm === runAt ? 60 : 0);
+    const need = 1 + (trades ? 1 : 0) + (m % 72 === 0 ? 1 : 0) + (m % 5 === 0 ? 1 + (trades ? 1 : 0) : 0) + (hhmm === runAt ? 60 : 0) + (m === 300 ? 1 : 0); // at last the calendar, once New York's day has begun
     for (let k = 0; k < need; k++) { others++; if (used < limits.per_day) used++; else missed++; }
     const page = (trades ? 1 : 0) + (m % 5 === 0 ? 1 : 0), wants = greedy ? limits.per_minute / 3 : page;
     for (let k = 0; k < wants; k++) if (used < screensMay(now)) used++; else if (!greedy) stale++;
@@ -116,7 +116,7 @@ function day24(date: string, runAt: string, greedy: boolean): { others: number; 
 test.each([['2026-12-30', '21:15'], ['2026-07-01', '20:15'], ['2027-01-02', '21:15']])('on %s a page left open all day always gets its prices, and pages without end never take a call from the stops', (date, runAt) => {
   const usual = day24(date, runAt, false), worst = day24(date, runAt, true);
   expect([usual.missed, usual.stale, worst.missed]).toEqual([0, 0, 0]);
-  if (date !== '2027-01-02') expect([usual.others, usual.total]).toEqual([1850 + 366 + 60, 2954]); // the table in docs/60; a Saturday has less
+  if (date !== '2027-01-02') expect([usual.others, usual.total]).toEqual([1851 + 366 + 60, 2955]); // the table in docs/60; a Saturday has less
   expect(worst.others).toBeLessThan(2400);
   expect(worst.total).toBeLessThanOrEqual(limits.per_day);
 });

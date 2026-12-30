@@ -90,11 +90,11 @@ shares and coins held and alerts on both, played minute by minute in `services/w
 
 | Who | Calls in a day |
 | --- | --- |
-| Stops and their checks: coins every minute, shares while New York trades | 1,850 |
+| Stops and their checks: coins every minute, shares while New York trades, and the calendar once | 1,851 |
 | Price alerts: coins every five minutes, shares while New York trades | 366 |
 | The evening run | 60 |
 | One page left open all day | 678 |
-| Together | 2,954 of 5,000 |
+| Together | 2,955 of 5,000 |
 
 In the worst case, pages that open without end from midnight, the first three still get every call. When a screen may not ask, it shows the last price with
 its time and says "No newer prices for now".
