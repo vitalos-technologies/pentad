@@ -92,8 +92,10 @@ test('a tool that is not installed, or breaks, is never "nothing unused"', () =>
   try {
     const gone = care('echo "Cannot find module" >&2; exit 1');
     assert.deepEqual([gone.status, gone.stdout], [1, '']);
-    assert.match(gone.stderr, /knip did not run/);
+    assert.match(gone.stderr, /knip did not run to its end/);
     assert.equal(fs.existsSync(path.join(tmp, 'out/unused-code.json')), false); // so the report says "failed"
+    const broke = care('printf "Unused exports (2)\\na\\nb\\n"; exit 2');
+    assert.deepEqual([broke.status, broke.stdout], [1, '']);
     assert.match(care('exit 0').stdout, /^unused-code: nothing unused$/m);
     assert.match(care('printf "Unused exports (2)\\na\\nb\\n"; exit 1').stdout, /^unused-code: 2 exports$/m);
   } finally { fs.rmSync(tmp, { recursive: true }); }

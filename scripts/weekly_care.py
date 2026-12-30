@@ -133,8 +133,9 @@ def unused_code(_days: int) -> None:
                        cwd=ROOT, check=False, capture_output=True, text=True, errors="replace")
     said, code = p.stdout, p.returncode
     counts = re.findall(r"^Unused (.+) \((\d+)\)$", said, re.MULTILINE)
-    if code and not counts:  # Node ends with 1 as well when knip is not there: that is no "nothing unused"
-        raise SystemExit("knip did not run. First: npm ci --ignore-scripts --prefix scripts/care")
+    # knip ends with 1 when it found something, and with more when it broke, whatever it had said by then. Node ends with 1 when knip is not there.
+    if code not in (0, 1) or (code and not counts):
+        raise SystemExit("knip did not run to its end. First: npm ci --ignore-scripts --prefix scripts/care")
     write("unused-code", ", ".join(f"{n} {what}" for what, n in counts) or "nothing unused", bool(counts),
           ["```", *(x.rstrip().replace("`", "'")[:200] for x in said.splitlines()[:120] if x.strip()), "```"] if counts else ["Nothing."])
 
