@@ -52,11 +52,16 @@ test('when the call fails there is no price, not the old one, and the next round
 });
 
 test('one name Alpaca does not know any more costs the others nothing: it is left out, the others are asked for again, and it is on record', async () => {
-  for (const words of ['{"message":"invalid symbol: GONE"}', '{"code":400,"message":"code=400, message=invalid symbol: GONE"}']) {
+  for (const words of ['{"message":"invalid symbol: GONE"}', '{"code":400,"message":"code=400, message=invalid symbol: GONE"}', 'Invalid symbol: GONE.', `invalid symbol: GONE ${'x'.repeat(200_000)}`]) {
     const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => (url.searchParams.get('symbols')!.split(',').includes('GONE') ? new Response(words, { status: 400 }) : Response.json({ AAA: { latestTrade: { t: '2026-12-29T15:00:00Z', p: 5 } } })) });
     expect(await shown(prices, ['AAA', 'GONE', 'BBB'])).toEqual([['AAA', 5_000_000_000n, '2026-12-29T15:00:00.000Z']]);
     expect(asked.map(u => u.searchParams.get('symbols'))).toEqual(['AAA,BBB,GONE', 'AAA,BBB']);
   }
+  // An answer whose text goes on for ever is not waited for.
+  const endless = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode('invalid symbol: BRK.B')); } });
+  const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => (url.searchParams.get('symbols')!.includes('BRK.B') ? new Response(endless, { status: 400 }) : Response.json({})) });
+  await prices.latest(['AAA', 'BRK.B']);
+  expect(asked).toHaveLength(2);
 });
 test('a refusal that names nobody we asked for, or name after name, is not asked again and again', async () => {
   for (const [words, calls] of [['invalid symbol: OTHER', 1], ['the request is wrong', 1], [null, 6]] as const) {
