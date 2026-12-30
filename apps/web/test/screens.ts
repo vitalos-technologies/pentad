@@ -2,7 +2,7 @@
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
-import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
+import type { Activity, Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -19,6 +19,7 @@ export interface ScreenCase {
 
 const today: Today = demo.demoToday('paper');
 const menu: Menu = demo.demoMenu('paper');
+const activity: Activity = demo.demoActivity('paper');
 const portfolio: Portfolio = demo.demoPortfolio('paper');
 const position: Position = demo.demoPosition('paper', 'MERI', 'All')!;
 const agents: Agents = demo.demoAgents('paper');
@@ -170,6 +171,11 @@ export const SCREENS: readonly ScreenCase[] = [
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
+  { id: '21-activity', path: '/activity', api: '/api/activity?filter=all', answer: activity, figure: 'The daily run finished.', states: {
+    empty: { ...activity, items: [] } satisfies Activity,
+    'more-to-come': { ...activity, next: '2026-12-18T15:00:00.000Z~filled:x' } satisfies Activity,
+    'something-else': { ...activity, items: [{ id: 'x', kind: 'system', at: activity.as_of, text: 'Another event.', amount_cents: null, name: null, link: '/agents' }, ...activity.items] } satisfies Activity,
+  } },
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];
