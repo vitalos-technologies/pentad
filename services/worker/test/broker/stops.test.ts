@@ -626,7 +626,7 @@ test('RSK-030, RSK-033: overnight a missing stop comes back, and a split gets it
   expect(asked).toEqual([]);
 });
 
-test('RSK-030: Alpaca\'s clock and its calendar differ about New York\'s hours: the Owner is told once a day, either way round, and the calendar is asked once a day', async () => {
+test('RSK-030: Alpaca\'s clock and its calendar differ about New York\'s hours: the Owner is told once a day for each direction, and the calendar is asked once a day', async () => {
   const b = await holding(), says = (isOpen: boolean): void => { b.broker.clock = async () => ({ at: b.clock.now, isOpen, nextOpen: '2027-01-05T14:30:00Z', nextClose: '2027-01-05T21:00:00Z' }); };
   const on = vi.spyOn(b.desk.sessions, 'on'), told = async (): Promise<string[]> => (await titles(b)).filter(t => t.startsWith('Alpaca says'));
   const at = async (now: string): Promise<string[]> => { b.clock.now = now; await keepStops(b.desk, b.account); return told(); };
@@ -637,11 +637,16 @@ test('RSK-030: Alpaca\'s clock and its calendar differ about New York\'s hours: 
   expect(await at('2026-12-30T16:10:00Z')).toHaveLength(1);
   says(true);
   expect(await at('2026-12-30T21:04:00Z')).toHaveLength(1);
-  expect(await at('2026-12-30T21:06:00Z')).toHaveLength(1); // the other way round is no second notice that day
+  expect(await at('2026-12-30T21:06:00Z')).toEqual(['Alpaca says New York is closed', 'Alpaca says New York is open']);
+  expect(await at('2026-12-30T22:06:00Z')).toHaveLength(2);
   expect(on).not.toHaveBeenCalled(); // it was asked in this day's first round
-  expect(await at('2027-01-01T15:10:00Z')).toEqual(['Alpaca says New York is closed', 'Alpaca says New York is open']); // New Year's Day
+  expect((await at('2027-01-01T15:10:00Z')).slice(2)).toEqual(['Alpaca says New York is open']); // New Year's Day
   says(false);
-  expect(await at('2027-01-04T15:10:00Z')).toHaveLength(3);
+  // A clock an hour out: the harmless direction in the morning does not use up the word about the other one.
+  says(true);
+  expect((await at('2027-01-04T13:45:00Z')).slice(3)).toEqual(['Alpaca says New York is open']);
+  says(false);
+  expect((await at('2027-01-04T20:15:00Z')).slice(4)).toEqual(['Alpaca says New York is closed']);
   expect(on.mock.calls).toEqual([['2027-01-01'], ['2027-01-04']]);
 });
 

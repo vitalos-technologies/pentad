@@ -1,5 +1,5 @@
 // Alpaca's clock decides when a share trades: whether its price is asked for, whether it is sold, whether time without a stop counts.
-// So it is held against Alpaca's calendar, which is another list, and the Owner is told once a day when the two differ. This only tells: nothing goes by it.
+// So it is held against Alpaca's calendar, which is another list, and the Owner is told when the two differ, once a day for each direction: a clock an hour out is wrong both ways in one day. This only tells: nothing goes by it.
 import { utcMillis } from '@pentad/core/indicators';
 import { AlpacaPrices } from '../providers/alpaca.ts';
 import type { ProviderClient } from '../providers/client.ts';
@@ -31,7 +31,7 @@ export async function checkHours(desk: Desk, accountId: string, clock: BrokerClo
   const [title, body] = isOpen
     ? ['Alpaca says New York is closed', "Its calendar has it open now. Until the two agree, Pentad asks for no share's price and sells no share itself. Look in Alpaca's own app whether your stop-losses are in place."]
     : ['Alpaca says New York is open', "Its calendar has it closed now. Look in Alpaca's own app whether your stop-losses are in place."];
-  await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title, body, symbol: null, link: '/agents', key: `market-hours:${day}` }, now);
+  await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title, body, symbol: null, link: '/agents', key: `market-hours:${day}:${isOpen ? 'closed' : 'open'}` }, now);
 }
 
 const keep = async (desk: Desk, name: string, state: 'ok' | 'unknown', known: Known, now: string): Promise<void> => {
