@@ -87,6 +87,11 @@ beforeAll(async () => {
   sim.onMinute = async ms => { for (const cron of CRONS) if (isDue(cron, ms)) await worker.scheduled({ cron, scheduledTime: ms, noRetry: () => undefined }, env); };
   for (const day of [SUNDAY, MONDAY, TUESDAY]) {
     asked.length = 0;
+    // A story whose time nobody can read, about a name that nothing else is wrong with. No provider's answer is stored like that; a fault of ours could be.
+    if (day === MONDAY) await DB.batch([
+      DB.prepare("INSERT INTO news_items (id, provider, provider_id, kind, headline, source, url, published_at, headline_key, fetched_at) VALUES ('odd', 'alpaca', 'odd', 'news', 'PART example story', 'Example Wire', 'https://news.example/odd', '2026-12-21 at noon', 'odd', '2026-12-21T12:00:00.000Z')"),
+      DB.prepare("INSERT INTO news_symbols (news_id, symbol) VALUES ('odd', 'PART')"),
+    ]);
     await sim.until(Date.parse(`${day}T23:30:00Z`));
     evenings[day] = await look(day);
   }
