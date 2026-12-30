@@ -14,9 +14,9 @@ notices and explanations of real data, on Agents most of all. And some of the mo
 3. **A notice is one short line and what can be done about it.**
 4. **A thing is said once.** The day of the prices stands beside the heading of a list, and under a price only where it differs (APP-017).
 5. **In sight without a tap, always:** the mode; "Sample data"; that trading is stopped, and why; a holding without a stop-loss; a difference with
-   the broker, and that shares whose number changed get no new stop-loss by themselves; a loss; what is missing or not known; when prices and
+   the broker, what only the Owner can end at Alpaca, and that shares whose number changed get no new stop-loss by themselves; a loss; what is missing or not known; when prices and
    figures are from; "A fill is not guaranteed."; "No real money moves."; that a practice evening has nothing to approve; that the recovery code
-   is shown only once; a passkey reset that is running, and what last happened to the passkeys; anything that waits for the Owner.
+   is shown only once; a passkey reset that is running, of what happened to the passkeys the newest of each kind; anything that waits for the Owner.
 6. **Of several things that are not normal the worst is the one in sight:** a stop-loss, a difference with Alpaca and an order without an answer come before the rest.
 
 **How it is held.**

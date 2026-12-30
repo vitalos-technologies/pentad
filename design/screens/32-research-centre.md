@@ -21,7 +21,7 @@ What an evening found, name by name: every name it was due to research, its thre
 | --- | --- | --- |
 | Header | back to Menu, "Research centre", the mode, "Sample data" on sample data | 14 Daily run |
 | Run card | how the run stands, its day and when it finished; how many names were due, done and pinned, as three figures | 14 Daily run |
-| Lines | a practice evening; coins only; Sentiment not used; "Changes since 27 Dec" (i) that it wasn't whole, when it wasn't | 14 Daily run |
+| Lines | a practice evening; coins only; Sentiment not used; "Changes since 27 Dec", with ", which wasn't whole" when it wasn't | 14 Daily run |
 | Chips | All, Changed, Missing; the choice is still there on the way back | 12 Notifications |
 | Pinned, Held, Other names | each group with its count; a row has the name, the signs of its checks, its call, and a line for each change and for what is missing with the reason, checks with the same reason together | 01 Today, watchlist |
 | Daily run | opens the run | 04 Position |

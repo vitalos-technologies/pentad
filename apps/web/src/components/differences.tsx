@@ -64,7 +64,12 @@ export function DifferenceCard() {
       <Short as="h2" line="The account does not match" more={more} />
       {changed && <Changed load={changed} />}
       <ul className="differ">{differences.map(d => <li key={d.kind === 'cash' ? '' : d.symbol}>{line(d)}</li>)}{orders.map(o => <li key={o.id}>{orderLine(o)}</li>)}</ul>
-      <p className="sub">{!can_accept ? 'Nothing can be accepted yet.' : held.length > 0 ? `${held.join(', ')} ${held.length === 1 ? 'gets' : 'get'} no new stop-loss by ${held.length === 1 ? 'itself' : 'themselves'}.` : 'Trading stays stopped until you resume it.'}</p>
+      {[
+        // What only the Owner can do, and what somebody has to know before the tap.
+        back && `Two stop-losses for ${orders.filter(o => o.open_at === 'alpaca').map(o => ticker(o.symbol)).join(', ')} at Alpaca? Cancel the older one there.`,
+        held.length > 0 && `${held.join(', ')} ${held.length === 1 ? 'gets' : 'get'} no new stop-loss by ${held.length === 1 ? 'itself' : 'themselves'}.`,
+        !can_accept ? 'Nothing can be accepted yet.' : held.length === 0 && 'Trading stays stopped until you resume it.',
+      ].filter(l => l !== false).map(l => <p key={l} className="sub">{l}</p>)}
       {can_accept ? <Action look="outline" busy={busy} offline={offline} problem={code === 'figures_moved' ? (figures ? MOVED : CHANGED) : problem ?? (doubt ? 'Pentad could not confirm that. Look at it again.' : null)} onClick={() => { setDoubt(false); void accept({ differences, orders }); }}>{figures ? "Accept Alpaca's figures" : `Take ${it} off Pentad's records`}</Action>
         : again}
       {touching && <p className="foot" role="status">Use your passkey. Nothing is accepted until you do.</p>}

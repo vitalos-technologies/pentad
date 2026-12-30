@@ -69,7 +69,7 @@ app's window only.
 | scheduled | "Next run today, 21:15 UK" | "Run scheduled" | Scheduled |
 | running | "Researching: 64 of 150" | "Run in progress" | Running |
 | complete | "150 of 150 researched" | "Run complete" | Complete |
-| degraded | "141 of 150 researched" (amber) | "Run incomplete" with what was missing | Incomplete |
+| degraded | "141 of 150 researched" (amber) | "Run incomplete" with the worst that was missing, "And 2 more." (i) each of the others | Incomplete |
 | failed | "Last run failed" (coral) | "Run failed" with the step and a link to the last good run | Failed |
 
 While the newest evening was a practice one (ADR-020), Today has one line under the run's row: "Practice evening: nothing
@@ -193,8 +193,8 @@ opens to the list ("Phone", "Added 29 Dec", "Remove"), a name and "Set up a pass
 | The code did not arrive | "The recovery code did not arrive. If the new passkey is in the list, make a new code." |
 | No code typed back yet, on every screen | "You have no recovery code." (i) "Without one, losing every device locks you out. Make one in Agents, under Passkeys." |
 | "Lost every device?" | "A reset takes 24 hours." (i) "Type your recovery code to start it. After 24 hours you can make a new passkey here, for 24 hours. Until then Stop works, and you can sell in Alpaca's own app." and "Start the reset" |
-| A reset, on every screen | "A passkey reset is running. Not you? Cancel it." (i) "From 30 Dec, 09:00 UK a new passkey can be made with the recovery code. Your passkeys work as before." and "Cancel reset", which asks once more |
-| Added or removed, on every screen for 7 days | the Worker's own sentence and its time, for the newest passkey that was added, else for the newest; with more of them "And 2 more." (i) each of the others. It cannot be put away. A code: "Your recovery code is in force. Keep it away from your devices." for the first one ever, "A new recovery code is in force. The one before no longer works." for every later one |
+| A reset, on every screen | "A passkey reset is running. Not you? Cancel it." (i) "From 30 Dec, 09:00 UK a new passkey can be made with the recovery code. Your passkeys work as before." and "Cancel reset"; once it is open "A new passkey can be made until 31 Dec, 09:00 UK. Not you? Cancel the reset." (i) where, which asks once more |
+| Added or removed, on every screen for 7 days | the Worker's own sentence and its time, for the newest of each kind (added, removed, a reset, a code), so that none hides another; then "And 2 more." (i) each of the older ones. It cannot be put away. A code: "Your recovery code is in force. Keep it away from your devices." for the first one ever, "A new recovery code is in force. The one before no longer works." for every later one |
 | Sample data | orders ask for no passkey, and none can be made: nothing would keep it |
 
 ## Something done outside Pentad
@@ -278,7 +278,7 @@ did not match Alpaca") and "Resume trading". When a difference with Alpaca stopp
 | the last comparison did not finish, is older than two minutes, or was the first to find it | no such button; "Nothing can be accepted yet." (i) "These figures are not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear." and "Look again" |
 | an order that Pentad has open and Alpaca does not list | "NOVA: Alpaca does not list an order that Pentad has open." While it may still fill: "Nothing can be accepted yet." (i) "The order may still fill, or have filled. Pentad keeps asking.", and no button |
 | the same, once Alpaca has said twice that it has no such order | (i) what accepting does, and what happens if it turns up after all: "Pentad tells you, and cancels it unless it is a stop-loss." The button is "Take it off Pentad's records"; beside figures it goes with "Accept Alpaca's figures" |
-| an order that has ended in Pentad's records and is open at Alpaca | "NOVA: Alpaca has an order open that has ended in Pentad's records.", "Nothing can be accepted yet." (i) "Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then.", and no button |
+| an order that has ended in Pentad's records and is open at Alpaca | "NOVA: Alpaca has an order open that has ended in Pentad's records.", "Two stop-losses for NOVA at Alpaca? Cancel the older one there.", "Nothing can be accepted yet." (i) "Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then.", and no button |
 | the Worker says that the last comparison found nothing | "Everything matches again" (i) when they were last compared |
 | nothing is listed, and the Worker does not say so, as just after accepting | "Being compared with Alpaca" (i) when they were last compared, and "Pentad compares again within a minute."; "Look again" |
 | it cannot be read | "The difference could not be read" (i) "Trading stays stopped until you resume it."; "Look again" |

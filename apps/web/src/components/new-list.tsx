@@ -88,7 +88,7 @@ export function NewListCard() {
       <Short as="h2" line={`A list of ${plural(total(w), 'name')} is ready`} more={names} />
       {changed && <Changed load={changed} />}
       {heldShort(w) && <p className="sub c-amber">{heldShort(w)}</p>}
-      {building ? <Short role="status" line="A new list is being built" more={<p>{BUILDING}</p>} /> : failed ? <p className="sub c-amber">{failed}</p> : !w.can_use && <Short line="It is too old to use" more={<p>It has waited more than three days.</p>} />}
+      {building ? <Short role="status" line="A new list is being built" more={<p>{BUILDING}</p>} /> : <>{failed && <p className="sub c-amber">{failed}</p>}{!w.can_use && <Short line="It is too old to use" more={<p>It has waited more than three days.</p>} />}</>}
       {building ? again : (
         <>
           <div className="btn-row">

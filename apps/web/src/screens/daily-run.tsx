@@ -9,6 +9,11 @@ import { apiPath, assetPath, proposalPath, researchPath, runPath } from '../rout
 import { expired, nextEvening, what } from '../words.ts';
 
 type Run = NonNullable<Data['run']>;
+/** What waits for the Owner's own hand stands in sight whatever else was missing. */
+const ASKS = /reached no phone|no key yet/;
+/** Of the others the worst is said without a tap: what kept the run from its work, then what is held, then the decision. The others keep their order. */
+const WORST = [/could not start|broke off|no list of names/i, /hold at Alpaca/, /loss of the day/, /portfolio manager|into proposals/, /researched/];
+const rank = (m: string): number => { const at = WORST.findIndex(w => w.test(m)); return at === -1 ? WORST.length : at; };
 const RESULT: Record<Exclude<Run['proposals'][number]['status'], 'expired'>, string> = {
   awaiting_approval: 'Awaiting approval', approved: 'Approved by you', blocked: 'Blocked', skipped: 'Skipped by you', confirmed: 'Sent', failed_recheck: 'A check failed at approval', closed: 'Closed',
 };
@@ -34,6 +39,7 @@ const Ready = ({ data: { run, next_run_at, as_of, credit } }: { data: Data }) =>
   const schedule = <LinkRow to="/schedule" icon="calendar" label="Research schedule" />;
   if (!run) return <><p className="plain">{`The first run is ${nextEvening(as_of)}.`}</p>{next}{schedule}</>;
   const [title, icon, tone] = RUN_STATES[run.status];
+  const asks = run.missing.filter(m => ASKS.test(m)), [worst, ...others] = run.missing.filter(m => !ASKS.test(m)).sort((a, b) => rank(a) - rank(b));
   const minutes = run.finished_at === null ? null : Math.max(1, Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 60_000));
   const chart = run.proposals[0] ? assetPath(run.proposals[0].symbol, '/chart') : '/discover';
   // Sentiment has no place of its own to open (design/navigation.md).
@@ -54,7 +60,8 @@ const Ready = ({ data: { run, next_run_at, as_of, credit } }: { data: Data }) =>
           return <li key={t.agent}>{to ? <Link className="tl-row" to={to}>{row}</Link> : <div className="tl-row">{row}</div>}</li>;
         })}
       </ol>
-      {run.missing.length > 0 && <Short look="c-amber" line={run.missing.length === 1 ? 'Something was missing' : `${run.missing.length} things were missing`} more={<ul>{run.missing.map(m => <li key={m}>{m}</li>)}</ul>} />}
+      {asks.map(m => <p key={m} className="sub c-amber">{m}</p>)}
+      {worst && <Short look="c-amber" line={`${worst}${others.length > 0 ? ` And ${others.length} more.` : ''}`} more={others.length > 0 && <ul>{others.map(m => <li key={m}>{m}</li>)}</ul>} />}
       <Heading>Result</Heading>
       <Result run={run} />
       {next}

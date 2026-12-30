@@ -30,20 +30,20 @@ export function PasskeyNews() {
   if (read.state !== 'ready') return <section className="keynews" aria-label="Passkeys"><p>Passkeys could not be checked.</p></section>;
   const { reset, notices, ever, code } = read.data;
   const at = phase(reset), none = read.data.standing === 'ok' && read.data.passkeys.length > 0 && ever && !code && !shown; // the new one stands on the screen, to be typed back
-  // In sight stands the one that a stranger's hand would leave: a passkey that was added. A code that was made after it does not push it away.
-  const first = notices.find(n => n.kind === 'added') ?? notices[0], rest = notices.filter(n => n !== first);
+  // Any of them may be the trace of a stranger's hand, so the newest of each kind is in sight and none pushes another away. They come newest first.
+  const seen = notices.filter((n, k) => notices.findIndex(o => o.kind === n.kind) === k), rest = notices.filter(n => !seen.includes(n));
   if (at === 'none' && !none && !notices.length) return null;
   return (
     <section className="keynews" aria-label="Passkeys">
       {reset && at !== 'none' && (
         <>
-          <Short look="loud" line="A passkey reset is running. Not you? Cancel it." more={<p>{at === 'waiting' ? `From ${when(reset.opens_at)} a new passkey can be made with the recovery code.` : `Until ${when(reset.closes_at)} a new passkey can be made in Agents with the recovery code.`} Your passkeys work as before.</p>} />
+          <Short look="loud" line={at === 'waiting' ? 'A passkey reset is running. Not you? Cancel it.' : `A new passkey can be made until ${when(reset.closes_at)}. Not you? Cancel the reset.`} more={<p>{at === 'waiting' ? `From ${when(reset.opens_at)} a new passkey can be made with the recovery code.` : 'It is made in Agents, with the recovery code.'} Your passkeys work as before.</p>} />
           <Action look="danger" busy={busy} offline={read.saved !== null} problem={problem} onClick={() => ask(true)}>Cancel reset</Action>
           {asking && <Confirm ask={CANCEL} onNo={close} onYes={() => { close(); void change('/api/passkeys/reset', { method: 'DELETE' }); }} />}
         </>
       )}
       {none && <Short look="loud" line="You have no recovery code." more={<p>Without one, losing every device locks you out. Make one in Agents, under Passkeys.</p>} />}
-      {first && <Short line={`${told(first)}${rest.length ? ` And ${rest.length} more.` : ''}`} more={rest.length > 0 && rest.map(n => <p key={n.id}>{told(n)}</p>)} />}
+      {seen.map((n, k) => { const last = k === seen.length - 1 && rest.length > 0; return <Short key={n.id} line={`${told(n)}${last ? ` And ${rest.length} more.` : ''}`} more={last && rest.map(r => <p key={r.id}>{told(r)}</p>)} />; })}
     </section>
   );
 }

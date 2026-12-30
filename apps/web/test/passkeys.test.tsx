@@ -273,13 +273,26 @@ test('none left: signing in is no way to make one', async () => {
   expect(screen.queryByRole('button', { name: /passkey$/ })).toBeNull();
 });
 
-test('of several notices the passkey that was added is the one in sight, though a newer code came after it, and the rest is one tap away', async () => {
-  const at = (h: number): string => `2026-12-20T0${h}:00:00Z`;
-  open('/menu', () => answer(KEYS), { ...KEYS, notices: [{ id: 'n3', kind: 'code', text: 'A new recovery code is in force.', at: at(9) }, { id: 'n2', kind: 'added', text: 'A passkey was added: Tablet.', at: at(8) }, { id: 'n1', kind: 'added', text: 'A passkey was added: Phone.', at: at(7) }] });
-  await screen.findByText('A passkey was added: Tablet. 20 Dec, 08:00 UK. And 2 more.');
-  expect(screen.queryByText(/recovery code is in force|Phone/)).toBeNull();
+test('of several notices the newest of each kind is in sight, so that none pushes another away, and the older ones are one tap away', async () => {
+  const at = (h: number): string => `2026-12-20T0${h}:00:00Z`, own = { id: 'n1', kind: 'added', text: 'A passkey was added: Phone.', at: at(6) } as const;
+  const code = { id: 'n3', kind: 'code', text: 'A new recovery code is in force.', at: at(9) } as const, gone = { id: 'n2', kind: 'removed', text: 'A passkey was removed: Laptop.', at: at(8) } as const;
+  const lines = (): string[] => [...document.querySelectorAll('.keynews .short > p')].map(e => e.textContent);
+  // The Owner's own passkey of the first day stands in front of nothing that came after it, and nothing that came after it hides it.
+  open('/menu', () => answer(KEYS), { ...KEYS, notices: [code, gone, own] });
+  await screen.findByText(/^A new recovery code/);
+  expect(lines()).toEqual(['A new recovery code is in force. 20 Dec, 09:00 UK.', 'A passkey was removed: Laptop. 20 Dec, 08:00 UK.', 'A passkey was added: Phone. 20 Dec, 06:00 UK.']);
+  document.body.innerHTML = '';
+  open('/menu', () => answer(KEYS), { ...KEYS, notices: [gone, { ...own, id: 'n4', text: 'A passkey was added: Tablet.', at: at(7) }, own] });
+  await screen.findByText(/^A passkey was removed/);
+  expect(lines()).toEqual(['A passkey was removed: Laptop. 20 Dec, 08:00 UK.', 'A passkey was added: Tablet. 20 Dec, 07:00 UK. And 1 more.']);
   openMore();
-  for (const t of ['A new recovery code is in force. 20 Dec, 09:00 UK.', 'A passkey was added: Phone. 20 Dec, 07:00 UK.']) screen.getByText(t);
+  screen.getByText('A passkey was added: Phone. 20 Dec, 06:00 UK.');
+});
+
+test('while a reset waits it can be cancelled; once it is open the screen says until when a new passkey can be made', async () => {
+  open('/menu', () => answer(KEYS), { ...KEYS, reset: { asked_at: hours(-25), opens_at: hours(-1), closes_at: hours(23) } });
+  await screen.findByText(/^A new passkey can be made until .+ UK\. Not you\? Cancel the reset\.$/);
+  screen.getByRole('button', { name: 'Cancel reset' });
 });
 
 test('what happened to the passkeys in the last 7 days is on every screen, and cannot be put away', async () => {
@@ -540,6 +553,7 @@ test('an old or failed comparison offers nothing to accept, one that cannot be r
   let now: Differences | null = { ...TWO, can_accept: false };
   differ(order, () => now);
   await screen.findByText('Nothing can be accepted yet.');
+  screen.getByText('NOVA gets no new stop-loss by itself.'); // in sight while the figures are not fresh too
   openMore();
   screen.getByText('These figures are not fresh, or not settled yet, so nothing can be accepted now. Pentad waits until that is clear.');
   expect(screen.queryByRole('button', { name: ACCEPT })).toBeNull();
@@ -625,6 +639,8 @@ test('an order that may still fill, and one that is open at Alpaca, are named an
   document.body.innerHTML = '';
   differ(order, () => ({ ...TWO, orders: [BACK], can_accept: false }));
   await screen.findByText(BACK_LINE);
+  // It may be the only stop-loss of a holding, and only the Owner can end it: that is in sight.
+  for (const words of ['Two stop-losses for BTC at Alpaca? Cancel the older one there.', 'NOVA gets no new stop-loss by itself.', 'Nothing can be accepted yet.']) screen.getByText(words);
   openMore();
   // Never "cancel it" for one that may be the only stop-loss of a holding.
   await screen.findByText("Pentad cancels a buy or a sale at Alpaca by itself. An old stop-loss it leaves alone: if Alpaca shows two for this name, cancel the older one there. Nothing can be accepted until then.");

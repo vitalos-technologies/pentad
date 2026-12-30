@@ -42,9 +42,7 @@ test('Research centre: due, done and pinned are three figures, and every name st
 
 test('Research centre: what changed and what was missing, each with its reason, and only those behind the chip', async () => {
   open('/research', centre('changed-and-missing'));
-  await screen.findByText('Changes since 27 Dec');
-  openMore();
-  screen.getByText('That evening wasn\u2019t whole.');
+  await screen.findByText("Changes since 27 Dec, which wasn't whole");
   tap('Changed');
   expect(names()).toEqual(['NOVA', 'HELD']);
   expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals: was neutral, now positive.', 'Technicals: was negative, now positive.']);

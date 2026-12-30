@@ -154,7 +154,7 @@
         ["Result", "the proposals made, or \"No trade today\" with the reason; opens Proposals"],
         ["Next run", "when the next run starts"]
       ],
-      "empty": "Before the first run: \"The first run is tonight at 21:15 UK.\" A degraded run says under the timeline that something was missing, and lists it behind the \"i\".",
+      "empty": "Before the first run: \"The first run is tonight at 21:15 UK.\" A degraded run says the worst that was missing under the timeline, and how much more there was; the rest stands behind the \"i\". What waits for the Owner (a safety message that reached no phone, no key for the AI) is always in sight.",
       "live_data": "Counts follow the universe: \"150/150\". On a US holiday it says \"US market closed: coins only\". What a step did stands behind the \"i\" of the timeline, and in its row only when it didn't go as it should." },
     { "id": "15-proposals", "name": "Proposals", "route": "/proposals", "req": "APP-117, APP-118", "api": "GET /api/proposals", "tab": "Proposals",
       "purpose": "The decision screen: what is proposed, why, and whether the limits allow it.",

@@ -48,7 +48,7 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
       {run.practice && <Short line="Practice evening: nothing to approve" more={<p>Real prices, a pretend account.</p>} />}
       {data.coins_only && <p className="plain">US market closed: coins only</p>}
       {names.some(n => n.checks.sentiment.label === 'Not used') && <Short line="Sentiment is not used" more={<p>No news source is on your list.</p>} />}
-      {data.compared_with !== null && <Short line={`Changes since ${ukDay(data.compared_with.date, as_of)}`} more={!data.compared_with.whole && <p>That evening wasn&rsquo;t whole.</p>} />}
+      {data.compared_with !== null && <Short line={`Changes since ${ukDay(data.compared_with.date, as_of)}${data.compared_with.whole ? '' : ", which wasn't whole"}`} />}
       <Chips label="Show" chips={FILTERS} value={filter} onChange={choose} />
       {shown.length === 0 && <p className="plain">{none}</p>}
       {groups.map(([group, of]) => of.length > 0 && <section key={group}><Heading right={<span className="muted">{of.length}</span>}>{group}</Heading><ul className="card list">{of.map(n => <li key={n.symbol}><Name n={n} run={run.id} /></li>)}</ul></section>)}

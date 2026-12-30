@@ -48,6 +48,14 @@ test('Today: a name without a price has no time either', async () => {
   expect((await screen.findByText('No price')).parentElement!.textContent).toBe('No price');
 });
 
+test('Today: of prices of now the oldest speaks for the list, and one of a quarter of an hour ago is no price of now', async () => {
+  const t = demo.demoToday('paper'), at = (k: number, clock: string): object => ({ ...t.watchlist[k]!, priced_on: '2026-12-29', priced_at: `2026-12-29T${clock}.000Z` });
+  const show = async (...watchlist: object[]): Promise<string[]> => { open('/', '/api/today', { ...t, as_of: AS_OF, watchlist }); await screen.findByText('$412.60'); const all = times(); cleanup(); return all; };
+  expect(await show(at(0, '18:44:00'), at(1, '18:31:00'), at(2, '18:40:00'))).toEqual(['18:31 UK']);
+  expect(await show(at(0, '18:44:00'), at(1, '18:43:00'), at(2, '18:30:01'))).toEqual(['18:30 UK']); // one second inside
+  expect(await show(at(0, '18:44:00'), at(1, '18:43:00'), at(2, '18:30:00'))).toEqual(['18:43 UK', '18:30 UK']); // its own time, under its own price
+});
+
 test('Discover: a name whose close is of another day than the rest shows it', async () => {
   const d = demo.demoDiscover('paper', 'today');
   open('/discover', '/api/discover', { ...d, names: d.names.map(n => (n.symbol === 'KITE' ? { ...n, priced_on: '2026-12-23' } : n)) });

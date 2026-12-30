@@ -249,6 +249,9 @@ test('a build that fails says why: with nothing waiting that the list in force s
   await open(list(LIST, { failed: why }));
   within(await card()).getByText(why);
   button('Use this list');
+  // Too old as well: both are said, or nobody knows why "Use this list" is gone.
+  await open(list({ ...LIST, can_use: false }, { failed: why }));
+  for (const words of [why, 'It is too old to use']) within(await card()).getByText(words);
 });
 
 test('a new tap takes the word about the last list away', async () => {

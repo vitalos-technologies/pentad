@@ -47,10 +47,30 @@ const showRun = (change: Partial<NonNullable<Run['run']>>, next = run.next_run_a
 test.each([['scheduled', 'Run scheduled'], ['running', 'Run in progress'], ['degraded', 'Run incomplete'], ['failed', 'Run failed']] as const)('Daily run: %s reads "%s"', async (status, words) => {
   showRun({ status, finished_at: status === 'running' || status === 'scheduled' ? null : run.as_of, proposals: [], missing: ['A step was missing.'] });
   await screen.findByText(words);
-  has('Something was missing', status === 'running' || status === 'scheduled' ? 'Not decided yet' : 'No trade today');
-  expect(screen.queryByText('A step was missing.')).toBeNull();
+  has('A step was missing.', status === 'running' || status === 'scheduled' ? 'Not decided yet' : 'No trade today');
+});
+
+test('Daily run: of several things that were missing the worst is said without a tap, and every other one behind the "i"', async () => {
+  const news = 'News could not be collected for some names.', held = 'What you hold at Alpaca could not be read.', names = 'Some names were not researched.';
+  showRun({ status: 'degraded', missing: [news, names, held] });
+  await screen.findByText(`${held} And 2 more.`);
+  expect(screen.queryByText(news)).toBeNull();
   openMore();
-  has('A step was missing.');
+  expect([...document.querySelectorAll('.short.c-amber li')].map(e => e.textContent)).toEqual([names, news]);
+});
+
+test('Daily run: what waits for the Owner is in sight beside the worst thing that was missing, never behind the "i"', async () => {
+  const deaf = 'A safety message of 28 Dec, 21:40 UK has reached no phone. Turn "Proposal alerts" on again on the Agents screen.', key = 'No name was researched: the AI has no key yet.';
+  showRun({ status: 'degraded', missing: [deaf, 'News could not be collected for some names.', key, 'What you hold at Alpaca could not be read.'] });
+  for (const words of [deaf, key, 'What you hold at Alpaca could not be read. And 1 more.']) await screen.findByText(words);
+});
+
+test('Daily run: a step that did not go as it should says so in its row, and one that did says nothing there', async () => {
+  const [first, ...rest] = run.run!.timeline;
+  showRun({ timeline: [{ ...first!, note: 'Not finished', well: false }, ...rest] });
+  await screen.findByText('27 min');
+  expect([...document.querySelectorAll('.timeline li .sub')].map(e => e.textContent)).toEqual(['Not finished']);
+  expect(document.querySelector('.timeline li')!.textContent).toContain('FundamentalsNot finished');
 });
 
 test('Daily run: a failed one links to the last good one, by its own address', async () => {
