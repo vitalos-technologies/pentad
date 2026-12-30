@@ -1,4 +1,5 @@
 // The watchdog (OPS-001, OPS-002): each signal's good and bad side, what is told and how often, and who watches the watchdog.
+import trading from '../../../config/trading.json';
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { Agents, Health } from '@pentad/shared/schemas';
@@ -98,6 +99,20 @@ test('prices, the budget and the providers are judged once for each run that end
   await fetched('finnhub', 200, day('01-07T21:20:00.000Z'));
   await look(day('01-07T21:45:00.000Z'));
   expect([await state('quality'), await state('spend'), await state('providers')]).toEqual(['ok', 'ok', 'ok']);
+});
+
+test('an evening that costs more than an ordinary one ever does is told, long before the limit stops it', async () => {
+  await member('2030-01-01');
+  const tell = trading.budgets.AI_DAILY_TELL_USD * 1_000_000, spent = (date: string, micro: number): Promise<unknown> => put('ai_spend', { id: `s${++n}`, london_date: day(date), model: 'm', reserved_micro: micro, created_at: day(`${date}T21:20:00.000Z`) });
+  expect(trading.budgets.AI_DAILY_TELL_USD).toBeLessThan(trading.budgets.AI_DAILY_BUDGET_USD);
+  await finished(day('01-05'));
+  await spent('01-05', tell - 1); await spent('01-05', 1); await spent('01-04', tell); // exactly at the line, and another day's calls
+  await look(day('01-05T21:45:00.000Z'));
+  expect(await state('spend')).toBe('ok');
+  await finished(day('01-06'));
+  await spent('01-06', tell); await spent('01-06', 1);
+  await look(day('01-06T21:45:00.000Z'));
+  expect(await state('spend')).toBe('bad');
 });
 
 test('one look that fails leaves the others standing, and says that it could not be made', async () => {

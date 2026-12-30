@@ -18,7 +18,7 @@ suite on made-up answers and the way back at the end of this page.
 | **HANDS** | two taps in the app, on Agents: "Build the first list" and "Use this list" | steps 4 and 6 |
 | **HANDS** | "Proposal alerts" on, on the phone | step 7 |
 
-No money is spent beyond what is there: the data costs nothing, and the model stops at $1.00 a day (`docs/60-capacity-and-budgets.md`).
+No money is spent beyond what is there: the data costs nothing, and the model stops at $6.00 a day (`docs/60-capacity-and-budgets.md`).
 
 ## Before the day
 
@@ -92,7 +92,7 @@ is lost, and the next evening tries again. A list that seems wrong is better lef
 | Alpaca | about 40 | 5,000 | the history of 500 sessions for each share and 700 days for each coin, ten names at a time; the day's prices; news |
 | SEC | about 1,600, at worst about 3,800 | 5,000 | each company's last reports and their figures, never more than 400 a minute. This sets the time |
 | FRED | 4 | 500 | the days of four economic releases |
-| Claude | at most about 300 | $1.00 | the last run on 150 invented names cost $0.16 |
+| Claude | at most about 300 | $6.00 | the last run on 150 invented names cost $0.16 |
 
 On made-up answers that take 0.3 s each, collecting took 13 minutes, 5 of them spent waiting for the closing prices. With a second for each
 answer it took 35, and 69 in SEC's worst case. The research took 2 minutes on invented names. An evening over 20 minutes says so in its
@@ -117,6 +117,11 @@ after a first evening there is no room for another until the next day. A second 
 - **The time of one filing** (Market news, source SEC EDGAR): open it, and compare with "Accepted" on SEC's own page of that filing, which is New York's time: five hours
   earlier than the UK's in winter. It should be the same moment. Some hours off is SEC's known fault, or our reading of it: tell the build, and don't go back for it,
   because no price, check or order goes by that time.
+- **The event numbers:** `SELECT files, COUNT(*) FROM list_reads GROUP BY files` in Cloudflare's own console for the database. Most names say 8-K, the foreign ones 6-K. **Mostly
+  empty** means that the SEC's numbers are not where we look: then no share can be bought, nothing else is wrong, and the build puts it right. The evening says it too:
+  "Not whole: the SEC's event numbers, so the shares without them are not bought".
+  And before the day: `SELECT COUNT(*) FROM sec_filings WHERE form = '8-K' AND items IS NULL` gives **0**. Each one counted is a filing stored before its numbers were
+  read; it can't be filled in, and it holds its share back until it is 400 days old. Tell the build.
 - **Calendar:** the Fed's decisions, the days from FRED, and FRED's notice at the foot.
 - **Proposals:** empty. An evening without a broker is a practice evening: what it would have proposed is in its report in R2,
   `reports/practice/<date>.md`, and never on a screen.

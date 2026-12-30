@@ -57,11 +57,18 @@ test('one name Alpaca does not know any more costs the others nothing: it is lef
     expect(await shown(prices, ['AAA', 'GONE', 'BBB'])).toEqual([['AAA', 5_000_000_000n, '2026-12-29T15:00:00.000Z']]);
     expect(asked.map(u => u.searchParams.get('symbols'))).toEqual(['AAA,BBB,GONE', 'AAA,BBB']);
   }
-  // An answer whose text goes on for ever is not waited for.
+  // In pieces that end anywhere, the name's own middle too.
+  const pieces = (...parts: string[]): Response => new Response(new ReadableStream<Uint8Array>({ start(c) { for (const p of parts) c.enqueue(new TextEncoder().encode(p)); c.close(); } }), { status: 400 });
+  for (const parts of [['inva', 'lid symbol: GONE'], ['invalid symbol: G', 'ONE"}']]) {
+    const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => (url.searchParams.get('symbols')!.split(',').includes('GONE') ? pieces(...parts) : Response.json({ G: { latestTrade: { t: '2026-12-29T15:00:00Z', p: 5 } } })) });
+    expect((await prices.latest(['G', 'GONE'])).has('G')).toBe(true);
+    expect(asked.map(u => u.searchParams.get('symbols'))).toEqual(['G,GONE', 'G']);
+  }
+  // Text that stops half-way is no text: nobody is left out for it, and it is not waited for.
   const endless = new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode('invalid symbol: BRK.B')); } });
   const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => (url.searchParams.get('symbols')!.includes('BRK.B') ? new Response(endless, { status: 400 }) : Response.json({})) });
   await prices.latest(['AAA', 'BRK.B']);
-  expect(asked).toHaveLength(2);
+  expect(asked).toHaveLength(1);
 });
 test('the refused name is compared whole, not by its beginning', async () => {
   const { prices, asked } = desk({ 'alpaca.stock_snapshots': url => (url.searchParams.get('symbols')!.split(',').includes('AAPL') ? new Response('invalid symbol: AAPL', { status: 400 }) : Response.json({})) });

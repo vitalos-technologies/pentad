@@ -1,11 +1,13 @@
 import { Component, type ReactNode } from 'react';
+import { ukWhen } from '@pentad/core/format';
 import { lastMode, useApi, type Mode } from '../api.ts';
+import { useTimer } from '../now.ts';
 import { Link } from '../router.tsx';
 import { ROUTES } from '../routes.ts';
 import { StopAll } from './stop.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
 
-interface Answer { mode: Mode; sample: boolean; as_of: string }
+interface Answer { mode: Mode; sample: boolean; as_of: string; no_newer_prices?: true | undefined }
 interface Props<T> {
   id: string;
   /** Where the screen's answer comes from. */
@@ -16,6 +18,12 @@ interface Props<T> {
   title?: { text: string; look?: string; sub?: (data: T) => string; /** Where a tap on `sub` leads. */ subTo?: string };
   /** What stands at the right of the header, given the mode pill. */
   right?: (data: T | null, pill: ReactNode) => ReactNode;
+  /** Whose prices of now it shows: the timer reads it again where they move. */
+  prices?: (data: T) => string[];
+  /** When something on it lapses by itself. */
+  until?: (data: T) => string | null;
+  /** What the screen's buttons are about, null while there is none. The timer never puts another in its place (APP-019). */
+  about?: (data: T) => unknown;
   loading: ReactNode;
   /** What still works when the answer did not come. */
   without?: ReactNode;
@@ -27,8 +35,8 @@ const attempt = <T,>(f: (data: T) => string, data: T): string | null => { try { 
 const reload = (): void => window.location.reload();
 
 /** One screen in every state it can be in (APP-007): loading, ready, offline, failed, not there and signed out. */
-export function Screen<T extends Answer>({ id, path, back, title, right, loading, without, missing = 'There is nothing at this address.', children }: Props<T>) {
-  const [loaded, retry] = useApi<T>(path);
+export function Screen<T extends Answer>({ id, path, back, title, right, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
+  const [loaded, retry, changed] = useApi<T>(path, { entered: true, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
   const data = loaded.state === 'ready' ? loaded.data : null;
   const mode = data?.mode ?? (loaded.state === 'no-data' ? loaded.mode : null) ?? lastMode() ?? (loaded.state === 'loading' ? null : 'unknown');
   return (
@@ -39,6 +47,9 @@ export function Screen<T extends Answer>({ id, path, back, title, right, loading
       {loaded.state === 'ready' && (
         <>
           {loaded.saved && <p className="notice" role="status">{`Offline. Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}
+          {!loaded.saved && <Still asOf={loaded.data.as_of} />}
+          {loaded.data.no_newer_prices && <p className="notice" role="status">No newer prices for now: Pentad has asked Alpaca as often as its screens may.</p>}
+          {changed && <Changed load={changed} fixed />}
           <Guard of={loaded.data} retry={retry}><Draw draw={() => children(loaded.data, loaded.saved !== null)} /></Guard>
         </>
       )}
@@ -50,6 +61,19 @@ export function Screen<T extends Answer>({ id, path, back, title, right, loading
     </Frame>
   );
 }
+
+/** While the app does not read by itself, for whatever reason, the screen says so and since when (APP-018). */
+function Still({ asOf }: { asOf: string }) {
+  const { works, since } = useTimer();
+  if (works) return null;
+  const last = since !== null && since > asOf ? since : asOf;
+  return <p className="notice" role="status">{`Not updating by itself since ${ukWhen(last, new Date().toISOString()).replace('Today', 'today')} UK.`}</p>;
+}
+
+/** A newer answer waits: what a button is about never changes under the finger (APP-019). `fixed` stands over the screen, wherever it is scrolled to. */
+export const Changed = ({ load, fixed = false }: { load: () => void; fixed?: boolean }) => (
+  <div className={fixed ? 'toast' : 'notice'} role="status"><span>This has changed.</span><button type="button" {...(!fixed && { className: 'btn outline' })} onClick={load}>Load it</button></div>
+);
 
 /** Drawn inside Guard, so that an answer it cannot draw is caught there. */
 const Draw = ({ draw }: { draw: () => ReactNode }) => draw();
