@@ -1,28 +1,107 @@
 // The dry run's own command (AGT-050), in plain Node because that is where it runs. No test calls the API.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { fakeModel, fakeReply } from '../../src/agents/fake-model.ts';
+import { fakeModel, fakeReply, readSheet } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
-import { LIMIT_USD, dryRun, shortOf } from './dry-run.ts';
+import { CAN_BUY, HELD, LIMIT_USD, MANAGER_TIMES, NOT_USED, TOO_FEW, dryRun, reading, shortOf } from './dry-run.ts';
 import { LIMITS, counted, declined, notReached, productionModels } from './live.ts';
 
 const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' };
 const size = { UNIVERSE_US: 20, UNIVERSE_GLOBAL: 5, UNIVERSE_CRYPTO: 5 }, gate = { coveragePct: 95, costUsd: 1, minutes: 20 };
 const clock = (perCall = 0) => { let now = 0; return { now: () => (now += perCall), sleep: async () => {} }; };
-const run = (model, c = clock()) => dryRun(model, models, { size, clock: c });
+/** With news, whatever the Owner has decided; the evening without it says so. */
+const run = (model, c = clock(), newsIsUsed = true) => dryRun(model, models, { size, clock: c, newsIsUsed });
 const command = (mode, env = {}) => spawnSync(process.execPath, [path.join(import.meta.dirname, 'dry-run.ts'), mode], { encoding: 'utf8', env: { PATH: process.env.PATH, ...env } });
 
 test('a good evening passes: every question answered, each agent with its tokens and cost', async () => {
   const r = await run(fakeModel());
   assert.deepEqual([r.names, r.questions, r.verdicts, r.manager, shortOf(r, gate)], [30, 60, 60, 'answered', []]);
-  assert.deepEqual(Object.entries(r.agents).map(([a, l]) => [a, l.calls, l.tokensIn > 0 && l.tokensOut > 0 && l.costUsd > 0]).sort(), [['fundamentals', 30, true], ['manager', 1, true], ['sentiment', 30, true]]);
+  assert.deepEqual(Object.entries(r.agents).map(([a, l]) => [a, l.calls, l.tokensIn > 0 && l.tokensOut > 0 && l.costUsd > 0]).sort(), [['fundamentals', 30, true], ['manager', MANAGER_TIMES, true], ['sentiment', 30, true]]);
   assert.ok(Math.abs(Object.values(r.agents).reduce((sum, l) => sum + l.costUsd, 0) - r.costUsd) < 1e-9); // the lines add up to the total
 });
 
+/** A manager that answers every name on its sheet by `say`; research is the fake's. */
+const manager = say => async q => (q.maxTokens === 8000 ? fakeReply(q, typeof say === 'string' ? say : { decisions: readSheet(q.user).names.map(say) }) : fakeModel()(q));
+const root = path.join(import.meta.dirname, '../../../..');
+/** A run, and the sheet the manager was given in it. */
+const seenBy = async news => { let sheet; const r = await run(async q => { if (q.maxTokens === 8000) sheet = readSheet(q.user); return fakeModel()(q); }, clock(), news); return [r, sheet]; };
+const hold = n => ({ symbol: n.symbol, action: 'hold', checks: ['technicals'], reason: 'no_trade' });
+const buy = (checks, reason = 'two_agree') => n => (n.eligible ? { symbol: n.symbol, action: 'buy', weight_pct: 3, checks, reason } : hold(n));
+const TWO = ['fundamentals', 'technicals'], THREE = ['fundamentals', 'sentiment', 'technicals'];
+/** An evening without news whose manager buys all it can, but answers for the first of those names by `odd` in its first `times` answers. */
+const oddly = (odd, times) => {
+  let k = 0;
+  return run(async q => {
+    if (q.maxTokens !== 8000) return fakeModel()(q);
+    const { names } = readSheet(q.user), first = names.find(n => n.eligible).symbol, on = k++ < times;
+    return fakeReply(q, { decisions: names.map(n => (on && n.symbol === first ? odd : buy(TWO))(n)) });
+  }, clock(), false);
+};
+
+test('it follows config/trading.json by itself; without news Sentiment is asked nothing, and its row is the one the evening stores', async () => {
+  const { news, trial } = JSON.parse(fs.readFileSync(path.join(root, 'config/trading.json'), 'utf8'));
+  assert.equal((await dryRun(fakeModel(), models, { size, clock: clock() })).news, !news.WITHOUT_NEWS);
+  const [r, sheet] = await seenBy(false);
+  assert.deepEqual([r.news, r.names, r.questions, r.verdicts, r.manager, shortOf(r, gate)], [false, 30, 30, 30, 'answered', []]);
+  assert.deepEqual(Object.keys(r.agents).sort(), ['fundamentals', 'manager']);
+  // The words come from the code. The sign and the label stand in it too, and this holds the script to them.
+  const research = fs.readFileSync(path.join(root, 'services/worker/src/agents/research.ts'), 'utf8');
+  assert.ok(research.includes(`const NO_DATA: Verdict = { signal: '${NOT_USED.signal}', label: '${NOT_USED.label}', score: null, bullish_pct: null,`));
+  assert.ok(research.includes("{ ...NO_DATA, text: NEWS_NOT_USED, short_reason: NEWS_NOT_USED.split(':')[0]! }"));
+  for (const n of sheet.names) assert.deepEqual(n.checks[1], { id: `${n.symbol}.S`, check: 'Sentiment', signal: '=', short: "News isn't used", result: "No data. News isn't used: no source on your list." });
+  // The first evening: nothing is held, and the money is the trial's.
+  const cash = `$${trial.STARTING_CASH_USD.toLocaleString('en-US')}.00`;
+  assert.deepEqual([sheet.portfolio, r.held, sheet.names.some(n => n.held)], [{ value: cash, cash, positions: 0 }, 0, false]);
+});
+
+test("which names it is shown and which can be bought is the evening's: enough good ones, pinned ones beside them, and five held only with news", async () => {
+  for (const news of [true, false]) {
+    const [r, { names }] = await seenBy(news), signs = n => n.checks.map(c => c.signal);
+    assert.deepEqual([r.open >= CAN_BUY, r.shown, names.filter(n => n.held).length], [true, names.length, news ? HELD : 0]);
+    assert.equal(names.filter(n => n.eligible).length, r.open);
+    for (const n of names.filter(x => !x.held)) assert.equal(n.eligible, signs(n).filter(s => s === '+').length >= 2 && !signs(n).includes('-'), n.symbol);
+    assert.ok(names.some(n => !n.eligible && !n.held)); // a pinned one that can't be bought is shown too
+  }
+});
+
+test('each answer is counted by itself, and the reading follows the rule that was written down before', async () => {
+  const none = await oddly(buy(THREE), 0);
+  assert.deepEqual(none.said, Array.from({ length: MANAGER_TIMES }, () => ({ decisions: none.shown, buy: none.open, sell: 0, hold: none.shown - none.open, dropped: [], lost: 0, whole: false })));
+  const says = [];
+  for (const times of [0, 1, 2, 3]) says.push(reading(await oddly(buy(THREE), times)).split(' ').slice(0, 2).join(' '));
+  assert.deepEqual(says, ['good: every', 'safe: 1', 'safe: 2', 'to be']);
+  const [one] = (await oddly(buy(THREE), 1)).said;
+  assert.deepEqual([one.buy, one.dropped, one.lost], [none.open - 1, ['buy: the reason does not rest on the checks it names'], 1]);
+  // "All three agree" is dropped for another of our reasons, and is the same loss. One that doesn't name Sentiment is not.
+  const [all] = (await oddly(buy(THREE, 'all_agree'), 1)).said, [other] = (await oddly(buy(TWO, 'all_agree'), 1)).said;
+  assert.deepEqual([all.dropped, all.lost, other.dropped, other.lost], [["buy: the reason does not fit this name's checks"], 1, ["buy: the reason does not fit this name's checks"], 0]);
+});
+
+test('an answer that is refused whole is asked for once more, both are counted, and that is to be decided', async () => {
+  const r = await oddly(n => ({ ...hold(n), symbol: 'CANARY tap here' }), 0), all = await run(manager(buy(THREE)), clock(), false);
+  assert.match(reading(r), /^good/);
+  assert.deepEqual([all.said.length, all.said.every(a => a.whole && a.buy === 0 && a.lost === all.open), all.manager], [2 * MANAGER_TIMES, true, 'refused']);
+  assert.match(reading(all), /^to be decided: 10 answers refused whole/);
+});
+
+test('with too few names to buy, or an answer that did not come, nothing is shown, and that is not called good', async () => {
+  assert.match(reading({ ...(await oddly(hold, 0)), open: TOO_FEW - 1 }), /^nothing shown: only 4 names/);
+  let k = 0;
+  const cut = await run(async q => (q.maxTokens === 8000 && ++k > 3 ? { text: null, stop: 'refusal', tokens: { in: 1, out: 1 } } : fakeModel()(q)), clock(), false);
+  assert.match(reading(cut), /^nothing shown: only 3 of 5 answers came/);
+});
+
+test('nothing the manager wrote is in a count: only our own words', async () => {
+  const r = await oddly(n => ({ ...hold(n), symbol: 'CANARY tap here' }), 5);
+  assert.deepEqual([r.said[0].dropped, JSON.stringify(r).includes('CANARY')], [['hold: not on the shortlist'], false]);
+  assert.deepEqual((await run(manager('not JSON'), clock(), false)).said[0].dropped, ['not valid JSON']);
+});
+
 test('ARC-005: the research of the whole universe takes less CPU than one step may', async () => {
-  const before = process.cpuUsage(), r = await dryRun(fakeModel(), models), { user, system } = process.cpuUsage(before);
+  const before = process.cpuUsage(), r = await dryRun(fakeModel(), models, { newsIsUsed: true }), { user, system } = process.cpuUsage(before);
   assert.deepEqual([r.names, r.verdicts, r.manager], [150, 300, 'answered']);
   assert.ok(user + system < 20e6, `${(user + system) / 1e6} seconds`);
 });
@@ -69,7 +148,8 @@ test('the command: "waiting" without a key, and a rehearsal says that it is one'
   assert.match(live.stderr, /^waiting: ANTHROPIC_API_KEY is not set/);
   const rehearsal = command('rehearsal', { ANTHROPIC_API_KEY: 'never-used' });
   assert.equal(rehearsal.status, 0, rehearsal.stderr);
-  assert.match(rehearsal.stdout, /^Dry run on an invented universe with invented news, and on the FAKE model: a rehearsal, not the gate\. Its cost and time are measured; its verdicts are not\./);
-  assert.match(rehearsal.stdout, /150 names, 300 questions/);
+  assert.match(rehearsal.stdout, /^Dry run on an invented universe, with(?:out news as the evening is: Sentiment is asked nothing| invented news), and on the FAKE model: a rehearsal, not the gate\. Its cost and time are measured; its verdicts are not\./);
+  assert.match(rehearsal.stdout, /150 names, (?:150|300) questions/);
+  assert.match(rehearsal.stdout, /Asked 5 times on that one sheet, 5 answers came\n {2}answer 1: \d+ decisions; \d+ buys, 0 sells, \d+ holds; 0 dropped; 0 buys lost because they name Sentiment\n/);
   assert.equal(command('fake').status, 1);
 });
