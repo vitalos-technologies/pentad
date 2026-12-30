@@ -50,8 +50,8 @@ export function invented(k: number, coin: boolean): NameRows {
 }
 
 // ---- the evening ----
-/** Where the run stops itself: under the evening's own budget, so that a red-team run on the same day fits beside it. */
-export const LIMIT_USD = Math.min(0.9, config.budgets.AI_DAILY_BUDGET_USD);
+/** Where the run stops itself: about three times what it costs, and under the evening's own budget, so that a red-team run on the same day fits beside it. */
+export const LIMIT_USD = Math.min(0.45, config.budgets.AI_DAILY_BUDGET_USD);
 interface Line { calls: number; tokensIn: number; tokensOut: number; costUsd: number }
 export interface Report { names: number; questions: number; verdicts: number; refused: number; failed: number; overBudget: number; manager: 'answered' | 'refused' | 'error' | 'budget'; agents: Record<string, Line>; costUsd: number; minutes: number; /** Why calls gave nothing, one entry a call: our own words only. */ reasons: string[] }
 

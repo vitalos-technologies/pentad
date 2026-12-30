@@ -124,7 +124,7 @@ block the list.
 - [x] AGT-043 Agent text is rendered as plain text in the app (`docs/31-agents.md`) | run 52545232637
 - [x] AGT-050 A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run cost... (`docs/31-agents.md`) | run 52538482377
 - [ ] AGT-051 The Message Batches API may be used for research calls behind `AI_BATCH_MODE` (default off) once Phase 3 measures t... (`docs/31-agents.md`)
-- [ ] ARC-005 Research steps work through names in batches sized so one step stays under 40 outbound requests and 20 seconds of C... (`docs/20-architecture.md`)
+- [ ] ARC-005 Research steps work through names ten at a time (`docs/20-architecture.md`)
 - [x] DAT-024 One strict reader classifies headlines by a fixed list (`services/worker/src/agents/themes.ts`), analysts who raise... (`docs/40-data-spec.md`) | run 52606569586
 - [x] DAT-050 With `X_ENABLED=false` no X call is made, no X key is required, and no screen mentions X (`docs/40-data-spec.md`) | run 52545232637
 - [ ] DAT-051 Off by decision (ADR-008) (`docs/40-data-spec.md`)

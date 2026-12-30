@@ -21,6 +21,12 @@ test('a good evening passes: every question answered, each agent with its tokens
   assert.ok(Math.abs(Object.values(r.agents).reduce((sum, l) => sum + l.costUsd, 0) - r.costUsd) < 1e-9); // the lines add up to the total
 });
 
+test('ARC-005: the research of the whole universe takes less CPU than one step may', async () => {
+  const before = process.cpuUsage(), r = await dryRun(fakeModel(), models), { user, system } = process.cpuUsage(before);
+  assert.deepEqual([r.names, r.verdicts, r.manager], [150, 300, 'answered']);
+  assert.ok(user + system < 20e6, `${(user + system) / 1e6} seconds`);
+});
+
 test('a model that is down, or that is refused every time, does not pass', async () => {
   const down = await run(() => Promise.reject(new ModelFailure('HTTP 400')));
   assert.deepEqual([down.failed, down.verdicts, counted(down.reasons)], [60, 0, 'fundamentals: HTTP 400: 30; sentiment: HTTP 400: 30']);
@@ -35,7 +41,7 @@ test('a manager that gives no answer, too much money and too much time do not pa
   assert.deepEqual(shortOf(silent, gate), ["the manager's answer: refused"]);
   // Research that costs far too much: the budget stops it with the manager's share kept, and what was not reached is not covered.
   const dear = await run(async r => { const a = await fakeModel()(r); return r.maxTokens === 700 ? { ...a, tokens: { in: 300_000, out: 700 } } : a; });
-  assert.ok(dear.overBudget > 0 && dear.costUsd <= LIMIT_USD && LIMIT_USD <= 0.9);
+  assert.ok(dear.overBudget > 0 && dear.costUsd <= LIMIT_USD && LIMIT_USD <= 0.45);
   assert.equal(dear.manager, 'answered');
   assert.match(shortOf(dear, gate).join('; '), /^covered/);
   assert.deepEqual(shortOf(await run(fakeModel()), { ...gate, costUsd: 0.001 }).map(x => x.split(',')[0].replace(/[\d.]+/, 'N')), ['cost $N']);
