@@ -7,7 +7,6 @@ import config from '../../../../config/trading.json';
 import { afterCosts, goLiveConditions, type Condition, type GoLiveInput } from '@pentad/core/golive';
 import { gradeFromSessions, type Action } from '@pentad/core/grading';
 import { parseDecimal } from '@pentad/core/decimal';
-import { ukDay } from '@pentad/core/format';
 import { maxDrawdownBps, sinceStartBps } from '@pentad/core/scorecard';
 import { tradingRules } from '@pentad/core/rules';
 import { UNANSWERED } from '../broker/state.ts';
@@ -242,7 +241,7 @@ export async function writeWeekly(env: Pick<Env, 'DB' | 'RAW'>, to: string, now:
     await env.RAW.put(`${key}.md`, inWords(report), { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } });
     await env.RAW.put(`${key}.json`, JSON.stringify(report), { httpMetadata: { contentType: 'application/json' } });
     // In the app only, and without a figure (OPS-005). Before the row: once that is there, nobody tries again.
-    await notify(db, { accountId, kind: 'weekly_report', category: 'research', title: 'The weekly report is written', body: `The week to ${ukDay(`${to}T12:00:00Z`)}. The Scorecard has the newest figures.`, link: '/scorecard', dedupeKey: id, silent: true }, now());
+    await notify(db, { accountId, kind: 'weekly_report', category: 'research', title: 'The weekly report is written', body: `The week to ${new Date(to).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}. The Scorecard has the newest figures.`, link: '/scorecard', dedupeKey: id, silent: true }, now());
     const eight = (is: (c: Condition) => boolean): string => report.conditions.map(c => (is(c) ? '1' : '0')).join('');
     // Read by scripts/gate_data.mjs. In the database, which is private; a gate's public log never says which one is not met.
     await write(id, true, JSON.stringify({ report: `${key}.json`, to, segment: report.segment.started_on, measured: eight(c => c.measured), met: eight(c => c.met), limits: report.limits }));

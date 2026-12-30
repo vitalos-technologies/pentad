@@ -244,7 +244,7 @@ test('the file: written once, both to read and for the gate, and its row says wh
   await line('2027-01-15T', [[START, 100_000, 100_000]]);
   expect(await writeWeekly(env, FRIDAY, now)).toBe(key);
   // OPS-005: the Owner hears of it in the app, once, not on the phone and without a figure.
-  expect((await db.prepare("SELECT title, body, link, silent FROM notifications WHERE kind = 'weekly_report' AND account_id = ?").bind(account).all()).results).toEqual([{ title: 'The weekly report is written', body: 'The week to 15 Jan. The Scorecard has the newest figures.', link: '/scorecard', silent: 1 }]);
+  expect((await db.prepare("SELECT title, body, link, silent FROM notifications WHERE kind = 'weekly_report' AND account_id = ?").bind(account).all()).results).toEqual([{ title: 'The weekly report is written', body: 'The week to 15 January. The Scorecard has the newest figures.', link: '/scorecard', silent: 1 }]);
   const { results } = await db.prepare("SELECT ok, note FROM job_runs WHERE step = 'weekly report' AND run_id = ?").bind(`weekly:${account}:${FRIDAY}`).all();
   expect(results).toHaveLength(1);
   const note = results[0]!.note as string;

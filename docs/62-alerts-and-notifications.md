@@ -14,7 +14,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Research complete | Research | "Research complete", "All 150 assets reviewed" | Daily run |
 | Run problem | Research | "Daily run incomplete" and what was missing, or "Daily run finished", "148 of 150 assets reviewed"; a day without a run too | Daily run |
 | Goes without | Research | "What the daily run goes without", "The broker is not connected."; later "The daily run is whole again". Told when a lasting cause appears, changes or goes, and not every evening | Daily run |
-| Weekly report | Research | "The weekly report is written", "The week to 15 Jan. The Scorecard has the newest figures." In the app only, once a week while the trial runs | Scorecard |
+| Weekly report | Research | "The weekly report is written", "The week to 15 January. The Scorecard has the newest figures." In the app only, once a week while the trial runs | Scorecard |
 | Name ended | Research | "NOVA is called NVLA now" or "NOVA was taken over", "Pentad has no price for it any more. A new list of names, built on Agents, puts another in its place." | Agents |
 | Big move | Research | "NOVA has no price tonight", "NOVA moved 52% in a day and no listed split explains it. It has no price tonight." | Asset detail |
 | First list | Research | "The first list of names is ready to read", how many names, who was left out and why, and that no daily run starts before the Owner uses it, on Agents | Agents |
