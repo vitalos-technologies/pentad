@@ -84,7 +84,7 @@ const CHANGES: Record<string, { type: string; symbol: string; day: string; facto
   stock_and_cash_mergers: { type: 'stock_and_cash_merger', symbol: 'acquiree_symbol', day: 'effective_date' },
   name_changes: { type: 'name_change', symbol: 'new_symbol', day: 'process_date' },
 };
-/** The same event for whoever still knows the share by its old name. */
+/** The same event for whoever still knows the share by its old name. One that keeps its symbol (only its CUSIP is new) is no news to anybody. */
 const RENAMED = { type: 'renamed', symbol: 'old_symbol', day: 'process_date' };
 const ticker = (v: unknown): string => { const t = text(v, 20); if (!/^[A-Z][A-Z.]*$/.test(t)) throw new BadRow('not a ticker'); return t; };
 
@@ -162,7 +162,7 @@ export class AlpacaPrices implements Prices {
           };
         });
         all.rows.push(...rows.filter(r => asked.has(r.symbol))); // the other side of a spin-off is not ours
-        if (kind.type === 'name_change') all.rows.push(...rowsOf(items, (item): PriceChange => { const a = object(item); return { symbol: text(a[RENAMED.symbol], 20), kind: RENAMED.type, exDate: date(a[RENAMED.day]), factor: null, to: ticker(a.new_symbol) }; }).rows.filter(r => asked.has(r.symbol)));
+        if (kind.type === 'name_change') all.rows.push(...rowsOf(items, (item): PriceChange => { const a = object(item); return { symbol: text(a[RENAMED.symbol], 20), kind: RENAMED.type, exDate: date(a[RENAMED.day]), factor: null, to: ticker(a.new_symbol) }; }).rows.filter(r => asked.has(r.symbol) && r.to !== r.symbol));
         all.bad += bad;
       }
       return all;
