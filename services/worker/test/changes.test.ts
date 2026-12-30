@@ -18,6 +18,8 @@ const WRITES: Record<string, string> = {
   'POST /api/passkeys/reset': 'table passkey_resets', 'DELETE /api/passkeys/reset': 'table passkey_reset_cancels',
 };
 const QUESTIONS = ['proposals/:id', 'switch', 'differences', 'passkeys', 'passkeys/code'].map(of => `POST /api/${of}/challenge`);
+/** Not the Owner's, and no page sends it: the look at the live version says that it was made (ADR-014). One row that is no journal's, at most once a minute: access.test.ts and watchdog.test.ts. */
+const FROM_OUTSIDE = ['POST /api/health'];
 const change = (route: string, body = '{}'): Promise<Response> => {
   const [method, path] = route.split(' ') as [string, string];
   return ask(path.replace(':id', 'demo'), { method, body, headers: { origin: ORIGIN, 'idempotency-key': crypto.randomUUID() } });
@@ -31,7 +33,7 @@ beforeEach(() => { serveKeys(); });
 
 test('API-005: every change is on this list with what it writes in the journal; a new one fails here until it is', () => {
   const routes = new Set(app.routes.filter(r => !['GET', 'ALL'].includes(r.method)).map(r => `${r.method} ${r.path}`));
-  expect([...routes].sort()).toEqual([...Object.keys(WRITES), ...QUESTIONS].sort());
+  expect([...routes].sort()).toEqual([...Object.keys(WRITES), ...QUESTIONS, ...FROM_OUTSIDE].sort());
   const tables = Object.values(WRITES).flatMap(w => (w.startsWith('table ') ? [w.slice(6)] : []));
   expect(tables.filter(t => !journal.tables.includes(t))).toEqual([]);
 });

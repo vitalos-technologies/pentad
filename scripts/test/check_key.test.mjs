@@ -29,6 +29,8 @@ test('blanks around a key are left out, as provision leaves them out, and a key 
   const seen = [], look = async (url, o) => { seen.push(new URL(url).searchParams.get('api_key') ?? o.headers['x-api-key']); return new Response('', { status: 200 }); };
   for (const [PROVIDER, name] of [['fred', 'FRED_API_KEY'], ['anthropic', 'ANTHROPIC_API_KEY']]) assert.equal(await checkKey({ PROVIDER, [name]: ' sentinel\n' }, look), 'works');
   assert.deepEqual(seen, ['sentinel', 'sentinel']);
+  await checkKey({ PROVIDER: 'fred', FRED_API_KEY: ' sen tinel ' }, look); // a blank inside stays: the provider has to say that this is no key
+  assert.equal(seen.pop(), 'sen tinel');
   assert.equal(await checkKey({ PROVIDER: 'fred', FRED_API_KEY: ' \n' }, look), 'refused');
   assert.equal(seen.length, 2);
 });

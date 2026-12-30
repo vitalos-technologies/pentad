@@ -10,6 +10,7 @@ import { fromNewYork } from '../src/providers/zones.ts';
 import { dailyRun } from '../src/run/daily.ts';
 import concepts from '../../../config/sec-concepts.json';
 import wranglerText from '../wrangler.jsonc?raw';
+import { withoutCause } from './causes.ts';
 import { makeEnv } from './helpers.ts';
 
 const unitOf = (path: string): string => concepts.facts.find(f => [...f['us-gaap'], ...f['ifrs-full']].some(tag => path.endsWith(`/${tag}.json`)))!.unit;
@@ -109,4 +110,7 @@ test('the first evening, an ordinary one and a busy one stay inside every allowa
       expect(calls[p], `${name}: ${p} in a day`).toBeLessThanOrEqual(allowances[p].per_day / 2); // the app, the stops and a second run need room
     }
   }
+  // JRN-002: every row of it says what made it.
+  const { lost, seen } = await withoutCause(DB);
+  expect([lost, ['job_runs', 'run_events', 'runs'].filter(t => !seen.includes(t))]).toEqual([{}, []]);
 }, 60_000);
