@@ -8,7 +8,8 @@ import { fakeModel, fakeReply } from '../../src/agents/fake-model.ts';
 import { d1Ledger, memoryLedger, type Ledger } from '../../src/agents/ledger.ts';
 import { MAX_PROMPT_BYTES, Meter, type Reservation } from '../../src/agents/meter.ts';
 import { anthropicModel, ModelFailure, type Model, type ModelRequest } from '../../src/agents/model.ts';
-import { FundamentalsAnswer, ManagerAnswer, SentimentAnswer } from '../../src/agents/schemas.ts';
+import { FundamentalsAnswer, SentimentAnswer } from '../../src/agents/schemas.ts';
+import { agentSetups } from '../../src/agents/setups.ts';
 import { validateFundamentals, type FundamentalsVerdict } from '../../src/agents/validate.ts';
 import { tradingRules } from '@pentad/core/rules';
 import { nova } from './sheets.ts';
@@ -199,7 +200,7 @@ describe('what goes over the wire', () => {
     return { model: anthropicModel('test-key', fetcher), fetcher };
   };
 
-  test.each([['fundamentals', FundamentalsAnswer], ['sentiment', SentimentAnswer], ['manager', ManagerAnswer]])('%s: a schema, a limit and no tools', async (_, schema) => {
+  test.each([['fundamentals', FundamentalsAnswer], ['sentiment', SentimentAnswer], ['manager', agentSetups({ research: HAIKU, manager: HAIKU }).manager.schema]])('%s: a schema, a limit and no tools', async (agent, schema) => {
     const { model, fetcher } = answering(() => Response.json(message()));
     expect(await model({ ...request, schema })).toEqual({ text: '{"a":1}', stop: 'end_turn', tokens: { in: 11, out: 7 } });
     const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
@@ -209,6 +210,8 @@ describe('what goes over the wire', () => {
     expect(body).toMatchObject({ model: HAIKU, max_tokens: 700, system: 'The fixed prompt.', messages: [{ role: 'user', content: 'data' }], thinking: { type: 'disabled' }, output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', additionalProperties: false } } } });
     // Limits the API refuses with a 400 must not be in the schema itself.
     expect(JSON.stringify(body)).not.toMatch(/"(minimum|maximum|maxLength|oneOf|nullable)":/);
+    // The API itself holds the manager to at least one check a decision.
+    expect(JSON.stringify(body).split('"minItems":1').length - 1).toBe(agent === 'manager' ? 1 : 0);
   });
 
   test.each([
