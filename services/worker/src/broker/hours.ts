@@ -29,7 +29,7 @@ export async function checkHours(desk: Desk, accountId: string, clock: BrokerClo
   const isOpen = ms >= opens + NEAR_MS && ms < closes - NEAR_MS ? true : ms < opens - NEAR_MS || ms >= closes + NEAR_MS ? false : null;
   if (isOpen === null || isOpen === clock.isOpen) return;
   const [title, body] = isOpen
-    ? ['Alpaca says New York is closed', "Its calendar has it open now. Until the two agree, Pentad asks for no share's price and sells no share itself. Look in Alpaca's own app whether your stop-losses are in place."]
+    ? ['Alpaca says New York is closed', "Its calendar has it open now. Until the two agree, Pentad's stop checks ask for no share's price and sell no share. Look in Alpaca's own app whether your stop-losses are in place."]
     : ['Alpaca says New York is open', "Its calendar has it closed now. Look in Alpaca's own app whether your stop-losses are in place."];
   await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title, body, symbol: null, link: '/agents', key: `market-hours:${day}:${isOpen ? 'closed' : 'open'}` }, now);
 }

@@ -65,14 +65,17 @@ export function keyFor(keys, day) {
 }
 export function unpacked(bytes) { try { return gunzipSync(bytes).toString('utf8'); } catch { throw new Stop('the export is damaged: it cannot be unpacked'); } }
 
+/** For `check`, and for `sql` too, a pair that only reads this one bucket is enough (docs/80-runbook.md). Without it, the token from before. */
+export function readerFor({ R2_ACCESS_KEY_ID: id, R2_SECRET_ACCESS_KEY: secret, CLOUDFLARE_ACCOUNT_ID: account }, withPair = readOnly, withToken = client) {
+  if (Boolean(id) !== Boolean(secret) || (id && !account)) throw new Stop('R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID belong together: set all three');
+  return id ? withPair({ account, id, secret }) : withToken();
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const [what, target, ...rest] = process.argv.slice(2), out = what === 'sql' ? rest.shift() : undefined, [day, more] = rest;
   if (!['check', 'sql'].includes(what) || !TARGETS.includes(target) || (what === 'sql' && !out) || more) throw new Stop('usage: restore_export.mjs check <preview|production> [day]  or  sql <preview|production> <file> [day]');
   if (out && !path.relative(root, path.resolve(out)).startsWith('..')) throw new Stop('write the file outside this repository: it holds everything the database holds');
-  // For `check`, and for `sql` too, a pair that only reads this one bucket is enough (docs/80-runbook.md). Without it, the token from before.
-  const { R2_ACCESS_KEY_ID: id, R2_SECRET_ACCESS_KEY: secret, CLOUDFLARE_ACCOUNT_ID: account } = process.env;
-  if (Boolean(id) !== Boolean(secret) || (id && !account)) throw new Stop('R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and CLOUDFLARE_ACCOUNT_ID belong together: set all three');
-  const cf = id ? readOnly({ account, id, secret }) : client(), { bucket } = namesFor(target), now = new Date().toISOString();
+  const cf = readerFor(process.env), { bucket } = namesFor(target), now = new Date().toISOString();
   const bytes = await cf.object(bucket, keyFor(await cf.objects(bucket, 'exports/'), day));
   if (!bytes) throw new Stop('the export is not in R2 any more');
   const text = unpacked(bytes);

@@ -183,12 +183,12 @@ test('the hourly look: on main, off the hour, never in the way of a deploy, and 
   // What the public issue says is fixed here: nothing of what was found can get into it.
   assert.doesNotMatch(job(LOOK, 'issue').replace(/\n +(?:- )?if: .*/g, ''), /needs\.look|outputs\./);
   // Last in the quick checks: red there, it stops none of the night's other tests.
-  assert.match(job('ci.yml', 'quick'), /if: github\.event_name == 'schedule'\n +run: node scripts\/cloudflare\/live\.mjs fresh\n +env:\n +GITHUB_TOKEN: .*\n*$/);
+  assert.match(job('ci.yml', 'quick'), /if: github\.event_name == 'schedule' \|\| inputs\.deploy == 'night'\n +run: node scripts\/cloudflare\/live\.mjs fresh\n +env:\n +GITHUB_TOKEN: .*\n*$/);
   assert.doesNotMatch(job('ci.yml', 'lanes'), /live\.mjs/);
 });
 test('the whole dress rehearsal plays once a night, without a key, a write or a deploy, and no merge waits for it', () => {
   const night = job('ci.yml', 'rehearsal');
-  assert.match(night, /\n {4}if: github\.event_name == 'schedule'\n/);
+  assert.match(night, /\n {4}if: github\.event_name == 'schedule' \|\| inputs\.deploy == 'night'\n/);
   assert.match(night, /\n +- run: pnpm run gate:rehearsal\n*$/);
   assert.doesNotMatch(night, /secrets\.|environment:|permissions:|continue-on-error/);
   for (const name of ['gate-result', 'build', 'deploy', 'proved']) assert.doesNotMatch(job('ci.yml', name), /needs:.*rehearsal/);

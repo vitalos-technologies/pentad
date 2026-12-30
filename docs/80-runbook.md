@@ -204,6 +204,8 @@ The workflow `hourly` waits an hour, starts `live version` and then itself again
   `60`, and save the protection rules. Leave **Required reviewers** empty, or every hour would wait for a person. Under **Deployment branches and tags** choose Selected branches and tags, and add `main`. No secret goes in.
   If `hourly` is in the list already, open it and do the same there.
 - **It begins** with the next merge. By hand: Actions, **hourly**, Run workflow, branch `main`.
+- Once a day, between 04:00 and 07:00 UTC, it starts **ci** with `night` as well, when GitHub's own timer (03:17 UTC) didn't: every check, the whole dress rehearsal,
+  and no deploy.
 - **It is well** when Actions shows one run of `hourly` that waits, and a `live version` about every hour.
 - **It says "not begun":** the wait timer is missing. It then starts nothing, so it can't go round in a circle. **Red with "no hour has passed":** the same, and the timer
   went while a run waited.
@@ -384,12 +386,15 @@ are public, ADR-013).
 **paper** dashboard and save them again; nothing was copied. If it ends red at preview, production has what it had. "code: 10000" means that the deploy token may not write secrets: then go the long way below.
 
 **Anything else, or the long way:** the email addresses, and whatever **provision** makes by itself.
+Since 30 December 2026 there is no `CLOUDFLARE_PROVISION_TOKEN`, neither in Cloudflare nor in GitHub, so **provision** can't run until steps 1 and 2 are done. It is
+needed only when an email address changes, the sign-in, the notification keys or the lock on the journal have to be made or put right, or a new address, bucket,
+database or Workflow is added; for a provider's key never, unless the deploy token may not write secrets.
 
 1. GitHub, Settings, Environments, `pentad`: replace the secret of that name.
 2. Make a new one-day Cloudflare token (`KICKOFF.md`, "The two Cloudflare tokens") and save it there as
-   `CLOUDFLARE_PROVISION_TOKEN`. The last one has expired.
+   `CLOUDFLARE_PROVISION_TOKEN`. The last one is deleted.
 3. GitHub, Actions, **provision**, Run workflow, branch `main`. Tick the box about ADR-014: without it nothing happens.
-4. Wait for the green tick, then delete the one-day token in Cloudflare.
+4. Wait for the green tick, then delete the one-day token in Cloudflare and its secret in GitHub.
 
 A new Workflow or a new bucket needs the same: a new one-day token on that day, **provision**, and the token deleted after. For a
 Workflow the code goes up first (`KICKOFF.md`, the deploy token).
@@ -418,6 +423,8 @@ not the way back: only a restore done by hand, as below, shows that Pentad can b
      storage, Account Details, API Tokens, **Manage**, **Create Account API token**, permission **Object Read only**, only the bucket `pentad-prod`, and an end tomorrow if it offers one.
      It shows an Access Key ID and a Secret Access Key, once. In the terminal: `read -s R2_ACCESS_KEY_ID`, Enter, paste, Enter; the same with `R2_SECRET_ACCESS_KEY`; then
      `read CLOUDFLARE_ACCOUNT_ID`, and `export R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY CLOUDFLARE_ACCOUNT_ID`. It changes nothing anywhere. Delete the pair in the same place afterwards.
+     If it says "R2 refuses this key pair" although the pair is fresh and for this bucket, look for the fault in `scripts/cloudflare/r2.mjs` first: up to the first restore by hand
+     this way of reading was only ever tried against made-up answers.
 3. Build the newest export up beside the live database:
    - `node scripts/restore_export.mjs check production` builds it on your own computer first. When all is well it says "the export
      of <time> restores: <n> tables, <n> rows. All trading is stopped in it. After it, the journal adds up". Go on only then. Anything else is a fault: stop, and

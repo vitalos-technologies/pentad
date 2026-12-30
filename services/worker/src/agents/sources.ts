@@ -5,11 +5,11 @@ import type { NameRows } from './build.ts';
 
 export type DataSource = 'sec' | 'alpaca' | 'coingecko' | 'finnhub';
 
-/** Read, and found to allow it, each with the reason. A live run uses these and no others. */
+/** Each with the reason: the terms allow it, or the Owner has decided it. A live run uses these and no others. */
 export const CONFIRMED: Partial<Record<DataSource, string>> = {
   sec: 'Company filings on EDGAR are public.',
   // docs/reports/provider-terms.md, question 4. It holds for one person's own use and for nothing beside it.
-  alpaca: "The Owner's decision of 29 Dec 2026 on Alpaca's written reply: prices and news, for the Owner's own use only.",
+  alpaca: "The Owner's decision of 29 and 30 Dec 2026: prices and news, for the Owner's own use only.",
 };
 
 /**
