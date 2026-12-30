@@ -72,7 +72,7 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
 
 - **Only sources on one confirmed list go to the model** (`services/worker/src/agents/sources.ts`). A live run uses the
   confirmed list and nothing else: SEC, whose filings are public, and Alpaca's prices and news by the Owner's decision of 29 and
-  30 Dec 2026, for the Owner's own use, while Alpaca's clear yes or no is still open (`docs/reports/provider-terms.md`, question 4). Adding a source is a change of that list with the reason beside it.
+  30 Dec 2026, for the Owner's own use (`docs/reports/provider-terms.md`, question 4). Adding a source is a change of that list with the reason beside it.
   Until CoinGecko is confirmed, a live run has no coin figures, so Fundamentals of a coin reads "No data". On sample or
   recorded data, where the fake answers and nothing leaves the Worker, they are used as well.
 - **What our code works out from Alpaca's prices counts as Alpaca's.** The manager's sheet rests on it: Technicals,

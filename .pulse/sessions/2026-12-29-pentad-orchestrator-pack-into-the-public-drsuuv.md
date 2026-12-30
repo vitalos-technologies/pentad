@@ -28,4 +28,4 @@ Pentad orchestrator: pack into the public repo, then Phase 0
 - 2026-12-29 13:29Z: Ledger brought up to date: what waits for the Owner, the passkey notes in R2, the evidence for the model prices
 - 2026-12-29 16:53Z: Both environments live on sample data at pentad.vitalos.co.uk; ledger brought up to date
 - 2026-12-29 18:26Z: The passkeys' reset, the weekly report, the list of devices and the hourly look at the live version are in main
-- 2026-12-30 06:26Z: Provider terms: Alpaca's answer told with both its sides, and the Owner's decision of 30 Dec
+- 2026-12-30 06:26Z: Provider terms: question 4 brought up to date
