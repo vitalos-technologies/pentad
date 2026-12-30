@@ -138,6 +138,19 @@ test('APP-125: a coin\'s proposal has a page of its own too, a list or a page th
   expect(Activity.parse(await (await ask('/api/activity?filter=alerts')).json()).items.map(i => i.text)).toEqual(['NOVA reached your price alert.']);
 });
 
+test('APP-255: each kind of outside event has a sentence that is true of it, a difference that the Owner accepted too, and one that is not known is another event', async () => {
+  const b = await start(), kinds = ['trade', 'order', 'transfer', 'other', 'dividend', 'fee', 'split', 'accepted'];
+  for (const [i, kind] of [...kinds, 'brand_new'].entries()) await outside(b, kind, `2026-12-29T22:0${i}:00Z`, { symbol: ['transfer', 'other'].includes(kind) ? null : 'NOVA' });
+  const said = (await texts()).reverse();
+  expect(said).toEqual(['A trade was made outside Pentad.', 'An order in NOVA was made outside Pentad.', 'A transfer was made outside Pentad.', 'Something in the account changed outside Pentad.', 'A dividend of NOVA came in.', 'A fee was charged.', 'The shares of NOVA were split.', 'You accepted what Alpaca shows of NOVA.', 'Another event.']);
+  await outside(b, 'accepted', '2026-12-29T23:00:00Z', { amount_cents: -5 }); // cash
+  expect((await page()).items[0]).toMatchObject({ text: 'You accepted what Alpaca shows.', amount_cents: 5, name: null });
+  // Every kind that the code writes into that table is one of these.
+  const written = [files['../src/broker/reconcile.ts']!, files['../src/broker/accept.ts']!].join('\n');
+  const found = [...[...written.matchAll(/account_id: accountId, kind: '([a-z]+)'/g)].map(m => m[1]!), ...[...written.matchAll(/a\.kind === '(dividend|fee|split)'/g)].map(m => m[1]!), ...[.../const WHAT = \{([^}]*)\}/.exec(written)![1]!.matchAll(/(\w+):/g)].map(m => m[1]!)];
+  expect([...new Set(found)].sort()).toEqual([...kinds].sort());
+});
+
 const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
 test('APP-255: every notice that Pentad can write has a sentence of its own, or is told by another record; a stored title is never passed on, and what is not known is another event', async () => {
   const code = Object.values(files).join('\n'), keys = [...code.matchAll(/\b(?:dedupeKey|key):[^\n]*?`([a-z-]+):/g)].map(m => m[1]!), kinds = [...code.matchAll(/\bkind: '([a-z_]+)'(?=[^\n]*(?:dedupeKey|\bkey:|category:))/g)].map(m => m[1]!);

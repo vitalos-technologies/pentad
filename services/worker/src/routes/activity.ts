@@ -80,7 +80,7 @@ const SWITCH: Source = {
 };
 
 interface OutsideRow { id: string; at: string; kind: string; symbol: string | null; cents: number | null; side: string | null; change: string | null }
-/** What moved in the account without Pentad: a trade or a transfer made elsewhere, a dividend, a fee, a split. */
+/** What moved in the account without an order of Pentad's: a trade or a transfer made elsewhere, a dividend, a fee, a split, and a difference that the Owner accepted. */
 const OUTSIDE: Source = {
   kinds: ['orders'],
   sql: "SELECT 'outside:' || rowid AS id, COALESCE(broker_time, created_at) AS at, kind, symbol, amount_cents AS cents, detail_json ->> 'side' AS side, detail_json ->> 'change' AS change FROM external_events WHERE account_id = ?1 AND ?2 = ?2",
@@ -90,7 +90,8 @@ const OUTSIDE: Source = {
     const text = {
       trade: traded, order: `An order${r.symbol === null ? '' : ` in ${r.symbol}`} was made outside Pentad.`, transfer: r.cents === null ? 'A transfer was made outside Pentad.' : back ? 'Money went out of the account.' : 'Money came into the account.',
       dividend: back ? `A dividend${of} was taken back.` : `A dividend${of} came in.`, fee: back || r.cents === null ? 'A fee was charged.' : 'A fee was paid back.', split: `The shares${of} were split.`,
-    }[r.kind] ?? 'Something in the account changed outside Pentad.';
+      accepted: `You accepted what Alpaca shows${of && ` ${of.trim()}`}.`, other: 'Something in the account changed outside Pentad.',
+    }[r.kind] ?? ANOTHER;
     return { id: r.id, kind: 'orders', at: r.at, text, amount_cents: r.cents === null || r.cents === 0 ? null : Math.abs(r.cents), symbol: r.symbol, link: '/orders' };
   },
 };
