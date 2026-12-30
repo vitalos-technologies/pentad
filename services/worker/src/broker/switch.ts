@@ -1,5 +1,6 @@
 // The kill switch (RSK-020 to RSK-023). Turning it on needs the database and nothing else: the row is written first. From
 // then on the gate blocks, and `watch` cancels every open order that is not a protective stop until each one is closed.
+import { utcMillis } from '@pentad/core/indicators';
 import { expireProposals, insertIf, journalJson, newId, writeIf, type Row } from './ledger.ts';
 import { notify } from './notify.ts';
 import { logError } from '../log.ts';
@@ -8,26 +9,56 @@ import { logError } from '../log.ts';
 export type SwitchCause = 'owner' | 'reconciliation' | 'broker' | 'overspend' | 'no_stop' | 'journal';
 const NOW = "COALESCE((SELECT state FROM v_switch_state WHERE account_id = ?), 'off')";
 
-const ownerAction = (db: D1Database, accountId: string, action: string, now: string): Promise<boolean> =>
-  writeIf(db, 'owner_actions', { id: newId(now), account_id: accountId, action, subject_kind: 'switch', subject_id: null, shown_json: journalJson({}), created_at: now }, '1 = 1');
+/** What the screen shows of the switch (JRN-005): whether trading is stopped, and if so why and since when. */
+interface Stood { state: string; cause: string; at: string }
+const shownOf = (e: Stood | null): string => journalJson(e?.state === 'on' ? { stopped: true, cause: e.cause, since: e.at } : { stopped: false });
+
+const DEVICES = 'the devices at the end of Notifications.', SAME_PRESS_MS = 60_000;
+/** Told once to every device, the one that pressed too: it may not have been the Owner. The switch has turned by now, and nothing here can turn it back. */
+const tellAll = (db: D1Database, accountId: string, title: string, body: string, key: string, now: string): Promise<void> =>
+  notify(db, accountId, { kind: 'device', category: 'trades', title, body, symbol: null, link: '/notifications', key }, now).catch((error: unknown) => { logError('switch', error); });
 
 /**
  * The row comes first and depends on nothing. A stop by the Owner's word is always an event of its own, also when trading was
- * stopped already, so that a slow "off" for the stop before it can no longer end anything. True when a row was written.
+ * stopped already, so that a slow "off" for the stop before it can no longer end anything. True when a row was written. `about` names
+ * what it is about, for telling the same thing once.
  */
-export async function turnOn(db: D1Database, accountId: string, cause: SwitchCause, detail: string, now: string, hisWord = cause === 'owner'): Promise<boolean> {
+export async function turnOn(db: D1Database, accountId: string, cause: SwitchCause, detail: string, now: string, { hisWord = cause === 'owner', about }: { hisWord?: boolean; about?: readonly string[] } = {}): Promise<boolean> {
   const id = newId(now), row = { id, account_id: accountId, state: 'on', cause, detail, created_at: now };
   const written = hisWord ? await writeIf(db, 'switch_events', row, '1 = 1') : await writeIf(db, 'switch_events', row, `${NOW} <> 'on'`, accountId);
   // Trading is stopped now. What follows only tidies up: the gate blocks waiting proposals all the same.
+  let before: Stood | null = null;
   try {
-    if (cause === 'owner') await ownerAction(db, accountId, 'switch_on', now);
-    else if (written) await notify(db, accountId, { kind: 'safety', category: 'trades', title: 'Trading stopped', body: detail, symbol: null, link: '/agents', key: `switch:${id}` }, now);
+    if (cause === 'owner') {
+      // As it stood just before: his Stop may come while something else had stopped trading already.
+      before = await db.prepare('SELECT state, cause, created_at AS at FROM switch_events WHERE account_id = ? AND rowid < (SELECT rowid FROM switch_events WHERE id = ?) ORDER BY rowid DESC LIMIT 1').bind(accountId, id).first<Stood>();
+      await writeIf(db, 'owner_actions', { id: newId(now), account_id: accountId, action: 'switch_on', subject_kind: 'switch', subject_id: id, shown_json: shownOf(before), created_at: now }, '1 = 1');
+    }
+    else await tellWhy(db, accountId, cause, detail, about ?? [hisWord ? id : detail], written, now);
     const waiting = await expireProposals(db, accountId, now, { note: 'trading was stopped' });
     if (waiting.length) await db.batch(waiting);
   } catch (error) {
     logError('switch', error);
   }
+  const pressedAgain = before?.state === 'on' && before.cause === 'owner' && utcMillis(now) - utcMillis(before.at) < SAME_PRESS_MS;
+  if (cause === 'owner' && !pressedAgain) await tellAll(db, accountId, 'Trading stopped', `You pressed Stop all trading. Not you? Look at ${DEVICES}`, `switch:${id}`, now);
   return written;
+}
+
+/**
+ * Tells why trading stopped, or what else was found while it was stopped already: once for each thing between one Resume and the next, and
+ * not in every round that finds it again.
+ */
+async function tellWhy(db: D1Database, accountId: string, cause: SwitchCause, detail: string, about: readonly string[], stopped: boolean, now: string): Promise<void> {
+  if (!stopped && cause === 'journal') return; // the watchdog tells that itself (ops/watchdog.ts)
+  const since = await db.prepare("SELECT id FROM switch_events WHERE account_id = ? AND state = 'off' ORDER BY rowid DESC LIMIT 1").bind(accountId).first<string>('id') ?? 'the start';
+  const start = `switch:${since}:${cause}:`, prefix = `${accountId}:${start}`;
+  const { results } = await db.prepare('SELECT dedupe_key AS key FROM notifications WHERE account_id = ?1 AND substr(dedupe_key, 1, length(?2)) = ?2').bind(accountId, prefix).all<{ key: string }>();
+  const told = new Set(results.flatMap(r => JSON.parse(r.key.slice(prefix.length)) as string[]));
+  if (!stopped && about.every(a => told.has(a))) return;
+  await notify(db, accountId, {
+    kind: 'safety', category: 'trades', title: stopped ? 'Trading stopped' : 'There is something else to look at', body: stopped ? detail : `${detail} Trading was stopped already.`, symbol: null, link: '/agents', key: start + JSON.stringify([...about].sort()),
+  }, now);
 }
 
 /**
@@ -36,13 +67,15 @@ export async function turnOn(db: D1Database, accountId: string, cause: SwitchCau
  * (ADR-018, section 1, point 8); the database refuses an "off" without one.
  */
 export async function turnOff(db: D1Database, accountId: string, ends: string, use: Row, now: string): Promise<boolean> {
-  const proved = 'EXISTS (SELECT 1 FROM passkey_uses WHERE id = ?)';
+  const proved = 'EXISTS (SELECT 1 FROM passkey_uses WHERE id = ?)', stop = await db.prepare('SELECT state, cause, created_at AS at FROM switch_events WHERE id = ? AND account_id = ?').bind(ends, accountId).first<Stood>();
   const [, off] = await db.batch([
     insertIf(db, 'passkey_uses', use, "EXISTS (SELECT 1 FROM switch_events WHERE id = ? AND state = 'on' AND rowid = (SELECT MAX(rowid) FROM switch_events WHERE account_id = ?))", ends, accountId),
     insertIf(db, 'switch_events', { id: newId(now), account_id: accountId, state: 'off', cause: 'owner', detail: null, created_at: now }, proved, use.id),
-    insertIf(db, 'owner_actions', { id: newId(now), account_id: accountId, action: 'switch_off', subject_kind: 'switch', subject_id: null, shown_json: journalJson({}), created_at: now }, proved, use.id),
+    insertIf(db, 'owner_actions', { id: newId(now), account_id: accountId, action: 'switch_off', subject_kind: 'switch', subject_id: ends, shown_json: shownOf(stop), created_at: now }, proved, use.id),
   ]);
-  return off!.meta.changes === 1;
+  if (off!.meta.changes !== 1) return false;
+  await tellAll(db, accountId, 'Trading is on again', `You pressed Resume with your passkey. Not you? Press Stop all trading, then look at ${DEVICES}`, `resumed:${ends}`, now);
+  return true;
 }
 
 export async function switchState(db: D1Database, accountId: string): Promise<{ on: boolean; event: string | null; cause: SwitchCause | null; at: string | null }> {
