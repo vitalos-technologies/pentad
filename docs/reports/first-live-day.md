@@ -13,7 +13,8 @@ suite on made-up answers and the way back at the end of this page.
 | | What | When |
 | --- | --- | --- |
 | **YES** | "Turn live data on" | before step 0 |
-| **HANDS** | two passkeys and the recovery code on paper | step 3, at once |
+| **HANDS** | the first passkey on the phone and the recovery code on paper | step 3, at once |
+| **HANDS** | the second passkey, on a computer or another phone | the same day if it can be, and in any case before the paper account is connected |
 | **HANDS** | read the list of names, and say yes to it | step 5 |
 | **HANDS** | two taps in the app, on Agents: "Build the first list" and "Use this list" | steps 4 and 6 |
 | **HANDS** | "Proposal alerts" on, on the phone | step 7 |
@@ -24,15 +25,16 @@ No money is spent beyond what is there: the data costs nothing, and the model st
 
 All of these, or the day waits:
 
-- Both live runs of the agents are green on the code that is live: the red team and the dry run (`PROGRESS.md`, Phase 3). The first evening lets
-  the agents read real news, and by the settings of that day it is also the first practice evening.
+- Both live runs of the agents are green on the code that is live: the red team and the dry run (`PROGRESS.md`, Phase 3). On the first evening
+  the agents read real figures of companies for the first time, and no news: the Owner decided to work without it (ADR-023). By the settings of that day it is also the
+  first practice evening.
 - The Planner's own list for this day is done.
 - `/api/health` of production is well and names no missing secret. It shows that `SEC_CONTACT_EMAIL` and the keys are there. It does
   not show that they work. **check-key** does, for each key that is in its list (`docs/reports/key-walk.md`); run it before the day. For Alpaca
   that is step 0. SEC has no key, so its
   first call shows whether it takes the contact address.
 - The workflow `hourly` has run for a whole day: Actions shows a `live version` about every hour, and one run of `hourly` that waits.
-- The Owner has the app on the phone, at `pentad.vitalos.co.uk`.
+- The Owner has the app on the phone, at `pentad.vitalos.co.uk`. For the second passkey a second device is needed, signed in to Pentad, a computer for instance: one phone can't hold both.
 - At least one night's export is there, and the Worker's own look at it says that it holds (the health report, `export_check`). **So far nobody has
   brought the database back by hand:** the way back from an export was tried only by that look and by tests. The practice by hand waits until before the paper
   account is connected (the Owner, 30 Dec 2026), because on this day there is nothing in the database yet that could be lost.
@@ -43,6 +45,10 @@ All of these, or the day waits:
 **Which day:** a day on which the US market is open, begun by midday in the UK. On a weekend the evening has coins only. A Saturday also works
 for the list alone: it is then built by itself at 06:30 UTC.
 
+**What follows the day matters too.** After a day on which the US market is closed, a holiday or a weekend, the evening looks at coins only. So what a share did not get on
+the first evening comes on the next day the market is open, and not "the evening after". And on the first Saturday of every month a new list is built by itself at 06:30 UTC;
+when it changes only a few names it comes into force without a tap, and a notice says so.
+
 ## The day, step by step
 
 Times marked "about" are worked out from the number of calls and made-up answers. Nobody has measured them on the real providers.
@@ -51,15 +57,17 @@ Times marked "about" are worked out from the number of calls and made-up answers
 | --- | --- | --- | --- | --- | --- |
 | 0 | a session | run **check-key** for Alpaca. If the pair in GitHub is new, run **copy-keys** after it: the Worker still has the old one until then (runbook, "Give Pentad a new key") | on a day before, or an hour | "works". Otherwise the first list would be the first try of these keys | GitHub, Actions |
 | 1 | a session | a pull request that sets `DATA_SOURCE` to `live` for `production`, and nothing else. **It is merged only when the Owner sits there with the phone in hand** | the checks and the deploy, about 10 minutes | the deploy is green | GitHub, Actions |
-| 2 | a session | wait for **live version**, which runs by itself after the deploy. No passkey is made before it has ended | minutes | it says "ours" for production, and in the app "Sample data" is gone. The Owner can open `/api/health` in the signed-in browser too: `data_source: live` and `broker: fake`; Agents says "Not set up yet" for the broker | GitHub, Actions; the app |
-| 3 | **the Owner**, at once | open the app, make two passkeys, write the recovery code on paper (runbook, "Going live with the data", step 4) | 5 minutes. **None made within 30 minutes: back to sample data, and another day** | exactly the two just made are listed, and no other | the app, Agents |
+| 2 | a session | wait for **live version**, which runs by itself after the deploy. No passkey is made before it has ended | minutes | it says "ours" for production, and "what could answer in our place: as it should be"; and in the app "Sample data" is gone. The Owner can open `/api/health` in the signed-in browser too: `data_source: live` and `broker: fake`; Agents says "Not set up yet" for the broker | GitHub, Actions; the app |
+| 3 | **the Owner**, at once | On the phone: Agents, at the bottom "Passkeys". It says that there is none yet. "Set up a passkey", write the recovery code on paper, type it back and tap "I have it on paper": until then the code doesn't count, and with one passkey it is the only way back when the phone is lost (runbook, "Going live with the data", step 4) | 5 minutes. **No passkey within 30 minutes: back to sample data, and another day** | the list shows exactly the one just made, and no other | the app, Agents |
+| | **the Owner**, right after it | Agents, "Proposal alerts" on, and say yes to the phone's question. Then the notices of steps 4 to 9 reach the phone | 1 minute | the phone is in the list of devices | Notifications, at the end |
+| | **the Owner**, the same day or later | the second passkey, on the second device: "Add another passkey", with the phone at hand, because Pentad asks for the first one before it takes another. **It brings a new recovery code.** Write that one down and type it back too; from then on the first paper is no longer good and goes away. It is there for a lost phone, so nothing hurries on this day | 5 minutes | the list shows exactly what the Owner made | the app, Agents |
 | | | Meanwhile the sample is gone | | "There is no real data here yet." on most screens. That is right | the app |
 | 4 | **the Owner** | Agents, the card for the list of names: "Build the first list" | about 3 minutes, about 290 calls to SEC and 10 to Alpaca | the notice "The first list of names is ready to read" | Notifications; Agents |
-| 5 | **the Owner** and the Planner | read it: how many names (150), who was left out and why | as long as it takes, within three days | nobody is missing who should be there | the same notice |
+| 5 | **the Owner** and the Planner | read it: how many names (150), who was left out and why | as long as it takes, within three days | nobody is missing who should be there | Agents, the same card: "All names, and who was left out". The notice has only the number and the reasons |
 | 6 | **the Owner**, **after a YES to the list**, **by 21:00 UK at the latest** | the same card: "Use this list" | seconds | the notice "A new list of names is in use", on every device | Notifications; in Watchlist the names can be found and pinned, without a price yet |
-| 7 | **the Owner** | pin the names to follow; Agents, "Proposal alerts" on, and say yes to the phone's question | 5 minutes | the phone is in the list of devices | Notifications, at the end |
+| 7 | **the Owner** | pin the names to follow, five at most | 5 minutes | they stand in the Watchlist | Watchlist |
 | 8 | nobody | 21:15 UK: the first evening begins by itself | about 20 to 75 minutes, see below | "Run in progress" | Daily run |
-| 9 | nobody | the evening ends | | "Research complete" on the phone, and a tap opens the run. "Daily run finished" with fewer than 150 is good too when the reasons are | the phone; Daily run |
+| 9 | nobody | the evening ends | | "Daily run finished: 130 of 150 assets reviewed", or a little fewer with the reasons. **130 is the most there can be:** while CoinGecko is off, the 20 coins have nothing for an agent to judge. A tap opens the run. The other word is "Daily run incomplete", with what was missing | the phone; Daily run |
 | 10 | **the Owner** and a session | look round, by the list below | 15 minutes | | the app |
 | 11 | nobody | 03:20 UTC: the export, and the look at the whole journal | minutes | no notice about either | Agents: no line "Not normal" |
 
@@ -82,12 +90,12 @@ is lost, and the next evening tries again. A list that seems wrong is better lef
 | Alpaca | about 40 | 5,000 | the history of 500 sessions for each share and 700 days for each coin, ten names at a time; the day's prices; news |
 | SEC | about 1,600, at worst about 3,800 | 5,000 | each company's last reports and their figures, never more than 400 a minute. This sets the time |
 | FRED | 4 | 500 | the days of four economic releases |
-| Claude | at most about 300 | $6.00 | the last run on 150 invented names cost $0.16 |
+| Claude | about 150: one question for each share, and one for the manager. None about news | $6.00 | the last run on 150 invented names cost $0.16 |
 
 On made-up answers that take 0.3 s each, collecting took 13 minutes, 5 of them spent waiting for the closing prices. With a second for each
 answer it took 35, and 69 in SEC's worst case. The research took 2 minutes on invented names. An evening over 20 minutes says so in its
 note, and at 22:15 UK the app says "Daily run incomplete: It had not finished by 22:15 UK." On the first evening neither is a fault: the run
-goes on. The second evening is an ordinary one, about 10 minutes.
+goes on. While it runs late, Agents can also say "Not normal: the daily run". The next evening with an open US market is an ordinary one, about 10 minutes.
 
 **When SEC's day runs short, the list gives way and never the evening.** Builds may use the first 1,000 calls of the 5,000, enough for three; the other
 4,000 are kept for the evening, which needs about 3,800 at worst. A build that would not fit is refused in the app before it begins: "The calls to
@@ -96,8 +104,11 @@ after a first evening there is no room for another until the next day. A second 
 
 ### Looking round afterwards (step 10)
 
-- **Daily run:** ended, with how many of 150 were reviewed and what was missing. Nothing about Finnhub or CoinGecko counts as missing.
-- **Shares without a price** (Daily run names them): none, or a few with a reason of their own. **More than 20, or all of them: back to sample data.** Then Alpaca
+- **Daily run:** ended, with how many of 150 were reviewed and what was missing. Nothing about Finnhub or CoinGecko counts as missing. Sentiment says "News isn't used: no source
+  on your list". That is the Owner's decision and no fault. News is still collected, so Market news has to show headlines.
+- **A second notice** comes with the first evening: "What the daily run goes without", with Finnhub, CoinGecko and the broker. It says what is switched off by choice, and is no fault.
+- **Shares without a price:** none, or a few with a reason of their own. Daily run names up to twelve and counts the rest, so "and 9 more" or higher is the sign to look closely. A first try for prices
+  that failed is no fault when a later one got them all. **More than 20, or all of them: back to sample data.** Then Alpaca
   most likely refused the whole question about prices, and in another way than we expect. The same for news: none at all from Alpaca on a weekday evening is wrong.
 - **Today:** the pinned names with a price and its day. The portfolio has no value yet, because no broker is connected.
 - **A share and its chart:** about two years of closes. Compare one close with the exchange's or another site's by eye.
@@ -107,11 +118,9 @@ after a first evening there is no room for another until the next day. A second 
 - **The time of one filing** (Market news, source SEC EDGAR): open it, and compare with "Accepted" on SEC's own page of that filing, which is New York's time: five hours
   earlier than the UK's in winter. It should be the same moment. Some hours off is SEC's known fault, or our reading of it: tell the build, and don't go back for it,
   because no price, check or order goes by that time.
-- **The event numbers:** `SELECT files, COUNT(*) FROM list_reads GROUP BY files` in Cloudflare's own console for the database. Most names say 8-K, the foreign ones 6-K. **Mostly
+- **The event numbers** (a session looks, or the Owner on a computer): `SELECT files, COUNT(*) FROM list_reads GROUP BY files` in Cloudflare's own console for the database. Most names say 8-K, the foreign ones 6-K. **Mostly
   empty** means that the SEC's numbers are not where we look: then no share can be bought, nothing else is wrong, and the build puts it right. The evening says it too:
   "Not whole: the SEC's event numbers, so the shares without them are not bought".
-  And before the day: `SELECT COUNT(*) FROM sec_filings WHERE form = '8-K' AND items IS NULL` gives **0**. Each one counted is a filing stored before its numbers were
-  read; it can't be filled in, and it holds its share back until it is 400 days old. Tell the build.
 - **Calendar:** the Fed's decisions, the days from FRED, and FRED's notice at the foot.
 - **Proposals:** empty. An evening without a broker is a practice evening: what it would have proposed is in its report in R2,
   `reports/practice/<date>.md`, and never on a screen.
@@ -129,7 +138,9 @@ after a first evening there is no room for another until the next day. A second 
 | --- | --- | --- |
 | Step 0: **check-key** says "refused" or "no answer" | "refused" is the key; "no answer" says nothing about it | a new key (`docs/reports/key-walk.md`), or try later. Step 1 waits for "works" |
 | Step 1: the deploy ends red and names a problem | a setting or a secret | way back, then put it right |
-| Step 2: **live version** says "not ours", or nothing after half an hour | the deploy, or somebody else's version | make no passkey. Way back, and tell the Planner |
+| Step 2: **live version** says "not ours" or "not as it should be", or nothing after half an hour | the deploy, or somebody else's version | make no passkey. Way back, and tell the Planner |
+| Step 2: it says that something "could not be read" | a gap in the look, and no finding | start **live version** once more, and make no passkey before it is green |
+| Step 3: "This device already has a passkey for Pentad." | the second passkey was tried on the phone that has the first | make it on the second device. If that one says the same, the phone's passkey is shared through the maker's account (Google, Apple): no fault, and still one passkey. A real second one is then a security key, or a device under another account |
 | Step 3: the app says that a passkey is already there, or lists one the Owner did not make | somebody else got through the sign-in | stop, make nothing, way back at once, and tell the Planner in the private chat |
 | Step 4: "The list of names was not renewed", could not be finished | a provider did not answer, or SEC refuses us because of the contact address | the row of the build in `job_runs` names the step. Build once more. Twice the same: way back or wait; nothing is lost |
 | Step 4: refused, "SEC's record of … could not be read whole" or "… had no usual price" | more than 3% of the names are unknown | the same. The limit is not loosened for it |
@@ -139,9 +150,9 @@ after a first evening there is no room for another until the next day. A second 
 | Step 8: nothing at 21:25, "Daily run incomplete: It had not started by 21:25 UK." | the cron did not start it | the runbook. The next evening tries again by itself |
 | Step 8: "There is no list of names yet." | no list was let in by 21:15 | let it in; the next evening uses it |
 | "It had not finished by 22:15 UK." | a slow first evening | wait for its end; the runbook only when it still runs at midnight |
-| Step 9: "Daily run incomplete" | one part did not come | Daily run says which. One missing part is no reason to go back: the evening after fetches it |
+| Step 9: "Daily run incomplete" | one part did not come | Daily run says which. One missing part is no reason to go back: the next evening with an open US market fetches it |
 | "… is called … now" or "… was taken over" | the share has another symbol, or is gone | nothing that evening. The new symbol goes into the pool (`config/universe.seed.json`), and a new list is built on a later day |
-| A name "has no price tonight" | it moved by more than a quarter in a day | nothing: it is stored the evening after |
+| A name "has no price tonight" | it moved by more than a quarter in a day | nothing: it is stored on the next evening with an open US market |
 | Step 9: no push, but the notice is in the app | the phone's permission, or its push service | runbook, "The notification keys are incomplete"; Agents and Notifications say what this phone gets |
 | The research did not run | the model's key, or its own monthly limit | the evening has prices and checks without it. Anthropic's console, by the Owner |
 | Agents says "Not normal" | what it names | runbook, "Pentad asks you to look at Agents" |
