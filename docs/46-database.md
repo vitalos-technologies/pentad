@@ -23,7 +23,7 @@ ADR-003 explains why D1 and not Supabase.
 | Working rows | `ai_spend` | one a model call, written with its worst cost before the call; `settled_micro` is set once, and triggers keep the rest of the row and the row itself |
 | | `broker_rounds` | one an account: when the round over the orders started, ended and last went well |
 | | `signals` | one a watched thing: how it stands and since when, written over at every look (migration 0016) |
-| Journal | `publications`, `value_lines`, `value_corrections`, `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `listed_splits`, `listed_events`, `journal_manifests`, `passkeys`, `passkey_challenges`, `passkey_uses`, `passkey_removals`, `passkey_questions`, `passkey_codes`, `passkey_codes_typed`, `passkey_resets`, `passkey_reset_cancels` | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
+| Journal | `publications`, `value_lines`, `value_corrections`, `runs`, `run_events`, `job_runs`, `fact_sheets`, `agent_calls`, `verdicts`, `candidates`, `calls`, `rejected_actions`, `proposals`, `proposal_events`, `risk_reviews`, `owner_actions`, `orders`, `order_events`, `fills`, `external_events`, `equity_snapshots`, `trial_segments`, `grades`, `switch_events`, `loss_days`, `incidents`, `incident_ends`, `listed_splits`, `listed_events`, `journal_manifests`, `passkeys`, `passkey_challenges`, `passkey_uses`, `passkey_removals`, `passkey_questions`, `passkey_codes`, `passkey_codes_typed`, `passkey_resets`, `passkey_reset_cancels` | append-only by trigger; UPDATE, DELETE and any insert that clashes with an existing row abort, REPLACE and OR IGNORE included |
 
 Rules about approval are held by triggers as well as by code (RSK-002):
 
@@ -41,6 +41,10 @@ Rules about approval are held by triggers as well as by code (RSK-002):
   write (ADR-018, migration 0012).
 - Turning the switch off needs a used passkey proof for the stop that is in force (RSK-023).
 - A proposal ends once and sends one order at most. The confirmation and its order may go in one batch, in that order.
+
+An incident (APP-240, migration 0019) is a row in `incidents` when code first saw it and one in `incident_ends` when code saw it was over.
+The same thing is one incident until it is over, and an end needs its incident, comes once and never before it was seen. `about` is the
+id of what set it off. The record is for reading: neither the switch nor the risk gate ever asks it.
 
 Passkeys (ADR-018) are held the same way:
 
