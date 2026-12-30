@@ -16,6 +16,8 @@ const RULES = [
   [/^design\/(tokens\.json|tokens\.css|reference\/(icons|fonts)\/)/, { before: ['lint', 'web'], after: ['browser'] }],
   // What the design check measures and measures with. Only the browser job reads these, so it runs before the merge.
   [/^design\/(mockups\/measurements\/|reference\/(src\/|screens\/|styles\.css$|build\.mjs$))/, { before: ['browser'], after: [] }],
+  // Frozen during the paper trial, and the job `lint` holds it (scripts/trial_change.mjs).
+  [/^docs\/55-evaluation-protocol\.md$/, { before: ['lint'], after: [] }],
   [/^(docs|design|\.pulse)\//, { before: [], after: [] }],
   [/^[^/]+\.md$/, { before: [], after: [] }],
   // What only the browser job runs: changed, it has to have run before the merge.

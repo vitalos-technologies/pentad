@@ -25,6 +25,14 @@ test('one provider is asked and no other, and nobody without a choice or without
   assert.equal(asked.length, 1);
 });
 
+test('blanks around a key are left out, as provision leaves them out, and a key of nothing else is none', async () => {
+  const seen = [], look = async (url, o) => { seen.push(new URL(url).searchParams.get('api_key') ?? o.headers['x-api-key']); return new Response('', { status: 200 }); };
+  for (const [PROVIDER, name] of [['fred', 'FRED_API_KEY'], ['anthropic', 'ANTHROPIC_API_KEY']]) assert.equal(await checkKey({ PROVIDER, [name]: ' sentinel\n' }, look), 'works');
+  assert.deepEqual(seen, ['sentinel', 'sentinel']);
+  assert.equal(await checkKey({ PROVIDER: 'fred', FRED_API_KEY: ' \n' }, look), 'refused');
+  assert.equal(seen.length, 2);
+});
+
 test('the log has the one word and nothing of the key or the provider, and is red unless it works', () => {
   for (const [status, said, code] of [[200, 'works', 0], [401, 'refused', 1], [null, 'no answer', 1]]) {
     const stand = `globalThis.fetch=async u=>{if(${status}===null)throw new Error('no route to '+u);return new Response('sentinel words',{status:${status}})}`;
