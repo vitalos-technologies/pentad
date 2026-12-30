@@ -19,8 +19,9 @@ stays as drawn.
 4. **Activity.** One list of what happened, at `/activity`, from the records that are there already, and on Today at most three lines of what
    is new since the last visit.
 5. **What the timer must never do.** Count as the Owner having looked: a safety notice repeats until the Owner opens the app (ALR-009), and a
-   tab left open would silence it. Change figures the Owner is about to confirm. Send anything, or send it again. Put an older answer over a
-   newer one.
+   tab left open would silence it. So a visit is what a person does, and everything else is none unless it says so. Change what a button is
+   about while the finger is on its way. Send anything, or send it again. Put an older answer over a newer one. Fail in silence: who trusts a
+   screen to be current has to be told when it is not.
 
 **Not decided, not built:** a stream to the phone. Orders are asked for once a minute, so a stream would show the same answer a few seconds
 sooner. No screen says "live prices", "instant" or "real time".
