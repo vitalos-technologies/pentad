@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T08:23Z
+updated: 2026-12-30T08:39Z
 prs:
 ---
 
@@ -157,3 +157,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 08:18Z: #274 at 58e5f769 read: can be merged, one P2 on the line for coins
 - 2026-12-30 08:22Z: #275 at da841cd2 read: can be merged; built together with #273, #274, #276
 - 2026-12-30 08:23Z: #276 at c2f1e272: not yet, a stop that was not sent can go by without a word
+- 2026-12-30 08:39Z: #276 checked again at b26f2baf: finding cured, line given
