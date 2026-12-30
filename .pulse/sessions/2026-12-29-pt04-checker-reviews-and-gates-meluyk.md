@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T03:37Z
+updated: 2026-12-30T03:42Z
 prs:
 ---
 
@@ -116,3 +116,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 03:27Z: Read pt07's part of ADR-024 before its pull request: one P2, sent to its author
 - 2026-12-30 03:34Z: #249 can be merged with two P2s; #247 not yet; #245 read, waits for main
 - 2026-12-30 03:37Z: #248 can be merged; #247 waits for one test; #245 waits for its join of main
+- 2026-12-30 03:42Z: #245 and #250 can be merged: the SEC's event numbers hold a buy back
