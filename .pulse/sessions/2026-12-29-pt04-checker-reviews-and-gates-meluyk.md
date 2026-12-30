@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T12:46Z
+updated: 2026-12-30T12:54Z
 prs:
 ---
 
@@ -186,3 +186,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 12:31Z: Signed #280 at 497da7c8, its join with #281.
 - 2026-12-30 12:35Z: Read #283 at 57c82583: the cost of a coin's rest is right now; the line waits for the final head.
 - 2026-12-30 12:46Z: Signed #284 at 4d5ebe28, its last join.
+- 2026-12-30 12:54Z: Read #285, the dry run without news: one P2, it says good when the manager buys nothing.
