@@ -117,7 +117,8 @@ after a first evening there is no room for another until the next day. A second 
   earlier than the UK's in winter. It should be the same moment. Some hours off is SEC's known fault, or our reading of it: tell the build, and don't go back for it,
   because no price, check or order goes by that time.
 - **The event numbers:** `SELECT files, COUNT(*) FROM list_reads GROUP BY files` in Cloudflare's own console for the database. Most names say 8-K, the foreign ones 6-K. **Mostly
-  empty** means that the SEC's numbers are not where we look: then no share can be bought, nothing else is wrong, and the build puts it right.
+  empty** means that the SEC's numbers are not where we look: then no share can be bought, nothing else is wrong, and the build puts it right. The evening says it too:
+  "Not whole: the SEC's event numbers, so the shares without them are not bought".
 - **Calendar:** the Fed's decisions, the days from FRED, and FRED's notice at the foot.
 - **Proposals:** empty. An evening without a broker is a practice evening: what it would have proposed is in its report in R2,
   `reports/practice/<date>.md`, and never on a screen.

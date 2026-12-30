@@ -12,7 +12,7 @@ import { SPLIT_KINDS } from '../providers/splits.ts';
 import { fromNewYork } from '../providers/zones.ts';
 import type { Bar, FilingList, NewsItem, PriceChange, Stored } from '../providers/types.ts';
 import { addBars, addHistory, barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
-import { addCoinFigures, addEarnings, addFacts, addFilingRead, addFilings, addRecommendations, addReleases, companyIds, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, releasesHeard, surpriseFacts } from '../storage/company.ts';
+import { addCoinFigures, addEarnings, addFacts, addFilingRead, addFilings, addRecommendations, addReleases, companyIds, eventFilingsAsOf, factsAsOf, filingNews, filingsAsOf, nextEarningsAsOf, releasesHeard, surpriseFacts } from '../storage/company.ts';
 import { sameAnswerFor } from '../storage/raw.ts';
 import { addNews, headlineKey, newsAsOf } from '../storage/news.ts';
 import { addEvents } from '../storage/events.ts';
@@ -246,6 +246,20 @@ export async function filings({ db, client, now }: Collect, ids: readonly (reado
     if (last?.period && !(await factsAsOf(db, [symbol], after)).some(f => f.taxonomy !== 'finnhub' && f.periodEnd >= last.period!)) reports.push({ symbol, cik, period: last.period });
   }
   return { value: reports, items: added, dropped, note: notes(dropped > 0 && `${dropped} filings or lists could not be read`) };
+}
+
+/**
+ * A reading older than this counts for no buy (ADR-024), so it does not count here either. One or two odd names are no news; more
+ * than this, in percent, is a fault of ours or of SEC's and no single company's. */
+const READ_DAYS = 3, UNKNOWN_FEW = 2, UNKNOWN_MAX_PCT = 10;
+/**
+ * For how many shares it is known whether they told the SEC of something grave. Without it nobody buys them, and an evening that finds nothing to
+ * buy for that reason must not look like a careful one.
+ */
+export async function eventNumbers({ db, now }: Collect, shares: readonly string[]): Promise<Outcome<boolean>> {
+  const at = now(), since = new Date(at - READ_DAYS * DAY).toISOString(), known = await eventFilingsAsOf(db, shares, new Date(at - EVENT_DAYS * DAY).toISOString(), new Date(at).toISOString());
+  const none = shares.filter(s => { const k = known.get(s); return !k?.files || k.readAt < since || (k.files === '8-K' && k.filings.some(f => !f.items)); });
+  return { value: none.length <= Math.max(UNKNOWN_FEW, (shares.length * UNKNOWN_MAX_PCT) / 100), items: shares.length - none.length, dropped: none.length, note: notes(none.length > 0 && `not known whether they told the SEC of something grave, so not bought: ${few(none)}`) };
 }
 
 /** A file that fails in the same way for so many evenings is taken for one that never reads well. */
