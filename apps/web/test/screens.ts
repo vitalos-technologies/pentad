@@ -175,9 +175,9 @@ const NO_NEWS = 'News isn\'t used: no source on your list.', NONE = { sign: 'non
 const other = (symbol: string, sub: string, over: Partial<ResearchName> = {}): ResearchName => ({ ...centre.names[1]!, symbol, sub, logo: null, pinned: false, held: false, changed: [], ...over });
 /** An evening with everything that can happen to a name: changed, missing, carried over, never reached. */
 const busy: ResearchCentre = {
-  ...centre, run: { ...centre.run!, status: 'degraded' }, due: 8, done: 6, compared_with: '2026-12-27',
+  ...centre, run: { ...centre.run!, status: 'degraded' }, due: 8, done: 6, compared_with: { date: '2026-12-27', whole: false },
   names: [
-    { ...centre.names[0]!, changed: [{ check: 'fundamentals', from: '=' }, { check: 'technicals', from: 'none' }] }, ...centre.names.slice(1).map(n => ({ ...n, changed: [] })),
+    { ...centre.names[0]!, changed: [{ check: 'fundamentals', from: '=' }, { check: 'technicals', from: '-' }] }, ...centre.names.slice(1).map(n => ({ ...n, changed: [] })),
     other('HELD', 'A name that is held', { held: true, changed: [{ check: 'sentiment', from: '-' }] }),
     other('BTC/USD', 'Bitcoin', { checks: { ...centre.names[1]!.checks, fundamentals: { sign: 'none', label: 'No data' } }, missing: [{ check: 'fundamentals', why: 'There was nothing to judge it on.' }] }),
     other('ZZZ', 'A company with a name that is far too long for one line of a small phone, Incorporated', { call: null, changed: null, checks: { fundamentals: NONE, sentiment: NONE, technicals: NONE }, missing: (['fundamentals', 'sentiment', 'technicals'] as const).map(check => ({ check, why: 'That evening did not reach it.' })) }),
@@ -201,7 +201,9 @@ export const LATER: readonly ScreenCase[] = [
   { id: '32-research-centre', path: '/research', api: '/api/research', answer: centre, figure: 'Run complete', states: {
     empty: { ...centre, run: null, due: 0, done: 0, pinned: 0, names: [] } satisfies ResearchCentre,
     'changed-and-missing': busy,
-    'practice-without-news': { ...centre, run: PRACTICE, coins_only: true, compared_with: '2026-12-27', names: centre.names.map(n => ({ ...n, changed: [], checks: { ...n.checks, sentiment: { sign: 'none', label: 'Not used' } } })) } satisfies ResearchCentre,
+    'practice-without-news': { ...centre, run: PRACTICE, compared_with: { date: '2026-12-27', whole: true }, names: centre.names.map(n => ({ ...n, changed: [], checks: { ...n.checks, sentiment: { sign: 'none', label: 'Not used' } } })) } satisfies ResearchCentre,
+    // A US holiday: only the coin was looked at, and the shares keep what they had, each with its day.
+    'coins-only': { ...centre, done: 1, coins_only: true, compared_with: { date: '2026-12-27', whole: true }, names: centre.names.map(n => ({ ...n, changed: [], missing: n.symbol === 'ORBT' ? [] : (['fundamentals', 'sentiment', 'technicals'] as const).map(check => ({ check, why: 'From 24 Dec: the US market was closed.' })) })) } satisfies ResearchCentre,
   } },
   { id: '33-agent-report', path: '/research/demo/NOVA', api: '/api/research/NOVA?run=demo', answer: report, figure: '62% bullish', states: {
     'all-that-it-had': full,

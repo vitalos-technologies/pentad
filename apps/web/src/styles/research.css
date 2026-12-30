@@ -1,5 +1,5 @@
 /* Screens 32 and 33: no mockup, made of the parts of 09 and 14. */
-.frame[data-screen='research-centre'] :is(.card.runcard, .linkrow) { margin-left: -3px; margin-right: -3px; }
+.frame[data-screen='research-centre'] .card { margin-left: -3px; margin-right: -3px; }
 .frame[data-screen='research-centre'] .list { list-style: none; } .list > li:not(:last-child) { border-bottom: 1px solid var(--divider); }
 .row.rn { gap: 10px; border-bottom: 0; } .rn .sigs { gap: 6px; } .rn .sub { white-space: normal; overflow-wrap: anywhere; }
 .row.rn:has(.rn-line) { align-items: flex-start; padding-top: 9px; padding-bottom: 9px; }
