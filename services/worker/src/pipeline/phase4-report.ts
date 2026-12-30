@@ -18,6 +18,7 @@ import { isWholeDay } from './bars.ts';
 import { buyAndHold } from './line.ts';
 import { cells, percent, practiceReport, some } from './practice-report.ts';
 import type { Run, StepResult } from './run.ts';
+import { stricterNews, stricterWords } from './stricter-news.ts';
 
 const RULES = tradingRules(config), CASH = BigInt(config.trial.STARTING_CASH_USD) * 100n;
 const NAMES_A_QUERY = 50;
@@ -127,6 +128,7 @@ export async function phase4Report(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Prom
       'Each is bought at the next opening within its limit, once, and sold only by its stop-loss. A practice evening holds nothing, so the manager was never asked whether to sell, and the limits were never tried on a full portfolio.', '',
       cells('Proposed', 'Name', 'What became of it', 'Bought at', 'Last or sold at'), cells('---', '---', '---', '---', '---'), ...would.result.buys.map(x => cells(x.day, x.symbol, FATES[x.fate], price(x.paid), price(x.last))), '',
     ] : ['It cannot be said yet: no proposal that passed has had a session after it.', '']),
+    '## If stories told together counted for less', '', ...stricterWords(await stricterNews(env, run.accountId)),
     '## The replay of the past', '', ...replayPart(replay),
     (await practiceReport(db, run)).replace(/^# /, '## ').replace(/^## (?=The evenings$|The proposals$|What was )/gm, '### ').replace(/^### (?=\d{4}-)/gm, '#### '),
   ].join('\n');

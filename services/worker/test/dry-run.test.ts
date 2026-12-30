@@ -222,7 +222,7 @@ test('the Phase 4 report: written whole after each evening, with what the limits
     'Result +12.34% with a largest fall of -8.00%; buy and hold +15.00% with -9.50%.', '- The AI agents are not replayed.', '### The proposals', '#### 2026-12-29: Buy NOVA', '- Failed before that: The price is too old.']) expect(text).toContain(part);
   expect(text).not.toMatch(/undefined|null|NaN|\[object/);
   expect(text.match(/^\| 2026-12-29 \| NOVA \|/gm)).toHaveLength(1); // the blocked one was never bought
-  expect([...text.matchAll(/^## (.*)$/gm)].map(m => m[1])).toEqual(['In short', 'What the Owner should know before a yes', 'What the limits said', 'What each agent cost', 'If every proposal that passed had been bought', 'The replay of the past', 'The practice evenings, up to 2026-12-31']);
+  expect([...text.matchAll(/^## (.*)$/gm)].map(m => m[1])).toEqual(['In short', 'What the Owner should know before a yes', 'What the limits said', 'What each agent cost', 'If every proposal that passed had been bought', 'If stories told together counted for less', 'The replay of the past', 'The practice evenings, up to 2026-12-31']);
 });
 
 test.each([['a split is near', [{ exDate: '2026-12-30', factor: 2, kind: 'forward_split' }]], ['the list of splits could not be read', null]] as const)('no buy when %s, as on a real evening', async (_, splits) => {
