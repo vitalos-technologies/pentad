@@ -2,6 +2,7 @@
 // an error: no limit ever falls back to a default.
 import type { CandidateRules } from './candidates.ts';
 import { ONE, parseDecimal } from './decimal.ts';
+import type { EventRules } from './events.ts';
 import type { AssetClass } from './indicators.ts';
 import type { RiskLimits } from './risk.ts';
 import type { SignalRules } from './signals.ts';
@@ -48,6 +49,8 @@ export interface TradingRules {
   signals: SignalRules;
   candidates: CandidateRules;
   chaseGuard: ChaseGuardRules;
+  /** NO_BUY_DAYS_AFTER_8K and FILINGS_READ_WITHIN_DAYS (ADR-024). */
+  events: EventRules;
   grading: GradingRules;
   /** COST_MODEL_BPS: what a trade is charged a side, because paper fills cost nothing (EVL-004). */
   costBps: Record<AssetClass, bigint>;
@@ -74,6 +77,8 @@ export function tradingRules(config: unknown): TradingRules {
   const chaseGuard = part(signals, 'CHASE_GUARD_PCT');
   const gradeBand = part(grading, 'GRADE_BAND_PCT');
   const costModel = part(grading, 'COST_MODEL_BPS');
+  const filings = part(config, 'filings'), eventDays = Object.entries(part(filings, 'NO_BUY_DAYS_AFTER_8K'));
+  if (!eventDays.length || eventDays.some(([item]) => !/^\d\.\d\d$/.test(item))) throw new RangeError('NO_BUY_DAYS_AFTER_8K must name item numbers of Form 8-K');
   return {
     limits: {
       maxPositionBps: percentToBps(risk.MAX_POSITION_PCT),
@@ -120,6 +125,10 @@ export function tradingRules(config: unknown): TradingRules {
     chaseGuard: {
       limitBps: { us_equity: percentToBps(chaseGuard.us_equity), crypto: percentToBps(chaseGuard.crypto) },
       sessions: whole(signals.CHASE_GUARD_SESSIONS, 'CHASE_GUARD_SESSIONS', 1),
+    },
+    events: {
+      days: Object.fromEntries(eventDays.map(([item, days]) => [item, whole(days, `NO_BUY_DAYS_AFTER_8K.${item}`, 1)])),
+      readWithinDays: whole(filings.FILINGS_READ_WITHIN_DAYS, 'FILINGS_READ_WITHIN_DAYS', 1),
     },
     grading: {
       bandBps: { us_equity: percentToBps(gradeBand.us_equity), crypto: percentToBps(gradeBand.crypto) },

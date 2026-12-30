@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EVENTS_NOT_READ, eventStop, type EventFiling, type EventsKnown, type EventStopRules } from '../src/events.ts';
+import { EVENTS_NOT_READ, eventStop, eventsStanding, type EventFiling, type EventRules, type EventsKnown } from '../src/events.ts';
 
 // Numbers of this test's own: what they are in the product is config/trading.json's.
-const RULES: EventStopRules = { days: { '1.03': 365, '4.02': 90, '3.01': 30 }, readWithinDays: 3 };
+const RULES: EventRules = { days: { '1.03': 365, '4.02': 90, '3.01': 30 }, readWithinDays: 3 };
 const NOW = '2026-12-30T21:40:00.000Z';
-const ask = (filings: EventFiling[], over: Partial<EventsKnown> = {}, now = NOW, rules = RULES): string | null => eventStop({ filesThem: true, readAt: now, filings, ...over }, rules, now);
+const ask = (filings: EventFiling[], over: Partial<EventsKnown> = {}, now = NOW, rules = RULES): string | null => eventStop({ files: '8-K', readAt: now, filings, ...over }, rules, now);
 const filed = (filedAt: string, ...items: string[]): EventFiling => ({ filedAt, items });
 
 test('no buy from the day of the filing until its days are over, and the reason says which and until when', () => {
@@ -13,13 +13,22 @@ test('no buy from the day of the filing until its days are over, and the reason 
   // 30 days from Monday 30 November: the last of them is 29 December.
   assert.match(ask([filed('2026-11-30T12:00:00.000Z', '3.01')], {}, '2026-12-29T23:59:00.000Z')!, /^No buy before 30 Dec: on 30 Nov the company told the SEC of a possible delisting/);
   assert.equal(ask([filed('2026-11-30T12:00:00.000Z', '3.01')], {}, '2026-12-30T00:00:00.000Z'), null);
-  assert.match(ask([filed('2025-12-31T12:00:00.000Z', '1.03')])!, /^No buy before 31 Dec: on 31 Dec 2025 the company told the SEC of its bankruptcy\.$/);
+  assert.match(ask([filed('2025-12-31T12:00:00.000Z', '1.03')])!, /^No buy before 31 Dec: on 31 Dec 2025 the company told the SEC of its bankruptcy or receivership\.$/);
   assert.equal(ask([filed('2025-12-30T12:00:00.000Z', '1.03')]), null);
 });
 
 test('the days are London\'s, also in summer', () => {
   assert.match(ask([filed('2026-07-01T23:30:00.000Z', '3.01')], {}, '2026-07-31T22:59:00.000Z')!, /^No buy before 1 Aug: on 2 Jul /);
   assert.equal(ask([filed('2026-07-01T23:30:00.000Z', '3.01')], {}, '2026-07-31T23:00:00.000Z'), null);
+});
+
+test('every event that stands is told, the one that stands longest first; `until` is the first day without it', () => {
+  const standing = (filings: EventFiling[]) => eventsStanding({ files: '8-K', readAt: NOW, filings }, RULES, NOW);
+  assert.deepEqual(standing([filed('2026-12-29T12:00:00.000Z', '3.01', '4.02'), filed('2026-10-01T12:00:00.000Z', '4.02'), filed('2026-12-01T12:00:00.000Z', '1.03')]), { state: 'read', events: [
+    { item: '1.03', filedAt: '2026-12-01T12:00:00.000Z', until: '2027-12-01' }, { item: '4.02', filedAt: '2026-12-29T12:00:00.000Z', until: '2027-03-29' }, { item: '3.01', filedAt: '2026-12-29T12:00:00.000Z', until: '2027-01-28' },
+  ] });
+  assert.deepEqual(standing([]), { state: 'read', events: [] });
+  assert.deepEqual(eventsStanding(null, RULES, NOW), { state: 'not known' });
 });
 
 test('the one that lasts longest counts, in any order, and other numbers stop nothing', () => {
@@ -31,16 +40,18 @@ test('the one that lasts longest counts, in any order, and other numbers stop no
 });
 
 test('what is not known, not valid or read too long ago blocks', () => {
-  for (const over of [{ filesThem: null }, { readAt: null }, { filings: null }, { readAt: 'yesterday' }, { readAt: '2026-12-27T21:39:59.999Z' }, { readAt: '2026-12-30T21:40:00.001Z' }, { filings: [filed('soon', '4.02')] }]) assert.equal(ask([], over), EVENTS_NOT_READ, JSON.stringify(over));
+  for (const over of [{ files: null }, { readAt: null }, { readAt: 'yesterday' }, { readAt: '2026-12-27T21:39:59.999Z' }, { readAt: '2026-12-30T21:40:00.001Z' }, { filings: [filed('soon', '4.02')] }]) assert.equal(ask([], over), EVENTS_NOT_READ, JSON.stringify(over));
+  assert.equal(eventStop(null, RULES, NOW), EVENTS_NOT_READ); // a name of which nothing was ever read
   assert.equal(ask([], { readAt: '2026-12-27T21:40:00.000Z' }), null); // three days to the millisecond
-  for (const rules of [{ ...RULES, readWithinDays: 0 }, { ...RULES, readWithinDays: NaN }, { ...RULES, days: { '4.02': 0 } }, { ...RULES, days: { '4.02': 1.5 } }]) assert.equal(ask([], {}, NOW, rules), EVENTS_NOT_READ);
+  for (const rules of [{ ...RULES, readWithinDays: 0 }, { ...RULES, readWithinDays: NaN }, { ...RULES, days: { '4.02': 0 } }, { ...RULES, days: { '4.02': 1.5 } }, { ...RULES, days: {} }]) assert.equal(ask([], {}, NOW, rules), EVENTS_NOT_READ);
 });
 
 test('an 8-K without its numbers blocks, whatever else is known', () => {
   for (const items of [null, []]) assert.equal(ask([{ filedAt: '2026-12-01T12:00:00.000Z', items }, filed('2026-12-29T12:00:00.000Z', '9.01')]), EVENTS_NOT_READ);
 });
 
-test('a company that files no 8-K is not stopped by this rule', () => { assert.equal(ask([], { filesThem: false, readAt: null, filings: null }), null); });
+test('a company that files no 8-K is not stopped by this rule', () => { assert.equal(ask([], { files: '6-K', readAt: null }), null);
+  assert.deepEqual(eventsStanding({ files: '6-K', readAt: NOW, filings: [] }, RULES, NOW), { state: 'files other forms' }); });
 
 test('point in time: a filing after the asked time is not known yet', () => {
   assert.equal(ask([filed('2026-12-30T21:40:00.001Z', '1.03')]), null);
