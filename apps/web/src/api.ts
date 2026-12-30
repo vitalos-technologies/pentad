@@ -109,6 +109,8 @@ export const again = async (why: 'tap' | 'self', which: (m: Moves) => boolean = 
 interface How<T> {
   /** The Owner entered a screen with it. A card that comes by itself, because the timer brought news, is nobody looking: so nothing says this but a screen (APP-019). */
   entered?: boolean;
+  /** Another address is another list: what was there does not stand under the new choice until its own answer comes. */
+  anew?: boolean;
   /** A new one asks again and keeps what is there until the new answer comes. */
   along?: string;
   /** Whose prices of now it shows: the timer reads it again where they move, also when nothing else changed. */
@@ -129,9 +131,10 @@ const has = <T,>(about: ((data: T) => unknown) | undefined, l: Loaded<T>): l is 
 };
 
 /** `changed` is there while a newer answer waits for the Owner's word: it loads it. */
-export function useApi<T extends { mode: Mode }>(path: string, { entered = false, along, prices, about, until }: How<T> = {}): [Loaded<T>, retry: () => void, changed: (() => void) | null] {
+export function useApi<T extends { mode: Mode }>(path: string, { entered = false, anew = false, along, prices, about, until }: How<T> = {}): [Loaded<T>, retry: () => void, changed: (() => void) | null] {
   const [loaded, set] = useState<Loaded<T>>({ state: 'loading' });
   const [waits, setWaits] = useState(false);
+  const [of, setOf] = useState(path);
   /** What is on the screen, and the newest question that was answered. Answers can come in another order than they were asked. */
   const on = useRef<{ path: string | null; asked: number; from: number; shown: Loaded<T>; about: How<T>['about']; until: How<T>['until']; prices: How<T>['prices'] }>({ path: null, asked: 0, from: 0, shown: { state: 'loading' }, about, until, prices });
   useEffect(() => { Object.assign(on.current, { about, until, prices }); });
@@ -153,6 +156,7 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
     it.from = mine;
     it.shown = got;
     set(got);
+    setOf(path);
     setWaits(false);
     return true;
   }, [path]);
@@ -178,5 +182,5 @@ export function useApi<T extends { mode: Mode }>(path: string, { entered = false
   }, [ask]);
   const retry = useCallback(() => { on.current.shown = { state: 'loading' }; set({ state: 'loading' }); void ask('act'); }, [ask]);
   const load = useCallback(() => { void ask('act'); }, [ask]);
-  return [loaded, retry, waits ? load : null];
+  return [anew && of !== path ? { state: 'loading' } : loaded, retry, waits ? load : null];
 }

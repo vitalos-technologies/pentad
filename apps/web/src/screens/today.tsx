@@ -5,6 +5,7 @@ import { Icon, type IconName } from '../components/icon.tsx';
 import { PriceTime } from '../components/last-price.tsx';
 import { CallPill, Cta, Logo, Signals, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { SinceLast } from '../components/since-last.tsx';
 import { HIDDEN, useHidden } from '../hidden.ts';
 import { Link } from '../router.tsx';
 import { namePath } from '../routes.ts';
@@ -78,6 +79,7 @@ const Ready = ({ data }: { data: Data }) => {
       <RunRow run={data.run} asOf={data.as_of} />
       {data.run?.practice && <p className="plain">Practice evening: real prices and news, a pretend account. Nothing to approve.</p>}
       <ProposalCard proposals={data.proposals} />
+      <SinceLast />
       <Watchlist items={data.watchlist} asOf={data.as_of} />
     </>
   );

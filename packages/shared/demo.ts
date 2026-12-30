@@ -1,8 +1,9 @@
 // The API's answers in demo mode, built from the mockup's sample data (ARC-008, API-006).
 import demo from './fixtures/demo.json' with { type: 'json' };
 import charts from './fixtures/charts.json' with { type: 'json' };
-import type { ChartRange, Menu, Now, Portfolio, Position, Today } from './schemas/index.ts';
+import type { Activity, ActivityFilter, ChartRange, Menu, Now, Portfolio, Position, Today } from './schemas/index.ts';
 import { assetOf, bps, callOf, cents, envelope, named, type Mark, type Mode } from './demo-common.ts';
+import { demoNotifications } from './demo-reports.ts';
 import { demoOrders } from './demo-trading.ts';
 
 export type { Mode } from './demo-common.ts';
@@ -54,6 +55,19 @@ export const demoPortfolio = (mode: Mode): Portfolio => ({
   mix: demo.portfolio.holdings.map(h => ({ symbol: h.symbol, pct: h.mix_pct })),
   holdings: demo.portfolio.holdings.map(h => ({ ...named(h.symbol), value_cents: cents(h.value), return_bps: bps(h.return_pct) })),
 });
+
+export function demoActivity(mode: Mode, filter: ActivityFilter = 'all', before?: string): Activity {
+  const orders = demoOrders(mode).orders.map(o => {
+    const { symbol, sub, logo } = o, filled = o.status === 'filled', what = `${o.side} ${symbol}`;
+    const text = filled ? `${o.qty} ${symbol} ${o.side === 'sell' ? 'sold' : 'bought'} at $${(o.amount_cents! / 100 / Number(o.qty)).toFixed(2)}.` : o.status === 'cancelled' ? `The order to ${what} was cancelled.` : `Alpaca took the order to ${what}.`;
+    return { id: `${o.status}:${o.id}`, kind: 'orders' as const, at: o.created_at, text, amount_cents: filled ? o.amount_cents : null, name: { symbol, sub, logo }, link: `/orders/${o.id}` };
+  });
+  const alerts = demoNotifications(mode).items.filter(n => n.kind === 'alert').map(n => ({ id: `notice:${n.id}`, kind: 'alerts' as const, at: n.at, text: `${n.title}.`, amount_cents: null, name: named('NOVA'), link: n.link }));
+  const run = { id: 'run:demo:complete', kind: 'research' as const, at: demo.meta.as_of, text: 'The daily run finished.', amount_cents: null, name: null, link: '/runs/latest' };
+  const place = (i: { at: string; id: string }): string => `${i.at}~${i.id}`;
+  const items = [run, ...alerts, ...orders].sort((a, b) => (place(a) < place(b) ? 1 : -1));
+  return { ...envelope(mode), next: null, items: items.filter(i => (filter === 'all' || i.kind === filter) && (before === undefined || place(i) < before)) };
+}
 
 /** The part of a line that a range shows. The mockup draws "All" only; the others are the end of the same line. */
 const SHARE: Record<ChartRange, number> = { '1D': 0.08, '1W': 0.15, '1M': 0.3, '3M': 0.55, '1Y': 1, All: 1 };

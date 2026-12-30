@@ -24,6 +24,8 @@ interface Props<T> {
   until?: (data: T) => string | null;
   /** What the screen's buttons are about, null while there is none. The timer never puts another in its place (APP-019). */
   about?: (data: T) => unknown;
+  /** What chooses the list, such as its filter: it stands in every state, and a new choice begins with the blocks. */
+  chooses?: ReactNode;
   loading: ReactNode;
   /** What still works when the answer did not come. */
   without?: ReactNode;
@@ -35,14 +37,15 @@ const attempt = <T,>(f: (data: T) => string, data: T): string | null => { try { 
 const reload = (): void => window.location.reload();
 
 /** One screen in every state it can be in (APP-007): loading, ready, offline, failed, not there and signed out. */
-export function Screen<T extends Answer>({ id, path, back, title, right, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
-  const [loaded, retry, changed] = useApi<T>(path, { entered: true, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
+export function Screen<T extends Answer>({ id, path, back, title, right, chooses, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
+  const [loaded, retry, changed] = useApi<T>(path, { entered: true, anew: chooses !== undefined, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
   const data = loaded.state === 'ready' ? loaded.data : null;
   const mode = data?.mode ?? (loaded.state === 'no-data' ? loaded.mode : null) ?? lastMode() ?? (loaded.state === 'loading' ? null : 'unknown');
   return (
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
       {back ? <BackHeader {...back} mode={mode} right={right && (pill => right(data, pill))} /> : <TabHeader mode={mode} />}
       {title && <div className={`title ${title.look ?? ''}`}><div><h1>{title.text}</h1>{title.sub && <p className="title-sub">{title.subTo && data ? <Link to={title.subTo}>{attempt(title.sub, data)}</Link> : (data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
+      {chooses}
       {loaded.state === 'loading' && <>{id === '13-agents' && <StopIfSlow />}{loading}</>}
       {loaded.state === 'ready' && (
         <>

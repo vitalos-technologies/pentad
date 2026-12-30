@@ -29,7 +29,7 @@ test('its rows, what is unread and how the run stands; the search takes their pl
   await screen.findByText('Failed');
   expect(document.querySelector('dialog .badge')!.textContent).toBe('3');
   const all = rows();
-  expect(all).toEqual(['Portfolio', 'Discover', 'Watchlist', 'Market news', 'Calendar', 'Notifications', 'Price alerts', 'Order history', 'Daily run', 'Risk controls', 'Go to \u201cStop all trading\u201d', 'Open as a page']);
+  expect(all).toEqual(['Portfolio', 'Discover', 'Watchlist', 'Market news', 'Calendar', 'Activity', 'Notifications', 'Price alerts', 'Order history', 'Daily run', 'Risk controls', 'Go to \u201cStop all trading\u201d', 'Open as a page']);
   type('cash');
   expect(rows()).toEqual(['Portfolio']);
   type('zebra');
@@ -40,7 +40,7 @@ test('its rows, what is unread and how the run stands; the search takes their pl
 
 test('without an answer every row still leads somewhere, and nothing is made up at its right', async () => {
   await open(null);
-  expect(rows()).toHaveLength(12);
+  expect(rows()).toHaveLength(13);
   expect(document.querySelector('dialog :is(.badge, .mright)')).toBeNull();
   expect(screen.getByRole('link', { name: 'Price alerts' }).getAttribute('href')).toBe('/discover');
 });
