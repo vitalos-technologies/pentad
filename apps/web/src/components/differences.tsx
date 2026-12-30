@@ -5,6 +5,7 @@ import { money, ukWhen } from '@pentad/core/format';
 import { refresh, useApi } from '../api.ts';
 import { useAccept } from '../passkey.ts';
 import { Action } from './action.tsx';
+import { Changed } from './screen.tsx';
 
 const size = (n: bigint): bigint => (n < 0n ? -n : n);
 /** One line for each, exact to the last digit: it is what the Owner accepts. */
@@ -23,9 +24,11 @@ const MOVED = 'The figures have changed. Look at them again. Nothing was accepte
 /** An answer saved by the app before it knew of orders has none. It must not take the screen with Stop on it down. */
 type Saved = Omit<Data, 'orders' | 'settled'> & Partial<Pick<Data, 'orders' | 'settled'>>;
 
+/** What "Accept" is about. */
+const acceptable = (d: Data): unknown => (d.can_accept ? [d.differences, d.orders] : null);
 /** Under "Trading is stopped", when a difference that nothing explains stopped it (BRK-031, ADR-018). Accepting it never resumes trading. */
 export function DifferenceCard() {
-  const [read, retry] = useApi<Data>('/api/differences');
+  const [read, retry, changed] = useApi<Data>('/api/differences', { about: acceptable });
   /** The comparison whose figures were accepted. Until the next one, a minute later, a read may still bring it. */
   const [accepted, setAccepted] = useState<string | null>(null);
   const [doubt, setDoubt] = useState(false);
@@ -46,6 +49,7 @@ export function DifferenceCard() {
   return (
     <section className="card stopped" aria-label="What does not match">
       <h2>{"The account does not match Pentad's records"}</h2>
+      {changed && <Changed load={changed} />}
       <ul className="differ">{differences.map(d => <li key={d.kind === 'cash' ? '' : d.symbol}>{line(d)}</li>)}{orders.map(o => <li key={o.id}>{orderLine(o)}</li>)}</ul>
       {figures && <p className="sub">{"If you know why, Pentad can take Alpaca's figures from now on. What you accept is written down with these figures. Trading stays stopped until you resume it."}</p>}
       {differences.some(d => d.kind === 'holding') && <p className="sub">Shares whose number changed get no new stop until you or Pentad set one.</p>}

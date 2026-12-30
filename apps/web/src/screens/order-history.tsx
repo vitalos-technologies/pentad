@@ -33,7 +33,7 @@ const Row = ({ o }: { o: Order }) => {
   return opens ? <Link className="row ord" to={open(o)}>{row}</Link> : <div className="row ord">{row}</div>;
 };
 
-const NOT_ME = { title: 'Stop all trading?', body: 'If this was not you, someone else may be in your Alpaca account. Pentad cancels open orders and sends nothing new. Stop-losses stay in place.', yes: 'Not me: stop trading', no: 'Go back', danger: true };
+const NOT_ME = { title: 'Stop all trading?', body: 'If this was not you, someone else may be in your Alpaca account. Pentad cancels open orders and makes no new trade. Stop-losses stay in place and can still sell.', yes: 'Not me: stop trading', no: 'Go back', danger: true };
 const nothing = (): void => { /* the read below says what is still open */ };
 
 const Stopped = () => <p className="strongline" role="status">Trading is stopped. <Link className="c-lime" to="/agents">Open Agents</Link></p>;
@@ -91,7 +91,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 };
 
 export const OrderHistory = () => (
-  <Screen<Data> id="19-order-history" path="/api/orders" back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Order history' }} loading={<Skeleton blocks={[[38, 8], [32, 12], [79, 14, 'wide'], [129, 14, 'wide'], [129, 14, 'wide'], [42, 14, 'wide']]} />}>
+  <Screen<Data> id="19-order-history" about={d => (d.questions.length ? d.questions : null)} path="/api/orders" back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Order history' }} loading={<Skeleton blocks={[[38, 8], [32, 12], [79, 14, 'wide'], [129, 14, 'wide'], [129, 14, 'wide'], [42, 14, 'wide']]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

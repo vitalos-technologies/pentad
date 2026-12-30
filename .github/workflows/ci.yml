@@ -194,6 +194,23 @@ jobs:
       - if: matrix.part != 'design'
         run: make test-browser HALF=${{ matrix.part }}
 
+  rehearsal:
+    # Once a night on main, by itself: ten minutes are too long for a pull request, which plays its first two evenings with the Worker
+    # tests. No key and no deploy. Red, it makes the night's run red, like the look at the live version above.
+    name: the whole dress rehearsal
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: corepack enable && make setup
+      - run: pnpm run gate:rehearsal
+
   gate-result:
     # A draft's run never reports under the name a merge waits for: red, it could be the newest on a commit that is ready;
     # skipped, GitHub would count it as passed.
@@ -302,6 +319,25 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.production.outputs.live-production }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      # A deploy that Cloudflare refused in part and took at a later try, or never, has made more than one.
+      - name: Keep which other versions this made in preview
+        if: always() && steps.preview.outputs.made-preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.preview.outputs.made-preview }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      - name: Keep which other versions this made in production
+        if: always() && steps.production.outputs.made-production
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.production.outputs.made-production }}
           path: .github/deploy-expected # the name says it all; a file is needed
           retention-days: 90
           overwrite: true

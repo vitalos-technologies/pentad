@@ -28,8 +28,21 @@ for (const [f, text] of flows) test(`${f}: pinned, on GitHub's runners, never pu
   assert.ok(rights(text).some(r => r.job === null), 'no permissions at the top');
   for (const r of rights(text)) assert.equal(r.inline, '');
 });
-test('two jobs of all may write, and only issues: the weekly report (ADR-017) and the word that a look went wrong', () => {
-  assert.deepEqual(flows.flatMap(([f, text]) => beyondReading(f, text)), ['live-version.yml, issue, issues: write', 'weekly-care.yml, issue, issues: write']);
+// Anybody's branch can name a secret, and this repository may be given some that aren't Pentad's. So a workflow names only these (KICKOFF.md section 1), each by its name.
+const SECRETS = ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'ANTHROPIC_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_PROVISION_TOKEN', 'COINGECKO_API_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'OWNER_EMAIL', 'SEC_CONTACT_EMAIL'];
+/** In an expression or an `if`, every mention counts; elsewhere the word can stand in a sentence, and only `secrets: inherit` hands any on. */
+const strange = text => (code(text).match(/\$\{\{[^]*?\}\}|\bif: .*|\bsecrets:\s*inherit/g) ?? []).flatMap(x => [...x.matchAll(/\bsecrets\b(\.\w+)?/gi)].map(m => m[1]?.slice(1) ?? m[0])).filter(n => !SECRETS.includes(n));
+test('a workflow names no secret but those KICKOFF.md lists, and never all of them at once', () => {
+  for (const [f, text] of flows) assert.deepEqual(strange(text), [], f);
+  const kickoff = fs.readFileSync(path.join(dir, '../../KICKOFF.md'), 'utf8');
+  for (const s of SECRETS) assert.ok(kickoff.includes(`\`${s}\``), s);
+  for (const bad of ['${{ secrets.SOMETHING_ELSE }}', "${{ secrets['ANTHROPIC_API_KEY'] }}", '${{ toJSON(secrets) }}', '${{ SECRETS.x }}', '    secrets: inherit', '    if: secrets.OTHER']) assert.equal(strange(bad).length, 1, bad);
+});
+test('every version that a deploy or provision made is kept, also when it ended red', () => {
+  for (const f of ['ci.yml', 'provision.yml']) for (const kind of ['live', 'made']) for (const t of ['preview', 'production']) assert.match(flow(f), new RegExp(`if: always\\(\\) && steps\\.\\w+\\.outputs\\.${kind}-${t}\\n`), `${f} ${kind} ${t}`);
+});
+test('three jobs of all may write: two only issues, the weekly report (ADR-017) and the word that a look went wrong, and one starts workflows', () => {
+  assert.deepEqual(flows.flatMap(([f, text]) => beyondReading(f, text)), ['hourly.yml, next, actions: write', 'live-version.yml, issue, issues: write', 'weekly-care.yml, issue, issues: write']);
   assert.doesNotMatch(job('live-version.yml', 'issue'), /secrets\.|environment:|checkout|uses:/); // no key, and nothing of ours or anybody's runs there
   const care = flows.find(([f]) => f === 'weekly-care.yml')[1];
   for (const more of [care.replace('issues: write', 'issues: write\n      contents: write'), care.replace('issues: read', 'issues: write'), care.replace('contents: read', 'contents: write')]) {
@@ -38,6 +51,12 @@ test('two jobs of all may write, and only issues: the weekly report (ADR-017) an
 });
 const flow = name => code(flows.find(([f]) => f === name)[1]);
 const job = (file, name) => { const t = flow(file), i = t.indexOf(`\n  ${name}:\n`); return t.slice(i, (t.slice(i + 1).search(/\n {2}\S/) + 1 || t.length) + i); };
+test('the hour that starts itself holds no secret, runs on main only, and waits in an environment of its own', () => {
+  assert.doesNotMatch(flow('hourly.yml'), /secrets\.|environment: pentad/);
+  assert.match(job('hourly.yml', 'begin'), /\n {4}if: github\.ref_name == github\.event\.repository\.default_branch && \(github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.event == 'push'\)\n/);
+  assert.match(job('hourly.yml', 'hour'), /needs: begin\n {4}if: needs\.begin\.outputs\.go == 'true'\n {4}environment: hourly\n/);
+  assert.match(job('hourly.yml', 'next'), /needs: \[begin, hour\]\n {4}runs-on/); // no `if`: without the hour it is skipped
+});
 test('a deploy waits for the result, runs on main only, and preview goes first', () => {
   const deploy = job('ci.yml', 'deploy'), build = job('ci.yml', 'build');
   assert.match(build, /needs: \[lanes, gate-result\]/);
@@ -152,7 +171,8 @@ test('the hourly look: on main, off the hour, never in the way of a deploy, and 
   // One that doesn't count takes no look's place in the queue.
   assert.ok(live.includes(`\n  group: \${{ ${counts} && 'live-version' || format('no-look-{0}', github.run_id) }}\n  cancel-in-progress: false\n`));
   assert.doesNotMatch(code(live), /workflow_run\.head|\bref: /); // nothing of that run is fetched
-  assert.deepEqual(flows.filter(([, text]) => /^ {2}workflow_run:/m.test(code(text))).map(([f]) => f), [LOOK]);
+  assert.deepEqual(flows.filter(([, text]) => /^ {2}workflow_run:/m.test(code(text))).map(([f]) => f), ['hourly.yml', LOOK]);
+  assert.doesNotMatch(flow('hourly.yml'), /workflow_run\.head|\bref: /);
   // The key goes to these two steps and to no other; the second asks nothing of a version that is not ours.
   const keyed = job(LOOK, 'look').split(/\n {6}- /).filter(s => /secrets\./.test(s));
   assert.deepEqual(keyed.map(s => /\n +run: (.*)\n/.exec(s)[1]), ['node scripts/cloudflare/live.mjs look', 'node scripts/needs_you.mjs']);
@@ -164,6 +184,13 @@ test('the hourly look: on main, off the hour, never in the way of a deploy, and 
   // Last in the quick checks: red there, it stops none of the night's other tests.
   assert.match(job('ci.yml', 'quick'), /if: github\.event_name == 'schedule'\n +run: node scripts\/cloudflare\/live\.mjs fresh\n +env:\n +GITHUB_TOKEN: .*\n*$/);
   assert.doesNotMatch(job('ci.yml', 'lanes'), /live\.mjs/);
+});
+test('the whole dress rehearsal plays once a night, without a key, a write or a deploy, and no merge waits for it', () => {
+  const night = job('ci.yml', 'rehearsal');
+  assert.match(night, /\n {4}if: github\.event_name == 'schedule'\n/);
+  assert.match(night, /\n +- run: pnpm run gate:rehearsal\n*$/);
+  assert.doesNotMatch(night, /secrets\.|environment:|permissions:|continue-on-error/);
+  for (const name of ['gate-result', 'build', 'deploy', 'proved']) assert.doesNotMatch(job('ci.yml', name), /needs:.*rehearsal/);
 });
 test('whatever changes the running Workers goes one after another, and none that waits is pushed out', () => {
   const inGroup = flows.filter(([, text]) => /^ *group: deploy$/m.test(text)).map(([f]) => f).sort();

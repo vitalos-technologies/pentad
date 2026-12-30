@@ -18,7 +18,7 @@ import { coinCredit } from '../storage/company.ts';
 import { membersOfVersion, nameOf } from '../storage/members.ts';
 import { nameRow, pinsOfRun } from '../storage/names.ts';
 import { CANCELS, status as orderStatus } from './orders.ts';
-import { NOTE, PRACTICE, accountOf, expiredBecause, headOf, named, runHead, statusNow, type RunHead } from './rows.ts';
+import { PRACTICE, accountOf, expiredBecause, headOf, named, runHead, statusNow, type RunHead } from './rows.ts';
 import { shown, whyNone, type Asked, type Made } from './verdicts.ts';
 
 type C<P extends string = string> = Context<App, P>;
@@ -166,7 +166,7 @@ export async function decisions(c: C): Promise<Response> {
   if (start === null) return fail(c, 404, 'not_found', 'There is no such decision.');
   const rows = account === null ? [] : (await db.prepare(`SELECT k.id, k.symbol, ${nameOf('k.symbol')} AS name, k.run_id AS run, k.created_at AS at, k.action, k.weight_bps AS weight, k.note,
       CASE WHEN ${byCode('(SELECT r.prompt_version FROM runs r WHERE r.id = k.run_id)')} THEN k.reason END AS reason, ${PRACTICE.replaceAll('e.run_id', 'k.run_id')} AS practice,
-      p.id AS proposal, p.side, p.initial_status AS initial, s.status, s.since, p.created_at AS madeAt, ${NOTE} AS said,
+      p.id AS proposal, p.side, p.initial_status AS initial, s.status, s.since, p.created_at AS madeAt, s.note AS said,
       (SELECT x.checks_json FROM risk_reviews x WHERE x.proposal_id = p.id ORDER BY x.rowid DESC LIMIT 1) AS checks,
       (SELECT json_object('what', x.status, 'at', x.created_at) FROM proposal_events x WHERE x.proposal_id = p.id AND x.status IN ('approved', 'confirmed', 'skipped') ORDER BY x.rowid DESC LIMIT 1) AS answer,
       g.id AS gradeId, g.grade, g.final, g.move_bps AS move, g.reference_price AS reference

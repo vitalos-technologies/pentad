@@ -80,7 +80,8 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 - A name is **eligible to buy** when: at least two signals are `+`; none is `-`; its news is not negative (40% or less, of at
   least 4 stories that take a side) once the bullish stories of their busiest 3 hours are left out (ADR-022; it reads "A check
   is negative", stops buys only and changes no signal); it has a Technicals signal; its price
-  is fresh; it is tradable; it is not already held; no order for it is open; none of its verdicts was carried forward from
+  is fresh; it is tradable; it is not already held; no order for it is open; its company told the SEC of nothing grave that
+  still stands, and its filings were read whole of late (ADR-024, `docs/33-risk-gate.md` section 2); none of its verdicts was carried forward from
   an earlier day (a verdict reused because its fact sheet did not change counts in full). A Fundamentals or Sentiment
   verdict counts as today's only when it is linked to a call of this run, for this name and this check, whose outcome is
   `ok`, or `reused` with no reason beside it. "No data" (AGT-012) needs no call: it is always `=`, never a reason to buy.
@@ -209,5 +210,6 @@ with restarts.
 | `CHASE_GUARD_PCT` | 15 shares, 25 coins | no buy after a rise this large in 5 sessions |
 | `SPLIT_PRICE_WIDTH_PCT` | 15 | how near a price must lie to a listed split's price, or to the old one, to tell which it is (RSK-033) |
 | `APPROVAL_MODE` | manual | every order needs the Owner's tap |
-| `AI_DAILY_BUDGET_USD` | 1.00 | hard cap on model spend per run day |
+| `AI_DAILY_BUDGET_USD` | 6.00 | hard cap on model spend per run day (ADR-027) |
+| `AI_DAILY_TELL_USD` | 1.00 | an evening that cost more is told and nothing is stopped (`docs/70-ops-monitoring.md`) |
 | `X_ENABLED`, `X_DAILY_BUDGET_USD` | false, 0 | X posts (off; ADR-008) |

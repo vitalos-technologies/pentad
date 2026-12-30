@@ -8,6 +8,7 @@ import config from '../../../../config/trading.json';
 import type { FakeBroker, FakeMarket } from '../../src/broker/fake.ts';
 import type { Desk } from '../../src/broker/state.ts';
 import { confirm as confirmWith, type Shown } from '../../src/broker/decide.ts';
+import { filingsRead } from '../helpers.ts';
 import { willing } from '../passkeys.ts';
 import { at, d, market } from './market.ts';
 
@@ -38,10 +39,11 @@ export async function bench(start = EVENING, over: Partial<FakeMarket> = {}, mem
   for (const a of market(over).assets) {
     await db.prepare(`INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from, valid_to) SELECT ?1, 'v1', ?1, ?1, ?2, ?3, 1, '0.001', ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM universe_members WHERE id = ?1)`)
       .bind(a.symbol, a.assetClass, a.assetClass === 'crypto' ? 'crypto' : 'us', member.from, member.to).run();
+    if (a.assetClass === 'us_equity') await filingsRead(db, a.symbol, new Date(Date.parse(start) - 3_600_000).toISOString());
   }
   const desk: Desk = {
     db, broker, brokerName: 'fake', rules: tradingRules(config), tradingMode: 'paper', runTimeLondon: config.run.RUN_TIME_LONDON, now: () => clock.now,
-    splits: { of: async () => ({ readAt: clock.now, splits: [] }) },
+    splits: { of: async () => ({ readAt: clock.now, splits: [] }) }, filings: { of: async () => ({ files: '8-K', readAt: clock.now, filings: [] }) },
     prices: { latest: async symbols => new Map(symbols.flatMap(s => { const last = (prices[s] ?? []).filter(p => p.at <= clock.now).at(-1); return last ? [[s, last]] : []; })) },
   };
   const propose: Bench['propose'] = async (id, p = {}) => {

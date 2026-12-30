@@ -109,7 +109,7 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | awaiting approval | Proposals | "Awaiting approval" |
 | blocked | Proposals list, Notifications | "Blocked" and the failed check |
 | skipped | Order history is not affected; Scorecard | "Skipped by you" |
-| expired | Proposals | "Expired: a newer run replaced it" |
+| expired | Review order, Daily run | "Expired: a newer run replaced it", "Expired: trading was stopped", "Expired: the daily loss limit was reached" or "Expired: the next evening run was due"; just "Expired" when the reason is not known |
 | failed re-check | Proposals, Review order | every check that failed and every other reason, also when he comes back later, then "Nothing was sent."; it still waits on Proposals and can be approved again |
 | approval run out (10 minutes) | Review order | "An approval lasts 10 minutes." and "Review it again" |
 | cash or market hours not known | Review order | "—" and "Market hours not known", never zero |
@@ -123,7 +123,8 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | cancelled by the Owner, Alpaca has not said so | Order status, history | "Cancelling", and "You cancelled this order. Alpaca has not confirmed it yet, and until then the order can still fill." |
 | filled | Order status, history | "Filled" |
 | cancelled | Order status, history | "Cancelled" |
-| not filled by the close | Order status | "Not filled: the limit was not reached today" |
+| waiting for the market | Order status | "Next US session · 14:30 UK" when that is today or tomorrow in London, else with its weekday: "Next US session · Mon 14:30 UK" |
+| not filled by the close | Order status | "Not filled: the limit was not reached by the close"; with a part filled "The rest was not filled by the close" |
 | an hour after the close, Alpaca still has a share order open | Notifications | "NOVA order is still open": "Its day is over, but Alpaca has not closed it. Cancel it in Alpaca's own app." |
 | something is found while trading is stopped already | Notifications | "There is something else to look at", what it is, and "Trading was stopped already." Once for each thing until Resume |
 | Stop or Resume was pressed | Notifications, on every device | "Trading stopped": "You pressed Stop all trading. Not you? Look at the devices at the end of Notifications." "Trading is on again": "You pressed Resume with your passkey. Not you? Press Stop all trading, then look at the devices at the end of Notifications." |
@@ -137,7 +138,7 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 
 | Action | Title | Body | Buttons |
 | --- | --- | --- | --- |
-| Stop all trading | "Stop all trading?" | "Open orders are cancelled and nothing new is sent. Stop-losses stay in place. Nothing is sold." | "Stop trading" (coral), "Keep trading" |
+| Stop all trading | "Stop all trading?" | "Open orders are cancelled and no new trade is made. Stop-losses stay in place and can still sell." | "Stop trading" (coral), "Keep trading" |
 | Resume trading | "Resume trading?" | "Pentad can propose and send paper orders again." | "Resume", "Stay stopped" |
 | Cancel order | "Cancel this paper order?" | "Buy NOVA, 9.895 shares at $414.00." | "Cancel order" (coral), "Keep order" |
 | Cancel a passkey reset | "Cancel the passkey reset?" | "Your passkeys and your recovery code stay as they are. Starting a reset again takes another 24 hours." | "Cancel reset" (coral), "Go back" |
@@ -290,7 +291,7 @@ show as expired; sells work as usual. The 2% is the limit in force. After midnig
 | --- | --- | --- |
 | Agents, Sentiment line | "News, bull and bear cases" | "X posts, bull and bear cases" |
 | Proposals and Asset detail, Sentiment reason | "62% bullish in the news" | "62% bullish on X" |
-| Agents, third risk-limit row | "AI budget" with "$1/day" | "X data budget" with "$2/day" |
+| Agents, third risk-limit row | "AI budget" with "$6/day" | "X data budget" with "$2/day" |
 
 The line for Fundamentals on Agents goes by what its agent may be given: "Earnings and company filings" while no source of earnings
 dates and analysts may go to the model, as on real data today, and the mockup's "Earnings, analyst changes and news" on the sample.

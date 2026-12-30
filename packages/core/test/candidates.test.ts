@@ -6,7 +6,7 @@ import type { Signal } from '../src/technicals.ts';
 const R: CandidateRules = { minPluses: 2, maxMinuses: 0, shortlistSize: 12 };
 const GOOD: NameState = {
   symbol: 'NOVA', signals: { fundamentals: '+', sentiment: '+', technicals: '+' }, carried: false, fundamentalsScore: 7, bullishPct: 62, warned: false, aboveBps: 1200n,
-  roseTooFast: false, priceFresh: true, tradable: true, held: false, hasOpenOrder: false, pinned: false,
+  roseTooFast: false, eventStop: null, priceFresh: true, tradable: true, held: false, hasOpenOrder: false, pinned: false,
 };
 
 test('every combination of the three signals (ENG-040, ENG-043)', () => {
@@ -33,6 +33,8 @@ test('each other condition on its own', () => {
     [{ tradable: false }, 'Not tradable at the broker'],
     [{ priceFresh: false }, 'No fresh price'],
     [{ carried: true }, 'A check is from an earlier day'],
+    [{ eventStop: 'No buy before 30 Mar.' }, 'No buy before 30 Mar.'], [{ eventStop: 'x', signals: { ...GOOD.signals, sentiment: '-' } }, 'A check is negative'],
+    [{ eventStop: 'x', roseTooFast: true }, 'x'], // the chase guard is told only when nothing else is in the way
     [{ roseTooFast: true }, 'Rose too fast: waiting'],
     [{ roseTooFast: null }, 'Not enough history'],
     [{ signals: { ...GOOD.signals, technicals: 'none' } }, 'Not enough history'],

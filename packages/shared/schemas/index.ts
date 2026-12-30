@@ -2,13 +2,14 @@
 // changing a field here breaks the app's typecheck until the app changes too (API-004).
 // Money is integer cents, percentages are basis points, prices are decimal text, times are UTC ISO 8601.
 import { z } from 'zod';
-import { Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time, credit } from './common.ts';
+import { askedOut, Call, ChartRange, Signal, bps, cents, decimal, envelope, mode, named, runStatus, time, credit } from './common.ts';
 import { WATCHED } from './watched.ts';
 
 export { Call, ChartRange, Check, Signal } from './common.ts';
 export * from './differences.ts';
 export * from './changes.ts';
 export * from './markets.ts';
+export * from './now.ts';
 export * from './passkeys.ts';
 export * from './reports.ts';
 export * from './research.ts';
@@ -20,7 +21,7 @@ export const ErrorBody = z.strictObject({ error: z.strictObject({ code: z.string
 export type ErrorBody = z.infer<typeof ErrorBody>;
 
 export const Today = z.strictObject({
-  ...envelope,
+  ...envelope, ...askedOut,
   /** Null: not known, for example before the broker is connected. */
   portfolio: z.strictObject({ value_cents: cents.nullable(), since_start_bps: bps.nullable(), benchmark_bps: bps.nullable() }),
   /** Daily closing values, oldest first, and buy and hold on the same days. */

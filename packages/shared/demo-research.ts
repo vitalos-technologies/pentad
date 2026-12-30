@@ -1,6 +1,6 @@
 // Screens 32, 33 and 34 from the mockup's sample data. What the sample does not hold is said to be missing, never made up.
 import demo from './fixtures/demo.json' with { type: 'json' };
-import type { AgentReport, Decision, DecisionJournal, ResearchCentre, ResearchCheck, ResearchName } from './schemas/index.ts';
+import type { AgentReport, AiUsage, Decision, DecisionJournal, ResearchCentre, ResearchCheck, ResearchName } from './schemas/index.ts';
 import { assetOf, bps, callOf, envelope, named, type Mark, type Mode } from './demo-common.ts';
 import { demoAsset } from './demo-markets.ts';
 
@@ -47,4 +47,10 @@ export const demoDecisions = (mode: Mode): DecisionJournal => ({
       grade: c.grade === 'open' ? null : { of: 'call', grade: c.grade as 'right', final: true, move_bps: way ? bps(Number(size)) * (way === 'fell' ? -1 : 1) : null, let_go: false },
     };
   }),
+});
+
+/** Screen 48. The mockup has no costs, so the sample shows days without a count. */
+export const demoAiUsage = (mode: Mode, limits: Pick<AiUsage, 'limit_micro' | 'tell_micro'>): AiUsage => ({
+  ...envelope(mode), ...limits, month: { from: `${run.date.slice(0, 7)}-01`, micro: 0, days_counted: 0 },
+  days: Array.from({ length: 30 }, (_, k) => ({ date: new Date(Date.parse(run.date) - k * 86_400_000).toISOString().slice(0, 10), count: null })),
 });

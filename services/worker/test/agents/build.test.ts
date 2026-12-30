@@ -383,8 +383,8 @@ describe('what a company told the SEC of something grave (ADR-024)', () => {
   });
   test('what was not read, or can not be seen, is said and never reads like nothing happened', () => {
     const unknown = "Revenue rose 31%. Whether the company told the SEC of something grave isn't known: its filings weren't read lately.";
-    for (const e of [null, told(['1.03'], '2026-12-03T22:00:00Z', { readAt: '2026-12-25T21:00:00Z' }), told(['1.03'], '2026-12-03T22:00:00Z', { readAt: null }), told(null, '2026-12-03T22:00:00Z'), told([], '2026-12-03T22:00:00Z', { files: null })]) expect(of(e)).toMatchObject({ signal: '+', text: unknown });
-    expect(of(told(null, '2026-12-03T22:00:00Z', { files: '6-K' }))).toMatchObject({ signal: '+', text: "Revenue rose 31%. The company files other forms with the SEC, so a bankruptcy or a delisting can't be seen here." });
+    for (const e of [null, told(['1.03'], '2026-12-03T22:00:00Z', { readAt: '2026-12-25T21:00:00Z' }), told(['1.03'], '2026-12-03T22:00:00Z', { readAt: null }), told(null, '2026-12-03T22:00:00Z'), told([], '2026-12-03T22:00:00Z', { files: null }), told(null, '2026-12-03T22:00:00Z', { files: '6-K' })]) expect(of(e)).toMatchObject({ signal: '+', text: unknown });
+    expect(of(told(null, '2026-12-03T22:00:00Z', { files: '6-K', filings: [] }))).toMatchObject({ signal: '+', text: "Revenue rose 31%. The company files other forms with the SEC, so a bankruptcy or a delisting can't be seen here." });
   });
   test('an earlier day\'s "+" that is carried forward goes too, and nothing else of an earlier day does', () => {
     const told_sec = build({ facts: figures, events: told(['1.03'], '2026-12-03T22:00:00Z') }).told_sec!, from = { ...of(null), score: 8, id: 'x' };

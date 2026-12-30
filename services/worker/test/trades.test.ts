@@ -126,6 +126,7 @@ test('why a proposal expired: the same words on every screen that shows it, and 
   // And each is written by what really happens.
   await db_.prepare('DELETE FROM accounts').run(); // the app has one account
   const c = await start(), limit = await propose(c), why = async (id: string): Promise<unknown> => (await reads(c).one(id)).proposal.expired_because;
+  await event(c, limit.id, 'approved'); // its last event says why, not its first
   await db_.batch(await expireProposals(db_, c.account, c.clock.now, { side: 'buy', because: 'daily_loss' }));
   const stopped = await propose(c);
   await turnOn(db_, c.account, 'owner', 'x', c.clock.now);
@@ -134,11 +135,16 @@ test('why a proposal expired: the same words on every screen that shows it, and 
 
 test('Review order: the cash as approve counts it, the market, and an approval that lasts ten minutes', async () => {
   const b = await start(), r = reads(b), { id } = await propose(b);
+  expect((await r.one(id)).proposal.lapses_at).toBeUndefined();
+  const approvedAt = Date.parse(b.clock.now);
   await approve(b.desk, id);
+  // The screen reads itself again at that moment (APP-018).
+  expect(Date.parse((await r.one(id)).proposal.lapses_at!) - approvedAt).toBe(10 * 60_000);
   expect(await r.one(id)).toMatchObject({ proposal: { status: 'approved' }, market: 'closed', cash_before_cents: 10_000_000, cash_after_cents: 9_590_347, unsent: false });
   expect(await reads(b, false).one(id)).toMatchObject({ market: null, cash_before_cents: null, cash_after_cents: null }); // no broker: not known, and not zero
   b.clock.now = '2026-12-29T21:56:01Z';
-  expect((await r.one(id)).proposal.status).toBe('awaiting_approval');
+  const lapsed = (await r.one(id)).proposal;
+  expect([lapsed.status, lapsed.lapses_at]).toEqual(['awaiting_approval', undefined]);
 });
 
 test('an order the broker never got can be sent again from both screens, until it is cancelled', async () => {
