@@ -36,7 +36,7 @@ What there is in cash, and every trade, fee and payment that changed it.
 
 [![Cash ledger](https://github.com/vitalos-technologies/pentad/blob/claude/screens/24-cash-ledger/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/24-cash-ledger/overview.png?raw=true)
 
-From left to right: as usual; with every kind of change. Known fault: beside a very large amount the balance is cut off; it will be cured.
+From left to right: as usual; with every kind of change.
 
 ## 25. Allocation
 
@@ -108,7 +108,7 @@ What is used of each limit, and what stops buying at the moment.
 
 [![Risk dashboard](https://github.com/vitalos-technologies/pentad/blob/claude/screens/37-risk-dashboard/overview.png?raw=true)](https://github.com/vitalos-technologies/pentad/blob/claude/screens/37-risk-dashboard/overview.png?raw=true)
 
-From left to right: buying is open; everything that can stop it at once. Known fault: MERI is 7.65% here and 7.66% elsewhere; it will be cured.
+From left to right: buying is open; everything that can stop it at once.
 
 ## 38. Position protection
 
