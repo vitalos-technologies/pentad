@@ -36,6 +36,11 @@ export function newsLine(sheets: Omit<Sheets, 'run'> | undefined): string[] {
   return [`- News: ${n.left} of ${stories(n.of)} did not count, because the source is not on the list (${n.sources.map(s => `${s.name} ${s.count}`).join(', ')}${named}).${n.short ? ` Because of it ${n.short} ${n.short === 1 ? 'name' : 'names'} had too few left.` : ''}`];
 }
 
+/** The Owner's decision to work without news, once for the whole report and only when there was such an evening (ADR-023). */
+export const withoutNews = (evenings: number, of: number): string[] => (evenings === 0 ? [] : [
+  `The Owner decided to work without news for now: it was no check on ${evenings === of ? (of === 1 ? 'this evening' : `any of these ${of} evenings`) : `${evenings} of these ${of} evenings`}. A buy then needs both Fundamentals and Technicals to be good, so a coin without figures of its own is not bought.`, '',
+]);
+
 /** The close the proposal was made from, and those after it, all as adjusted now: a split in between changes nothing. */
 async function pricesAfter(db: D1Database, run: Run, evenings: ReadonlyMap<string, Evening>, made: readonly Made[]): Promise<Map<string, string>> {
   const names = [...new Set(made.map(p => p.symbol))], bars = new Map<string, { day: string; close: bigint }[]>(), out = new Map<string, string>();
@@ -72,6 +77,7 @@ export async function practiceReport(db: D1Database, run: Run): Promise<string> 
     `# The practice evenings, up to ${run.londonDate}`, '',
     'Practice, with no account behind it: each evening worked on real data with a pretend account of $100,000 and nothing held. No order was or can be made from any of this.', '',
     `The pretend account is empty again every evening, so the same name can be proposed evening after evening. Proposals below: ${made.length}. Different names among them: ${names}.`, '',
+    ...withoutNews(evenings.filter(x => notUsed(x.id)).length, evenings.length),
     '## The evenings', '', cells('Evening', 'Ended', 'Published', 'Proposals', 'Paid AI calls', 'AI cost'), cells('---', '---', '---', '---', '---', '---'),
     ...evenings.map(x => cells(x.day, x.id === run.runId ? 'was still running when this was written' : x.status ?? 'not known', x.note ?? 'nothing', of(made, x.id).length, x.calls, `$${(x.cost / 1_000_000).toFixed(4)}`)), '',
     `All evenings together cost $${(evenings.reduce((sum, x) => sum + x.cost, 0) / 1_000_000).toFixed(4)}.`, '',

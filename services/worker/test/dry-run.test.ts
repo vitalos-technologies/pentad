@@ -16,7 +16,7 @@ import { run as runScreen } from '../src/routes/run.ts';
 import { today } from '../src/routes/today.ts';
 import { publishStep } from '../src/pipeline/publish.ts';
 import { NEWS_NOT_USED, wordsOf, type NewsCounted } from '../src/agents/outlets.ts';
-import { newsLine } from '../src/pipeline/practice-report.ts';
+import { newsLine, withoutNews } from '../src/pipeline/practice-report.ts';
 import { phase4Report } from '../src/pipeline/phase4-report.ts';
 import { gradeStep } from '../src/pipeline/grading.ts';
 import { dryRunSteps, isDryRun } from '../src/run/dry-run.ts';
@@ -186,6 +186,11 @@ test('the report for the Owner has every proposal with its checks and what the p
   for (const part of ['no account behind it', 'Proposals below: 1. Different names among them: 1.', '### 2026-12-29: Buy NOVA, would have waited for approval', '+5.00% by 2026-12-31; lowest close since -5.00%', 'Fundamentals Good, Sentiment Good, Technicals Good',
     'sentiment: figure not in the facts: 1', 'news: a feed was silent', '- News: 3 of 10 stories did not count, because the source is not on the list (feed.example 3). Because of it 1 name had too few left.', '- News: not known.', '| 2026-12-31 | was still running when this was written |', `All evenings together cost $${(cost!.micro / 1_000_000).toFixed(4)}.`]) expect(text).toContain(part);
   expect(text.match(/^- (Passed|Failed): /gm)).toHaveLength(5);
+});
+
+test('the decision to work without news is one sentence for the whole report, and none when every evening used it', () => {
+  expect(withoutNews(0, 4)).toEqual([]);
+  expect([withoutNews(1, 1)[0], withoutNews(3, 3)[0], withoutNews(1, 3)[0]].map(t => /it was no check on (.*?)\./.exec(t!)![1])).toEqual(['this evening', 'any of these 3 evenings', '1 of these 3 evenings']);
 });
 
 test('the news that did not count, in the report\'s words, from the note as the step writes it (ADR-023)', () => {
