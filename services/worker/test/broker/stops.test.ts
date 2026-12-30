@@ -650,6 +650,21 @@ test('RSK-030: Alpaca\'s clock and its calendar differ about New York\'s hours: 
   expect(on.mock.calls).toEqual([['2027-01-01'], ['2027-01-04']]);
 });
 
+test('RSK-030: within five minutes of an opening and of a close, before and after, the clock and the calendar may differ; an error in comparing them holds up no stop', async () => {
+  for (const [now, isOpen, told] of [
+    ['14:24:00', true, 1], ['14:26:00', true, 0], ['14:34:00', false, 0], ['14:36:00', false, 1], ['20:54:00', false, 1], ['20:56:00', false, 0], ['21:04:00', true, 0], ['21:06:00', true, 1],
+  ] as const) {
+    const b = await holding();
+    b.clock.now = `2026-12-30T${now}Z`;
+    b.broker.clock = async () => ({ at: b.clock.now, isOpen, nextOpen: '2026-12-31T14:30:00Z', nextClose: '2026-12-31T21:00:00Z' });
+    await keepStops(b.desk, b.account);
+    expect((await titles(b)).filter(t => t.startsWith('Alpaca says')), now).toHaveLength(told);
+  }
+  const b = await holding();
+  await db.prepare("UPDATE signals SET about = 'x' WHERE name = ?").bind(`market_day:${b.account}`).run(); // cannot be read
+  expect(await keepStops(b.desk, b.account)).toEqual({ kept: 1, missing: [], unread: 0 });
+});
+
 test('RSK-030: on a holiday and after a short day nothing is said, and a calendar that cannot be read says nothing and is asked for again after a quarter of an hour', async () => {
   const b = await holding(), told = async (): Promise<string[]> => (await titles(b)).filter(t => t.startsWith('Alpaca says'));
   b.broker.clock = async () => ({ at: b.clock.now, isOpen: false, nextOpen: '2027-01-04T14:30:00Z', nextClose: '2027-01-04T21:00:00Z' });

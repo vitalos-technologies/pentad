@@ -8,6 +8,7 @@ import { demoOrders } from './demo-trading.ts';
 export type { Mode } from './demo-common.ts';
 export * from './demo-markets.ts';
 export * from './demo-reports.ts';
+export * from './demo-research.ts';
 export * from './demo-trading.ts';
 
 /** Screen 01 from the mockup's sample data (ARC-008). */

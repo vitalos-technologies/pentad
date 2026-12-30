@@ -22,9 +22,9 @@ interface About { symbol: string; name: string | null; held: number }
 const isOver = (o: JournalOrder): boolean => ENDED.includes(o.status);
 
 /** Cancelled by the Owner, asked again at every round until the broker says so. Until then it can still fill. */
-const CANCELS = "SELECT subject_id AS id FROM owner_actions WHERE account_id = ?1 AND action = 'cancel' AND subject_kind = 'order'";
+export const CANCELS = "SELECT subject_id AS id FROM owner_actions WHERE account_id = ?1 AND action = 'cancel' AND subject_kind = 'order'";
 
-function status(o: JournalOrder, wanted: boolean): Order['status'] {
+export function status(o: JournalOrder, wanted: boolean): Order['status'] {
   if (wanted && !isOver(o)) return 'cancelling';
   switch (o.status) {
     case 'filled': case 'cancelled': case 'expired': case 'rejected': return o.status;
