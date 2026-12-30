@@ -38,6 +38,9 @@ test('never a sixth request, however many periods there are', async () => {
 });
 
 test('the periods: five of the last four weeks before 30 December 2026, three for shares on different weekdays, coins on a weekday and a Saturday', () => {
+  assert.equal(new Set(WINDOWS.map(w => w.about)).size, 5);
+  assert.equal(new Set(WINDOWS.map(addressOf)).size, 5);
+  assert.deepEqual(WINDOWS.map(w => w.about.split(', ')[0]).sort(), ['coins', 'coins', 'shares', 'shares', 'shares']);
   assert.equal(WINDOWS.length, 5);
   for (const w of WINDOWS) {
     assert.ok(w.start < w.end && w.start >= '2026-12-02' && w.end <= '2026-12-30', w.about);
@@ -59,8 +62,9 @@ test('of an address only the name of the site is kept', () => {
 
 test('of a newsroom, and of nobody else, the first part of the path is kept', () => {
   const cases = [
-    ['https://www.reuters.com/Markets/a-person/2026', 'markets'], ['https://benzinga.com/press-releases/26/x', 'press-releases'], ['https://www.ft.com/', '(not readable)'], ['https://apnews.com/a%20b/x', '(not readable)'], ['https://apnews.com/story-of-q4', '(number)'],
-    [`https://wsj.com/${'a'.repeat(41)}`, '(long)'], [`https://wsj.com/${'a'.repeat(40)}/x`, 'a'.repeat(40)], ['https://dowjones.com/news?a-person', 'news'], ['https://www.bloomberg.com/news/articles/a-person', 'news'],
+    ['https://www.reuters.com/Markets/a-person/2026', 'markets'], ['https://benzinga.com/press-releases/26/x', 'press-releases'], ['https://www.bloomberg.com/news/articles/a-person', 'news'], ['https://wsj.com//real-estate/x', 'real-estate'], ['https://ft.com/a_b_c/x', 'a_b_c'],
+    ['https://www.ft.com/', '(no path)'], ['https://reuters.com/a-person', '(the only part)'], ['https://reuters.com/markets/', '(the only part)'], ['https://dowjones.com/news?a-person/x', '(the only part)'],
+    ...['@a-person', 'a%20b', 'story-of-q4', '2026', 'a-short-headline-here', 'a.person', 'a'.repeat(41)].map(first => [`https://apnews.com/${first}/x`, '(no section)']), [`https://apnews.com/${'a'.repeat(40)}/x`, 'a'.repeat(40)],
     ['https://news.reuters.com/markets', null], ['https://reuters.com.example/markets', null], ['http://reuters.com/markets', null], ['https://other.example/markets', null], ['', null], [undefined, null],
   ];
   for (const [url, want] of cases) assert.equal(sectionOf(url), want, String(url));
