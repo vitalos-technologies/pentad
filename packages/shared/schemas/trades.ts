@@ -4,7 +4,7 @@ import { cents, decimal, envelope, named, time } from './common.ts';
 
 export const TradeFilter = z.enum(['all', 'buys', 'sells', 'fees']);
 export type TradeFilter = z.infer<typeof TradeFilter>;
-/** One ticker, as it is picked from `names`. What the Owner types is never sent: the Worker's logs keep the addresses that are asked for. */
+/** One ticker, as it is picked from `GET /api/names`. What the Owner types is never sent: the Worker's logs keep the addresses that are asked for. */
 export const TradeName = z.string().regex(/^[A-Z0-9][A-Z0-9./-]{0,19}$/);
 
 export const TradeRow = z.strictObject({
@@ -20,5 +20,5 @@ export const TradeRow = z.strictObject({
 });
 export type TradeRow = z.infer<typeof TradeRow>;
 /** Newest first. `next` is where the page after this one begins, null on the last. */
-export const Trades = z.strictObject({ ...envelope, items: z.array(TradeRow), next: z.string().nullable(), /** Every name that has a row in this list, by ticker, whatever is asked for. The phone searches here. */ names: z.array(z.strictObject(named)) });
+export const Trades = z.strictObject({ ...envelope, items: z.array(TradeRow), next: z.string().nullable() });
 export type Trades = z.infer<typeof Trades>;

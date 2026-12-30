@@ -1,6 +1,7 @@
 // Trade ledger (APP-230): what a row says of a fill, a part, a fee and a trade made elsewhere; what is typed stays on the phone, and the export is of the list that shows.
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
+import { demoNames } from '@pentad/shared/demo';
 import type { Trades } from '@pentad/shared/schemas';
 import { App } from '../src/app.tsx';
 import { LATER } from './screens.ts';
@@ -25,21 +26,15 @@ test('a fill, its other part, a fee of the day, one taken in the coin, and a tra
     ['Buy KITE', '100 shares at $25.10 · Outside Pentad · 16:02 UK', '—', null],
   ]);
 });
-test('what is typed stays on the phone; only a name picked from the ledger is asked for, and the export is of the same list', async () => {
+test('only a picked name is asked for, never what is typed, and the export is of the same list', async () => {
   await open();
-  const field = screen.getByRole<HTMLInputElement>('searchbox'), chips = (): string[] => [...document.querySelectorAll('[aria-label="Names"] button')].map(b => b.textContent);
-  fireEvent.change(field, { target: { value: 'my secret' } });
-  screen.getByText('No name in this ledger matches.');
-  fireEvent.change(field, { target: { value: 'merid' } }); // by the company too
-  expect(chips()).toEqual(['MERI']);
-  expect(asked.every(url => url === '/api/trades?filter=all')).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'MERI' }));
-  await vi.waitFor(() => expect(asked.at(-1)).toBe('/api/trades?filter=all&name=MERI'));
+  const list = vi.mocked(fetch).getMockImplementation()!, every: string[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, init) => { every.push(url as string); return url === '/api/names' ? new Response(JSON.stringify(demoNames('paper'))) : list(url, init); });
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'merid' } });
+  fireEvent.click(await screen.findByRole('button', { name: /^MERI,/ }));
+  await vi.waitFor(() => expect(asked).toEqual(['/api/trades?filter=all', '/api/trades?filter=all&name=MERI']));
   await vi.waitFor(() => expect(screen.getByRole('link', { name: /Export this list/ }).getAttribute('href')).toBe('/api/trades/export.csv?filter=all&name=MERI'));
-  expect([field.value, chips()]).toEqual(['MERI', []]);
-  fireEvent.change(field, { target: { value: 'MER' } });
-  await vi.waitFor(() => expect(screen.getByRole('link', { name: /Export this list/ }).getAttribute('href')).toBe('/api/trades/export.csv?filter=all'));
-  expect(window.location.search).toBe('');
+  expect(every.join(' ')).not.toContain('merid');
 });
 test('from Position it opens with that name', async () => {
   await open('/trades?name=BTC%2FUSD');

@@ -11,6 +11,7 @@ export * from './audit.ts';
 export * from './trades.ts';
 export * from './changes.ts';
 export * from './markets.ts';
+export * from './names.ts';
 export * from './now.ts';
 export * from './passkeys.ts';
 export * from './reports.ts';

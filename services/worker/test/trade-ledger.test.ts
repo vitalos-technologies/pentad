@@ -51,7 +51,7 @@ test('every fill stands once; two parts stay two lines of one order; a fee has i
   expect(next).toBeNull();
 });
 
-test('the filter and the name are looked for over all of it, and every name is listed whatever is asked for', async () => {
+test('the filter and the name are looked for over all of it', async () => {
   await some();
   const symbols = async (q: string): Promise<(string | null)[]> => (await list(q)).items.map(r => r.name?.symbol ?? null);
   expect(await symbols('?filter=buys')).toEqual(['WHOL', 'NOVA', 'NOVA']);
@@ -60,7 +60,6 @@ test('the filter and the name are looked for over all of it, and every name is l
   expect(await symbols('?name=BTC%2FUSD')).toEqual(['BTC/USD']);
   expect(await symbols('?filter=buys&name=NOVA')).toEqual(['NOVA', 'NOVA']);
   expect(await symbols('?name=NOV')).toEqual([]); // a ticker, and no part of one
-  expect((await list('?filter=sells&name=KITE')).names.map(n => n.symbol)).toEqual(['BTC/USD', 'KITE', 'NOVA', 'WHOL']);
 });
 
 test('the export has what the screen shows, every page of it, and no cell that a spreadsheet would run', async () => {
@@ -92,7 +91,7 @@ test('page by page, each once, also where many fills are of the same moment; the
 test('another account\'s fills and those of the other mode never stand here', async () => {
   await fill(await order('LIVE', 'buy', { mode: 'live' }), at(3), '1', '10', 1_000);
   await fill(await order('THEIRS', 'buy', { account_id: 'somebody' }), at(3), '1', '10', 1_000);
-  expect(await list()).toMatchObject({ items: [], names: [] });
+  expect(await list()).toMatchObject({ items: [], next: null });
 });
 
 test('what is not there is refused, and nobody but the Owner may ask', async () => {

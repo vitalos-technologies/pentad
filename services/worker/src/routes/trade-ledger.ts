@@ -50,18 +50,13 @@ async function read(db: D1Database, account: string, mode: string, { filter, nam
   return found.flatMap(f => f.results).sort((x, y) => (x.at === y.at ? (x.id < y.id ? 1 : -1) : x.at < y.at ? 1 : -1)).slice(0, most ?? undefined).map(rowOf);
 }
 
-/** Every name of the list, so that the phone can search them all and nothing that is typed has to be sent. */
-const namesOf = async (db: D1Database, account: string, mode: string): Promise<Trades['names']> => (await db.prepare(`SELECT s.symbol, ${nameOf('s.symbol')} AS name FROM (
-    SELECT o.symbol FROM orders o WHERE o.account_id = ?1 AND o.mode = ?2 AND EXISTS (SELECT 1 FROM fills f WHERE f.order_id = o.id)
-    UNION SELECT x.symbol FROM external_events x WHERE x.account_id = ?1 AND x.kind IN ('trade', 'fee') AND x.symbol IS NOT NULL) s ORDER BY s.symbol`).bind(account, mode).all<{ symbol: string; name: string | null }>()).results.map(n => named(n.symbol, n.name));
-
 export async function trades(c: Context<App>): Promise<Response> {
   const { DB: db, TRADING_MODE: mode, DATA_SOURCE } = c.env, asked = askedOf(c);
   if (!asked) return bad(c);
   if (DATA_SOURCE === 'demo') return c.json(demoTrades(mode, asked.filter, asked.name));
-  const now = new Date().toISOString(), account = await accountOf(db), [rows, names] = account === null ? [[], []] : await Promise.all([read(db, account, mode, asked, PAGE + 1), namesOf(db, account, mode)]);
+  const now = new Date().toISOString(), account = await accountOf(db), rows = account === null ? [] : await read(db, account, mode, asked, PAGE + 1);
   const items = rows.slice(0, PAGE), last = items.at(-1);
-  return c.json({ as_of: now, mode, sample: false, items, next: rows.length > PAGE && last ? `${last.at}~${last.id}` : null, names } satisfies Trades);
+  return c.json({ as_of: now, mode, sample: false, items, next: rows.length > PAGE && last ? `${last.at}~${last.id}` : null } satisfies Trades);
 }
 
 const dollars = (cents: number | null): string => (cents === null ? '' : (cents / 100).toFixed(2));

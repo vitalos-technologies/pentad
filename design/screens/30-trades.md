@@ -18,7 +18,7 @@ What was really bought and sold, fill by fill, and what the broker took for it. 
 
 | Block | Shows and does |
 | --- | --- |
-| Find a name | what is typed stays on the phone, which looks among all names that were ever traded, by ticker and company. Up to eight stand below the field; a tap picks one, and only that ticker goes to the Worker, which looks through every page. Changing the text lets the name go |
+| Find a name | the shared `ListSearch` (`design/components.md`): what is typed stays on the phone, and only a picked ticker goes to the Worker, which looks through every page |
 | Filter | All, Buys, Sells, Fees |
 | Rows by day | logo, "Buy NOVA", quantity at price, "Part 1 of 2" where an order filled in more than one, the time; the amount at the right, hidden with the other amounts. A tap opens the order |
 | Show older | the next 40 |
@@ -30,4 +30,4 @@ says "For the whole day"; it is never divided over fills. One taken in the coin 
 ## States
 
 - **Loading, error, offline:** as on every screen (`design/states.md`).
-- **Empty:** "Nothing was bought or sold yet."; with a filter or a name "Nothing matches." No name found: "No name in this ledger matches."
+- **Empty:** "Nothing was bought or sold yet."; with a filter or a name "Nothing matches."
