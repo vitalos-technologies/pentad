@@ -12,7 +12,7 @@ report, which cash movement, which comparison with the broker. Nearly every fact
 1. **Thirty new screens,** numbers 21 to 50 in `docs/10-product-spec.md`; 21 is Activity (ADR-025). One requirement each, `APP-2NN` for screen NN.
 2. **Phase 11 with its own gate.** It runs beside Phases 7 to 10 and none of them waits for it, the paper trial above all. Phase 6 keeps its 20 screens.
 3. **They show and do not act.** No new screen approves, sends, resumes, loosens or clears anything. Where a control exists, the new screen leads to it.
-   Reading an incident or a difference changes neither.
+   Reading an incident or a difference changes neither. What little they may change is a closed list with a test (APP-254).
 4. **Unknown is never good news.** What was not read, is too old or has no price is said to be so. It never counts as nothing, as zero or as "all clear".
 5. **The same figure is worked out once.** Reserved cash is the risk gate's figure; what a holding cost is the average cost in
    `packages/core/src/holding.ts`, for gains too. Two screens can't disagree.

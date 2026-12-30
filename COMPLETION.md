@@ -334,7 +334,7 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-## Phase 11: Thirty more screens (52)
+## Phase 11: Thirty more screens (54)
 
 - [ ] APP-201 On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has... (`docs/10-product-spec.md`)
 - [ ] APP-202 Menu has every other screen below its drawn rows, in the same groups and from the same list as the drawer (APP-016) (`docs/10-product-spec.md`)
@@ -364,7 +364,7 @@ block the list.
 - [ ] APP-227 Portfolio history shows value, cash and holdings as they were at a past close, with what happened that day (`docs/10-product-spec.md`)
 - [ ] APP-228 Saved watchlists can be made, renamed and removed after a second question (`docs/10-product-spec.md`)
 - [ ] APP-229 Market movers ranks a stated session by its closes and names the close it compares with, stocks and coins apart (`docs/10-product-spec.md`)
-- [ ] APP-230 Trade ledger lists every fill by day with its order, quantity, price and time, and exports what is shown (`docs/10-product-spec.md`)
+- [ ] APP-230 Trade ledger lists every fill by day with its order, quantity, price and time, and exports what is shown, through t... (`docs/10-product-spec.md`)
 - [ ] APP-231 Closed positions lists the time from the first buy to zero with its fills, length and outcome (`docs/10-product-spec.md`)
 - [ ] APP-232 Research centre lists every name a run was due to research, with its verdicts, what changed since the last run and... (`docs/10-product-spec.md`)
 - [ ] APP-233 Agent report shows one name in one run as it was stored then (`docs/10-product-spec.md`)
@@ -378,15 +378,17 @@ block the list.
 - [ ] APP-241 Alert centre lists all price alerts with threshold, state and when each last went off (`docs/10-product-spec.md`)
 - [ ] APP-242 Notification preferences sets devices, quiet hours and the kinds that aren't about safety (`docs/10-product-spec.md`)
 - [ ] APP-243 Performance breakdown compares names, sectors and the checks over one period, with the number of cases beside each (`docs/10-product-spec.md`)
-- [ ] APP-244 Broker and account shows the mode, the broker's last answer with its time, and that live is locked (`docs/10-product-spec.md`)
-- [ ] APP-245 Security shows the passkeys, what each was used for and when, and signs out (`docs/10-product-spec.md`)
+- [ ] APP-244 Broker and account shows the mode, the broker's last answer as a state from a closed list with its time, and that l... (`docs/10-product-spec.md`)
+- [ ] APP-245 Security shows of each passkey its name, when it was added, and when and for what it was last used, and whether the... (`docs/10-product-spec.md`)
 - [ ] APP-246 Display and privacy holds what this device remembers (`docs/10-product-spec.md`)
 - [ ] APP-247 System health shows prices, research, broker, comparison and notifications each by itself, with its last success (`docs/10-product-spec.md`)
 - [ ] APP-248 AI usage and costs shows what Pentad has counted by day, agent and run beside the limit, and says that Anthropic's... (`docs/10-product-spec.md`)
-- [ ] APP-249 Audit trail lists what the Owner did and what the system changed, read only, with filters (`docs/10-product-spec.md`)
+- [ ] APP-249 Audit trail lists what the Owner did and what the system changed, read only, with filters, by the rule of APP-255 (`docs/10-product-spec.md`)
 - [ ] APP-250 Help and glossary explains the signals, paper and live, the states of an order, why a price can be old and how to i... (`docs/10-product-spec.md`)
 - [ ] APP-251 On real paper records the figures of money on screens 24, 25, 26, 27, 30, 31, 38, 39 and 43 agree to the cent with... (`docs/10-product-spec.md`)
 - [ ] APP-252 A screen is loaded when it is opened (`docs/10-product-spec.md`)
 - [ ] APP-253 Rows by day with a filter, a search, a next page and a link are one part of the app, used by every screen that is s... (`docs/10-product-spec.md`)
+- [ ] APP-254 No screen from 21 to 50 acts (`docs/10-product-spec.md`)
+- [ ] APP-255 In Activity, Incident and Audit trail each kind of record has a fixed sentence and a closed list of fields it may show (`docs/10-product-spec.md`)
 
-Total: 346 requirements.
+Total: 348 requirements.
