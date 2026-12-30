@@ -8,7 +8,10 @@ import type { Batch, EventForm, Fact, Facts, FilingList } from './types.ts';
 
 /** The forms that become news and that can bring new facts. An amendment ("10-K/A") is not one of them. */
 export const FORMS = ['8-K', '10-Q', '10-K', '6-K', '20-F', '40-F'];
-const HOME = /^(8-K|10-K|10-Q)(\/A)?$/, ABROAD = /^(6-K|20-F|40-F)(\/A)?$/;
+/** Form 8-K under each of the names SEC has for it: '8-K12B' is one filed by a company's successor, and '/A' an amended one, which can add a number. */
+const EVENT = /^8-K[A-Z0-9]*(\/A)?$/;
+export const isEvent = (form: string): boolean => EVENT.test(form);
+const HOME = /^(8-K[A-Z0-9]*|10-K|10-Q)(\/A)?$/, ABROAD = /^(6-K|20-F|40-F)(\/A)?$/;
 /** By the forms of the last EVENT_DAYS: one 8-K is enough, also of a foreign company, and an old one says nothing of a company that files 6-K now. */
 const eventFormOf = (forms: readonly unknown[]): EventForm | null => {
   const has = (kind: RegExp): boolean => forms.some(f => typeof f === 'string' && kind.test(f));
@@ -66,7 +69,7 @@ export class SecFacts implements Facts {
     const recent = isObject(got.json) && isObject(got.json.filings) ? got.json.filings.recent : null;
     if (!isObject(recent) || !Array.isArray(recent.form)) return { ...none, bad: 1 };
     const at = (name: string, k: number): unknown => { const column = recent[name]; return Array.isArray(column) ? column[k] : undefined; };
-    const wanted = recent.form.flatMap((form: unknown, k) => (typeof form === 'string' && FORMS.includes(form) ? [{ form, k }] : []));
+    const wanted = recent.form.flatMap((form: unknown, k) => (typeof form === 'string' && FORMS.includes(form) ? [{ form, k }] : typeof form === 'string' && isEvent(form) ? [{ form: form.endsWith('/A') ? '8-K/A' : '8-K', k }] : []));
     const read = new Set<number>(), recentDay = new Date(Date.parse(got.fetchedAt) - EVENT_DAYS * DAY).toISOString().slice(0, 10);
     const { rows, bad } = rowsOf(wanted, item => {
       const { form, k } = item as { form: string; k: number };
@@ -83,14 +86,14 @@ export class SecFacts implements Facts {
         symbol, cik, accession, form, filedAt, period: period === '' || period === undefined ? null : date(period),
         title: (typeof about === 'string' ? clip(plain(about), 200) : '') || null,
         url: `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replaceAll('-', '')}/${file}`,
-        items: form === '8-K' ? itemsOf(at('items', k)) : null,
+        items: isEvent(form) ? itemsOf(at('items', k)) : null,
       };
-      if (form !== '8-K' || row.items) read.add(k); // every 8-K has a number
+      if (!isEvent(form) || row.items) read.add(k); // every 8-K has a number
       return row;
     });
     // One that is plainly older than anybody asks about is no loss.
     const isOld = (k: number): boolean => (orNull(() => date(at('filingDate', k))) ?? '9999') < recentDay;
-    const eventsLost = wanted.filter(({ form, k }) => form === '8-K' && !read.has(k) && !isOld(k)).length;
+    const eventsLost = wanted.filter(({ form, k }) => isEvent(form) && !read.has(k) && !isOld(k)).length;
     return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: true, eventsLost, read: { rawId: got.rawId, fetchedAt: got.fetchedAt }, files: eventFormOf(recent.form.filter((_: unknown, k) => !isOld(k))) };
   }
 

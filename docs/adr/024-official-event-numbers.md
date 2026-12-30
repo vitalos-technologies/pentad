@@ -19,10 +19,11 @@ that earlier accounts can no longer be relied on. Pentad read the filings and no
   whole for 3 days, stops it too.
 - The events stand on the stored Fundamentals sheet and in its text, with date and our own sentence, but not in what the model is asked. The rule is code. What a
   model thinks of a bankruptcy it can't check would be a guess that could help to bring about a sale.
-- **Not known is not "nothing".** Each whole reading of a company's list is on record, also when nothing in it was new (`list_reads`). A reading that failed
-  leaves none, so one bad evening makes no name look unread for longer than it was. Every 8-K has a number: one that comes without is not stored, and its list
-  doesn't count as read, so the next reading completes both. A name whose list was not read for too long makes a buy wait. A renamed share has the 8-Ks of
-  its company, by the SEC's id, and its list counts only when they are found.
+- **Not known is not "nothing".** Each answer of the SEC about a company's list is on record, also when nothing in it was new (`list_reads`). When the SEC doesn't
+  answer, nothing is written, so one bad evening makes no name look unread for longer than it was. Every 8-K has a number: when one comes without, it is not stored,
+  and the answer is on record as "not known" (`files` is null). That takes the place of what an earlier answer said, and the next whole answer ends it. A list that was
+  not read for too long makes a buy wait as well. A renamed share has the 8-Ks of its company, by the SEC's id, and its list counts only when they are found.
+- Amended 8-Ks (`8-K/A`) are read for their numbers alone and make no news. One under a name of its own, such as `8-K12B`, is taken for an ordinary 8-K.
 - **Names that file Form 6-K are not covered.** Foreign companies tell of events there, without numbers. No screen says otherwise. If one files an 8-K all the same, it counts
   like any other's.
 - Before a buy goes on, the company's list is read again: the evening's reading can be a day old. When the SEC doesn't answer, the stored one stands, with
