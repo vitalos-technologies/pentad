@@ -33,6 +33,16 @@ test('movers: shares and coins stand apart, each with its own closes', async () 
   expect(tickers().filter(t => shares.includes(t))).toEqual([]);
   expect(screen.getByText(/against the close of 27 Dec/)).toBeTruthy();
 });
+test('movers: the coins carry the credit of whoever chose them, the shares do not (DAT-043)', async () => {
+  const s = LATER.find(x => x.id.startsWith('29'))!, credit = { text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com' };
+  await open('29');
+  vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify({ ...s.answer, period: 'week', credit })));
+  press('One week');
+  await vi.waitFor(() => { expect(document.querySelector('[aria-busy]')).toBeNull(); });
+  expect(screen.queryByText(credit.text)).toBeNull();
+  press('Coins');
+  expect(screen.getByText(credit.text).getAttribute('href')).toBe(credit.url);
+});
 test('movers: another period asks for its own ranking, and the old one never stands under it', async () => {
   await open('29');
   let come = (): void => {};

@@ -81,7 +81,7 @@ const moved = z.strictObject({
   /** Names without one of the two closes: not ranked, and said so. */ left_out: z.int().min(0),
 }).nullable();
 /** Screen 29. Closes alone, never a price of the running session. */
-export const Movers = z.strictObject({ ...envelope, period: Period, shares: moved, coins: moved });
+export const Movers = z.strictObject({ ...envelope, period: Period, shares: moved, coins: moved, credit });
 export type Movers = z.infer<typeof Movers>;
 
 const pin = z.strictObject({ ...named, held: z.boolean() });

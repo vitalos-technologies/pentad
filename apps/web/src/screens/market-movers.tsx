@@ -1,6 +1,6 @@
 import type { Movers as Data } from '@pentad/shared/schemas';
 import { price, signedPct, ukDay } from '@pentad/core/format';
-import { Chips, Heading, Logo, tone } from '../components/parts.tsx';
+import { Chips, Credit, Heading, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { isSet, Link, oneOf, useKept } from '../router.tsx';
 import { namePath } from '../routes.ts';
@@ -59,6 +59,7 @@ export const MarketMovers = () => {
           <Chips label="Kind" chips={keys(KINDS)} value={kind} onChange={showKind} />
           {/* The moves of another period never stand under the one that was chosen. */}
           {data.period === PERIODS[period] ? <Ranking part={data[KINDS[kind]]} asOf={data.as_of} /> : <Skeleton blocks={[[34, 12], [22, 20], [280, 9, 'wide']]} />}
+          {kind === 'Coins' && <Credit of={data.credit} />}
         </>
       )}
     </Screen>

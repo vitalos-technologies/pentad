@@ -97,7 +97,7 @@ export function demoMovers(mode: Mode, period: Period): Movers {
     from: coins && period === 'today' ? '2026-12-27' : from, to, left_out: 0,
     names: names.filter(n => (n.group === 'crypto') === coins).sort((a, b) => b.change_bps - a.change_bps).map(({ symbol, sub, logo, name, price, change_bps, held: has, pinned: isPinned }) => ({ symbol, sub, logo, name, price, change_bps, held: has, pinned: isPinned })),
   });
-  return { ...envelope(mode), period, shares: part(false), coins: part(true) };
+  return { ...envelope(mode), period, shares: part(false), coins: part(true), credit: null };
 }
 
 const pin = (symbol: string): Watchlist['items'][number] => ({ ...named(symbol), held: held.has(symbol) });

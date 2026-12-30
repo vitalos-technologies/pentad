@@ -62,6 +62,9 @@ async function look(db: D1Database, accountId: string, period: Period, now: stri
   return { asOf: bars.reduce((last, b) => (b.fetchedAt > last ? b.fetchedAt : last), ''), version: rows[0]!.version, size: { shares: rows.filter(r => r.grp !== 'crypto').length, coins: rows.filter(r => r.grp === 'crypto').length }, names, spans, lines };
 }
 
+/** Whenever coins are listed that CoinGecko's market values chose (DAT-043, ADR-019). */
+const creditOf = (version: string, names: readonly DiscoverName[]): Discover['credit'] => (rankedBy(version) === 'market_value' && names.some(n => n.group === 'crypto') ? COINGECKO : null);
+
 export async function discoverAsOf(db: D1Database, accountId: string, period: Period, now: string): Promise<Pick<Discover, 'as_of' | 'sectors' | 'names' | 'movers' | 'credit' | 'ranked_by'> | null> {
   const found = await look(db, accountId, period, now);
   if (!found) return null;
@@ -69,8 +72,7 @@ export async function discoverAsOf(db: D1Database, accountId: string, period: Pe
   return {
     as_of: asOf,
     ranked_by: ranked,
-    // Whenever coins are listed that CoinGecko's market values chose and put in order (DAT-043, ADR-019).
-    credit: ranked === 'market_value' && names.some(n => n.group === 'crypto') ? COINGECKO : null,
+    credit: creditOf(version, names),
     sectors: sectorsOf(names, lines, spans.shares), names,
     movers: names.filter(n => lines.get(n.symbol)!.whole && n.change_bps !== 0).sort((a, b) => Math.abs(b.change_bps) - Math.abs(a.change_bps) || (a.symbol < b.symbol ? -1 : 1)).slice(0, MOVERS).map(n => n.symbol),
   };
@@ -80,10 +82,10 @@ export async function discoverAsOf(db: D1Database, accountId: string, period: Pe
  * Screen 29 (APP-229): shares and coins apart, from the largest rise to the largest fall, between two closes that are named. A name without one of
  * the two closes is counted and not ranked.
  */
-export async function moversAsOf(db: D1Database, accountId: string, period: Period, now: string): Promise<Pick<Movers, 'as_of' | 'shares' | 'coins'> | null> {
+export async function moversAsOf(db: D1Database, accountId: string, period: Period, now: string): Promise<Pick<Movers, 'as_of' | 'shares' | 'coins' | 'credit'> | null> {
   const found = await look(db, accountId, period, now);
   if (!found) return null;
-  const { asOf, names, spans, lines, size } = found;
+  const { asOf, version, names, spans, lines, size } = found;
   const part = (kind: 'shares' | 'coins'): Movers['shares'] => {
     const days = spans[kind], ranked = names.filter(n => (n.group === 'crypto') === (kind === 'coins') && lines.get(n.symbol)!.whole);
     return days.length < 2 ? null : {
@@ -91,7 +93,7 @@ export async function moversAsOf(db: D1Database, accountId: string, period: Peri
       names: ranked.sort((a, b) => b.change_bps - a.change_bps || (a.symbol < b.symbol ? -1 : 1)).map(({ symbol, sub, logo, name, price, change_bps, held, pinned }) => ({ symbol, sub, logo, name, price, change_bps, held, pinned })),
     };
   };
-  return { as_of: asOf, shares: part('shares'), coins: part('coins') };
+  return { as_of: asOf, shares: part('shares'), coins: part('coins'), credit: creditOf(version, names) };
 }
 
 /** The market's days in the period, from the close it starts at. */

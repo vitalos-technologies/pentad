@@ -107,9 +107,11 @@ test('CoinGecko is credited in its own words when coins are listed, and only the
   await member('AAA', 1);
   await closes('AAA', ['1', '2']);
   expect((await read())!.credit).toBeNull();
+  expect((await moversAsOf(DB, account, 'today', NOW))!.credit).toBeNull();
   await member('BTC/USD', 2, null);
   await closes('BTC/USD', ['1', '2']);
   expect((await read())!.credit).toEqual({ text: 'Powered by CoinGecko API', url: 'https://www.coingecko.com' });
+  expect((await moversAsOf(DB, account, 'today', NOW))!.credit).toEqual((await read())!.credit);
   expect((await read())!.ranked_by).toBe('market_value');
 });
 
