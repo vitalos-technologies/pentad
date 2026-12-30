@@ -11,6 +11,8 @@ import { ALL, SCREENS, type ScreenCase } from './screens.ts';
 const show = async (path: string, body: object): Promise<HTMLElement> => {
   cleanup();
   vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify(body)));
+  // What the app remembers of the answer before, for a screen that has none of its own.
+  if ('mode' in body) localStorage.setItem('pentad:mode', String(body.mode));
   window.history.replaceState(null, '', path);
   render(<App />);
   await vi.waitFor(() => { expect(document.querySelector('[aria-busy]')).toBeNull(); });
@@ -81,10 +83,10 @@ describe('paper and live (APP-012)', () => {
       const unlocked = 'live_locked' in body ? { live_locked: false } : {};
       await show(s.path, { ...body, mode: 'live', ...unlocked });
       expect(screen.getByRole('link', { name: 'Live' }).className, name).toContain('live');
-      document.querySelector('.seg2')?.remove(); // Agents names both modes there, side by side
+      document.querySelector('.seg2, .glossary')?.remove(); // Agents names both modes there, side by side, and Help explains them
       expect(document.body.textContent.replace(ABOUT, ''), name).not.toMatch(/paper/i);
       await show(s.path, { ...body, mode: 'paper' });
-      document.querySelector('.seg2')?.remove();
+      document.querySelector('.seg2, .glossary')?.remove();
       expect(document.body.textContent.replace(ABOUT, ''), name).not.toMatch(/\bLive\b|real money/);
     }
   });

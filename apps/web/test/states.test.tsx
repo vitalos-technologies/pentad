@@ -4,14 +4,14 @@ import { describe, expect, test, vi } from 'vitest';
 import { clearOld, read } from '../src/api.ts';
 import { App } from '../src/app.tsx';
 import { ROUTES, routeFor } from '../src/routes.ts';
-import { ALL, SCREENS } from './screens.ts';
+import { ASKING, SCREENS } from './screens.ts';
 
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 const open = (path: string): void => { window.history.replaceState(null, '', path); render(<App />); };
 const text = (): string => document.body.textContent;
 const save = (key: string, body: unknown, hours = 1): void => localStorage.setItem(`pentad:saved:${key}`, JSON.stringify({ at: new Date(Date.now() - hours * 3_600_000).toISOString(), data: body }));
 
-describe.each(ALL)('$id', ({ id, path, api, answer: body, figure, states, pill = true }) => {
+describe.each(ASKING)('$id', ({ id, path, api, answer: body, figure, states, pill = true }) => {
   const serve = (change: object = {}): void => { vi.mocked(fetch).mockImplementation(async url => { expect(url).toBe(api); return answer({ ...body, ...change }); }); };
 
   test('sample data says so once, and real data never does', async () => {

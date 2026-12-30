@@ -7,7 +7,8 @@ import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notif
 export interface ScreenCase {
   id: string;
   path: string;
-  api: string;
+  /** Null for a screen that asks for nothing: it has no answer to wait for or to lose. */
+  api: string | null;
   answer: { mode: 'paper' | 'live'; sample: boolean };
   /** Words that only an answer brings: gone while loading, failed or signed out. */
   figure: string;
@@ -16,6 +17,8 @@ export interface ScreenCase {
   /** States of this screen beyond the ones every screen has: a name, and the answer that shows it. */
   states: Record<string, object>;
 }
+
+type Asking = ScreenCase & { api: string };
 
 const today: Today = demo.demoToday('paper');
 const menu: Menu = demo.demoMenu('paper');
@@ -47,7 +50,7 @@ const stopSold: OrderStatus = { ...order, order: { ...order.order, id: 'stop', s
 /** Part of a buy filled, then it ended. What was bought is held, with its stop. */
 const partFilled: OrderStatus = { ...order, order: { ...order.order, id: 'part', status: 'cancelled', filled_qty: '4', amount_cents: 165_200, held: true }, cash_reserved_cents: 0, can_cancel: false, stop_resting: '379.96', timeline: [...order.timeline.slice(0, 2), { step: 'partly_filled', state: 'done', at: '2026-12-29T14:31:00Z', opens_at: null }, { step: 'cancelled', state: 'done', at: '2026-12-29T15:05:00Z', opens_at: null }] };
 
-export const SCREENS: readonly ScreenCase[] = [
+export const SCREENS: readonly Asking[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
     empty: { ...today, run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } } satisfies Today,
     'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
@@ -170,6 +173,9 @@ export const SCREENS: readonly ScreenCase[] = [
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
+  { id: '50-help', path: '/help', api: null, answer: { mode: 'paper', sample: false }, figure: 'Signals and calls', states: {} },
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];
+/** Those that wait for an answer, and so can load, fail, be offline and be signed out. */
+export const ASKING = ALL.filter((s): s is Asking => s.api !== null);

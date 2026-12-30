@@ -122,7 +122,7 @@ export function eachScreen(screens) {
     await context.close();
   });
 
-for (const s of screens) test(`${s.id}: while it loads, the blocks take the room of what comes (APP-007)`, async () => {
+for (const s of screens) if (s.api) test(`${s.id}: while it loads, the blocks take the room of what comes (APP-007)`, async () => {
     const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
     let go;
     const wait = new Promise(done => { go = done; });

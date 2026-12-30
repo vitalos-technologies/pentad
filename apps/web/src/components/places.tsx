@@ -22,12 +22,13 @@ export const PORTFOLIO: Place = { id: 'portfolio', label: 'Portfolio', to: '/por
 export const RISK: Place = { id: 'risk', label: 'Risk controls', to: '/agents', icon: 'shield-check', colour: 'c-mint', words: 'stop limits safety security passkeys recovery code broker alpaca settings' };
 /** Leads to the button. It stops nothing by itself. */
 export const STOPPING: Place = { id: 'stop', label: 'Go to \u201cStop all trading\u201d', to: '/agents#stop', icon: 'octagon', colour: 'c-coral', words: 'kill switch halt pause emergency' };
+export const HELP: Place = { id: 'help', label: 'Help and glossary', to: '/help', icon: 'info', words: 'what does it mean words terms explain signals states install offline' };
 /** On the bottom bar already, so only the search shows them. */
 export const TABS: readonly Place[] = [
   { id: 'today', label: 'Today', to: '/', icon: 'home', words: 'home start' }, { id: 'proposals', label: 'Proposals', to: '/proposals', icon: 'square-check', words: 'approve review ideas trades buy sell' },
   { id: 'scorecard', label: 'Scorecard', to: '/scorecard', icon: 'trending-up', words: 'results performance return calls correct history' }, { id: 'agents', label: 'Agents', to: '/agents', icon: 'agents', words: 'research fundamentals sentiment technicals manager' },
 ];
-export const GROUPS: readonly (readonly [string, readonly Place[]])[] = [['Portfolio', [PORTFOLIO]], ['Markets', MARKETS], ['Activity', ACTIVITY], ['Safety', [RISK, STOPPING]]];
+export const GROUPS: readonly (readonly [string, readonly Place[]])[] = [['Portfolio', [PORTFOLIO]], ['Markets', MARKETS], ['Activity', ACTIVITY], ['Safety', [RISK, STOPPING]], ['More', [HELP]]];
 
 /** Every word that was typed begins a word of the name or of what else it is found by. */
 export function search(typed: string): Place[] {

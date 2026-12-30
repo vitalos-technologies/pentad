@@ -65,6 +65,7 @@ const TAPS = {
   '07-market-news': { saved: async p => { await p.getByRole('button', { name: 'Saved', exact: true }).click(); await p.getByText('Nothing saved yet.').waitFor(); } },
   '08-calendar': { 'another-day': p => p.getByRole('button', { name: /^Thu / }).click(), 'reminder-set': async p => { await p.getByRole('button', { name: 'Remind me: US inflation' }).click(); await p.getByText('2 reminders set').waitFor(); } },
   '12-notifications': { alerts: p => p.getByRole('button', { name: 'Alerts', exact: true }).click() },
+  '50-help': { 'one-word': p => p.getByRole('searchbox').fill('close'), 'no-match': p => p.getByRole('searchbox').fill('zzz') },
   '20-scorecard': { '30-days': async p => { await p.getByRole('button', { name: '30 days' }).click(); await p.getByText('Pentad +2.42%').waitFor({ state: 'detached' }); } },
   '10-advanced-chart': {
     indicators: p => p.getByRole('button', { name: 'Indicators' }).click(),
@@ -155,7 +156,7 @@ const TAPS = {
   '19-order-history': { filters: p => p.getByRole('button', { name: 'Date and side' }).click() },
 };
 
-async function shoot({ id, path: address, states }) {
+async function shoot({ id, path: address, api, states }) {
   const mockup = path.join(root, `design/mockups/${id}.png`);
   // The screens after the first 20 have none (ADR-026).
   const png = fs.existsSync(mockup) ? fs.readFileSync(mockup) : null;
@@ -193,11 +194,13 @@ async function shoot({ id, path: address, states }) {
       await page.evaluate(() => navigator.serviceWorker.ready);
       await context.setOffline(true);
       await page.reload();
-      await page.getByText(/^Offline\./).waitFor();
+      await (api ? page.getByText(/^Offline\./) : page.locator('h1')).waitFor();
     }],
     ...Object.entries(TAPS[id] ?? {}).map(([name, tap]) => [name, undefined, tap]),
     ...Object.entries(states).map(([name, body]) => [name, r => (r.request().url().endsWith('/api/passkeys') ? r.continue() : r.fulfill(json(200, body)))]),
   ];
+  // One that asks for nothing has no answer to wait for or to lose.
+  if (!api) for (const name of ['loading', 'error', 'not-configured', 'signed-out']) ways.splice(ways.findIndex(w => w[0] === name), 1);
   await Promise.all(ways.map(w => take(...w)));
   if (!png) { console.log(`${id}: ${ways.length} pictures`); return; }
 
