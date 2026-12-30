@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T00:30Z
+updated: 2026-12-30T01:14Z
 prs:
 ---
 
@@ -93,3 +93,4 @@ pt04 Checker: reviews and gates
 - 2026-12-29 23:08Z: #199 at 72fe6ab1 and #204 at f114f793: both can be merged; two gaps in #203's rehearsal reported
 - 2026-12-29 23:27Z: #207 checked at 269c7954: can be merged
 - 2026-12-30 00:30Z: #209, #212, #213, #216, #217 checked: can be merged. #214 good, needs a join. Suites run with the clock moved forward: green so far
+- 2026-12-30 01:14Z: Checked #214, #218, #220, #222 and #223: a line on each. Tests that go red with the calendar listed for the Planner.
