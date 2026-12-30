@@ -8,6 +8,7 @@ import { FinnhubEvents, FinnhubNews } from '../providers/finnhub.ts';
 import { FredReleases } from '../providers/fred.ts';
 import { ProviderReference } from '../providers/reference.ts';
 import { REPORTS, SecFacts } from '../providers/sec.ts';
+import { SPLIT_KINDS } from '../providers/splits.ts';
 import { fromNewYork } from '../providers/zones.ts';
 import type { Bar, NewsItem, PriceChange, Stored } from '../providers/types.ts';
 import { addBars, addHistory, barsAsOf, finalAt, type StoredBar } from '../storage/bars.ts';
@@ -111,6 +112,17 @@ export async function priceChanges({ db, client, now }: Collect, symbols: readon
   const due = historiesDue(symbols, held, [], got.rows, session).filter(s => got.rows.some(c => c.symbol === s));
   const changes = got.rows.filter(c => c.exDate <= session).map(({ symbol, kind, exDate, factor }) => ({ symbol, kind, exDate, factor }));
   return { value: { due, changes }, items: got.rows.length, dropped: got.bad + unclear + events, note: notes(unclear > 0 && `${unclear} splits listed twice with different rates`, events > 0 && `dividends or mergers not clear: ${events}`, due.length > 0 && `history to fetch again: ${few(due)}`, !got.complete && 'the list of changes was not whole') };
+}
+
+/**
+ * The splits of shares that the evening does not research and that have a price alert all the same, so that a split sets off no false one.
+ * Asked for by themselves: a name Alpaca no longer knows must not cost the evening its own list. No price of theirs is fetched.
+ */
+export async function alertSplits({ db, client, now }: Collect, symbols: readonly string[], market: Market): Promise<Outcome> {
+  const session = market.sessions.at(-1)!;
+  const got = await new AlpacaPrices(client).changes(symbols, addDays(session, -30), addDays(session, 120), SPLIT_KINDS);
+  const { unclear } = await addSplits(db, symbols, got, session, new Date(now()).toISOString());
+  return { value: null, items: got.rows.length, dropped: got.bad + unclear, note: notes(!got.complete && `splits not read whole for ${few(symbols)}`) };
 }
 
 /**

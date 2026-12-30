@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+// Once the paper trial has begun: a pull request that changes what the trial measures carries the label `trial-change` (OPS-021).
+//   node scripts/trial_change.mjs        in CI, on the merge of a pull request into its base (.github/workflows/ci.yml, the job `lint`)
+// What counts is the product's own list, `settingsOf` in services/worker/src/run/trial-settings.ts, taken once at the base and once here.
+// The label says that the Owner was asked. No script can say that they agreed.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), FILE = 'config/trial.json';
+export const LABEL = 'trial-change';
+const WORDS = { config: 'a rule or limit in config/trading.json', rules: 'a rule in code (RULES)', prompt: 'the prompts', research_model: 'the research model', manager_model: "the manager's model", started: `the start in ${FILE}` };
+
+/** The day in the file, or null. Anything else is an error: a slip in it must not switch the check off. */
+export function startOf(text) {
+  const { started } = JSON.parse(text);
+  if (started !== null && !(typeof started === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(started) && !Number.isNaN(Date.parse(started)))) throw new Error(`${FILE}: "started" is neither null nor a day`);
+  return started;
+}
+/** What a commit's files say, from a checkout that has its packages. */
+export async function settingsAt(dir) {
+  const { settingsOf } = await import(pathToFileURL(path.join(dir, 'services/worker/src/run/trial-settings.ts')));
+  const wrangler = JSON.parse(fs.readFileSync(path.join(dir, 'services/worker/wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+  return { ...await settingsOf(wrangler.env.production.vars), started: startOf(fs.readFileSync(path.join(dir, FILE), 'utf8')) };
+}
+/** What differs, in words. A part that only one of the two has differs too. */
+export const changesBetween = (before, now) => [...new Set([...Object.keys(before), ...Object.keys(now)])].filter(k => before[k] !== now[k]).map(k => WORDS[k] ?? k);
+
+/** Null when it may pass, or why not. */
+export const verdict = (changes, labels) => changes.length && !labels.includes(LABEL)
+  ? `the paper trial has begun, and this changes ${changes.join(', ')}. That needs the Owner's word and starts a new segment. With both, set the label ${LABEL} and run this again` : null;
+
+/** The labels as they are now, not as they were when the run was started: so a label that is set later counts when the job is run again. */
+export async function labelsOf(env, fetcher = fetch) {
+  const { number } = JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH, 'utf8')).pull_request;
+  const res = await fetcher(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/issues/${number}/labels?per_page=100`, { headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'pentad-ci' } });
+  if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+  return (await res.json()).map(l => l.name);
+}
+
+/** The start as the base has it, so that a pull request can't take it out and pass. A base from before the file has none. */
+function startAt(base, cwd = root) {
+  const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  return git('ls-tree', '--name-only', base, FILE).trim() ? startOf(git('show', `${base}:${FILE}`)) : null;
+}
+
+export async function main(env = process.env, { base = 'HEAD^1', cwd = root, labels = () => labelsOf(env), install = at => execFileSync('pnpm', ['install', '--frozen-lockfile', '--prefer-offline', '--ignore-scripts'], { cwd: at, stdio: 'ignore' }) } = {}) {
+  if (startAt(base, cwd) === null) return 'the paper trial has not begun, so nothing has to be labelled';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trial-')), at = path.join(dir, 'base');
+  try {
+    execFileSync('git', ['worktree', 'add', '--detach', at, base], { cwd, stdio: 'ignore' });
+    install(at);
+    const changes = changesBetween(await settingsAt(at), await settingsAt(cwd)), why = verdict(changes, changes.length ? await labels() : []);
+    if (why) throw new Error(why);
+    return changes.length ? `labelled ${LABEL}: ${changes.join(', ')}` : 'nothing the paper trial measures is changed';
+  } finally {
+    execFileSync('git', ['worktree', 'remove', '--force', at], { cwd, stdio: 'ignore' });
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try { console.log(await main()); } catch (e) { console.error(e.message); process.exitCode = 1; }
+}

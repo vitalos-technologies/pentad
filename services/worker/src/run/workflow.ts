@@ -19,7 +19,7 @@ import { SecFacts } from '../providers/sec.ts';
 import { ensureAccount, theAccount } from '../storage/account.ts';
 import { notify } from '../storage/notify.ts';
 import { openMembers } from '../storage/universe.ts';
-import { NOT_LISTED, buildUniverse, leftOut, type Built } from './build-universe.ts';
+import { NOT_LISTED, buildUniverse, leftOut, listClient, type Built } from './build-universe.ts';
 import { few } from './collect.ts';
 import { dailyRun, type Steps, type ThinkingStep } from './daily.ts';
 import { TRIES, decidingSteps, heldAt } from './deciding.ts';
@@ -110,7 +110,7 @@ export class BuildUniverse extends WorkflowEntrypoint<Env, Day & { letIn?: strin
     const write = (ok: boolean, items: number, dropped: number, note: string): Promise<void> =>
       recordJob(this.env.DB, { id, runId: id, step: 'universe', startedAt, finishedAt: at(), ok, items, dropped, costMicroUsd: 0, note });
     const sources = (): ReturnType<Parameters<typeof buildUniverse>[0]['sources']> => {
-      const client = new ProviderClient(this.env);
+      const client = listClient(this.env);
       made.push(client);
       return { assets: new AlpacaAssets(client), reference: new ProviderReference(client), companies: new SecFacts(client), prices: new AlpacaPrices(client), drops: client.drops };
     };

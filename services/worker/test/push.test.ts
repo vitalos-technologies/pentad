@@ -12,7 +12,7 @@ import { ensureAccount } from '../src/storage/account.ts';
 import { checkAlerts, waiting } from '../src/storage/alerts.ts';
 import { notify } from '../src/storage/notify.ts';
 import { devicesOf, nameOfDevice, subscribe, unheardSince } from '../src/storage/push.ts';
-import { setReminder } from '../src/storage/read-calendar.ts';
+import { setReminder, tellReminders } from '../src/storage/read-calendar.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 import phase8 from '../../../gates/phase-8.yaml';
 
@@ -435,6 +435,12 @@ test('an alert that is removed while its price is being asked for tells nothing;
   const now = at(0), t = '2026-12-29T11:59:59.000Z', all = await waiting(DB, false);
   await DB.prepare("UPDATE price_alerts SET status = 'removed'").run();
   expect([await checked(all, 'NOVA/USD', '105', t, now), await notes()]).toEqual([0, []]);
+  await splitOn('2026-12-29'); await share('cut', '300', '412', '2026-12-28T20:55:00.000Z');
+  const split = await waiting(DB, true);
+  await DB.prepare("UPDATE price_alerts SET status = 'removed'").run();
+  await checked(split, splitting, '103', '2026-12-29T14:35:00.000Z', '2026-12-29T14:35:01.000Z');
+  expect(await notes()).toEqual([]); // nor that it has ended by a split
+  await DB.prepare("DELETE FROM price_alerts WHERE id = 'cut'").run();
   await DB.prepare("UPDATE price_alerts SET status = 'active'").run();
   const stale = '2026-12-29T10:00:00.000Z'; // the last look had one of an hour before noon
   await DB.prepare("UPDATE price_alerts SET last_price_at = '2026-12-29T11:00:00.000Z'").run();
@@ -480,6 +486,19 @@ test('in summer the notice has the UK time and says "Today"; one that is set aga
   expect(await setReminder(DB, account, id, true, '2027-07-13T06:00:00.000Z', 'r3')).toBe('done');
   await round('2027-07-13T12:00:00Z');
   expect(await reminders()).toHaveLength(1);
+});
+test('a reminder told after midnight names its day; one of an event we took out of our own list says that it has moved; one cleared while it is looked up tells nothing', async () => {
+  await DB.prepare("INSERT INTO economic_events (id, event_key, title, event_date, time_london, source, fetched_at) VALUES ('gdp', 'us_gdp', 'US growth', '2026-12-29', '19:00', 'fred', '2026-12-28T20:30:00.000Z')").run();
+  await remind('economy:us_gdp:2026-12-29', '2026-12-29T18:30:00.000Z'); await remind('economy:fed_decision:2026-12-29', '2026-12-29T18:30:00.000Z');
+  const now = '2026-12-30T05:00:00.000Z', clearing = new Proxy(DB, { get: (t, k) => {
+    const own = (Reflect.get(t, k) as (...a: unknown[]) => unknown).bind(t);
+    return k !== 'batch' ? own : async (all: D1PreparedStatement[]) => { await t.prepare('DELETE FROM reminders').run(); return own(all); };
+  } });
+  const kept = (await DB.prepare('SELECT * FROM reminders').all()).results;
+  expect([await tellReminders(clearing, '2026-12-30', now), await reminders()]).toEqual([0, []]);
+  await DB.batch(kept.map(r => DB.prepare(`INSERT INTO reminders (${Object.keys(r).join(', ')}) VALUES (${Object.keys(r).map(() => '?').join(', ')})`).bind(...Object.values(r))));
+  expect(await tellReminders(DB, '2026-12-30', now)).toBe(2);
+  expect(await reminders()).toEqual([['An event: the date has moved', 'The calendar no longer shows it on 29 Dec.'], ['US growth', '29 Dec, 19:00 UK']]);
 });
 test('in the minute that asks for prices, what waits goes to the phone first', async () => {
   await device(PHONE); await alert('NOVA/USD', 'above', '100', 'once', '90'); await tell('safety', 'Trading stopped', at(-1));

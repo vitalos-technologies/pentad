@@ -36,6 +36,13 @@ export async function heldNames(db: D1Database, accountId: string): Promise<Set<
 export const pinnedNames = async (db: D1Database, accountId: string): Promise<string[]> =>
   (await db.prepare('SELECT symbol FROM watchlist_items WHERE account_id = ? ORDER BY slot').bind(accountId).all<{ symbol: string }>()).results.map(r => r.symbol);
 
+/** The list as it stood when this run began, in the Owner's order (ENG-011): what stood before his first change since, or the list as it is when he made none. */
+export async function pinsOfRun(db: D1Database, run: { runId: string; accountId: string }): Promise<string[]> {
+  const before = await db.prepare(`SELECT shown_json ->> 'before' AS names FROM owner_actions WHERE account_id = ?1 AND action = 'pin' AND created_at >= (SELECT created_at FROM runs WHERE id = ?2) ORDER BY rowid LIMIT 1`)
+    .bind(run.accountId, run.runId).first<string>('names');
+  return before === null ? pinnedNames(db, run.accountId) : JSON.parse(before) as string[];
+}
+
 /** Whether there is anything real to show yet: a universe, or a notice. */
 export const hasAny = async (db: D1Database): Promise<boolean> =>
   (await db.prepare('SELECT EXISTS (SELECT 1 FROM universe_members) OR EXISTS (SELECT 1 FROM notifications) AS found').first<number>('found')) === 1;

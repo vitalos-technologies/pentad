@@ -232,6 +232,14 @@ test('Risk review: what was proposed, the limit, why, and that no order was sent
   expect([href(/Risk checks/), href('View risk limits')]).toEqual(['/agents', '/agents']);
 });
 
+test.each([
+  ['over Christmas and a weekend', '2026-12-28T14:30:00Z', '14:30'], ['with only New York in summer time', '2027-03-15T13:30:00Z', '13:30'], ['with both in summer time', '2027-07-06T13:30:00Z', '14:30'], ['with only London back in winter time', '2027-11-01T13:30:00Z', '13:30'],
+])('DAT-015: Order status says when the next US session opens in UK time, %s', async (_, opens_at, uk) => {
+  const sample = demo.demoOrder('paper', 'demo')!;
+  open('/orders/demo', { '/api/orders/demo': { ...sample, timeline: sample.timeline.map(s => (s.opens_at ? { ...s, opens_at } : s)) } });
+  await screen.findByText(`Next US session · ${uk} UK`);
+});
+
 test('Order status: Cancel asks once more, keeps the order when told to, and shows what the broker said', async () => {
   let said: CancelResult = demo.demoCancel('paper', 'demo')!;
   open('/orders/demo', {}, () => answer(said));
