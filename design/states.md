@@ -128,7 +128,7 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | filled | Order status, history | "Filled" |
 | cancelled | Order status, history | "Cancelled" |
 | waiting for the market | Order status | "Next US session · 14:30 UK" when that is today or tomorrow in London, else with its weekday: "Next US session · Mon 14:30 UK" |
-| not filled by the close | Order status | "Not filled: the limit was not reached by the close"; with a part filled "The rest was not filled by the close" |
+| not filled by the close | Order status | "Not filled: the limit was not reached by the close"; with a part filled "The rest was not filled by the close". A coin has no close: "Not filled: the order ran out" and "The rest was not filled" |
 | an hour after the close, Alpaca still has a share order open | Notifications | "NOVA order is still open": "Its day is over, but Alpaca has not closed it. Cancel it in Alpaca's own app." |
 | something is found while trading is stopped already | Notifications | "There is something else to look at", what it is, and "Trading was stopped already." Once for each thing until Resume |
 | Stop or Resume was pressed | Notifications, on every device | "Trading stopped": "You pressed Stop all trading. Not you? Look at the devices at the end of Notifications." "Trading is on again": "You pressed Resume with your passkey. Not you? Press Stop all trading, then look at the devices at the end of Notifications." |
