@@ -20,10 +20,13 @@ const STEPS: Record<Step['step'], string> = {
 };
 const ENDED = new Set<Step['step']>(['cancelled', 'expired', 'rejected']);
 
-const Row = ({ s, asOf, reason, part }: { s: Step; asOf: string; reason: string | null; part: boolean }) => {
+/** A coin trades all day and night: its order has no close to end at. */
+const ended = (s: Step, part: boolean, coin: boolean): string => (s.step === 'expired' ? (part ? `The rest was not filled${coin ? '' : ' by the close'}` : coin ? 'Not filled: the order ran out' : STEPS.expired) : part && ENDED.has(s.step) ? `${STEPS[s.step]}: the rest` : STEPS[s.step]);
+
+const Row = ({ s, asOf, reason, part, coin }: { s: Step; asOf: string; reason: string | null; part: boolean; coin: boolean }) => {
   const [icon, colour] = s.step === 'rejected' ? (['circle-x', 'c-coral'] as const) : ENDED.has(s.step) ? (['circle-x', 'muted'] as const) : MARKS[s.state];
   const note = s.step === 'rejected' ? reason : s.opens_at && `Next US session · ${ukSession(s.opens_at, asOf)}`;
-  const body = <><span className={colour}><Icon name={icon} size={24} /></span><div className="row-main"><div className={`tl-title ${s.state === 'todo' ? 'dim' : ''}`}>{part && s.step === 'expired' ? 'The rest was not filled by the close' : part && ENDED.has(s.step) ? `${STEPS[s.step]}: the rest` : STEPS[s.step]}</div>{note && <div className="sub">{note}</div>}</div>{s.at && <span className="tl-time">{ukClock(s.at)}</span>}</>;
+  const body = <><span className={colour}><Icon name={icon} size={24} /></span><div className="row-main"><div className={`tl-title ${s.state === 'todo' ? 'dim' : ''}`}>{ended(s, part, coin)}</div>{note && <div className="sub">{note}</div>}</div>{s.at && <span className="tl-time">{ukClock(s.at)}</span>}</>;
   const look = `tl-row ${note ? 'has-note' : ''}`;
   return <li>{s.step === 'checks_passed' ? <Link className={look} to="/agents">{body}</Link> : <div className={look}>{body}</div>}</li>;
 };
@@ -46,7 +49,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
         <div className="reserved"><span>Cash reserved</span><b>{data.cash_reserved_cents === null ? '—' : amount(data.cash_reserved_cents)}</b></div>
       </Link>
       <Heading right={<span className="muted">UK time</span>}>Order timeline</Heading>
-      <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} asOf={data.as_of} reason={data.reason} part={o.filled_qty !== '0'} />)}</ol>
+      <ol className="timeline steps">{data.timeline.map((s, k) => <Row key={k} s={s} asOf={data.as_of} reason={data.reason} part={o.filled_qty !== '0'} coin={o.unit === 'units'} />)}</ol>
       {data.can_cancel && data.limit_price !== null && <p className="plain">{`The order can only fill at ${price(data.limit_price)} or ${o.side === 'buy' ? 'lower' : 'higher'}.`}</p>}
       {o.status === 'cancelling' && <p className="plain" role="status">You cancelled this order. Alpaca has not confirmed it yet, and until then the order can still fill.</p>}
       {data.stop_resting && <p className="note passline"><Icon name="shield-check" size={22} /><b>{`Stop-loss resting at ${price(data.stop_resting)}`}</b></p>}

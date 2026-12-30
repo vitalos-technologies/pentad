@@ -28,8 +28,8 @@ All of these, or the day waits:
   the agents read real news, and by the settings of that day it is also the first practice evening.
 - The Planner's own list for this day is done.
 - `/api/health` of production is well and names no missing secret. It shows that `SEC_CONTACT_EMAIL` and the keys are there. It does
-  not show that they work. **check-key** does, for each key that is in its list (`docs/reports/key-walk.md`); run it before the day. Alpaca is
-  not in that list until the Owner's YES: that is step 0. SEC has no key, so its
+  not show that they work. **check-key** does, for each key that is in its list (`docs/reports/key-walk.md`); run it before the day. For Alpaca
+  that is step 0. SEC has no key, so its
   first call shows whether it takes the contact address.
 - The workflow `hourly` has run for a whole day: Actions shows a `live version` about every hour, and one run of `hourly` that waits.
 - The Owner has the app on the phone, at `pentad.vitalos.co.uk`.
@@ -61,7 +61,7 @@ Times marked "about" are worked out from the number of calls and made-up answers
 
 | Step | Who | What | How long | Good when | Where it is seen |
 | --- | --- | --- | --- | --- | --- |
-| 0 | a session, **after the Owner's YES** | put Alpaca into **check-key**, in a pull request of its own that the Security seat reads; then run **check-key** for Alpaca (`docs/reports/key-walk.md`) | on a day before, or an hour | "works". Otherwise the first list would be the first try of these keys | GitHub, Actions |
+| 0 | a session | run **check-key** for Alpaca. If the pair in GitHub is new, run **copy-keys** after it: the Worker still has the old one until then (runbook, "Give Pentad a new key") | on a day before, or an hour | "works". Otherwise the first list would be the first try of these keys | GitHub, Actions |
 | 1 | a session | a pull request that sets `DATA_SOURCE` to `live` for `production`, and nothing else. **It is merged only when the Owner sits there with the phone in hand** | the checks and the deploy, about 10 minutes | the deploy is green | GitHub, Actions |
 | 2 | a session | wait for **live version**, which runs by itself after the deploy. No passkey is made before it has ended | minutes | it says "ours" for production, and in the app "Sample data" is gone. The Owner can open `/api/health` in the signed-in browser too: `data_source: live` and `broker: fake`; Agents says "Not set up yet" for the broker | GitHub, Actions; the app |
 | 3 | **the Owner**, at once | open the app, make two passkeys, write the recovery code on paper (runbook, "Going live with the data", step 4) | 5 minutes. **None made within 30 minutes: back to sample data, and another day** | exactly the two just made are listed, and no other | the app, Agents |
