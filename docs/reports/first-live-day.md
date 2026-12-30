@@ -119,6 +119,8 @@ after a first evening there is no room for another until the next day. A second 
 - **The event numbers:** `SELECT files, COUNT(*) FROM list_reads GROUP BY files` in Cloudflare's own console for the database. Most names say 8-K, the foreign ones 6-K. **Mostly
   empty** means that the SEC's numbers are not where we look: then no share can be bought, nothing else is wrong, and the build puts it right. The evening says it too:
   "Not whole: the SEC's event numbers, so the shares without them are not bought".
+  And before the day: `SELECT COUNT(*) FROM sec_filings WHERE form = '8-K' AND items IS NULL` gives **0**. Each one counted is a filing stored before its numbers were
+  read; it can't be filled in, and it holds its share back until it is 400 days old. Tell the build.
 - **Calendar:** the Fed's decisions, the days from FRED, and FRED's notice at the foot.
 - **Proposals:** empty. An evening without a broker is a practice evening: what it would have proposed is in its report in R2,
   `reports/practice/<date>.md`, and never on a screen.
