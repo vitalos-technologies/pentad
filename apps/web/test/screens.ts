@@ -2,7 +2,7 @@
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
-import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
+import type { AgentReport, Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, ResearchCentre, ResearchName, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -168,8 +168,46 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
 ];
 
+const centre: ResearchCentre = demo.demoResearchCentre('paper');
+const report: AgentReport = demo.demoAgentReport('paper', 'NOVA')!;
+const PRACTICE = { ...centre.run!, id: 'practice-2026-12-28', practice: true };
+const NO_NEWS = 'News isn\'t used: no source on your list.', NONE = { sign: 'none', label: 'No verdict' } as const;
+const other = (symbol: string, sub: string, over: Partial<ResearchName> = {}): ResearchName => ({ ...centre.names[1]!, symbol, sub, logo: null, pinned: false, held: false, changed: [], ...over });
+/** An evening with everything that can happen to a name: changed, missing, carried over, never reached. */
+const busy: ResearchCentre = {
+  ...centre, run: { ...centre.run!, status: 'degraded' }, due: 8, done: 6, compared_with: '2026-12-27',
+  names: [
+    { ...centre.names[0]!, changed: [{ check: 'fundamentals', from: '=' }, { check: 'technicals', from: 'none' }] }, ...centre.names.slice(1).map(n => ({ ...n, changed: [] })),
+    other('HELD', 'A name that is held', { held: true, changed: [{ check: 'sentiment', from: '-' }] }),
+    other('BTC/USD', 'Bitcoin', { checks: { ...centre.names[1]!.checks, fundamentals: { sign: 'none', label: 'No data' } }, missing: [{ check: 'fundamentals', why: 'There was nothing to judge it on.' }] }),
+    other('ZZZ', 'A company with a name that is far too long for one line of a small phone, Incorporated', { call: null, changed: null, checks: { fundamentals: NONE, sentiment: NONE, technicals: NONE }, missing: (['fundamentals', 'sentiment', 'technicals'] as const).map(check => ({ check, why: 'That evening did not reach it.' })) }),
+  ],
+};
+const fact = (id: string, label: string, value: string, used: boolean): NonNullable<AgentReport['fundamentals']['had']>['facts'][number] => ({ id, label, value, period: 'Q3 2026', source: 'SEC 10-Q', date: '2026-11-05', used });
+const full: AgentReport = {
+  ...report, signs: { plus: ['fundamentals'], equal: ['sentiment'], minus: ['technicals'], none: [] },
+  fundamentals: { ...report.fundamentals, from: '2026-12-23', had: { facts: [fact('f1', 'Revenue, change on a year before', '+31%', true), fact('f2', 'Operating margin', '22.4%', true), fact('f3', 'Net income, change on a year before', '-4.2%', false), fact('f4', 'Next earnings date', '2027-01-28', false)], stories: [], missing: ['Free cash flow', 'Debt to equity'] } },
+  sentiment: { ...report.sentiment, verdict: { ...report.sentiment.verdict, state: 'neutral', label: '50% bullish', bullish_bps: 5_000 }, had: { facts: [], missing: [], stories: [
+    { id: 's1', headline: 'Novaline <b>raises</b> its guidance for the third time this year, and says demand is strong', source: 'A newsroom', published_at: '2026-12-28T14:05:00Z', read_as: 'bullish', used: true },
+    { id: 's2', headline: 'Analysts ask whether the price has run ahead', source: 'Another newsroom', published_at: '2026-12-27T09:30:00Z', read_as: 'bearish', used: true },
+    { id: 's3', headline: 'Novaline opens an office', source: 'A newsroom', published_at: '2026-12-26T09:30:00Z', read_as: null, used: false },
+  ] } },
+  technicals: { verdict: { ...report.technicals.verdict, state: 'negative', label: 'Fail', text: '3% below the 200-day average.' }, above_bps: -300, rising_weeks: 0, average: '425.36' },
+  manager: { call: 'hold', weight_bps: null, reason: 'Two of three checks must be positive for a buy.', note: 'Results are due within five days.' },
+};
+
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
+  { id: '32-research-centre', path: '/research', api: '/api/research', answer: centre, figure: 'Run complete', states: {
+    empty: { ...centre, run: null, due: 0, done: 0, pinned: 0, names: [] } satisfies ResearchCentre,
+    'changed-and-missing': busy,
+    'practice-without-news': { ...centre, run: PRACTICE, coins_only: true, compared_with: '2026-12-27', names: centre.names.map(n => ({ ...n, changed: [], checks: { ...n.checks, sentiment: { sign: 'none', label: 'Not used' } } })) } satisfies ResearchCentre,
+  } },
+  { id: '33-agent-report', path: '/research/demo/NOVA', api: '/api/research/NOVA?run=demo', answer: report, figure: '62% bullish', states: {
+    'all-that-it-had': full,
+    'practice-without-news': { ...full, run: PRACTICE, sentiment: { verdict: { state: 'none', label: 'Not used', text: NO_NEWS, bullish_bps: null, unchanged_since: null }, from: null, had: null }, signs: { plus: ['fundamentals'], equal: [], minus: ['technicals'], none: ['sentiment'] } } satisfies AgentReport,
+    'no-verdict': { ...report, technicals: { verdict: NOT_YET, above_bps: null, rising_weeks: null, average: null }, manager: null, signs: { plus: ['fundamentals', 'sentiment'], equal: [], minus: [], none: ['technicals'] } } satisfies AgentReport,
+  } },
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];

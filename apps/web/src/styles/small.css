@@ -70,6 +70,6 @@
   .aglist, .settings, .notes, .events { padding-left: 10px; padding-right: 10px; }
   .back span { white-space: normal; }
   .ev-main { flex-wrap: wrap; gap: 0 9px; padding: 4px 0; } .ev-main .row-main { flex: 1 1 100%; } .ev-time { width: auto; }
-  .rs-top, .ag-title { font-size: 13.5px; } .lr-right { display: none; } .mrow > .badge { margin-left: auto; } .drawer .mrow > b { flex-basis: 60px; }
+  .rs-top, .ag-title, .frame[data-screen] h2.rs-top { font-size: 13.5px; } .lr-right { display: none; } .mrow > .badge { margin-left: auto; } .drawer .mrow > b { flex-basis: 60px; }
   .full-top, .key-row { flex-wrap: wrap; gap: 4px 9px; } .full-top > * { min-width: 0; } .key-row button { margin-left: auto; }
 }

@@ -1,0 +1,150 @@
+// Screens 32 and 33: Research centre and Agent report (APP-232, APP-233).
+import { fireEvent, render, screen } from '@testing-library/react';
+import { expect, test, vi } from 'vitest';
+import { App } from '../src/app.tsx';
+import { partOf, reportPath, researchPath, routeFor } from '../src/routes.ts';
+import { LATER, SCREENS } from './screens.ts';
+
+const of = (id: string, state?: string): object => { const s = [...SCREENS, ...LATER].find(x => x.id === id)!; return state === undefined ? s.answer : s.states[state]!; };
+const centre = (state?: string): object => of('32-research-centre', state), report = (state?: string): object => of('33-agent-report', state);
+let asked: string[] = [];
+const open = (path: string, body: object | null): void => {
+  asked = [];
+  vi.mocked(fetch).mockImplementation(async input => { if (input !== '/api/passkeys') asked.push(input as string); return new Response(JSON.stringify(body), { status: body ? 200 : 404 }); });
+  window.history.replaceState(null, '', path);
+  render(<App />);
+};
+const tap = (name: string): void => { fireEvent.click(screen.getByRole('button', { name })); };
+const names = (): string[] => [...document.querySelectorAll('.rn .tk')].map(e => e.textContent);
+const rowOf = (symbol: string): Element => [...document.querySelectorAll('.rn')].find(e => e.querySelector('.tk')!.textContent === symbol)!;
+const text = (selector: string): string[] => [...document.querySelectorAll(selector)].map(e => e.textContent);
+
+test('an evening and a name go into the address and come out whole, a coin too', () => {
+  for (const [run, symbol] of [['latest', 'NOVA'], ['daily-a-2026-12-28', 'BTC/USD'], ['practice-a-2026-12-28', 'BRK.B']] as const) {
+    const path = reportPath(run, symbol);
+    expect([routeFor(path)?.id, partOf(path), partOf(path, 3)]).toEqual(['33-agent-report', run, symbol]);
+    expect(path).not.toMatch(/%2F/i);
+  }
+  expect([researchPath('latest'), researchPath('daily-a-2026-12-28')]).toEqual(['/research', '/research?run=daily-a-2026-12-28']);
+  expect(partOf('/research/demo/%E0%A4%A', 3)).toBeNull();
+});
+
+test('Research centre: due, done and pinned are three figures, and every name stands in its group', async () => {
+  open('/research', centre('changed-and-missing'));
+  await screen.findByText('Run incomplete');
+  expect(asked).toEqual(['/api/research']);
+  expect(text('.stats3 > div')).toEqual(['8Due', '6Done', '5Pinned']);
+  expect(text('section .h2row')).toEqual(['Pinned5', 'Held1', 'Other names2']);
+  expect(names()).toHaveLength(8);
+});
+
+test('Research centre: what changed and what was missing, each with its reason, and only those behind the chip', async () => {
+  open('/research', centre('changed-and-missing'));
+  await screen.findByText('Changes are since 27 Dec.');
+  tap('Changed');
+  expect(names()).toEqual(['NOVA', 'HELD']);
+  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals: was neutral, now positive.', 'Technicals: was without a verdict, now positive.']);
+  tap('Missing');
+  expect(names()).toEqual(['BTC/USD', 'ZZZ']);
+  expect(rowOf('BTC/USD').querySelector('.rn-line')!.textContent).toBe('Fundamentals: There was nothing to judge it on.');
+});
+
+test('Research centre: a name leads to its report of that evening, and one without any verdict leads nowhere', async () => {
+  open('/research?run=demo', centre('changed-and-missing'));
+  await screen.findByText('Run incomplete');
+  expect(asked).toEqual(['/api/research?run=demo']);
+  expect(['NOVA', 'BTC/USD', 'ZZZ'].map(s => rowOf(s).getAttribute('href'))).toEqual(['/research/demo/NOVA', '/research/demo/BTC~USD', null]);
+  expect(rowOf('ZZZ').querySelector('.call')).toBeNull();
+  expect(rowOf('ZZZ').querySelector('.sigs')!.textContent).toBe('F·S·T·');
+});
+
+test('Research centre: nothing changed, nothing to compare with, and nothing missing are three different things', async () => {
+  open('/research', centre());
+  await screen.findByText('Run complete');
+  tap('Changed');
+  expect(screen.getByText('There is no earlier evening to compare with.')).toBeTruthy();
+  tap('Missing');
+  expect(screen.getByText('Nothing was missing.')).toBeTruthy();
+});
+
+test('Research centre: a practice evening without news says both, and that nothing changed', async () => {
+  open('/research', centre('practice-without-news'));
+  await screen.findByText('Practice evening: real prices, a pretend account. Nothing to approve.');
+  expect(screen.getByText('Sentiment is not used: no news source is on your list.')).toBeTruthy();
+  expect(screen.getByText('US market closed: this run covered coins only.')).toBeTruthy();
+  tap('Changed');
+  expect(screen.getByText('No check changed.')).toBeTruthy();
+});
+
+test('Research centre: before the first evening', async () => {
+  open('/research', centre('empty'));
+  await screen.findByText(/^No evening has finished yet\. The next run is /);
+  expect(document.querySelector('.stats3')).toBeNull();
+});
+
+test('an evening that is not there says so', async () => {
+  open('/research?run=gone', null);
+  await screen.findByText('There is no such evening, or it has not finished.');
+});
+
+test('a report that is not there says so', async () => {
+  open('/research/demo/GONE', null);
+  await screen.findByText('There is no report on this name of that evening.');
+});
+
+test('Agent report: which checks disagree, and what each verdict rests on apart from what else it had', async () => {
+  open('/research/demo/NOVA', report('all-that-it-had'));
+  await screen.findByText('They disagree');
+  expect(asked).toEqual(['/api/research/NOVA?run=demo']);
+  expect(text('.kv-row')).toEqual(['PositiveFundamentals', 'NeutralSentiment', 'NegativeTechnicals']);
+  const [fundamentals, sentiment, technicals, manager] = document.querySelectorAll('.reads > section');
+  expect([...fundamentals!.querySelectorAll('.had')].map(l => [...l.querySelectorAll('li')].map(i => i.textContent))).toEqual([
+    ['Revenue, change on a year beforeQ3 2026 · SEC 10-Q · 5 Nov+31%', 'Operating marginQ3 2026 · SEC 10-Q · 5 Nov22.4%'], ['Net income, change on a year beforeQ3 2026 · SEC 10-Q · 5 Nov−4.2%', 'Next earnings dateQ3 2026 · SEC 10-Q · 5 Nov28 Jan 2027'],
+  ]);
+  expect(fundamentals!.textContent).toContain('From 23 Dec, with what it had on that day.');
+  expect(fundamentals!.textContent).toContain('Not there: Free cash flow, Debt to equity.');
+  expect(sentiment!.textContent).toContain('27 Dec, 09:30 UK · read as bearish');
+  expect(technicals!.textContent).toContain('$425.36');
+  expect(manager!.textContent).toContain('Two of three checks must be positive for a buy.');
+});
+
+test('Agent report: a headline is a stranger\'s words, never markup and never a link', async () => {
+  open('/research/demo/NOVA', report('all-that-it-had'));
+  const line = await screen.findByText(/raises<\/b> its guidance/);
+  expect([line.querySelector('b'), line.closest('a')]).toEqual([null, null]);
+});
+
+test('Agent report: what is not known is said and not made up', async () => {
+  open('/research/demo/NOVA', report('no-verdict'));
+  await screen.findByText('It made no call on this name.');
+  expect(screen.getAllByText('What it had in front of it is not stored.')).toHaveLength(2);
+  expect([screen.queryByText('They disagree'), screen.queryByText('200-day average'), document.querySelector('.call')]).toEqual([null, null, null]);
+});
+
+test('Agent report: Sentiment that is not used has no list and no bar', async () => {
+  open('/research/demo/NOVA', report('practice-without-news'));
+  const why = await screen.findByText("News isn't used: no source on your list.");
+  expect(why.closest('section')!.querySelector('.had, .had-note, .bar')).toBeNull();
+  expect(screen.getByText('Practice evening: real prices, a pretend account. Nothing to approve.')).toBeTruthy();
+});
+
+test('neither screen has a button that acts: only the chips are buttons', async () => {
+  open('/research', centre('changed-and-missing'));
+  await screen.findByText('Run incomplete');
+  expect(text('main button')).toEqual(['All', 'Changed', 'Missing']);
+});
+test('nor has the report', async () => {
+  open('/research/demo/NOVA', report('all-that-it-had'));
+  await screen.findByText('They disagree');
+  expect(text('main button')).toEqual([]);
+});
+
+test.each([
+  ['14-daily-run', undefined, '27 min', 'Every name of this run', '/research?run=demo'], ['14-daily-run', 'running', 'Run in progress', 'Every name of this run', null], ['14-daily-run', 'failed', 'Run failed', 'Every name of this run', null],
+  ['09-asset', undefined, 'Novaline Systems', 'Agent report', '/research/latest/NOVA'], ['09-asset', 'first-day', 'Novaline Systems', 'Agent report', null],
+  ['04-position', undefined, 'Meridian Cloud', 'Agent report', '/research/latest/MERI'],
+] as const)('%s (%s): the way to the research', async (id, state, words, name, to) => {
+  open(SCREENS.find(s => s.id === id)!.path, of(id, state));
+  await screen.findByText(words);
+  expect(screen.queryByRole('link', { name })?.getAttribute('href') ?? null).toBe(to);
+});
