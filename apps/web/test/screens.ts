@@ -230,7 +230,7 @@ export const LATER: readonly ScreenCase[] = [
     // Every state of each of the two, with long names and numbers.
     mixed: { ...protection, holdings: ([
       ['LUMA', '1', { state: 'none', covers: '0', stop: null }, false, 'not_ours'], ['MERI', '40', { state: 'none', covers: '0', stop: null }, true, 'on'], ['HELX', '50', { state: 'unknown', covers: null, stop: null }, false, 'unknown'], ['KITE', '1234.567891', { state: 'part', covers: '1200.000001', stop: '1082.80' }, false, 'late'],
-      ['NOVA', '9.895', { state: 'selling', covers: '0', stop: null }, false, 'no_price'], ['BTC/USD', '0.00001', { state: 'crumb', covers: '0', stop: null }, false, 'buying'], ['ORBT', '100', { state: 'whole', covers: '100', stop: '49.68' }, false, 'closed'],
+      ['NOVA', '9.895', { state: 'selling', covers: '0', stop: null }, false, 'no_price'], ['BTC/USD', '0.00001', { state: 'crumb', covers: '0', stop: null }, false, 'buying'], ['VOLT', '100', { state: 'whole', covers: '100', stop: '49.68' }, false, 'closed'],
     ] satisfies [string, string, of.Protected['broker'], boolean, of.Protected['watch']['state']][]).map(([symbol, qty, broker, sent, state]) => ({ ...protection.holdings![0]!, name: { symbol, sub: symbol, logo: null }, qty, unit: symbol.includes('/') ? 'units' as const : 'shares' as const, broker, sent, watch: { state, stop: '170.20', priced_at: protection.as_of } })) } satisfies of.Protection,
     unread: { ...protection, holdings: null } satisfies of.Protection,
     'not-connected': { ...protection, connected: false, holdings: null } satisfies of.Protection,
@@ -249,7 +249,7 @@ export const LATER: readonly ScreenCase[] = [
   { id: '40-incident', path: '/incidents/demo', api: '/api/incidents/demo', answer: incident, figure: 'MERI had no working stop-loss', states: {
     open: { ...incident, state: 'open', over_at: null, steps: incident.steps.slice(0, 2) } satisfies of.Incident,
     // Every step, of a stop by the Owner, and more than the list holds.
-    stopped: { ...incident, kind: 'stopped', cause: 'owner', name: null, more: true, steps: (['told', 'trading_stopped', 'proposals_ended', 'order_cancelled', 'trading_resumed'] as const).map(what => ({ at: incident.seen_at, what, name: what === 'order_cancelled' ? { symbol: 'BTC/USD', sub: 'Bitcoin', logo: null } : null, order: what === 'order_cancelled' ? 'demo' : null })) } satisfies of.Incident,
+    stopped: { ...incident, kind: 'stopped', cause: 'owner', name: null, more: true, steps: (['told', 'trading_stopped', 'proposals_ended', 'order_cancelled', 'trading_resumed'] as const).map(what => ({ at: what === 'trading_resumed' ? incident.over_at! : incident.seen_at, what, name: what === 'order_cancelled' ? { symbol: 'BTC/USD', sub: 'Bitcoin', logo: null } : null, order: what === 'order_cancelled' ? 'demo' : null })) } satisfies of.Incident,
     'before-the-record': { ...incident, state: 'unknown', over_at: null, steps: [] } satisfies of.Incident,
     other: { ...incident, kind: 'other', name: null, state: 'unknown', over_at: null, steps: [] } satisfies of.Incident,
   } },
