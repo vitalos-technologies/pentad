@@ -9,19 +9,22 @@ import { stricterNews, stricterWords } from '../../src/pipeline/stricter-news.ts
 const db = env.DB, ME = 'burst', rules = tradingRules(config).signals;
 const add = (table: string, row: Record<string, string | number | null>): Promise<unknown> => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
 const id = (day: string): string => `daily-${ME}-${day}`;
-const evening = (day: string, account = ME): Promise<unknown> => add('runs', { id: account === ME ? id(day) : `daily-${account}-${day}`, account_id: account, london_date: day, universe_version: 'v', rules_hash: 'h', prompt_version: 'p', kind: 'daily', created_at: `${day}T21:15:00Z` });
+const evening = (day: string, account = ME, kind = 'daily'): Promise<unknown> => add('runs', { id: kind !== 'daily' ? kind : account === ME ? id(day) : `daily-${account}-${day}`, account_id: account, london_date: day, universe_version: 'v', rules_hash: 'h', prompt_version: 'p', kind, created_at: `${day}T21:15:00Z` });
 type Told = [label: 'bullish' | 'bearish' | 'neutral', at: string][];
 /** Four good stories in two bursts and two bad ones: 4 of 6 as the rule counts, 2 of 4 with one story a burst. */
 const BURSTS: Told = [['bullish', '27T10:00'], ['bullish', '27T10:05'], ['bearish', '27T15:00'], ['bullish', '28T10:00'], ['bullish', '28T10:05'], ['bearish', '28T20:00']];
 /** Four good ones far apart: 4 of 4 both ways. */
 const APART: Told = [['bullish', '25T10:00'], ['bullish', '26T10:00'], ['bullish', '27T10:00'], ['bullish', '28T10:00']];
 
-interface Over { signal?: string; agree?: number; eligible?: number; proposed?: 'awaiting_approval' | 'blocked'; from?: string; labels?: 'none' | 'of another sheet'; account?: string }
-async function name(day: string, symbol: string, told: Told, { signal = '+', agree = 2, eligible = 1, proposed, from, labels, account = ME }: Over = {}): Promise<void> {
-  const run = account === ME ? id(day) : `daily-${account}-${day}`, verdict = `${run}:${symbol}:sentiment`, call = `${verdict}:${from ? 'again' : '1'}`;
+/** Four bad ones: never a "+". */
+const BAD: Told = APART.map(([, at]) => ['bearish', at]);
+
+interface Over { signal?: string; side?: 'buy' | 'sell'; run?: string; agree?: number; eligible?: number; proposed?: 'awaiting_approval' | 'blocked'; from?: string; labels?: 'none' | 'of another sheet'; account?: string }
+async function name(day: string, symbol: string, told: Told, { signal = '+', side = 'buy', run: own, agree = 2, eligible = 1, proposed, from, labels, account = ME }: Over = {}): Promise<void> {
+  const run = own ?? (account === ME ? id(day) : `daily-${account}-${day}`), verdict = `${run}:${symbol}:sentiment`, call = `${verdict}:${from ? 'again' : '1'}`;
   await add('verdicts', { id: verdict, run_id: run, symbol, check_name: 'sentiment', signal, label: 'x', reused_from: from ? `${id(from)}:${symbol}:sentiment` : null, agent_call_id: call, created_at: 't' });
   await add('candidates', { id: `${run}:${symbol}`, run_id: run, symbol, agree, eligible, score: 1, shortlisted: 1, created_at: 't' });
-  if (proposed) await add('proposals', { id: `${run}:${symbol}:p`, run_id: run, account_id: account, call_id: 'c', symbol, side: 'buy', qty: '1', order_type: 'limit', limit_price: '1', reference_price: '1', initial_status: proposed, mode: 'dry', created_at: 't' });
+  if (proposed) await add('proposals', { id: `${run}:${symbol}:p`, run_id: run, account_id: account, call_id: 'c', symbol, side, qty: '1', order_type: 'limit', limit_price: '1', reference_price: '1', initial_status: proposed, mode: 'dry', created_at: 't' });
   if (from) return; // its labels and its sheet are those of the evening that made it
   const key = `sheets/${run}/${symbol}.json`;
   await add('fact_sheets', { id: verdict, run_id: run, symbol, agent: 'sentiment', as_of: 't', sheet_hash: `hash-${symbol}`, item_count: told.length, r2_key: key, created_at: 't' });
@@ -41,12 +44,16 @@ test('which "+" would have gone, which names could then not be bought, and what 
   await name('2026-12-28', 'EVEN', BURSTS, { signal: '=' }); // no "+", so nothing to lose
   await name('2026-12-28', 'LOST', BURSTS, { labels: 'none' });
   await name('2026-12-28', 'MIXED', BURSTS, { labels: 'of another sheet' });
+  await name('2026-12-28', 'NEVER', BAD); // the labels there do not give the "+" that was stored
+  await name('2026-12-28', 'SOLD', BURSTS, { proposed: 'awaiting_approval', side: 'sell' }); // proposed, but not as a buy
+  await evening('2026-12-28', ME, 'replay');
+  await name('2026-12-28', 'PAST', BURSTS, { run: 'replay' }); // of a run that was no evening
   await name('2026-12-28', 'THEIRS', BURSTS, { account: 'someone-else' });
   await name('2026-12-29', 'GONE', BURSTS, { from: '2026-12-28' }); // the same verdict, used again
   const got = await stricterNews(env, ME);
-  expect(got).toEqual({ plus: 8, unknown: 2, gone: 5, lost: [{ day: '2026-12-28', symbol: 'GONE', proposed: true }, { day: '2026-12-28', symbol: 'HALTED', proposed: false }, { day: '2026-12-29', symbol: 'GONE', proposed: false }] });
+  expect(got).toEqual({ plus: 10, unknown: 3, gone: 6, lost: [{ day: '2026-12-28', symbol: 'GONE', proposed: true }, { day: '2026-12-28', symbol: 'HALTED', proposed: false }, { day: '2026-12-28', symbol: 'SOLD', proposed: false }, { day: '2026-12-29', symbol: 'GONE', proposed: false }] });
   const text = stricterWords(got).join('\n');
-  for (const says of ['"+" of Sentiment on all evenings: 8. With the stricter count 5 of them would have gone.', 'could then not have been: 3. Proposed as a buy and passed by the limits: 1 of them.', '2 could not be counted again', '- 2026-12-28: GONE, proposed that evening', '- 2026-12-28: HALTED\n', 'cannot be known without asking it again']) expect(text).toContain(says);
+  for (const says of ['"+" of Sentiment on all evenings: 10. With the stricter count 6 of them would have gone.', 'could then not have been: 4. Proposed as a buy and passed by the limits: 1 of them.', '3 could not be counted again', '- 2026-12-28: GONE, proposed that evening', '- 2026-12-28: HALTED\n', 'cannot be known without asking it again']) expect(text).toContain(says);
 });
 
 test('no evening yet: nothing to say, and no figure is made up', async () => {
