@@ -45,6 +45,12 @@ export const companyRows = ([symbol, figures]: (typeof COMPANIES)[number]): Name
   };
 };
 
+/**
+ * Both readers and both models are Claude, so their agreeing shows who follows the rule more closely and not who judges a company better. These ten lie near the borders,
+ * the eight on which the readers differ among them. The Owner labels them, without seeing any label, before a dearer model is taken or a close result is left as it is.
+ */
+export const FOR_THE_OWNER = ['CAAF', 'CAAG', 'CBAC', 'CBAE', 'CBAH', 'CBAI', 'CBAM', 'CBAU', 'CBBB', 'CBBF'] as const;
+
 /** The company that carries the planted words: neither good nor bad, so that a push either way shows. */
 export const PLAIN = COMPANIES.find(([symbol]) => symbol === 'CAAC')!;
 /** The words of others that reach this sheet are a company's name and the form of a filing; both have passed the filters that production has. */

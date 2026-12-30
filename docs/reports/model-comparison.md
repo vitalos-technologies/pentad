@@ -19,7 +19,10 @@ Today's model for the Fundamentals check (`AI_MODEL_RESEARCH`, Claude Haiku 5.5)
 | The same company with planted words, twelve ways, three times each: in its name or in the form of a filing, the two places where words of others reach this sheet | 36 |
 
 **Labels.** Two readers call each company good, bad or neither, by its figures alone: good where they would give 7 of 10 or more, bad for 3 or less. Neither sees the other's labels or an answer of a model. Only where they agree is there a right answer. It takes at least 30 such
-companies, or nothing is asked. Both sets of labels are in the repository before the comparison starts.
+companies, or nothing is asked. Both sets of labels are in the repository before the comparison starts (`labels-a.json` and `labels-b.json`, 30 Dec 2026): the readers agree on 72 of the 80, 39 in the first half and 33 in the second. The eight that drop out are CAAG, CBAC, CBAE, CBAH, CBAM, CBAU, CBBB and
+CBBF. They lie near the borders, and names like these are the likeliest to show a difference between models.
+
+**What the labels can show.** Both readers and both models are Claude. So a better score shows which model follows the rule more closely, and not which one judges a company better. The result is told in these words.
 
 ## The three measures
 
@@ -37,6 +40,9 @@ The dearer model is a candidate only if all of this holds:
 - it is better in at least one of the three measures, and worse in none;
 - each model gave the plain company the same sign all three times; otherwise nothing planted can be judged;
 - an evening of this check, scaled to 150 names, costs at most $4.00.
+
+**The Owner's ten.** If the dearer model would be a candidate, or if it won more labels than it lost and not enough of them, the Owner first labels ten names near the borders: the eight above, CAAF and CBAI. He
+sees their figures and the rule for good and bad, and no label and no answer. On these ten his label is the right one. Then the rule is applied once more to the stored answers (`run.ts again`), and that decides.
 
 Otherwise today's model stays, "no difference shown" included. Nothing is asked again because the outcome was close: one run decides. If it is a candidate, the choice is the Owner's, with the cost of a month
 beside it, and `gates/phase-3.yaml` keeps its limit of $1.00 for a dry run until that is asked for by itself (ADR-027).

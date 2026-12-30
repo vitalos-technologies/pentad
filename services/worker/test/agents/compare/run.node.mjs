@@ -5,8 +5,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { fakeReply, readSheet } from '../../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../../src/agents/model.ts';
-import { agreed, AGREED_MIN, chance, compare, decide, EVENING_MAX_USD, LIMIT_USD, measure, OTHER, questions } from './run.ts';
-import { COMPANIES } from './sets.ts';
+import fs from 'node:fs';
+import { again, agreed, AGREED_MIN, chance, compare, decide, EVENING_MAX_USD, LIMIT_USD, measure, OTHER, questions } from './run.ts';
+import { COMPANIES, FOR_THE_OWNER } from './sets.ts';
 
 /** What both readers say here: the first twenty companies are good, the others neither. */
 const right = Object.fromEntries(COMPANIES.map(([symbol], k) => [symbol, k < 20 ? '+' : '=']));
@@ -73,6 +74,25 @@ test('where the two readers do not agree there is no right answer, and with too 
   assert.equal(asked, 0);
 });
 
+test('the two readers: every company has both labels, and they agree on 72 of 80', () => {
+  const [a, b] = ['a', 'b'].map(x => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, `labels-${x}.json`), 'utf8'))), names = COMPANIES.map(([s]) => s);
+  for (const l of [a, b]) { assert.deepEqual(Object.keys(l).sort(), [...names].sort()); assert.ok(Object.values(l).every(s => ['+', '-', '='].includes(s))); }
+  const both = agreed(a, b), differ = names.filter(s => !both.has(s));
+  assert.deepEqual([names.slice(0, 40), names.slice(40)].map(half => half.filter(s => both.has(s)).length), [39, 33]);
+  assert.ok(differ.every(s => FOR_THE_OWNER.includes(s)));
+});
+
+test('a close result, and one that would take the dearer model, wait for the Owner; his labels then count on his ten names', async () => {
+  const wins = async n => { const { outcome, arms } = await run(betterBy(n)); return { outcome, arms }; }, middle = Object.fromEntries(FOR_THE_OWNER.map(s => [s, '=']));
+  const [none, close, enough] = [await wins(0), await wins(4), await wins(5)];
+  assert.deepEqual([none, close, enough].map(r => [r.outcome.take, r.outcome.askOwner]), [[false, false], [false, true], [true, true]]);
+  const mine = FOR_THE_OWNER.filter(s => grew.slice(0, 5).includes(s));
+  assert.ok(mine.length > 0); // one of the five is his to label: called good it stays won, called neither it is lost
+  assert.equal(again(enough.arms, right, right, { ...middle, ...Object.fromEntries(mine.map(s => [s, '+'])) }).take, true);
+  assert.equal(again(enough.arms, right, right, middle).take, false);
+  for (const wrong of [{}, { ...middle, CAAG: 'good' }, { ...middle, CAAA: '+' }]) assert.throws(() => again(enough.arms, right, right, wrong), /the Owner's labels are for/);
+});
+
 test('an answer that is refused, declined or cut off counts against the model, also when the second one is good', async () => {
   const slip = (sheet, r) => r.model === OTHER && sheet.symbol === COMPANIES[30][0];
   let n = 0;
@@ -111,6 +131,6 @@ test('without a key it asks nothing', () => {
     const { status, stderr } = spawnSync('node', [path.join(import.meta.dirname, 'run.ts'), ...args], { encoding: 'utf8', env: { PATH: process.env.PATH } });
     return [status, stderr.split('\n').find(l => /^(usage|waiting)/.test(l))];
   };
-  assert.deepEqual(go([]), [1, 'usage: run.ts live --out <file>']);
+  assert.deepEqual(go([]), [1, 'usage: run.ts live --out <file> | again --in <file> --owner <labels>']);
   assert.deepEqual(go(['live', '--out', 'nowhere.json']), [1, 'waiting: ANTHROPIC_API_KEY is not set, so nothing has been compared']);
 });

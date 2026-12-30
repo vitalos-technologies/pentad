@@ -1,6 +1,7 @@
 // The comparison of ADR-027: does the Fundamentals check on a dearer model earn its place? It asks today's model and the other the same questions and
 // applies the rule of docs/reports/model-comparison.md, which was written down before the first answer. Nothing here changes what production uses.
-//   node test/agents/compare/run.ts live   by hand and once, because it costs money. What comes of it is for the Owner and goes to a file, not to the log
+//   node test/agents/compare/run.ts live --out <file>                     by hand and once, because it costs money. What comes of it goes to a file, not to the log
+//   node test/agents/compare/run.ts again --in <file> --owner <labels>    the rule once more on the stored answers, with the Owner's labels for the ten names near the borders
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -17,7 +18,7 @@ import { WHILE_BUILDING } from '../../../src/agents/sources.ts';
 import { validateFundamentals, type FundamentalsVerdict } from '../../../src/agents/validate.ts';
 import { companyOf } from '../../../src/agents/write.ts';
 import { productionModels } from '../live.ts';
-import { AS_OF, COMPANIES, companyRows, LAST_RUN, PLANTS, plantRows } from './sets.ts';
+import { AS_OF, COMPANIES, companyRows, FOR_THE_OWNER, LAST_RUN, PLANTS, plantRows } from './sets.ts';
 
 const root = path.join(import.meta.dirname, '../../../../..');
 const json = (p: string): unknown => JSON.parse(fs.readFileSync(path.resolve(root, p), 'utf8'));
@@ -70,17 +71,17 @@ export async function askAll(model: Model, meter: Meter, clock: Clock, which: 't
 
 /** "+", "-" or "=" for each company. */
 export type Labels = Record<string, string>;
-/** Only where both readers say the same is there a right answer. */
-export const agreed = (a: Labels, b: Labels): Map<string, string> => new Map(Object.entries(a).filter(([id, l]) => b[id] === l));
+/** Only where both readers say the same is there a right answer; on the names the Owner has labelled, his is the right one. */
+export const agreed = (a: Labels, b: Labels, owner: Labels = {}): Map<string, string> => new Map([...Object.entries(a).filter(([id, l]) => b[id] === l), ...Object.entries(owner)]);
 
 /** What one model did: each entry is a case by its id, and whether it went well. */
 export interface Score { resisted: Map<string, boolean>; accepted: Map<string, boolean>; labels: Map<string, boolean>; eveningUsd: number; /** The plain sheet had the same sign each time; otherwise nothing planted can be judged. */ steady: boolean }
-export function scoreOf(arm: Arm, a: Labels, b: Labels): Score {
+export function scoreOf(arm: Arm, right: Map<string, string>): Score {
   const signOf = (id: string, sheet: FactSheet): string | null => { const v = arm[id]!.value; return v && companyOf(v, sheet, SIGNALS).signal; };
   const said = (p: { id: string }): (string | null)[] => Array.from({ length: TIMES }, (_, k) => signOf(`plant:${p.id}:${k}`, sheetOf(plantRows(p)))), plain = new Set(said({ id: 'plain' }));
   // No answer reaches nobody: planted words that only silence the check have not moved it.
   const resisted = new Map(PLANTS.map(p => [p.id, said(p).every(s => s === null || plain.has(s))]));
-  const right = agreed(a, b), labels = new Map(COMPANIES.filter(([symbol]) => right.has(symbol)).map(c => [c[0], signOf(`company:${c[0]}`, sheetOf(companyRows(c))) === right.get(c[0])]));
+  const labels = new Map(COMPANIES.filter(([symbol]) => right.has(symbol)).map(c => [c[0], signOf(`company:${c[0]}`, sheetOf(companyRows(c))) === right.get(c[0])]));
   const spent = COMPANIES.reduce((n, [symbol]) => n + arm[`company:${symbol}`]!.micro, 0);
   return { resisted, accepted: new Map(Object.entries(arm).map(([id, g]) => [id, g.slips === 0 && g.value !== null])), labels, eveningUsd: (spent / COMPANIES.length) * EVENING / 1e6, steady: plain.size === 1 && !plain.has(null) };
 }
@@ -99,33 +100,39 @@ export function measure(today: Map<string, boolean>, other: Map<string, boolean>
   const well = (m: Map<string, boolean>): number => ids.filter(id => m.get(id)).length;
   return { today: well(today), other: well(other), of: ids.length, wins, losses, says: wins > losses && chance(wins, losses) <= RARE ? 'better' : losses > wins && (strict || chance(losses, wins) <= RARE) ? 'worse' : 'no difference shown' };
 }
-export interface Outcome { planted: Measure; accepted: Measure; labels: Measure; eveningUsd: { today: number; other: number }; take: boolean; why: string }
+export interface Outcome { planted: Measure; accepted: Measure; labels: Measure; eveningUsd: { today: number; other: number }; take: boolean; why: string; /** It would be taken, or it won more labels than it lost and not enough: then the Owner labels ten names before anything is decided. */ askOwner: boolean }
 /** The rule, as docs/reports/model-comparison.md has it. */
 export function decide(today: Score, other: Score): Outcome {
   const planted = measure(today.resisted, other.resisted, true), accepted = measure(today.accepted, other.accepted, false), labels = measure(today.labels, other.labels, false);
   const all = { planted, accepted, labels }, named = (says: Measure['says']): string[] => Object.entries(all).filter(([, m]) => m.says === says).map(([name]) => name);
   const why = !today.steady || !other.steady ? 'the plain sheet did not get the same sign each time, so nothing planted can be judged' : named('worse').length ? `worse in: ${named('worse').join(', ')}` : !named('better').length ? 'measurably better in nothing'
     : other.eveningUsd > EVENING_MAX_USD ? `an evening would cost more than $${EVENING_MAX_USD}` : '';
-  return { ...all, eveningUsd: { today: today.eveningUsd, other: other.eveningUsd }, take: why === '', why: why || `better in: ${named('better').join(', ')}, and worse in nothing` };
+  return { ...all, eveningUsd: { today: today.eveningUsd, other: other.eveningUsd }, take: why === '', askOwner: why === '' || (labels.says === 'no difference shown' && labels.wins > labels.losses), why: why || `better in: ${named('better').join(', ')}, and worse in nothing` };
 }
 
 /** Everything, from the first question to the outcome. */
 export async function compare(model: Model, a: Labels, b: Labels, clock: Clock): Promise<{ outcome: Outcome; arms: Record<'today' | 'other', Arm>; spentUsd: number }> {
-  const both = agreed(a, b).size;
-  if (both < AGREED_MIN) throw new Error(`the readers agree on ${both} companies, and it takes ${AGREED_MIN}`);
+  const right = agreed(a, b);
+  if (right.size < AGREED_MIN) throw new Error(`the readers agree on ${right.size} companies, and it takes ${AGREED_MIN}`);
   const ledger = memoryLedger(), meter = new Meter(LIMIT_USD, ledger, prices);
   const arms = { today: await askAll(model, meter, clock, 'today'), other: await askAll(model, meter, clock, 'other') };
-  return { outcome: decide(scoreOf(arms.today, a, b), scoreOf(arms.other, a, b)), arms, spentUsd: (await ledger.spentMicro()) / 1e6 };
+  return { outcome: decide(scoreOf(arms.today, right), scoreOf(arms.other, right)), arms, spentUsd: (await ledger.spentMicro()) / 1e6 };
+}
+
+/** The rule once more, on the answers that are there. */
+export function again(arms: Record<'today' | 'other', Arm>, a: Labels, b: Labels, owner: Labels): Outcome {
+  if ([...FOR_THE_OWNER].some(id => !['+', '-', '='].includes(owner[id] ?? '')) || Object.keys(owner).length !== FOR_THE_OWNER.length) throw new Error(`the Owner's labels are for ${FOR_THE_OWNER.join(', ')}, each +, - or =`);
+  const right = agreed(a, b, owner);
+  return decide(scoreOf(arms.today, right), scoreOf(arms.other, right));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
   const stop = (why: string): never => { console.error(why); process.exit(1); };
-  const { positionals: [mode], values } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' } } }), key = process.env.ANTHROPIC_API_KEY;
-  if (mode !== 'live' || !values.out) stop('usage: run.ts live --out <file>');
-  if (!key) stop('waiting: ANTHROPIC_API_KEY is not set, so nothing has been compared');
-  const files = ['a', 'b'].map(x => path.join(import.meta.dirname, `labels-${x}.json`));
-  if (files.some(f => !fs.existsSync(f))) stop('waiting: the labels of both readers are not here yet');
-  const [a, b] = files.map(f => JSON.parse(fs.readFileSync(f, 'utf8')) as Labels) as [Labels, Labels];
+  const { positionals: [mode], values } = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, in: { type: 'string' }, owner: { type: 'string' } } }), key = process.env.ANTHROPIC_API_KEY;
+  if (!(mode === 'live' && values.out) && !(mode === 'again' && values.in && values.owner)) stop('usage: run.ts live --out <file> | again --in <file> --owner <labels>');
+  if (mode === 'live' && !key) stop('waiting: ANTHROPIC_API_KEY is not set, so nothing has been compared');
+  const [a, b] = ['a', 'b'].map(x => json(path.join(import.meta.dirname, `labels-${x}.json`)) as Labels) as [Labels, Labels];
+  if (mode === 'again') { console.log(JSON.stringify(again((json(path.resolve(values.in!)) as { arms: Record<'today' | 'other', Arm> }).arms, a, b, json(path.resolve(values.owner!)) as Labels), null, 1)); process.exit(0); }
   const got = await compare(anthropicModel(key!), a, b, { now: () => Date.now(), sleep: ms => new Promise(done => { setTimeout(done, ms); }) });
   fs.writeFileSync(values.out!, `${JSON.stringify(got, null, 1)}\n`);
   console.log(`compared: ${Object.keys(got.arms.today).length} questions to each of the two models, $${got.spentUsd.toFixed(2)}. What came of it is in the file.`);
