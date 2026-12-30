@@ -10,7 +10,7 @@ import type { Run, StepResult } from '../pipeline/run.ts';
 import { appendOnce, appendTogether } from '../storage/journal.ts';
 import { pinsOfRun } from '../storage/names.ts';
 import { ask, type Asked, type CallRecord, type Clock } from './ask.ts';
-import { SENTIMENT_NEWS, fundamentalsSheet, leftOut, sentimentSheet, sheetHash } from './build.ts';
+import { SENTIMENT_NEWS, fundamentalsSheet, leftOut, notTrusted, sentimentSheet, sheetHash } from './build.ts';
 import { d1Ledger } from './ledger.ts';
 import { Meter } from './meter.ts';
 import { ModelFailure, type Model } from './model.ts';
@@ -55,7 +55,8 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
   ).bind(run.accountId, run.asOf).all<{ symbol: string; at: string }>()).results.map(r => [r.symbol, r.at]));
   const weekAgo = new Date(Date.parse(run.asOf) - 7 * 86_400_000).toISOString();
   let items = 0, planted = 0, full = 0;
-  const bad: string[] = [], thin: string[] = [];
+  const bad: string[] = [], thin: string[] = [], outlets = new Map<string, number>();
+  let stories = 0, strange = 0, short = 0;
   const empty: Record<Check, number> = { fundamentals: 0, sentiment: 0 };
   for (let k = 0; k < names.length; k += SHEET_GROUP) {
     for (const rows of await rowsAsOf(env.DB, names.slice(k, k + SHEET_GROUP), run.asOf)) {
@@ -69,6 +70,11 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
         continue;
       }
       planted += leftOut(rows, run.asOf, may);
+      const { sources, of } = notTrusted(rows, run.asOf, may);
+      stories += of;
+      strange += sources.length;
+      for (const s of sources) outlets.set(s, (outlets.get(s) ?? 0) + 1);
+      if (of >= SIGNALS.minLabelled && of - sources.length < SIGNALS.minLabelled) short++;
       if (sheets.sentiment.items.length === SENTIMENT_NEWS) full++;
       if (!sheets.fundamentals.items.some(i => i.kind === 'metric')) thin.push(rows.symbol);
       for (const check of CHECKS) {
@@ -83,8 +89,11 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
       }
     }
   }
+  const most = [...outlets].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 8).map(([s, n]) => `${s} ${n}`).join(', ');
   // Said on every run, so that a check that sees nothing cannot go unnoticed.
-  const notes = [`no data: Fundamentals ${empty.fundamentals}, Sentiment ${empty.sentiment} of ${names.length} names; ${full} have as many stories as fit on a sheet`, ...(planted ? [`left out, because they tell a writer what to say: ${planted} stories`] : []), ...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
+  const notes = [`no data: Fundamentals ${empty.fundamentals}, Sentiment ${empty.sentiment} of ${names.length} names; ${full} have as many stories as fit on a sheet`,
+    ...(strange ? [`${strange * 10 >= stories * 9 ? 'ALMOST ALL NEWS IS LEFT OUT: ' : ''}${strange} of ${stories} stories are from a source that is not on the list (${most}); ${short} names have too few left because of it`] : []),
+    ...(planted ? [`left out, because they tell a writer what to say: ${planted} stories`] : []), ...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
   return { items, dropped: bad.length, costMicroUsd: 0, note: notes.join('; ') };
 }
 

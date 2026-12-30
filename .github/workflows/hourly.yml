@@ -1,6 +1,6 @@
 # Starts the look at the live version every hour. GitHub's own timer can come late or not at all. This run waits an hour without a machine, in the
 # environment `hourly`, then starts the look and itself once more (scripts/hourly.mjs). The environment is made by the Owner: a wait timer of
-# 60 minutes, `main` only, no secret (docs/80-runbook.md, "The hour that starts itself"). Without the timer it stops, red, and doesn't go round in a circle.
+# 60 minutes, `main` only, no secret (docs/80-runbook.md, "The hour that starts itself"). Until then a run ends at once and says so, and it can't go round in a circle.
 # To stop it: Actions, hourly, the three dots, Disable workflow.
 name: hourly
 on:

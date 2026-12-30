@@ -226,12 +226,12 @@ block the list.
 - [ ] SEC-015 A passkey is added only with a proof from an existing one, except the very first, and after a reset that takes the... (`docs/85-security.md`)
 - [x] TST-005 Money paths have property tests (`docs/95-testing-strategy.md`) | run 52571945063
 
-## Phase 6: The app (36)
+## Phase 6: The app (38)
 
 - [x] API-006 With `DATA_SOURCE=demo` every read returns the fixture's values, so the app can be compared with the mockup (`docs/47-api.md`) | run 52524811115
 - [x] API-011 No route returns a secret, a provider key, raw provider payloads or another account's data (`docs/47-api.md`) | run 52619008044
 - [x] APP-004 The bottom bar shows Today, Proposals, Scorecard, Agents, lights the tab from the table above, and every target is... (`docs/10-product-spec.md`) | run 52619008044
-- [x] APP-005 The header shows the wordmark (opens Menu), the "Paper mode" pill (opens Agents) and the bell (opens Notifications)... (`docs/10-product-spec.md`) | run 52603579828
+- [ ] APP-005 The header of a tab screen shows the menu button (opens the drawer), the wordmark (opens Today), the "Paper mode" p... (`docs/10-product-spec.md`)
 - [x] APP-006 While `DATA_SOURCE=demo`, every screen shows the "Sample data" label exactly where the mockup has it (`docs/10-product-spec.md`) | run 52524811115
 - [x] APP-007 Every screen has four states (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-008 Money, percentages, quantities and times are formatted by one module (`packages/core/format`) (`docs/10-product-spec.md`) | run 52603579828
@@ -242,6 +242,8 @@ block the list.
 - [x] APP-013 Asset logos are a coloured circle with the name's first letter (colour from a fixed hash of the symbol) (`docs/10-product-spec.md`) | run 52524811115
 - [x] APP-014 Wording that names a data source follows the configuration (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-015 The eye on Today hides money amounts on this device (percentages stay) and the choice is remembered on the device only (`docs/10-product-spec.md`) | run 52524811115
+- [ ] APP-016 The menu drawer opens from the menu button on the four tab screens (`docs/10-product-spec.md`)
+- [ ] APP-017 Every price on a screen says from when it is (`docs/10-product-spec.md`)
 - [x] APP-101 Today shows portfolio value, return since start against buy and hold, the equity chart, how many names the last run... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-102 Today's proposal card is absent when nothing is waiting, and reads "N proposals to review" with the first one's sum... (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-103 Menu shows the paper portfolio value, the four market tiles and the activity rows with the unread count, the last r... (`docs/10-product-spec.md`) | run 52603579828
@@ -257,7 +259,7 @@ block the list.
 - [x] CMP-002 No screen, notification or agent text promises a result (`docs/90-compliance.md`) | run 52603579828
 - [x] CMP-003 While trading is paper, every screen shows the Paper mode pill and every order surface says "Alpaca paper" and "No... (`docs/90-compliance.md`) | run 52619008044
 - [x] CMP-004 Sample data is always labelled "Sample data" and can never be mixed with real data on one screen (`docs/90-compliance.md`) | run 52619008044
-- [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
+- [x] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`) | run 52625366161
 - [x] SCR-002 "Since start" is (value now / starting value - 1), without what was paid in or out (below) (`docs/34-journal-and-scorecard.md`) | run 52591434505
 - [x] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`) | run 52591434505
 - [x] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`) | run 52635213199
@@ -265,7 +267,7 @@ block the list.
 - [x] SCR-014 Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can s... (`docs/34-journal-and-scorecard.md`) | run 52635213199
 - [x] TST-006 Each screen has a test per state (loading, empty, error, offline) and a test that its "Sample data" label shows onl... (`docs/95-testing-strategy.md`) | run 52603579828
 
-## Phase 7: Alerts and phone approvals (21)
+## Phase 7: Alerts and phone approvals (25)
 
 - [x] ALR-001 Every notification is first a row in `notifications` with a `dedupe_key` (`docs/62-alerts-and-notifications.md`) | run 52635213199
 - [x] ALR-002 Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never... (`docs/62-alerts-and-notifications.md`) | run 52619008044
@@ -275,14 +277,18 @@ block the list.
 - [x] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`) | run 52615099895
 - [x] ALR-007 Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date (`docs/62-alerts-and-notifications.md`) | run 52635213199
 - [x] ALR-008 A subscription that the push service reports as gone is removed (`docs/62-alerts-and-notifications.md`) | run 52635213199
-- [x] ALR-009 Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position w... (`docs/62-alerts-and-notifications.md`) | run 52645764565
+- [ ] ALR-009 Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position w... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-010 The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears th... (`docs/62-alerts-and-notifications.md`) | run 52635213199
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291
+- [ ] APP-018 A screen that stays open keeps itself current (`docs/10-product-spec.md`)
+- [ ] APP-019 Only a person's act counts as the Owner opening the app (ALR-009) (`docs/10-product-spec.md`)
 - [x] APP-108 Market news shows a feature story and the latest items for Watchlist, Markets or Saved, each with its ticker, age a... (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-109 Calendar shows a week strip and the earnings and economic events of each day in UK time, with a bell that sets or c... (`docs/10-product-spec.md`) | run 52603579828
 - [x] APP-112 Price alert lets the Owner choose rises above or falls below, a target, a frequency and push delivery (`docs/10-product-spec.md`) | run 52619008044
 - [x] APP-113 Notifications lists Today and Earlier, filters by All, Trades, Research and Alerts, marks all read, and each row op... (`docs/10-product-spec.md`) | run 52619008044
+- [ ] APP-125 Activity lists what happened, newest first and by day, from the records that are kept anyway (`docs/10-product-spec.md`)
+- [ ] APP-126 Today shows at most three lines of what is new since the last visit, and a way to all of it (`docs/10-product-spec.md`)
 - [x] CMP-005 News is shown as headline and a link to the source, with the source credited (`docs/90-compliance.md`) | run 52635213199
 - [x] DAT-023 Pictures are shown from the provider's image URL through the Worker's image proxy with a size cap and cache (`docs/40-data-spec.md`) | run 52619008044
 - [x] DAT-025 Of a story's text only the headline and a summary of at most 300 characters are stored, with its link, source and p... (`docs/40-data-spec.md`) | run 52635213199
@@ -293,7 +299,7 @@ block the list.
 
 - [ ] DAT-060 D1 is exported to R2 every day (`docs/40-data-spec.md`)
 - [x] DBS-007 A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row (`docs/46-database.md`) | run 52645764565
-- [ ] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`)
+- [x] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`) | run 52625366161
 - [x] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-004 Errors are reported with their run id and step to Workers' own logs and analytics (`docs/70-ops-monitoring.md`) | run 52618288819
@@ -328,4 +334,4 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 288 requirements.
+Total: 294 requirements.

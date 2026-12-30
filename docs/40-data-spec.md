@@ -9,7 +9,7 @@ gone. The Owner's question, answered first.
 | --- | --- | --- |
 | Daily prices, latest prices | Alpaca market data | Technicals, sizing, alerts, charts, scorecard |
 | Which names can be traded, market hours and holidays | Alpaca | universe, run calendar, orders |
-| News, with pictures | 1. Alpaca News (supplied by Benzinga) | Sentiment, Market news screen |
+| News, with pictures | 1. Alpaca News (each item names its feed; which count: ADR-023) | Sentiment, Market news screen |
 | | 2. Finnhub company news (backup when Alpaca has none for a name) | same |
 | | 3. SEC filings (official announcements) | Fundamentals, Market news screen |
 | Company financial facts | SEC EDGAR structured data | Fundamentals |
@@ -104,7 +104,7 @@ against the live service; if the live service disagrees, the live service wins a
 | --- | --- | --- |
 | Alpaca paper trading is free and uses the same API as live with different keys and host | checked | P0 |
 | Alpaca's free data plan: real-time from one exchange, 200 historical calls a minute, history from 2016, not the latest 15 minutes of the consolidated feed | checked | P1 |
-| Alpaca News has history and a stream, at most 50 items a page, and items carry images in up to three sizes. Not only Benzinga: Alpaca's own example comes from another source, so each item is credited to its own `source` | checked | P1 |
+| Alpaca News has history and a stream, at most 50 items a page, and items carry images in up to three sizes. Its pages say that `source` names the feed an item came from; their one example is "fiscal.ai", and they give no list (read again on 30 Dec 2026). Each item is credited to its own `source` | checked | P1 |
 | Alpaca lists corporate actions by `process_date`, which for a dividend is about its payment day, and they can arrive late; the day a price moves is `ex_date` | checked | P1 |
 | Alpaca refuses a whole question about latest prices for one symbol it does not know, and names it ("invalid symbol: …") | said by Alpaca's staff in its forum; for bars, news and corporate actions its pages say nothing. Pentad leaves that name out and asks once more, for all four | P1, with the first key |
 | A renamed share: `name_changes` has both symbols; the old one's past prices come under the new one from the day after | checked on 30 December 2026. The Owner is told what the share is called now, when it has no price any more | P1 |

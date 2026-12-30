@@ -184,7 +184,10 @@ commit until it is explained.
    6. End the sessions: Zero Trust, Access controls, the application `pentad`, revoke existing tokens. In Pentad, look at the passkeys and devices for any you
       did not make. A session of the build compares the database's tables and guards with the migrations.
    7. Check the data as in step 8 there.
-4. The look must be green after it. Then the issue is closed.
+4. The look also reads every version since the last look that ended well. "Not all on record" is somebody else's until it is explained, also when the one that
+   is live now is ours. "Could not be told" is a gap: start `live version` again.
+5. Only when steps 1 to 3 are done to the end: Actions, **live version**, Run workflow, tick `settled`. That look leaves out what was live before it, and says so.
+   The next ones count from there. It must be green. Then the issue is closed.
 
 ## The hour that starts itself
 
@@ -195,7 +198,8 @@ The workflow `hourly` waits an hour, starts `live version` and then itself again
   If `hourly` is in the list already, open it and do the same there.
 - **It begins** with the next merge. By hand: Actions, **hourly**, Run workflow, branch `main`.
 - **It is well** when Actions shows one run of `hourly` that waits, and a `live version` about every hour.
-- **It is red with "no hour has passed":** the wait timer is missing. It then starts nothing, so it can't go round in a circle.
+- **It says "not begun":** the wait timer is missing. It then starts nothing, so it can't go round in a circle. **Red with "no hour has passed":** the same, and the timer
+  went while a run waited.
 - **After 60 days without any activity in the repository** GitHub switches off workflows that have a timer, this one and `live version`: Actions,
   the workflow, Enable workflow, then start `hourly` by hand.
 - **Stop it:** Actions, **hourly**, the three dots, Disable workflow; then cancel the run that waits.

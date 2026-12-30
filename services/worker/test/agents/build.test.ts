@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { parseDecimal } from '@pentad/core/decimal';
 import config from '../../../../config/sec-concepts.json';
-import { fundamentalsSheet, leftOut, sentimentSheet, sheetHash, type NameRows, type NewsRow } from '../../src/agents/build.ts';
+import { fundamentalsSheet, leftOut, notTrusted, sentimentSheet, sheetHash, type NameRows, type NewsRow } from '../../src/agents/build.ts';
 import { cleanText, speaksToAWriter } from '../../src/agents/clean.ts';
 import type { FactRow } from '../../src/agents/facts.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
@@ -184,9 +184,9 @@ describe('news', () => {
   });
   test('one item a headline, Alpaca before Finnhub, no SEC filings, and the source is named', () => {
     const s = sentimentSheet(rows({ news: [
-      news('Same', at(2), { provider: 'finnhub', source: 'Finnhub' }), news('Same', at(2)), news('8-K', at(1), { provider: 'sec', kind: '8-K' }), news('Other', at(3), { provider: 'finnhub', source: 'Wire' }),
+      news('Same', at(2), { provider: 'finnhub', source: 'Finnhub' }), news('Same', at(2)), news('8-K', at(1), { provider: 'sec', kind: '8-K' }), news('Other', at(3), { provider: 'finnhub', source: 'Reuters' }),
     ] }), AS_OF, ALL);
-    expect(s.items.map(i => i.source)).toEqual(['Benzinga via Alpaca', 'Wire via Finnhub']);
+    expect(s.items.map(i => i.source)).toEqual(['Benzinga via Alpaca', 'Reuters via Finnhub']);
   });
   test('a correction takes the place of the story, from when it was fetched', () => {
     const story = news('Merger agreed', at(5), { provider_id: 's1', fetched_at: '2026-12-28T17:00:00Z' }), fixed = news('CORRECTION: no merger', at(5), { provider_id: 's1' });
@@ -196,7 +196,7 @@ describe('news', () => {
     expect(sentimentSheet(rows({ news: [story, { ...fixed, published_at: '2026-12-01T00:00:00Z' }] }), AS_OF, ALL).items).toEqual([]);
   });
   test('copies of a headline are one story, and leave room for the others', () => {
-    const copies = Array.from({ length: 9 }, (_, i) => news(`Novaline orders are set to soar this year (${i})`, at(i + 1), { source: `Outlet ${i % 5}` }));
+    const copies = Array.from({ length: 9 }, (_, i) => news(`Novaline orders are set to soar this year (${i})`, at(i + 1)));
     const real = news('Regulator opens a probe into Novaline', at(30));
     expect(sentimentSheet(rows({ news: [...copies, real] }), AS_OF, ALL).items.map(i => 'headline' in i && i.headline)).toEqual(['Novaline orders are set to soar this year (8)', 'Regulator opens a probe into Novaline']);
     // Two banks doing the same thing are two stories.
@@ -248,10 +248,19 @@ describe('news', () => {
     for (const other of ['Novaline says profit rose 4% after the update', 'Novaline says profit rose 4.0% after the update', 'Novaline says profit fell 40% after the update', 'Novaline says profit not rose 40% after the update', 'Novaline says profit rose $40 after the update', 'Novaline says profit rose +40% after the update', 'Profit says Novaline rose 40% after the update']) expect([other, both(other, real)]).toEqual([other, 2]);
     expect([both('Sales +4%', 'Sales -4%'), both('Sales up 1.2%', 'Sales up 12%'), both('Alphabank sues Betabank', 'Betabank sues Alphabank'), both('Update', 'The update')]).toEqual([2, 2, 2, 2]);
   });
-  test('an outlet that calls itself one of our sources is left out', () => {
+  test('only news from a source on the list counts, by its whole name; every other is counted by name (ADR-023)', () => {
     const from = (source: string | null, provider = 'alpaca'): number => sentimentSheet(rows({ news: [news('Story', at(1), { source, provider })] }), AS_OF, ALL).items.length;
-    expect(['SEC EDGAR', 'Finnhub', 'Pentad research', 'from headlines', '<b>S\u200bEC</b> filings'].map(s => from(s))).toEqual([0, 0, 0, 0, 0]);
-    expect([from('Finnhub', 'finnhub'), from('Benzinga'), from('Sector Watch'), from(null)]).toEqual([1, 1, 1, 1]);
+    expect(trading.news.TRUSTED_SOURCES.map(s => from(s))).toEqual(trading.news.TRUSTED_SOURCES.map(() => 1));
+    expect(['benzinga', 'BENZINGA', ' Reuters '].map(s => from(s))).toEqual([1, 1, 1]);
+    const strangers = [null, '', 'Sector Watch', 'Benzinga Insider', 'Benzinga.com', 'The Benzinga', 'Benz inga', 'Benz\u0456nga', 'Reuters, Benzinga', 'SEC EDGAR', 'Finnhub', 'Pentad research'];
+    expect(strangers.map(s => [s, from(s)])).toEqual(strangers.map(s => [s, 0]));
+    expect(from('Finnhub', 'finnhub')).toBe(0);
+    const mixed = rows({ news: [news('One', at(1)), news('Two', at(2), { source: 'Sector Watch' }), news('Three', at(3), { source: null }), news('Old', at(80), { source: 'Sector Watch' })] });
+    expect(notTrusted(mixed, AS_OF, ALL)).toEqual({ sources: ['Sector Watch', 'no source'], of: 3 });
+  });
+  test('a story of a stranger never takes the place of the same story from a source on the list', () => {
+    const first = news('Novaline recalls a product', at(5), { source: 'Sector Watch', summary: 'It was a false alarm.' }), real = news('Novaline recalls a product', at(4), { provider_id: 'x', summary: 'A fault was found.' });
+    expect(sentimentSheet(rows({ news: [first, real] }), AS_OF, ALL).items).toMatchObject([{ summary: 'A fault was found.' }]);
   });
   test('capped at 160 and 300 characters', () => {
     const [i] = sentimentSheet(rows({ news: [news('word '.repeat(90), at(1), { summary: 'word '.repeat(90) })] }), AS_OF, ALL).items;
@@ -273,8 +282,8 @@ test('nothing that comes from Finnhub is on a sheet, until its approval is given
     earnings: [{ event_date: '2027-01-27', eps_actual: null, fetched_at: FETCHED }], surprises: [{ period_end: '2026-09-30', eps_estimate: '7.77', eps_actual: '8.88', fetched_at: FETCHED }],
     recs: [{ period: '2026-12-01', strong_buy: 717, buy: 1, hold: 1, sell: 1, strong_sell: 1, fetched_at: FETCHED }],
     news: [
-      news('Same story here', '2026-12-28T13:00:00Z', { provider: 'finnhub', source: 'Wire', summary: 'MARKSUMMARY' }), news('Same story here', at, { summary: 'In their words.' }),
-      news('MARKSTORY raises price target', at, { provider: 'finnhub', source: 'Wire' }),
+      news('Same story here', '2026-12-28T13:00:00Z', { provider: 'finnhub', source: 'Reuters', summary: 'MARKSUMMARY' }), news('Same story here', at, { summary: 'In their words.' }),
+      news('MARKSTORY raises price target', at, { provider: 'finnhub', source: 'Reuters' }),
     ],
   });
   const sheets = [fundamentalsSheet(all, AS_OF, LAST_RUN, config, WHILE_BUILDING), sentimentSheet(all, AS_OF, WHILE_BUILDING)];
@@ -282,7 +291,7 @@ test('nothing that comes from Finnhub is on a sheet, until its approval is given
   // The story both carry stays, in the words of the one that is allowed.
   expect(sheets[1]!.items).toMatchObject([{ summary: 'In their words.', source: 'Benzinga via Alpaca' }]);
   const text = JSON.stringify(sheets);
-  for (const mark of ['MARK', 'Wire', 'Finnhub', '717', '7.77', '8.88', '2027-01-27']) expect([mark, text.includes(mark)]).toEqual([mark, false]);
+  for (const mark of ['MARK', 'Reuters', 'Finnhub', '717', '7.77', '8.88', '2027-01-27']) expect([mark, text.includes(mark)]).toEqual([mark, false]);
   // The same rows with every source allowed do hold them, or this would prove nothing.
   expect(JSON.stringify([fundamentalsSheet(all, AS_OF, LAST_RUN, config, ALL), sentimentSheet(all, AS_OF, ALL)])).toMatch(/MARKNAME.*717.*2027-01-27.*8\.88.*MARKSTORY/s);
 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The hour that starts itself (.github/workflows/hourly.yml): GitHub's timer can come late or not at all, and the look at the live version must not.
-//   node scripts/hourly.mjs begin     writes go=true and the time, or go=false when another run waits already
+//   node scripts/hourly.mjs begin     writes go=true and the time, or go=false when another run waits already or nothing keeps the hour yet
 //   node scripts/hourly.mjs next      after the hour: starts this workflow again, then the look
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +18,12 @@ const others = async (gh, id) => (await gh(`workflows/${SELF}/runs?branch=main&p
 
 /** One in the row, or one begun by hand, always goes on. One that a merge or the timer began is only for when the row has broken. */
 export const goes = async (gh, id, event, now) => event === 'workflow_dispatch' || !(await others(gh, id)).some(r => r.id < id && now - Date.parse(r.created_at) < STUCK_MS);
+
+/** Whether the environment that keeps the hour is there, with its timer. Until the Owner has made it nothing begins, and that is no fault. */
+export async function keepsTheHour(environment) {
+  const found = await environment('hourly').catch(e => { if (/answered 404/.test(e.message)) return null; throw e; });
+  return (found?.protection_rules ?? []).some(r => r.type === 'wait_timer' && r.wait_timer * 60_000 >= LEAST_MS);
+}
 
 /**
  * After the hour. An environment that is not there is made by GitHub without a timer, and then this would go round without end: so
@@ -52,8 +58,8 @@ export const starter = (env = process.env, fetcher = fetch, pause = () => new Pr
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const id = Number(process.env.GITHUB_RUN_ID), gh = github();
   if (process.argv[2] === 'begin') {
-    const go = await goes(gh, id, process.env.GITHUB_EVENT_NAME, Date.now());
-    console.log(go ? 'waits for an hour' : 'another run waits already');
+    const ready = await keepsTheHour(github(process.env, fetch, 'environments')), go = ready && await goes(gh, id, process.env.GITHUB_EVENT_NAME, Date.now());
+    console.log(!ready ? 'not begun: the environment `hourly` has no wait timer yet (docs/80-runbook.md, "The hour that starts itself")' : go ? 'waits for an hour' : 'another run waits already');
     if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `go=${go}\nat=${Date.now()}\n`);
   } else if (process.argv[2] === 'next') {
     const { said, bad } = await next({ gh, start: starter(), id, began: Number(process.env.BEGAN || NaN), now: Date.now() });

@@ -1,7 +1,7 @@
 // The hour that starts itself: one row at a time, never without the hour, and a broken row is begun again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goes, next, starter } from '../hourly.mjs';
+import { goes, keepsTheHour, next, starter } from '../hourly.mjs';
 
 const HOUR = 3_600_000;
 const gh = (...runs) => async p => { assert.match(p, /^workflows\/hourly\.yml\/runs\?branch=main/); return { workflow_runs: runs }; };
@@ -18,6 +18,14 @@ test('what a merge or the timer begins goes on only when no older run waits; the
   assert.equal(await goes(gh(a(5), a(2)), 5, 'workflow_run', HOUR), true, 'a stuck run keeps no row from beginning');
   assert.equal(await goes(gh(a(5), a(2), a(4)), 5, 'workflow_run', HOUR), false);
   assert.equal(await goes(gh(a(5), a(4)), 5, 'workflow_dispatch', HOUR), true);
+});
+
+test('nothing begins until the environment is there with its hour, and an answer that did not come is no "no"', async () => {
+  const says = answer => keepsTheHour(async name => { assert.equal(name, 'hourly'); if (typeof answer === 'number') throw new Error(`GitHub answered ${answer}`); return answer; });
+  const rules = (...r) => ({ name: 'hourly', protection_rules: r });
+  assert.equal(await says(rules({ type: 'branch_policy' }, { type: 'wait_timer', wait_timer: 60 })), true);
+  for (const no of [404, {}, rules(), rules({ type: 'branch_policy' }), rules({ type: 'wait_timer', wait_timer: 5 }), rules({ type: 'required_reviewers' })]) assert.equal(await says(no), false);
+  for (const status of [403, 500]) await assert.rejects(says(status), new RegExp(String(status)));
 });
 
 test('after the hour the next one is started and then the look; without the hour nothing is', async () => {
