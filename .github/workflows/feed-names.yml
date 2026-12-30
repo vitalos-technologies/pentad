@@ -1,7 +1,7 @@
-# Which feeds do Alpaca's news stories come from? One request for the newest 50 stories, read only, started by hand from the default branch
-# (each start needs the Owner's own yes). This log is public and says "done" or why not, in fixed words, and nothing else. The feeds' names and
-# how many stories came from each are in the encrypted file of the run (scripts/feed_names.mjs). It asks for no price and touches no order,
-# database or bucket.
+# To which sites do the addresses of Alpaca's news stories lead? At most five requests for 50 stories each, read only, started by hand from the
+# default branch (each start needs the Owner's own yes). This log is public and says "done" for each or why not, in fixed words, and nothing
+# else. The names of the feeds and sites, the first part of the path at the newsrooms' own sites, and how many stories each has are
+# in the encrypted file of the run, and nothing else is kept (scripts/feed_names.mjs). It asks for no price and touches no order, database or bucket.
 name: feed-names
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   look:
-    # A second attempt of the same run would be a second request. So would a second start: press once, and switch it off in Actions right after.
+    # A second attempt of the same run would ask again. So would a second start: press once, and switch it off in Actions right after.
     if: github.ref_name == github.event.repository.default_branch && github.run_attempt == 1
     environment: pentad
     runs-on: ubuntu-latest

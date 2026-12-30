@@ -58,7 +58,7 @@ export const runHead = (db: D1Database, account: string, id: string | null): D1P
    WHERE substr(e.run_id, 1, length(?1)) = ?1 AND (?2 IS NULL OR e.run_id = ?2) ORDER BY e.run_id DESC LIMIT 1`,
 ).bind(`daily-${account}-`, id);
 /** Whether an evening was a practice one (ADR-020): it made proposals that can never become an order, or wrote the practice report, which an evening without proposals does too. */
-export const PRACTICE = "(EXISTS (SELECT 1 FROM proposals d WHERE d.run_id = e.run_id AND d.mode = 'dry') OR EXISTS (SELECT 1 FROM job_runs j WHERE j.run_id = e.run_id AND j.step = 'report' AND j.note LIKE 'report: reports/practice/%'))";
+const PRACTICE = "(EXISTS (SELECT 1 FROM proposals d WHERE d.run_id = e.run_id AND d.mode = 'dry') OR EXISTS (SELECT 1 FROM job_runs j WHERE j.run_id = e.run_id AND j.step = 'report' AND j.note LIKE 'report: reports/practice/%'))";
 export const headOf = (row: unknown): RunHead | null => {
   const r = row as HeadRow | undefined;
   if (!r) return null;

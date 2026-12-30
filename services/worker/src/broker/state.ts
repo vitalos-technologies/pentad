@@ -15,7 +15,7 @@ import { ENDED, isLive, loadOrders, type JournalOrder } from './ledger.ts';
 
 export interface Quote { price: bigint; at: string }
 /** The last trade of each name, from the price provider, in one call. A name it has none for is left out. */
-export interface Prices { latest(symbols: readonly string[]): Promise<ReadonlyMap<string, Quote>> }
+interface Prices { latest(symbols: readonly string[]): Promise<ReadonlyMap<string, Quote>> }
 
 /** A share split by its ex-date. `factor` is the shares held after for each one before: 2 for a 2-for-1 split. */
 export interface Split { exDate: string; factor: number; /** As the provider names it: `stock_dividend`, `forward_split` and so on. */ kind: string }
