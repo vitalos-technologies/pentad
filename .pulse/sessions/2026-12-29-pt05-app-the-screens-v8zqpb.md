@@ -9,7 +9,7 @@ branch: claude/pt05-app
 title: pt05 App: the screens
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T04:29Z
+updated: 2026-12-30T08:38Z
 prs: https://github.com/vitalos-technologies/pentad/pull/18
 ---
 
@@ -52,3 +52,4 @@ pt05 App: the screens
 - 2026-12-30 03:25Z: App: each screen is a file of its own, loaded when opened; first load 115.5 to 89.3 KB; next: times on prices
 - 2026-12-30 04:12Z: App: every price says from when it is; pull request next, then the menu button
 - 2026-12-30 04:29Z: App: the menu button and the menu over the screen; pull request open as a draft
+- 2026-12-30 08:38Z: #276: after Stop trading no late answer wipes off what is said; pictures of a practice evening and a closed market; Activity's page written
