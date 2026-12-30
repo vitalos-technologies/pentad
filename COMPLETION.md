@@ -130,7 +130,7 @@ block the list.
 - [ ] DAT-051 Off by decision (ADR-008) (`docs/40-data-spec.md`)
 - [x] ENG-030 For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_o... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-031 Fundamentals judges company figures and filings, or a coin's figures, and never news (ADR-021) (`docs/30-engine-spec.md`) | run 52606569586
-- [x] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`) | run 52527305429
+- [ ] ENG-032 Sentiment labels each news item bullish, bearish or neutral (`docs/30-engine-spec.md`)
 - [x] ENG-033 When a name's fact sheet hash equals the last run's, the last verdict is reused, stored as `reused`, and no model c... (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-034 Research order is open positions, then pinned names, then the rest by market value (`docs/30-engine-spec.md`) | run 52527305429
 - [x] ENG-035 A verdict that fails validation is dropped and recorded with the reason (`docs/30-engine-spec.md`) | run 52545232637

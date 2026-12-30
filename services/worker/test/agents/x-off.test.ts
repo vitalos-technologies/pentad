@@ -28,7 +28,6 @@ test('no key of X is asked for or read', () => {
 
 test('no agent is told of X, and a verdict speaks of the news', () => {
   for (const text of [prompts.FUNDAMENTALS, prompts.SENTIMENT, prompts.MANAGER]) expect(text).not.toMatch(/\b(?:on|from) X\b|\bX posts?\b|tweet|Twitter/i);
-  const research = code['../../src/agents/research.ts']!;
-  expect(research).toContain('in the news`');
-  expect(research).not.toMatch(/ on X\b/);
+  expect(code['../../src/agents/write.ts']!).toContain('in the news`');
+  for (const file of ['write', 'research']) expect(code[`../../src/agents/${file}.ts`]!).not.toMatch(/ on X\b/);
 });

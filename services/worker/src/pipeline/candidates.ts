@@ -4,6 +4,7 @@ import config from '../../../../config/trading.json';
 import { roseTooFast, shortlist, assess, type NameState } from '@pentad/core/candidates';
 import { parseDecimal } from '@pentad/core/decimal';
 import { tradingRules } from '@pentad/core/rules';
+import { hidesAWarning } from '@pentad/core/signals';
 import type { Signal } from '@pentad/core/technicals';
 import type { Broker } from '../broker/broker.ts';
 import type { Env } from '../env.ts';
@@ -26,9 +27,11 @@ const TODAYS = `((v.agent_call_id IS NULL AND v.signal = '=' AND v.label = 'No d
 export async function candidatesStep(env: Pick<Env, 'DB'>, run: Run, broker: Pick<Broker, 'positions' | 'openOrders' | 'asset'>): Promise<StepResult> {
   const db = env.DB;
   const unknown = (await stored(db, run)) ? [] : await decide(db, run, broker);
-  const rows = await db.prepare('SELECT COUNT(*) AS items, SUM(eligible) AS eligible, SUM(shortlisted) AS shortlisted FROM candidates WHERE run_id = ?')
-    .bind(run.runId).first<{ items: number; eligible: number; shortlisted: number }>();
-  return { items: rows!.items, dropped: 0, costMicroUsd: 0, note: [`${rows!.eligible} eligible to buy, ${rows!.shortlisted} shown to the manager`, ...unknown].join('; ') };
+  // Kept from a buy by its news without the busiest hours alone: enough checks agree and none is '-' (ENG-040).
+  const rows = await db.prepare(`SELECT COUNT(*) AS items, SUM(eligible) AS eligible, SUM(shortlisted) AS shortlisted,
+      SUM(agree >= ?2 AND ineligible_reason = 'A check is negative' AND NOT EXISTS (SELECT 1 FROM verdicts v WHERE v.run_id = c.run_id AND v.symbol = c.symbol AND v.signal = '-')) AS warned FROM candidates c WHERE run_id = ?1`)
+    .bind(run.runId, RULES.candidates.minPluses).first<{ items: number; eligible: number; shortlisted: number; warned: number }>();
+  return { items: rows!.items, dropped: 0, costMicroUsd: 0, note: [`${rows!.eligible} eligible to buy, ${rows!.shortlisted} shown to the manager`, ...(rows!.warned ? [`${rows!.warned} not to be bought: negative news behind a burst of good news`] : []), ...unknown].join('; ') };
 }
 
 const stored = async (db: D1Database, run: Run): Promise<boolean> => (await db.prepare('SELECT 1 FROM candidates WHERE run_id = ? LIMIT 1').bind(run.runId).first()) !== null;
@@ -55,7 +58,7 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
         symbol,
         signals: { fundamentals: verdict('fundamentals')?.signal ?? 'none', sentiment: verdict('sentiment')?.signal ?? 'none', technicals: verdict('technicals')?.signal ?? 'none' },
         carried: verdict('fundamentals')?.todays === 0 || verdict('sentiment')?.todays === 0,
-        fundamentalsScore: verdict('fundamentals')?.score ?? null, bullishPct: verdict('sentiment')?.bullish_pct ?? null,
+        fundamentalsScore: verdict('fundamentals')?.score ?? null, bullishPct: verdict('sentiment')?.bullish_pct ?? null, warned: hidesAWarning(verdict('sentiment')?.score ?? null, RULES.signals),
         aboveBps: above === null ? null : parseDecimal(above) / 10_000_000n,
         roseTooFast: readable && roseTooFast(readable.closes, RULES.chaseGuard.limitBps[assetClass], RULES.chaseGuard.sessions),
         // On a day the US market is closed no share is bought (ARC-004).

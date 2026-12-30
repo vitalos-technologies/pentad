@@ -85,6 +85,9 @@ proposal would: "Rose too fast: waiting".
 
 The label is "No verdict", or "No data" when there was nothing to judge. An older verdict is never shown as the new one.
 
+When many stories of the news came close together (ADR-022), the label and the bar show the lower share, and the text ends:
+"Stories within 3 hours are often one event, so at most 2 on each side count."
+
 | Why | Wording |
 | --- | --- |
 | no finished run has looked at the name | "No run has looked at it yet." |

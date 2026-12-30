@@ -22,6 +22,8 @@ export interface NameState {
   fundamentalsScore: number | null;
   /** 0 to 100, or null when there is none. */
   bullishPct: number | null;
+  /** Its news is negative without the busiest hours of good news (ENG-040, `hidesAWarning`). */
+  warned: boolean;
   /** Last close against the 200-day average, in basis points. */
   aboveBps: bigint | null;
   /** From `roseTooFast`; null when it could not be worked out. */
@@ -73,7 +75,7 @@ export function assess(n: NameState, r: CandidateRules): Candidate {
     !n.priceFresh ? 'No fresh price' :
     fundamentals === 'none' || sentiment === 'none' ? 'No verdict' :
     n.carried ? 'A check is from an earlier day' :
-    minuses > r.maxMinuses ? 'A check is negative' :
+    minuses > r.maxMinuses || n.warned ? 'A check is negative' :
     pluses < r.minPluses ? 'Too few checks agree' :
     n.roseTooFast === true ? ROSE_TOO_FAST :
     n.roseTooFast !== false ? 'Not enough history' :
