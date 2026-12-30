@@ -1,61 +1,85 @@
 // The one look at the names of Alpaca's feeds: one request, one fixed word in the public log, and the names only in the encrypted file.
+// Every answer here comes from a server of the test's own.
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { ADDRESS, feedNames, look } from '../feed_names.mjs';
+import { addressAt, askOnce, feedNames, look } from '../feed_names.mjs';
 
-const KEYS = { ALPACA_KEY_ID: ' sentinel-a\n', ALPACA_SECRET_KEY: 'sentinel-b' };
+const KEYS = { ALPACA_KEY_ID: ' sentinel-a\n', ALPACA_SECRET_KEY: 'sentinel-b' }, NOW = Date.parse('2026-12-30T00:10:00Z');
 const story = (source, k) => ({ id: k, headline: 'sentinel headline', summary: 'sentinel summary', author: 'sentinel author', url: 'https://sentinel.example', symbols: ['SENT'], source });
-const page = () => Response.json({ news: ['feed one', 'feed two', 'feed one', '', undefined, 7].map(story), next_page_token: 'sentinel-next' });
-const asking = answer => { const asked = []; return { asked, fetcher: async (url, o) => { asked.push([url, o]); return answer(); } }; };
+const PAGE = JSON.stringify({ news: ['feed one', ' feed two ', 'feed one', '', undefined, 7].map(story), next_page_token: 'sentinel-next' });
 
-test('one page is asked for once, and only the names and how many stories came from each are kept', async () => {
-  const { asked, fetcher } = asking(page);
-  assert.deepEqual(await feedNames(KEYS, fetcher), { say: 'done', kept: { stories: 6, feeds: [['(no name)', 3], ['feed one', 2], ['feed two', 1]] } });
-  assert.equal(asked.length, 1); // there is a next page, and it is not asked for
-  assert.equal(asked[0][0], ADDRESS);
-  assert.deepEqual([asked[0][1].redirect, asked[0][1].method, asked[0][1].headers['apca-api-key-id']], ['manual', undefined, 'sentinel-a']);
-  const { origin, pathname, searchParams } = new URL(ADDRESS);
-  assert.deepEqual([origin, pathname, Object.fromEntries(searchParams)], ['https://data.alpaca.markets', '/v1beta1/news', { limit: '50', sort: 'desc', include_content: 'false' }]);
+/** Runs `work` beside a server that counts what it is asked. */
+async function beside(answer, work) {
+  const asked = [], server = http.createServer((req, res) => { asked.push(req); answer(res); }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const here = `http://127.0.0.1:${server.address().port}`, to = address => address.replace('https://data.alpaca.markets', here);
+  try { return [await work({ here, ask: (address, headers, more) => askOnce(to(address), headers, { request: http.request, ...more }) }), asked]; } finally { server.closeAllConnections(); server.close(); }
+}
+const says = (status, text = 'sentinel words') => res => { res.writeHead(status, { location: '/again', 'retry-after': '0' }).end([204, 304].includes(status) ? undefined : text); };
+
+test('the newest 50 of the last two weeks are asked for once, and only the names, as they came, and their counts are kept', async () => {
+  const [got, asked] = await beside(says(200, PAGE), ({ ask }) => feedNames(KEYS, ask, NOW));
+  assert.deepEqual(got, { say: 'done', kept: { stories: 6, feeds: [['(no name)', 3], ['feed one', 2], [' feed two ', 1]] } });
+  assert.deepEqual(asked.map(r => [r.method, r.headers['apca-api-key-id'], r.headers['apca-api-secret-key']]), [['GET', 'sentinel-a', 'sentinel-b']]); // there is a next page, and it is not asked for
+  const { origin, pathname, searchParams } = new URL(addressAt(NOW));
+  assert.deepEqual([origin, pathname, Object.fromEntries(searchParams)], ['https://data.alpaca.markets', '/v1beta1/news', { start: '2026-12-16T00:10:00Z', limit: '50', sort: 'desc', include_content: 'false' }]);
 });
 
-test('whatever goes wrong is one fixed word, after one request, and nothing is kept', async () => {
-  const words = { 401: 'refused', 403: 'refused', 429: 'too many calls', 500: 'not a page of news', 302: 'not a page of news' };
-  for (const [status, say] of Object.entries(words)) {
-    const { asked, fetcher } = asking(() => new Response('sentinel words', { status: Number(status) }));
-    assert.deepEqual([await feedNames(KEYS, fetcher), asked.length], [{ say }, 1], status);
+test('whatever the status, one start makes one request, and only 200 is an answer', async () => {
+  const words = { 200: 'done', 401: 'refused', 403: 'refused', 429: 'too many calls' };
+  for (let status = 200; status < 600; status++) {
+    const [{ say }, asked] = await beside(says(status, PAGE), ({ ask }) => feedNames(KEYS, ask));
+    assert.deepEqual([say, asked.length], [words[status] ?? (status >= 500 ? 'a fault at Alpaca' : 'a wrong question'), 1], String(status));
   }
-  for (const body of ['sentinel', '{}', 'null', '{"news":{"a":1}}']) assert.deepEqual(await feedNames(KEYS, async () => new Response(body)), { say: 'not a page of news' });
-  const { asked, fetcher } = asking(() => { throw new Error('no route to sentinel'); });
-  assert.deepEqual([await feedNames(KEYS, fetcher), asked.length], [{ say: 'no answer' }, 1]);
-  for (const env of [{}, { ALPACA_KEY_ID: 'a' }, { ...KEYS, ALPACA_SECRET_KEY: ' ' }]) assert.deepEqual(await feedNames(env, () => assert.fail('asked without a key')), { say: 'refused' });
 });
 
-test('the file opens with the key alone and holds nothing of a story; without a certificate there is none, and it does not say done', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feeds-')), at = f => path.join(dir, f);
+test('an answer that is none, stops half way, never comes or is no page of news: one request and one fixed word, and nothing is kept', async () => {
+  const cases = [
+    [res => res.destroy(), 'no answer'], [() => undefined, 'no answer'],
+    [res => { res.writeHead(200, { 'content-length': 999 }).write('{"news":['); setTimeout(() => res.destroy(), 20); }, 'cut off'], [res => { res.writeHead(200).write('{"news":['); }, 'cut off'],
+    ...['sentinel', '{}', 'null', '', '{"news":{"a":1}}'].map(text => [says(200, text), 'not a page of news']),
+  ];
+  for (const [k, [answer, say]] of cases.entries()) {
+    const [got, asked] = await beside(answer, ({ ask }) => feedNames(KEYS, (a, h) => ask(a, h, { patienceMs: 300 })));
+    assert.deepEqual([got, asked.length], [{ say }, 1], String(k));
+  }
+  for (const env of [{}, { ALPACA_KEY_ID: 'a' }, { ...KEYS, ALPACA_SECRET_KEY: ' ' }]) assert.deepEqual(await feedNames(env, () => assert.fail('asked without a key')), { say: 'no key' });
+});
+
+test('the file opens with the key alone and holds nothing of a story; when nothing can be encrypted, nothing is asked', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feeds-')), at = f => path.join(dir, f), page = async () => ({ status: 200, text: PAGE });
   try {
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', at('key'), '-out', at('pem'), '-subj', '/CN=test', '-days', '2'], { stdio: 'ignore' });
-    assert.equal(await look(KEYS, async () => page(), at('pem'), at('cms')), 'done');
+    assert.equal(await look(KEYS, page, at('pem'), at('cms')), 'done');
     assert.ok(!fs.readFileSync(at('cms')).toString('latin1').includes('feed one'));
     const opened = execFileSync('openssl', ['cms', '-decrypt', '-binary', '-inform', 'DER', '-in', at('cms'), '-inkey', at('key')], { encoding: 'utf8' });
     assert.match(opened, /feed one/);
     assert.doesNotMatch(opened, /sentinel|SENT/);
-    assert.equal(await look(KEYS, async () => page(), at('none'), at('lost')), 'could not be encrypted');
-    assert.equal(await look(KEYS, async () => new Response('', { status: 401 }), at('pem'), at('lost')), 'refused');
+    assert.equal(await look(KEYS, () => assert.fail('asked'), at('none'), at('lost')), 'could not be encrypted, so nothing was asked');
+    assert.equal(await look(KEYS, async () => ({ status: 401, text: '' }), at('pem'), at('lost')), 'refused');
     assert.ok(!fs.existsSync(at('lost')));
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
 
-test('the log has the one word and nothing of the key, the feeds or the stories, and the run is red unless it is done', () => {
+test('the log has the one word and nothing of the key, the feeds or the stories, and the run is red unless it is done', async () => {
   const file = new URL('../../feed-names.cms', import.meta.url);
-  for (const [answer, said, code] of [["Response.json({news:[{source:'sentinel feed'}]})", 'done', 0], ["new Response('sentinel words',{status:403})", 'refused', 1], ["(()=>{throw new Error('no route to '+u)})()", 'no answer', 1]]) {
-    const stand = `globalThis.fetch=async u=>${answer}`;
+  for (const [answer, said, code] of [[says(200, PAGE), 'done', 0], [says(403), 'refused', 1], [says(421), 'a wrong question', 1], [res => res.destroy(), 'no answer', 1]]) {
     try {
-      const r = spawnSync(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(stand)}`, new URL('../feed_names.mjs', import.meta.url).pathname], { encoding: 'utf8', env: { PATH: process.env.PATH, ...KEYS } });
-      assert.deepEqual([r.stdout, r.stderr, r.status, fs.existsSync(file)], [`${said}\n`, '', code, code === 0]);
+      const [[out, exit], asked] = await beside(answer, async ({ here }) => {
+        const stand = `import http from 'node:http'; import https from 'node:https'; https.request = (a, o, f) => http.request(a.replace('https://data.alpaca.markets', '${here}'), o, f);`;
+        const child = spawn(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(stand)}`, new URL('../feed_names.mjs', import.meta.url).pathname], { env: { PATH: process.env.PATH, ...KEYS } });
+        let all = '';
+        for (const stream of [child.stdout, child.stderr]) stream.on('data', piece => { all += piece; });
+        const [status] = await once(child, 'close');
+        return [all, status];
+      });
+      assert.deepEqual([out, exit, asked.length, fs.existsSync(file)], [`${said}\n`, code, 1, code === 0]);
     } finally { fs.rmSync(file, { force: true }); }
   }
 });

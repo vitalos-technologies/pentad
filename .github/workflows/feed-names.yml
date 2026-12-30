@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   look:
-    # A second attempt of the same run would be a second request.
+    # A second attempt of the same run would be a second request. So would a second start: press once, and switch it off in Actions right after.
     if: github.ref_name == github.event.repository.default_branch && github.run_attempt == 1
     environment: pentad
     runs-on: ubuntu-latest
