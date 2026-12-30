@@ -115,3 +115,10 @@ pre-approved.
 ## 6. Live mode (after Phase 10 only)
 
 - **RSK-050** · P10 · In live mode the same gate runs with the live account's numbers plus two more hard limits: a cap on total money at work (`LIVE_MAX_INVESTED_USD`) and a cap on a single order (`LIVE_MAX_ORDER_USD`), both set by the Owner at Phase 10.
+
+## 7. Known limits
+
+- **A share whose trading was halted after the close.** At night an old price is right, so a halt that began after the close is not seen when the Owner confirms, and the
+  limit order can be filled at the reopening, far below its limit, after bad news. While the market is open a price is at most 15 minutes old, so a halt is seen after that. A long
+  halt shows by itself: no price that day, and no proposal. Nasdaq's list of halts would tell of the first case and is not used (ADR-024). **Looked at again
+  before real money,** together with the other cheap way: reading the news of that one share again when the Owner confirms.

@@ -16,7 +16,7 @@ import { pinnedNames } from '../storage/names.ts';
 import { sharesWithAlerts } from '../storage/alerts.ts';
 import { companyNames, versionOn } from '../storage/universe.ts';
 import { lastNewsAt, recordDrops, recordJob } from './record.ts';
-import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, events, facts, filings, findGaps, goneTitle, history, news, priceChanges, pricesReadyAt, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
+import { alertSplits, backupNews, calendar, coinDays, coinPrices, comparedPrices, eventNumbers, events, facts, filings, findGaps, goneTitle, history, news, priceChanges, pricesReadyAt, releases, secIds, sharePrices, sweep, sweepToday, type Collect, type Market, type Outcome, type Priced } from './collect.ts';
 import { moveSentence, utcDays, type Move } from './history.ts';
 import { end, event, hadBroker, reviewed, runIdOf, tellIfNoRun, tellMissed, tellProposals } from './end.ts';
 import { mayRunFor, nextRunIsDue } from './schedule.ts';
@@ -250,6 +250,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     const ids = await stage('company ids', c => secIds(c, shares, londonDate)) ?? [];
     const reports: { symbol: string; cik: string; period: string }[] = [];
     for (const [k, group] of inGroups(ids, FILING_NAMES).entries()) reports.push(...await stage(`filings ${k + 1}`, c => filings(c, group, names)) ?? []);
+    if (ids.length) await stage('event numbers', c => eventNumbers(c, shares), o => o.value);
     for (const report of reports) await stage(`facts of ${report.symbol}`, c => facts(c, report));
 
     if (!off.has('finnhub') || !off.has('coingecko')) await stage('events', c => events(c, off.has('finnhub') ? null : shares, off.has('coingecko') ? null : coins, londonDate));

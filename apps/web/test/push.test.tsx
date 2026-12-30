@@ -11,6 +11,8 @@ const ENDPOINT = 'https://push.example.invalid/1';
 const keys = { p256dh: `B${'C'.repeat(86)}`, auth: 'D'.repeat(22) };
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 
+/** From the phone's answer to the screen there are only promises, and all of those have run when the next task begins. */
+const everyPromise = (): Promise<void> => act(async () => { await new Promise(done => { setTimeout(done); }); });
 /** How often the app has looked at what this phone holds. */
 let looks = 0;
 let steps: string[], sent: { path: string; method: string; body: unknown }[], allowed: NotificationPermission, held: { key: string } | null;
@@ -107,7 +109,7 @@ test('only the Worker\'s yes makes a phone one that gets them: when storing it f
   cleanup(); start();
   await toggle();
   await vi.waitFor(() => expect(looks).toBeGreaterThan(before));
-  await act(async () => { await new Promise(done => { setTimeout(done); }); }); // from there to the screen there are only promises, and all of those have run when the next task begins
+  await everyPromise();
   expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull();
   // A tap that fails later does not make a phone that is stored look lost.
   up = false;
@@ -128,7 +130,13 @@ test('a key that could not be read is not called a key that does not exist, and 
   await screen.findByText('Notifications could not be checked. Try again.');
   expect([steps, sent]).toEqual([[], []]);
   up = true;
-  await vi.waitFor(() => { fireEvent.click(t); expect(t.getAttribute('aria-checked')).toBe('true'); });
+  // This tap reads the key again and still says that it could not; the one after it has the key.
+  const before = looks;
+  fireEvent.click(t);
+  await vi.waitFor(() => expect(looks).toBeGreaterThan(before));
+  await everyPromise();
+  fireEvent.click(t);
+  await vi.waitFor(() => expect(t.getAttribute('aria-checked')).toBe('true'));
   expect(steps[0]).toBe('ask');
 });
 

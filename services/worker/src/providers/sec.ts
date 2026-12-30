@@ -1,17 +1,30 @@
 // SEC EDGAR: which company a ticker is, what it filed, and the facts in its reports (DAT-022, DAT-030 to 032, DAT-034).
 import sectors from '../../../../config/sectors.json';
 import concepts from '../../../../config/sec-concepts.json';
-import { BadRow, clip, date, decimal, isObject, object, plain, properName, rowsOf, text, time } from './check.ts';
-import type { Drop, ProviderClient } from './client.ts';
+import { BadRow, clip, date, decimal, isObject, object, orNull, plain, properName, rowsOf, text, time } from './check.ts';
+import type { CallOptions, Drop, ProviderClient } from './client.ts';
 import type { Params } from './endpoints.ts';
-import type { Batch, Fact, Facts, Filing } from './types.ts';
+import type { Batch, EventForm, Fact, Facts, FilingList } from './types.ts';
 
 /** The forms that become news and that can bring new facts. An amendment ("10-K/A") is not one of them. */
 export const FORMS = ['8-K', '10-Q', '10-K', '6-K', '20-F', '40-F'];
+const HOME = /^(8-K|10-K|10-Q)(\/A)?$/, ABROAD = /^(6-K|20-F|40-F)(\/A)?$/;
+/** By the forms of the last EVENT_DAYS: one 8-K is enough, also of a foreign company, and an old one says nothing of a company that files 6-K now. */
+const eventFormOf = (forms: readonly unknown[]): EventForm | null => {
+  const has = (kind: RegExp): boolean => forms.some(f => typeof f === 'string' && kind.test(f));
+  return has(HOME) ? '8-K' : has(ABROAD) ? '6-K' : null;
+};
+/** '4.02,9.01'. Null when it is anything else. */
+function itemsOf(v: unknown): string | null {
+  const all = typeof v === 'string' && v.length <= 200 ? v.split(',').map(x => x.trim()) : [];
+  return all.length > 0 && all.every(x => /^[1-9]\.\d{2}$/.test(x)) ? [...new Set(all)].sort().join(',') : null;
+}
 export const REPORTS = [...concepts.forms.quarterly, ...concepts.forms.annual];
 /** Reports carry years of history; the sheet compares with a year earlier, so three years are kept. */
 const KEEP_DAYS = 3 * 366;
 const DAY = 86_400_000;
+/** How far back filings are kept: more than the longest time an event counts (ADR-024). */
+export const EVENT_DAYS = 400;
 /** The most that SEC's filing times were ever seen to be late: twice New York's distance from UTC. */
 const LATE_MS = 10 * 3_600_000;
 
@@ -47,30 +60,38 @@ export class SecFacts implements Facts {
     return country === null ? null : { country, sector: sectorOf(got.json.sic) };
   }
 
-  async filings(symbol: string, cik: string): Promise<Batch<Filing>> {
-    const got = await this.#client.get('sec.submissions', { cik });
-    if (!got.ok) return { rows: [], bad: 0, complete: false };
+  async filings(symbol: string, cik: string, options: CallOptions = {}): Promise<FilingList> {
+    const none = { rows: [], files: null, eventsLost: 0, read: null, complete: false }, got = await this.#client.get('sec.submissions', { cik }, options);
+    if (!got.ok) return { ...none, bad: 0 };
     const recent = isObject(got.json) && isObject(got.json.filings) ? got.json.filings.recent : null;
-    if (!isObject(recent) || !Array.isArray(recent.form)) return { rows: [], bad: 1, complete: false };
+    if (!isObject(recent) || !Array.isArray(recent.form)) return { ...none, bad: 1 };
     const at = (name: string, k: number): unknown => { const column = recent[name]; return Array.isArray(column) ? column[k] : undefined; };
     const wanted = recent.form.flatMap((form: unknown, k) => (typeof form === 'string' && FORMS.includes(form) ? [{ form, k }] : []));
+    const read = new Set<number>(), recentDay = new Date(Date.parse(got.fetchedAt) - EVENT_DAYS * DAY).toISOString().slice(0, 10);
     const { rows, bad } = rowsOf(wanted, item => {
       const { form, k } = item as { form: string; k: number };
-      const accession = text(at('accessionNumber', k), 20), file = text(at('primaryDocument', k), 200);
-      if (!/^\d{10}-\d{2}-\d{6}$/.test(accession) || !/^[\w.-]+(\/[\w.-]+)*$/.test(file) || file.includes('..')) throw new BadRow('not a filing number or a file');
+      // A filing without a main document has a folder all the same.
+      const accession = text(at('accessionNumber', k), 20), file = at('primaryDocument', k) === '' ? '' : text(at('primaryDocument', k), 200);
+      if (!/^\d{10}-\d{2}-\d{6}$/.test(accession) || !/^([\w.-]+(\/[\w.-]+)*)?$/.test(file) || file.includes('..')) throw new BadRow('not a filing number or a file');
       // SEC has given this time some hours late for a part of its filings (New York's distance from UTC, added once more or twice). It was
       // filed by the time we saw it, so it is never left out for that: it counts from then.
       const said = time(at('acceptanceDateTime', k));
       if (Date.parse(said) - Date.parse(got.fetchedAt) > LATE_MS) throw new BadRow('filed in the future');
       const filedAt = said > got.fetchedAt ? got.fetchedAt : said;
       const about = at('primaryDocDescription', k), period = at('reportDate', k);
-      return {
+      const row = {
         symbol, cik, accession, form, filedAt, period: period === '' || period === undefined ? null : date(period),
         title: (typeof about === 'string' ? clip(plain(about), 200) : '') || null,
         url: `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replaceAll('-', '')}/${file}`,
+        items: form === '8-K' ? itemsOf(at('items', k)) : null,
       };
+      if (form !== '8-K' || row.items) read.add(k); // every 8-K has a number
+      return row;
     });
-    return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: true };
+    // One that is plainly older than anybody asks about is no loss.
+    const isOld = (k: number): boolean => (orNull(() => date(at('filingDate', k))) ?? '9999') < recentDay;
+    const eventsLost = wanted.filter(({ form, k }) => form === '8-K' && !read.has(k) && !isOld(k)).length;
+    return { rows: rows.map(r => ({ ...r, rawId: got.rawId, fetchedAt: got.fetchedAt })), bad, complete: true, eventsLost, read: { rawId: got.rawId, fetchedAt: got.fetchedAt }, files: eventFormOf(recent.form.filter((_: unknown, k) => !isOld(k))) };
   }
 
   /** `failed`: the files that could not be read, each with what was asked. */

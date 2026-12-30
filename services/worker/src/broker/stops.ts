@@ -5,17 +5,17 @@ import { ONE, formatDecimal, parseDecimal } from '@pentad/core/decimal';
 import { ukLongDay } from '@pentad/core/format';
 import { utcMillis } from '@pentad/core/indicators';
 import { costCents, roundPrice, sellQty, singleStep, stopPrice, type PriceSteps } from '@pentad/core/sizing';
-import { REPLACED, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
+import { REPLACED, isOpen, type BrokerClock, type BrokerOrder, type BrokerPosition } from './broker.ts';
 import { check, type Checked } from './check.ts';
 import { fromNewYork } from '../providers/zones.ts';
 import { addDays } from '../run/collect.ts';
 import { BIG_MOVE_BPS } from '../run/history.ts';
 import { barsAsOf } from '../storage/bars.ts';
 import { splitsAsOf } from '../storage/splits.ts';
-import { FRESH_MS, MIN_ORDER_CENTS, covers, needsStop, once, ourPrice, type Desk, type Quote, type Split, type Splits } from './state.ts';
+import { FRESH_MS, MIN_ORDER_CENTS, covers, isSwitchOn, needsStop, once, ourPrice, type Desk, type Quote, type Split, type Splits } from './state.ts';
 import { ENDED, LOST, SEEN, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
-import { tellOfGaps, type Watched } from './price-gap.ts';
+import { tellOfGaps, type Seen, type Watched } from './price-gap.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
 import { turnOn } from './switch.ts';
 import { follow, isWaitOver, watch } from './watch.ts';
@@ -77,13 +77,24 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
       logError('stops', error, { symbol: position.symbol });
       await withoutStop(desk, accountId, position, why ?? 'it could not be checked');
     }
-    const isResting = [...round.open?.values() ?? []].some(o => o.symbol === position.symbol && o.side === 'sell' && (o.type === 'stop' || o.type === 'stop_limit'));
+    const stop = seenOf(position, why, round);
     // Nothing wrong and no stop: a crumb, a name that Pentad did not buy, or a sale on its way. None of them needs a stop.
-    if (why !== null || isResting) watched.push({ held: position, rests: why === null && isResting });
+    if (stop !== null) watched.push({ held: position, stop });
   }
   // Told last, and it holds up nothing.
   await tellOfGaps(desk, accountId, watched, facts.quotes).catch((error: unknown) => { logError('stops', error); });
   return result;
+}
+
+/** What this round saw of a holding's stop-loss, for the Owner. Null when there is none and none is needed. "None" is said only of a list that was read. */
+function seenOf(held: BrokerPosition, why: string | null, round: Round): Seen | null {
+  if (!round.open || why === PLACED || why === BUSY || why === NO_ANSWER) return 'unknown'; // one may have come to rest since the list was read
+  const stops = [...round.open.values()].filter(o => o.symbol === held.symbol && o.side === 'sell' && (o.type === 'stop' || o.type === 'stop_limit') && isOpen(o.status));
+  const covers = stops.reduce((sum, o) => sum + o.qty - o.filledQty, 0n);
+  if (covers <= 0n) return why === null ? null : 'none';
+  // What is left of a coin below its step is in no order.
+  if (covers < held.qty && (held.assetClass !== 'crypto' || covers * 100n < held.qty * 99n)) return { covers };
+  return why === null ? 'stands' : 'unknown'; // all of it, but Pentad did not find it in order
 }
 
 /** What Pentad bought and has not sold, by its own record. */
@@ -495,8 +506,8 @@ async function withoutStop(desk: Desk, accountId: string, held: BrokerPosition, 
   if (toldAt === null && first.last === null && !SURE.includes(why) && await isNew(desk, accountId, mine.entry)) return;
   const { symbol } = held, tell = (title: string, body: string, as: string): Promise<void> => notify(desk.db, accountId, { kind: 'safety', category: 'trades', title, body, symbol, link: '/agents', key: as }, now);
   if (why === UNREAD) await tellUnread(desk, accountId, first.lost, now);
-  else if (why === CHANGED) await tell(`${symbol} has no full stop-loss`, `Its stop was changed at Alpaca and does not protect all of it as it should. Cancel it in Alpaca's app; Pentad then places a new one`, keys[2]);
-  else await tell(`${symbol} has no stop-loss`, `${why === REFUSED ? 'Alpaca turned it down twice.' : SENTENCES[why] ?? 'It could not be checked.'} Pentad keeps trying. After 10 minutes of trading without one, all trading stops.`, why === SPLIT || why === COUNT ? keys[1] : key);
+  else if (why === CHANGED) await tell(`Check ${symbol}'s stop-loss`, `It was changed at Alpaca. Cancel it in Alpaca's app and Pentad places a new one.`, keys[2]);
+  else await tell(`${symbol} has no stop-loss`, `${why === REFUSED ? 'Alpaca turned it down twice.' : SENTENCES[why] ?? 'It could not be checked.'} Pentad keeps trying. ${await after10(desk, accountId, 'without one')}`, why === SPLIT || why === COUNT ? keys[1] : key);
   const { ms } = minutesWithout(events, utcMillis(now), opened, utcMillis(toldAt ?? now));
   if (ms < NO_STOP_MS) return;
   await turnOn(desk.db, accountId, 'no_stop', why === UNREAD ? 'The stops could not be checked for 10 minutes.' : `${symbol} had no working stop-loss for 10 minutes.${why === TOO_SMALL ? ' It is too small for Alpaca to take one.' : ''}${why === SPLIT || why === COUNT || why === TOO_SMALL ? ` Sell it in Alpaca's own app, then press Resume.` : ''}`, now, { about: [why === UNREAD ? 'unread' : symbol] });
@@ -510,9 +521,11 @@ async function tellUnread(desk: Desk, accountId: string, lost: readonly string[]
   const [lostAt] = lost;
   if (lostAt === undefined || (lost.length < 2 && utcMillis(now) - utcMillis(lostAt) < ROUND_MS - ROUND_SLACK_MS)) return;
   if (await desk.db.prepare("SELECT 1 AS told FROM notifications WHERE account_id = ? AND title = ? AND julianday(created_at) >= julianday(?)").bind(accountId, UNREAD_TITLE, lostAt).first()) return;
-  await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: UNREAD_TITLE, body: 'Alpaca did not say what is held or which orders are open. Pentad keeps trying. If it lasts 10 minutes, all trading stops', symbol: null, link: '/agents', key: `stops-unread:${now}` }, now);
+  await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: UNREAD_TITLE, body: `Alpaca is not answering. Your stop-losses may still be in place. ${await after10(desk, accountId, 'like this')}`, symbol: null, link: '/agents', key: `stops-unread:${now}` }, now);
 }
-const UNREAD_TITLE = 'The stops could not be checked';
+/** What comes of it. Said as it is: while trading is stopped already, nothing more stops. */
+const after10 = async (desk: Desk, accountId: string, how: string): Promise<string> => (await isSwitchOn(desk.db, accountId) ? 'Trading is stopped already.' : `After 10 minutes of trading ${how}, all trading stops.`);
+const UNREAD_TITLE = 'Stop-losses could not be checked';
 
 /**
  * Sends the Owner's sale. The stop holds the shares, so it is cancelled first, read back as closed, and the position is

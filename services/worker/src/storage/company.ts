@@ -1,5 +1,5 @@
 // Filings, facts, events and coin figures: append-only, read as of a moment (DAT-003, DAT-022, DAT-031, DAT-040, DAT-043).
-import type { CoinFigures, Earnings, Fact, Filing, NewsItem, Recommendations, Release, Stored, Surprise } from '../providers/types.ts';
+import type { CoinFigures, Earnings, EventForm, Fact, Filing, NewsItem, Recommendations, Release, Stored, Surprise } from '../providers/types.ts';
 import { COINGECKO } from '@pentad/shared/credits';
 import { mayGoToTheModel } from '../agents/sources.ts';
 import type { Env } from '../env.ts';
@@ -10,7 +10,7 @@ import { countLost, distinct, noteSlow, writeRows, type Written } from './write.
 /** `key` says which thing a row is about, `values` what is said about it: column name to the row's own field name. */
 interface Table { name: string; key: Record<string, string>; values: Record<string, string>; /** The key can stand in the table once, whatever is said about it. */ once?: boolean }
 
-const FILINGS: Table = { name: 'sec_filings', key: { accession: 'accession' }, values: { symbol: 'symbol', cik: 'cik', form: 'form', filed_at: 'filedAt', period: 'period', title: 'title', url: 'url' }, once: true };
+const FILINGS: Table = { name: 'sec_filings', key: { accession: 'accession' }, values: { symbol: 'symbol', cik: 'cik', form: 'form', filed_at: 'filedAt', period: 'period', title: 'title', url: 'url', items: 'items' }, once: true };
 const FACTS: Table = {
   name: 'company_facts', key: { symbol: 'symbol', fact_key: 'key', taxonomy: 'taxonomy', tag: 'tag', unit: 'unit', period_start: 'periodStart', period_end: 'periodEnd', accession: 'accession' },
   values: { value: 'value', fiscal_period: 'fiscalPeriod', form: 'form', filed_at: 'filedAt' },
@@ -32,6 +32,30 @@ async function addChanged(db: D1Database, { name, key, values, once = false }: T
 }
 
 export const addFilings = (db: D1Database, rows: readonly (Filing & Stored)[]): Promise<Written> => addChanged(db, FILINGS, rows);
+/**
+ * That a company's list was read whole, also when nothing in it was new. Only when each of its 8-Ks (`events`) stands here with these numbers and
+ * is found under this name: otherwise nothing is written, and the name counts as not read.
+ */
+export async function addFilingRead(db: D1Database, symbol: string, files: EventForm | null, { rawId, fetchedAt }: Stored, events: readonly Filing[] = []): Promise<void> {
+  await db.prepare(`INSERT INTO list_reads (id, list, symbol, files, raw_id, fetched_at) SELECT ?1, 'filings', ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM json_each(?6) j
+    WHERE NOT EXISTS (SELECT 1 FROM sec_filings f WHERE f.accession = j.value ->> 'accession' AND f.cik = j.value ->> 'cik' AND f.items = j.value ->> 'items')
+      OR NOT EXISTS (SELECT 1 FROM sec_filings o WHERE o.symbol = ?2 AND o.cik = j.value ->> 'cik'))`).bind(ulid(Date.parse(fetchedAt)), symbol, files, rawId, fetchedAt, JSON.stringify(events)).run();
+}
+
+/** What a company has told the SEC of its events (ADR-024). `items` is null for an 8-K whose numbers are not known. */
+export interface CompanyEvents { files: EventForm | null; readAt: string; filings: { accession: string; form: string; items: string[] | null; filedAt: string }[] }
+/**
+ * By name, as of a moment: the newest reading of its list, and its 8-Ks filed since `since`. A name whose list was never read whole is not there.
+ * The 8-Ks are the company's, by its id: a share that was renamed has its older ones under the old name.
+ */
+export async function eventFilingsAsOf(db: D1Database, symbols: readonly string[], since: string, asOf: string): Promise<Map<string, CompanyEvents>> {
+  const names = JSON.stringify(symbols), at = instant(asOf);
+  const reads = await read<{ symbol: string; files: EventForm | null; readAt: string }>(db, `SELECT t.symbol, t.files, t.fetched_at AS readAt FROM list_reads t WHERE t.list = 'filings' AND ${NAMES}
+    AND t.rowid = (SELECT v.rowid FROM list_reads v WHERE v.list = 'filings' AND v.symbol = t.symbol AND v.fetched_at <= ?2 ORDER BY v.fetched_at DESC, v.rowid DESC LIMIT 1)`, names, at);
+  const filings = await read<{ symbol: string; accession: string; form: string; items: string | null; filedAt: string }>(db, `SELECT o.symbol, t.accession, t.form, t.items, t.filed_at AS filedAt
+    FROM (SELECT DISTINCT t.symbol, t.cik FROM sec_filings t WHERE ${NAMES} AND t.fetched_at <= ?3) o JOIN sec_filings t ON t.cik = o.cik WHERE t.form = '8-K' AND t.filed_at >= ?2 AND t.fetched_at <= ?3 ORDER BY t.filed_at DESC, t.accession`, names, instant(since), at);
+  return new Map(reads.map(r => [r.symbol, { files: r.files, readAt: r.readAt, filings: filings.filter(f => f.symbol === r.symbol).map(({ accession, form, items, filedAt }) => ({ accession, form, items: items === null ? null : items.split(','), filedAt })) }]));
+}
 export const addFacts = (db: D1Database, rows: readonly (Fact & Stored)[]): Promise<Written> => addChanged(db, FACTS, rows);
 const DAY = 86_400_000;
 /** An answer that does not change is stored again after this long, and one older than KEEP_DAYS is not believed any more. */

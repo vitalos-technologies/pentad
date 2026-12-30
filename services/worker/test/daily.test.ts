@@ -26,7 +26,7 @@ let account = 0;
 /** A test that runs out of time goes on by itself. It starts no step and no evening once the next test has begun, and that one waits for the step under way. */
 const underWay = new Set<Promise<unknown>>();
 const tracked = async <T>(work: Promise<T>): Promise<T> => { underWay.add(work); try { return await work; } finally { underWay.delete(work); } };
-const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events', 'watchlist_items', 'price_alerts'];
+const TABLES = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'accounts', 'notifications', 'listed_splits', 'listed_events', 'list_reads', 'watchlist_items', 'price_alerts'];
 beforeEach(async () => {
   account++;
   await Promise.allSettled(underWay);
@@ -45,6 +45,8 @@ const isSession = (d: string): boolean => ![0, 6].includes(new Date(d).getUTCDay
 type Over = Partial<Record<Endpoint, FakeAnswer>>;
 interface World { from?: string; closeAt?: string;  price?: (symbol: string, d: string) => number; closed?: string[]; over?: Over; has?: (symbol: string, d: string, feed: string | null, now: number) => boolean }
 
+/** A company's list as it nearly always is: it files at home, and there is nothing of ours in it. */
+const NOTHING_NEW = { form: ['10-K/A'] };
 const world = ({ from: first = '2026-10-01', closeAt = '16:00', price = () => 100, closed = [], over = {}, has = () => true }: World, now: () => number): Over => {
   const bars = (coins: boolean): FakeAnswer => url => {
     const q = url.searchParams;
@@ -61,7 +63,7 @@ const world = ({ from: first = '2026-10-01', closeAt = '16:00', price = () => 10
     'fred.release_dates': url => Response.json({ release_dates: [{ release_id: Number(url.searchParams.get('release_id')), date: new Date(now() + 10 * DAY).toISOString().slice(0, 10) }] }),
     'coingecko.markets': () => Response.json([{ symbol: 'btc', market_cap: 9e11, circulating_supply: 1 }]),
     'sec.tickers': () => Response.json({ 0: { cik_str: 1, ticker: 'AAA' }, 1: { cik_str: 2, ticker: 'BBB' } }),
-    'sec.submissions': () => Response.json({ filings: { recent: { form: [] } } }), 'sec.concept': () => new Response('', { status: 404 }),
+    'sec.submissions': () => Response.json({ filings: { recent: NOTHING_NEW } }), 'sec.concept': () => new Response('', { status: 404 }),
     ...over,
   };
 };
@@ -675,7 +677,7 @@ test('news is asked for from an hour before the last good look', async () => {
 
 test('a new report becomes a filing, a news item and facts; the next evening does not ask for its facts again', async () => {
   const over: Over = {
-    'sec.submissions': url => Response.json({ filings: { recent: url.pathname.includes('0000000001') ? { form: ['10-Q'], accessionNumber: ['0000000001-26-000010'], acceptanceDateTime: ['2026-12-28T20:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['10-Q'] } : { form: [] } } }),
+    'sec.submissions': url => Response.json({ filings: { recent: url.pathname.includes('0000000001') ? { form: ['10-Q'], accessionNumber: ['0000000001-26-000010'], acceptanceDateTime: ['2026-12-28T20:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['10-Q'] } : NOTHING_NEW } }),
     'sec.concept': url => (url.pathname.endsWith('/Revenues.json') ? Response.json({ units: { USD: [{ start: '2026-07-01', end: '2026-09-30', val: 5, filed: '2026-12-28', form: '10-Q', fp: 'Q3', accn: '0000000001-26-000010' }] } }) : new Response('', { status: 404 })),
   };
   const got = await evening('2026-12-28', { over });
@@ -707,7 +709,7 @@ test("when SEC's calls of the day are used up in the middle of a company, none o
 
 /** AAA has a new report. What the file for gross profit answers is up to the test; the others are there. */
 const oneBad = (bad: () => Response): Over => ({
-  'sec.submissions': url => Response.json({ filings: { recent: url.pathname.includes('0000000001') ? { form: ['10-Q'], accessionNumber: ['0000000001-26-000010'], acceptanceDateTime: ['2026-12-28T20:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['10-Q'] } : { form: [] } } }),
+  'sec.submissions': url => Response.json({ filings: { recent: url.pathname.includes('0000000001') ? { form: ['10-Q'], accessionNumber: ['0000000001-26-000010'], acceptanceDateTime: ['2026-12-28T20:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['10-Q'] } : NOTHING_NEW } }),
   'sec.concept': url => (url.pathname.endsWith('/us-gaap/GrossProfit.json') ? bad() : url.pathname.endsWith('/us-gaap/Revenues.json') ? Response.json({ units: { USD: [{ start: '2026-07-01', end: '2026-09-30', val: 5, filed: '2026-12-28', form: '10-Q', fp: 'Q3', accn: 'x' }] } }) : new Response('', { status: 404 })),
 });
 const held = async (): Promise<unknown[]> => (await DB.prepare('SELECT DISTINCT fact_key AS key FROM company_facts ORDER BY key').all()).results.map(r => r.key);
@@ -882,7 +884,7 @@ test('a name with a story two days ago is not asked about elsewhere; one whose l
   expect(asked.map(a => [a.url.searchParams.get('symbol'), a.url.searchParams.get('from'), a.url.searchParams.get('to')])).toEqual([['BBB', '2026-12-25', '2026-12-28']]);
 });
 const filed = (forms: string[]): Over => ({
-  'sec.submissions': url => Response.json({ filings: { recent: url.pathname.includes('0000000001') ? { form: forms, accessionNumber: forms.map((_, k) => `0000000001-26-0000${10 + k}`), acceptanceDateTime: forms.map((_, k) => `2026-12-28T1${k}:05:00.000Z`), reportDate: forms.map(() => '2026-09-30'), primaryDocument: forms.map(() => 'a.htm'), primaryDocDescription: forms } : { form: [] } } }),
+  'sec.submissions': url => Response.json({ filings: { recent: url.pathname.includes('0000000001') ? { form: forms, accessionNumber: forms.map((_, k) => `0000000001-26-0000${10 + k}`), acceptanceDateTime: forms.map((_, k) => `2026-12-28T1${k}:05:00.000Z`), reportDate: forms.map(() => '2026-09-30'), primaryDocument: forms.map(() => 'a.htm'), primaryDocDescription: forms } : NOTHING_NEW } }),
 });
 test('each of the six forms becomes a news item with its form as the kind and a link', async () => {
   const forms = ['8-K', '10-Q', '10-K', '6-K', '20-F', '40-F'];
@@ -891,13 +893,32 @@ test('each of the six forms becomes a news item with its form as the kind and a 
   expect(items.map(n => n.kind).sort()).toEqual([...forms].sort());
   expect(items.every(n => /^https:\/\/www\.sec\.gov\/Archives\//.test(n.url))).toBe(true);
 });
+test('ADR-024: the evening keeps an 8-K\'s numbers, and that a list was read, also of a company with nothing new; one that did not answer is not read', async () => {
+  const reads = async (): Promise<unknown[]> => (await DB.prepare("SELECT symbol, files FROM list_reads WHERE list = 'filings' ORDER BY symbol").all()).results.map(r => Object.values(r));
+  const one = filed(['8-K'])['sec.submissions']!, items: FakeAnswer = async url => { const all = await (await one(url)).json<{ filings: { recent: Record<string, unknown> } }>(); if ((all.filings.recent.form as unknown[]).length) all.filings.recent.items = ['1.03,9.01']; return Response.json(all); };
+  await evening('2026-12-28', { over: { 'sec.submissions': items } });
+  expect([await reads(), await DB.prepare('SELECT items FROM sec_filings').first('items')]).toEqual([[['AAA', '8-K'], ['BBB', '8-K']], '1.03,9.01']);
+  await evening('2026-12-29', { over: { 'sec.submissions': url => (url.pathname.includes('0000000001') ? new Response('', { status: 404 }) : one(url)) } });
+  expect(await reads()).toEqual([['AAA', '8-K'], ['BBB', '8-K'], ['BBB', '8-K']]);
+});
+test('ADR-024: when it is not known of many shares whether they told the SEC of something grave, the evening says so to the Owner and on record', async () => {
+  await DB.batch(['CCC', 'DDD'].map(s => DB.prepare("INSERT INTO universe_members (id, universe_version, symbol, name, asset_class, grp, rank, qty_step, valid_from) VALUES (?1, 'v1', ?1, ?1, 'us_equity', 'us', 1, '1', '2026-01-01')").bind(s)));
+  const tickers: FakeAnswer = () => Response.json(Object.fromEntries(['AAA', 'BBB', 'CCC', 'DDD'].map((ticker, k) => [k, { cik_str: k + 1, ticker }])));
+  // Each has an 8-K, and not one has a number: as if the field stood elsewhere.
+  const one = (url: URL): object => ({ form: ['8-K'], accessionNumber: [`${/\d{10}/.exec(url.pathname)![0]}-26-000010`], acceptanceDateTime: ['2026-12-28T10:05:00.000Z'], reportDate: [''], primaryDocument: ['a.htm'], primaryDocDescription: ['8-K'] });
+  const got = await evening('2026-12-28', { over: { 'sec.tickers': tickers, 'sec.submissions': url => Response.json({ filings: { recent: one(url) } }) } });
+  expect([got.status, got.jobs['event numbers']]).toEqual(['degraded', { ok: 0, dropped: 4, note: 'not known whether they told the SEC of something grave, so not bought: AAA, BBB, CCC, DDD' }]);
+  expect(await DB.prepare("SELECT body FROM notifications WHERE kind = 'run_problem' AND body LIKE '%reviewed%' AND account_id = ?").bind(`acc${account}`).first('body')).toContain("Not whole: the SEC's event numbers, so the shares without them are not bought");
+  const well = await evening('2026-12-29', { over: { 'sec.tickers': tickers, 'sec.submissions': url => Response.json({ filings: { recent: url.pathname.endsWith('4.json') ? { form: [] } : NOTHING_NEW } }) } });
+  expect(well.jobs['event numbers']).toMatchObject({ ok: 1, dropped: 1 }); // read again, and the numbers are there; one has a list that doesn't say
+});
 test.each([['10-K', true], ['10-Q', true], ['20-F', true], ['40-F', true], ['8-K', false], ['6-K', false]])('a new %s asks for the company\'s facts: %s', async (form, asks) => {
   const got = await evening('2026-12-28', { over: filed([form]) });
   expect(got.names.includes('facts of AAA')).toBe(asks);
   expect(got.asked.some(a => a.url.pathname.includes('companyfacts'))).toBe(false); // never the whole company's file
 });
 test("SEC's list of companies is read again on the first of the month, and on no other day once every id is known", async () => {
-  const of = (cik: string): object => ({ form: ['8-K'], accessionNumber: [`${cik}-26-000010`], acceptanceDateTime: ['2026-12-28T10:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['8-K'] });
+  const of = (cik: string): object => ({ form: ['8-K'], items: ['8.01'], accessionNumber: [`${cik}-26-000010`], acceptanceDateTime: ['2026-12-28T10:05:00.000Z'], reportDate: ['2026-09-30'], primaryDocument: ['a.htm'], primaryDocDescription: ['8-K'] });
   const over: Over = { 'sec.submissions': url => Response.json({ filings: { recent: of(/\d{10}/.exec(url.pathname)![0]) } }) };
   const lists = async (d: string): Promise<number> => (await evening(d, { over })).asked.filter(a => a.url.pathname.includes('company_tickers')).length;
   expect([await lists('2026-12-31'), await lists('2027-01-01'), await lists('2027-01-02')]).toEqual([1, 1, 0]);
