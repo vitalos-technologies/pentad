@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T02:21Z
+updated: 2026-12-30T02:31Z
 prs:
 ---
 
@@ -103,3 +103,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 02:14Z: Checked #234 and #235: a line on each; #235 has two P2s to cure before a broker is connected.
 - 2026-12-30 02:18Z: Checked #236 (migration 0018) and #234 again: a line on each.
 - 2026-12-30 02:21Z: Checked #237 (news from a list of sources): a line, three P2s for before the first practice evening.
+- 2026-12-30 02:31Z: Checked #236 again: a line on the new head.
