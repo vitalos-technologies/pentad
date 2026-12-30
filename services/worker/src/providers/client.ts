@@ -195,7 +195,7 @@ export class ProviderClient {
     let status = response?.status ?? 0;
     // Only a good answer is kept: an error page can repeat the address it was asked at, and FRED's holds the key.
     let named: string | null = null;
-    if (response?.status === 400 && provider === 'alpaca') named = namedIn(await response.text().catch(() => ''));
+    if (response?.status === 400 && provider === 'alpaca') named = namedIn(await firstPiece(response));
     else if (response?.ok === false) await response.body?.cancel().catch(() => undefined);
     else if (response?.body) {
       const watched = watch(response.body as ReadableStream<Uint8Array>);
@@ -217,7 +217,12 @@ export class ProviderClient {
 }
 
 /** "invalid symbol: XYZ", as Alpaca puts it. Only ever compared with the names that were asked for, and never kept. */
-const namedIn = (words: string): string | null => /invalid symbol:?\s*"?([A-Za-z0-9./]{1,20})/i.exec(words.slice(0, 1000))?.[1] ?? null;
+const namedIn = (words: string): string | null => /invalid symbol:?\s*"?([A-Za-z0-9./]{1,20})/i.exec(words.slice(0, 1000))?.[1] ?.replace(/\.$/, '') ?? null;
+/** The beginning of an error's text, however long the rest is. */
+async function firstPiece(response: Response): Promise<string> {
+  const reader = (response.body as ReadableStream<Uint8Array> | null)?.getReader();
+  try { return new TextDecoder().decode((await reader?.read())?.value); } catch { return ''; } finally { await reader?.cancel().catch(() => undefined); }
+}
 
 /** The same stream, and whether it was the stream itself that broke. */
 function watch(body: ReadableStream<Uint8Array>): { body: ReadableStream<Uint8Array>; broke: () => boolean } {

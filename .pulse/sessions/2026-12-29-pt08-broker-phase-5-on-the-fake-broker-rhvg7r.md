@@ -9,7 +9,7 @@ branch: claude/pt08-broker
 title: pt08 Broker: Phase 5 on the fake broker
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T00:29Z
+updated: 2026-12-30T02:07Z
 prs: https://github.com/vitalos-technologies/pentad/pull/10 https://github.com/vitalos-technologies/pentad/pull/26
 ---
 
@@ -56,3 +56,6 @@ pt08 Broker: Phase 5 on the fake broker
 - 2026-12-29 23:16Z: A stop-loss goes out when Alpaca is silent about the account, and follows a fill heard of after a split (pt08)
 - 2026-12-29 23:47Z: Stop and Resume are told to every device, and what is found while trading is stopped reaches the Owner (pt08)
 - 2026-12-30 00:29Z: A stop expires what waits for the Owner before anything is told (pt08)
+- 2026-12-30 01:25Z: The probe script for the paper account, not run, and Resume expires what a stop could not (pt08)
+- 2026-12-30 01:48Z: Reviews of the probe answered: it follows its own orders and sells only what they bought (pt08)
+- 2026-12-30 02:07Z: A holding without a fresh price is told, and the probe holds the account against what it was (pt08)

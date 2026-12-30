@@ -100,6 +100,11 @@ test('a page that cannot be had keeps what came before and says it is not comple
   expect(loop.asked).toHaveLength(2);
 });
 
+test('a name Alpaca refuses is left out on the pages that follow too', async () => {
+  const { client, asked } = using({ 'alpaca.stock_bars': url => (url.searchParams.get('symbols')!.includes('GONE') ? new Response('invalid symbol: GONE', { status: 400 }) : Response.json({ bars: { AAA: [b(url.searchParams.get('page_token') ? '2026-12-28T05:00:00Z' : '2026-12-24T05:00:00Z')] }, next_page_token: url.searchParams.get('page_token') ? null : 'more' })) });
+  expect(await new AlpacaPrices(client).shares(['AAA', 'GONE'], '2026-12-01', '2026-12-28', 'sip')).toMatchObject({ complete: true, missing: ['GONE'], unknown: ['GONE'], rows: [{ symbol: 'AAA' }, { symbol: 'AAA' }] });
+  expect(asked.map(r => r.searchParams.get('symbols'))).toEqual(['AAA,GONE', 'AAA', 'AAA']);
+});
 test('no names, no call', async () => {
   const { client, asked } = using();
   const prices = new AlpacaPrices(client);
@@ -343,7 +348,7 @@ test('checks', () => {
 // ---- reading only as of a moment (DBS-003) ----
 test('no code outside storage/ selects from the provider tables', () => {
   const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
-  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|listed_splits|listed_events';
+  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|list_reads|listed_splits|listed_events';
   const found = Object.entries(files).filter(([, code]) => new RegExp(`\\b(FROM|JOIN)\\s+(${tables})\\b`).test(code)).map(([name]) => name.replace('../src/', ''));
   // The health check shows each provider's last answer: it is about now, and no run reads it.
   expect(found.filter(f => !f.startsWith('storage/'))).toEqual(['routes/health.ts']);

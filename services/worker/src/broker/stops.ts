@@ -15,6 +15,7 @@ import { splitsAsOf } from '../storage/splits.ts';
 import { FRESH_MS, MIN_ORDER_CENTS, covers, needsStop, once, ourPrice, type Desk, type Quote, type Split, type Splits } from './state.ts';
 import { ENDED, LOST, SEEN, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
+import { tellOfGaps, type Watched } from './price-gap.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
 import { turnOn } from './switch.ts';
 import { follow, isWaitOver, watch } from './watch.ts';
@@ -60,11 +61,12 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
     if (positions.some(p => p.symbol === stop.symbol && p.qty > 0n)) continue;
     await follow(desk, stop, OURS.gone).catch(() => { result.missing.push(stop.symbol); });
   }
-  const facts = await gather(desk, positions);
+  const facts = await gather(desk, positions), watched: Watched[] = [];
   for (const position of positions) {
     if (position.qty <= 0n || position.assetClass === 'other') continue;
+    let why: string | null = 'it could not be checked';
     try {
-      const why = await protect(desk, accountId, position, facts, round);
+      why = await protect(desk, accountId, position, facts, round);
       if (why === null || why === PLACED) result.kept++;
       else result.missing.push(position.symbol);
       if (why === UNREAD) result.unread++;
@@ -73,9 +75,14 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
       result.missing.push(position.symbol);
       result.unread++;
       logError('stops', error, { symbol: position.symbol });
-      await withoutStop(desk, accountId, position, 'it could not be checked');
+      await withoutStop(desk, accountId, position, why ?? 'it could not be checked');
     }
+    const isResting = [...round.open?.values() ?? []].some(o => o.symbol === position.symbol && o.side === 'sell' && (o.type === 'stop' || o.type === 'stop_limit'));
+    // Nothing wrong and no stop: a crumb, a name that Pentad did not buy, or a sale on its way. None of them needs a stop.
+    if (why !== null || isResting) watched.push({ held: position, rests: why === null && isResting });
   }
+  // Told last, and it holds up nothing.
+  await tellOfGaps(desk, accountId, watched, facts.quotes).catch((error: unknown) => { logError('stops', error); });
   return result;
 }
 

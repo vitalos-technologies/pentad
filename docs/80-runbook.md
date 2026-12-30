@@ -148,6 +148,9 @@ pull request while the Owner does step 1; until it is merged, nobody merges anyt
 1. **At once:** GitHub, Actions, **rollback**, Run workflow, `production`. Or in one command:
    `gh workflow run rollback.yml -f target=production`. It puts the newest other commit back, then checks the sign-in and the
    health. Then open the app. It goes back once, and never to a commit that was taken away before.
+   - **Look first whether a `ci` run on `main` is still going or waiting** (GitHub, Actions). The rollback waits for every deploy before it
+     and then goes back from what is live at that moment, which can be the very version you want to leave. Cancel those runs, or wait
+     until they are through and look at the app again. One that has begun to deploy is left to finish.
    - It takes only a version we deployed: one on record, as the hourly look knows them ("The live version is not ours").
    - It stops when `TRADING_MODE`, `BROKER` or `DATA_SOURCE` is not the same in that version, so it is never a way from paper to
      live. Do step 2 instead.
@@ -483,3 +486,17 @@ column says so, by a needs-you issue that names no figure and no finding.
 | Raw payloads | R2 `raw/` |
 | Journal manifests | R2 `journal/` |
 | Exports | R2 `exports/` |
+
+## The probe of the paper account (BRK-050)
+
+`services/worker/test/broker/probe.ts` tries each kind of order on the paper account and writes what Alpaca did. **It has not been run.**
+It takes the Owner's typed go and a pull request of its own that says how it gets the keys: `scripts/test/probe.test.mjs` fails as
+soon as anything in the repository starts it.
+
+- It says "the account is not as the probe needs it" for one of these, and never which: it is no paper account, it is blocked, it may
+  sell short or borrow, an order is open, or something is held beyond a crumb of the probe's own coin. Look in Alpaca's own app.
+- It does not start while Pentad itself is connected, nor while the US market is closed.
+- It stops at the first answer it does not know. It then cancels its own orders and sells what they bought, by their fills, and nothing
+  else.
+- When its last line ends in "look in the account", or the command was killed half way, look in Alpaca's own app: cancel the orders whose
+  id begins with `probe-` and sell what they bought.

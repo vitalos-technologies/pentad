@@ -6,9 +6,9 @@ repo: vitalos-technologies/pentad
 visibility: public
 stage: In build
 health: green
-progress: 66
+progress: 87
 health_reason: Live since 29 Dec 2026 behind the sign-in, on sample data. Paper mode, no broker connected.
-updated: 2026-12-29
+updated: 2026-12-30
 updated_by: pentad-02, the Planner (Claude Code, cloud)
 ---
 
@@ -22,8 +22,8 @@ address behind the Owner's sign-in, on sample data, with a stand-in for the brok
 
 ## Now
 
-- The agents choose from fixed lists and code writes every sentence (pt07). It is in, and tested live after midnight UTC; no practice evening before that is green.
-- The dress rehearsal as a test of its own (pt03), the order-placing half of Alpaca's adapter, switched off (pt08), accepting a new list of names in the app (pt02, pt05), the proofs of Phases 7 and 8 (pt06, pt02).
+- Which news sources count, and the SEC's event numbers (pt07, pt06, pt03); then the agents' two live tests once more.
+- A notice for a holding without a fresh price (pt08), tests that wait for the data (pt05), the way a waiting look at the live version starts by itself (pt02).
 
 ## Next
 
@@ -32,7 +32,7 @@ address behind the Owner's sign-in, on sample data, with a stand-in for the brok
 
 ## Needs Temitope
 
-- Put the app on the phone from `pentad.vitalos.co.uk` and send a picture of the first screen.
+- Send a picture of the first screen, opened from the new icon on the phone.
 - Delete the set-up token, `CLOUDFLARE_PROVISION_TOKEN` (the steps are in the chat).
 
 ## Blockers

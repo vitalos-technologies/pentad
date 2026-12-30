@@ -254,7 +254,7 @@ test('OPS-002: a signal that could not be looked at stands in the line on Agents
 });
 
 test('OPS-001: the look at the live version: nothing before the first, not normal after three hours without one, told after twelve and once a day', async () => {
-  const said = async (md: string): Promise<unknown> => { await look(day(md)); return [await state('live_version'), (await told()).filter(t => t.startsWith('The live version was not checked')).length]; };
+  const said = async (md: string): Promise<unknown> => { await look(day(md)); return [await state('live_version'), (await told()).filter(t => t.startsWith('Pentad was not checked from outside')).length]; };
   expect(await said('01-05T10:00:00.000Z')).toEqual(['off', 0]);
   await lookedWell(db, day('01-05T10:00:00.000Z')).run();
   expect([await said('01-05T13:00:00.000Z'), await said('01-05T13:00:01.000Z'), await said('01-05T22:00:00.000Z')]).toEqual([['ok', 0], ['bad', 0], ['bad', 0]]);

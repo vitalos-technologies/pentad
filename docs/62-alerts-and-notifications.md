@@ -14,16 +14,17 @@ place an order", and approving a trade is always a deliberate tap inside the app
 | Research complete | Research | "Research complete", "All 150 assets reviewed" | Daily run |
 | Run problem | Research | "Daily run incomplete" and what was missing, or "Daily run finished", "148 of 150 assets reviewed"; a day without a run too | Daily run |
 | Goes without | Research | "What the daily run goes without", "The broker is not connected."; later "The daily run is whole again". Told when a lasting cause appears, changes or goes, and not every evening | Daily run |
+| Weekly report | Research | "The weekly report is written", "The week to 15 January. The Scorecard has the newest figures." In the app only, once a week while the trial runs | Scorecard |
 | Name ended | Research | "NOVA is called NVLA now" or "NOVA was taken over", "Pentad has no price for it any more. A new list of names, built on Agents, puts another in its place." | Agents |
 | Big move | Research | "NOVA has no price tonight", "NOVA moved 52% in a day and no listed split explains it. It has no price tonight." | Asset detail |
-| First list | Research | "The first list of names is ready to read", how many names, who was left out and why, the list's own name, and that no daily run starts before it is let in by hand | Agents |
+| First list | Research | "The first list of names is ready to read", how many names, who was left out and why, and that no daily run starts before the Owner uses it, on Agents | Agents |
 | List not renewed | Research | "The list of names was not renewed", why, and that the old list goes on | Agents |
 | Backup | Research | "The backup has a fault", "The check of it found that the newest backup may not be complete. Pentad itself goes on as before." | Agents |
 | Price alert | Alerts | "NOVA crossed $410", "Price alert triggered"; or, when the share has split, "NOVA split 4 for 1", "Your alert at $410.00 has ended. Set a new one." | Asset detail, or the name's alerts |
 | Reminder | Alerts | "Meridian Cloud: Q4 earnings", "Today, 21:15 UK" | Calendar |
 | Safety | Trades | "Trading stopped", the cause | Agents |
 | Device | Trades | "A device was added", "iPhone. It gets your notifications now. Not you? See the devices at the end of Notifications."; the same when one was removed. To every other device, as a safety notice | Notifications |
-| Live version | Trades | "The live version was not checked", after 12 hours without a look from outside, once a day | Agents |
+| Look from outside | Trades | "Pentad was not checked from outside", after 12 hours without a look from outside, once a day | Agents |
 | Stop and Resume | Trades | "Trading stopped", "You pressed Stop all trading. Not you? Look at the devices at the end of Notifications."; "Trading is on again", "You pressed Resume with your passkey. Not you? Press Stop all trading, then look at the devices at the end of Notifications.". Once to every device, the one that pressed too, whatever the settings say. Stop pressed again within a minute tells nothing new | Notifications |
 | List of names | Research | "A new list of names is in use", "The list built on 4 January: 12 in, 11 out, 1 of them held. Not you? Open Pentad and stop all trading.", after "Use this list", and when a list that was built again in the app came into force by itself. When the month's own build changed names it says the same without "Not you?", and then only with "Proposal alerts" on | Agents |
 | Passkey | Trades | "A passkey was added", "A passkey reset is running", to every device that ever subscribed and whatever the settings say (ADR-018, section 2) | Settings |
