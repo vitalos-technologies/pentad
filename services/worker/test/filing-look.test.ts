@@ -3,6 +3,7 @@ import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import words from '../../../config/filing-items.json';
 import { sec } from '../../../config/providers.json';
+import { ProviderClient } from '../src/providers/client.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { FilingLook, eventWords } from '../src/run/filing-look.ts';
 import { addFilingRead, addFilings, eventFilingsAsOf } from '../src/storage/company.ts';
@@ -18,7 +19,7 @@ const evening = async (): Promise<void> => { await addFilings(DB, [stored]); awa
 const look = (submissions: FakeAnswer): { look: FilingLook; asked: URL[]; pass: (ms: number) => void } => {
   let now = Date.parse(START);
   const asked: URL[] = [], fake = fakeProviders({ 'sec.submissions': submissions }), clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
-  return { asked, pass: ms => { now += ms; }, look: new FilingLook(makeEnv(), clock.now, { clock, random: () => 0, transport: r => { asked.push(new URL(r.url)); return fake(r); } }) };
+  return { asked, pass: ms => { now += ms; }, look: new FilingLook(makeEnv(), () => new ProviderClient(makeEnv(), { clock, random: () => 0, transport: r => { asked.push(new URL(r.url)); return fake(r); } }), clock.now) };
 };
 const brief = (e: Awaited<ReturnType<FilingLook['of']>>): unknown => e && [e.files, e.readAt, e.filings.map(f => f.items)];
 
@@ -37,7 +38,7 @@ test('when SEC does not answer, or an 8-K in its answer cannot be read, what the
 });
 test('a look takes none of the calls that are kept for the evening run', async () => {
   await evening();
-  await DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < ?) SELECT 'look' || n, 'sec', 'x', 'x', 200, 0, '2026-12-29T07:00:00.000Z' FROM k").bind(sec.list_per_day).run();
+  await DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < ?) SELECT 'look' || n, 'sec', 'sec.submissions', 'x', 200, 0, '2026-12-29T07:00:00.000Z' FROM k").bind(sec.list_per_day).run();
   const { look: l, asked } = look(() => answer(NEW, OLD));
   expect([brief(await l.of('AAA')), asked.length]).toEqual([['8-K', EVENING, [['8.01']]], 0]);
 });

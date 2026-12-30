@@ -2,7 +2,7 @@
 import sectors from '../../../../config/sectors.json';
 import concepts from '../../../../config/sec-concepts.json';
 import { BadRow, clip, date, decimal, isObject, object, orNull, plain, properName, rowsOf, text, time } from './check.ts';
-import type { Drop, ProviderClient } from './client.ts';
+import type { CallOptions, Drop, ProviderClient } from './client.ts';
 import type { Params } from './endpoints.ts';
 import type { Batch, EventForm, Fact, Facts, FilingList } from './types.ts';
 
@@ -60,8 +60,8 @@ export class SecFacts implements Facts {
     return country === null ? null : { country, sector: sectorOf(got.json.sic) };
   }
 
-  async filings(symbol: string, cik: string): Promise<FilingList> {
-    const none = { rows: [], files: null, eventsLost: 0, read: null, complete: false }, got = await this.#client.get('sec.submissions', { cik });
+  async filings(symbol: string, cik: string, options: CallOptions = {}): Promise<FilingList> {
+    const none = { rows: [], files: null, eventsLost: 0, read: null, complete: false }, got = await this.#client.get('sec.submissions', { cik }, options);
     if (!got.ok) return { ...none, bad: 0 };
     const recent = isObject(got.json) && isObject(got.json.filings) ? got.json.filings.recent : null;
     if (!isObject(recent) || !Array.isArray(recent.form)) return { ...none, bad: 1 };

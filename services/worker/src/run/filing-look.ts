@@ -2,24 +2,25 @@
 import words from '../../../../config/filing-items.json';
 import { sec } from '../../../../config/providers.json';
 import type { Env } from '../env.ts';
-import { ProviderClient, type ClientOptions } from '../providers/client.ts';
+import type { ProviderClient } from '../providers/client.ts';
 import { EVENT_DAYS, SecFacts } from '../providers/sec.ts';
 import { companyIds, eventFilingsAsOf, type CompanyEvents } from '../storage/company.ts';
 import { keepFilings } from './collect.ts';
 import { recordDrops } from './record.ts';
 
-const KEEP_MS = 60_000, PATIENCE_MS = 8000, DAY = 86_400_000;
+const KEEP_MS = 60_000, DAY = 86_400_000;
 
 /** What an 8-K is about, from its numbers alone: our own fixed words, and never a word of the filing. */
 export const eventWords = (items: readonly string[]): string[] => items.map(i => (words.items as Record<string, string>)[i] ?? `item ${i}`);
 
 export class FilingLook {
-  readonly #env: Env;
-  readonly #options: ClientOptions;
+  readonly #db: D1Database;
+  readonly #client: () => ProviderClient;
   readonly #now: () => number;
   readonly #asked = new Map<string, number>();
 
-  constructor(env: Env, now: () => number = Date.now, options: ClientOptions = {}) { this.#env = env; this.#now = now; this.#options = options; }
+  /** `client` as for LatestPrices: a new one each round, with a limit to its time, and it can be shared with the prices and the splits. */
+  constructor(env: Pick<Env, 'DB'>, client: () => ProviderClient, now: () => number = Date.now) { this.#db = env.DB; this.#client = client; this.#now = now; }
 
   /**
    * Asks SEC again, at most once a minute for each company, and keeps what is new. Then what is stored, with the time of the newest whole
@@ -27,13 +28,13 @@ export class FilingLook {
    * shares the list's part of SEC's day (config/providers.json), so that it never takes the evening run's calls.
    */
   async of(symbol: string): Promise<CompanyEvents | null> {
-    const db = this.#env.DB, at = this.#now();
+    const db = this.#db, at = this.#now();
     if (at - (this.#asked.get(symbol) ?? -Infinity) >= KEEP_MS) {
       const cik = (await companyIds(db, [symbol])).get(symbol);
       if (cik !== undefined) {
         this.#asked.set(symbol, at);
-        const client = new ProviderClient(this.#env, { patienceMs: PATIENCE_MS, ...this.#options, within: { sec: sec.list_per_day } }), got = await new SecFacts(client).filings(symbol, cik), hour = new Date(at).toISOString();
-        await recordDrops(db, `filings-${hour.slice(0, 13)}`, 'filing look', client.drops, hour);
+        const client = this.#client(), before = client.drops.length, got = await new SecFacts(client).filings(symbol, cik, { onlyWithin: sec.list_per_day }), hour = new Date(at).toISOString();
+        await recordDrops(db, `filings-${hour.slice(0, 13)}`, 'filing look', client.drops.slice(before).filter(d => d.provider === 'sec'), hour); // the client can be shared
         if (got.complete) await keepFilings(db, symbol, got, new Date(at - EVENT_DAYS * DAY).toISOString());
       }
     }
