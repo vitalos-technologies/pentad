@@ -44,7 +44,7 @@ test('Research centre: what changed and what was missing, each with its reason, 
   await screen.findByText("Changes are since 27 Dec, an evening that wasn't whole.");
   tap('Changed');
   expect(names()).toEqual(['NOVA', 'HELD']);
-  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals: was neutral, now positive.', 'Technicals: was negative, now positive.']);
+  expect([...rowOf('NOVA').querySelectorAll('.rn-line')].map(e => e.textContent)).toEqual(['Fundamentals: was neutral, now positive.', 'Technicals: was negative on 23 Dec, now positive.']);
   tap('Missing');
   expect(names()).toEqual(['BTC/USD', 'ZZZ']);
   expect(rowOf('BTC/USD').querySelector('.rn-line')!.textContent).toBe('Fundamentals: There was nothing to judge it on.');

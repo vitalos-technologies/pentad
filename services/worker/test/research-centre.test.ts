@@ -69,7 +69,7 @@ test('APP-232: every name that was due, what changed, and why a check is missing
   const got = await centre(), of = (s: string) => got.names.find(x => x.symbol === s)!;
   expect(got).toMatchObject({ run: { id, date: '2026-12-29', status: 'degraded', practice: false }, due: 6, done: 3, pinned: 2, coins_only: false, compared_with: { date: '2026-12-28', whole: true } });
   expect(got.names.map(x => x.symbol)).toEqual(['KITE', 'HELX', 'MERI', 'LUMA', 'NOVA', 'ORBT/USD']);
-  expect(of('NOVA')).toMatchObject({ pinned: false, held: false, call: null, missing: [], changed: [{ check: 'sentiment', from: '=' }, { check: 'technicals', from: '-' }] });
+  expect(of('NOVA')).toMatchObject({ pinned: false, held: false, call: null, missing: [], changed: [{ check: 'sentiment', from: '=', on: null }, { check: 'technicals', from: '-', on: null }] });
   expect(of('MERI')).toMatchObject({ held: true, call: 'hold', changed: [] });
   expect(of('KITE').changed).toBeNull();
   expect(of('HELX').checks).toMatchObject({ fundamentals: { sign: 'none', label: 'No verdict' }, technicals: { sign: '-' } });
@@ -109,7 +109,28 @@ test('a check that had nothing to judge in one of the two evenings changed nothi
   await three(old, 'MERI', '+++'); await verdict(id, 'MERI', 'fundamentals', '=', { label: 'No data', text: null }); await verdict(id, 'MERI', 'sentiment', '+');
   const got = await centre();
   expect(got.compared_with).toEqual({ date: '2026-12-28', whole: false });
-  expect(Object.fromEntries(got.names.map(n => [n.symbol, n.changed]))).toEqual({ NOVA: [{ check: 'technicals', from: '-' }], MERI: [] });
+  expect(Object.fromEntries(got.names.map(n => [n.symbol, n.changed]))).toEqual({ NOVA: [{ check: 'technicals', from: '-', on: null }], MERI: [] });
+});
+
+test('positive on Monday, nothing to judge on Tuesday, negative on Wednesday is a change, and it names Monday', async () => {
+  await member('NOVA'); await member('MERI'); await member('KITE');
+  const [monday, tuesday, wednesday] = [await run('2026-12-28'), await run('2026-12-29'), await run('2026-12-30')];
+  await verdict(monday, 'NOVA', 'fundamentals', '+'); await verdict(tuesday, 'NOVA', 'fundamentals', '=', { label: 'No data', text: null }); await verdict(wednesday, 'NOVA', 'fundamentals', '-');
+  await verdict(monday, 'MERI', 'technicals', '+'); await verdict(wednesday, 'MERI', 'technicals', '+'); // Tuesday never reached it, and nothing changed
+  await verdict(monday, 'KITE', 'technicals', '-'); await verdict(tuesday, 'KITE', 'technicals', '+'); await verdict(wednesday, 'KITE', 'technicals', '-'); // the newest one counts
+  const of = async (id: string): Promise<unknown> => Object.fromEntries((await centre(`?run=${id}`)).names.map(n => [n.symbol, n.changed]));
+  expect(await of(wednesday)).toEqual({ NOVA: [{ check: 'fundamentals', from: '+', on: '2026-12-28' }], MERI: [], KITE: [{ check: 'technicals', from: '+', on: null }] });
+  expect(await of(tuesday)).toEqual({ NOVA: [], MERI: [], KITE: [{ check: 'technicals', from: '-', on: null }] });
+});
+
+test('it looks 14 days back and no further, not at an evening that failed, and not at another account', async () => {
+  await member('NOVA');
+  const id = await run('2026-12-30'), at = async (day: string, status = 'complete'): Promise<void> => { await verdict(await run(day, status), 'NOVA', 'technicals', '+'); };
+  await verdict(id, 'NOVA', 'technicals', '-');
+  await at('2026-12-15'); await at('2026-12-29', 'failed');
+  expect(await centre()).toMatchObject({ compared_with: null, names: [{ changed: null }] });
+  await at('2026-12-16');
+  expect(await centre()).toMatchObject({ compared_with: { date: '2026-12-16' }, names: [{ changed: [{ check: 'technicals', from: '+', on: null }] }] });
 });
 
 test('an evening without news says "Not used", and does not list it as missing for every name (ADR-023)', async () => {

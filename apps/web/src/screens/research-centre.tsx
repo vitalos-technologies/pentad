@@ -14,14 +14,14 @@ const KEEPS: Record<Filter, (n: ResearchName) => boolean> = { All: () => true, C
 /** The missing checks of a name, those with the same reason together. */
 const whys = (missing: ResearchName['missing']): [why: string, checks: string][] => [...new Set(missing.map(m => m.why))].map(why => [why, missing.filter(m => m.why === why).map(m => AGENTS[m.check].name).join(', ')]);
 
-const Name = ({ n, run }: { n: ResearchName; run: string }) => {
+const Name = ({ n, run, asOf }: { n: ResearchName; run: string; asOf: string }) => {
   const { fundamentals: f, sentiment: s, technicals: t } = n.checks;
   const row = (
     <>
       <Logo symbol={n.symbol} mark={n.logo} />
       <div className="row-main">
         <div className="tk">{n.symbol}</div><div className="sub">{n.sub}</div>
-        {n.changed?.map(c => <p key={c.check} className="rn-line">{`${AGENTS[c.check].name}: was ${SIGN_WORDS[c.from]}, now ${SIGN_WORDS[n.checks[c.check].sign]}.`}</p>)}
+        {n.changed?.map(c => <p key={c.check} className="rn-line">{`${AGENTS[c.check].name}: was ${SIGN_WORDS[c.from]}${c.on === null ? '' : ` on ${ukDay(c.on, asOf)}`}, now ${SIGN_WORDS[n.checks[c.check].sign]}.`}</p>)}
         {whys(n.missing).map(([why, checks]) => <p key={why} className="rn-line">{`${checks}: ${why}`}</p>)}
       </div>
       <Signals signals={{ F: f.sign, S: s.sign, T: t.sign }} />
@@ -50,7 +50,7 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
       {data.compared_with !== null && <p className="plain">{`Changes are since ${ukDay(data.compared_with.date, as_of)}${data.compared_with.whole ? '.' : ", an evening that wasn't whole."}`}</p>}
       <Chips label="Show" chips={FILTERS} value={filter} onChange={choose} />
       {shown.length === 0 && <p className="plain">{none}</p>}
-      {groups.map(([group, of]) => of.length > 0 && <section key={group}><Heading right={<span className="muted">{of.length}</span>}>{group}</Heading><ul className="card list">{of.map(n => <li key={n.symbol}><Name n={n} run={run.id} /></li>)}</ul></section>)}
+      {groups.map(([group, of]) => of.length > 0 && <section key={group}><Heading right={<span className="muted">{of.length}</span>}>{group}</Heading><ul className="card list">{of.map(n => <li key={n.symbol}><Name n={n} run={run.id} asOf={as_of} /></li>)}</ul></section>)}
       <LinkRow to={runPath(run.id)} icon="agents" label="Daily run" />
       <Credit of={data.credit} />
     </>

@@ -31,10 +31,41 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '18-order-status': async () => { const { OrderStatus } = await import('./screens/order-status.tsx'); return id => <OrderStatus key={id} id={id} />; },
   '19-order-history': async () => { const { OrderHistory } = await import('./screens/order-history.tsx'); return () => <OrderHistory />; },
   '20-scorecard': async () => { const { Scorecard } = await import('./screens/scorecard.tsx'); return () => <Scorecard />; },
+  // The later screens (ADR-026), each under its own number.
+  // 21
+  // 22
+  // 23
+  // 24
+  // 25
+  // 26
+  // 27
+  // 28
+  // 29
+  // 30
+  // 31
+  // 32
   '32-research-centre': async () => { const { ResearchCentre } = await import('./screens/research-centre.tsx'); return () => <ResearchCentre />; },
+  // 33
   '33-agent-report': async () => { const { AgentReport } = await import('./screens/agent-report.tsx'); return (run, symbol) => <AgentReport key={`${run} ${symbol}`} run={run} symbol={symbol} />; },
+  // 34
   '34-decision-journal': async () => { const { DecisionJournal } = await import('./screens/decision-journal.tsx'); return () => <DecisionJournal />; },
+  // 35
+  // 36
+  // 37
+  // 38
+  // 39
+  // 40
+  // 41
+  // 42
+  // 43
+  // 44
+  // 45
+  // 46
+  // 47
+  // 48
   '48-ai-usage': async () => { const { AiUsage } = await import('./screens/ai-usage.tsx'); return () => <AiUsage />; },
+  // 49
+  // 50
 };
 
 /** Those that are here. One of them is drawn at once, with nothing in between. */

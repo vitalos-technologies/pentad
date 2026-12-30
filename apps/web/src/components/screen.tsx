@@ -71,6 +71,18 @@ export function Screen<T extends Answer>({ id, path, back, title, right, chooses
   );
 }
 
+/** A screen of what only this phone keeps: it asks the Worker nothing, so it is there without a connection too. Its header has the mode of the last answer that any screen had. */
+export function OwnScreen({ id, back, title, children }: { id: string; back: { label: string; to: string }; title: string; children: ReactNode }) {
+  const { works, now } = useTimer(); // its first answer brings the mode, on a phone that never had one
+  return (
+    <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
+      <BackHeader {...back} mode={lastMode() ?? (works && !now ? null : 'unknown')} />
+      <div className="title"><div><h1>{title}</h1></div></div>
+      {children}
+    </Frame>
+  );
+}
+
 /** While the app does not read by itself, for whatever reason, the screen says so and since when (APP-018). */
 function Still({ asOf }: { asOf: string }) {
   const { works, since } = useTimer();

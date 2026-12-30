@@ -44,10 +44,6 @@ not get them, the row below says "This phone does not get them yet." with "Turn 
 Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.
 
-Daily run, once it is complete or incomplete, ends with "Every name of this run", which opens Research centre. Asset detail and Position end with "Agent report" when there is
-research on the name. Agents ends with "AI usage and costs", Scorecard with "Every decision". All are below what the mockup shows. Their own
-words are in `design/screens/32-research-centre.md`, `33-agent-report.md`, `34-decision-journal.md` and `48-ai-usage.md`.
-
 ## The menu (APP-016)
 
 The menu button opens the menu over the screen: "Menu", a search ("Search the menu"), then Portfolio, Markets, Activity and Safety, and last
