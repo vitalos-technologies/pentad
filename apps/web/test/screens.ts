@@ -239,7 +239,7 @@ export const LATER: readonly ScreenCase[] = [
   { id: '40-incident', path: '/incidents/demo', api: '/api/incidents/demo', answer: incident, figure: 'MERI had no working stop-loss', states: {
     open: { ...incident, state: 'open', over_at: null, steps: incident.steps.slice(0, 2) } satisfies of.Incident,
     // Every step, of a stop by the Owner, and more than the list holds.
-    stopped: { ...incident, kind: 'stopped', cause: 'owner', name: null, more: true, steps: (['told', 'trading_stopped', 'proposals_ended', 'order_cancelled', 'trading_resumed'] as const).map(what => ({ at: incident.seen_at, what, name: what === 'order_cancelled' ? { symbol: 'BTC/USD', sub: 'Bitcoin', logo: null } : null, order: what === 'order_cancelled' ? 'demo' : null })) } satisfies of.Incident,
+    stopped: { ...incident, kind: 'stopped', cause: 'owner', name: null, more: true, steps: (['told', 'trading_stopped', 'proposals_ended', 'order_cancelled', 'trading_resumed'] as const).map(what => ({ at: what === 'trading_resumed' ? incident.over_at! : incident.seen_at, what, name: what === 'order_cancelled' ? { symbol: 'BTC/USD', sub: 'Bitcoin', logo: null } : null, order: what === 'order_cancelled' ? 'demo' : null })) } satisfies of.Incident,
     'before-the-record': { ...incident, state: 'unknown', over_at: null, steps: [] } satisfies of.Incident,
     other: { ...incident, kind: 'other', name: null, state: 'unknown', over_at: null, steps: [] } satisfies of.Incident,
   } },
