@@ -1,6 +1,6 @@
 import type { PortfolioHistory as Data } from '@pentad/shared/schemas';
-import { plainPct, signedMoney, ukDay, ukWhen } from '@pentad/core/format';
-import { Heading, KeyValues, Logo, tone } from '../components/parts.tsx';
+import { signedMoney, ukDay, ukWhen } from '@pentad/core/format';
+import { Heading, KeyValues, Logo, share, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link, isDay, useKept } from '../router.tsx';
@@ -28,7 +28,7 @@ const Ready = ({ data, asked, open }: { data: Data; asked: string | null; open: 
                 <Link key={h.symbol} className="row hold" to={assetPath(h.symbol)}>
                   <Logo symbol={h.symbol} mark={h.logo} size={33} />
                   <div className="row-main"><div className="tk">{h.symbol}</div><div className="sub">{`${h.qty} held`}</div></div>
-                  <div className="row-num"><div className="num">{amount(h.value_cents)}</div><div className="chg muted">{plainPct(BigInt(h.weight_bps))}</div></div>
+                  <div className="row-num"><div className="num">{amount(h.value_cents)}</div><div className="chg muted">{share(h.weight_bps)}</div></div>
                 </Link>
               ))}
             </div>
@@ -55,7 +55,7 @@ const Ready = ({ data, asked, open }: { data: Data; asked: string | null; open: 
         {data.days.map(d => (
           <button key={d.date} type="button" className="row dayrow" aria-pressed={d.date === (shown?.date ?? asked)} onClick={() => { open(d.date); window.scrollTo(0, 0); }}>
             <span className="row-main tk">{day(d.date)}</span>
-            {d.value_cents === null ? <span className="muted">Not stored</span> : <span className="row-num"><span className="num">{amount(d.value_cents)}</span>{d.change_cents !== null && <span className={`chg ${tone(d.change_cents)}`}>{amount(d.change_cents, signedMoney)}</span>}</span>}
+            {d.value_cents === null ? <span className="muted">Not stored</span> : <span className="row-num"><span className="num">{amount(d.value_cents)}</span>{d.change_cents !== null && <span className={`chg ${tone(d.change_cents) || 'muted'}`}>{amount(d.change_cents, signedMoney)}</span>}</span>}
           </button>
         ))}
       </div>

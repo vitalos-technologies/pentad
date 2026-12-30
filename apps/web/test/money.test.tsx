@@ -3,12 +3,13 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import { App } from '../src/app.tsx';
-import { SCREENS } from './screens.ts';
+import { LATER } from './screens.ts';
+import { share } from '../src/components/parts.tsx';
 
 const answer = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200 });
 const open = (path: string, reply: (url: string) => object): void => { vi.mocked(fetch).mockImplementation(async url => answer(reply(url as string))); window.history.replaceState(null, '', path); render(<App />); };
 const text = (): string => document.body.textContent;
-const state = (id: string, name: string): object => SCREENS.find(s => s.id === id)!.states[name]!;
+const state = (id: string, name: string): object => LATER.find(s => s.id === id)!.states[name]!;
 const figure = (label: string): string | null | undefined => [...document.querySelectorAll('dt')].find(e => e.textContent === label)?.parentElement!.querySelector('dd')?.textContent;
 
 test('Portfolio and Scorecard lead to them, below what is drawn', async () => {
@@ -92,4 +93,8 @@ test('the eye on Today hides the money on all four, and leaves the shares', asyn
     await screen.findAllByText('••••', { exact: false });
     expect([path, /\$\d/.test(text())]).toEqual([path, false]);
   }
+});
+
+test('APP-225: a weight always has two places, below zero too', () => {
+  expect([430, 766, 5, 0, 10_000, -3, -120].map(share)).toEqual(['4.30%', '7.66%', '0.05%', '0.00%', '100.00%', '−0.03%', '−1.20%']);
 });

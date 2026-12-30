@@ -13,7 +13,7 @@ Written by `scripts/gen_design_docs.mjs`; edit `design/screens.meta.json` or the
 
 ## Purpose
 
-Everything that is not a tab, one tap from the wordmark.
+Everything that is not a tab. The menu button opens the same list over the screen (APP-016); this page is its last row, and the address stays.
 
 ## Blocks, top to bottom
 

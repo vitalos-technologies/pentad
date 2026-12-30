@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { serveApp } from '../../../scripts/serve_app.mjs';
 import { demoAgents, demoConfirm, demoPasskeys, demoProposal } from '@pentad/shared/demo';
-import { SCREENS } from './screens.ts';
+import { ALL } from './screens.ts';
 
 const root = path.join(import.meta.dirname, '../../..');
 const { chromium } = createRequire(path.join(root, 'package.json'))('playwright');
@@ -211,5 +211,5 @@ async function shoot({ id, path: address, states }) {
   console.log(`${id}: ${ways.length + 1} pictures`);
 }
 
-try { for (const s of SCREENS.filter(s => !only.length || only.includes(s.id.slice(0, 2)))) await shoot(s); }
+try { for (const s of ALL.filter(s => !only.length || only.includes(s.id.slice(0, 2)))) await shoot(s); }
 finally { await browser.close(); await app.close(); }

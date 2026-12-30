@@ -1,9 +1,7 @@
-/* global Event, history, innerHeight, location, getComputedStyle, getSelection, requestAnimationFrame */
+/* global Event, history, innerHeight, location, getComputedStyle, getSelection */
 // The built app in a real browser, served by the real Worker with the demo data (FND-006, APP-001, APP-003, SEC-007).
-import nodeTest, { after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
 import { Buffer } from 'node:buffer';
 import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -12,57 +10,8 @@ import { firstLoad } from '../../../scripts/first_load.mjs';
 import { serveApp } from '../../../scripts/serve_app.mjs';
 import { demoAgents, demoAlerts, demoAsset, demoBars, demoConfirm, demoPosition, demoProposal } from '@pentad/shared/demo';
 import { ConfirmSent, NewPasskey } from '@pentad/shared/schemas';
+import { app, axe, browser, eachScreen, MOVES, open, screenAt, shared, test, watchRoom, ADDRESSES } from './browser-kit.mjs';
 import { SCREENS } from './screens.ts';
-
-/** `HALF=1/2` takes every second test, `HALF=2/2` the others, and without it all of them run. Counted in the order they stand here, so each is in one half. */
-const [half, halves] = (process.env.HALF || '1/1').split('/').map(Number);
-if (!(half >= 1 && half <= halves)) throw new Error('HALF is not one part of so many, as in 1/2');
-let count = 0;
-const test = (...told) => { if (count++ % halves === half - 1) nodeTest(...told); };
-
-const { chromium } = createRequire(new URL('../../../package.json', import.meta.url))('playwright');
-// The whole browser, as in CI: the small headless one that Playwright takes by itself refuses every notification.
-const CHROME = process.env.PW_CHROME_PATH ? { executablePath: process.env.PW_CHROME_PATH } : { channel: 'chromium' };
-const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-/** The tap areas in the Owner's walkthrough, in the pixels of the mockup: the source of design/navigation.md. */
-const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measurements/tap-links.json', import.meta.url), 'utf8'));
-let app, browser;
-before(async () => { [app, browser] = await Promise.all([serveApp(), chromium.launch(CHROME)]); });
-// All tests share one Worker, and its limit of ten changes a minute has its own test (api.test.ts). Here it would only count the tests.
-beforeEach(async () => { await app.db.prepare('DELETE FROM idempotency_keys').run(); });
-after(async () => { await browser?.close(); await app?.close(); });
-
-const open = async (width = 390, { path, figure } = SCREENS[0]) => {
-  const context = await browser.newContext({ viewport: { width, height: 845 } });
-  const page = await context.newPage();
-  const seen = { errors: [], outside: [] };
-  page.on('console', m => m.type() === 'error' && seen.errors.push(m.text()));
-  page.on('pageerror', e => seen.errors.push(String(e)));
-  page.on('request', r => !r.url().startsWith(app.base) && seen.outside.push(r.url()));
-  await page.goto(app.base + path);
-  await page.getByText(figure).first().waitFor();
-  await page.evaluate(async () => { await document.fonts.ready; }); // until then text is measured in a wider stand-in font
-  return { context, page, seen };
-};
-
-/** What moves money, trading or a passkey has its 44 by 44 px to itself: a slip there touches nothing else (APP-004). */
-const MOVES = /^(Approve|Skip|Confirm|Cancel|Stop|Resume|Accept|Take |Undo|Set up|Add another|Remove$|Yes|No$|New recovery|Lost every|Start the reset|I have it)/.source;
-const shared = source => {
-  const asked = document.querySelector('[role=alertdialog]') ?? document;
-  return [...asked.querySelectorAll('button:not(:disabled)')].filter(e => new RegExp(source).test(e.getAttribute('aria-label') ?? e.textContent.trim())).flatMap(e => {
-    e.scrollIntoView({ block: 'center' });
-    const { left, top, width, height } = e.getBoundingClientRect(), x = left + width / 2, y = top + height / 2;
-    const own = ([dx, dy]) => document.elementFromPoint(x + dx, y + dy)?.closest('a, button, input, select') === e;
-    return [[-21, 0], [21, 0], [0, -21], [0, 21]].every(own) ? [] : [`${e.getAttribute('aria-label') ?? e.textContent.trim()} (${Math.round(width)} x ${Math.round(height)})`];
-  });
-};
-/** Looks at them at every tap of a journey, with its dialogs and cards open. Gives the ones that share their room, and how many taps it saw. */
-const watchRoom = async context => {
-  const found = { taps: 0, shared: new Set() };
-  await context.exposeFunction('room', names => { found.taps++; for (const n of names) found.shared.add(n); });
-  await context.addInitScript(`addEventListener('click', () => window.room((${shared})(${JSON.stringify(MOVES)})), true)`);
-  return found;
-};
 
 test('loads under the strict policy with no error and no request to anyone else, in its own fonts', async () => {
   const { context, page, seen } = await open();
@@ -729,149 +678,21 @@ test('a virtual passkey: made on Agents, then an order is confirmed with a proof
   await context.close();
 });
 
-for (const s of SCREENS) test(`${s.id}: no error, no request to anyone else, and it fits from 180 px (a small phone with its text at 200%) to 800 px with nothing cut off`, async () => {
-  const { context, page, seen } = await open(390, s);
-  for (const width of [180, 277, 360, 390, 430, 800]) {
-    await page.setViewportSize({ width, height: 845 });
-    // Words past the edge of the page, where nothing scrolls to them. The strip of sectors on Discover does scroll.
-    const off = await page.evaluate(() => [...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).filter(e => {
-      const words = document.createRange(); words.selectNodeContents(e);
-      const { left, right, width: wide } = words.getBoundingClientRect();
-      return wide > 0 && (left < -1 || right > innerWidth + 1);
-    }).map(e => e.textContent));
-    assert.deepEqual({ width, off }, { width, off: [] });
-    const { sideways, cut, frame } = await page.evaluate(() => ({
-      sideways: document.documentElement.scrollWidth - window.innerWidth,
-      cut: [...document.querySelectorAll('.sub:not(.hdr), .ident-name')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent),
-      frame: document.querySelector('.frame').getBoundingClientRect().width,
-    }));
-    assert.deepEqual({ width, sideways, cut, frame }, { width, sideways: 0, cut: [], frame: Math.min(width, 430) });
-  }
-  assert.deepEqual(seen, { errors: [], outside: [] });
-  await context.close();
-});
-
-for (const s of SCREENS) test(`${s.id}: while it loads, the blocks take the room of what comes (APP-007)`, async () => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
-  let go;
-  const wait = new Promise(done => { go = done; });
-  await page.route(u => u.pathname + u.search === s.api, async r => { await wait; await r.continue(); });
-  await page.goto(app.base + s.path);
-  await page.locator('[aria-busy] .sk').first().waitFor(); // the screen's own blocks: before its file is here there are none
-  /** Where the last thing above the bottom bar ends. */
-  const end = () => page.evaluate(() => Math.max(...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('nav') && !e.children.length && e.getClientRects().length).map(e => e.getBoundingClientRect().bottom)));
-  const loading = await end();
-  go();
-  await page.getByText(s.figure).first().waitFor();
-  await page.evaluate(async () => { await document.fonts.ready; });
-  const moved = Math.round(await end() - loading);
-  assert.ok(Math.abs(moved) <= 44, `it ends ${moved} px from where the blocks ended`); // one row at most
-  await context.close();
-});
-
-/** Words and buttons that a larger text pushes off the page, or that are cut with nothing to show it. */
-const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e => !e.closest('.sectors') && e.getBoundingClientRect().right > innerWidth + 1).map(e => `button: ${e.textContent}`), ...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .unseen') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).flatMap(e => {
-  const words = document.createRange(); words.selectNodeContents(e);
-  const w = words.getBoundingClientRect();
-  if (!w.width) return [];
-  let right = innerWidth + 1, dots = false;
-  for (let p = e; p && p !== document.body; p = p.parentElement) {
-    const style = getComputedStyle(p), box = p.getBoundingClientRect();
-    if (style.textOverflow === 'ellipsis' && p.scrollWidth > p.clientWidth) dots = true;
-    if (style.overflowX !== 'visible') right = Math.min(right, box.right + 2);
-    if (style.overflowY !== 'visible' && w.bottom > box.bottom + 4) return [`cut below: ${e.textContent}`];
-  }
-  return !dots && (w.left < -1 || w.right > right) ? [e.textContent] : [];
-})];
-for (const s of SCREENS) test(`${s.id}: with only its text at 130%, no word is off the page or cut without a sign of it`, async () => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 845 }, isMobile: true, hasTouch: true }), page = await context.newPage();
-  let body;
-  await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
-  for (const [name, answer] of [['ready', null], ...Object.entries(s.states)]) {
-    body = answer;
-    await page.goto(app.base + s.path);
-    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
-    await page.evaluate(async () => { document.documentElement.style.setProperty('-webkit-text-size-adjust', '130%'); await document.fonts.ready; await new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }); });
-    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('nav a span')).fontSize), '16.9px'); // it did grow
-    assert.deepEqual({ name, lost: await page.evaluate(lost) }, { name, lost: [] });
-  }
-  await context.close();
-});
-
 test('APP-011: the first page loads less JavaScript than the gate allows', () => {
   const { files, most } = firstLoad(new URL('../dist', import.meta.url).pathname);
   assert.ok(files.length > 0 && most.name); // the screens are files of their own
   assert.ok(most.bytes / 1000 < readGate(new URL('../../../gates/phase-6.yaml', import.meta.url)).thresholds.js_gzip_max_kb, `${most.bytes} bytes`);
 });
 
-/** Controls with dead space inside the 44 by 44 px around their middle (APP-004). Where another control begins, that one answers. */
-const deadSpace = () => [...document.querySelectorAll('a, button, input, select')].flatMap(e => {
-  if (e.closest('[aria-hidden=true]')) return [];
-  e.scrollIntoView({ block: 'center' });
-  const { left, top, width, height } = e.getBoundingClientRect();
-  if (!width) return [];
-  const x = left + width / 2, y = top + height / 2;
-  const at = (dx, dy) => { const [px, py] = [x + dx, y + dy]; return px < 0 || py < 0 || px >= window.innerWidth || py >= window.innerHeight ? 'edge' : document.elementFromPoint(px, py)?.closest('a, button, input, select, nav') ?? null; };
-  const dead = [[-21, 0], [21, 0], [0, -21], [0, 21]].filter(([dx, dy]) => at(dx, dy) === null);
-  return at(0, 0) === e && !dead.length ? [] : [`${e.getAttribute('aria-label') ?? e.textContent.trim()} (${Math.round(width)} x ${Math.round(height)}): ${at(0, 0) === e ? `dead at ${dead.join(' and ')}` : 'something lies over its middle'}`];
-});
-const RULES = { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'], resultTypes: ['violations'] };
-const faults = async page => page.evaluate(async rules => (await window.axe.run(document, rules)).violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), RULES);
-
-for (const s of SCREENS) test(`accessible: ${s.id} has names, contrast, focus in order and room to tap, in each of its states (APP-004, APP-010)`, async () => {
-  const { context, page } = await open(390, s);
-  await page.evaluate(axe);
-  assert.deepEqual(await faults(page), []);
-  assert.deepEqual(await page.evaluate(deadSpace), []);
-  assert.deepEqual(await page.evaluate(shared, MOVES), []);
-  // The bottom bar's own four are whole, with no neighbour's help.
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('nav a')].map(a => { const r = a.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })), [true, true, true, true]);
-  // A drawing says what it shows, or is left out because the words beside it do.
-  assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('svg')].filter(e => !e.closest('[aria-hidden=true]') && !e.closest('[role=img]')?.getAttribute('aria-label')).map(e => e.outerHTML.slice(0, 120))), []);
-
-  // With a keyboard: every control once, in the order it stands in the page, and it shows where you are.
-  await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
-  const all = await page.evaluate(() => {
-    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT), found = [];
-    for (let e; (e = walk.nextNode());) if (e.matches('a[href], button:not(:disabled), input, select, [tabindex="0"]') && e.tabIndex >= 0 && e.getClientRects().length) { e.dataset.stop = String(found.length); found.push(e); }
-    return found.length;
-  });
-  const stops = [], unseen = [];
-  for (let k = 0; k < all; k++) {
-    await page.keyboard.press('Tab');
-    const [stop, seen] = await page.evaluate(() => { const e = document.activeElement, ring = x => x && getComputedStyle(x).outlineStyle !== 'none'; return [Number(e.dataset.stop ?? -1), ring(e) || ring(e.closest('.pick')) || e.closest('.field') !== null]; });
-    stops.push(stop);
-    if (!seen) unseen.push(stop);
-  }
-  assert.deepEqual({ stops, unseen }, { stops: [...Array(all).keys()], unseen: [] });
-
-  // Each other state of the screen, with the answer that shows it.
-  let body;
-  await page.route(u => u.pathname + u.search === s.api, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }));
-  await page.route('**/api/push/key', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ as_of: s.answer.as_of, mode: 'paper', sample: false, key: `B${'A'.repeat(86)}` }) }));
-  for (const [name, answer] of Object.entries(s.states)) {
-    body = answer;
-    await page.goto(app.base + s.path);
-    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
-    if (name === 'not-on-this-phone') await page.getByRole('button', { name: 'Turn on here' }).waitFor();
-    await page.evaluate(axe);
-    assert.deepEqual({ name, faults: await faults(page), dead: await page.evaluate(deadSpace), shared: await page.evaluate(shared, MOVES) }, { name, faults: [], dead: [], shared: [] });
-  }
-  await context.close();
-});
-
-/** The 20 addresses, from the headings of the tap map: "## 05 Discover (`/discover`)". */
-const ADDRESSES = [...readFileSync(new URL('../../../design/navigation.md', import.meta.url), 'utf8').matchAll(/^## (\d\d) .*\(`(.+)`\)$/gm)]
-  .map(([, n, path]) => [Number(n), new RegExp(`^${path.replace(/:\w+/g, '[^/]+').replace('latest', '[^/]+')}$`)]);
-/** The later screens stand in the list of docs/10, and only one that is built is somewhere to go. */
-const LATER = [...readFileSync(new URL('../../../docs/10-product-spec.md', import.meta.url), 'utf8').matchAll(/^\| (\d\d) \| [^|]+ \| `(\/[^`]*)`/gm)].map(([, n, path]) => [Number(n), new RegExp(`^${path.replace(/:\w+/g, '[^/]+')}$`)]).filter(([n]) => n > 20 && SCREENS.some(s => Number(s.id.slice(0, 2)) === n));
-const screenAt = address => [...ADDRESSES, ...LATER].find(([, is]) => is.test(new URL(address, app.base).pathname))?.[0];
+/** The tap areas in the Owner's walkthrough, in the pixels of the mockup: the source of design/navigation.md. */
+const AREAS = JSON.parse(readFileSync(new URL('../../../design/mockups/measurements/tap-links.json', import.meta.url), 'utf8'));
 /** Areas whose control has another job in the screen's own spec, which wins over the walkthrough. By screen and left edge. */
 const OTHERWISE = new Map([
   ['5 323.2', 'the sliders open the filters'], ['19 97.3', '"Pending" is a filter'], ['13 13.3', '"Proposal alerts" is a switch'],
 ]);
-// The walkthrough is of the 20 drawn screens; one that is not in its map has no areas (ADR-026), and one of the 20 has to have some.
-for (const s of SCREENS.filter(x => Number(x.id.slice(0, 2)) <= 20)) test(`taps: ${s.id} leads from every area of the Owner's walkthrough to where he said (gate: navigation)`, async () => {
+/** The wordmark opened Menu in the walkthrough. Now it opens Today, and the menu has its own button (ADR-025), with a test of its own below. */
+const leadsTo = a => (a.to === 2 && a.y_top < 6 ? 1 : a.to);
+for (const s of SCREENS) test(`taps: ${s.id} leads from every area of the Owner's walkthrough to where he said (gate: navigation)`, async () => {
   const number = Number(s.id.slice(0, 2)), mine = AREAS.filter(a => a.page === number), wrong = [];
   assert.deepEqual([ADDRESSES.length, mine.length >= 4], [20, true]);
   const { context, page } = await open(390, s);
@@ -893,53 +714,103 @@ for (const s of SCREENS.filter(x => Number(x.id.slice(0, 2)) <= 20)) test(`taps:
       const point = (await points())[k];
       if (!point) break;
       await page.mouse.click(...point);
-      for (let t = 0; t < 10 && !(there = screenAt(page.url()) === a.to); t++) await new Promise(r => { setTimeout(r, 40); });
+      for (let t = 0; t < 10 && !(there = screenAt(page.url()) === leadsTo(a)); t++) await new Promise(r => { setTimeout(r, 40); });
     }
-    if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${a.to}`);
+    if (!there) wrong.push(`${a.x}, ${a.y_top} (${a.w} x ${a.h}) does not lead to screen ${leadsTo(a)}`);
   }
   assert.deepEqual(wrong, []);
   await context.close();
 });
 
-for (const s of SCREENS) test(`no dead control: every button of ${s.id} does something, and every link leads somewhere, in each of its states`, async () => {
-  const { context, page } = await open(390, s), dead = [], tried = new Set();
-  let body = null;
-  await page.route(u => u.pathname + u.search === s.api, r => (body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.continue()));
-  // Everything the page asks for by itself has come and is drawn, so that what happens next is the button's doing.
-  // Opened anew: the same address again would keep what the button before had chosen.
-  const start = async () => {
-    await page.evaluate(() => history.replaceState(null, ''));
-    await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/passkeys')), page.goto(app.base + s.path)]);
-    await page.locator('[aria-busy]').first().waitFor({ state: 'detached' });
-    await page.evaluate(() => new Promise(done => { setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 30); }));
-  };
-  for (const [state, answer] of [['ready', null], ...Object.entries(s.states)]) {
-    body = answer;
-    await start();
-    const { links, buttons } = await page.evaluate(() => ({
-      links: [...document.querySelectorAll('a')].map(e => [e.textContent.trim(), e.getAttribute('href'), e.hasAttribute('download')]),
-      buttons: [...document.querySelectorAll('button')].map((e, k) => ({ k, name: e.getAttribute('aria-label') ?? e.textContent.trim(), off: e.disabled, chosen: e.getAttribute('aria-pressed') === 'true' && e.closest('[role=group]') !== null })),
-    }));
-    for (const [name, href, file] of links) {
-      if (!href || !(file || href.startsWith('https://') || screenAt(href) !== undefined)) dead.push(`${state}: link "${name}" to ${href}`);
-    }
-    // One that is off says so by being off, and the choice that is already made has nothing to change.
-    for (const { k, name } of buttons.filter(b => !b.off && !b.chosen && !tried.has(b.name))) {
-      tried.add(name);
-      await start();
-      await page.evaluate(() => { window.changed = 0; new window.MutationObserver(l => { window.changed += l.length; }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true }); });
-      let asked = 0;
-      const count = () => { asked++; };
-      page.on('request', count);
-      const button = page.locator('button').nth(k);
-      await button.click();
-      if (name.startsWith('Move ')) for (const key of ['ArrowDown', 'ArrowUp']) await button.press(key); // a handle is dragged, or moved with the keys
-      let done = false;
-      for (let t = 0; t < 15 && !(done = asked > 0 || !page.url().endsWith(s.path) || (await page.evaluate(() => window.changed ?? 1)) > 0); t++) await new Promise(r => { setTimeout(r, 40); });
-      page.off('request', count);
-      if (!done) dead.push(`${state}: button "${name}"`);
-    }
+test('the menu over a screen: opened by its button, closed by the phone\u2019s back, Escape, a tap outside and its own button, and the screen stands as it was', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage();
+  const menu = page.getByRole('dialog', { name: 'Menu' }), button = page.getByRole('button', { name: 'Menu', exact: true });
+  await page.goto(app.base);
+  await page.getByText('$102,420').waitFor();
+  await page.evaluate(() => window.scrollTo(0, 4)); // as far as the button stays whole
+  const steps = await page.evaluate(() => history.length);
+  for (const close of [() => page.goBack(), () => page.keyboard.press('Escape'), () => page.mouse.click(375, 250), () => page.getByRole('button', { name: 'Close menu' }).click()]) {
+    await button.click();
+    await menu.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Close menu'); // and not the search: no keyboard comes up by itself
+    await close();
+    await menu.waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => [document.activeElement.getAttribute('aria-label'), window.scrollY, location.pathname]), ['Menu', 4, '/']);
   }
-  assert.deepEqual(dead, []);
+  assert.ok(await page.evaluate(() => history.length) <= steps + 1);
   await context.close();
 });
+
+test('the menu leads to every place on Menu, and back leads to where it was opened, not into it', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 845 } }), page = await context.newPage();
+  const linksOf = root => page.locator(root).evaluateAll(all => [...new Set(all.map(a => a.getAttribute('href')))].sort());
+  await page.goto(`${app.base}/menu`);
+  await page.getByText('Complete').waitFor();
+  const onPage = await linksOf('main .content a, main a');
+  await page.goto(`${app.base}/scorecard`);
+  await page.getByText('24 of 42 calls correct').waitFor();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('dialog').getByText('Complete').waitFor();
+  const inMenu = await linksOf('dialog a');
+  assert.deepEqual(onPage.filter(to => to !== '/' && !inMenu.includes(to)), []);
+  assert.deepEqual(inMenu.filter(to => !onPage.includes(to)), ['/agents#stop', '/menu']);
+  await page.goBack(); // closes it
+  for (const to of inMenu) {
+    await page.goto(`${app.base}/scorecard`);
+    await page.getByText('24 of 42 calls correct').waitFor();
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('dialog').getByText('Complete').waitFor();
+    await page.locator(`dialog a[href="${to}"]`).click();
+    await page.waitForURL(app.base + to);
+    assert.equal(await page.getByRole('dialog').count(), 0);
+    await page.goBack();
+    await page.getByText('24 of 42 calls correct').waitFor();
+    assert.deepEqual([new URL(page.url()).pathname, await page.getByRole('dialog').count()], ['/scorecard', 0]);
+  }
+  await context.close();
+});
+
+test('the way to \u201cStop all trading\u201d shows that button, from Agents too, and changes nothing', async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 500 } }), page = await context.newPage(), sent = [];
+  page.on('request', r => { if (r.method() !== 'GET') sent.push(r.url()); });
+  const stop = page.getByRole('button', { name: 'Stop all trading' });
+  const seen = () => stop.evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight - 64; });
+  for (const from of ['/proposals', '/agents']) {
+    await page.goto(app.base + from);
+    await page.locator('[aria-busy]').waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('link', { name: /^Go to/ }).click();
+    await stop.waitFor();
+    for (let t = 0; t < 40 && !(await seen()); t++) await new Promise(done => { setTimeout(done, 50); });
+    assert.deepEqual([from, await seen(), await page.getByRole('dialog').count(), await page.getByRole('alertdialog').count()], [from, true, 0, 0]);
+  }
+  assert.deepEqual(sent, []);
+  await context.close();
+});
+
+test('the header and the menu fit from 180 to 430 px: 44 px for the menu button, the word Pentad and the mode always there, nothing over another', async () => {
+  const { context, page, seen } = await open(390, SCREENS[0]);
+  for (const width of [180, 277, 320, 359, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 845 });
+    const found = await page.evaluate(() => {
+      const box = s => { const { left, right, top, bottom } = document.querySelector(s).getBoundingClientRect(); return { left, right, top, bottom }; };
+      const all = ['.menubtn', '.wordmark', '.paper', '.bell'].map(box), b = all[0];
+      const over = all.flatMap((x, k) => all.slice(k + 1).filter(y => x.left < y.right - 0.5 && y.left < x.right - 0.5 && x.top < y.bottom - 0.5 && y.top < x.bottom - 0.5 && k > 0));
+      return { button: [b.right - b.left, b.bottom - b.top], over: over.length, off: all.filter(x => x.left < 0 || x.right > innerWidth || x.right - x.left < 9).length };
+    });
+    assert.deepEqual({ width, ...found }, { width, button: [44, 44], over: 0, off: 0 });
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    await page.getByRole('dialog').getByText('Complete').waitFor();
+    assert.deepEqual({ width, wide: await page.evaluate(() => { const d = document.querySelector('.drawer'); return [d.scrollWidth - d.clientWidth, [...d.querySelectorAll('.mrow b')].filter(e => e.scrollWidth > e.clientWidth).length]; }) }, { width, wide: [0, 0] });
+    if (width === 390) {
+      await page.evaluate(axe);
+      assert.deepEqual(await page.evaluate(async () => (await window.axe.run('dialog')).violations.map(v => v.id)), []);
+    }
+    await page.goBack();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+  }
+  assert.deepEqual(seen, { errors: [], outside: [] });
+  await context.close();
+});
+
+eachScreen(SCREENS);

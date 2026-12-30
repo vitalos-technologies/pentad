@@ -170,6 +170,10 @@ export const SCREENS: readonly ScreenCase[] = [
     marked: { ...scorecard, marks: [{ date: '2026-12-02', at: 12, symbol: 'USD', kind: 'paid_in' }, { date: '2026-12-09', at: 18, symbol: 'KITE', kind: 'not_explained' }, { date: '2026-12-15', at: 23, symbol: 'HELX', kind: 'not_comparable' }], left_out: ['LUMA'], dividends_added_cents: 2_000, calls: { ...scorecard.calls, let_go: 3 } } satisfies Scorecard,
     'first-week': { ...scorecard, trial: { ...scorecard.trial!, week: 1 }, pentad_bps: -40, benchmark_bps: 20, calls: { right: 2, total: 3, let_go: 0 }, accuracy: scorecard.accuracy.map(a => ({ ...a, pct: null })) } satisfies Scorecard,
   } },
+];
+
+/** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
+export const LATER: readonly ScreenCase[] = [
   { id: '25-allocation', path: '/allocation', api: '/api/allocation', answer: allocation, figure: '82.45%', states: {
     empty: { ...allocation, total_cents: allocation.cash!.value_cents, cash: { ...allocation.cash!, weight_bps: 10_000 }, names: [], classes: [], sectors: [] } satisfies Allocation,
     'first-day': { ...allocation, valued_at: null, total_cents: null, cash: null, names: [], classes: [], sectors: [] } satisfies Allocation,
@@ -195,3 +199,5 @@ export const SCREENS: readonly ScreenCase[] = [
     ranked: { ...performance, right: { ...performance.right, sectors: [{ label: 'Cloud', right: 12, final: 17, ranked: true }, { label: 'Energy', right: 2, final: 2, ranked: false }] }, earned: { ...performance.earned, left_out: ['LUMA'] } } satisfies Performance,
   } },
 ];
+/** Every screen there is. */
+export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];

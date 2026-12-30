@@ -4,6 +4,7 @@ import { refresh } from '../api.ts';
 import { useChange } from '../change.ts';
 import { Reason, onEnter } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
+import { PriceTime } from '../components/last-price.tsx';
 import { Chips, Credit, Cta, Heading, Logo, Pick, Spark, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { go, Link, useKept, isSet, isText, oneOf } from '../router.tsx';
@@ -35,7 +36,7 @@ const Row = ({ n, data, offline, onPin, busy }: { n: DiscoverName; data: Data; o
         <Logo symbol={n.symbol} mark={n.logo} size={33} />
         <div className="row-main"><div className="tk">{n.symbol}</div><div className="sub">{n.sub}</div></div>
         <Spark prices={n.trend} up={n.change_bps >= 0} />
-        <div className="row-num"><div className="num">{price(n.price)}</div><div className={`chg ${tone(n.change_bps)}`}>{signedPct(BigInt(n.change_bps), 1)}</div></div>
+        <div className="row-num"><div className="num">{price(n.price)}</div><div className={`chg ${tone(n.change_bps)}`}>{signedPct(BigInt(n.change_bps), 1)}</div><PriceTime priced_on={n.priced_on} priced_at={null} as_of={data.as_of} /></div>
       </Link>
       <button type="button" className={`hit ${n.pinned ? 'c-lime' : ''}`} aria-pressed={n.pinned} aria-label={`${n.symbol} in your watchlist`} disabled={busy || offline} onClick={choose}><Icon name="bookmark" size={22} filled={n.pinned} /></button>
     </li>

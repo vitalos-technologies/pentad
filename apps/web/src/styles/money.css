@@ -1,5 +1,5 @@
 /* Screens 25, 26, 27 and 43: the cards, rows and tokens of the drawn screens, and no look of their own (ADR-026). */
-.row.dayrow { width: 100%; min-height: 46px; padding: 0 4px; text-align: left; } .row.dayrow[aria-pressed='true'] { color: var(--lime); }
+.row.dayrow { width: 100%; min-height: 46px; padding: 0 4px; text-align: left; } .row.dayrow[aria-pressed='true'] .tk { color: var(--lime); }
 .row.dayrow .num { display: block; font-size: 15px; } .row.dayrow .chg { display: block; font-size: 13.5px; }
 .frame[data-screen='allocation'] .hero { margin-top: 13px; } .frame[data-screen='profit-loss'] .hero { margin-top: 18px; }
 .list.below { margin-top: 12px; }

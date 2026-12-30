@@ -82,7 +82,7 @@ export function demoDiscover(mode: Mode, period: Period): Discover {
       const { name, class: kind } = assetOf(symbol);
       const pin = pins.find(p => p.symbol === symbol);
       return {
-        ...named(symbol), name, price: quote(symbol).price, change_bps: change(symbol), group: kind === 'crypto' ? 'crypto' : 'us', sector: SECTORS[symbol] ?? null,
+        ...named(symbol), name, price: quote(symbol).price, change_bps: change(symbol), priced_on: envelope(mode).as_of.slice(0, 10), group: kind === 'crypto' ? 'crypto' : 'us', sector: SECTORS[symbol] ?? null,
         trend: SPARKS[symbol] ?? (change(symbol) > 0 ? charts.spark_NOVA : charts.spark_KITE), call: pin ? callOf(pin.call) : null, held: held.has(symbol), pinned: pinned.has(symbol),
       };
     }),
@@ -108,7 +108,7 @@ export function demoAlerts(mode: Mode, symbol: string): Alerts | null {
   return {
     ...envelope(mode), ...named(symbol), name: assetOf(symbol).name, covered: true, alerts: [],
     form: {
-      price, price_step: Number(price) >= 100 ? '0.10' : '0.01', series: charts.alert_NOVA.map(v => scaled(symbol, v)),
+      price, priced_on: envelope(mode).as_of.slice(0, 10), priced_at: null, price_step: Number(price) >= 100 ? '0.10' : '0.01', series: charts.alert_NOVA.map(v => scaled(symbol, v)),
       suggested: { direction: 'above', target: scaled(symbol, d.target), frequency: 'once', push: d.push },
     },
   };

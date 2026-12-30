@@ -32,6 +32,9 @@ const anchors = JSON.parse(fs.readFileSync(path.join(root, 'design/mockups/measu
 /** Where the app has another text on purpose (design/README.md). It still counts as a miss, but its figure is not missing while the other text stands in that place. */
 const ON_PURPOSE = { '19-order-history': { '100 units · Market': '100 units · Limit' } }; // ADR-015
 
+/** Where the word "Pentad" begins since the menu button stands in front of it: the Owner's decision (ADR-025). The mockup has it at 59, without the button. */
+const MOVED = { Pentad: 89 };
+
 const COLLECT = () => {
   const frame = document.querySelector('[data-screen]') || document.body;
   const f = frame.getBoundingClientRect();
@@ -104,7 +107,8 @@ for (const [k, [id, spec]] of screens.entries()) {
   if (dom === null) { rows.push({ id, ok: 0, total: spec.anchors.length, unfinished: LIMIT_MS / 1000 }); lines.push(`FAIL  ${id}  did not finish loading`); continue; }
   let ok = 0;
   const misses = [], gone = [];
-  for (const a of spec.anchors) {
+  for (const drawn of spec.anchors) {
+    const a = { ...drawn, x: MOVED[drawn.text] ?? drawn.x };
     const cands = dom.filter(d => d.t === a.text);
     if (!cands.length) { misses.push(`missing "${a.text}"`); if (!dom.some(d => d.t === ON_PURPOSE[id]?.[a.text] && Math.abs(d.y - a.y) <= TOL)) gone.push(a.text); continue; }
     const far = c => Math.hypot(a.x === null ? 0 : c.x - a.x, c.y - a.y);

@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { lastMode } from './api.ts';
 import { Failed } from './components/screen.tsx';
 import { BackHeader, Frame, TabHeader } from './components/shell.tsx';
-import { StopAll } from './components/stop.tsx';
+import { StopAll, StopIfSlow } from './components/stop.tsx';
 import { entry } from './router.tsx';
 import type { Route } from './routes.ts';
 import { Today } from './screens/today.tsx';
@@ -67,7 +67,7 @@ export function AnyScreen({ route: { id, path, tab }, part }: { route: Route; pa
     <Frame screen={id.slice(3)} tab={tab}>
       {path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader mode={mode} /> : <BackHeader label="Back" to={entry().from ?? '/'} mode={mode} />}
       {state === 'failed' ? <><Failed text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />{id === '13-agents' && <StopAll />}</>
-        : <div aria-busy="true" aria-label="Loading" />}
+        : <>{id === '13-agents' && <StopIfSlow />}<div aria-busy="true" aria-label="Loading" /></>}
     </Frame>
   );
 }

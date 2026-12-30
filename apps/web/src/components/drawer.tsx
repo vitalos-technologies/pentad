@@ -1,0 +1,50 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type SyntheticEvent } from 'react';
+import type { Menu } from '@pentad/shared/schemas';
+import { useApi } from '../api.ts';
+import { entry, fromMenu, Link, openMenu, subscribe } from '../router.tsx';
+import { onEnter } from './action.tsx';
+import { Icon } from './icon.tsx';
+import { GROUPS, placePath, PlaceState, search, type Place } from './places.tsx';
+
+const shut = (): void => window.history.back();
+
+/** The button in front of the wordmark, and the menu it opens over the screen (APP-016). */
+export function MenuButton() {
+  const open = useSyncExternalStore(subscribe, () => entry().menu === true);
+  const button = useRef<HTMLButtonElement>(null);
+  // Closed again: whoever uses a keyboard is back where they were, and nothing scrolls.
+  useEffect(() => (open ? () => button.current?.focus({ preventScroll: true }) : undefined), [open]);
+  return (
+    <>
+      <button ref={button} type="button" className="menubtn" aria-label="Menu" aria-haspopup="dialog" aria-expanded={open} onClick={openMenu}><Icon name="menu" size={24} /></button>
+      {open && <Drawer />}
+    </>
+  );
+}
+
+function Drawer() {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [typed, type] = useState('');
+  // The links work without an answer; it brings only what stands at their right.
+  const [loaded] = useApi<Menu>('/api/menu'), data = loaded.state === 'ready' ? loaded.data : null;
+  useEffect(() => { ref.current?.showModal(); }, []);
+  const row = (p: Place) => <Link key={p.id} className="mrow" to={placePath(p, data)} by={fromMenu}><span className={p.colour}><Icon name={p.icon} size={22} /></span><b>{p.label}</b><PlaceState of={p} data={data} /></Link>;
+  const found = typed.trim() ? search(typed) : null;
+  const outside = (e: MouseEvent): void => { if (e.target === e.currentTarget) shut(); };
+  const cancel = (e: SyntheticEvent): void => { e.preventDefault(); shut(); };
+  return (
+    <dialog ref={ref} className="drawer" aria-label="Menu" onClick={outside} onCancel={cancel}>
+      <div className="drawer-in">
+        <div className="drawer-top"><h2>Menu</h2><button type="button" className="menubtn" aria-label="Close menu" onClick={shut}><Icon name="x" size={24} /></button></div>
+        <div className="field"><Icon name="search" size={20} /><input type="search" aria-label="Search the menu" placeholder="Search the menu" autoComplete="off" enterKeyHint="search" maxLength={40} value={typed} onChange={e => type(e.target.value)} onKeyDown={onEnter()} /></div>
+        <nav aria-label="Menu">
+          {found ? (found.length ? <div className="drawer-list">{found.map(row)}</div> : <p className="plain" role="status">Nothing in the menu by that name.</p>)
+            : <>
+              {GROUPS.map(([name, places]) => <section key={name}><h3>{name}</h3><div className="drawer-list">{places.map(row)}</div></section>)}
+              <Link className="mrow drawer-page" to="/menu" by={fromMenu}><b>Open as a page</b><Icon name="chevron-right" weight={2.4} /></Link>
+            </>}
+        </nav>
+      </div>
+    </dialog>
+  );
+}

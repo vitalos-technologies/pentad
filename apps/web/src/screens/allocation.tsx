@@ -1,12 +1,10 @@
 import type { Allocation as Data } from '@pentad/shared/schemas';
 import { plainPct, ukWhen } from '@pentad/core/format';
-import { Heading, KeyValues, Logo } from '../components/parts.tsx';
+import { Heading, KeyValues, Logo, share } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link } from '../router.tsx';
 import { positionPath } from '../routes.ts';
-
-const share = (bps: number): string => plainPct(BigInt(bps));
 
 const Ready = ({ data }: { data: Data }) => {
   const amount = useAmount(), { valued_at: at, total_cents: total, cash, not_valued: missing } = data, limit = plainPct(BigInt(data.max_position_bps));

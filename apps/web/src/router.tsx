@@ -1,15 +1,15 @@
 import { useCallback, useState, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from 'react';
 
 const listeners = new Set<() => void>();
-const subscribe = (l: () => void): (() => void) => {
+export const subscribe = (l: () => void): (() => void) => {
   listeners.add(l);
   window.addEventListener('popstate', l);
   return () => { listeners.delete(l); window.removeEventListener('popstate', l); };
 };
 export const usePath = (): string => useSyncExternalStore(subscribe, () => window.location.pathname);
 
-/** What an entry of the history remembers: the screen it was opened from, that the chart fills the screen, and what was chosen on it. */
-interface Entry { from?: string; full?: boolean; kept?: Record<string, unknown> }
+/** What an entry of the history remembers: the screen it was opened from, that the chart fills the screen or the menu is open over it, and what was chosen on it. */
+interface Entry { from?: string; full?: boolean; menu?: boolean; kept?: Record<string, unknown> }
 export const entry = (): Entry => (window.history.state as Entry | null) ?? {};
 
 const shown = (): void => { window.scrollTo(0, 0); for (const l of listeners) l(); };
@@ -28,6 +28,25 @@ export function back(to: string): void {
   window.history.replaceState(from === undefined ? null : { from } satisfies Entry, '', to);
   shown();
 }
+
+/** The menu over a screen is a step of its own in the history, so the phone's back closes it (APP-016). */
+export function openMenu(): void {
+  window.history.pushState({ ...entry(), menu: true } satisfies Entry, '');
+  for (const l of listeners) l();
+}
+/** A screen chosen in the menu takes that step's place: back leads to where the menu was opened, and not into it. */
+export function fromMenu(to: string): void {
+  if (new URL(to, window.location.origin).pathname === window.location.pathname) {
+    // It is the screen under the menu.
+    window.addEventListener('popstate', () => { setTimeout(() => showPart(to)); }, { once: true });
+    window.history.back();
+    return;
+  }
+  window.history.replaceState({ from: window.location.pathname } satisfies Entry, '', to);
+  shown();
+}
+/** Brings the part of the screen that an address names ("/agents#stop") into view. It only scrolls. */
+export const showPart = (to: string = window.location.hash): void => { const part = to.split('#')[1]; if (part) document.getElementById(part)?.scrollIntoView({ block: 'center' }); };
 
 /** What `useKept` may take back: one of these, any text, a day or none, yes or no. */
 export const oneOf = (all: readonly unknown[]) => (v: unknown): boolean => all.includes(v);

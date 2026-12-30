@@ -59,7 +59,9 @@ const nav = ['# Navigation: every tap in the Owner\'s walkthrough', '',
   'honour every row (gate: Phase 6, "every tap in the navigation map works"). A tap target named by position has no text',
   'inside it in the mockup (a chart, an icon).', '',
   '## Rules that hold on every screen', '',
-  '- The Pentad wordmark opens Menu. On other screens the back link returns to the parent named beside it. When the screen was',
+  '- The menu button opens the menu over the screen: a list of what is on Menu, with a search. The Pentad wordmark opens Today, and on Today',
+  '  goes to its top. Both are the Owner\'s decision after the walkthrough (ADR-025), where the wordmark opened Menu.',
+  '- On other screens the back link returns to the parent named beside it. When the screen was',
   '  opened from there, that is one step back; otherwise the parent takes the screen\'s place. So the phone\'s own back never leads',
   '  into a screen that was just left. The full-screen chart is a step of its own: the phone\'s back closes it.',
   '- The Paper mode pill opens Agents. The bell opens Notifications.',
@@ -67,7 +69,7 @@ const nav = ['# Navigation: every tap in the Owner\'s walkthrough', '',
 for (const s of meta) {
   nav.push(`## ${s.id.slice(0, 2)} ${s.name} (\`${s.route}\`)`, '', '| Tap | Goes to |', '| --- | --- |');
   const rows = new Set();
-  for (const t of taps.get(s.id)) rows.add(`| ${t.what} | ${t.to.id.slice(0, 2)} ${t.to.name} |`);
+  for (const t of taps.get(s.id)) rows.add(t.what === 'Header: Pentad wordmark' ? '| Header: menu button | the menu over the screen |\n| Header: Pentad wordmark | 01 Today |' : `| ${t.what} | ${t.to.id.slice(0, 2)} ${t.to.name} |`);
   nav.push(...rows, '');
 }
 fs.writeFileSync(path.join(root, 'design/navigation.md'), nav.join('\n'));

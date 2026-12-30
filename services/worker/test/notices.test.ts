@@ -180,8 +180,8 @@ test.each([['412.6', '0.01', '0.1'], ['84.2', '0.01', '0.01'], ['5', '0.01', '0.
 
 test('the form starts a little above the price; the newest price is used, and the last close when there is none', async () => {
   await name('AAA', 'Alpha Inc.'); await close('AAA', '412.6');
-  expect(await readAlerts(DB, account, 'AAA', none, NOW)).toMatchObject({ name: 'Alpha Inc.', covered: true, form: { price: '412.6', price_step: '0.1', series: ['412.6'], suggested: { direction: 'above', target: '420.9', frequency: 'once', push: true } }, alerts: [] });
-  expect(await readAlerts(DB, account, 'AAA', async () => ({ price: 400_000_000_000n, at: NOW }), NOW)).toMatchObject({ form: { price: '400' } });
+  expect(await readAlerts(DB, account, 'AAA', none, NOW)).toMatchObject({ name: 'Alpha Inc.', covered: true, form: { price: '412.6', priced_on: '2026-12-28', priced_at: null, price_step: '0.1', series: ['412.6'], suggested: { direction: 'above', target: '420.9', frequency: 'once', push: true } }, alerts: [] });
+  expect(await readAlerts(DB, account, 'AAA', async () => ({ price: 400_000_000_000n, at: '2026-12-30T02:00:00Z' }), NOW)).toMatchObject({ form: { price: '400', priced_on: '2026-12-29', priced_at: '2026-12-30T02:00:00Z' } }); // evening in New York
   expect(await readAlerts(DB, account, 'ZZZ', none, NOW)).toBeNull();
 });
 
