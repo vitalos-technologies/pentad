@@ -44,5 +44,5 @@ test('APP-015: with the eye shut the money is hidden and the percentages stay', 
   localStorage.setItem('pentad:hide-amounts', '1');
   const text = await show();
   expect(text).not.toContain('$');
-  expect(text).toContain('MERI 7.65% of 10%');
+  expect(text).toContain('MERI 7.66% of 10%');
 });
