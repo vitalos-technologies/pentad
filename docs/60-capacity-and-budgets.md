@@ -81,6 +81,11 @@ run wakes up. We take the stricter reading, one count for the whole run, and 50,
 
 **The evening run comes first.** Builds of the list may use the first 1,000 of SEC's 5,000 calls a day, whoever made those, and 4,000 stay for the evening, which needs 3,771 at worst. The app refuses a build with a sentence before it begins when it would not fit whole; one that is running, the month's own too, stops at the thousandth call. After a first evening no list can be built until the next day.
 
+**A page that is left open** (APP-018) asks Alpaca for shares once a minute while New York trades, 390 times a day, and for coins every five
+minutes, 288 times: 678 at most for a page that shows both. Pages answered by the same Worker share an answer for 60 seconds. A screen may ask
+only while less than half of the day's 5,000 calls is used, by whomever, so that the evening, the stops and the alerts keep the other half. The
+stops' own looks count towards that half. The sum of all three, over a day with shares and coins held, is worked out and tested with the timer.
+
 **When SEC's day is used up** the budgeter makes no further call and writes the drop down as `allowance`. A build then fails whole: no half list, nothing waits, the list in force
 stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again. One file that fails in the same way on three evenings running is left out then, by name, and the company's other figures are kept.
 
