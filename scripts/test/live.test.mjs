@@ -98,6 +98,15 @@ test('one that was live since the last good look and is not on record is not our
   const split = history([ID.production, at(40)]); split.deployments.deployments.splice(1, 0, { id: 's', created_on: at(35), versions: [{ version_id: ID.production, percentage: 50 }, { version_id: ID.production, percentage: 50 }] });
   assert.equal((await see(cloudflare(split))).foreign, true);
 });
+test('a version of ours that was put live again by somebody else is noticed, although what they had live between was taken off the list', async () => {
+  // Ours at 16:10, its record at 16:11. Somebody else's came at 16:25, ours was put back at 16:30, and theirs was deleted from the list.
+  const list = [record('preview', ID.preview), record('production', ID.production, { created_at: at(11) })];
+  assert.equal((await see(cloudflare(history([ID.production, at(10)])), list)).bad, false);
+  const again = await see(cloudflare(history([ID.production, at(30)], [ID.production, at(10)])), list);
+  assert.deepEqual([again.foreign, line(again.said)], [true, 'production: every version since the last good look: not all on record']);
+  // Our own way back puts it on record anew.
+  assert.equal((await see(cloudflare(history([ID.production, at(30)], [ID.production, at(10)])), [...list, record('production', ID.production, { created_at: at(31) })])).bad, false);
+});
 test('what was live before the last good look is not asked about again', async () => {
   assert.equal((await see(cloudflare(history([ID.production, at(40)], ['theirs', '2026-12-29T15:59:59Z'])))).bad, false);
   assert.equal((await see(cloudflare(history([ID.production, at(40)], ['theirs', LAST])))).foreign, true); // that very moment counts
@@ -184,16 +193,16 @@ test("Wrangler's word is taken after its last try, and nothing of the file is pr
 
 test('after more than one try the versions of the others go on record as made, and after none that went through too; those of another commit never', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'made-')), file = path.join(dir, 'said'), out = path.join(dir, 'out'), fake = path.join(dir, 'fake.mjs'), sha = 'c'.repeat(40);
-  // Cloudflare: "last" and "try1" are of this deploy, "theirs" came between them from elsewhere, "old" was there before.
-  writeFileSync(fake, `const rows = [['last', '16:03'], ['theirs', '16:02'], ['try1', '16:01'], ['old', '15:00']];
-    globalThis.fetch = async url => { const v = /versions\\/(\\w+)$/.exec(url)?.[1]; return Response.json({ success: true, result: v ? { resources: { bindings: [{ name: 'BUILD', type: 'plain_text', text: v === 'theirs' ? 'd'.repeat(40) : '${sha}' }] } }
+  // Cloudflare: "last" and "try1" are of this deploy, "copied" has its commit's name and other code, "theirs" came between them from elsewhere, "old" was there before.
+  writeFileSync(fake, `const rows = [['last', '16:03'], ['copied', '16:02'], ['theirs', '16:02'], ['try1', '16:01'], ['old', '15:00']];
+    globalThis.fetch = async url => { const v = /versions\\/(\\w+)$/.exec(url)?.[1]; return Response.json({ success: true, result: v ? { resources: { script: { etag: v === 'copied' ? 'other code' : 'the code' }, bindings: [{ name: 'BUILD', type: 'plain_text', text: v === 'theirs' ? 'd'.repeat(40) : '${sha}' }] } }
       : { deployments: rows.map(([id, t]) => ({ id, created_on: '2026-12-29T' + t + ':00Z', versions: [{ version_id: id, percentage: 100 }] })) } }); };`);
   const go = (lines, status) => { writeFileSync(file, lines.map(l => `${JSON.stringify(l)}\n`).join('')); writeFileSync(out, ''); return spawnSync(process.execPath, ['--import', fake, new URL('../cloudflare/wrote_down.mjs', import.meta.url).pathname, 'production', file, '2026-12-29T16:00:00Z', status], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_OUTPUT: out, BUILD_SHA: sha, CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) } }); };
   try {
     const second = go([{ type: 'deploy', version_id: 'last' }], '0');
     assert.deepEqual([second.status, readFileSync(out, 'utf8')], [0, `live-production=live-production-${hashOf('last')}\nmade-production=made-production-${hashOf('try1')}\n`]);
     const none = go([], '3');
-    assert.deepEqual([none.status, readFileSync(out, 'utf8')], [0, `made-production=made-production-${hashOf('last')}.${hashOf('try1')}\n`]);
+    assert.deepEqual([none.status, readFileSync(out, 'utf8')], [0, `made-production=made-production-${hashOf('last')}.${hashOf('copied')}.${hashOf('try1')}\n`]);
     // GitHub takes the lines that tell it what to hide out of the log. Nothing else may name a version or the account.
     for (const r of [second, none]) {
       const [masks, shown] = [true, false].map(m => r.stdout.split('\n').filter(l => l.startsWith('::add-mask::') === m).join('\n'));

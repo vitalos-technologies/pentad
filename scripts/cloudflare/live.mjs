@@ -93,6 +93,8 @@ export async function allOurs({ cf, gh, repository, target, worker, moment }) {
     // A version is put on record after it was made.
     if (!open.size || r.at < moment) break;
     if (r.target !== target || !open.has(r.hash)) continue;
+    // A deployment newer than the record of its version is not the one that was put on record: somebody put that version live again.
+    if (live.some(d => hashOf(d.versions[0].version_id) === r.hash && !(Date.parse(d.created_on) <= r.at))) continue;
     if (!runs.has(r.run)) runs.set(r.run, ours(await gh(`runs/${r.run}`), repository));
     if (runs.get(r.run)) open.delete(r.hash);
   }
