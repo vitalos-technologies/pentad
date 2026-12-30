@@ -87,6 +87,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       {[...days].map(([day, orders]) => <section key={day} className="card ordgroup wide"><h2 className="ord-date">{day}</h2>{orders.map(o => <Row key={o.id} o={o} />)}</section>)}
       {data.orders.length > 0 && <a className="card linkrow wide" href="/api/orders/export.csv" download><span className="lr-ic"><Icon name="download" size={24} /></span><b>Export activity</b><span className="lr-right">CSV</span><Chevron /></a>}
       <LinkRow to="/trades" icon="arrow-left-right" label="Trade ledger" look="wide" />
+      <LinkRow to="/closed-positions" icon="briefcase-business" label="Closed positions" look="wide" />
     </>
   );
 };

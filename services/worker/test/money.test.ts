@@ -204,7 +204,7 @@ test('APP-251: every night the screens are held against the journal and each oth
   const b = await lived();
   await close(b, '2027-01-05', CASH, HELD);
   const row = (await compared(b))!;
-  expect(row).toEqual({ ok: 1, note: { compared: ['01', '02', '03', '04', '25', '26', '27', '43'], differs: [], whole: true } });
+  expect(row).toEqual({ ok: 1, note: { compared: ['01', '02', '03', '04', '25', '26', '27', '30', '31', '43'], differs: [], whole: true } });
   expect(JSON.stringify(row)).not.toMatch(/\d{3}/); // ADR-013
 });
 
@@ -228,7 +228,7 @@ test('APP-251: nothing to compare is no row; a stored value that does not add up
   await c.insert('orders', { id, account_id: c.account, client_order_id: id, broker: 'fake', mode: 'live', symbol: 'NOVA', side: 'buy', purpose: 'external', order_type: 'market', time_in_force: 'day', qty: '1', created_at: '2027-01-05T15:00:00Z' });
   await c.insert('fills', { id, order_id: id, broker_fill_id: id, qty: '1', price: '1', amount_cents: 100, filled_at: '2027-01-05T15:00:00Z', created_at: '2027-01-05T15:01:00Z' });
   await close(c, '2027-01-05', CASH, HELD);
-  expect(await compared(c)).toMatchObject({ ok: 0, note: { differs: ['26', '43'] } });
+  expect(await compared(c)).toMatchObject({ ok: 0, note: { differs: ['26', '30', '43'] } });
 });
 
 test('APP-251: a look that could not be made is no agreement', async () => {
@@ -269,8 +269,21 @@ test('APP-251: money under the wrong word is found, though all of it still adds 
   expect(await note(parts(x => ({ made_cents: x.open_cents, open_cents: x.made_cents })))).toEqual(['26']);
   // The name that was sold out, and the totals with it.
   const moved = gone.made_cents!;
-  expect(await note(all => ({ ...parts(x => ({ made_cents: x.made_cents! - moved, open_cents: x.open_cents! + moved }))(all), names: all.names.map(n => (n.symbol === 'GONE' ? { ...n, made_cents: 0, open_cents: moved } : n)) }))).toEqual(['26']);
+  expect(await note(all => ({ ...parts(x => ({ made_cents: x.made_cents! - moved, open_cents: x.open_cents! + moved }))(all), names: all.names.map(n => (n.symbol === 'GONE' ? { ...n, made_cents: 0, open_cents: moved } : n)) }))).toEqual(['26', '31']);
   expect(await compared(b)).toMatchObject({ ok: 1, note: { differs: [], whole: true } });
+});
+
+test('APP-251: a fill that Trade ledger leaves out, a fee with the wrong sign and an outcome that is a cent off are found', async () => {
+  const b = await full('2027-01-16'), env = makeEnv({ DATA_SOURCE: 'live' });
+  const note = async (at: string, change: (items: Record<string, unknown>[]) => Record<string, unknown>[]): Promise<string[]> => (await compareMoney(env, b.account, new Date().toISOString(), {
+    request: (async (path: string, init: RequestInit, e: object) => { const res = await screens.request(path, init, e); if (!path.startsWith(at)) return res; const all = await res.json<{ items: Record<string, unknown>[] }>(); return Response.json({ ...all, items: change(all.items) }); }) as typeof screens.request,
+  }))!.differs;
+  expect([await note('/trades', x => x), await note('/closed-positions', x => x)]).toEqual([[], []]);
+  expect(await note('/trades', x => x.slice(1))).toEqual(['30']);
+  expect(await note('/trades', x => x.map(r => (r.kind === 'fee' ? { ...r, returned: true } : r)))).toEqual(['30']);
+  expect(await note('/closed-positions', x => x.map(r => ({ ...r, gain_cents: Number(r.gain_cents) + 1 })))).toEqual(['26', '31']);
+  expect(await note('/closed-positions', x => x.map(r => ({ ...r, bought_cents: Number(r.bought_cents) + 1 })))).toEqual(['31']);
+  expect(await note('/closed-positions', () => [])).toEqual(['26', '31']);
 });
 
 test('APP-251: a name whose records add up is not called "not explained", and one whose records do not is', async () => {
@@ -307,7 +320,7 @@ test('APP-251: a split that leaves the cost of a name unknown keeps no night fro
   expect([p.parts!.made_cents, p.cost_not_known]).toEqual([null, ['NOVA']]);
   // Without the totals each name is still held: what it made and what is open are its gain.
   const off = await compareMoney(makeEnv({ DATA_SOURCE: 'live' }), b.account, new Date().toISOString(), wrong(all => ({ ...all, names: all.names.map(n => (n.symbol === 'GONE' ? { ...n, made_cents: 0 } : n)) })));
-  expect(off!.differs).toEqual(['26']);
+  expect(off!.differs).toEqual(['26', '31']);
   expect(await compared(b)).toMatchObject({ ok: 1, note: { differs: [], whole: true } });
 });
 

@@ -186,6 +186,7 @@ export const SCREENS: readonly Asking[] = [
 // Markets
 // Activity
 const trades: of.Trades = demo.demoTrades('paper'), trade = trades.items[0]!, fee = { kind: 'fee', at: '2026-12-23T00:00:00.000Z', day_only: true, side: null, price: null, order_id: null } as const;
+const closed: of.ClosedPositions = demo.demoClosedPositions('paper'), closedOne = closed.items[0]!;
 // Research
 // Safety
 const system: of.System = demo.demoSystem('paper');
@@ -234,6 +235,14 @@ export const LATER: readonly ScreenCase[] = [
     ] } satisfies of.Trades,
   } },
   // 31
+  { id: '31-closed-positions', path: '/closed-positions', api: '/api/closed-positions', answer: closed, figure: '+$1,742.20', states: {
+    empty: { ...closed, items: [] } satisfies of.ClosedPositions,
+    // A loss, one of the same day, one that nobody can tell, one bought in no record, and a name that went without a word.
+    mixed: { ...closed, next: 'KITE:1', not_told: ['HELX'], items: [
+      { ...closedOne, id: 'KITE:4', gain_cents: -12_345, gain_bps: -469 }, { ...closedOne, id: 'KITE:3', at: '2026-12-22T17:00:00Z', from: '2026-12-22T15:00:00Z', fills: 5, gain_cents: 0, gain_bps: 0 },
+      { ...closedOne, id: 'KITE:2', at: '2026-12-21T17:00:00Z', gain_cents: null, gain_bps: null }, { ...closedOne, id: 'KITE:1', at: '2026-12-18T17:00:00Z', from: null, fills: 1, bought_cents: 0, gain_cents: null, gain_bps: null },
+    ] } satisfies of.ClosedPositions,
+  } },
   // 32
   // 33
   // 34

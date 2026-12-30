@@ -2,7 +2,7 @@ import type { TradeFilter, TradeRow, Trades as Data } from '@pentad/shared/schem
 import { money, price, ukClock } from '@pentad/core/format';
 import { DayList, ListRow, ListSearch } from '../components/day-list.tsx';
 import { Icon } from '../components/icon.tsx';
-import { Chevron, Chips, Logo, Tile } from '../components/parts.tsx';
+import { Chevron, Chips, LinkRow, Logo, Tile } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { isText, oneOf, useKept } from '../router.tsx';
@@ -27,11 +27,12 @@ export const Trades = () => {
   const query = `filter=${FILTERS[filter]}${name === '' ? '' : `&name=${encodeURIComponent(name)}`}`, path = `/api/trades?${query}`;
   return (
     <Screen<Data> id="30-trades" path={path} back={{ label: 'Order history', to: '/orders' }} title={{ text: 'Trade ledger' }}
-      chooses={<><ListSearch label="Find a name" value={name} onChange={choose} /><Chips label="Kind" chips={Object.keys(FILTERS) as (keyof typeof FILTERS)[]} value={filter} onChange={show} /></>} loading={<Skeleton blocks={[[83, 14, 'wide'], [135, 14, 'wide'], [44, 12, 'wide']]} />}>
+      chooses={<><ListSearch label="Find a name" value={name} onChange={choose} /><Chips label="Kind" chips={Object.keys(FILTERS) as (keyof typeof FILTERS)[]} value={filter} onChange={show} /></>} loading={<Skeleton blocks={[[83, 14, 'wide'], [135, 14, 'wide'], [44, 12, 'wide'], [44, 12, 'wide']]} />}>
       {(data, offline) => (
         <>
           <DayList key={query} first={data} older={next => `${path}&before=${encodeURIComponent(next)}`} offline={offline} empty={filter === 'All' && name === '' ? 'Nothing was bought or sold yet.' : 'Nothing matches.'} row={r => <Row r={r} />} />
           {data.items.length > 0 && <a className="card linkrow wide" href={`/api/trades/export.csv?${query}`} download><span className="lr-ic"><Icon name="download" size={24} /></span><b>Export this list</b><span className="lr-right">CSV</span><Chevron /></a>}
+          <LinkRow to="/closed-positions" icon="briefcase-business" label="Closed positions" look="wide" />
         </>
       )}
     </Screen>
