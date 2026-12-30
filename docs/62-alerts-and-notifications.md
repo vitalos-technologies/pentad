@@ -39,7 +39,7 @@ place an order", and approving a trade is always a deliberate tap inside the app
 - **ALR-006** · P7 · An alert fires when the price crosses the target in its direction since the last check, not merely when it sits beyond it at creation.
 - **ALR-007** · P7 · Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date.
 - **ALR-008** · P7 · A subscription that the push service reports as gone is removed; if no subscription is left, the Agents screen shows alerts as off.
-- **ALR-009** · P7 · Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position without a stop) are sent even when "Proposal alerts" is off, and repeat every 30 minutes until the Owner opens the app. What is found while trading is stopped already is told as well, once for each thing until Resume. The Owner's own Stop and Resume are told once to every device, whatever the settings say, and do not repeat.
+- **ALR-009** · P7 · Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position without a stop) are sent even when "Proposal alerts" is off, and so is whatever tells of a fault or needs the Owner (section 3). The safety ones repeat every 30 minutes until the Owner opens the app. What is found while trading is stopped already is told as well, once for each thing until Resume. The Owner's own Stop and Resume are told once to every device, whatever the settings say, and do not repeat.
 - **ALR-010** · P7 · The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears the unread count everywhere it shows.
 - **ALR-012** · P7 · When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, not to Today.
 - **ALR-011** · P7 · On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed" or how to install.
@@ -57,10 +57,10 @@ and goes to the push service of its browser only. The app shows it under its `id
 - A round sends at most 40 messages, shared out between the devices, so one that keeps failing never keeps a notice from another. At
   most three devices are sent to at once, those that took a message last first, and one that gives no answer gets a single try a round:
   the calls to the broker run beside it, and Cloudflare lets only six wait together.
-- With "Proposal alerts" off, these still go out: safety, passkeys, the journal, a new list of names in use after a tap, a look at the live version that stays away, price alerts and reminders.
+- "Proposal alerts" off keeps back what needs nobody: proposals, ordinary fills, an evening that is complete, the weekly report, a big move, a first list, the month's own change of names, a name that ended. **Everything else still goes out:** safety, whatever tells of a fault or needs the Owner (an evening that wasn't whole, an order that ended, a list that was refused, the backup), passkeys, devices, price alerts and reminders, and any new kind. So a silent evening is never one that went wrong.
 - **Notification preferences (APP-242).** The Owner may mute some kinds, or have them wait in quiet hours (UK time). Which kinds is a closed list in
-  `services/worker/src/storage/notice-groups.ts`: proposals ready or blocked, the evening run complete, the weekly report, a big move, a first list, a list not
-  renewed, a name that ended, price alerts and reminders. **Every other kind, a new one too, is about safety: it goes out at any hour and can't be muted.** A muted
+  `services/worker/src/storage/notice-groups.ts`: proposals ready or blocked, the evening run complete, the weekly report, a big move, a first list, the month's own
+  change of names, a name that ended, price alerts and reminders. **Every other kind, a new one too, is about safety: it goes out at any hour and can't be muted.** A muted
   notice stands in the app only. One that waited goes out when the quiet hours end, if it wasn't read and is less than a day old.
 - "Opens the app" (ALR-009) is an answer to something the Owner did while signed in, on a page that can be seen: entering a screen, a tap,
   coming back to the app (APP-019). Everything the app reads by itself counts for nothing: a page left open on a desk is nobody looking.

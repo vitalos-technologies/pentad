@@ -11,3 +11,10 @@ export const MAY_WAIT: Readonly<Record<string, NoticeGroup>> = {
   universe_first: 'names', list_renewed: 'names', name_gone: 'names',
   price_alert: 'alerts', reminder: 'reminders',
 };
+
+/**
+ * What follows "Proposal alerts" on Agents: news of the trades and of the evening that needs nobody. Everything else reaches the phone whether
+ * that switch is on or off: what needs the Owner or tells of a fault, a new kind too, and what was asked for by itself, a price alert or a
+ * reminder. So a silent evening is never one that went wrong.
+ */
+export const WITH_PROPOSALS: readonly string[] = [...Object.keys(MAY_WAIT).filter(k => k !== 'price_alert' && k !== 'reminder'), 'order_filled'];

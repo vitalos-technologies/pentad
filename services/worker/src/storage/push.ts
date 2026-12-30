@@ -3,14 +3,12 @@ import { ukClock } from '@pentad/core/format';
 import type { PushDevices } from '@pentad/shared/schemas';
 import type { Device } from '../providers/push.ts';
 import { sha256 } from './manifest.ts';
-import { MAY_WAIT } from './notice-groups.ts';
+import { MAY_WAIT, WITH_PROPOSALS } from './notice-groups.ts';
 import { notice } from './notify.ts';
 import { ownerDid, ownerDidIfChanged } from './owner.ts';
 
 export interface Due extends Device { noticeId: string; deviceId: string; kind: string; title: string; body: string; link: string; tries: number }
 
-/** These go out whatever "Proposal alerts" says: safety and passkeys always do, and a price alert or a reminder was asked for by itself. */
-const ALWAYS = "('safety', 'journal_broken', 'passkey', 'price_alert', 'reminder', 'device', 'list_let_in', 'look_late')";
 /** In one round, over all devices. Each device's own turn comes round by round, so one that keeps failing never fills it. */
 const AT_ONCE = 40;
 /** Each device gets these once, whether or not they were read in the app before the round came: they say that something about the account changed. */
@@ -39,10 +37,10 @@ export async function duePushes(db: D1Database, now: string): Promise<Due[]> {
       ROW_NUMBER() OVER (PARTITION BY s.id ORDER BY n.kind = 'safety' DESC, d.ok_at IS NULL DESC, COALESCE(d.tries, 0) = 0 DESC, n.created_at, n.id) AS turn
     FROM notifications n JOIN push_subscriptions s ON s.account_id = n.account_id AND s.created_at <= n.created_at
     LEFT JOIN push_deliveries d ON d.notification_id = n.id AND d.subscription_id = s.id
-    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR n.kind IN ${ALWAYS}) AND ${LET_OUT}
+    WHERE n.silent = 0 AND (n.read_at IS NULL OR n.kind IN ${FIRST_ANYWAY}) AND (s.proposal_alerts = 1 OR NOT EXISTS (SELECT 1 FROM json_each(?6) w WHERE w.value = n.kind)) AND ${LET_OUT}
       AND (COALESCE(d.tries, 0) = 0 OR (julianday(?3) - julianday(d.tried_at)) * 1440 >= CASE n.kind WHEN 'safety' THEN MIN(d.tries, 5) ELSE MIN(d.tries * d.tries, 30) END - 0.1)
       AND ((d.ok_at IS NULL AND (n.created_at > ?1 OR (n.kind = 'safety' AND n.seen_at IS NULL))) OR (n.kind = 'safety' AND n.seen_at IS NULL AND d.ok_at <= ?2))
-    ) ORDER BY turn, heard DESC, deviceId LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now, JSON.stringify(MAY_WAIT), ukClock(now)).all<Due>()).results;
+    ) ORDER BY turn, heard DESC, deviceId LIMIT ${AT_ONCE}`).bind(before(24 * 60), before(30), now, JSON.stringify(MAY_WAIT), ukClock(now), JSON.stringify(WITH_PROPOSALS)).all<Due>()).results;
 }
 
 export const pushed = async (db: D1Database, d: Due, now: string): Promise<void> => {

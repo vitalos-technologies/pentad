@@ -22,7 +22,7 @@ Which messages may wait, and when. Nothing about safety is among them.
 | What stands in the way | in amber: no device yet; this phone does not get them; "Proposal alerts" is off on Agents |
 | What may wait | a switch each: Proposals, The evening run, List of names, Price alerts, Reminders. Off: it stands in the app only |
 | Quiet hours | a switch, and from and until in half hours, UK time; it begins with 22:00 until 07:00 |
-| Always sent | the kinds about safety, in words, without a switch; under them orders and faults of the evening run, which are never held back but, like the proposals, go out only while "Proposal alerts" is on |
+| Always sent | the kinds about safety, in words, without a switch; under them a filled order, which is never held back but goes out only while "Proposal alerts" is on |
 | Devices | as at the end of Notifications, each with its Remove; absent while there is none |
 | Proposal alerts on Agents | the way there |
 

@@ -53,7 +53,7 @@ test('nothing reads as on that goes to no phone: "Proposal alerts" off, no devic
   await open();
   expect(GROUPS.map(on)).toEqual([false, false, false, true, true]);
   expect(screen.getByRole<HTMLButtonElement>('switch', { name: 'Proposals' }).disabled).toBe(true);
-  expect(screen.getByText('"Proposal alerts" is off, so these stand in the app only:').nextElementSibling!.querySelectorAll('li').length).toBe(2);
+  expect(screen.getByText('"Proposal alerts" is off, so this stands in the app only:').nextElementSibling!.querySelectorAll('li').length).toBe(1);
   expect(screen.getByText('"Proposal alerts" is off on Agents, so the first three below go to no phone.')).toBeTruthy();
   data = { ...data, devices: 0 };
   await open();

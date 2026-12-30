@@ -11,13 +11,13 @@ import { usePhone } from '../push.ts';
 const GROUPS: readonly (readonly [id: NoticeGroup, name: string, what: string])[] = [
   ['proposals', 'Proposals', 'One is ready, or the limits blocked one'],
   ['evening', 'The evening run', 'It is complete, or a price moved so much that it is left out'],
-  ['names', 'List of names', 'A first list, one that was not renewed, a name that ended'],
+  ['names', 'List of names', 'A first list, the monthly change of names, a name that ended'],
   ['alerts', 'Price alerts', 'A price you set was crossed'],
   ['reminders', 'Reminders', 'An event you asked to be reminded of'],
 ];
-const SAFETY = ['Trading stops, or is on again', 'A holding without a working stop-loss', 'Your account does not match Pentad\'s records', 'Passkeys, the recovery code and new devices'];
-/** Safety too, and never held back; but like the proposals they go out only while "Proposal alerts" is on (storage/push.ts). */
-const WITH_ALERTS = ['An order filled or ended, and a stop-loss sold', 'Something of the evening run went wrong'];
+const SAFETY = ['Trading stops, or is on again', 'A holding without a working stop-loss', 'Your account does not match Pentad\'s records', 'An order that ended, or a sale that has to wait', 'The evening run was not whole, or did not happen', 'Passkeys, the recovery code and new devices'];
+/** Never held back, but like the proposals only while "Proposal alerts" is on. Under this kind a stop-loss tells that it sold, so it has no switch here. */
+const WITH_ALERTS = ['An order filled, and a stop-loss sold'];
 const Always = ({ all }: { all: readonly string[] }) => <ul className="always">{all.map(s => <li key={s}><Icon name="shield-check" size={18} />{s}</li>)}</ul>;
 const ENDS = { from: 'From', to: 'Until' } as const;
 const USUAL = { from: '22:00', to: '07:00' };
@@ -55,7 +55,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <Heading>Always sent</Heading>
       <p className="plain">These come at any hour, also in the quiet hours. They can't be turned off.</p>
       <Always all={SAFETY} />
-      <p className="plain">{now.proposal_alerts ? 'As long as "Proposal alerts" is on, so do these:' : '"Proposal alerts" is off, so these stand in the app only:'}</p>
+      <p className="plain">{now.proposal_alerts ? 'As long as "Proposal alerts" is on, so does this:' : '"Proposal alerts" is off, so this stands in the app only:'}</p>
       <Always all={WITH_ALERTS} />
       <Devices offline={offline} />
       <LinkRow to="/agents" icon="bell" label="Proposal alerts on Agents" />
@@ -65,7 +65,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 
 /** Screen 42 (APP-242). */
 export const NoticeSettings = () => (
-  <Screen<Data> id="42-notification-preferences" path="/api/notification-settings" back={{ label: 'Notifications', to: '/notifications' }} title={{ text: 'Notification preferences', look: 'compact' }} loading={<Skeleton blocks={[[25, 18], [17, 12], [300, 9], [25, 18], [170, 9], [25, 18], [34, 12], [120, 10], [17, 14], [60, 10], [43, 14]]} />}>
+  <Screen<Data> id="42-notification-preferences" path="/api/notification-settings" back={{ label: 'Notifications', to: '/notifications' }} title={{ text: 'Notification preferences', look: 'compact' }} loading={<Skeleton blocks={[[25, 18], [17, 12], [300, 9], [25, 18], [170, 9], [25, 18], [34, 12], [180, 10], [17, 14], [30, 10], [43, 14]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );

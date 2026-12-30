@@ -79,10 +79,20 @@ test('APP-242: quiet hours within one day; none set holds nothing back', async (
   expect(await due(NOON)).toEqual(['proposal_ready']);
 });
 
-test('APP-242: "Proposal alerts" off still holds, whatever is on here, and safety passes both', async () => {
-  await phone(0); await set({});
-  for (const kind of ['proposal_ready', 'price_alert', 'safety', 'passkey', 'device', 'order_filled', 'order_ended', 'run_problem']) await tell(kind, NOON);
-  expect(await due(LATER)).toEqual(['device', 'passkey', 'price_alert', 'safety']); // the last three as the screen says it
+/** With "Proposal alerts" off. By its kind, one line for each that the Worker writes: whether it reaches the phone. */
+const OFF: Record<string, boolean> = {
+  proposal_ready: false, proposal_blocked: false, order_filled: false, research_complete: false, weekly_report: false, big_move: false, universe_first: false, list_renewed: false, name_gone: false,
+  price_alert: true, reminder: true, safety: true, device: true, passkey: true, journal_broken: true, export_broken: true, look_late: true, list_let_in: true,
+  run_problem: true, run_goes_without: true, universe_refused: true, order_ended: true, stop_sold: true, brand_new: true,
+};
+test.each(Object.entries(OFF))('ALR-009: "Proposal alerts" off, %s reaches the phone: %s; with it on, it does', async (kind, comes) => {
+  await phone(0); await set({}); await tell(kind, NOON);
+  expect(await due(LATER)).toEqual(comes ? [kind] : []);
+  await phone(1);
+  expect(await due(LATER)).toEqual([kind]);
+});
+test('ALR-009: every kind that is about safety, and every one that may wait, has its line above', () => {
+  expect(Object.keys(OFF).sort()).toEqual([...NEVER, ...Object.keys(MAY_WAIT)].sort());
 });
 
 test('APP-242: the round itself sends by it', async () => {
