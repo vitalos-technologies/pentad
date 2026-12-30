@@ -36,8 +36,8 @@ function whyNone(asked: Asked | undefined): string {
 
 const STATES = { '+': 'positive', '=': 'neutral', '-': 'negative', none: 'none' } as const;
 function shown(v: Made, now: string): Verdict {
-  // Nothing on the sheet: it counts as "=" in the rules, and is no opinion.
-  if (v.label === 'No data') return { state: 'none', label: v.label, text: 'There was nothing to judge it on.', bullish_bps: null, unchanged_since: null };
+  // Nothing on the sheet: it counts as "=" in the rules, and is no opinion. What is known of its SEC filings is said all the same (ADR-024).
+  if (v.label === 'No data') return { state: 'none', label: v.label, text: `There was nothing to judge it on.${v.check === 'fundamentals' && v.text ? ` ${v.text}` : ''}`, bullish_bps: null, unchanged_since: null };
   const carried = v.since !== null && v.why?.startsWith(CARRIED) === true;
   const from = carried ? ` From ${ukDay(v.since!, now)}: ${v.why!.includes('budget') ? 'the day\'s AI budget was used up' : 'the US market was closed'}.` : '';
   return { state: STATES[v.signal], label: v.label, text: `${v.text ?? ''}${from}`.trim(), bullish_bps: v.pct === null ? null : v.pct * 100, unchanged_since: carried ? null : v.since };
