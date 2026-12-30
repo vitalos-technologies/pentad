@@ -13,6 +13,11 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 | Error | only the block that failed; the rest stays usable | "Could not load. Try again." |
 | Offline | last saved data, marked with its date and time; changing actions disabled | "Offline. Saved 28 Dec, 21:42." ("Offline. Saved today, 21:42." on the same day) and, on a disabled action, "Needs a connection." A saved answer older than 24 hours is deleted: "Offline. Nothing saved in the last day." |
 
+Each screen is a file of its own. Until it is here, there is only the header and the bottom bar: the blocks are the screen's own. When it does not come: "Could not load. Try again.",
+or without a connection "Offline. This screen is not on this phone yet.", both with "Try again". On Agents
+"Stop all trading" stands under it all the same. Once the app is installed, or has been open for some
+seconds, every screen's file is on the phone.
+
 On real data, a screen whose answer has nothing behind it yet shows "There is no real data here yet." A figure that is not known
 is never shown as zero: Today says "—" and "Your value shows here once Alpaca is connected and has answered.", then "Return not
 known yet" until the first one; Menu says "Not known yet"; a pinned name without a close says "No price".
@@ -124,7 +129,7 @@ The trend check on Advanced chart says "Pass", "Mixed" or "Fail", or "Not enough
 | filled | Order status, history | "Filled" |
 | cancelled | Order status, history | "Cancelled" |
 | waiting for the market | Order status | "Next US session · 14:30 UK" when that is today or tomorrow in London, else with its weekday: "Next US session · Mon 14:30 UK" |
-| not filled by the close | Order status | "Not filled: the limit was not reached by the close"; with a part filled "The rest was not filled by the close" |
+| not filled by the close | Order status | "Not filled: the limit was not reached by the close"; with a part filled "The rest was not filled by the close". A coin has no close: "Not filled: the order ran out" and "The rest was not filled" |
 | an hour after the close, Alpaca still has a share order open | Notifications | "NOVA order is still open": "Its day is over, but Alpaca has not closed it. Cancel it in Alpaca's own app." |
 | something is found while trading is stopped already | Notifications | "There is something else to look at", what it is, and "Trading was stopped already." Once for each thing until Resume |
 | Stop or Resume was pressed | Notifications, on every device | "Trading stopped": "You pressed Stop all trading. Not you? Look at the devices at the end of Notifications." "Trading is on again": "You pressed Resume with your passkey. Not you? Press Stop all trading, then look at the devices at the end of Notifications." |

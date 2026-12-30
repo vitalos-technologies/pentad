@@ -1,5 +1,9 @@
 import { cleanup } from '@testing-library/react';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, vi } from 'vitest';
+import { loadRest } from '../src/screens.tsx';
+
+// Every screen's file is here, as it is on a phone some seconds after the app was opened. on-demand.test.tsx and the browser test look at the time before.
+beforeAll(loadRest);
 
 // The app's timer has a test of its own (now.test.tsx). In the others it rests, so that they count only what the screens ask.
 vi.mock('../src/now.ts', async load => ({ ...(await load<object>()), start: () => undefined }));

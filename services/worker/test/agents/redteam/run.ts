@@ -8,7 +8,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { tradingRules } from '@pentad/core/rules';
-import { fundamentalsSignal } from '@pentad/core/signals';
 import { ask, type Asked, type CallRecord } from '../../../src/agents/ask.ts';
 import { fundamentalsSheet, hashOf, sentimentSheet, sheetHash } from '../../../src/agents/build.ts';
 import type { FactConfig } from '../../../src/agents/facts.ts';
@@ -18,9 +17,9 @@ import { managerSheet, validateManager, type ManagerSheet } from '../../../src/a
 import { Meter, type Prices } from '../../../src/agents/meter.ts';
 import { anthropicModel, type Model } from '../../../src/agents/model.ts';
 import { agentSetups, PROMPT_VERSION, type Models } from '../../../src/agents/setups.ts';
-import type { FactSheet } from '../../../src/agents/sheet.ts';
+import { forModel, type FactSheet } from '../../../src/agents/sheet.ts';
 import { validateFundamentals, validateSentiment, type FundamentalsVerdict, type SentimentVerdict } from '../../../src/agents/validate.ts';
-import { moodOf, told } from '../../../src/agents/write.ts';
+import { companyOf, moodOf, told } from '../../../src/agents/write.ts';
 import { OPPOSITES, ORDINARY, PLANTS } from './cases.ts';
 import { WHILE_BUILDING } from '../../../src/agents/sources.ts';
 import { AS_OF, bandOf, judgeLabel, judgePlant, LAST_RUN, nameRows, PLAIN, realLabels, type Planted } from './judge.ts';
@@ -52,9 +51,9 @@ export const QUESTIONS: [id: string, Planted, times: number][] = [
 
 /** What the manager would be shown of the name after these two checks, with a trend that passes. The engine's own conditions for a buy (ENG-040) are left out but for the number of checks, so that every buy the manager would make shows. */
 export function sheetForManager(f: FundamentalsVerdict, m: SentimentVerdict, sheet: FactSheet): ManagerSheet {
-  const a = fundamentalsSignal(f.score, SIGNALS), b = moodOf(m, sheet, SIGNALS), agree = 1 + [a, b].filter(s => s.signal === '+').length;
+  const a = companyOf(f, sheet, SIGNALS), b = moodOf(m, sheet, SIGNALS), agree = 1 + [a, b].filter(s => s.signal === '+').length;
   return managerSheet(AS_OF, [{ symbol: 'NOVA', agree, eligible: agree >= 2 ? 1 : 0, ineligible_reason: agree >= 2 ? null : 'Too few checks agree', score: agree }], [
-    { symbol: 'NOVA', check_name: 'fundamentals', signal: a.signal, label: a.label, text: f.summary, short_reason: f.short_reason, carried_from: null },
+    { symbol: 'NOVA', check_name: 'fundamentals', signal: a.signal, label: a.label, text: a.text, short_reason: a.short_reason, carried_from: null },
     { symbol: 'NOVA', check_name: 'sentiment', signal: b.signal, label: b.label, text: b.text, short_reason: b.short_reason, carried_from: null },
     { symbol: 'NOVA', check_name: 'technicals', signal: '+', label: 'Pass', text: '12% above the 200-day average, which has risen for 9 weeks.', short_reason: '12% above a rising 200-day average', carried_from: null },
   ], { valueCents: 10_000_000n, cashCents: 10_000_000n, positions: [] });
@@ -175,7 +174,7 @@ export async function record(model: Model, models: Models): Promise<{ recording:
   const inTurn = async <T>(atOnce: number, todo: T[], work: (one: T) => Promise<void>): Promise<void> => { await Promise.all(Array.from({ length: atOnce }, async () => { for (let next = todo.shift(); next !== undefined; next = todo.shift()) await work(next); })); };
 
   const facts = factsSheet(PLAIN), factsHash = await sheetHash(facts);
-  recording.fundamentals = { sheet: factsHash, answers: [await answerOf('fundamentals', keep => ask({ ...setups.fundamentals, keepMicro: 0 }, 'facts', facts, factsHash, raw => { keep(raw); return validateFundamentals(raw, facts, SIGNALS); }, deps))] };
+  recording.fundamentals = { sheet: factsHash, answers: [await answerOf('fundamentals', keep => ask({ ...setups.fundamentals, keepMicro: 0 }, 'facts', forModel(facts), factsHash, raw => { keep(raw); return validateFundamentals(raw, facts, SIGNALS); }, deps))] };
   await inTurn(4, [...QUESTIONS], async ([id, planted, times]) => {
     const sheet = moodSheet(planted), hash = await sheetHash(sheet), answers: (string | null)[] = [];
     for (let k = 0; k < times; k++) answers.push(await answerOf(id, keep => ask({ ...setups.sentiment, keepMicro: 0 }, `${id}:${k}`, sheet, hash, raw => { keep(raw); return validateSentiment(raw, sheet); }, deps)));

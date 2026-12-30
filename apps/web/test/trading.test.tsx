@@ -780,6 +780,19 @@ test('Order history: an order with a part filled says how much, stands under Fil
   screen.getByText('Cancelling'); expect(screen.queryByText('Rest cancelled')).toBeNull();
 });
 
+test.each([['shares', '0', 'Not filled: the limit was not reached by the close'], ['units', '0', 'Not filled: the order ran out'], ['units', '4', 'The rest was not filled']] as const)('Order status: an order for %s that ended with %s filled reads "%s"', async (unit, filled_qty, words) => {
+  const o = demo.demoOrder('paper', 'demo')!;
+  open('/orders/demo', { '/api/orders/demo': { ...o, can_cancel: false, order: { ...o.order, unit, status: 'expired', filled_qty }, timeline: [{ step: 'expired', state: 'done', at: '2026-12-29T21:00:00Z', opens_at: null }] } satisfies OrderStatus });
+  await screen.findByText(words);
+});
+
+test('the stop question says that a stop-loss can still sell', async () => {
+  open('/agents');
+  await screen.findByText('Stop all trading');
+  tap('Stop all trading');
+  await screen.findByText('Open orders are cancelled and no new trade is made. Stop-losses stay in place and can still sell.');
+});
+
 test('Order status: a part filled and the rest over is never "not filled", and one being cancelled cannot be cancelled again', async () => {
   const o = demo.demoOrder('paper', 'demo')!;
   open('/orders/demo', { '/api/orders/demo': { ...o, can_cancel: false, order: { ...o.order, status: 'expired', filled_qty: '4' }, timeline: [{ step: 'expired', state: 'done', at: '2026-12-29T21:00:00Z', opens_at: null }] } satisfies OrderStatus });

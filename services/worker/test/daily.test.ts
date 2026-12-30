@@ -1,4 +1,5 @@
 // ARC-001 to 004, ENG-070, DAT-004, DAT-005, DAT-011 to 013, DAT-021, DAT-022: the evening run on fakes, from the clock to the last row.
+import { NO_NEWS_COUNTED } from '../src/agents/research.ts';
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import type { Env } from '../src/env.ts';
@@ -510,6 +511,12 @@ test('a second cause is told with the first; a new fault is told the same evenin
   for (const d of ['2026-12-31', '2027-01-04']) await evening(d, {}, step({ whole: false }));
   const fault = ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: manager'];
   expect((await without()).slice(5)).toEqual([fault, NO_BROKER, fault]);
+});
+test('an evening whose news came from strangers is incomplete every time, and the Owner is told why once (ADR-023)', async () => {
+  const strangers = { ...noBroker, thinking: [review, { name: 'sheets', work: async () => ({ ...fine, whole: false, lasting: NO_NEWS_COUNTED }) }] } as Partial<DailyDeps>;
+  expect([(await evening('2026-12-28', {}, strangers)).status, (await evening('2026-12-29', {}, strangers)).status]).toEqual(['degraded', 'degraded']);
+  const told = (await DB.prepare("SELECT body FROM notifications WHERE account_id = ? AND kind = 'run_goes_without'").bind(`acc${account}`).all<{ body: string }>()).results.filter(n => n.body.includes(NO_NEWS_COUNTED));
+  expect(told).toHaveLength(1);
 });
 test('a provider without its key is told once by name, and what fails for that alone is no new fault', async () => {
   const keyless = async (d: string, over: Over = {}): Promise<Ran> => evening(d, { over }, { thinking: [review], env: makeEnv({ SEC_CONTACT_EMAIL: '' }) });
