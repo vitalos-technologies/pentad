@@ -1,14 +1,17 @@
 // Proposals, Risk review, Review order, Order status and Order history from the journal, with the fake broker's desk.
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Agents, OrderStatus, Orders, ProposalDetail, Proposals, type Check } from '@pentad/shared/schemas';
+import { Agents, OrderStatus, Orders, ProposalDetail, Proposals, Run, type Check } from '@pentad/shared/schemas';
 import { approve, skip } from '../src/broker/decide.ts';
+import { EXPIRED, expireProposals } from '../src/broker/ledger.ts';
 import { answerOutside, reconcile } from '../src/broker/reconcile.ts';
 import { timeline } from '../src/broker/timeline.ts';
+import { turnOn } from '../src/broker/switch.ts';
 import { cancel, tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
 import { agentsWith } from '../src/routes/agents.ts';
 import { exportOrders, order, orders } from '../src/routes/orders.ts';
+import { run } from '../src/routes/run.ts';
 import { proposal, proposals } from '../src/routes/proposals.ts';
 import { all, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
@@ -70,7 +73,7 @@ test('Proposals: the strongest first, each with its figures, its three reasons a
   const got = await reads(b).list();
   expect(got.waiting.map(p => p.id)).toEqual([nova.id, coin.id]);
   expect(got.waiting[0]).toEqual({
-    id: nova.id, symbol: 'NOVA', sub: 'NOVA', name: 'NOVA', logo: null, side: 'buy', status: 'awaiting_approval', created_at: '2026-12-29T21:42:00Z', unit: 'shares', qty: '9.895', weight_bps: 400, notional_cents: null,
+    id: nova.id, symbol: 'NOVA', sub: 'NOVA', name: 'NOVA', logo: null, side: 'buy', status: 'awaiting_approval', expired_because: null, created_at: '2026-12-29T21:42:00Z', unit: 'shares', qty: '9.895', weight_bps: 400, notional_cents: null,
     order_type: 'limit', limit_price: '414', time_in_force: 'day', stop_loss: '379.6', stop_below_bps: 800, max_cost_cents: 409_653,
     why: { fundamentals: 'Revenue up 31%, guidance raised', sentiment: 'No data', technicals: '12% above the 200-day average, which is not rising.' }, checks: CHECKS, reasons: [],
   });
@@ -97,6 +100,36 @@ test('only this account and this mode are read', async () => {
   await b.insert('risk_reviews', { id: pid(), proposal_id: `live-${theirs.id}`, stage: 'proposed', passed: 5, checks_json: JSON.stringify(CHECKS), limits_json: '{}', portfolio_json: '{}', created_at: 'x' });
   expect((await r.list()).waiting).toEqual([]);
   for (const id of [theirs.id, `live-${theirs.id}`]) expect((await r.get(`/proposals/${id}`)).status).toBe(404);
+});
+
+test('why a proposal expired: the same words on every screen that shows it, and none where nobody knows', async () => {
+  const b = await start(), db_ = b.desk.db, ids: Record<string, string> = {};
+  for (const why of ['newer_run', 'stopped', 'daily_loss', 'unknown', 'waits']) ids[why] = (await propose(b)).id;
+  // The same five once more in a run that Daily run shows: it knows its runs by their names.
+  const daily = `daily-${b.account}-2026-12-29`, cols = 'account_id, call_id, symbol, side, weight_bps, qty, order_type, limit_price, stop_price, max_cost_cents, reference_price, initial_status, mode, created_at';
+  await b.insert('run_events', { id: pid(), run_id: daily, status: 'complete', note: null, created_at: '2026-12-29T21:42:00Z' });
+  for (const id of Object.values(ids)) await db_.prepare(`INSERT INTO proposals (id, run_id, ${cols}) SELECT id || '-d', ?1, ${cols} FROM proposals WHERE id = ?2`).bind(daily, id).run();
+  const expired = async (id: string, note: string): Promise<void> => { for (const its of [id, `${id}-d`]) await b.insert('proposal_events', { id: pid(), proposal_id: its, status: 'expired', note, created_at: b.clock.now }); };
+  await expired(ids.newer_run!, EXPIRED.newer_run); await expired(ids.stopped!, EXPIRED.stopped); await expired(ids.daily_loss!, EXPIRED.daily_loss); await expired(ids.unknown!, 'x');
+  const r = reads(b), runs = new Hono<App>().get('/runs/:id', run), said = async (): Promise<unknown> => {
+    const shown = Run.parse(await (await runs.request(`/runs/${daily}`, {}, makeEnv({ DATA_SOURCE: 'live' }))).json()).run!.proposals, of = (id: string): unknown => shown.find(p => p.id === `${id}-d`)!.expired_because;
+    return Promise.all(Object.entries(ids).map(async ([why, id]) => { const one = (await r.one(id)).proposal; expect(of(id), why).toBe(one.expired_because); return [why, one.status, one.expired_because]; }));
+  };
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(b.clock.now) }); // Daily run reads the real clock
+  try {
+    expect(await said()).toEqual([['newer_run', 'expired', 'newer_run'], ['stopped', 'expired', 'stopped'], ['daily_loss', 'expired', 'daily_loss'], ['unknown', 'expired', null], ['waits', 'awaiting_approval', null]]);
+    b.clock.now = '2026-12-30T21:15:00Z'; vi.setSystemTime(new Date(b.clock.now)); // the next run is due, and no round has written it down yet
+    expect((await said() as unknown[]).at(-1)).toEqual(['waits', 'expired', 'too_old']);
+    await tick(b.desk, b.account);
+    expect((await said() as unknown[]).at(-1)).toEqual(['waits', 'expired', 'too_old']);
+  } finally { vi.useRealTimers(); }
+  // And each is written by what really happens.
+  await db_.prepare('DELETE FROM accounts').run(); // the app has one account
+  const c = await start(), limit = await propose(c), why = async (id: string): Promise<unknown> => (await reads(c).one(id)).proposal.expired_because;
+  await db_.batch(await expireProposals(db_, c.account, c.clock.now, { side: 'buy', because: 'daily_loss' }));
+  const stopped = await propose(c);
+  await turnOn(db_, c.account, 'owner', 'x', c.clock.now);
+  expect([await why(limit.id), await why(stopped.id)]).toEqual(['daily_loss', 'stopped']);
 });
 
 test('Review order: the cash as approve counts it, the market, and an approval that lasts ten minutes', async () => {

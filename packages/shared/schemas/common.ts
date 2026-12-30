@@ -29,3 +29,5 @@ export type Check = z.infer<typeof Check>;
 
 /** A provider's credit in its own words, with its link, when its figures are among what is shown, or may be in what an agent wrote of it (DAT-043). */
 export const credit = z.strictObject({ text: z.string(), url: z.url({ protocol: /^https$/ }) }).nullable();
+/** Why it expired: a newer run took its place, trading was stopped, the daily loss limit was reached, or it was not confirmed before the next run was due. Null when it has not expired, or when nobody knows. */
+export const expired_because = z.enum(['newer_run', 'stopped', 'daily_loss', 'too_old']).nullable();

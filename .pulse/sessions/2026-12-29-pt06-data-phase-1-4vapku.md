@@ -11,6 +11,7 @@ status: active
 started: 2026-12-29T06:17Z
 updated: 2026-12-30T02:50Z
 updated: 2026-12-30T01:49Z
+updated: 2026-12-30T03:07Z
 updated: 2026-12-30T02:36Z
 updated: 2026-12-29T19:57Z
 updated: 2026-12-29T22:08Z
@@ -95,3 +96,4 @@ pt06 Data: Phase 1
 - 2026-12-30 01:49Z: The SEC's event numbers are stored and read again before a buy (ADR-024); Nasdaq's halts stay out
 - 2026-12-30 02:36Z: One look by hand at the names of Alpaca's news feeds, encrypted; not run
 - 2026-12-30 02:50Z: Weekly care, unused code; OPS-005 and ARC-005 ticked
+- 2026-12-30 03:07Z: The SEC's event numbers of an 8-K: read, stored, looked at again before a buy

@@ -5,7 +5,7 @@ import { parseDecimal } from '@pentad/core/decimal';
 import { changeBps } from '@pentad/core/discover';
 import type { Run, Today } from '@pentad/shared/schemas';
 import { london } from '../run/schedule.ts';
-import { WAITING, isLive, isOld, type ProposalStatus } from '../broker/ledger.ts';
+import { EXPIRED, WAITING, isLive, isOld, type ExpiredBecause, type ProposalStatus } from '../broker/ledger.ts';
 import { barsAsOf, finalAt } from '../storage/bars.ts';
 import { countOf } from '../storage/members.ts';
 import type { Close } from './quotes.ts';
@@ -30,6 +30,13 @@ export const statusNow = (p: { status: ProposalStatus; since: string; initial: P
   if (!WAITING.includes(p.status)) return p.status;
   return isOld(p.madeAt, now, RUN_TIME_LONDON) ? 'expired' : p.status === 'approved' && !isLive(p.since, now) ? 'awaiting_approval' : p.status;
 };
+/** Why it expired. Null when it has not, or when the journal does not say. One that is too old may not be written down as expired yet. */
+export const expiredBecause = (p: Parameters<typeof statusNow>[0] & { note: string | null }, now: string): ExpiredBecause | null => {
+  if (statusNow(p, now) !== 'expired') return null;
+  return p.status === 'expired' ? (Object.keys(EXPIRED) as ExpiredBecause[]).find(k => EXPIRED[k] === p.note) ?? null : 'too_old';
+};
+/** The note of a proposal's newest event, for a query over `proposals p`. */
+export const NOTE = '(SELECT e.note FROM proposal_events e WHERE e.proposal_id = p.id ORDER BY e.rowid DESC LIMIT 1)';
 /** Nothing made before this can still wait: it is longer than from one evening run to the next, on the day the clocks go back too. */
 export const stillOpen = (now: string): string => new Date(Date.parse(now) - 26 * 3_600_000).toISOString();
 /** `WAITING` as a list for `IN`. */

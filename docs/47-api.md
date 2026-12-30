@@ -22,6 +22,8 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/health` | none | build, migrations, secrets present by name, providers' last success, the last good round over the orders, how the broker's account stands in one word (BRK-003), how each watched thing stands (`docs/70-ops-monitoring.md`), the last look at the whole journal in counts, last night's try at the lock on its files, how the last ten evenings' runs ended, and what the last seven days took (OPS-041). The scripts that read it print into a public log, so they print named fields and never this last one |
 | `GET /api/today` | 01 | portfolio value and returns, equity series, last run summary, waiting proposals summary, pinned names with signals, price, change, call |
 | `GET /api/menu` | 02 | paper portfolio value, unread count, last run state, live lock |
+| `GET /api/now` | the timer | how many are unread, the run's state with names done and expected, how many proposals wait, how many orders are open, whether trading is stopped, and `mark`: a word that changes when any of the records behind the screens changed. Also whether the timer is allowed at all. From the database only: it asks no provider, reads few rows and all by index (one open page asks up to 5,760 times a day), and never counts as a visit (APP-018, APP-019) |
+| `GET /api/activity?filter=&before=` | 21 | what happened, newest first, a page at a time: when, which kind, one line of text and where it leads (APP-125) |
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
 | `GET /api/positions/:symbol?range=` | 04 | position, series, details, manager view |
 | `GET /api/discover?period=` | 05 | sectors, movers and every name with its pin state; the app searches and filters them |
@@ -37,7 +39,7 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/universe/waiting` | 13 | the newest list of names that waits for the Owner's word, or null: how many names, who comes in, who goes out with the held first, who was left out and why, whether it can still be used, whether a build is running, builds left today. Also when none waits: the list in force with how many names came in and went out, and why the last build the Owner asked for gave no list |
 | `GET /api/passkeys` | every screen | passkeys by name and date, whether there has ever been one, what happened to them in the last 7 days, whether there is a recovery code, a reset that is running, and whether any passkey counts after a restore (ADR-018) |
 | `GET /api/runs/latest`, `GET /api/runs/:id` | 14 | run state, counts, timeline, result, next run |
-| `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks |
+| `GET /api/proposals` | 15 | waiting and recently blocked proposals with checks; an expired one says why in `expired_because`: `newer_run`, `stopped`, `daily_loss`, `too_old`, or null when it is not known, here and in every answer that holds a proposal |
 | `GET /api/proposals/:id` | 16, 17 | one proposal with its latest risk review and order preview |
 | `GET /api/orders/:id` | 18 | order, timeline |
 | `GET /api/orders` | 19 | whether trading is stopped, the open questions about things done outside Pentad, and every order, newest first; the app groups them by day, searches and filters |

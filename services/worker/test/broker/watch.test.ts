@@ -125,7 +125,16 @@ test('partly filled: the rest is cancelled, because the broker takes no stop whi
   expect(await cancel(b.desk, order)).toMatchObject({ status: 'cancelled', order: { filledQty: d('4') } });
   expect(await all("SELECT subject_kind AS kind, subject_id AS id, shown_json AS shown FROM owner_actions WHERE account_id = ? AND action = 'cancel'", b.account)).toEqual([{ kind: 'order', id: order, shown: '{"status":"cancelled","filledQty":"4000000000"}' }]);
   expect(await closed(id)).toEqual([{ note: 'partly filled' }]);
-  expect(await notices(b)).toMatchObject([{ title: 'NOVA order partly filled', body: '4 of 9.895 shares bought at $413.00' }]);
+  expect(await notices(b)).toMatchObject([{ title: 'NOVA order partly filled', body: '4 of 9.895 shares bought at $413.00. Pentad cancelled the rest, so that the stop-loss can be placed.' }]);
+
+  // Cancelled for another reason, it says no more than that.
+  const c = await bench(MORNING), other = pid(), its = await c.propose(other);
+  c.desk.prices = b.desk.prices;
+  c.broker.fillAtMost(`pentad-${other}-entry`, d('4'));
+  await approve(c.desk, other); await confirm(c.desk, other, its);
+  await turnOn(c);
+  await again(c);
+  expect(await notices(c)).toMatchObject([{ body: '4 of 9.895 shares bought at $413.00. The rest was cancelled.' }]);
   expect((await timeline(b.desk.db, order, null)).map(s => s.step)).toEqual(['checks_passed', 'approved', 'partly_filled', 'cancelled']);
 });
 
@@ -404,7 +413,7 @@ test('expireProposals: only what still waits, and not what is decided before the
   for (const id of [skipped, approved, racing]) await b.propose(id);
   await skip(b.desk, skipped);
   await approve(b.desk, approved);
-  const statements = await expireProposals(b.desk.db, b.account, EVENING);
+  const statements = await expireProposals(b.desk.db, b.account, EVENING, { because: 'daily_loss' });
   await skip(b.desk, racing);
   await b.desk.db.batch(statements);
   const newest = async (id: string): Promise<unknown> => (await all<{ status: string }>('SELECT status FROM proposal_events WHERE proposal_id = ? ORDER BY rowid DESC LIMIT 1', id))[0]?.status;
