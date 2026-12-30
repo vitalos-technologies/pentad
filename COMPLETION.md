@@ -277,7 +277,7 @@ block the list.
 - [x] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`) | run 52615099895
 - [x] ALR-007 Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date (`docs/62-alerts-and-notifications.md`) | run 52635213199
 - [x] ALR-008 A subscription that the push service reports as gone is removed (`docs/62-alerts-and-notifications.md`) | run 52635213199
-- [x] ALR-009 Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position w... (`docs/62-alerts-and-notifications.md`) | run 52645764565
+- [ ] ALR-009 Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position w... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-010 The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears th... (`docs/62-alerts-and-notifications.md`) | run 52635213199
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291

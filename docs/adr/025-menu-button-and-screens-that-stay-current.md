@@ -8,14 +8,17 @@ the gates stay as they are. It changes no rule, prompt, model, limit or data sou
 it is read again when it is entered, when the app comes back to the front, and after a tap that changes something. And there is no place
 that says what happened since the last look, although every fact for it is in the journal.
 
-**Decision.** This goes before ADR-010 where the two differ: the header of the four tab screens and one block on Today. Everything else
-stays as drawn.
+**Decision.** This goes before ADR-010 where the two differ, and only there: the header of the four tab screens; one block on Today; the
+time beside a price; two lines a screen can show ("This has changed", and since when it isn't current); the list beside the content on a wide
+screen; and one new screen, Activity, which has no mockup. Everything else stays as drawn, and on sample data nothing but the header,
+the times and the block on Today looks different.
 
 1. **Menu.** The four tab screens get a menu button in front of the wordmark. It opens a drawer with the same list as the Menu screen, and a
    search. The wordmark opens Today, no longer Menu. `/menu` stays, for the back link, for bookmarks and in case the drawer fails.
 2. **Times.** Every price on a screen says from when it is.
 3. **Current by itself.** One timer for the whole app asks one small question, `GET /api/now`, which reads our database and no provider. A
-   screen is read again only when that answer changed, and a screen with prices once a minute as well.
+   screen is read again only when that answer changed. Prices are asked for more often only where they move: shares once a minute while New
+   York trades, coins every five minutes. Asked for all day, a page left open would use up the app's share of Alpaca's calls before New York opens.
 4. **Activity.** One list of what happened, at `/activity`, from the records that are there already, and on Today at most three lines of what
    is new since the last visit.
 5. **What the timer must never do.** Count as the Owner having looked: a safety notice repeats until the Owner opens the app (ALR-009), and a
