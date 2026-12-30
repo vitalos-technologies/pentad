@@ -377,6 +377,16 @@ test('keys that can trade or spend go to production and never to preview', async
   for (const n of ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'ANTHROPIC_API_KEY']) assert.deepEqual([n in set.preview, n in set.production], [false, true], n);
 });
 
+test('an Alpaca pair that copy-keys would refuse stops provision too, before anything is made or set', async () => {
+  const id = ['PK', 'EXAMPLE'].join(''), secret = 'exampleOnly'.repeat(4), unlike = /nothing was changed: the Alpaca keys don't look like a pair for the paper account$/;
+  for (const [ALPACA_KEY_ID, ALPACA_SECRET_KEY, said] of [[secret, id, unlike], [id.replace('PK', 'AK'), secret, unlike], [id, ' ', /only one is in GitHub/]]) {
+    const fake = fakeCloudflare();
+    await assert.rejects(go(fake, { ...ENV, ALPACA_KEY_ID, ALPACA_SECRET_KEY }), said);
+    assert.deepEqual([fake.rows['d1/database'], fake.rows['access/policies']], [[], []]);
+  }
+  assert.equal((await go(fakeCloudflare(), { ...ENV, ALPACA_KEY_ID: id, ALPACA_SECRET_KEY: secret })).set.production.ALPACA_KEY_ID, id);
+});
+
 test('missing provider keys are named, and the rest is still set', async () => {
   const { missing, set } = await go(fakeCloudflare(), { ...ENV, FRED_API_KEY: '' });
   assert.deepEqual(missing, ['FRED_API_KEY']);

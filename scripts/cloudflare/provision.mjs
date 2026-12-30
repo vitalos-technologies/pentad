@@ -8,6 +8,7 @@ import { Buffer } from 'node:buffer';
 import { generateKeyPairSync } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { shapeOf } from '../feed_names.mjs';
 import { TARGETS, Stop, accessApps, accessProblems, client, hide, hostFor, inTheWay, namesFor, readApps, readConfig, redact, root, run } from './lib.mjs';
 import { objects } from './r2.mjs';
 
@@ -16,6 +17,13 @@ export const COPIED = ['OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ANTHROPIC_API_KEY', 
 
 /** Keys that can place an order or spend money go to production alone; preview runs on the fake broker. */
 export const PRODUCTION_ONLY = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY'];
+
+/** Why the two Alpaca keys may not go to a Worker, or null. For copy-keys and provision both, so that neither is a way round the other. */
+export function pairProblem({ ALPACA_KEY_ID: id, ALPACA_SECRET_KEY: secret }) {
+  if (Boolean(id) !== Boolean(secret)) return 'of the two Alpaca keys only one is in GitHub, and they belong together';
+  // The log is public: it doesn't say which of the two it is. Nobody else needs to know that a key to real money may lie here.
+  return id && ['swapped?', 'a live key?'].includes(shapeOf(id, secret)) ? "the Alpaca keys don't look like a pair for the paper account" : null;
+}
 
 const say = text => console.log(redact(text));
 
@@ -237,6 +245,8 @@ function trimmed(env) {
 export async function provision({ connect, env: given, putSecrets, openStore }) {
   const env = trimmed(given);
   for (const n of COPIED) hide(env[n]);
+  const wrong = pairProblem(env);
+  if (wrong) throw new Stop(`nothing was changed: ${wrong}`);
   const { cf, org, pin, store } = await lookFirst({ connect, env, openStore });
   hide(org.auth_domain);
 

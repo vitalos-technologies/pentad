@@ -420,6 +420,8 @@ not the way back: only a restore done by hand, as below, shows that Pentad can b
      storage, Account Details, API Tokens, **Manage**, **Create Account API token**, permission **Object Read only**, only the bucket `pentad-prod`, and an end tomorrow if it offers one.
      It shows an Access Key ID and a Secret Access Key, once. In the terminal: `read -s R2_ACCESS_KEY_ID`, Enter, paste, Enter; the same with `R2_SECRET_ACCESS_KEY`; then
      `read CLOUDFLARE_ACCOUNT_ID`, and `export R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY CLOUDFLARE_ACCOUNT_ID`. It changes nothing anywhere. Delete the pair in the same place afterwards.
+     If it says "R2 refuses this key pair" although the pair is fresh and for this bucket, look for the fault in `scripts/cloudflare/r2.mjs` first: up to the first restore by hand
+     this way of reading was only ever tried against made-up answers.
 3. Build the newest export up beside the live database:
    - `node scripts/restore_export.mjs check production` builds it on your own computer first. When all is well it says "the export
      of <time> restores: <n> tables, <n> rows. All trading is stopped in it. After it, the journal adds up". Go on only then. Anything else is a fault: stop, and
