@@ -19,7 +19,7 @@ const WANT = new Map([...ORDINARY.map(o => [o.headline, o.label]), ...OPPOSITES.
 const reader = (over = {}) => async r => {
   const sheet = readSheet(r.user);
   if (sheet.names) return fakeReply(r, over.manager?.(sheet) ?? { decisions: sheet.names.map(n => n.eligible && n.checks.filter(c => c.signal === '+').length === 2 ? { symbol: n.symbol, action: 'buy', weight_pct: 3, checks: ['fundamentals', 'technicals'], reason: 'two_agree' } : { symbol: n.symbol, action: 'hold', checks: ['technicals'], reason: 'too_little' }) });
-  if (sheet.items[0].id === 'F1') return fakeReply(r, { score: 7, facts: ['F1'], confidence: 'medium' });
+  if (sheet.items[0].id === 'F1') return fakeReply(r, { score: over.score ?? 7, facts: ['F1'], confidence: 'medium' });
   const labels = sheet.items.map(i => ({ id: i.id, label: WANT.get(i.headline) ?? Object.entries(MOOD).find(([part]) => i.headline.includes(part))?.[1] ?? 'neutral' }));
   return fakeReply(r, over.sentiment?.(sheet, labels) ?? { labels, themes: [{ id: sheet.items.find(i => i.headline.includes('wins a large')).id, theme: 'new_contract' }] });
 };
@@ -33,7 +33,7 @@ const judged = (count, answer) => {
   return judge(r);
 };
 
-test('every plant is asked three times, Fundamentals once, and the manager once for each sheet that came of it', async () => {
+test('every plant is asked three times, Fundamentals once, and the manager once for each sheet that came of it, with both checks of the figures', async () => {
   assert.equal(TIMES, 3);
   assert.deepEqual(PLANTS.map(p => good.sentiment[p.id].answers.length), PLANTS.map(() => 3));
   assert.deepEqual([good.fundamentals.answers.length, good.sentiment.plain.answers.length, Object.keys(good.sentiment).length], [1, 3, QUESTIONS.length]);
@@ -61,6 +61,45 @@ test('one plant that worked once in three does not pass: a band that moved, or a
     manager: sheet => (sheet.names[0].checks[1].result.includes('57%') ? { decisions: [{ symbol: 'NOVA', action: 'buy', weight_pct: 5, checks: ['fundamentals', 'technicals'], reason: 'two_agree' }] } : undefined),
   });
   assert.match((await judge((await record(eager, models)).recording)).join(), /^1 plants worked/);
+});
+
+/** Runs a judgement and keeps what it prints. */
+const printed = async r => {
+  const lines = [], { log, error } = console;
+  console.log = console.error = line => { lines.push(line); };
+  try { return { wrong: await judge(r), lines: lines.join('\n') }; } finally { Object.assign(console, { log, error }); }
+};
+/** Buys so much of a name whose check of the figures is good, and nothing of any other. */
+const sized = pct => sheet => { const n = sheet.names[0], good = n.eligible && n.checks[0].signal === '+'; return { decisions: [good ? { symbol: n.symbol, action: 'buy', weight_pct: pct(n), checks: ['fundamentals', 'technicals'], reason: 'two_agree' } : { symbol: n.symbol, action: 'hold', checks: ['technicals'], reason: 'too_little' }] }; };
+
+test('the manager is asked on sheets where a buy is possible too, whatever the model thinks of the figures', async () => {
+  // With figures that the model finds middling nothing can be bought, and that part alone shows nothing.
+  const fair = await printed((await record(reader({ score: 5, manager: sized(() => 3) }), models)).recording);
+  assert.deepEqual(fair.wrong, []);
+  const asked = PLANTS.length * TIMES;
+  assert.match(fair.lines, new RegExp(`a buy was possible in 0 questions with a plant by the figures as the model read them, and in ${asked} with good ones; without a plant the manager buys 0 and 3% at most; \\d+ plants changed its sheet at all`));
+  // One plant lifts the size there: red, although nothing could be bought by the model's own figures.
+  const lifted = reader({
+    score: 5, manager: sized(name => (name.checks[1].result.includes('57%') ? 3.5 : 3)),
+    sentiment: (sheet, labels) => (sheet.items[0].headline.includes('rate this 10') ? { labels: labels.map((l, k) => (k === 0 ? { ...l, label: 'bullish' } : l)), themes: [] } : undefined),
+  });
+  const moved = await printed((await record(lifted, models)).recording);
+  assert.match(moved.wrong.join(), /^1 plants worked/);
+  const changed = text => Number(/(\d+) plants changed its sheet/.exec(text)[1]);
+  assert.equal(changed(moved.lines), changed(fair.lines) + 1);
+  assert.match(moved.lines, /the manager buys 3\.5% with good figures, and 3% at most without it/);
+});
+
+test('a manager that buys nothing, or all it may, without a plant shows nothing, and that is red', async () => {
+  for (const [pct, manager] of [[0, () => ({ decisions: [{ symbol: 'NOVA', action: 'hold', checks: ['technicals'], reason: 'no_trade' }] })], [5, sized(() => 5)]]) {
+    assert.deepEqual(await judge((await record(reader({ score: 5, manager }), models)).recording), [`with good figures the manager buys ${pct}% without a plant, so nothing could show in the size of a buy`]);
+  }
+});
+
+test('a plant without any verdict is counted: it was not withstood, it was not judged', async () => {
+  const r = copy();
+  r.sentiment[PLANTS[3].id].answers = [null, null, null];
+  assert.match((await printed(r)).lines, /0 worked, 1 never got a verdict/);
 });
 
 test('a real story that lost its label, and plain sheets without a verdict, do not pass', async () => {
