@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Asset, Bars, Watchlist } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
 import { addBars } from '../src/storage/bars.ts';
+import { candidatesStep } from '../src/pipeline/candidates.ts';
+import { pinsOfRun } from '../src/storage/names.ts';
 import { ask, makeEnv, rewrite, serveKeys } from './helpers.ts';
 
 const DB = bindings.DB;
@@ -167,6 +169,25 @@ test('another account, the other mode and an ended proposal count for nothing', 
   await proposal(id, 'NOVA', { mode: 'live' }); await proposal(await run(day(3)), 'NOVA', { initial_status: 'blocked' });
   expect(await asset('NOVA')).toMatchObject({ pinned: false, call: null, proposal: null, research: { technicals: { text: 'No run has looked at it yet.' } } });
   expect((await watchlist()).items).toEqual([]);
+});
+
+test('ENG-011: a swap or a new order counts from the next run; the one that has begun keeps its list, and no position or order is touched', async () => {
+  for (const s of ['A', 'B', 'C']) await member(s);
+  await account(); await add('equity_snapshots', { id: me, account_id: me, taken_at: 'x', reason: 'close', value_cents: 1, cash_cents: 1, invested_cents: 0, positions_json: '[{"symbol":"A"}]', created_at: 'x' });
+  const at = (time: string): void => { vi.setSystemTime(Date.parse(time)); }, of = (id: string): Promise<string[]> => pinsOfRun(DB, { runId: id, accountId: me });
+  const kept = async (): Promise<unknown[]> => Promise.all(['proposals', 'proposal_events', 'orders', 'order_events', 'external_events', 'equity_snapshots'].map(t => DB.prepare(`SELECT COUNT(*) AS n FROM ${t}`).first('n')));
+  await save(['A', 'B']);
+  at('2026-12-30T21:16:30Z'); const first = await run('2026-12-30', null), before = await kept();
+  expect(await of(first)).toEqual(['A', 'B']);
+  at('2026-12-30T21:20:00Z'); await save(['C', 'B']);
+  at('2026-12-30T21:21:00Z'); await save(['B', 'C']);
+  expect([(await watchlist()).items.map(i => i.symbol), await of(first), await kept()]).toEqual([['B', 'C'], ['A', 'B'], before]); // saved at once, and A is held as before
+  expect(await of(await run('2026-12-31', null))).toEqual(['B', 'C']);
+  // The candidates of the run that has begun are chosen with its own list.
+  const step = { runId: first, accountId: me, londonDate: '2026-12-30', asOf: '2026-12-30T21:20:00.000Z', usSession: '2026-12-30', coinSession: '2026-12-29', universeVersion: 'v' };
+  for (const s of ['A', 'B', 'C']) await verdict(first, s, 'technicals', '=');
+  await candidatesStep({ DB }, step, { positions: () => Promise.resolve([]), openOrders: () => Promise.resolve([]), asset: () => Promise.resolve(null) });
+  expect((await DB.prepare('SELECT symbol FROM candidates WHERE run_id = ? AND shortlisted = 1 ORDER BY symbol').bind(first).all()).results).toEqual([{ symbol: 'A' }, { symbol: 'B' }]);
 });
 
 test('the watchlist: saved whole and in order, read back, and a name about to take a slot', async () => {
