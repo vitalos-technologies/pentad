@@ -149,8 +149,10 @@ const tokenOnly = p => p.decision === 'non_identity' && one(p.include, 'service_
 
 /** Anything on an application that lets a request past its policies: a public path, or an unchecked preflight. */
 const hasHole = app => Boolean(app.options_preflight_bypass) || (app.destinations ?? []).some(d => d.type !== 'public' || (d.overrides ?? []).length > 0);
+/** An address without its scheme, its port and its path. */
+export const hostOf = uri => plain(uri).split('/')[0];
 /** Whether an address with its wildcards, an Access one or a route's, covers this host on any path. */
-export const matches = (uri, host) => new RegExp(`^${plain(uri).split('/')[0].split('*').map(t => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i').test(host);
+export const matches = (uri, host) => new RegExp(`^${hostOf(uri).split('*').map(t => t.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i').test(host);
 /** The same for a Worker's address, a preview address of it, and one of its own. */
 const covers = (uri, host, own) => matches(uri, host) || matches(uri, `x-${host}`) || Boolean(own && matches(uri, own));
 

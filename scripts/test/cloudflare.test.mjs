@@ -56,7 +56,7 @@ const fakeCloudflare = (setup = {}) => {
     if (/^workflows\/[^/]+$/.test(p) && method === 'PUT') { made[p.slice(10)] = sent; (setup.workflows ??= []).push(p.slice(10)); return answer({ name: p.slice(10) }); }
     if (/^workflows\/[^/]+$/.test(p)) return setup.workflows?.includes(p.slice(10)) ? answer({ name: p.slice(10) }) : answer(null, 404);
     if (/^access\/service_tokens\/[^/]+\/refresh$/.test(p)) return setup.noRefresh ? answer(null, 403) : answer({ expires_at: 'later' });
-    if (/^workers\/(domains|scripts\/[^/]+\/deployments)$|^zones\//.test(p)) return answer(answerOf(p));
+    if (/^workers\/(domains|workers)|^zones\//.test(p)) return answer(answerOf(p, { idOf: name => rows['d1/database'].find(d => d.name === name)?.id }));
     if (p === 'workers/subdomain') return answer(setup.noSubdomain ? null : { subdomain: 'someone' });
     if (p === 'r2/buckets') { if (method === 'POST') buckets.push(sent); return answer({ buckets }); }
     if (/^r2\/buckets\/[^/]+\/lock$/.test(p)) {
@@ -623,7 +623,7 @@ for (const [what, setup, says] of [
   ['a Worker refused', { fail: 'workers/scripts/pentad/settings' }, /the Worker pentad \(HTTP 403.*"Individual Workers", Editor, on pentad/],
   ['the timers refused', { fail: 'workers/scripts/pentad/schedules' }, /its timers \(HTTP 403.*"Individual Workers", Editor, on pentad/],
   ['a Workflow refused', { fail: 'workflows/pentad-daily-run' }, /the Workflow pentad-daily-run \(HTTP 403.*"Individual Workers", Editor, on pentad; if it has that, tell the build/],
-  ['the other Workers refused', { fail: 'workers/scripts' }, /what the other Workers hold \(HTTP 403.*"Workers", Metadata Read-only, on the Entire Account/],
+  ['the other Workers refused', { fail: 'workers/workers' }, /what the other Workers hold \(HTTP 403.*"Workers", Metadata Read-only, on the Entire Account/],
   ['the routes refused', { fail: 'zones/zone/workers/routes' }, /the addresses and routes \(HTTP 403.*"Workers", Metadata Read-only, on the Entire Account/],
   ['the applications refused', { fail: 'access/apps' }, /the sign-in in front of it \(HTTP 403.*"Access: Apps and Policies", Read/],
   ['the applications hidden', { rows: { 'access/apps': [] } }, /the sign-in in front of it: Access has no application/],

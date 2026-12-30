@@ -29,7 +29,7 @@ const crons = readConfig().triggers.crons;
 /** Cloudflare as it should be, with what `over` changes for production. */
 const cloudflare = (over = {}, refuse = []) => client({ CLOUDFLARE_API_TOKEN: 't', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32) }, async url => {
   const around = url.replace(/^.*?\/v4\/(accounts\/a{32}\/)?/, '').split('?')[0];
-  if (/^(workers\/(scripts|domains)|d1\/database|zones\/.*)$|\/theirs\//.test(around)) { const answer = answerOf(around, over.around); return typeof answer === 'number' ? new Response('{}', { status: answer }) : Response.json({ success: true, result: answer }); }
+  if (/^(workers\/(workers|domains)|d1\/database|zones\/)/.test(around)) { const answer = answerOf(around, over.around); return typeof answer === 'number' ? new Response('{}', { status: answer }) : Response.json({ success: true, result: answer }); }
   const [, version] = /\/versions\/([\w-]+)$/.exec(url) ?? [];
   if (version) return Response.json({ success: true, result: { author_email: EMAIL, resources: { script: { etag: over.etag ?? 'the code' } } } });
   const [, worker, what] = /scripts\/([^/]+)\/(\w+)(?:\?page=\d+&per_page=100)?$/.exec(url), production = worker === 'pentad';
