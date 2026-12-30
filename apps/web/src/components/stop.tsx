@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Switched } from '@pentad/shared/schemas';
 import { useSwitch } from '../change.ts';
 import { Action, Confirm } from './action.tsx';
@@ -23,4 +23,12 @@ export const StopAll = () => {
       {asking && <Confirm ask={STOP} onNo={close} onYes={() => { close(); void change('/api/switch', { body: { state: 'on' } }); }} />}
     </>
   );
+};
+
+const SLOW_MS = 10_000;
+/** On Agents while it loads: on a line that hangs there is neither an answer nor a failure, and trading can be stopped all the same. */
+export const StopIfSlow = () => {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setSlow(true), SLOW_MS); return () => clearTimeout(timer); }, []);
+  return slow && <><p className="plain" role="status">This takes longer than usual.</p><StopAll /></>;
 };

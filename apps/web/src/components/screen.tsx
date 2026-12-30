@@ -4,7 +4,7 @@ import { lastMode, useApi, type Mode } from '../api.ts';
 import { useTimer } from '../now.ts';
 import { Link } from '../router.tsx';
 import { ROUTES } from '../routes.ts';
-import { StopAll } from './stop.tsx';
+import { StopAll, StopIfSlow } from './stop.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
 
 interface Answer { mode: Mode; sample: boolean; as_of: string; no_newer_prices?: true | undefined }
@@ -43,7 +43,7 @@ export function Screen<T extends Answer>({ id, path, back, title, right, loading
     <Frame screen={id.slice(3)} tab={ROUTES.find(r => r.id === id)!.tab}>
       {back ? <BackHeader {...back} mode={mode} right={right && (pill => right(data, pill))} /> : <TabHeader mode={mode} />}
       {title && <div className={`title ${title.look ?? ''}`}><div><h1>{title.text}</h1>{title.sub && <p className="title-sub">{title.subTo && data ? <Link to={title.subTo}>{attempt(title.sub, data)}</Link> : (data && attempt(title.sub, data)) ?? '\u00a0'}</p>}</div>{data?.sample && <span className="sample">Sample data</span>}</div>}
-      {loaded.state === 'loading' && loading}
+      {loaded.state === 'loading' && <>{id === '13-agents' && <StopIfSlow />}{loading}</>}
       {loaded.state === 'ready' && (
         <>
           {loaded.saved && <p className="notice" role="status">{`Offline. Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}

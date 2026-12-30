@@ -1,5 +1,5 @@
 // A screen whose file is not here yet (APP-007, APP-011). The other tests start with every file here; these start with none.
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 
@@ -46,6 +46,25 @@ test('the file of Agents does not come: "Stop all trading" is there and stops', 
     vi.mocked(fetch).mockImplementation(async (url, init) => { if (!init?.method) return reads(url, init); sent.push([url, JSON.parse(init.body as string)]); return new Response(JSON.stringify(demo.demoSwitch('paper', true))); });
     await open('/agents');
     fireEvent.click(await screen.findByRole('button', { name: 'Stop all trading' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop trading' }));
+    await screen.findByText('Trading is stopped');
+    expect(sent).toEqual([['/api/switch', { state: 'on' }]]);
+  } finally { vi.doUnmock(AGENTS); }
+});
+
+test.each(['its file', 'its answer'])('Agents on a line that hangs, waiting for %s: after ten seconds trading can be stopped', async what => {
+  const AGENTS = '../src/screens/agents.tsx', sent: unknown[] = [];
+  if (what === 'its file') vi.doMock(AGENTS, () => new Promise(() => {}));
+  vi.mocked(fetch).mockImplementation(async (url, init) => { if (!init?.method) return new Promise(() => {}); sent.push([url, JSON.parse(init.body as string)]); return new Response(JSON.stringify(demo.demoSwitch('paper', true))); });
+  try {
+    if (what === 'its answer') await (await import('../src/screens.tsx')).loadRest();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await open('/agents');
+    act(() => { vi.advanceTimersByTime(9_900); });
+    expect(screen.queryByRole('button', { name: 'Stop all trading' })).toBeNull();
+    act(() => { vi.advanceTimersByTime(200); });
+    fireEvent.click(screen.getByRole('button', { name: 'Stop all trading' }));
+    vi.useRealTimers();
     fireEvent.click(screen.getByRole('button', { name: 'Stop trading' }));
     await screen.findByText('Trading is stopped');
     expect(sent).toEqual([['/api/switch', { state: 'on' }]]);
