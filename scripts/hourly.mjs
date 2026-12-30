@@ -10,12 +10,14 @@ import { Stop, run } from './cloudflare/lib.mjs';
 
 export const SELF = 'hourly.yml';
 const LEAST_MS = 50 * 60_000;
+/** A run is over after little more than an hour. One older than this is stuck, and must not keep a new row from beginning. */
+const STUCK_MS = 3 * 3_600_000;
 
 /** The other runs of this workflow on main that have not ended. */
 const others = async (gh, id) => (await gh(`workflows/${SELF}/runs?branch=main&per_page=100`)).workflow_runs.filter(r => r.id !== id && r.status !== 'completed');
 
 /** One in the row, or one begun by hand, always goes on. One that a merge or the timer began is only for when the row has broken. */
-export const goes = async (gh, id, event) => event === 'workflow_dispatch' || !(await others(gh, id)).some(r => r.id < id);
+export const goes = async (gh, id, event, now) => event === 'workflow_dispatch' || !(await others(gh, id)).some(r => r.id < id && now - Date.parse(r.created_at) < STUCK_MS);
 
 /**
  * After the hour. An environment that is not there is made by GitHub without a timer, and then this would go round without end: so
@@ -50,7 +52,7 @@ export const starter = (env = process.env, fetcher = fetch, pause = () => new Pr
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await run(async () => {
   const id = Number(process.env.GITHUB_RUN_ID), gh = github();
   if (process.argv[2] === 'begin') {
-    const go = await goes(gh, id, process.env.GITHUB_EVENT_NAME);
+    const go = await goes(gh, id, process.env.GITHUB_EVENT_NAME, Date.now());
     console.log(go ? 'waits for an hour' : 'another run waits already');
     if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `go=${go}\nat=${Date.now()}\n`);
   } else if (process.argv[2] === 'next') {

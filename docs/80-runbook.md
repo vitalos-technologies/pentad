@@ -191,11 +191,13 @@ commit until it is explained.
 The workflow `hourly` waits an hour, starts `live version` and then itself again. It holds no key.
 
 - **Set it up, once (the Owner):** GitHub, this repository, Settings, Environments, New environment, name `hourly`. Tick **Wait timer**, write
-  `60`, and save the protection rules. Under **Deployment branches and tags** choose Selected branches and tags, and add `main`. No secret goes in.
+  `60`, and save the protection rules. Leave **Required reviewers** empty, or every hour would wait for a person. Under **Deployment branches and tags** choose Selected branches and tags, and add `main`. No secret goes in.
   If `hourly` is in the list already, open it and do the same there.
 - **It begins** with the next merge. By hand: Actions, **hourly**, Run workflow, branch `main`.
 - **It is well** when Actions shows one run of `hourly` that waits, and a `live version` about every hour.
 - **It is red with "no hour has passed":** the wait timer is missing. It then starts nothing, so it can't go round in a circle.
+- **After 60 days without any activity in the repository** GitHub switches off workflows that have a timer, this one and `live version`: Actions,
+  the workflow, Enable workflow, then start `hourly` by hand.
 - **Stop it:** Actions, **hourly**, the three dots, Disable workflow; then cancel the run that waits.
 
 ## Pentad asks you to look at Agents
