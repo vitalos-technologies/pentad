@@ -9,6 +9,7 @@ import { FilingLook } from '../run/filing-look.ts';
 import { AlpacaBroker } from './alpaca-orders.ts';
 import type { Broker } from './broker.ts';
 import { optionsFor } from './connect.ts';
+import { sessionOn } from './hours.ts';
 import type { Desk } from './state.ts';
 
 /** Null where no broker is connected. Then no trading route acts, no round runs and the evening's run proposes nothing. */
@@ -28,7 +29,7 @@ export function deskOf(env: Pick<Env, 'DB' | 'TRADING_MODE'>, broker: Broker, ne
     return made.client;
   };
   return {
-    db: env.DB, broker, brokerName: 'alpaca', prices: new LatestPrices(client, now), splits: new ListedSplits(client, now), filings: new FilingLook(env, client, now), rules: tradingRules(config),
+    db: env.DB, broker, brokerName: 'alpaca', prices: new LatestPrices(client, now), splits: new ListedSplits(client, now), sessions: { on: day => sessionOn(client(), day) }, filings: new FilingLook(env, client, now), rules: tradingRules(config),
     runTimeLondon: config.run.RUN_TIME_LONDON, tradingMode: env.TRADING_MODE, now: () => new Date(now()).toISOString(),
   };
 }
