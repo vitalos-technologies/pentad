@@ -82,9 +82,22 @@ run wakes up. We take the stricter reading, one count for the whole run, and 50,
 **The evening run comes first.** Builds of the list may use the first 1,000 of SEC's 5,000 calls a day, whoever made those, and 4,000 stay for the evening, which needs 3,771 at worst. The app refuses a build with a sentence before it begins when it would not fit whole; one that is running, the month's own too, stops at the thousandth call. After a first evening no list can be built until the next day.
 
 **A page that is left open** (APP-018) asks Alpaca for shares once a minute while New York trades, 390 times a day, and for coins every five
-minutes, 288 times: 678 at most for a page that shows both. Pages answered by the same Worker share an answer for 60 seconds. A screen may ask
-only while less than half of the day's 5,000 calls is used, by whomever, so that the evening, the stops and the alerts keep the other half. The
-stops' own looks count towards that half. The sum of all three, over a day with shares and coins held, is worked out and tested with the timer.
+minutes, 288 times: 678 at most for a page that shows both. What the app reads by itself asks no more often than that, however many pages are open at one Worker.
+
+A screen may ask only while the day's use, by whomever, is below **1,500 + 3,500 x the part of the UTC day that is over**, and never above 4,800,
+and while a third of the minute's 150 is unused. So whatever the screens do, 3,500 x the rest of the day stays for the others. The sum for a day with
+shares and coins held and alerts on both, played minute by minute in `services/worker/test/quotes.test.ts`:
+
+| Who | Calls in a day |
+| --- | --- |
+| Stops and their checks: coins every minute, shares while New York trades | 1,850 |
+| Price alerts: coins every five minutes, shares while New York trades | 366 |
+| The evening run | 60 |
+| One page left open all day | 678 |
+| Together | 2,954 of 5,000 |
+
+In the worst case, pages that open without end from midnight, the first three still get every call. When a screen may not ask, it shows the last price with
+its time and says "No newer prices for now".
 
 **When SEC's day is used up** the budgeter makes no further call and writes the drop down as `allowance`. A build then fails whole: no half list, nothing waits, the list in force
 stays. An evening ends as degraded; a company whose figures did not all come keeps none of the new ones, and the next evening asks for them again. One file that fails in the same way on three evenings running is left out then, by name, and the company's other figures are kept.

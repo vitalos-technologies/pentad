@@ -48,7 +48,7 @@ async function historyOf(db: D1Database, symbol: string, now: string): Promise<H
 }
 
 /** Alpaca is asked only for a name Pentad covers: `reads` finds it first. */
-const newestIfCovered = async (c: C<string>, reads: Promise<D1Result[]>, symbol: string): ReturnType<typeof newestOf> => newestOf(c.env, (await reads)[0]?.results.length ? [symbol] : []);
+const newestIfCovered = async (c: C<string>, reads: Promise<D1Result[]>, symbol: string): ReturnType<typeof newestOf> => newestOf(c, (await reads)[0]?.results.length ? [symbol] : []);
 
 interface Waiting { side: 'buy' | 'sell'; weight: number | null; status: ProposalStatus; since: string; initial: ProposalStatus; madeAt: string }
 
@@ -71,7 +71,7 @@ export async function asset(c: C<'/api/assets/:symbol'>): Promise<Response> {
   const last = call?.results[0] as { action: Action; run: string } | undefined, p = waiting?.results[0] as Waiting | undefined;
   const { run, research } = verdictsOf(made?.results ?? [], asked?.results ?? [], now), from = within(history.days, '3M');
   return c.json({
-    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.get(symbol), splits), credit,
+    as_of: now, mode, sample: false, ...newest.asked, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.prices.get(symbol), splits), credit,
     pinned: (pin?.results.length ?? 0) > 0, call: last?.action ?? null,
     series: { prices: history.days.slice(from).map(b => b.close), average: history.average.slice(from) },
     // Only a call of the same evening can agree with these checks.
@@ -94,7 +94,7 @@ export async function bars(c: C<'/api/assets/:symbol/bars'>): Promise<Response> 
   if (!name) return any?.results.length ? notCovered(c) : noDataYet(c);
   const t = technicals(history.closes, WEEK_CLOSES[symbol.includes('/') ? 'crypto' : 'us_equity']), from = within(history.days, range.data);
   return c.json({
-    as_of: now, mode, sample: false, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.get(symbol), splits), range: range.data,
+    as_of: now, mode, sample: false, ...newest.asked, ...named(symbol, name.name), name: name.name, ...quoteOf(symbol, history.close, newest.prices.get(symbol), splits), range: range.data,
     bars: history.days.slice(from).map(b => ({ at: `${b.sessionDate}T12:00:00.000Z`, open: b.open, high: b.high, low: b.low, close: b.close, volume: Number(b.volume) })), average: history.average.slice(from),
     trend: t.aboveBps === undefined ? null : { result: t.signal === '+' ? 'pass' : t.signal === '-' ? 'fail' : 'mixed', above_bps: Number(t.aboveBps), rising_weeks: t.risingWeeks ?? 0 },
   } satisfies Bars);
