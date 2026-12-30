@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T02:01Z
+updated: 2026-12-30T02:14Z
 prs:
 ---
 
@@ -100,3 +100,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 01:46Z: Checked #228 again, #230 and #231: they can be merged, but #230 and #231 need one line when joined.
 - 2026-12-30 01:50Z: Checked #229 again: a line, one P2 to cure before the probe is run.
 - 2026-12-30 02:01Z: Checked #231 again: a line on the new head.
+- 2026-12-30 02:14Z: Checked #234 and #235: a line on each; #235 has two P2s to cure before a broker is connected.
