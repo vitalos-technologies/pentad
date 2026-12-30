@@ -71,7 +71,7 @@ export interface Said {
   decisions: number;
   /** Buys that stand after every rule of ours; the evening puts the first three forward. Of an answer that is refused whole nothing stands. */
   buy: number; sell: number; hold: number;
-  /** Why our rules dropped a decision, one entry each: "buy: ...". */
+  /** Why our rules dropped a decision, one entry each: "buy: ... [the reason it gave]". The reason is a word of our closed list. */
   dropped: string[];
   /** Of the dropped buys those of names that could be bought, with Sentiment among the checks they name, for whichever of our reasons. */
   lost: number;
@@ -100,7 +100,7 @@ export function heard(raw: string, sheet: ManagerSheet, open: readonly string[],
   };
   for (const d of all) {
     const alone = validateManager(JSON.stringify({ decisions: [d] }), sheet);
-    if (alone.ok) passed.push(...alone.answer.decisions); else { failed.add(d.symbol); drop(d, alone.detail.replace(/^1 of 1: /, '') || alone.reason); }
+    if (alone.ok) passed.push(...alone.answer.decisions); else { failed.add(d.symbol); drop(d, `${alone.detail.replace(/^1 of 1: /, '') || alone.reason} [${d.reason}]`); }
   }
   // A name with a refused decision gets no other one (pipeline/publish.ts).
   for (const d of passed.filter(x => failed.has(x.symbol))) drop(d, 'more than one decision for this name');
