@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T23:30Z
+updated: 2026-12-30T23:42Z
 prs:
 ---
 
@@ -198,3 +198,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 22:03Z: Read #295, less text: three P2 and one finding sent privately; no line yet.
 - 2026-12-30 22:42Z: Read #295 again at 046591da: all cured, one new P2, a message on Daily run is cut off.
 - 2026-12-30 23:30Z: Read #295 at bd5485f1: no findings left; the line waits for the green gate.
+- 2026-12-30 23:42Z: Signed #296 at 84ef684a: a test tool with two known faults is replaced, so the audit can be green again.
