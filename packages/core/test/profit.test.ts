@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDecimal as d } from '../src/decimal.ts';
+import { costOf } from '../src/holding.ts';
 import { profitOf, type AccountAt, type Move, type Profit, type Trade } from '../src/profit.ts';
 
 const T = (day: number): string => `2027-01-${String(day).padStart(2, '0')}T21:00:00.000Z`;
@@ -42,6 +43,18 @@ test('a coin sold down to a crumb: the fee that was taken in the coin leaves its
   // Far more gone than a fee is no fee.
   const lost = run(at(4, 5000), { at: T(8), cashCents: 450_000n, holdings: [{ symbol: 'C/USD', qty: d('40'), valueCents: 40_000n }] }, [trade(5, 'buy', 'C/USD', '100', 1000), trade(6, 'sell', 'C/USD', '50', 500)]);
   assert.deepEqual(lost.notExplained.names, ['C/USD']);
+});
+
+test('a coin sold off and bought again: the rest of its fee does not go on into the new holding, and a buy moves no gain', () => {
+  const trades = [trade(5, 'buy', 'C/USD', '1', 1000), trade(6, 'sell', 'C/USD', '0.9975', 1100), trade(7, 'buy', 'C/USD', '1', 2000)];
+  const before = run(at(4, 5000), at(6, 5100), trades), after = run(at(4, 5000), at(8, 3100, 'C/USD 0.9975 2050'), trades);
+  assert.deepEqual([before.madeCents, after.madeCents, after.openCents], [10_000n, 10_000n, 5_000n]);
+  assert.deepEqual(costOf(trades, d('0.9975'), 'crypto'), { cents: 200_000n, average: d('2005.01'), since: trades[2]!.at });
+  // A rest that is really held, because no fee was taken in the coin, keeps its cost and its beginning.
+  assert.deepEqual(costOf(trades, d('1.0025'), 'crypto'), { cents: 200_250n, average: d('1997.51'), since: trades[0]!.at });
+  // Of a share any rest is held.
+  assert.equal(costOf(trades, d('1.0025'), 'us_equity')?.cents, 200_250n);
+  assert.equal(costOf(trades, d('0.9975'), 'us_equity'), null);
 });
 
 test('sold out and bought again: the second cost is its own', () => {
