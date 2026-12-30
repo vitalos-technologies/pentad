@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T08:59Z
+updated: 2026-12-30T09:00Z
 prs:
 ---
 
@@ -159,3 +159,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 08:23Z: #276 at c2f1e272: not yet, a stop that was not sent can go by without a word
 - 2026-12-30 08:39Z: #276 checked again at b26f2baf: finding cured, line given
 - 2026-12-30 08:59Z: #277 checked at dc558522: not yet, two P2 (missing price can end complete; older evenings read as not on new prices)
+- 2026-12-30 09:00Z: #277: six more orders of price tries played for the Planner, all as they should
