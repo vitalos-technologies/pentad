@@ -41,4 +41,5 @@ session. The setting is `WITHOUT_NEWS` in `config/trading.json`, and it is on. T
   reason to sell. What still stops a name is its figures, its trend, the grave numbers of the SEC, the limits and the Owner. It is looked at again before the paper account is connected.
 - **No coin can be proposed for buying while CoinGecko is off** (`docs/reports/provider-terms.md`): a coin then has no Fundamentals, so at most one check can agree, and two are needed.
 - News is still collected and shown on Market news.
+- Alpaca's news stays out of the model also when this setting is off (`services/worker/src/agents/sources.ts`). It can only be switched off once a source of news is on that list.
 - Changing it after the paper trial has started begins a new segment (ADR-009).

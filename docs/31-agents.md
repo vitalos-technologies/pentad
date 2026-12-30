@@ -15,7 +15,7 @@ Agents fetch nothing. Code fetches, stores, and builds each sheet (`docs/40-data
 | | next earnings date, last four earnings surprises, analyst recommendation counts | Finnhub |
 | | no news at all, so nothing that is planted in a story can move a score | |
 | | for coins: market value, supply, 7 and 30 day change | CoinGecko |
-| Sentiment | up to 20 news items from the last 3 days, each with headline, summary, time and source | Alpaca News, then Finnhub |
+| Sentiment | up to 20 news items from the last 3 days, each with headline, summary, time and source | none now: no source of news is on the list below (ADR-023) |
 | | (only if X is on) up to 20 posts picked by code | X API |
 | Technicals | not an AI agent: code, from Alpaca daily prices | Alpaca |
 | Portfolio manager | cash, positions, limits, and the three checks' validated results for the shortlist | Pentad's own database |
@@ -71,8 +71,9 @@ A Sentiment sheet has the same head, and only news:
 How the builder fills it (`services/worker/src/agents/build.ts`):
 
 - **Only sources on one confirmed list go to the model** (`services/worker/src/agents/sources.ts`). A live run uses the
-  confirmed list and nothing else: SEC, whose filings are public, and Alpaca's prices and news by the Owner's decision of 29 and
-  30 Dec 2026, for the Owner's own use (`docs/reports/provider-terms.md`, question 4). Adding a source is a change of that list with the reason beside it.
+  confirmed list and nothing else: SEC, whose filings are public, and figures worked out from Alpaca's prices, for the
+  Owner's own use (`docs/reports/provider-terms.md`, question 4). Alpaca's news stays out of the model, whatever `WITHOUT_NEWS` says, and so do its names of
+  companies: the ticker stands in. News is on the list by itself, and no source of it is there now: `WITHOUT_NEWS` can't be switched off before one is, or a test fails. Adding a source is a change of that list with the reason beside it.
   Until CoinGecko is confirmed, a live run has no coin figures, so Fundamentals of a coin reads "No data". On sample or
   recorded data, where the fake answers and nothing leaves the Worker, they are used as well.
 - **What our code works out from Alpaca's prices counts as Alpaca's.** The manager's sheet rests on it: Technicals,

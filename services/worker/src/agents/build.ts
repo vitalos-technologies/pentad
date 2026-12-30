@@ -201,9 +201,9 @@ export function sentimentSheet(all: NameRows, asOf: string, may: ReadonlySet<Dat
   const n = permitted(all, may);
   return sheet(n, asOf, newsItems(recentNews(n, asOf, SENTIMENT_NEWS_DAYS, whole).slice(0, SENTIMENT_NEWS)));
 }
-/** The recent stories of a name that could be on its sheet if their source did not matter. */
+/** The recent stories of a name, to be counted for the evening's note. That one may not go to the model does not make it one that wasn't there. */
 const recentOf = (n: NameRows, asOf: string, may: ReadonlySet<DataSource>): NewsRow[] =>
-  versions(known(permitted(n, may).news, asOf)).filter(r => r.kind === 'news' && millis(r.published_at) <= millis(asOf) && millis(r.published_at) > millis(asOf) - SENTIMENT_NEWS_DAYS * DAY);
+  versions(known(n.news.filter(r => (may as ReadonlySet<string>).has(r.provider)), asOf)).filter(r => r.kind === 'news' && millis(r.published_at) <= millis(asOf) && millis(r.published_at) > millis(asOf) - SENTIMENT_NEWS_DAYS * DAY);
 /** How many recent stories were left off because they tell a writer what to say. */
 export const leftOut = (n: NameRows, asOf: string, may: ReadonlySet<DataSource>): number => { const names = namesOf(permitted(n, may)); return recentOf(n, asOf, may).filter(r => trusted(r) && toAWriter(r, names)).length; };
 export interface Outlets { /** Every recent story once: its id, and its source when that is not on the list. */ stories: Map<string, string | null>; /** How many different headlines there were, whatever their source. */ headlines: number }
