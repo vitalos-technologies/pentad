@@ -34,6 +34,25 @@ Sizes are px at a 390 px frame. Colours are token names from `design/tokens.json
 | Timeline | `.timeline` | icon column joined by a thin line; title Montserrat 700, note, time right | 14, 18 |
 | Stats | `.stats3`, `.stats4` | big figure Figtree 800 over a 13 px label; cells split by `divider` | 14, 20 |
 
+### Rows by day (APP-253)
+
+Every screen that is a list of rows by day is made of these, in `apps/web/src/components/day-list.tsx`; none builds its own.
+
+| Part | What it does |
+| --- | --- |
+| `DayList` | a card for each day with its rows, "Show older" for the next page, the line for an empty list. Rows that came while somebody reads further down wait behind "This has changed." with "Load it" |
+| `ListRow` | a logo or tile of 33 px, one line of text, a line under it, a figure at the right, an arrow if it leads to one of the app's screens |
+| `ListSearch` | the search field; the Worker searches, over all pages, after a pause of 0.3 s or at Enter |
+| `Chips` | the filter, 34 px, from `parts.tsx` |
+
+How to use them:
+
+1. The answer is `{ mode, sample, as_of, items, next }`. Each item has an `id` and an `at`, newest first; `next` is the cursor of the next page, or null.
+2. The filter and the search go into `Screen`'s `chooses`. They then stand in every state, and another choice begins with the loading blocks, never with the rows of the choice before.
+3. Keep both with `useKept`, and put them into the address that `Screen` reads and into `older`.
+4. Give `DayList` a `key` of filter and search: another choice is another list.
+5. Add the screen to `LATER` in `apps/web/test/screens.ts` with its answers: it then passes what every screen has to, in the unit tests, in the browser and in the pictures.
+
 ## Controls
 
 | Component | Reference | Look | Used on |

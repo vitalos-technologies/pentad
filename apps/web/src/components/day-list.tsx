@@ -1,8 +1,31 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ukDay } from '@pentad/core/format';
 import { read, refresh, type Mode } from '../api.ts';
-import { Action } from './action.tsx';
+import { Link } from '../router.tsx';
+import { routeFor } from '../routes.ts';
+import { Action, onEnter } from './action.tsx';
+import { Icon } from './icon.tsx';
+import { Chevron } from './parts.tsx';
 import { Changed } from './screen.tsx';
+
+const PAUSE_MS = 300;
+/** The search of such a list. The Worker does it, over every page and not only the ones that are here: it asks after a pause in the typing, or at Enter. */
+export function ListSearch({ label, value, onChange }: { label: string; value: string; onChange: (q: string) => void }) {
+  const [typed, type] = useState(value), q = typed.trim();
+  useEffect(() => {
+    if (q === value) return;
+    const timer = setTimeout(() => onChange(q), PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [q, value, onChange]);
+  return <div className="field slim"><Icon name="search" size={22} /><input type="search" value={typed} onChange={e => type(e.target.value)} onKeyDown={onEnter(() => onChange(q))} enterKeyHint="search" placeholder={label} aria-label={label} autoComplete="off" maxLength={40} /></div>;
+}
+
+/** One row: a logo or a tile, one line of text, what stands under it, a figure at the right, and where it leads. An address that is none of the app's screens is no link. */
+export function ListRow({ mark, text, sub, right, to }: { mark: ReactNode; text: string; sub: string; right?: ReactNode; to?: string | null }) {
+  const inside = to?.startsWith('/') && routeFor(to.split(/[?#]/)[0]!) !== undefined;
+  const row = <>{mark}<div className="row-main"><div className="act-text">{text}</div><div className="sub">{sub}</div></div>{right !== undefined && <div className="row-num"><div className="num">{right}</div></div>}{inside && <Chevron />}</>;
+  return inside ? <Link className="row ord act" to={to!}>{row}</Link> : <div className="row ord act">{row}</div>;
+}
 
 /** One page of a list, newest first. `next` is where the one after it begins, or null when there is none. */
 export interface Page<R> { mode: Mode; as_of: string; items: R[]; next: string | null }

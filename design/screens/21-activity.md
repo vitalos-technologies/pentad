@@ -5,7 +5,7 @@ Written by hand: this screen has no mockup (ADR-025). It is made of the parts th
 | | |
 | --- | --- |
 | Mockup | none; pictures of it are on the branch `claude/screens`, `21-activity/` |
-| Code | `apps/web/src/screens/activity.tsx`; the list is `components/day-list.tsx` |
+| Code | `apps/web/src/screens/activity.tsx`; the list is `components/day-list.tsx` ("Rows by day" in `design/components.md`) |
 | Route | `/activity` |
 | Bottom bar tab lit | Today |
 | Data | `GET /api/activity?filter=&before=` |
