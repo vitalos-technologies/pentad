@@ -9,18 +9,18 @@ import type { Run, StepResult } from '../pipeline/run.ts';
 import { appendOnce, appendTogether } from '../storage/journal.ts';
 import { pinsOfRun } from '../storage/names.ts';
 import { ask, type Asked, type CallRecord, type Clock } from './ask.ts';
-import { SENTIMENT_NEWS, fundamentalsSheet, leftOut, outletsOf, sentimentSheet, sheetHash } from './build.ts';
+import { SENTIMENT_NEWS, fundamentalsSheet, leftOut, outletsOf, sentimentSheet, sheetHash, toldSec } from './build.ts';
 import { d1Ledger } from './ledger.ts';
 import { Meter } from './meter.ts';
 import { ModelFailure, type Model } from './model.ts';
 import { membersOfVersion, type Member } from '../storage/members.ts';
-import { rowsAsOf } from './rows.ts';
+import { eventsAsOf, rowsAsOf } from './rows.ts';
 import { agentSetups, byCode, type Models } from './setups.ts';
 import { forModel, type FactSheet } from './sheet.ts';
 import { wordsOf } from './outlets.ts';
 import { mayGoToTheModel } from './sources.ts';
 import { validateFundamentals, validateSentiment, type FundamentalsVerdict, type SentimentVerdict } from './validate.ts';
-import { companyOf, moodOf, toldWords } from './write.ts';
+import { carriedOf, companyOf, moodOf, toldWords } from './write.ts';
 
 const CHECKS = ['fundamentals', 'sentiment'] as const;
 type Check = (typeof CHECKS)[number];
@@ -106,7 +106,7 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
 export interface ResearchDeps { model: Model; models: Models; clock?: Clock }
 
 interface Verdict { signal: string; label: string; score: number | null; bullish_pct: number | null; text: string | null; short_reason: string | null; cited: string | null }
-interface Earlier extends Verdict { id: string; reused_from: string | null; sheet_hash: string; model: string; prompt_version: string; /** 1 when its run had the rules of this one: the signal is worked out by them. */ same_rules: number; since: string }
+interface Earlier extends Verdict { id: string; reused_from: string | null; sheet_hash: string; model: string; prompt_version: string; /** 1 when its run had the rules of this one: the signal is worked out by them. */ same_rules: number; since: string; /** The signal of the answer itself, before anything was taken away on a day it was carried to. */ answered: string }
 
 /** What the second count of ENG-032 did in one step, for its note. */
 interface Counted { stories: number; neutral: number; cap: number; 'too few': number; /** Answers whose labels could not be stored. */ lost: number }
@@ -157,6 +157,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     const { symbol } = name, base = `${run.runId}:${symbol}:${check}`, setup = setups[check];
     const earlier = await db.prepare(
       `SELECT v.id, v.reused_from, v.signal, v.label, v.score, v.bullish_pct, v.text, v.short_reason, v.cited, c.sheet_hash, c.model, c.prompt_version, r.rules_hash IS (SELECT n.rules_hash FROM runs n WHERE n.id = ?4) AS same_rules,
+         COALESCE((SELECT a.signal FROM verdicts a WHERE a.id = v.reused_from), v.signal) AS answered,
          (SELECT o.london_date FROM verdicts w JOIN runs o ON o.id = w.run_id WHERE w.id = COALESCE(v.reused_from, v.id)) AS since
        FROM verdicts v JOIN runs r ON r.id = v.run_id JOIN agent_calls c ON c.id = v.agent_call_id
        WHERE r.account_id = ?1 AND v.symbol = ?2 AND v.check_name = ?3 AND v.run_id <> ?4 AND r.london_date <= ?5 AND ${byCode('c.prompt_version')} ORDER BY r.london_date DESC, v.rowid DESC LIMIT 1`,
@@ -176,6 +177,9 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     /** The last verdict again, under this run. It points at the run whose answer it was. `why` is null when the sheet has not changed. */
     const again = (from: Earlier, why: 'AI budget' | 'market closed' | null, calls: readonly Call[] = []): Promise<void> =>
       store([...calls, { id: `${base}:again`, agent: check, model: from.model, prompt_version: from.prompt_version, sheet_hash: from.sheet_hash, tokens_in: 0, tokens_out: 0, cost_micro_usd: 0, latency_ms: 0, outcome: 'reused', reject_reason: why && `${CARRIED}: ${why}` }], from, from.reused_from ?? from.id);
+    /** An earlier day's verdict stands in. A grave event that stands today takes its "+" away, as it would from a new one (ADR-024). */
+    const carry = async (from: Earlier, why: 'AI budget' | 'market closed', calls: readonly Call[] = []): Promise<void> =>
+      again(check === 'fundamentals' && from.signal === '+' && name.assetClass === 'us_equity' ? carriedOf(from, toldSec((await eventsAsOf(db, [symbol], run.asOf)).get(symbol) ?? null, run.asOf)) : from, why, calls);
     /** No question was put, and why. On record, so that the name is done for this run and does not take a later step's place. */
     const notAsked = async (id: string, why: string): Promise<void> => {
       await store([{ id: `${base}:${id}`, agent: check, model: setup.model, prompt_version: setup.promptVersion, sheet_hash: '', tokens_in: null, tokens_out: null, cost_micro_usd: null, latency_ms: null, outcome: 'error', reject_reason: why }], null);
@@ -185,12 +189,12 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     const recent = earlier && Date.parse(run.londonDate) - Date.parse(earlier.since) <= CARRY_DAYS * 86_400_000 ? earlier : null;
 
     if (!researched(run, name)) {
-      if (recent) await again(recent, 'market closed'); else await notAsked('closed', 'market closed, nothing recent to carry forward');
+      if (recent) await carry(recent, 'market closed'); else await notAsked('closed', 'market closed, nothing recent to carry forward');
       return;
     }
     const stored = await db.prepare('SELECT sheet_hash, item_count, r2_key FROM fact_sheets WHERE id = ?').bind(base).first<{ sheet_hash: string; item_count: number; r2_key: string }>();
     if (!stored) { await notAsked('not-made', 'no sheet could be built'); return; }
-    if (earlier?.sheet_hash === stored.sheet_hash && earlier.model === setup.model && earlier.prompt_version === setup.promptVersion && earlier.same_rules) { await again(earlier, null); return; }
+    if (earlier?.sheet_hash === stored.sheet_hash && earlier.model === setup.model && earlier.prompt_version === setup.promptVersion && earlier.same_rules && earlier.signal === earlier.answered) { await again(earlier, null); return; }
 
     const body = await env.RAW.get(stored.r2_key);
     if (!body) throw new Error(`the sheet of ${symbol} ${check} is missing from storage`);
@@ -211,7 +215,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     if (got.verdict) { await store(calls, got.verdict); return; }
     const why = 'why' in got.asked ? got.asked.why : 'error';
     // Not reached for want of budget: the last verdict stands in. A call that failed or was refused leaves no verdict.
-    if (why === 'budget' && recent) { await again(recent, 'AI budget', calls); return; }
+    if (why === 'budget' && recent) { await carry(recent, 'AI budget', calls); return; }
     await store(calls, null);
     left.push(`${symbol} ${check}: ${{ budget: 'the AI budget is used up', rejected: 'the answer was refused', error: 'the call failed' }[why]}`);
   };

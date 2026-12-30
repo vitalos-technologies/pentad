@@ -5,8 +5,8 @@ import config from '../../../../config/sec-concepts.json';
 import { fundamentalsSheet, leftOut, outletsOf, sentimentSheet, sheetHash, type NameRows, type NewsRow } from '../../src/agents/build.ts';
 import { cleanText, speaksToAWriter } from '../../src/agents/clean.ts';
 import type { FactRow } from '../../src/agents/facts.ts';
-import { forModel, type FactSheet } from '../../src/agents/sheet.ts';
-import { companyOf } from '../../src/agents/write.ts';
+import { forModel, type FactSheet, type ToldSec } from '../../src/agents/sheet.ts';
+import { carriedOf, companyOf } from '../../src/agents/write.ts';
 import { CONFIRMED, mayGoToTheModel, WHILE_BUILDING, type DataSource } from '../../src/agents/sources.ts';
 import { validateFundamentals } from '../../src/agents/validate.ts';
 import { amount, givenPercent, perShare, percent, quantity } from '../../src/agents/values.ts';
@@ -385,6 +385,12 @@ describe('what a company told the SEC of something grave (ADR-024)', () => {
     const unknown = "Revenue rose 31%. Whether the company told the SEC of something grave isn't known: its filings weren't read lately.";
     for (const e of [null, told(['1.03'], '2026-12-03T22:00:00Z', { readAt: '2026-12-25T21:00:00Z' }), told(['1.03'], '2026-12-03T22:00:00Z', { readAt: null }), told(null, '2026-12-03T22:00:00Z'), told([], '2026-12-03T22:00:00Z', { files: null })]) expect(of(e)).toMatchObject({ signal: '+', text: unknown });
     expect(of(told(null, '2026-12-03T22:00:00Z', { files: '6-K' }))).toMatchObject({ signal: '+', text: "Revenue rose 31%. The company files other forms with the SEC, so a bankruptcy or a delisting can't be seen here." });
+  });
+  test('an earlier day\'s "+" that is carried forward goes too, and nothing else of an earlier day does', () => {
+    const told_sec = build({ facts: figures, events: told(['1.03'], '2026-12-03T22:00:00Z') }).told_sec!, from = { ...of(null), score: 8, id: 'x' };
+    expect(carriedOf(from, told_sec)).toEqual({ ...of(told(['1.03'], '2026-12-03T22:00:00Z')), score: 8, id: 'x' });
+    for (const v of [{ ...of(null, 5), score: 5 }, { ...of(null, 1), score: 1 }]) expect(carriedOf(v, told_sec)).toBe(v);
+    for (const state of [{ state: 'not known' }, { state: 'files other forms' }, { state: 'read', events: [] }] as const) expect(carriedOf(from, { ...state } as ToldSec)).toBe(from);
   });
   test('no story moves it, whether it claims a bankruptcy or denies one', () => {
     const claims = [news('Novaline Systems files for bankruptcy', '2026-12-28T12:00:00Z')], denies = [news('Novaline Systems is not bankrupt, SEC filing withdrawn', '2026-12-28T12:00:00Z')];

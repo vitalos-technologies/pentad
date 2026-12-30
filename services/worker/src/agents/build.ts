@@ -191,7 +191,7 @@ export function fundamentalsSheet(all: NameRows, asOf: string, lastRun: string, 
   return { ...sheet(n, asOf, items.some(i => !NO_FIGURE.has(i.fact)) ? items : []), told_sec: toldSec(n.events, asOf) };
 }
 /** Days and not times, and nothing of when the list was read, so that a sheet which says the same keeps its hash. */
-function toldSec(known: EventsKnown | null, asOf: string): ToldSec {
+export function toldSec(known: EventsKnown | null, asOf: string): ToldSec {
   const s = eventsStanding(known, EVENTS, asOf);
   return s.state === 'read' ? { state: 'read', events: s.events.map(({ item, filedAt, until }) => ({ item, date: londonDate(filedAt), until })) } : s;
 }

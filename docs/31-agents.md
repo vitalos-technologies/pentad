@@ -105,6 +105,7 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
   it. It is taken off before the model is asked, so it can't push a score down. Only item numbers and dates that the SEC gives are read:
   no story can add an event or take one away. The text says when the list was not read lately, and when the company files other forms, in
   which such an event can't be seen.
+  A verdict of an earlier day that is carried forward loses its `+` in the same way. Once the event is over, that name is asked about again.
 - A name that could hold a link or markup, is longer than 80 characters or has an unusual sign such as a slash stays off the
   sheet, because a name is not searched for links in an answer. The ticker stands in.
 - The hash covers everything but `as_of`, so a sheet that says the same thing on the next day is reused (ENG-033).
