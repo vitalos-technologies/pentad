@@ -3,8 +3,9 @@
 // sources that may go to the model (services/worker/src/agents/sources.ts).
 //   node scripts/feed_names.mjs
 // EACH START NEEDS THE OWNER'S OWN YES. The one of 30 Dec 2026 is for exactly this: at most FIVE requests with the practice key, read only, of
-// which the names of the sites and how many stories lead to each are kept, and nothing else. Never a title, a text, an author, a feed's name
-// or anything of an address behind the site's name. No next page and no second try, and nothing is stored in the app.
+// which are kept: the names of the sites and how many stories lead to each, the feed's name beside each site, and for the newsrooms' own sites
+// alone the first part of the path with a count. Never a title, a text, an author or anything else of an address. No next page and no second
+// try, and nothing is stored in the app.
 // The log is public: it gets a few fixed words. The names and counts go into one file that only the holder of the private key can read
 // (scripts/private_run.mjs says how).
 import { Buffer } from 'node:buffer';
@@ -14,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seal } from './private_run.mjs';
 
-const PATIENCE_MS = 20_000, MOST_REQUESTS = 5, NO_SITE = '(no address that can be read)', ODD_SITE = '(an address of another kind)';
+const PATIENCE_MS = 20_000, MOST_REQUESTS = 5, NO_NAME = '(no name)', NO_SITE = '(no address that can be read)', ODD_SITE = '(an address of another kind)';
 /**
  * What is asked for, one request each: three sessions of New York on different weekdays, at different hours of them, then coins on a weekday and on
  * a Saturday. 50 is the most that one page holds, and it sorts by when a story was last changed: so these are the last 50 before each end.
@@ -53,6 +54,18 @@ export function siteOf(url) {
   return u.protocol !== 'https:' || u.username || u.password || u.port || !site ? ODD_SITE : site;
 }
 
+/** The six newsrooms' own sites, two of them of one house, and no other subdomain than "www." (ADR-023). */
+export const NEWSROOMS = ['benzinga.com', 'reuters.com', 'bloomberg.com', 'wsj.com', 'dowjones.com', 'apnews.com', 'ft.com'];
+/**
+ * Of a newsroom's address the first part of the path, in small letters. One with a digit or longer than 40 signs can be a story's own, so it is
+ * not kept. Null for every other site.
+ */
+export function sectionOf(url) {
+  if (!NEWSROOMS.includes(siteOf(url))) return null;
+  const first = new URL(url).pathname.split('/')[1].toLowerCase();
+  return !first || first.includes('%') ? '(not readable)' : /\d/.test(first) ? '(number)' : first.length > 40 ? '(long)' : first;
+}
+
 /** What can be seen of two keys without asking anybody: a practice key's id begins with PK, a live one's with AK, and the secret is longer. */
 export function shapeOf(id, secret) {
   if (/^[PA]K[A-Z0-9]+$/.test(secret) || id.length > secret.length) return 'swapped?';
@@ -60,7 +73,7 @@ export function shapeOf(id, secret) {
   return id.startsWith('PK') ? 'shape fine' : 'shape not known';
 }
 
-/** One fixed word for an answer, and with "done" how many stories lead to each site. Nothing else of the answer leaves this function. */
+/** One fixed word for an answer, and with "done" the counts. Nothing else of the answer leaves this function. */
 export function readAnswer({ status, text }) {
   if (status === null) return { say: 'no answer' };
   // Alpaca's page: 401 is a key that is missing or not valid. 403 can be that too, or a subscription that doesn't cover the question.
@@ -74,9 +87,14 @@ export function readAnswer({ status, text }) {
   try { news = JSON.parse(text)?.news; } catch { /* not a page */ }
   if (!Array.isArray(news)) return { say: 'not a page of news' };
   if (!news.length) return { say: 'an empty page' };
-  const sites = new Map();
-  for (const story of news) { const site = siteOf(story?.url); sites.set(site, (sites.get(site) ?? 0) + 1); }
-  return { say: 'done', kept: { stories: news.length, sites: [...sites].sort(([, a], [, b]) => b - a) } };
+  const sites = new Map(), sections = new Map();
+  const one = (map, ...of) => { const key = JSON.stringify(of); map.set(key, (map.get(key) ?? 0) + 1); }, most = map => [...map].sort(([, a], [, b]) => b - a).map(([key, n]) => [...JSON.parse(key), n]);
+  for (const story of news) {
+    const site = siteOf(story?.url), first = sectionOf(story?.url);
+    one(sites, site, typeof story?.source === 'string' && story.source.trim() ? story.source : NO_NAME);
+    if (first) one(sections, site, first);
+  }
+  return { say: 'done', kept: { stories: news.length, sites: most(sites), sections: most(sections) } };
 }
 
 /**
