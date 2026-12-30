@@ -27,3 +27,14 @@ What is not known yet: which values Alpaca sends. Its pages give one example, "f
 (read on 30 Dec 2026). As far as we know the Owner had not been told that when the six were approved. The list holds them in eight
 spellings, because the right ones are not known either. So no page and no screen says that Pentad reads Reuters or any other of them,
 and no practice evening is held before the list was compared with real values.
+
+## Working without news
+
+Prepared, and off until the Owner decides on it: `WITHOUT_NEWS` in `config/trading.json`.
+
+- With it no story reaches a model. Sentiment is not asked and has no opinion (`=`, which is never a reason to buy), and no earlier opinion of it is carried on.
+- The evening says once "News isn't used: no source on your list", on the Daily run in Sentiment's row, and is not marked as incomplete for that. Every other fault of the news stays a
+  fault: a feed that couldn't be read is still told.
+- No rule for a proposal changes. A buy needs two checks that agree, and those can then only be Fundamentals and Technicals. The stop after a grave word to the SEC (ADR-024) stays.
+- News is still collected and shown on Market news.
+- Changing it after the paper trial has started begins a new segment (ADR-009).

@@ -7,6 +7,10 @@ const TRUSTED = new Set(trading.news.TRUSTED_SOURCES.map(plainly));
 /** The provider's own word for where the story is from, whole and exact but for capitals: "Benzinga Insider" is somebody else. */
 export const trusted = ({ source }: { source: string | null }): boolean => source !== null && TRUSTED.has(plainly(source));
 
+/** Whether news is used at all. The Owner can decide to work without it (`WITHOUT_NEWS`, ADR-023): then no story reaches a model and Sentiment has no opinion. */
+export const NEWS_IS_USED = !trading.news.WITHOUT_NEWS;
+export const NEWS_NOT_USED = "News isn't used: no source on your list.";
+
 /** A stranger's name as it may stand in a note and in the Owner's report: letters, figures and a few signs, none that Markdown or the note itself uses. */
 export const nameOfOutlet = (source: string | null): string => (source ?? '').replace(/[^\p{L}\p{N} .&'-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim() || 'no source';
 

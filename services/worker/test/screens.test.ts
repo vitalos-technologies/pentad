@@ -1,4 +1,5 @@
 // Today, Menu, Agents and Daily run from the database: first with nothing in it, then with a day's rows. Names are invented.
+import { NEWS_NOT_USED } from '../src/agents/outlets.ts';
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
@@ -123,6 +124,21 @@ test('Daily run in progress, and one that was not whole: in words for the Owner,
   expect(got).toMatchObject({ status: 'degraded', coins_only: true, no_trade: null, missing: ['What you hold at Alpaca could not be read.', 'Some prices could not be collected.', 'News could not be collected for some names.', 'Almost no news counted this evening: the stories came from sources that are not on your list.', 'No name was researched: the AI has no key yet.', 'A step of the run did not finish.'] });
   expect(got.timeline.map(t => t.note)).toEqual(['Not finished', 'Not finished', 'Price trends checked', 'Not done', 'Not done']);
   expect(JSON.stringify(got)).not.toMatch(/alpaca\.|http|500|feed\.example/);
+});
+
+test('an evening that worked without news says so once, in Sentiment\'s row, and nowhere that news was read; a feed that could not be read is still told (ADR-023)', async () => {
+  await account();
+  const id = runId();
+  await began(id, 'running', '2026-12-28T21:15:00Z'); await opened(id);
+  await job(id, 'sheets', 1, `no data: x; ${NEWS_NOT_USED}; 9 of 9 stories are from a source that is not on the list (feed.example 9); 0 names have too few left because of it`);
+  for (const s of ['technicals', 'research result', 'manager', 'publish']) await job(id, s);
+  await began(id, 'complete', '2026-12-28T21:42:00Z');
+  const got = (await run()).run!;
+  expect(got).toMatchObject({ status: 'complete', missing: [] });
+  expect(got.timeline.slice(0, 3).map(t => t.note)).toEqual(['Company figures reviewed', "News isn't used: no source on your list", 'Price trends checked']);
+  expect(JSON.stringify(got).match(/news/gi)).toHaveLength(1);
+  await job(id, 'news', 0, 'x'); await began(id, 'degraded', '2026-12-28T21:43:00Z');
+  expect((await run()).run!.missing).toEqual(['News could not be collected for some names.']);
 });
 
 test('publish on the Daily run: a wait that worked is no fault, an account that stayed away is said, and so is a step that failed', async () => {

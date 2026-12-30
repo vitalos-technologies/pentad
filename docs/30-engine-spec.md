@@ -204,6 +204,7 @@ with restarts.
 | `LIMIT_BUFFER_BPS` | 35 | shares: limit price above the last close |
 | `COIN_LIMIT_BUFFER_BPS` | 100 | coins: limit price above the reference price |
 | `MIN_ORDER_VALUE_USD` | 1 shares, 10 coins | the smallest order the broker takes (to be confirmed in Phase 5) |
+| `WITHOUT_NEWS` | false | true when the Owner has decided to work without news: no story reaches a model, Sentiment has no opinion and is not asked, and the evening says so once (ADR-023) |
 | `TRUSTED_SOURCES` | six sources, in eight spellings | whose news counts for Sentiment (ADR-023); a name is added only on the Owner's word |
 | `SENTIMENT_BURST_HOURS`, `SENTIMENT_BURST_MAX` | 3, 2 | stories of one direction within so many hours, and how many of them count for a `+` |
 | `SENTIMENT_MIN_SIDED` | 4 | stories that take a side and must be left in that count |
