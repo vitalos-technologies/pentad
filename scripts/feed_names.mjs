@@ -46,7 +46,9 @@ export async function feedNames(env = process.env, ask = askOnce) {
   if (!id || !secret) return { say: 'no key' };
   const { status, text } = await ask(ADDRESS, { 'apca-api-key-id': id, 'apca-api-secret-key': secret, 'user-agent': 'pentad-check/1.0' });
   if (status === null) return { say: 'no answer' };
-  if (status === 401 || status === 403) return { say: 'refused' };
+  // Alpaca's page: 401 is a key that is missing or not valid, 403 also a subscription that doesn't cover the question.
+  if (status === 401) return { say: 'refused: the key is not valid' };
+  if (status === 403) return { say: 'refused: the key or what it may ask for' };
   if (status === 429) return { say: 'too many calls' };
   if (status >= 500) return { say: 'a fault at Alpaca' };
   if (status !== 200) return { say: 'a wrong question' };

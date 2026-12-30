@@ -32,7 +32,7 @@ test('the newest 50 of one US session are asked for once, and only the names, as
 });
 
 test('whatever the status, one start makes one request, and only 200 is an answer', async () => {
-  const words = { 200: 'done', 401: 'refused', 403: 'refused', 429: 'too many calls' };
+  const words = { 200: 'done', 401: 'refused: the key is not valid', 403: 'refused: the key or what it may ask for', 429: 'too many calls' };
   for (let status = 200; status < 600; status++) {
     const [{ say }, asked] = await beside(says(status, PAGE), ({ ask }) => feedNames(KEYS, ask));
     assert.deepEqual([say, asked.length], [words[status] ?? (status >= 500 ? 'a fault at Alpaca' : 'a wrong question'), 1], String(status));
@@ -62,14 +62,14 @@ test('the file opens with the key alone and holds nothing of a story; when nothi
     assert.match(opened, /feed one/);
     assert.doesNotMatch(opened, /sentinel|SENT/);
     assert.equal(await look(KEYS, () => assert.fail('asked'), at('none'), at('lost')), 'could not be encrypted, so nothing was asked');
-    assert.equal(await look(KEYS, async () => ({ status: 401, text: '' }), at('pem'), at('lost')), 'refused');
+    assert.equal(await look(KEYS, async () => ({ status: 401, text: '' }), at('pem'), at('lost')), 'refused: the key is not valid');
     assert.ok(!fs.existsSync(at('lost')));
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
 
 test('the log has the one word and nothing of the key, the feeds or the stories, and the run is red unless it is done', async () => {
   const file = new URL('../../feed-names.cms', import.meta.url);
-  for (const [answer, said, code] of [[says(200, PAGE), 'done', 0], [says(403), 'refused', 1], [says(421), 'a wrong question', 1], [res => res.destroy(), 'no answer', 1]]) {
+  for (const [answer, said, code] of [[says(200, PAGE), 'done', 0], [says(403), 'refused: the key or what it may ask for', 1], [says(421), 'a wrong question', 1], [res => res.destroy(), 'no answer', 1]]) {
     try {
       const [[out, exit], asked] = await beside(answer, async ({ here }) => {
         const stand = `import http from 'node:http'; import https from 'node:https'; https.request = (a, o, f) => http.request(a.replace('https://data.alpaca.markets', '${here}'), o, f);`;
