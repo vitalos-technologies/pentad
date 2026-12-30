@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T11:11Z
+updated: 2026-12-30T11:18Z
 prs:
 ---
 
@@ -174,3 +174,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 10:55Z: #282 read again at 6f76fca5: cured; line waits for two changes the Planner decided
 - 2026-12-30 10:59Z: #284 (draft) read again at d77d03a1: cured, line when it is ready
 - 2026-12-30 11:11Z: #280 checked at 81dd05ae: not yet, a narrowed test goes red at the join with #283
+- 2026-12-30 11:18Z: #280 checked again at 55eb0ddf: line given
