@@ -71,6 +71,7 @@ export const REPLAY_NOTES: readonly string[] = [
   'Every proposal counts as approved. Fills are worked out from daily bars: a buy fills at the open when that is within its limit, else only if the price trades below the limit; a stop fills at its price, or at the open when the day opens below it.',
   "A coin's bar runs past the evening run, so before the run only its open counts, and a coin buy fills at the open or not at all. A coin's stop is a stop-limit 1% below the stop: it is taken to sell at that limit. In a fast fall the real sale could be lower.",
   'A loss during a day is seen only at its evening run, so buys that filled earlier that day stand. The kill switch is taken as off throughout.',
+  "No company's own word to the SEC is replayed. The live rules buy no share for some days after a filing about bankruptcy, accounts that can't be relied on or a delisting.",
   'Coins are judged on the last completed UTC day. Their live orders use a fresh price, which daily bars cannot give.',
   'Trades are charged the cost model in the evaluation protocol. Buy and hold is not charged.',
 ];
