@@ -105,8 +105,9 @@ let looks = 0;
 /** A share's list of filings, read whole at this time (ADR-024), with the 8-Ks that were in it. Without such a reading it is not bought. */
 export const filingsRead = async (db: D1Database, symbol: string, at: string, { files = '8-K', told = [] }: { files?: '8-K' | '6-K' | null; told?: { filedAt: string; items: string | null }[] } = {}): Promise<void> => {
   await db.prepare("INSERT INTO list_reads (id, list, symbol, files, fetched_at) VALUES (?, 'filings', ?, ?, ?)").bind(`look-${++looks}-${crypto.randomUUID()}`, symbol, files, at).run();
+  const cik = String(++looks).padStart(10, '0'); // the reader finds a company's filings by its id
   for (const { filedAt, items } of told) {
-    const accession = `0000000001-26-${String(++looks).padStart(6, '0')}`;
-    await db.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, url, items, fetched_at) VALUES (?1, ?2, '0000000001', ?3, '8-K', ?4, 'https://www.sec.gov/x', ?5, ?6)").bind(`${symbol}:${accession}`, symbol, accession, filedAt, items, at).run();
+    const accession = `${cik}-26-${String(++looks).padStart(6, '0')}`;
+    await db.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, url, items, fetched_at) VALUES (?1, ?2, ?7, ?3, '8-K', ?4, 'https://www.sec.gov/x', ?5, ?6)").bind(`${symbol}:${accession}`, symbol, accession, filedAt, items, at, cik).run();
   }
 };

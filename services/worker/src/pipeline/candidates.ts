@@ -56,7 +56,7 @@ async function decide(db: D1Database, run: Run, broker: Pick<Broker, 'positions'
   for (const assetClass of ['us_equity', 'crypto'] as const) {
     const closes = await closesOf(db, members.filter(m => m.assetClass === assetClass).map(m => m.symbol), assetClass, sessionOf(run, assetClass), run.asOf);
     // What each company told the SEC, for as long as the longest rule looks back and a day more (ADR-024). Coins have no company.
-    const filings = assetClass === 'us_equity' ? await eventFilingsAsOf(db, [...closes.keys()], addDays(run.asOf.slice(0, 10), -Math.max(...Object.values(RULES.events.days)) - 1), run.asOf) : null;
+    const filings = assetClass === 'us_equity' ? await eventFilingsAsOf(db, [...closes.keys()], `${addDays(run.asOf.slice(0, 10), -Math.max(...Object.values(RULES.events.days)) - 1)}T00:00:00.000Z`, run.asOf) : null;
     for (const [symbol, found] of closes) {
       const readable = found instanceof Error ? null : found;
       const verdict = (check: VerdictRow['check_name']): VerdictRow | undefined => verdicts.get(`${symbol} ${check}`);
