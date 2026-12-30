@@ -31,7 +31,7 @@ const Ready = ({ data, ask }: { data: Data; ask: () => void }) => {
       <Heading right={<span className="muted">{data.passkeys.length > 0 && data.passkeys.length}</span>}>Passkeys</Heading>
       {data.passkeys.length === 0 ? <p className="plain">{NONE[data.standing]}</p> : (
         <ul className="card list wide">{data.passkeys.map((k, n) => (
-          <li key={n} className="row"><div className="row-main"><div className="act-text">{k.name}</div><div className="sub">{`Added ${ukDay(k.created_at, data.as_of)}`}</div><div className="sub">{k.last_used ? `Last used ${when(k.last_used.at)}, for ${FOR[k.last_used.for]}` : 'Not used yet'}</div></div></li>
+          <li key={n} className="row used"><div className="row-main"><div className="act-text">{k.name}</div><div className="sub">{`Added ${ukDay(k.created_at, data.as_of)}`}</div><div className="sub">{k.last_used ? `Last used ${when(k.last_used.at)}, for ${FOR[k.last_used.for]}` : 'Not used yet'}</div></div></li>
         ))}</ul>
       )}
       <p className="plain">One you don't know? Remove it in Agents, and press Stop all trading there.</p>
@@ -50,7 +50,7 @@ export const Security = () => {
   const ask = useCallback(() => set(true), []), close = useCallback(() => set(false), []);
   return (
     <>
-      <Screen<Data> id="45-security" path="/api/security" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Security' }} loading={<><Skeleton blocks={[[25, 18], [133, 9, 'wide'], [17, 12], [46, 12], [25, 18], [17, 9]]} /><Leave ask={ask} /></>} without={<Leave ask={ask} />}>
+      <Screen<Data> id="45-security" path="/api/security" back={{ label: 'Menu', to: '/menu' }} title={{ text: 'Security' }} loading={<><Skeleton blocks={[[25, 18], [145, 9, 'wide'], [17, 12], [46, 12], [25, 18], [17, 9]]} /><Leave ask={ask} /></>} without={<Leave ask={ask} />}>
         {data => <Ready data={data} ask={ask} />}
       </Screen>
       {asking && <Confirm ask={SIGN_OUT} onNo={close} onYes={() => { close(); waitFor(signOut()); }} />}
