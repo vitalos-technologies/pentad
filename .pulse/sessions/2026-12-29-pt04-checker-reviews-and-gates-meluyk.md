@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T10:24Z
+updated: 2026-12-30T10:32Z
 prs:
 ---
 
@@ -164,3 +164,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 10:04Z: #278 checked at c8d02a46: no findings, line given
 - 2026-12-30 10:18Z: Read one of the Planner's plans against the live code; notes sent to the Planner
 - 2026-12-30 10:24Z: #279 (draft, documents) read at 779b08b6: three wordings, line when it is ready
+- 2026-12-30 10:32Z: #280 checked at 6cc8848c: not yet, one P2 (an older page kept on the phone passes for a fresh one)
