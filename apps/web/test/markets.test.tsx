@@ -254,6 +254,7 @@ test('Discover: the bookmark unpins, pins into a free slot, and with none free a
   await screen.findByText('$84.20');
   tap('KITE in your watchlist');
   await vi.waitFor(() => expect(sent).toEqual([{ path: '/api/watchlist', method: 'PUT', body: { symbols: ['NOVA', 'MERI', 'ORBT', 'HELX'] } }]));
+  await vi.waitFor(() => expect(button('KITE in your watchlist').disabled).toBe(false)); // answered: only then may the next one go
   cleanup();
   const d = demo.demoDiscover('paper', 'today');
   open('/discover', { '/api/discover': { ...d, names: d.names.map(n => (n.symbol === 'KITE' ? { ...n, pinned: false } : n)) } satisfies Discover }, () => answer({}));
