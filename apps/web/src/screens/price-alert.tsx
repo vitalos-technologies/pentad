@@ -7,7 +7,7 @@ import { useChange } from '../change.ts';
 import { Action, Reason } from '../components/action.tsx';
 import { Icon } from '../components/icon.tsx';
 import { PriceTime } from '../components/last-price.tsx';
-import { Heading, Logo, Pick } from '../components/parts.tsx';
+import { Heading, LinkRow, Logo, Pick } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { usePhone } from '../push.ts';
 import { go, Link } from '../router.tsx';
@@ -53,12 +53,15 @@ const Existing = ({ alert, offline }: { alert: Alert; offline: boolean }) => {
 const Ident = ({ data, form }: { data: Data; form?: NonNullable<Data['form']> }) => <div className="ident alert-ident"><Logo symbol={data.symbol} mark={data.logo} size={36} /><div className="ident-main"><div className="ident-name">{data.name}</div><div className="sub">{data.symbol}</div></div>{form && <div className="row-num"><b className="alert-price">{price(form.price)}</b><PriceTime {...form} as_of={data.as_of} /></div>}</div>;
 const AlertsSet = ({ data, offline }: { data: Data; offline: boolean }) => data.alerts.length > 0 && <div className="card settings wide" aria-label="Alerts set">{data.alerts.map(a => <Existing key={a.id} alert={a} offline={offline} />)}</div>;
 
+const AllAlerts = () => <LinkRow to="/alerts" icon="bell" label="All price alerts" />;
+
 /** What was set can be removed; a new one cannot be set. */
 const Closed = ({ data, offline }: { data: Data; offline: boolean }) => (
   <>
     <Ident data={data} />
     <AlertsSet data={data} offline={offline} />
     <p className="note small"><Icon name="info" size={18} /><span>{data.covered ? 'There is no price for this name now, so a new alert cannot be set.' : 'This name has left the list Pentad covers. Its alerts still tell you until you remove them; a new one cannot be set.'}</span></p>
+    <AllAlerts />
   </>
 );
 
@@ -120,12 +123,13 @@ const Ready = ({ data, form, offline }: { data: Data; form: NonNullable<Data['fo
       </div>
       <p className="note small"><Icon name="info" size={18} /><span>This alert only sends a notification. It won’t place an order.</span></p>
       <Action look="primary" busy={busy || asked.busy || wrong || (draft.push && !phone.ready)} offline={offline} problem={asked.problem ?? problem} onClick={() => void create()}><Icon name="bell-plus" size={22} />Create alert</Action>
+      <AllAlerts />
     </>
   );
 };
 
 export const PriceAlert = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="11-price-alert" prices={() => [symbol]} about={d => d.alerts.map(a => a.id)} path={`/api/alerts?symbol=${encodeURIComponent(symbol)}`} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Price alert', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[37, 13], [258, 12, 'wide'], [23, 17], [88, 9, 'wide'], [18, 12], [44, 17]]} />} without={<p className="plain"><Link className="c-lime" to="/discover">Open Discover</Link></p>}>
+  <Screen<Data> id="11-price-alert" prices={() => [symbol]} about={d => d.alerts.map(a => a.id)} path={`/api/alerts?symbol=${encodeURIComponent(symbol)}`} back={{ label: symbol, to: assetPath(symbol) }} title={{ text: 'Price alert', look: 'compact' }} missing="Pentad does not cover this name." loading={<Skeleton blocks={[[37, 13], [258, 12, 'wide'], [23, 17], [88, 9, 'wide'], [18, 12], [44, 17], [44, 12]]} />} without={<p className="plain"><Link className="c-lime" to="/discover">Open Discover</Link></p>}>
     {(data, offline) => <Screened data={data} offline={offline} />}
   </Screen>
 );

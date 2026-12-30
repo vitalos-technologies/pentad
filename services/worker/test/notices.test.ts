@@ -219,7 +219,7 @@ test('APP-241: every alert with its state: those that are set, by name, then tho
     ['at', 'past', true, null], ['beyond', 'past', true, '2026-12-27T20:00:00.000Z'], ['fresh', 'not_seen', true, null], ['under', 'waiting', true, null], ['b', 'waiting', false, null],
     ['cut', 'split', false, null], ['told', 'went_off', true, '2026-12-26T20:00:00.000Z'],
   ], 50]);
-  expect(alerts[0]).toEqual({ id: 'at', symbol: 'AAA', name: 'Alpha Inc.', covered: true, direction: 'above', target: '100', frequency: 'daily', push: false, state: 'past', last_fired_at: null, last_price: '100', last_price_at: '2026-12-28T20:00:00.000Z', created_at: '2026-12-20T10:00:00.000Z' });
+  expect(alerts[0]).toEqual({ id: 'at', symbol: 'AAA', logo: null, name: 'Alpha Inc.', covered: true, direction: 'above', target: '100', frequency: 'daily', push: false, state: 'past', last_fired_at: null, last_price: '100', last_price_at: '2026-12-28T20:00:00.000Z', created_at: '2026-12-20T10:00:00.000Z' });
 });
 
 test('a name that has left the list keeps its alerts: they are shown and can be removed, and no new one can be set; so it is without a price', async () => {

@@ -119,7 +119,7 @@ export type Alerts = z.infer<typeof Alerts>;
 export const AlertCentre = z.strictObject({
   ...envelope,
   alerts: z.array(z.strictObject({
-    ...Alert.shape, name: z.string().nullable(),
+    ...Alert.shape, logo: named.logo, name: z.string().nullable(),
     /** In the list that is in force. One that has left it still tells. */ covered: z.boolean(),
     /**
      * `waiting`: the price has not reached it. `past`: it has, and nothing is told until it was back on the other side and crosses again. `not_seen`: no

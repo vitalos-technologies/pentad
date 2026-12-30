@@ -62,7 +62,7 @@ export async function allAlerts(db: D1Database, accountId: string): Promise<Pick
     const price = parseDecimal(r.last_price), target = parseDecimal(r.target);
     return (r.direction === 'above' ? price >= target : price <= target) ? 'past' : 'waiting';
   };
-  return { most: MOST, alerts: [...set!.results, ...over!.results].map(r => { const n = names.get(r.symbol); return { ...alertOf(r), created_at: r.created_at, last_fired_at: r.last_fired_at, last_price: r.last_price, last_price_at: r.last_price_at, name: n?.name ?? null, covered: n?.current ?? false, state: stateOf(r) }; }) };
+  return { most: MOST, alerts: [...set!.results, ...over!.results].map(r => { const n = names.get(r.symbol); return { ...alertOf(r), created_at: r.created_at, last_fired_at: r.last_fired_at, last_price: r.last_price, last_price_at: r.last_price_at, logo: null, name: n?.name ?? null, covered: n?.current ?? false, state: stateOf(r) }; }) };
 }
 
 export type Added = { alert: Alert } | { refused: 'unknown' | 'full' } | { refused: 'passed'; direction: 'above' | 'below' };

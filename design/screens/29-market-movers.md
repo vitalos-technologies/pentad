@@ -1,0 +1,41 @@
+# 29 Market movers
+
+Written by hand: this screen has no mockup (ADR-026). It is made of the parts the 20 drawn screens are made of.
+
+| | |
+| --- | --- |
+| Mockup | none; pictures of it are for the branch `claude/screens`, `29-market-movers/` |
+| Code | `apps/web/src/screens/market-movers.tsx` |
+| Route | `/movers` |
+| Bottom bar tab lit | Today |
+| Data | `GET /api/movers?period=today\|week\|month` |
+| Requirements | APP-229 |
+
+## Purpose
+
+What rose and what fell most between two closes, and which closes those are.
+
+## Blocks, top to bottom
+
+| Block | Shows and does | Taken from |
+| --- | --- | --- |
+| Header | back to Discover, "Market movers", "Paper mode", "Sample data" on sample data | 05 Discover |
+| Chips | One day, One week, One month; Shares or Coins; the choice is still there on the way back | 05 Discover |
+| Line | the two closes that are compared, and that what happened since is not in it |  |
+| Rose most, Fell most | ten of each, largest first: logo, ticker, name, whether held or pinned, the close, the move; a tap opens the name | 05 Discover |
+| Lines | how many did not move, and how many are not ranked because a close is missing |  |
+| Show all | every name; absent when there are ten or fewer of each |  |
+
+## Rules
+
+- A close is never called a move of today: the running session is not in it.
+- Shares and coins are never in one ranking: their days differ.
+
+## States
+
+Loading, error, offline and signed out as on every screen; its own wording is in `design/states.md`.
+
+## Acceptance
+
+- `apps/web/test/later.test.tsx` holds what it says and where it leads.
+- `apps/web/test/new-screens.browser.mjs` opens it at phone size like every later screen.

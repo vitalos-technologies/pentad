@@ -127,7 +127,7 @@ export function demoAlerts(mode: Mode, symbol: string): Alerts | null {
 export function demoAlertCentre(mode: Mode): AlertCentre {
   const one = (id: string, symbol: string, over: Partial<AlertCentre['alerts'][number]>): AlertCentre['alerts'][number] => {
     const { price } = quote(symbol);
-    return { id, symbol, name: assetOf(symbol).name, covered: true, direction: 'above', target: scaled(symbol, demo.alert_draft.target), frequency: 'daily', push: true, state: 'waiting', last_fired_at: null, last_price: price, last_price_at: demo.meta.as_of, created_at: '2026-12-21T10:00:00Z', ...over };
+    return { id, symbol, logo: named(symbol).logo, name: assetOf(symbol).name, covered: true, direction: 'above', target: scaled(symbol, demo.alert_draft.target), frequency: 'daily', push: true, state: 'waiting', last_fired_at: null, last_price: price, last_price_at: demo.meta.as_of, created_at: '2026-12-21T10:00:00Z', ...over };
   };
   return { ...envelope(mode), most: 50, alerts: [one('demo-alert-1', 'NOVA', {}), one('demo-alert-2', 'KITE', { direction: 'below', target: '24.00', state: 'past', last_fired_at: '2026-12-28T15:10:00Z' }), one('demo-alert-3', 'MERI', { target: '195.00', frequency: 'once', state: 'went_off', last_fired_at: '2026-12-28T16:40:00Z' })] };
 }

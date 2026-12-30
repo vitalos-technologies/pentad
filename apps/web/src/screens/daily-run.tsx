@@ -1,7 +1,7 @@
 import type { Run as Data } from '@pentad/shared/schemas';
 import { plainPct, ukClock, ukDay, ukDaysAhead } from '@pentad/core/format';
 import { Icon, type IconName } from '../components/icon.tsx';
-import { AgentIcon, AGENTS, ArrowButton, Credit, Heading, Logo, type Agent } from '../components/parts.tsx';
+import { AgentIcon, AGENTS, ArrowButton, Credit, Heading, LinkRow, Logo, type Agent } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { Link } from '../router.tsx';
 import { apiPath, assetPath, proposalPath, runPath } from '../routes.ts';
@@ -34,7 +34,8 @@ const Result = ({ run }: { run: Run }) => {
 
 const Ready = ({ data: { run, next_run_at, as_of, credit } }: { data: Data }) => {
   const next = <div className="nextrun"><Icon name="clock" /><b>Next run</b><span className="muted">{nextRun(next_run_at, as_of)}</span></div>;
-  if (!run) return <><p className="plain">{`The first run is ${nextEvening(as_of)}.`}</p>{next}</>;
+  const schedule = <LinkRow to="/schedule" icon="calendar" label="Research schedule" />;
+  if (!run) return <><p className="plain">{`The first run is ${nextEvening(as_of)}.`}</p>{next}{schedule}</>;
   const [title, icon, tone] = STATES[run.status];
   const minutes = run.finished_at === null ? null : Math.max(1, Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 60_000));
   const chart = run.proposals[0] ? assetPath(run.proposals[0].symbol, '/chart') : '/discover';
@@ -60,13 +61,14 @@ const Ready = ({ data: { run, next_run_at, as_of, credit } }: { data: Data }) =>
       <Heading>Result</Heading>
       <Result run={run} />
       {next}
+      {schedule}
       <Credit of={credit} />
     </>
   );
 };
 
 export const DailyRun = ({ id }: { id: string }) => (
-  <Screen<Data> id="14-daily-run" path={apiPath('runs', id)} back={{ label: 'Agents', to: '/agents' }} title={{ text: 'Daily run' }} missing="There is no such run." loading={<Skeleton blocks={[[121, 4], [23, 15], [208, 6], [23, 15], [59, 6], [32, 14]]} />}>
+  <Screen<Data> id="14-daily-run" path={apiPath('runs', id)} back={{ label: 'Agents', to: '/agents' }} title={{ text: 'Daily run' }} missing="There is no such run." loading={<Skeleton blocks={[[121, 4], [23, 15], [208, 6], [23, 15], [59, 6], [32, 14], [44, 12]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );

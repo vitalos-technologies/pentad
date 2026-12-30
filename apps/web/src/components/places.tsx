@@ -18,6 +18,11 @@ export const ACTIVITY: readonly Place[] = [
   { id: 'orders', label: 'Order history', to: '/orders', icon: 'clock', words: 'trades fills bought sold past export csv' },
   { id: 'run', label: 'Daily run', to: '/runs/latest', icon: 'agents', words: 'research evening timeline agents' },
 ];
+/** What has no mockup: on Menu it stands below the drawn rows (APP-202). */
+export const MORE: readonly Place[] = [
+  { id: 'schedule', label: 'Research schedule', to: '/schedule', icon: 'calendar', words: 'next runs evening holidays closed missed when' },
+  { id: 'alert-centre', label: 'Alert centre', to: '/alerts', icon: 'bell', words: 'all price alerts target went off notify' },
+];
 export const PORTFOLIO: Place = { id: 'portfolio', label: 'Portfolio', to: '/portfolio', icon: 'wallet', words: 'cash money value holdings positions invested account mix' };
 export const RISK: Place = { id: 'risk', label: 'Risk controls', to: '/agents', icon: 'shield-check', colour: 'c-mint', words: 'stop limits safety security passkeys recovery code broker alpaca settings' };
 /** Leads to the button. It stops nothing by itself. */
@@ -27,7 +32,7 @@ export const TABS: readonly Place[] = [
   { id: 'today', label: 'Today', to: '/', icon: 'home', words: 'home start' }, { id: 'proposals', label: 'Proposals', to: '/proposals', icon: 'square-check', words: 'approve review ideas trades buy sell' },
   { id: 'scorecard', label: 'Scorecard', to: '/scorecard', icon: 'trending-up', words: 'results performance return calls correct history' }, { id: 'agents', label: 'Agents', to: '/agents', icon: 'agents', words: 'research fundamentals sentiment technicals manager' },
 ];
-export const GROUPS: readonly (readonly [string, readonly Place[]])[] = [['Portfolio', [PORTFOLIO]], ['Markets', MARKETS], ['Activity', ACTIVITY], ['Safety', [RISK, STOPPING]]];
+export const GROUPS: readonly (readonly [string, readonly Place[]])[] = [['Portfolio', [PORTFOLIO]], ['Markets', MARKETS], ['Activity', [...ACTIVITY, ...MORE]], ['Safety', [RISK, STOPPING]]];
 
 /** Every word that was typed begins a word of the name or of what else it is found by. */
 export function search(typed: string): Place[] {

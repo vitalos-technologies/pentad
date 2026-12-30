@@ -3,7 +3,7 @@ import { Icon } from '../components/icon.tsx';
 import { ArrowButton, Chevron, Heading } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
-import { ACTIVITY, MARKETS, PlaceState, placePath, RISK } from '../components/places.tsx';
+import { ACTIVITY, MARKETS, MORE, PlaceState, placePath, RISK } from '../components/places.tsx';
 import { Link } from '../router.tsx';
 
 /** The links work with or without an answer; only the figures wait for one. */
@@ -23,6 +23,8 @@ const Body = ({ data }: { data: Data | null }) => {
       <Heading>Activity</Heading>
       <div className="card mlist">{ACTIVITY.map(p => <Link key={p.id} className="mrow" to={placePath(p, data)}><Icon name={p.icon} size={24} /><b>{p.label}</b><PlaceState of={p} data={data} /><Chevron /></Link>)}</div>
       <Link className="card mlist single mrow" to={RISK.to}><span className={RISK.colour}><Icon name={RISK.icon} size={24} /></span><b>{RISK.label}</b><PlaceState of={RISK} data={data} /><Chevron /></Link>
+      <Heading>More</Heading>
+      <div className="card mlist">{MORE.map(p => <Link key={p.id} className="mrow" to={p.to}><Icon name={p.icon} size={24} /><b>{p.label}</b><Chevron /></Link>)}</div>
     </>
   );
 };

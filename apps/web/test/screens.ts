@@ -2,7 +2,7 @@
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
-import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
+import type { Agents, AlertCentre, Alerts, Calendar, Asset, Bars, Discover, Menu, Movers, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Schedule, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -168,8 +168,30 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
 ];
 
+const movers: Movers = demo.demoMovers('paper', 'today');
+const share = movers.shares!.names[0]!;
+/** A long evening of made-up names, half of them up. */
+const many = Array.from({ length: 26 }, (_, k) => ({ ...share, symbol: `N${String.fromCharCode(65 + k)}`, name: 'A name', held: false, pinned: false, logo: null, price: '20.00', change_bps: 1300 - k * 100 }));
+const schedule: Schedule = demo.demoSchedule('paper');
+const centre: AlertCentre = demo.demoAlertCentre('paper');
+const alert = centre.alerts[0]!;
+
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
+  { id: '29-market-movers', path: '/movers', api: '/api/movers?period=today', answer: movers, figure: 'Rose most', states: {
+    'no-two-closes': { ...movers, shares: null } satisfies Movers,
+    many: { ...movers, shares: { ...movers.shares!, names: many, left_out: 3 } } satisfies Movers,
+    'only-up': { ...movers, shares: { ...movers.shares!, names: [share, { ...share, symbol: 'STIL', logo: null, change_bps: 0 }] } } satisfies Movers,
+  } },
+  { id: '35-research-schedule', path: '/schedule', api: '/api/schedule', answer: schedule, figure: 'Martin Luther King Jr. Day', states: {
+    'first-day': { ...schedule, last_good: null, has_list: false } satisfies Schedule,
+    missed: { ...schedule, missed: [{ day: '2026-12-27', what: 'no_run', run_id: null }, { day: '2026-12-26', what: 'failed', run_id: 'demo' }, { day: '2026-12-23', what: 'not_whole', run_id: 'demo' }, { day: '2026-12-22', what: 'not_finished', run_id: 'demo' }] } satisfies Schedule,
+    'days-not-known': { ...schedule, runs: schedule.runs.map(r => (r.closed === 'Weekend' ? r : { ...r, covers: 'not_known', closed: null })), closed_days: [], closed_known_until: '2026-12-28' } satisfies Schedule,
+  } },
+  { id: '41-alert-centre', path: '/alerts', api: '/api/alerts/all', answer: centre, figure: 'KITE falls below $24.00', states: {
+    empty: { ...centre, alerts: [] } satisfies AlertCentre,
+    'every-state': { ...centre, alerts: [{ ...alert, id: 'a', state: 'not_seen', last_price: null, last_price_at: null, push: false, frequency: 'always' }, { ...alert, id: 'b', symbol: 'OLDN', logo: null, name: null, covered: false }, { ...alert, id: 'c', symbol: 'MERI', logo: centre.alerts[2]!.logo, state: 'split' }, { ...alert, id: 'd', symbol: 'GONE', logo: null, name: null, covered: false, state: 'went_off', frequency: 'once', last_fired_at: '2025-12-21T16:40:00Z', last_price_at: '2025-12-21T16:40:00Z' }] } satisfies AlertCentre,
+  } },
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];

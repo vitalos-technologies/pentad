@@ -1,4 +1,4 @@
-// The 20 screens and their addresses (docs/10-product-spec.md section 2).
+// The screens and their addresses (docs/10-product-spec.md section 2).
 export type Tab = 'today' | 'proposals' | 'scorecard' | 'agents';
 export interface Route { id: string; name: string; path: string; tab: Tab }
 
@@ -23,6 +23,9 @@ export const ROUTES: readonly Route[] = [
   { id: '18-order-status', name: 'Order status', path: '/orders/:id', tab: 'proposals' },
   { id: '19-order-history', name: 'Order history', path: '/orders', tab: 'today' },
   { id: '20-scorecard', name: 'Scorecard', path: '/scorecard', tab: 'scorecard' },
+  { id: '29-market-movers', name: 'Market movers', path: '/movers', tab: 'today' },
+  { id: '35-research-schedule', name: 'Research schedule', path: '/schedule', tab: 'agents' },
+  { id: '41-alert-centre', name: 'Alert centre', path: '/alerts', tab: 'today' },
 ];
 
 // A coin's name has a slash ("BTC/USD"), and so has the id of a proposal about one. A slash inside an address is a new part, and
