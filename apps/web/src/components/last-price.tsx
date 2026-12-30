@@ -19,8 +19,8 @@ export const LastPrice = ({ quote, look, tight = false }: { quote: Quote; look: 
 );
 
 /** Under a price in a list: "18:43 UK", "29 Dec, 18:43", or "28 Dec close". */
-export const PriceTime = ({ priced_on: day, priced_at: at, as_of: asOf }: Priced) => {
-  if (at === null && day === null) return null;
+export const PriceTime = ({ priced_on: day = null, priced_at: at = null, as_of: asOf }: Partial<Priced> & Pick<Priced, 'as_of'>) => {
+  if (at === null && day === null) return null; // also an answer that the version before this one saved
   const on = ukDay(at ?? `${day}T12:00:00Z`, asOf);
   return <div className="at">{at === null ? `${on} close` : on === ukDay(asOf, asOf) ? `${ukClock(at)} UK` : `${on}, ${ukClock(at)}`}</div>;
 };
