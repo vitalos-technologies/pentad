@@ -1,4 +1,5 @@
 // `GET /api/activity` (APP-125): what happened, once each, a page at a time, in sentences that never hold the Owner's money.
+import { demoActivity, demoNotifications } from '@pentad/shared/demo';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { Activity } from '@pentad/shared/schemas';
@@ -9,6 +10,7 @@ import { turnOn } from '../src/broker/switch.ts';
 import { cancel, tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
 import { ANOTHER, sentenceOf } from '../src/routes/activity-words.ts';
+import { checkAlerts, waiting } from '../src/storage/alerts.ts';
 import { activity } from '../src/routes/activity.ts';
 import { MORNING, all, bench, confirm, db, pid, type Bench, type Proposed } from './broker/bench.ts';
 import { d } from './broker/market.ts';
@@ -169,16 +171,21 @@ test('APP-125: Resume is one line although every device is told of it, and a run
   expect(await texts()).toEqual(['The daily run was late.']);
 });
 
-test('APP-125: a price alert reads as in its notice, with the price that was set, and never another account\u2019s', async () => {
-  const b = await start(), alert = async (id: string, account: string): Promise<void> => {
-    await b.insert('price_alerts', { id, account_id: account, symbol: 'NOVA', direction: 'above', target: '410', frequency: 'always', status: 'removed', created_at: b.clock.now });
-    await notify(db, b.account, { kind: 'price_alert', category: 'alerts', title: 'NOVA crossed $410.00', body: 'Price alert triggered', symbol: 'NOVA', link: '/asset/NOVA', key: `alert:${id}:2026-12-29T15:00:00Z` }, b.clock.now);
-  };
-  await alert(pid(), b.account);
-  expect(await texts()).toEqual(['NOVA crossed $410.00.']);
-  await db.prepare('DELETE FROM notifications').run();
-  await alert(pid(), 'another');
+test('APP-125: a price alert reads as in the notice that the check of prices writes, and one of another account gives no price away', async () => {
+  const b = await start(), id = pid(), at = b.clock.now;
+  await b.insert('price_alerts', { id, account_id: b.account, symbol: 'NOVA', direction: 'above', target: '410', frequency: 'once', created_at: '2026-12-29T15:00:00Z', last_price: '400', last_price_at: '2026-12-29T15:00:00Z' });
+  const mine = (await waiting(db, true)).filter(a => a.id === id);
+  expect(await checkAlerts(db, mine, new Map([['NOVA', { price: 411_000_000_000n, at: '2026-12-29T15:05:00Z' }]]), t => t.slice(0, 10), at)).toBe(1);
+  const [told] = await all<{ title: string }>('SELECT title FROM notifications WHERE account_id = ?', b.account);
+  expect([told!.title, await texts()]).toEqual(['NOVA crossed $410.00', [`${told!.title}.`]]);
+  await db.prepare("UPDATE price_alerts SET account_id = 'another' WHERE id = ?").bind(id).run();
   expect(await texts()).toEqual(['NOVA crossed your price alert.']);
+});
+
+test('APP-125: in the sample Notifications and Activity say the same of a price alert', () => {
+  const told = demoNotifications('paper').items.filter(n => n.kind === 'alert').map(n => `${n.title}.`);
+  expect(told).not.toEqual([]);
+  expect(demoActivity('paper', 'alerts').items.map(i => i.text)).toEqual(told);
 });
 
 const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
