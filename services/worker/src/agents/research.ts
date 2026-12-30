@@ -18,6 +18,7 @@ import { membersOfVersion, type Member } from '../storage/members.ts';
 import { rowsAsOf } from './rows.ts';
 import { agentSetups, byCode, type Models } from './setups.ts';
 import type { FactSheet } from './sheet.ts';
+import { wordsOf } from './outlets.ts';
 import { mayGoToTheModel } from './sources.ts';
 import { validateFundamentals, validateSentiment, type FundamentalsVerdict, type SentimentVerdict } from './validate.ts';
 import { moodOf } from './write.ts';
@@ -95,10 +96,10 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
   const stories = seen.size, outlets = new Map<string, number>();
   for (const source of seen.values()) if (source !== null) outlets.set(source, (outlets.get(source) ?? 0) + 1);
   const strange = [...outlets.values()].reduce((sum, n) => sum + n, 0), gone = strange > 0 && strange * 10 >= stories * 9;
-  const most = [...outlets].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 8).map(([s, n]) => `${s} ${n}`).join(', ');
+  const sources = [...outlets].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 8).map(([name, count]) => ({ name, count }));
   // Said on every run, so that a check that sees nothing cannot go unnoticed.
   const notes = [`no data: Fundamentals ${empty.fundamentals}, Sentiment ${empty.sentiment} of ${names.length} names; ${full} have as many stories as fit on a sheet`,
-    ...(strange ? [`${gone ? `${NEARLY_ALL_GONE}: ` : ''}${strange} of ${stories} stories are from a source that is not on the list (${most}); ${short} names have too few left because of it`] : []),
+    `${gone ? `${NEARLY_ALL_GONE}: ` : ''}${wordsOf({ of: stories, left: strange, sources, short })}`,
     ...(planted ? [`left out, because they tell a writer what to say: ${planted} stories`] : []), ...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
   return { items, dropped: bad.length, costMicroUsd: 0, note: notes.join('; '), whole: !gone, ...(gone && { lasting: NO_NEWS_COUNTED }) };
 }

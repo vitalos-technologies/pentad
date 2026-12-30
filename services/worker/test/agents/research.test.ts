@@ -9,6 +9,7 @@ import type { Model, ModelRequest } from '../../src/agents/model.ts';
 import { fakeModel, fakeReply, plainAnswer, readSheet } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
 import { BATCH, NO_NEWS_COUNTED, labelsKey, namesLeft, researchReport, researchStep, researchSummary, sheetsStep } from '../../src/agents/research.ts';
+import { nameOfOutlet, newsCounted, wordsOf } from '../../src/agents/outlets.ts';
 import { rowsAsOf } from '../../src/agents/rows.ts';
 import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
@@ -271,6 +272,20 @@ test('stories from a source that is not on the list are counted by name, and the
   // An evening on which no story came at all is not that, and does not read like it.
   const quiet = await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, '2126-06-20'), []);
   expect([quiet.whole, quiet.lasting, quiet.note!.includes('source')]).toEqual([true, undefined, false]);
+  // The report reads it back from the note, and tells the cases apart.
+  expect([first, none, quiet].map(x => newsCounted(x.note))).toEqual([
+    { of: 6, left: 3, sources: [{ name: 'fiscal.example', count: 2 }, { name: 'no source', count: 1 }], short: 1 },
+    { of: 6, left: 6, sources: [{ name: 'fiscal.example', count: 6 }], short: 1 }, { of: 0, left: 0, sources: [], short: 0 },
+  ]);
+  expect([newsCounted(null), newsCounted('no data: Fundamentals 1')]).toEqual([null, null]);
+});
+
+test('whatever a source calls itself, its name is safe in a report and is read back as it was written', () => {
+  const names = ['A, B (C); 7 names', '**bold** [x](http://e.example)', '| a | `b` |', '<b>Wire</b>', 'Ünï-Wire & Söhne', '#1 News', '', 'x'.repeat(90)].map(nameOfOutlet);
+  expect(names).toEqual(['A B C 7 names', 'bold x http e.example', 'a b', 'b Wire b', 'Ünï-Wire & Söhne', '1 News', 'no source', 'x'.repeat(40)]);
+  const all = { of: 40, left: 36, sources: names.map((name, k) => ({ name, count: 8 - k })), short: 2 };
+  expect(newsCounted(`no data: x; ALMOST ALL NEWS IS LEFT OUT: ${wordsOf(all)}; more`)).toEqual(all);
+  expect(newsCounted(`x; ${wordsOf({ of: 10, left: 0, sources: [], short: 0 })}`)).toEqual({ of: 10, left: 0, sources: [], short: 0 });
 });
 
 test('stories that tell a writer what to say are left off, and the run says how many', async () => {
@@ -286,7 +301,7 @@ test('a name whose rows cannot be read costs that name and not the run, and an u
   await rewrite(env.DB, 'news_items', "UPDATE news_items SET published_at = '2113-06-09 10:00' WHERE id = 'UA1'");
   await rewrite(env.DB, 'universe_members', "UPDATE universe_members SET name = 'Pump at t.me/ub' WHERE symbol = 'UB/USD'");
   const r = await run(account, '2113-06-10');
-  expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 4, dropped: 1, costMicroUsd: 0, whole: true, note: 'no data: Fundamentals 1, Sentiment 1 of 3 names; 0 have as many stories as fit on a sheet; UA: a stored row could not be read; 1 of 3 names have no company figures: UB/USD' });
+  expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 4, dropped: 1, costMicroUsd: 0, whole: true, note: 'no data: Fundamentals 1, Sentiment 1 of 3 names; 0 have as many stories as fit on a sheet; all 1 stories are from sources on the list; UA: a stored row could not be read; 1 of 3 names have no company figures: UB/USD' });
   const kept = await env.DB.prepare("SELECT r2_key FROM fact_sheets WHERE run_id = ? AND symbol = 'UB/USD'").bind(r.runId).all<{ r2_key: string }>();
   for (const { r2_key } of kept.results) expect((await (await env.RAW.get(r2_key))!.json<FactSheet>()).name).toBe('UB');
   expect(kept.results).toHaveLength(2);
@@ -343,7 +358,7 @@ test('a live run sends the model only what comes from a confirmed source', async
     env.DB.prepare("INSERT INTO news_items (id, provider, provider_id, headline, summary, source, url, published_at, headline_key, fetched_at) VALUES ('LVf', 'finnhub', 'f', 'MARKFINN', 'x', 'Wire', 'https://news.example', ?1, 'MARKFINN', ?1)").bind('2116-06-09T11:00:00.000Z'),
     env.DB.prepare("INSERT INTO news_symbols (news_id, symbol) VALUES ('LVf', 'LV')"),
   ]);
-  expect((await sheetsStep({ ...env, DATA_SOURCE: 'live' }, r, [])).note).toBe('no data: Fundamentals 1, Sentiment 0 of 2 names; 0 have as many stories as fit on a sheet; 1 of 2 names have no company figures: LV/USD');
+  expect((await sheetsStep({ ...env, DATA_SOURCE: 'live' }, r, [])).note).toBe('no data: Fundamentals 1, Sentiment 0 of 2 names; 0 have as many stories as fit on a sheet; all 2 stories are from sources on the list; 1 of 2 names have no company figures: LV/USD');
   await all(r, model);
   // The filing and Alpaca's news go; CoinGecko's figures and Finnhub's news stay home.
   expect(model.seen.map(q => (readSheet(q.user) as FactSheet).items.map(i => i.source)).sort()).toEqual([['Benzinga via Alpaca'], ['Benzinga via Alpaca'], ['SEC 10-Q, filed 2116-04-20']]);

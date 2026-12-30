@@ -6,7 +6,7 @@ import { factItems, longDate, surprise, type FactConfig, type FactRow } from './
 import type { FactItem, FactSheet, NewsItem, SheetItem } from './sheet.ts';
 import type { Member } from '../storage/members.ts';
 import { permitted, type DataSource } from './sources.ts';
-import { trusted } from './outlets.ts';
+import { nameOfOutlet, trusted } from './outlets.ts';
 import { named, namesOf, type Names } from './themes.ts';
 import { amount, givenPercent, quantity } from './values.ts';
 
@@ -197,7 +197,7 @@ export interface Outlets { /** Every recent story once: its id, and its source w
 /** Where the recent stories of a name come from (ADR-023). A story about several names has one id, so that the run counts it once. */
 export function outletsOf(n: NameRows, asOf: string, may: ReadonlySet<DataSource>): Outlets {
   const all = recentOf(n, asOf, may);
-  return { stories: new Map(all.map(r => [`${r.provider} ${r.provider_id}`, trusted(r) ? null : cleanText(r.source, 40) || 'no source'])), headlines: new Set(all.map(r => sameStory(r.headline))).size };
+  return { stories: new Map(all.map(r => [`${r.provider} ${r.provider_id}`, trusted(r) ? null : nameOfOutlet(r.source)])), headlines: new Set(all.map(r => sameStory(r.headline))).size };
 }
 
 export async function hashOf(value: unknown): Promise<string> {
