@@ -1,15 +1,15 @@
 // The probe itself, on the fake broker (BRK-050): it may only start on an empty paper account, says no figure, and leaves nothing behind.
 import { expect, test, vi } from 'vitest';
-import { BrokerError } from '../../src/broker/broker.ts';
+import { BrokerError, type OrderRequest } from '../../src/broker/broker.ts';
 import type { FakeBroker } from '../../src/broker/fake.ts';
 import { at, d } from './market.ts';
-import { NotStarted, mayNot, probe, report, type Found, type Tools } from './probe.ts';
+import { NotStarted, isConnected, mayNot, probe, report, type Found, type Tools } from './probe.ts';
 
 const OPEN = '2026-12-29T15:00:00Z', PRICES: Record<string, bigint> = { NOVA: d('412.6'), 'COIN/USD': d('200') };
-const start = (now = OPEN, over: Parameters<typeof at>[1] = {}): { broker: FakeBroker; run: (id?: string) => Promise<Found[]> } => {
+const start = (now = OPEN, over: Parameters<typeof at>[1] = {}): { broker: FakeBroker; clock: { now: string }; run: (id?: string) => Promise<Found[]> } => {
   const { broker, clock } = at(now, over);
   const tools: Omit<Tools, 'id'> = { price: async s => PRICES[s]!, wait: async s => { clock.now = new Date(Date.parse(clock.now) + s * 1_000).toISOString(); }, share: 'NOVA', coin: 'COIN/USD', madeUp: { account: () => Promise.reject(new BrokerError('refused', 'x')) } };
-  return { broker, run: (id = 't') => probe(broker, { ...tools, id }) };
+  return { broker, clock, run: (id = 't') => probe(broker, { ...tools, id }) };
 };
 const empty = async (b: FakeBroker): Promise<void> => { expect([await b.openOrders(), await b.positions()]).toEqual([[], []]); };
 
@@ -26,16 +26,61 @@ test('the report and every row hold no figure of the account, no quantity, price
   expect(text.replace('2026-12-29', '').replace(/\$10/g, '').replace(/BRK-050|45-broker-spec/g, '')).not.toMatch(/\d/);
 });
 
-test('it does not start on a live account, one that may borrow, one that holds anything or has an order open, nor while the market is closed', async () => {
-  const live = start(OPEN, { mode: 'live' }), closed = start('2026-12-29T22:00:00Z'), holds = start(), waits = start(), borrows = start();
+test('it does not start on a live account, a blocked one, one that may sell short or borrow, one that holds anything or has an order open, and says of all these the same; nor while the market is closed', async () => {
+  const like = async (b: FakeBroker, over: object): Promise<void> => { const account = await b.account(); b.account = () => Promise.resolve({ ...account, ...over }); };
+  const live = start(OPEN, { mode: 'live' }), blocked = start(), shorts = start(), borrows = start(), holds = start(), waits = start(), closed = start('2026-12-29T22:00:00Z');
+  await like(blocked.broker, { canTrade: false }); await like(shorts.broker, { noShorting: false }); await like(borrows.broker, { marginMultiplier: d('2') });
   holds.broker.outside({ kind: 'other', symbol: 'WHOL', side: null, qty: d('1'), price: null, amountCents: null });
   await waits.broker.placeOrder({ clientOrderId: 'mine', symbol: 'NOVA', assetClass: 'us_equity', purpose: 'entry', qty: d('1'), limitPrice: d('1'), maxCostCents: 100n });
-  const account = borrows.broker.account.bind(borrows.broker);
-  borrows.broker.account = async () => ({ ...await account(), marginMultiplier: d('2') });
-  for (const s of [live, closed, holds, waits, borrows]) {
-    const sent = vi.spyOn(s.broker, 'placeOrder'), cancelled = vi.spyOn(s.broker, 'cancelOrder');
-    await expect(s.run()).rejects.toBeInstanceOf(NotStarted);
-    expect([sent.mock.calls, cancelled.mock.calls]).toEqual([[], []]);
+  for (const [what, s] of Object.entries({ live, blocked, shorts, borrows, holds, waits, closed })) {
+    const sent = vi.spyOn(s.broker, 'placeOrder'), cancelled = vi.spyOn(s.broker, 'cancelOrder'), no = await s.run().catch((e: unknown) => e);
+    expect(no, what).toBeInstanceOf(NotStarted);
+    expect((no as Error).message, what).toBe(what === 'closed' ? 'the US market is closed' : 'the account is not as the probe needs it');
+    expect([sent.mock.calls, cancelled.mock.calls], what).toEqual([[], []]);
+  }
+});
+
+test('an order whose answer was lost and that turns up a while later is found by its id, cancelled or sold, whichever it was', async () => {
+  for (const nth of [1, 8]) { // the buy of the share, and that of the coin
+    const { broker, clock, run } = start(), place = broker.placeOrder.bind(broker), get = broker.getOrder.bind(broker);
+    let n = 0, comesAt = Infinity, lost: OrderRequest | null = null;
+    broker.placeOrder = o => { if (++n !== nth) return place(o); lost = o; comesAt = Date.parse(clock.now) + 45_000; return Promise.reject(new BrokerError('no_answer', 'x')); };
+    broker.getOrder = async id => { if (lost && Date.parse(clock.now) >= comesAt) { const o = lost; lost = null; await place(o); } return get(id); };
+    const rows = await run();
+    expect([lost, rows.at(-1)], String(nth)).toMatchObject([null, { what: 'the account after the probe', same: true }]);
+    await empty(broker);
+  }
+});
+
+test('one that never turns up is said, and so is an account that cannot be read at the end', async () => {
+  const a = start();
+  a.broker.misbehave('placeOrder', 'lost_request');
+  expect((await a.run()).at(-1)).toMatchObject({ same: false, found: 'AN ORDER WAS SENT AND NEVER TURNED UP: look in the account' });
+  const b = start(), place = b.broker.placeOrder.bind(b.broker);
+  b.broker.placeOrder = async o => { await place(o); b.broker.getOrder = () => Promise.reject(new BrokerError('no_answer', 'x')); throw new BrokerError('no_answer', 'x'); };
+  const last = (await b.run()).at(-1)!;
+  expect(last.same).toBe(false);
+  expect(last.found).toMatch(/^IT COULD NOT BE READ/);
+});
+
+test('what somebody else buys under the same names while it runs is never sold, and an order of theirs is never cancelled', async () => {
+  for (const nth of [1, 2, 4, 5, 7]) {
+    const { broker, run } = start(), place = broker.placeOrder.bind(broker);
+    let n = 0;
+    broker.placeOrder = async o => {
+      const done = await place(o);
+      if (++n === nth) {
+        broker.outside({ kind: 'fill', symbol: 'NOVA', side: 'buy', qty: d('5'), price: d('412.6'), amountCents: -206_300n });
+        broker.outside({ kind: 'fill', symbol: 'COIN/USD', side: 'buy', qty: d('3'), price: d('200'), amountCents: -60_000n });
+        await place({ clientOrderId: 'theirs', symbol: 'WHOL', assetClass: 'us_equity', purpose: 'entry', qty: d('1'), limitPrice: d('9'), maxCostCents: 1_000n });
+      }
+      return done;
+    };
+    const rows = await run(), held = new Map((await broker.positions()).map(p => [p.symbol, p.qty]));
+    expect(held.get('NOVA'), String(nth)).toBe(d('5'));
+    expect(held.get('COIN/USD')! >= d('3') && held.get('COIN/USD')! < d('3.001'), String(nth)).toBe(true); // theirs, and at most the crumb that is kept back for a fee
+    expect((await broker.openOrders()).map(o => o.clientOrderId), String(nth)).toEqual(['theirs']);
+    expect(rows.at(-1), String(nth)).toMatchObject({ same: true });
   }
 });
 
@@ -71,9 +116,14 @@ test('it can run again: with a crumb of its coin left from before, never beside 
   expect(placed).not.toHaveBeenCalled();
 });
 
+test('with the lock of the Worker shut the probe may run, and with it open it does not', () => {
+  expect(isConnected()).toBe(false);
+  expect(mayNot({ TRADING_MODE: 'paper', PROBE_PAPER_ACCOUNT: 'yes', ALPACA_KEY_ID: 'k', ALPACA_SECRET_KEY: 's' }, 'run', true)).toContain('connected');
+});
+
 test('the command needs paper mode, the word of the Owner and the keys, in that order, and none of them is a default', () => {
   const all = { TRADING_MODE: 'paper', PROBE_PAPER_ACCOUNT: 'yes', ALPACA_KEY_ID: 'k', ALPACA_SECRET_KEY: 's' };
-  expect(mayNot(all, 'run')).toBeNull();
-  expect([mayNot(all, undefined), mayNot({ ...all, TRADING_MODE: 'live' }, 'run'), mayNot({ ...all, TRADING_MODE: undefined }, 'run'), mayNot({ ...all, PROBE_PAPER_ACCOUNT: undefined }, 'run'), mayNot({ ...all, PROBE_PAPER_ACCOUNT: '1' }, 'run'), mayNot({ ...all, ALPACA_KEY_ID: undefined }, 'run')])
+  expect(mayNot(all, 'run', false)).toBeNull();
+  expect([mayNot(all, undefined, false), mayNot({ ...all, TRADING_MODE: 'live' }, 'run', false), mayNot({ ...all, TRADING_MODE: undefined }, 'run', false), mayNot({ ...all, PROBE_PAPER_ACCOUNT: undefined }, 'run', false), mayNot({ ...all, PROBE_PAPER_ACCOUNT: '1' }, 'run', false), mayNot({ ...all, ALPACA_KEY_ID: undefined }, 'run', false)])
     .toEqual([expect.stringContaining('usage'), expect.stringContaining('not paper'), expect.stringContaining('not paper'), expect.stringContaining('the Owner'), expect.stringContaining('the Owner'), expect.stringContaining('waiting')]);
 });

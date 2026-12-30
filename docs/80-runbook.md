@@ -481,3 +481,17 @@ column says so, by a needs-you issue that names no figure and no finding.
 | Raw payloads | R2 `raw/` |
 | Journal manifests | R2 `journal/` |
 | Exports | R2 `exports/` |
+
+## The probe of the paper account (BRK-050)
+
+`services/worker/test/broker/probe.ts` tries each kind of order on the paper account and writes what Alpaca did. **It has not been run.**
+It takes the Owner's typed go and a pull request of its own that says how it gets the keys: `scripts/test/probe.test.mjs` fails as
+soon as anything in the repository starts it.
+
+- It says "the account is not as the probe needs it" for one of these, and never which: it is no paper account, it is blocked, it may
+  sell short or borrow, an order is open, or something is held beyond a crumb of the probe's own coin. Look in Alpaca's own app.
+- It does not start while Pentad itself is connected, nor while the US market is closed.
+- It stops at the first answer it does not know. It then cancels its own orders and sells what they bought, by their fills, and nothing
+  else.
+- When its last line ends in "look in the account", or the command was killed half way, look in Alpaca's own app: cancel the orders whose
+  id begins with `probe-` and sell what they bought.
