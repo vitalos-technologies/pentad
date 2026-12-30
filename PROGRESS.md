@@ -1,15 +1,15 @@
 # PROGRESS: the ledger
 
 Current phase: **0 (live since 29 Dec 2026, 16:16 UTC, behind the sign-in, on sample data; one check is open, the Owner's phone)**.
-Phases 1 to 8 are being built beside it on fakes and sample data. Which requirement is proven is in `COMPLETION.md`: 191 of
-288 on 29 Dec 2026, 21:40 UTC. Updated by the Planner at the end of every work block.
+Phases 1 to 8 are being built beside it on fakes and sample data. Which requirement is proven is in `COMPLETION.md`: 250 of
+288 on 30 Dec 2026, 02:03 UTC. Updated by the Planner at the end of every work block.
 
 ## Gate results
 
 | Phase | Result | Date | Commit or CI run | Notes |
 | --- | --- | --- | --- | --- |
 | 0 | not green: 14 of 16 checks pass, 1 is cured since, 1 waits | 29 Dec 2026 | gate run 52571407669, on the live app | table below |
-| 3 | not green: the red-team set, live, is red and being worked on | 29 Dec 2026 | runs 52576894593 (red) and 52576898687 (green) | below |
+| 3 | not green: both live runs are green, and run once more when the news sources and the SEC's event numbers are in | 30 Dec 2026 | runs 52658843994 (red team, green) and 52659215864 (dry run, green) | below |
 
 ### Phase 0, check by check
 
@@ -42,7 +42,7 @@ evidence: phase-3-models 2026-12-29 https://platform.claude.com/docs/en/about-cl
 
 | Check | State |
 | --- | --- |
-| red-team set, live | red, being worked on (run 52576894593). No practice evening before it is green |
+| red-team set, live | green (run 52658843994, 30 Dec 2026, on the widened set). It runs again once the list of news sources and the SEC's event numbers are in. The Owner has the full result on the private page; AGT-042 is ticked after the first practice evenings |
 | red-team set, recorded | passes with the answers of run 52536546127; CI judges them again at every change |
 | dry run over 150 invented names | passes: 298 of 300 verdicts, 2 refused, none failed, the manager answered, $0.16 of the $1 allowed, 2.1 minutes (run 52576898687, on 584ac2a) |
 | validator, AI budget, X off | pass in CI |
@@ -101,7 +101,9 @@ own address). The two Cloudflare tokens are the Owner's: `CLOUDFLARE_PROVISION_T
 
 ## Needs approval
 
-Nothing now. The Owner approved ADR-014 on 29 Dec 2026, the first private deploy (behind the sign-in, sample data, no broker)
+Nothing now. On 30 Dec 2026 the Owner said that the health check's pass may also report when the live version check ended
+well, and nothing else (ADR-014), accepted the 20 screens as they are, and asked for a list of the news sources that count and
+for the SEC's event numbers. The Owner approved ADR-014 on 29 Dec 2026, the first private deploy (behind the sign-in, sample data, no broker)
 and the address `pentad.vitalos.co.uk` on the same day. Live data is asked for once the agents' live red-team run is
 green; the parts it needs are in: the list of names (pull request 135), the practice evenings (137), the evening at full
 size (185).
@@ -126,6 +128,16 @@ size (185).
   drawn it higher.
 
 ## Session log
+
+### 30 Dec 2026, night: the last pieces before live data
+
+- **Done:** the half of Alpaca's adapter that places and cancels orders, still switched off in the code (199); the dress
+  rehearsal as a check of its own, which can't pass by not looking (203, 212); price alerts, notices for Stop and Resume,
+  the guide for the first live day (204, 209, 213); a look at the live version after every merge (202); a burst of news
+  counts for less (ADR-022, 220); a sign-in goes straight to the address that was opened (232); the red-team set can now fail on
+  the size of a buy too, and both live runs are green (228); the Phase 4 report by code (218, 225); the probe script, not run (229).
+- **Needs approval:** nothing now.
+- **Blockers:** two providers' answers (Finnhub, CoinGecko); a picture of Today on the Owner's phone (the app is installed there since 30 Dec 2026).
 
 ### 29 Dec 2026, evening: the agents reworked, and a dress rehearsal
 

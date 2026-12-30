@@ -33,6 +33,7 @@ const isStopped = async (b: Bench): Promise<unknown> => (await all('SELECT state
 const titles = async (b: Bench): Promise<string[]> => (await all<{ title: string }>('SELECT title FROM notifications WHERE account_id = ? ORDER BY rowid', b.account)).map(r => r.title);
 /** Flat prices, so that only what a test does can move them. */
 const flat = (nova: { at: string; price: bigint }[], coin: { at: string; price: bigint }[] = []): Partial<FakeMarket> => ({ prices: { NOVA: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }, ...nova], 'COIN/USD': [{ at: '2026-12-29T23:00:00Z', price: d('183.5') }, ...coin] } });
+const quotedEach = (prices: Record<string, bigint>, at: string): Bench['desk']['prices'] => ({ latest: async names => new Map(names.flatMap(n => (prices[n] === undefined ? [] : [[n, { price: prices[n], at }] as const]))) });
 /** Holding 9.895 NOVA on Wednesday morning, bought at 412.60, with its stop. */
 const holding = async (market: Partial<FakeMarket> = flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }])): Promise<Bench> => {
   const b = await bench('2026-12-29T21:46:00Z', market);
@@ -115,18 +116,97 @@ test('the price is under the stop before there is one: sold at market, and only 
   expect(await b.broker.positions()).toEqual([]);
 });
 
+const gaps = (b: Bench): Promise<unknown[]> => all("SELECT title, body FROM notifications WHERE account_id = ? AND title LIKE 'Pentad has no fresh price%' ORDER BY rowid", b.account);
+test('RSK-031: a holding without a fresh price for ten minutes of trading: told once a day, and whether its stop-loss at Alpaca stands', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }])), none = { latest: async () => new Map() };
+  b.desk.prices = quoted(d('412.6'), () => b.clock.now);
+  await wait(b, 3);
+  b.desk.prices = none;
+  await wait(b, 10);
+  expect(await gaps(b)).toEqual([]); // ten rounds are nine minutes and some seconds
+  await wait(b, 1);
+  expect(await gaps(b)).toEqual([{ title: 'Pentad has no fresh price for NOVA', body: 'Its stop-loss at Alpaca stands.' }]);
+  await wait(b, 25);
+  b.desk.prices = quoted(d('412.6'), () => b.clock.now);
+  await wait(b, 1);
+  b.desk.prices = { latest: () => Promise.reject(new Error('down')) }; // a second time on the same day is not told
+  await wait(b, 15);
+  expect(await gaps(b)).toHaveLength(1);
+
+  // While the market is closed nothing counts, and the next session begins anew.
+  b.clock.now = '2026-12-31T14:29:00Z';
+  await wait(b, 10);
+  expect(await gaps(b)).toHaveLength(1);
+  await wait(b, 1);
+  expect(await gaps(b)).toHaveLength(2);
+});
+
+test('RSK-031: a price that is too old is none, a gap of nine minutes is no news, also four times in a row', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+  b.desk.prices = quoted(d('412.6'), '2026-12-30T15:00:00Z'); // the last trade, and none after it
+  await wait(b, 25);
+  expect(await gaps(b)).toEqual([]); // old from 15:15 on
+  await wait(b, 1);
+  expect(await gaps(b)).toHaveLength(1);
+
+  // An evening like any other: the last trade grows old, and that is no news.
+  const e = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+  e.desk.prices = quoted(d('412.6'), '2026-12-30T20:59:00Z');
+  e.clock.now = '2026-12-30T21:20:00Z';
+  await wait(e, 25);
+  expect(await gaps(e)).toEqual([]);
+  expect(await all('SELECT about FROM signals WHERE name = ?', `price_gaps:${e.account}`)).toEqual([]); // nor is anything written, minute after minute
+
+  const c = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]));
+  for (let i = 0; i < 4; i++) { c.desk.prices = { latest: async () => new Map() }; await wait(c, 9); c.desk.prices = quoted(d('412.6'), () => c.clock.now); await wait(c, 1); }
+  expect(await gaps(c)).toEqual([]);
+});
+
+test('RSK-031: several holdings without a price are one notice, and it names those without a working stop-loss; a crumb is none of them', async () => {
+  const b = await bench('2026-12-29T21:46:00Z', flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }], [{ at: '2026-12-29T21:40:00Z', price: d('183.5') }]));
+  b.desk.prices = { latest: async names => new Map(names.map(s => [s, { price: s === 'NOVA' ? d('412.6') : d('183.5'), at: s === 'NOVA' && b.clock.now < '2026-12-30' ? '2026-12-29T20:59:00Z' : b.clock.now }])) };
+  await order(b); await order(b, COIN);
+  b.clock.now = MORNING;
+  await tick(b.desk, b.account); await tick(b.desk, b.account);
+  expect(await resting(b)).toHaveLength(2);
+  b.desk.prices = { latest: async () => new Map() };
+  const its = (await b.broker.openOrders()).find(o => o.symbol === 'NOVA')!;
+  await b.broker.cancelOrder(its.brokerOrderId);
+  b.broker.placeOrder = () => Promise.reject(new BrokerError('no_answer', 'x'));
+  await wait(b, 11);
+  expect(await gaps(b)).toEqual([{ title: 'Pentad has no fresh price for 2 holdings', body: "COIN/USD, NOVA. No stop-loss is working at Alpaca for NOVA. Look in Alpaca's own app." }]);
+});
+
 test('DAT-014: the software stop sells on the desk\'s own price, which comes from the snapshot endpoint, one call for all names and kept for a minute', async () => {
   const b = await bench('2026-12-29T21:46:00Z', { prices: { NOVA: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }] } }), id = pid(), shown = await b.propose(id);
   await approve(b.desk, id); await confirm(b.desk, id, shown);
   b.clock.now = MORNING;
   const asked: URL[] = [], now = (): number => Date.parse(b.clock.now), live = { ...makeEnv({ DATA_SOURCE: 'live' }), DB: db };
   const transport = async (request: Request): Promise<Response> => { asked.push(new URL(request.url)); return Response.json({ NOVA: { latestTrade: { p: 350, t: b.clock.now } }, WHOL: { latestTrade: { p: 10, t: b.clock.now } } }); };
-  const desk = { ...b.desk, prices: deskOf({ DB: db, TRADING_MODE: 'paper' }, b.broker, () => new ProviderClient(live, { transport, clock: { now, sleep: async () => {} }, patienceMs: 20_000 }), now).prices };
+  const desk = { ...b.desk, prices: deskOf({ DB: db, TRADING_MODE: 'paper' }, b.broker, () => new ProviderClient(live, { transport, clock: { now, sleep: async ms => { b.clock.now = new Date(now() + ms).toISOString(); } }, patienceMs: 20_000 }), now).prices };
   // Far under the stop at $379.60 before there is one: only a price can sell it.
   await desk.prices.latest(['NOVA', 'WHOL']);
   await tick(desk, b.account);
   expect(asked.map(u => [u.pathname, u.searchParams.get('symbols')])).toEqual([['/v2/stocks/snapshots', 'NOVA,WHOL']]);
   expect([(await b.broker.activities('2026-12-29T00:00:00Z')).map(a => [a.kind, a.side, a.qty]), await b.broker.positions()]).toEqual([[['fill', 'buy', d('9.895')], ['fill', 'sell', d('9.895')]], []]);
+});
+
+test('DAT-014: a holding whose name Alpaca refuses costs no other holding its price: the other is still sold under its stop', async () => {
+  const b = await bench('2026-12-29T21:46:00Z', { prices: { NOVA: [{ at: '2026-12-29T14:30:00Z', price: d('412.6') }], WHOL: [{ at: '2026-12-29T14:30:00Z', price: d('10') }] } });
+  b.desk.prices = quotedEach({ NOVA: d('412.6'), WHOL: d('10') }, '2026-12-29T20:59:00Z');
+  await order(b); await order(b, { symbol: 'WHOL', qty: '10', limit: '10.03', stop: '9.2', reference: '10' });
+  b.clock.now = MORNING;
+  const now = (): number => Date.parse(b.clock.now), live = { ...makeEnv({ DATA_SOURCE: 'live' }), DB: db }, asked: string[] = [];
+  const transport = async (request: Request): Promise<Response> => {
+    const names = new URL(request.url).searchParams.get('symbols')!;
+    asked.push(names);
+    return names.split(',').includes('WHOL') ? Response.json({ message: 'invalid symbol: WHOL' }, { status: 400 }) : Response.json({ NOVA: { latestTrade: { p: 350, t: b.clock.now } } });
+  };
+  const desk = { ...b.desk, prices: deskOf({ DB: db, TRADING_MODE: 'paper' }, b.broker, () => new ProviderClient(live, { transport, clock: { now, sleep: async ms => { b.clock.now = new Date(now() + ms).toISOString(); } }, patienceMs: 20_000 }), now).prices };
+  await tick(desk, b.account);
+  expect(asked).toEqual(['NOVA,WHOL', 'NOVA']);
+  expect((await b.broker.positions()).map(p => p.symbol)).toEqual(['WHOL']);
+  expect(await resting(b)).toEqual([['WHOL', 'sell', 'stop', d('10')]]); // its own stop-loss at Alpaca stands
 });
 
 test('RSK-021: with trading stopped a holding under its stop, and with none resting, is still sold; one above its stop is not', async () => {
@@ -275,6 +355,7 @@ test('RSK-030: a gap of a minute with a good stop after it is forgotten once tha
 
 test('RSK-030: the next time without a stop, after one that worked for ten minutes, starts a new count and a new notice', async () => {
   const b = await holding(), open = b.broker.openOrders.bind(b.broker);
+  b.desk.prices = quoted(d('412.6'), () => b.clock.now); // so that only the list is what goes missing
   for (let i = 0; i < 2; i++) {
     await wait(b, 12);
     b.broker.openOrders = () => Promise.reject(new Error('down'));
@@ -287,6 +368,7 @@ test('RSK-030: the next time without a stop, after one that worked for ten minut
 
 test('the list of open orders cannot be read: said once for the account and only from the second round, and trading stops after ten minutes', async () => {
   const b = await holding(), open = b.broker.openOrders.bind(b.broker);
+  b.desk.prices = quoted(d('412.6'), () => b.clock.now); // so that only the list is what goes missing
   await wait(b, 12);
   b.broker.openOrders = () => Promise.reject(new Error('down'));
   await wait(b, 1);
