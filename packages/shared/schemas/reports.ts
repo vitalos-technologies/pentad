@@ -6,7 +6,7 @@ import { Call, bps, cents, envelope, named, runStatus, time, credit, expired_bec
 export const Day = z.iso.date();
 const date = Day;
 /** A place inside the app. Never another site. The one encoded character is the slash inside a coin's name: `/asset/BTC%2FUSD`. */
-const place = z.string().regex(/^\/(?!\/)(?:[\w./?=&-]|(?<=[A-Z0-9])%2F(?=[A-Z0-9]))*$/);
+export const place = z.string().regex(/^\/(?!\/)(?:[\w./?=&:~-]|(?<=[A-Z0-9])%2F(?=[A-Z0-9]))*$/);
 
 export const Run = z.strictObject({
   ...envelope, credit,
