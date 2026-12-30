@@ -386,8 +386,9 @@ test('a share outside the evening with a price alert gets its splits, and nothin
   expect(got.asked.find(a => a.url.searchParams.get('symbols') === 'LEFT')!.url.searchParams.get('end')! >= '2027-03-29').toBe(true);
   expect((await splitsAsOf(DB, ['LEFT'], '2027-12-31T00:00:00Z')).map(s => [s.symbol, s.exDate, s.newRate, s.oldRate])).toEqual([['LEFT', '2026-12-30', '2', '1']]);
   expect(await closes('LEFT', '2026-01-01', '2026-12-31')).toEqual([]);
-  // Refused by name on another evening: that takes no listed split away.
-  await evening('2026-12-30', { over: { 'alpaca.corporate_actions': url => (url.searchParams.get('symbols') === 'LEFT' ? new Response('invalid symbol: LEFT', { status: 400 }) : Response.json({ corporate_actions: {}, next_page_token: null })) } });
+  // Refused by name on another evening, beside one that is not: that takes no listed split away.
+  await alert('STAY', 'active');
+  await evening('2026-12-30', { over: { 'alpaca.corporate_actions': url => (url.searchParams.get('symbols')!.split(',').includes('LEFT') ? new Response('invalid symbol: LEFT', { status: 400 }) : Response.json({ corporate_actions: {}, next_page_token: null })) } });
   expect((await splitsAsOf(DB, ['LEFT'], '2027-12-31T00:00:00Z')).map(s => s.exDate)).toEqual(['2026-12-30']);
 });
 
