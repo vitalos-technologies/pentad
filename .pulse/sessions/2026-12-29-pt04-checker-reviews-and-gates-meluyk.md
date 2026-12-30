@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T11:51Z
+updated: 2026-12-30T12:10Z
 prs:
 ---
 
@@ -179,3 +179,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 11:34Z: Labelled 80 invented companies for the comparison of models (ADR-027), without seeing other labels
 - 2026-12-30 11:47Z: Read the join of #282 with #280 and signed it at bdb0fb8c; no findings.
 - 2026-12-30 11:51Z: Signed #281 at aa350c29, now out of draft with a green gate.
+- 2026-12-30 12:10Z: Read the new search field of #280 and signed it at 04421674; tried it with #281 and #282 together.
