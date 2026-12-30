@@ -57,13 +57,15 @@ export function siteOf(url) {
 /** The six newsrooms' own sites, two of them of one house, and no other subdomain than "www." (ADR-023). */
 export const NEWSROOMS = ['benzinga.com', 'reuters.com', 'bloomberg.com', 'wsj.com', 'dowjones.com', 'apnews.com', 'ft.com'];
 /**
- * Of a newsroom's address the first part of the path, in small letters. One with a digit or longer than 40 signs can be a story's own, so it is
- * not kept. Null for every other site.
+ * Of a newsroom's address the first part of the path, in small letters, when it looks like a section: letters and at most three words, with more of
+ * the path behind it. Anything else can well be a headline or a person's name, so it is not kept. Null for every other site.
  */
 export function sectionOf(url) {
   if (!NEWSROOMS.includes(siteOf(url))) return null;
-  const first = new URL(url).pathname.split('/')[1].toLowerCase();
-  return !first || first.includes('%') ? '(not readable)' : /\d/.test(first) ? '(number)' : first.length > 40 ? '(long)' : first;
+  const [first, ...rest] = new URL(url).pathname.toLowerCase().split('/').filter(Boolean);
+  if (!first) return '(no path)';
+  if (!rest.length) return '(the only part)';
+  return /^[a-z]+(?:[-_][a-z]+){0,2}$/.test(first) && first.length <= 40 ? first : '(no section)';
 }
 
 /** What can be seen of two keys without asking anybody: a practice key's id begins with PK, a live one's with AK, and the secret is longer. */
