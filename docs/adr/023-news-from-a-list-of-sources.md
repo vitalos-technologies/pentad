@@ -30,10 +30,11 @@ and no practice evening is held before the list was compared with real values.
 
 ## Working without news
 
-Prepared, and off until the Owner decides on it: `WITHOUT_NEWS` in `config/trading.json`.
+Decided by the Owner on 30 Dec 2026: "yes, start the practice evenings without news as a check". It reached the build passed on from another
+session. The setting is `WITHOUT_NEWS` in `config/trading.json`, and it is on. The list of six newsrooms stays as it is, for the day a source names them.
 
 - With it no story reaches a model. Sentiment is not asked and has no opinion (`=`, which is never a reason to buy), and no earlier opinion of it is carried on.
-- The evening says once "News isn't used: no source on your list", on the Daily run in Sentiment's row, and is not marked as incomplete for that. Every other fault of the news stays a
+- The evening says once "News isn't used: no source on your list", on the Daily run in Sentiment's row and in the practice report, and is not marked as incomplete for that. Every other fault of the news stays a
   fault: a feed that couldn't be read is still told.
 - No rule for a proposal changes. A buy needs two checks that agree, and those can then only be Fundamentals and Technicals. The stop after a grave word to the SEC (ADR-024) stays.
 - News is still collected and shown on Market news.

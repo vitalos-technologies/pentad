@@ -189,7 +189,7 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     const recent = earlier && Date.parse(run.londonDate) - Date.parse(earlier.since) <= CARRY_DAYS * 86_400_000 ? earlier : null;
 
     // Nothing is asked, and nothing of a day with news is carried on.
-    if (check === 'sentiment' && !(deps.newsIsUsed ?? NEWS_IS_USED)) { await store([], { ...NO_DATA, text: NEWS_NOT_USED }); return; }
+    if (check === 'sentiment' && !(deps.newsIsUsed ?? NEWS_IS_USED)) { await store([], { ...NO_DATA, text: NEWS_NOT_USED, short_reason: NEWS_NOT_USED.split(':')[0]! }); return; }
     if (!researched(run, name)) {
       if (recent) await carry(recent, 'market closed'); else await notAsked('closed', 'market closed, nothing recent to carry forward');
       return;

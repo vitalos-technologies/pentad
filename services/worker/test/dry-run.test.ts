@@ -15,7 +15,7 @@ import { proposals } from '../src/routes/proposals.ts';
 import { run as runScreen } from '../src/routes/run.ts';
 import { today } from '../src/routes/today.ts';
 import { publishStep } from '../src/pipeline/publish.ts';
-import { wordsOf, type NewsCounted } from '../src/agents/outlets.ts';
+import { NEWS_NOT_USED, wordsOf, type NewsCounted } from '../src/agents/outlets.ts';
 import { newsLine } from '../src/pipeline/practice-report.ts';
 import { phase4Report } from '../src/pipeline/phase4-report.ts';
 import { gradeStep } from '../src/pipeline/grading.ts';
@@ -195,6 +195,8 @@ test('the news that did not count, in the report\'s words, from the note as the 
   expect(line({ ...some, left: 10, short: 0 })).toEqual(['- News: 10 of 10 stories did not count, because the source is not on the list (feed.example 7, no source 2 among others).']);
   expect(line({ of: 10, left: 0, sources: [], short: 0 })).toEqual(['- News: every one of 10 stories came from a source on the list.']);
   expect(line({ of: 0, left: 0, sources: [], short: 0 })).toEqual(['- News: there were no stories.']);
+  // The Owner's decision to work without news is said, and no count beside it: a feed's name in it would only raise the question again.
+  for (const ok of [0, 1]) expect(newsLine({ ok, note: `no data: a; ${NEWS_NOT_USED}; ${wordsOf(some)}` })).toEqual(["- News isn't used: no source on your list."]);
   expect([newsLine(undefined), newsLine({ ok: 1, note: null }), newsLine({ ok: 1, note: 'something else' })]).toEqual(Array(3).fill(['- News: not known.']));
   expect(line(some, 0)).toEqual([]); // its whole note stands below already
 });

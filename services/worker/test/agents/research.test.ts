@@ -395,7 +395,7 @@ test('when the Owner has decided to work without news, none is asked about or ca
   expect(model.seen).toHaveLength(1);
   expect(model.seen[0]!.user).not.toMatch(/Story|headline/);
   const got = await verdicts(r);
-  expect(got.find(v => v.check_name === 'sentiment')).toEqual({ symbol: tag, check_name: 'sentiment', signal: '=', label: 'No data', reused_from: null, text: NEWS_NOT_USED, short_reason: null });
+  expect(got.find(v => v.check_name === 'sentiment')).toEqual({ symbol: tag, check_name: 'sentiment', signal: '=', label: 'No data', reused_from: null, text: NEWS_NOT_USED, short_reason: "News isn't used" });
   expect(got.find(v => v.check_name === 'fundamentals')!.label).not.toBe('No data');
   expect(await researchReport(env.DB, r, [])).toMatchObject({ whole: true });
   // On a closed day Fundamentals is carried forward, and no opinion on news of a day when it was used.
