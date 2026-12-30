@@ -9,7 +9,6 @@ import { gradeFromSessions, signalAsAction, type Action, type SessionPrices } fr
 import type { AssetClass } from '@pentad/core/indicators';
 import { tradingRules } from '@pentad/core/rules';
 import type { Signal } from '@pentad/core/technicals';
-import { NEWS_NOT_USED } from '../agents/outlets.ts';
 import type { Env } from '../env.ts';
 import { utcDays } from '../run/history.ts';
 import { barsAsOf, firstOpen, type StoredBar } from '../storage/bars.ts';
@@ -99,6 +98,7 @@ async function sessionsOfRuns(db: D1Database, run: Run, from: string): Promise<s
 
 interface Found { id: string; symbol: string; says: string; madeOn: string; session: string | null; fill: string | null; last: string | null }
 /** Everything decided before today that has no final grade yet. */
+/** A check with nothing to judge had no opinion and is not graded (SCR-011): that is what "No data" says, on a verdict that was carried or reused too. */
 async function dueOn(db: D1Database, run: Run): Promise<Due[]> {
   const oldest = daysBefore(run.londonDate, LOOK_BACK_DAYS);
   const open = (kind: Due['kind'], id: string): string => `NOT EXISTS (SELECT 1 FROM grades g WHERE g.subject_kind = '${kind}' AND g.subject_id = ${id} AND g.final = 1)`;
@@ -109,7 +109,7 @@ async function dueOn(db: D1Database, run: Run): Promise<Due[]> {
         (SELECT json_object('reference', g.reference_price, 'mark', g.mark_price, 'move', g.move_bps, 'elapsed', g.days_elapsed, 'grade', g.grade) FROM grades g WHERE g.subject_kind = 'call' AND g.subject_id = c.id ORDER BY g.days_elapsed DESC LIMIT 1) AS last
       FROM calls c JOIN runs r ON r.id = c.run_id WHERE c.account_id = ?1 AND c.opened = 1 AND r.london_date < ?2 AND r.london_date >= ?3 AND ${open('call', 'c.id')}`).bind(run.accountId, run.londonDate, oldest),
     db.prepare(`SELECT v.id, v.symbol, v.signal AS says, r.london_date AS madeOn, r.us_session_date AS session, NULL AS fill, NULL AS last
-      FROM verdicts v JOIN runs r ON r.id = v.run_id WHERE r.account_id = ?1 AND v.signal <> 'none' AND v.text IS NOT ?4 AND r.london_date < ?2 AND r.london_date >= ?3 AND ${open('check', 'v.id')}`).bind(run.accountId, run.londonDate, oldest, NEWS_NOT_USED),
+      FROM verdicts v JOIN runs r ON r.id = v.run_id WHERE r.account_id = ?1 AND v.signal <> 'none' AND v.label <> 'No data' AND r.london_date < ?2 AND r.london_date >= ?3 AND ${open('check', 'v.id')}`).bind(run.accountId, run.londonDate, oldest),
   ]);
   const as = (kind: Due['kind'], action: (says: string) => Action) => (r: Found): Due =>
     ({ kind, id: r.id, symbol: r.symbol, action: action(r.says), madeOn: r.madeOn, fill: r.fill, usOpen: r.session !== null, last: r.last === null ? null : JSON.parse(r.last) as Due['last'] });

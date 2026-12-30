@@ -25,6 +25,8 @@ would flatter them. They are judged only on days after the run.
 
 ## 3. Trial rules
 
+Changed before the trial, 30 Dec 2026: a check that had nothing to judge is no longer graded (SCR-011). No condition for going live rests on it: they count calls.
+
 - **EVL-001** · P9 · The trial starts on a recorded date with the Alpaca paper account reset to a recorded starting cash; rules, prompts, models, limits and data sources in force are stored as the trial's baseline.
   The baseline is `settingsOf(env)` (`services/worker/src/run/trial-settings.ts`), all six parts: with one left out, the first
   evening after the start begins a second segment.

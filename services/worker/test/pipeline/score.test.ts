@@ -1,6 +1,7 @@
 // SCR-011, SCR-013, SCR-014: how the calls and checks are counted, on the local database.
 import { env } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
+import { NEWS_NOT_USED } from '../../src/agents/outlets.ts';
 import { scoreOf, sharePct, unsaid } from '../../src/pipeline/score.ts';
 import { sayYes } from '../passkeys.ts';
 
@@ -8,7 +9,7 @@ const db = env.DB;
 let n = 0, account = '';
 const insert = (table: string, row: Record<string, string | number | null>): Promise<unknown> =>
   db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
-const evening = (day: string, over: Record<string, string> = {}): Promise<unknown> => insert('runs', { id: `${account}:${day}`, account_id: account, london_date: day, universe_version: 'v1', rules_hash: 'h', prompt_version: '1', created_at: 't', ...over });
+const evening = (day: string, over: Record<string, string> = {}): Promise<unknown> => insert('runs', { id: `${account}:${day}`, account_id: account, london_date: day, us_session_date: day, universe_version: 'v1', rules_hash: 'h', prompt_version: '1', created_at: 't', ...over });
 const grade = (kind: 'call' | 'check', id: string, symbol: string, says: string, days = 5, final = 1): Promise<unknown> =>
   insert('grades', { id: `${kind}:${id}:${days}:${final}`, subject_kind: kind, subject_id: id, symbol, action: 'buy', reference_price: '1', mark_price: '1', move_bps: 0, band_bps: 200, horizon_days: 5, days_elapsed: days, grade: says, final, created_at: 't' });
 /** A call, and what became of it. */
@@ -58,10 +59,10 @@ test('checks count by their own name, and the evenings asked for are the only on
     await grade('check', id, 'A', says, days);
   }
   for (const day of ['2027-01-04', '2027-01-05', '2027-01-06']) await call(day, 'A', 'right');
-  const none = { final: 0, right: 0, letGo: 0 };
-  expect((await scoreOf(db, account, '2027-01-04', null)).checks).toEqual({ fundamentals: none, sentiment: { final: 1, right: 0, letGo: 1 }, technicals: { final: 3, right: 2, letGo: 0 } });
+  const none = { final: 0, right: 0, letGo: 0, noOpinion: 0, says: null };
+  expect((await scoreOf(db, account, '2027-01-04', null)).checks).toEqual({ fundamentals: none, sentiment: { ...none, final: 1, letGo: 1 }, technicals: { ...none, final: 3, right: 2 } });
   const middle = await scoreOf(db, account, '2027-01-05', '2027-01-06'); // a segment ends before the evening the next one begins with
-  expect([middle.checks.technicals, middle.calls.final]).toEqual([{ final: 1, right: 0, letGo: 0 }, 1]);
+  expect([middle.checks.technicals, middle.calls.final]).toEqual([{ ...none, final: 1 }, 1]);
   expect((await scoreOf(db, 'nobody', '2027-01-04', null)).calls.final).toBe(0);
 });
 
@@ -73,4 +74,26 @@ test('what the line could not say: each name once with its first day, or with it
   const mark = (date: string, symbol: string, kind: 'not_explained' | 'not_comparable' | 'paid_in') => ({ date, symbol, kind });
   expect(unsaid({ marks: [mark('2027-01-04', 'A', 'not_comparable'), mark('2027-01-05', 'A', 'not_comparable'), mark('2027-01-05', 'B', 'not_explained'), mark('2027-01-05', 'B', 'not_explained'), mark('2027-01-06', 'B', 'not_explained'), mark('2027-01-06', 'USD', 'paid_in')] }))
     .toEqual({ notComparable: [{ symbol: 'A', since: '2027-01-04' }], notExplained: [{ symbol: 'B', days: ['2027-01-05', '2027-01-06'] }] });
+});
+
+test('SCR-011: what had nothing to judge is counted beside the share, never in it, and the calls do not move', async () => {
+  const verdict = async (day: string, symbol: string, name: string, label: string, text: string | null, says: string | null = null): Promise<void> => {
+    const id = `${account}:${day}:${symbol}:${name}`;
+    await insert('verdicts', { id, run_id: `${account}:${day}`, symbol, check_name: name, signal: '=', label, text, created_at: 't' });
+    if (says) await grade('check', id, symbol, says, 5);
+  };
+  await call('2027-01-04', 'A', 'right'); await call('2027-01-04', 'B', 'wrong');
+  const before = (await scoreOf(db, account, '2027-01-04', null)).calls;
+  await verdict('2027-01-04', 'A', 'fundamentals', 'Neutral \u00b7 5/10', 'x', 'right'); await verdict('2027-01-04', 'BTC/USD', 'fundamentals', 'No data', null);
+  await verdict('2027-01-04', 'BTC/USD', 'technicals', 'No data', null);
+  await verdict('2027-01-04', 'A', 'sentiment', 'No data', NEWS_NOT_USED); await verdict('2027-01-05', 'A', 'sentiment', 'No data', NEWS_NOT_USED);
+  const got = await scoreOf(db, account, '2027-01-04', null);
+  expect(got.checks).toEqual({
+    fundamentals: { final: 1, right: 1, letGo: 0, noOpinion: 1, says: null }, sentiment: { final: 0, right: 0, letGo: 0, noOpinion: 2, says: 'Not used' }, technicals: { final: 0, right: 0, letGo: 0, noOpinion: 1, says: 'No data' },
+  });
+  expect(got.calls).toEqual(before);
+  // An opinion whose days are not over yet is no "No data": the share is only still to come. Nor is too little news.
+  await verdict('2027-01-06', 'A', 'technicals', 'Pass', 'x'); await verdict('2027-01-06', 'A', 'sentiment', 'Not enough news', 'x');
+  const later = (await scoreOf(db, account, '2027-01-04', null)).checks;
+  expect([later.technicals, later.sentiment].map(c => [c.noOpinion, c.says])).toEqual([[1, null], [2, null]]);
 });

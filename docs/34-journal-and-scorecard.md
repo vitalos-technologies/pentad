@@ -109,8 +109,10 @@ How grades are stored:
 - On a day the US market is closed a share's checks are those of the session before, and are not graded again.
 
 - **SCR-010** · P4 · Grading is a pure function in `packages/core/grading` with tests that reproduce the mockup's three rows (Open; Sell graded Right on a 5.4% fall; Hold graded Wrong on a 2.0% rise).
-- **SCR-011** · P4 · Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every name, and "Check accuracy" is the share of final grades that were right.
-  - A check that is switched off has no signal of its own and is not graded: Sentiment while news isn't used (ADR-023).
+- **SCR-011** · P4 · Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every name it had something to judge on, and "Check accuracy" is the share of final grades that were right.
+  - A check that had nothing to judge had no opinion and is not graded: one that reads "No data", and Sentiment while news isn't used (ADR-023). Graded as a Hold it would be right whenever the price
+    hardly moved, which says nothing about the check. "Not enough news" is an answer and is graded. The Scorecard and the weekly report say how often a check had no opinion, and
+    show "Not used" or "No data" and no share for one that never had any. For a proposal nothing changes: "No data" is `=`, never a reason to buy.
 - **SCR-012** · P4 · Grades are journal rows; a final grade is never changed.
 - **SCR-013** · P6 · The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final grades.
 - **SCR-014** · P6 · Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can see what his skips and the gate's blocks were worth.

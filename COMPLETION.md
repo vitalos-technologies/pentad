@@ -171,7 +171,7 @@ block the list.
 - [x] RSK-040 The limits in force are stored with every risk review, so a past decision can always be explained with the limits o... (`docs/33-risk-gate.md`) | run 52571945063
 - [x] SCR-001 An equity snapshot is taken after every US close and after every fill (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [x] SCR-010 Grading is a pure function in `packages/core/grading` with tests that reproduce the mockup's three rows (Open (`docs/34-journal-and-scorecard.md`) | run 52571945063
-- [x] SCR-011 Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every na... (`docs/34-journal-and-scorecard.md`) | run 52571945063
+- [ ] SCR-011 Each check is graded the same way on its own signal (`+` as Buy, `-` as Sell, `=` as Hold), every run, for every na... (`docs/34-journal-and-scorecard.md`)
 - [x] SCR-012 Grades are journal rows (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [x] TST-004 The numbers in the mockup are tests (`docs/95-testing-strategy.md`) | run 52571945063
 

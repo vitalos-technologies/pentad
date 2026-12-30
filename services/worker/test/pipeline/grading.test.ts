@@ -106,13 +106,13 @@ test('a check with no signal is not graded, nor a share\'s from a day the US mar
   expect(await short()).toEqual(['C/USD 5 400 right final']);
 });
 
-test('Sentiment is not graded for an evening on which news was not used: it had no opinion (ADR-023)', async () => {
-  await member('A'); await check('A', 'technicals', '+');
-  const id = `${account}:2026-12-07Asentiment`;
-  await env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, text, created_at) VALUES (?1, ?2, 'A', 'sentiment', '=', 'No data', ?3, 't')").bind(id, `${account}:2026-12-07`, NEWS_NOT_USED).run();
-  await closes('A', 103, 103, 103, 103, 103);
+test('SCR-011: a check that had nothing to judge is not graded, carried or not; too little news is an answer and is', async () => {
+  for (const symbol of ['A', 'N', 'K']) { await member(symbol); await closes(symbol, 103, 103, 103, 103, 103); }
+  const say = (symbol: string, name: string, label: string, text: string | null, from: string | null = null): Promise<unknown> => env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, text, reused_from, created_at) VALUES (?1, ?2, ?3, ?4, '=', ?5, ?6, ?7, 't')")
+    .bind(`${account}:2026-12-07${symbol}${name}`, `${account}:2026-12-07`, symbol, name, label, text, from).run();
+  await say('A', 'sentiment', 'No data', NEWS_NOT_USED); await say('A', 'fundamentals', 'No data', null); await say('N', 'fundamentals', 'No data', null, 'an earlier one'); await say('K', 'sentiment', 'Not enough news', 'x');
   expect((await gradeStep(env, on('2026-12-14'))).items).toBe(1);
-  expect((await grades()).map(g => [g.kind, g.action])).toEqual([['check', 'buy']]);
+  expect((await grades()).map(g => [g.symbol, g.kind, g.action])).toEqual([['K', 'check', 'hold']]);
 });
 
 test('a call on a share made on a day the US market was closed is graded from the next open', async () => {
