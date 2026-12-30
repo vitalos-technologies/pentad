@@ -4,7 +4,7 @@ import { useSwitch } from '../change.ts';
 import { Action, Confirm } from './action.tsx';
 import { Icon } from './icon.tsx';
 
-export const STOP = { title: 'Stop all trading?', body: 'Open orders are cancelled and nothing new is sent. Stop-losses stay in place. Nothing is sold.', yes: 'Stop trading', no: 'Keep trading', danger: true };
+export const STOP = { title: 'Stop all trading?', body: 'Open orders are cancelled and no new trade is made. Stop-losses stay in place and can still sell.', yes: 'Stop trading', no: 'Keep trading', danger: true };
 
 const nothing = (): void => { /* this screen's own read has failed: there is nothing to look at again */ };
 /** Under the switch's button while its answer is on the way. The button itself always works. */

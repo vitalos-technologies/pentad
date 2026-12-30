@@ -1,0 +1,54 @@
+// What a company has told the SEC of something grave, by the item numbers of its Form 8-K, for as long as it stands; and no new buy of its
+// share for just as long (ADR-024). Pure. It can only keep a buy from being made; nothing here sells. A company that files Form 6-K gives
+// no such numbers, so nothing is known of it and nothing is stopped.
+import { londonDate } from './days.ts';
+import { ukDay } from './format.ts';
+import { utcMillis } from './indicators.ts';
+
+const DAY_MS = 86_400_000;
+
+/** One Form 8-K: when the SEC took it, and its item numbers as "4.02". Null when it came without them: every 8-K has at least one. */
+export interface EventFiling { filedAt: string; items: readonly string[] | null }
+export interface EventRules {
+  /** Calendar days for which an event stands, by item number. The day of the filing is the first. */ days: Readonly<Record<string, number>>;
+  /** How old the last whole reading of a company's filings may be. */ readWithinDays: number;
+}
+/** What is stored of one share's filings. */
+export interface EventsKnown { /** Which form the company files; null when it can't be told. */ files: '8-K' | '6-K' | null; /** When its list was last read whole, also when nothing new was in it. */ readAt: string | null; filings: readonly EventFiling[] }
+export interface StandingEvent { item: string; filedAt: string; /** The first London day on which it stands no more. */ until: string }
+export type Standing = { state: 'read'; /** The one that stands longest first. */ events: StandingEvent[] } | { state: 'not known' } | { state: 'files other forms' };
+
+/** What a company told the SEC under a number, after "told the SEC". */
+export const EVENT_WORDS: Readonly<Record<string, string>> = {
+  '1.03': 'of its bankruptcy or receivership', '3.01': 'of a possible delisting or a move to another exchange', '4.02': "that earlier accounts can't be relied on",
+};
+export const EVENTS_NOT_READ = "Whether the company told the SEC of something grave isn't known, so buying waits.";
+
+/** The events that stand now. What is missing, not valid or read too long ago is "not known", never "nothing". */
+export function eventsStanding(known: EventsKnown | null, rules: EventRules, now: string): Standing {
+  if (known?.files === '6-K') return { state: 'files other forms' };
+  const numbers = Object.entries(rules.days);
+  if (known?.files !== '8-K' || known.readAt === null || !numbers.length || ![rules.readWithinDays, ...numbers.map(([, n]) => n)].every(n => Number.isSafeInteger(n) && n > 0)) return { state: 'not known' };
+  const events: StandingEvent[] = [];
+  try {
+    const at = utcMillis(now), age = at - utcMillis(known.readAt), today = londonDate(now);
+    if (age < 0 || age > rules.readWithinDays * DAY_MS) return { state: 'not known' };
+    for (const { filedAt, items } of known.filings) {
+      if (utcMillis(filedAt) > at) continue; // not known yet at this time
+      if (!items?.length) return { state: 'not known' };
+      for (const [item, days] of numbers) {
+        const until = new Date(Date.parse(londonDate(filedAt)) + days * DAY_MS).toISOString().slice(0, 10);
+        if (items.includes(item) && until > today) events.push({ item, filedAt, until });
+      }
+    }
+  } catch { return { state: 'not known' }; }
+  return { state: 'read', events: events.sort((a, b) => (a.until > b.until ? -1 : a.until < b.until ? 1 : 0)) };
+}
+
+/** Why this share may not be bought now, or null. What is not known blocks. */
+export function eventStop(known: EventsKnown | null, rules: EventRules, now: string): string | null {
+  const s = eventsStanding(known, rules, now);
+  if (s.state === 'not known') return EVENTS_NOT_READ;
+  const last = s.state === 'read' ? s.events[0] : undefined;
+  return last ? `No buy before ${ukDay(`${last.until}T12:00:00Z`, now)}: on ${ukDay(last.filedAt, now)} the company told the SEC ${EVENT_WORDS[last.item] ?? `of an event under item ${last.item}`}.` : null;
+}

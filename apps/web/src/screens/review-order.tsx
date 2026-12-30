@@ -11,15 +11,15 @@ import { Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { go, Link } from '../router.tsx';
 import { useSkipping } from '../skip.ts';
-import { account, nameLink, SIDES, TYPES, what } from '../words.ts';
+import { account, expired, nameLink, SIDES, TYPES, what } from '../words.ts';
 import { apiPath, orderPath } from '../routes.ts';
 
 const MARKET = { open: 'Market open', closed: 'Market closed', always: 'Always open' } as const;
 const FORCE = { day: 'Day', gtc: 'Until cancelled' } as const;
 
 /** Why there is nothing to confirm, for every state but `approved`. */
-const NOT_NOW: Record<Exclude<Proposal['status'], 'approved'>, string> = {
-  awaiting_approval: 'An approval lasts 10 minutes.', blocked: 'Blocked by the risk gate. Nothing was sent.', skipped: 'Skipped by you', expired: 'Expired: a newer run replaced it',
+const NOT_NOW: Record<Exclude<Proposal['status'], 'approved' | 'expired'>, string> = {
+  awaiting_approval: 'An approval lasts 10 minutes.', blocked: 'Blocked by the risk gate. Nothing was sent.', skipped: 'Skipped by you',
   confirmed: 'This order was already sent. It is in Order history.', failed_recheck: 'Nothing was sent.', closed: 'This proposal is closed.',
 };
 
@@ -78,7 +78,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
           <p className="strongline">{NOT_NOW.awaiting_approval}</p>
           <Action look="primary" busy={again.busy} offline={offline} problem={again.problem} onClick={() => void again.change(apiPath('proposals', p.id, '/approve'))}>Review it again</Action>
         </>
-      ) : !ready && p.status !== 'approved' ? <><p className="strongline">{NOT_NOW[p.status]}</p><Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link></> : (
+      ) : !ready && p.status !== 'approved' ? <><p className="strongline">{p.status === 'expired' ? expired(p) : NOT_NOW[p.status]}</p><Link className="btn outline block left" to="/proposals">Open Proposals<Chevron /></Link></> : (
         <>
           <Link className="note passline" to="/agents"><Icon name="shield-check" size={22} /><b>{passed(checks).replace('passed', 'risk checks passed')}</b></Link>
           <p className="note small"><Icon name="clock" size={16} /><span>{market === 'closed' ? 'Queues for the next US session. A fill is not guaranteed.' : 'A fill is not guaranteed.'}</span></p>

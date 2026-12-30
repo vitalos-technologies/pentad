@@ -160,7 +160,7 @@ block the list.
 - [x] ENG-073 A run that publishes while the kill switch is on stores calls but creates no proposals, and says so (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-082 The Phase 4 replay report states plainly that the AI agents are not replayed on history (a model may already know w... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] JRN-001 Journal tables reject UPDATE and DELETE through database triggers (`docs/34-journal-and-scorecard.md`) | run 52571945063
-- [ ] JRN-002 Every journal row stores the versions that produced it, or points at the run that does (`docs/34-journal-and-scorecard.md`)
+- [x] JRN-002 Every journal row stores the versions that produced it, or points at the run that does (`docs/34-journal-and-scorecard.md`) | run 52655685327
 - [x] JRN-003 After each run a manifest of the day's journal rows (table, id, row hash) is written to R2 with a hash that chains... (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [x] JRN-004 A correction is a new row that points at the row it corrects (`docs/34-journal-and-scorecard.md`) | run 52595194073
 - [x] RSK-001 The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results (`docs/33-risk-gate.md`) | run 52571945063
@@ -320,7 +320,7 @@ block the list.
 
 - [ ] EVL-001 The trial starts on a recorded date with the Alpaca paper account reset to a recorded starting cash (`docs/55-evaluation-protocol.md`)
 - [ ] EVL-002 During the trial every order needs the Owner's approval (`docs/55-evaluation-protocol.md`)
-- [ ] EVL-003 A change to a rule, prompt, model, limit or data source during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`)
+- [x] EVL-003 A change to a rule, prompt, model, limit or data source during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`) | run 52653632083
 - [x] EVL-004 The comparison with buy and hold charges Pentad's trades a cost of 5 basis points a side for shares and 25 for coin... (`docs/55-evaluation-protocol.md`) | run 52591434505
 - [x] EVL-005 Grades are reviewed at 7, 14 and 30 days after each call in the weekly report, beside the 5-day final grade (`docs/55-evaluation-protocol.md`) | run 52635213199
 - [x] EVL-010 `gates/phase-9.yaml` holds these thresholds and the weekly report prints each condition's state against them (`docs/55-evaluation-protocol.md`) | run 52591434505
@@ -335,4 +335,61 @@ block the list.
 - [ ] EVL-020 Switching to live is one reviewed change that the build agent prepares and the Owner triggers (`docs/55-evaluation-protocol.md`)
 - [ ] RSK-050 In live mode the same gate runs with the live account's numbers plus two more hard limits (`docs/33-risk-gate.md`)
 
-Total: 295 requirements.
+## Phase 11: Thirty more screens (54)
+
+- [ ] APP-201 On Today what waits for a decision stands above everything that is new, and a run in progress shows how far it has... (`docs/10-product-spec.md`)
+- [ ] APP-202 Menu has every other screen below its drawn rows, in the same groups and from the same list as the drawer (APP-016) (`docs/10-product-spec.md`)
+- [ ] APP-203 Portfolio leads to cash, allocation, profit and loss and history, and says of what time its values are (`docs/10-product-spec.md`)
+- [ ] APP-204 Position lists the fills it is made of and leads to the latest report (`docs/10-product-spec.md`)
+- [ ] APP-205 A ranking made of closes carries the day of those closes, after a refresh too (`docs/10-product-spec.md`)
+- [ ] APP-206 A change of the pinned names that could not be saved puts the last saved order back and says so (`docs/10-product-spec.md`)
+- [ ] APP-207 Market news can be filtered by what is held and what is pinned (`docs/10-product-spec.md`)
+- [ ] APP-208 Calendar shows when New York opens and closes that day (`docs/10-product-spec.md`)
+- [ ] APP-209 Asset detail says when a price is from and when the research is from, separately (`docs/10-product-spec.md`)
+- [ ] APP-210 Advanced chart names the source, the interval and a bar that is not finished (`docs/10-product-spec.md`)
+- [ ] APP-211 Price alert leads to all alerts (`docs/10-product-spec.md`)
+- [ ] APP-212 Notifications keeps a safety incident that is not over apart from messages that are only unread (`docs/10-product-spec.md`)
+- [ ] APP-213 Agents leads to risk, account and costs (`docs/10-product-spec.md`)
+- [ ] APP-214 Daily run counts what is done, missed and still to come, and an older run opens with the facts of its own day (`docs/10-product-spec.md`)
+- [ ] APP-215 Proposals keeps waiting, blocked and replaced ideas apart and says what changed since the last call on that name (`docs/10-product-spec.md`)
+- [ ] APP-216 Risk review shows the limit as it was at the decision, also after it has changed, and leads to the incident it belo... (`docs/10-product-spec.md`)
+- [ ] APP-217 Review order that changes under the reader shows what it was before beside what it is now, and has to be reviewed a... (`docs/10-product-spec.md`)
+- [ ] APP-218 Order status lists each fill, what is still open and the broker's time (`docs/10-product-spec.md`)
+- [ ] APP-219 Order history can be filtered by rejected orders (`docs/10-product-spec.md`)
+- [ ] APP-220 Scorecard leads from each figure to the calls and days behind it, for the same period (`docs/10-product-spec.md`)
+- [ ] APP-222 Search finds screens, names, orders and decisions, in groups (`docs/10-product-spec.md`)
+- [ ] APP-223 Manage shortcuts pins up to five screens to the top of the menu, in an order of the Owner's (`docs/10-product-spec.md`)
+- [ ] APP-224 Cash ledger begins with the cash at the start and lists what changed it, each thing once (`docs/10-product-spec.md`)
+- [ ] APP-225 Allocation shows weights by name, class and sector, all of one time, beside the limits that apply (`docs/10-product-spec.md`)
+- [ ] APP-226 Profit and loss splits the change in value over a period into gains made, changes not realised, income, fees, money... (`docs/10-product-spec.md`)
+- [ ] APP-227 Portfolio history shows value, cash and holdings as they were at a past close, with what happened that day (`docs/10-product-spec.md`)
+- [ ] APP-228 Saved watchlists can be made, renamed and removed after a second question (`docs/10-product-spec.md`)
+- [ ] APP-229 Market movers ranks a stated session by its closes and names the close it compares with, stocks and coins apart (`docs/10-product-spec.md`)
+- [ ] APP-230 Trade ledger lists every fill by day with its order, quantity, price and time, and exports what is shown, through t... (`docs/10-product-spec.md`)
+- [ ] APP-231 Closed positions lists the time from the first buy to zero with its fills, length and outcome (`docs/10-product-spec.md`)
+- [ ] APP-232 Research centre lists every name a run was due to research, with its verdicts, what changed since the last run and... (`docs/10-product-spec.md`)
+- [ ] APP-233 Agent report shows one name in one run as it was stored then (`docs/10-product-spec.md`)
+- [ ] APP-234 Decision journal follows each call, no trade included, through the limits, the Owner's answer, the order and the grade (`docs/10-product-spec.md`)
+- [ ] APP-235 Research schedule shows the next runs, days New York is closed, the last good run and what was missed, read only (`docs/10-product-spec.md`)
+- [ ] APP-236 Earnings calendar shows past and coming reports, by date alone when the hour isn't confirmed (`docs/10-product-spec.md`)
+- [ ] APP-237 Risk dashboard shows what is used of each limit, what stops buying at the moment, and the way to "Stop all trading" (`docs/10-product-spec.md`)
+- [ ] APP-238 Position protection compares every holding with the stop-losses that are confirmed at the broker and with those the... (`docs/10-product-spec.md`)
+- [ ] APP-239 Reconciliation shows the last comparison with the broker and every open difference (`docs/10-product-spec.md`)
+- [ ] APP-240 Incident shows what set it off, what it touches, what Pentad did, and when it was seen and when it was over, as two... (`docs/10-product-spec.md`)
+- [ ] APP-241 Alert centre lists all price alerts with threshold, state and when each last went off (`docs/10-product-spec.md`)
+- [ ] APP-242 Notification preferences sets devices, quiet hours and the kinds that aren't about safety (`docs/10-product-spec.md`)
+- [ ] APP-243 Performance breakdown compares names, sectors and the checks over one period, with the number of cases beside each (`docs/10-product-spec.md`)
+- [ ] APP-244 Broker and account shows the mode, the broker's last answer as a state from a closed list with its time, and that l... (`docs/10-product-spec.md`)
+- [ ] APP-245 Security shows of each passkey its name, when it was added, and when and for what it was last used, and whether the... (`docs/10-product-spec.md`)
+- [ ] APP-246 Display and privacy holds what this device remembers (`docs/10-product-spec.md`)
+- [ ] APP-247 System health shows prices, research, broker, comparison and notifications each by itself, with its last success (`docs/10-product-spec.md`)
+- [ ] APP-248 AI usage and costs shows what Pentad has counted by day, agent and run beside the limit, and says that Anthropic's... (`docs/10-product-spec.md`)
+- [ ] APP-249 Audit trail lists what the Owner did and what the system changed, read only, with filters, by the rule of APP-255 (`docs/10-product-spec.md`)
+- [ ] APP-250 Help and glossary explains the signals, paper and live, the states of an order, why a price can be old and how to i... (`docs/10-product-spec.md`)
+- [ ] APP-251 On real paper records the figures of money on screens 24, 25, 26, 27, 30, 31, 38, 39 and 43 agree to the cent with... (`docs/10-product-spec.md`)
+- [ ] APP-252 A screen is loaded when it is opened (`docs/10-product-spec.md`)
+- [ ] APP-253 Rows by day with a filter, a search, a next page and a link are one part of the app, used by every screen that is s... (`docs/10-product-spec.md`)
+- [ ] APP-254 No screen from 21 to 50 acts (`docs/10-product-spec.md`)
+- [ ] APP-255 In Activity, Incident and Audit trail each kind of record has a fixed sentence and a closed list of fields it may show (`docs/10-product-spec.md`)
+
+Total: 349 requirements.
