@@ -284,6 +284,22 @@ test('the stop and Agents are both answered with "signed out": the reason stays,
   expect(screen.getAllByRole('button', { name: 'Sign in' })).toHaveLength(1);
 });
 
+test('the stop fails for another reason while Agents is signed out: there is a "Sign in" all the same', async () => {
+  const { again } = await import('../src/api.ts');
+  let status = 500;
+  vi.mocked(fetch).mockImplementation(async (_, init) => new Response('{}', { status: init?.method ? 502 : status }));
+  await (await import('../src/screens.tsx')).loadRest();
+  await open('/agents');
+  await screen.findByText('Could not load. Try again.');
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  await screen.findByText("We couldn't confirm it. Tap again.");
+  status = 401;
+  await act(async () => { await again('self'); });
+  await screen.findByText('You are signed out.');
+  expect(screen.getByText("We couldn't confirm it. Tap again.")).toBeTruthy();
+  expect(screen.getAllByRole('button', { name: 'Sign in' })).toHaveLength(1);
+});
+
 test('the sign-in ends right after the stop was done: both are said', async () => {
   const stops: ((r: Response) => void)[] = [];
   let status = 500;
