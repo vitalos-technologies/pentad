@@ -3,7 +3,8 @@ import type { Context } from 'hono';
 import { demoSearch } from '@pentad/shared/demo';
 import type { SearchIndex } from '@pentad/shared/schemas';
 import type { App } from '../env.ts';
-import { heldNames, shownNames, tradedOutside } from '../storage/names.ts';
+import { heldNames, shownNames } from '../storage/names.ts';
+import { tradedOutside } from './names.ts';
 import { list } from './orders.ts';
 import { accountOf } from './rows.ts';
 
@@ -16,7 +17,7 @@ export async function search(c: Context<App>): Promise<Response> {
   if (DATA_SOURCE === 'demo') return c.json(demoSearch(mode));
   const [names, account] = await Promise.all([shownNames(db), accountOf(db)]);
   const [held, orders, outside, decisions] = account === null ? [new Set<string>(), [], [], []] : await Promise.all([
-    heldNames(db, account), list(db, account, mode).then(l => l.orders), tradedOutside(db, account),
+    heldNames(db, account), list(db, account, mode).then(l => l.orders), tradedOutside(db, account, names),
     // One step into the index for each name, however many decisions there are.
     db.prepare(`SELECT k.symbol, k.run_id, k.action AS call, k.created_at AS at FROM json_each(?2) m
       JOIN calls k ON k.rowid = (SELECT x.rowid FROM calls x WHERE x.account_id = ?1 AND x.symbol = m.value ORDER BY x.created_at DESC, x.rowid DESC LIMIT 1) ORDER BY k.symbol`)
