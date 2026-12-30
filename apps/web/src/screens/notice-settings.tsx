@@ -19,8 +19,7 @@ const SAFETY = ['Trading stops, or is on again', 'A holding without a working st
 /** Safety too, and never held back; but like the proposals they go out only while "Proposal alerts" is on (storage/push.ts). */
 const WITH_ALERTS = ['An order filled or ended, and a stop-loss sold', 'Something of the evening run went wrong'];
 const Always = ({ all }: { all: readonly string[] }) => <ul className="always">{all.map(s => <li key={s}><Icon name="shield-check" size={18} />{s}</li>)}</ul>;
-/** Each end of the quiet hours, with its name and the other end. */
-const ENDS = { from: ['From', 'to'], to: ['Until', 'from'] } as const;
+const ENDS = { from: 'From', to: 'Until' } as const;
 const USUAL = { from: '22:00', to: '07:00' };
 const HALVES = Object.fromEntries(Array.from({ length: 48 }, (_, k) => { const t = `${String(k >> 1).padStart(2, '0')}:${k % 2 ? '30' : '00'}`; return [t, t]; })) as Record<string, string>;
 
@@ -49,7 +48,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
       <div className="card settings">
         <Row id="n-quiet" name="Quiet hours" what="What is above waits until they end, and comes then if you have not read it" on={quiet !== null} off={off} onTap={() => save({ quiet: quiet ? null : USUAL })} />
         {quiet && (Object.keys(ENDS) as (keyof typeof ENDS)[]).map(end => (
-          <div key={end} className="set-row noticeset"><b>{ENDS[end][0]}</b><Pick label={`Quiet ${ENDS[end][0].toLowerCase()}, UK time`} options={{ ...HALVES, [quiet[end]]: quiet[end] }} value={quiet[end]} onChange={t => { if (!off && t !== quiet[ENDS[end][1]]) save({ quiet: { ...quiet, [end]: t } }); }} /><span className="muted">UK</span></div>
+          <div key={end} className="set-row noticeset"><b>{ENDS[end]}</b><Pick label={`Quiet ${ENDS[end].toLowerCase()}, UK time`} options={{ ...HALVES, [quiet[end]]: quiet[end] }} value={quiet[end]} onChange={t => { const next = { ...quiet, [end]: t }; if (!off && next.from !== next.to) save({ quiet: next }); }} /><span className="muted">UK</span></div>
         ))}
       </div>
       <Reason offline={offline} problem={problem} />
