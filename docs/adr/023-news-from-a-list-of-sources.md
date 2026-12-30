@@ -1,0 +1,27 @@
+# ADR-023: News counts only from a list of sources
+
+Status: accepted, 30 Dec 2026, by the Owner. Reversible until the paper trial starts; after that a change begins a new segment (ADR-009).
+
+**Who said what.** A short list of known sources, starting with Benzinga, was proposed to the Owner, who said: "yes to the trusted sources
+list, go ahead", and: "Add the top newsroom too". Six were then named to the Owner, with the warning that fewer sources can also hide
+true news: Benzinga, Reuters, Bloomberg, Dow Jones with The Wall Street Journal, the Associated Press and the Financial Times. The answer
+was: "use those six sources". All of it reached the build passed on from another session. A source is added only on the Owner's own word.
+
+**Context.** Alpaca passes on news of one or more feeds, and its field `source` says which feed a story came from. Until now a story of any
+of them counted alike.
+
+**Decision.**
+
+- Only a story whose `source` is on the list (`TRUSTED_SOURCES` in `config/trading.json`) goes on Sentiment's sheet. The name is compared
+  whole; only capitals and spaces around it do not matter. A name that merely contains one of ours is somebody else, and so is a story with no source.
+- Every other story is still stored, and Market news may show it with its credit. No model reads it and it counts for nothing.
+- The evening's record says how many stories were left out, from which sources, how many names had too few left because of it, and in
+  plain words when nearly all news was left out.
+- No new provider, and nobody's website is read.
+
+**Consequences.** Less unknown text reaches a model. It has a price: true news from another source is left out as well, a warning
+among it, so the record counts both. A name with fewer than four stories left reads "Not enough news".
+
+What is not known yet: which values Alpaca sends. Its pages give one example, "fiscal.ai", and no list, and they name none of the six
+(read on 30 Dec 2026, after the Owner's answer). The list holds the six in eight spellings, because the right ones are not known either. So no page and no screen says that Pentad reads Reuters or any other of them, and no practice evening is
+held before the list was compared with real values.
