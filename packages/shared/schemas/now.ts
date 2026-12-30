@@ -34,12 +34,16 @@ export const ActivityCursor = z.string().max(300).regex(/^\d{4}-\d\d-\d\dT[\d:.]
 export const Activity = z.strictObject({
   ...envelope,
   items: z.array(z.strictObject({
+    /** The same between two reads. */
     id: z.string(), kind, at: time,
+    /** One plain sentence. It never holds the Owner's money: that is in `amount_cents` alone, so that the eye can hide it (APP-015). A price for one share can stand here. */
     text: z.string(),
+    /** Without a sign. The sentence says which way it went. */
     amount_cents: cents.min(0).nullable(),
     name: z.strictObject(named).nullable(),
     link: place,
   })).max(30),
+  /** Null on the last page. */
   next: ActivityCursor.nullable(),
 });
 export type Activity = z.infer<typeof Activity>;
