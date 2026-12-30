@@ -14,6 +14,7 @@ import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
 import type { Run, StepResult } from '../../src/pipeline/run.ts';
 import { membersOfVersion } from '../../src/storage/members.ts';
+import { withoutCause } from '../causes.ts';
 import { rewrite } from '../helpers.ts';
 
 const models = { research: 'claude-haiku-5-5', manager: 'claude-sonnet-5-6' };
@@ -274,6 +275,9 @@ test('every verdict that was asked, reused or carried points at a call of its ow
   const asked = await run(account, '2114-06-10'), reused = await run(account, '2114-06-11'), carried = await run(account, '2114-06-12', { usSession: null }), after = await run(account, '2114-06-13', { usSession: null });
   for (const r of [asked, reused, carried, after]) { await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []); await all(r, fakeModel()); }
   expect([await own(asked), await own(reused), await own(carried), await own(after)]).toEqual([['ok', 'ok'], ['reused', 'reused'], ...Array(2).fill(Array(2).fill('reused carried forward: market closed'))]);
+  // JRN-002: every row of it says what made it.
+  const { lost, seen } = await withoutCause(env.DB);
+  expect([lost, ['agent_calls', 'fact_sheets', 'verdicts'].filter(t => !seen.includes(t))]).toEqual([{}, []]);
 });
 
 test('no Finnhub data goes from the database to the model, whichever table it sits in', async () => {
