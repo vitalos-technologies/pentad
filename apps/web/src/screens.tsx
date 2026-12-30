@@ -61,6 +61,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 42
   // 43
   // 44
+  '44-broker-and-account': async () => { const { BrokerAccount } = await import('./screens/broker-account.tsx'); return () => <BrokerAccount />; },
   // 45
   // 46
   // 47
