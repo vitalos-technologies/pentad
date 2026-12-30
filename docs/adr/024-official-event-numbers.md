@@ -26,7 +26,7 @@ that earlier accounts can no longer be relied on. Pentad read the filings and no
 - **Names that file Form 6-K are not covered.** Foreign companies tell of events there, without numbers. No screen says otherwise. If one files an 8-K all the same, it counts
   like any other's.
 - Before a buy goes on, the company's list is read again: the evening's reading can be a day old. When the SEC doesn't answer, the stored one stands, with
-  its own time. These looks stop once 1,000 such lists were read that day
+  its own time. When it answers with an 8-K that we can't read, nothing is known, and the buy waits. These looks stop once 1,000 such lists were read that day
   (`list_per_day`), so they never take the evening's calls, and they share one round's time with the prices and the splits.
 
 **Consequences.** The rule only ever keeps a buy from being made. The replay of past years does not have it. Where the numbers stand in the SEC's answer is known from outside this project and was not seen
