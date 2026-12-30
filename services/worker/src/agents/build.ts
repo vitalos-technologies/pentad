@@ -1,9 +1,13 @@
 // Builds the two research sheets from stored rows (ENG-030). Pure: the rows, the clock and the config are handed in.
 // Nothing fetched after `asOf` is read, whatever the caller passes, so a replay cannot see the future.
+import trading from '../../../../config/trading.json' with { type: 'json' };
+import { londonDate } from '@pentad/core/days';
 import { parseDecimal } from '@pentad/core/decimal';
+import { eventsStanding, type EventsKnown } from '@pentad/core/events';
+import { tradingRules } from '@pentad/core/rules';
 import { cleanText, speaksToAWriter } from './clean.ts';
 import { factItems, longDate, surprise, type FactConfig, type FactRow } from './facts.ts';
-import type { FactItem, FactSheet, NewsItem, SheetItem } from './sheet.ts';
+import type { FactItem, FactSheet, NewsItem, SheetItem, ToldSec } from './sheet.ts';
 import type { Member } from '../storage/members.ts';
 import { permitted, type DataSource } from './sources.ts';
 import { nameOfOutlet, trusted } from './outlets.ts';
@@ -30,12 +34,16 @@ export interface NameRows {
   news: readonly NewsRow[];
   facts: readonly FactRow[];
   filings: readonly FilingRow[];
+  /** Its grave events, for the code alone. Null when nothing is stored. */
+  events: EventsKnown | null;
   earnings: readonly EarningsRow[];
   surprises: readonly SurpriseRow[];
   recs: readonly RecsRow[];
   coin: readonly CoinRow[];
 }
 
+/** Which events count and for how long: the same as for the stop on buying. */
+const EVENTS = tradingRules(trading).events;
 const HEADLINE = 160, SUMMARY = 300;
 /** The newest stories a sheet holds. */
 export const SENTIMENT_NEWS = 20;
@@ -180,7 +188,12 @@ export function fundamentalsSheet(all: NameRows, asOf: string, lastRun: string, 
     ...numbered('F', factItems(known(n.facts, asOf), config, asOf)), ...numbered('A', analystItems(n, asOf)),
     ...numbered('E', earningsItems(n, asOf)), ...numbered('S', filingItems(n, asOf, lastRun)),
   ];
-  return sheet(n, asOf, items.some(i => !NO_FIGURE.has(i.fact)) ? items : []);
+  return { ...sheet(n, asOf, items.some(i => !NO_FIGURE.has(i.fact)) ? items : []), told_sec: toldSec(n.events, asOf) };
+}
+/** Days and not times, and nothing of when the list was read, so that a sheet which says the same keeps its hash. */
+function toldSec(known: EventsKnown | null, asOf: string): ToldSec {
+  const s = eventsStanding(known, EVENTS, asOf);
+  return s.state === 'read' ? { state: 'read', events: s.events.map(({ item, filedAt, until }) => ({ item, date: londonDate(filedAt), until })) } : s;
 }
 
 /** `whole` leaves in what tells a writer what to say: the red team asks with that net open, because it has holes. */
@@ -207,8 +220,8 @@ export async function hashOf(value: unknown): Promise<string> {
 
 /** Two sheets that say the same thing have the same hash. `as_of` is left out, or no sheet would ever be reused (ENG-033). */
 export async function sheetHash(s: FactSheet): Promise<string> {
-  const { symbol, name, asset_class, items } = s;
+  const { symbol, name, asset_class, items, told_sec } = s;
   // Every key is written in one order, whatever order the item was built in.
   const plain = items.map(i => Object.entries(i).sort(([a], [b]) => (a < b ? -1 : 1)));
-  return hashOf([symbol, name, asset_class, plain]);
+  return hashOf([symbol, name, asset_class, plain, ...(told_sec ? [told_sec] : [])]);
 }

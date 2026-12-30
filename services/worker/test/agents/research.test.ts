@@ -140,6 +140,18 @@ describe('one name', () => {
     expect(model.seen).toHaveLength(0);
     expect((await verdicts(r)).map(v => [v.signal, v.label])).toEqual([['=', 'No data'], ['=', 'No data']]);
   });
+  test('what is known of grave events is said with and without a figure, and the model is not asked about it (ADR-024)', async () => {
+    const { account, tag } = world(), other = world().tag;
+    await env.DB.batch([member(tag, '2199-01-01', '2199-12-31'), member(other, '2199-01-01', '2199-12-31'), revenue(tag, '1240000000', '2199-06-10T12:00:00.000Z')]);
+    const r = await run(account, '2199-06-10'), model = counting();
+    await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
+    await all(r, model);
+    expect(model.seen).toHaveLength(1);
+    expect(model.seen[0]!.user).not.toMatch(/told_sec|not known/);
+    const got = (await verdicts(r)).filter(v => v.check_name === 'fundamentals'), words = "Whether the company told the SEC of something grave isn't known: its filings weren't read lately.";
+    expect(got.find(v => v.symbol === other)).toMatchObject({ signal: '=', label: 'No data', text: words });
+    expect(got.find(v => v.symbol === tag)!.text).toMatch(/^Revenue .*lately\.$/);
+  });
 
   test('when the budget is used up nothing is called: a recent verdict is carried forward, an old one is not', async () => {
     const { account, tag, first } = await single(2105);

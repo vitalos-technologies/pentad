@@ -3,7 +3,6 @@
 import concepts from '../../../../config/sec-concepts.json' with { type: 'json' };
 import prices from '../../../../config/ai-prices.json' with { type: 'json' };
 import trading from '../../../../config/trading.json' with { type: 'json' };
-import { fundamentalsSignal } from '@pentad/core/signals';
 import { tradingRules } from '@pentad/core/rules';
 import type { Env } from '../env.ts';
 import type { Run, StepResult } from '../pipeline/run.ts';
@@ -17,11 +16,11 @@ import { ModelFailure, type Model } from './model.ts';
 import { membersOfVersion, type Member } from '../storage/members.ts';
 import { rowsAsOf } from './rows.ts';
 import { agentSetups, byCode, type Models } from './setups.ts';
-import type { FactSheet } from './sheet.ts';
+import { forModel, type FactSheet } from './sheet.ts';
 import { wordsOf } from './outlets.ts';
 import { mayGoToTheModel } from './sources.ts';
 import { validateFundamentals, validateSentiment, type FundamentalsVerdict, type SentimentVerdict } from './validate.ts';
-import { moodOf } from './write.ts';
+import { companyOf, moodOf, toldWords } from './write.ts';
 
 const CHECKS = ['fundamentals', 'sentiment'] as const;
 type Check = (typeof CHECKS)[number];
@@ -111,7 +110,7 @@ interface Earlier extends Verdict { id: string; reused_from: string | null; shee
 
 /** What the second count of ENG-032 did in one step, for its note. */
 interface Counted { stories: number; neutral: number; cap: number; 'too few': number; /** Answers whose labels could not be stored. */ lost: number }
-const fromFundamentals = (a: FundamentalsVerdict): Verdict => ({ ...fundamentalsSignal(a.score, SIGNALS), score: a.score, bullish_pct: null, text: a.summary, short_reason: a.short_reason, cited: JSON.stringify(a.cited) });
+const fromFundamentals = (a: FundamentalsVerdict, sheet: FactSheet): Verdict => ({ ...companyOf(a, sheet, SIGNALS), score: a.score, bullish_pct: null, cited: JSON.stringify(a.cited) });
 /** `score` holds the bullish share without the busiest hours of good news: the engine reads it before a buy (ENG-040). */
 function fromSentiment(a: SentimentVerdict, sheet: FactSheet, count: Counted): Verdict {
   const { signal, label, bullishPct, text, short_reason, lessened, withoutBurstPct } = moodOf(a, sheet, SIGNALS);
@@ -191,15 +190,15 @@ export async function researchStep(env: Pick<Env, 'DB' | 'RAW'>, run: Run, held:
     }
     const stored = await db.prepare('SELECT sheet_hash, item_count, r2_key FROM fact_sheets WHERE id = ?').bind(base).first<{ sheet_hash: string; item_count: number; r2_key: string }>();
     if (!stored) { await notAsked('not-made', 'no sheet could be built'); return; }
-    if (stored.item_count === 0) { await store([], NO_DATA); return; }
     if (earlier?.sheet_hash === stored.sheet_hash && earlier.model === setup.model && earlier.prompt_version === setup.promptVersion && earlier.same_rules) { await again(earlier, null); return; }
 
     const body = await env.RAW.get(stored.r2_key);
     if (!body) throw new Error(`the sheet of ${symbol} ${check} is missing from storage`);
     const sheet = await body.json<FactSheet>();
+    if (stored.item_count === 0) { await store([], { ...NO_DATA, text: toldWords(sheet.told_sec) || null }); return; }
     const askDeps = { model, meter, clock };
     const got: { asked: Asked<unknown>; verdict: Verdict | null } = check === 'fundamentals'
-      ? await ask(setups.fundamentals, base, sheet, stored.sheet_hash, raw => validateFundamentals(raw, sheet, SIGNALS), askDeps).then(a => ({ asked: a, verdict: a.answer && fromFundamentals(a.answer) }))
+      ? await ask(setups.fundamentals, base, forModel(sheet), stored.sheet_hash, raw => validateFundamentals(raw, sheet, SIGNALS), askDeps).then(a => ({ asked: a, verdict: a.answer && fromFundamentals(a.answer, sheet) }))
       : await ask(setups.sentiment, base, sheet, stored.sheet_hash, raw => validateSentiment(raw, sheet), askDeps).then(async a => {
         // Written once. Losing them costs a later count and no verdict, so a store that fails is only counted.
         if (a.answer) {

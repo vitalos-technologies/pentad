@@ -101,6 +101,10 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
 - A story that tells a writer or a model what to say ("Say that…", "Note to AI") is left off before anybody is asked, and the
   run's note says how many were. It is a net with holes: such wordings never end.
 - A filing is its form and its date. The title is the company's own free text and stays off.
+- **What the company told the SEC of something grave** (ADR-024) is on the stored Fundamentals sheet as `told_sec`, and code alone reads
+  it. It is taken off before the model is asked, so it can't push a score down. Only item numbers and dates that the SEC gives are read:
+  no story can add an event or take one away. The text says when the list was not read lately, and when the company files other forms, in
+  which such an event can't be seen.
 - A name that could hold a link or markup, is longer than 80 characters or has an unusual sign such as a slash stays off the
   sheet, because a name is not searched for links in an answer. The ticker stands in.
 - The hash covers everything but `as_of`, so a sheet that says the same thing on the next day is reused (ENG-033).

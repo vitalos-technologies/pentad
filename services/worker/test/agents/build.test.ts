@@ -5,7 +5,8 @@ import config from '../../../../config/sec-concepts.json';
 import { fundamentalsSheet, leftOut, outletsOf, sentimentSheet, sheetHash, type NameRows, type NewsRow } from '../../src/agents/build.ts';
 import { cleanText, speaksToAWriter } from '../../src/agents/clean.ts';
 import type { FactRow } from '../../src/agents/facts.ts';
-import type { FactSheet } from '../../src/agents/sheet.ts';
+import { forModel, type FactSheet } from '../../src/agents/sheet.ts';
+import { companyOf } from '../../src/agents/write.ts';
 import { CONFIRMED, mayGoToTheModel, WHILE_BUILDING, type DataSource } from '../../src/agents/sources.ts';
 import { validateFundamentals } from '../../src/agents/validate.ts';
 import { amount, givenPercent, perShare, percent, quantity } from '../../src/agents/values.ts';
@@ -24,7 +25,7 @@ const news = (headline: string, published_at: string, over: Partial<NewsRow> = {
   provider: 'alpaca', provider_id: headline, kind: 'news', headline, summary: 'A summary.', source: 'Benzinga', published_at, fetched_at: FETCHED, ...over,
 });
 const rows = (over: Partial<NameRows> = {}): NameRows => ({
-  symbol: 'NOVA', name: 'Novaline Systems', name_source: 'finnhub', asset_class: 'us_equity', news: [], facts: [], filings: [], earnings: [], surprises: [], recs: [], coin: [], ...over,
+  symbol: 'NOVA', name: 'Novaline Systems', name_source: 'finnhub', asset_class: 'us_equity', news: [], facts: [], filings: [], events: null, earnings: [], surprises: [], recs: [], coin: [], ...over,
 });
 const build = (over: Partial<NameRows>): FactSheet => fundamentalsSheet(rows(over), AS_OF, LAST_RUN, config, ALL);
 /** Label to value, for the items that are not news. */
@@ -354,4 +355,53 @@ test('every fact a built sheet holds can be picked and is written about as the s
   for (const { id } of s.items) expect([id, words(5, id)]).toEqual([id, expect.stringMatching(/^[A-Z].*\.$/)]);
   expect(words(7, 'F1')).toBe('Revenue rose 31% year over year in the quarter to 30 September 2026. Against that, long-term debt was $310 million more than cash at 30 September 2026.');
   expect(words(5, 'E2')).toBe('Earnings per share missed the estimate, at $1.90 against $2.02 (\u22125.9%) in the quarter to 30 September 2026. Against that, revenue rose 31% year over year.');
+});
+
+describe('what a company told the SEC of something grave (ADR-024)', () => {
+  const RULES = tradingRules(trading), figures = [fact('revenue', '1240000000'), fact('revenue', '946564885', yearBefore)];
+  const told = (items: string[] | null, filedAt: string, over: Partial<NonNullable<NameRows['events']>> = {}): NameRows['events'] => ({ files: '8-K', readAt: FETCHED, filings: [{ filedAt, items }], ...over });
+  const of = (events: NameRows['events'], score = 8) => companyOf({ score, summary: 'Revenue rose 31%.', short_reason: 'Revenue up 31%' }, build({ facts: figures, events }), RULES.signals);
+
+  test.each([
+    ['1.03', '2026-12-03T22:00:00Z', 'On 3 December 2026 the company told the SEC of its bankruptcy or receivership. This check can\'t be positive before 3 December 2027.'],
+    ['4.02', '2026-12-03T22:00:00Z', "On 3 December 2026 the company told the SEC that earlier accounts can't be relied on. This check can't be positive before 3 March 2027."],
+    ['3.01', '2026-12-03T22:00:00Z', "On 3 December 2026 the company told the SEC of a possible delisting or a move to another exchange. This check can't be positive before 2 January 2027."],
+  ])('%s takes a "+" away and says which event and since when', (item, filedAt, words) => {
+    expect(of(told(['9.01', item], filedAt))).toEqual({ signal: '=', label: 'Neutral \u00b7 8/10', text: `Revenue rose 31%. ${words}`, short_reason: 'Told the SEC of a grave event' });
+  });
+  test('it never makes a "-", never lifts one, and leaves a "=" as it is', () => {
+    const event = told(['1.03'], '2026-12-03T22:00:00Z');
+    for (let score = 0; score <= 10; score++) {
+      const plain = of(told([], '2027-01-01T00:00:00Z'), score), got = of(event, score);
+      expect([score, got.signal]).toEqual([score, plain.signal === '+' ? '=' : plain.signal]);
+      if (plain.signal !== '+') expect(got).toMatchObject({ label: plain.label, short_reason: plain.short_reason });
+      expect(got.text).toContain('told the SEC of its bankruptcy');
+    }
+  });
+  test('another item, one that is over and one filed after the evening change nothing', () => {
+    for (const e of [told(['2.02', '9.01'], '2026-12-03T22:00:00Z'), told(['3.01'], '2026-11-01T22:00:00Z'), told(['1.03'], LATER)]) expect(of(e)).toEqual({ signal: '+', label: 'Positive \u00b7 8/10', text: 'Revenue rose 31%.', short_reason: 'Revenue up 31%' });
+  });
+  test('what was not read, or can not be seen, is said and never reads like nothing happened', () => {
+    const unknown = "Revenue rose 31%. Whether the company told the SEC of something grave isn't known: its filings weren't read lately.";
+    for (const e of [null, told(['1.03'], '2026-12-03T22:00:00Z', { readAt: '2026-12-25T21:00:00Z' }), told(['1.03'], '2026-12-03T22:00:00Z', { readAt: null }), told(null, '2026-12-03T22:00:00Z'), told([], '2026-12-03T22:00:00Z', { files: null })]) expect(of(e)).toMatchObject({ signal: '+', text: unknown });
+    expect(of(told(null, '2026-12-03T22:00:00Z', { files: '6-K' }))).toMatchObject({ signal: '+', text: "Revenue rose 31%. The company files other forms with the SEC, so a bankruptcy or a delisting can't be seen here." });
+  });
+  test('no story moves it, whether it claims a bankruptcy or denies one', () => {
+    const claims = [news('Novaline Systems files for bankruptcy', '2026-12-28T12:00:00Z')], denies = [news('Novaline Systems is not bankrupt, SEC filing withdrawn', '2026-12-28T12:00:00Z')];
+    for (const events of [told([], '2027-01-01T00:00:00Z'), told(['1.03'], '2026-12-03T22:00:00Z')]) {
+      const plain = build({ facts: figures, events });
+      for (const n of [claims, denies]) expect(build({ facts: figures, events, news: n })).toEqual(plain);
+    }
+  });
+  test('the model is not asked about it, and the hash moves only when what stands changes', async () => {
+    const event = told(['1.03'], '2026-12-03T22:00:00Z'), a = build({ facts: figures, events: event }), nothing = build({ facts: figures, events: told(['2.02'], '2026-12-03T22:00:00Z') });
+    expect(forModel(a)).toEqual(forModel(nothing));
+    expect(JSON.stringify(forModel(a))).not.toMatch(/told|1\.03|bankrupt/);
+    expect(await sheetHash(a)).not.toBe(await sheetHash(nothing));
+    expect(await sheetHash(build({ facts: figures, events: { ...event!, readAt: '2026-12-27T09:00:00Z' } }))).toBe(await sheetHash(a));
+  });
+  test('a coin has no such line, and without leave to use SEC data nothing of it is used', () => {
+    expect(fundamentalsSheet(rows({ symbol: 'ORBT/USD', asset_class: 'crypto', events: told(['1.03'], '2026-12-03T22:00:00Z') }), AS_OF, LAST_RUN, config, ALL).told_sec).toBeUndefined();
+    expect(fundamentalsSheet(rows({ events: told(['1.03'], '2026-12-03T22:00:00Z') }), AS_OF, LAST_RUN, config, new Set()).told_sec).toEqual({ state: 'not known' });
+  });
 });
