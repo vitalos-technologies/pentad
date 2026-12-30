@@ -159,7 +159,7 @@ block the list.
 - [x] ENG-073 A run that publishes while the kill switch is on stores calls but creates no proposals, and says so (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-082 The Phase 4 replay report states plainly that the AI agents are not replayed on history (a model may already know w... (`docs/30-engine-spec.md`) | run 52571945063
 - [x] JRN-001 Journal tables reject UPDATE and DELETE through database triggers (`docs/34-journal-and-scorecard.md`) | run 52571945063
-- [ ] JRN-002 Every journal row stores the versions that produced it, or points at the run that does (`docs/34-journal-and-scorecard.md`)
+- [x] JRN-002 Every journal row stores the versions that produced it, or points at the run that does (`docs/34-journal-and-scorecard.md`) | run 52655685327
 - [x] JRN-003 After each run a manifest of the day's journal rows (table, id, row hash) is written to R2 with a hash that chains... (`docs/34-journal-and-scorecard.md`) | run 52571945063
 - [x] JRN-004 A correction is a new row that points at the row it corrects (`docs/34-journal-and-scorecard.md`) | run 52595194073
 - [x] RSK-001 The five checks are one pure function from (order, portfolio, limits, today's counters, switch) to five results (`docs/33-risk-gate.md`) | run 52571945063
@@ -313,7 +313,7 @@ block the list.
 
 - [ ] EVL-001 The trial starts on a recorded date with the Alpaca paper account reset to a recorded starting cash (`docs/55-evaluation-protocol.md`)
 - [ ] EVL-002 During the trial every order needs the Owner's approval (`docs/55-evaluation-protocol.md`)
-- [ ] EVL-003 A change to a rule, prompt, model, limit or data source during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`)
+- [x] EVL-003 A change to a rule, prompt, model, limit or data source during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`) | run 52653632083
 - [x] EVL-004 The comparison with buy and hold charges Pentad's trades a cost of 5 basis points a side for shares and 25 for coin... (`docs/55-evaluation-protocol.md`) | run 52591434505
 - [x] EVL-005 Grades are reviewed at 7, 14 and 30 days after each call in the weekly report, beside the 5-day final grade (`docs/55-evaluation-protocol.md`) | run 52635213199
 - [x] EVL-010 `gates/phase-9.yaml` holds these thresholds and the weekly report prints each condition's state against them (`docs/55-evaluation-protocol.md`) | run 52591434505

@@ -28,5 +28,5 @@ export default defineConfig(async () => ({
     }),
   ],
   // A shared runner can stand still for five seconds, the usual limit. A test that hangs still fails.
-  test: { testTimeout: 20_000, include: ['test/**/*.test.ts'], setupFiles: ['test/setup.ts'], sequence: { shuffle: true } },
+  test: { testTimeout: 20_000, include: ['test/**/*.test.ts', 'test/rehearsal/*.rehearsal.ts'], setupFiles: ['test/setup.ts'], sequence: { shuffle: true } },
 }));
