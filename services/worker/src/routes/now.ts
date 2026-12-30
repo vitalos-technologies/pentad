@@ -5,8 +5,10 @@ import { demoNow } from '@pentad/shared/demo';
 import type { Now } from '@pentad/shared/schemas';
 import { ENDED, WAITING } from '../broker/ledger.ts';
 import type { Env } from '../env.ts';
+import { notNormal, readSignals } from '../ops/watchdog.ts';
 import { ulid } from '../storage/ids.ts';
 import { countOf } from '../storage/members.ts';
+import { LATE_MS } from './agents.ts';
 import { DONE, WAITS, accountOf, statusNow, stillOpen, type RunStatus } from './rows.ts';
 
 /** Any new row in one of these can change a screen. What the Owner changes writes its row of `owner_actions` in the same batch. */
@@ -26,7 +28,7 @@ export const NOT_MARKED: Record<string, string> = {
   watchlist_items: 'changed by the Owner alone', saved_news: 'changed by the Owner alone', reminders: 'changed by the Owner, or told by a notification',
   raw_fetches: 'no screen shows it', ai_spend: 'no screen shows it', journal_manifests: 'no screen shows it', push_deliveries: 'no screen shows it', rejected_actions: 'written with its calls',
   list_reads: 'no screen shows it', fact_sheets: 'written before its verdicts', agent_calls: 'written before its verdicts', idempotency_keys: 'no screen shows it', passkey_challenges: 'no screen shows it', passkey_questions: 'no screen shows it',
-  broker_rounds: 'written every minute; what a screen says of it goes by the clock',
+  broker_rounds: 'written every minute; whether the last good one is too old is in the mark',
 };
 const MARK = `SELECT ${[...MARKED.map(t => `(SELECT MAX(rowid) FROM ${t})`), ...Object.values(WRITTEN_OVER).map(q => `(${q})`)].map((q, i) => `${q} AS m${i}`).join(', ')}`;
 
@@ -44,8 +46,9 @@ export async function now(c: Context<{ Bindings: Env }>): Promise<Response> {
   if (DATA_SOURCE === 'demo') return c.json(demoNow(mode, refresh));
   const at = new Date().toISOString(), account = await accountOf(db), prefix = `daily-${account}-`;
   // One batch is one moment: the mark is never newer than the counts beside it.
-  const [marks, unread, run, waiting, orders, last] = await db.batch([
-    db.prepare(MARK),
+  const [marks, signals, round, unread, run, waiting, orders, last] = await db.batch([
+    db.prepare(MARK), readSignals(db),
+    db.prepare('SELECT good_at IS NOT NULL AND good_at >= ?2 AS inTime FROM broker_rounds WHERE account_id = ?1').bind(account, new Date(Date.parse(at) - LATE_MS).toISOString()),
     db.prepare(`SELECT COUNT(*) AS n FROM (SELECT read_at FROM notifications WHERE account_id = ? ORDER BY created_at DESC LIMIT ${UNREAD_MOST}) WHERE read_at IS NULL`).bind(account),
     db.prepare("SELECT run_id AS id, status FROM v_run_status WHERE run_id > ?1 AND run_id < ?1 || '~' ORDER BY run_id DESC LIMIT 1").bind(prefix),
     db.prepare(`SELECT p.initial_status AS initial, p.created_at AS madeAt, s.status, s.since FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id WHERE p.account_id = ?1 AND p.mode = ?2 AND p.created_at >= ?3 AND s.status IN ${WAITS}`).bind(account, mode, stillOpen(at)),
@@ -54,12 +57,14 @@ export async function now(c: Context<{ Bindings: Env }>): Promise<Response> {
     db.prepare('SELECT state FROM switch_events WHERE account_id = ? ORDER BY rowid DESC LIMIT 1').bind(account),
   ]);
   const newest = run!.results[0] as { id: string; status: RunStatus } | undefined;
+  // Two warnings on Agents begin and end by how old a look is, which no new row says: the watch over Pentad itself, and the one over the orders.
+  const looks = [notNormal(signals!.results as unknown as Parameters<typeof notNormal>[0], Date.parse(at)), round!.results[0] ?? null];
   // How far it has got costs some thousand rows, so it is counted only while it moves.
   const far = newest?.status === 'running' ? await db.prepare(`SELECT ${countOf('r.universe_version')} AS total, ${DONE} AS done FROM runs r JOIN (SELECT ?1 AS run_id) e ON r.id = e.run_id`).bind(newest.id).first<{ total: number; done: number }>() : null;
   return c.json({
     as_of: at, mode, sample: false, refresh, unread: (unread!.results[0] as { n: number }).n,
     run: newest ? { status: newest.status, done: far && Math.min(far.done, far.total), total: far && far.total } : null,
     waiting: (waiting!.results as unknown as Parameters<typeof statusNow>[0][]).filter(p => WAITING.includes(statusNow(p, at))).length,
-    open_orders: (orders!.results[0] as { n: number }).n, stopped: (last!.results[0] as { state: string } | undefined)?.state === 'on', mark: await wordFor(marks!.results[0]),
+    open_orders: (orders!.results[0] as { n: number }).n, stopped: (last!.results[0] as { state: string } | undefined)?.state === 'on', mark: await wordFor([marks!.results[0], looks]),
   } satisfies Now);
 }

@@ -33,6 +33,7 @@ vi.mock('node:fs', () => ({ default: { readFileSync: () => JSON.stringify(tradin
 vi.resetModules(); // the Worker is loaded already, with the real ones
 const { default: worker, DailyRun, ExportDatabase } = await import('../../src/index.ts');
 const { ListedSplits } = await import('../../src/providers/splits.ts');
+const { FilingLook } = await import('../../src/run/filing-look.ts');
 const { LatestPrices } = await import('../../src/providers/latest.ts');
 const { ProviderClient } = await import('../../src/providers/client.ts');
 const { onD1, onR2, verifyJournal } = await import('../../src/storage/manifest.ts');
@@ -76,7 +77,7 @@ const connect = (): void => {
   env.BROKER = 'alpaca';
   seams.desk = {
     db: DB, broker, brokerName: 'fake', rules: tradingRules(trading), tradingMode: 'paper', runTimeLondon: trading.run.RUN_TIME_LONDON, now: () => new Date().toISOString(),
-    splits: new ListedSplits(patient), prices: new LatestPrices(patient),
+    splits: new ListedSplits(patient), filings: new FilingLook(env, patient), prices: new LatestPrices(patient),
   } satisfies Desk;
 };
 

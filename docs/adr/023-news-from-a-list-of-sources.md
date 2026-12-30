@@ -15,12 +15,13 @@ of them counted alike.
 - Only a story whose `source` is on the list (`TRUSTED_SOURCES` in `config/trading.json`) goes on Sentiment's sheet. The name is compared
   whole; only capitals and spaces around it do not matter. A name that merely contains one of ours is somebody else, and so is a story with no source.
 - Every other story is still stored, and Market news may show it with its credit. No model reads it and it counts for nothing.
-- The evening's record says how many stories were left out, from which sources, how many names had too few left because of it, and in
-  plain words when nearly all news was left out.
+- The evening's record says how many stories were left out, from which sources, and how many names had too few left because of it. When
+  nine in ten stories or more were left out the run is incomplete, and the Owner reads why. An evening without any story is not that.
 - No new provider, and nobody's website is read.
 
 **Consequences.** Less unknown text reaches a model. It has a price: true news from another source is left out as well, a warning
-among it, so the record counts both. A name with fewer than four stories left reads "Not enough news".
+among it, so the record counts both. A name with one to three stories left reads "Not
+enough news", and one with none left "No data".
 
 What is not known yet: which values Alpaca sends. Its pages give one example, "fiscal.ai", and no list, and they name none of the six
 (read on 30 Dec 2026). As far as we know the Owner had not been told that when the six were approved. The list holds them in eight

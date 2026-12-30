@@ -30,7 +30,7 @@ export function permitted(n: NameRows, may: ReadonlySet<DataSource>): NameRows {
     // A name from a source that is not allowed, or not known, stays home too; the ticker says which company it is.
     name: n.name_source !== null && (n.name_source === 'symbol' || may.has(n.name_source)) ? n.name : n.symbol.split('/')[0]!,
     news: n.news.filter(r => (may as ReadonlySet<string>).has(r.provider)),
-    facts: only('sec', n.facts), filings: only('sec', n.filings),
+    facts: only('sec', n.facts), filings: only('sec', n.filings), events: may.has('sec') ? n.events : null,
     earnings: only('finnhub', n.earnings), surprises: only('finnhub', n.surprises), recs: only('finnhub', n.recs),
     coin: only('coingecko', n.coin),
   };
