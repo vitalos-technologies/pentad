@@ -9,10 +9,10 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { ADDRESS, askOnce, feedNames, look, wordsOf } from '../feed_names.mjs';
+import { ADDRESS, askOnce, feedNames, look, siteOf, wordsOf } from '../feed_names.mjs';
 
 const KEYS = { ALPACA_KEY_ID: ' PKSENTINEL\n', ALPACA_SECRET_KEY: 'sentinel-secret' };
-const story = (source, k) => ({ id: k, headline: 'sentinel headline', summary: 'sentinel summary', author: 'sentinel author', url: 'https://sentinel.example', symbols: ['SENT'], source });
+const story = (source, k) => ({ id: k, headline: 'sentinel headline', summary: 'sentinel summary', author: 'sentinel author', url: `https://www.Site-${k % 2}.example/sentinel-person/2026?by=sentinel#sentinel`, symbols: ['SENT'], source });
 const PAGE = JSON.stringify({ news: ['feed one', ' feed two ', 'feed one', '', undefined, 7].map(story), next_page_token: 'sentinel-next' });
 
 /** Runs `work` beside a server that counts what it is asked. */
@@ -26,10 +26,30 @@ const says = (status, text = 'sentinel words') => res => { res.writeHead(status,
 
 test('the newest 50 of one US session are asked for once, and only the names, as they came, and their counts are kept', async () => {
   const [got, asked] = await beside(says(200, PAGE), ({ ask }) => feedNames(KEYS, ask));
-  assert.deepEqual(got, { say: 'shape fine; done', isDone: true, kept: { stories: 6, feeds: [['(no name)', 3], ['feed one', 2], [' feed two ', 1]] } });
+  assert.deepEqual(got, { say: 'shape fine; done', isDone: true, kept: { stories: 6, feeds: [
+    { name: '(no name)', stories: 3, sites: [{ site: 'site-1.example', stories: 2, no_author: 0 }, { site: 'site-0.example', stories: 1, no_author: 0 }] },
+    { name: 'feed one', stories: 2, sites: [{ site: 'site-0.example', stories: 2, no_author: 0 }] }, { name: ' feed two ', stories: 1, sites: [{ site: 'site-1.example', stories: 1, no_author: 0 }] },
+  ] } });
   assert.deepEqual(asked.map(r => [r.method, r.headers['apca-api-key-id'], r.headers['apca-api-secret-key']]), [['GET', 'PKSENTINEL', 'sentinel-secret']]); // there is a next page, and it is not asked for
   const { origin, pathname, searchParams } = new URL(ADDRESS);
   assert.deepEqual([origin, pathname, Object.fromEntries(searchParams)], ['https://data.alpaca.markets', '/v1beta1/news', { start: '2026-12-29T13:00:00Z', end: '2026-12-29T21:05:00Z', limit: '50', sort: 'desc', include_content: 'false' }]);
+});
+
+test('of an address only the name of the site is kept', () => {
+  const cases = [
+    ['https://www.News.Example:8443/a-person/story?by=x#y', 'news.example'], [['http://some', 'one', ':pa', 'ss', '@money.news.example/x'].join(''), 'money.news.example'], [' https://news.example. ', 'news.example'], ['https://www.www.example', 'www.example'],
+    ['mailto:someone@news.example', null], ['javascript:alert(1)', null], ['//news.example/x', null], ['news.example/x', null], ['https://', null], ['https://a b/', null], ['', null], [null, null], [7, null],
+  ];
+  for (const [url, site] of cases) assert.equal(siteOf(url), site, String(url));
+});
+
+test('stories without an address or an author are counted as such, site by site', async () => {
+  const of = (url, author) => ({ source: 'one', url, author }), news = [of('https://a.example/1', 'x'), of('https://a.example/2', ' '), of('https://a.example/3'), of('', ''), of('nonsense', 'x'), null];
+  const { kept } = await feedNames(KEYS, async () => ({ status: 200, text: JSON.stringify({ news }) }));
+  assert.deepEqual(kept, { stories: 6, feeds: [
+    { name: 'one', stories: 5, sites: [{ site: 'a.example', stories: 3, no_author: 2 }, { site: '(no address that can be read)', stories: 2, no_author: 1 }] },
+    { name: '(no name)', stories: 1, sites: [{ site: '(no address that can be read)', stories: 1, no_author: 1 }] },
+  ] });
 });
 
 test('whatever the status, one start makes one request, and only 200 is an answer', async () => {
@@ -84,7 +104,7 @@ test('the file opens with the key alone and holds nothing of a story; when nothi
   try {
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', at('key'), '-out', at('pem'), '-subj', '/CN=test', '-days', '2'], { stdio: 'ignore' });
     assert.deepEqual(await look(KEYS, page, at('pem'), at('cms')), { say: 'shape fine; done', isDone: true });
-    assert.ok(!fs.readFileSync(at('cms')).toString('latin1').includes('feed one'));
+    assert.ok(!fs.readFileSync(at('cms')).toString('latin1').includes('feed one') && !fs.readFileSync(at('cms')).toString('latin1').includes('.example'));
     const opened = execFileSync('openssl', ['cms', '-decrypt', '-binary', '-inform', 'DER', '-in', at('cms'), '-inkey', at('key')], { encoding: 'utf8' });
     assert.match(opened, /feed one/);
     assert.doesNotMatch(opened, /sentinel|SENT/);

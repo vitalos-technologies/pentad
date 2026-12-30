@@ -48,7 +48,7 @@ DAT-043 wait for as long as theirs is there. An evening without it is complete w
   question 4). No price, no figure worked out from one and no news text of Alpaca's goes into this public repository: not into
   its code, fixtures, logs, artifacts, reports or pictures. Those use invented names and sample data. A model's answer can quote its sheet, so
   `agents-live.yml`, whose log and recording are public (of a red run neither is, `scripts/private_run.mjs`), asks about invented companies only. `feed-names.yml` counts
-  once from which feeds the newest stories come; the names and counts leave it encrypted, and its log is one fixed word. The Worker's own logs name
+  once from which feeds the newest stories come and to which sites they lead; the names and counts leave it encrypted, and its log is one fixed word. The Worker's own logs name
   what failed and never what was read (`services/worker/test/logs.test.ts`).
 
 ## 4. News
