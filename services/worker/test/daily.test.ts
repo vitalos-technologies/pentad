@@ -286,6 +286,23 @@ test('a share whose day never comes: a bar of that day stored before the close d
   const got = await evening('2026-12-29', { has: (s, d) => !(s === 'BBB' && d === '2026-12-29') });
   expect([got.status, got.jobs['prices 5']!.note, got.jobs['price check']!.note]).toEqual(['degraded', 'no bar for 2026-12-29: BBB', 'no price of the day: BBB']);
 });
+test('a price that every step took for there and that is not stored: the look by name has the last word', async () => {
+  await evening('2026-12-28');
+  // BBB's past has changed, so its whole history is asked for, and that answer leaves BBB out.
+  const w: World = { price: s => (s === 'BBB' ? 90 : 100) }, usual = world(w, () => Date.parse('2026-12-29T21:30:00Z'))['alpaca.stock_bars'] as (url: URL) => Response;
+  const got = await evening('2026-12-29', { ...w, over: { 'alpaca.stock_bars': async (url: URL) => {
+    const body = await usual(url).json<{ bars: Record<string, unknown[]> }>();
+    return Response.json(url.searchParams.get('start')! < '2026-11' ? { ...body, bars: { ...body.bars, BBB: [] } } : body);
+  } } }), { note, body } = await endOf('2026-12-29');
+  expect([got.jobs['prices 1']!.ok, got.jobs['history of shares 1'], got.jobs['price check']!.note]).toEqual([1, { ok: 1, dropped: 1, note: 'no history: BBB' }, 'no price of the day: BBB']);
+  expect([got.status, note]).toEqual(['degraded', 'not whole: price check']);
+  expect(body).toContain('Not whole: a price of the day');
+});
+test('a halted share is told as it was before: by its tries, and not once more by the look at the end', async () => {
+  await evening('2026-12-28');
+  await evening('2026-12-29', { has: (s, d) => !(s === 'BBB' && d === '2026-12-29') });
+  expect((await endOf('2026-12-29')).note).toMatch(/^not whole: prices 5, prices from one exchange;/);
+});
 
 test('a share that halves with no listed reason has no price that evening; the evening after, a real crash is stored as it was', async () => {
   await evening('2026-12-28');

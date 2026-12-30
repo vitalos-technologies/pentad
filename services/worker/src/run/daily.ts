@@ -195,7 +195,7 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
     };
     if (market) await collectPrices(market);
     async function collectPrices(market: Market): Promise<void> {
-      const due = new Set<string>(), broken = new Set<string>();
+      const due = new Set<string>(), broken = new Set<string>(), begin = troubles.length;
       let missing: string[] = [];
       const note = (p: Priced | null): string[] => { for (const s of p?.due ?? []) due.add(s); for (const m of p?.moved ?? []) moves.set(m.symbol, m); return p?.missing ?? []; };
       // First of all: a name with a split today must not have its new price stored beside its old ones. On a closed day too,
@@ -239,7 +239,9 @@ export async function dailyRun({ env, steps, londonDate, options = {}, positions
       gone.push(...ended.map(goneTitle));
       // A person looks before the evening after, when the day is stored as it was.
       if (moves.size) await steps.do('tell of big moves', async () => { for (const m of moves.values()) await notify(db, { accountId, kind: 'big_move', category: 'research', title: `${m.symbol} has no price tonight`, body: `${moveSentence(m)} It has no price tonight.`, link: `/asset/${encodeURIComponent(m.symbol)}`, dedupeKey: `big_move:${m.symbol}:${m.day}` }, at()); });
-      await stage(PRICE_CHECK, c => pricesThere(c, shares, market.usSession, coins, market.coinSession), o => o.value.missing.length === 0, true);
+      const there = await stage(PRICE_CHECK, c => pricesThere(c, shares, market.usSession, coins, market.coinSession), o => o.value.missing.length === 0, true);
+      // It has the last word, and says nothing twice: a price that did not come is told already by the step that asked for it.
+      if (there?.missing.length !== 0 && troubles.length === begin) troubles.push({ step: PRICE_CHECK, told: true, moved: false });
       if (market.usSession) await stage('comparison prices', c => comparedPrices(c, market), o => o.items === 1, true);
       // A gap is on record and does not make the run degraded: a halted share has one for good.
       await stage('gaps in shares', c => findGaps(c, shares, market.sessions));
