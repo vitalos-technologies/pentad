@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { grade, type GradeInput } from '../src/grading.ts';
-import { money, signedMoney, signedPct, weightPct, mixPercents, pointsAhead, price, plainPct, ukClock, ukDay, ukLongDay, ukWhen } from '../src/format.ts';
+import { money, signedMoney, signedPct, weightPct, mixPercents, pointsAhead, price, plainPct, ukClock, ukDay, ukDaysAhead, ukLongDay, ukSession, ukWhen } from '../src/format.ts';
 
 const each = <T extends readonly unknown[]>(name: string, rows: readonly T[], check: (...row: T) => void): void => {
   for (const [n, row] of rows.entries()) test(`${name} [${n + 1}]`, () => check(...row));
@@ -70,6 +70,15 @@ each('UK days, short and long, either side of London midnight', [
   ['2026-07-01T22:59:59Z', '1 Jul', 'Wednesday, 1 Jul'], ['2026-07-01T23:00:00Z', '2 Jul', 'Thursday, 2 Jul'],
   ['2026-09-05T10:00:00Z', '5 Sep', 'Saturday, 5 Sep'],
 ] as const, (iso, short, long) => assert.deepEqual([ukDay(iso), ukLongDay(iso)], [short, long]));
+
+each('when the next US session opens: no day for today and tomorrow in London, else its weekday', [
+  ['2026-12-29T14:30:00Z', '2026-12-28T21:46:00Z', 1, '14:30 UK'], // screen 18
+  ['2026-12-29T14:30:00Z', '2026-12-29T00:00:00Z', 0, '14:30 UK'],
+  ['2027-01-04T14:30:00Z', '2027-01-01T21:46:00Z', 3, 'Mon 14:30 UK'], ['2027-01-04T14:30:00Z', '2027-01-02T23:59:59Z', 2, 'Mon 14:30 UK'], ['2027-01-04T14:30:00Z', '2027-01-03T00:00:00Z', 1, '14:30 UK'],
+  ['2027-07-06T13:30:00Z', '2027-07-02T22:59:59Z', 4, 'Tue 14:30 UK'], // over a Monday without trading
+  ['2027-03-29T13:30:00Z', '2027-03-27T23:30:00Z', 2, 'Mon 14:30 UK'], // the Sunday between has 23 hours
+  ['2026-10-26T13:30:00Z', '2026-10-24T22:59:00Z', 2, 'Mon 13:30 UK'], ['2026-10-26T13:30:00Z', '2026-10-24T23:00:00Z', 1, '13:30 UK'], // and here 25
+] as const, (iso, asOf, days, text) => assert.deepEqual([ukDaysAhead(iso, asOf), ukSession(iso, asOf)], [days, text]));
 
 each('UK day with the year, only when it is another year in London', [
   ['2026-12-28T21:42:00Z', '2026-12-28T21:42:00Z', '28 Dec'],
