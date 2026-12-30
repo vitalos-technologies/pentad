@@ -21,6 +21,7 @@ import { agentSetups, PROMPT_VERSION } from './setups.ts';
 import { mayGoToTheModel } from './sources.ts';
 import { against, reasonWords, type CheckName, type Checks, type Signal } from './reasons.ts';
 import { fail, parseAnswer, type Validated } from './validate.ts';
+import { GRAVE, withoutTold } from './write.ts';
 
 const RULES = tradingRules(trading);
 
@@ -47,7 +48,7 @@ export function managerSheet(asOf: string, candidates: readonly CandidateRow[], 
     const position = holdings.positions.find(p => p.symbol === c.symbol);
     const checks = CHECKS.map(([check, letter, name]): ManagerCheck => {
       const v = verdicts.find(x => x.symbol === c.symbol && x.check_name === check);
-      return { id: `${c.symbol}.${letter}`, check: name, signal: v?.signal ?? 'none', short: v?.short_reason ?? null, result: v ? [v.label, v.text].filter(Boolean).join('. ') : 'No verdict', ...(v?.carried_from ? { from: v.carried_from } : {}) };
+      return { id: `${c.symbol}.${letter}`, check: name, signal: v?.signal ?? 'none', short: v?.short_reason === GRAVE ? null : v?.short_reason ?? null, result: v ? [v.label, v.text && withoutTold(v.text)].filter(Boolean).join('. ') : 'No verdict', ...(v?.carried_from ? { from: v.carried_from } : {}) };
     });
     return {
       symbol: c.symbol, held: held(c), eligible: c.eligible === 1, ...(c.ineligible_reason && !held(c) ? { why_not_eligible: c.ineligible_reason } : {}),
