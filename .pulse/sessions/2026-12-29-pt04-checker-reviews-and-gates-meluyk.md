@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T15:30Z
+updated: 2026-12-30T15:59Z
 prs:
 ---
 
@@ -193,3 +193,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 14:18Z: Joined #279 to #284 with main at 0a9514c1 in a throwaway copy: no conflict, all suites pass; the lines stand.
 - 2026-12-30 15:25Z: Read #287, whole figures: one P2, a price on Alert centre still breaks at some widths.
 - 2026-12-30 15:30Z: Read #287 again at 6feda743: losses hold with long amounts too; the price on Alert centre is left.
+- 2026-12-30 15:59Z: Signed #287 at 69988e3d: no figure breaks over two lines any more.
