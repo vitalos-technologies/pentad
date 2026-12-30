@@ -497,6 +497,7 @@ column says so, by a needs-you issue that names no figure and no finding.
 | Key age | the deploy token is looked at with the live version (`docs/70-ops-monitoring.md`). The other keys: GitHub, Settings, Environments, `pentad` shows when each was last changed | a key is a year old ("Give Pentad a new key") |
 | Dependencies | `pnpm outdated -r`, one small pull request; a hole is told to the Planner and never written here | never |
 | Central-bank dates | against the page named in `config/economic-events.json`: next year's in December, and whether one of this year's has moved; the report says when they are missing | never |
+| Days New York is closed | against the page named in `config/market-days.json`: the next year when the exchange has published it, at the latest in the last year of the list | never |
 | Spending | the weekly reports' lines against `docs/60-capacity-and-budgets.md` | a trigger there has fired |
 
 ## Where things are
