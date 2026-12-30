@@ -63,7 +63,7 @@ block the list.
 - [x] DAT-010 Daily bars for all stock members are fetched with the multi-symbol bars endpoint, adjusted for splits and dividends... (`docs/40-data-spec.md`) | run 52545829291
 - [x] DAT-011 The price step asks for the consolidated feed with an end time 16 minutes in the past, and not before 20 minutes af... (`docs/40-data-spec.md`) | run 52545829291
 - [x] DAT-012 Coin bars come from the crypto bars endpoint by UTC day (`docs/40-data-spec.md`) | run 52545829291
-- [ ] DAT-013 On a split, dividend or symbol change (corporate actions endpoint), the name's whole history is refetched and store... (`docs/40-data-spec.md`)
+- [x] DAT-013 On a split, dividend or symbol change (corporate actions endpoint), the name's whole history is refetched and store... (`docs/40-data-spec.md`) | run 52645764565
 - [x] DAT-015 The market calendar and clock decide session dates, the next open ("Next US session · 14:30 UK") and whether today... (`docs/40-data-spec.md`) | run 52619008044
 - [x] DAT-020 Alpaca News is fetched since the last run for all members in batches of symbols (`docs/40-data-spec.md`) | run 52545829291
 - [x] DAT-021 For a member with no Alpaca item in 3 days, Finnhub company news is fetched for those days (`docs/40-data-spec.md`) | run 52545829291
@@ -271,7 +271,7 @@ block the list.
 - [x] ALR-002 Push uses the Web Push standard with VAPID keys held as Worker secrets, made once by the provision script and never... (`docs/62-alerts-and-notifications.md`) | run 52619008044
 - [x] ALR-003 A push shows the title and body above and nothing else (`docs/62-alerts-and-notifications.md`) | run 52635213199
 - [x] ALR-004 A push never carries an action that trades (`docs/62-alerts-and-notifications.md`) | run 52545829291
-- [ ] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`)
+- [x] ALR-005 A price alert is checked against the latest price every 5 minutes in US market hours for shares and every 5 minutes... (`docs/62-alerts-and-notifications.md`) | run 52645764565
 - [x] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`) | run 52615099895
 - [x] ALR-007 Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date (`docs/62-alerts-and-notifications.md`) | run 52635213199
 - [x] ALR-008 A subscription that the push service reports as gone is removed (`docs/62-alerts-and-notifications.md`) | run 52635213199
@@ -292,7 +292,7 @@ block the list.
 ## Phase 8: Ops (17)
 
 - [ ] DAT-060 D1 is exported to R2 every day (`docs/40-data-spec.md`)
-- [ ] DBS-007 A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row (`docs/46-database.md`)
+- [x] DBS-007 A daily job (03:20 UTC) exports the database to R2 and records size and row counts in its `job_runs` row (`docs/46-database.md`) | run 52645764565
 - [ ] OPS-001 A watchdog cron checks each row of the table every 5 minutes and acts as it says (`docs/70-ops-monitoring.md`)
 - [x] OPS-002 `/api/health` shows each signal's state (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-003 Logs are structured, carry the run id and step, and never contain a secret, a key, an Access token or a full provid... (`docs/70-ops-monitoring.md`) | run 52618288819
