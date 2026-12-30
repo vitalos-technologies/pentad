@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T00:48Z
+updated: 2026-12-30T00:56Z
 updated: 2026-12-29T19:57Z
 updated: 2026-12-29T22:08Z
 updated: 2026-12-29T22:50Z
@@ -87,3 +87,4 @@ pt06 Data: Phase 1
 - 2026-12-29 23:51Z: The first live day: what Security, Platform and the Checker asked for is in
 - 2026-12-30 00:32Z: Ten lines ticked: the data's and the notifications'; #209 is merged
 - 2026-12-30 00:48Z: Real answers: what a provider can say that our made-up ones did not; goes up for reading
+- 2026-12-30 00:56Z: OPS-005 and ARC-005: the weekly report is told in the app, a test of the CPU time, no money in the public status

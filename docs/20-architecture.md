@@ -43,7 +43,7 @@ cron 21:15 Europe/London (two UTC crons; the handler checks London time, so summ
 - **ARC-002** · P1 · A run is keyed by its London date; starting a run that already exists resumes it and never creates a second.
 - **ARC-003** · P1 · The run starts at 21:15 Europe/London all year: crons fire at 20:15 and 21:15 UTC and the handler starts the run only when London's clock reads 21:15.
 - **ARC-004** · P1 · On a day the US market is closed, the run covers coins only, carries stock verdicts forward, proposes no stock trades and says so on the Daily run screen.
-- **ARC-005** · P3 · Research steps work through names in batches sized so one step stays under 40 outbound requests and 20 seconds of CPU time, with at most 4 model calls in flight.
+- **ARC-005** · P3 · Research steps work through names ten at a time; one step makes at most 39 model calls, repeats included, with at most 4 in flight. The research of the whole universe takes less than 20 seconds of CPU in a test on made-up answers, so a step of ten stays far under Cloudflare's 30.
 
 ## 3. Limits designed for (re-check in Phase 0; values in `docs/40-data-spec.md` section 9)
 
