@@ -126,6 +126,7 @@ test('why a proposal expired: the same words on every screen that shows it, and 
   // And each is written by what really happens.
   await db_.prepare('DELETE FROM accounts').run(); // the app has one account
   const c = await start(), limit = await propose(c), why = async (id: string): Promise<unknown> => (await reads(c).one(id)).proposal.expired_because;
+  await event(c, limit.id, 'approved'); // its last event says why, not its first
   await db_.batch(await expireProposals(db_, c.account, c.clock.now, { side: 'buy', because: 'daily_loss' }));
   const stopped = await propose(c);
   await turnOn(db_, c.account, 'owner', 'x', c.clock.now);
