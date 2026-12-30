@@ -3,6 +3,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import trading from '../../../../config/trading.json';
+import { eventStop } from '@pentad/core/events';
 import { applyDecisions } from '@pentad/core/manager';
 import { tradingRules } from '@pentad/core/rules';
 import source from '../../src/agents/manager.ts?raw';
@@ -39,6 +40,16 @@ test('the sheet: held first, then by score, with every number worked out by code
     { id: 'MERI.F', check: 'Fundamentals', signal: '=', short: 'Net income $71 million', result: 'Neutral \u00b7 5/10. Net income was $71 million.', from: '2026-12-27' }, { id: 'MERI.S', check: 'Sentiment', signal: 'none', short: null, result: 'No verdict' },
     { id: 'MERI.T', check: 'Technicals', signal: '+', short: '3% above a rising 200-day average', result: 'Pass. 3% above the 200-day average, which has risen for 5 weeks.' },
   ]);
+});
+
+test('what a company told the SEC is not told to the manager, only that the name is not to be bought (ADR-024)', () => {
+  const pinned = (ineligible_reason: string | null): CandidateRow[] => [...candidates, { symbol: 'PIN', agree: 3, eligible: 0, ineligible_reason, score: 300_000 }];
+  for (const known of [null, { files: '8-K' as const, readAt: AS_OF, filings: [{ filedAt: AS_OF, items: ['4.02'] }] }]) {
+    const reason = eventStop(known, tradingRules(trading).events, AS_OF), made = managerSheet(AS_OF, pinned(reason), verdicts, holdings);
+    expect(reason).toContain('SEC');
+    expect(made.names.find(n => n.symbol === 'PIN')).toMatchObject({ held: false, eligible: false, why_not_eligible: 'Not to be bought for now' });
+    expect(JSON.stringify(made)).not.toMatch(/SEC|accounts|told/);
+  }
 });
 
 test('a position without a price has no weight, and none is guessed', () => {

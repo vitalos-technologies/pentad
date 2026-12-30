@@ -7,7 +7,7 @@ import type { Env } from '../env.ts';
 import { fetchPicture } from '../providers/picture.ts';
 import { fail, noDataYet } from '../respond.ts';
 import { alerts } from './markets.ts';
-import { newestOf } from './quotes.ts';
+import { newestOf, type Newest } from './quotes.ts';
 import { calendar, news, notifications } from './reports.ts';
 import { london } from '../run/schedule.ts';
 import { ensureAccount } from '../storage/account.ts';
@@ -28,7 +28,7 @@ const onLive = (answer: (c: C, accountId: string, now: string) => Promise<Respon
 const envelope = (c: C, now: string): { as_of: string; mode: 'paper' | 'live'; sample: boolean } => ({ as_of: now, mode: c.env.TRADING_MODE, sample: false });
 
 /** A few seconds at most: the last close stands in when the newest price does not come. */
-const latestOf = (c: C): Latest => async symbol => (await newestOf(c.env, [symbol])).get(symbol) ?? null;
+const latestOf = (c: C, asked: Newest['asked'] = {}): Latest => async symbol => { const got = await newestOf(c, [symbol]); Object.assign(asked, got.asked); return got.prices.get(symbol) ?? null; };
 
 const mark = (change: (c: C, accountId: string, id: string, now: string) => Promise<Response | null>, on: boolean): MiddlewareHandler<{ Bindings: Env }> => onLive(async (c, accountId, now) => {
   const id = c.req.param('id')!; // both routes that use this have an :id
@@ -61,8 +61,8 @@ export const notices = new Hono<{ Bindings: Env }>()
   .get('/notifications', onLive(async (c, accountId, now) => c.json({ ...envelope(c, now), ...await readNotices(c.env.DB, accountId) } satisfies Notifications), notifications))
   .post('/notifications/read', onLive(async (c, accountId, now) => { await markAllRead(c.env.DB, accountId, now); return c.json({ ...envelope(c, now), unread: 0 } satisfies ReadAll); }))
   .get('/alerts', onLive(async (c, accountId, now) => {
-    const found = await readAlerts(c.env.DB, accountId, c.req.query('symbol') ?? '', latestOf(c), now);
-    return found ? c.json({ ...envelope(c, now), ...found } satisfies Alerts) : fail(c, 404, 'not_in_universe', 'Pentad does not cover this name, or has no price for it.');
+    const asked: Newest['asked'] = {}, found = await readAlerts(c.env.DB, accountId, c.req.query('symbol') ?? '', latestOf(c, asked), now);
+    return found ? c.json({ ...envelope(c, now), ...asked, ...found } satisfies Alerts) : fail(c, 404, 'not_in_universe', 'Pentad does not cover this name, or has no price for it.');
   }, alerts))
   .post('/alerts', onLive(async (c, accountId, now) => {
     const body = AlertChange.safeParse(await c.req.json().catch(() => null));

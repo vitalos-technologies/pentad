@@ -137,6 +137,18 @@ test('a safety notice comes again every half hour until the Owner opens the app'
   await ask('/api/notifications', { env, headers: { 'pentad-visible': '1' } });
   expect((await sendPushes(env, at(160), s.transport)).sent).toBe(0);
 });
+test('a page left open for two hours is nobody looking: the safety notice goes out every half hour, and one tap ends it (APP-019)', async () => {
+  await device(PHONE); await tell('safety', 'Trading stopped', at(0));
+  const s = service(), minutes: number[] = [];
+  for (let m = 1; m <= 120; m++) {
+    await ask('/api/now', { env, headers: { 'pentad-visible': m % 2 ? '0' : '1' } }); // the timer's question never counts, whatever it says
+    if (m % 5 === 0) await ask('/api/agents', { env, headers: { 'pentad-visible': '0' } }); // the screen it reads again
+    if ((await sendPushes(env, at(m), s.transport)).sent) minutes.push(m);
+  }
+  expect(minutes).toEqual([1, 31, 61, 91]);
+  await ask('/api/agents', { env, headers: { 'pentad-visible': '1' } });
+  expect((await sendPushes(env, at(130), s.transport)).sent).toBe(0);
+});
 test('a safety notice goes first, a new one before one that repeats, and is tried until the phone has it', async () => {
   await device(PHONE);
   await tell('safety', 'repeats', at(0)); await sendPushes(env, at(1), service().transport);

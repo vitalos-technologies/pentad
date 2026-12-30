@@ -78,7 +78,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => (
 const sub = ({ waiting: [first, ...rest], as_of }: Data): string => (first ? `${rest.length + 1} waiting · ${ukWhen(first.created_at, as_of)}` : 'None waiting');
 
 export const Proposals = () => (
-  <Screen<Data> id="15-proposals" path="/api/proposals" title={{ text: 'Proposals', look: 'tab', sub }} loading={<Skeleton blocks={[[170, 13], [25, 12], [104, 3], [25, 16], [163, 9], [42, 48]]} />}>
+  <Screen<Data> id="15-proposals" until={d => d.waiting.map(p => p.lapses_at).filter(Boolean).sort()[0] ?? null} about={d => (d.switch_on || d.waiting.length === 0 ? null : d.waiting)} path="/api/proposals" title={{ text: 'Proposals', look: 'tab', sub }} loading={<Skeleton blocks={[[170, 13], [25, 12], [104, 3], [25, 16], [163, 9], [42, 48]]} />}>
     {(data, offline) => <Ready data={data} offline={offline} />}
   </Screen>
 );
