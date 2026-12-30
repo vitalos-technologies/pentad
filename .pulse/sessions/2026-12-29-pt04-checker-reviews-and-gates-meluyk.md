@@ -9,7 +9,7 @@ branch: claude/pt04-checker
 title: pt04 Checker: reviews and gates
 status: active
 started: 2026-12-29T05:39Z
-updated: 2026-12-30T06:20Z
+updated: 2026-12-30T06:25Z
 prs:
 ---
 
@@ -135,3 +135,4 @@ pt04 Checker: reviews and gates
 - 2026-12-30 06:18Z: #262 at afe46cfc read: can be merged; #267 read, waits for its gate
 - 2026-12-30 06:19Z: #267 at 5a7455be read: can be merged, one P2 on shallow clones
 - 2026-12-30 06:20Z: #258 read as a draft: one P2, a double tap on Close leaves the screen
+- 2026-12-30 06:25Z: #266 at 811d0e5d read: can be merged
