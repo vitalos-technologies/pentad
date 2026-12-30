@@ -23,6 +23,7 @@ test('the other side is asked without a cookie or a key of ours, and no redirect
   expect(await fetchPicture(AT, asked)).toEqual({ bytes: JPEG, type: 'image/jpeg' }); // its own word for the type counts for nothing
   const [address, init] = asked.mock.calls[0]!;
   expect([address, init!.redirect, Object.keys(init!.headers!)]).toEqual([AT, 'manual', ['accept']]);
+  expect(init).toMatchObject({ cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': 86_400, '300-599': 0 } } }); // a day at Cloudflare too, and a failure not at all
   expect(await fetchPicture(AT, gives(null, { status: 302, headers: { location: 'https://evil.example/' } }))).toBeNull();
   const never = vi.fn<typeof fetch>();
   expect(await fetchPicture('https://evil.example/a.jpg', never)).toBeNull();

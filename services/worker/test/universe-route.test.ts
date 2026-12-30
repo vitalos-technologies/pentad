@@ -1,8 +1,10 @@
 // The Owner's word on a list of names that waits (ENG-005, ENG-006, ADR-019): only the newest, only as it was built, and only so many builds a day.
 import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
+import { sec } from '../../../config/providers.json';
 import { WaitingList } from '@pentad/shared/schemas';
 import type { Env } from '../src/env.ts';
+import { BUILD_CALLS, buildFits } from '../src/run/build-universe.ts';
 import { keepWaiting, type Waiting } from '../src/run/let-in.ts';
 import type { Member } from '../src/run/universe.ts';
 import { membersOfVersion } from '../src/storage/members.ts';
@@ -56,7 +58,7 @@ test('the screen gets what is decided: how many, who comes in, who goes out with
     name, built_on: TODAY, first: false, counts: { us: 2, global: 0, crypto: 1 },
     comes_in: [{ symbol: 'DDD', name: 'DDD Inc' }, { symbol: 'BTC/USD', name: 'BTC/USD Inc' }],
     goes_out: [{ symbol: 'CCC', name: 'CCC Inc', held: true }, { symbol: 'BBB', name: 'BBB Inc', held: false }],
-    left_out: [{ reason: 'no address at SEC', symbols: ['EEE'] }], can_use: true, building: false, builds_left: 3,
+    left_out: [{ reason: 'no address at SEC', symbols: ['EEE'] }], can_use: true,
   });
 });
 
@@ -130,7 +132,7 @@ test('a run that has begun keeps the list it began with', async () => {
 test('"build it again" takes nothing from the request, three times a day, a failed one counted, and never two at once', async () => {
   const name = await kept(['AAA', 'DDD'], await inForce('AAA', 'BBB'));
   const first = await send('build', { londonDate: '2020-01-01', letIn: name });
-  expect([first.status, WaitingList.parse(await first.json()).waiting]).toMatchObject([200, { building: true, builds_left: 2 }]);
+  expect([first.status, WaitingList.parse(await first.json())]).toMatchObject([200, { building: true, builds_left: 2 }]);
   expect(made).toEqual([{ id: `universe-asked-${TODAY}-1`, params: { londonDate: TODAY }, status: 'running' }]);
   for (const path of ['build', 'let-in']) expect(await code(await send(path, { name }))).toEqual([409, 'building']);
   made[0]!.status = 'errored';
@@ -139,7 +141,7 @@ test('"build it again" takes nothing from the request, three times a day, a fail
   made[1]!.status = 'complete';
   vi.spyOn(console, 'error').mockImplementation(() => {});
   refuses = true; expect((await send('build')).status).toBe(500); refuses = false;
-  expect([await code(await send('build')), made.length, (await look())!.builds_left]).toEqual([[409, 'no_builds_left'], 2, 0]);
+  expect([await code(await send('build')), made.length, (await whole()).builds_left]).toEqual([[409, 'no_builds_left'], 2, 0]);
   expect((await done()).map(a => a.action)).toEqual(['universe_build', 'universe_build', 'universe_build']);
   expect(await names()).toEqual(['AAA', 'BBB']);
 });
@@ -157,10 +159,29 @@ test('no build from a quarter of an hour before the evening run until it has end
   expect(made).toHaveLength(3);
 });
 
+test('a build is refused with a sentence before it could take the calls to SEC that the evening run needs', async () => {
+  await inForce('AAA', 'BBB');
+  const used = (from: number, to: number): Promise<unknown> => DB.prepare("INSERT INTO raw_fetches (id, provider, endpoint, params_hash, status, bytes, fetched_at) WITH RECURSIVE k(n) AS (SELECT ?1 UNION ALL SELECT n + 1 FROM k WHERE n < ?2) SELECT 'kept' || n, 'sec', 'x', 'x', 200, 0, ?3 FROM k").bind(from, to, `${TODAY}T07:00:00.000Z`).run();
+  const room = sec.list_per_day - BUILD_CALLS;
+  try {
+    await used(1, room);
+    expect((await send('build')).status).toBe(200);
+    made[0]!.status = 'complete';
+    await used(room + 1, room + 1);
+    const no = await send('build');
+    expect([no.status, (await no.json<{ error: { code: string; message: string } }>()).error]).toMatchObject([409, { code: 'calls_kept', message: expect.stringContaining('kept for the evening run') as string }]);
+    expect([made.length, (await done()).length]).toEqual([1, 1]); // not begun, and not counted as one of the three
+  } finally { await DB.prepare("DELETE FROM raw_fetches WHERE id LIKE 'kept%'").run(); }
+});
+
+test('the three builds of a day fit into the part of SEC\'s day that is theirs, and a first evening at its worst into the rest', () => {
+  expect([buildFits(2 * BUILD_CALLS), sec.per_day - sec.list_per_day >= 3_800]).toEqual([true, true]); // 3,771: docs/60-capacity-and-budgets.md section 2
+});
+
 test("the month's own build counts as running too", async () => {
   await kept(['AAA', 'DDD'], await inForce('AAA', 'BBB'));
   made = [{ id: `universe-${TODAY}`, params: {}, status: 'queued' }];
-  expect((await look())!.building).toBe(true);
+  expect((await whole()).building).toBe(true);
   expect(await code(await send('build'))).toEqual([409, 'building']);
 });
 

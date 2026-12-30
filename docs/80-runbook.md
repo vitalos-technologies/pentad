@@ -61,20 +61,21 @@ address. While Access does not cover it, a deploy is refused.
 A step of its own, on the Owner's word, after a first deploy has worked. Until then every environment is on `demo`: the
 crons are registered and start nothing. This is about data only; `BROKER` and `TRADING_MODE` stay as they are.
 
-1. Finnhub's written answer first (`docs/reports/provider-terms.md` section 1): may its data be used this way, and may it
-   be sent to the Claude API? Until it is there, this step waits, and Finnhub's data stays out of what the model reads.
-   The same page has a question to CoinGecko (5): its answer comes before this step too. Question 4, to Alpaca, is decided.
-2. `GET /api/health` shows every provider key and `SEC_CONTACT_EMAIL` as present.
-3. Change `DATA_SOURCE` to `live` for `preview` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else.
-4. As soon as that deploy is green, before anything else: the Owner opens the app, makes the two passkeys and writes the recovery
-   code on paper (ADR-018). It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
+The first day, with its times, what good looks like at each step and the way back, is in `docs/reports/first-live-day.md`.
+
+1. Finnhub and CoinGecko are switched off until their written answers are there (ADR-019, `docs/reports/provider-terms.md`): live data may start
+   without them. Question 4 there, to Alpaca, is decided.
+2. `GET /api/health` of production shows every provider key and `SEC_CONTACT_EMAIL` as present.
+3. Change `DATA_SOURCE` to `live` for `production` in `services/worker/wrangler.jsonc`, in a pull request that does nothing else, merged only when the Owner is there with the phone. Not for preview: it may
+   not hold Alpaca's and Anthropic's keys (`services/worker/src/env.ts`), so live data there would be nearly empty.
+4. As soon as that deploy is green and **live version** has said "ours", before anything else: the Owner opens the app, makes the two passkeys and writes the
+   recovery code on paper (ADR-018). Exactly those two are listed then. If none is made within 30 minutes, or one is there that the Owner did not make, go back to `demo`. It cannot be done earlier, because on sample data none can be made, and it must not wait, because the
    first one needs no other passkey, only the sign-in.
-5. The first Saturday cron (06:30 UTC) builds the universe, because there is none yet. Read its `job_runs` row: who was left
-   out and why. Without a universe the evening run stops and says so.
-6. On the phone, open preview, turn "Proposal alerts" on, and see that the evening's first
+5. The list of names is built by the next Saturday cron (06:30 UTC), because there is none yet, or at once from the app (Agents) or by hand, and waits to be read:
+   "Let a list of names in". Without a list the evening run stops and says so.
+6. On the phone, turn "Proposal alerts" on, and see that the evening's first
    notification arrives and opens the right screen. It cannot be tried before: on sample data none is asked for and none is sent.
 7. Watch one evening run from 21:15 UK to its end, and read what it says was missing.
-8. Then the same change for `production`, and step 4 again there: a passkey counts for one address only.
 
 To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 

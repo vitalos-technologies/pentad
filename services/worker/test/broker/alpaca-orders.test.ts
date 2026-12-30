@@ -92,7 +92,7 @@ test('nothing is sent when the order costs more than its maximum, or the account
   expect(sent.filter(s => s.method === 'POST')).toHaveLength(1);
 });
 
-test('RSK-021: a stop-loss and a sale go out on an account that may short or borrow, or whose settings cannot be read; not on one that is blocked or no paper account', async () => {
+test('RSK-021: a stop-loss and a sale go out on an account that may short or borrow, or that cannot be read at all; not on one that says it is blocked or no paper account', async () => {
   const STOP: OrderRequest = { clientOrderId: 'pentad-p1-stop-1', symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), purpose: 'stop', stopPrice: d('379.6') }, EXIT: OrderRequest = { clientOrderId: 'pentad-p2-exit', symbol: 'NOVA', assetClass: 'us_equity', qty: d('9.895'), purpose: 'exit' };
   const taken = { ...ORDER, side: 'sell', limit_price: null }, answers = new Map<OrderRequest, object>([[STOP, { ...taken, client_order_id: STOP.clientOrderId, type: 'stop', stop_price: '379.6' }], [EXIT, { ...taken, client_order_id: EXIT.clientOrderId, type: 'market' }]]);
   for (const [order, answer] of answers) {
@@ -103,7 +103,15 @@ test('RSK-021: a stop-loss and a sale go out on an account that may short or bor
       await expect(broker.placeOrder(ENTRY)).rejects.toBeDefined(); // nor does the sale open the way for a buy
       expect(sent.filter(s => s.method === 'POST')).toHaveLength(1);
     }
-    for (const bad of [{ ...ACCOUNT, trading_blocked: true }, { ...ACCOUNT, account_number: 'X1' }, no(401), no(500)]) {
+    for (const silence of [no(500), no(429), new Response('<html>'), new Error('the line dropped')]) {
+      const { broker, sent } = alpaca({ 'GET /v2/account': [silence, silence, { ...ACCOUNT, trading_blocked: true }], 'POST /v2/orders': answer });
+      expect(await broker.placeOrder(order), order.purpose).toMatchObject({ side: 'sell' });
+      await expect(broker.placeOrder(ENTRY)).rejects.toMatchObject(NO_ANSWER); // a buy waits for an answer
+      await expect(broker.placeOrder(order)).rejects.toBeDefined(); // asked again, and now it says that it is blocked
+      expect(new Set(sent.map(q => new URL(q.request.url).host))).toEqual(new Set(['paper-api.alpaca.markets']));
+      expect(sent.filter(s => s.method === 'POST')).toHaveLength(1);
+    }
+    for (const bad of [{ ...ACCOUNT, trading_blocked: true }, { ...ACCOUNT, account_number: 'X1' }, no(401)]) {
       const { broker, sent } = alpaca({ 'GET /v2/account': bad, 'POST /v2/orders': answer });
       await expect(broker.placeOrder(order)).rejects.toBeDefined();
       expect(sent.some(s => s.method === 'POST')).toBe(false);

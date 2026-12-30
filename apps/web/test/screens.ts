@@ -105,6 +105,8 @@ export const SCREENS: readonly ScreenCase[] = [
     'first-day': { ...bars, ...NO_PRICE, bars: [], average: [], trend: null } satisfies Bars,
   } },
   { id: '11-price-alert', path: '/asset/NOVA/alert', api: '/api/alerts?symbol=NOVA', answer: alerts, figure: '$412.60', states: {
+    'left-the-list': { ...alerts, covered: false, form: null, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'daily', push: true }, { id: 'a2', symbol: 'NOVA', direction: 'below', target: '380.00', frequency: 'once', push: false }] } satisfies Alerts,
+    'no-price': { ...alerts, form: null, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'daily', push: true }, { id: 'a2', symbol: 'NOVA', direction: 'below', target: '380.00', frequency: 'once', push: false }] } satisfies Alerts,
     'alerts-set': { ...alerts, alerts: [{ id: 'a1', symbol: 'NOVA', direction: 'above', target: '410.00', frequency: 'daily', push: true }, { id: 'a2', symbol: 'NOVA', direction: 'below', target: '380.00', frequency: 'once', push: false }] } satisfies Alerts,
   } },
   { id: '12-notifications', path: '/notifications', api: '/api/notifications', answer: notifications, figure: 'NOVA crossed $410', states: {
