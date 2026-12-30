@@ -6,7 +6,7 @@ import { sec } from '../../../config/providers.json';
 import { ProviderClient } from '../src/providers/client.ts';
 import { fakeProviders, type FakeAnswer } from '../src/providers/fake.ts';
 import { FilingLook, eventWords } from '../src/run/filing-look.ts';
-import { addFilingRead, addFilings, eventFilingsAsOf } from '../src/storage/company.ts';
+import { addFilingRead, addFilings, eventFilingsAsOf, filingsAsOf } from '../src/storage/company.ts';
 import { makeEnv } from './helpers.ts';
 
 const DB = bindings.DB, START = '2026-12-29T22:00:00.000Z', EVENING = '2026-12-29T21:25:00.000Z';
@@ -30,11 +30,35 @@ test('an 8-K that came after the evening is seen, and SEC is asked once a minute
   await l.of('AAA'); expect(asked).toHaveLength(1);
   pass(60_000); await l.of('AAA'); expect(asked).toHaveLength(2);
 });
-test('when SEC does not answer, or an 8-K in its answer cannot be read, what the evening read stands with its own time, and the failure is on record', async () => {
+test('when SEC does not answer, what the evening read stands with its own time, and the failure is on record', async () => {
   await evening();
   expect(brief(await look(() => new Response('', { status: 403 })).look.of('AAA'))).toEqual(['8-K', EVENING, [['8.01']]]);
   expect(await DB.prepare("SELECT note FROM job_runs WHERE run_id = 'filings-2026-12-29T22' AND note LIKE '%refused%'").first('note')).toBe('sec.submissions refused (403)');
-  expect(brief(await look(() => answer({ ...NEW, acceptanceDateTime: 'x' }, OLD)).look.of('AAA'))).toEqual(['8-K', EVENING, [['8.01']]]);
+});
+test.each<[string, object]>([['no number', { items: '' }], ['an odd number', { items: '4.02;9.01' }], ['no time', { acceptanceDateTime: 'x' }]])('SEC answers with a new 8-K that has %s: that is what stands, also when asked again within the minute or when SEC then fails', async (_, odd) => {
+  await evening();
+  let down = false;
+  const { look: l, asked, pass } = look(() => (down ? new Response('', { status: 403 }) : answer({ ...NEW, ...odd }, OLD)));
+  const unknown = (at: string): unknown => ['AAA', at, null], of = async (): Promise<unknown> => { const e = await l.of('AAA'); return ['AAA', e?.readAt, e?.files]; };
+  expect([await of(), await of(), asked.length]).toEqual([unknown(START), unknown(START), 1]);
+  down = true; pass(60_000);
+  expect([await of(), asked.length]).toEqual([unknown(START), 2]);
+  down = false; pass(60_000);
+  expect(await of()).toEqual(unknown('2026-12-29T22:02:00.000Z'));
+});
+test('two questions at once are one to SEC, and both wait for its answer', async () => {
+  await evening();
+  const { look: l, asked } = look(() => answer(NEW, OLD)), [one, two] = await Promise.all([l.of('AAA'), l.of('AAA')]);
+  expect([brief(one), two, asked.length]).toEqual([['8-K', START, [['4.02', '9.01'], ['8.01']]], one, 1]);
+});
+test('a look that breaks is no answer, and it is asked again at once', async () => {
+  await evening();
+  let broken = true;
+  const client = (): ProviderClient => { if (broken) throw new Error('down'); return new ProviderClient(makeEnv(), { transport: fakeProviders({ 'sec.submissions': () => answer(NEW, OLD) }), clock: { now: () => Date.parse(START), sleep: async () => undefined } }); };
+  const l = new FilingLook(makeEnv(), client, () => Date.parse(START));
+  await expect(l.of('AAA')).rejects.toThrow('down');
+  broken = false;
+  expect(brief(await l.of('AAA'))).toEqual(['8-K', START, [['4.02', '9.01'], ['8.01']]]);
 });
 test('a look takes none of the calls that are kept for the evening run', async () => {
   await evening();
@@ -53,11 +77,11 @@ test('an 8-K without its numbers says that they are not known; other forms and o
   await addFilingRead(DB, 'AAA', '8-K', stored);
   expect((await eventFilingsAsOf(DB, ['AAA'], '2025-12-01T00:00:00Z', START)).get('AAA')!.filings).toEqual([{ accession: stored.accession, form: '8-K', items: null, filedAt: stored.filedAt }]);
 });
-test('an 8-K whose numbers SEC gives later is known from then on, and until then its list does not count as read', async () => {
+test('an 8-K whose numbers SEC gives later is known from then on, and until then nothing is known', async () => {
   await evening();
   let late = filed(1, '', '2026-12-29T21:50:00.000Z');
   const { look: l, pass } = look(() => answer(late, OLD));
-  expect(brief(await l.of('AAA'))).toEqual(['8-K', EVENING, [['8.01']]]);
+  expect((await l.of('AAA'))!.files).toBe(null);
   late = NEW; pass(60_000);
   expect(brief(await l.of('AAA'))).toEqual(['8-K', '2026-12-29T22:01:00.000Z', [['4.02', '9.01'], ['8.01']]]);
 });
@@ -65,11 +89,17 @@ test('a renamed share has the 8-Ks of its old name; while they are not found und
   await evening();
   const of = async (): Promise<unknown> => brief((await eventFilingsAsOf(DB, ['NEW'], '2026-01-01T00:00:00Z', START)).get('NEW') ?? null), had = { ...stored, symbol: 'NEW' };
   await addFilings(DB, [had]); await addFilingRead(DB, 'NEW', '8-K', stored, [had]);
-  expect(await of()).toBe(null);
+  expect(await of()).toEqual([null, EVENING, []]);
   await addFilings(DB, [{ ...had, accession: 'q', form: '10-Q', items: null }]); await addFilingRead(DB, 'NEW', '8-K', stored, [had]);
   expect(await of()).toEqual(['8-K', EVENING, [['8.01']]]);
   await addFilingRead(DB, 'NEW', '8-K', { ...stored, fetchedAt: START }, [{ ...had, items: '4.02' }]); // SEC says other numbers than are stored
-  expect(await of()).toEqual(['8-K', EVENING, [['8.01']]]);
+  expect(await of()).toEqual([null, START, [['8.01']]]);
+});
+test('an amended 8-K counts for its numbers, and so does one under a name of its own; the amended one is no filing on the sheet', async () => {
+  await evening();
+  const { look: l } = look(() => answer({ ...NEW, form: '8-K/A' }, { ...filed(2, '1.03', '2026-12-29T21:40:00.000Z'), form: '8-K12B' }, OLD));
+  expect((await l.of('AAA'))!.filings.map(f => [f.form, f.items])).toEqual([['8-K/A', ['4.02', '9.01']], ['8-K', ['1.03']], ['8-K', ['8.01']]]);
+  expect((await filingsAsOf(DB, ['AAA'], '2026-01-01T00:00:00Z', '2026-12-30T00:00:00Z')).map(f => f.form)).toEqual(['8-K', '8-K']);
 });
 test('the numbers have fixed words of ours, and one that is not known is shown as its number', () => {
   expect(eventWords(['4.02', '9.99'])).toEqual(['earlier accounts that can no longer be relied on', 'item 9.99']);
