@@ -43,7 +43,7 @@ const Ready = ({ data: { run, names, as_of, ...data } }: { data: Data }) => {
       </div>
       {run.practice && <p className="plain">Practice evening: real prices, a pretend account. Nothing to approve.</p>}
       {data.coins_only && <p className="plain">US market closed: this run covered coins only.</p>}
-      {names.length > 0 && names.every(n => n.checks.sentiment.label === 'Not used') && <p className="plain">Sentiment is not used: no news source is on your list.</p>}
+      {names.some(n => n.checks.sentiment.label === 'Not used') && <p className="plain">Sentiment is not used: no news source is on your list.</p>}
       {data.compared_with !== null && <p className="plain">{`Changes are since ${ukDay(data.compared_with, as_of)}.`}</p>}
       <Chips label="Show" chips={FILTERS} value={filter} onChange={choose} />
       {shown.length === 0 && <p className="plain">{none}</p>}

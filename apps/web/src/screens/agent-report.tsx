@@ -9,8 +9,8 @@ type Read = Data['fundamentals'];
 type Had = NonNullable<Read['had']>;
 /** A stored figure as the app writes them: a day in words, a true minus. */
 const written = (value: string, asOf: string): string => (/^\d{4}-\d\d-\d\d$/.test(value) ? ukDay(value, asOf) : value.replace(/(?<![\w–-])-(?=\$?\d)/g, '\u2212'));
-/** Up is mint and down is coral, as everywhere (APP-009). */
-const moved = (value: string): string => (/^\+/.test(value) ? 'pos' : /^[-\u2212]/.test(value) ? 'neg' : '');
+/** Up is mint and down is coral, as everywhere (APP-009). Only for a value that is one figure: "−$0.10 against an estimate of −$0.20" is a loss and good news. */
+const moved = (value: string): string => { const sign = /^([+\u2212-])\$?\d[\d.,]*%?(?: \w+)?$/.exec(value)?.[1]; return sign === undefined ? '' : sign === '+' ? 'pos' : 'neg'; };
 const list = (checks: readonly ResearchCheck[]): string => checks.map(c => AGENTS[c].name).join(', ');
 
 const Verdict = ({ check, of: v, asOf }: { check: ResearchCheck; of: Read['verdict']; asOf: string }) => (
