@@ -43,18 +43,6 @@ All of these, or the day waits:
 **Which day:** a day on which the US market is open, begun by midday in the UK. On a weekend the evening has coins only. A Saturday also works
 for the list alone: it is then built by itself at 06:30 UTC.
 
-## One page to read first: SEC's own
-
-SEC's site refuses the build session, so nobody here has read its pages. A search gives their words: at most 10 requests a second, a program
-that says who it is, and free access for anyone. Pentad stays under 7 and sends its name and `SEC_CONTACT_EMAIL`. What nobody has seen is the
-sentence about reuse. **The Owner**, or anybody with a browser, opens <https://www.sec.gov/about/privacy-information> and answers one question:
-
-> Does it say that information on sec.gov is public and may be copied or passed on without SEC's permission?
-
-Pentad stores SEC's data and gives it to the Claude API, so the answer matters for both. It goes into SEC's row in
-`docs/reports/provider-terms.md` with the day, and CMP-006 can be ticked then. If the page has moved or says nothing of it, that is what is
-written there.
-
 ## The day, step by step
 
 Times marked "about" are worked out from the number of calls and made-up answers. Nobody has measured them on the real providers.
