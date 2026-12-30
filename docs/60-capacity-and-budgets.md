@@ -57,7 +57,7 @@ for every answer of the first evening, and the fake model. Research, the practic
 | Calls to Alpaca in a day, in a minute | 59, 56 | the same | 43, 40 | 5,000 and 150, our own | |
 | Minutes, without the model's own time | 35 | 69 | 8 | 60 before the Owner is told that it is late | **over it** in the worst case: "It had not finished by 22:15 UK." The run goes on and ends |
 | Steps | 194 | 194 | 89 | 10,000 | |
-| Calls to Claude, tokens in | 301, 0.7 million | | 301, 0.85 million | $1.00 a day | about $0.11 at the fake model's token count |
+| Calls to Claude, tokens in | 301, 0.7 million | | 301, 0.85 million | $6.00 a day | about $0.11 at the fake model's token count |
 | D1 after it | 24 MB | | 26 MB | 10 GB | most of it is the history, which comes once |
 | Largest answer of one query | 2.7 MB | | 2.8 MB | 50 MB | |
 | Largest value written in one statement | 0.4 MB | | 0.4 MB | 2 MB | the news of one evening, 500 rows at a time |
@@ -98,7 +98,7 @@ companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/te
 | --- | --- | --- |
 | Cloudflare Workers Paid | already paid, $5 a month; this workload sits inside the included amounts | an account spending alert at $10; any add-on is reported first |
 | Cloudflare Workflows, billed since 10 August 2026 ([pricing](https://developers.cloudflare.com/workflows/reference/pricing/)) | $0: at most about 6,000 steps a month of the 500,000 included, a sleep counted and a retry not. The state of an instance is kept 7 days after it ends, Cloudflare's own default, and counts until then; 1 GB is included | beyond that $0.80 for 100,000 steps and $0.20 a GB each month |
-| Claude API | about $0.20 a run day, about $6 a month | `AI_DAILY_BUDGET_USD` = $1.00: the run stops calling the model at the cap |
+| Claude API | about $0.20 a run day, about $6 a month | `AI_DAILY_BUDGET_USD` = $6.00, at most $186 in a month of 31 days: the run stops calling the model at the cap. With the test runs, which have limits of their own, it stays under the $200 a month the Owner allows for Claude, and the same $200 is to stand as a limit at Anthropic itself before live data |
 | Anthropic key | | a monthly limit on the key itself, set by the Owner at day 0 (suggested $40) |
 | Data providers | $0 | paid plans are proposals, never automatic |
 | X posts | $0, off | Owner's approval; then `X_DAILY_BUDGET_USD` |
@@ -119,7 +119,7 @@ companies, 1 MB; the largest answer 2.8 MB), against 128 MB. `services/worker/te
 
 | Trigger | What it means | What the agent does |
 | --- | --- | --- |
-| AI spend at the cap 3 run days in a row | sheets too long, or carry-forward not working | report with the token breakdown; propose a fix; do not raise the cap |
+| AI spend at the cap, or above $1.00 (`AI_DAILY_TELL_USD`), 3 run days in a row | sheets too long, or carry-forward not working | report with the token breakdown; propose a fix; do not raise the cap |
 | A provider allowance hit in a normal run | the batching is wrong or the plan changed | degrade, report, fix the batching |
 | Free data feed proven to block a gate | for example, daily bars late every day | report under "Needs approval" with the paid plan's price |
 | D1 over 2 GB | something is being stored that should be in R2 | report and fix |
