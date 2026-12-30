@@ -209,18 +209,26 @@ test('RSK-031: "none is working" is never said when nobody can know: the list un
 });
 
 test('RSK-031: "stands" is said only of a stop-loss that covers the whole holding and is in order, also for shares that Pentad did not buy; without any stop those are not told', async () => {
-  const theirs = async (covered: string | null): Promise<unknown[]> => {
+  const theirs = async (covered: string | null, status?: 'cancelled'): Promise<unknown[]> => {
     const b = await holding({ prices: { ...flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }]).prices, WHOL: [{ at: '2026-12-29T14:30:00Z', price: d('10') }] } });
     b.broker.outside({ kind: 'fill', symbol: 'WHOL', side: 'buy', qty: d('10'), price: d('10'), amountCents: -10_000n });
     if (covered) await b.broker.placeOrder({ clientOrderId: 'their-own', symbol: 'WHOL', assetClass: 'us_equity', purpose: 'stop', qty: d(covered), stopPrice: d('0.5') });
     b.desk.prices = quotedEach({ NOVA: d('412.6') }, '2026-12-30T15:30:00Z');
     b.clock.now = '2026-12-30T15:15:00Z';
+    if (status) { const list = b.broker.openOrders.bind(b.broker); b.broker.openOrders = async () => (await list()).map(o => (o.symbol === 'WHOL' ? { ...o, status } : o)); }
     await wait(b, 11);
     return gaps(b);
   };
   expect(await theirs('1')).toEqual([{ title: 'Pentad has no fresh price for WHOL', body: "At Alpaca a stop-loss covers only 1 of 10 WHOL. Look in Alpaca's own app." }]);
   expect(await theirs('10')).toEqual([{ title: 'Pentad has no fresh price for WHOL', body: 'Its stop-loss at Alpaca stands.' }]);
   expect(await theirs(null)).toEqual([]);
+  expect(await theirs('10', 'cancelled')).toEqual([]); // still on the list, and over
+
+  // What is left of a coin below its step is in no order: its stop covers all that can be sold.
+  const speck = await twoSilent(), held = speck.broker.positions.bind(speck.broker);
+  speck.broker.positions = async () => (await held()).map(p => (p.symbol === 'COIN/USD' ? { ...p, qty: p.qty + d('0.00005') } : p));
+  await wait(speck, 11);
+  expect(await gaps(speck)).toMatchObject([{ body: 'COIN/USD, NOVA. Their stop-losses at Alpaca stand.' }]);
 
   // Ours, for all of it, but at a price that somebody changed in the app, again and again.
   const b = await twoSilent(), list = b.broker.openOrders.bind(b.broker);
@@ -570,6 +578,66 @@ test('RSK-033: a split that nothing lists yet: the old stop goes, nothing is sol
   b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ exDate: '2026-12-30', factor: 3, kind: 'forward_split' }, { exDate: '2026-12-31', factor: 2, kind: 'forward_split' }] }) }; // the first was before the buy
   await wait(b, 1);
   expect(place.mock.calls).toMatchObject([[{ purpose: 'stop', qty: d('19.79'), stopPrice: d('189.8') }]]);
+});
+
+/** Which names' prices the minute's rounds ask for. */
+const askedFor = (b: Bench): string[][] => { const asked: string[][] = [], { prices } = b.desk; b.desk.prices = { latest: names => { asked.push([...names].sort()); return prices.latest(names); } }; return asked; };
+test('DAT-014: while New York is closed a round asks for no share\'s price, on a short day too; a coin\'s goes on, and a share\'s begins again five minutes before the opening', async () => {
+  const b = await bench('2026-12-29T21:46:00Z', { ...flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }], [{ at: '2026-12-29T21:40:00Z', price: d('183.5') }]), sessions: [
+    { open: '2026-12-29T14:30:00Z', close: '2026-12-29T21:00:00Z' }, { open: '2026-12-30T14:30:00Z', close: '2026-12-30T18:00:00Z' }, { open: '2026-12-31T14:30:00Z', close: '2026-12-31T21:00:00Z' }, { open: '2027-01-04T14:30:00Z', close: '2027-01-04T21:00:00Z' }] });
+  b.desk.prices = { latest: async names => new Map(names.map(s => [s, { price: s === 'NOVA' ? d('412.6') : d('183.5'), at: b.clock.now }])) };
+  await order(b); await order(b, COIN);
+  b.clock.now = MORNING;
+  await wait(b, 1);
+  expect(await resting(b)).toHaveLength(2);
+  const asked = askedFor(b), at = async (now: string): Promise<string[]> => { b.clock.now = now; asked.length = 0; await keepStops(b.desk, b.account); return asked.flat(); };
+  expect(await at('2026-12-30T17:59:00Z')).toEqual(['COIN/USD', 'NOVA']);
+  expect(await at('2026-12-30T18:00:00Z')).toEqual(['COIN/USD']); // the short day is over
+  expect(await at('2026-12-31T14:24:00Z')).toEqual(['COIN/USD']);
+  expect(await at('2026-12-31T14:25:00Z')).toEqual(['COIN/USD', 'NOVA']);
+  expect(await at('2026-12-31T14:30:00Z')).toEqual(['COIN/USD', 'NOVA']);
+  expect(await at('2027-01-01T15:00:00Z')).toEqual(['COIN/USD']); // New Year's Day, a Friday
+  expect(await at('2027-01-04T14:25:00Z')).toEqual(['COIN/USD', 'NOVA']);
+  expect(await titles(b)).not.toContain('Pentad has no fresh price for NOVA');
+});
+
+test('DAT-014: with the broker\'s clock unread a round asks for every price, as while it is open', async () => {
+  const b = await holding(), asked = askedFor(b);
+  b.clock.now = '2026-12-30T23:00:00Z';
+  b.broker.clock = () => Promise.reject(new Error('down'));
+  await keepStops(b.desk, b.account);
+  expect(asked).toEqual([['NOVA']]);
+});
+
+test('RSK-030, RSK-033: overnight a missing stop comes back, and a split gets its new one, without any price of the share', async () => {
+  const b = await holding(), asked = askedFor(b);
+  b.clock.now = '2026-12-30T21:00:00Z';
+  await wait(b, 1);
+  await drop(b, 'NOVA'); // in the broker's own app, after the close
+  await wait(b, 2);
+  expect(await resting(b)).toEqual([['NOVA', 'sell', 'stop', d('9.895')]]);
+  b.desk.splits = { of: async () => ({ readAt: b.clock.now, splits: [{ exDate: '2026-12-31', factor: 2, kind: 'forward_split' }] }) };
+  splitInTwo(b);
+  await drop(b, 'NOVA');
+  const place = taken(b), after = askedFor(b);
+  await wait(b, 1);
+  expect(place.mock.calls).toMatchObject([[{ purpose: 'stop', qty: d('19.79'), stopPrice: d('189.8') }]]);
+  expect(after).toEqual([]);
+  expect(asked).toEqual([]);
+});
+
+test('RSK-030: the first round of a session has a price: a share that opens under its stop, and has none resting, is sold in it', async () => {
+  const b = await holding(flat([{ at: '2026-12-30T14:59:00Z', price: d('412.6') }, { at: '2026-12-31T14:30:00Z', price: d('370') }]));
+  b.clock.now = '2026-12-31T14:29:00Z';
+  b.desk.prices = { latest: async () => new Map([['NOVA', { price: d('370'), at: b.clock.now }]]) };
+  const place = b.broker.placeOrder.bind(b.broker);
+  b.broker.placeOrder = () => Promise.reject(new BrokerError('refused', 'x'));
+  await tick(b.desk, b.account);
+  b.broker.placeOrder = place;
+  b.clock.now = '2026-12-31T14:30:00Z';
+  await wait(b, 1);
+  expect((await stops(b)).at(-1)).toMatchObject({ type: 'market' });
+  expect(await b.broker.positions()).toEqual([]);
 });
 
 test('RSK-033: a split listed for the next session: no stop rests at the old price, and once the shares have followed it is right', async () => {
