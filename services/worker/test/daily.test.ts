@@ -280,6 +280,12 @@ test('a coin whose day the provider answers without: the bar of the running day,
   const got = await evening('2026-12-29', { has: (s, d) => !(s === 'BTC/USD' && d === '2026-12-28') });
   expect([got.status, got.jobs['coin days'], got.jobs['price check']]).toEqual(['degraded', { ok: 0, dropped: 1, note: 'no bar for 2026-12-28: BTC/USD' }, { ok: 0, dropped: 1, note: 'no price of the day: BTC/USD' }]);
 });
+test('a share whose day never comes: a bar of that day stored before the close does not stand in for it', async () => {
+  await evening('2026-12-28');
+  await DB.prepare("INSERT INTO bars_daily (symbol, session_date, open, high, low, close, volume, price_source, fetched_at) VALUES ('BBB', '2026-12-29', '100', '100', '100', '100', '1', 'sip', '2026-12-29T18:00:00.000Z')").run();
+  const got = await evening('2026-12-29', { has: (s, d) => !(s === 'BBB' && d === '2026-12-29') });
+  expect([got.status, got.jobs['prices 5']!.note, got.jobs['price check']!.note]).toEqual(['degraded', 'no bar for 2026-12-29: BBB', 'no price of the day: BBB']);
+});
 
 test('a share that halves with no listed reason has no price that evening; the evening after, a real crash is stored as it was', async () => {
   await evening('2026-12-28');

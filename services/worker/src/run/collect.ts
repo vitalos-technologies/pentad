@@ -85,7 +85,7 @@ export async function sharePrices({ db, client, now }: Collect, symbols: readonl
   const sent = new Set(got.rows.map(b => `${b.symbol} ${b.sessionDate}`));
   const moved = bigMoves([...held.filter(b => b.sessionDate < session && !sent.has(`${b.symbol} ${b.sessionDate}`)), ...got.rows], session).filter(m => !hold.includes(m.symbol));
   const { due, lost } = await storeNew(db, symbols, got.rows, held, session, [...hold, ...moved.map(m => m.symbol)]);
-  const have = new Set([...held, ...got.rows].filter(b => b.sessionDate === session).map(b => b.symbol));
+  const have = new Set([...held.filter(b => b.fetchedAt >= finalAt(b)), ...got.rows].filter(b => b.sessionDate === session).map(b => b.symbol));
   // On the last try a name held back has no price either: no history will come after this one.
   const missing = symbols.filter(s => !have.has(s) || (feed === 'iex' && due.includes(s)));
   return { value: { missing, due, moved }, items: symbols.length - missing.length - moved.length, dropped: missing.length + moved.length + got.bad + lost, note: notes(moved.length > 0 && `${MOVED}: ${few(moved.map(m => `${m.symbol} (${m.pct}%)`))}`, missing.length > 0 && `${NO_BAR} ${session}: ${few(missing)}`, got.bad > 0 && `${got.bad} bad rows`, lost > 0 && `${lost} rows not stored`) };
