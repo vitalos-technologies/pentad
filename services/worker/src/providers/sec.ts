@@ -12,6 +12,8 @@ export const REPORTS = [...concepts.forms.quarterly, ...concepts.forms.annual];
 /** Reports carry years of history; the sheet compares with a year earlier, so three years are kept. */
 const KEEP_DAYS = 3 * 366;
 const DAY = 86_400_000;
+/** The most that SEC's filing times were ever seen to be late: twice New York's distance from UTC. */
+const LATE_MS = 10 * 3_600_000;
 
 /** SEC writes a share class with a dash where Alpaca writes a dot: BRK-B and BRK.B. */
 const secTicker = (symbol: string): string => symbol.replace('.', '-').toUpperCase();
@@ -56,8 +58,11 @@ export class SecFacts implements Facts {
       const { form, k } = item as { form: string; k: number };
       const accession = text(at('accessionNumber', k), 20), file = text(at('primaryDocument', k), 200);
       if (!/^\d{10}-\d{2}-\d{6}$/.test(accession) || !/^[\w.-]+(\/[\w.-]+)*$/.test(file) || file.includes('..')) throw new BadRow('not a filing number or a file');
-      const filedAt = time(at('acceptanceDateTime', k));
-      if (filedAt > got.fetchedAt) throw new BadRow('filed in the future');
+      // SEC has given this time some hours late for a part of its filings (New York's distance from UTC, added once more or twice). It was
+      // filed by the time we saw it, so it is never left out for that: it counts from then.
+      const said = time(at('acceptanceDateTime', k));
+      if (Date.parse(said) - Date.parse(got.fetchedAt) > LATE_MS) throw new BadRow('filed in the future');
+      const filedAt = said > got.fetchedAt ? got.fetchedAt : said;
       const about = at('primaryDocDescription', k), period = at('reportDate', k);
       return {
         symbol, cik, accession, form, filedAt, period: period === '' || period === undefined ? null : date(period),

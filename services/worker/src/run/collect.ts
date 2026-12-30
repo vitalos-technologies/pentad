@@ -101,17 +101,24 @@ export async function coinDays({ db, client, now }: Collect, symbols: readonly s
   return { value: { missing, due, moved: [] }, items: symbols.length - missing.length, dropped: missing.length + got.bad + lost, note: notes(missing.length > 0 && `no bar for ${session}: ${few(missing)}`, got.bad > 0 && `${got.bad} bad rows`) };
 }
 
+/** After these a share trades under another name, or not at all. */
+const GONE = ['renamed', 'cash_merger', 'stock_merger', 'stock_and_cash_merger'];
+/** Why a share has no price any more, in words for the Owner. */
+export const goneTitle = ({ symbol, to }: Pick<PriceChange, 'symbol' | 'to'>): string => (to === undefined ? `${symbol} was taken over` : `${symbol} is called ${to} now`);
+
 /** Names with a split, dividend or the like whose ex-date has come (DAT-013). Alpaca lists them by a later date, and late. */
-export async function priceChanges({ db, client, now }: Collect, symbols: readonly string[], market: Market): Promise<Outcome<{ due: string[]; changes: PriceChange[] }>> {
+export async function priceChanges({ db, client, now }: Collect, symbols: readonly string[], market: Market): Promise<Outcome<{ due: string[]; changes: PriceChange[]; gone: PriceChange[] }>> {
   const session = market.sessions.at(-1)!;
   const got = await new AlpacaPrices(client).changes(symbols, addDays(session, -30), addDays(session, 120));
   const at = new Date(now()).toISOString();
   const held = await barsAsOf(db, symbols, addDays(session, -45), session, at);
-  const { unclear } = await addSplits(db, symbols, got, session, at);
-  const { unclear: events } = await addEvents(db, symbols, got, session, at);
-  const due = historiesDue(symbols, held, [], got.rows, session).filter(s => got.rows.some(c => c.symbol === s));
+  // A name Alpaca refused says nothing of its splits: what is stored of them stays.
+  const answered = symbols.filter(s => !got.unknown.includes(s)), { unclear } = await addSplits(db, answered, got, session, at);
+  const { unclear: events } = await addEvents(db, answered, got, session, at);
+  const gone = got.rows.filter(c => c.exDate <= session && GONE.includes(c.kind)).map(({ symbol, kind, exDate, factor, to }) => ({ symbol, kind, exDate, factor, ...(to !== undefined && { to }) }));
+  const due = historiesDue(symbols, held, [], got.rows.filter(c => c.kind !== 'renamed'), session).filter(s => got.rows.some(c => c.symbol === s));
   const changes = got.rows.filter(c => c.exDate <= session).map(({ symbol, kind, exDate, factor }) => ({ symbol, kind, exDate, factor }));
-  return { value: { due, changes }, items: got.rows.length, dropped: got.bad + unclear + events, note: notes(unclear > 0 && `${unclear} splits listed twice with different rates`, events > 0 && `dividends or mergers not clear: ${events}`, due.length > 0 && `history to fetch again: ${few(due)}`, !got.complete && 'the list of changes was not whole') };
+  return { value: { due, changes, gone }, items: got.rows.length, dropped: got.bad + unclear + events, note: notes(unclear > 0 && `${unclear} splits listed twice with different rates`, events > 0 && `dividends or mergers not clear: ${events}`, due.length > 0 && `history to fetch again: ${few(due)}`, !got.complete && 'the list of changes was not whole') };
 }
 
 /**
@@ -121,8 +128,8 @@ export async function priceChanges({ db, client, now }: Collect, symbols: readon
 export async function alertSplits({ db, client, now }: Collect, symbols: readonly string[], market: Market): Promise<Outcome> {
   const session = market.sessions.at(-1)!;
   const got = await new AlpacaPrices(client).changes(symbols, addDays(session, -30), addDays(session, 120), SPLIT_KINDS);
-  const { unclear } = await addSplits(db, symbols, got, session, new Date(now()).toISOString());
-  return { value: null, items: got.rows.length, dropped: got.bad + unclear, note: notes(!got.complete && `splits not read whole for ${few(symbols)}`) };
+  const { unclear } = await addSplits(db, symbols.filter(s => !got.unknown.includes(s)), got, session, new Date(now()).toISOString());
+  return { value: null, items: got.rows.length, dropped: got.bad + unclear, note: notes(!got.complete && `splits not read whole for ${few(symbols)}`, got.complete && got.unknown.length > 0 && `not known at Alpaca: ${few(got.unknown)}`) };
 }
 
 /**

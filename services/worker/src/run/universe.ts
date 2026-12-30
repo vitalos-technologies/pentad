@@ -28,7 +28,9 @@ export interface Selection { members: Member[]; dropped: Dropped[]; renamed: Ren
 
 const NOT_A_COMPANY = /\b(ETF|ETN|ETP|Fund|Preferred|Preference|Pfd|Warrants?|Rights?|Units?|Notes?|Debentures?|Bonds?)\b/i;
 /** "Units" and "Rights" can be part of what a real company is called; as the kind of security they come last. */
-export const isExcludedKind = (assetName: string): boolean => {
+export const isExcludedKind = (listed: string): boolean => {
+  // "American Depositary Shares (Each repstg 500 Preferred shares)" is the share itself: what one stands for says nothing of its kind.
+  const assetName = listed.replace(/(\bAmerican Depositary (?:Shares?|Receipts?)|\bAD[RS]s?)\b[\s,(]*(?:each\s+)?re(?:presenting|presents|pstg|p)\b.*$/i, '$1');
   const kind = NOT_A_COMPANY.exec(assetName)?.[1];
   if (!kind) return false;
   return /^(rights?|units?|notes?|bonds?)$/i.test(kind) ? new RegExp(`\\b${kind}\\b[^A-Za-z]*(due\\b.*)?$`, 'i').test(assetName) : true;
@@ -36,7 +38,7 @@ export const isExcludedKind = (assetName: string): boolean => {
 
 /** The company's name in Alpaca's list, without the kind of security after it. Null when it is not plainly a name. */
 export const listedName = (assetName: string): string | null =>
-  properName(assetName.replace(/,?\s+(?:Class\s+[A-Z]\s+)?(?:Common (?:Stock|Shares?)|Capital Stock|Ordinary Shares?|(?:Sponsored\s+)?American Depositary (?:Shares?|Receipts?)|(?:Sponsored\s+)?ADRs?)\b.*$/i, '').replace(/,?\s+Class\s+[A-Z]$/i, ''));
+  properName(assetName.replace(/(?:,|\s+-)?\s+(?:Class\s+[A-Z]\s+)?(?:(?:Registered|Subordinate Voting|Limited Voting|New York Registry|Common|Ordinary) (?:Ordinary )?(?:Stock|Shares?)|Capital Stock|Ordinary Shares?|(?:Sponsored\s+)?American Depositary (?:Shares?|Receipts?)|(?:Sponsored\s+)?AD[RS]s?)\b.*$/i, '').replace(/,?\s+Class\s+[A-Z]$/i, ''));
 
 const companyKey = (name: string): string => name.toLowerCase().replace(/\b(class|cl)\s+[a-c]\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 /** `size` is what ranks. */
