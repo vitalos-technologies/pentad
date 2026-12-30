@@ -83,11 +83,11 @@ export function movedOn(env, run = git) {
 
 /** What this event needs. `green` finds the last proved commit, `diff` lists the paths between two commits, and `line` is
  *  the text of .github/deploy-expected. `overtaken`: main has moved on, and the run for its newest commit tests all this one
- *  would, because it looks back to the same proved commit. */
-export async function choose(event, { green, diff, line, overtaken = false }) {
+ *  would, because it looks back to the same proved commit. `asked`: what a run by hand was told to deploy; anything but the two places is nothing. */
+export async function choose(event, { green, diff, line, overtaken = false, asked = '' }) {
   if (event === 'push' && overtaken) return { jobs: ['quick'], deploy: false, production: false, held: false, overtaken: true };
 
-  let jobs = JOBS, deploy = event === 'workflow_dispatch';
+  let jobs = JOBS, deploy = event === 'workflow_dispatch' && ['preview', 'production'].includes(asked);
   if (event === 'pull_request') {
     // CI checks out the merge of the pull request into its base, so its first parent is the base.
     jobs = jobsFor(diff('HEAD^1', 'HEAD'), false);
@@ -104,7 +104,7 @@ export async function choose(event, { green, diff, line, overtaken = false }) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { env } = process;
-  const { jobs, deploy, production, held, overtaken } = await choose(env.GITHUB_EVENT_NAME, { green: () => lastGreen(env), diff: changed, line: fs.readFileSync('.github/deploy-expected', 'utf8'), overtaken: env.GITHUB_EVENT_NAME === 'push' && movedOn(env) });
+  const { jobs, deploy, production, held, overtaken } = await choose(env.GITHUB_EVENT_NAME, { green: () => lastGreen(env), diff: changed, line: fs.readFileSync('.github/deploy-expected', 'utf8'), asked: env.ASKED, overtaken: env.GITHUB_EVENT_NAME === 'push' && movedOn(env) });
   if (overtaken) console.log('::notice title=Overtaken::Main has moved on: the run for its newest commit tests and deploys this one too.');
   if (held) console.log('::notice title=Not deployed::Not deployed: waiting for the Owner (.github/deploy-expected says off). The health and access gates still fail.');
   console.log(`needed: ${jobs.join(', ')}${deploy ? `; then a deploy to preview${production ? ' and production' : ' alone'}` : ''}`);

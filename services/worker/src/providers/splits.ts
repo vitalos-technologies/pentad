@@ -6,7 +6,7 @@ import type { Clock } from './budget.ts';
 import type { ProviderClient } from './client.ts';
 
 /** `factor` is the shares held after for each one before: 2 for a 2-for-1 split. */
-export interface Split { exDate: string; factor: number; kind: string }
+interface Split { exDate: string; factor: number; kind: string }
 export interface SplitList { /** Just before Alpaca was asked, so never later than its answer. A kept copy keeps its own. */ readAt: string; splits: readonly Split[] }
 
 const KEEP_MS = 60_000, DAY = 86_400_000;

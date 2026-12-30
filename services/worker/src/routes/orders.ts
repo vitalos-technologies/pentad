@@ -22,9 +22,9 @@ interface About { symbol: string; name: string | null; held: number }
 const isOver = (o: JournalOrder): boolean => ENDED.includes(o.status);
 
 /** Cancelled by the Owner, asked again at every round until the broker says so. Until then it can still fill. */
-const CANCELS = "SELECT subject_id AS id FROM owner_actions WHERE account_id = ?1 AND action = 'cancel' AND subject_kind = 'order'";
+export const CANCELS = "SELECT subject_id AS id FROM owner_actions WHERE account_id = ?1 AND action = 'cancel' AND subject_kind = 'order'";
 
-function status(o: JournalOrder, wanted: boolean): Order['status'] {
+export function status(o: JournalOrder, wanted: boolean): Order['status'] {
   if (wanted && !isOver(o)) return 'cancelling';
   switch (o.status) {
     case 'filled': case 'cancelled': case 'expired': case 'rejected': return o.status;
@@ -127,7 +127,7 @@ const KINDS: Record<string, string> = { order: 'order_outside', transfer: 'trans
  * amount is money that moved, so an order with nothing filled has none. No figure has a sign: `side` says whether it came in or went
  * out. No value here can hold a comma, a quote or a formula: they are ids, tickers, numbers and fixed words.
  */
-export const activityCsv = (orders: readonly Order[], outside: readonly Outside[] = []): string => {
+const activityCsv = (orders: readonly Order[], outside: readonly Outside[] = []): string => {
   const lines = [
     ...orders.map(o => ({ at: o.created_at, cells: [o.id, o.outside ? 'trade_outside' : 'order', o.symbol, o.side, o.order_type ?? '', o.qty, o.filled_qty, o.unit, o.status, o.filled_qty === '0' ? '' : dollars(o.amount_cents)] })),
     ...outside.filter(x => asOrder(x).length === 0).map(x => {

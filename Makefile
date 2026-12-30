@@ -1,6 +1,6 @@
 # Pentad. `make help` lists the targets. Targets marked (now) work on a fresh clone with Node 22 and no install; the
 # rest need `make setup` once.
-.PHONY: help setup dev seed-local test test-core test-scripts test-worker test-web test-web-unit test-browser audit lint lint-coverage lint-eslint lint-types lint-copy lint-secrets pack-check gen-completion schema-check design-build design-check design-reference design-app e2e gate
+.PHONY: help setup hook dev seed-local test test-core test-scripts test-worker test-web test-web-unit test-browser audit lint lint-coverage lint-eslint lint-types lint-copy lint-secrets pack-check gen-completion schema-check design-build design-check design-reference design-app e2e gate
 
 help:
 	@echo "no install: pack-check  test-core  test-scripts  schema-check  lint-copy  lint-secrets  design-build  gen-completion"
@@ -9,6 +9,11 @@ help:
 
 setup: ## install dependencies, exactly as the lockfile has them
 	pnpm install --frozen-lockfile
+	@$(MAKE) --no-print-directory hook
+
+hook: ## the secrets scan before every push. The one file is copied: a setting that points at the folder would run whatever hooks a branch brings, also a stranger's
+	@git config --unset core.hooksPath '^\.githooks$$' || true
+	@hooks="$$(git rev-parse --git-common-dir)/hooks" && mkdir -p "$$hooks" && cp .githooks/pre-push "$$hooks/pre-push" && chmod 755 "$$hooks/pre-push"
 
 dev: seed-local ## the app and the Worker on this machine, with the demo data and no sign-in: http://localhost:8787
 	pnpm --filter @pentad/web run build

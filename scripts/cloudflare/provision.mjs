@@ -15,7 +15,21 @@ import { objects } from './r2.mjs';
 export const COPIED = ['OWNER_EMAIL', 'SEC_CONTACT_EMAIL', 'ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY'];
 
 /** Keys that can place an order or spend money go to production alone; preview runs on the fake broker. */
-const PRODUCTION_ONLY = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY'];
+export const PRODUCTION_ONLY = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY'];
+
+/** What can be seen of two keys without asking anybody: a practice key's id begins with PK, a live one's with AK, and the secret is longer. */
+export function shapeOf(id, secret) {
+  if (/^[PA]K[A-Z0-9]+$/.test(secret) || id.length > secret.length) return 'swapped?';
+  if (id.startsWith('AK')) return 'a live key?';
+  return id.startsWith('PK') ? 'shape fine' : 'shape not known';
+}
+
+/** Why the two Alpaca keys may not go to a Worker, or null. For copy-keys and provision both, so that neither is a way round the other. */
+export function pairProblem({ ALPACA_KEY_ID: id, ALPACA_SECRET_KEY: secret }) {
+  if (Boolean(id) !== Boolean(secret)) return 'of the two Alpaca keys only one is in GitHub, and they belong together';
+  // The log is public: it doesn't say which of the two it is. Nobody else needs to know that a key to real money may lie here.
+  return id && ['swapped?', 'a live key?'].includes(shapeOf(id, secret)) ? "the Alpaca keys don't look like a pair for the paper account" : null;
+}
 
 const say = text => console.log(redact(text));
 
@@ -237,6 +251,8 @@ function trimmed(env) {
 export async function provision({ connect, env: given, putSecrets, openStore }) {
   const env = trimmed(given);
   for (const n of COPIED) hide(env[n]);
+  const wrong = pairProblem(env);
+  if (wrong) throw new Stop(`nothing was changed: ${wrong}`);
   const { cf, org, pin, store } = await lookFirst({ connect, env, openStore });
   hide(org.auth_domain);
 
@@ -325,9 +341,9 @@ export async function provision({ connect, env: given, putSecrets, openStore }) 
   return { missing, waiting: [...(noPass ? ['health check'] : []), ...(unlocked.length ? ['journal lock'] : []), ...(noFlows.length ? ['Workflows'] : [])] };
 }
 
-/** Hands the values to Wrangler on its standard input, so they are never on a command line or on disk. */
-function putSecrets(target, secrets, env) {
-  const { status, stderr } = spawnSync('pnpm', ['exec', 'wrangler', 'secret', 'bulk', '--env', target], { cwd: path.join(root, 'services/worker'), env: { ...env, CLOUDFLARE_API_TOKEN: env.CLOUDFLARE_PROVISION_TOKEN }, input: JSON.stringify(secrets), encoding: 'utf8' });
+/** Hands the values to Wrangler on its standard input, so they are never on a command line or on disk. `token` is the one it asks Cloudflare with. */
+export function putSecrets(target, secrets, env, token = env.CLOUDFLARE_PROVISION_TOKEN) {
+  const { status, stderr } = spawnSync('pnpm', ['exec', 'wrangler', 'secret', 'bulk', '--env', target], { cwd: path.join(root, 'services/worker'), env: { ...env, CLOUDFLARE_API_TOKEN: token }, input: JSON.stringify(secrets), encoding: 'utf8' });
   if (status !== 0) throw new Error(`wrangler could not set the secrets for ${target}: ${(stderr.match(/code: \d+/) ?? ['no code'])[0]}`);
 }
 

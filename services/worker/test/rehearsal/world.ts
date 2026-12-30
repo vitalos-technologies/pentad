@@ -102,8 +102,8 @@ export const providers = (now: () => number, down: () => boolean): Transport => 
       return Response.json({ news, next_page_token: null });
     },
     'sec.tickers': () => Response.json(Object.fromEntries(SHARES.map((ticker, k) => [k, { cik_str: k + 1, ticker, title: `${ticker} Example Inc` }]))),
-    // Every company has filed something at home, and nothing of these is read any further.
-    'sec.submissions': () => Response.json({ filings: { recent: { accessionNumber: ['0000000001-26-000001'], filingDate: ['2026-06-01'], reportDate: ['2026-03-31'], acceptanceDateTime: ['2026-06-01T20:05:00.000Z'], form: ['10-Q/A'], primaryDocument: ['a.htm'], items: [''], primaryDocDescription: ['10-Q/A'] } } }),
+    // Each company told its results in November and nothing since: a share whose company has filed nothing at all is not bought (ADR-024).
+    'sec.submissions': url => Response.json({ filings: { recent: { accessionNumber: [`${/CIK(\d{10})/.exec(url.pathname)![1]!}-26-000001`], filingDate: ['2026-11-02'], reportDate: ['2026-11-02'], acceptanceDateTime: ['2026-11-02T21:10:00.000Z'], form: ['8-K'], primaryDocument: ['a.htm'], items: ['2.02,9.01'], primaryDocDescription: ['8-K'] } } }),
     'sec.concept': () => new Response('', { status: 404 }),
   });
   return async request => (down() && new URL(request.url).hostname.endsWith('alpaca.markets') ? new Response('', { status: 503 }) : answers(request));

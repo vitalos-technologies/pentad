@@ -83,6 +83,9 @@ To go back, set `DATA_SOURCE` to `demo`. What was stored stays.
 
 ## The first evening with a broker
 
+**Before that day, not after:** the Owner has once built the newest export of production up by hand, with `check` ("Restore the database"), and it said that it
+restores. It is done with a key pair that only reads, only the bucket `pentad-prod`, and that is deleted afterwards. While that is open, `BROKER` stays `fake`.
+
 For the day `BROKER` becomes `alpaca` (Phase 5). **No buy is possible on the first evening, and that is meant to be so.** The
 risk gate measures the day's loss from what the account was worth at the last US close before today. Pentad has not seen one yet, and a
 figure that is missing blocks (`docs/33-risk-gate.md`).
@@ -185,7 +188,7 @@ commit until it is explained.
       did not make. A session of the build compares the database's tables and guards with the migrations.
    7. Check the data as in step 8 there.
    **One of ours that never got on record** shows itself so: Cloudflare's Deployments give its time and its commit (`BUILD`), and GitHub, Actions, has a run of
-   `ci`, `provision` or `rollback` on `main` of that minute, for that commit, whose deploy job was stopped or is red at "Keep which version is live". The activity log has
+   `ci`, `provision`, `copy-keys` or `rollback` on `main` of that minute, for that commit, whose deploy job was stopped or is red at "Keep which version is live". The activity log has
    nothing else in that minute. Then steps 1 to 3 are done: go to step 5.
 4. The look also reads every version since the last look that ended well. "Not all on record" is somebody else's until it is explained, also when the one that
    is live now is ours. "Could not be told" is a gap: start `live version` again.
@@ -201,6 +204,8 @@ The workflow `hourly` waits an hour, starts `live version` and then itself again
   `60`, and save the protection rules. Leave **Required reviewers** empty, or every hour would wait for a person. Under **Deployment branches and tags** choose Selected branches and tags, and add `main`. No secret goes in.
   If `hourly` is in the list already, open it and do the same there.
 - **It begins** with the next merge. By hand: Actions, **hourly**, Run workflow, branch `main`.
+- Once a day, between 04:00 and 07:00 UTC, it starts **ci** with `night` as well, when GitHub's own timer (03:17 UTC) didn't: every check, the whole dress rehearsal,
+  and no deploy.
 - **It is well** when Actions shows one run of `hourly` that waits, and a `live version` about every hour.
 - **It says "not begun":** the wait timer is missing. It then starts nothing, so it can't go round in a circle. **Red with "no hour has passed":** the same, and the timer
   went while a run waited.
@@ -366,14 +371,30 @@ secret the Worker holds. `CLOUDFLARE_PROVISION_TOKEN` can also change who may si
 
 ## Give Pentad a new key
 
-A new secret in GitHub does not reach the Worker by itself: **provision** copies it there. The agent never asks for a value
-in chat, and no value goes into an issue (issues are public, ADR-013).
+A new secret in GitHub does not reach the Worker by itself. The agent never asks for a value in chat, and no value goes into an issue (issues
+are public, ADR-013).
+
+**A provider's key** (Alpaca's two, Anthropic, Finnhub, FRED, CoinGecko):
+
+1. Make the new key at the provider. Leave the old one alive for now. At Alpaca that isn't possible: a new pair ends the old one, so go on at once, and
+   with a broker connected read `docs/reports/key-walk.md` before you begin.
+2. GitHub, Settings, Environments, `pentad`: replace the secret of that name. Alpaca's two belong together: replace both.
+3. GitHub, Actions, **copy-keys**, Run workflow, branch `main`. It copies all six that GitHub holds, to preview first, and needs no other token.
+4. When it is green and the new key works (`docs/reports/key-walk.md` says where that shows), delete the old one at the provider.
+
+"The Alpaca keys don't look like a pair for the paper account": the two were saved in each other's place, or they are of the live account. Make sure of both in Alpaca's
+**paper** dashboard and save them again; nothing was copied. If it ends red at preview, production has what it had. "code: 10000" means that the deploy token may not write secrets: then go the long way below.
+
+**Anything else, or the long way:** the email addresses, and whatever **provision** makes by itself.
+Since 30 December 2026 there is no `CLOUDFLARE_PROVISION_TOKEN`, neither in Cloudflare nor in GitHub, so **provision** can't run until steps 1 and 2 are done. It is
+needed only when an email address changes, the sign-in, the notification keys or the lock on the journal have to be made or put right, or a new address, bucket,
+database or Workflow is added; for a provider's key never, unless the deploy token may not write secrets.
 
 1. GitHub, Settings, Environments, `pentad`: replace the secret of that name.
 2. Make a new one-day Cloudflare token (`KICKOFF.md`, "The two Cloudflare tokens") and save it there as
-   `CLOUDFLARE_PROVISION_TOKEN`. The last one has expired.
+   `CLOUDFLARE_PROVISION_TOKEN`. The last one is deleted.
 3. GitHub, Actions, **provision**, Run workflow, branch `main`. Tick the box about ADR-014: without it nothing happens.
-4. Wait for the green tick, then delete the one-day token in Cloudflare.
+4. Wait for the green tick, then delete the one-day token in Cloudflare and its secret in GitHub.
 
 A new Workflow or a new bucket needs the same: a new one-day token on that day, **provision**, and the token deleted after. For a
 Workflow the code goes up first (`KICKOFF.md`, the deploy token).
@@ -398,6 +419,12 @@ not the way back: only a restore done by hand, as below, shows that Pentad can b
    - In the same terminal, so that it is stored nowhere: `read -s CLOUDFLARE_API_TOKEN`, Enter, paste the token, Enter. Then
      `read CLOUDFLARE_ACCOUNT_ID`, Enter, paste the account's id (on the right of the account's home page), Enter. Then
      `export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID`.
+   - **To try the check alone** (`check`, the first line of step 3) no such token is needed, only a key pair that reads one bucket: dash.cloudflare.com, R2 object
+     storage, Account Details, API Tokens, **Manage**, **Create Account API token**, permission **Object Read only**, only the bucket `pentad-prod`, and an end tomorrow if it offers one.
+     It shows an Access Key ID and a Secret Access Key, once. In the terminal: `read -s R2_ACCESS_KEY_ID`, Enter, paste, Enter; the same with `R2_SECRET_ACCESS_KEY`; then
+     `read CLOUDFLARE_ACCOUNT_ID`, and `export R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY CLOUDFLARE_ACCOUNT_ID`. It changes nothing anywhere. Delete the pair in the same place afterwards.
+     If it says "R2 refuses this key pair" although the pair is fresh and for this bucket, look for the fault in `scripts/cloudflare/r2.mjs` first: up to the first restore by hand
+     this way of reading was only ever tried against made-up answers.
 3. Build the newest export up beside the live database:
    - `node scripts/restore_export.mjs check production` builds it on your own computer first. When all is well it says "the export
      of <time> restores: <n> tables, <n> rows. All trading is stopped in it. After it, the journal adds up". Go on only then. Anything else is a fault: stop, and
