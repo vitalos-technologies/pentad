@@ -203,7 +203,7 @@ test('stories close together count for less: the verdict, its words, what the en
   await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
   const [step] = await all(r, reader);
   expect(step!.note).toBe('news asked about: 21 stories, 2 neutral; "+" taken away: 1 by the cap, 1 for too few stories');
-  const read = (await env.DB.prepare("SELECT symbol, signal, label, bullish_pct AS pct, score, text, short_reason AS short FROM verdicts WHERE run_id = ? AND check_name = 'sentiment' ORDER BY symbol").bind(r.runId).all()).results, why = 'Of stories within 3 hours, at most 2 a side count: they are often one event told many times.';
+  const read = (await env.DB.prepare("SELECT symbol, signal, label, bullish_pct AS pct, score, text, short_reason AS short FROM verdicts WHERE run_id = ? AND check_name = 'sentiment' ORDER BY symbol").bind(r.runId).all()).results, why = 'Stories within 3 hours are often one event, so at most 2 on each side count.';
   expect(read).toEqual([
     { symbol: 'BA', signal: '=', label: '50% bullish', pct: 50, score: 25, text: `The AI read 6 of 9 stories as bullish and 3 as bearish. ${why}`, short: '50% bullish in the news' },
     { symbol: 'BB', signal: '=', label: 'Not enough news', pct: null, score: null, text: `The AI read 4 of 6 stories as bullish and 0 as bearish. ${why}`, short: null },

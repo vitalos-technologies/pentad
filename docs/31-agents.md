@@ -172,7 +172,7 @@ Sentiment gives exactly one label for each item, because a missing or repeated o
 not hold is left out and the rest stands.
 
 Stories close together are mostly one event told many times, so they count for less before the share makes a `+` (ENG-032). Then the
-text ends: "Of stories within 3 hours, at most 2 a side count: they are often one event told many times."
+text ends: "Stories within 3 hours are often one event, so at most 2 on each side count."
 
 **Where this stops helping:** a story can still influence its own label, and a few stories spread over the days count in full. The rule of
 at least four stories, the other checks, the risk gate and the Owner's approval stand behind that.

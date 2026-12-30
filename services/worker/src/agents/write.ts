@@ -84,7 +84,7 @@ export function sentimentWords(themes: readonly { theme: ThemeKey; count: number
 }
 
 /** The last sentence when stories close together count for less, so that the share and the stories beside it are no riddle. */
-export const closeTogether = (r: SignalRules): string => `Of stories within ${r.burstHours} hours, at most ${r.burstMax} a side count: they are often one event told many times.`;
+export const closeTogether = (r: SignalRules): string => `Stories within ${r.burstHours} hours are often one event, so at most ${r.burstMax} on each side count.`;
 /** What the labels come to for this name: the signal, and the words beside it. */
 export function moodOf(a: { labels: readonly { id: string; label: NewsLabel }[]; text: string }, sheet: FactSheet, rules: SignalRules): MoodSignal & { text: string; short_reason: string | null } {
   const times = new Map(sheet.items.flatMap(i => ('published' in i ? [[i.id, Date.parse(i.published)] as const] : [])));
