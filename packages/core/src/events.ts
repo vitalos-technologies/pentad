@@ -1,11 +1,13 @@
 // What a company has told the SEC of something grave, by the item numbers of its Form 8-K, for as long as it stands; and no new buy of its
-// share for just as long (ADR-024). Pure. It can only keep a buy from being made; nothing here sells. A company that files Form 6-K gives
-// no such numbers, so nothing is known of it and nothing is stopped.
+// share for just as long (ADR-024). Pure. It can only keep a buy from being made; nothing here sells. A company that files Form 6-K alone
+// gives no such numbers, so nothing is known of it and nothing is stopped.
 import { londonDate } from './days.ts';
 import { ukDay } from './format.ts';
 import { utcMillis } from './indicators.ts';
 
 const DAY_MS = 86_400_000;
+/** An item number as it has to stand here. Anything else, two numbers in one text too, was not read. */
+const ITEM = /^\d\.\d\d$/;
 
 /** One Form 8-K: when the SEC took it, and its item numbers as "4.02". Null when it came without them: every 8-K has at least one. */
 export interface EventFiling { filedAt: string; items: readonly string[] | null }
@@ -26,20 +28,18 @@ export const EVENTS_NOT_READ = "Whether the company told the SEC of something gr
 
 /** The events that stand now. What is missing, not valid or read too long ago is "not known", never "nothing". */
 export function eventsStanding(known: EventsKnown | null, rules: EventRules, now: string): Standing {
-  if (known?.files === '6-K') return { state: 'files other forms' };
-  const numbers = Object.entries(rules.days);
-  if (known?.files !== '8-K' || known.readAt === null || !numbers.length || ![rules.readWithinDays, ...numbers.map(([, n]) => n)].every(n => Number.isSafeInteger(n) && n > 0)) return { state: 'not known' };
-  const events: StandingEvent[] = [];
+  const numbers = Object.entries(rules.days), events: StandingEvent[] = [];
+  if (!known?.files || !numbers.length || ![rules.readWithinDays, ...numbers.map(([, n]) => n)].every(n => Number.isSafeInteger(n) && n > 0)) return { state: 'not known' };
   try {
-    const at = utcMillis(now), age = at - utcMillis(known.readAt), today = londonDate(now);
-    if (age < 0 || age > rules.readWithinDays * DAY_MS) return { state: 'not known' };
-    for (const { filedAt, items } of known.filings) {
-      if (utcMillis(filedAt) > at) continue; // not known yet at this time
-      if (!items?.length) return { state: 'not known' };
-      for (const [item, days] of numbers) {
-        const until = new Date(Date.parse(londonDate(filedAt)) + days * DAY_MS).toISOString().slice(0, 10);
-        if (items.includes(item) && until > today) events.push({ item, filedAt, until });
-      }
+    const at = utcMillis(now), today = londonDate(now), until = (filedAt: string, days: number): string => new Date(Date.parse(londonDate(filedAt)) + days * DAY_MS).toISOString().slice(0, 10);
+    // Known at this time, and young enough for the longest of the rules: what an older one said stands no more, whatever it was.
+    const longest = Math.max(...numbers.map(([, days]) => days)), young = known.filings.filter(f => utcMillis(f.filedAt) <= at && until(f.filedAt, longest) > today);
+    // A company that files Form 6-K and has told something on an 8-K all the same is held to it like any other.
+    if (known.files === '6-K' && !young.length) return { state: 'files other forms' };
+    const age = known.readAt === null ? NaN : at - utcMillis(known.readAt);
+    if (!(age >= 0 && age <= rules.readWithinDays * DAY_MS) || young.some(f => !f.items?.length || !f.items.every(i => ITEM.test(i)))) return { state: 'not known' };
+    for (const { filedAt, items } of young) {
+      for (const [item, days] of numbers) if (items!.includes(item) && until(filedAt, days) > today) events.push({ item, filedAt, until: until(filedAt, days) });
     }
   } catch { return { state: 'not known' }; }
   return { state: 'read', events: events.sort((a, b) => (a.until > b.until ? -1 : a.until < b.until ? 1 : 0)) };

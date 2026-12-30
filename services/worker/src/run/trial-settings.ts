@@ -9,7 +9,7 @@ import type { Env } from '../env.ts';
  * The rules in code cannot be compared, so they have a number. Whoever changes one in packages/core, in the validators or in the
  * grading that could change a call, an order or a grade raises it in the same pull request and says why (docs/55-evaluation-protocol.md).
  */
-export const RULES = { version: 5, why: 'Fundamentals is not positive while a grave event told to the SEC stands (ADR-024)' };
+export const RULES = { version: 6, why: 'Fundamentals is not positive while a grave word to the SEC stands (ADR-024)' };
 
 /** What a segment's `baseline_json` holds, the first one's of Phase 9 included (EVL-001). */
 export interface Settings { config: string; rules: number; prompt: string; research_model: string; manager_model: string; /** The providers that are asked, by name. */ sources: string }

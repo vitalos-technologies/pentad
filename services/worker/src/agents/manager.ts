@@ -40,7 +40,7 @@ export interface Holdings { valueCents: bigint; cashCents: bigint; positions: re
 
 const CHECKS = [['fundamentals', 'F', 'Fundamentals'], ['sentiment', 'S', 'Sentiment'], ['technicals', 'T', 'Technicals']] as const;
 
-/** Held names first, then the rest by score. */
+/** Held names first, then the rest by score. What a company told the SEC is left out wherever it stands: the manager is a model, and could sell on it (ADR-024). */
 export function managerSheet(asOf: string, candidates: readonly CandidateRow[], verdicts: readonly VerdictRow[], holdings: Holdings): ManagerSheet {
   const held = (c: CandidateRow): boolean => c.ineligible_reason === 'Already held';
   const order = [...candidates].sort((a, b) => Number(held(b)) - Number(held(a)) || b.score - a.score || (a.symbol < b.symbol ? -1 : 1));
@@ -51,7 +51,7 @@ export function managerSheet(asOf: string, candidates: readonly CandidateRow[], 
       return { id: `${c.symbol}.${letter}`, check: name, signal: v?.signal ?? 'none', short: v?.short_reason === GRAVE ? null : v?.short_reason ?? null, result: v ? [v.label, v.text && withoutTold(v.text)].filter(Boolean).join('. ') : 'No verdict', ...(v?.carried_from ? { from: v.carried_from } : {}) };
     });
     return {
-      symbol: c.symbol, held: held(c), eligible: c.eligible === 1, ...(c.ineligible_reason && !held(c) ? { why_not_eligible: c.ineligible_reason } : {}),
+      symbol: c.symbol, held: held(c), eligible: c.eligible === 1, ...(c.ineligible_reason && !held(c) ? { why_not_eligible: c.ineligible_reason.includes('told the SEC') ? 'Not to be bought now' : c.ineligible_reason } : {}),
       ...(position && position.valueCents !== null && holdings.valueCents > 0n ? { weight: weightPct(position.valueCents, holdings.valueCents) } : held(c) ? { weight: 'not known' } : {}), agree: `${c.agree} of 3 checks agree`, checks,
     };
   });

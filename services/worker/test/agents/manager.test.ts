@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import trading from '../../../../config/trading.json';
 import { applyDecisions } from '@pentad/core/manager';
+import { EVENTS_NOT_READ, eventStop } from '@pentad/core/events';
 import { tradingRules } from '@pentad/core/rules';
 import source from '../../src/agents/manager.ts?raw';
 import { fakeModel, fakeReply, readSheet } from '../../src/agents/fake-model.ts';
@@ -15,6 +16,7 @@ import { CONFIRMED } from '../../src/agents/sources.ts';
 import type { Broker } from '../../src/broker/broker.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 import { REASONS, REASON_KEYS, against, reasonWords, type CheckName, type Checks, type ReasonKey, type Signal } from '../../src/agents/reasons.ts';
+import { companyOf, toldWords } from '../../src/agents/write.ts';
 
 const AS_OF = '2026-12-28T21:20:00.000Z';
 const candidates: CandidateRow[] = [
@@ -39,6 +41,24 @@ test('the sheet: held first, then by score, with every number worked out by code
     { id: 'MERI.F', check: 'Fundamentals', signal: '=', short: 'Net income $71 million', result: 'Neutral \u00b7 5/10. Net income was $71 million.', from: '2026-12-27' }, { id: 'MERI.S', check: 'Sentiment', signal: 'none', short: null, result: 'No verdict' },
     { id: 'MERI.T', check: 'Technicals', signal: '+', short: '3% above a rising 200-day average', result: 'Pass. 3% above the 200-day average, which has risen for 5 weeks.' },
   ]);
+});
+
+test('the manager is told nothing of a grave event, of a held name or another, and its "=" stands (ADR-024)', () => {
+  const event = (item: string) => ({ state: 'read' as const, events: [{ item, date: '2026-12-03', until: '2027-12-03' }] }), good = { score: 8, summary: 'Revenue rose 31%.', short_reason: 'Revenue up 31%' }, S = tradingRules(trading).signals;
+  const base = { symbol: 'MERI', name: 'M', asset_class: 'us_equity' as const, as_of: AS_OF, items: [] };
+  const known = (item: string) => ({ files: '8-K' as const, readAt: AS_OF, filings: [{ filedAt: '2026-12-03T22:00:00Z', items: [item] }] }), rules = tradingRules(trading).events;
+  const cases = [event('1.03'), event('3.01'), event('4.02'), { state: 'not known' as const }, { state: 'files other forms' as const }];
+  for (const told_sec of cases) {
+    const v = companyOf(good, { ...base, told_sec }, S), stop = 'events' in told_sec ? eventStop(known(told_sec.events[0]!.item), rules, AS_OF)! : EVENTS_NOT_READ;
+    expect(v.text).toContain('SEC'); expect(stop).toContain('SEC'); // it is on record
+    const rows = ['MERI', 'NOVA'].flatMap(s => [verdict(s, 'fundamentals', v.signal, v.label, v.text, v.short_reason), verdict(s, 'technicals', '-', 'Fail', '3% below the 200-day average.', '3% below its 200-day average')]);
+    const asked = managerSheet(AS_OF, [candidates[1]!, { symbol: 'NOVA', agree: 0, eligible: 0, ineligible_reason: stop, score: 1 }], rows, holdings);
+    expect(asked.names.map(n => [n.symbol, n.held, n.checks[0]!.signal, n.checks[0]!.result.endsWith('Revenue rose 31%.')])).toEqual([['MERI', true, v.signal, true], ['NOVA', false, v.signal, true]]);
+    expect(JSON.stringify(asked)).not.toMatch(/SEC\b|grave|bankrupt|receivership|delist|relied|filings|1\.03|3\.01|4\.02/);
+  }
+  // Without a figure there is nothing but the sentence, and it goes too.
+  const bare = managerSheet(AS_OF, [candidates[1]!], [verdict('MERI', 'fundamentals', '=', 'No data', toldWords(event('1.03')), null)], holdings);
+  expect(bare.names[0]!.checks[0]).toMatchObject({ result: 'No data', short: null });
 });
 
 test('a position without a price has no weight, and none is guessed', () => {

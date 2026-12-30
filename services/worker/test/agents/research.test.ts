@@ -2,6 +2,7 @@
 // (ENG-030 to ENG-035, AGT-004, AGT-012, AGT-050, ARC-004, ARC-005). The model is always the fake.
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
+import trading from '../../../../config/trading.json';
 import prices from '../../../../config/ai-prices.json';
 import seed from '../../../../config/universe.seed.json';
 import { sentimentSignal, type NewsLabel, type SignalRules } from '@pentad/core/signals';
@@ -205,9 +206,9 @@ test('what a model wrote itself, before version 3, is never carried on or reused
 });
 
 /** A share with good figures whose list of filings was read whole at `at`, with one 8-K on it when `items` is given. */
-const filed = (symbol: string, at: string, items: string | null, filedAt: string): D1PreparedStatement[] => [
-  ...(items === null ? [] : [env.DB.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, url, items, fetched_at) VALUES (?1, ?2, ?2, ?1, '8-K', ?3, 'https://sec.example', ?4, ?5)").bind(`8k-${symbol}`, symbol, filedAt, items, at)]),
-  env.DB.prepare("INSERT INTO list_reads (id, list, symbol, files, fetched_at) VALUES (?1, 'filings', ?2, '8-K', ?3)").bind(`read-${symbol}-${at}`, symbol, at),
+const filed = (symbol: string, at: string, items: string | null, filedAt: string, files: '8-K' | '6-K' | null = '8-K', form = '8-K'): D1PreparedStatement[] => [
+  ...(items === null ? [] : [env.DB.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, url, items, fetched_at) VALUES (?1, ?2, ?2, ?1, ?6, ?3, 'https://sec.example', ?4, ?5)").bind(`8k-${symbol}`, symbol, filedAt, items, at, form)]),
+  env.DB.prepare("INSERT INTO list_reads (id, list, symbol, files, fetched_at) VALUES (?1, 'filings', ?2, ?4, ?3)").bind(`read-${symbol}-${at}`, symbol, at, files),
 ];
 const good = (symbol: string, at: string): D1PreparedStatement => env.DB.prepare("INSERT INTO company_facts (id, symbol, fact_key, taxonomy, tag, unit, value, period_start, period_end, form, filed_at, fetched_at) VALUES (?1, ?2, 'net_income', 'us-gaap', 'NetIncomeLoss', 'USD', '900000000', ?3, ?4, '10-Q', ?5, ?6)")
   .bind(`good-${symbol}`, symbol, `${at.slice(0, 4)}-01-01`, `${at.slice(0, 4)}-03-31`, `${at.slice(0, 4)}-04-20`, at);
@@ -251,6 +252,38 @@ test('a "+" of an earlier day loses it on the day it is carried to, and is asked
   await all(later, again);
   expect(again.seen).toHaveLength(1);
   expect((await ofFigures(later)).get(tag)).toMatchObject({ signal: '+', reused_from: null });
+});
+
+test('a "+" of an earlier day loses it when the day\'s AI budget is used up as well (ADR-024)', async () => {
+  const { account, tag } = world(), at = '2202-06-10T12:00:00.000Z', next = '2202-06-11T12:00:00.000Z';
+  await env.DB.batch([member(tag, '2202-01-01', '2202-12-31'), good(tag, at), ...filed(tag, at, null, '')]);
+  const first = await run(account, '2202-06-10');
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
+  await all(first, praises());
+  expect((await ofFigures(first)).get(tag)).toMatchObject({ signal: '+' });
+  await env.DB.batch(filed(tag, next, '1.03', '2202-06-10T22:00:00.000Z'));
+  const spent = await run(account, '2202-06-11'), silent = praises();
+  await env.DB.prepare("INSERT INTO ai_spend (id, london_date, model, reserved_micro, created_at) VALUES (?, ?, 'm', ?, ?)").bind(`${spent.runId}:spent`, spent.londonDate, trading.budgets.AI_DAILY_BUDGET_USD * 1_000_000, spent.asOf).run();
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, spent, []);
+  await all(spent, silent);
+  expect(silent.seen).toHaveLength(0);
+  const kept = (await ofFigures(spent)).get(tag)!;
+  expect(kept).toMatchObject({ signal: '=', short_reason: 'Told the SEC of a grave event', reused_from: `${first.runId}:${tag}:fundamentals` });
+  expect(kept.text).toContain('told the SEC of its bankruptcy or receivership.');
+});
+
+test('a company that files other forms is held to its own 8-K, an amended one too (ADR-024)', async () => {
+  const { account, tag: event } = world(), quiet = world().tag, unread = world().tag, at = '2203-06-10T12:00:00.000Z';
+  await env.DB.batch([event, quiet, unread].flatMap(s => [member(s, '2203-01-01', '2203-12-31'), good(s, at)]));
+  await env.DB.batch([...filed(event, at, '4.02', '2203-06-01T20:00:00.000Z', '6-K', '8-K/A'), ...filed(quiet, at, null, '', '6-K'), ...filed(unread, at, null, '', null)]);
+  const r = await run(account, '2203-06-10');
+  await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
+  await all(r, praises());
+  const got = await ofFigures(r);
+  expect(got.get(event)).toMatchObject({ signal: '=' });
+  expect(got.get(event)!.text).toContain("On 1 June 2203 the company told the SEC that earlier accounts can't be relied on.");
+  expect(got.get(quiet)).toMatchObject({ signal: '+' }); expect(got.get(quiet)!.text).toContain('files other forms with the SEC');
+  expect(got.get(unread)!.text).toContain("isn't known: its filings weren't read lately.");
 });
 
 test('stories close together count for less: the verdict, its words, what the engine reads and the note say so (ENG-032)', async () => {

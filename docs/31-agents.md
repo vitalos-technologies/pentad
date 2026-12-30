@@ -102,7 +102,8 @@ How the builder fills it (`services/worker/src/agents/build.ts`):
   run's note says how many were. It is a net with holes: such wordings never end.
 - A filing is its form and its date. The title is the company's own free text and stays off.
 - **What the company told the SEC of something grave** (ADR-024) is on the stored Fundamentals sheet as `told_sec`, and code alone reads
-  it. It is taken off before the model is asked, so it can't push a score down. Only item numbers and dates that the SEC gives are read:
+  it. It is taken off before the model is asked, so it can't push a score down. The manager's sheet leaves the sentence out as well, and says of a
+  name that may not be bought for it only "Not to be bought now". Only item numbers and dates that the SEC gives are read:
   no story can add an event or take one away. The text says when the list was not read lately, and when the company files other forms, in
   which such an event can't be seen.
   A verdict of an earlier day that is carried forward loses its `+` in the same way. Once the event is over, that name is asked about again.
