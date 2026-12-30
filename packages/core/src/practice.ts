@@ -18,7 +18,7 @@ export interface PracticeInput {
   /** Whole days only, oldest first. */ bars: ReadonlyMap<string, readonly ReplayBar[]>;
   /** The US sessions from the first evening's on, oldest first; the last one ends it. */ sessions: readonly string[];
 }
-export type PracticeFate = 'held' | 'sold by its stop' | 'not filled' | 'still held from before' | 'no cash left' | 'waits for its first price';
+export type PracticeFate = 'held' | 'sold by its stop' | 'not filled' | 'no price that day' | 'still held from before' | 'no cash left' | 'waits for its first price';
 export interface PracticeResult {
   valueCents: bigint; cashCents: bigint; costCents: bigint;
   buys: { symbol: string; day: string; fate: PracticeFate; /** What it was bought at, and its last price or what it was sold at. */ paid: bigint | null; last: bigint | null }[];
@@ -35,20 +35,21 @@ export function practiceResult({ startingCashCents, stopLossBps, costBps, buys, 
   const held = new Map<string, Held>(), marks = new Map<string, bigint>();
   let cash = startingCashCents, cost = 0n;
 
-  const days = [...new Set([...sessions, ...[...bars.values()].flat().map(b => b.date)])].filter(d => d > sessions[0]! && d <= end).sort();
-  // A share's order lives for the one session after its evening; a coin's until the evening after.
-  const due = (b: PracticeBuy): string | undefined => (b.assetClass === 'crypto' ? days.find(d => d > b.day) : sessions.find(d => d > b.session));
-  const fills = buys.map(due);
+  // A share's order lives for the one session after its evening; a coin's until the evening after, so for the UTC day that comes next.
+  const fills = buys.map(b => (b.assetClass === 'crypto' ? new Date(Date.parse(b.day) + 86_400_000).toISOString().slice(0, 10) : sessions.find(d => d > b.session)));
+  const days = [...new Set([...sessions, ...fills.flatMap(d => d ?? []), ...[...bars.values()].flat().map(b => b.date)])].filter(d => d <= end).sort();
   for (const day of days) {
     const barOf = (symbol: string): ReplayBar | undefined => bars.get(symbol)?.find(x => x.date === day);
     for (const [index, b] of buys.entries()) {
       if (fills[index] !== day) continue;
       const bar = barOf(b.symbol), isCoin = b.assetClass === 'crypto';
       if (held.has(b.symbol)) { out[index]!.fate = 'still held from before'; continue; }
+      // On the last day the price may still come: a coin's day is not over when the evening is.
+      if (!bar) { if (day !== end) out[index]!.fate = 'no price that day'; continue; }
       // The same money at the prices as they are adjusted now.
       const then = isCoin ? b.referencePrice : bars.get(b.symbol)?.find(x => x.date === b.session)?.close ?? b.referencePrice;
       const limit = (b.limitPrice * then) / b.referencePrice, qty = (b.qty * b.referencePrice) / then;
-      const price = !bar ? null : bar.open <= limit ? bar.open : !isCoin && bar.low < limit ? limit : null;
+      const price = bar.open <= limit ? bar.open : !isCoin && bar.low < limit ? limit : null;
       if (price === null) { out[index]!.fate = 'not filled'; continue; }
       const paid = costCents(qty, price), charged = fee(paid, b.assetClass);
       if (paid + charged > cash) { out[index]!.fate = 'no cash left'; continue; }

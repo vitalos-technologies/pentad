@@ -29,20 +29,21 @@ interface Made { id: string; run: string; symbol: string; side: 'buy' | 'sell'; 
 interface Agent { agent: string; calls: number; refused: number; failed: number; micro: number; most: number }
 
 const FATES: Record<PracticeFate, string> = {
-  held: 'still held', 'sold by its stop': 'sold by its stop-loss', 'not filled': 'not bought: the price was above the limit', 'still held from before': 'held already, so not bought again',
+  held: 'still held', 'sold by its stop': 'sold by its stop-loss', 'not filled': 'not bought: the price was above the limit', 'no price that day': 'not bought: it had no price that day', 'still held from before': 'held already, so not bought again',
   'no cash left': 'not bought: no cash left', 'waits for its first price': 'too new to say',
 };
 const sharePct = (r: PracticeResult): bigint => ((r.valueCents - r.cashCents) * 100n + r.valueCents / 2n) / r.valueCents;
-export interface Would { result: PracticeResult; from: string; to: string; basketBps: bigint | null; spyBps: bigint | null }
+export interface Would { result: PracticeResult; /** The first proposal's evening, when it was before the close that all is compared from: a coin's at a weekend. */ early: string | null; from: string; to: string; basketBps: bigint | null; spyBps: bigint | null }
 
 /** Null until a proposal that passed has had a session after it. */
 async function wouldHaveHeld(db: D1Database, run: Run, evenings: readonly Evening[], made: readonly Made[]): Promise<Would | null> {
   const first = evenings.find(e => e.published && e.session !== null);
   if (!first) return null;
-  const from = first.session!, bought = made.filter(p => p.side === 'buy' && p.status !== 'blocked' && p.limit !== null), names = [...new Set(bought.map(p => p.symbol))];
+  const from = first.session!, byId = new Map(evenings.map(e => [e.id, e])), bought = made.filter(p => p.side === 'buy' && p.status !== 'blocked' && p.limit !== null), names = [...new Set(bought.map(p => p.symbol))];
+  const early = bought.map(p => byId.get(p.run)!.day).filter(d => d < from).sort()[0] ?? null;
   const bars = new Map<string, ReplayBar[]>();
   for (let k = 0; k < names.length + 1; k += NAMES_A_QUERY) {
-    for (const b of (await barsAsOf(db, [...names, COMPARED].slice(k, k + NAMES_A_QUERY), from, run.londonDate, run.asOf)).filter(b => isWholeDay(b))) {
+    for (const b of (await barsAsOf(db, [...names, COMPARED].slice(k, k + NAMES_A_QUERY), early ?? from, run.londonDate, run.asOf)).filter(b => isWholeDay(b))) {
       bars.set(b.symbol, [...bars.get(b.symbol) ?? [], { date: b.sessionDate, open: parseDecimal(b.open), high: parseDecimal(b.high), low: parseDecimal(b.low), close: parseDecimal(b.close) }]);
     }
   }
@@ -51,7 +52,7 @@ async function wouldHaveHeld(db: D1Database, run: Run, evenings: readonly Evenin
   // The evenings' own sessions, and those of the fund: an evening that never began had a session all the same.
   const sessions = [...new Set([...evenings.flatMap(e => e.session ?? []), ...fund.map(b => b.date)])].filter(d => d >= from).sort();
   if (sessions.length < 2) return null;
-  const terms = new Map((await membersOfVersion(db, run.universeVersion, names)).map(m => [m.symbol, m])), byId = new Map(evenings.map(e => [e.id, e]));
+  const terms = new Map((await membersOfVersion(db, run.universeVersion, names)).map(m => [m.symbol, m]));
   const buys = bought.flatMap((p): PracticeBuy[] => {
     const e = byId.get(p.run)!, m = terms.get(p.symbol), coin = p.symbol.includes('/');
     // A share is proposed only on an evening after a session.
@@ -61,7 +62,7 @@ async function wouldHaveHeld(db: D1Database, run: Run, evenings: readonly Evenin
   const members = (await membersOfVersion(db, first.version, [])).map(m => m.symbol), basket = (await buyAndHold(db, run, members, CASH, sessions)).values;
   const [start, end] = [sessions[0], sessions.at(-1)].map(day => fund.find(b => b.date === day)?.close);
   return {
-    result: practiceResult({ startingCashCents: CASH, stopLossBps: RULES.limits.stopLossBps, costBps: RULES.costBps, buys, bars, sessions }), from, to: sessions.at(-1)!,
+    result: practiceResult({ startingCashCents: CASH, stopLossBps: RULES.limits.stopLossBps, costBps: RULES.costBps, buys, bars, sessions }), early, from, to: sessions.at(-1)!,
     basketBps: basket && sinceStartBps(basket.at(-1)!, CASH), spyBps: start && end ? sinceStartBps(end, start) : null,
   };
 }
@@ -123,7 +124,7 @@ export async function phase4Report(env: Pick<Env, 'DB' | 'RAW'>, run: Run): Prom
     'Technicals and the risk gate are code and cost nothing.', '',
     '## If every proposal that passed had been bought', '',
     ...(would ? [
-      `Starting with ${dollars(CASH)} at the close of ${would.from}: ${dollars(would.result.valueCents)} at the close of ${would.to}, ${percent(gain)}, after ${dollars(would.result.costCents)} for the cost of trading. ${sharePct(would.result)}% of the money was in names at the end, and the rest was cash. The same money in equal parts of every name on the list of the first evening, which pays no cost: ${percent(would.basketBps)}. In ${COMPARED}: ${percent(would.spyBps)}.`, '',
+      `Starting with ${dollars(CASH)} at the close of ${would.from}: ${dollars(would.result.valueCents)} at the close of ${would.to}, ${percent(gain)}, after ${dollars(would.result.costCents)} for the cost of trading. ${sharePct(would.result)}% of the money was in names at the end, and the rest was cash. The same money in equal parts of every name on the list of the first evening, which pays no cost: ${percent(would.basketBps)}. In ${COMPARED}: ${percent(would.spyBps)}.${would.early === null ? '' : ` Coins proposed from ${would.early} on, before that close, are in it from the opening they were bought at.`}`, '',
       'Each is bought at the next opening within its limit, once, and sold only by its stop-loss. A practice evening holds nothing, so the manager was never asked whether to sell, and the limits were never tried on a full portfolio.', '',
       cells('Proposed', 'Name', 'What became of it', 'Bought at', 'Last or sold at'), cells('---', '---', '---', '---', '---'), ...would.result.buys.map(x => cells(x.day, x.symbol, FATES[x.fate], price(x.paid), price(x.last))), '',
     ] : ['It cannot be said yet: no proposal that passed has had a session after it.', '']),
