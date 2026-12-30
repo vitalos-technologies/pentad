@@ -7,7 +7,7 @@ export interface Fill { side: Side; qty: bigint; /** What moved, without a sign.
 export interface Cost { cents: bigint; /** For one share or unit, in units of 1e-9. */ average: bigint; /** The buy that opened the holding. */ since: string }
 
 /** A coin's fee may be taken in the coin, so a little less is held than was bought. */
-const COIN_FEE_BPS = 100n;
+export const COIN_FEE_BPS = 100n;
 
 const round = (value: bigint, step: bigint): bigint => ((value + step / 2n) / step) * step;
 
