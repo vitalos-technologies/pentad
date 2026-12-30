@@ -348,7 +348,7 @@ test('checks', () => {
 // ---- reading only as of a moment (DBS-003) ----
 test('no code outside storage/ selects from the provider tables', () => {
   const files = import.meta.glob<string>('../src/**/*.ts', { query: '?raw', import: 'default', eager: true });
-  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|listed_splits|listed_events';
+  const tables = 'universe_members|raw_fetches|bars_daily|news_items|news_symbols|sec_filings|company_facts|earnings_events|analyst_recs|economic_events|coin_stats|list_reads|listed_splits|listed_events';
   const found = Object.entries(files).filter(([, code]) => new RegExp(`\\b(FROM|JOIN)\\s+(${tables})\\b`).test(code)).map(([name]) => name.replace('../src/', ''));
   // The health check shows each provider's last answer: it is about now, and no run reads it.
   expect(found.filter(f => !f.startsWith('storage/'))).toEqual(['routes/health.ts']);
