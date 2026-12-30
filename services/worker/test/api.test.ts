@@ -1,7 +1,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Activity, AgentReport, Agents, AiUsage, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, Now, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Run, Scorecard, SkipResult, Switched, Today, Watchlist, WaitingList } from '@pentad/shared/schemas';
+import { Activity, AgentReport, Agents, AiUsage, AlertSaved, Alerts, ApproveResult, Asset, Bars, Calendar, CancelResult, ConfirmResult, DecisionJournal, Differences, Discover, ErrorBody, Health, Marked, Menu, News, Notifications, Now, OrderStatus, Orders, Passkeys, Portfolio, Position, ProposalDetail, Proposals, PushDevices, PushKey, PushState, ReadAll, ResearchCentre, Run, Scorecard, SkipResult, Switched, Today, Watchlist, WaitingList, SearchIndex } from '@pentad/shared/schemas';
 import { configProblems, SECRET_NAMES, whyNoBuys, type App, type Env } from '../src/env.ts';
 import words from '../../../scripts/banned_words.yaml';
 import { idempotent } from '../src/idempotency.ts';
@@ -13,7 +13,7 @@ beforeEach(async () => { vi.restoreAllMocks(); serveKeys(); await bindings.DB.pr
 
 /** Every read: its route, an address that has an answer, and the shape of that answer. */
 const ROUTES = [
-  ['/api/health', '/api/health', Health], ['/api/now', '/api/now', Now], ['/api/activity', '/api/activity?filter=orders', Activity], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu],
+  ['/api/health', '/api/health', Health], ['/api/now', '/api/now', Now], ['/api/activity', '/api/activity?filter=orders', Activity], ['/api/today', '/api/today', Today], ['/api/menu', '/api/menu', Menu], ['/api/search', '/api/search', SearchIndex],
   ['/api/portfolio', '/api/portfolio', Portfolio], ['/api/positions/:symbol', '/api/positions/MERI?range=1M', Position],
   ['/api/agents', '/api/agents', Agents], ['/api/passkeys', '/api/passkeys', Passkeys], ['/api/universe/waiting', '/api/universe/waiting', WaitingList], ['/api/differences', '/api/differences', Differences], ['/api/proposals', '/api/proposals', Proposals], ['/api/proposals/:id', '/api/proposals/prop_demo_nova', ProposalDetail],
   ['/api/discover', '/api/discover?period=week', Discover], ['/api/watchlist', '/api/watchlist?add=LUMA', Watchlist], ['/api/alerts', '/api/alerts?symbol=NOVA', Alerts],
@@ -205,7 +205,7 @@ test('the activity file has a line per order and nothing a spreadsheet would run
 });
 
 /** The reads that answer from the database (screens.test.ts). With nothing in it they say what is not known. */
-const REAL = ['/api/research', '/api/decisions', '/api/ai-usage', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/now', '/api/activity?filter=orders', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
+const REAL = ['/api/search', '/api/research', '/api/decisions', '/api/ai-usage', '/api/differences', '/api/passkeys', '/api/universe/waiting', '/api/push/key', '/api/push/devices', '/api/watchlist?add=LUMA', '/api/portfolio', '/api/now', '/api/activity?filter=orders', '/api/today', '/api/menu', '/api/agents', '/api/runs/latest', '/api/proposals', '/api/orders', '/api/scorecard?range=30'];
 /** One thing by its id: the sample's ids are not in the database. */
 const BY_ID = ['/api/research/NOVA', '/api/proposals/prop_demo_nova', '/api/orders/demo'];
 test('on real data no screen shows the sample: it answers from the database, or says that there is no data yet', async () => {

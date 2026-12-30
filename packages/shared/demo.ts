@@ -1,7 +1,7 @@
 // The API's answers in demo mode, built from the mockup's sample data (ARC-008, API-006).
 import demo from './fixtures/demo.json' with { type: 'json' };
 import charts from './fixtures/charts.json' with { type: 'json' };
-import type { Activity, ActivityFilter, ChartRange, Menu, Now, Portfolio, Position, Today } from './schemas/index.ts';
+import type { Activity, ActivityFilter, ChartRange, Menu, Now, Portfolio, Position, Today, SearchIndex } from './schemas/index.ts';
 import { assetOf, bps, callOf, cents, envelope, named, type Mark, type Mode } from './demo-common.ts';
 import { demoNotifications } from './demo-reports.ts';
 import { demoOrders } from './demo-trading.ts';
@@ -92,3 +92,11 @@ export function demoPosition(mode: Mode, symbol: string, range: ChartRange): Pos
     series: { range, prices: part(prices, range) },
   };
 }
+
+/** Screen 22: what Search looks through. */
+export const demoSearch = (mode: Mode): SearchIndex => ({
+  ...envelope(mode), more_orders: false,
+  names: Object.keys(demo.assets).map(symbol => ({ ...named(symbol), name: assetOf(symbol).name, held: demo.portfolio.holdings.some(h => h.symbol === symbol), covered: true })),
+  orders: demoOrders(mode).orders.map(({ id, symbol, side, status, filled_qty, created_at, outside }) => ({ id, symbol, side, status, filled_qty, created_at, outside })),
+  decisions: demo.watchlist.items.map(w => ({ symbol: w.symbol, run_id: 'demo', call: callOf(w.call), at: demo.meta.as_of })),
+});

@@ -66,7 +66,7 @@ export const watchRoom = async context => {
 };
 
 /** Words and buttons that a larger text pushes off the page, or that are cut with nothing to show it. */
-const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e => !e.closest('.sectors') && e.getBoundingClientRect().right > innerWidth + 1).map(e => `button: ${e.textContent}`), ...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .unseen') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).flatMap(e => {
+export const lost = () => [...[...document.querySelectorAll('.frame button')].filter(e => !e.closest('.sectors') && e.getBoundingClientRect().right > innerWidth + 1).map(e => `button: ${e.textContent}`), ...[...document.querySelectorAll('.frame *')].filter(e => !e.closest('svg, .pick, .sectors, .unseen') && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).flatMap(e => {
   const words = document.createRange(); words.selectNodeContents(e);
   const w = words.getBoundingClientRect();
   if (!w.width) return [];
@@ -91,7 +91,7 @@ const deadSpace = () => [...document.querySelectorAll('a, button, input, select'
   return at(0, 0) === e && !dead.length ? [] : [`${e.getAttribute('aria-label') ?? e.textContent.trim()} (${Math.round(width)} x ${Math.round(height)}): ${at(0, 0) === e ? `dead at ${dead.join(' and ')}` : 'something lies over its middle'}`];
 });
 const RULES = { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'], resultTypes: ['violations'] };
-const faults = async page => page.evaluate(async rules => (await window.axe.run(document, rules)).violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), RULES);
+export const faults = async page => page.evaluate(async rules => (await window.axe.run(document, rules)).violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`), RULES);
 
 /** The 20 addresses, from the headings of the tap map: "## 05 Discover (`/discover`)". */
 export const ADDRESSES = [...readFileSync(new URL('../../../design/navigation.md', import.meta.url), 'utf8').matchAll(/^## (\d\d) .*\(`(.+)`\)$/gm)]

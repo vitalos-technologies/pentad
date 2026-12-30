@@ -35,6 +35,7 @@ const FILES: Record<string, () => Promise<Draw>> = {
   // 21
   '21-activity': async () => { const { Activity } = await import('./screens/activity.tsx'); return () => <Activity />; },
   // 22
+  '22-search': async () => { const { Search } = await import('./screens/search.tsx'); return () => <Search />; },
   // 23
   '23-shortcuts': async () => { const { Shortcuts } = await import('./screens/shortcuts.tsx'); return () => <Shortcuts />; },
   // 24

@@ -184,6 +184,7 @@ const activity: of.Activity = demo.demoActivity('paper');
 // Research
 // Safety
 // App
+const searchIndex: of.SearchIndex = demo.demoSearch('paper');
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
@@ -194,6 +195,9 @@ export const LATER: readonly ScreenCase[] = [
     'something-else': { ...activity, items: [{ id: 'x', kind: 'system', at: activity.as_of, text: 'Another event.', amount_cents: null, name: null, link: '/agents' }, ...activity.items] } satisfies of.Activity,
   } },
   // 22
+  { id: '22-search', path: '/search', api: '/api/search', answer: searchIndex, figure: 'What you type stays on this phone.', states: {
+    'nothing-yet': { ...searchIndex, names: [], orders: [], decisions: [] } satisfies of.SearchIndex,
+  } },
   // 23
   { id: '23-shortcuts', path: '/shortcuts', api: null, answer: { mode: 'paper', sample: false }, figure: '3 of 5', kept: { 'pentad:shortcuts': '["orders","news","risk"]' }, states: {} },
   // 24

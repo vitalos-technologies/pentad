@@ -27,6 +27,7 @@ export const ROUTES: readonly Route[] = [
   // 21
   { id: '21-activity', name: 'Activity', path: '/activity', tab: 'today' },
   // 22
+  { id: '22-search', name: 'Search', path: '/search', tab: 'today' },
   // 23
   { id: '23-shortcuts', name: 'Manage shortcuts', path: '/shortcuts', tab: 'today' },
   // 24

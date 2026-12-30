@@ -20,6 +20,8 @@ const SAVED = 'pentad:saved:';
 /** Every read has a number, in the order in which they were asked. */
 let count = 0;
 const MODE = 'pentad:mode';
+/** What was searched for last (APP-222). It goes at sign-out with the figures. */
+export const SEARCHES = 'pentad:searches';
 const slot = (path: string): string => SAVED + path;
 const save = (path: string, data: unknown): void => {
   try { localStorage.setItem(slot(path), JSON.stringify({ at: new Date().toISOString(), data })); } catch { /* storage is full or off: only offline use is lost */ }
@@ -27,7 +29,7 @@ const save = (path: string, data: unknown): void => {
 /** The number of the last read that was asked before the sign-in ended. */
 let forgotten = 0;
 /** Signed out: every screen's figures leave the phone too, and those of a read that is still on its way are not kept when it comes. */
-const forget = (): void => { forgotten = count; try { for (const k of Object.keys(localStorage)) if (k.startsWith(SAVED)) localStorage.removeItem(k); } catch { /* nothing could have been saved */ } };
+const forget = (): void => { forgotten = count; try { for (const k of Object.keys(localStorage)) if (k.startsWith(SAVED) || k === SEARCHES) localStorage.removeItem(k); } catch { /* nothing could have been saved */ } };
 /** A saved answer is shown for a day. After that it says too little about now: it is deleted, and the screen has no figures. */
 const KEEP_MS = 24 * 3_600_000;
 const saved = <T,>(path: string): { at: string; data: T } | null => {

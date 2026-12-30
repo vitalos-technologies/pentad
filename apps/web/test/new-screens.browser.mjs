@@ -1,6 +1,6 @@
 // The screens after the first 20, in a real browser (ADR-026). Phase 11 counts them here, so that Phase 6 goes on counting its own.
 import assert from 'node:assert/strict';
-import { app, eachScreen, open, screenAt, test } from './browser-kit.mjs';
+import { app, axe, eachScreen, faults, lost, open, screenAt, test } from './browser-kit.mjs';
 import { LATER } from './screens.ts';
 
 eachScreen(LATER);
@@ -20,5 +20,18 @@ for (const s of LATER) test(`taps: ${s.id} is a screen of the list in docs/10, a
     if (screenAt(to) === undefined || (await page.getByText('There is no screen at this address.').count())) wrong.push(to);
   }
   assert.deepEqual(wrong, []);
+  await context.close();
+});
+
+test('22-search: with results it is accessible and nothing is cut off, down to 180 px', async () => {
+  const { context, page, seen } = await open(390, LATER.find(s => s.id === '22-search'));
+  await page.getByRole('searchbox').fill('n');
+  await page.getByRole('heading', { name: 'Names' }).waitFor();
+  await page.evaluate(axe);
+  for (const width of [180, 320, 390]) {
+    await page.setViewportSize({ width, height: 845 });
+    assert.deepEqual({ width, faults: await faults(page), lost: await page.evaluate(lost), sideways: await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) }, { width, faults: [], lost: [], sideways: 0 });
+  }
+  assert.deepEqual(seen, { errors: [], outside: [] });
   await context.close();
 });
