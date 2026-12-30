@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+// Which feeds do Alpaca's news stories come from? One look, by hand only (.github/workflows/feed-names.yml), for the list of sources that
+// may go to the model (services/worker/src/agents/sources.ts).
+//   node scripts/feed_names.mjs
+// The Owner's yes of 30 Dec 2026 is for exactly this: ONE request, read only, for the newest stories, of which only the feeds' names and
+// how many stories came from each are kept. So there is no second page and no second try, and nothing is stored in the app.
+// The log is public: it gets one of a few fixed words. The names and counts go into one file that only the holder of the private key can
+// read (scripts/private_run.mjs says how).
+import { Buffer } from 'node:buffer';
+import fs from 'node:fs';
+import https from 'node:https';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { seal } from './private_run.mjs';
+
+const PATIENCE_MS = 20_000, NO_NAME = '(no name)';
+/**
+ * 50 is the most that one page holds. The hours are those of one US session, before and in it, so it doesn't matter when it is asked: without
+ * a `start` Alpaca takes the beginning of the day, and then the page can be nearly empty. It sorts by when a story was last changed.
+ * What comes back says how many of the newest 50 in them came from each feed: one that is not among them may exist all the same.
+ */
+export const ADDRESS = 'https://data.alpaca.markets/v1beta1/news?start=2026-12-29T13:00:00Z&end=2026-12-29T21:05:00Z&limit=50&sort=desc&include_content=false';
+
+/**
+ * One request, whatever comes back. Not `fetch`, which asks a second time by itself when the answer is 421. A redirect is not followed: the
+ * key would go along. `status` is null when there was no answer, `text` when it was cut off.
+ */
+export function askOnce(address, headers, { request = https.request, patienceMs = PATIENCE_MS } = {}) {
+  return new Promise(done => {
+    let status = null;
+    const failed = () => done({ status, text: null });
+    const asked = request(address, { headers, agent: false, signal: AbortSignal.timeout(patienceMs) }, res => {
+      status = res.statusCode;
+      const pieces = [];
+      res.on('data', piece => pieces.push(piece)).on('end', () => done({ status, text: Buffer.concat(pieces).toString('utf8') })).on('error', failed).on('close', failed);
+    });
+    asked.on('error', failed).end();
+  });
+}
+
+const pageOf = text => { try { return JSON.parse(text)?.news; } catch { return null; } };
+
+/** One fixed word, and with "done" what was counted. Nothing else of the answer leaves this function. */
+export async function feedNames(env = process.env, ask = askOnce) {
+  const id = env.ALPACA_KEY_ID?.trim(), secret = env.ALPACA_SECRET_KEY?.trim();
+  if (!id || !secret) return { say: 'no key' };
+  const { status, text } = await ask(ADDRESS, { 'apca-api-key-id': id, 'apca-api-secret-key': secret, 'user-agent': 'pentad-check/1.0' });
+  if (status === null) return { say: 'no answer' };
+  if (status === 401 || status === 403) return { say: 'refused' };
+  if (status === 429) return { say: 'too many calls' };
+  if (status >= 500) return { say: 'a fault at Alpaca' };
+  if (status !== 200) return { say: 'a wrong question' };
+  if (text === null) return { say: 'cut off' };
+  const news = pageOf(text);
+  if (!Array.isArray(news)) return { say: 'not a page of news' };
+  if (!news.length) return { say: 'an empty page' };
+  const feeds = new Map();
+  for (const story of news) {
+    // As it came, blanks too: the list of sources is compared with it.
+    const name = typeof story?.source === 'string' && story.source.trim() ? story.source : NO_NAME;
+    feeds.set(name, (feeds.get(name) ?? 0) + 1);
+  }
+  return { say: 'done', kept: { stories: news.length, feeds: [...feeds].sort(([, a], [, b]) => b - a) } };
+}
+
+/** Looks, and encrypts what was counted. That it can encrypt is tried first: afterwards it would cost the answer. */
+export async function look(env, ask, certificate, file) {
+  const canSeal = seal('', certificate, file);
+  fs.rmSync(file, { force: true });
+  if (!canSeal) return 'could not be encrypted, so nothing was asked';
+  const { say, kept } = await feedNames(env, ask);
+  return kept && !seal(JSON.stringify(kept, null, 1), certificate, file) ? 'could not be encrypted' : say;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const said = await look(process.env, askOnce, path.join(root, '.github/live-run.pem'), path.join(root, 'feed-names.cms')).catch(() => 'a fault of ours');
+  console.log(said);
+  process.exitCode = said === 'done' ? 0 : 1;
+}
