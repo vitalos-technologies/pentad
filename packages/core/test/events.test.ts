@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EVENTS_NOT_READ, eventStop, eventsStanding, type EventFiling, type EventRules, type EventsKnown } from '../src/events.ts';
+import { EVENTS_NOT_READ, eventStop, eventsStanding, isEventReason, type EventFiling, type EventRules, type EventsKnown } from '../src/events.ts';
 
 // Numbers of this test's own: what they are in the product is config/trading.json's.
 const RULES: EventRules = { days: { '1.03': 365, '4.02': 90, '3.01': 30 }, readWithinDays: 3 };
@@ -68,6 +68,11 @@ test('a company that files 6-K and has filed an 8-K all the same is stopped like
 
 test('a company that files no 8-K is not stopped by this rule', () => { assert.equal(ask([], { files: '6-K', readAt: null }), null);
   assert.deepEqual(eventsStanding({ files: '6-K', readAt: NOW, filings: [] }, RULES, NOW), { state: 'files other forms' }); });
+
+test('a reason from here is known as one, so that it can be kept from a model', () => {
+  for (const reason of [ask([filed(NOW, '1.03')]), ask([], { readAt: null })]) assert.equal(isEventReason(reason!), true, reason!);
+  for (const reason of ['Too few checks agree', 'Rose too fast: waiting', 'A check is negative']) assert.equal(isEventReason(reason), false);
+});
 
 test('point in time: a filing after the asked time is not known yet', () => {
   assert.equal(ask([filed('2026-12-30T21:40:00.001Z', '1.03')]), null);

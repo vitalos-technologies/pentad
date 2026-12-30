@@ -3,6 +3,7 @@
 // is read here, so nothing a provider wrote can reach it raw. What each decision may become is packages/core/manager's.
 import prices from '../../../../config/ai-prices.json' with { type: 'json' };
 import trading from '../../../../config/trading.json' with { type: 'json' };
+import { isEventReason } from '@pentad/core/events';
 import { money, plainPct, weightPct } from '@pentad/core/format';
 import type { ManagerDecision } from '@pentad/core/manager';
 import { tradingRules } from '@pentad/core/rules';
@@ -50,7 +51,7 @@ export function managerSheet(asOf: string, candidates: readonly CandidateRow[], 
       return { id: `${c.symbol}.${letter}`, check: name, signal: v?.signal ?? 'none', short: v?.short_reason ?? null, result: v ? [v.label, v.text].filter(Boolean).join('. ') : 'No verdict', ...(v?.carried_from ? { from: v.carried_from } : {}) };
     });
     return {
-      symbol: c.symbol, held: held(c), eligible: c.eligible === 1, ...(c.ineligible_reason && !held(c) ? { why_not_eligible: c.ineligible_reason } : {}),
+      symbol: c.symbol, held: held(c), eligible: c.eligible === 1, ...(c.ineligible_reason && !held(c) ? { why_not_eligible: isEventReason(c.ineligible_reason) ? 'Not to be bought for now' : c.ineligible_reason } : {}),
       ...(position && position.valueCents !== null && holdings.valueCents > 0n ? { weight: weightPct(position.valueCents, holdings.valueCents) } : held(c) ? { weight: 'not known' } : {}), agree: `${c.agree} of 3 checks agree`, checks,
     };
   });
