@@ -377,6 +377,16 @@ test('keys that can trade or spend go to production and never to preview', async
   for (const n of ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'ANTHROPIC_API_KEY']) assert.deepEqual([n in set.preview, n in set.production], [false, true], n);
 });
 
+test('an Alpaca pair that copy-keys would refuse stops provision too, before anything is made or set', async () => {
+  const id = ['PK', 'EXAMPLE'].join(''), secret = 'exampleOnly'.repeat(4), unlike = /nothing was changed: the Alpaca keys don't look like a pair for the paper account$/;
+  for (const [ALPACA_KEY_ID, ALPACA_SECRET_KEY, said] of [[secret, id, unlike], [id.replace('PK', 'AK'), secret, unlike], [id, ' ', /only one is in GitHub/]]) {
+    const fake = fakeCloudflare();
+    await assert.rejects(go(fake, { ...ENV, ALPACA_KEY_ID, ALPACA_SECRET_KEY }), said);
+    assert.deepEqual([fake.rows['d1/database'], fake.rows['access/policies']], [[], []]);
+  }
+  assert.equal((await go(fakeCloudflare(), { ...ENV, ALPACA_KEY_ID: id, ALPACA_SECRET_KEY: secret })).set.production.ALPACA_KEY_ID, id);
+});
+
 test('missing provider keys are named, and the rest is still set', async () => {
   const { missing, set } = await go(fakeCloudflare(), { ...ENV, FRED_API_KEY: '' });
   assert.deepEqual(missing, ['FRED_API_KEY']);
@@ -703,6 +713,9 @@ test('R2 is read with a pair for one bucket: the list to its end, a file, and a 
   const refused = reader(() => new Response(`<Code>AccessDenied</Code>${ACCOUNT}`, { status: 403 }));
   for (const ask of [() => refused.object('b', 'k'), () => refused.objects('b', '')]) await assert.rejects(ask(), e => /R2 refuses this key pair/.test(e.message) && !e.message.includes(ACCOUNT));
   await assert.rejects(reader(() => new Response(page(['a'], 'same'))).objects('b', ''), /only a part/); // the same page again and again
+  let turn = 0;
+  await assert.rejects(reader(() => { if (turn > 9) throw new Error('it never ends'); return new Response(page(['a'], ['one', 'two'][turn++ % 2])); }).objects('b', ''), /only a part/); // two pages in turns
+  for (const status of [401, 404, 500]) await assert.rejects(reader(() => new Response(page([]), { status })).objects('b', ''), new RegExp(`^Error: R2 refused the list of files: HTTP ${status}$`)); // never an empty list
   await assert.rejects(reader(() => new Response('<html>')).objects('b', ''), /no list/);
   await assert.rejects(reader(() => { throw new Error(`no route to ${ACCOUNT}`); }).object('b', 'k'), e => e.message === 'R2 could not be reached: no answer');
 });

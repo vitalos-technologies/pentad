@@ -1,12 +1,14 @@
 // The hour that starts itself: one row at a time, never without the hour, and a broken row is begun again.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goes, keepsTheHour, next, starter } from '../hourly.mjs';
+import fs from 'node:fs';
+import { NIGHT } from '../cloudflare/live.mjs';
+import { goes, keepsTheHour, next, nightIsDue, starter } from '../hourly.mjs';
 
 const HOUR = 3_600_000;
 process.env.GITHUB_REPOSITORY = 'acme/pentad';
 const HERE = { path: '.github/workflows/hourly.yml', head_branch: 'main', repository: { full_name: 'acme/pentad' }, head_repository: { full_name: 'acme/pentad' } };
-const gh = (...runs) => async p => { const event = /^workflows\/hourly\.yml\/runs\?branch=main&event=(\w+)&/.exec(p)[1]; return { workflow_runs: runs.map(r => ({ ...HERE, ...r })).filter(r => r.event === event) }; };
+const gh = (...runs) => async p => { const [, file, event] = /^workflows\/(hourly|ci)\.yml\/runs\?branch=main&event=(\w+)&/.exec(p); if (file === 'ci') return { workflow_runs: event === 'schedule' ? [{ ...HERE, path: '.github/workflows/ci.yml', event, created_at: new Date(0).toISOString() }] : [] }; return { workflow_runs: runs.map(r => ({ ...HERE, ...r })).filter(r => r.event === event) }; };
 const a = (id, status = 'waiting', event = 'workflow_dispatch') => ({ id, status, event, created_at: new Date(id < 3 ? -2 * HOUR : 0).toISOString() });
 const after = async (runs, o = {}) => { const started = []; return { ...(await next({ gh: gh(...runs), id: 5, began: 0, now: HOUR, start: async f => { started.push(f); if (o.broken === f) throw new Error('x'); }, ...o })), started }; };
 
@@ -50,7 +52,7 @@ test('the look is started also when the row could not go on, and what failed is 
   const row = await after([], { broken: 'hourly.yml' });
   assert.deepEqual([row.started, row.bad], [['hourly.yml', 'live-version.yml'], ['the next hour']]);
   assert.deepEqual((await after([], { broken: 'live-version.yml' })).bad, ['the look']);
-  assert.deepEqual((await after([], { gh: async () => { throw new Error('GitHub answered 502'); } })), { said: ['the look at the live version is started'], bad: ['the next hour'], started: ['live-version.yml'] });
+  assert.deepEqual((await after([], { gh: async () => { throw new Error('GitHub answered 502'); } })), { said: ['the look at the live version is started'], bad: ['the next hour', "the night's checks"], started: ['live-version.yml'] });
 });
 
 test('GitHub is asked three times, for main and nothing else', async () => {
@@ -58,4 +60,23 @@ test('GitHub is asked three times, for main and nothing else', async () => {
   await start(null, 502, 204)('hourly.yml');
   assert.deepEqual(asked, Array(3).fill(['https://api.github.com/repos/o/r/actions/workflows/hourly.yml/dispatches', 'POST', '{"ref":"main"}']));
   await assert.rejects(start(403, 403, 403, 204)('hourly.yml'), /403/);
+});
+
+test('the night\'s checks: once in the small hours when none began for twenty hours, and at any hour after twenty-six', async () => {
+  const at = iso => Date.parse(`2026-12-30T${iso}:00Z`), ci = (began, over = {}) => ({ ...HERE, path: '.github/workflows/ci.yml', event: 'schedule', created_at: began, ...over });
+  const due = (now, ...runs) => nightIsDue(async p => ({ workflow_runs: runs.filter(r => p.includes(`event=${r.event}&`)) }), at(now));
+  const ours = began => ci(began, { event: 'workflow_dispatch', display_title: NIGHT });
+  assert.deepEqual([await due('04:10', ci('2026-12-29T03:17:00Z')), await due('04:10', ci('2026-12-30T03:20:00Z')), await due('04:10', ours('2026-12-29T04:30:00Z')), await due('05:00', ours('2026-12-30T04:30:00Z'))], [true, false, true, false]);
+  assert.deepEqual([await due('03:30', ci('2026-12-29T03:17:00Z')), await due('07:30', ci('2026-12-29T06:00:00Z')), await due('12:00', ci('2026-12-29T09:59:00Z')), await due('12:00')], [false, false, true, true]);
+  // A deploy by hand is no night, and a stranger's run is none either.
+  assert.equal(await due('04:10', ci('2026-12-30T01:00:00Z', { event: 'workflow_dispatch', display_title: 'ci' })), true);
+  assert.equal(await due('04:10', ci('2026-12-30T01:00:00Z', { head_repository: { full_name: 'mallory/pentad' } })), true);
+});
+test('due, they are started as the night and never with a deploy; a night that is told apart by its name has that name in ci', async () => {
+  const started = [], day = 86_400_000;
+  const { said, bad } = await next({ gh: async p => (p.includes('/ci.yml/') ? { workflow_runs: [] } : gh()(p)), id: 5, began: 10 * day, now: 10 * day + HOUR, start: async (file, inputs) => { started.push([file, inputs]); } });
+  assert.deepEqual([started, bad], [[['hourly.yml', undefined], ['live-version.yml', undefined], ['ci.yml', { deploy: 'night' }]], []]);
+  assert.equal(said.at(-1), "the night's checks are started");
+  const ci = fs.readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  assert.ok(ci.includes(`run-name: \${{ inputs.deploy == 'night' && '${NIGHT}' || '' }}\n`) && ci.includes('options: [preview, production, night]\n'));
 });

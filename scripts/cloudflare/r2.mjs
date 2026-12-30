@@ -71,7 +71,7 @@ export function readOnly({ account, id, secret, fetcher = fetch, now = () => new
       return Buffer.from(await res.arrayBuffer());
     },
     async objects(bucket, prefix) {
-      const keys = [];
+      const keys = [], seen = new Set();
       for (let token = ''; ;) {
         const res = await get(`/${bucket}`, `${token && `continuation-token=${strict(token)}&`}encoding-type=url&list-type=2&prefix=${strict(prefix)}`);
         if (!res.ok) throw new Error(`R2 refused the list of files: HTTP ${res.status}`);
@@ -80,7 +80,8 @@ export function readOnly({ account, id, secret, fetcher = fetch, now = () => new
         keys.push(...[...text.matchAll(/<Key>([^<]*)<\/Key>/g)].map(m => decodeURIComponent(m[1].replaceAll('+', ' '))));
         if (one('IsTruncated') !== 'true') return keys;
         const next = one('NextContinuationToken')?.replaceAll('&amp;', '&');
-        if (!next || next === token) throw new Error('R2 gave only a part of the list of files');
+        if (!next || seen.has(next)) throw new Error('R2 gave only a part of the list of files');
+        seen.add(next);
         token = next;
       }
     },
