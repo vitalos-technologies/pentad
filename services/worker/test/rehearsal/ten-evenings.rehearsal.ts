@@ -7,7 +7,7 @@ import { env as bindings } from 'cloudflare:workers';
 import { afterAll, beforeAll, expect, inject, test, vi } from 'vitest';
 import { formatDecimal, parseDecimal as d } from '@pentad/core/decimal';
 import { ApproveResult, ConfirmResult } from '@pentad/shared/schemas/changes';
-import { Agents, Portfolio, Proposals, Run, Scorecard, Switched, Today } from '@pentad/shared/schemas';
+import { Agents, Allocation, Portfolio, ProfitLoss, Proposals, Run, Scorecard, Switched, Today } from '@pentad/shared/schemas';
 import { tradingRules } from '@pentad/core/rules';
 import wranglerText from '../../wrangler.jsonc?raw';
 import trading from '../../../../config/trading.json';
@@ -285,6 +285,11 @@ async function eveningCheck(day: string, practice: boolean): Promise<void> {
   if (portfolio.cash_cents !== null && BigInt(portfolio.cash_cents) !== account.cashCents) fault(`Portfolio shows ${portfolio.cash_cents} cents in cash, the broker ${account.cashCents}`);
   const symbols = portfolio.holdings.map(h => h.symbol).sort().join();
   if (symbols !== positions.map(p => p.symbol).sort().join()) fault(`Portfolio shows ${symbols || 'nothing'} held, the broker ${positions.map(p => p.symbol).sort().join() || 'nothing'}`);
+  // Where each cent of the change came from (APP-226): the parts add up, and nothing in these books is without a record.
+  const { parts, not_explained: strangely, period } = await read('/api/profit-loss', ProfitLoss), { names: shares, cash } = await read('/api/allocation', Allocation);
+  if (parts && parts.gain_cents + parts.income_cents + parts.fees_cents + parts.paid_cents + parts.not_explained_cents !== parts.change_cents) fault(`the parts of the change do not add up: ${JSON.stringify(parts)}`);
+  if (parts?.not_explained_cents !== 0 && period) fault(`not explained on Profit and loss: ${JSON.stringify([period, parts, strangely])}`);
+  if (cash?.value_cents !== portfolio.cash_cents || shares.map(h => h.symbol).sort().join() !== symbols) fault('Allocation and Portfolio differ');
   if (!latest.run?.id.endsWith(day)) fault(`the newest run on screen is ${latest.run?.id ?? 'none'}`);
   if (today.mode !== 'paper') fault('Today does not say paper');
   // The line ends at the newest close, and its raw figure there is the account's own snapshot.

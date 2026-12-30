@@ -27,6 +27,8 @@ A name in an address is encoded: `BTC/USD` is `/api/assets/BTC%2FUSD`, and `/ass
 | `GET /api/portfolio` | 03 | value, return, invested, cash, mix, holdings |
 | `GET /api/allocation` | 25 | what each name, class and sector is of the whole, cash too, all of one time, with the names that have no price and the most one name may be when it is bought |
 | `GET /api/profit-loss?range=` | 26 | from one US close to another: the change in value and its parts, which add up to it: gains made, open gains, income, fees, money paid in or out, and what is not explained; the gains by name; names whose cost is not known. The parts are null while there are not two closes |
+| `GET /api/portfolio-history?day=` | 27 | every day New York traded since the first stored close, newest first, with the value then or null where nothing was stored; and for one day the cash, the holdings and what happened since the stored close before it. It is never filled with the holdings of today |
+| `GET /api/performance?range=` | 43 | how often calls and checks were right, by check, name and sector, and apart from that what the trades earned, by name and sector; each with its number of cases, and below `enough` of them not ranked |
 | `GET /api/positions/:symbol?range=` | 04 | position, series, details, manager view |
 | `GET /api/discover?period=` | 05 | sectors, movers and every name with its pin state; the app searches and filters them |
 | `GET /api/watchlist?add=` | 06 | slots, pinned names, and the name about to take a slot |

@@ -1,6 +1,6 @@
 // The screens that say where the money is and where a change came from (ADR-026: 25 Allocation, 26 Profit and loss).
 import { z } from 'zod';
-import { bps, cents, envelope, named, time } from './common.ts';
+import { bps, cents, decimal, envelope, named, time } from './common.ts';
 import { ScoreRange } from './reports.ts';
 
 /** `label` is ours for coins and for shares without a stored sector. */
@@ -34,3 +34,32 @@ export const ProfitLoss = z.strictObject({
   names: z.array(z.strictObject({ ...named, made_cents: cents.nullable(), open_cents: cents.nullable(), gain_cents: cents.nullable() })),
 });
 export type ProfitLoss = z.infer<typeof ProfitLoss>;
+
+export const PortfolioHistory = z.strictObject({
+  ...envelope,
+  /** Every day New York traded since the first stored close, newest first. A day without a record is a gap: `value_cents` is null, and nothing stands in for it. */
+  days: z.array(z.strictObject({ date: z.iso.date(), value_cents: cents.nullable(), /** Against the stored close before it. */ change_cents: cents.nullable() })),
+  /** The day asked for, or the newest that has a record. Null: that day has none. */
+  day: z.strictObject({
+    date: z.iso.date(), taken_at: time, value_cents: cents, cash_cents: cents,
+    holdings: z.array(z.strictObject({ ...named, qty: decimal, value_cents: cents, weight_bps: bps })),
+    /** The stored close before it. It is not always the day before. Null for the first. */ since: z.iso.date().nullable(),
+    /** What happened after that close and up to this one, oldest first. `day_only`: the broker gave a day and no time. */
+    events: z.array(z.strictObject({ at: time, day_only: z.boolean(), kind: z.enum(['buy', 'sell', 'dividend', 'fee', 'money', 'split', 'other']), symbol: z.string().nullable(), qty: decimal.nullable(), /** Below zero: out of the account. */ cents: cents.nullable(), /** False for what was done in the broker's own app. */ ours: z.boolean() })),
+  }).nullable(),
+});
+export type PortfolioHistory = z.infer<typeof PortfolioHistory>;
+
+/** With few cases there is only the count, and `ranked` is false: those stand by name, after the others. */
+const hits = { right: z.int().min(0), final: z.int().min(0), ranked: z.boolean() };
+const earned = { gain_cents: cents, sales: z.int().min(0), ranked: z.boolean() };
+export const Performance = z.strictObject({
+  ...envelope, range: ScoreRange,
+  period: z.strictObject({ from: z.iso.date(), to: z.iso.date() }).nullable(),
+  /** From this many cases on they are ranked. */ enough: z.int().min(1),
+  /** How often a final call or check was right. It says nothing of money. */
+  right: z.strictObject({ checks: z.array(z.strictObject({ check: z.enum(['fundamentals', 'sentiment', 'technicals']), ...hits })), names: z.array(z.strictObject({ ...named, ...hits })), sectors: z.array(z.strictObject({ label: z.string(), ...hits })) }),
+  /** What came of the trades: gains made and open, as on Profit and loss. Names it can't explain are named there and are not here. */
+  earned: z.strictObject({ names: z.array(z.strictObject({ ...named, ...earned })), sectors: z.array(z.strictObject({ label: z.string(), ...earned })), left_out: z.array(z.string()) }),
+});
+export type Performance = z.infer<typeof Performance>;

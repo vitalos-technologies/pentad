@@ -1,13 +1,14 @@
 // Allocation and Profit and loss from the broker and the journal (APP-225, APP-226). Names and figures are invented.
 import { Hono } from 'hono';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { Allocation, Portfolio, Position, ProfitLoss } from '@pentad/shared/schemas';
+import { Allocation, Performance, Portfolio, PortfolioHistory, Position, ProfitLoss } from '@pentad/shared/schemas';
 import { approve } from '../src/broker/decide.ts';
 import type { Desk } from '../src/broker/state.ts';
 import { takeSnapshot } from '../src/broker/value.ts';
 import { tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
-import { allocation, profitLoss } from '../src/routes/money.ts';
+import { scoreOf } from '../src/pipeline/score.ts';
+import { allocation, performance, portfolioHistory, profitLoss } from '../src/routes/money.ts';
 import { portfolio } from '../src/routes/portfolio.ts';
 import { position } from '../src/routes/position.ts';
 import { MORNING, bench, confirm, db, pid, type Bench } from './broker/bench.ts';
@@ -17,7 +18,7 @@ import { ask, makeEnv, serveKeys } from './helpers.ts';
 beforeEach(async () => { vi.restoreAllMocks(); vi.useRealTimers(); serveKeys(); await db.prepare('DELETE FROM accounts').run(); });
 
 const get = async (desk: Desk | null, path: string): Promise<unknown> => {
-  const app = new Hono<App>().get('/api/allocation', allocation(() => desk)).get('/api/profit-loss', profitLoss).get('/api/portfolio', portfolio(() => desk)).get('/api/positions/:symbol', position(() => desk));
+  const app = new Hono<App>().get('/api/allocation', allocation(() => desk)).get('/api/profit-loss', profitLoss).get('/api/portfolio-history', portfolioHistory).get('/api/performance', performance).get('/api/portfolio', portfolio(() => desk)).get('/api/positions/:symbol', position(() => desk));
   return (await ask(path, { app, env: makeEnv({ DATA_SOURCE: 'live' }) })).json();
 };
 const profit = async (range = 'all'): Promise<ProfitLoss> => ProfitLoss.parse(await get(null, `/api/profit-loss?range=${range}`));
@@ -115,4 +116,63 @@ test('the range is the Scorecard\'s: from the first close inside it, and a close
   expect((await profit('30')).period).toEqual({ from: '2027-01-11', to: '2027-02-08', from_cents: 10_200_000, to_cents: 10_500_000 }); // 30 days before 8 February is 9 January
   expect((await profit('90')).period!.from).toBe('2026-12-28');
   expect((await ask('/api/profit-loss?range=7', { env: makeEnv({ DATA_SOURCE: 'live' }) })).status).toBe(400);
+});
+
+test('Portfolio history: a past close as it was stored, a gap where nothing was, and what happened since the close before it', async () => {
+  const b = await held();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-08T22:00:00Z') });
+  await b.insert('runs', { id: `daily-${b.account}-2027-01-04`, account_id: b.account, london_date: '2027-01-04', us_session_date: '2027-01-04', universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: '2027-01-04T21:15:00Z' });
+  await close(b, '2026-12-30', 9_591_336, position0('NOVA', '9.895', 395_800));
+  await outside(b, 'dividend', '2027-01-05', 700, { symbol: 'NOVA' }); await outside(b, 'transfer', '2027-01-05', -50_000);
+  await close(b, '2027-01-05', 9_542_036, position0('NOVA', '9.895', 420_000));
+  const read = async (day = ''): Promise<PortfolioHistory> => PortfolioHistory.parse(await get(null, `/api/portfolio-history${day && `?day=${day}`}`));
+  const newest = await read();
+  // The run of 29 December worked on a session too; its close and the one of 4 January were never stored.
+  expect(newest.days).toEqual([
+    { date: '2027-01-05', value_cents: 9_962_036, change_cents: 9_962_036 - 9_987_136 }, { date: '2027-01-04', value_cents: null, change_cents: null }, { date: '2026-12-30', value_cents: 9_987_136, change_cents: -12_864 },
+    { date: '2026-12-29', value_cents: null, change_cents: null }, { date: '2026-12-28', value_cents: 10_000_000, change_cents: null },
+  ]);
+  expect(newest.day).toMatchObject({
+    date: '2027-01-05', since: '2026-12-30', value_cents: 9_962_036, cash_cents: 9_542_036, holdings: [{ symbol: 'NOVA', qty: '9.895', value_cents: 420_000, weight_bps: 422 }],
+    events: [{ kind: 'dividend', day_only: true, symbol: 'NOVA', cents: 700, ours: true }, { kind: 'money', cents: -50_000, ours: false }],
+  });
+  const old = await read('2026-12-30');
+  expect(old.day).toMatchObject({ date: '2026-12-30', since: '2026-12-28', holdings: [{ symbol: 'NOVA', value_cents: 395_800 }], events: [{ kind: 'buy', day_only: false, symbol: 'NOVA', qty: '9.895', cents: -408_664, ours: true }] });
+  expect((await read('2026-12-28')).day).toMatchObject({ since: null, holdings: [], events: [], cash_cents: 10_000_000 });
+  for (const gap of ['2027-01-04', '2027-01-09', '2020-01-01']) expect((await read(gap)).day).toBeNull();
+  for (const bad of ['today', '2027-02-30', '2027-1-4']) expect((await ask(`/api/portfolio-history?day=${bad}`, { env: makeEnv({ DATA_SOURCE: 'live' }) })).status).toBe(400);
+});
+
+test('Performance: right and earned are two things, each with its count, and few cases are not ranked', async () => {
+  const b = await begin();
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-20T22:00:00Z') });
+  const evening = (k: number): string => new Date(Date.parse('2026-12-30') + k * 86_400_000).toISOString().slice(0, 10), run = (k: number): string => `daily-${b.account}-${evening(k)}`, sector = async (symbol: string, name: string): Promise<void> => b.insert('universe_members', { id: `${symbol}-${b.account}`, universe_version: `s-${b.account}`, symbol, name: symbol, asset_class: 'us_equity', grp: 'us', sector: name, rank: 1, qty_step: '0.001', valid_from: '2026-01-01' });
+  // One call a name and evening.
+  for (let k = 0; k < 12; k++) await b.insert('runs', { id: run(k), account_id: b.account, london_date: evening(k), us_session_date: null, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: '2026-12-30T21:15:00Z' });
+  await sector('MANY', 'Cloud'); await sector('MOST', 'Cloud'); await sector('LITTLE', 'Energy');
+  const grade = async (kind: 'call' | 'check', subject: string, symbol: string, right: boolean, final = 1): Promise<void> => b.insert('grades', { id: pid(), subject_kind: kind, subject_id: subject, symbol, action: 'buy', reference_price: '1', mark_price: '1', move_bps: 0, band_bps: 200, horizon_days: 5, days_elapsed: 5, grade: right ? 'right' : 'wrong', final, created_at: 't' });
+  const calls = async (symbol: string, right: number, wrong: number): Promise<void> => { for (let k = 0; k < right + wrong; k++) { const id = pid(); await b.insert('calls', { id, run_id: run(k), account_id: b.account, symbol, action: 'buy', reason: 'x', held: 0, opened: 1, created_at: 't' }); await grade('call', id, symbol, k < right); } };
+  await calls('MANY', 6, 4); await calls('MOST', 9, 2); await calls('LITTLE', 2, 0);
+  const open = pid(); await b.insert('calls', { id: open, run_id: run(5), account_id: b.account, symbol: 'LITTLE', action: 'buy', reason: 'x', held: 0, opened: 1, created_at: 't' }); await grade('call', open, 'LITTLE', false, 0); // not final yet
+  for (let k = 0; k < 12; k++) { const id = pid(); await b.insert('verdicts', { id, run_id: run(0), symbol: `V${k}`, check_name: k < 10 ? 'technicals' : 'sentiment', signal: '+', label: 'x', created_at: 't' }); await grade('check', id, `V${k}`, k % 2 === 0); }
+  // MANY was bought for $100 and sold in ten parts for $11 each; LITTLE lost $5 in one sale.
+  const trade = async (symbol: string, side: 'buy' | 'sell', qty: string, cents: number, at: string): Promise<void> => {
+    const id = pid();
+    await b.insert('orders', { id, account_id: b.account, client_order_id: id, broker: 'fake', mode: 'paper', symbol, side, purpose: 'external', order_type: 'market', time_in_force: 'day', qty, created_at: at });
+    await b.insert('fills', { id, order_id: id, broker_fill_id: id, qty, price: '1', amount_cents: cents, filled_at: at, created_at: at });
+  };
+  await trade('MANY', 'buy', '10', 10_000, '2026-12-30T15:00:00Z'); for (let k = 0; k < 10; k++) await trade('MANY', 'sell', '1', 1_100, `2026-12-30T16:0${k}:00Z`);
+  await trade('LITTLE', 'buy', '1', 2_000, '2026-12-30T15:00:00Z'); await trade('LITTLE', 'sell', '1', 1_500, '2026-12-30T16:00:00Z');
+  await close(b, '2027-01-19', 10_000_500, position0('ODD', '1', 900));
+  const p = Performance.parse(await get(null, '/api/performance'));
+  const said = (all: { symbol?: string; label?: string; right: number; final: number; ranked: boolean }[]): unknown[] => all.map(x => [x.symbol ?? x.label, x.right, x.final, x.ranked]);
+  expect(said(p.right.names)).toEqual([['MOST', 9, 11, true], ['MANY', 6, 10, true], ['LITTLE', 2, 2, false]]); // two of two is not the best
+  expect(said(p.right.sectors)).toEqual([['Cloud', 15, 21, true], ['Energy', 2, 2, false]]);
+  expect(p.right.checks).toEqual([{ check: 'technicals', right: 5, final: 10, ranked: true }, { check: 'fundamentals', right: 0, final: 0, ranked: false }, { check: 'sentiment', right: 1, final: 2, ranked: false }]);
+  expect(p.earned.names.map(n => [n.symbol, n.gain_cents, n.sales, n.ranked])).toEqual([['MANY', 1_000, 10, true], ['LITTLE', -500, 1, false]]);
+  expect([p.earned.sectors, p.earned.left_out]).toEqual([[{ label: 'Cloud', gain_cents: 1_000, sales: 10, ranked: true }, { label: 'Energy', gain_cents: -500, sales: 1, ranked: false }], ['ODD']]);
+  // The same money as on Profit and loss, and the same calls as on the Scorecard's own count.
+  expect(p.earned.names.reduce((sum, n) => sum + n.gain_cents, 0)).toBe((await profit()).parts!.gain_cents);
+  const { calls: counted } = await scoreOf(db, b.account, '2026-12-28', null);
+  expect(p.right.names.reduce((sum, n) => sum + n.final, 0)).toBe(counted.final);
 });
