@@ -148,11 +148,11 @@ test('Performance: right and earned are two things, each with its count, and few
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-20T22:00:00Z') });
   const evening = (k: number): string => new Date(Date.parse('2026-12-30') + k * 86_400_000).toISOString().slice(0, 10), run = (k: number): string => `daily-${b.account}-${evening(k)}`, sector = async (symbol: string, name: string): Promise<void> => b.insert('universe_members', { id: `${symbol}-${b.account}`, universe_version: `s-${b.account}`, symbol, name: symbol, asset_class: 'us_equity', grp: 'us', sector: name, rank: 1, qty_step: '0.001', valid_from: '2026-01-01' });
   // One call a name and evening.
-  for (let k = 0; k < 12; k++) await b.insert('runs', { id: run(k), account_id: b.account, london_date: evening(k), us_session_date: null, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: '2026-12-30T21:15:00Z' });
+  for (let k = 0; k < 14; k++) await b.insert('runs', { id: run(k), account_id: b.account, london_date: evening(k), us_session_date: null, universe_version: 'v1', rules_hash: 'h', prompt_version: 'p', created_at: '2026-12-30T21:15:00Z' });
   await sector('MANY', 'Cloud'); await sector('MOST', 'Cloud'); await sector('LITTLE', 'Energy');
   const grade = async (kind: 'call' | 'check', subject: string, symbol: string, right: boolean, final = 1): Promise<void> => b.insert('grades', { id: pid(), subject_kind: kind, subject_id: subject, symbol, action: 'buy', reference_price: '1', mark_price: '1', move_bps: 0, band_bps: 200, horizon_days: 5, days_elapsed: 5, grade: right ? 'right' : 'wrong', final, created_at: 't' });
   const calls = async (symbol: string, right: number, wrong: number): Promise<void> => { for (let k = 0; k < right + wrong; k++) { const id = pid(); await b.insert('calls', { id, run_id: run(k), account_id: b.account, symbol, action: 'buy', reason: 'x', held: 0, opened: 1, created_at: 't' }); await grade('call', id, symbol, k < right); } };
-  await calls('MANY', 6, 4); await calls('MOST', 9, 2); await calls('LITTLE', 2, 0);
+  await calls('MANY', 9, 5); await calls('MOST', 8, 2); await calls('LITTLE', 2, 0);
   const open = pid(); await b.insert('calls', { id: open, run_id: run(5), account_id: b.account, symbol: 'LITTLE', action: 'buy', reason: 'x', held: 0, opened: 1, created_at: 't' }); await grade('call', open, 'LITTLE', false, 0); // not final yet
   for (let k = 0; k < 12; k++) { const id = pid(); await b.insert('verdicts', { id, run_id: run(0), symbol: `V${k}`, check_name: k < 10 ? 'technicals' : 'sentiment', signal: '+', label: 'x', created_at: 't' }); await grade('check', id, `V${k}`, k % 2 === 0); }
   // MANY was bought for $100 and sold in ten parts for $11 each; LITTLE lost $5 in one sale.
@@ -166,8 +166,8 @@ test('Performance: right and earned are two things, each with its count, and few
   await close(b, '2027-01-19', 10_000_500, position0('ODD', '1', 900));
   const p = Performance.parse(await get(null, '/api/performance'));
   const said = (all: { symbol?: string; label?: string; right: number; final: number; ranked: boolean }[]): unknown[] => all.map(x => [x.symbol ?? x.label, x.right, x.final, x.ranked]);
-  expect(said(p.right.names)).toEqual([['MOST', 9, 11, true], ['MANY', 6, 10, true], ['LITTLE', 2, 2, false]]); // two of two is not the best
-  expect(said(p.right.sectors)).toEqual([['Cloud', 15, 21, true], ['Energy', 2, 2, false]]);
+  expect(said(p.right.names)).toEqual([['MOST', 8, 10, true], ['MANY', 9, 14, true], ['LITTLE', 2, 2, false]]); // by the share and not the count; and two of two is not the best
+  expect(said(p.right.sectors)).toEqual([['Cloud', 17, 24, true], ['Energy', 2, 2, false]]);
   expect(p.right.checks).toEqual([{ check: 'technicals', right: 5, final: 10, ranked: true }, { check: 'fundamentals', right: 0, final: 0, ranked: false }, { check: 'sentiment', right: 1, final: 2, ranked: false }]);
   expect(p.earned.names.map(n => [n.symbol, n.gain_cents, n.sales, n.ranked])).toEqual([['MANY', 1_000, 10, true], ['LITTLE', -500, 1, false]]);
   expect([p.earned.sectors, p.earned.left_out]).toEqual([[{ label: 'Cloud', gain_cents: 1_000, sales: 10, ranked: true }, { label: 'Energy', gain_cents: -500, sales: 1, ranked: false }], ['ODD']]);
