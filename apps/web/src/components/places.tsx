@@ -21,6 +21,7 @@ export const ACTIVITY: readonly Place[] = [
 /** What has no mockup: on Menu it stands below the drawn rows (APP-202). */
 export const MORE: readonly Place[] = [
   { id: 'research', label: 'Research centre', to: '/research', icon: 'file-text', words: 'verdicts reports names changed missing agents evening' },
+  { id: 'costs', label: 'AI usage and costs', to: '/costs', icon: 'briefcase', words: 'money spent budget limit claude anthropic bill model' },
 ];
 export const PORTFOLIO: Place = { id: 'portfolio', label: 'Portfolio', to: '/portfolio', icon: 'wallet', words: 'cash money value holdings positions invested account mix' };
 export const RISK: Place = { id: 'risk', label: 'Risk controls', to: '/agents', icon: 'shield-check', colour: 'c-mint', words: 'stop limits safety security passkeys recovery code broker alpaca settings' };

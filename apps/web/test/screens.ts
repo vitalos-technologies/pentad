@@ -2,7 +2,7 @@
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
-import type { AgentReport, Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, ResearchCentre, ResearchName, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
+import type { AgentReport, Agents, AiUsage, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, ResearchCentre, ResearchName, Run, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
@@ -196,6 +196,14 @@ const full: AgentReport = {
   manager: { call: 'hold', weight_bps: null, reason: 'Two of three checks must be positive for a buy.', note: 'Results are due within five days.' },
 };
 
+const usage: AiUsage = demo.demoAiUsage('paper', { limit_micro: 6_000_000, tell_micro: 1_000_000 });
+type DayCount = NonNullable<AiUsage['days'][number]['count']>;
+const counted = (micro: number, over: Partial<DayCount> = {}): DayCount => ({ micro, calls: 151, at_most: 0, agents: { fundamentals: 23_100, sentiment: micro - 48_000, manager: 24_900, other: 0 }, runs: [{ id: 'demo', micro, calls: 151 }], ...over });
+const COUNTS: Record<number, DayCount> = {
+  0: counted(124_300), 1: counted(1_310_050, { at_most: 2, runs: [{ id: 'demo', micro: 1_310_000, calls: 151 }, { id: null, micro: 50, calls: 1 }], agents: { fundamentals: 23_100, sentiment: 1_262_000, manager: 24_900, other: 50 } }), 4: counted(131_700),
+};
+const spent: AiUsage = { ...usage, month: { ...usage.month, micro: 1_566_050, days_counted: 3 }, days: usage.days.map((d, k) => ({ ...d, count: COUNTS[k] ?? null })) };
+
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
   { id: '32-research-centre', path: '/research', api: '/api/research', answer: centre, figure: 'Run complete', states: {
@@ -207,6 +215,9 @@ export const LATER: readonly ScreenCase[] = [
     'all-that-it-had': full,
     'practice-without-news': { ...full, run: PRACTICE, sentiment: { verdict: { state: 'none', label: 'Not used', text: NO_NEWS, bullish_bps: null, unchanged_since: null }, from: null, had: null }, signs: { plus: ['fundamentals'], equal: [], minus: ['technicals'], none: ['sentiment'] } } satisfies AgentReport,
     'no-verdict': { ...report, technicals: { verdict: NOT_YET, above_bps: null, rising_weeks: null, average: null }, manager: null, signs: { plus: ['fundamentals', 'sentiment'], equal: [], minus: [], none: ['technicals'] } } satisfies AgentReport,
+  } },
+  { id: '48-ai-usage', path: '/costs', api: '/api/ai-usage', answer: usage, figure: 'Nothing has been counted this month.', states: {
+    counted: spent, 'not-today': { ...spent, days: spent.days.map((d, k) => (k === 0 ? { ...d, count: null } : d)) } satisfies AiUsage,
   } },
 ];
 /** Every screen there is. */

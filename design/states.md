@@ -45,7 +45,8 @@ Another range on Scorecard, period on Discover or list on Market news: the choic
 its own answer is here. Figures of the choice before never stand under the new one.
 
 Daily run, once it is complete or incomplete, ends with "Every name of this run", which opens Research centre. Asset detail and Position end with "Agent report" when there is
-research on the name. Both are below what the mockup shows. Their own words are in `design/screens/32-research-centre.md` and `33-agent-report.md`.
+research on the name. Agents ends with "AI usage and costs". All are below what the mockup shows. Their own
+words are in `design/screens/32-research-centre.md`, `33-agent-report.md` and `48-ai-usage.md`.
 
 ## The menu (APP-016)
 

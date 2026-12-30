@@ -1,6 +1,6 @@
 // Wording that several trading screens share (design/states.md), so one change changes them all.
 import type { Order, Proposal, Verdict } from '@pentad/shared/schemas';
-import { ukClock } from '@pentad/core/format';
+import { price, ukClock } from '@pentad/core/format';
 import type { Mode } from './api.ts';
 import { assetPath, positionPath } from './routes.ts';
 
@@ -29,3 +29,9 @@ export const nextEvening = (asOf: string): string => `${ukClock(asOf) < '21:15' 
 /** A check's sign in a sentence, and the colour of its verdict. */
 export const SIGN_WORDS = { '+': 'positive', '=': 'neutral', '-': 'negative', none: 'without a verdict' } as const;
 export const VERDICT_TONES: Record<Verdict['state'], string> = { positive: 'c-mint', neutral: 'muted', negative: 'c-coral', none: 'muted' };
+/** What the AI cost, from millionths of a dollar: a call is a fraction of a cent, so four decimals. */
+export const aiCost = (micro: number): string => {
+  if (micro === 0) return price('0');
+  const parts = String(Math.round(micro / 100)).padStart(5, '0');
+  return micro < 50 ? 'Under $0.0001' : price(`${parts.slice(0, -4)}.${parts.slice(-4)}`);
+};

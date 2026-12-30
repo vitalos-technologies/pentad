@@ -26,7 +26,7 @@ export const WRITTEN_OVER = {
 /** Everything else, and why no screen misses it. A test holds that each table is in one of the three. */
 export const NOT_MARKED: Record<string, string> = {
   watchlist_items: 'changed by the Owner alone', saved_news: 'changed by the Owner alone', reminders: 'changed by the Owner, or told by a notification',
-  raw_fetches: 'no screen shows it', ai_spend: 'no screen shows it', journal_manifests: 'no screen shows it', push_deliveries: 'no screen shows it', rejected_actions: 'written with its calls',
+  raw_fetches: 'no screen shows it', ai_spend: 'written before its verdicts', journal_manifests: 'no screen shows it', push_deliveries: 'no screen shows it', rejected_actions: 'written with its calls',
   list_reads: 'no screen shows it', fact_sheets: 'written before its verdicts', agent_calls: 'written before its verdicts', idempotency_keys: 'no screen shows it', passkey_challenges: 'no screen shows it', passkey_questions: 'no screen shows it',
   broker_rounds: 'written every minute; whether the last good one is too old is in the mark',
 };
