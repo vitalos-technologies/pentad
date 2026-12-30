@@ -9,7 +9,8 @@ vi.unmock('../src/now.ts');
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 type Json = Record<string, unknown>;
-const sample = (path: string): Json => structuredClone(SCREENS.find(s => s.api.split('?')[0] === path)!.answer) as unknown as Json;
+const ID = SCREENS.find(s => s.id === '17-review-order')!.api.split('/').at(-1)!;
+const sample = (path: string): Json => structuredClone(SCREENS.find(s => s.api.split('?')[0] === path)!.answer);
 const quiet: Now = { mode: 'paper', sample: false, as_of: '', unread: 0, run: null, waiting: 0, open_orders: 0, stopped: false, mark: 'a', refresh: true };
 /** What the Worker answers now: an object, a status, or an answer that never comes. Every request is written down. */
 let now: Partial<Now> | number | 'hangs' | 'signed-out', answers: Record<string, Json | number>, asked: { path: string; seen: string | null; method: string }[];
@@ -52,11 +53,39 @@ describe('what it asks, and when', () => {
     }
   });
 
-  test('a screen with prices once a minute as well', async () => {
-    await open('/portfolio'); asked = [];
-    await pass(10 * MINUTE);
-    expect(paths('/api/portfolio')).toBe(10);
-    expect(paths('/api/passkeys')).toBe(0);
+  /** The answer with these names alone, so that a screen has shares, coins, or both. */
+  const pinned = (...symbols: string[]): Json => { const t = sample('/api/today') as { watchlist: Json[] }; return { ...t, watchlist: symbols.map((symbol, k) => ({ ...t.watchlist[k], symbol })) }; };
+  test.each([
+    [['AAA'], 'shares: by the minute while New York trades, else not', [0, 60, 0]],
+    [['BTC/USD'], 'coins: every five minutes, day and night', [12, 12, 12]],
+    [['AAA', 'BTC/USD'], 'both: each where it moves', [12, 60, 12]],
+  ] as const)('prices of %s, %s', async (symbols, _, want) => {
+    answers['/api/today'] = pinned(...symbols);
+    const hour = async (at: string): Promise<number> => { vi.setSystemTime(Date.parse(at)); await open('/'); await pass(10_000); asked = []; await pass(HOUR); const n = paths('/api/today'); cleanup(); return n; };
+    // The hour before it opens (09:30 in New York), one in the middle, and one on a Saturday. A tick can fall just outside the hour.
+    const got = [await hour('2026-12-30T13:15:00Z'), await hour('2026-12-30T16:00:00Z'), await hour('2027-01-02T16:00:00Z')];
+    got.forEach((n, k) => { expect(Math.abs(n - want[k]!), got.join()).toBeLessThanOrEqual(1); });
+  });
+
+  test('when New York opens or closes, every screen is read once', async () => {
+    vi.setSystemTime(Date.parse('2026-12-30T14:20:00Z')); await open('/notifications'); asked = [];
+    await pass(9 * MINUTE); expect(paths('/api/notifications')).toBe(0);
+    await pass(3 * MINUTE); expect(paths('/api/notifications')).toBe(1);
+  });
+
+  test('an approval that lapses while the screen is open: it is read then, and Confirm is not swapped under the finger', async () => {
+    const at = (iso: string | undefined, status: string): Json => { const d = sample('/api/proposals/' + ID) as { proposal: Json }; return { ...d, proposal: { ...d.proposal, status, ...(iso && { lapses_at: iso }) } }; };
+    answers['/api/proposals/' + ID] = at('2026-12-30T14:07:10.000Z', 'approved'); await open(`/proposals/${ID}/review`); asked = [];
+    await pass(7 * MINUTE); expect(paths('/api/proposals/' + ID)).toBe(0);
+    answers['/api/proposals/' + ID] = at(undefined, 'awaiting_approval'); await pass(30_000);
+    screen.getByText('This has changed.'); screen.getByRole('button', { name: 'Confirm paper order' });
+    fireEvent.click(screen.getByRole('button', { name: 'Load it' })); await pass(0);
+    screen.getByRole('button', { name: 'Review it again' });
+  });
+
+  test('when no newer price may be asked for, the screen says so', async () => {
+    answers['/api/today'] = { ...sample('/api/today'), no_newer_prices: true }; await open('/');
+    screen.getByText('No newer prices for now: Pentad has asked Alpaca as often as its screens may.');
   });
 
   test('nothing while the page is hidden or the phone is offline, and at once when it is back', async () => {
@@ -98,7 +127,7 @@ describe('when it cannot', () => {
 
   test('a screen that could not be read again keeps its figures, says so, and is read until it could', async () => {
     await open('/notifications');
-    const before = document.querySelector('.content')?.textContent ?? document.body.textContent!;
+    const before = document.querySelector('.content')?.textContent ?? document.body.textContent;
     answers['/api/notifications'] = 500; now = { mark: 'b' }; await pass(30_000);
     expect(document.body.textContent).toContain('Not updating by itself since');
     expect(screen.queryByText(/Could not load/)).toBeNull();
@@ -130,6 +159,8 @@ describe('when it cannot', () => {
     screen.getByText('You are signed out.');
     asked = []; await pass(2 * HOUR); fireEvent.click(document.body); await pass(MINUTE);
     expect(asked).toEqual([]);
+    page('hidden'); page('visible'); await pass(MINUTE);
+    expect(paths('/api/now')).toBe(0);
   });
 });
 

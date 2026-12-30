@@ -92,7 +92,7 @@ const Ready = ({ data, offline }: { data: Data; offline: boolean }) => {
 export const Watchlist = () => {
   const add = new URLSearchParams(window.location.search).get('add');
   return (
-    <Screen<Data> id="06-watchlist" prices path={`/api/watchlist${add ? `?add=${encodeURIComponent(add)}` : ''}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Watchlist' }} loading={<Skeleton blocks={[[66, 13], [25, 15], [245, 9], [46, 12], [36, 12], [44, 14]]} />}>
+    <Screen<Data> id="06-watchlist" path={`/api/watchlist${add ? `?add=${encodeURIComponent(add)}` : ''}`} back={{ label: 'Today', to: '/' }} title={{ text: 'Watchlist' }} loading={<Skeleton blocks={[[66, 13], [25, 15], [245, 9], [46, 12], [36, 12], [44, 14]]} />}>
       {(data, offline) => <Ready data={data} offline={offline} />}
     </Screen>
   );

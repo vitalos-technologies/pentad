@@ -28,6 +28,16 @@ for (const [f, text] of flows) test(`${f}: pinned, on GitHub's runners, never pu
   assert.ok(rights(text).some(r => r.job === null), 'no permissions at the top');
   for (const r of rights(text)) assert.equal(r.inline, '');
 });
+// Anybody's branch can name a secret, and this repository may be given some that aren't Pentad's. So a workflow names only these (KICKOFF.md section 1), each by its name.
+const SECRETS = ['ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'ANTHROPIC_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_PROVISION_TOKEN', 'COINGECKO_API_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'OWNER_EMAIL', 'SEC_CONTACT_EMAIL'];
+/** In an expression or an `if`, every mention counts; elsewhere the word can stand in a sentence, and only `secrets: inherit` hands any on. */
+const strange = text => (code(text).match(/\$\{\{[^]*?\}\}|\bif: .*|\bsecrets:\s*inherit/g) ?? []).flatMap(x => [...x.matchAll(/\bsecrets\b(\.\w+)?/gi)].map(m => m[1]?.slice(1) ?? m[0])).filter(n => !SECRETS.includes(n));
+test('a workflow names no secret but those KICKOFF.md lists, and never all of them at once', () => {
+  for (const [f, text] of flows) assert.deepEqual(strange(text), [], f);
+  const kickoff = fs.readFileSync(path.join(dir, '../../KICKOFF.md'), 'utf8');
+  for (const s of SECRETS) assert.ok(kickoff.includes(`\`${s}\``), s);
+  for (const bad of ['${{ secrets.SOMETHING_ELSE }}', "${{ secrets['ANTHROPIC_API_KEY'] }}", '${{ toJSON(secrets) }}', '${{ SECRETS.x }}', '    secrets: inherit']) assert.equal(strange(bad).length, 1, bad);
+});
 test('two jobs of all may write, and only issues: the weekly report (ADR-017) and the word that a look went wrong', () => {
   assert.deepEqual(flows.flatMap(([f, text]) => beyondReading(f, text)), ['live-version.yml, issue, issues: write', 'weekly-care.yml, issue, issues: write']);
   assert.doesNotMatch(job('live-version.yml', 'issue'), /secrets\.|environment:|checkout|uses:/); // no key, and nothing of ours or anybody's runs there

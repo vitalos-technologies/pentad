@@ -11,6 +11,8 @@ export const Proposal = z.strictObject({
   id: z.string(), ...named, name: z.string(), side,
   status: z.enum(['awaiting_approval', 'approved', 'blocked', 'skipped', 'expired', 'confirmed', 'failed_recheck', 'closed']),
   created_at: time,
+  /** While `approved`: when the approval lapses. */
+  lapses_at: time.optional(),
   ...quantity, weight_bps: bps.nullable(), notional_cents: cents.nullable(),
   order_type: orderType, limit_price: decimal.nullable(), time_in_force: z.enum(['day', 'gtc']),
   /** A buy's stop-loss, and how far below the reference price it sits. A sale has none. */

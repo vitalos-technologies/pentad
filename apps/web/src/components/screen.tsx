@@ -7,7 +7,7 @@ import { ROUTES } from '../routes.ts';
 import { StopAll } from './stop.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
 
-interface Answer { mode: Mode; sample: boolean; as_of: string }
+interface Answer { mode: Mode; sample: boolean; as_of: string; no_newer_prices?: true | undefined }
 interface Props<T> {
   id: string;
   /** Where the screen's answer comes from. */
@@ -18,8 +18,10 @@ interface Props<T> {
   title?: { text: string; look?: string; sub?: (data: T) => string; /** Where a tap on `sub` leads. */ subTo?: string };
   /** What stands at the right of the header, given the mode pill. */
   right?: (data: T | null, pill: ReactNode) => ReactNode;
-  /** Read once a minute as well: it has prices, or the clock alone changes it. */
-  prices?: boolean;
+  /** Whose prices of now it shows: the timer reads it again where they move. */
+  prices?: (data: T) => string[];
+  /** When something on it lapses by itself. */
+  until?: (data: T) => string | null;
   /** What the screen's buttons are about, null while there is none. The timer never puts another in its place (APP-019). */
   about?: (data: T) => unknown;
   loading: ReactNode;
@@ -33,8 +35,8 @@ const attempt = <T,>(f: (data: T) => string, data: T): string | null => { try { 
 const reload = (): void => window.location.reload();
 
 /** One screen in every state it can be in (APP-007): loading, ready, offline, failed, not there and signed out. */
-export function Screen<T extends Answer>({ id, path, back, title, right, loading, without, missing = 'There is nothing at this address.', prices, about, children }: Props<T>) {
-  const [loaded, retry, changed] = useApi<T>(path, { ...(prices && { prices }), ...(about && { about }) });
+export function Screen<T extends Answer>({ id, path, back, title, right, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
+  const [loaded, retry, changed] = useApi<T>(path, { ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
   const data = loaded.state === 'ready' ? loaded.data : null;
   const mode = data?.mode ?? (loaded.state === 'no-data' ? loaded.mode : null) ?? lastMode() ?? (loaded.state === 'loading' ? null : 'unknown');
   return (
@@ -46,6 +48,7 @@ export function Screen<T extends Answer>({ id, path, back, title, right, loading
         <>
           {loaded.saved && <p className="notice" role="status">{`Offline. Saved ${loaded.saved.replace('Today', 'today')}.`}</p>}
           {!loaded.saved && <Still asOf={loaded.data.as_of} />}
+          {loaded.data.no_newer_prices && <p className="notice" role="status">No newer prices for now: Pentad has asked Alpaca as often as its screens may.</p>}
           {changed && <Changed load={changed} fixed />}
           <Guard of={loaded.data} retry={retry}><Draw draw={() => children(loaded.data, loaded.saved !== null)} /></Guard>
         </>

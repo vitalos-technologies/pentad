@@ -1,6 +1,6 @@
 // Names, charts, the watchlist and price alerts: screens 05, 06, 09, 10 and 11.
 import { z } from 'zod';
-import { Call, ChartRange, bps, decimal, envelope, named, time, credit } from './common.ts';
+import { Call, ChartRange, bps, decimal, envelope, named, time, credit, askedOut } from './common.ts';
 
 const symbol = z.string().regex(/^[A-Z0-9][A-Z0-9./-]{0,14}$/);
 const quote = { price: decimal, change_bps: bps };
@@ -22,7 +22,7 @@ export const Verdict = z.strictObject({
 export type Verdict = z.infer<typeof Verdict>;
 
 export const Asset = z.strictObject({
-  ...envelope, ...named, name: z.string(), ...lastClose, credit,
+  ...envelope, ...askedOut, ...named, name: z.string(), ...lastClose, credit,
   pinned: z.boolean(),
   /** The manager's latest call, or null before there is one. */
   call: Call.nullable(),
@@ -40,7 +40,7 @@ export type Asset = z.infer<typeof Asset>;
 export const Bar = z.strictObject({ at: time, open: decimal, high: decimal, low: decimal, close: decimal, volume: z.number().min(0) });
 export type Bar = z.infer<typeof Bar>;
 export const Bars = z.strictObject({
-  ...envelope, ...named, name: z.string(), ...lastClose,
+  ...envelope, ...askedOut, ...named, name: z.string(), ...lastClose,
   range: ChartRange,
   /** Oldest first. */
   bars: z.array(Bar), average: z.array(decimal.nullable()),
@@ -86,7 +86,7 @@ const alert = { direction: z.enum(['above', 'below']), target: decimal, frequenc
 export const Alert = z.strictObject({ id: z.string(), symbol: z.string(), ...alert });
 export type Alert = z.infer<typeof Alert>;
 export const Alerts = z.strictObject({
-  ...envelope, ...named, name: z.string(),
+  ...envelope, ...askedOut, ...named, name: z.string(),
   /** In the list that is in force. One that has left it keeps its alerts, which can be removed. */
   covered: z.boolean(),
   /** Null when no new alert can be set: the name has left the list, or has no price. */

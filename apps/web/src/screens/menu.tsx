@@ -43,7 +43,7 @@ const Body = ({ data }: { data: Data | null }) => {
 };
 
 export const Menu = () => (
-  <Screen<Data> id="02-menu" prices path="/api/menu" back={{ label: 'Today', to: '/' }} title={{ text: 'Menu' }} loading={<><Skeleton blocks={[[72, 5]]} /><Body data={null} /></>} without={<Body data={null} />}>
+  <Screen<Data> id="02-menu" path="/api/menu" back={{ label: 'Today', to: '/' }} title={{ text: 'Menu' }} loading={<><Skeleton blocks={[[72, 5]]} /><Body data={null} /></>} without={<Body data={null} />}>
     {data => <Body data={data} />}
   </Screen>
 );
