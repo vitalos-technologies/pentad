@@ -1,5 +1,5 @@
 // Asking for notifications (ALR-002): only from a tap, only when something can be sent, and this phone alone.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import * as demo from '@pentad/shared/demo';
 import { PushDevice } from '@pentad/shared/schemas';
@@ -11,12 +11,14 @@ const ENDPOINT = 'https://push.example.invalid/1';
 const keys = { p256dh: `B${'C'.repeat(86)}`, auth: 'D'.repeat(22) };
 const answer = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status });
 
+/** How often the app has looked at what this phone holds. */
+let looks = 0;
 let steps: string[], sent: { path: string; method: string; body: unknown }[], allowed: NotificationPermission, held: { key: string } | null;
 /** A phone with a service worker. `steps` is what was asked of it, in order. */
 const phone = (): void => {
   const subscription = (key: string): object => ({ options: { applicationServerKey: bytes(key) }, unsubscribe: async () => { steps.push('unsubscribe'); held = null; return true; }, endpoint: ENDPOINT, toJSON: () => ({ endpoint: ENDPOINT, expirationTime: null, keys }) });
   const registration = { pushManager: {
-    getSubscription: async () => (held ? subscription(held.key) : null),
+    getSubscription: async () => { looks++; return held ? subscription(held.key) : null; },
     subscribe: async (o: { userVisibleOnly: boolean; applicationServerKey: Uint8Array }) => { steps.push(`subscribe ${o.userVisibleOnly}`); held = { key: btoa(String.fromCharCode(...o.applicationServerKey)).replace('=', '') }; return subscription(held.key); },
   } };
   vi.stubGlobal('PushManager', vi.fn());
@@ -101,10 +103,11 @@ test('only the Worker\'s yes makes a phone one that gets them: when storing it f
   up = true;
   fireEvent.click(await row());
   await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull());
+  const before = looks;
   cleanup(); start();
   await toggle();
-  await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/api/push/key')).toBe(true));
-  await new Promise(done => { setTimeout(done, 20); });
+  await vi.waitFor(() => expect(looks).toBeGreaterThan(before));
+  await act(async () => { await new Promise(done => { setTimeout(done); }); }); // from there to the screen there are only promises, and all of those have run when the next task begins
   expect(screen.queryByRole('button', { name: 'Turn on here' })).toBeNull();
   // A tap that fails later does not make a phone that is stored look lost.
   up = false;
