@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Check, Discover, Today } from '@pentad/shared/schemas';
+import type { Check, Discover, Run, Today } from '@pentad/shared/schemas';
 import { Link, secure } from '../router.tsx';
 import { Icon, isIcon, type IconName } from './icon.tsx';
 
@@ -67,6 +67,11 @@ export const AGENTS = {
   technicals: { name: 'Technicals', icon: 'trending-up', colour: 'c-amber' }, manager: { name: 'Portfolio manager', icon: 'briefcase', colour: 'c-lime' },
   risk: { name: 'Risk gate', icon: 'shield-check', colour: 'c-mint' },
 } as const satisfies Record<string, { name: string; icon: IconName; colour: string }>;
+/** How an evening's run stands, in words. */
+export const RUN_STATES: Record<NonNullable<Run['run']>['status'], readonly [title: string, icon: IconName, tone: string]> = {
+  scheduled: ['Run scheduled', 'clock', 'muted'], running: ['Run in progress', 'clock', 'c-lime'], complete: ['Run complete', 'circle-check', 'c-mint'],
+  degraded: ['Run incomplete', 'info', 'c-amber'], failed: ['Run failed', 'circle-x', 'c-coral'],
+};
 export type Agent = keyof typeof AGENTS;
 export const AgentIcon = ({ agent, size }: { agent: Agent; size: number }) => <span className={`ag-ic ${AGENTS[agent].colour}`}><Icon name={AGENTS[agent].icon} size={size} /></span>;
 

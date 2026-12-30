@@ -26,7 +26,7 @@ function SkipNotice() {
 
 export function App() {
   const path = usePath();
-  const route = routeFor(path), part = partOf(path);
+  const route = routeFor(path), part = partOf(path), more = partOf(path, 3);
   // A new recovery code goes when its screen is left.
   useEffect(() => { if (path !== '/agents') showCode(null); }, [path]);
   useEffect(start, []);
@@ -34,5 +34,5 @@ export function App() {
   const [passkeys] = useApi<Passkeys>('/api/passkeys', { entered: true, along: path });
   // An answer kept by an older version may not fit, and nothing here may take the whole app down.
   const fits = passkeys.state !== 'ready' || (Array.isArray(passkeys.data.notices) && Array.isArray(passkeys.data.passkeys));
-  return <PasskeysRead value={fits ? passkeys : UNREAD}>{route && part !== null ? <AnyScreen key={route.id} route={route} part={part} /> : <NotFound />}<SkipNotice /></PasskeysRead>;
+  return <PasskeysRead value={fits ? passkeys : UNREAD}>{route && part !== null && more !== null ? <AnyScreen key={route.id} route={route} part={part} more={more} /> : <NotFound />}<SkipNotice /></PasskeysRead>;
 }

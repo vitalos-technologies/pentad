@@ -4,11 +4,11 @@ import { useApi } from '../api.ts';
 import { AreaChart } from '../components/area-chart.tsx';
 import { Icon } from '../components/icon.tsx';
 import { ReadAt } from '../components/last-price.tsx';
-import { CallPill, Chevron, Credit, Heading, KeyValues, Logo, RANGES, RangeTabs, Tile, tone } from '../components/parts.tsx';
+import { CallPill, Chevron, Credit, Heading, KeyValues, LinkRow, Logo, RANGES, RangeTabs, Tile, tone } from '../components/parts.tsx';
 import { Failed, Screen, Skeleton } from '../components/screen.tsx';
 import { useAmount } from '../hidden.ts';
 import { Link, useKept, oneOf } from '../router.tsx';
-import { apiPath, assetPath } from '../routes.ts';
+import { apiPath, assetPath, reportPath } from '../routes.ts';
 
 const HEIGHT = 96;
 const address = (symbol: string, range: ChartRange): string => apiPath('positions', symbol, `?range=${range}`);
@@ -54,13 +54,14 @@ const Ready = ({ data }: { data: Data }) => {
       ]} />
       {manager && <Link className="card cta slim" to="/runs/latest"><Tile icon="briefcase-business" size={38} /><div className="cta-text"><div className="cta-title sm">Manager view</div><div className="cta-sub">{manager.view}</div></div><Chevron /></Link>}
       <div className="btn-row"><Link className="btn primary" to={assetPath(symbol, '/alert')}><Icon name="bell" />Set alert</Link><Link className="btn outline" to={`/orders?q=${encodeURIComponent(symbol)}`}><Icon name="clock" />History</Link></div>
+      {manager && <LinkRow to={reportPath('latest', symbol)} icon="file-text" label="Agent report" />}
       <Credit of={data.credit} />
     </>
   );
 };
 
 export const Position = ({ symbol }: { symbol: string }) => (
-  <Screen<Data> id="04-position" path={address(symbol, 'All')} back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Position' }} missing="You do not hold this name." loading={<Skeleton blocks={[[40, 6], [58, 6], [96, 12], [23, 4], [23, 15], [118, 7], [58, 12], [42, 14]]} />}>
+  <Screen<Data> id="04-position" path={address(symbol, 'All')} back={{ label: 'Portfolio', to: '/portfolio' }} title={{ text: 'Position' }} missing="You do not hold this name." loading={<Skeleton blocks={[[40, 6], [58, 6], [96, 12], [23, 4], [23, 15], [118, 7], [58, 12], [42, 14], [44, 12]]} />}>
     {data => <Ready data={data} />}
   </Screen>
 );
