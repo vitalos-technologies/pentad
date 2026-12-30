@@ -371,7 +371,8 @@ are public, ADR-013).
 
 **A provider's key** (Alpaca's two, Anthropic, Finnhub, FRED, CoinGecko):
 
-1. Make the new key at the provider. Leave the old one alive for now.
+1. Make the new key at the provider. Leave the old one alive for now. At Alpaca that isn't possible: a new pair ends the old one, so go on at once, and
+   with a broker connected read `docs/reports/key-walk.md` before you begin.
 2. GitHub, Settings, Environments, `pentad`: replace the secret of that name. Alpaca's two belong together: replace both.
 3. GitHub, Actions, **copy-keys**, Run workflow, branch `main`. It copies all six that GitHub holds, to preview first, and needs no other token.
 4. When it is green and the new key works (`docs/reports/key-walk.md` says where that shows), delete the old one at the provider.
