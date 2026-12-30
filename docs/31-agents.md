@@ -304,7 +304,8 @@ into one day.
 
 At 150 names: about 300 research calls of roughly 3,000 tokens in and 400 out, and one manager call of roughly 20,000
 in and 2,000 out. At the prices checked on 29 Dec 2026 (`docs/40-data-spec.md` section 9) that is about $0.20 a day
-before carry-forward savings. The hard cap is $1.00 a day.
+before carry-forward savings. The hard cap is $6.00 a day: room for dearer models, which come only when a comparison shows a measurable
+gain (ADR-027).
 
 - **AGT-050** · P3 · A Phase 3 dry run over the full universe reports real tokens and cost per agent, and the gate fails if the run costs more than `AI_DAILY_BUDGET_USD` or takes longer than 20 minutes.
 - **AGT-051** · P3 · The Message Batches API may be used for research calls behind `AI_BATCH_MODE` (default off) once Phase 3 measures that results arrive within the run window.
