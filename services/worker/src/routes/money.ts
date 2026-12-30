@@ -54,26 +54,28 @@ export const allocation = (deskFor: (env: Env) => Desk | null) => async (c: Cont
 const accountAt = (c: StoredClose): AccountAt => ({
   at: new Date(c.at).toISOString(), cashCents: BigInt(c.cash), holdings: (JSON.parse(c.positions) as { symbol: string; qty: string; value_cents: number }[]).map(p => ({ symbol: p.symbol, qty: parseDecimal(p.qty), valueCents: BigInt(p.value_cents) })),
 });
+/** With the order it was part of. A trade made in the broker's own app stands for itself. */
+interface Ordered extends Trade { order: string }
 /** Every trade in the account up to a moment, Pentad's and those made in the broker's own app, and all else that moved it. */
-async function movedUntil(db: D1Database, account: string, mode: string, until: string): Promise<{ trades: Trade[]; moves: Move[] }> {
+async function movedUntil(db: D1Database, account: string, mode: string, until: string): Promise<{ trades: Ordered[]; moves: Move[] }> {
   const [f, e] = await db.batch([
-    db.prepare('SELECT o.symbol, o.side, f.qty, f.amount_cents AS cents, f.filled_at AS at FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ? AND o.mode = ? AND f.filled_at <= ? ORDER BY f.filled_at, f.rowid').bind(account, mode, until),
+    db.prepare('SELECT o.id AS "order", o.symbol, o.side, f.qty, f.amount_cents AS cents, f.filled_at AS at FROM fills f JOIN orders o ON o.id = f.order_id WHERE o.account_id = ? AND o.mode = ? AND f.filled_at <= ? ORDER BY f.filled_at, f.rowid').bind(account, mode, until),
     // The broker gives a dividend or a payment a day and no time; the day is in the row's details, and quantities there are whole numbers of 1e-9.
-    db.prepare("SELECT kind, symbol, amount_cents AS cents, COALESCE(broker_time, detail_json ->> 'day', created_at) AS at, detail_json ->> 'change' AS change FROM external_events WHERE account_id = ? ORDER BY at, rowid").bind(account),
+    db.prepare("SELECT id, kind, symbol, amount_cents AS cents, COALESCE(broker_time, detail_json ->> 'day', created_at) AS at, detail_json ->> 'change' AS change FROM external_events WHERE account_id = ? ORDER BY at, rowid").bind(account),
   ]);
   const iso = (at: string): string => new Date(at).toISOString();
-  const outside = (e!.results as { kind: string; symbol: string | null; cents: number | null; at: string; change: string | null }[]).map(x => ({ ...x, at: iso(x.at), qty: x.change === null ? null : BigInt(x.change), cents: x.cents === null ? null : BigInt(x.cents) }));
+  const outside = (e!.results as { id: string; kind: string; symbol: string | null; cents: number | null; at: string; change: string | null }[]).map(x => ({ ...x, at: iso(x.at), qty: x.change === null ? null : BigInt(x.change), cents: x.cents === null ? null : BigInt(x.cents) }));
   const isTrade = (x: (typeof outside)[number]): boolean => x.kind === 'trade' && x.symbol !== null && x.cents !== null && x.qty !== null && x.qty !== 0n;
   const trades = [
-    ...(f!.results as { symbol: string; side: Side; qty: string; cents: number; at: string }[]).map((x): Trade => ({ symbol: x.symbol, side: x.side, qty: parseDecimal(x.qty), cents: BigInt(x.cents), at: iso(x.at), ours: true })),
-    ...outside.filter(isTrade).map((x): Trade => ({ symbol: x.symbol!, side: x.qty! > 0n ? 'buy' : 'sell', qty: x.qty! < 0n ? -x.qty! : x.qty!, cents: x.cents! < 0n ? -x.cents! : x.cents!, at: x.at, ours: false })),
+    ...(f!.results as { order: string; symbol: string; side: Side; qty: string; cents: number; at: string }[]).map((x): Ordered => ({ order: x.order, symbol: x.symbol, side: x.side, qty: parseDecimal(x.qty), cents: BigInt(x.cents), at: iso(x.at), ours: true })),
+    ...outside.filter(isTrade).map((x): Ordered => ({ order: x.id, symbol: x.symbol!, side: x.qty! > 0n ? 'buy' : 'sell', qty: x.qty! < 0n ? -x.qty! : x.qty!, cents: x.cents! < 0n ? -x.cents! : x.cents!, at: x.at, ours: false })),
   ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   // A trade whose figures were not given moves nothing here, so what it did is not explained.
   const KINDS: readonly string[] = ['dividend', 'fee', 'transfer', 'split'] satisfies Move['kind'][];
   return { trades, moves: outside.filter(x => x.kind !== 'trade').map(({ kind, symbol, cents, qty, at }) => ({ kind: KINDS.includes(kind) ? kind as Move['kind'] : 'other', symbol, cents, qty, at })) };
 }
 
-interface Over { first: StoredClose; last: StoredClose; trades: Trade[]; profit: Profit }
+interface Over { first: StoredClose; last: StoredClose; trades: Ordered[]; profit: Profit }
 /** From the first close inside the range to the newest one. Null while there are not two. */
 async function profitOver(db: D1Database, account: string, mode: string, range: ScoreRange, now: number): Promise<Over | null> {
   const all = await closesOf(db, account, (await latestLine(db, account))?.startedOn ?? '', london(now).date), last = all.at(-1);
@@ -160,7 +162,7 @@ export async function performance(c: Context<App>): Promise<Response> {
     for (const x of all) { const [a, b] = parts(x), s = by.get(sector(x.symbol)) ?? [0, 0]; by.set(sector(x.symbol), [s[0] + a, s[1] + b]); }
     return [...by].map(([label, [a, b]]) => [label, a, b]);
   };
-  const names = profit.names.flatMap(n => (n.gainCents === null ? [] : [{ symbol: n.symbol, gain: Number(n.gainCents), sales: trades.filter(t => t.symbol === n.symbol && t.side === 'sell').length }]));
+  const names = profit.names.flatMap(n => (n.gainCents === null ? [] : [{ symbol: n.symbol, gain: Number(n.gainCents), sales: new Set(trades.filter(t => t.symbol === n.symbol && t.side === 'sell').map(t => t.order)).size }]));
   return c.json({
     ...envelope, period: { from: first.date, to: last.date },
     right: {

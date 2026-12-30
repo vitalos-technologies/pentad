@@ -7,7 +7,7 @@ import type { Desk } from '../src/broker/state.ts';
 import { takeSnapshot } from '../src/broker/value.ts';
 import { tick } from '../src/broker/watch.ts';
 import type { App } from '../src/env.ts';
-import { checkMoney, type MoneyNote } from '../src/ops/money-agrees.ts';
+import { checkMoney, compareMoney, screens, type MoneyNote } from '../src/ops/money-agrees.ts';
 import { scoreOf } from '../src/pipeline/score.ts';
 import { allocation, performance, portfolioHistory, profitLoss } from '../src/routes/money.ts';
 import { portfolio } from '../src/routes/portfolio.ts';
@@ -156,14 +156,18 @@ test('Performance: right and earned are two things, each with its count, and few
   await calls('MANY', 9, 5); await calls('MOST', 8, 2); await calls('LITTLE', 2, 0);
   const open = pid(); await b.insert('calls', { id: open, run_id: run(5), account_id: b.account, symbol: 'LITTLE', action: 'buy', reason: 'x', held: 0, opened: 1, created_at: 't' }); await grade('call', open, 'LITTLE', false, 0); // not final yet
   for (let k = 0; k < 12; k++) { const id = pid(); await b.insert('verdicts', { id, run_id: run(0), symbol: `V${k}`, check_name: k < 10 ? 'technicals' : 'sentiment', signal: '+', label: 'x', created_at: 't' }); await grade('check', id, `V${k}`, k % 2 === 0); }
-  // MANY was bought for $100 and sold in ten parts for $11 each; LITTLE lost $5 in one sale.
+  // MANY was bought for $100 and sold by ten orders for $11 each; LITTLE lost $5 by one order, filled in ten parts.
   const trade = async (symbol: string, side: 'buy' | 'sell', qty: string, cents: number, at: string): Promise<void> => {
     const id = pid();
     await b.insert('orders', { id, account_id: b.account, client_order_id: id, broker: 'fake', mode: 'paper', symbol, side, purpose: 'external', order_type: 'market', time_in_force: 'day', qty, created_at: at });
     await b.insert('fills', { id, order_id: id, broker_fill_id: id, qty, price: '1', amount_cents: cents, filled_at: at, created_at: at });
   };
   await trade('MANY', 'buy', '10', 10_000, '2026-12-30T15:00:00Z'); for (let k = 0; k < 10; k++) await trade('MANY', 'sell', '1', 1_100, `2026-12-30T16:0${k}:00Z`);
-  await trade('LITTLE', 'buy', '1', 2_000, '2026-12-30T15:00:00Z'); await trade('LITTLE', 'sell', '1', 1_500, '2026-12-30T16:00:00Z');
+  await trade('LITTLE', 'buy', '1', 2_000, '2026-12-30T15:00:00Z'); {
+    const one = pid();
+    await b.insert('orders', { id: one, account_id: b.account, client_order_id: one, broker: 'fake', mode: 'paper', symbol: 'LITTLE', side: 'sell', purpose: 'external', order_type: 'market', time_in_force: 'day', qty: '1', created_at: '2026-12-30T16:00:00Z' });
+    for (let k = 0; k < 10; k++) await b.insert('fills', { id: `${one}-${k}`, order_id: one, broker_fill_id: `${one}-${k}`, qty: '0.1', price: '1', amount_cents: 150, filled_at: `2026-12-30T16:0${k}:00Z`, created_at: `2026-12-30T16:0${k}:00Z` });
+  }
   await close(b, '2027-01-19', 10_000_500, position0('ODD', '1', 900));
   const p = Performance.parse(await get(null, '/api/performance'));
   const said = (all: { symbol?: string; label?: string; right: number; final: number; ranked: boolean }[]): unknown[] => all.map(x => [x.symbol ?? x.label, x.right, x.final, x.ranked]);
@@ -178,8 +182,8 @@ test('Performance: right and earned are two things, each with its count, and few
   expect(p.right.names.reduce((sum, n) => sum + n.final, 0)).toBe(counted.final);
 });
 
-const compared = async (b: Bench): Promise<{ ok: number; note: MoneyNote | null } | null> => {
-  await checkMoney(makeEnv({ DATA_SOURCE: 'live' }), new Date().toISOString());
+const compared = async (b: Bench, ask?: Parameters<typeof checkMoney>[2]): Promise<{ ok: number; note: MoneyNote | null } | null> => {
+  await checkMoney(makeEnv({ DATA_SOURCE: 'live' }), new Date().toISOString(), ask);
   const row = await db.prepare("SELECT ok, note FROM job_runs WHERE step = 'money agrees' ORDER BY rowid DESC LIMIT 1").first<{ ok: number; note: string | null }>();
   expect(b.account).toBeTruthy();
   return row && { ok: row.ok, note: row.note === null ? null : JSON.parse(row.note) as MoneyNote };
@@ -233,4 +237,56 @@ test('APP-251: a look that could not be made is no agreement', async () => {
   const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   expect(await compared(b)).toEqual({ ok: 0, note: null });
   expect(said.mock.calls.join()).not.toMatch(/five|NOVA/);
+});
+
+/** All kinds of money: a dividend, a fee, money paid in, NOVA held and GONE bought and sold out again. */
+const full = async (last: string): Promise<Bench> => {
+  const b = await lived(last), cash = CASH - 30 + 50_000 - 10_000 + 11_000;
+  await outside(b, 'fee', '2027-01-04', -30, { symbol: 'NOVA' }); await outside(b, 'transfer', '2027-01-04', 50_000);
+  for (const [side, cents, hour] of [['buy', 10_000, 16], ['sell', 11_000, 17]] as const) {
+    const id = pid();
+    await b.insert('orders', { id, account_id: b.account, client_order_id: id, broker: 'fake', mode: 'paper', symbol: 'GONE', side, purpose: 'external', order_type: 'market', time_in_force: 'day', qty: '1', created_at: `2027-01-04T${hour}:00:00Z` });
+    await b.insert('fills', { id, order_id: id, broker_fill_id: id, qty: '1', price: '100', amount_cents: cents, filled_at: `2027-01-04T${hour}:00:00Z`, created_at: `2027-01-04T${hour}:01:00Z` });
+  }
+  await close(b, '2027-01-05', cash, HELD);
+  return b;
+};
+type Parts = NonNullable<ProfitLoss['parts']>;
+/** The screens as they are, but Profit and loss comes out changed. */
+const wrong = (change: (p: ProfitLoss) => ProfitLoss): Pick<typeof screens, 'request'> => ({
+  request: (async (path: string, init: RequestInit, env: object) => { const res = await screens.request(path, init, env); return path.startsWith('/profit-loss') ? Response.json(change(await res.json())) : res; }) as typeof screens.request,
+});
+const parts = (change: (p: Parts) => Partial<Parts>) => (all: ProfitLoss): ProfitLoss => ({ ...all, parts: { ...all.parts!, ...change(all.parts!) } });
+
+test('APP-251: money under the wrong word is found, though all of it still adds up', async () => {
+  const b = await full('2027-01-09'), env = makeEnv({ DATA_SOURCE: 'live' });
+  const p = ProfitLoss.parse(await (await screens.request('/profit-loss?range=all', {}, env)).json()), gone = p.names.find(n => n.symbol === 'GONE')!;
+  expect([p.parts, gone.made_cents, gone.open_cents]).toEqual([expect.objectContaining({ income_cents: 700, fees_cents: -30, paid_cents: 50_000, not_explained_cents: 0 }), 1_000, 0]); // each part has something in it
+  const note = async (change: (p: ProfitLoss) => ProfitLoss): Promise<string[]> => { return (await compareMoney(env, b.account, new Date().toISOString(), wrong(change)))!.differs; };
+  expect(await note(x => x)).toEqual([]);
+  expect(await note(parts(x => ({ income_cents: x.income_cents + x.paid_cents, paid_cents: 0 })))).toEqual(['26']);
+  expect(await note(parts(x => ({ income_cents: x.fees_cents, fees_cents: x.income_cents })))).toEqual(['26']);
+  expect(await note(parts(x => ({ made_cents: x.open_cents, open_cents: x.made_cents })))).toEqual(['26']);
+  // The name that was sold out, and the totals with it.
+  const moved = gone.made_cents!;
+  expect(await note(all => ({ ...parts(x => ({ made_cents: x.made_cents! - moved, open_cents: x.open_cents! + moved }))(all), names: all.names.map(n => (n.symbol === 'GONE' ? { ...n, made_cents: 0, open_cents: moved } : n)) }))).toEqual(['26']);
+  expect(await compared(b)).toMatchObject({ ok: 1, note: { differs: [], whole: true } });
+});
+
+test('APP-251: an account that moves during the look is looked at again; one that never holds still leaves no row', async () => {
+  const b = await full('2027-01-10');
+  let asked = 0, moves = 1, k = 0;
+  /** A coin's fill, stored between two screens. */
+  const moving: Pick<typeof screens, 'request'> = { request: (async (path: string, init: RequestInit, env: object) => {
+    if (path === '/menu' && asked++ < moves) await b.insert('equity_snapshots', { id: `m${++k}-${b.account}`, account_id: b.account, taken_at: `2027-01-06T0${k}:00:00Z`, session_date: null, reason: 'fill', value_cents: 5, cash_cents: 5, invested_cents: 0, positions_json: '[]', created_at: `2027-01-06T0${k}:00:00Z` });
+    return screens.request(path, init, env);
+  }) as typeof screens.request };
+  expect(await compared(b, moving)).toMatchObject({ ok: 1, note: { differs: [], whole: false } }); // the newest moment is no close now
+  expect(asked).toBe(2);
+  const rows = async (): Promise<number | null> => db.prepare("SELECT COUNT(*) AS n FROM job_runs WHERE step = 'money agrees'").first<number>('n'), before = await rows();
+  vi.setSystemTime(new Date('2027-01-11T23:20:00Z')); asked = 0; moves = 99;
+  const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  await checkMoney(makeEnv({ DATA_SOURCE: 'live' }), new Date().toISOString(), moving);
+  expect([asked, await rows()]).toEqual([3, before]);
+  expect(said.mock.calls.join()).toContain('the account moved during every look');
 });

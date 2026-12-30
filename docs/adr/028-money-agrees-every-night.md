@@ -12,6 +12,9 @@ repository is public (ADR-013), so a gate may not read those figures out, and on
 - `gate:money-agrees` reads those rows and says one fixed sentence. It passes with at least **5 compared nights in the last 14 days**, the
   newest no more than 2 days old, none of them with a difference or a failed comparison. On one of them a name was held and another had
   been sold, and the newest one covered all nine screens of APP-251.
+- Each part of Profit and loss is compared by itself, dividends, fees and payments with the journal, because parts under the wrong word still add up.
+- The screens are asked one after the other. When the account moves meanwhile, the look is made again, up to three times; after that the night
+  has no row, which is neither an agreement nor a difference.
 - A difference is told to the Owner: a line on Agents and one notice a night, without a figure. It stops nothing: the risk gate and the
   comparison with Alpaca do not read the screens.
 - A comparison that failed is shown on Agents as not normal and isn't told as a difference, because no screen is known to be wrong.

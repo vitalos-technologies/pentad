@@ -52,7 +52,7 @@ export type PortfolioHistory = z.infer<typeof PortfolioHistory>;
 
 /** With few cases there is only the count, and `ranked` is false: those stand by name, after the others. */
 const hits = { right: z.int().min(0), final: z.int().min(0), ranked: z.boolean() };
-const earned = { gain_cents: cents, sales: z.int().min(0), ranked: z.boolean() };
+const earned = { gain_cents: cents, /** Orders that sold. One that was filled in parts is one. */ sales: z.int().min(0), ranked: z.boolean() };
 export const Performance = z.strictObject({
   ...envelope, range: ScoreRange,
   period: z.strictObject({ from: z.iso.date(), to: z.iso.date() }).nullable(),
