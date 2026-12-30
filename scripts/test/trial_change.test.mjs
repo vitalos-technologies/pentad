@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { jobsFor } from '../lanes.mjs';
-import { MEASURES, changesBetween, labelsOf, main, startOf, verdict } from '../trial_change.mjs';
+import { MEASURES, PIECES, changesBetween, labelsOf, main, pieceOf, startOf, verdict } from '../trial_change.mjs';
 
 /** A small repository with the four files the check reads: the base is its first commit, and `change` makes the second. */
 async function tried(started, change, labels = []) {
@@ -57,19 +57,34 @@ test('what ADR-009 freezes needs the label too: each place by itself, changed or
 });
 
 test('each of these files is there, and a change of it starts the job that looks', () => {
-  for (const p of ['docs/55-evaluation-protocol.md', 'gates/phase-9.yaml', 'config/go-live.json', 'config/providers.json', 'config/trading.json', 'config/trial.json', ...MEASURES, 'services/worker/src/run/trial-settings.ts', 'services/worker/src/agents/setups.ts', 'services/worker/wrangler.jsonc']) {
+  for (const p of ['docs/55-evaluation-protocol.md', 'gates/phase-9.yaml', 'config/go-live.json', 'config/providers.json', 'config/trading.json', 'config/trial.json', ...MEASURES, ...Object.keys(PIECES), 'services/worker/src/run/trial-settings.ts', 'services/worker/src/agents/setups.ts', 'services/worker/wrangler.jsonc']) {
     assert.ok(fs.existsSync(new URL(`../../${p}`, import.meta.url)), p);
     assert.ok(jobsFor([p], false).includes('lint'), p);
   }
 });
 
-test('no pipeline file and no line, grade or score of core that weekly.ts works with is left out', () => {
-  const from = f => [...fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8').matchAll(/^import (?!type )[^\n]*from '(?:\.\/(\w+)\.ts|@pentad\/core\/(\w+))'/gm)].map(m => (m[1] ? `${path.posix.dirname(f)}/${m[1]}.ts` : `packages/core/src/${m[2]}.ts`));
-  // Tools and types that decide nothing about a figure of the trial. A new file has to be put on one of the two lists.
-  const TOOLS = ['packages/core/src/decimal.ts', 'packages/core/src/days.ts', 'packages/core/src/rules.ts', 'packages/core/src/sizing.ts', 'packages/core/src/discover.ts', 'packages/core/src/indicators.ts', 'services/worker/src/pipeline/bars.ts', 'services/worker/src/pipeline/run.ts'];
-  const all = new Set(MEASURES);
-  for (const f of all) for (const next of from(f)) if (!TOOLS.includes(next)) all.add(next);
-  assert.deepEqual([...all].filter(f => !MEASURES.includes(f)), []);
+test('whatever a measuring file takes from another is looked at too, or is a tool that decides no figure', () => {
+  const code = f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+  /** What a text brings in to use, type names left out: [file, name]. Settings files have their own place in the check. */
+  const takes = (f, text = code(f)) => [...code(f).matchAll(/^import (?!type\b)([\s\S]*?) from '([^']+)'/gm)].flatMap(([, what, from]) => {
+    if (from.endsWith('.json')) return [];
+    const file = from.startsWith('@pentad/core/') ? `packages/core/src/${from.slice(13)}.ts` : from.startsWith('.') ? path.posix.join(path.posix.dirname(f), from) : from;
+    return what.replace(/[{}]/g, '').split(',').map(n => n.trim()).filter(n => n && !n.startsWith('type ')).map(n => n.split(' as ').at(-1)).filter(n => new RegExp(`\\b${n}\\b`).test(text.replace(/^import [\s\S]*? from '[^']+'.*$/gm, ''))).map(n => [file, n]);
+  });
+  // Numbers from and to text, and what finds the account or writes the result down. A new one has to be put here or on the lists of the check.
+  const TOOLS = ['parseDecimal', 'formatDecimal', 'ONE', 'CENT', 'utcMillis', 'instant', 'theAccount', 'recordJob', 'appendOnce', 'noteSlow', 'notify'];
+  const used = [...MEASURES.flatMap(f => takes(f)), ...Object.entries(PIECES).flatMap(([f, names]) => names.flatMap(n => takes(f, pieceOf(code(f), n))))];
+  assert.ok(used.length > 30);
+  assert.deepEqual([...new Set(used.filter(([f, n]) => !MEASURES.includes(f) && !PIECES[f]?.includes(n) && !TOOLS.includes(n)).map(([f, n]) => `${f}: ${n}`))], []);
+  for (const [f, names] of Object.entries(PIECES)) for (const n of names) assert.ok(pieceOf(code(f), n), `${n} is not in ${f}`);
+});
+
+test('of a piece its own code counts and what it uses beside it, and no remark or neighbour', () => {
+  const text = "// head\nconst DAY = 1;\nconst other = 2;\n/** says */\nexport const wanted = (x: number): number => x * DAY;\nexport async function next(): Promise<void> {}\n", piece = pieceOf(text, 'wanted');
+  assert.equal(piece, 'const DAY = 1;\nexport const wanted = (x: number): number => x * DAY;');
+  for (const same of [text.replace('says', 'says more'), text.replace('other = 2', 'other = 3'), text.replace('{}', '{ return; }')]) assert.equal(pieceOf(same, 'wanted'), piece);
+  for (const more of [text.replace('DAY = 1', 'DAY = 2'), text.replace('x * DAY', 'x + DAY')]) assert.notEqual(pieceOf(more, 'wanted'), piece);
+  assert.equal(pieceOf(text, 'gone'), null);
 });
 
 test('a slip in the file is red and does not switch the check off', async () => {

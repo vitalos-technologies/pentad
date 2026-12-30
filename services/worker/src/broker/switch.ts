@@ -27,7 +27,7 @@ export async function turnOn(db: D1Database, accountId: string, cause: SwitchCau
   const id = newId(now), row = { id, account_id: accountId, state: 'on', cause, detail, created_at: now };
   const written = hisWord ? await writeIf(db, 'switch_events', row, '1 = 1') : await writeIf(db, 'switch_events', row, `${NOW} <> 'on'`, accountId);
   // Trading is stopped now. What follows only tidies up: the gate blocks waiting proposals all the same. Each step stands by itself, and
-  // telling comes last: whatever fails, the proposals expire, or a Resume could bring them back (RSK-020).
+  // telling comes last: nothing else that fails keeps a proposal waiting. One that cannot expire now does so before a Resume (RSK-020).
   const tidy = (step: () => Promise<unknown>): Promise<unknown> => step().catch((error: unknown) => { logError('switch', error); });
   await tidy(async () => {
     const waiting = await expireProposals(db, accountId, now, { note: 'trading was stopped' });
@@ -71,6 +71,11 @@ async function tellWhy(db: D1Database, accountId: string, cause: SwitchCause, de
  */
 export async function turnOff(db: D1Database, accountId: string, ends: string, use: Row, now: string): Promise<boolean> {
   const proved = 'EXISTS (SELECT 1 FROM passkey_uses WHERE id = ?)', stop = await db.prepare('SELECT state, cause, created_at AS at FROM switch_events WHERE id = ? AND account_id = ?').bind(ends, accountId).first<Stood>();
+  // What was made before the stop and could not expire then does so here, before trading is on again. When that fails nothing changes, and the Owner can press Resume once more.
+  if (stop && (await switchState(db, accountId)).event === ends) {
+    const waiting = await expireProposals(db, accountId, now, { madeBy: stop.at, note: 'trading was stopped' });
+    if (waiting.length) await db.batch(waiting);
+  }
   const [, off] = await db.batch([
     insertIf(db, 'passkey_uses', use, "EXISTS (SELECT 1 FROM switch_events WHERE id = ? AND state = 'on' AND rowid = (SELECT MAX(rowid) FROM switch_events WHERE account_id = ?))", ends, accountId),
     insertIf(db, 'switch_events', { id: newId(now), account_id: accountId, state: 'off', cause: 'owner', detail: null, created_at: now }, proved, use.id),
