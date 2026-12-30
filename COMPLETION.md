@@ -90,7 +90,7 @@ block the list.
 ## Phase 2: Technicals, Discover and replay (11)
 
 - [x] ENG-010 The watchlist is an ordered list of at most `WATCHLIST_SLOTS` (default 5) universe members (`docs/30-engine-spec.md`) | run 52571945063
-- [ ] ENG-011 A swap or reorder is saved at once and applies from the next run (`docs/30-engine-spec.md`)
+- [x] ENG-011 A swap or reorder is saved at once and applies from the next run (`docs/30-engine-spec.md`) | run 52648557374
 - [x] ENG-012 On first start the watchlist is the five largest US companies in the universe, until the Owner changes it (Q-001) (`docs/30-engine-spec.md`) | run 52615099895
 - [x] ENG-013 Discover's data is computed by code after each run (`docs/30-engine-spec.md`) | run 52571945063
 - [x] ENG-020 Technicals is computed for every universe member in every run by `packages/core/indicators`, with the three numbers... (`docs/30-engine-spec.md`) | run 52571945063
@@ -175,7 +175,7 @@ block the list.
 
 ## Phase 5: Alpaca paper pipeline (50)
 
-- [ ] API-005 Changing routes are rate limited (10 a minute) and logged to `owner_actions` (`docs/47-api.md`)
+- [x] API-005 Changing routes are rate limited (10 a minute) and written in the journal (`docs/47-api.md`) | run 52645764565
 - [x] API-010 `approve`, `confirm` and `cancel` are covered by tests for (`docs/47-api.md`) | run 52571945063
 - [x] APP-115 "Stop all trading" asks for confirmation, then sets the kill switch (`docs/33-risk-gate.md`) and the screen shows t... (`docs/10-product-spec.md`) | run 52571945063
 - [x] APP-117 Proposals shows each waiting proposal with position size, limit price, stop-loss, broker, the three reasons, the fi... (`docs/10-product-spec.md`) | run 52571945063
@@ -260,9 +260,9 @@ block the list.
 - [ ] CMP-008 The logo and name are the Owner's (`docs/90-compliance.md`)
 - [x] SCR-002 "Since start" is (value now / starting value - 1), without what was paid in or out (below) (`docs/34-journal-and-scorecard.md`) | run 52591434505
 - [x] SCR-003 Max drawdown is the largest fall from a peak of Pentad's daily closing value over the chosen range (`docs/34-journal-and-scorecard.md`) | run 52591434505
-- [ ] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`)
+- [x] SCR-004 A split the provider lists changes no figure of the Scorecard or the weekly report, whether or not the paper accoun... (`docs/34-journal-and-scorecard.md`) | run 52635213199
 - [x] SCR-013 The Scorecard shows hit rate as "57%" with "24 of 42 calls correct", and says "Not enough calls yet" below 10 final... (`docs/34-journal-and-scorecard.md`) | run 52591434505
-- [ ] SCR-014 Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can s... (`docs/34-journal-and-scorecard.md`)
+- [x] SCR-014 Skipped, expired and blocked proposals are graded like any other call and counted in the report, so the Owner can s... (`docs/34-journal-and-scorecard.md`) | run 52635213199
 - [x] TST-006 Each screen has a test per state (loading, empty, error, offline) and a test that its "Sample data" label shows onl... (`docs/95-testing-strategy.md`) | run 52603579828
 
 ## Phase 7: Alerts and phone approvals (21)
@@ -303,7 +303,7 @@ block the list.
 - [x] OPS-012 A deploy can be rolled back to the previous version in one command, and migrations are written so the previous code... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [x] OPS-022 A monthly chore list (universe rebuild check, key age, dependency updates, central-bank dates for the Calendar) is... (`docs/70-ops-monitoring.md`) | run 52618288819
 - [ ] OPS-030 Kill-switch drill, restore drill, provider-down drill (each provider in turn) and missed-run drill are scripted, an... (`docs/70-ops-monitoring.md`)
-- [ ] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report... (`docs/60-capacity-and-budgets.md`)
+- [x] OPS-041 A weekly spend line (AI dollars, model calls, provider calls, Workflow steps, D1 size) is part of the weekly report... (`docs/60-capacity-and-budgets.md`) | run 52635213199
 - [x] RSK-024 A kill-switch drill is part of the Phase 8 gate (`docs/33-risk-gate.md`) | run 52618288819
 - [x] SCR-020 Every Saturday a report is written to R2, never to this public repository (ADR-013) (`docs/34-journal-and-scorecard.md`) | run 52616686667
 - [ ] SEC-011 The Cloudflare token for deploys has the narrowest rights Cloudflare offers (`docs/85-security.md`)
@@ -315,7 +315,7 @@ block the list.
 - [ ] EVL-002 During the trial every order needs the Owner's approval (`docs/55-evaluation-protocol.md`)
 - [ ] EVL-003 A change to a rule, prompt, model, limit or data source during the trial is journalled and starts a new segment (`docs/55-evaluation-protocol.md`)
 - [x] EVL-004 The comparison with buy and hold charges Pentad's trades a cost of 5 basis points a side for shares and 25 for coin... (`docs/55-evaluation-protocol.md`) | run 52591434505
-- [ ] EVL-005 Grades are reviewed at 7, 14 and 30 days after each call in the weekly report, beside the 5-day final grade (`docs/55-evaluation-protocol.md`)
+- [x] EVL-005 Grades are reviewed at 7, 14 and 30 days after each call in the weekly report, beside the 5-day final grade (`docs/55-evaluation-protocol.md`) | run 52635213199
 - [x] EVL-010 `gates/phase-9.yaml` holds these thresholds and the weekly report prints each condition's state against them (`docs/55-evaluation-protocol.md`) | run 52591434505
 - [ ] OPS-021 From the start of the paper trial, a change to rules, prompts, models or limits is labelled `trial-change`, needs t... (`docs/70-ops-monitoring.md`)
 

@@ -15,7 +15,7 @@ import type { Broker, BrokerAccount, BrokerAsset } from '../broker/broker.ts';
 import { areBuysStopped, isSwitchOn, type GateState, type Splits } from '../broker/state.ts';
 import { whyNoBuys, type Env } from '../env.ts';
 import { candidatesStep } from '../pipeline/candidates.ts';
-import { practiceReportStep } from '../pipeline/practice-report.ts';
+import { practiceReportStep } from '../pipeline/phase4-report.ts';
 import { publishStep } from '../pipeline/publish.ts';
 import { ProviderClient } from '../providers/client.ts';
 import { ListedSplits } from '../providers/splits.ts';
