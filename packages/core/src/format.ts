@@ -1,4 +1,5 @@
 // Formatting shared by every screen (APP-008) and two small portfolio sums the mockup depends on.
+import { londonDate } from './days.ts';
 
 const MINUS = '\u2212';
 
@@ -83,6 +84,12 @@ export function ukDay(iso: string, asOf?: string): string {
   const { day, month, year } = dateParts(iso);
   return `${day} ${month}${asOf === undefined || year === dateParts(asOf).year ? '' : ` ${year}`}`;
 }
+
+/** How many UK days after that of `asOf` a moment is: 0 today, 1 tomorrow. Counted on the calendar, so the two days a year that are not 24 hours long count as one. */
+export const ukDaysAhead = (iso: string, asOf: string): number => (Date.parse(londonDate(iso)) - Date.parse(londonDate(asOf))) / 86_400_000;
+
+/** When a US session opens, by the UK clock: "14:30 UK" today or tomorrow, "Mon 14:30 UK" on any other day. */
+export const ukSession = (iso: string, asOf: string): string => `${[0, 1].includes(ukDaysAhead(iso, asOf)) ? '' : `${WEEKDAY.format(new Date(iso)).slice(0, 3)} `}${ukClock(iso)} UK`;
 
 /** UTC time to its UK day in full: "Tuesday, 12 Jan". */
 export const ukLongDay = (iso: string): string => `${WEEKDAY.format(new Date(iso))}, ${ukDay(iso)}`;

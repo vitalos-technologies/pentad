@@ -70,6 +70,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PROVISION_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OURS: ${{ steps.before.outputs.ours }}
+          BEGAN: ${{ steps.before.outputs.at }}
       - name: Keep which version is live in preview
         if: always() && steps.after.outputs.live-preview
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -84,6 +85,25 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.after.outputs.live-production }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      # One request sets all the secrets. Should Cloudflare make more than one version of it, they are ours too.
+      - name: Keep which other versions this made in preview
+        if: always() && steps.after.outputs.made-preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.after.outputs.made-preview }}
+          path: .github/deploy-expected # the name says it all; a file is needed
+          retention-days: 90
+          overwrite: true
+          include-hidden-files: true
+      - name: Keep which other versions this made in production
+        if: always() && steps.after.outputs.made-production
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.after.outputs.made-production }}
           path: .github/deploy-expected # the name says it all; a file is needed
           retention-days: 90
           overwrite: true

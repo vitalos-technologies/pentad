@@ -1,6 +1,7 @@
 // The one look at the names of Alpaca's feeds: one request, one fixed word in the public log, and the names only in the encrypted file.
 // Every answer here comes from a server of the test's own.
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs';
@@ -8,7 +9,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { ADDRESS, askOnce, feedNames, look } from '../feed_names.mjs';
+import { ADDRESS, askOnce, feedNames, look, wordsOf } from '../feed_names.mjs';
 
 const KEYS = { ALPACA_KEY_ID: ' PKSENTINEL\n', ALPACA_SECRET_KEY: 'sentinel-secret' };
 const story = (source, k) => ({ id: k, headline: 'sentinel headline', summary: 'sentinel summary', author: 'sentinel author', url: 'https://sentinel.example', symbols: ['SENT'], source });
@@ -52,18 +53,29 @@ test('an answer that is none, stops half way, never comes or is no page of news:
   for (const env of [{}, { ALPACA_KEY_ID: 'PKA' }, { ...KEYS, ALPACA_SECRET_KEY: ' ' }]) assert.deepEqual(await feedNames(env, () => assert.fail('asked without a key')), { say: 'no key' });
 });
 
-test('a refusal keeps its status and the beginning of its words, and nothing when a key is in them', async () => {
+test('a refusal keeps its status and the beginning of its words', async () => {
   const of = (status, text) => feedNames(KEYS, async () => ({ status, text }));
-  assert.deepEqual(await of(401, 'w'.repeat(3000)), { say: 'shape fine; not known at Alpaca', isDone: false, kept: { status: 401, words: 'w'.repeat(1000) } });
-  for (const text of ['no PKSENTINEL here', 'no sentinel-secret here', null]) assert.deepEqual((await of(403, text)).kept, { status: 403, words: null });
+  assert.deepEqual(await of(401, 'not a key. '.repeat(300)), { say: 'shape fine; not known at Alpaca', isDone: false, kept: { status: 401, words: 'not a key. '.repeat(300).slice(0, 1000) } });
+  const ordinary = '{"code":40110000,"message":"request is not authorized"}';
+  assert.deepEqual((await of(403, ordinary)).kept, { status: 403, words: ordinary });
+  assert.deepEqual((await of(403, null)).kept, { status: 403, words: null });
 });
 
-test('keys that look swapped or live are never sent', async () => {
+test('no piece of a key is kept, however it is written and wherever it stands in the text', () => {
+  const id = ['PK', 'Q7X2M9TB4LZ8WCRA5E'].join(''), secret = ['hT4/vQ9+xN2', 'bL7sJ3kW8pZ6', 'mR1cY5dF0gA4uE9i'].join('/'), hex = s => [...s].map(c => `%${c.charCodeAt(0).toString(16)}`).join('');
+  const forms = [secret, id, secret.replaceAll('/', '\\/'), encodeURIComponent(secret), hex(secret), id.toLowerCase(), secret.slice(0, 30), `${secret.slice(0, 20)}********`, id.slice(0, 12), secret.slice(-8), [...id].join(' ')];
+  for (const f of forms) for (const text of [`no ${f} here`, `${'word '.repeat(400)}${f}`]) assert.equal(wordsOf(text, [id, secret]), null, f);
+  assert.equal(wordsOf(`auth ${Buffer.from(`${id}:${secret}`).toString('base64')} refused`, [id, secret]), 'auth … refused');
+});
+
+test('keys that look swapped or live are never sent, and the log does not say which it is', async () => {
   const cases = [['PKA', 'secret-long', 'shape fine'], ['secret-long', 'PKA', 'swapped?'], ['secret', 'PKLONGERTHANTHAT', 'swapped?'], ['a-longer-id', 'short', 'swapped?'], ['AKA', 'secret-long', 'a live key?'], ['CKA', 'secret-long', 'shape not known']];
   for (const [ALPACA_KEY_ID, ALPACA_SECRET_KEY, shape] of cases) {
     let asked = 0;
-    const { say } = await feedNames({ ALPACA_KEY_ID, ALPACA_SECRET_KEY }, async () => { asked++; return { status: 500, text: '' }; });
-    assert.deepEqual([say, asked], /\?$/.test(shape) ? [shape, 0] : [`${shape}; a fault at Alpaca`, 1]);
+    const got = await feedNames({ ALPACA_KEY_ID, ALPACA_SECRET_KEY }, async () => { asked++; return { status: 500, text: '' }; });
+    assert.doesNotMatch(got.say, /live|swapped/);
+    if (shape.endsWith('?')) assert.deepEqual([got, asked], [{ say: 'the keys are not as expected, nothing was asked', kept: { shape } }, 0]);
+    else assert.deepEqual([got.say, asked], [`${shape}; a fault at Alpaca`, 1]);
   }
 });
 

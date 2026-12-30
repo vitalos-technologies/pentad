@@ -820,7 +820,7 @@ test('a deploy that stops after the upload still looks at the sign-in from outsi
     const all = ['prepare_deploy', 'd1 migrations', 'deploy', 'wrote_down', 'gate_access', 'gate_health', 'gate_limit'];
     assert.deepEqual([run('').status, run('').last], [0, all]);
     const half = run('wrangler.mjs.deploy');
-    assert.deepEqual([half.status, half.last], [3, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'deploy', 'gate_access']]);
+    assert.deepEqual([half.status, half.last], [3, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'deploy', 'wrote_down', 'gate_access']]);
     const second = run('wrangler.mjs.deploy', 1); // refused once, and then not
     assert.deepEqual([second.status, second.last], [0, ['prepare_deploy', 'd1 migrations', 'deploy', 'deploy', 'wrote_down', 'gate_access', 'gate_health', 'gate_limit']]);
     assert.match(half.stdout, /The deploy did not finish \(3\)\. New code may be up all the same/);

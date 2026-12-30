@@ -95,7 +95,8 @@ export const providers = (now: () => number, down: () => boolean): Transport => 
     'alpaca.news': url => {
       const from = Date.parse(url.searchParams.get('start') ?? FIRST), asked = list(url, 'symbols');
       const news = [...SHARES, COIN].filter(s => asked.includes(spelled(s)) || asked.includes(s)).flatMap((s, k) => [0, 1, 2, 3, 4].map(n => {
-        const at = Date.parse(dayOf(now())) + (8 + n) * 3_600_000;
+        // Four hours apart, so that each is news of its own: a few hours' stories are one burst, of which two count (ADR-022).
+        const at = Date.parse(dayOf(now())) + (3 + 4 * n) * 3_600_000;
         return { id: Date.parse(dayOf(now())) / 1000 + k * 10 + n, headline: `${s.replace('/', ' ')} example story number ${n + 1}`, author: 'A Writer', created_at: new Date(at).toISOString(), updated_at: new Date(at).toISOString(), summary: 'Demand is steady.', content: '', url: `https://news.example/${dayOf(now())}/${k}-${n}`, images: [], symbols: [spelled(s)], source: 'benzinga' };
       })).filter(n => Date.parse(n.created_at) >= from && Date.parse(n.created_at) <= now());
       return Response.json({ news, next_page_token: null });

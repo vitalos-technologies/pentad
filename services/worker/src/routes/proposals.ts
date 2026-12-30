@@ -12,7 +12,7 @@ import type { App, Env } from '../env.ts';
 import { fail } from '../respond.ts';
 import { coinCredit } from '../storage/company.ts';
 import { nameOf } from '../storage/members.ts';
-import { LATEST, NOTE, WAITS, accountOf, expiredBecause, named, statusNow, stillOpen } from './rows.ts';
+import { LATEST, WAITS, accountOf, expiredBecause, named, statusNow, stillOpen } from './rows.ts';
 
 interface Row {
   id: string; symbol: string; name: string | null; side: 'buy' | 'sell'; weight: number | null; notional: number | null; qty: string; type: 'limit' | 'market';
@@ -24,7 +24,7 @@ const why = (check: string, orElse: 'label' | 'text'): string => `(SELECT COALES
 /** Strongest first. `where` is written here in code; the account is ?1 and the mode ?2. */
 const select = (db: D1Database, where: string, ...values: string[]): D1PreparedStatement => db.prepare(`
   SELECT p.id, p.symbol, ${nameOf('p.symbol')} AS name, p.side, p.weight_bps AS weight, p.notional_cents AS notional, p.qty, p.order_type AS type, p.limit_price, p.stop_price, p.max_cost_cents AS cost,
-    p.initial_status AS initial, s.status, s.since, p.created_at AS madeAt, ${NOTE} AS note, r.checks_json AS checks, r.limits_json AS limits, r.portfolio_json ->> 'reasons' AS reasons,
+    p.initial_status AS initial, s.status, s.since, p.created_at AS madeAt, s.note, r.checks_json AS checks, r.limits_json AS limits, r.portfolio_json ->> 'reasons' AS reasons,
     ${why('fundamentals', 'label')} AS f, ${why('sentiment', 'label')} AS s, ${why('technicals', 'text')} AS t
   FROM proposals p JOIN v_proposal_status s ON s.proposal_id = p.id
     JOIN risk_reviews r ON r.rowid = (SELECT MAX(x.rowid) FROM risk_reviews x WHERE x.proposal_id = p.id)

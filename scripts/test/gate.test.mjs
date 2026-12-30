@@ -13,7 +13,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const runsOf = phase => JSON.parse(fs.readFileSync(path.join(root, `gates/phase-${phase}.yaml`), 'utf8').replace(/^#.*$/gm, '')).checks.flatMap(c => c.run ?? []);
 test('each key goes to the checks that use it, and to no other command of any gate', () => {
   const all = { CLOUDFLARE_API_TOKEN: 'fake', CLOUDFLARE_ACCOUNT_ID: 'fake', ANTHROPIC_API_KEY: 'fake', GATE_LIMIT: '5' }, given = { CLOUDFLARE_API_TOKEN: [], CLOUDFLARE_ACCOUNT_ID: [], ANTHROPIC_API_KEY: [] };
-  for (let phase = 0; phase <= 10; phase++) for (const run of runsOf(phase)) {
+  for (let phase = 0; phase <= 11; phase++) for (const run of runsOf(phase)) {
     const env = envFor(run, all);
     assert.equal(env.GATE_LIMIT, '5');
     for (const key of Object.keys(given)) if (key in env) given[key].push(`${phase} ${run.replace('pnpm run gate:', '')}`);

@@ -47,15 +47,25 @@ export function shapeOf(id, secret) {
   return id.startsWith('PK') ? 'shape fine' : 'shape not known';
 }
 
+/** Letters and digits alone, all small, percent signs undone: however a key is written, it reads the same. */
+const bare = s => s.replace(/%([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/[^a-z0-9]/gi, '').toLowerCase();
+const PIECE = 6;
+/** The beginning of a refusal's text. Null when any piece of a key stands anywhere in the text. A long run of signs is left out: it can be a key in another writing. */
+export function wordsOf(text, keys) {
+  const all = bare(text), pieces = keys.map(bare).flatMap(k => Array.from({ length: Math.max(1, k.length - PIECE + 1) }, (_, i) => k.slice(i, i + PIECE)));
+  return pieces.some(p => all.includes(p)) ? null : text.replace(/[A-Za-z0-9+/=_-]{16,}/g, '…').slice(0, 1000);
+}
+
 /**
- * Fixed words, and what is kept: with "done" what was counted, and with a refusal its status and the beginning of its text, unless one of the
- * keys is in it. Nothing else of the answer leaves this function. Keys that look swapped or live are never sent.
+ * Fixed words, and what is kept: with "done" what was counted, and with a refusal its status and the beginning of its text (`wordsOf`). Nothing
+ * else of the answer leaves this function. Keys that look swapped or live are never sent, and which of the two it is stands in the encrypted
+ * file alone: nobody else needs to know that a key to real money may lie here.
  */
 export async function feedNames(env = process.env, ask = askOnce) {
   const id = env.ALPACA_KEY_ID?.trim(), secret = env.ALPACA_SECRET_KEY?.trim();
   if (!id || !secret) return { say: 'no key' };
   const shape = shapeOf(id, secret);
-  if (shape === 'swapped?' || shape === 'a live key?') return { say: shape };
+  if (shape === 'swapped?' || shape === 'a live key?') return { say: 'the keys are not as expected, nothing was asked', kept: { shape } };
   const { say, kept } = await answered(id, secret, ask);
   return { say: `${shape}; ${say}`, isDone: say === 'done', kept };
 }
@@ -65,8 +75,7 @@ async function answered(id, secret, ask) {
   if (status === null) return { say: 'no answer' };
   // Alpaca's page: 401 is a key that is missing or not valid. 403 can be that too, or a subscription that doesn't cover the question.
   if (status === 401 || status === 403) {
-    const words = text === null || [id, secret].some(k => text.includes(k)) ? null : text.slice(0, 1000);
-    return { say: status === 401 ? 'not known at Alpaca' : 'not allowed', kept: { status, words } };
+    return { say: status === 401 ? 'not known at Alpaca' : 'not allowed', kept: { status, words: text === null ? null : wordsOf(text, [id, secret]) } };
   }
   if (status === 429) return { say: 'too many calls' };
   if (status >= 500) return { say: 'a fault at Alpaca' };
