@@ -31,9 +31,40 @@ const FILES: Record<string, () => Promise<Draw>> = {
   '18-order-status': async () => { const { OrderStatus } = await import('./screens/order-status.tsx'); return id => <OrderStatus key={id} id={id} />; },
   '19-order-history': async () => { const { OrderHistory } = await import('./screens/order-history.tsx'); return () => <OrderHistory />; },
   '20-scorecard': async () => { const { Scorecard } = await import('./screens/scorecard.tsx'); return () => <Scorecard />; },
+  // The later screens (ADR-026), each under its own number.
+  // 21
+  // 22
+  // 23
+  // 24
+  // 25
+  // 26
+  // 27
+  // 28
+  // 29
   '29-market-movers': async () => { const { MarketMovers } = await import('./screens/market-movers.tsx'); return () => <MarketMovers />; },
+  // 30
+  // 31
+  // 32
+  // 33
+  // 34
+  // 35
   '35-research-schedule': async () => { const { ResearchSchedule } = await import('./screens/research-schedule.tsx'); return () => <ResearchSchedule />; },
+  // 36
+  // 37
+  // 38
+  // 39
+  // 40
+  // 41
   '41-alert-centre': async () => { const { AlertCentre } = await import('./screens/alert-centre.tsx'); return () => <AlertCentre />; },
+  // 42
+  // 43
+  // 44
+  // 45
+  // 46
+  // 47
+  // 48
+  // 49
+  // 50
 };
 
 /** Those that are here. One of them is drawn at once, with nothing in between. */

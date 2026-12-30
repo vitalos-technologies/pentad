@@ -44,15 +44,6 @@ not get them, the row below says "This phone does not get them yet." with "Turn 
 Another range on Scorecard, period on Discover or list on Market news: the choice shows at once, and the loading blocks stand under it until
 its own answer is here. Figures of the choice before never stand under the new one.
 
-Market movers: another period shows its own ranking or the loading blocks. "There are no two closes to compare yet." when nothing can be ranked, "None." when
-nothing rose or fell, and "3 not ranked: a close is missing." for names left out.
-
-Research schedule: "There is no list of names yet, so no run was due." before the first list, never "None."; "No run has been complete yet."; "Late: the run has not finished yet" until the next
-evening is due, then "The run did not finish"; "Not known yet
-whether New York is open" for a day the exchange has not published.
-
-Alert centre: "No price alert is set." with the way to a name.
-
 ## The menu (APP-016)
 
 The menu button opens the menu over the screen: "Menu", a search ("Search the menu"), then Portfolio, Markets, Activity and Safety, and last

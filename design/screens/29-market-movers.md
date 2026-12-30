@@ -33,7 +33,10 @@ What rose and what fell most between two closes, and which closes those are.
 
 ## States
 
-Loading, error, offline and signed out as on every screen; its own wording is in `design/states.md`.
+- **Loading, error, offline, signed out:** as on every screen (`design/states.md`).
+- **Another period:** the loading blocks stand under the choice until its own ranking is here.
+- **Nothing to rank:** "There are no two closes to compare yet." Where nothing rose or fell: "None."
+- **Left out:** "3 not ranked: a close is missing."
 
 ## Acceptance
 

@@ -9,7 +9,7 @@ branch: claude/pt06-data
 title: pt06 Data: Phase 1
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T10:58Z
+updated: 2026-12-30T11:20Z
 updated: 2026-12-30T01:49Z
 updated: 2026-12-30T03:07Z
 updated: 2026-12-30T03:24Z
@@ -104,3 +104,4 @@ pt06 Data: Phase 1
 - 2026-12-30 06:10Z: The look by hand at Alpaca's news is taken out after its one start
 - 2026-12-30 10:45Z: Screens 29 Market movers, 35 Research schedule and 41 Alert centre: server and pages done, draft pull request opened; merged after the first evening
 - 2026-12-30 10:58Z: #284: a run that is still going is late, not failed (the Checker's finding)
+- 2026-12-30 11:20Z: #284 joined with the App seat's shared lists (#280)

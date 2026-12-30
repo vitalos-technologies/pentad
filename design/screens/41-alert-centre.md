@@ -31,7 +31,8 @@ Every price alert in one place: its price, how it stands and when it last went o
 
 ## States
 
-Loading, error, offline and signed out as on every screen; its own wording is in `design/states.md`.
+- **Loading, error, offline, signed out:** as on every screen (`design/states.md`).
+- **Empty:** "No price alert is set.", with the way to Discover.
 
 ## Acceptance
 

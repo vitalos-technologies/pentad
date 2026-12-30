@@ -6,11 +6,14 @@ import taps from '../../../design/navigation.md?raw';
 import spec from '../../../docs/10-product-spec.md?raw';
 import { App } from '../src/app.tsx';
 import { ROUTES, routeFor } from '../src/routes.ts';
-import { ALL, SCREENS, type ScreenCase } from './screens.ts';
+import { ALL, OWN, SCREENS, type ScreenCase } from './screens.ts';
 
 const show = async (path: string, body: object): Promise<HTMLElement> => {
   cleanup();
   vi.mocked(fetch).mockImplementation(async () => new Response(JSON.stringify(body)));
+  // A screen of what the phone keeps has the mode of the answer before it.
+  const own = OWN.find(s => s.path === path);
+  for (const [k, v] of Object.entries(own ? { ...own.kept, 'pentad:mode': (body as { mode: string }).mode } : {})) localStorage.setItem(k, v);
   window.history.replaceState(null, '', path);
   render(<App />);
   await vi.waitFor(() => { expect(document.querySelector('[aria-busy]')).toBeNull(); });
@@ -93,7 +96,7 @@ describe('paper and live (APP-012)', () => {
     ['17-review-order', 'Confirm paper order', 'Confirm order'], ['17-review-order', 'No real money moves.', 'This uses real money.'], ['18-order-status', 'Cancel paper order', 'Cancel order'],
   ])('%s: "%s" becomes "%s"', async (id, paper, live) => {
     const s = SCREENS.find(x => x.id === id)!;
-    await show(s.path, s.answer); screen.getByText(paper); expect(screen.queryByText(live)).toBeNull();
+    await show(s.path, s.answer); screen.getByText(paper); expect(screen.queryByText(live, { ignore: 'h3' })).toBeNull(); // a group of the menu is called "Portfolio" in either mode
     await show(s.path, { ...s.answer, mode: 'live' }); screen.getByText(live); expect(screen.queryByText(paper)).toBeNull();
   });
 });

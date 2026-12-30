@@ -34,6 +34,46 @@ Sizes are px at a 390 px frame. Colours are token names from `design/tokens.json
 | Timeline | `.timeline` | icon column joined by a thin line; title Montserrat 700, note, time right | 14, 18 |
 | Stats | `.stats3`, `.stats4` | big figure Figtree 800 over a 13 px label; cells split by `divider` | 14, 20 |
 
+### Rows by day (APP-253)
+
+Every screen that is a list of rows by day is made of these, in `apps/web/src/components/day-list.tsx`; none builds its own.
+
+| Part | What it does |
+| --- | --- |
+| `DayList` | a card for each day with its rows, "Show older" for the next page, the line for an empty list. Rows that came while somebody reads further down wait behind "This has changed." with "Load it" |
+| `ListRow` | a logo or tile of 33 px, one line of text, a line under it, a figure at the right, an arrow if it leads to one of the app's screens |
+| `ListSearch` | the search field; the Worker searches, over all pages, after a pause of 0.3 s or at Enter |
+| `Chips` | the filter, 34 px, from `parts.tsx` |
+
+How to use them:
+
+1. The answer is `{ mode, sample, as_of, items, next }`. Each item has an `id` and an `at`, newest first; `next` is the cursor of the next page, or null.
+2. The filter and the search go into `Screen`'s `chooses`. They then stand in every state, and another choice begins with the loading blocks, never with the rows of the choice before.
+3. Keep both with `useKept`, and put them into the address that `Screen` reads and into `older`.
+4. Give `DayList` a `key` of filter and search: another choice is another list.
+5. A row on an older page is not read again until the list begins anew. Where a row has a state that can still change, such as an order's, the screen it opens says how it stands now.
+6. Add the screen to `LATER` in `apps/web/test/screens.ts` with its answers: it then passes what every screen has to, in the unit tests, in the browser and in the pictures.
+
+### A later screen in the app (ADR-026)
+
+Four files have a comment with each number, or for the styles with each menu group. Put your lines under yours and leave the comments where
+they are: git then joins several screens without a conflict.
+
+| File | What goes there |
+| --- | --- |
+| `apps/web/src/routes.ts` | its id, name and address, the name and address as in `docs/10-product-spec.md` |
+| `apps/web/src/screens.tsx` | how its file is loaded |
+| `apps/web/test/screens.ts` | its answer and its own states (`LATER`); constants above it under its group, named after the screen; types as `of.Allocation`, not in the import list |
+| `apps/web/src/styles/index.css` | its styles, if it needs any, under its group |
+
+A screen of what only this phone keeps, or of fixed words, asks the Worker nothing: it is made with `OwnScreen` in place of `Screen`, and has `api: null`
+in `LATER`, with `kept` for what the phone has stored when it is opened. It has no loading, error or signed-out state, and works offline.
+
+What a screen says in its own states stands in its page, `design/screens/NN-name.md`, and not in `design/states.md`.
+
+The menu needs nothing: all later screens have their place and their words there (`components/places.tsx`) and show once they are in the app.
+The Menu screen has them below its drawn rows.
+
 ## Controls
 
 | Component | Reference | Look | Used on |

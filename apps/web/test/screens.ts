@@ -2,12 +2,17 @@
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
-import type { Agents, AlertCentre, Alerts, Calendar, Asset, Bars, Discover, Menu, Movers, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Schedule, Scorecard, Today, Watchlist } from '@pentad/shared/schemas';
+/** A later screen writes `of.Allocation`: the list of names below stays as it is, so that two of them do not meet in it. */
+import type * as of from '@pentad/shared/schemas';
+import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
   path: string;
-  api: string;
+  /** Null for a screen of what only the phone keeps: it asks nothing, so there is nothing to load, to fail or to save. */
+  api: string | null;
+  /** What the phone has kept already when such a screen is opened. */
+  kept?: Record<string, string>;
   answer: { mode: 'paper' | 'live'; sample: boolean };
   /** Words that only an answer brings: gone while loading, failed or signed out. */
   figure: string;
@@ -16,6 +21,9 @@ export interface ScreenCase {
   /** States of this screen beyond the ones every screen has: a name, and the answer that shows it. */
   states: Record<string, object>;
 }
+
+/** One that asks the Worker, as all 20 of the mockup do. */
+export type Asking = ScreenCase & { api: string };
 
 const today: Today = demo.demoToday('paper');
 const menu: Menu = demo.demoMenu('paper');
@@ -29,7 +37,7 @@ const order: OrderStatus = demo.demoOrder('paper', 'demo')!;
 const orders: Orders = demo.demoOrders('paper');
 const rejected: OrderStatus = { ...order, order: { ...order.order, status: 'rejected', amount_cents: null }, can_cancel: false, cash_reserved_cents: 0, reason: 'Insufficient buying power', timeline: [...order.timeline.slice(0, 2), { step: 'rejected', state: 'done', at: order.as_of, opens_at: null }] };
 const discover: Discover = demo.demoDiscover('paper', 'today');
-const watchlist: Watchlist = demo.demoWatchlist('paper');
+const watchlist: of.Watchlist = demo.demoWatchlist('paper');
 const asset: Asset = demo.demoAsset('paper', 'NOVA')!;
 const bars: Bars = demo.demoBars('paper', 'NOVA', '3M')!;
 const alerts: Alerts = demo.demoAlerts('paper', 'NOVA')!;
@@ -47,7 +55,7 @@ const stopSold: OrderStatus = { ...order, order: { ...order.order, id: 'stop', s
 /** Part of a buy filled, then it ended. What was bought is held, with its stop. */
 const partFilled: OrderStatus = { ...order, order: { ...order.order, id: 'part', status: 'cancelled', filled_qty: '4', amount_cents: 165_200, held: true }, cash_reserved_cents: 0, can_cancel: false, stop_resting: '379.96', timeline: [...order.timeline.slice(0, 2), { step: 'partly_filled', state: 'done', at: '2026-12-29T14:31:00Z', opens_at: null }, { step: 'cancelled', state: 'done', at: '2026-12-29T15:05:00Z', opens_at: null }] };
 
-export const SCREENS: readonly ScreenCase[] = [
+export const SCREENS: readonly Asking[] = [
   { id: '01-today', path: '/', api: '/api/today', answer: today, figure: '$102,420', states: {
     empty: { ...today, run: null, watchlist: [], proposals: { waiting: 0, first: null }, equity: { pentad_cents: [], benchmark_cents: [] } } satisfies Today,
     'first-day': { ...today, portfolio: { value_cents: null, since_start_bps: null, benchmark_bps: null }, equity: { pentad_cents: [], benchmark_cents: [] }, run: null, watchlist: [], proposals: { waiting: 0, first: null } } satisfies Today,
@@ -79,9 +87,9 @@ export const SCREENS: readonly ScreenCase[] = [
     'free-slot': { ...discover, names: discover.names.map(n => (n.symbol === 'KITE' ? { ...n, pinned: false } : n)) } satisfies Discover,
   } },
   { id: '06-watchlist', path: '/watchlist', api: '/api/watchlist', answer: watchlist, figure: 'Meridian Cloud', states: {
-    empty: { ...watchlist, items: [] } satisfies Watchlist,
-    'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies Watchlist,
-    'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies Watchlist,
+    empty: { ...watchlist, items: [] } satisfies of.Watchlist,
+    'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies of.Watchlist,
+    'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies of.Watchlist,
   } },
   { id: '07-market-news', path: '/news', api: '/api/news?tab=watchlist', answer: news, figure: 'Meridian adds two cloud regions', states: {
     empty: { ...news, feature: null, latest: [] } satisfies News,
@@ -168,30 +176,70 @@ export const SCREENS: readonly ScreenCase[] = [
   } },
 ];
 
-const movers: Movers = demo.demoMovers('paper', 'today');
-const share = movers.shares!.names[0]!;
+// What the later screens' answers below are made from, by group. A name begins with its screen's: `movers`, `moversMany`.
+// Portfolio
+// Markets
+const movers: of.Movers = demo.demoMovers('paper', 'today');
+const moversFirst = movers.shares!.names[0]!;
 /** A long evening of made-up names, half of them up. */
-const many = Array.from({ length: 26 }, (_, k) => ({ ...share, symbol: `N${String.fromCharCode(65 + k)}`, name: 'A name', held: false, pinned: false, logo: null, price: '20.00', change_bps: 1300 - k * 100 }));
-const schedule: Schedule = demo.demoSchedule('paper');
-const centre: AlertCentre = demo.demoAlertCentre('paper');
-const alert = centre.alerts[0]!;
+const moversMany = Array.from({ length: 26 }, (_, k) => ({ ...moversFirst, symbol: `N${String.fromCharCode(65 + k)}`, name: 'A name', held: false, pinned: false, logo: null, price: '20.00', change_bps: 1300 - k * 100 }));
+const schedule: of.Schedule = demo.demoSchedule('paper');
+const alertCentre: of.AlertCentre = demo.demoAlertCentre('paper');
+const alertCentreFirst = alertCentre.alerts[0]!;
+// Activity
+// Research
+// Safety
+// App
 
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
+  // 21
+  // 22
+  // 23
+  // 24
+  // 25
+  // 26
+  // 27
+  // 28
+  // 29
   { id: '29-market-movers', path: '/movers', api: '/api/movers?period=today', answer: movers, figure: 'Rose most', states: {
-    'no-two-closes': { ...movers, shares: null } satisfies Movers,
-    many: { ...movers, shares: { ...movers.shares!, names: many, left_out: 3 } } satisfies Movers,
-    'only-up': { ...movers, shares: { ...movers.shares!, names: [share, { ...share, symbol: 'STIL', logo: null, change_bps: 0 }] } } satisfies Movers,
+    'no-two-closes': { ...movers, shares: null } satisfies of.Movers,
+    many: { ...movers, shares: { ...movers.shares!, names: moversMany, left_out: 3 } } satisfies of.Movers,
+    'only-up': { ...movers, shares: { ...movers.shares!, names: [moversFirst, { ...moversFirst, symbol: 'STIL', logo: null, change_bps: 0 }] } } satisfies of.Movers,
   } },
+  // 30
+  // 31
+  // 32
+  // 33
+  // 34
+  // 35
   { id: '35-research-schedule', path: '/schedule', api: '/api/schedule', answer: schedule, figure: 'Martin Luther King Jr. Day', states: {
-    'first-day': { ...schedule, last_good: null, has_list: false } satisfies Schedule,
-    missed: { ...schedule, missed: [{ day: '2026-12-28', what: 'late', run_id: 'demo' }, { day: '2026-12-27', what: 'no_run', run_id: null }, { day: '2026-12-26', what: 'failed', run_id: 'demo' }, { day: '2026-12-23', what: 'not_whole', run_id: 'demo' }, { day: '2026-12-22', what: 'not_finished', run_id: 'demo' }] } satisfies Schedule,
-    'days-not-known': { ...schedule, runs: schedule.runs.map(r => (r.closed === 'Weekend' ? r : { ...r, covers: 'not_known', closed: null })), closed_days: [], closed_known_until: '2026-12-28' } satisfies Schedule,
+    'first-day': { ...schedule, last_good: null, has_list: false } satisfies of.Schedule,
+    missed: { ...schedule, missed: [{ day: '2026-12-28', what: 'late', run_id: 'demo' }, { day: '2026-12-27', what: 'no_run', run_id: null }, { day: '2026-12-26', what: 'failed', run_id: 'demo' }, { day: '2026-12-23', what: 'not_whole', run_id: 'demo' }, { day: '2026-12-22', what: 'not_finished', run_id: 'demo' }] } satisfies of.Schedule,
+    'days-not-known': { ...schedule, runs: schedule.runs.map(r => (r.closed === 'Weekend' ? r : { ...r, covers: 'not_known', closed: null })), closed_days: [], closed_known_until: '2026-12-28' } satisfies of.Schedule,
   } },
-  { id: '41-alert-centre', path: '/alerts', api: '/api/alerts/all', answer: centre, figure: 'KITE falls below $24.00', states: {
-    empty: { ...centre, alerts: [] } satisfies AlertCentre,
-    'every-state': { ...centre, alerts: [{ ...alert, id: 'a', state: 'not_seen', last_price: null, last_price_at: null, push: false, frequency: 'always' }, { ...alert, id: 'b', symbol: 'OLDN', logo: null, name: null, covered: false }, { ...alert, id: 'c', symbol: 'MERI', logo: centre.alerts[2]!.logo, state: 'split' }, { ...alert, id: 'd', symbol: 'GONE', logo: null, name: null, covered: false, state: 'went_off', frequency: 'once', last_fired_at: '2025-12-21T16:40:00Z', last_price_at: '2025-12-21T16:40:00Z' }] } satisfies AlertCentre,
+  // 36
+  // 37
+  // 38
+  // 39
+  // 40
+  // 41
+  { id: '41-alert-centre', path: '/alerts', api: '/api/alerts/all', answer: alertCentre, figure: 'KITE falls below $24.00', states: {
+    empty: { ...alertCentre, alerts: [] } satisfies of.AlertCentre,
+    'every-state': { ...alertCentre, alerts: [{ ...alertCentreFirst, id: 'a', state: 'not_seen', last_price: null, last_price_at: null, push: false, frequency: 'always' }, { ...alertCentreFirst, id: 'b', symbol: 'OLDN', logo: null, name: null, covered: false }, { ...alertCentreFirst, id: 'c', symbol: 'MERI', logo: alertCentre.alerts[2]!.logo, state: 'split' }, { ...alertCentreFirst, id: 'd', symbol: 'GONE', logo: null, name: null, covered: false, state: 'went_off', frequency: 'once', last_fired_at: '2025-12-21T16:40:00Z', last_price_at: '2025-12-21T16:40:00Z' }] } satisfies of.AlertCentre,
   } },
+  // 42
+  // 43
+  // 44
+  // 45
+  // 46
+  // 47
+  // 48
+  // 49
+  // 50
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];
+/** Those that ask the Worker, and those that only show what the phone keeps. */
+export const asks = (s: ScreenCase): s is Asking => s.api !== null;
+export const OWN: readonly ScreenCase[] = ALL.filter(s => !asks(s));
