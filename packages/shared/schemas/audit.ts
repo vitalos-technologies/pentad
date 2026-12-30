@@ -30,6 +30,6 @@ export const AuditRow = z.strictObject({
   names: z.strictObject({ in: z.int().min(0), out: z.int().min(0) }).nullable(),
 });
 export type AuditRow = z.infer<typeof AuditRow>;
-/** Newest first. `before` asks for the page after this one, null on the last. */
-export const Audit = z.strictObject({ ...envelope, rows: z.array(AuditRow), before: z.string().nullable() });
+/** Newest first. `next` is where the page after this one begins, null on the last. */
+export const Audit = z.strictObject({ ...envelope, items: z.array(AuditRow), next: z.string().nullable() });
 export type Audit = z.infer<typeof Audit>;

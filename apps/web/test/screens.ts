@@ -2,13 +2,18 @@
 // (pictures.mjs) both read this, so a screen that is not in both is in neither.
 import { FRED } from '@pentad/shared/credits';
 import * as demo from '@pentad/shared/demo';
-import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, System, Today, Watchlist } from '@pentad/shared/schemas';
+import { AUDIT } from '@pentad/shared/schemas';
+/** A later screen writes `of.Allocation`: the list of names below stays as it is, so that two of them do not meet in it. */
+import type * as of from '@pentad/shared/schemas';
+import type { Agents, Alerts, Calendar, Asset, Bars, Discover, Menu, News, Notifications, OrderStatus, Orders,  Portfolio, Position, ProposalDetail, Proposals, Run, Scorecard, Today } from '@pentad/shared/schemas';
 
 export interface ScreenCase {
   id: string;
   path: string;
-  /** Null for a screen that asks for nothing: it has no answer to wait for or to lose. */
+  /** Null for a screen of what only the phone keeps: it asks nothing, so there is nothing to load, to fail or to save. */
   api: string | null;
+  /** What the phone has kept already when such a screen is opened. */
+  kept?: Record<string, string>;
   answer: { mode: 'paper' | 'live'; sample: boolean };
   /** Words that only an answer brings: gone while loading, failed or signed out. */
   figure: string;
@@ -18,7 +23,8 @@ export interface ScreenCase {
   states: Record<string, object>;
 }
 
-type Asking = ScreenCase & { api: string };
+/** One that asks the Worker, as all 20 of the mockup do. */
+export type Asking = ScreenCase & { api: string };
 
 const today: Today = demo.demoToday('paper');
 const menu: Menu = demo.demoMenu('paper');
@@ -32,7 +38,7 @@ const order: OrderStatus = demo.demoOrder('paper', 'demo')!;
 const orders: Orders = demo.demoOrders('paper');
 const rejected: OrderStatus = { ...order, order: { ...order.order, status: 'rejected', amount_cents: null }, can_cancel: false, cash_reserved_cents: 0, reason: 'Insufficient buying power', timeline: [...order.timeline.slice(0, 2), { step: 'rejected', state: 'done', at: order.as_of, opens_at: null }] };
 const discover: Discover = demo.demoDiscover('paper', 'today');
-const watchlist: Watchlist = demo.demoWatchlist('paper');
+const watchlist: of.Watchlist = demo.demoWatchlist('paper');
 const asset: Asset = demo.demoAsset('paper', 'NOVA')!;
 const bars: Bars = demo.demoBars('paper', 'NOVA', '3M')!;
 const alerts: Alerts = demo.demoAlerts('paper', 'NOVA')!;
@@ -40,7 +46,6 @@ const run: Run = demo.demoRun('paper', 'latest')!;
 const lastRun = run.run!;
 const scorecard: Scorecard = demo.demoScorecard('paper', 'all');
 const news: News = demo.demoNews('paper', 'watchlist');
-const system: System = demo.demoSystem('paper');
 const calendar: Calendar = demo.demoCalendar('paper');
 const notifications: Notifications = demo.demoNotifications('paper');
 
@@ -83,9 +88,9 @@ export const SCREENS: readonly Asking[] = [
     'free-slot': { ...discover, names: discover.names.map(n => (n.symbol === 'KITE' ? { ...n, pinned: false } : n)) } satisfies Discover,
   } },
   { id: '06-watchlist', path: '/watchlist', api: '/api/watchlist', answer: watchlist, figure: 'Meridian Cloud', states: {
-    empty: { ...watchlist, items: [] } satisfies Watchlist,
-    'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies Watchlist,
-    'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies Watchlist,
+    empty: { ...watchlist, items: [] } satisfies of.Watchlist,
+    'free-slots': { ...watchlist, items: watchlist.items.slice(0, 3) } satisfies of.Watchlist,
+    'choose-a-slot': { ...watchlist, adding: { symbol: 'LUMA', sub: 'Luma Networks', logo: null, held: false } } satisfies of.Watchlist,
   } },
   { id: '07-market-news', path: '/news', api: '/api/news?tab=watchlist', answer: news, figure: 'Meridian adds two cloud regions', states: {
     empty: { ...news, feature: null, latest: [] } satisfies News,
@@ -172,16 +177,63 @@ export const SCREENS: readonly Asking[] = [
   } },
 ];
 
+// What the later screens' answers below are made from, by group. A name begins with its screen's: `movers`, `moversMany`.
+// Portfolio
+// Markets
+// Activity
+// Research
+// Safety
+const system: of.System = demo.demoSystem('paper');
+const audit: of.Audit = demo.demoAudit('paper'), auditRow = audit.items[0]!;
+// App
+
 /** The screens after the 20 of the mockup, in the order of their numbers (ADR-026). They pass the same tests, in a list of their own because Phase 6 counts the 20. */
 export const LATER: readonly ScreenCase[] = [
+  // 21
+  // 22
+  // 23
+  // 24
+  // 25
+  // 26
+  // 27
+  // 28
+  // 29
+  // 30
+  // 31
+  // 32
+  // 33
+  // 34
+  // 35
+  // 36
+  // 37
+  // 38
+  // 39
+  // 40
+  // 41
+  // 42
+  // 43
+  // 44
+  // 45
+  // 46
+  { id: '46-display', path: '/preferences', api: null, kept: { 'pentad:hide-amounts': '1' }, answer: { mode: 'paper', sample: false }, figure: 'Larger rows', states: {} },
+  // 47
   { id: '47-system', path: '/system', api: '/api/system', answer: system, figure: 'Match with Alpaca', states: {
-    empty: { ...system, parts: system.parts.map(p => ({ ...p, state: 'off', last_good_at: null })) } satisfies System,
+    empty: { ...system, parts: system.parts.map(p => ({ ...p, state: 'off', last_good_at: null })) } satisfies of.System,
     // One of each: what is not known, late or never went well looks like none of the others.
-    trouble: { ...system, parts: system.parts.map((p, k) => ({ ...p, state: (['bad', 'late', 'ok', 'unknown', 'bad'] as const)[k]!, last_good_at: k === 4 ? null : k === 1 ? '2026-12-27T21:19:00Z' : p.last_good_at })) } satisfies System,
+    trouble: { ...system, parts: system.parts.map((p, k) => ({ ...p, state: (['bad', 'late', 'ok', 'unknown', 'bad'] as const)[k]!, last_good_at: k === 4 ? null : k === 1 ? '2026-12-27T21:19:00Z' : p.last_good_at })) } satisfies of.System,
   } },
+  // 48
+  // 49
+  { id: '49-audit', path: '/audit', api: '/api/audit?filter=all', answer: audit, figure: 'You approved a proposal: Buy NOVA', states: {
+    empty: { ...audit, items: [] } satisfies of.Audit,
+    'every-kind': { ...audit, next: '2026-12-01T00:00:00.000Z~a:1', items: [...Object.values(AUDIT).flat(), 'other' as const].map((kind, k) => ({ ...auditRow, id: `a:${k}`, at: new Date(Date.parse(audit.as_of) - k * 3 * 3_600_000).toISOString(), kind, name: null, side: null, order_id: null,
+      ...(kind === 'stopped' && { cause: 'overspend' as const }), ...(kind === 'universe_let_in' && { names: { in: 12, out: 9 } }), ...(kind.startsWith('device') && { device: 'Windows computer' }) })) } satisfies of.Audit,
+  } },
+  // 50
   { id: '50-help', path: '/help', api: null, answer: { mode: 'paper', sample: false }, figure: 'Signals and calls', states: {} },
 ];
 /** Every screen there is. */
 export const ALL: readonly ScreenCase[] = [...SCREENS, ...LATER];
-/** Those that wait for an answer, and so can load, fail, be offline and be signed out. */
-export const ASKING = ALL.filter((s): s is Asking => s.api !== null);
+/** Those that ask the Worker, and those that only show what the phone keeps. */
+export const asks = (s: ScreenCase): s is Asking => s.api !== null;
+export const OWN: readonly ScreenCase[] = ALL.filter(s => !asks(s));

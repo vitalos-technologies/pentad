@@ -72,5 +72,5 @@ export async function audit(c: Context<App>): Promise<Response> {
     WHERE (?2 IS NULL OR q.at < ?2 OR (q.at = ?2 AND q.id < ?3)) AND (?4 IS NULL OR q.kind IN (SELECT value FROM json_each(?4))) ORDER BY q.at DESC, q.id DESC LIMIT ${PAGE + 1}`)
     .bind(account, at, id, filter ? JSON.stringify(AUDIT[filter]) : null)))).flatMap(r => r.results).sort((x, y) => (x.at === y.at ? (x.id < y.id ? 1 : -1) : x.at < y.at ? 1 : -1));
   const page = rows.slice(0, PAGE), last = page.at(-1);
-  return c.json({ as_of: now, mode, sample: false, rows: page.map(rowOf), before: rows.length > PAGE && last ? `${last.at}~${last.id}` : null } satisfies Audit);
+  return c.json({ as_of: now, mode, sample: false, items: page.map(rowOf), next: rows.length > PAGE && last ? `${last.at}~${last.id}` : null } satisfies Audit);
 }

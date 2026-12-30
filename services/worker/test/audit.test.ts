@@ -10,7 +10,7 @@ const at = (minute: number): string => new Date(Date.UTC(2026, 11, 30, 12, minut
 const add = (table: string, row: Record<string, unknown>): Promise<unknown> => db.prepare(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`).bind(...Object.values(row)).run();
 const did = (minute: number, action: string, kind: string | null, id: string | null, shown: object | null = null): Promise<unknown> => add('owner_actions', { id: `x${n++}`, account_id: me, action, subject_kind: kind, subject_id: id, shown_json: shown && JSON.stringify({ note: SECRET, ...shown }), created_at: at(minute) });
 const trail = async (query = ''): Promise<Audit> => Audit.parse(await (await ask(`/api/audit${query}`, { env: live })).json());
-const kinds = (a: Audit): string[] => a.rows.map(r => r.kind);
+const kinds = (a: Audit): string[] => a.items.map(r => r.kind);
 const NONE = { name: null, side: null, order_id: null, device: null, cause: null, alert: null, names: null };
 const fields = (r: AuditRow): object => Object.fromEntries(Object.entries(r).filter(([k]) => !['id', 'at', 'kind'].includes(k)));
 
@@ -32,7 +32,7 @@ test('each kind has its own fields, and nothing that was stored beside them', as
   await add('loss_days', { id: `${me}l`, account_id: me, london_date: '2026-12-30', breached_at: at(8), baseline_cents: 1, net_flows_cents: 2, value_cents: 3 });
   const got = await trail();
   expect(kinds(got)).toEqual(['buys_stopped', 'stopped', 'pin', 'universe_let_in', 'device_removed', 'device_added', 'outside_not_mine', 'alert_added']);
-  expect(got.rows.map(fields)).toEqual([
+  expect(got.items.map(fields)).toEqual([
     NONE, { ...NONE, cause: 'no_stop' }, NONE, { ...NONE, names: { in: 2, out: 1 } }, NONE, { ...NONE, device: 'iPhone' },
     { ...NONE, name: { symbol: 'KITE', sub: 'KITE', logo: null } }, { ...NONE, name: { symbol: 'NOVA', sub: 'NOVA', logo: null }, alert: { direction: 'above', target: '410.00' } },
   ]);
@@ -46,15 +46,15 @@ test('a passkey shows its name, a recovery code only its time: no id, no key, no
   await add('passkey_codes', { id: `${me}c`, account_id: me, code_hash: `${me}${SECRET}`, generation: 1, created_at: at(2) });
   await add('passkey_codes_typed', { id: `${me}t`, code_id: `${me}c`, created_at: at(3) });
   const got = await trail('?filter=security');
-  expect(got.rows.map(r => [r.kind, r.device])).toEqual([['passkey_removed', 'Phone'], ['code_kept', null], ['code_made', null], ['passkey_added', 'Phone']]);
+  expect(got.items.map(r => [r.kind, r.device])).toEqual([['passkey_removed', 'Phone'], ['code_kept', null], ['code_made', null], ['passkey_added', 'Phone']]);
   expect(JSON.stringify(got)).not.toMatch(new RegExp(`${SECRET}|credential|${me}`));
 });
 
 test('a record that nobody has taught it is another event with its time, and stands under no filter', async () => {
   await did(1, 'something_new', 'device', 'd', { device: 'iPhone' });
   const got = await trail();
-  expect(got.rows).toMatchObject([{ kind: 'other', at: at(1), ...NONE }]);
-  for (const f of Object.keys(AUDIT)) expect((await trail(`?filter=${f}`)).rows).toEqual([]);
+  expect(got.items).toMatchObject([{ kind: 'other', at: at(1), ...NONE }]);
+  for (const f of Object.keys(AUDIT)) expect((await trail(`?filter=${f}`)).items).toEqual([]);
 });
 
 test('the Owner\'s own stop is told once, and another account\'s records never', async () => {
@@ -71,13 +71,13 @@ test('page by page, each record once, also where many are of the same moment', a
   for (let pages = 0; next !== null; pages++) {
     expect(pages).toBeLessThan(4);
     const got: Audit = await trail(next && `?before=${encodeURIComponent(next)}`);
-    seen.push(...got.rows.map(r => r.id)); next = got.before;
+    seen.push(...got.items.map(r => r.id)); next = got.next;
   }
   expect([seen.length, new Set(seen).size]).toEqual([95, 95]);
   // With a filter the page is full of what was asked for, not of what is left of a page.
   await did(99, 'switch_on', 'switch', 's');
   const only = await trail('?filter=settings');
-  expect([only.rows.length, only.before !== null, kinds(only).includes('switch_on')]).toEqual([40, true, false]);
+  expect([only.items.length, only.next !== null, kinds(only).includes('switch_on')]).toEqual([40, true, false]);
 });
 
 test('a filter or a page that is not there is refused, and nobody but the Owner may ask', async () => {

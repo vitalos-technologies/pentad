@@ -1,9 +1,7 @@
-import { lastMode } from '../api.ts';
 import { onEnter } from '../components/action.tsx';
 import { Icon, type IconName } from '../components/icon.tsx';
 import { Heading, LinkRow } from '../components/parts.tsx';
-import { BackHeader, Frame } from '../components/shell.tsx';
-import { useTimer } from '../now.ts';
+import { OwnScreen } from '../components/screen.tsx';
 import { useKept, isText } from '../router.tsx';
 
 interface Group { name: string; entries: readonly (readonly [term: string, meaning: string])[]; link: { to: string; icon: IconName; label: string } }
@@ -21,7 +19,7 @@ export const GROUPS: readonly Group[] = [
     ['Paper mode', 'Practice money in a paper account at Alpaca. The prices are real, the money is not. A real order can fill at another price than a paper one.'],
     ['Live', 'Real money. It stays locked until the paper trial has been passed and you have said yes to it.'],
     ['Practice evening', 'An evening before a broker is connected. Pentad researches as usual and writes down what it would have proposed, and no order can leave.'],
-    ['Sample data', 'Made-up figures that show what a screen looks like. The label stands on every screen that has them.'],
+    ['"Sample data"', 'Made-up figures that show what a screen looks like. The label stands on every screen that has them.'],
   ] },
   { name: 'The states of an order', link: { to: '/orders', icon: 'clock', label: 'Order history' }, entries: [
     ['Checking', 'It was sent, and Alpaca has not said yet what became of it. Pentad goes on asking.'],
@@ -41,7 +39,7 @@ export const GROUPS: readonly Group[] = [
     ['No price', 'None is stored yet, as for a name that has just been added. The next evening run fetches it.'],
     ['Offline', 'Without a connection a screen shows what it saved last, and when that was. After a day it is deleted.'],
   ] },
-  { name: 'Install Pentad', link: { to: '/agents', icon: 'smartphone', label: 'This phone, on Agents' }, entries: [
+  { name: 'Install Pentad', link: { to: '/preferences', icon: 'smartphone', label: 'Display and privacy' }, entries: [
     ['On an iPhone', 'Open Pentad in Safari, tap Share, then Add to Home Screen. Notifications work only once it is installed.'],
     ['On Android', 'Open Pentad in Chrome, open the browser menu, then tap Install app.'],
   ] },
@@ -56,11 +54,9 @@ export function find(typed: string): Group[] {
 /** It asks for nothing, so it is there without a connection and when Pentad does not answer (APP-250). */
 export function Help() {
   const [q, search] = useKept('q', '', isText);
-  const mode = useTimer().now?.mode ?? lastMode() ?? 'unknown', found = find(q);
+  const found = find(q);
   return (
-    <Frame screen="help" tab="today">
-      <BackHeader label="Menu" to="/menu" mode={mode} />
-      <div className="title"><h1>Help and glossary</h1></div>
+    <OwnScreen id="50-help" back={{ label: 'Menu', to: '/menu' }} title="Help and glossary">
       <div className="field"><Icon name="search" size={22} /><input type="search" value={q} onChange={e => search(e.target.value)} onKeyDown={onEnter()} enterKeyHint="search" placeholder="Search help" aria-label="Search help" autoComplete="off" maxLength={40} /></div>
       {found.length === 0 && <p className="plain" role="status">Nothing here has that word.</p>}
       <div className="glossary">
@@ -72,6 +68,6 @@ export function Help() {
           </section>
         ))}
       </div>
-    </Frame>
+    </OwnScreen>
   );
 }

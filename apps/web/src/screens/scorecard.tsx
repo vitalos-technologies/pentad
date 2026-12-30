@@ -1,8 +1,9 @@
 import type { Scorecard as Data, ScoreRange } from '@pentad/shared/schemas';
-import { money, pointsAhead, signedPct, ukDay } from '@pentad/core/format';
+import { pointsAhead, signedPct, ukDay } from '@pentad/core/format';
 import { AreaChart } from '../components/area-chart.tsx';
 import { AgentIcon, AGENTS, Heading, Logo, tone } from '../components/parts.tsx';
 import { Screen, Skeleton } from '../components/screen.tsx';
+import { useAmount } from '../hidden.ts';
 import { Link, useKept, oneOf } from '../router.tsx';
 
 const RANGES: readonly (readonly [ScoreRange, string])[] = [['30', '30 days'], ['90', '90 days'], ['all', 'All']];
@@ -24,6 +25,7 @@ const Notes = ({ data }: { data: Data }) => {
     for (const m of data.marks) if (m.kind === kind && !first.has(m.symbol)) first.set(m.symbol, ukDay(`${m.date}T12:00:00Z`, data.as_of));
     return [...first].map(([symbol, day]) => `${symbol === 'USD' ? 'the cash' : symbol} ${word} ${day}`).join(', ');
   };
+  const amount = useAmount();
   const paid = days(['paid_in', 'paid_out']), odd = named('not_explained', 'on'), apart = named('not_comparable', 'since');
   return (
     <>
@@ -31,7 +33,7 @@ const Notes = ({ data }: { data: Data }) => {
       {odd && <p className="plain">{`Not explained: ${odd}. The figures stay as they are.`}</p>}
       {apart && <p className="plain">{`Cannot be compared: ${apart}.`}</p>}
       {data.left_out.length > 0 && <p className="plain">{`Buy & hold goes without ${data.left_out.join(', ')}: no price on the first day.`}</p>}
-      {data.dividends_added_cents > 0 && <p className="plain">{`Pentad includes ${money(BigInt(data.dividends_added_cents))} of dividends that Alpaca has not paid. Alpaca's own figure leaves them out.`}</p>}
+      {data.dividends_added_cents > 0 && <p className="plain">{`Pentad includes ${amount(data.dividends_added_cents)} of dividends that Alpaca has not paid. Alpaca's own figure leaves them out.`}</p>}
     </>
   );
 };

@@ -23,7 +23,40 @@ export const ROUTES: readonly Route[] = [
   { id: '18-order-status', name: 'Order status', path: '/orders/:id', tab: 'proposals' },
   { id: '19-order-history', name: 'Order history', path: '/orders', tab: 'today' },
   { id: '20-scorecard', name: 'Scorecard', path: '/scorecard', tab: 'scorecard' },
+  // The later screens (ADR-026), each under its own number, so that several can be built side by side.
+  // 21
+  // 22
+  // 23
+  // 24
+  // 25
+  // 26
+  // 27
+  // 28
+  // 29
+  // 30
+  // 31
+  // 32
+  // 33
+  // 34
+  // 35
+  // 36
+  // 37
+  // 38
+  // 39
+  // 40
+  // 41
+  // 42
+  // 43
+  // 44
+  // 45
+  // 46
+  { id: '46-display', name: 'Display and privacy', path: '/preferences', tab: 'today' },
+  // 47
   { id: '47-system', name: 'System health', path: '/system', tab: 'agents' },
+  // 48
+  // 49
+  { id: '49-audit', name: 'Audit trail', path: '/audit', tab: 'agents' },
+  // 50
   { id: '50-help', name: 'Help and glossary', path: '/help', tab: 'today' },
 ];
 

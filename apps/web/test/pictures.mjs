@@ -65,6 +65,7 @@ const TAPS = {
   '07-market-news': { saved: async p => { await p.getByRole('button', { name: 'Saved', exact: true }).click(); await p.getByText('Nothing saved yet.').waitFor(); } },
   '08-calendar': { 'another-day': p => p.getByRole('button', { name: /^Thu / }).click(), 'reminder-set': async p => { await p.getByRole('button', { name: 'Remind me: US inflation' }).click(); await p.getByText('2 reminders set').waitFor(); } },
   '12-notifications': { alerts: p => p.getByRole('button', { name: 'Alerts', exact: true }).click() },
+  '46-display': { 'larger-rows': p => p.getByRole('switch', { name: 'Larger rows' }).click() },
   '50-help': { 'one-word': p => p.getByRole('searchbox').fill('close'), 'no-match': p => p.getByRole('searchbox').fill('zzz') },
   '20-scorecard': { '30-days': async p => { await p.getByRole('button', { name: '30 days' }).click(); await p.getByText('Pentad +2.42%').waitFor({ state: 'detached' }); } },
   '10-advanced-chart': {
@@ -156,7 +157,7 @@ const TAPS = {
   '19-order-history': { filters: p => p.getByRole('button', { name: 'Date and side' }).click() },
 };
 
-async function shoot({ id, path: address, api, states }) {
+async function shoot({ id, path: address, api, kept = {}, states }) {
   const mockup = path.join(root, `design/mockups/${id}.png`);
   // The screens after the first 20 have none (ADR-026).
   const png = fs.existsSync(mockup) ? fs.readFileSync(mockup) : null;
@@ -167,6 +168,7 @@ async function shoot({ id, path: address, api, states }) {
 
   const take = async (name, route, prepare, { width, height, deviceScaleFactor } = MOCKUP) => {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor });
+    for (const [k, v] of Object.entries(kept)) await context.addInitScript(([key, value]) => { if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value); }, [k, v]);
     const page = await context.newPage();
     if (route) await page.route('**/api/**', route);
     await page.goto(app.base + address);
@@ -194,15 +196,15 @@ async function shoot({ id, path: address, api, states }) {
       await page.evaluate(() => navigator.serviceWorker.ready);
       await context.setOffline(true);
       await page.reload();
-      await (api ? page.getByText(/^Offline\./) : page.locator('h1')).waitFor();
+      await page.getByText(/^Offline\./).waitFor();
     }],
     ...Object.entries(TAPS[id] ?? {}).map(([name, tap]) => [name, undefined, tap]),
     ...Object.entries(states).map(([name, body]) => [name, r => (r.request().url().endsWith('/api/passkeys') ? r.continue() : r.fulfill(json(200, body)))]),
   ];
-  // One that asks for nothing has no answer to wait for or to lose.
-  if (!api) for (const name of ['loading', 'error', 'not-configured', 'signed-out']) ways.splice(ways.findIndex(w => w[0] === name), 1);
-  await Promise.all(ways.map(w => take(...w)));
-  if (!png) { console.log(`${id}: ${ways.length} pictures`); return; }
+  // What only the phone keeps does not load, fail or end with the sign-in.
+  const taken = ways.filter(([name]) => api !== null || !['loading', 'error', 'not-configured', 'signed-out', 'offline'].includes(name));
+  await Promise.all(taken.map(w => take(...w)));
+  if (!png) { console.log(`${id}: ${taken.length} pictures`); return; }
 
   const context = await browser.newContext({ viewport: { width: 820, height: height + 48 }, deviceScaleFactor: 2 });
   const page = await context.newPage();

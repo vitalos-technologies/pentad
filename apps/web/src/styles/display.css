@@ -1,0 +1,6 @@
+.choice:not(:last-child) { border-bottom: 1px solid var(--divider); } .choice .set-row { border: 0; min-height: 48px; } .choice .sub { padding: 0 0 13px 39px; white-space: normal; }
+.frame[data-screen='display'] .title { margin-top: 7px; } .frame[data-screen='display'] .settings { padding: 0 14px; } .frame[data-screen='display'] .settings > .sub { padding: 13px 0; white-space: normal; line-height: 1.4; } .frame[data-screen='display'] .h2row { margin: 20px 0 9px; }
+/* Less motion (APP-246), as the phone's own setting does it in shell.css. */
+:root[data-less-motion] .drawer { animation: none; }
+/* Larger rows (APP-246): room and not text, so that nothing is cut that was whole. */
+:root[data-larger-rows] :is(.row, .row.ord, .row.act, .ev-row, .nt-row) { min-height: 68px; } :root[data-larger-rows] :is(.mrow, .linkrow, .set-row, .kv-row, .ck-row, .tl-row) { min-height: 54px; }

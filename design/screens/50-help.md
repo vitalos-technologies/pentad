@@ -6,7 +6,7 @@ Written by hand: this screen has no mockup (ADR-026). It uses the cards, heading
 | --- | --- |
 | Route | `/help` |
 | Bottom bar tab lit | Today |
-| Opened from | the menu drawer, group "More", and the end of Menu |
+| Opened from | the menu |
 | Data | none: it asks for nothing |
 | Requirements | APP-250 |
 
@@ -24,7 +24,7 @@ What the words on the other screens mean, readable at any time.
 | Paper and live | paper mode, live, a practice evening, sample data. Leads to Agents |
 | The states of an order | each state by the word that Order history and Order status use. Leads to Order history |
 | Why a price can be old | the market's hours, a day's close, the screens' share of calls, no price, no connection. Leads to Watchlist |
-| Install Pentad | iPhone and Android. Leads to Agents, where this phone's state stands |
+| Install Pentad | iPhone and Android. Leads to Display and privacy |
 
 The words themselves are in `apps/web/src/screens/help.tsx`. A test holds that every state an order can have is explained.
 

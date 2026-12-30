@@ -46,10 +46,10 @@ test('without a connection, and without ever having been open, all of it is ther
   expect(terms().length).toBeGreaterThan(20);
   expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContain('/api/help');
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(screen.getByText('Mode unknown')).toBeTruthy(); // it doesn't guess
+  expect(screen.queryByRole('link', { name: 'Paper mode' })).toBeNull(); // it doesn't guess
 });
 
 test('it is in the menu, and found there by everyday words', async () => {
   const { search } = await import('../src/components/places.tsx');
-  for (const typed of ['help', 'glossary', 'what does it mean', 'install']) expect(search(typed).map(p => p.to), typed).toContain('/help');
+  for (const typed of ['help', 'glossary', 'words', 'explain signals']) expect(search(typed).map(p => p.to), typed).toContain('/help');
 });

@@ -61,7 +61,7 @@ export function demoAudit(mode: Mode, filter?: AuditFilter): Audit {
     row(6, 0, 'confirm', nova), row(5, 1, 'approve', nova), row(4, 60 * 26, 'alert_added', { name: named('NOVA'), alert: { direction: 'above', target: '410.00' } }), row(3, 60 * 27, 'pin'),
     row(2, 60 * 50, 'device_added', { device: 'iPhone' }), row(1, 60 * 51, 'passkey_added', { device: 'Phone' }),
   ];
-  return { ...envelope(mode), rows: filter ? rows.filter(r => (AUDIT[filter] as readonly string[]).includes(r.kind)) : rows, before: null };
+  return { ...envelope(mode), items: filter ? rows.filter(r => (AUDIT[filter] as readonly string[]).includes(r.kind)) : rows, next: null };
 }
 
 /** Screen 48. The mockup has no costs, so the sample shows days without a count. */

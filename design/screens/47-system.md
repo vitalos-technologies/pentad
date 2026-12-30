@@ -6,7 +6,7 @@ Written by hand: this screen has no mockup (ADR-026). It uses the card, rows and
 | --- | --- |
 | Route | `/system` |
 | Bottom bar tab lit | Agents |
-| Opened from | the menu drawer, group "More", and the end of Menu |
+| Opened from | the menu |
 | Data | `GET /api/system` |
 | Requirements | APP-247 |
 
