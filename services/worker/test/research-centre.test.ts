@@ -2,6 +2,7 @@
 import { env as bindings } from 'cloudflare:workers';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AgentReport, DecisionJournal, ResearchCentre } from '@pentad/shared/schemas';
+import { NEWS_NOT_USED } from '../src/agents/outlets.ts';
 import { labelsKey } from '../src/agents/research.ts';
 import { ask, makeEnv, serveKeys } from './helpers.ts';
 import { sayYes } from './passkeys.ts';
@@ -99,6 +100,13 @@ test('APP-233: what each agent had, the verdicts, the reason and who disagrees; 
   expect(got.sentiment).toMatchObject({ from: null, had: { facts: [], missing: [], stories: [{ id: 'N1', headline: STORY.headline, read_as: 'bearish', used: true }, { id: 'N2', read_as: null, used: false }] } });
   expect(JSON.stringify(got)).not.toMatch(/A stranger wrote|"url"/);
   expect(await report('NOVA', `?run=${old}`)).toMatchObject({ run: { id: old }, fundamentals: { from: null }, sentiment: { verdict: { state: 'none', text: 'That evening did not reach it.' }, had: null }, manager: null });
+});
+
+test('an evening without news says "Not used", and does not list it as missing for every name (ADR-023)', async () => {
+  await member('NOVA');
+  const id = await run('2026-12-29');
+  await verdict(id, 'NOVA', 'fundamentals', '+'); await verdict(id, 'NOVA', 'technicals', '+'); await verdict(id, 'NOVA', 'sentiment', '=', { label: 'No data', text: NEWS_NOT_USED });
+  expect((await centre()).names).toMatchObject([{ checks: { sentiment: { sign: 'none', label: 'Not used' } }, missing: [] }]);
 });
 
 test('an evening from when a model wrote its own sentences is not shown, and its reasons are not either (ADR-021)', async () => {

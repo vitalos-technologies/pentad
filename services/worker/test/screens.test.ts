@@ -1,4 +1,5 @@
 // Today, Menu, Agents and Daily run from the database: first with nothing in it, then with a day's rows. Names are invented.
+import { NEWS_NOT_USED } from '../src/agents/outlets.ts';
 import { env as bindings } from 'cloudflare:workers';
 import { Hono } from 'hono';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
@@ -125,6 +126,21 @@ test('Daily run in progress, and one that was not whole: in words for the Owner,
   expect(JSON.stringify(got)).not.toMatch(/alpaca\.|http|500|feed\.example/);
 });
 
+test('an evening that worked without news says so once, in Sentiment\'s row, and nowhere that news was read; a feed that could not be read is still told (ADR-023)', async () => {
+  await account();
+  const id = runId();
+  await began(id, 'running', '2026-12-28T21:15:00Z'); await opened(id);
+  await job(id, 'sheets', 1, `no data: x; ${NEWS_NOT_USED}; 9 of 9 stories are from a source that is not on the list (feed.example 9); 0 names have too few left because of it`);
+  for (const s of ['technicals', 'research result', 'manager', 'publish']) await job(id, s);
+  await began(id, 'complete', '2026-12-28T21:42:00Z');
+  const got = (await run()).run!;
+  expect(got).toMatchObject({ status: 'complete', missing: [] });
+  expect(got.timeline.slice(0, 3).map(t => t.note)).toEqual(['Company figures reviewed', "News isn't used: no source on your list", 'Price trends checked']);
+  expect(JSON.stringify(got).match(/news/gi)).toHaveLength(1);
+  await job(id, 'news', 0, 'x'); await began(id, 'degraded', '2026-12-28T21:43:00Z');
+  expect((await run()).run!.missing).toEqual(['News could not be collected for some names.']);
+});
+
 test('publish on the Daily run: a wait that worked is no fault, an account that stayed away is said, and so is a step that failed', async () => {
   await account();
   const shown = async (k: number, ok: number, note: string): Promise<unknown[]> => {
@@ -194,7 +210,7 @@ test('Discover on the first day says that there is no data, and makes no account
 
 test('Agents says which sources are in use from the settings, with the budget that goes with them', async () => {
   const { X_ENABLED: on, X_DAILY_BUDGET_USD: x, AI_DAILY_BUDGET_USD: ai } = trading.budgets;
-  expect(await agents()).toMatchObject({ x_on: on, limits: { daily_budget_cents: (on ? x : ai) * 100 } });
+  expect(await agents()).toMatchObject({ x_on: on, news_on: !trading.news.WITHOUT_NEWS, limits: { daily_budget_cents: (on ? x : ai) * 100 } });
 });
 
 test.each([
