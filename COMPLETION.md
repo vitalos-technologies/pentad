@@ -207,8 +207,8 @@ block the list.
 - [ ] BRK-034 A difference that nothing ever explains would stop trading again after each Resume, so the Owner can take Alpaca's... (`docs/45-broker-spec.md`)
 - [x] BRK-040 In paper mode the account label is "Alpaca paper" everywhere an account is named (`docs/45-broker-spec.md`) | run 52571945063
 - [ ] BRK-050 A Phase 5 probe script exercises each case in the table in section 2 against the paper account, records what Alpaca... (`docs/45-broker-spec.md`)
-- [ ] DAT-014 Latest prices for the app, alerts and the software stop come from the multi-symbol snapshot endpoint, one call per... (`docs/40-data-spec.md`)
-- [ ] JRN-005 Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what... (`docs/34-journal-and-scorecard.md`)
+- [x] DAT-014 Latest prices for the app, alerts and the software stop come from the multi-symbol snapshot endpoint, one call per... (`docs/40-data-spec.md`) | run 52645764565
+- [x] JRN-005 Every Owner action (approve, skip, confirm, cancel, pin, switch on or off) is a journal row with the time and what... (`docs/34-journal-and-scorecard.md`) | run 52645764565
 - [x] RSK-003 The gate runs again when the Owner approves and again when he confirms, on fresh prices and positions (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-020 Turning the switch on (`docs/33-risk-gate.md`) | run 52571945063
 - [x] RSK-021 Protective exits keep working while the switch is on (`docs/33-risk-gate.md`) | run 52604518809
@@ -275,7 +275,7 @@ block the list.
 - [x] ALR-006 An alert fires when the price crosses the target in its direction since the last check, not merely when it sits bey... (`docs/62-alerts-and-notifications.md`) | run 52615099895
 - [ ] ALR-007 Reminders fire 30 minutes before the event's UK time, or at 08:00 UK when the event has only a date (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-008 A subscription that the push service reports as gone is removed (`docs/62-alerts-and-notifications.md`)
-- [ ] ALR-009 Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position w... (`docs/62-alerts-and-notifications.md`)
+- [x] ALR-009 Safety notifications (trading that stops by itself, a reconciliation difference among the reasons, and a position w... (`docs/62-alerts-and-notifications.md`) | run 52645764565
 - [ ] ALR-010 The Notifications screen groups Today and Earlier by London day, filters by category, and "Mark all read" clears th... (`docs/62-alerts-and-notifications.md`)
 - [ ] ALR-011 On an iPhone, where push needs the app on the home screen, the Agents screen's "Home screen" row shows "Installed"... (`docs/62-alerts-and-notifications.md`)
 - [x] ALR-012 When the sign-in session has expired, a tapped notification leads to sign-in and then to the screen it was about, n... (`docs/62-alerts-and-notifications.md`) | run 52545829291
