@@ -67,6 +67,12 @@ test('Daily run: several proposals, coins only, no trade with its reason, and th
   has('4 Jan 2027, 21:15 UK');
 });
 
+test.each([['newer_run', 'Expired: a newer run replaced it'], ['stopped', 'Expired: trading was stopped'], ['daily_loss', 'Expired: the daily loss limit was reached'], ['too_old', 'Expired: the next evening run was due'], [null, 'Expired']] as const)('Daily run: a proposal expired because %s ends with "%s"', async (expired_because, words) => {
+  const [p] = run.run!.proposals;
+  showRun({ proposals: [{ ...p!, weight_bps: null, status: 'expired', expired_because }] });
+  await screen.findByText(words);
+});
+
 test('Scorecard: taps, figures and the range', async () => {
   open('/scorecard');
   await screen.findByText('24 of 42 calls correct');

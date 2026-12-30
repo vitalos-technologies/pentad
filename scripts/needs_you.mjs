@@ -60,13 +60,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let ask = null;
   const { owner, said, failed } = await answer(async () => {
     // A deploy asks the same with the same pass, and may have the app in between two versions.
-    if (await busy(gh)) return { owner: false, said: ['a deploy is on its way: the next hour looks'] };
+    if (await busy(gh, process.env.GITHUB_REPOSITORY)) return { owner: false, said: ['a deploy is on its way: the next hour looks'] };
     ask = await healthOf('production');
     const { body } = await untilWell(ask, () => []);
     const token = await client().request('GET', 'tokens/verify').catch(() => null);
     const now = Date.now(), owner = needs(body?.secrets ? body : null, now).length > 0 || endsSoon(token, now);
     return { owner, said: [...(token ? [] : ['not looked at, the token may not read it: when the deploy token ends']), owner ? 'something needs the Owner: the app says what, under Agents' : 'nothing needs the Owner'] };
-  }, () => lastLooks(gh));
+  }, () => lastLooks(gh, process.env.GITHUB_REPOSITORY));
   for (const line of said) console.log(line);
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `owner=${owner}\n`);
   // After everything else, so that it keeps nothing from being told. `ask` works by now, or there was no report.

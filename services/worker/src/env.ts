@@ -11,6 +11,8 @@ export interface Env {
   /** The commit this was built from. */
   BUILD: string;
   LIVE_UNLOCK?: string;
+  /** `off` stops every open page from asking by itself (APP-018). Anything else lets it. */
+  SCREEN_REFRESH?: string;
 
   DB: D1Database;
   RAW: R2Bucket;

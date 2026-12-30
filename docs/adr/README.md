@@ -30,3 +30,4 @@ gets the next number; a reversed one is marked "Superseded by ADR-nnn" and kept.
 | 024 | The SEC's own event numbers hold a buy back | 30 Dec 2026 |
 | 023 | News counts only from a list of sources (the Owner: "use those six sources") | 30 Dec 2026 |
 | 025 | A menu button, and screens that stay current by themselves | 30 Dec 2026 |
+| 026 | Thirty more screens, with a gate of their own | 30 Dec 2026 |

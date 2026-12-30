@@ -11,6 +11,10 @@ export const account = (mode: Mode): string => (mode === 'paper' ? 'Alpaca paper
 /** A buy is of a name that may not be held, a sale of one that is. */
 export const nameLink = (p: Pick<Proposal, 'side' | 'symbol'>): string => (p.side === 'sell' ? positionPath(p.symbol) : assetPath(p.symbol));
 
+const EXPIRED = { newer_run: 'a newer run replaced it', stopped: 'trading was stopped', daily_loss: 'the daily loss limit was reached', too_old: 'the next evening run was due' } as const;
+/** Why a proposal ended without an order. Where that is not known, or an older answer does not say it, no cause is named. */
+export const expired = ({ expired_because: why }: Partial<Pick<Proposal, 'expired_because'>>): string => (why ? `Expired: ${EXPIRED[why]}` : 'Expired');
+
 /** Order states as the Owner reads them, with the class that colours each. */
 const ORDER_STATES: Record<Order['status'], readonly [label: string, look: string]> = {
   checking: ['Checking', 'queued'], queued: ['Queued', 'queued'], cancelling: ['Cancelling', 'queued'], partly_filled: ['Partly filled', 'queued'], filled: ['Filled', 'filled'], cancelled: ['Cancelled', 'cancelled'], expired: ['Expired', 'cancelled'], rejected: ['Rejected', 'rejected'],
