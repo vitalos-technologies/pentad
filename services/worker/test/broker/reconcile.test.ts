@@ -233,7 +233,7 @@ test('RSK-020, RSK-021: the switch cancels every open order but the stops, expir
   expect(await all('SELECT status FROM v_proposal_status WHERE proposal_id = ?', waiting)).toEqual([{ status: 'expired' }]);
   expect(await all("SELECT COUNT(*) AS n FROM switch_events WHERE account_id = ?", b.account)).toEqual([{ n: 2 }]); // each stop is an event of its own
   const next = pid();
-  await b.propose(next, { side: 'sell' });
+  await b.propose(next, { side: 'sell', madeAt: '2026-12-30T14:31:01Z' }); // after the stop, so it does not expire with it
   expect(await approve(b.desk, next)).toMatchObject({ checked: { ok: false } });
   await resume(b);
   expect(await approve(b.desk, next)).toMatchObject({ checked: { ok: true } });
@@ -424,6 +424,25 @@ test('ALR-009: what is found while trading is stopped already is told once, a ne
   expect([await stop(['cash']), await stop(['cash'])]).toEqual([true, false]);
   await stop(['cash', 'KITE']);
   expect((await told()).slice(3)).toEqual(['Trading stopped: About cash.', `${also} cash, KITE. ${end}`]);
+});
+
+test('RSK-020: what could not expire at the stop expires before trading is on again; while it cannot, trading stays stopped; a Resume for an older stop expires nothing', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const b = await started(), db = b.desk.db, waiting = pid(), newer = pid();
+  await b.propose(waiting);
+  await db.prepare("CREATE TRIGGER no_rows BEFORE INSERT ON proposal_events BEGIN SELECT RAISE(ABORT, 'stopped'); END").run();
+  try {
+    await turnOn(db, b.account, 'owner', 'x', b.clock.now);
+    const { event } = await switchState(db, b.account);
+    await expect(off(b, event!)).rejects.toThrow('stopped');
+    expect(await switchState(db, b.account)).toMatchObject({ on: true, event });
+  } finally { await db.prepare('DROP TRIGGER no_rows').run(); }
+  const old = (await switchState(db, b.account)).event!;
+  await resume(b);
+  expect(await approve(b.desk, waiting)).toMatchObject({ refused: 'not_waiting' });
+  await b.propose(newer);
+  expect(await off(b, old)).toBe(false); // the same Resume, late: trading is on, and what waits now is not touched
+  expect(await approve(b.desk, newer)).toMatchObject({ proposal: { status: 'approved' } });
 });
 
 test.each(['notifications', 'owner_actions'])('RSK-020: a stop expires what waits for the Owner, whoever stopped and although nothing can be written to %s', async table => {
