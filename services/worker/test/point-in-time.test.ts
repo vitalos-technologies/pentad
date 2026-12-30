@@ -110,6 +110,7 @@ const NEWEST: Record<string, string> = {
   callsTo: 'the budgeter: calls made to a provider so far',
   usageOf: 'the budgeter: what is left of the day and the minute',
   nameOf: 'screens: what a company is called',
+  aboutOf: 'the money screens: what a company is called and the sector it is shown under',
   nameRow: "screens: one name's heading, and whether it is covered now",
   anyName: 'screens: whether there is any list yet',
   silentProviders: 'the watchdog: which providers did not answer between the start and the end of a run that is over',

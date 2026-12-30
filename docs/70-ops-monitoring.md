@@ -17,6 +17,7 @@ Pentad runs unattended. This page is how it notices trouble, tells the Owner, an
 | Journal | manifest chain does not verify | safety push, kill switch on |
 | Backups | no export for 36 hours, the last weekly look at one found a fault, or no such look for 15 days | needs-you issue |
 | The look at the live version | no good one for 3 hours, counted from the first that was ever told | line on Agents; push after 12 hours, once a day |
+| The amounts on the screens | the nightly comparison found two that do not agree (ADR-028) | line on Agents; push once a night, without a figure |
 
 How it stands: `services/worker/src/ops/watchdog.ts` looks at every row on the five-minute cron, and at the whole
 journal once a night at 03:20 UTC. The every-minute cron looks whether the watchdog itself still runs. What stops trading does so
@@ -24,7 +25,7 @@ where it is found. A journal record that was changed stops trading; an evening t
 can also come from a step that was cut off, so it is told every day until it is put right and stops nothing. A nightly look that
 stays away for more than a day is told every day, and so is a watchdog that has never once finished. In the
 same night it asks the screens that show money for their figures and holds them against the journal and each other
-(`ops/money-agrees.ts`); the row in `job_runs` says which screens differed and no figure, and only `gate:money-agrees` reads it so far. In the
+(`ops/money-agrees.ts`); the row in `job_runs` says which screens differed and no figure. A difference is told and stops nothing. In the
 same night the Worker tries to change and to delete a file made for that under the lock on `journal/`; when it can, the Owner is
 told and the journal counts as not normal. A Cloudflare spending alert is Cloudflare's own, set in its dashboard.
 

@@ -165,7 +165,8 @@ journal, then Risk dashboard, Position protection and Reconciliation, so that th
 the order of the work and no condition: nothing in Phases 4 to 10 waits for a screen of this phase.
 
 **Gate.** All 30 new screens, counted by themselves, while Phase 6 keeps its 20: each screen's own test, its four states among them; every link leads somewhere; accessibility checks; the first load inside its
-budget; copy lint; the figures of money agree with the journal on real paper records; the Owner has looked at the pictures or the screens.
+budget; copy lint; the figures of money agree with the journal on real paper records, with at least 5 compared nights in the
+last 14 days and no difference on any of them (ADR-028); the Owner has looked at the pictures or the screens.
 
 ## Order and parallel work
 

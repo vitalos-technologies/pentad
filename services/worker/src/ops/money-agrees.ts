@@ -78,7 +78,7 @@ export async function checkMoney(env: Env, now: string): Promise<void> {
   const account = await theAccount(env.DB);
   if (account === null) return;
   let note: MoneyNote | null = null, failed = false;
-  try { note = await compareMoney(env, account, now); } catch (error) { failed = true; logError('money-agrees', error, {}); }
+  try { note = await compareMoney(env, account, now); } catch (error) { failed = true; logError('money agrees', error); }
   if (!note && !failed) return;
   const id = `money-agrees-${london(Date.parse(now)).date}`;
   await recordJob(env.DB, { id, runId: id, step: MONEY_STEP, startedAt: now, finishedAt: now, ok: note !== null && note.differs.length === 0, items: note?.compared.length ?? 0, dropped: 0, costMicroUsd: 0, note: note && JSON.stringify(note) });

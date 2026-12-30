@@ -17,19 +17,11 @@ import { fail } from '../respond.ts';
 import { COMPARED } from '../run/collect.ts';
 import { london } from '../run/schedule.ts';
 import { barsAsOf } from '../storage/bars.ts';
-import { nameOf } from '../storage/members.ts';
+import { aboutOf } from '../storage/members.ts';
 import { holdingsOf } from './holdings.ts';
 import { accountOf, named } from './rows.ts';
 
 const DAY = 86_400_000, MAX_POSITION_BPS = tradingRules(config).limits.maxPositionBps;
-
-/** The newest name and sector stored for each symbol. */
-async function aboutOf(db: D1Database, symbols: readonly string[]): Promise<Map<string, { name: string | null; sector: string | null }>> {
-  if (!symbols.length) return new Map();
-  const { results } = await db.prepare(`SELECT h.value AS symbol, ${nameOf('h.value')} AS name, (SELECT u.sector FROM universe_members u WHERE u.symbol = h.value AND u.sector IS NOT NULL ORDER BY u.rowid DESC LIMIT 1) AS sector FROM json_each(?) h`)
-    .bind(JSON.stringify(symbols)).all<{ symbol: string; name: string | null; sector: string | null }>();
-  return new Map(results.map(r => [r.symbol, r]));
-}
 
 const sectorLabel = (symbol: string, sector: string | null | undefined): string => (symbol.includes('/') ? 'Coins' : sector ?? 'No sector known');
 
