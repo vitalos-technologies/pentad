@@ -52,3 +52,14 @@ test('Portfolio and Position: Alpaca gives no time for its price, so they say wh
     cleanup();
   }
 });
+
+test('an answer that the version before saved has no day for its prices: the figures stand without one', async () => {
+  const d = demo.demoDiscover('paper', 'today'), a = demo.demoAlerts('paper', 'NOVA')!;
+  const without = (o: object): object => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('priced_')));
+  for (const [path, api, body] of [['/discover', '/api/discover', { ...d, names: d.names.map(without) }], ['/asset/NOVA/alert', '/api/alerts', { ...a, form: without(a.form!) }]] as const) {
+    open(path, api, body);
+    await screen.findByText('$412.60');
+    expect(document.querySelector('.at'), path).toBeNull();
+    cleanup();
+  }
+});

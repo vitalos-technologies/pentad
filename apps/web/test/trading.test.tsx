@@ -477,6 +477,12 @@ test('Proposal alerts on, its answer lost; off; on again: the last one is really
   expect(sent[2]!.key).not.toBe(sent[0]!.key);
 });
 
+test('Agents says when news is not in use (ADR-023)', async () => {
+  open('/agents', { '/api/agents': { ...demo.demoAgents('paper'), x_on: false, news_on: false } satisfies Agents });
+  await screen.findByText('Not in use: no news source on your list');
+  expect(screen.queryByText('News, bull and bear cases')).toBeNull();
+});
+
 test('Resume that came after a newer Stop: trading is still stopped, and the next Resume names that stop', async () => {
   const stopped = demo.demoSwitch('paper', true);
   const a = demo.demoAgents('paper');

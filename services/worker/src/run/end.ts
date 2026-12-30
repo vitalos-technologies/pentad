@@ -34,7 +34,7 @@ export async function end(db: D1Database, accountId: string, runId: string, stat
 
 /** The steps that were not whole, without their numbers: "research, filings". */
 function missing(problems: readonly string[]): string {
-  const names = [...new Set(problems.map(p => p.replace(/ \d+$/, '').replace(/^facts of .*/, 'company facts').replace(/^positions$/, 'what is held at the broker').replace(/^event numbers$/, "the SEC's event numbers, so the shares without them are not bought")))];
+  const names = [...new Set(problems.map(p => p.replace(/ \d+$/, '').replace(/^facts of .*/, 'company facts').replace(/^positions$/, 'what is held at the broker').replace(/^price check \((.+)\)$/, 'the day\'s price of $1').replace(/^event numbers$/, "the SEC's event numbers, so the shares without them are not bought")))];
   return names.length > 4 ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more` : names.join(', ');
 }
 

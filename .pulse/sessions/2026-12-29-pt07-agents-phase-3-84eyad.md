@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T05:51Z
+updated: 2026-12-30T07:18Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -70,3 +70,4 @@ pt07 Agents: Phase 3
 - 2026-12-30 03:29Z: Server side of Research centre, Agent report and Decision journal is written and tested, locally; the pages follow
 - 2026-12-30 04:24Z: Server side of AI usage and costs written and tested, locally
 - 2026-12-30 05:51Z: #254 merged; the server side of four new screens goes up as a pull request
+- 2026-12-30 07:18Z: The Owner's decision: practice evenings start without news as a check. The setting is on, one calm line says it

@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { lastMode } from './api.ts';
 import { Failed } from './components/screen.tsx';
 import { BackHeader, Frame, TabHeader } from './components/shell.tsx';
-import { StopAll, StopIfSlow } from './components/stop.tsx';
+import { agentsOpened, screenLeft, StopAll, StopIfSlow, useHold } from './components/stop.tsx';
 import { entry } from './router.tsx';
 import type { Route } from './routes.ts';
 import { Today } from './screens/today.tsx';
@@ -50,7 +50,13 @@ export async function loadRest(): Promise<void> {
 export function AnyScreen({ route: { id, path, tab }, part }: { route: Route; part: string }) {
   const [state, set] = useState<'loading' | 'loaded' | 'failed'>('loading');
   const [tries, count] = useState(0);
-  const draw = here.get(id);
+  const draw = here.get(id), hold = useHold(), asked = typeof hold === 'string';
+  // What stands in for the screen stays while a stop that was asked for on it is not done.
+  const [standsIn, standIn] = useState(() => { if (id === '13-agents') agentsOpened(); return !draw; });
+  if (standsIn && draw && !asked) standIn(false);
+  const [kept, keep] = useState(state), shown = asked ? kept : state;
+  if (shown !== kept) keep(shown);
+  useEffect(() => screenLeft, []);
   useEffect(() => {
     if (here.has(id)) return undefined;
     let open = true;
@@ -61,12 +67,12 @@ export function AnyScreen({ route: { id, path, tab }, part }: { route: Route; pa
     });
     return () => { open = false; };
   }, [id, tries]);
-  if (draw) return draw(part);
-  const mode = lastMode() ?? (state === 'failed' ? 'unknown' : null);
+  if (draw && !(standsIn && asked)) return draw(part);
+  const mode = lastMode() ?? (shown === 'failed' ? 'unknown' : null);
   return (
     <Frame screen={id.slice(3)} tab={tab}>
       {path === '/proposals' || path === '/scorecard' || path === '/agents' ? <TabHeader mode={mode} /> : <BackHeader label="Back" to={entry().from ?? '/'} mode={mode} />}
-      {state === 'failed' ? <><Failed text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />{id === '13-agents' && <StopAll />}</>
+      {shown === 'failed' ? <><Failed text={navigator.onLine ? undefined : 'Offline. This screen is not on this phone yet.'} retry={() => { set('loading'); count(tries + 1); }} />{id === '13-agents' && <StopAll />}</>
         : <>{id === '13-agents' && <StopIfSlow />}<div aria-busy="true" aria-label="Loading" /></>}
     </Frame>
   );

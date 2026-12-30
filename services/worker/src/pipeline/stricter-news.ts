@@ -57,6 +57,7 @@ export async function stricterNews({ DB, RAW }: Pick<Env, 'DB' | 'RAW'>, account
 
 /** In the report's words. */
 export function stricterWords(s: StricterNews): string[] {
+  if (!s.plus) return ['No name had good news that counted on these evenings, so there is nothing to compare.', ''];
   const proposed = s.lost.filter(l => l.proposed).length;
   return [
     `Stories within some hours are often one event. The rule counts at most ${tradingRules(config).signals.burstMax} of them on each side; this is the same evenings with ${STRICTER}, from the labels that were stored.`, '',

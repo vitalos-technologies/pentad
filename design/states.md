@@ -15,7 +15,9 @@ does not invent it. Same voice as the mockup: short, plain, no promises. `make l
 
 Each screen is a file of its own. Until it is here, there is only the header and the bottom bar: the blocks are the screen's own. When it does not come: "Could not load. Try again.",
 or without a connection "Offline. This screen is not on this phone yet.", both with "Try again". On Agents
-"Stop all trading" stands under it all the same, and so it does when Agents is still loading after ten seconds, with "This takes longer than usual." Once the app is installed, or has been open for some
+"Stop all trading" stands under it all the same, and so it does when Agents is still loading after ten seconds, with "This takes longer than usual."
+Once that button was tapped, neither the screen's file nor its answer takes the question or "Sending. You can tap again." away: Agents comes
+after "Keep trading", or after the stop with figures from after it, and until then "Trading is stopped" stands there. Once the app is installed, or has been open for some
 seconds, every screen's file is on the phone.
 
 On real data, a screen whose answer has nothing behind it yet shows "There is no real data here yet." A figure that is not known
@@ -253,6 +255,7 @@ said only when one is resting.
 | sent from another address | "Pentad did not accept this from here. Nothing was changed. Open the app at its own address and try again." |
 
 "Trading is stopped" is shown only from an answer or a read that carries the state, never from the tap.
+When it was not stopped, the reason stays until the next tap, whatever loads meanwhile; "You are signed out" has "Sign in" under it.
 
 ## Kill switch on
 

@@ -129,7 +129,8 @@ crossing logic tests; no duplicate in 1,000 replays of the same event; iPhone in
 **Builds.** Monitoring and alerts; the daily export and a restore test; the weekly report; the runbook; the drills.
 
 **Gate.** Kill-switch drill; restore drill; provider-down drill; a missed-run alert arrives within 30 minutes; the
-journal chain verifies; 5 unattended runs in a row complete.
+journal chain verifies; 5 unattended runs in a row complete. (30 Dec 2026: an evening whose first try for prices failed and that got
+every price by itself on a later try is complete, and counts.)
 
 ## Phase 9: Paper launch
 

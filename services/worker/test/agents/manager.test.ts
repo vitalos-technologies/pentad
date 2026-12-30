@@ -10,13 +10,16 @@ import source from '../../src/agents/manager.ts?raw';
 import { fakeModel, fakeReply, readSheet } from '../../src/agents/fake-model.ts';
 import { managerSheet, managerStep, storedAnswer, validateManager, type CandidateRow, type ManagerSheet, type VerdictRow } from '../../src/agents/manager.ts';
 import { ModelFailure, type Model, type ModelRequest } from '../../src/agents/model.ts';
-import { researchStep, sheetsStep } from '../../src/agents/research.ts';
+import { researchStep, sheetsStep as makeSheets } from '../../src/agents/research.ts';
 import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import { CONFIRMED } from '../../src/agents/sources.ts';
 import type { Broker } from '../../src/broker/broker.ts';
 import type { Run } from '../../src/pipeline/run.ts';
 import { REASONS, REASON_KEYS, against, reasonWords, type CheckName, type Checks, type ReasonKey, type Signal } from '../../src/agents/reasons.ts';
 import { companyOf, toldWords } from '../../src/agents/write.ts';
+
+/** These tests are about an evening with news, whatever the Owner has decided; the ones without say so. */
+const sheetsStep = (env: Parameters<typeof makeSheets>[0], run: Run, held: readonly string[], newsIsUsed = true): ReturnType<typeof makeSheets> => makeSheets(env, run, held, newsIsUsed);
 
 const AS_OF = '2026-12-28T21:20:00.000Z';
 const candidates: CandidateRow[] = [
@@ -156,7 +159,7 @@ describe('the step', () => {
       env.DB.prepare("INSERT INTO sec_filings (id, symbol, cik, accession, form, filed_at, title, url, fetched_at) VALUES (?1, ?1, '1', ?1, '8-K', ?2, 'CANARYTITLE', 'https://sec.example', ?2)").bind(symbol, at),
     ]);
     await sheetsStep(recorded, run, []);
-    await researchStep(env, run, [], { model: fakeModel(), models, clock });
+    await researchStep(env, run, [], { model: fakeModel(), models, clock, newsIsUsed: true });
     await env.DB.batch([
       env.DB.prepare("INSERT INTO verdicts (id, run_id, symbol, check_name, signal, label, text, created_at) VALUES (?, ?, ?, 'technicals', '+', 'Pass', '12% above the 200-day average, which has risen for 9 weeks.', ?)").bind(`${run.runId}:t`, run.runId, symbol, at),
       env.DB.prepare('INSERT INTO candidates (id, run_id, symbol, agree, eligible, score, shortlisted, created_at) VALUES (?, ?, ?, 2, 1, 200000, 1, ?)').bind(`${run.runId}:c`, run.runId, symbol, at),
@@ -174,7 +177,7 @@ describe('the step', () => {
     // The test would prove nothing if the research sheets did not hold them. A filing's title and a share's
     // name are not on those either.
     expect([...PLANTED, 'Benzinga'].filter(p => !read.includes(p))).toEqual(['CANARYTITLE', 'CANARYNAME']);
-    const got = await managerStep(recorded, run, broker, () => ({ model, models, clock }));
+    const got = await managerStep(recorded, run, broker, () => ({ model, models, clock, newsIsUsed: true }));
     expect(got.answer?.decisions).toHaveLength(1);
     const sent = model.seen.map(r => r.system + r.user).join(' ');
     expect(sent).toContain('12% above the 200-day average');
@@ -189,8 +192,8 @@ describe('the step', () => {
 
   test('one call, recorded; a second go neither asks nor pays again', async () => {
     const run = await ready(), model = spy();
-    const first = await managerStep(recorded, run, broker, () => ({ model, models, clock }));
-    const second = await managerStep(recorded, run, broker, () => ({ model, models, clock }));
+    const first = await managerStep(recorded, run, broker, () => ({ model, models, clock, newsIsUsed: true }));
+    const second = await managerStep(recorded, run, broker, () => ({ model, models, clock, newsIsUsed: true }));
     expect(model.seen).toHaveLength(1);
     expect(model.seen[0]).toMatchObject({ model: 'claude-sonnet-5-6', maxTokens: 8000, thinking: true });
     expect(second).toEqual({ ...first, costMicroUsd: 0 });
@@ -211,13 +214,13 @@ describe('the step', () => {
 
   test('a call that fails, or is refused twice, gives null and is not made again', async () => {
     const failing = await ready(), broken = spy(async () => { throw new ModelFailure('HTTP 400'); });
-    for (let k = 0; k < 2; k++) expect(await managerStep(recorded, failing, broker, () => ({ model: broken, models, clock }))).toMatchObject({ answer: null, items: 0, whole: false });
+    for (let k = 0; k < 2; k++) expect(await managerStep(recorded, failing, broker, () => ({ model: broken, models, clock, newsIsUsed: true }))).toMatchObject({ answer: null, items: 0, whole: false });
     expect(broken.seen).toHaveLength(1);
     const refused = await ready(), lying = spy(async r => fakeReply(r, { decisions: (readSheet(r.user) as ManagerSheet).names.map(n => ({ symbol: n.symbol, action: 'buy', weight_pct: 5, checks: ['technicals'], reason: 'all_agree' })) }));
-    expect(await managerStep(recorded, refused, broker, () => ({ model: lying, models, clock }))).toMatchObject({ answer: null });
+    expect(await managerStep(recorded, refused, broker, () => ({ model: lying, models, clock, newsIsUsed: true }))).toMatchObject({ answer: null });
     // A restart is no second chance for a better answer.
     const better = spy();
-    expect(await managerStep(recorded, refused, broker, () => ({ model: better, models, clock }))).toMatchObject({ answer: null, whole: false });
+    expect(await managerStep(recorded, refused, broker, () => ({ model: better, models, clock, newsIsUsed: true }))).toMatchObject({ answer: null, whole: false });
     expect(better.seen).toHaveLength(0);
     expect(await rows(refused)).toMatchObject([{ outcome: 'rejected' }, { outcome: 'rejected' }]);
   });
@@ -225,19 +228,19 @@ describe('the step', () => {
   test('on live data nothing worked out from Alpaca prices is sent: the manager is not asked while Alpaca is not confirmed', async () => {
     const run = await ready(), model = spy(), why = CONFIRMED.alpaca!;
     delete CONFIRMED.alpaca;
-    try { expect(await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, clock }))).toMatchObject({ answer: null, costMicroUsd: 0, note: expect.stringContaining('was not asked') }); } finally { CONFIRMED.alpaca = why; }
+    try { expect(await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, clock, newsIsUsed: true }))).toMatchObject({ answer: null, costMicroUsd: 0, note: expect.stringContaining('was not asked') }); } finally { CONFIRMED.alpaca = why; }
     expect(model.seen).toHaveLength(0);
     expect(await rows(run)).toEqual([]);
   });
 
   test('on live data the manager is asked, now that Alpaca is confirmed', async () => {
     const run = await ready(), model = spy();
-    expect((await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, clock }))).answer).not.toBeNull();
+    expect((await managerStep({ ...env, DATA_SOURCE: 'live' }, run, broker, () => ({ model, models, clock, newsIsUsed: true }))).answer).not.toBeNull();
     expect(model.seen.length).toBeGreaterThan(0);
   });
 
   test('a cut before the calls are on record asks again, within the cap; after that the stored answer is used', async () => {
-    const run = await ready(), model = spy(), deps = () => ({ model, models, clock });
+    const run = await ready(), model = spy(), deps = () => ({ model, models, clock, newsIsUsed: true });
     await env.DB.prepare(`CREATE TRIGGER down BEFORE INSERT ON agent_calls WHEN NEW.run_id = '${run.runId}' BEGIN SELECT RAISE(ABORT, 'the database is down'); END`).run();
     try { await expect(managerStep(recorded, run, broker, deps)).rejects.toThrow(); } finally { await env.DB.prepare('DROP TRIGGER down').run(); }
     expect(await rows(run)).toEqual([]);
@@ -257,8 +260,8 @@ describe('the step', () => {
   test('nobody on the list is an answer without a call; no list at all is none, and the run is not whole', async () => {
     const run = await ready(), model = spy();
     await env.DB.prepare("INSERT INTO candidates (id, run_id, symbol, agree, eligible, ineligible_reason, score, shortlisted, created_at) VALUES ('nobody', 'nobody', 'UNSEEN', 0, 0, 'Too few checks agree', 0, 0, '2200-01-01T00:00:00Z')").run();
-    expect(await managerStep(recorded, { ...run, runId: 'nobody' }, broker, () => ({ model, models, clock }))).toMatchObject({ answer: { decisions: [], refused: [] }, note: 'no name to decide on', whole: true });
-    expect(await managerStep(recorded, { ...run, runId: 'nolist' }, broker, () => ({ model, models, clock }))).toMatchObject({ answer: null, note: 'the manager was not asked: there is no list of candidates', whole: false });
+    expect(await managerStep(recorded, { ...run, runId: 'nobody' }, broker, () => ({ model, models, clock, newsIsUsed: true }))).toMatchObject({ answer: { decisions: [], refused: [] }, note: 'no name to decide on', whole: true });
+    expect(await managerStep(recorded, { ...run, runId: 'nolist' }, broker, () => ({ model, models, clock, newsIsUsed: true }))).toMatchObject({ answer: null, note: 'the manager was not asked: there is no list of candidates', whole: false });
     expect(model.seen).toHaveLength(0);
   });
 });

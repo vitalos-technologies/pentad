@@ -3,6 +3,7 @@
 import { env } from 'cloudflare:workers';
 import { expect, test } from 'vitest';
 import trading from '../../../../config/trading.json';
+import { NEWS_NOT_USED, newsWasNoCheck } from '../../src/agents/outlets.ts';
 import { BATCH } from '../../src/agents/research.ts';
 import { RESEARCH_STEPS, researchSteps } from '../../src/agents/steps.ts';
 import type { Run } from '../../src/pipeline/run.ts';
@@ -28,6 +29,13 @@ test('names that no step reached are counted in the result, and the run is not w
   expect(await steps.at(-1)!.work(run, [])).toMatchObject({ items: 2 * BATCH, dropped: 4, note: `${2 * BATCH} of ${2 * BATCH + 4} researched; 2 names were not reached`, whole: false });
   await steps.at(-2)!.work(run, []);
   expect(await steps.at(-1)!.work(run, [])).toMatchObject({ items: 2 * BATCH + 4, dropped: 0, whole: true });
+});
+
+test('the setting about news reaches the evening: the sheets, and what is asked (ADR-023)', async () => {
+  const run = await names('sc', 1), steps = researchSteps(makeEnv({ DATA_SOURCE: 'recorded' })), off = trading.news.WITHOUT_NEWS;
+  expect(newsWasNoCheck((await steps[0]!.work(run, [])).note)).toBe(off);
+  await steps[1]!.work(run, []);
+  expect(await env.DB.prepare("SELECT text FROM verdicts WHERE run_id = 'sc' AND check_name = 'sentiment'").first('text')).toBe(off ? NEWS_NOT_USED : null);
 });
 
 test('live data without a key: one step that says so, and no verdict', async () => {

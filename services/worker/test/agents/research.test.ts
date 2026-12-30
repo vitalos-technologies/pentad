@@ -9,8 +9,8 @@ import { sentimentSignal, type NewsLabel, type SignalRules } from '@pentad/core/
 import type { Model, ModelRequest } from '../../src/agents/model.ts';
 import { fakeModel, fakeReply, plainAnswer, readSheet } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
-import { BATCH, NO_NEWS_COUNTED, labelsKey, namesLeft, researchReport, researchStep, researchSummary, sheetsStep } from '../../src/agents/research.ts';
-import { nameOfOutlet, newsCounted, wordsOf } from '../../src/agents/outlets.ts';
+import { BATCH, NO_NEWS_COUNTED, labelsKey, namesLeft, researchReport, researchStep, researchSummary, sheetsStep as makeSheets } from '../../src/agents/research.ts';
+import { NEWS_IS_USED, NEWS_NOT_USED, nameOfOutlet, newsCounted, wordsOf } from '../../src/agents/outlets.ts';
 import { rowsAsOf } from '../../src/agents/rows.ts';
 import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
@@ -18,6 +18,9 @@ import type { Run, StepResult } from '../../src/pipeline/run.ts';
 import { membersOfVersion } from '../../src/storage/members.ts';
 import { withoutCause } from '../causes.ts';
 import { rewrite } from '../helpers.ts';
+
+/** These tests are about an evening with news, whatever the Owner has decided; the ones without say so. */
+const sheetsStep = (env: Parameters<typeof makeSheets>[0], run: Run, held: readonly string[], newsIsUsed = true): ReturnType<typeof makeSheets> => makeSheets(env, run, held, newsIsUsed);
 
 /** The whole day's limit for the model, in micro-dollars. */
 const CAP = trading.budgets.AI_DAILY_BUDGET_USD * 1_000_000;
@@ -52,7 +55,7 @@ const both = (symbol: string, id: string, at: string): D1PreparedStatement[] => 
 const counting = (model: Model = fakeModel()): Model & { seen: ModelRequest[] } => { const seen: ModelRequest[] = []; return Object.assign((r: ModelRequest) => { seen.push(r); return model(r); }, { seen }); };
 const all = async (r: Run, model: Model, held: string[] = []): Promise<StepResult[]> => {
   const results: StepResult[] = [];
-  for (let k = Math.ceil(await namesLeft(env.DB, r, held) / BATCH); k > 0; k--) results.push(await researchStep(env, r, held, { model, models, clock }));
+  for (let k = Math.ceil(await namesLeft(env.DB, r, held) / BATCH); k > 0; k--) results.push(await researchStep(env, r, held, { model, models, clock, newsIsUsed: true }));
   return results;
 };
 /** The random marker round a sheet can hold any digits, so it is taken out before figures are looked for. */
@@ -89,7 +92,7 @@ describe('one name', () => {
 
     await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, first, []);
     expect(await namesLeft(env.DB, first, [])).toBe(0);
-    expect(await researchStep(env, first, [], { model, models, clock })).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: null });
+    expect(await researchStep(env, first, [], { model, models, clock, newsIsUsed: true })).toEqual({ items: 0, dropped: 0, costMicroUsd: 0, note: null });
     expect(model.seen).toHaveLength(2);
   });
 
@@ -114,7 +117,7 @@ describe('one name', () => {
     // Another model or another prompt is another question.
     const fourth = await run(account, '2102-06-13');
     await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, fourth, []);
-    await researchStep(env, fourth, [], { model, models: { ...models, research: 'claude-sonnet-5-6' }, clock });
+    await researchStep(env, fourth, [], { model, models: { ...models, research: 'claude-sonnet-5-6' }, clock, newsIsUsed: true });
     expect(model.seen.slice(2).map(r => r.model)).toEqual(['claude-sonnet-5-6', 'claude-sonnet-5-6']);
   });
 
@@ -322,7 +325,7 @@ test('labels that cannot be stored cost no verdict, are counted, and are never w
   await env.DB.batch([member(tag, '2125-01-01', '2125-12-31'), ...both(tag, '1', '2125-06-09T10:00:00.000Z')]);
   const r = await run(account, '2125-06-10');
   await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, []);
-  expect(await researchStep(failing, r, [], { model: fakeModel(), models, clock })).toMatchObject({ items: 2, dropped: 0, note: expect.stringContaining('labels not stored: 1 answers') });
+  expect(await researchStep(failing, r, [], { model: fakeModel(), models, clock, newsIsUsed: true })).toMatchObject({ items: 2, dropped: 0, note: expect.stringContaining('labels not stored: 1 answers') });
   expect(await verdicts(r)).toHaveLength(2);
   const next = await run(account, '2125-06-11'), key = labelsKey(next, tag, `${next.runId}:${tag}:sentiment:1`);
   await env.DB.batch(both(tag, '2', '2125-06-10T23:00:00.000Z'));
@@ -377,6 +380,37 @@ test('stories from a source that is not on the list are counted by name, and the
   expect([newsCounted(null), newsCounted('no data: Fundamentals 1')]).toEqual([null, null]);
 });
 
+test('when the Owner has decided to work without news, none is asked about or carried on, and the run is whole and says so once (ADR-023)', async () => {
+  const { account, tag } = world(), day = (d: string): D1PreparedStatement[] => [...story(tag, d, `2204-06-${d}T10:00:00.000Z`), revenue(tag, `${d}00000000`, `2204-06-${d}T10:00:00.000Z`)];
+  await env.DB.batch([member(tag, '2204-01-01', '2204-12-31'), ...day('09')]);
+  const recorded = { ...env, DATA_SOURCE: 'recorded' as const }, off = async (r: Run, model: Model): Promise<StepResult> => researchStep(env, r, [], { model, models, clock, newsIsUsed: false });
+  const before = await run(account, '2204-06-09');
+  await sheetsStep(recorded, before, []); await all(before, fakeModel());
+  expect((await verdicts(before)).map(v => v.label)).not.toContain('No data'); // with news, both checks have a verdict
+  await env.DB.batch(day('10'));
+  const r = await run(account, '2204-06-10'), model = counting(), step = await sheetsStep(recorded, r, [], false);
+  expect([step.whole, step.lasting, step.note!.split(NEWS_NOT_USED).length]).toEqual([true, undefined, 2]);
+  expect(newsCounted(step.note)).toMatchObject({ of: 2, left: 0 }); // what there was is counted all the same
+  await off(r, model);
+  expect(model.seen).toHaveLength(1);
+  expect(model.seen[0]!.user).not.toMatch(/Story|headline/);
+  const got = await verdicts(r);
+  expect(got.find(v => v.check_name === 'sentiment')).toEqual({ symbol: tag, check_name: 'sentiment', signal: '=', label: 'No data', reused_from: null, text: NEWS_NOT_USED, short_reason: "News isn't used" });
+  expect(got.find(v => v.check_name === 'fundamentals')!.label).not.toBe('No data');
+  expect(await researchReport(env.DB, r, [])).toMatchObject({ whole: true });
+  // On a closed day Fundamentals is carried forward, and no opinion on news of a day when it was used.
+  const closed = await run(account, '2204-06-11', { usSession: null });
+  await off(closed, model);
+  expect([model.seen.length, (await verdicts(closed)).map(v => [v.check_name, v.reused_from !== null, v.text === NEWS_NOT_USED])]).toEqual([1, [['fundamentals', true, false], ['sentiment', false, true]]]);
+  // Stories of strangers alone are no fault then, and with news in use they still are.
+  await rewrite(env.DB, 'news_items', `UPDATE news_items SET source = 'odd.example' WHERE id LIKE '${tag}%'`);
+  const strange = await run(account, '2204-06-12', { asOf: '2204-06-11T21:20:00.000Z' });
+  expect((await sheetsStep(recorded, strange, [], false)).whole).toBe(true);
+  expect((await sheetsStep(recorded, await run(account, '2204-06-13', { asOf: '2204-06-11T21:20:00.000Z' }), [], true)).whole).toBe(false);
+});
+
+test('whether news is in use is the setting and nothing else', () => { expect(NEWS_IS_USED).toBe(!trading.news.WITHOUT_NEWS); });
+
 test('whatever a source calls itself, its name is safe in a report and is read back as it was written', () => {
   const names = ['A, B (C); 7 names', '**bold** [x](http://e.example)', '| a | `b` |', '<b>Wire</b>', 'Ünï-Wire & Söhne', '#1 News', '', 'x'.repeat(90)].map(nameOfOutlet);
   expect(names).toEqual(['A B C 7 names', 'bold x http e.example', 'a b', 'b Wire b', 'Ünï-Wire & Söhne', '1 News', 'no source', 'x'.repeat(40)]);
@@ -405,6 +439,18 @@ test('a name whose rows cannot be read costs that name and not the run, and an u
   expect(await all(r, fakeModel())).toMatchObject([{ items: 4, dropped: 2 }]);
   expect((await verdicts(r)).map(v => [v.symbol, v.label === 'No data'])).toEqual([['UB/USD', true], ['UB/USD', true], ['UC', false], ['UC', false]]);
   expect(await namesLeft(env.DB, r, [])).toBe(0);
+});
+
+test('without news a story that cannot be read costs nobody a sheet, and a figure that cannot be read still costs its own name (ADR-023)', async () => {
+  const { account } = world(), good = '2206-05-01T00:00:00.000Z';
+  await env.DB.batch([...['UX', 'UY', 'UZ'].flatMap(s => [member(s, '2206-01-01', '2206-12-31'), revenue(s, '1240000000', good)]), ...story('UX', '1', '2206-06-09T10:00:00.000Z'), ...story('UY', '1', '2206-06-09T10:00:00.000Z')]);
+  await rewrite(env.DB, 'news_items', "UPDATE news_items SET published_at = '2206-06-09 10:00' WHERE id = 'UX1'");
+  await rewrite(env.DB, 'company_facts', "UPDATE company_facts SET fetched_at = '2206-05-01 00:00' WHERE symbol = 'UZ'");
+  const step = async (day: string, news: boolean): Promise<StepResult & { whole: boolean }> => sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, day), [], news), without = await step('2206-06-10', false);
+  expect([without.items, without.dropped, without.whole]).toEqual([4, 1, true]);
+  expect(without.note).toContain('stories that could not be read, and were not needed: UX; UZ: a stored row could not be read');
+  const used = await step('2206-06-11', true);
+  expect([used.items, used.dropped]).toEqual([2, 2]); // with news in use the story costs its name, as before
 });
 
 test('every verdict that was asked, reused or carried points at a call of its own run, name and agent', async () => {

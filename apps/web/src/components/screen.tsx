@@ -1,10 +1,10 @@
-import { Component, type ReactNode } from 'react';
+import { Component, useState, type ReactNode } from 'react';
 import { ukWhen } from '@pentad/core/format';
 import { lastMode, useApi, type Mode } from '../api.ts';
 import { useTimer } from '../now.ts';
 import { Link } from '../router.tsx';
 import { ROUTES } from '../routes.ts';
-import { StopAll, StopIfSlow } from './stop.tsx';
+import { letGo, StopAll, StopIfSlow, useHold, useStopping } from './stop.tsx';
 import { BackHeader, Frame, TabHeader } from './shell.tsx';
 
 interface Answer { mode: Mode; sample: boolean; as_of: string; no_newer_prices?: true | undefined }
@@ -36,7 +36,13 @@ const reload = (): void => window.location.reload();
 
 /** One screen in every state it can be in (APP-007): loading, ready, offline, failed, not there and signed out. */
 export function Screen<T extends Answer>({ id, path, back, title, right, loading, without, missing = 'There is nothing at this address.', prices, until, about, children }: Props<T>) {
-  const [loaded, retry, changed] = useApi<T>(path, { entered: true, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
+  const [got, retry, changed] = useApi<T>(path, { entered: true, ...(prices && { prices }), ...(until && { until }), ...(about && { about }) });
+  // A stop asked for on this screen before it had its answer is seen through first: until then it stays as it was.
+  const stopping = useStopping(got.state === 'ready' && got.saved === null ? got.data.as_of : null);
+  const saysSo = useHold() === 'signed-out';
+  const [kept, keep] = useState(got);
+  if (!stopping && kept !== got) keep(got);
+  const loaded = stopping ? kept : got;
   const data = loaded.state === 'ready' ? loaded.data : null;
   const mode = data?.mode ?? (loaded.state === 'no-data' ? loaded.mode : null) ?? lastMode() ?? (loaded.state === 'loading' ? null : 'unknown');
   return (
@@ -57,7 +63,7 @@ export function Screen<T extends Answer>({ id, path, back, title, right, loading
       {loaded.state === 'no-data' && <><p className="plain" role="status">There is no real data here yet.</p>{without}</>}
       {loaded.state === 'offline' && <><Failed retry={retry} text="Offline. Nothing saved in the last day." />{without}</>}
       {loaded.state === 'missing' && <p className="plain" role="alert">{missing}</p>}
-      {loaded.state === 'signed-out' && <div className="notice" role="alert"><p>You are signed out.</p><button type="button" className="btn primary" onClick={reload}>Sign in</button></div>}
+      {got.state === 'signed-out' && !saysSo && <div className="notice" role="alert"><p>You are signed out.</p><button type="button" className="btn primary" onClick={reload}>Sign in</button></div>}
     </Frame>
   );
 }
@@ -89,7 +95,7 @@ class Guard extends Component<{ of: object; retry: () => void; children: ReactNo
 }
 
 export const Failed = ({ retry, text = 'Could not load. Try again.' }: { retry: () => void; text?: string | undefined }) => (
-  <div className="notice" role="alert"><p>{text}</p><button type="button" className="btn outline" onClick={retry}>Try again</button></div>
+  <div className="notice" role="alert"><p>{text}</p><button type="button" className="btn outline" onClick={() => { letGo(); retry(); }}>Try again</button></div>
 );
 
 /** The blocks to come, as `[height, gap above, look]`, so nothing moves when the data arrives. */

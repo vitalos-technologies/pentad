@@ -46,7 +46,7 @@ test.each([
 });
 
 test('a practice evening is said in one line under the run, and only then', async () => {
-  const run = { status: 'complete', done: 150, total: 150, finished_at: null } as const, line = 'Practice evening: real prices and news, a pretend account. Nothing to approve.';
+  const run = { status: 'complete', done: 150, total: 150, finished_at: null } as const, line = 'Practice evening: real prices, a pretend account. Nothing to approve.';
   show({ run: { ...run, practice: true } });
   expect((await screen.findByText(line)).previousElementSibling!.textContent).toContain('150 of 150 researched');
   document.body.innerHTML = '';
