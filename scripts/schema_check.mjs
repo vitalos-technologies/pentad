@@ -15,7 +15,7 @@ const dir = path.resolve(process.argv[2] ?? path.join(root, 'packages/db/migrati
 // triggers fails.
 const { tables: MANIFESTED, manifests } = JSON.parse(fs.readFileSync(path.join(root, 'config/journal-tables.json'), 'utf8'));
 const KNOWN_JOURNAL = [...MANIFESTED, manifests];
-const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats'];
+const PROVIDER = ['universe_members', 'raw_fetches', 'bars_daily', 'news_items', 'news_symbols', 'sec_filings', 'company_facts', 'earnings_events', 'analyst_recs', 'economic_events', 'coin_stats', 'list_reads'];
 const ORDINARY = ['accounts', 'watchlist_items', 'saved_news', 'price_alerts', 'reminders', 'notifications', 'push_subscriptions', 'push_deliveries', 'idempotency_keys', 'ai_spend', 'broker_rounds', 'signals'];
 
 const db = new DatabaseSync(':memory:');
