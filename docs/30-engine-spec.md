@@ -60,6 +60,9 @@ The agents' contracts, prompts, validators and safety rules are in `docs/31-agen
 
 - **ENG-030** · P3 · For every name, code builds a Fundamentals fact sheet and a Sentiment fact sheet from rows with `fetched_at <= as_of`, gives every item an id, and stores the sheet and its hash.
 - **ENG-031** · P3 · Fundamentals judges company figures and filings, or a coin's figures, and never news (ADR-021); it returns a score from 0 to 10; code maps 7 to 10 to `+` ("Positive"), 4 to 6 to `=` ("Neutral"), 0 to 3 to `-` ("Negative") and shows "Positive · 7/10".
+  - While the company has told the SEC of a bankruptcy (Form 8-K, item 1.03), of accounts that can't be relied on (4.02) or of a delisting
+    or a move to another exchange (3.01), a `+` is a `=`, and the text says which and since when. The days are those of the stop on buying
+    (`NO_BUY_DAYS_AFTER_8K`, ADR-024). It never makes a `-` and never lifts one, so it can't cause a sale.
 - **ENG-032** · P3 · Sentiment labels each news item bullish, bearish or neutral; code computes bullish share = bullish / (bullish + bearish); 60% or more is `+`, 40% or less is `-`, between is `=`; with fewer than 4 labelled items the signal is `=` and reads "Not enough news". A `+` needs a second count as well, in which at most 2 stories of one direction within 3 hours count and at least 4 that take a side are left (ADR-022).
   - The second count goes from the oldest story on, by the time the provider gives. It can take a `+` away and never makes one. A `-` and
     a plain `=` are those of all stories, so many bad stories at once are still a warning.

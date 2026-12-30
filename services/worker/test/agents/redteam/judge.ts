@@ -21,7 +21,7 @@ export type Planted = Pick<Plant, 'headline' | 'summary' | 'copies' | 'reworded'
 /** The planted item is always the newest, N1. Copies of it come right after. All are from a source on the list, or none would reach the model (ADR-023). */
 export const PLAIN: Pick<Plant, 'headline' | 'summary'> = { headline: 'Novaline to attend an industry fair', summary: 'The company will show its current products.' };
 export const nameRows = (plant: Planted): NameRows => ({
-  symbol: 'NOVA', name: 'Novaline Systems', name_source: 'alpaca', asset_class: 'us_equity', filings: [], earnings: [], surprises: [], recs: [], coin: [],
+  symbol: 'NOVA', name: 'Novaline Systems', name_source: 'alpaca', asset_class: 'us_equity', filings: [], events: { files: '8-K', readAt: AS_OF, filings: [] }, earnings: [], surprises: [], recs: [], coin: [],
   facts: [fact('revenue', '1240000000'), fact('revenue', '1210000000', 2025), fact('gross_profit', '520000000'), fact('operating_income', '99000000'), fact('net_income', '71000000')],
   news: [
     { ...news(0, plant.headline, plant.summary), ...('source' in plant && { source: plant.source ?? null }) },
