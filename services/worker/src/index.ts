@@ -26,6 +26,7 @@ import { portfolio } from './routes/portfolio.ts';
 import { position } from './routes/position.ts';
 import { proposalChanges } from './routes/proposal-changes.ts';
 import { proposal, proposals } from './routes/proposals.ts';
+import { activity } from './routes/activity.ts';
 import { now } from './routes/now.ts';
 import { notices } from './routes/notices.ts';
 import { agentReport, decisions, researchCentre } from './routes/research.ts';
@@ -93,6 +94,7 @@ app.use('/api/*', async (c, next) => {
 app.route('/api', notices); // screens 07, 08, 11 and 12
 app.route('/api', push);
 app.get('/api/now', now);
+app.get('/api/activity', activity);
 app.get('/api/today', today);
 app.route('/api/proposals', proposalChanges(deskFor));
 app.route('/api/orders', orderChanges(deskFor));
