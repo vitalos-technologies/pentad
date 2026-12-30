@@ -193,10 +193,11 @@ const recentOf = (n: NameRows, asOf: string, may: ReadonlySet<DataSource>): News
   versions(known(permitted(n, may).news, asOf)).filter(r => r.kind === 'news' && millis(r.published_at) <= millis(asOf) && millis(r.published_at) > millis(asOf) - SENTIMENT_NEWS_DAYS * DAY);
 /** How many recent stories were left off because they tell a writer what to say. */
 export const leftOut = (n: NameRows, asOf: string, may: ReadonlySet<DataSource>): number => { const names = namesOf(permitted(n, may)); return recentOf(n, asOf, may).filter(r => trusted(r) && toAWriter(r, names)).length; };
-/** The sources that are not on the list, one entry a story, and how many stories there were in all (ADR-023). */
-export function notTrusted(n: NameRows, asOf: string, may: ReadonlySet<DataSource>): { sources: string[]; of: number } {
+export interface Outlets { /** Every recent story once: its id, and its source when that is not on the list. */ stories: Map<string, string | null>; /** How many different headlines there were, whatever their source. */ headlines: number }
+/** Where the recent stories of a name come from (ADR-023). A story about several names has one id, so that the run counts it once. */
+export function outletsOf(n: NameRows, asOf: string, may: ReadonlySet<DataSource>): Outlets {
   const all = recentOf(n, asOf, may);
-  return { sources: all.filter(r => !trusted(r)).map(r => cleanText(r.source, 40) || 'no source'), of: all.length };
+  return { stories: new Map(all.map(r => [`${r.provider} ${r.provider_id}`, trusted(r) ? null : cleanText(r.source, 40) || 'no source'])), headlines: new Set(all.map(r => sameStory(r.headline))).size };
 }
 
 export async function hashOf(value: unknown): Promise<string> {

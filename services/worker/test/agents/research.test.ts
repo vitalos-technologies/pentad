@@ -8,7 +8,7 @@ import { sentimentSignal, type NewsLabel, type SignalRules } from '@pentad/core/
 import type { Model, ModelRequest } from '../../src/agents/model.ts';
 import { fakeModel, fakeReply, plainAnswer, readSheet } from '../../src/agents/fake-model.ts';
 import { ModelFailure } from '../../src/agents/model.ts';
-import { BATCH, labelsKey, namesLeft, researchReport, researchStep, researchSummary, sheetsStep } from '../../src/agents/research.ts';
+import { BATCH, NO_NEWS_COUNTED, labelsKey, namesLeft, researchReport, researchStep, researchSummary, sheetsStep } from '../../src/agents/research.ts';
 import { rowsAsOf } from '../../src/agents/rows.ts';
 import { PROMPT_VERSION } from '../../src/agents/setups.ts';
 import type { FactSheet } from '../../src/agents/sheet.ts';
@@ -251,11 +251,26 @@ test('stories from a source that is not on the list are counted by name, and the
   const from = (source: string | null, ...ids: string[]) => rewrite(env.DB, 'news_items', `UPDATE news_items SET source = ${source === null ? 'NULL' : `'${source}'`} WHERE id IN (${ids.map(i => `'${i}'`).join()})`);
   await from('fiscal.example', 'SA1', 'SA2'); await from(null, 'SB1');
   const some = await run(account, '2126-06-10');
-  const said = (await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, some, [])).note!;
+  const first = await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, some, []), said = first.note!;
+  expect([first.whole, first.lasting]).toEqual([true, undefined]);
   expect(said).toContain('3 of 6 stories are from a source that is not on the list (fiscal.example 2, no source 1); 1 names have too few left because of it');
   expect(said).not.toContain('ALMOST ALL');
   await from('fiscal.example', 'SA3', 'SA4', 'SB1', 'SB2');
-  expect((await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, '2126-06-11'), [])).note).toContain('ALMOST ALL NEWS IS LEFT OUT: 6 of 6 stories are from a source that is not on the list (fiscal.example 6); 1 names');
+  const none = await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, '2126-06-11'), []);
+  expect(none.note).toContain('ALMOST ALL NEWS IS LEFT OUT: 6 of 6 stories are from a source that is not on the list (fiscal.example 6); 1 names');
+  expect(none).toMatchObject({ whole: false, lasting: NO_NEWS_COUNTED });
+  // Nine in ten is the line, and a story about two names is one story.
+  await env.DB.batch([5, 6, 7, 8].flatMap(k => story('SA', `${k}`, at(k))));
+  await env.DB.batch(['SA1', 'SA2', 'SA3', 'SA4'].map(id => env.DB.prepare('INSERT INTO news_symbols (news_id, symbol) VALUES (?, ?)').bind(id, 'SB')));
+  await from('fiscal.example', 'SA5', 'SA6', 'SA7');
+  const nine = await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, '2126-06-12', { asOf: '2126-06-11T21:20:00.000Z' }), []);
+  expect([nine.whole, nine.note!.includes('ALMOST ALL NEWS IS LEFT OUT: 9 of 10 stories')]).toEqual([false, true]);
+  await from('Benzinga', 'SA7');
+  const eight = await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, '2126-06-13', { asOf: '2126-06-11T21:20:00.000Z' }), []);
+  expect([eight.whole, eight.note!.includes('8 of 10 stories')]).toEqual([true, true]);
+  // An evening on which no story came at all is not that, and does not read like it.
+  const quiet = await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, await run(account, '2126-06-20'), []);
+  expect([quiet.whole, quiet.lasting, quiet.note!.includes('source')]).toEqual([true, undefined, false]);
 });
 
 test('stories that tell a writer what to say are left off, and the run says how many', async () => {
@@ -271,7 +286,7 @@ test('a name whose rows cannot be read costs that name and not the run, and an u
   await rewrite(env.DB, 'news_items', "UPDATE news_items SET published_at = '2113-06-09 10:00' WHERE id = 'UA1'");
   await rewrite(env.DB, 'universe_members', "UPDATE universe_members SET name = 'Pump at t.me/ub' WHERE symbol = 'UB/USD'");
   const r = await run(account, '2113-06-10');
-  expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 4, dropped: 1, costMicroUsd: 0, note: 'no data: Fundamentals 1, Sentiment 1 of 3 names; 0 have as many stories as fit on a sheet; UA: a stored row could not be read; 1 of 3 names have no company figures: UB/USD' });
+  expect(await sheetsStep({ ...env, DATA_SOURCE: 'recorded' }, r, [])).toEqual({ items: 4, dropped: 1, costMicroUsd: 0, whole: true, note: 'no data: Fundamentals 1, Sentiment 1 of 3 names; 0 have as many stories as fit on a sheet; UA: a stored row could not be read; 1 of 3 names have no company figures: UB/USD' });
   const kept = await env.DB.prepare("SELECT r2_key FROM fact_sheets WHERE run_id = ? AND symbol = 'UB/USD'").bind(r.runId).all<{ r2_key: string }>();
   for (const { r2_key } of kept.results) expect((await (await env.RAW.get(r2_key))!.json<FactSheet>()).name).toBe('UB');
   expect(kept.results).toHaveLength(2);

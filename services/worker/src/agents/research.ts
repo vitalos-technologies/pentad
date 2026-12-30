@@ -10,7 +10,7 @@ import type { Run, StepResult } from '../pipeline/run.ts';
 import { appendOnce, appendTogether } from '../storage/journal.ts';
 import { pinsOfRun } from '../storage/names.ts';
 import { ask, type Asked, type CallRecord, type Clock } from './ask.ts';
-import { SENTIMENT_NEWS, fundamentalsSheet, leftOut, notTrusted, sentimentSheet, sheetHash } from './build.ts';
+import { SENTIMENT_NEWS, fundamentalsSheet, leftOut, outletsOf, sentimentSheet, sheetHash } from './build.ts';
 import { d1Ledger } from './ledger.ts';
 import { Meter } from './meter.ts';
 import { ModelFailure, type Model } from './model.ts';
@@ -46,8 +46,13 @@ export const labelsKey = (run: Pick<Run, 'londonDate' | 'runId'>, symbol: string
 /** On a day the US market is closed only coins are researched (ARC-004). */
 const researched = (run: Run, n: Member): boolean => n.assetClass === 'crypto' || run.usSession !== null;
 
+/** What the Owner reads when the list of sources took nearly all news away (ADR-023). An evening without any story is another matter and says "No data". */
+/** How the step's note begins to say it, for the log and for whoever looks for it there. */
+export const NEARLY_ALL_GONE = 'ALMOST ALL NEWS IS LEFT OUT';
+export const NO_NEWS_COUNTED = 'Almost no news counted this evening: the stories came from sources that are not on your list.';
+
 /** Builds, stores and hashes both sheets of every name (ENG-030). */
-export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, run: Run, held: readonly string[]): Promise<StepResult> {
+export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, run: Run, held: readonly string[]): Promise<StepResult & { whole: boolean; lasting?: string }> {
   const may = mayGoToTheModel(env.DATA_SOURCE);
   const names = (await membersOfVersion(env.DB, run.universeVersion, held)).filter(n => researched(run, n));
   const last = new Map((await env.DB.prepare(
@@ -55,8 +60,8 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
   ).bind(run.accountId, run.asOf).all<{ symbol: string; at: string }>()).results.map(r => [r.symbol, r.at]));
   const weekAgo = new Date(Date.parse(run.asOf) - 7 * 86_400_000).toISOString();
   let items = 0, planted = 0, full = 0;
-  const bad: string[] = [], thin: string[] = [], outlets = new Map<string, number>();
-  let stories = 0, strange = 0, short = 0;
+  const bad: string[] = [], thin: string[] = [], seen = new Map<string, string | null>();
+  let short = 0;
   const empty: Record<Check, number> = { fundamentals: 0, sentiment: 0 };
   for (let k = 0; k < names.length; k += SHEET_GROUP) {
     for (const rows of await rowsAsOf(env.DB, names.slice(k, k + SHEET_GROUP), run.asOf)) {
@@ -70,11 +75,9 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
         continue;
       }
       planted += leftOut(rows, run.asOf, may);
-      const { sources, of } = notTrusted(rows, run.asOf, may);
-      stories += of;
-      strange += sources.length;
-      for (const s of sources) outlets.set(s, (outlets.get(s) ?? 0) + 1);
-      if (of >= SIGNALS.minLabelled && of - sources.length < SIGNALS.minLabelled) short++;
+      const { stories: own, headlines } = outletsOf(rows, run.asOf, may);
+      for (const [id, source] of own) seen.set(id, source);
+      if ([...own.values()].some(s => s !== null) && headlines >= SIGNALS.minLabelled && sheets.sentiment.items.length < SIGNALS.minLabelled) short++;
       if (sheets.sentiment.items.length === SENTIMENT_NEWS) full++;
       if (!sheets.fundamentals.items.some(i => i.kind === 'metric')) thin.push(rows.symbol);
       for (const check of CHECKS) {
@@ -89,12 +92,15 @@ export async function sheetsStep(env: Pick<Env, 'DB' | 'RAW' | 'DATA_SOURCE'>, r
       }
     }
   }
+  const stories = seen.size, outlets = new Map<string, number>();
+  for (const source of seen.values()) if (source !== null) outlets.set(source, (outlets.get(source) ?? 0) + 1);
+  const strange = [...outlets.values()].reduce((sum, n) => sum + n, 0), gone = strange > 0 && strange * 10 >= stories * 9;
   const most = [...outlets].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 8).map(([s, n]) => `${s} ${n}`).join(', ');
   // Said on every run, so that a check that sees nothing cannot go unnoticed.
   const notes = [`no data: Fundamentals ${empty.fundamentals}, Sentiment ${empty.sentiment} of ${names.length} names; ${full} have as many stories as fit on a sheet`,
-    ...(strange ? [`${strange * 10 >= stories * 9 ? 'ALMOST ALL NEWS IS LEFT OUT: ' : ''}${strange} of ${stories} stories are from a source that is not on the list (${most}); ${short} names have too few left because of it`] : []),
+    ...(strange ? [`${gone ? `${NEARLY_ALL_GONE}: ` : ''}${strange} of ${stories} stories are from a source that is not on the list (${most}); ${short} names have too few left because of it`] : []),
     ...(planted ? [`left out, because they tell a writer what to say: ${planted} stories`] : []), ...bad, ...(thin.length ? [`${thin.length} of ${names.length} names have no company figures: ${thin.join(', ')}`] : [])];
-  return { items, dropped: bad.length, costMicroUsd: 0, note: notes.join('; ') };
+  return { items, dropped: bad.length, costMicroUsd: 0, note: notes.join('; '), whole: !gone, ...(gone && { lasting: NO_NEWS_COUNTED }) };
 }
 
 export interface ResearchDeps { model: Model; models: Models; clock?: Clock }
