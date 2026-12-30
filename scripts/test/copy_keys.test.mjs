@@ -1,8 +1,8 @@
 // The providers' keys on their way from GitHub to the Worker, with the deploy token (../cloudflare/copy_keys.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KEYS, copyKeys, shapeOf } from '../cloudflare/copy_keys.mjs';
-import { COPIED } from '../cloudflare/provision.mjs';
+import { KEYS, copyKeys } from '../cloudflare/copy_keys.mjs';
+import { COPIED, shapeOf } from '../cloudflare/provision.mjs';
 
 const A = 'a'.repeat(64), OURS = `preview=${A} production=${A}`, ALL = Object.fromEntries(KEYS.map(n => [n, `value-of-${n}`]));
 /** What went where, with which token, and what was printed. */
