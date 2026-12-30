@@ -5,6 +5,8 @@
 # A pull request never deploys and never sees a key. A merge deploys preview, then production, and only after
 # every check on that same commit is green. The keys live in the `pentad` environment, which only the default branch may use.
 name: ci
+# A night that `hourly` started has a name of its own (scripts/hourly.mjs); any other run keeps the one that GitHub gives it.
+run-name: ${{ inputs.deploy == 'night' && 'ci, the night' || '' }}
 on:
   pull_request:
     # Only against main: against another branch the lanes would compare with the wrong thing. `edited` is there because a
@@ -17,14 +19,15 @@ on:
     types: [checks_requested]
   push:
     branches: [main]
-  # By hand, from main only: every check, then a deploy of that same commit. For a key that had to be replaced.
+  # By hand, from main only: every check, then a deploy of that same commit. For a key that had to be replaced. `night` is every check and what the
+  # night has besides, and no deploy: `hourly` starts it when GitHub's own timer didn't.
   workflow_dispatch:
     inputs:
       deploy:
         description: Deploy when every check is green
         required: true
         type: choice
-        options: [preview, production]
+        options: [preview, production, night]
   schedule:
     - cron: '17 3 * * *' # once a night, everything
 permissions:
@@ -58,6 +61,7 @@ jobs:
       - id: choose
         run: node scripts/lanes.mjs
         env:
+          ASKED: ${{ inputs.deploy }}
           GITHUB_TOKEN: ${{ github.token }}
 
   quick:
@@ -96,7 +100,7 @@ jobs:
           node scripts/gen_design_docs.mjs
           git diff --exit-code -- design/tokens.css design/reference/screens design/reference/index.html design/navigation.md design/screens
       - name: The live version was looked at in the last six hours
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.deploy == 'night'
         run: node scripts/cloudflare/live.mjs fresh
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -198,7 +202,7 @@ jobs:
     # Once a night on main, by itself: ten minutes are too long for a pull request, which plays its first two evenings with the Worker
     # tests. No key and no deploy. Red, it makes the night's run red, like the look at the live version above.
     name: the whole dress rehearsal
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || inputs.deploy == 'night'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

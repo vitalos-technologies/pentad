@@ -15,6 +15,7 @@ import { splitsAsOf } from '../storage/splits.ts';
 import { FRESH_MS, MIN_ORDER_CENTS, covers, isSwitchOn, needsStop, once, ourPrice, type Desk, type Quote, type Split, type Splits } from './state.ts';
 import { ENDED, LOST, SEEN, journalJson, journalVersion, loadOrders, loadProposal, newId, writeDecision, writeOrderEvent, type JournalOrder, type JournalOrderStatus } from './ledger.ts';
 import { notify } from './notify.ts';
+import { checkHours } from './hours.ts';
 import { tellOfGaps, type Seen, type Watched } from './price-gap.ts';
 import { SETTLE_MS, clearOrder, clearStop, end, note, sendOrder } from './send.ts';
 import { turnOn } from './switch.ts';
@@ -83,6 +84,7 @@ export async function keepStops(desk: Desk, accountId: string): Promise<{ kept: 
   }
   // Told last, and it holds up nothing.
   await tellOfGaps(desk, accountId, watched, facts.quotes).catch((error: unknown) => { logError('stops', error); });
+  if (facts.clock) await checkHours(desk, accountId, facts.clock).catch((error: unknown) => { logError('stops', error); });
   return result;
 }
 
@@ -114,7 +116,7 @@ export async function settlePartFilledBuys(desk: Desk, run: { accountId: string 
 }
 
 /** What the price provider says, for one round. */
-interface Facts { quotes: ReadonlyMap<string, Quote> | null; splits: Splits['of'] }
+interface Facts { /** Null when no share is held, or it could not be read. */ clock: BrokerClock | null; quotes: ReadonlyMap<string, Quote> | null; splits: Splits['of'] }
 /** When a stored list counts as read: never late enough to prove that there is no split. */
 const LONG_AGO = '1970-01-01T00:00:00Z';
 /** The longest that a round waits for the price provider: for the prices, and for all the lists of splits together. */
@@ -139,6 +141,7 @@ async function gather(desk: Desk, positions: readonly BrokerPosition[]): Promise
   const names = held.filter(p => !rests || p.assetClass === 'crypto').map(p => p.symbol);
   let left = PROVIDER_MS;
   return {
+    clock,
     quotes: names.length ? await inTime(() => desk.prices.latest(names), PROVIDER_MS) : null,
     splits: async (symbol, since) => {
       const from = Date.now(), list = left > 0 ? await inTime(() => desk.splits.of(symbol, since), left) : null;

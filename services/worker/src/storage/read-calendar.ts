@@ -10,7 +10,7 @@ import { ownerDidIfChanged } from './owner.ts';
 
 const DAY = 86_400_000;
 const plus = (day: string, n: number): string => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
-export const mondayOf = (day: string): string => plus(day, -((new Date(day).getUTCDay() + 6) % 7));
+const mondayOf = (day: string): string => plus(day, -((new Date(day).getUTCDay() + 6) % 7));
 /** An answer older than this is not believed any more, as for the fact sheets (company.ts). */
 const KEEP_DAYS = 9;
 const WHEN: Record<string, string> = { bmo: 'Earnings, before the US market opens', amc: 'Earnings, after the US market closes', dmh: 'Earnings, during US market hours' };

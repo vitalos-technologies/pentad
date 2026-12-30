@@ -1,4 +1,5 @@
 // ARC-001 to 004, ENG-070, DAT-004, DAT-005, DAT-011 to 013, DAT-021, DAT-022: the evening run on fakes, from the clock to the last row.
+import { NO_NEWS_COUNTED } from '../src/agents/research.ts';
 import { env as bindings } from 'cloudflare:workers';
 import { beforeEach, expect, test } from 'vitest';
 import type { Env } from '../src/env.ts';
@@ -511,6 +512,12 @@ test('a second cause is told with the first; a new fault is told the same evenin
   const fault = ['run_problem', 'Daily run incomplete', '3 of 3 assets reviewed. Not whole: manager'];
   expect((await without()).slice(5)).toEqual([fault, NO_BROKER, fault]);
 });
+test('an evening whose news came from strangers is incomplete every time, and the Owner is told why once (ADR-023)', async () => {
+  const strangers = { ...noBroker, thinking: [review, { name: 'sheets', work: async () => ({ ...fine, whole: false, lasting: NO_NEWS_COUNTED }) }] } as Partial<DailyDeps>;
+  expect([(await evening('2026-12-28', {}, strangers)).status, (await evening('2026-12-29', {}, strangers)).status]).toEqual(['degraded', 'degraded']);
+  const told = (await DB.prepare("SELECT body FROM notifications WHERE account_id = ? AND kind = 'run_goes_without'").bind(`acc${account}`).all<{ body: string }>()).results.filter(n => n.body.includes(NO_NEWS_COUNTED));
+  expect(told).toHaveLength(1);
+});
 test('a provider without its key is told once by name, and what fails for that alone is no new fault', async () => {
   const keyless = async (d: string, over: Over = {}): Promise<Ran> => evening(d, { over }, { thinking: [review], env: makeEnv({ SEC_CONTACT_EMAIL: '' }) });
   const got = await keyless('2026-12-28');
@@ -877,6 +884,14 @@ test('a stored row points back to the answer it came from, and that to the file'
     expect(await bindings.RAW.head(raw!.key), table).not.toBeNull();
   }
   expect(await DB.prepare("SELECT provider_id, headline, summary, author, source, url, image_url, published_at FROM news_items WHERE provider = 'alpaca'").first()).toEqual({ provider_id: '7', headline: 'AAA opens a site', summary: 'It opened.', author: 'A Writer', source: 'benzinga', url: 'https://news.example/7', image_url: 'https://news.example/7.jpg', published_at: '2026-12-28T12:00:00.000Z' });
+});
+test('an evening without a story about any coin says so on record, and one with a story, or whose news did not come, does not', async () => {
+  const with_ = (symbols: string[]): Over => ({ 'alpaca.news': () => Response.json({ next_page_token: null, news: [{ id: 9, headline: 'Something happened', summary: 'It did.', author: 'A Writer', source: 'benzinga', created_at: '2026-12-28T12:00:00Z', updated_at: '2026-12-28T12:00:00Z', url: 'https://news.example/9', images: [], symbols }] }) });
+  const says = 'NO NEWS OF ANY COIN in 3 days, out of 1';
+  expect((await evening('2026-12-27', { over: { 'alpaca.news': () => new Response('', { status: 403 }) } })).jobs['news']!.note).not.toContain(says);
+  const silent = await evening('2026-12-28', { over: with_(['AAA']) });
+  expect(silent.jobs['news']).toMatchObject({ ok: 1, note: says });
+  expect((await evening('2026-12-29', { over: with_(['BTCUSD']) })).jobs['news']!.note ?? '').not.toContain(says);
 });
 test('a name with a story two days ago is not asked about elsewhere; one whose last was four days ago is, for three days', async () => {
   const story = (id: number, symbol: string, at: string): object => ({ id, headline: `${symbol} opens a site`, summary: '', author: '', source: 'benzinga', created_at: at, updated_at: at, symbols: [symbol], url: `https://news.example/${id}`, images: [] });

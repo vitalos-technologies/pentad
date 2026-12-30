@@ -15,6 +15,7 @@ import { fakeModel, plainAnswer } from '../../src/agents/fake-model.ts';
 import type { ManagerSheet } from '../../src/agents/manager.ts';
 import { BrokerError, type Broker } from '../../src/broker/broker.ts';
 import { FakeBroker } from '../../src/broker/fake.ts';
+import { sessionOn } from '../../src/broker/hours.ts';
 import type { Desk } from '../../src/broker/state.ts';
 import type { Env } from '../../src/env.ts';
 import { startSegment } from '../../src/pipeline/line.ts';
@@ -77,7 +78,7 @@ const connect = (): void => {
   env.BROKER = 'alpaca';
   seams.desk = {
     db: DB, broker, brokerName: 'fake', rules: tradingRules(trading), tradingMode: 'paper', runTimeLondon: trading.run.RUN_TIME_LONDON, now: () => new Date().toISOString(),
-    splits: new ListedSplits(patient), filings: new FilingLook(env, patient), prices: new LatestPrices(patient),
+    splits: new ListedSplits(patient), filings: new FilingLook(env, patient), sessions: { on: day => sessionOn(patient(), day) }, prices: new LatestPrices(patient),
   } satisfies Desk;
 };
 

@@ -41,11 +41,13 @@ const Ready = ({ data }: { data: Data }) => {
   );
 };
 
+/** Below the ranges. Also while the figures of a range just chosen are on their way: those of another never stand under it. */
+const BLOCKS = [[53, 12], [25, 20], [35, 12], [90, 39], [62, 39], [25, 20], [35, 12], [118, 39], [118, 39]] as const;
 export const Performance = () => {
   const [range, ranges] = useRange();
   return (
-    <Screen<Data> id="43-analytics" path={`/api/performance?range=${range}`} back={{ label: 'Scorecard', to: '/scorecard' }} title={{ text: 'Performance breakdown' }} loading={<Skeleton blocks={[[39, 15], [53, 12], [25, 20], [35, 12], [90, 39], [62, 39], [25, 20], [35, 12], [118, 39], [118, 39]]} />} without={ranges}>
-      {data => <>{ranges}<Ready data={data} /></>}
+    <Screen<Data> id="43-analytics" path={`/api/performance?range=${range}`} back={{ label: 'Scorecard', to: '/scorecard' }} title={{ text: 'Performance breakdown' }} loading={<Skeleton blocks={[[39, 15], ...BLOCKS]} />} without={ranges}>
+      {data => <>{ranges}{data.range === range ? <Ready data={data} /> : <Skeleton blocks={BLOCKS} />}</>}
     </Screen>
   );
 };

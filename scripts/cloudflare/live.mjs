@@ -59,7 +59,10 @@ export const github = (env = process.env, fetcher = fetch, part = 'actions') => 
 
 /** Whether what this run says can be trusted: anybody's pull request can run a workflow and leave an artifact of any name. */
 const isHere = (r, repository, files, events) => files.some(f => r.path === `.github/workflows/${f}`) && events.includes(r.event) && r.head_branch === 'main' && r.repository?.full_name === repository && r.head_repository?.full_name === repository;
-export const ours = (r, repository) => isHere(r, repository, MAKERS, ['push', 'workflow_dispatch']);
+/** The night's run of ci, when `hourly` started it. It deploys nothing and writes nothing down, so nobody waits for it, the alarm least of all. */
+export const NIGHT = 'ci, the night';
+const isNight = r => r.event === 'workflow_dispatch' && r.display_title === NIGHT;
+export const ours = (r, repository) => isHere(r, repository, MAKERS, ['push', 'workflow_dispatch']) && !isNight(r);
 /** What starts a workflow that runs from main alone. A pull request is none of these, also one from a fork whose branch is called main. */
 const STARTS = ['schedule', 'workflow_run', 'workflow_dispatch'];
 /** The runs of such a workflow that are ours, the newest first. Asked for by what started them: a page full of strangers' runs would push the real ones out. */
@@ -175,7 +178,12 @@ export async function before(cf, known) {
     if (id === NONE) said.push(`${t}: there is no Worker yet`);
     else if (id === undefined) said.push(`${t}: the token may not read which version is live; provision says what it needs`);
     else if (!known[t]) said.push(`${t}: nothing is on record yet, so what is live after this is not put on record either. The next deploy is`);
-    else if (id && known[t] === hashOf(id)) { well.push(`${t}=${await codeOf(cf, namesFor(t).worker, id)}`); said.push(`${t}: the live version is ours`); } else { foreign.push(t); said.push(`${t}: the live version is not the one we deployed`); }
+    else if (id && known[t] === hashOf(id)) {
+      // Without its code the version that comes after could not be put on record, and the look would stay red for it.
+      const code = await codeOf(cf, namesFor(t).worker, id);
+      if (!code) throw new Stop(`${t}: Cloudflare does not say which code is live, so nothing is changed. Run this again`);
+      well.push(`${t}=${code}`); said.push(`${t}: the live version is ours`);
+    } else { foreign.push(t); said.push(`${t}: the live version is not the one we deployed`); }
   }
   return { well, said, foreign };
 }

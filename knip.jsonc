@@ -2,10 +2,12 @@
 {
   "$schema": "./scripts/care/node_modules/knip/schema-jsonc.json",
   // Types for a script that is written in plain JavaScript.
-  "ignore": ["scripts/**/*.d.mts"],
+  "ignore": ["**/*.d.mts"],
   "workspaces": {
     // Started by the Makefile, a workflow, a skill or by hand, not imported.
     ".": { "entry": ["scripts/**/*.mjs", ".claude/skills/**/*.mjs"] },
+    // Reads the charts off the Owner's mockups, once and by hand.
+    "packages/shared": { "entry": ["fixtures/trace_charts.mjs"] },
     // The service worker: the build copies it as it is.
     "apps/web": { "entry": ["src/main.tsx", "src/sw.js", "test/**/*.{ts,tsx,mjs}"] },
     "services/worker": { "entry": ["test/**/*.{ts,mjs}"] }

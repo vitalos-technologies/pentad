@@ -5,7 +5,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Stop, TARGETS, hide, redact, run } from './lib.mjs';
-import { PRODUCTION_ONLY, putSecrets } from './provision.mjs';
+import { PRODUCTION_ONLY, pairProblem, putSecrets } from './provision.mjs';
 
 export const KEYS = ['ANTHROPIC_API_KEY', 'ALPACA_KEY_ID', 'ALPACA_SECRET_KEY', 'FINNHUB_API_KEY', 'FRED_API_KEY', 'COINGECKO_API_KEY'];
 const say = text => console.log(redact(text));
@@ -13,9 +13,10 @@ const say = text => console.log(redact(text));
 export function copyKeys(env, put = putSecrets) {
   const given = Object.fromEntries(KEYS.flatMap(n => { const v = env[n]?.trim(); if (!v) return []; hide(env[n], v); return [[n, v]]; }));
   // Everything that can be wrong is looked at before the first key goes anywhere.
-  const ours = (env.OURS ?? '').split(' ').map(x => x.split('=')[0]), foreign = TARGETS.filter(t => !ours.includes(t));
+  const ours = (env.OURS ?? '').split(' ').flatMap(x => /^(preview|production)=[0-9a-f]{64}$/.exec(x)?.[1] ?? []), foreign = TARGETS.filter(t => !ours.includes(t));
   if (foreign.length) throw new Stop(`nothing was copied: the live version of ${foreign.join(' and ')} is not known as ours. Run ci by hand, then this again (docs/80-runbook.md, "The live version is not ours")`);
-  if (Boolean(given.ALPACA_KEY_ID) !== Boolean(given.ALPACA_SECRET_KEY)) throw new Stop('nothing was copied: of the two Alpaca keys only one is in GitHub, and they belong together');
+  const wrong = pairProblem(given);
+  if (wrong) throw new Stop(`nothing was copied: ${wrong}`);
   if (!Object.keys(given).length) throw new Stop('nothing was copied: GitHub holds none of the keys');
   // Preview first. A refusal there ends it, and production still has what it had.
   for (const target of TARGETS) {

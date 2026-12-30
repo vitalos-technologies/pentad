@@ -9,7 +9,7 @@ branch: claude/pt07-agents
 title: pt07 Agents: Phase 3
 status: active
 started: 2026-12-29T06:17Z
-updated: 2026-12-30T02:14Z
+updated: 2026-12-30T05:51Z
 prs: https://github.com/vitalos-technologies/pentad/pull/13
 ---
 
@@ -65,3 +65,8 @@ pt07 Agents: Phase 3
 - 2026-12-30 00:26Z: Agents and engine: stories close together count for less (ADR-022); in review next
 - 2026-12-30 01:21Z: Agents: the red-team set is widened; in review
 - 2026-12-30 02:14Z: Agents: news counts only from a list of sources (ADR-023); in review next. The names are to be compared with real values before a practice evening
+- 2026-12-30 02:53Z: Fundamentals: a grave event told to the SEC takes a plus away, in code alone; waits for the reader of the filings
+- 2026-12-30 03:14Z: Fundamentals reads the stored 8-K events through the new reader; full suite green, waits for #242 and #245
+- 2026-12-30 03:29Z: Server side of Research centre, Agent report and Decision journal is written and tested, locally; the pages follow
+- 2026-12-30 04:24Z: Server side of AI usage and costs written and tested, locally
+- 2026-12-30 05:51Z: #254 merged; the server side of four new screens goes up as a pull request

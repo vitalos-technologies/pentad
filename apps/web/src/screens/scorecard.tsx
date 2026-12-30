@@ -71,11 +71,13 @@ const Ready = ({ data }: { data: Data }) => {
 
 const sub = (d: Data): string => (d.trial ? `${d.mode === 'paper' ? 'Paper run' : 'Live run'} · Week ${d.trial.week}` : 'Not started');
 
+/** Below the ranges. Also while the figures of a range just chosen are on their way: those of another never stand under it. */
+const BLOCKS = [[18, 11], [90, 8], [128, 12], [24, 21], [102, 7], [24, 13], [117, 7]] as const;
 export const Scorecard = () => {
   const [range, ranges] = useRange();
   return (
-    <Screen<Data> id="20-scorecard" path={`/api/scorecard?range=${range}`} title={{ text: 'Scorecard', look: 'tab', sub }} loading={<Skeleton blocks={[[39, 15], [18, 11], [90, 8], [128, 12], [24, 21], [102, 7], [24, 13], [117, 7], [44, 12], [44, 12]]} />} without={ranges}>
-      {data => <>{ranges}<Ready data={data} /></>}
+    <Screen<Data> id="20-scorecard" path={`/api/scorecard?range=${range}`} title={{ text: 'Scorecard', look: 'tab', sub }} loading={<Skeleton blocks={[[39, 15], ...BLOCKS]} />} without={ranges}>
+      {data => <>{ranges}{data.range === range ? <Ready data={data} /> : <Skeleton blocks={BLOCKS} />}</>}
     </Screen>
   );
 };
