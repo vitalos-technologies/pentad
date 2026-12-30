@@ -1,9 +1,10 @@
 import type { Context } from 'hono';
 import type { Health } from '@pentad/shared/schemas';
 import { checkAccount, type Check } from '../broker/connect.ts';
-import { configProblems, secretNamesFor, type Env } from '../env.ts';
+import { configProblems, secretNamesFor, type App, type Env } from '../env.ts';
+import { fail } from '../respond.ts';
 import { logError } from '../log.ts';
-import { stands, type Stands } from '../ops/watchdog.ts';
+import { lookedWell, stands, type Stands } from '../ops/watchdog.ts';
 import { spendBetween, type WeekSpend } from '../pipeline/spend.ts';
 import { SWITCHED_OFF } from '../providers/client.ts';
 import { lastEvenings, type Evening } from '../run/end.ts';
@@ -64,3 +65,13 @@ export const healthWith = (check: Check) => async (c: Context<{ Bindings: Env }>
   return c.json(body, body.ok ? 200 : 503);
 };
 export const health = healthWith(checkAccount);
+
+/**
+ * POST /api/health: the look at the live version ended well, for preview and production (ADR-014, docs/70-ops-monitoring.md). From the
+ * health check's pass alone: a browser that is signed in cannot say it. Whatever the request holds is not read.
+ */
+export const looked = async (c: Context<App>): Promise<Response> => {
+  if ('tokenIssuedAt' in c.var) return fail(c, 403, 'not_for_the_app', 'Only the look at the live version says this. Nothing was changed.');
+  await lookedWell(c.env.DB, new Date().toISOString()).run();
+  return c.body(null, 204);
+};

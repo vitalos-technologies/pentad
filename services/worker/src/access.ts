@@ -49,9 +49,9 @@ export async function callerOf(request: Request, env: Env): Promise<Caller | nul
 
   const main = await verified(aud);
   if (main) return asOwner(main);
-  if (request.method !== 'GET' || url.pathname !== '/api/health' || !healthAud) return null;
+  if (!['GET', 'POST'].includes(request.method) || url.pathname !== '/api/health' || !healthAud) return null;
   const health = await verified(healthAud);
   if (!health) return null;
-  if (health.email !== undefined) return asOwner(health);
+  if (health.email !== undefined) return request.method === 'GET' ? asOwner(health) : null;
   return healthClient && health.common_name === healthClient ? { kind: 'health' } : null;
 }

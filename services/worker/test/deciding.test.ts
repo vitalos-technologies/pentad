@@ -11,6 +11,7 @@ import { turnOn } from '../src/broker/switch.ts';
 import { latestLine } from '../src/pipeline/line.ts';
 import { all, bench, db, type Bench } from './broker/bench.ts';
 import { d } from './broker/market.ts';
+import { withoutCause } from './causes.ts';
 import { makeEnv } from './helpers.ts';
 
 const NOW = '2026-12-29T21:42:00Z', DAY = '2026-12-29';
@@ -61,6 +62,9 @@ test('three good checks become one proposal that waits for the Owner, and no ord
   expect(got.results).toMatchObject({ manager: { items: 1, whole: true }, loss_check: { whole: true }, publish: { items: 1, note: '1 waiting for approval; 0 blocked' } });
   expect(await decided(w)).toMatchObject(NOVA_BUY);
   expect([await w.b.broker.openOrders(), await all('SELECT id FROM orders WHERE account_id = ?', w.b.account)]).toEqual([[], []]);
+  // JRN-002: every row of it says what made it.
+  const { lost, seen } = await withoutCause(db);
+  expect([lost, ['agent_calls', 'calls', 'candidates', 'equity_snapshots', 'proposals', 'publications', 'risk_reviews', 'value_lines'].filter(t => !seen.includes(t))]).toEqual([{}, []]);
 });
 
 test('candidates, manager and publish decide, so a late run leaves them out; the day\'s loss is measured all the same', async () => {
