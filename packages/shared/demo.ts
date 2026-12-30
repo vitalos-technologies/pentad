@@ -1,7 +1,7 @@
 // The API's answers in demo mode, built from the mockup's sample data (ARC-008, API-006).
 import demo from './fixtures/demo.json' with { type: 'json' };
 import charts from './fixtures/charts.json' with { type: 'json' };
-import type { Activity, ActivityFilter, ChartRange, Menu, Now, Portfolio, Position, Today, Names } from './schemas/index.ts';
+import type { ChartRange, Menu, Now, Portfolio, Position, Today, Names, Activity, ActivityFilter } from './schemas/index.ts';
 import { assetOf, bps, callOf, cents, envelope, named, type Mark, type Mode } from './demo-common.ts';
 import { demoNotifications } from './demo-reports.ts';
 import { demoOrders } from './demo-trading.ts';
