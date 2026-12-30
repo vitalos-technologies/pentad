@@ -6,7 +6,7 @@ import { portfolioValue } from '../../src/broker/state.ts';
 import { loadOrders, loadProposal, writeOrderEvent } from '../../src/broker/ledger.ts';
 import { reconcile } from '../../src/broker/reconcile.ts';
 import { clearOrder, sendOrder } from '../../src/broker/send.ts';
-import { tick } from '../../src/broker/watch.ts';
+import { cancel, tick } from '../../src/broker/watch.ts';
 import { EVENING, all, bench, db, pid, quoted, type Bench, confirm } from './bench.ts';
 import { d } from './market.ts';
 
@@ -36,6 +36,19 @@ test('approve, then confirm: one order at the broker with the proposal\'s own te
   expect(await all('SELECT action, shown_json FROM owner_actions WHERE subject_id = ? ORDER BY rowid', id)).toMatchObject([{ action: 'approve' }, { action: 'confirm', shown_json: expect.stringContaining('409653') }]);
   expect(await all('SELECT broker, mode, purpose, order_type, time_in_force, qty, limit_price, stop_price, max_cost_cents FROM orders WHERE proposal_id = ?', id)).toEqual([
     { broker: 'fake', mode: 'paper', purpose: 'entry', order_type: 'limit', time_in_force: 'day', qty: '9.895', limit_price: '414', stop_price: '379.6', max_cost_cents: 409_653 }]);
+});
+
+test('JRN-005: approve, skip, confirm and cancel are each a row with the time and what was shown', async () => {
+  const b = await bench(), bought = pid(), skipped = pid(), shown = await b.propose(bought), terms = { qty: '9895000000', limitPrice: '414000000000', stopPrice: '379600000000', maxCostCents: '409653' };
+  await b.propose(skipped);
+  await skip(b.desk, skipped);
+  await approve(b.desk, bought);
+  const { orderId } = await confirm(b.desk, bought, shown) as { orderId: string };
+  b.clock.now = '2026-12-29T21:50:00Z';
+  await cancel(b.desk, orderId);
+  expect((await all<{ action: string; about: string; at: string; shown: string }>('SELECT action, subject_id AS about, created_at AS at, shown_json AS shown FROM owner_actions WHERE account_id = ? ORDER BY rowid', b.account)).map(r => [r.action, r.about, r.at, JSON.parse(r.shown)])).toEqual([
+    ['skip', skipped, EVENING, terms], ['approve', bought, EVENING, terms], ['confirm', bought, EVENING, terms], ['cancel', orderId, '2026-12-29T21:50:00Z', { status: 'accepted', filledQty: '0' }],
+  ]);
 });
 
 test('two taps at once, twice over: one order', async () => {

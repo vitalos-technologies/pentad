@@ -86,6 +86,7 @@ test('skip, and what cannot be done afterwards', async () => {
   const b = await bench(), id = pid(), post = caller(b);
   await b.propose(id);
   SkipResult.parse(await (await post(`${id}/skip`)).json());
+  expect(await all('SELECT action, subject_kind AS kind FROM owner_actions WHERE subject_id = ?', id)).toEqual([{ action: 'skip', kind: 'proposal' }]);
   for (const [path, status] of [[`${id}/approve`, 409], [`${id}/confirm`, 409], ['nothing/approve', 404]] as const) expect((await post(path, BODY)).status).toBe(status);
 });
 

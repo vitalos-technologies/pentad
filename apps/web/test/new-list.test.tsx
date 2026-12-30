@@ -194,3 +194,49 @@ test('an answer saved before the Worker told whether a list is in force offers n
   await new Promise(done => { setTimeout(done, 20); });
   expect(document.querySelector('.newlist')).toBeNull();
 });
+
+/** Asks for a build on the list that waits, and leaves the screen while it runs. */
+const askedForABuild = async (): Promise<void> => {
+  await open(LIST, () => { now = list(LIST, { building: true, builds_left: 1 }); return answer(now); });
+  await card();
+  fireEvent.click(button('Build it again'));
+  await screen.findByText(/^A new list is being built/);
+};
+const nothingShown = async (): Promise<void> => {
+  await vi.waitFor(() => expect(asked).toContain('/api/universe/waiting'));
+  await new Promise(done => { setTimeout(done, 20); });
+  expect(document.querySelector('.newlist')).toBeNull();
+};
+
+test('a build that ends and leaves the same list in force is not told as a new one', async () => {
+  await askedForABuild();
+  await open(list(null));
+  await nothingShown();
+});
+
+test('a build that fails says why: with nothing waiting that the list in force stays, once, and beside a list that waits', async () => {
+  const why = 'The last build gave no list: too few US companies.';
+  await askedForABuild();
+  await open(list(null, { failed: why }));
+  await screen.findByText(why);
+  screen.getByText('The list in force stays.');
+  await open(list(null, { failed: why }));
+  await nothingShown();
+  await open(list(LIST, { failed: why }));
+  within(await card()).getByText(why);
+  button('Use this list');
+});
+
+test('a new tap takes the word about the last list away', async () => {
+  await open(LIST, () => { now = list(null); return answer(now); });
+  await card();
+  fireEvent.click(button('Use this list'));
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Use this list' }));
+  await screen.findByText('The new list is in force. 4 in, 3 out.');
+  // The next list waits; a build is asked for and leaves things as they are.
+  now = list({ ...LIST, comes_in: n('NEW') });
+  document.dispatchEvent(new Event('visibilitychange'));
+  await screen.findByText('In: NEW');
+  fireEvent.click(button('Build it again'));
+  await nothingShown();
+});

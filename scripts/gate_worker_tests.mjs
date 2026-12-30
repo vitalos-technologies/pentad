@@ -4,7 +4,7 @@
 // gate; it never passes by being absent.
 //   node scripts/gate_worker_tests.mjs point-in-time | provider-down | payload-guard | ai-budget | manager-sheet | x-off | source-wording |
 //     discover | risk | eligibility | money-paths | order-call-sites | kill-switch | replay-no-lookahead | missed-run | image-proxy | alerts |
-//     notification-dedupe | push-content | drill-kill-switch
+//     notification-dedupe | push-content | drill-kill-switch | rehearsal
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -48,6 +48,12 @@ export const CHECKS = {
     files: ['test/pictures.test.ts', 'test/notices.test.ts', 'test/providers.test.ts'],
     must: ['only the picture host of our news provider, by https and nothing beside it', 'the other side is asked without a cookie or a key of ours, and no redirect is followed', 'too large, broken, refused and what is no picture are all no picture',
       'the route gives a stored story\u2019s picture by the story\u2019s id, with our own headers and none of theirs', 'a picture is named by its story and only when it is on the news provider\u2019s own host', 'nothing but reading leaves for a data provider: Alpaca\'s key for prices could place paper orders too'],
+  },
+  // Ten minutes, on invented data, so what it says as it goes may be public.
+  rehearsal: {
+    files: ['test/rehearsal/ten-evenings.rehearsal.ts'], config: 'test/rehearsal/vitest.config.ts',
+    must: ['two practice evenings, ten with the pretend broker and the days between them: nothing is as it should not be', 'each order became what it had to',
+      'the gate of Phase 4 counts the ten evenings back to the one that did not publish', 'the Worker logged no error but that Alpaca did not answer, while it did not'],
   },
   'x-off': {
     files: ['test/agents/x-off.test.ts'],
@@ -169,10 +175,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (!(MAX_PARSED_BYTES <= limit * 1024 * 1024)) problems.push(`the guard is ${MAX_PARSED_BYTES} bytes, the gate allows ${process.env.GATE_PAYLOAD_MAX_MB ?? 'nothing: run it through make gate'} MB`);
   }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-')), file = path.join(dir, 'report.json');
-  const run = (folder, { files, must }) => {
+  const run = (folder, { files, must, config }) => {
     // To a file: the runtime writes lines of its own beside the report.
     fs.rmSync(file, { force: true });
-    spawnSync('pnpm', ['exec', 'vitest', 'run', ...files, '--reporter=json', `--outputFile=${file}`], { cwd: path.join(root, folder), stdio: ['ignore', 'ignore', 'inherit'] });
+    spawnSync('pnpm', ['exec', 'vitest', 'run', ...files, ...(config ? ['--config', config, '--disable-console-intercept'] : []), '--reporter=json', `--outputFile=${file}`], { cwd: path.join(root, folder), stdio: ['ignore', config ? 'inherit' : 'ignore', 'inherit'] });
     let report = {};
     try { report = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { problems.push(`the tests in ${folder} gave no report`); }
     problems.push(...problemsIn(report, must));

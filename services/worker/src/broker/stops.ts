@@ -341,7 +341,7 @@ async function afterSplit(desk: Desk, accountId: string, facts: Facts, h: Holdin
       if (!h.clock.isOpen && exDate === session) await notify(desk.db, accountId, { kind: 'safety', category: 'trades', title: `${held.symbol} splits on ${ukLongDay(`${exDate}T12:00:00Z`).split(',')[0]!}`, body: 'Its price and number of shares change. Pentad places a new stop-loss once Alpaca shows the new shares.', symbol: held.symbol, link: '/portfolio', key: `split:${held.symbol}:${exDate}` }, desk.now());
       return held.qty === left ? await notCarriedOut(desk, accountId, h, { exDate, session, after }) ?? SPLIT : SPLIT;
     }
-    if (held.qty === left || late) return wanted;
+    if (held.qty === left) return wanted;
     // The stop went on with the old number, and the shares have come after all: as many as the list says, for a holding that never changed before.
     const [entry, ...sales] = h.orders, unchanged = left === sales.reduce((n, o) => (o.side === 'sell' ? n - o.filledQty : n), entry!.filledQty);
     if (unchanged && apart(held.qty, (left * factor) / ONE) < ONE) return wanted;
@@ -492,7 +492,7 @@ async function withoutStop(desk: Desk, accountId: string, held: BrokerPosition, 
   else await tell(`${symbol} has no stop-loss`, `${why === REFUSED ? 'Alpaca turned it down twice.' : SENTENCES[why] ?? 'It could not be checked.'} Pentad keeps trying. After 10 minutes of trading without one, all trading stops.`, why === SPLIT || why === COUNT ? keys[1] : key);
   const { ms } = minutesWithout(events, utcMillis(now), opened, utcMillis(toldAt ?? now));
   if (ms < NO_STOP_MS) return;
-  await turnOn(desk.db, accountId, 'no_stop', why === UNREAD ? 'The stops could not be checked for 10 minutes.' : `${symbol} had no working stop-loss for 10 minutes.${why === TOO_SMALL ? ' It is too small for Alpaca to take one.' : ''}${why === SPLIT || why === COUNT || why === TOO_SMALL ? ` Sell it in Alpaca's own app, then press Resume.` : ''}`, now);
+  await turnOn(desk.db, accountId, 'no_stop', why === UNREAD ? 'The stops could not be checked for 10 minutes.' : `${symbol} had no working stop-loss for 10 minutes.${why === TOO_SMALL ? ' It is too small for Alpaca to take one.' : ''}${why === SPLIT || why === COUNT || why === TOO_SMALL ? ` Sell it in Alpaca's own app, then press Resume.` : ''}`, now, { about: [why === UNREAD ? 'unread' : symbol] });
 }
 
 /**
