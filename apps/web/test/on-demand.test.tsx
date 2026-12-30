@@ -71,6 +71,142 @@ test.each(['its file', 'its answer'])('Agents on a line that hangs, waiting for 
   } finally { vi.doUnmock(AGENTS); }
 });
 
+/** Agents on a line that hangs, with each answer let go by hand: its file, its reads in their order, and the stop. */
+const hanging = async (file: boolean): Promise<{ file: () => void; reads: ((as_of: string, on: boolean) => void)[]; stops: ((r: Response) => void)[] }> => {
+  const AGENTS = '../src/screens/agents.tsx', agents = await vi.importActual<object>(AGENTS);
+  let come: (() => void) | null = null;
+  const reads: ((as_of: string, on: boolean) => void)[] = [], stops: ((r: Response) => void)[] = [];
+  vi.doMock(AGENTS, async () => { if (file) await new Promise<void>(done => { come = done; }); return agents; });
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (init?.method) return new Promise(done => { stops.push(done); });
+    if (url !== '/api/agents') return new Response('{}', { status: 500 });
+    return new Promise(done => { reads.push((as_of, on) => { const d = demo.demoAgents('paper'); done(new Response(JSON.stringify({ ...d, as_of, switch: on ? demo.demoSwitch('paper', true).switch : d.switch }))); }); });
+  });
+  if (!file) await (await import('../src/screens.tsx')).loadRest();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  await open('/agents');
+  if (file) await vi.waitFor(() => expect(come).not.toBeNull()); // it is asked for
+  act(() => { vi.advanceTimersByTime(10_000); });
+  vi.useRealTimers();
+  return { file: () => { come!(); }, reads, stops };
+};
+const OLD = '2026-12-28T21:42:00.000Z', DONE = '2026-12-28T21:43:00.000Z', NEW = '2026-12-28T21:43:01.000Z';
+const stopped = (): Response => new Response(JSON.stringify({ ...demo.demoSwitch('paper', true), as_of: DONE }));
+const button = (name: string): HTMLElement => screen.getByRole('button', { name });
+const wait = async (): Promise<void> => act(async () => { await new Promise(done => { setTimeout(done, 20); }); });
+const loaded = (): boolean => screen.queryByText('Fundamentals') !== null;
+afterEach(() => { vi.doUnmock('../src/screens/agents.tsx'); });
+
+test('the old answer of Agents comes while the stop is on its way: it waits, and what is shown then is from after the stop', async () => {
+  const { reads, stops } = await hanging(false);
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  reads[0]!(OLD, false);
+  await wait();
+  expect([loaded(), screen.getByText('Sending. You can tap again.') !== null]).toEqual([false, true]);
+  stops[0]!(stopped());
+  await screen.findByText('Trading is stopped');
+  expect([loaded(), reads.length]).toEqual([false, 2]); // the old one still does not stand there, and Agents is read again
+  reads[1]!(NEW, true);
+  await screen.findByText('Fundamentals');
+  expect(screen.getAllByText('Trading is stopped').length).toBeGreaterThan(0);
+  expect(screen.queryByRole('button', { name: 'Stop all trading' })).toBeNull();
+});
+
+test('the old answer comes, and the stop gets none: that is said, and the next tap stops', async () => {
+  const { reads, stops } = await hanging(false);
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  reads[0]!(OLD, false);
+  await wait();
+  stops[0]!(new Response('', { status: 502 }));
+  await screen.findByText("We couldn't confirm it. Tap again.");
+  expect(loaded()).toBe(false);
+  fireEvent.click(button('Stop all trading')); fireEvent.click(button('Stop trading'));
+  stops[1]!(stopped());
+  await screen.findByText('Trading is stopped');
+});
+
+test.each([['its answer', false], ['its file, and then its answer', true]] as const)('an open question is never taken away by %s; "Keep trading" lets Agents come', async (_, file) => {
+  const line = await hanging(file);
+  fireEvent.click(button('Stop all trading'));
+  if (file) line.file();
+  await wait();
+  line.reads[0]?.(OLD, false);
+  await wait();
+  expect([screen.queryByText('Stop all trading?') !== null, loaded()]).toEqual([true, false]);
+  fireEvent.click(button('Keep trading'));
+  await wait();
+  line.reads[0]!(OLD, false);
+  await screen.findByText('Fundamentals');
+  expect(line.stops).toHaveLength(0);
+});
+
+test('the file comes after the ten seconds and the answer still hangs: the button stays', async () => {
+  const line = await hanging(true), real = Date.now;
+  vi.spyOn(Date, 'now').mockImplementation(() => real() + 10_000); // the ten seconds were played, and the clock goes on from there
+  button('Stop all trading');
+  line.file();
+  await vi.waitFor(() => expect(line.reads).toHaveLength(1));
+  expect(button('Stop all trading')).toBeTruthy();
+  expect(document.querySelector('.sk')).toBeTruthy(); // the screen's own blocks now
+});
+
+test('Agents has failed, the question is open, and the app reads it well by itself: the question stays, and so does what the stop says', async () => {
+  const { again } = await import('../src/api.ts');
+  let down = true, on = false, as_of = OLD;
+  const stops: ((r: Response) => void)[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (init?.method) return new Promise(done => { stops.push(done); });
+    return url === '/api/agents' && !down ? new Response(JSON.stringify({ ...demo.demoAgents('paper'), as_of, ...(on && { switch: demo.demoSwitch('paper', true).switch }) })) : new Response('{}', { status: 500 });
+  });
+  await (await import('../src/screens.tsx')).loadRest();
+  await open('/agents');
+  await screen.findByText('Could not load. Try again.');
+  fireEvent.click(button('Stop all trading'));
+  down = false;
+  await act(async () => { await again('self'); });
+  expect([screen.queryByText('Stop all trading?') !== null, loaded()]).toEqual([true, false]);
+  fireEvent.click(button('Stop trading'));
+  await act(async () => { await again('self'); });
+  expect([screen.queryByText('Sending. You can tap again.') !== null, loaded()]).toEqual([true, false]);
+  down = true; // the read after the stop fails again: what the stop said stays
+  stops[0]!(stopped());
+  await screen.findByText('Trading is stopped');
+  await wait();
+  expect(screen.getByText('Trading is stopped')).toBeTruthy();
+  down = false; on = true; as_of = NEW;
+  await act(async () => { await again('self'); });
+  await screen.findByText('Fundamentals');
+  expect(screen.queryByRole('button', { name: 'Stop all trading' })).toBeNull();
+});
+
+test('the file of Agents fails while the question is open: the question stays', async () => {
+  const AGENTS = '../src/screens/agents.tsx';
+  let fail: (() => void) | null = null;
+  vi.doMock(AGENTS, async () => { await new Promise<void>(done => { fail = done; }); throw new Error('no file'); });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+  await open('/agents');
+  await vi.waitFor(() => expect(fail).not.toBeNull());
+  act(() => { vi.advanceTimersByTime(10_000); });
+  vi.useRealTimers();
+  fireEvent.click(button('Stop all trading'));
+  fail!();
+  await wait();
+  expect(screen.getByText('Stop all trading?')).toBeTruthy();
+  fireEvent.click(button('Keep trading'));
+  await screen.findByText('Could not load. Try again.');
+  expect(button('Stop all trading')).toBeTruthy();
+});
+
+test('a stop asked for on the way is of this visit: left and opened again, Agents loads as ever', async () => {
+  const line = await hanging(false);
+  fireEvent.click(button('Stop all trading'));
+  act(() => { window.history.pushState(null, '', '/scorecard'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  act(() => { window.history.pushState(null, '', '/agents'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  expect(screen.queryByText('Stop all trading?')).toBeNull();
+  line.reads.at(-1)!(OLD, false);
+  await screen.findByText('Fundamentals');
+});
+
 test('one file that does not come does not keep the others away', async () => {
   const MENU = '../src/screens/menu.tsx';
   vi.doMock(MENU, () => { throw new Error('no file'); });
